@@ -39,3 +39,52 @@ export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test
 
 /** The modifier key's name in text: ⌘ on Apple platforms, Ctrl elsewhere. */
 export const MOD = IS_MAC ? '⌘' : 'Ctrl+'
+
+const KEY_TEXT: Record<string, string> = {
+  mod: MOD,
+  shift: IS_MAC ? '⇧' : 'Shift+',
+  enter: 'Return',
+  backspace: IS_MAC ? 'Delete' : 'Backspace',
+  up: '↑',
+  down: '↓',
+  tab: 'Tab',
+  esc: 'Esc',
+}
+const KEY_ARIA: Record<string, string> = {
+  mod: IS_MAC ? 'Meta' : 'Control',
+  shift: 'Shift',
+  enter: 'Enter',
+  backspace: 'Backspace',
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  tab: 'Tab',
+  esc: 'Escape',
+}
+
+/** A shortcut as text for a tooltip: `['mod', '1']` is "⌘1" (Ctrl+1 off the Mac). */
+export function shortcut(keys: string[]): string {
+  return keys.map((k) => KEY_TEXT[k] ?? k).join('')
+}
+
+/** A shortcut for `aria-keyshortcuts`: `['mod', '1']` is "Meta+1". */
+export function ariaShortcut(keys: string[]): string {
+  return keys.map((k) => KEY_ARIA[k] ?? k).join('+')
+}
+
+/** A long question as a headline and the rest: "Which cleanup should I run? (1) Delete … (2) …"
+ * becomes "Which cleanup should I run?" with the explanation below it, one numbered point per
+ * line. A short question stays whole. */
+export function splitQuestion(question: string): { title: string; rest: string | null } {
+  const q = question.trim().replace(/\s+/g, ' ')
+  if (q.length <= 110) return { title: q, rest: null }
+  // The first sentence that ends in "?" (or failing that "." or ":"), if it's short enough.
+  const end = q.search(/\?(\s|$)/)
+  const cut = end >= 0 && end < 160 ? end + 1 : q.search(/[.:](\s|$)/) + 1
+  if (cut <= 0 || cut > 160 || cut >= q.length) return { title: q, rest: null }
+  const rest = q
+    .slice(cut)
+    .trim()
+    .replace(/\s*\((\d+)\)\s+/g, '\n($1) ')
+    .trim()
+  return { title: q.slice(0, cut), rest: rest || null }
+}

@@ -11,6 +11,7 @@
       running: 'working',
       awaiting_decision: 'waiting',
       idle: 'idle',
+      queued: 'waiting',
       done: task.unverified ? 'unverified' : 'done',
       blocked: 'blocked',
       failed: 'blocked',
@@ -19,12 +20,13 @@
   )
   // A task waiting on you has its card above; repeating the question here is noise.
   const summary = $derived(
-    (task.status === 'awaiting_decision' ? null : task.summary) ??
+    (task.status === 'awaiting_decision' ? null : task.status === 'queued' ? task.line.replace(`${task.title}: `, '') : task.summary) ??
       {
         starting: 'starting',
         running: 'working',
         awaiting_decision: 'waiting on you',
         idle: 'paused',
+        queued: 'waiting for usage',
         done: 'done',
         blocked: 'blocked',
         failed: 'failed',

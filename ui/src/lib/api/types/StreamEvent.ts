@@ -2,10 +2,12 @@
 import type { Brief } from "./Brief";
 import type { LeadActivity } from "./LeadActivity";
 import type { LeadMessage } from "./LeadMessage";
+import type { Notification } from "./Notification";
 
 /**
  * What `GET /v1/events` streams (server-sent events): the event name is the variant
  * (`brief`, `message`), the data its JSON. A `brief` comes first and then whenever it
- * changes; each new lead message comes once.
+ * changes; each new lead message comes once. Notifications come only to a client that asks
+ * for them (`?notify=true`, the desktop app), which then posts them instead of the daemon.
  */
-export type StreamEvent = { "event": "brief", "data": Brief } | { "event": "message", "data": LeadMessage } | { "event": "activity", "data": LeadActivity | null };
+export type StreamEvent = { "event": "brief", "data": Brief } | { "event": "message", "data": LeadMessage } | { "event": "activity", "data": LeadActivity | null } | { "event": "notification", "data": Notification };

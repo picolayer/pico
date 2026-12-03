@@ -3,6 +3,7 @@ import type { Card } from "./Card";
 import type { NeedsYouItem } from "./NeedsYouItem";
 import type { SignalId } from "./SignalId";
 import type { TaskLine } from "./TaskLine";
+import type { UsageLimit } from "./UsageLimit";
 
 /**
  * The four-section brief. Built by a query over the store; never calls the model.
@@ -15,4 +16,8 @@ cards: Array<Card>, in_progress: Array<TaskLine>, done: Array<TaskLine>, blocked
 /**
  * Your messages and answers the lead hasn't handled yet (it's "thinking" about these).
  */
-pending: Array<SignalId>, };
+pending: Array<SignalId>, 
+/**
+ * Agents out of usage (`lead`: the lead itself, so your messages wait).
+ */
+usage: Array<UsageLimit>, };

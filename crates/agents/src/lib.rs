@@ -28,6 +28,7 @@
 //! ```
 
 pub mod claude;
+pub mod codex;
 #[cfg(feature = "testkit")]
 pub mod scripted;
 
@@ -170,6 +171,72 @@ pub struct TurnOutcome {
     pub cost_usd: Option<f64>,
     /// Tools that were refused during the turn.
     pub denied_tools: Vec<String>,
+    /// The account ran out of usage, so the turn did nothing.
+    pub usage_limit: Option<UsageLimit>,
+    /// What the turn used, when the agent reports it.
+    pub usage: Option<TurnUsage>,
+}
+
+/// What one turn used, per model: tokens, and what they cost when the agent says.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TurnUsage {
+    pub models: Vec<ModelTokens>,
+    /// How long the turn took, in ms.
+    pub duration_ms: Option<u64>,
+    /// How much of that was waiting on the model, in ms.
+    pub api_ms: Option<u64>,
+}
+
+impl TurnUsage {
+    /// The turn's cost, if the agent priced any of it.
+    pub fn cost_usd(&self) -> Option<f64> {
+        let priced: Vec<f64> = self.models.iter().filter_map(|m| m.cost_usd).collect();
+        (!priced.is_empty()).then(|| priced.iter().sum())
+    }
+}
+
+/// One model's share of a turn.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ModelTokens {
+    pub model: String,
+    /// Input tokens not read from the cache.
+    pub input: u64,
+    pub output: u64,
+    pub cache_read: u64,
+    pub cache_write: u64,
+    /// Output tokens spent reasoning, when reported apart (also counted in `output`).
+    pub reasoning: u64,
+    pub cost_usd: Option<f64>,
+}
+
+/// The agent's account is out of usage (Claude's 5-hour or weekly limit, a Codex plan's limit):
+/// nothing runs on it until the limit resets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UsageLimit {
+    /// When usage comes back, in Unix seconds, if the agent said.
+    pub resets_at: Option<u64>,
+    /// What the agent said ("You've hit your 5-hour limit · resets 2:10am (America/New_York)").
+    pub message: String,
+}
+
+impl UsageLimit {
+    /// The limit an agent's error message describes, if it's about running out of usage.
+    /// Understands Claude Code's "You've hit your 5-hour limit · resets 2:10am", its older
+    /// "Claude AI usage limit reached|1767225600" (with the reset time), and Codex's "You've hit
+    /// your usage limit".
+    pub fn from_message(text: &str) -> Option<UsageLimit> {
+        let t = text.trim();
+        let lower = t.to_lowercase();
+        let about_usage = (lower.contains("hit your") && lower.contains("limit"))
+            || lower.contains("usage limit")
+            || (lower.contains("limit reached") && lower.contains("resets"));
+        if !about_usage {
+            return None;
+        }
+        let resets_at = t.rsplit_once('|').and_then(|(_, n)| n.trim().parse::<u64>().ok());
+        let message = t.split_once('|').map_or(t, |(m, _)| m).trim().to_string();
+        Some(UsageLimit { resets_at, message })
+    }
 }
 
 #[derive(Debug)]

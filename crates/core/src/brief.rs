@@ -7,7 +7,11 @@ use std::collections::HashMap;
 
 pub async fn build(store: &Store) -> monism_store::Result<Brief> {
     let tasks = store.tasks().await?;
+    // Your projects, for cards whose work ran in a whole code folder (see `projects::named_in`).
+    let known: Vec<String> =
+        store.meta("project_names").await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
     let titles: HashMap<TaskId, &str> = tasks.iter().map(|t| (t.id, t.title.as_str())).collect();
+    let repos: HashMap<TaskId, &str> = tasks.iter().map(|t| (t.id, t.repo.as_str())).collect();
     let needs_you = store
         .open_decisions()
         .await?
@@ -16,6 +20,17 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
             decision_id: d.id,
             task_id: d.task_id,
             task_title: d.task_id.and_then(|id| titles.get(&id)).map(|t| (*t).to_string()),
+            project: d.task_id.and_then(|id| repos.get(&id)).and_then(|r| crate::projects::project_name(r)).or_else(
+                || {
+                    let title = d.task_id.and_then(|id| titles.get(&id)).copied().unwrap_or_default();
+                    crate::projects::named_in(title, &d.question, &known)
+                },
+            ),
+            refs: d
+                .task_id
+                .and_then(|id| Some((titles.get(&id)?, repos.get(&id)?)))
+                .map(|(title, repo)| crate::refs::find(title, crate::refs::github_repo(repo).as_deref()))
+                .unwrap_or_default(),
             kind: d.kind,
             priority: d.priority,
             question: d.question,
@@ -43,6 +58,9 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
                 },
             )),
             TaskStatus::Idle => in_progress.push(task_line(t, format!("{} (paused)", line("paused")))),
+            TaskStatus::Queued => {
+                in_progress.push(task_line(t, format!("{}: waiting for {}'s usage", t.title, t.backend)));
+            }
             TaskStatus::Done => {
                 let mut l = task_line(t, line("done"));
                 l.proof = t.proof.clone();
@@ -59,8 +77,38 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
     }
     let pending =
         store.unprocessed_signals().await?.into_iter().filter(|s| s.source == Source::Me).map(|s| s.id).collect();
-    let cards = store.open_cards().await?;
-    Ok(Brief { needs_you, cards, in_progress, done, blocked, pending })
+    let mut cards = store.open_cards().await?;
+    for c in &mut cards {
+        let repo = c.task_id.and_then(|id| repos.get(&id)).copied();
+        // Cards from before they named their project, or their PRs and issues: their task's.
+        if c.project.is_none() && c.origin.is_none() {
+            c.project = repo.and_then(crate::projects::project_name).or_else(|| {
+                let rest = format!("{} {}", c.body.as_deref().unwrap_or_default(), c.links.join(" "));
+                crate::projects::named_in(&c.title, &rest, &known)
+            });
+        }
+        if c.refs.is_empty() && c.origin.is_none() {
+            let github = repo.and_then(crate::refs::github_repo);
+            c.refs = crate::refs::find(&format!("{} {}", c.links.join(" "), c.title), github.as_deref());
+        }
+        // Next steps that later work already did.
+        for step in &mut c.actions {
+            step.taken = tasks
+                .iter()
+                .find(|t| t.created_at > c.created_at && Some(t.id) != c.task_id && same_words(&t.title, &step.label))
+                .map(|t| StepTaken { task_id: t.id, status: t.status, at: t.updated_at });
+        }
+    }
+    let usage = store.usage_limits().await?;
+    Ok(Brief { needs_you, cards, in_progress, done, blocked, pending, usage })
+}
+
+/// The same words, ignoring case and punctuation: "Back up monism" and "back up Monism.".
+pub fn same_words(a: &str, b: &str) -> bool {
+    let words = |s: &str| {
+        s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+    };
+    words(a) == words(b)
 }
 
 fn task_line(t: &Task, line: String) -> TaskLine {

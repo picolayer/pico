@@ -1,4 +1,4 @@
-/* Dark, solid, terminal-like: the look of Rex / Claude Code. No translucency. */
+/* Dark (or light), solid, terminal-like: the look of Rex / Claude Code. No translucency. */
 :root {
   color-scheme: dark;
   --bg: #0d0f13;
@@ -22,6 +22,65 @@
   --sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
   /* macOS window corners. */
   --radius: 12px;
+  --overlay: rgb(0 0 0 / 0.55);
+  --shadow: rgb(0 0 0 / 0.5);
+  --selection: #2f4a7a;
+  --linear: #8b93f8;
+  /* How much of a project's colour its chip text keeps (the rest is darkened, in light). */
+  --chip-ink: 100%;
+}
+
+/* The light theme: the same solid, quiet look on white. Chosen in the footer; "system" follows
+   macOS. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --raised: #f3f4f7;
+  --selected: #e6e9ef;
+  --border: #e4e6eb;
+  --border-strong: #d0d4dc;
+  --text: #1b1e23;
+  --muted: #5a616d;
+  --dim: #8a909b;
+  --accent: #0e9682;
+  --accent-text: #ffffff;
+  --green: #1d8f4e;
+  --red: #cc3b3b;
+  --yellow: #a87a12;
+  --blue: #2563d6;
+  --cursor: #2563eb;
+  --overlay: rgb(20 24 31 / 0.28);
+  --shadow: rgb(20 24 31 / 0.18);
+  --selection: #cfe0ff;
+  --linear: #5b62d6;
+  --chip-ink: 62%;
+}
+@media (prefers-color-scheme: light) {
+  :root[data-theme='system'] {
+    color-scheme: light;
+    --bg: #f4f5f7;
+    --panel: #ffffff;
+    --raised: #f3f4f7;
+    --selected: #e6e9ef;
+    --border: #e4e6eb;
+    --border-strong: #d0d4dc;
+    --text: #1b1e23;
+    --muted: #5a616d;
+    --dim: #8a909b;
+    --accent: #0e9682;
+    --accent-text: #ffffff;
+    --green: #1d8f4e;
+    --red: #cc3b3b;
+    --yellow: #a87a12;
+    --blue: #2563d6;
+    --cursor: #2563eb;
+    --overlay: rgb(20 24 31 / 0.28);
+    --shadow: rgb(20 24 31 / 0.18);
+    --selection: #cfe0ff;
+    --linear: #5b62d6;
+    --chip-ink: 62%;
+  }
 }
 
 * {
@@ -53,6 +112,15 @@ html.desktop body {
   height: 100%;
 }
 
+/* No scrollbars anywhere: lists scroll with the trackpad, wheel and keys, and nothing takes
+   width when they come and go (which made the cards jitter as the window refit). */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -73,7 +141,7 @@ kbd {
 }
 
 ::selection {
-  background: #2f4a7a;
+  background: var(--selection);
 }
 
 .sr-only {

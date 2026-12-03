@@ -104,6 +104,47 @@ pub struct TurnEnd {
     pub structured: Option<Value>,
     pub cost_usd: Option<f64>,
     pub denied_tools: Vec<String>,
+    /// The agent's account ran out of usage, so the turn did nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub out_of_usage: Option<OutOfUsage>,
+    /// What the turn used.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub used: Option<monism_protocol::StepUse>,
+}
+
+/// The SDK's usage, as monism keeps it.
+pub fn step_use(u: monism_agents::TurnUsage) -> monism_protocol::StepUse {
+    monism_protocol::StepUse {
+        models: u
+            .models
+            .into_iter()
+            .map(|m| monism_protocol::TokenUse {
+                model: m.model,
+                input_tokens: m.input,
+                output_tokens: m.output,
+                cache_read_tokens: m.cache_read,
+                cache_write_tokens: m.cache_write,
+                reasoning_tokens: m.reasoning,
+                cost_usd: m.cost_usd,
+            })
+            .collect(),
+        duration_ms: u.duration_ms,
+        api_ms: u.api_ms,
+    }
+}
+
+/// An agent's account is out of usage.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct OutOfUsage {
+    /// When it resets, in Unix seconds, if the agent said.
+    pub resets_at: Option<u64>,
+    pub message: String,
+}
+
+impl From<monism_agents::UsageLimit> for OutOfUsage {
+    fn from(l: monism_agents::UsageLimit) -> Self {
+        OutOfUsage { resets_at: l.resets_at, message: l.message }
+    }
 }
 
 impl From<TurnOutcome> for TurnEnd {
@@ -115,6 +156,8 @@ impl From<TurnOutcome> for TurnEnd {
             structured: o.structured,
             cost_usd: o.cost_usd,
             denied_tools: o.denied_tools,
+            out_of_usage: o.usage_limit.map(Into::into),
+            used: o.usage.map(step_use),
         }
     }
 }

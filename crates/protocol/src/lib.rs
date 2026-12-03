@@ -142,6 +142,16 @@ impl Priority {
             Priority::P3 => Priority::P2,
         }
     }
+
+    /// One level less urgent, saturating at P3; P0 (something is on fire) stays P0.
+    #[must_use]
+    pub fn lower(self) -> Priority {
+        match self {
+            Priority::P0 => Priority::P0,
+            Priority::P1 => Priority::P2,
+            Priority::P2 | Priority::P3 => Priority::P3,
+        }
+    }
 }
 
 /// Where a signal came from. Only `Me` and `System` may cause actions such as starting workers;
@@ -251,10 +261,11 @@ pub struct Report {
     /// If blocked: what blocks you and who can fix it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blocker: Option<String>,
-    /// If needs_decision: the question, answerable without reading your transcript.
+    /// If needs_decision: the question in one short line, then any context in a sentence or two,
+    /// answerable without reading your transcript.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<String>,
-    /// If needs_decision: 2-3 short options.
+    /// If needs_decision: 2-3 options, a few words each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
     /// If needs_decision: the option you'd pick and why, in one line.
@@ -276,6 +287,50 @@ pub struct Report {
     /// url to open.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub next: Vec<NextStep>,
+    /// The PRs and issues (GitHub, Linear) this work is about or produced, as URLs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refs: Vec<String>,
+}
+
+/// A PR or issue some work is about, on GitHub or Linear: shown as a chip next to the project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WorkRef {
+    pub kind: RefKind,
+    pub provider: RefProvider,
+    /// As people say it: `#518`, `ENG-123`.
+    pub id: String,
+    /// `owner/name`, on GitHub.
+    #[serde(default)]
+    pub repo: Option<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RefKind {
+    Pr,
+    /// An issue (also a bare `#407`, which could be either on GitHub).
+    Issue,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RefProvider {
+    Github,
+    Linear,
+}
+
+/// Later work that already did a card's next step.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StepTaken {
+    pub task_id: TaskId,
+    pub status: TaskStatus,
+    pub at: Time,
 }
 
 /// How a check came out.
@@ -396,6 +451,11 @@ pub struct LeadActivity {
 pub struct NextStep {
     /// A few words, as on a button: "Pull latest main".
     pub label: String,
+    /// One short line for the user: what happens and why ("fast-forward main to origin; you're 7
+    /// commits behind"). Shown under the label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub detail: Option<String>,
     /// What a worker should do, self-contained (it starts fresh, in the same repo).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -404,6 +464,22 @@ pub struct NextStep {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub url: Option<String>,
+    /// Or carry on with the card's task (on a usage card, every task waiting for that agent):
+    /// on this agent (`codex`, `claude-work`), or on its own when empty. Only rules set it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    #[ts(optional)]
+    pub continue_on: Option<String>,
+    /// The project it's in (its repo folder's name or path), when that isn't the one this work
+    /// was about. Such a step becomes a card of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub project: Option<String>,
+    /// Work since the card went up that already does this (set by monism, not workers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    #[ts(optional)]
+    pub taken: Option<StepTaken>,
 }
 
 impl Report {
@@ -419,6 +495,7 @@ impl Report {
             checks: vec![],
             facts: vec![],
             next: vec![],
+            refs: vec![],
         }
     }
 
@@ -496,6 +573,9 @@ pub enum TaskStatus {
     Blocked,
     /// The worker ended a turn without finishing and without a question.
     Idle,
+    /// Its agent is out of usage: it waits, and resumes on its own when usage is back (the most
+    /// important work first), or when you move it to another agent.
+    Queued,
     Done,
     Failed,
     Stopped,
@@ -540,6 +620,158 @@ pub struct Task {
     /// The signal (usually a message of yours) whose handling started it.
     #[serde(default)]
     pub signal_id: Option<SignalId>,
+    /// What the worker was last asked, until its turn ends: asked again if usage ran out first.
+    #[serde(default)]
+    pub pending_prompt: Option<String>,
+}
+
+/// What one model step used (a lead step, or one turn of a worker), per model.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct StepUse {
+    pub models: Vec<TokenUse>,
+    /// How long the step took, in ms.
+    pub duration_ms: Option<u64>,
+    /// How much of that was waiting on the model, in ms.
+    pub api_ms: Option<u64>,
+}
+
+/// One model's share of a step.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TokenUse {
+    pub model: String,
+    /// Input tokens not read from the cache.
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    /// Output tokens spent reasoning, when reported apart (also counted in `output_tokens`).
+    pub reasoning_tokens: u64,
+    /// When the agent prices it (Claude Code does).
+    pub cost_usd: Option<f64>,
+}
+
+/// Usage over a period, for `monism usage`: totals per who, agent and model, and the tasks that
+/// cost the most.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct UsageReport {
+    pub since: Time,
+    pub totals: Vec<UsageTotal>,
+    pub tasks: Vec<TaskUse>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct UsageTotal {
+    /// `lead` or `worker`.
+    pub who: String,
+    /// The worker's agent, or the account the lead thought with.
+    pub agent: Option<String>,
+    pub model: String,
+    /// Lead steps or worker turns.
+    pub steps: u64,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    pub reasoning_tokens: u64,
+    /// What the priced steps cost.
+    pub cost_usd: f64,
+    /// Steps the agent didn't price (Codex, the API).
+    pub unpriced_steps: u64,
+}
+
+/// 1234 → "1.2k", 3400000 → "3.4M".
+fn short(n: u64) -> String {
+    #[expect(clippy::cast_precision_loss, reason = "a rounded display")]
+    let f = n as f64;
+    match n {
+        0..1_000 => n.to_string(),
+        1_000..1_000_000 => format!("{:.1}k", f / 1e3),
+        _ => format!("{:.1}M", f / 1e6),
+    }
+}
+
+impl fmt::Display for UsageReport {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "USAGE since {}", self.since.format("%Y-%m-%d %H:%M UTC"))?;
+        if self.totals.is_empty() {
+            return writeln!(f, "  (nothing recorded)");
+        }
+        writeln!(
+            f,
+            "  {:<7} {:<20} {:<22} {:>6} {:>8} {:>10} {:>11} {:>8} {:>9}",
+            "who", "agent", "model", "steps", "input", "cache read", "cache write", "output", "cost"
+        )?;
+        let mut cost = 0.0;
+        for t in &self.totals {
+            cost += t.cost_usd;
+            let unpriced =
+                if t.unpriced_steps > 0 { format!(" ({} unpriced)", t.unpriced_steps) } else { String::new() };
+            writeln!(
+                f,
+                "  {:<7} {:<20} {:<22} {:>6} {:>8} {:>10} {:>11} {:>8} {:>9}{unpriced}",
+                t.who,
+                t.agent.as_deref().unwrap_or("-"),
+                t.model,
+                t.steps,
+                short(t.input_tokens),
+                short(t.cache_read_tokens),
+                short(t.cache_write_tokens),
+                short(t.output_tokens),
+                format!("${:.2}", t.cost_usd)
+            )?;
+        }
+        writeln!(f, "  total {:>100}", format!("${cost:.2}"))?;
+        if !self.tasks.is_empty() {
+            writeln!(f, "TASKS (most expensive first)")?;
+            for t in &self.tasks {
+                writeln!(
+                    f,
+                    "  {:<5} {:>8} {:>7} tokens {:>3} turns  {}",
+                    t.task_id.to_string(),
+                    format!("${:.2}", t.cost_usd),
+                    short(t.tokens),
+                    t.turns,
+                    t.title
+                )?;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TaskUse {
+    pub task_id: TaskId,
+    pub title: String,
+    pub turns: u64,
+    pub tokens: u64,
+    pub cost_usd: f64,
+}
+
+/// An agent (or the lead) ran out of usage: Claude's 5-hour or weekly limit, a Codex plan's.
+/// Work on it waits until the limit resets, then resumes, most important first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct UsageLimit {
+    /// Which agent: `claude`, `claude-work`, `codex`, or `lead` for the lead itself.
+    pub agent: String,
+    /// When usage comes back, if the agent said.
+    pub resets_at: Option<Time>,
+    /// When it ran out.
+    pub since: Time,
+    /// What the agent said ("You've hit your 5-hour limit · resets 2:10am").
+    pub message: String,
+    /// Tasks waiting for it, in the order they'll resume.
+    #[serde(default)]
+    pub queued: Vec<TaskId>,
+    /// When monism last tried whether usage is back.
+    #[serde(default)]
+    pub tried_at: Option<Time>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, IntoStaticStr, TS)]
@@ -684,7 +916,8 @@ pub struct LeadMessage {
 }
 
 /// A notification sent to you outside the brief.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Notification {
     pub priority: Priority,
     pub title: String,
@@ -756,6 +989,21 @@ pub struct Card {
     /// The message of yours it answers, if it answers one.
     #[serde(default)]
     pub signal_id: Option<SignalId>,
+    /// What it's about, shown as a chip: a project (`lenstica`) or where it came from
+    /// (`production`, `slack`).
+    #[serde(default)]
+    pub project: Option<String>,
+    /// Stays up after you act on it, because it's still critical (the lead decides). Acting on any
+    /// other card retires it.
+    #[serde(default)]
+    pub keep: bool,
+    /// The PRs and issues it's about.
+    #[serde(default)]
+    pub refs: Vec<WorkRef>,
+    /// The work it came up in (a task's title), when it's a finding from that work rather than
+    /// its result.
+    #[serde(default)]
+    pub origin: Option<String>,
     pub by: CardBy,
     pub created_at: Time,
     pub updated_at: Time,
@@ -769,6 +1017,12 @@ pub struct NeedsYouItem {
     pub task_id: Option<TaskId>,
     /// The title of the task that asked, if a task asked.
     pub task_title: Option<String>,
+    /// The project of the task that asked.
+    #[serde(default)]
+    pub project: Option<String>,
+    /// The PRs and issues the task is about.
+    #[serde(default)]
+    pub refs: Vec<WorkRef>,
     pub kind: DecisionKind,
     pub priority: Priority,
     pub question: String,
@@ -816,6 +1070,9 @@ pub struct Brief {
     /// Your messages and answers the lead hasn't handled yet (it's "thinking" about these).
     #[serde(default)]
     pub pending: Vec<SignalId>,
+    /// Agents out of usage (`lead`: the lead itself, so your messages wait).
+    #[serde(default)]
+    pub usage: Vec<UsageLimit>,
 }
 
 impl Brief {
@@ -1026,7 +1283,8 @@ pub mod api {
 
     /// What `GET /v1/events` streams (server-sent events): the event name is the variant
     /// (`brief`, `message`), the data its JSON. A `brief` comes first and then whenever it
-    /// changes; each new lead message comes once.
+    /// changes; each new lead message comes once. Notifications come only to a client that asks
+    /// for them (`?notify=true`, the desktop app), which then posts them instead of the daemon.
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
     #[serde(tag = "event", content = "data", rename_all = "snake_case")]
     #[ts(export)]
@@ -1035,6 +1293,8 @@ pub mod api {
         Message(LeadMessage),
         /// What the lead is doing now (`null` when it's idle).
         Activity(Option<LeadActivity>),
+        /// Something to tell you outside the panel.
+        Notification(crate::Notification),
     }
 
     impl StreamEvent {
@@ -1043,6 +1303,7 @@ pub mod api {
                 StreamEvent::Brief(_) => "brief",
                 StreamEvent::Message(_) => "message",
                 StreamEvent::Activity(_) => "activity",
+                StreamEvent::Notification(_) => "notification",
             }
         }
     }

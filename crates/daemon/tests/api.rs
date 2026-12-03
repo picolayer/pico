@@ -6,8 +6,8 @@ use monism_agents::scripted::{Call, Script, ScriptedBackend};
 use monism_core::model::{LeadModel, LeadRequest, LeadResponse, ModelError};
 use monism_core::testkit::{reply, report, scripted_core, start_worker, test_config};
 use monism_core::{Clock, RecordingNotifier, ScriptedModel, SystemClock};
-use monism_daemon::AppState;
 use monism_daemon::client::{Client, ClientError};
+use monism_daemon::{AppState, DesktopNotifier, Notifications};
 use monism_protocol::api::StreamEvent;
 use monism_protocol::{Brief, DecisionId, Report, TaskId};
 use std::sync::Arc;
@@ -20,6 +20,7 @@ struct Daemon {
     token: String,
     agents: ScriptedBackend,
     model: ScriptedModel,
+    notifications: Notifications,
     shutdown: Option<oneshot::Sender<()>>,
     running: JoinHandle<anyhow::Result<()>>,
 }
@@ -50,14 +51,15 @@ async fn daemon_with(model: Option<Arc<dyn LeadModel>>) -> Daemon {
     };
     let pool = core.pool().clone();
     let token = "test-token".to_string();
-    let state = AppState::new(store, pool, clock, core.activity(), token.clone());
+    let notifications = Notifications::default();
+    let state = AppState::new(store, pool, clock, core.activity(), token.clone(), notifications.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let (tx, rx) = oneshot::channel::<()>();
     let running = tokio::spawn(monism_daemon::serve(listener, state, core, Duration::from_millis(50), async {
         let _ = rx.await;
     }));
-    Daemon { url, token, agents, model: scripted, shutdown: Some(tx), running }
+    Daemon { url, token, agents, model: scripted, notifications, shutdown: Some(tx), running }
 }
 
 fn core_with_model(
@@ -239,8 +241,11 @@ struct Live {
 
 impl Live {
     async fn open(d: &Daemon) -> Live {
-        let resp =
-            reqwest::Client::new().get(format!("{}/v1/events", d.url)).bearer_auth(&d.token).send().await.unwrap();
+        Live::open_at(d, "/v1/events").await
+    }
+
+    async fn open_at(d: &Daemon, path: &str) -> Live {
+        let resp = reqwest::Client::new().get(format!("{}{path}", d.url)).bearer_auth(&d.token).send().await.unwrap();
         assert_eq!(resp.status(), 200);
         assert_eq!(resp.headers()["content-type"], "text/event-stream");
         Live { resp, buf: String::new() }
@@ -304,7 +309,7 @@ async fn live_clients_get_the_brief_and_the_leads_replies_as_they_happen() {
             StreamEvent::Message(m) => replied = Some(m),
             StreamEvent::Activity(a) => activities.push(a),
             StreamEvent::Brief(b) if !b.needs_you.is_empty() => break b.needs_you[0].clone(),
-            StreamEvent::Brief(_) => {}
+            StreamEvent::Brief(_) | StreamEvent::Notification(_) => {}
         }
     };
     let _ = activities; // fast steps may finish before a status goes out; see the next test
@@ -330,6 +335,50 @@ async fn open_live_streams_dont_hold_up_shutdown() {
     d.shut_down().await.unwrap();
     assert!(started.elapsed() < Duration::from_secs(3), "took {:?}", started.elapsed());
     drop(live);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn usage_says_what_the_lead_and_workers_used() {
+    let d = daemon().await;
+    d.agents.push(Script::new().turn(|t| t.end(report(Report::done("Fixed", Some("cargo test: ok"))))));
+    d.model.will(vec![start_worker("Fix flaky test", "/code/ingest", "Fix it")]);
+    let c = d.client();
+    c.say("fix the flaky test").await.unwrap();
+    eventually("the task to be done", async || c.brief().await.unwrap().done.into_iter().next()).await;
+
+    let r = c.usage(7, 10).await.unwrap();
+    let who: Vec<&str> = r.totals.iter().map(|t| t.who.as_str()).collect();
+    assert!(who.contains(&"lead") && who.contains(&"worker"), "{who:?}");
+    assert_eq!(r.tasks[0].title, "Fix flaky test");
+    assert!(r.to_string().contains("TASKS (most expensive first)"));
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn notifications_go_to_the_desktop_app_when_it_listens() {
+    use monism_core::Notifier;
+    let d = daemon().await;
+    let n = monism_protocol::Notification {
+        priority: monism_protocol::Priority::P1,
+        title: "t5 blocked: Fix Android bugs".into(),
+        body: "needs a login".into(),
+    };
+    // Nobody posting them: the daemon does (through osascript, not run here).
+    assert!(!d.notifications.post(&n));
+
+    let mut app = Live::open_at(&d, "/v1/events?notify=true").await;
+    let mut page = Live::open(&d).await;
+    assert!(matches!(app.next().await, StreamEvent::Brief(_)));
+    assert!(matches!(page.next().await, StreamEvent::Brief(_)));
+    DesktopNotifier(d.notifications.clone()).send(&n);
+    let got = loop {
+        if let StreamEvent::Notification(got) = app.next().await {
+            break got;
+        }
+    };
+    assert_eq!(got, n);
+    drop(page);
+    d.shut_down().await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -553,10 +602,22 @@ async fn tapping_a_cards_next_step_starts_it() {
     r.next = vec![
         monism_protocol::NextStep {
             label: "Bump tokio too".into(),
+            detail: None,
             instructions: Some("Bump tokio".into()),
             url: None,
+            continue_on: None,
+            project: None,
+            taken: None,
         },
-        monism_protocol::NextStep { label: "Open PR".into(), instructions: None, url: Some("https://x/pr".into()) },
+        monism_protocol::NextStep {
+            label: "Open PR".into(),
+            detail: None,
+            instructions: None,
+            url: Some("https://x/pr".into()),
+            continue_on: None,
+            project: None,
+            taken: None,
+        },
     ];
     d.agents.push(Script::new().turn(|t| t.end(report(r))));
     d.agents.push(Script::new().turn(|t| t.text("bumping").hang()));

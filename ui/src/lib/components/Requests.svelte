@@ -39,6 +39,6 @@
   .requests {
     flex: none;
     padding: 4px 0;
-    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
   }
 </style>

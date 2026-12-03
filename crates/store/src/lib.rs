@@ -13,8 +13,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use monism_protocol::api::LogEntry;
 use monism_protocol::{
     AnsweredBy, Card, CardBy, CardId, CardTone, Check, Decision, DecisionId, DecisionKind, Fact, LeadMessage,
-    MessageId, NewSignal, NextStep, Priority, Scope, Signal, SignalId, Situation, SituationId, SituationStatus, Task,
-    TaskId, TaskStatus, Time, Visual, question_key,
+    MessageId, NewSignal, NextStep, Priority, Scope, Signal, SignalId, Situation, SituationId, SituationStatus,
+    StepUse, Task, TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport, UsageTotal, Visual, WorkRef,
+    question_key,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -49,7 +50,7 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The schema this build writes; older stores are migrated up to it on open.
-pub const SCHEMA_VERSION: i64 = 9;
+pub const SCHEMA_VERSION: i64 = 14;
 
 /// The current schema, for a new store. An older store is brought up to date by [`MIGRATIONS`].
 const SCHEMA: &str = r"
@@ -102,7 +103,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     last_activity_at TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
-    signal_id INTEGER
+    signal_id INTEGER,
+    pending_prompt TEXT
 );
 CREATE TABLE IF NOT EXISTS decisions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -139,11 +141,35 @@ CREATE TABLE IF NOT EXISTS cards (
     checks TEXT NOT NULL DEFAULT '[]',
     visual TEXT,
     signal_id INTEGER,
+    keep INTEGER NOT NULL DEFAULT 0,
+    project TEXT,
+    refs TEXT NOT NULL DEFAULT '[]',
+    origin TEXT,
     made_by TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     dismissed_at TEXT
 );
+CREATE TABLE IF NOT EXISTS usage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    who TEXT NOT NULL,
+    agent TEXT,
+    task_id INTEGER,
+    signal_id INTEGER,
+    step TEXT NOT NULL,
+    model TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cache_read_tokens INTEGER NOT NULL,
+    cache_write_tokens INTEGER NOT NULL,
+    reasoning_tokens INTEGER NOT NULL,
+    cost_usd REAL,
+    duration_ms INTEGER,
+    api_ms INTEGER,
+    context_chars INTEGER
+);
+CREATE INDEX IF NOT EXISTS usage_at ON usage (at);
 CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     text TEXT NOT NULL,
@@ -156,7 +182,7 @@ CREATE TABLE IF NOT EXISTS messages (
 /// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2` by adding a column
 /// `(table, column, type)`. [`SCHEMA`] already has every column, so a table it just created
 /// (one the old store didn't have) skips the step.
-const MIGRATIONS: [(&str, &str, &str); 8] = [
+const MIGRATIONS: [(&str, &str, &str); 13] = [
     // 1 → 2: the raw log says which task an entry is about, so a task's trace is one query.
     ("raw_log", "task_id", "INTEGER"),
     // 2 → 3: a task remembers the message that started it, so the panel can show it under it.
@@ -171,6 +197,15 @@ const MIGRATIONS: [(&str, &str, &str); 8] = [
     // 7 → 8, 8 → 9: answers are cards: they can show a visual and say which message they answer.
     ("cards", "visual", "TEXT"),
     ("cards", "signal_id", "INTEGER"),
+    // 9 → 10: a card can stay up after you act on it, when the lead says it's still critical.
+    ("cards", "keep", "INTEGER NOT NULL DEFAULT 0"),
+    // 10 → 11: a card says which project (or source) it's about.
+    ("cards", "project", "TEXT"),
+    // 11 → 12: a task remembers what its worker was asked, to ask again after usage ran out.
+    ("tasks", "pending_prompt", "TEXT"),
+    // 12 → 13, 13 → 14: a card shows the PRs and issues it's about, and the work it came up in.
+    ("cards", "refs", "TEXT NOT NULL DEFAULT '[]'"),
+    ("cards", "origin", "TEXT"),
 ];
 
 /// Indexes, created after migrations (they may use columns a migration adds).
@@ -215,7 +250,30 @@ pub struct NewCard {
     pub visual: Option<Visual>,
     /// The message of yours it answers.
     pub signal_id: Option<SignalId>,
+    /// Stays up after you act on it.
+    pub keep: bool,
+    /// The project (or source) it's about.
+    pub project: Option<String>,
+    /// The PRs and issues it's about.
+    pub refs: Vec<WorkRef>,
+    /// The work it came up in, for a finding from that work.
+    pub origin: Option<String>,
     pub by: CardBy,
+}
+
+/// Who used a step's tokens, and for what: see [`Store::record_usage`].
+#[derive(Debug, Clone)]
+pub struct UsageOf {
+    /// `lead` or `worker`.
+    pub who: String,
+    /// The worker's agent, or the account the lead thought with.
+    pub agent: Option<String>,
+    pub task_id: Option<TaskId>,
+    pub signal_id: Option<SignalId>,
+    /// What the step was for: the lead's trigger (`message`, `answer`, `recommend`), or `turn`.
+    pub step: String,
+    /// For the lead: how big the context it was given was, in characters.
+    pub context_chars: Option<u64>,
 }
 
 #[derive(Debug, Clone)]
@@ -294,6 +352,16 @@ impl Record {
         match self.value(col)? {
             Value::Null => Ok(None),
             _ => self.int(col).map(Some),
+        }
+    }
+
+    fn real(&self, col: &str) -> Result<f64> {
+        match self.value(col)? {
+            Value::Real(v) => Ok(*v),
+            #[expect(clippy::cast_precision_loss, reason = "sums of token counts and cents")]
+            Value::Integer(v) => Ok(*v as f64),
+            Value::Null => Ok(0.0),
+            other => Err(StoreError::Decode(format!("{col}: expected a number, got {other:?}"))),
         }
     }
 
@@ -392,11 +460,12 @@ const SIGNAL_COLS: &str =
     "id, source, sender, body, priority, received_at, processed_at, task_id, situation_id, summary";
 const SITUATION_COLS: &str = "id, title, status, understanding, priority, created_at, updated_at";
 const TASK_COLS: &str = "id, situation_id, title, repo, instructions, backend, status, native_session_id, summary, \
-     blocker, proof, unverified, nudged, silent_flagged, last_activity_at, created_at, updated_at, signal_id";
+     blocker, proof, unverified, nudged, silent_flagged, last_activity_at, created_at, updated_at, signal_id, \
+     pending_prompt";
 const DECISION_COLS: &str = "id, task_id, situation_id, kind_body, question, options, recommendation, \
      recommendation_reason, answer, answered_by, reason, scope, priority, created_at, answered_at";
 const CARD_COLS: &str = "id, title, body, tone, task_id, situation_id, priority, links, checks, facts, actions, visual, \
-     signal_id, made_by, created_at, updated_at";
+     signal_id, keep, project, refs, origin, made_by, created_at, updated_at";
 
 /// Messages with what they reply to: the summary of the signal from you they were handling.
 const MESSAGE_READ: &str = "SELECT m.id AS id, m.text AS text, m.created_at AS created_at, \
@@ -450,6 +519,7 @@ fn task_from(r: &Record) -> Result<Task> {
         created_at: r.time("created_at")?,
         updated_at: r.time("updated_at")?,
         signal_id: r.opt_int("signal_id")?.map(SignalId),
+        pending_prompt: r.opt_text("pending_prompt")?,
     })
 }
 
@@ -468,6 +538,10 @@ fn card_from(r: &Record) -> Result<Card> {
         actions: r.json("actions")?,
         visual: r.opt_text("visual")?.map(|v| serde_json::from_str(&v)).transpose()?,
         signal_id: r.opt_int("signal_id")?.map(SignalId),
+        keep: r.int("keep")? != 0,
+        project: r.opt_text("project")?,
+        refs: r.json("refs")?,
+        origin: r.opt_text("origin")?,
         by: r.parsed("made_by")?,
         created_at: r.time("created_at")?,
         updated_at: r.time("updated_at")?,
@@ -677,6 +751,15 @@ impl Store {
         .await
     }
 
+    /// Agents out of usage, as last saved.
+    pub async fn usage_limits(&self) -> Result<Vec<UsageLimit>> {
+        Ok(self.meta("usage_limits").await?.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default())
+    }
+
+    pub async fn set_usage_limits(&self, limits: &[UsageLimit]) -> Result<()> {
+        self.set_meta("usage_limits", &serde_json::to_string(limits).unwrap_or_else(|_| "[]".into())).await
+    }
+
     pub async fn set_meta(&self, key: &str, value: &str) -> Result<()> {
         let (key, value) = (key.to_string(), value.to_string());
         self.with(move |c| {
@@ -760,6 +843,103 @@ impl Store {
         .await
     }
 
+    // ---------- usage ----------
+
+    /// What one step used: a row per model. Kept for good (it's small), unlike the raw log.
+    pub async fn record_usage(&self, of: &UsageOf, used: &StepUse, at: Time) -> Result<()> {
+        let (of, used) = (of.clone(), used.clone());
+        self.with(move |c| {
+            Box::pin(async move {
+                for m in &used.models {
+                    let n = |v: u64| i64::try_from(v).unwrap_or(i64::MAX);
+                    c.execute(
+                        "INSERT INTO usage (at, who, agent, task_id, signal_id, step, model, input_tokens, \
+                         output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, cost_usd, \
+                         duration_ms, api_ms, context_chars) \
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                        params![
+                            ts(at),
+                            of.who.as_str(),
+                            of.agent.clone(),
+                            of.task_id.map(TaskId::get),
+                            of.signal_id.map(SignalId::get),
+                            of.step.as_str(),
+                            m.model.as_str(),
+                            n(m.input_tokens),
+                            n(m.output_tokens),
+                            n(m.cache_read_tokens),
+                            n(m.cache_write_tokens),
+                            n(m.reasoning_tokens),
+                            m.cost_usd,
+                            used.duration_ms.map(n),
+                            used.api_ms.map(n),
+                            of.context_chars.map(n)
+                        ],
+                    )
+                    .await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    /// Usage since `since`: totals per who, agent and model, and the `top` tasks that cost most.
+    pub async fn usage_report(&self, since: Time, top: u32) -> Result<UsageReport> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let rows = query(
+                    c,
+                    "SELECT who, agent, model, COUNT(*) AS steps, SUM(input_tokens) AS input, \
+                     SUM(output_tokens) AS output, SUM(cache_read_tokens) AS cache_read, \
+                     SUM(cache_write_tokens) AS cache_write, SUM(reasoning_tokens) AS reasoning, \
+                     SUM(COALESCE(cost_usd, 0)) AS cost, SUM(cost_usd IS NULL) AS unpriced \
+                     FROM usage WHERE at >= ?1 GROUP BY who, agent, model ORDER BY cost DESC, steps DESC",
+                    params![ts(since)],
+                )
+                .await?;
+                let u = |r: &Record, col: &str| r.int(col).map(|v| u64::try_from(v).unwrap_or(0));
+                let totals = all(&rows, |r| {
+                    Ok(UsageTotal {
+                        who: r.text("who")?,
+                        agent: r.opt_text("agent")?,
+                        model: r.text("model")?,
+                        steps: u(r, "steps")?,
+                        input_tokens: u(r, "input")?,
+                        output_tokens: u(r, "output")?,
+                        cache_read_tokens: u(r, "cache_read")?,
+                        cache_write_tokens: u(r, "cache_write")?,
+                        reasoning_tokens: u(r, "reasoning")?,
+                        cost_usd: r.real("cost")?,
+                        unpriced_steps: u(r, "unpriced")?,
+                    })
+                })?;
+                let rows = query(
+                    c,
+                    "SELECT u.task_id AS task_id, COALESCE(t.title, '') AS title, COUNT(DISTINCT u.at) AS turns, \
+                     SUM(u.input_tokens + u.output_tokens + u.cache_read_tokens + u.cache_write_tokens) AS tokens, \
+                     SUM(COALESCE(u.cost_usd, 0)) AS cost \
+                     FROM usage u LEFT JOIN tasks t ON t.id = u.task_id \
+                     WHERE u.at >= ?1 AND u.task_id IS NOT NULL AND u.who = 'worker' \
+                     GROUP BY u.task_id ORDER BY cost DESC, tokens DESC LIMIT ?2",
+                    params![ts(since), i64::from(top)],
+                )
+                .await?;
+                let tasks = all(&rows, |r| {
+                    Ok(TaskUse {
+                        task_id: TaskId(r.int("task_id")?),
+                        title: r.text("title")?,
+                        turns: u(r, "turns")?,
+                        tokens: u(r, "tokens")?,
+                        cost_usd: r.real("cost")?,
+                    })
+                })?;
+                Ok(UsageReport { since, totals, tasks })
+            })
+        })
+        .await
+    }
+
     /// Remove log entries from before `before`. Returns how many went.
     pub async fn prune_log(&self, before: Time) -> Result<u64> {
         self.with(move |c| {
@@ -791,15 +971,19 @@ impl Store {
                         "ON CONFLICT (key) DO UPDATE SET title = excluded.title, body = excluded.body, \
                          tone = excluded.tone, priority = excluded.priority, links = excluded.links, \
                          checks = excluded.checks, facts = excluded.facts, actions = excluded.actions, \
-                         visual = excluded.visual, \
+                         visual = excluded.visual, keep = excluded.keep, project = excluded.project, \
+                         refs = excluded.refs, origin = excluded.origin, \
                          updated_at = excluded.updated_at, dismissed_at = NULL"
                     } else {
                         "ON CONFLICT (key) DO NOTHING"
                     };
                     let sql = format!(
                         "INSERT INTO cards (key, title, body, tone, task_id, situation_id, priority, links, checks, \
-                         facts, actions, visual, signal_id, made_by, created_at, updated_at) \
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15) {on_conflict} \
+                         facts, actions, visual, signal_id, keep, project, made_by, created_at, updated_at, refs, \
+                         origin) \
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17, ?18, \
+                         ?19) \
+                         {on_conflict} \
                          RETURNING {CARD_COLS}"
                     );
                     let rows = query(
@@ -819,8 +1003,12 @@ impl Store {
                             json(&card.actions)?,
                             card.visual.as_ref().map(json).transpose()?,
                             card.signal_id.map(SignalId::get),
+                            i64::from(card.keep),
+                            card.project.clone(),
                             card.by.as_str(),
-                            ts(at)
+                            ts(at),
+                            json(&card.refs)?,
+                            card.origin.clone()
                         ],
                     )
                     .await?;
@@ -843,7 +1031,8 @@ impl Store {
                 transaction(c, async |c| {
                     let sql = format!(
                         "UPDATE cards SET title = ?1, body = ?2, tone = ?3, priority = ?4, links = ?5, checks = ?6, \
-                         facts = ?7, actions = ?8, visual = ?9, updated_at = ?10, dismissed_at = NULL WHERE id = ?11 \
+                         facts = ?7, actions = ?8, visual = ?9, keep = ?10, project = ?11, updated_at = ?12, \
+                         refs = ?14, origin = ?15, dismissed_at = NULL WHERE id = ?13 \
                          RETURNING {CARD_COLS}"
                     );
                     let row = query_one(
@@ -859,8 +1048,12 @@ impl Store {
                             json(&card.facts)?,
                             json(&card.actions)?,
                             card.visual.as_ref().map(json).transpose()?,
+                            i64::from(card.keep),
+                            card.project.clone(),
                             ts(at),
-                            id.get()
+                            id.get(),
+                            json(&card.refs)?,
+                            card.origin.clone()
                         ],
                         &id.to_string(),
                     )
@@ -910,6 +1103,18 @@ impl Store {
             Some(id) => self.dismiss_card(CardId(id), at).await.map(Some),
             None => Ok(None),
         }
+    }
+
+    /// The key a rule put a card up under (`task:t3:done`, `usage:claude`), if any.
+    pub async fn card_key(&self, id: CardId) -> Result<Option<String>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let row =
+                    query_one(c, "SELECT key FROM cards WHERE id = ?1", params![id.get()], &id.to_string()).await?;
+                row.opt_text("key")
+            })
+        })
+        .await
     }
 
     pub async fn card(&self, id: CardId) -> Result<Card> {
@@ -1126,7 +1331,7 @@ impl Store {
                 c.execute(
                     "UPDATE tasks SET title = ?1, status = ?2, native_session_id = ?3, summary = ?4, blocker = ?5, \
                      proof = ?6, unverified = ?7, nudged = ?8, silent_flagged = ?9, last_activity_at = ?10, \
-                     updated_at = ?11 WHERE id = ?12",
+                     updated_at = ?11, backend = ?13, pending_prompt = ?14 WHERE id = ?12",
                     params![
                         t.title,
                         t.status.as_str(),
@@ -1139,7 +1344,9 @@ impl Store {
                         t.silent_flagged,
                         ts(t.last_activity_at),
                         ts(t.updated_at),
-                        t.id.get()
+                        t.id.get(),
+                        t.backend,
+                        t.pending_prompt
                     ],
                 )
                 .await?;

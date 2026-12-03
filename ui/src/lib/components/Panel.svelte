@@ -1,12 +1,17 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
-  import type { Monism } from '../monism.svelte'
+  import { slide } from 'svelte/transition'
+  import { ToggleGroup } from 'bits-ui'
+  import { MOD } from '../format'
+  import { type GroupBy, type Item, type Monism, itemKey, projectOf } from '../monism.svelte'
+  import ProjectChip from './ProjectChip.svelte'
   import Card from './Card.svelte'
   import Feed from './Feed.svelte'
   import Footer from './Footer.svelte'
   import NoteCard from './NoteCard.svelte'
   import Prompt from './Prompt.svelte'
   import Requests from './Requests.svelte'
+  import Reader from './Reader.svelte'
   import StopDialog from './StopDialog.svelte'
   import TaskRow from './TaskRow.svelte'
 
@@ -44,13 +49,14 @@
     }),
   )
 
-  /** History keeps its newest message in view, unless you've scrolled up to read something older. */
+  /** History keeps its newest message (at the top, under the prompt) in view, unless you've
+   * scrolled down to read something older. */
   async function toBottom(force = false) {
     const el = history
     if (!el) return
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    const near = el.scrollTop < 80
     await tick()
-    if (force || near) el.scrollTop = el.scrollHeight
+    if (force || near) el.scrollTop = 0
   }
 
   $effect(() => {
@@ -61,6 +67,14 @@
 
   $effect(() => {
     if (monism.view === 'history') void toBottom(true)
+  })
+
+  // The card you open comes into view, options and all.
+  $effect(() => {
+    if (monism.selectedKey === null) return
+    void tick().then(() =>
+      panel?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }),
+    )
   })
 
   // The panel is as tall as what it shows (no empty space): report its natural height, i.e. with
@@ -101,12 +115,19 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (e.defaultPrevented) return // handled already (the reader's esc)
     if (monism.key(e)) e.preventDefault()
+  }
+
+  /** "Ask or reply…": what you type next goes to this card. */
+  function reply(item: Item) {
+    monism.startReply(item)
+    input?.focus()
   }
 
   /** Keep typing going to the prompt after a click elsewhere in the panel. */
   function refocus() {
-    if (!monism.confirmingStop) input?.focus()
+    if (!monism.confirmingStop && !monism.reading) input?.focus()
   }
 </script>
 
@@ -114,7 +135,7 @@
 
 <!-- Clicking anywhere sends typing back to the prompt; the keys work without it. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<main class="panel" class:desktop class:stale={monism.status === 'offline'} onclick={refocus} bind:this={panel}>
+<main class="panel" class:reading={monism.reading !== null} class:desktop class:stale={monism.status === 'offline'} onclick={refocus} bind:this={panel}>
   {#if monism.status === 'offline'}
     <div class="banner" role="status">○ can't reach monism — retrying. Is <code>monism serve</code> running?</div>
   {/if}
@@ -122,41 +143,82 @@
     <div class="banner error" role="alert">{monism.error}</div>
   {/if}
 
+  <!-- The prompt stays at the top, like Spotlight: opening a card never moves it. -->
+  <Prompt {monism} bind:input />
+  <Requests {monism} />
+
   {#if monism.view === 'cards'}
     <div class="view">
       {#if monism.items.length > 0}
         <section aria-label="Cards">
-          <div role="listbox" aria-label="Cards">
-            {#each monism.items as item, i (item.kind === 'decision' ? `d${item.decision.decision_id}` : `c${item.note.id}`)}
-              {#if item.kind === 'decision'}
-                <Card
-                  card={item.decision}
-                  {now}
-                  selected={i === monism.selected}
-                  scope={monism.scope}
-                  takesText={i === monism.selected && monism.takesText}
-                  onselect={() => monism.selectCard(item.decision.decision_id)}
-                  onchoose={(n) => {
-                    monism.selectCard(item.decision.decision_id)
-                    void monism.choose(n, 'mouse')
-                  }}
-                  onscope={(s) => (monism.scope = s)}
-                />
-              {:else}
-                <NoteCard
-                  note={item.note}
-                  {now}
-                  selected={i === monism.selected}
-                  acted={monism.acted.filter((k) => k.startsWith(`${item.note.id}:`)).map((k) => Number(k.split(':')[1]))}
-                  onselect={() => monism.selectNote(item.note.id)}
-                  onact={(index) => {
-                    monism.selectNote(item.note.id)
-                    void monism.act(item.note, index, 'mouse')
-                  }}
-                  ondismiss={() => void monism.dismiss(item.note, 'mouse')}
-                  onopen={(url) => open(url, { card: item.note.id, task_id: item.note.task_id })}
-                />
-              {/if}
+          <div role="listbox" aria-label="Cards" class="cards">
+            {#each monism.groups as group, gi (group.key)}
+              <div role="group" aria-label={group.label} class="group">
+                {#if monism.items.length > 1}
+                  <div class="group-head">
+                    {#if monism.groupBy === 'project' && group.key !== ''}
+                      <ProjectChip name={group.label} />
+                    {:else}
+                      <span class="label {group.key}">{group.label}</span>
+                    {/if}
+                    <span class="count">{group.items.length}</span>
+                    {#if gi === 0}
+                      <ToggleGroup.Root
+                        type="single"
+                        class="grouping"
+                        aria-label="Group cards by"
+                        value={monism.groupBy}
+                        onValueChange={(v: string) => v && monism.setGroupBy(v as GroupBy, 'mouse')}
+                      >
+                        <ToggleGroup.Item value="urgency" class="by" title="Group by urgency ({MOD}G)">urgency</ToggleGroup.Item>
+                        <ToggleGroup.Item value="project" class="by" title="Group by project ({MOD}G)">project</ToggleGroup.Item>
+                      </ToggleGroup.Root>
+                    {/if}
+                  </div>
+                {/if}
+                {#each group.items as item (itemKey(item))}
+                  {@const selected = monism.selectedKey === itemKey(item)}
+                  {@const project = monism.groupBy === 'project' ? null : projectOf(item)}
+                  <!-- A card you've acted on folds away; the next one doesn't open in its place. -->
+                  <div role="presentation" out:slide={{ duration: 180 }}>
+                    {#if item.kind === 'decision'}
+                      <Card
+                        card={item.decision}
+                        {project}
+                        {now}
+                        {selected}
+                        scope={monism.scope}
+                        onselect={() => monism.selectCard(item.decision.decision_id)}
+                        onchoose={(n) => {
+                          monism.selectCard(item.decision.decision_id)
+                          void monism.choose(n, 'mouse')
+                        }}
+                        onreply={() => reply(item)}
+                        onscope={(s) => (monism.scope = s)}
+                        onread={(r) => monism.read(r, 'mouse')}
+                        onopen={(url) => open(url, { decision: item.decision.decision_id })}
+                      />
+                    {:else}
+                      <NoteCard
+                        note={item.note}
+                        {project}
+                        {now}
+                        {selected}
+                        acted={monism.acted.filter((k) => k.startsWith(`${item.note.id}:`)).map((k) => Number(k.split(':')[1]))}
+                        onselect={() => monism.selectNote(item.note.id)}
+                        onact={(index) => {
+                          monism.selectNote(item.note.id)
+                          void monism.act(item.note, index, 'mouse')
+                        }}
+                        onreply={() => reply(item)}
+                        ondismiss={() => void monism.dismiss(item.note, 'mouse')}
+                        onopen={(url) => open(url, { card: item.note.id, task_id: item.note.task_id })}
+                        onread={(r) => monism.read(r, 'mouse')}
+                      />
+                    {/if}
+                  </div>
+                {/each}
+              </div>
             {/each}
           </div>
         </section>
@@ -182,19 +244,18 @@
     </div>
   {:else}
     <div class="view history" bind:this={history}>
-      <div class="bottom">
+      <div>
         {#if monism.exchanges.length === 0}
           <div class="empty"><p>No conversation yet.</p></div>
         {/if}
-        <Feed {monism} exchanges={monism.exchanges} />
+        <Feed {monism} exchanges={[...monism.exchanges].reverse()} />
       </div>
     </div>
   {/if}
 
-  <Requests {monism} />
-  <Prompt {monism} bind:input />
-  <Footer {monism} {desktop} />
+  <Footer {monism} />
   <StopDialog {monism} />
+  <Reader {monism} onopen={(url) => open(url, { from: 'reader' })} />
 </main>
 
 <style>
@@ -206,6 +267,11 @@
     border: 1px solid var(--border);
     border-radius: var(--radius);
     overflow: hidden;
+  }
+  /* The reader needs room to read in: the panel grows (and the window with it), so its overlay
+     never covers anything but the panel. */
+  .panel.reading {
+    min-height: min(520px, 100vh);
   }
   :global(body:not(.desktop)) .panel {
     max-width: 780px;
@@ -220,29 +286,76 @@
       border: 0;
     }
   }
-  /* The view: scrolls on its own; the page never does. */
+  /* The view: scrolls on its own (no scrollbar; see app.css); the page never does. */
   .view {
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 6px 0 10px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
   }
-  /* History: oldest at the top, newest just above the prompt. */
+  /* History: newest at the top, right under the prompt. */
   .history {
     display: flex;
     flex-direction: column;
-  }
-  .bottom {
-    margin-top: auto;
   }
   .stale .view {
     opacity: 0.55;
   }
   section {
     padding-top: 4px;
+  }
+  /* Cards never grow past the panel: long lines ellipsize instead. */
+  .cards,
+  .group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .cards {
+    gap: 12px;
+  }
+  .group-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 12px -2px;
+    font: 500 11px var(--sans);
+    color: var(--dim);
+  }
+  .group-head .label {
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .group-head .label.P0 {
+    color: var(--red);
+  }
+  .group-head .label.P1 {
+    color: var(--accent);
+  }
+  .group-head .count {
+    color: var(--dim);
+  }
+  .group-head :global(.grouping) {
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+  }
+  .group-head :global(.by) {
+    padding: 1px 7px;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--dim);
+    font: 11px var(--sans);
+    cursor: pointer;
+  }
+  .group-head :global(.by:hover) {
+    color: var(--muted);
+  }
+  .group-head :global(.by[data-state='on']) {
+    background: var(--raised);
+    color: var(--text);
   }
   h2 {
     margin: 6px 0 2px;

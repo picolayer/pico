@@ -39,12 +39,19 @@ impl Core {
     async fn on_card_action(&mut self, t: &Trigger, card_id: monism_protocol::CardId, index: u32) -> Result<()> {
         let card = self.store.card(card_id).await?;
         let Some(step) = card.actions.get(index as usize).cloned() else { return Ok(()) };
+        if let Some(to) = step.continue_on.as_deref() {
+            return self.on_continue(t, &card, to).await;
+        }
         let Some(instructions) = step.instructions.filter(|i| !i.trim().is_empty()) else { return Ok(()) };
         let task = match card.task_id {
             Some(id) => Some(self.store.task(id).await?),
             None => None,
         };
-        let Some(repo) = task.as_ref().map(|t| t.repo.clone()).or_else(|| self.cfg.default_repo.clone()) else {
+        // A step in another project runs there.
+        let elsewhere = step.project.as_deref().and_then(|p| self.repo_of_project(p));
+        let Some(repo) =
+            elsewhere.or_else(|| task.as_ref().map(|t| t.repo.clone())).or_else(|| self.cfg.default_repo.clone())
+        else {
             let text = format!("Couldn't start {:?}: no repo to run it in.", step.label);
             self.store.insert_message(&text, Some(t.signal.id), self.now()).await?;
             return Ok(());
@@ -69,6 +76,40 @@ impl Core {
         started?;
         self.store.insert_message("On it.", Some(t.signal.id), self.now()).await?;
         Ok(())
+    }
+
+    /// A Continue step: carry on with the card's task (or, on a usage card, everything waiting for
+    /// that agent), on agent `to` (its own when empty).
+    async fn on_continue(&mut self, t: &Trigger, card: &monism_protocol::Card, to: &str) -> Result<()> {
+        let to = (!to.is_empty()).then_some(to);
+        let key = self.store.card_key(card.id).await?;
+        let said = if let Some(agent) = key.as_deref().and_then(|k| k.strip_prefix("usage:")) {
+            self.continue_waiting(agent, to).await?
+        } else {
+            let Some(id) = card.task_id else { return Ok(()) };
+            let task = self.store.task(id).await?;
+            match to {
+                Some(to) if to != task.backend => {
+                    self.move_task(task, to).await?;
+                    format!("Moved {id} to {to}.")
+                }
+                _ => {
+                    self.continue_task(task).await?;
+                    "On it.".to_string()
+                }
+            }
+        };
+        self.store.insert_message(&said, Some(t.signal.id), self.now()).await?;
+        Ok(())
+    }
+
+    /// The repo of a project named by its path or its name (as in PROJECTS).
+    fn repo_of_project(&mut self, project: &str) -> Option<String> {
+        if std::path::Path::new(project).is_absolute() {
+            return Some(project.to_string());
+        }
+        let name = crate::projects::repo_name(project);
+        self.projects.get().iter().find(|p| p.name == project || p.name == name).map(|p| p.path.display().to_string())
     }
 
     /// The signal's task, if it has one and its worker may still continue.
@@ -175,7 +216,11 @@ impl Core {
             format!("from {} {}", task.id, task.title),
         );
         if d.recommendation.is_none() {
-            self.lead_step(t, Context::Recommend { decision: &d, report, task: &task }).await?;
+            match self.lead_step(t, Context::Recommend { decision: &d, report, task: &task }).await {
+                // The card is up; it goes without a recommendation.
+                Err(super::CoreError::OutOfUsage(l)) => self.ran_out(super::LEAD, l.resets_at, &l.message).await?,
+                other => other?,
+            }
         }
         Ok(())
     }

@@ -10,6 +10,7 @@ import type { SignalId } from "./SignalId";
 import type { SituationId } from "./SituationId";
 import type { TaskId } from "./TaskId";
 import type { Visual } from "./Visual";
+import type { WorkRef } from "./WorkRef";
 
 /**
  * Something put in front of you that isn't a decision: a finished task with its proof, a
@@ -43,4 +44,23 @@ visual: Visual | null,
 /**
  * The message of yours it answers, if it answers one.
  */
-signal_id: SignalId | null, by: CardBy, created_at: string, updated_at: string, };
+signal_id: SignalId | null, 
+/**
+ * What it's about, shown as a chip: a project (`lenstica`) or where it came from
+ * (`production`, `slack`).
+ */
+project: string | null, 
+/**
+ * Stays up after you act on it, because it's still critical (the lead decides). Acting on any
+ * other card retires it.
+ */
+keep: boolean, 
+/**
+ * The PRs and issues it's about.
+ */
+refs: Array<WorkRef>, 
+/**
+ * The work it came up in (a task's title), when it's a finding from that work rather than
+ * its result.
+ */
+origin: string | null, by: CardBy, created_at: string, updated_at: string, };

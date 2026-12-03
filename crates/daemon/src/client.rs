@@ -54,6 +54,10 @@ impl Client {
         self.send(self.http.get(format!("{}/v1/brief", self.base))).await
     }
 
+    pub async fn usage(&self, days: u32, top: u32) -> Result<monism_protocol::UsageReport, ClientError> {
+        self.send(self.http.get(format!("{}/v1/usage?days={days}&top={top}", self.base))).await
+    }
+
     pub async fn say(&self, text: &str) -> Result<Ack, ClientError> {
         self.send(self.http.post(format!("{}/v1/messages", self.base)).json(&SayRequest { text: text.into() })).await
     }

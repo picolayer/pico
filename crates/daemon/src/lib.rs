@@ -37,7 +37,7 @@ use std::convert::Infallible;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, broadcast, watch};
 use tokio::time::MissedTickBehavior;
 use tower_http::cors::CorsLayer;
 
@@ -55,6 +55,8 @@ pub struct AppState {
     pub activity: monism_core::Activity,
     /// Bearer token every request (except health and the UI's static files) must carry.
     pub token: String,
+    /// Notifications for the desktop app to post (see [`DesktopNotifier`]).
+    pub notifications: Notifications,
 }
 
 impl AppState {
@@ -64,6 +66,7 @@ impl AppState {
         clock: Arc<dyn Clock>,
         activity: monism_core::Activity,
         token: String,
+        notifications: Notifications,
     ) -> Arc<AppState> {
         Arc::new(AppState {
             store,
@@ -74,6 +77,7 @@ impl AppState {
             closing: watch::Sender::new(false),
             activity,
             token,
+            notifications,
         })
     }
 
@@ -197,6 +201,14 @@ struct After {
     after: Option<MessageId>,
 }
 
+#[derive(serde::Deserialize)]
+struct StreamParams {
+    after: Option<MessageId>,
+    /// The client posts notifications itself (the desktop app).
+    #[serde(default)]
+    notify: bool,
+}
+
 async fn messages(State(s): Shared, Query(q): Query<After>) -> ApiResult<Messages> {
     Ok(Json(Messages { messages: s.store.messages_after(q.after.unwrap_or(MessageId(0))).await? }))
 }
@@ -243,6 +255,8 @@ struct Live {
     /// What the lead was doing when the client connected, sent after the first brief.
     initial_activity: Option<monism_protocol::LeadActivity>,
     closing: watch::Receiver<bool>,
+    /// Notifications to pass on, for a client that posts them.
+    notifications: Option<broadcast::Receiver<Notification>>,
     sent_brief: Option<Brief>,
     last_message: Option<MessageId>,
     queue: VecDeque<StreamEvent>,
@@ -279,6 +293,10 @@ impl Live {
                     self.queue.push_back(StreamEvent::Activity(now));
                     continue;
                 }
+                Some(n) = next_notification(self.notifications.as_mut()) => {
+                    self.queue.push_back(StreamEvent::Notification(n));
+                    continue;
+                }
                 changed = self.changed.changed() => changed.ok()?,
                 _ = self.closing.wait_for(|closing| *closing) => return None,
             }
@@ -295,12 +313,26 @@ impl Live {
     }
 }
 
+/// The next notification for a client that posts them; never ready for one that doesn't. One
+/// that fell behind skips what it missed (a notification late is worse than none).
+async fn next_notification(rx: Option<&mut broadcast::Receiver<Notification>>) -> Option<Notification> {
+    let Some(rx) = rx else { return std::future::pending().await };
+    loop {
+        match rx.recv().await {
+            Ok(n) => return Some(n),
+            Err(broadcast::error::RecvError::Lagged(_)) => {}
+            Err(broadcast::error::RecvError::Closed) => return std::future::pending().await,
+        }
+    }
+}
+
 /// `GET /v1/events`: server-sent events, see [`StreamEvent`]. Starts with the brief and the last
-/// few messages (or those after `?after=`), then follows changes.
+/// few messages (or those after `?after=`), then follows changes. `?notify=true`: this client
+/// posts notifications, so they come here instead of going out from the daemon.
 async fn events(
     State(s): Shared,
     headers: axum::http::HeaderMap,
-    Query(q): Query<After>,
+    Query(q): Query<StreamParams>,
 ) -> Sse<impl Stream<Item = Result<sse::Event, Infallible>>> {
     let mut changed = s.changed.subscribe();
     changed.mark_changed(); // send the current state right away
@@ -310,6 +342,7 @@ async fn events(
         activity,
         _connected: Connected::open(s.clone(), client_of(&headers)).await,
         closing: s.closing.subscribe(),
+        notifications: q.notify.then(|| s.notifications.subscribe()),
         state: s,
         changed,
         sent_brief: None,
@@ -322,6 +355,7 @@ async fn events(
             StreamEvent::Brief(b) => serde_json::to_string(b),
             StreamEvent::Message(m) => serde_json::to_string(m),
             StreamEvent::Activity(a) => serde_json::to_string(a),
+            StreamEvent::Notification(n) => serde_json::to_string(n),
         }
         .expect("protocol types serialize");
         Some((Ok(sse::Event::default().event(ev.name()).data(data)), live))
@@ -371,6 +405,19 @@ async fn log(State(s): Shared, Query(p): Query<LogParams>) -> ApiResult<LogPage>
         tail: p.tail.map(|n| n.min(LOG_PAGE_MAX)),
     };
     Ok(Json(LogPage { entries: s.store.log(&q).await? }))
+}
+
+#[derive(serde::Deserialize)]
+struct UsageParams {
+    days: Option<u32>,
+    top: Option<u32>,
+}
+
+/// `GET /v1/usage?days=7&top=10`: tokens and cost per who, agent and model, and the costliest
+/// tasks, over the last `days` days.
+async fn usage(State(s): Shared, Query(p): Query<UsageParams>) -> ApiResult<monism_protocol::UsageReport> {
+    let since = s.clock.now() - chrono::TimeDelta::days(i64::from(p.days.unwrap_or(7).clamp(1, 3650)));
+    Ok(Json(s.store.usage_report(since, p.top.unwrap_or(10).min(100)).await?))
 }
 
 /// `GET /v1/tasks/{id}/trace`.
@@ -442,6 +489,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/decisions/{id}/answer", post(answer))
         .route("/v1/stop", post(stop))
         .route("/v1/log", get(log))
+        .route("/v1/usage", get(usage))
         .route("/v1/tasks/{id}/trace", get(trace))
         .route("/v1/ui-events", post(ui_events))
         .route("/v1/cards/{id}/dismiss", post(dismiss_card))
@@ -461,7 +509,7 @@ pub fn router(state: Arc<AppState>) -> Router {
 }
 
 enum Wake {
-    Worker(Option<(TaskId, monism_core::pool::WorkerEvent)>),
+    Worker(Option<Box<(TaskId, monism_core::pool::WorkerEvent)>>),
     Intake,
     Tick,
     Shutdown,
@@ -492,13 +540,13 @@ pub async fn run_lead(
             tokio::time::sleep(Duration::from_secs(1)).await; // don't spin on a persistent failure
         }
         let woke = tokio::select! {
-            ev = core.next_worker_event() => Wake::Worker(ev),
+            ev = core.next_worker_event() => Wake::Worker(ev.map(Box::new)),
             () = wake.notified() => Wake::Intake,
             _ = interval.tick() => Wake::Tick,
             _ = shutdown.changed() => Wake::Shutdown,
         };
         let result = match woke {
-            Wake::Worker(Some(ev)) => core.ingest(vec![ev]).await,
+            Wake::Worker(Some(ev)) => core.ingest(vec![*ev]).await,
             Wake::Worker(None) | Wake::Shutdown => break,
             Wake::Tick => core.tick().await,
             Wake::Intake => Ok(()),
@@ -560,14 +608,38 @@ pub async fn serve(
     outcome
 }
 
-/// Desktop notifications on macOS, via `osascript`. Logged everywhere.
-pub struct DesktopNotifier;
+/// Where notifications go out: to the desktop apps following the event stream, which post them
+/// as monism (its name and icon).
+#[derive(Clone)]
+pub struct Notifications(broadcast::Sender<Notification>);
+
+impl Default for Notifications {
+    fn default() -> Self {
+        Notifications(broadcast::Sender::new(16))
+    }
+}
+
+impl Notifications {
+    fn subscribe(&self) -> broadcast::Receiver<Notification> {
+        self.0.subscribe()
+    }
+
+    /// Hand `n` to the desktop apps listening; `false` when none is.
+    pub fn post(&self, n: &Notification) -> bool {
+        self.0.send(n.clone()).is_ok()
+    }
+}
+
+/// Desktop notifications: posted by the desktop app when it's running, else (on macOS) through
+/// `osascript`, which shows them as Script Editor's. Logged everywhere.
+pub struct DesktopNotifier(pub Notifications);
 
 impl monism_core::Notifier for DesktopNotifier {
     fn send(&self, n: &Notification) {
-        tracing::info!(priority = n.priority.as_str(), title = %n.title, "notify");
+        let posted = self.0.post(n);
+        tracing::info!(priority = n.priority.as_str(), title = %n.title, by_app = posted, "notify");
         #[cfg(target_os = "macos")]
-        {
+        if !posted {
             let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
             let script = format!(
                 "display notification \"{}\" with title \"monism\" subtitle \"{}\"",

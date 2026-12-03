@@ -13,9 +13,11 @@ use async_trait::async_trait;
 use monism_agents::claude::ClaudeBackend;
 use monism_agents::{Backend, Event, StartOptions};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
-use std::time::Duration;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// How long one step may take before it's given up on.
 const STEP_TIMEOUT: Duration = Duration::from_secs(180);
@@ -32,7 +34,15 @@ pub struct ClaudeCodeLead {
     cwd: PathBuf,
     /// Where it may look on steps you started.
     readable: Option<PathBuf>,
+    /// The Claude Code accounts it thinks with (a name, and its folder; `None` is your usual
+    /// login), in order: when one is out of usage, the next.
+    accounts: Vec<(String, Option<PathBuf>)>,
+    /// Accounts out of usage: until when (Unix seconds, if Claude said), and when we noticed.
+    out: Mutex<HashMap<usize, (Option<u64>, SystemTime)>>,
 }
+
+/// How long an account that didn't say when it's back is left alone.
+const OUT_FOR: Duration = Duration::from_secs(15 * 60);
 
 impl ClaudeCodeLead {
     /// `model` is a Claude Code model name (`opus`, `sonnet`, a full id); `cwd` a directory of
@@ -48,6 +58,8 @@ impl ClaudeCodeLead {
             .collect();
         let settings = json!({"permissions": {"deny": deny}});
         let backend = ClaudeBackend {
+            name: "lead".into(),
+            config_dir: None,
             program,
             // No user, project or local settings: no hooks, plugins or permissions rules of yours.
             setting_sources: Some(String::new()),
@@ -58,7 +70,30 @@ impl ClaudeCodeLead {
                 settings.to_string(),
             ],
         };
-        ClaudeCodeLead { backend, model, cwd, readable: home }
+        let accounts = vec![("claude".to_string(), None)];
+        ClaudeCodeLead { backend, model, cwd, readable: home, accounts, out: Mutex::default() }
+    }
+
+    /// Think with these accounts, in order (see `Config::claude_accounts`).
+    #[must_use]
+    pub fn with_accounts(mut self, accounts: Vec<(String, Option<PathBuf>)>) -> ClaudeCodeLead {
+        if !accounts.is_empty() {
+            self.accounts = accounts;
+        }
+        self
+    }
+
+    fn out(&self) -> std::sync::MutexGuard<'_, HashMap<usize, (Option<u64>, SystemTime)>> {
+        self.out.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether account `i` is still out of usage.
+    fn is_out(&self, i: usize) -> bool {
+        let now = SystemTime::now();
+        self.out().get(&i).is_some_and(|(until, noticed)| match until {
+            Some(t) => now.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) < *t,
+            None => now.duration_since(*noticed).unwrap_or_default() < OUT_FOR,
+        })
     }
 
     /// Whether `program` runs (`claude --version`). Doesn't check that you're logged in: a step
@@ -135,7 +170,37 @@ impl ClaudeCodeLead {
 
 #[async_trait]
 impl LeadModel for ClaudeCodeLead {
+    /// A step on the first account that has usage. Out of usage only when every one is.
     async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError> {
+        let mut last = None;
+        for (i, (name, account)) in self.accounts.iter().enumerate() {
+            if self.is_out(i) {
+                continue;
+            }
+            match self.step_on(req, account.as_deref()).await.map(|r| LeadResponse { account: Some(name.clone()), ..r })
+            {
+                Err(ModelError::UsageLimit(limit)) => {
+                    tracing::info!(account = ?account, message = %limit.message, "lead: account out of usage; trying the next");
+                    self.out().insert(i, (limit.resets_at, SystemTime::now()));
+                    last = Some(limit);
+                }
+                other => {
+                    self.out().remove(&i);
+                    return other;
+                }
+            }
+        }
+        // Every account is out: back when the first one is.
+        let first_back = self.out().values().filter_map(|(until, _)| *until).min();
+        Err(ModelError::UsageLimit(last.unwrap_or_else(|| monism_agents::UsageLimit {
+            resets_at: first_back,
+            message: "every Claude account is out of usage".into(),
+        })))
+    }
+}
+
+impl ClaudeCodeLead {
+    async fn step_on(&self, req: &LeadRequest, account: Option<&std::path::Path>) -> Result<LeadResponse, ModelError> {
         std::fs::create_dir_all(&self.cwd)
             .map_err(|e| ModelError::ClaudeCode(format!("creating {}: {e}", self.cwd.display())))?;
         let mut opts = StartOptions::new(&self.cwd, req.context.clone());
@@ -151,11 +216,9 @@ impl LeadModel for ClaudeCodeLead {
         opts.ephemeral = true;
         opts.model = self.model.clone();
 
-        let (session, mut events) = self
-            .backend
-            .start(opts)
-            .await
-            .map_err(|e| ModelError::ClaudeCode(format!("couldn't start claude: {e}")))?;
+        let backend = ClaudeBackend { config_dir: account.map(std::path::Path::to_path_buf), ..self.backend.clone() };
+        let (session, mut events) =
+            backend.start(opts).await.map_err(|e| ModelError::ClaudeCode(format!("couldn't start claude: {e}")))?;
         let ended = tokio::time::timeout(STEP_TIMEOUT, async {
             let mut model = None;
             while let Some(event) = events.recv().await {
@@ -190,8 +253,11 @@ impl LeadModel for ClaudeCodeLead {
         let (outcome, model) =
             ended.map_err(|_| ModelError::ClaudeCode(format!("no answer within {} s", STEP_TIMEOUT.as_secs())))??;
 
+        if let Some(limit) = outcome.usage_limit {
+            return Err(ModelError::UsageLimit(limit));
+        }
         if outcome.is_error {
-            // Typically "Not logged in · Please run /login", or a usage limit.
+            // Typically "Not logged in · Please run /login".
             let why = outcome.result.unwrap_or_else(|| "it reported an error".into());
             return Err(ModelError::ClaudeCode(why));
         }
@@ -207,7 +273,9 @@ impl LeadModel for ClaudeCodeLead {
             model,
             stop_reason: None,
             usage: None,
+            spent: outcome.usage.map(crate::pool::step_use),
             cost_usd: outcome.cost_usd,
+            account: None,
         })
     }
 }
@@ -226,6 +294,63 @@ mod tests {
             may_read_files: false,
             progress: crate::model::Progress::default(),
         }
+    }
+
+    /// A stand-in `claude`: out of usage on the account folder `out`, answering on any other.
+    /// Each run appends the account it ran on to `runs`.
+    fn fake_claude(dir: &std::path::Path) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let script = dir.join("claude");
+        let runs = dir.join("runs");
+        let body = format!(
+            r#"#!/bin/sh
+read line
+echo "$CLAUDE_CONFIG_DIR" >> '{runs}'
+case "$CLAUDE_CONFIG_DIR" in
+  */out)
+    echo '{{"type":"system","subtype":"init","session_id":"s1","model":"opus"}}'
+    echo '{{"type":"rate_limit_event","rate_limit_info":{{"status":"rejected","resetsAt":4102444800}},"session_id":"s1"}}'
+    echo '{{"type":"result","subtype":"success","is_error":true,"result":"You have hit your 5-hour limit, resets 2:10am","session_id":"s1"}}' ;;
+  *)
+    echo '{{"type":"system","subtype":"init","session_id":"s2","model":"opus"}}'
+    echo '{{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s2","structured_output":{{"calls":[{{"name":"reply","input":{{"text":"hi"}}}}]}}}}' ;;
+esac
+cat > /dev/null
+"#,
+            runs = runs.display()
+        );
+        std::fs::write(&script, body).unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        script
+    }
+
+    fn runs(dir: &std::path::Path) -> Vec<String> {
+        std::fs::read_to_string(dir.join("runs")).unwrap_or_default().lines().map(str::to_string).collect()
+    }
+
+    #[tokio::test]
+    async fn when_one_account_is_out_of_usage_the_lead_thinks_with_the_next() {
+        let dir = tempfile::tempdir().unwrap();
+        let (out, ok) = (dir.path().join("out"), dir.path().join("ok"));
+        let lead = ClaudeCodeLead::new(fake_claude(dir.path()), None, dir.path().join("lead"), &[])
+            .with_accounts(vec![("a".into(), Some(out.clone())), ("b".into(), Some(ok.clone()))]);
+        let r = lead.step(&request()).await.unwrap();
+        assert_eq!((r.calls.len(), r.account.as_deref()), (1, Some("b")));
+        lead.step(&request()).await.unwrap();
+        let (out, ok) = (out.display().to_string(), ok.display().to_string());
+        assert_eq!(runs(dir.path()), [out, ok.clone(), ok], "the one that's out isn't tried again");
+    }
+
+    #[tokio::test]
+    async fn when_every_account_is_out_the_step_waits_without_trying() {
+        let dir = tempfile::tempdir().unwrap();
+        let lead = ClaudeCodeLead::new(fake_claude(dir.path()), None, dir.path().join("lead"), &[])
+            .with_accounts(vec![("a".into(), Some(dir.path().join("out")))]);
+        let Err(ModelError::UsageLimit(l)) = lead.step(&request()).await else { panic!("out of usage") };
+        assert_eq!(l.resets_at, Some(4_102_444_800));
+        let Err(ModelError::UsageLimit(l)) = lead.step(&request()).await else { panic!("still out") };
+        assert_eq!(l.resets_at, Some(4_102_444_800), "when the first one is back");
+        assert_eq!(runs(dir.path()).len(), 1);
     }
 
     #[test]

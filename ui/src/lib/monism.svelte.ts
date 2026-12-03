@@ -5,12 +5,15 @@ import { type Api, ApiError, describe } from './api/client'
 import type { Brief } from './api/types/Brief'
 import type { ActivityKind } from './api/types/ActivityKind'
 import type { Card } from './api/types/Card'
+import type { Check } from './api/types/Check'
+import type { Fact } from './api/types/Fact'
 import type { LeadActivity } from './api/types/LeadActivity'
 import type { CardId } from './api/types/CardId'
 import type { DecisionId } from './api/types/DecisionId'
 import type { LeadMessage } from './api/types/LeadMessage'
 import type { MessageId } from './api/types/MessageId'
 import type { NeedsYouItem } from './api/types/NeedsYouItem'
+import type { Priority } from './api/types/Priority'
 import type { Scope } from './api/types/Scope'
 import type { SignalId } from './api/types/SignalId'
 import type { StreamEvent } from './api/types/StreamEvent'
@@ -52,10 +55,35 @@ export type Exchange = {
   replies: Extract<FeedItem, { kind: 'lead' }>[]
 }
 
-export const EMPTY_BRIEF: Brief = { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [] }
+export const EMPTY_BRIEF: Brief = { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], usage: [] }
 
 /** What the panel shows: the cards (the default), the task lists, or the whole conversation. */
 export type View = 'cards' | 'tasks' | 'history'
+/** How the cards view groups cards: by how soon to look, or by what they're about. */
+export type GroupBy = 'urgency' | 'project'
+export type Group = { key: string; label: string; items: Item[] }
+export const URGENCY: Record<Priority, string> = { P0: 'urgent', P1: 'important', P2: 'normal', P3: 'later' }
+const GROUP_BY_KEY = 'monism.groupBy'
+const THEME_KEY = 'monism.theme'
+
+/** The panel's look: dark (the default), light, or whatever macOS is set to. */
+export type Theme = 'dark' | 'light' | 'system'
+export const THEMES: Theme[] = ['dark', 'light', 'system']
+
+/** The theme saved on this machine, or dark. */
+export function savedTheme(): Theme {
+  try {
+    const t = localStorage.getItem(THEME_KEY)
+    return t === 'light' || t === 'system' ? t : 'dark'
+  } catch {
+    return 'dark'
+  }
+}
+
+/** Show the panel in `theme`. */
+export function applyTheme(theme: Theme): void {
+  document.documentElement.dataset.theme = theme
+}
 export const VIEWS: View[] = ['cards', 'tasks', 'history']
 
 /** One entry in the cards view: a decision waiting on you, or a card the lead or a rule put up. */
@@ -103,8 +131,9 @@ export class Monism {
   draft = $state('')
   /** Which view is showing. */
   view = $state<View>('cards')
-  /** Index of the selected entry in `items`; -1 when the prompt is (no card open). */
-  selected = $state(-1)
+  /** The open card, by identity: when it goes (acted on, answered, dismissed) the prompt is
+   * selected again rather than whichever card slid into its place. */
+  selectedKey = $state<string | null>(null)
   /** The card you chose "Reply…" on: Enter sends what you type to it. */
   replyTarget = $state<Item | null>(null)
   /** How far the next answer reaches. */
@@ -115,6 +144,8 @@ export class Monism {
   dismissing = $state<CardId[]>([])
   error = $state<string | null>(null)
   confirmingStop = $state(false)
+  /** What's open in the reader, the panel over everything for reading something in full. */
+  reading = $state<Reading | null>(null)
   /** What the lead is doing right now (null when idle). */
   activity = $state<LeadActivity | null>(null)
   /** Next steps you've started from here (`c5:0`), shown as done on their card. */
@@ -124,18 +155,31 @@ export class Monism {
   cards = $derived(this.brief.needs_you.filter((c) => !this.answering.includes(c.decision_id)))
   /** The other cards, minus the ones just dismissed. */
   notes = $derived(this.brief.cards.filter((c) => !this.dismissing.includes(c.id)))
-  /** Everything in the cards view, in order: decisions first (they wait on you), then the rest. */
-  items = $derived<Item[]>([
-    ...this.cards.map((decision) => ({ kind: 'decision' as const, decision })),
-    ...this.notes.map((note) => ({ kind: 'note' as const, note })),
-  ])
+  /** How the cards view is grouped (remembered on this machine). */
+  groupBy = $state<GroupBy>(savedGroupBy())
+  theme = $state<Theme>(savedTheme())
+  /** The cards view's groups, most urgent first; in each, decisions (they wait on you) first. */
+  groups = $derived(
+    groupItems(
+      [
+        ...this.cards.map((decision) => ({ kind: 'decision' as const, decision })),
+        ...this.notes.map((note) => ({ kind: 'note' as const, note })),
+      ],
+      this.groupBy,
+    ),
+  )
+  /** Everything in the cards view, in the order shown. */
+  items = $derived<Item[]>(this.groups.flatMap((g) => g.items))
+  /** Index of the selected entry in `items`; -1 when the prompt is (no card open). */
+  selected = $derived(this.selectedKey === null ? -1 : this.items.findIndex((i) => itemKey(i) === this.selectedKey))
   currentItem = $derived<Item | null>(this.selected < 0 ? null : (this.items[this.selected] ?? null))
   /** The selected entry, when it's a decision. */
   current = $derived<NeedsYouItem | null>(this.currentItem?.kind === 'decision' ? this.currentItem.decision : null)
   /** The selected card takes a typed answer (only the lead's own questions do). */
   takesText = $derived(this.current?.kind.type === 'lead_question')
 
-  /** The conversation as exchanges, oldest first: the latest sits right above the prompt. */
+  /** The conversation as exchanges, oldest first (history shows them newest first, under the
+   * prompt). */
   exchanges = $derived.by(() => {
     const out: Exchange[] = []
     for (const item of this.feed) {
@@ -162,6 +206,12 @@ export class Monism {
     const id = r.signalId
     if (this.activity?.signal_id === id) return { phase: 'working', kind: this.activity.kind, detail: this.activity.detail }
     if (this.brief.pending.includes(id)) {
+      // The lead is out of usage: it reads this when usage is back.
+      const out = (this.brief.usage ?? []).find((u) => u.agent === 'lead')
+      if (out) {
+        const back = out.resets_at ? `until ${clock(out.resets_at)}` : 'for now'
+        return { phase: 'working', kind: 'queued', detail: `the lead is out of usage ${back}` }
+      }
       return { phase: 'working', kind: this.activity ? 'queued' : 'thinking', detail: null }
     }
     const tasks = this.tasksFor(id)
@@ -279,6 +329,8 @@ export class Monism {
     const key = `${note.id}:${index}`
     if (this.acted.includes(key)) return
     this.acted = [...this.acted, key]
+    // You've decided: the card goes (the daemon retires it too), unless the lead keeps it up.
+    if (!note.keep) this.dismissing = [...this.dismissing, note.id]
     const said = this.push({ kind: 'said', id: this.nextId++, at: Date.now(), text: step.label, state: 'sending', signalId: null, ack: null, error: null })
     if (said.kind !== 'said') return
     try {
@@ -288,6 +340,7 @@ export class Monism {
       said.state = this.feed.some((f) => f.kind === 'lead' && f.message.signal_id === ack.signal_id) ? 'replied' : 'sent'
     } catch (e) {
       this.acted = this.acted.filter((k) => k !== key)
+      this.dismissing = this.dismissing.filter((d) => d !== note.id)
       said.state = 'failed'
       said.error = describe(e)
     }
@@ -321,7 +374,7 @@ export class Monism {
     let attempt = 0
     while (!signal.aborted) {
       try {
-        for await (const ev of this.api.events(this.lastMessage, signal)) {
+        for await (const ev of this.api.events(this.lastMessage, signal, !!this.host.notify)) {
           attempt = 0
           this.setStatus('live')
           this.apply(ev)
@@ -357,7 +410,7 @@ export class Monism {
       this.answering = this.answering.filter((id) => open.has(id))
       const shown = new Set(ev.data.cards.map((c) => c.id))
       this.dismissing = this.dismissing.filter((id) => shown.has(id))
-      this.selected = Math.min(this.selected, this.items.length - 1)
+      if (this.selected < 0) this.selectedKey = null
       if (this.replyTarget && !this.items.some((i) => sameItem(i, this.replyTarget!))) this.replyTarget = null
       // A card answering what you just said comes up selected, ready to read.
       const asked = this.requests.at(-1)?.signalId ?? this.exchanges.at(-1)?.said?.signalId ?? null
@@ -367,6 +420,8 @@ export class Monism {
       this.host.needsYou(this.items.length)
     } else if (ev.event === 'activity') {
       this.activity = ev.data
+    } else if (ev.event === 'notification') {
+      this.host.notify?.(ev.data)
     } else {
       this.receive(ev.data)
     }
@@ -396,7 +451,7 @@ export class Monism {
   }
 
   /** Send `message` to the lead, shown as `text` (about the card titled `context`, if any). */
-  private async send(message: string, text: string, context: string | null): Promise<void> {
+  private async send(message: string, text: string, context: string | null): Promise<boolean> {
     const said = this.push({
       kind: 'said',
       id: this.nextId++,
@@ -408,7 +463,7 @@ export class Monism {
       ack: null,
       error: null,
     })
-    if (said.kind !== 'said') return
+    if (said.kind !== 'said') return false
     try {
       const ack = await this.api.say(message)
       this.track('said', { signal: ack.signal_id, chars: text.length, reply: context !== null })
@@ -417,18 +472,23 @@ export class Monism {
       // The reply may have arrived before the acknowledgement.
       const replied = this.feed.some((f) => f.kind === 'lead' && f.message.signal_id === ack.signal_id)
       said.state = replied ? 'replied' : 'sent'
+      return true
     } catch (e) {
       said.state = 'failed'
       said.error = describe(e)
       this.track('say_failed', { error: said.error })
       if (!this.draft) this.draft = text // give it back to retry
+      return false
     }
   }
 
   /** Act on the selected entry: its option `n` (1-based) as shown, recommended first. */
   choose(n: number, via: Via = 'key'): Promise<void> {
     const item = this.currentItem
-    if (item?.kind === 'note') return this.act(item.note, n - 1, via)
+    if (item?.kind === 'note') {
+      const index = shownSteps(item.note)[n - 1]
+      return index === undefined ? Promise.resolve() : this.act(item.note, index, via)
+    }
     const card = this.current
     const option = card ? orderedOptions(card)[n - 1] : undefined
     if (!card || option === undefined) return Promise.resolve()
@@ -455,7 +515,9 @@ export class Monism {
     }
     const [ref, title] =
       item.kind === 'note' ? [`c${item.note.id}`, item.note.title] : [`d${item.decision.decision_id}`, item.decision.question]
-    await this.send(`Re ${ref} "${title}": ${text}`, text, title)
+    const sent = await this.send(`Re ${ref} "${title}": ${text}`, text, title)
+    // Replying is acting on it: the card goes, unless the lead keeps it up.
+    if (sent && item.kind === 'note' && !item.note.keep) await this.dismiss(item.note, 'text')
   }
 
   async answer(card: NeedsYouItem, answer: string, via: Via, option?: number): Promise<void> {
@@ -476,24 +538,49 @@ export class Monism {
     }
   }
 
-  /** ↑/↓: the cards sit above the prompt, so ↑ from the prompt opens the nearest card and ↓ past
-   * the last one goes back to the prompt (nothing open). */
+  /** ↑/↓: the cards sit under the prompt, so ↓ from the prompt opens the first (most urgent) card
+   * and ↑ past it goes back to the prompt (nothing open). */
   select(delta: number): void {
     const n = this.items.length
     if (n === 0) return
     if (this.selected < 0) {
-      if (delta > 0) return
-      this.selected = n - 1
+      if (delta < 0) return
+      this.selectedKey = itemKey(this.items[0]!)
     } else {
       const next = this.selected + delta
-      this.selected = next >= n ? -1 : Math.max(0, next)
+      this.selectedKey = next < 0 ? null : itemKey(this.items[Math.min(n - 1, next)]!)
     }
     this.trackSelected('key')
   }
 
+  setGroupBy(by: GroupBy, via: Via): void {
+    if (by === this.groupBy) return
+    this.groupBy = by
+    this.track('grouped', { by, via })
+    try {
+      localStorage.setItem(GROUP_BY_KEY, by)
+    } catch {
+      // Not remembered; it still applies now.
+    }
+  }
+
+  /** Switch to the next theme: dark → light → system → dark. Remembered on this machine. */
+  cycleTheme(via: Via): void {
+    const next = THEMES[(THEMES.indexOf(this.theme) + 1) % THEMES.length]!
+    this.theme = next
+    applyTheme(next)
+    this.host.setTheme?.(next)
+    this.track('theme', { theme: next, via })
+    try {
+      localStorage.setItem(THEME_KEY, next)
+    } catch {
+      // Not remembered; it still applies now.
+    }
+  }
+
   /** Back to the prompt: no card open. */
   deselect(): void {
-    this.selected = -1
+    this.selectedKey = null
   }
 
   selectCard(id: DecisionId, via: Via = 'mouse'): void {
@@ -506,7 +593,7 @@ export class Monism {
 
   private selectIndex(i: number, via: Via): void {
     if (i < 0 || i === this.selected) return
-    this.selected = i
+    this.selectedKey = itemKey(this.items[i]!)
     this.trackSelected(via)
   }
 
@@ -520,6 +607,16 @@ export class Monism {
   askToStop(via: Via): void {
     this.confirmingStop = true
     this.track('stop_dialog', { action: 'opened', via })
+  }
+
+  /** Open something in the reader. */
+  read(reading: Reading, via: Via): void {
+    this.reading = reading
+    this.track('read', { kind: reading.kind, via })
+  }
+
+  closeReader(): void {
+    this.reading = null
   }
 
   /** The stop dialog closed without stopping. */
@@ -544,7 +641,7 @@ export class Monism {
    * default). ⌘ on macOS and Ctrl elsewhere both count as the modifier.
    */
   key(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'isComposing'>): boolean {
-    if (e.isComposing || this.confirmingStop) return false
+    if (e.isComposing || this.confirmingStop || this.reading) return false
     const mod = e.metaKey || e.ctrlKey
     if (e.key === 'Tab' && !mod && !e.altKey) {
       this.cycleView(e.shiftKey ? -1 : 1)
@@ -559,6 +656,10 @@ export class Monism {
       const item = this.currentItem
       if (item?.kind === 'note') void this.dismiss(item.note, 'key')
       return item?.kind === 'note'
+    }
+    if (mod && e.key.toLowerCase() === 'g' && onCards) {
+      this.setGroupBy(this.groupBy === 'urgency' ? 'project' : 'urgency', 'key')
+      return true
     }
     if (mod && e.key === '.') {
       this.askToStop('key')
@@ -594,14 +695,104 @@ export class Monism {
   }
 }
 
+/** Whether `url` is the page of `ref` (its PR or issue, or a page under it like `/files`). */
+function opens(ref: Card['refs'][number], url: string): boolean {
+  const norm = (u: string) => u.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/+$/, '')
+  if (!ref.url) return false
+  const [page, target] = [norm(url), norm(ref.url)]
+  return page === target || page.startsWith(`${target}/`)
+}
+
+/** A card's links, minus the ones its PR and issue chips already open. */
+export function shownLinks(note: Card): string[] {
+  return note.links.filter((url) => !(note.refs ?? []).some((r) => opens(r, url)))
+}
+
+/** The indexes of a card's next steps worth showing: a step that only opens a PR or issue whose
+ * chip is right there is left out. ⌘1–9 count these. */
+export function shownSteps(note: Card): number[] {
+  return note.actions
+    .map((step, i) => ({ step, i }))
+    .filter(({ step }) => !(step.url && !step.instructions && (note.refs ?? []).some((r) => opens(r, step.url!))))
+    .map(({ i }) => i)
+}
+
+/** Something to read in full, in the reader: a next step's whole proposal (with a button to
+ * start it), a long text, a card's facts, or its checks. */
+export type Reading =
+  | { kind: 'step'; cardId: CardId; index: number }
+  | { kind: 'text'; title: string; text: string }
+  | { kind: 'facts'; title: string; facts: Fact[] }
+  | { kind: 'checks'; title: string; checks: Check[] }
+
+/** "2:10 AM" today, "Dec 7, 5:00 PM" another day. */
+function clock(iso: string): string {
+  const at = new Date(iso)
+  const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return at.toDateString() === new Date().toDateString()
+    ? time
+    : `${at.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
+}
+
+const RANK: Record<Priority, number> = { P0: 0, P1: 1, P2: 2, P3: 3 }
+
+export function priorityOf(item: Item): Priority {
+  return item.kind === 'note' ? item.note.priority : item.decision.priority
+}
+
+/** The project (or source) an entry is about, if it says. */
+export function projectOf(item: Item): string | null {
+  return (item.kind === 'note' ? item.note.project : item.decision.project) ?? null
+}
+
+/** Group entries (given decisions first) by urgency or project. Groups go most urgent first
+ * (by their most urgent entry); entries without a project come last when grouped by project. In a
+ * group, the most urgent first, else in the order given. */
+export function groupItems(items: Item[], by: GroupBy): Group[] {
+  const groups = new Map<string, Group & { rank: number; first: number }>()
+  items.forEach((item, i) => {
+    const p = priorityOf(item)
+    const project = projectOf(item)
+    const key = by === 'urgency' ? p : (project ?? '')
+    let g = groups.get(key)
+    if (!g) {
+      g = { key, label: by === 'urgency' ? URGENCY[p] : (project ?? 'other'), items: [], rank: RANK[p], first: i }
+      groups.set(key, g)
+    }
+    g.items.push(item)
+    g.rank = Math.min(g.rank, RANK[p])
+  })
+  const unnamed = (g: Group) => (by === 'project' && g.key === '' ? 1 : 0)
+  return [...groups.values()]
+    .sort((a, b) => unnamed(a) - unnamed(b) || a.rank - b.rank || a.first - b.first)
+    .map(({ key, label, items }) => ({
+      key,
+      label,
+      items: items.sort((a, b) => RANK[priorityOf(a)] - RANK[priorityOf(b)]),
+    }))
+}
+
+function savedGroupBy(): GroupBy {
+  try {
+    return localStorage.getItem(GROUP_BY_KEY) === 'project' ? 'project' : 'urgency'
+  } catch {
+    return 'urgency'
+  }
+}
+
 /** A decision's options as shown: the recommended one first. */
 export function orderedOptions(card: NeedsYouItem): string[] {
   const rec = card.recommendation
   return rec && card.options.includes(rec) ? [rec, ...card.options.filter((o) => o !== rec)] : card.options
 }
 
+/** An entry's identity across briefs: `d3` for decision 3, `c7` for card 7. */
+export function itemKey(item: Item): string {
+  return item.kind === 'note' ? `c${item.note.id}` : `d${item.decision.decision_id}`
+}
+
 function sameItem(a: Item, b: Item): boolean {
-  return a.kind === 'note' ? b.kind === 'note' && a.note.id === b.note.id : b.kind === 'decision' && a.decision.decision_id === b.decision.decision_id
+  return itemKey(a) === itemKey(b)
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {

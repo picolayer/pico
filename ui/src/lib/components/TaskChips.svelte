@@ -17,6 +17,7 @@
       running: 'working',
       idle: 'working',
       awaiting_decision: 'waiting',
+      queued: 'waiting',
       done: 'done',
       blocked: 'blocked',
       failed: 'blocked',
@@ -60,7 +61,6 @@
         {:else}<Mark motion={state(t) === 'working' ? 'orbit' : 'still'} />{/if}
       </span>
       <span class="title">{t.title}</span>
-      <span class="id">t{t.task_id}</span>
     </button>
   {/each}
 </div>
@@ -113,9 +113,5 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .id {
-    color: var(--dim);
-    font: 11px var(--sans);
   }
 </style>

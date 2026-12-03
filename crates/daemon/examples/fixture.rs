@@ -35,7 +35,7 @@ async fn main() -> anyhow::Result<()> {
         activity: monism_core::Activity::default(),
     };
     let core = Core::new(store.clone(), pool, services, test_config());
-    let state = AppState::new(store, core.pool().clone(), clock, core.activity(), TOKEN.into());
+    let state = AppState::new(store, core.pool().clone(), clock, core.activity(), TOKEN.into(), Default::default());
 
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(0);
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
@@ -81,13 +81,21 @@ fn serde_report() -> Report {
     r.next = vec![
         NextStep {
             label: "Bump tokio too".into(),
+            detail: Some("tokio is 2 minors behind; same kind of bump, tests re-run".into()),
             instructions: Some("Bump tokio to the latest 1.x and run the tests.".into()),
             url: None,
+            continue_on: None,
+            project: None,
+            taken: None,
         },
         NextStep {
             label: "Open PR #43".into(),
+            detail: Some("review the diff on GitHub".into()),
             instructions: None,
             url: Some("https://github.com/acme/app/pull/43".into()),
+            continue_on: None,
+            project: None,
+            taken: None,
         },
     ];
     r

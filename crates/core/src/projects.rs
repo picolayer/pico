@@ -7,7 +7,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 /// Folder names under your home folder that usually hold code.
 const USUAL: [&str; 10] = ["Developer", "code", "Code", "src", "projects", "Projects", "dev", "work", "repos", "git"];
@@ -20,10 +20,73 @@ pub struct Project {
     /// The path below its code folder: `lenstica`, `polythings/frost`.
     pub name: String,
     pub path: PathBuf,
+    /// When it was last worked on, as git saw it (a commit, checkout or add).
+    pub active: Option<SystemTime>,
+}
+
+impl Project {
+    fn at(name: String, path: PathBuf) -> Project {
+        // Commits and checkouts touch logs/HEAD, staging touches index; the folder itself is the
+        // fallback.
+        let git = path.join(".git");
+        let active = [git.join("logs/HEAD"), git.join("index"), git.join("HEAD"), git]
+            .iter()
+            .filter_map(|f| std::fs::metadata(f).and_then(|m| m.modified()).ok())
+            .max();
+        Project { name, path, active }
+    }
+}
+
+/// A project's short name from its repo path: `/code/polythings/frost` is `frost`.
+pub fn repo_name(repo: &str) -> String {
+    let trimmed = repo.trim_end_matches('/');
+    trimmed.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or(trimmed).to_string()
+}
+
+/// The project a task in `repo` is about, for its cards: the repo's name, unless the repo is a
+/// whole code folder (`~/Developer`) or your home folder, which aren't one project.
+pub fn project_name(repo: &str) -> Option<String> {
+    let name = repo_name(repo);
+    let home = std::env::home_dir().map(|h| h.display().to_string());
+    let is_home = home.is_some_and(|h| h.trim_end_matches('/') == repo.trim_end_matches('/'));
+    (!is_home && !name.is_empty() && name != "~" && !USUAL.contains(&name.as_str())).then_some(name)
 }
 
 /// The usual code folders under `home` that exist (each once, though macOS sees `code` and
 /// `Code` as one).
+/// The one project of `known` that a card about some work names, when the work itself didn't
+/// run in a project (it ran in a whole code folder). In the `title` any mention counts; in the
+/// rest only as a path or `owner/name` (`olekslitus/monism`, `~/Developer/lines`), so an
+/// everyday word that happens to be a project's name doesn't count. None when it names several.
+pub fn named_in(title: &str, rest: &str, known: &[String]) -> Option<String> {
+    let words = |s: &str| -> Vec<String> {
+        s.split(|c: char| !(c.is_alphanumeric() || matches!(c, '-' | '_' | '.')))
+            .map(|w| w.trim_matches('.').to_lowercase())
+            .filter(|w| !w.is_empty())
+            .collect()
+    };
+    let in_title = words(title);
+    let in_paths: Vec<String> = rest
+        .split(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | ',' | '"' | '\'' | '`'))
+        .filter(|w| w.contains('/'))
+        .flat_map(|w| {
+            w.split('/').skip(1).map(|seg| seg.trim_end_matches(['.', ':', ';']).to_lowercase()).collect::<Vec<_>>()
+        })
+        .collect();
+    let mut found: Vec<&String> = known
+        .iter()
+        .filter(|name| {
+            let n = name.to_lowercase();
+            in_title.contains(&n) || in_paths.contains(&n)
+        })
+        .collect();
+    found.dedup();
+    match found.as_slice() {
+        [one] => Some((*one).clone()),
+        _ => None,
+    }
+}
+
 pub fn usual_code_dirs(home: &Path) -> Vec<PathBuf> {
     let mut seen = HashSet::new();
     USUAL
@@ -41,20 +104,20 @@ pub fn discover(dirs: &[PathBuf]) -> Vec<Project> {
     for dir in dirs {
         let label = |p: &Path| p.strip_prefix(dir).unwrap_or(p).display().to_string();
         if is_repo(dir) {
-            out.push(Project {
-                name: dir.file_name().map_or_else(|| label(dir), |n| n.to_string_lossy().into()),
-                path: dir.clone(),
-            });
+            out.push(Project::at(
+                dir.file_name().map_or_else(|| label(dir), |n| n.to_string_lossy().into()),
+                dir.clone(),
+            ));
             continue;
         }
         for child in subdirs(dir) {
             if is_repo(&child) {
-                out.push(Project { name: label(&child), path: child });
+                out.push(Project::at(label(&child), child));
                 continue;
             }
             for grandchild in subdirs(&child) {
                 if is_repo(&grandchild) {
-                    out.push(Project { name: label(&grandchild), path: grandchild });
+                    out.push(Project::at(label(&grandchild), grandchild));
                 }
             }
         }
@@ -106,6 +169,40 @@ impl Projects {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_card_takes_the_one_project_its_work_names() {
+        let known: Vec<String> = ["monism", "lines", "lenstica"].map(String::from).to_vec();
+        let named = |title: &str, rest: &str| named_in(title, rest, &known);
+        assert_eq!(
+            named("Make main the default branch", "main is now the default branch of olekslitus/monism"),
+            Some("monism".into())
+        );
+        assert_eq!(named("Back up Monism", ""), Some("monism".into()));
+        assert_eq!(named("Fix it", "see https://github.com/olekslitus/lines/pull/518"), Some("lines".into()));
+        assert_eq!(named("Tidy up", "changed 40 lines in two files"), None, "an everyday word isn't a project");
+        assert_eq!(
+            named("What am I working on", "lenstica, the monorepo and ~/Developer/lines, ~/Developer/monism"),
+            None,
+            "several"
+        );
+    }
+
+    #[test]
+    fn a_repo_is_named_by_its_last_folder() {
+        assert_eq!(repo_name("/code/polythings/frost"), "frost");
+        assert_eq!(repo_name("/code/lenstica/"), "lenstica");
+        assert_eq!(repo_name("lenstica"), "lenstica");
+    }
+
+    #[test]
+    fn a_code_folder_or_home_is_not_a_project() {
+        assert_eq!(project_name("/Users/me/Developer/lenstica").as_deref(), Some("lenstica"));
+        assert_eq!(project_name("/Users/me/Developer"), None);
+        assert_eq!(project_name("~/code/"), None);
+        let home = std::env::home_dir().unwrap();
+        assert_eq!(project_name(&home.display().to_string()), None);
+    }
+
     fn repo(path: &Path) {
         std::fs::create_dir_all(path.join(".git")).unwrap();
     }
@@ -133,6 +230,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let only = dir.path().join("monorepo");
         repo(&only);
-        assert_eq!(discover(std::slice::from_ref(&only)), [Project { name: "monorepo".into(), path: only }]);
+        let found = discover(std::slice::from_ref(&only));
+        assert_eq!(found.iter().map(|p| (p.name.as_str(), &p.path)).collect::<Vec<_>>(), [("monorepo", &only)]);
+        assert!(found[0].active.is_some(), "its .git folder says when it was last touched");
     }
 }

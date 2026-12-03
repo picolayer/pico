@@ -160,13 +160,21 @@ fn status_report() -> Report {
     r.next = vec![
         NextStep {
             label: "Pull latest main".into(),
+            detail: None,
             instructions: Some("git pull --ff-only on main".into()),
             url: None,
+            continue_on: None,
+            project: None,
+            taken: None,
         },
         NextStep {
             label: "Open PR #184".into(),
+            detail: None,
             instructions: None,
             url: Some("https://github.com/acme/lenstica/pull/184".into()),
+            continue_on: None,
+            project: None,
+            taken: None,
         },
     ];
     r
@@ -212,6 +220,29 @@ async fn tapping_a_next_step_starts_it_in_the_same_repo_without_asking_the_model
     assert!(w.prompts_to(2).await[0].contains("Lenstica is healthy"), "the card is the context");
     assert_eq!(w.model.requests().len(), steps_before, "no model call");
     assert_eq!(w.messages().await.last().map(String::as_str), Some("On it."));
+    assert!(w.brief().await.cards.iter().all(|c| c.id != card.id), "you've decided: the card goes");
+}
+
+#[tokio::test]
+async fn a_card_the_lead_keeps_stays_up_after_you_act_on_it() {
+    let mut w = World::new().await;
+    w.agents.push(Script::new().turn(|t| t.text("rolling back").hang()));
+    w.model.will(vec![show_card(
+        "Production is down",
+        "502s on every route since 14:02",
+        json!({"tone": "alert", "priority": "P0", "keep": true,
+               "actions": [{"label": "Roll back", "detail": "redeploy yesterday's build",
+                            "instructions": "Roll back to the previous deploy"}]}),
+    )]);
+    w.say("is prod ok?").await;
+    let card = w.brief().await.cards[0].clone();
+    assert!(card.keep);
+    assert_eq!(card.actions[0].detail.as_deref(), Some("redeploy yesterday's build"));
+
+    monism_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    w.settle().await;
+
+    assert_eq!(titles(&w.brief().await.cards), ["Production is down"], "still critical: it stays");
 }
 
 #[tokio::test]
@@ -225,4 +256,128 @@ async fn a_step_that_is_a_link_or_out_of_range_is_not_started() {
     assert!(err(monism_core::intake::act(&w.store, t0(), card, 1).await).contains("a link to open"));
     assert!(err(monism_core::intake::act(&w.store, t0(), card, 5).await).contains("has 2 next steps"));
     assert!(err(monism_core::intake::act(&w.store, t0(), CardId(99), 0).await).contains("no card c99"));
+}
+
+#[tokio::test]
+async fn cards_and_questions_say_which_project_they_are_about() {
+    let mut w = World::new().await;
+    w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Bumped serde", None)))));
+    w.agents.push(
+        Script::new().turn(|t| t.end(report(Report::needs_decision("Squash or merge?", &["squash", "merge"], None)))),
+    );
+    w.model.will(vec![start_worker("Bump serde", "/code/polythings/frost", "Bump it")]);
+    w.say("bump serde in frost").await;
+    w.model.will(vec![start_worker("Land PR", "/code/lenstica", "Land it")]);
+    w.say("land the PR in lenstica").await;
+    w.model.will(vec![show_card(
+        "Checkout is down",
+        "502s since 14:02",
+        json!({"project": "production", "priority": "P0"}),
+    )]);
+    w.say("is checkout ok?").await;
+
+    let brief = w.brief().await;
+    let cards: Vec<_> = brief.cards.iter().map(|c| (c.title.as_str(), c.project.as_deref())).collect();
+    assert_eq!(cards, [("Checkout is down", Some("production")), ("Bump serde", Some("frost"))]);
+    assert_eq!(brief.needs_you[0].project.as_deref(), Some("lenstica"));
+}
+
+#[tokio::test]
+async fn side_projects_rank_a_step_below_main_work() {
+    let mut cfg = test_config();
+    cfg.main_projects = vec!["monorepo".into()];
+    let mut w = World::with_config(cfg).await;
+    w.agents.push(Script::new().turn(|t| t.end(report(Report::blocked("Needs a token", "you")))));
+    w.agents.push(Script::new().turn(|t| t.end(report(Report::blocked("Needs a token", "you")))));
+    w.model.will(vec![start_worker("Deploy side thing", "/code/toy", "Deploy")]);
+    w.say("deploy toy").await;
+    w.model.will(vec![start_worker("Deploy main thing", "/code/monorepo", "Deploy")]);
+    w.say("deploy monorepo").await;
+
+    let ranks: Vec<_> = w.brief().await.cards.iter().map(|c| (c.title.clone(), c.priority)).collect();
+    assert_eq!(
+        ranks,
+        [
+            ("Deploy main thing: blocked".to_string(), Priority::P1),
+            ("Deploy side thing: blocked".to_string(), Priority::P2)
+        ]
+    );
+}
+
+fn step(label: &str, project: Option<&str>) -> NextStep {
+    NextStep {
+        label: label.into(),
+        detail: Some(format!("{label}, because")),
+        instructions: Some(format!("{label}.")),
+        url: None,
+        continue_on: None,
+        project: project.map(Into::into),
+        taken: None,
+    }
+}
+
+#[tokio::test]
+async fn a_follow_up_in_another_project_is_its_own_card_saying_where_it_came_from() {
+    let mut w = World::new().await;
+    let mut r = Report::done("Most active: app and the monorepo", Some("git log per repo"));
+    r.next = vec![step("Pull latest main", None), step("Triage stale monorepo PRs", Some("/code/monorepo"))];
+    r.refs = vec!["https://github.com/acme/app/pull/43".into()];
+    w.agents.push(Script::new().turn(|t| t.end(report(r))));
+    w.model.will(vec![start_worker("What am I working on", "/code/app", "Look")]);
+    w.say("what am I working on").await;
+
+    let cards = w.brief().await.cards;
+    let result = cards.iter().find(|c| c.title == "What am I working on").unwrap();
+    let labels: Vec<&str> = result.actions.iter().map(|a| a.label.as_str()).collect();
+    assert_eq!(labels, ["Pull latest main"], "only steps about this card stay on it");
+    assert_eq!(result.refs.iter().map(|r| (r.kind, r.id.as_str())).collect::<Vec<_>>(), [(RefKind::Pr, "#43")]);
+
+    let finding = cards.iter().find(|c| c.title == "Triage stale monorepo PRs").expect("a card of its own");
+    assert_eq!(finding.project.as_deref(), Some("monorepo"));
+    assert_eq!(finding.origin.as_deref(), Some("What am I working on"));
+    assert_eq!((finding.task_id, finding.actions.len()), (Some(TaskId(1)), 1));
+
+    // Started from there, it runs in that project.
+    w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Closed 3 stale PRs", Some("gh pr list: 0"))))));
+    monism_core::intake::act(&w.store, t0(), finding.id, 0).await.unwrap();
+    w.settle().await;
+    assert_eq!(w.task(2).await.repo, "/code/monorepo");
+}
+
+#[tokio::test]
+async fn a_next_step_that_later_work_already_did_shows_as_done() {
+    let mut w = World::new().await;
+    let mut r = Report::done("Monism has a lot of uncommitted work", Some("git status"));
+    r.next = vec![step("Back up monism", None), step("Pull latest main", None)];
+    w.agents.push(Script::new().turn(|t| t.end(report(r))));
+    w.model.will(vec![start_worker("What am I working on", "/code/app", "Look")]);
+    w.say("what am I working on").await;
+
+    w.clock.advance_minutes(5);
+    w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Backed up", Some("git push: ok"))))));
+    w.model.will(vec![start_worker("Back up Monism.", "/code/monism", "Push it")]);
+    w.say("back up monism").await;
+
+    let card = w.brief().await.cards.into_iter().find(|c| c.title == "What am I working on").unwrap();
+    let taken = card.actions[0].taken.as_ref().expect("marked as taken");
+    assert_eq!((taken.task_id, taken.status), (TaskId(2), TaskStatus::Done));
+    assert!(card.actions[1].taken.is_none());
+}
+
+#[tokio::test]
+async fn work_run_in_a_whole_code_folder_takes_the_project_it_names() {
+    let code = tempfile::tempdir().unwrap();
+    for repo in ["monism", "lines"] {
+        std::fs::create_dir_all(code.path().join(repo).join(".git")).unwrap();
+    }
+    let mut cfg = test_config();
+    cfg.code_dirs = Some(vec![code.path().display().to_string()]);
+    let mut w = World::with_config(cfg).await;
+    let done = Report::done("main is now the default branch of olekslitus/monism", Some("gh repo view: main"));
+    w.agents.push(Script::new().turn(|t| t.end(report(done))));
+    // `/code` holds every project: the task itself isn't in one.
+    w.model.will(vec![start_worker("Make main the default branch", "/code", "Do it")]);
+    w.say("make main the default branch").await;
+    let card = w.brief().await.cards.into_iter().next().unwrap();
+    assert_eq!(card.project.as_deref(), Some("monism"));
 }

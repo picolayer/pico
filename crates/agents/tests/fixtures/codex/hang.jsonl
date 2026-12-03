@@ -1,0 +1,4 @@
+<< {"type":"thread.started","thread_id":"0199a2b0-4c1e-7d32-9f0e-5be1f8a6c2d4"}
+<< {"type":"turn.started"}
+<< {"type":"item.started","item":{"id":"item_0","type":"command_execution","command":"bash -lc 'sleep 600'","aggregated_output":"","exit_code":null,"status":"in_progress"}}
+!! hang

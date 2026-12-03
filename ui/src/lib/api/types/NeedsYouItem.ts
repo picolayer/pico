@@ -3,6 +3,7 @@ import type { DecisionId } from "./DecisionId";
 import type { DecisionKind } from "./DecisionKind";
 import type { Priority } from "./Priority";
 import type { TaskId } from "./TaskId";
+import type { WorkRef } from "./WorkRef";
 
 /**
  * An open decision card.
@@ -11,4 +12,12 @@ export type NeedsYouItem = { decision_id: DecisionId, task_id: TaskId | null,
 /**
  * The title of the task that asked, if a task asked.
  */
-task_title: string | null, kind: DecisionKind, priority: Priority, question: string, options: Array<string>, recommendation: string | null, recommendation_reason: string | null, created_at: string, };
+task_title: string | null, 
+/**
+ * The project of the task that asked.
+ */
+project: string | null, 
+/**
+ * The PRs and issues the task is about.
+ */
+refs: Array<WorkRef>, kind: DecisionKind, priority: Priority, question: string, options: Array<string>, recommendation: string | null, recommendation_reason: string | null, created_at: string, };

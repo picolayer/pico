@@ -23,9 +23,15 @@ test('the default view is cards: decisions, then what finished and what is block
   expect(order[1]).toContain('Allow Bash: rm -rf target?')
   expect(order[2]).toContain('Migrate staging: blocked') // P1, before the done cards
   await expect(card(page, 'Migrate staging: blocked')).toContainText('Staging DB is down')
-  await expect(card(page, 'Bump serde').getByRole('link', { name: /pull\/43/ })).toBeVisible()
-  await card(page, 'README refresh').click() // facts show on the selected card
-  await expect(card(page, 'README refresh')).toContainText(/proof\s*none given/)
+  // Its PR shows as a chip next to the title, not again as a link on the open card.
+  await expect(card(page, 'Bump serde').getByRole('button', { name: /GitHub PR #43/ })).toBeVisible()
+  await card(page, 'Bump serde').click()
+  await expect(card(page, 'Bump serde').getByRole('link', { name: /pull\/43/ })).toHaveCount(0)
+  await card(page, 'README refresh').click() // facts open in the reader from the open card
+  await card(page, 'README refresh').getByRole('button', { name: /Details/ }).click()
+  await expect(page.getByRole('dialog')).toContainText(/proof\s*none given/)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'in progress' })).toHaveCount(0)
 
   await page.keyboard.press('Tab')
@@ -49,22 +55,28 @@ test('the token is kept and taken out of the address bar', async ({ page, daemon
   await expect(page.getByText('● live')).toBeVisible()
 })
 
+/** ↓ from the prompt (at the top) opens the first card; each ↓ after that, the next one. */
+async function openNth(page: Page, n: number) {
+  for (let i = 0; i < n; i++) await page.keyboard.press('ArrowDown')
+}
+
 test('allowing a permission from the keyboard lets the worker finish', async ({ page, daemon }) => {
   await signIn(page, daemon)
-  await page.keyboard.press('ArrowDown')
+  await expect(cards(page).getByTestId('card')).toHaveCount(5)
+  await openNth(page, 2) // the second of five
   await expect(cards(page).getByTestId('card').nth(1)).toContainText('$ rm -rf target')
   await page.keyboard.press('ControlOrMeta+1')
 
   await expect(page.getByText('Allow Bash: rm -rf target?')).toHaveCount(0)
-  await expect(card(page, 'Clean build cache')).toContainText('Freed 2.1 GB')
+  await expect(card(page, 'Freed 2.1 GB')).toContainText('Clean build cache')
 })
 
 test('answering a question with the mouse', async ({ page, daemon }) => {
   await signIn(page, daemon)
   await page.getByText('Squash or merge PR #42?').click()
-  await page.getByRole('button', { name: /merge$/ }).click()
-  await expect(card(page, 'Land PR #42')).toContainText('Merged PR #42')
-  await expect(card(page, 'Land PR #42').getByRole('link', { name: /pull\/42/ })).toBeVisible()
+  await card(page, 'Squash or merge PR #42?').getByRole('button', { name: /^merge/ }).click()
+  await expect(card(page, 'Merged PR #42')).toContainText('Land PR #42')
+  await expect(card(page, 'Merged PR #42').getByRole('button', { name: /GitHub PR #42/ })).toBeVisible()
 })
 
 test('telling monism to do something starts a worker', async ({ page, daemon }) => {
@@ -73,7 +85,7 @@ test('telling monism to do something starts a worker', async ({ page, daemon }) 
   await prompt(page).press('Enter')
   const request = page.getByRole('region', { name: 'Requests' }).getByTestId('request')
   await expect(request).toContainText('in /code/web: Add a dark mode toggle')
-  await expect(request.getByRole('button', { name: /Add a dark mode toggle/ })).toContainText(/t\d+/) // handed off
+  await expect(request.getByRole('button', { name: /Add a dark mode toggle/ })).toHaveAttribute('title', /^t\d+/) // handed off
   await view(page, 'tasks')
   await expect(section(page, 'in progress')).toContainText('Add a dark mode toggle')
 })
@@ -97,7 +109,7 @@ test('an answer from somewhere else shows up here', async ({ page, daemon }) => 
   })
   expect(resp.ok).toBe(true)
   await expect(card(page, 'Squash or merge PR #42?')).toHaveCount(0)
-  await expect(card(page, 'Land PR #42')).toContainText('Merged PR #42')
+  await expect(card(page, 'Merged PR #42')).toContainText('Land PR #42')
 })
 
 test('without a token it asks you to connect, and a pasted token works', async ({ page, daemon }) => {
@@ -115,9 +127,10 @@ test('a wrong token signs you out', async ({ page, daemon }) => {
 
 test('what you do in the panel ends up in the log, with the worker events around it', async ({ page, daemon }) => {
   await signIn(page, daemon)
-  await page.keyboard.press('ArrowDown')
+  await expect(cards(page).getByTestId('card')).toHaveCount(5)
+  await openNth(page, 2)
   await page.keyboard.press('ControlOrMeta+1')
-  await expect(card(page, 'Clean build cache')).toContainText('Freed 2.1 GB')
+  await expect(card(page, 'Freed 2.1 GB')).toContainText('Clean build cache')
 
   await expect
     .poll(async () => {
@@ -129,6 +142,19 @@ test('what you do in the panel ends up in the log, with the worker events around
     .toEqual(expect.arrayContaining(['ui:selected', 'ui:answered', 'decision_answered', 'worker:turn_ended']))
   const { entries } = await (await daemon.api('/v1/log?kind=api')).json()
   expect(entries.some((e: { body: { path: string; client: string } }) => e.body.path === '/v1/decisions/d2/answer' || e.body.client === 'browser')).toBe(true)
+})
+
+test('no scrollbar: cards keep their width whether or not the list scrolls', async ({ page, daemon }) => {
+  await page.setViewportSize({ width: 900, height: 1400 })
+  await signIn(page, daemon)
+  const view = page.locator('div.view')
+  // No scrollbar to take room (on a Mac set to always show them, it made the cards jitter).
+  expect(await view.evaluate((el) => getComputedStyle(el).scrollbarWidth)).toBe('none')
+  await expect.poll(() => view.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(false)
+  const wide = (await card(page, 'Bump serde').boundingBox())!.width
+  await page.setViewportSize({ width: 900, height: 360 })
+  await expect.poll(() => view.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+  expect((await card(page, 'Bump serde').boundingBox())!.width).toBe(wide)
 })
 
 test('scrolling moves the list under the pointer, never the page', async ({ page, daemon }) => {
@@ -165,12 +191,15 @@ test('scrolling moves the list under the pointer, never the page', async ({ page
 test("a card's next step is one tap: it starts a worker, shown under it", async ({ page, daemon }) => {
   await signIn(page, daemon)
   await card(page, 'Bump serde').click()
-  await expect(card(page, 'Bump serde').getByRole('list', { name: 'Checks' })).toContainText('cargo test --workspace')
-  await card(page, 'Bump serde').getByRole('button', { name: /Bump tokio too/ }).click()
+  await card(page, 'Bump serde').getByRole('button', { name: /Checks/ }).click()
+  await expect(page.getByRole('dialog').getByRole('list', { name: 'Checks' })).toContainText('cargo test --workspace')
+  await page.keyboard.press('Escape')
+  await card(page, 'Bump serde').getByRole('button', { name: /^Bump tokio too/ }).click()
+  await expect(card(page, 'Bump serde')).toHaveCount(0) // decided: the card goes
 
   const request = page.getByRole('region', { name: 'Requests' }).getByTestId('request')
   await expect(request).toContainText('Bump tokio too')
-  await expect(request.getByRole('button', { name: /Bump tokio too/ })).toContainText(/t\d+/) // the task, live
+  await expect(request.getByRole('button', { name: /Bump tokio too/ })).toHaveAttribute('title', /^t\d+/) // the task, live
   await view(page, 'tasks')
   await expect(section(page, 'in progress')).toContainText('Bump tokio too')
 })
@@ -178,8 +207,20 @@ test("a card's next step is one tap: it starts a worker, shown under it", async 
 test("a check's evidence opens on click", async ({ page, daemon }) => {
   await signIn(page, daemon)
   await card(page, 'Bump serde').click()
-  const checks = card(page, 'Bump serde').getByRole('list', { name: 'Checks' })
+  await card(page, 'Bump serde').getByRole('button', { name: /Checks/ }).click()
+  const checks = page.getByRole('dialog').getByRole('list', { name: 'Checks' })
   await expect(checks.getByText(/test result: ok/)).toHaveCount(0)
   await checks.getByRole('button', { name: /cargo test --workspace/ }).click()
   await expect(checks.getByText(/test result: ok\. 228 passed/)).toBeVisible()
+})
+
+test('the light theme is light, and it stays after a reload', async ({ page, daemon }) => {
+  await signIn(page, daemon)
+  const panelBg = () => page.locator('main.panel').evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(await panelBg()).toBe('rgb(17, 19, 24)')
+  await page.getByTestId('theme').click()
+  expect(await panelBg()).toBe('rgb(255, 255, 255)')
+  await page.reload()
+  await expect(page.getByText('● live')).toBeVisible()
+  expect(await panelBg()).toBe('rgb(255, 255, 255)')
 })

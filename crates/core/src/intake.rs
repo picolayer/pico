@@ -83,6 +83,7 @@ pub async fn stop(store: &Store, now: Time) -> Result<(Signal, Ack), IntakeError
 
 /// Record that you tapped a card's next step `index`; the lead starts it on its next step.
 /// Only steps with instructions start work (a step that's a link is opened by the client).
+/// Acting on a card retires it, unless the lead asked to keep it up.
 pub async fn act(store: &Store, now: Time, card_id: CardId, index: u32) -> Result<(Signal, Ack), IntakeError> {
     let card = store.card(card_id).await.map_err(|e| match e {
         StoreError::NotFound(_) => IntakeError::NoCard(card_id),
@@ -92,12 +93,15 @@ pub async fn act(store: &Store, now: Time, card_id: CardId, index: u32) -> Resul
         .actions
         .get(index as usize)
         .ok_or_else(|| IntakeError::InvalidAnswer(format!("{card_id} has {} next steps", card.actions.len())))?;
-    if step.instructions.as_deref().is_none_or(|i| i.trim().is_empty()) {
+    if step.continue_on.is_none() && step.instructions.as_deref().is_none_or(|i| i.trim().is_empty()) {
         return Err(IntakeError::InvalidAnswer(format!("{:?} is a link to open, not work to start", step.label)));
     }
     let kind = SignalKind::CardAction { card_id, index, label: step.label.clone() };
     let signal =
         store.insert_signal(&user_signal(kind, card.task_id, card.situation_id, step.label.clone()), now).await?;
+    if !card.keep {
+        store.dismiss_card(card_id, now).await?;
+    }
     Ok((signal.clone(), Ack { signal_id: signal.id, text: "Got it.".into() }))
 }
 

@@ -103,6 +103,10 @@ pub struct LeadResponse {
     pub usage: Option<Usage>,
     /// What the step cost, when the model reports it (Claude Code does).
     pub cost_usd: Option<f64>,
+    /// What the step used, per model, for the usage record.
+    pub spent: Option<monism_protocol::StepUse>,
+    /// The account it thought with, when there's a choice (Claude Code accounts).
+    pub account: Option<String>,
 }
 
 /// Tokens a step used, as the API reports them.
@@ -135,6 +139,9 @@ pub enum ModelError {
     /// The lead runs through Claude Code (`claude -p`), and that failed.
     #[error("Claude Code: {0}")]
     ClaudeCode(String),
+    /// The model's account is out of usage until it resets; try again then.
+    #[error("out of usage: {}", .0.message)]
+    UsageLimit(monism_agents::UsageLimit),
 }
 
 #[async_trait]
@@ -169,6 +176,10 @@ pub struct StartWorker {
     pub instructions: String,
     /// Existing situation this belongs to; omit to start a new one titled after the task.
     pub situation_id: Option<SituationId>,
+    /// Which agent runs it (a name from AGENTS), only when the user asks for one. Omit for the
+    /// default.
+    #[serde(default)]
+    pub agent: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
@@ -184,8 +195,9 @@ pub struct StopWorker {
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
 pub struct AskUser {
+    /// One short line (under 100 characters). Context, if needed, in a sentence after it.
     pub question: String,
-    /// 2-4 short options.
+    /// 2-4 options, a few words each.
     pub options: Vec<String>,
     /// One of the options.
     pub recommendation: Option<String>,
@@ -219,8 +231,13 @@ pub struct ShowCard {
     pub body: Option<String>,
     /// info (news), done (good news) or alert (a problem). Default info.
     pub tone: Option<CardTone>,
-    /// P0 (urgent) to P3. Default P2.
+    /// How soon the user should look: P0 production or customers hurting; P1 a person waiting
+    /// or main work blocked; P2 main work, side-project bugs; P3 side-project features,
+    /// long-running work, FYI. Default P2.
     pub priority: Option<Priority>,
+    /// What it's about, a short name: the project (as in PROJECTS) or where it came from
+    /// (production, slack). Default: the task's project.
+    pub project: Option<String>,
     pub task_id: Option<TaskId>,
     pub situation_id: Option<SituationId>,
     /// URLs worth opening: a PR, a CI run, a doc.
@@ -229,14 +246,22 @@ pub struct ShowCard {
     /// 2-6 key facts to scan instead of reading: label, value, ok/warn/bad.
     #[serde(default)]
     pub facts: Vec<Fact>,
-    /// 1-3 next steps the user may want, one tap each: a few-word label and instructions for a
-    /// worker (or a url to open).
+    /// 1-3 next steps the user may want, one tap each, the one you'd pick first: a few-word
+    /// label, a one-line detail saying what it does and why, and instructions for a worker (or a
+    /// url to open).
     #[serde(default)]
     pub actions: Vec<NextStep>,
     /// Show rather than list: a tree for folders or any hierarchy, facts for status.
     pub visual: Option<Visual>,
     /// To rewrite a card you showed before (see CARDS SHOWN) instead of adding another.
     pub card_id: Option<CardId>,
+    /// Keep it up after the user acts on it. Only while it stays critical (production is still
+    /// down); otherwise acting on a card retires it.
+    #[serde(default)]
+    pub keep: bool,
+    /// The PRs and issues (GitHub, Linear) it's about, as URLs or `#123` for its task's repo.
+    #[serde(default)]
+    pub refs: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
@@ -450,6 +475,19 @@ pub fn parse_response(v: &Value) -> Result<LeadResponse, ModelError> {
     out.model = str_at("model");
     out.stop_reason = str_at("stop_reason");
     out.usage = v.get("usage").and_then(|u| serde_json::from_value(u.clone()).ok());
+    out.spent = out.usage.as_ref().map(|u: &Usage| monism_protocol::StepUse {
+        models: vec![monism_protocol::TokenUse {
+            model: out.model.clone().unwrap_or_default(),
+            input_tokens: u.input_tokens.unwrap_or(0),
+            output_tokens: u.output_tokens.unwrap_or(0),
+            cache_read_tokens: u.cache_read_input_tokens.unwrap_or(0),
+            cache_write_tokens: u.cache_creation_input_tokens.unwrap_or(0),
+            reasoning_tokens: 0,
+            cost_usd: None,
+        }],
+        duration_ms: None,
+        api_ms: None,
+    });
     Ok(out)
 }
 
@@ -466,7 +504,21 @@ impl LeadModel for AnthropicModel {
             resp = self.send(&body).await?;
         }
         let status = resp.status();
+        // A rate limit says when to try again (in seconds).
+        let retry_after = resp
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.trim().parse::<u64>().ok());
         let text = resp.text().await?;
+        if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+            let message = format!("the API is rate limiting the lead ({})", monism_protocol::one_line(&text, 120));
+            return Err(ModelError::UsageLimit(monism_agents::UsageLimit {
+                resets_at: Some(now + retry_after.unwrap_or(60)),
+                message,
+            }));
+        }
         if !status.is_success() {
             return Err(ModelError::Api { status: status.as_u16(), body: text });
         }
@@ -520,8 +572,13 @@ mod scripted {
 
     #[derive(Default)]
     struct Inner {
-        queue: VecDeque<Result<LeadResponse, String>>,
+        queue: VecDeque<Result<LeadResponse, Failure>>,
         requests: Vec<LeadRequest>,
+    }
+
+    enum Failure {
+        Unavailable(String),
+        OutOfUsage(monism_agents::UsageLimit),
     }
 
     impl ScriptedModel {
@@ -533,14 +590,34 @@ mod scripted {
             self.inner.lock().unwrap_or_else(PoisonError::into_inner)
         }
 
-        /// The next step returns these tool calls.
+        /// The next step returns these tool calls (having used 3000 tokens in, 2500 of them
+        /// cached, and 50 out, for 2¢).
         pub fn will(&self, calls: Vec<ToolCall>) {
-            self.inner().queue.push_back(Ok(LeadResponse::calls(calls)));
+            let spent = monism_protocol::StepUse {
+                models: vec![monism_protocol::TokenUse {
+                    model: "scripted-lead".into(),
+                    input_tokens: 500,
+                    output_tokens: 50,
+                    cache_read_tokens: 2500,
+                    cache_write_tokens: 0,
+                    reasoning_tokens: 0,
+                    cost_usd: Some(0.02),
+                }],
+                duration_ms: None,
+                api_ms: None,
+            };
+            self.inner().queue.push_back(Ok(LeadResponse { spent: Some(spent), ..LeadResponse::calls(calls) }));
         }
 
         /// The next step fails.
         pub fn will_fail(&self, message: &str) {
-            self.inner().queue.push_back(Err(message.into()));
+            self.inner().queue.push_back(Err(Failure::Unavailable(message.into())));
+        }
+
+        /// The next step finds the lead's account out of usage, until `resets_at` (Unix seconds).
+        pub fn will_run_out(&self, resets_at: Option<u64>) {
+            let message = "You've hit your 5-hour limit · resets 2:10am (America/New_York)".into();
+            self.inner().queue.push_back(Err(Failure::OutOfUsage(monism_agents::UsageLimit { resets_at, message })));
         }
 
         /// Every request the lead made, in order.
@@ -564,7 +641,8 @@ mod scripted {
             inner.requests.push(req.clone());
             match inner.queue.pop_front() {
                 Some(Ok(r)) => Ok(r),
-                Some(Err(e)) => Err(ModelError::Unavailable(e)),
+                Some(Err(Failure::Unavailable(e))) => Err(ModelError::Unavailable(e)),
+                Some(Err(Failure::OutOfUsage(l))) => Err(ModelError::UsageLimit(l)),
                 // Nothing scripted: the lead does nothing this step.
                 None => Ok(LeadResponse::default()),
             }
@@ -622,7 +700,8 @@ mod tests {
                 title: "x".into(),
                 repo: None,
                 instructions: "y".into(),
-                situation_id: None
+                situation_id: None,
+                agent: None
             })
         );
         assert!(Action::parse(&ToolCall::new("delete_everything", json!({}))).is_err());

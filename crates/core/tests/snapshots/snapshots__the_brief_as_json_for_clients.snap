@@ -8,6 +8,8 @@ expression: w.brief().await
       "decision_id": 1,
       "task_id": 2,
       "task_title": "Land PR #42",
+      "project": "app",
+      "refs": [],
       "kind": {
         "type": "worker_question"
       },
@@ -25,6 +27,8 @@ expression: w.brief().await
       "decision_id": 2,
       "task_id": 6,
       "task_title": "Clean build cache",
+      "project": "app",
+      "refs": [],
       "kind": {
         "type": "permission",
         "request_id": "perm-1",
@@ -56,9 +60,19 @@ expression: w.brief().await
       "links": [],
       "checks": [],
       "facts": [],
-      "actions": [],
+      "actions": [
+        {
+          "label": "Continue",
+          "detail": "ask scripted to carry on where it stopped",
+          "continue_on": ""
+        }
+      ],
       "visual": null,
       "signal_id": null,
+      "project": "api",
+      "keep": false,
+      "refs": [],
+      "origin": null,
       "by": "rule",
       "created_at": "2026-12-02T09:00:00Z",
       "updated_at": "2026-12-02T09:00:00Z"
@@ -83,6 +97,10 @@ expression: w.brief().await
       "actions": [],
       "visual": null,
       "signal_id": null,
+      "project": "app",
+      "keep": false,
+      "refs": [],
+      "origin": null,
       "by": "rule",
       "created_at": "2026-12-02T09:00:00Z",
       "updated_at": "2026-12-02T09:00:00Z"
@@ -103,6 +121,18 @@ expression: w.brief().await
       "actions": [],
       "visual": null,
       "signal_id": null,
+      "project": "app",
+      "keep": false,
+      "refs": [
+        {
+          "kind": "pr",
+          "provider": "github",
+          "id": "#43",
+          "repo": "acme/app",
+          "url": "https://github.com/acme/app/pull/43"
+        }
+      ],
+      "origin": null,
       "by": "rule",
       "created_at": "2026-12-02T09:00:00Z",
       "updated_at": "2026-12-02T09:00:00Z"
@@ -188,5 +218,6 @@ expression: w.brief().await
       "blocker": "Staging DB is down; infra on-call can fix"
     }
   ],
-  "pending": []
+  "pending": [],
+  "usage": []
 }

@@ -3,7 +3,7 @@
 import { render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test } from 'vitest'
-import { FakeApi, FakeHost, card, note, task } from '../test/fakes'
+import { FakeApi, FakeHost, NOW, card, note, task } from '../test/fakes'
 import { ApiError, Unreachable } from './api/client'
 import Panel from './components/Panel.svelte'
 import { Monism } from './monism.svelte'
@@ -83,20 +83,141 @@ describe('the cards view (what you see by default)', () => {
     expect(screen.queryByText('Started t1.')).not.toBeInTheDocument()
   })
 
-  test('the first card is selected and shows its recommendation and options', async () => {
-    const { api } = await open()
+  test('cards start closed; ↓ opens the first one under the prompt, ↑ past it closes them again', async () => {
+    const { api, user } = await open()
     api.brief({ needs_you: [squash, rmrf] })
-    const [first] = await screen.findAllByTestId('card')
-    expect(first).toHaveAttribute('aria-selected', 'true')
-    expect(within(first!).getByText('keeps history linear', { exact: false })).toBeInTheDocument()
-    expect(within(first!).getByRole('button', { name: /squash/ })).toBeInTheDocument()
+    await screen.findAllByTestId('card')
+    const open_ = () => cards().map((c) => c.getAttribute('aria-selected'))
+    expect(open_()).toEqual(['false', 'false'])
+    expect(screen.queryByRole('list', { name: 'Options' })).not.toBeInTheDocument()
+
+    await user.keyboard('{ArrowDown}')
+    expect(open_()).toEqual(['true', 'false'])
+    await user.keyboard('{ArrowDown}')
+    expect(open_()).toEqual(['false', 'true'])
+    await user.keyboard('{ArrowDown}')
+    expect(open_()).toEqual(['false', 'true']) // the last one stays open
+    await user.keyboard('{ArrowUp}{ArrowUp}')
+    expect(open_()).toEqual(['false', 'false'])
+  })
+
+  test('an open decision lists its options, recommended first with why, then a free-form reply', async () => {
+    const { api, user } = await open()
+    api.brief({ needs_you: [{ ...squash, options: ['merge', 'squash'] }] })
+    await user.click(await screen.findByText('Squash or merge PR #42?'))
+    const options = within(cards()[0]!).getAllByRole('button').filter((b) => b.closest('[aria-label="Options"]'))
+    expect(options.map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      expect.stringMatching(/^squash ?\(recommended\) keeps history linear/),
+      expect.stringMatching(/^merge/),
+      expect.stringMatching(/^Ask or reply…/),
+    ])
+    // Shortcuts stay out of the way: no keycaps, just a tooltip when you hover a while.
+    expect(cards()[0]!.querySelector('kbd')).toBeNull()
+    expect(options.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['Control+1', 'Control+2', 'Control+Enter'])
+    expect(options.map((b) => b.title)).toEqual(['Ctrl+1', 'Ctrl+2', 'type, then Ctrl+Return'])
+  })
+
+  test('a long question shows its headline; the rest opens in the reader, one point per line', async () => {
+    const { api, user } = await open()
+    const long = card(
+      3,
+      'Which cleanup in ~/code/mono should I run? (1) Delete the 196 merged branches and 4 worktrees. ' +
+        '(2) Also delete 7 branches whose commits all landed. Either way I keep the 7 with closed PRs.',
+      ['Delete 196 + 4', 'Also the 7', 'Hold off'],
+    )
+    api.brief({ needs_you: [long] })
+    await user.click(await screen.findByText('Which cleanup in ~/code/mono should I run?'))
+    expect(screen.queryByText(/196 merged branches/)).not.toBeInTheDocument()
+    await user.click(within(cards()[0]!).getByRole('button', { name: /Details/ }))
+    const reader = await screen.findByRole('dialog')
+    expect(within(reader).getByRole('heading')).toHaveTextContent('Which cleanup in ~/code/mono should I run?')
+    const details = within(reader).getByText(/196 merged branches/)
+    expect(details.textContent).toBe(
+      '(1) Delete the 196 merged branches and 4 worktrees.\n(2) Also delete 7 branches whose commits all landed. ' +
+        'Either way I keep the 7 with closed PRs.',
+    )
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(cards()).toHaveLength(1) // esc closed the reader, not the panel
+  })
+
+  test('the whole of a proposal opens in the reader, where it can be started', async () => {
+    const { api, user } = await open()
+    const report = note(7, 'Lenstica status', {
+      actions: [{ label: 'Pull latest main', detail: 'fast-forward main', instructions: 'Run git pull --ff-only.\nThen run the tests.' }],
+    })
+    api.brief({ cards: [report] })
+    await user.click(await screen.findByText('Lenstica status'))
+    await user.click(screen.getByRole('button', { name: 'Read all of “Pull latest main”' }))
+    const reader = await screen.findByRole('dialog')
+    expect(reader).toHaveTextContent('Run git pull --ff-only. Then run the tests.')
+    expect(reader).toHaveTextContent('from “Lenstica status”')
+    await user.click(within(reader).getByRole('button', { name: 'Pull latest main' }))
+    expect(api.callsOf('act')).toEqual([{ op: 'act', id: 7, index: 0 }])
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  test('a step later work already did is greyed out and says so', async () => {
+    const { api, user } = await open()
+    const report = note(7, 'What am I working on', {
+      actions: [
+        { label: 'Back up monism', instructions: 'Push it', taken: { task_id: 7, status: 'done', at: NOW } },
+        { label: 'Pull latest main', instructions: 'git pull' },
+      ],
+    })
+    api.brief({ cards: [report] })
+    await user.click(await screen.findByText('What am I working on'))
+    const done = screen.getByRole('button', { name: /^Back up monism/ })
+    expect(done).toBeDisabled()
+    expect(done.title).toMatch(/^Already done .* ago, after this card went up$/)
+    expect(screen.getByRole('button', { name: /^Pull latest main/ })).toBeEnabled()
+  })
+
+  test('a card shows its PRs and issues next to its project, and where a finding came up', async () => {
+    const { api, host, user } = await open()
+    const finding = note(7, 'Triage stale monorepo PRs', {
+      task_id: 2,
+      project: 'monorepo',
+      origin: 'What am I working on',
+      refs: [{ kind: 'pr', provider: 'github', id: '#518', repo: 'acme/mono', url: 'https://github.com/acme/mono/pull/518' }],
+    })
+    api.brief({ cards: [finding] })
+    const c = (await screen.findAllByTestId('card'))[0]!
+    expect(within(c).getByTestId('project')).toHaveTextContent('monorepo')
+    expect(within(c).getByTestId('ref')).toHaveAccessibleName('GitHub PR #518 in acme/mono')
+    expect(c).not.toHaveTextContent('t2') // the task's number means nothing to you
+    await user.click(within(c).getByTestId('ref'))
+    expect(host.opened).toEqual(['https://github.com/acme/mono/pull/518'])
+    await user.click(screen.getByText('Triage stale monorepo PRs'))
+    expect(c).toHaveTextContent('came up in “What am I working on”')
+  })
+
+  test('a PR shows once, as its chip: not again as a link or an "Open PR" step', async () => {
+    const { api, host, user } = await open()
+    const pr = 'https://github.com/olekslitus/lines/pull/518'
+    const bump = note(7, 'Bump cookie crate', {
+      links: [pr, 'https://docs.rs/cookie'],
+      refs: [{ kind: 'pr', provider: 'github', id: '#518', repo: 'olekslitus/lines', url: pr }],
+      actions: [
+        { label: 'Open PR #518', url: pr },
+        { label: "Watch PR #518's CI", instructions: 'gh pr checks 518 --watch' },
+      ],
+    })
+    api.brief({ cards: [bump] })
+    await user.click(await screen.findByText('Bump cookie crate'))
+    const c = cards()[0]!
+    expect(within(c).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['https://docs.rs/cookie'])
+    expect(within(c).queryByRole('button', { name: /^Open PR #518/ })).not.toBeInTheDocument()
+    await user.keyboard('{Meta>}1{/Meta}') // the first step shown
+    expect(api.callsOf('act')).toEqual([{ op: 'act', id: 7, index: 1 }])
+    expect(host.opened).toEqual([])
   })
 
   test('a permission card shows what the tool would run', async () => {
     const { api, user } = await open()
     api.brief({ needs_you: [squash, rmrf] })
     await screen.findByText('Allow Bash: rm -rf target?')
-    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(within(cards()[1]!).getByText('$ rm -rf target')).toBeInTheDocument()
     expect(within(cards()[1]!).getByText('Delete build output')).toBeInTheDocument()
   })
@@ -106,6 +227,7 @@ describe('the cards view (what you see by default)', () => {
     api.brief({ cards: [serde] })
     const [c] = await screen.findAllByTestId('card')
     expect(c).toHaveTextContent('Bumped serde to 1.0.229')
+    await user.keyboard('{ArrowDown}')
     await user.click(within(c!).getByRole('link', { name: /pull\/43/ }))
     expect(host.opened).toEqual(['https://github.com/acme/app/pull/43'])
 
@@ -127,31 +249,79 @@ describe('the cards view (what you see by default)', () => {
         { label: 'behind origin', value: '7 commits', tone: 'warn' },
       ],
       actions: [
-        { label: 'Pull latest main', instructions: 'git pull --ff-only' },
+        { label: 'Pull latest main', detail: "fast-forward main; you're 7 commits behind", instructions: 'git pull --ff-only' },
         { label: 'Open PR #184', url: 'https://github.com/acme/lenstica/pull/184' },
       ],
     })
     api.brief({ cards: [report] })
     const [c] = await screen.findAllByTestId('card')
-    const facts = within(c!).getAllByRole('definition')[0]!.closest('dl')!
+    await user.keyboard('{ArrowDown}')
+    expect(within(c!).getByRole('button', { name: /^Pull latest main/ })).toHaveTextContent("you're 7 commits behind")
+    expect(screen.queryByRole('definition')).not.toBeInTheDocument() // the details wait for a click
+    await user.click(within(c!).getByRole('button', { name: /Details/ }))
+    const reader = await screen.findByRole('dialog')
+    const facts = within(reader).getAllByRole('definition')[0]!.closest('dl')!
     expect(facts).toHaveTextContent(/CI on main\s*passing/)
-    expect(within(c!).getByLabelText('warn')).toBeInTheDocument()
+    expect(within(reader).getByLabelText('warn')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-    await user.keyboard('{Meta>}2{/Meta}') // a link: opened, nothing started
+    await user.keyboard('{Meta>}2{/Meta}') // a link: opened, nothing started, the card stays
     expect(host.opened).toEqual(['https://github.com/acme/lenstica/pull/184'])
     expect(api.callsOf('act')).toEqual([])
+    expect(screen.getByText('Lenstica status')).toBeInTheDocument()
 
     await user.keyboard('{Meta>}1{/Meta}')
     expect(api.callsOf('act')).toEqual([{ op: 'act', id: 7, index: 0 }])
-    expect(within(c!).getByRole('button', { name: /Pull latest main/ })).toBeDisabled() // started
+    expect(screen.queryByText('Lenstica status')).not.toBeInTheDocument() // decided: the card goes
     await waitFor(() => expect(requests()).toHaveTextContent('Pull latest main'))
 
     // The task it started shows in its row, with its state; it opens the tasks view.
-    api.brief({ cards: [report], in_progress: [task(2, 'Pull latest main', { signal_id: 101 })] })
+    api.brief({ in_progress: [task(2, 'Pull latest main', { signal_id: 101 })] })
     const chip = await within(requests()!).findByRole('button', { name: /Pull latest main/ })
-    expect(chip).toHaveTextContent('t2')
+    expect(chip).not.toHaveTextContent('t2') // its number only in the tooltip
+    expect(chip.title).toMatch(/^t2/)
     await user.click(chip)
     expect(screen.getByRole('region', { name: 'in progress' })).toHaveTextContent('Pull latest main')
+  })
+
+  test('a card the lead keeps up stays after you act on it, the step marked done', async () => {
+    const { api, user } = await open()
+    const down = note(9, 'Production is down', {
+      tone: 'alert',
+      keep: true,
+      actions: [{ label: 'Roll back', detail: "redeploy yesterday's build", instructions: 'Roll back' }],
+    })
+    api.brief({ cards: [down] })
+    await user.click(await screen.findByText('Production is down'))
+    await user.click(screen.getByRole('button', { name: /^Roll back/ }))
+    expect(api.callsOf('act')).toEqual([{ op: 'act', id: 9, index: 0 }])
+    expect(screen.getByText('Production is down')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Roll back/ })).toBeDisabled()
+  })
+
+  test('Ask or reply… sends what you type to the lead about that card, then the card goes', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [serde] })
+    await user.click(await screen.findByText('Bump serde'))
+    await user.click(screen.getByRole('button', { name: /Ask or reply/ }))
+    expect(screen.getByTestId('replying')).toHaveTextContent('Bump serde')
+    expect(prompt()).toHaveFocus()
+
+    await user.keyboard('why not 1.0.230?{Enter}')
+    expect(api.callsOf('say')).toEqual([{ op: 'say', text: 'Re c5 "Bump serde": why not 1.0.230?' }])
+    await waitFor(() => expect(api.callsOf('dismiss')).toEqual([{ op: 'dismiss', id: 5 }]))
+    expect(screen.queryByTestId('replying')).not.toBeInTheDocument()
+    expect(requests()).toHaveTextContent('re: Bump serde · why not 1.0.230?')
+  })
+
+  test('clicking into the prompt closes the open card', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [serde] })
+    await user.click(await screen.findByText('Bump serde'))
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
+    await user.click(prompt())
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'false')
   })
 
   test('proof shows what was checked at a glance, and the evidence when you open a check', async () => {
@@ -171,10 +341,12 @@ describe('the cards view (what you see by default)', () => {
     api.brief({ cards: [note(9, 'Something else'), proven] })
     const second = () => screen.getAllByTestId('card')[1]!
     await screen.findByText('Lenstica status')
-    expect(second()).toHaveTextContent('2 checks passed') // not selected: the one-line summary
+    expect(within(second()).getByLabelText('2 checks passed')).toBeInTheDocument() // closed: a tally
 
-    await user.keyboard('{ArrowDown}')
-    const checks = within(second()).getByRole('list', { name: 'Checks' })
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(screen.queryByRole('list', { name: 'Checks' })).not.toBeInTheDocument() // one line until opened
+    await user.click(within(second()).getByRole('button', { name: /Checks/ }))
+    const checks = within(await screen.findByRole('dialog')).getByRole('list', { name: 'Checks' })
     expect(within(checks).getAllByRole('listitem').map((li) => li.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       'cargo test --workspace 228 passed, 0 failed',
       'CI on main success',
@@ -197,11 +369,49 @@ describe('the cards view (what you see by default)', () => {
   test("a card that can't be dismissed comes back and says why", async () => {
     const { api, user } = await open()
     api.brief({ cards: [serde] })
-    await screen.findByText('Bump serde')
+    await user.click(await screen.findByText('Bump serde'))
     api.failDismiss = new Unreachable('http://monism.test')
-    await user.click(screen.getByRole('button', { name: /dismiss/ }))
+    await user.click(screen.getByRole('button', { name: /Dismiss/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't dismiss Bump serde")
     expect(screen.getByText('Bump serde')).toBeInTheDocument()
+  })
+
+  test('each card shows what it is about; grouped by urgency, or by project with ⌘G', async () => {
+    const { api, user } = await open()
+    const prod = note(10, 'Checkout is down', { project: 'production', priority: 'P0', tone: 'alert' })
+    const toy = note(11, 'Toy: tests pass', { project: 'toy', priority: 'P3', tone: 'done' })
+    const mono = note(12, 'Monorepo: deployed', { project: 'monorepo', priority: 'P2', tone: 'done' })
+    api.brief({ needs_you: [{ ...squash, project: 'monorepo' }], cards: [prod, mono, toy] })
+    await screen.findByText('Checkout is down')
+    const groupOf = (name: string) => within(cardsRegion()).getByRole('group', { name })
+    const groups = () =>
+      within(cardsRegion())
+        .getAllByRole('group')
+        .map((g) => g.getAttribute('aria-label'))
+        .filter((name) => name !== 'Group cards by')
+    const titlesIn = (name: string) =>
+      within(groupOf(name))
+        .getAllByTestId('card')
+        .map((c) => c.querySelector('.title')?.textContent)
+
+    // By urgency: what's on fire, then who's waiting, then the rest; each card says its project.
+    expect(groups()).toEqual(['urgent', 'important', 'normal', 'later'])
+    expect(within(cards()[0]!).getByTestId('project')).toHaveTextContent('production')
+    expect(within(cards()[1]!).getByTestId('project')).toHaveTextContent('monorepo')
+
+    // By project: the most urgent project first; the group names it, so the cards don't.
+    await user.keyboard('{Meta>}g{/Meta}')
+    expect(groups()).toEqual(['production', 'monorepo', 'toy'])
+    expect(titlesIn('monorepo')).toEqual(['Squash or merge PR #42?', 'Monorepo: deployed'])
+    expect(within(cards()[1]!).queryByTestId('project')).not.toBeInTheDocument()
+    expect(api.tracked('grouped')).toEqual([{ by: 'project', via: 'key' }])
+
+    // ↓ from the prompt follows what you see: the top card first.
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByText('Checkout is down').closest('[role="option"]')).toHaveAttribute('aria-selected', 'true')
+
+    await user.click(screen.getByRole('radio', { name: 'urgency' }))
+    expect(groups()[0]).toBe('urgent')
   })
 
   test('with nothing going on it says so', async () => {
@@ -215,23 +425,24 @@ describe('the cards view (what you see by default)', () => {
     api.brief({ needs_you: [squash, rmrf], cards: [serde] })
     await screen.findByText('Squash or merge PR #42?')
     expect(host.counts.at(-1)).toBe(3)
-    await user.keyboard('{Meta>}1{/Meta}')
     api.brief({ needs_you: [rmrf], cards: [serde] })
     await waitFor(() => expect(host.counts.at(-1)).toBe(2))
   })
 })
 
 describe('answering', () => {
-  test('⌘1 answers the selected card with its first option, and the card goes at once', async () => {
+  test('⌘1 answers the open card with its first option; it goes at once and nothing opens in its place', async () => {
     const { api, user } = await open()
     api.brief({ needs_you: [squash, rmrf] })
     await screen.findByText('Squash or merge PR #42?')
+    await user.keyboard('{Meta>}1{/Meta}') // nothing open: nothing to answer
+    expect(api.callsOf('answer')).toEqual([])
 
-    await user.keyboard('{Meta>}1{/Meta}')
+    await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
     expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 1, req: { answer: 'squash' } }])
     // Gone before the daemon's next brief arrives.
     expect(screen.queryByText('Squash or merge PR #42?')).not.toBeInTheDocument()
-    expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'false')
   })
 
   test('arrow keys move between cards, and the number picks an option of the selected one', async () => {
@@ -239,12 +450,13 @@ describe('answering', () => {
     api.brief({ needs_you: [squash, rmrf], cards: [serde] })
     await screen.findByText('Squash or merge PR #42?')
 
-    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(cards()[1]).toHaveAttribute('aria-selected', 'true')
     await user.keyboard('{Control>}2{/Control}') // Ctrl works too (Linux, Windows)
     expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 2, req: { answer: 'deny' } }])
-    await user.keyboard('{ArrowUp}{ArrowUp}')
-    expect(cards()[1]).toHaveAttribute('aria-selected', 'true') // wrapped around to the last card
+    expect(cards().every((c) => c.getAttribute('aria-selected') === 'false')).toBe(true)
+    await user.keyboard('{ArrowDown}')
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'true') // the one right under the prompt
   })
 
   test('clicking an option answers that card', async () => {
@@ -258,11 +470,11 @@ describe('answering', () => {
   test('an answer can be remembered for the whole task, and the next one is just this once again', async () => {
     const { api, user } = await open()
     api.brief({ needs_you: [squash, rmrf] })
-    await screen.findByText('Squash or merge PR #42?')
+    await user.click(await screen.findByText('Squash or merge PR #42?'))
 
     await user.click(screen.getByRole('radio', { name: 'this task' }))
     await user.keyboard('{Meta>}1{/Meta}')
-    await user.keyboard('{Meta>}1{/Meta}')
+    await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
     expect(api.callsOf('answer').map((c) => c.req)).toEqual([{ answer: 'squash', scope: 'task' }, { answer: 'allow' }])
   })
 
@@ -272,7 +484,7 @@ describe('answering', () => {
     await screen.findByText('Squash or merge PR #42?')
     api.failAnswer = new Unreachable('http://monism.test')
 
-    await user.keyboard('{Meta>}1{/Meta}')
+    await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
     expect(await screen.findByRole('alert')).toHaveTextContent("can't reach monism")
     expect(screen.getByText('Squash or merge PR #42?')).toBeInTheDocument()
   })
@@ -283,7 +495,7 @@ describe('answering', () => {
     await screen.findByText('Squash or merge PR #42?')
     api.failAnswer = new ApiError(409, 'd1 was already answered')
 
-    await user.keyboard('{Meta>}1{/Meta}')
+    await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
     expect(screen.queryByText('Squash or merge PR #42?')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
@@ -295,7 +507,7 @@ describe('answering', () => {
     })
     await screen.findByText('Which repo is the web app in?')
 
-    await user.keyboard('~/code/web{Meta>}{Enter}{/Meta}')
+    await user.keyboard('{ArrowDown}~/code/web{Meta>}{Enter}{/Meta}')
     expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 5, req: { answer: '~/code/web' } }])
     expect(api.callsOf('say')).toEqual([])
   })
@@ -311,7 +523,8 @@ describe('your requests', () => {
     expect(prompt()).toHaveValue('')
     const status = () => within(row('status of lenstica?')).getByTestId('status')
     expect(screen.queryByText('Got it.')).not.toBeInTheDocument() // the plain acknowledgement is noise
-    expect(requests()!.compareDocumentPosition(prompt()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Under the prompt, which stays at the top.
+    expect(prompt().compareDocumentPosition(requests()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     api.brief({ pending: [101] })
     await waitFor(() => expect(status()).toHaveAttribute('data-kind', 'thinking'))
@@ -340,7 +553,7 @@ describe('your requests', () => {
     api.says(1, 'On it.', 101)
     api.brief({ pending: [], in_progress: [task(1, 'Fix flaky test', { signal_id: 101 })] })
     await waitFor(() => expect(row('fix the flaky test')).toHaveAttribute('data-phase', 'tasks'))
-    expect(within(requests()!).getByRole('button', { name: /Fix flaky test/ })).toHaveTextContent('t1')
+    expect(within(requests()!).getByRole('button', { name: /Fix flaky test/ }).title).toMatch(/^t1/)
     await waitFor(() => expect(requests()).not.toBeInTheDocument()) // settled into tasks
     expect(screen.queryByText('On it.')).not.toBeInTheDocument() // no chat: the move says it
   })
@@ -427,7 +640,7 @@ describe('visuals', () => {
     await user.keyboard('{Tab}{Tab}')
     const conversation = screen.getByRole('list', { name: 'Conversation' })
     const chips = within(conversation).getAllByRole('button')
-    expect(chips.map((c) => c.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Lenstica status report t1'])
+    expect(chips.map((c) => c.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Lenstica status report'])
     api.brief({ done: [task(1, 'Lenstica status report', { status: 'done', signal_id: 101 })] })
     await waitFor(() => expect(within(conversation).getByLabelText('done')).toBeInTheDocument())
   })
@@ -471,7 +684,7 @@ describe('views', () => {
     expect(within(screen.getByRole('region', { name: 'blocked' })).getByText('Staging DB is down')).toBeInTheDocument()
   })
 
-  test('history reads oldest to newest, with what each reply answers, down to the prompt', async () => {
+  test('history reads newest first, right under the prompt, with what each reply answers', async () => {
     const { api, user } = await open()
     api.brief({})
     api.says(3, 'Offline mode: I only understand `in <path>: <instructions>`.', 41, 'what is the status of lenstica?')
@@ -483,11 +696,11 @@ describe('views', () => {
     const conversation = screen.getByRole('list', { name: 'Conversation' })
     const items = within(conversation).getAllByRole('listitem')
     expect(items.map((i) => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      expect.stringMatching(/^❯ what is the status of lenstica\? ● Offline mode/),
       expect.stringMatching(/^❯ first ● Reply to first\./),
+      expect.stringMatching(/^❯ what is the status of lenstica\? ● Offline mode/),
     ])
-    expect(within(items[0]!).getByRole('time')).toHaveAttribute('datetime', '2026-12-02T09:00:00Z')
-    expect(conversation.compareDocumentPosition(prompt()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(items[1]!).getByRole('time')).toHaveAttribute('datetime', '2026-12-02T09:00:00Z')
+    expect(prompt().compareDocumentPosition(conversation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   test('card keys only act in the cards view', async () => {
@@ -545,6 +758,24 @@ describe('stopping everything', () => {
   })
 })
 
+describe('the theme', () => {
+  test('dark by default; the footer button goes light, then system, then dark, and is remembered', async () => {
+    localStorage.removeItem('monism.theme')
+    const { user } = await open()
+    const button = () => screen.getByTestId('theme')
+    expect(button()).toHaveAccessibleName('Theme: dark')
+    await user.click(button())
+    expect(document.documentElement.dataset.theme).toBe('light')
+    expect(localStorage.getItem('monism.theme')).toBe('light')
+    await user.click(button())
+    expect(document.documentElement.dataset.theme).toBe('system')
+    await user.click(button())
+    expect(button()).toHaveAccessibleName('Theme: dark')
+    expect(localStorage.getItem('monism.theme')).toBe('dark')
+    localStorage.removeItem('monism.theme')
+  })
+})
+
 describe('the connection', () => {
   test('when it drops the panel says so, and picks up after the last message it saw', async () => {
     const { api, monism } = await open()
@@ -561,6 +792,14 @@ describe('the connection', () => {
     api.brief({ needs_you: [squash] })
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
     expect(monism.feed).toHaveLength(1)
+  })
+
+  test('the desktop app posts the notifications itself, as monism', async () => {
+    const { api, host } = await open()
+    expect(api.callsOf('events').map((c) => c.notify)).toEqual([true])
+    const n = { priority: 'P1', title: 't5 blocked: Fix Android bugs', body: 'needs a login' } as const
+    api.stream.push({ event: 'notification', data: n })
+    await waitFor(() => expect(host.notified).toEqual([n]))
   })
 
   test('a wrong token signs you out', async () => {
@@ -597,7 +836,7 @@ describe('what gets recorded for debugging', () => {
     api.brief({ needs_you: [squash, rmrf] })
     await screen.findByText('Squash or merge PR #42?')
 
-    await user.keyboard('{Meta>}1{/Meta}')
+    await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
     await user.click(screen.getByText('Allow Bash: rm -rf target?'))
     await user.click(within(cards()[0]!).getByRole('button', { name: /deny/ }))
 
@@ -613,7 +852,7 @@ describe('what gets recorded for debugging', () => {
     const { api, user } = await open()
     api.brief({ cards: [serde] })
     await screen.findByText('Bump serde')
-    await user.keyboard('{Meta>}{Backspace}{/Meta}{Tab}')
+    await user.keyboard('{ArrowDown}{Meta>}{Backspace}{/Meta}{Tab}')
     await waitFor(() => expect(api.tracked('view')).toEqual([{ view: 'tasks', via: 'key' }]))
     expect(api.tracked('dismissed')).toEqual([{ card: 5, task_id: 3, tone: 'done', by: 'rule', via: 'key' }])
   })
@@ -646,7 +885,7 @@ describe('what gets recorded for debugging', () => {
     api.failUiEvents = true
     api.brief({ needs_you: [squash] })
     await screen.findByText('Squash or merge PR #42?')
-    await user.keyboard('{Meta>}1{/Meta}')
+    await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
     await new Promise((r) => setTimeout(r, 20))
     expect(api.callsOf('answer')).toHaveLength(1)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
