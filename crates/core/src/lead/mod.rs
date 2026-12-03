@@ -57,6 +57,8 @@ pub struct Services {
     pub clock: Arc<dyn Clock>,
     pub model: Arc<dyn LeadModel>,
     pub notifier: Arc<dyn Notifier>,
+    /// Where the lead says what it's doing, for live clients.
+    pub activity: crate::Activity,
 }
 
 pub struct Core {
@@ -72,18 +74,24 @@ pub struct Core {
     pruned_at: Option<Time>,
     /// The git repos on this machine, for the lead's context.
     projects: crate::projects::Projects,
+    activity: crate::Activity,
 }
 
 impl Core {
     pub fn new(store: Store, (pool, events): (WorkerPool, WorkerEvents), services: Services, cfg: Config) -> Core {
-        let Services { clock, model, notifier } = services;
+        let Services { clock, model, notifier, activity } = services;
         let batch = Batcher::new(cfg.p1_batch());
         let projects = crate::projects::Projects::new(cfg.code_dirs());
-        Core { store, pool, events, cfg, clock, model, notifier, batch, pruned_at: None, projects }
+        Core { store, pool, events, cfg, clock, model, notifier, batch, pruned_at: None, projects, activity }
     }
 
     pub fn store(&self) -> &Store {
         &self.store
+    }
+
+    /// What the lead is doing right now (for live clients).
+    pub fn activity(&self) -> crate::Activity {
+        self.activity.clone()
     }
 
     pub fn pool(&self) -> &WorkerPool {

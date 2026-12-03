@@ -3,6 +3,10 @@
 
 import { type Api, ApiError, describe } from './api/client'
 import type { Brief } from './api/types/Brief'
+import type { ActivityKind } from './api/types/ActivityKind'
+import type { Card } from './api/types/Card'
+import type { LeadActivity } from './api/types/LeadActivity'
+import type { CardId } from './api/types/CardId'
 import type { DecisionId } from './api/types/DecisionId'
 import type { LeadMessage } from './api/types/LeadMessage'
 import type { MessageId } from './api/types/MessageId'
@@ -10,6 +14,7 @@ import type { NeedsYouItem } from './api/types/NeedsYouItem'
 import type { Scope } from './api/types/Scope'
 import type { SignalId } from './api/types/SignalId'
 import type { StreamEvent } from './api/types/StreamEvent'
+import type { TaskLine } from './api/types/TaskLine'
 import type { UiEvent } from './api/types/UiEvent'
 import type { JsonValue } from './api/types/serde_json/JsonValue'
 import type { Host } from './host'
@@ -21,11 +26,17 @@ export type FeedItem =
   | {
       kind: 'said'
       id: number
+      /** When you sent it (ms). */
+      at: number
       text: string
       state: 'sending' | 'sent' | 'replied' | 'failed'
       signalId: SignalId | null
       ack: string | null
       error: string | null
+      /** Done showing in flight: it has gone to tasks, a card, or faded. */
+      settled?: boolean
+      /** The card it replies to (its title), for a reply. */
+      context?: string | null
     }
   | { kind: 'lead'; id: number; message: LeadMessage }
 
@@ -41,13 +52,32 @@ export type Exchange = {
   replies: Extract<FeedItem, { kind: 'lead' }>[]
 }
 
-export const EMPTY_BRIEF: Brief = { needs_you: [], in_progress: [], done: [], blocked: [], pending: [] }
+export const EMPTY_BRIEF: Brief = { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [] }
+
+/** What the panel shows: the cards (the default), the task lists, or the whole conversation. */
+export type View = 'cards' | 'tasks' | 'history'
+export const VIEWS: View[] = ['cards', 'tasks', 'history']
+
+/** One entry in the cards view: a decision waiting on you, or a card the lead or a rule put up. */
+export type Item = { kind: 'decision'; decision: NeedsYouItem } | { kind: 'note'; note: Card }
 
 /** How many feed entries the panel keeps. */
 const FEED_LIMIT = 60
 
 /** The daemon's plain acknowledgement; anything else it says on receipt is worth showing. */
 export const PLAIN_ACK = 'Got it.'
+
+/** Where a request stands, for its row above the prompt. */
+export type RequestState =
+  | { phase: 'working'; kind: ActivityKind | 'queued' | 'sending'; detail: string | null }
+  | { phase: 'tasks'; tasks: TaskLine[] }
+  | { phase: 'card'; cards: Card[] }
+  | { phase: 'reply'; text: string }
+  | { phase: 'failed'; error: string }
+  | { phase: 'done' }
+
+/** How long a finished request stays in its row before it settles, by how it ended (ms). */
+export const SETTLE = { tasks: 1400, card: 900, reply: 7000, done: 1200 }
 
 export type Options = {
   /** Waits between reconnection attempts, in ms; the last one repeats. */
@@ -56,6 +86,8 @@ export type Options = {
   client?: 'desktop' | 'browser'
   /** How long panel events wait to be sent together, in ms. */
   reportDelay?: number
+  /** Override how long finished requests stay in their row (tests). */
+  settle?: Partial<typeof SETTLE>
 }
 
 /** How you did something: a key, the mouse, or by typing. */
@@ -69,18 +101,37 @@ export class Monism {
   feed = $state<FeedItem[]>([])
   /** What's typed in the prompt. */
   draft = $state('')
-  /** Index of the selected card in `cards`. */
-  selected = $state(0)
+  /** Which view is showing. */
+  view = $state<View>('cards')
+  /** Index of the selected entry in `items`; -1 when the prompt is (no card open). */
+  selected = $state(-1)
+  /** The card you chose "Reply…" on: Enter sends what you type to it. */
+  replyTarget = $state<Item | null>(null)
   /** How far the next answer reaches. */
   scope = $state<Scope>('once')
   /** Cards answered here whose answer the daemon hasn't confirmed in a brief yet. */
   answering = $state<DecisionId[]>([])
+  /** Cards dismissed here that the daemon hasn't confirmed in a brief yet. */
+  dismissing = $state<CardId[]>([])
   error = $state<string | null>(null)
   confirmingStop = $state(false)
+  /** What the lead is doing right now (null when idle). */
+  activity = $state<LeadActivity | null>(null)
+  /** Next steps you've started from here (`c5:0`), shown as done on their card. */
+  acted = $state<string[]>([])
 
-  /** Open cards, minus the ones just answered. */
+  /** Open decision cards, minus the ones just answered. */
   cards = $derived(this.brief.needs_you.filter((c) => !this.answering.includes(c.decision_id)))
-  current = $derived<NeedsYouItem | null>(this.cards[Math.min(this.selected, this.cards.length - 1)] ?? null)
+  /** The other cards, minus the ones just dismissed. */
+  notes = $derived(this.brief.cards.filter((c) => !this.dismissing.includes(c.id)))
+  /** Everything in the cards view, in order: decisions first (they wait on you), then the rest. */
+  items = $derived<Item[]>([
+    ...this.cards.map((decision) => ({ kind: 'decision' as const, decision })),
+    ...this.notes.map((note) => ({ kind: 'note' as const, note })),
+  ])
+  currentItem = $derived<Item | null>(this.selected < 0 ? null : (this.items[this.selected] ?? null))
+  /** The selected entry, when it's a decision. */
+  current = $derived<NeedsYouItem | null>(this.currentItem?.kind === 'decision' ? this.currentItem.decision : null)
   /** The selected card takes a typed answer (only the lead's own questions do). */
   takesText = $derived(this.current?.kind.type === 'lead_question')
 
@@ -100,6 +151,49 @@ export class Monism {
     return out
   })
 
+  /** What you last said here, with its replies, shown above the prompt until you move on. */
+  /** Your requests still showing above the prompt (in flight, or just finished), oldest first. */
+  requests = $derived(this.feed.filter((f) => f.kind === 'said' && !f.settled).slice(-3) as Extract<FeedItem, { kind: 'said' }>[])
+
+  /** Where request `r` stands: what the lead is doing for it, or how it ended. */
+  stateOf(r: Extract<FeedItem, { kind: 'said' }>): RequestState {
+    if (r.state === 'failed') return { phase: 'failed', error: r.error ?? 'failed' }
+    if (r.state === 'sending' || r.signalId === null) return { phase: 'working', kind: 'sending', detail: null }
+    const id = r.signalId
+    if (this.activity?.signal_id === id) return { phase: 'working', kind: this.activity.kind, detail: this.activity.detail }
+    if (this.brief.pending.includes(id)) {
+      return { phase: 'working', kind: this.activity ? 'queued' : 'thinking', detail: null }
+    }
+    const tasks = this.tasksFor(id)
+    if (tasks.length > 0) return { phase: 'tasks', tasks }
+    const cards = this.cardsFor(id)
+    if (cards.length > 0) return { phase: 'card', cards }
+    const reply = this.feed.find((f) => f.kind === 'lead' && f.message.signal_id === id)
+    if (reply?.kind === 'lead') return { phase: 'reply', text: reply.message.text }
+    return { phase: 'done' }
+  }
+
+  /** A finished request leaves the row (its tasks went to tasks, its card is up, its reply faded). */
+  settle(id: number): void {
+    const r = this.feed.find((f) => f.kind === 'said' && f.id === id)
+    if (r?.kind === 'said') r.settled = true
+  }
+
+  readonly settleAfter: typeof SETTLE
+
+  /** The tasks started because of signal `id` (your message, or a step you tapped). */
+  tasksFor(id: SignalId | null): TaskLine[] {
+    if (id === null) return []
+    const { in_progress, done, blocked } = this.brief
+    return [...in_progress, ...blocked, ...done].filter((t) => t.signal_id === id).sort((a, b) => a.task_id - b.task_id)
+  }
+
+  /** The cards answering signal `id` (your message). */
+  cardsFor(id: SignalId | null): Card[] {
+    if (id === null) return []
+    return this.notes.filter((c) => c.signal_id === id)
+  }
+
   /** The lead is still working on what you said in `item`. */
   thinking(item: FeedItem): boolean {
     return item.kind === 'said' && item.state === 'sent' && item.signalId !== null && this.brief.pending.includes(item.signalId)
@@ -113,6 +207,8 @@ export class Monism {
   /** Panel events not sent yet. */
   private outbox: UiEvent[] = []
   private reportTimer: ReturnType<typeof setTimeout> | null = null
+  /** Cards this panel has already shown. */
+  private cardsSeen = new Set<CardId>()
   /** When each card first appeared here, to measure how long it waited for you. */
   private seenAt = new Map<DecisionId, number>()
 
@@ -122,6 +218,7 @@ export class Monism {
     options: Options = {},
   ) {
     this.retryDelays = options.retryDelays ?? [500, 1000, 2000, 5000]
+    this.settleAfter = { ...SETTLE, ...options.settle }
     this.client = options.client ?? (host.desktop ? 'desktop' : 'browser')
     this.reportDelay = options.reportDelay ?? 2000
   }
@@ -151,7 +248,62 @@ export class Monism {
 
   /** The panel was brought up (desktop hotkey or menu bar). */
   shown(): void {
-    this.track('shown', { cards: this.cards.length })
+    this.track('shown', { cards: this.cards.length, notes: this.notes.length, view: this.view })
+  }
+
+  /** Show another view: `delta` 1 for the next (Tab), -1 for the previous (shift-Tab). */
+  cycleView(delta: number, via: Via = 'key'): void {
+    const i = VIEWS.indexOf(this.view)
+    this.showView(VIEWS[(i + delta + VIEWS.length) % VIEWS.length] ?? 'cards', via)
+  }
+
+  showView(view: View, via: Via = 'mouse'): void {
+    if (view === this.view) return
+    this.view = view
+    this.track('view', { view, via })
+  }
+
+  private noteDetail(note: Card): Detail {
+    return { card: note.id, task_id: note.task_id, tone: note.tone, by: note.by }
+  }
+
+  /** Start a card's next step `index`: open it when it's a link, else hand it to a worker. */
+  async act(note: Card, index: number, via: Via): Promise<void> {
+    const step = note.actions[index]
+    if (!step) return
+    this.track('acted', { ...this.noteDetail(note), index, label: step.label, via })
+    if (step.url && !step.instructions) {
+      this.host.openUrl(step.url)
+      return
+    }
+    const key = `${note.id}:${index}`
+    if (this.acted.includes(key)) return
+    this.acted = [...this.acted, key]
+    const said = this.push({ kind: 'said', id: this.nextId++, at: Date.now(), text: step.label, state: 'sending', signalId: null, ack: null, error: null })
+    if (said.kind !== 'said') return
+    try {
+      const ack = await this.api.act(note.id, index)
+      said.signalId = ack.signal_id
+      said.ack = ack.text
+      said.state = this.feed.some((f) => f.kind === 'lead' && f.message.signal_id === ack.signal_id) ? 'replied' : 'sent'
+    } catch (e) {
+      this.acted = this.acted.filter((k) => k !== key)
+      said.state = 'failed'
+      said.error = describe(e)
+    }
+  }
+
+  /** Put a card away. */
+  async dismiss(note: Card, via: Via): Promise<void> {
+    this.track('dismissed', { ...this.noteDetail(note), via })
+    this.dismissing = [...this.dismissing, note.id]
+    this.error = null
+    try {
+      await this.api.dismissCard(note.id)
+    } catch (e) {
+      this.dismissing = this.dismissing.filter((d) => d !== note.id)
+      this.error = `Couldn't dismiss ${note.title}: ${describe(e)}`
+    }
   }
 
   private cardDetail(card: NeedsYouItem): Detail {
@@ -203,8 +355,18 @@ export class Monism {
       const open = new Set(ev.data.needs_you.map((c) => c.decision_id))
       for (const id of this.seenAt.keys()) if (!open.has(id)) this.seenAt.delete(id)
       this.answering = this.answering.filter((id) => open.has(id))
-      this.selected = Math.max(0, Math.min(this.selected, this.cards.length - 1))
-      this.host.needsYou(this.cards.length)
+      const shown = new Set(ev.data.cards.map((c) => c.id))
+      this.dismissing = this.dismissing.filter((id) => shown.has(id))
+      this.selected = Math.min(this.selected, this.items.length - 1)
+      if (this.replyTarget && !this.items.some((i) => sameItem(i, this.replyTarget!))) this.replyTarget = null
+      // A card answering what you just said comes up selected, ready to read.
+      const asked = this.requests.at(-1)?.signalId ?? this.exchanges.at(-1)?.said?.signalId ?? null
+      const answer = ev.data.cards.find((c) => c.signal_id !== null && c.signal_id === asked && !this.cardsSeen.has(c.id))
+      for (const c of ev.data.cards) this.cardsSeen.add(c.id)
+      if (answer) this.selectNote(answer.id, 'text')
+      this.host.needsYou(this.items.length)
+    } else if (ev.event === 'activity') {
+      this.activity = ev.data
     } else {
       this.receive(ev.data)
     }
@@ -230,10 +392,17 @@ export class Monism {
     const text = this.draft.trim()
     if (!text) return
     this.draft = ''
+    await this.send(text, text, null)
+  }
+
+  /** Send `message` to the lead, shown as `text` (about the card titled `context`, if any). */
+  private async send(message: string, text: string, context: string | null): Promise<void> {
     const said = this.push({
       kind: 'said',
       id: this.nextId++,
+      at: Date.now(),
       text,
+      context,
       state: 'sending',
       signalId: null,
       ack: null,
@@ -241,8 +410,8 @@ export class Monism {
     })
     if (said.kind !== 'said') return
     try {
-      const ack = await this.api.say(text)
-      this.track('said', { signal: ack.signal_id, chars: text.length })
+      const ack = await this.api.say(message)
+      this.track('said', { signal: ack.signal_id, chars: text.length, reply: context !== null })
       said.signalId = ack.signal_id
       said.ack = ack.text
       // The reply may have arrived before the acknowledgement.
@@ -256,21 +425,37 @@ export class Monism {
     }
   }
 
-  /** Answer the selected card with option `n` (1-based). */
+  /** Act on the selected entry: its option `n` (1-based) as shown, recommended first. */
   choose(n: number, via: Via = 'key'): Promise<void> {
+    const item = this.currentItem
+    if (item?.kind === 'note') return this.act(item.note, n - 1, via)
     const card = this.current
-    const option = card?.options[n - 1]
+    const option = card ? orderedOptions(card)[n - 1] : undefined
     if (!card || option === undefined) return Promise.resolve()
     return this.answer(card, option, via, n)
   }
 
-  /** Answer the selected card with what's typed (the lead's own questions take any answer). */
-  async answerWithDraft(): Promise<void> {
-    const card = this.current
+  /** "Reply…" on a card: what you type next goes to it. */
+  startReply(item: Item): void {
+    this.replyTarget = item
+    this.track('reply_started', item.kind === 'note' ? this.noteDetail(item.note) : this.cardDetail(item.decision))
+  }
+
+  /** A free-form answer to `item` (the selected card if not given). A worker's or the lead's
+   * question takes it as the answer, a permission request as "no, and do this instead"; for
+   * anything else it goes to the lead with the card as context. */
+  async reply(item: Item | null = this.replyTarget ?? this.currentItem): Promise<void> {
     const text = this.draft.trim()
-    if (!card || !text || !this.takesText) return
+    if (!item || !text) return
     this.draft = ''
-    await this.answer(card, text, 'text')
+    this.replyTarget = null
+    if (item.kind === 'decision' && item.decision.kind.type !== 'silent_worker') {
+      await this.answer(item.decision, text, 'text')
+      return
+    }
+    const [ref, title] =
+      item.kind === 'note' ? [`c${item.note.id}`, item.note.title] : [`d${item.decision.decision_id}`, item.decision.question]
+    await this.send(`Re ${ref} "${title}": ${text}`, text, title)
   }
 
   async answer(card: NeedsYouItem, answer: string, via: Via, option?: number): Promise<void> {
@@ -291,17 +476,44 @@ export class Monism {
     }
   }
 
+  /** ↑/↓: the cards sit above the prompt, so ↑ from the prompt opens the nearest card and ↓ past
+   * the last one goes back to the prompt (nothing open). */
   select(delta: number): void {
-    if (this.cards.length === 0) return
-    this.selected = (this.selected + delta + this.cards.length) % this.cards.length
-    if (this.current) this.track('selected', { ...this.cardDetail(this.current), via: 'key' })
+    const n = this.items.length
+    if (n === 0) return
+    if (this.selected < 0) {
+      if (delta > 0) return
+      this.selected = n - 1
+    } else {
+      const next = this.selected + delta
+      this.selected = next >= n ? -1 : Math.max(0, next)
+    }
+    this.trackSelected('key')
+  }
+
+  /** Back to the prompt: no card open. */
+  deselect(): void {
+    this.selected = -1
   }
 
   selectCard(id: DecisionId, via: Via = 'mouse'): void {
-    const i = this.cards.findIndex((c) => c.decision_id === id)
+    this.selectIndex(this.items.findIndex((i) => i.kind === 'decision' && i.decision.decision_id === id), via)
+  }
+
+  selectNote(id: CardId, via: Via = 'mouse'): void {
+    this.selectIndex(this.items.findIndex((i) => i.kind === 'note' && i.note.id === id), via)
+  }
+
+  private selectIndex(i: number, via: Via): void {
     if (i < 0 || i === this.selected) return
     this.selected = i
-    if (this.current) this.track('selected', { ...this.cardDetail(this.current), via })
+    this.trackSelected(via)
+  }
+
+  private trackSelected(via: Via): void {
+    const item = this.currentItem
+    if (item?.kind === 'decision') this.track('selected', { ...this.cardDetail(item.decision), via })
+    else if (item?.kind === 'note') this.track('selected', { ...this.noteDetail(item.note), via })
   }
 
   /** Ask before stopping everything. */
@@ -334,28 +546,44 @@ export class Monism {
   key(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'isComposing'>): boolean {
     if (e.isComposing || this.confirmingStop) return false
     const mod = e.metaKey || e.ctrlKey
-    if (mod && /^[1-9]$/.test(e.key)) {
+    if (e.key === 'Tab' && !mod && !e.altKey) {
+      this.cycleView(e.shiftKey ? -1 : 1)
+      return true
+    }
+    const onCards = this.view === 'cards'
+    if (mod && /^[1-9]$/.test(e.key) && onCards) {
       void this.choose(Number(e.key))
       return true
+    }
+    if (mod && e.key === 'Backspace' && onCards && !this.draft) {
+      const item = this.currentItem
+      if (item?.kind === 'note') void this.dismiss(item.note, 'key')
+      return item?.kind === 'note'
     }
     if (mod && e.key === '.') {
       this.askToStop('key')
       return true
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
-      if (mod) void this.answerWithDraft()
+      // ⌘↵ replies to the open card; ↵ replies to the card you chose "Reply…" on, else asks.
+      if (mod || this.replyTarget) void this.reply(mod ? (this.currentItem ?? this.replyTarget) : this.replyTarget)
       else void this.say()
       return true
     }
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !mod && !e.altKey) {
-      if (this.cards.length === 0) return false
+      if (!onCards || this.items.length === 0) return false
       this.select(e.key === 'ArrowDown' ? 1 : -1)
       return true
     }
     if (e.key === 'Escape') {
       if (this.error) this.error = null
+      else if (this.replyTarget) this.replyTarget = null
       else if (this.draft) this.draft = ''
-      else {
+      else if (this.selected >= 0) this.deselect()
+      else if (this.view !== 'cards') this.showView('cards', 'key')
+      else if (this.requests.some((r) => ['reply', 'failed', 'done'].includes(this.stateOf(r).phase))) {
+        for (const r of this.requests) if (this.stateOf(r).phase !== 'working') this.settle(r.id)
+      } else {
         this.track('hidden', { via: 'esc' })
         void this.report()
         this.host.hide()
@@ -364,6 +592,16 @@ export class Monism {
     }
     return false
   }
+}
+
+/** A decision's options as shown: the recommended one first. */
+export function orderedOptions(card: NeedsYouItem): string[] {
+  const rec = card.recommendation
+  return rec && card.options.includes(rec) ? [rec, ...card.options.filter((o) => o !== rec)] : card.options
+}
+
+function sameItem(a: Item, b: Item): boolean {
+  return a.kind === 'note' ? b.kind === 'note' && a.note.id === b.note.id : b.kind === 'decision' && a.decision.decision_id === b.decision.decision_id
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {

@@ -3,7 +3,7 @@
 
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import { getCurrentWindow } from '@tauri-apps/api/window'
+import { LogicalSize, getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Connection } from './api/client'
 import type { Host } from './host'
@@ -30,6 +30,13 @@ export class DesktopHost implements Host {
 
   openUrl(url: string): void {
     void openUrl(url)
+  }
+
+  /** Grow or shrink the window to the panel, within the screen. */
+  fit(height: number): void {
+    const max = Math.min(680, Math.round(screen.availHeight * 0.75))
+    const h = Math.max(96, Math.min(Math.ceil(height), max))
+    if (h !== window.innerHeight) void getCurrentWindow().setSize(new LogicalSize(window.innerWidth, h))
   }
 
   onShown(f: () => void): () => void {

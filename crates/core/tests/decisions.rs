@@ -151,13 +151,14 @@ async fn the_lead_can_ask_and_gets_the_answer_back_with_full_tools() {
 }
 
 #[tokio::test]
-async fn answers_must_be_one_of_the_options_and_only_once() {
+async fn a_free_form_answer_goes_to_the_worker_and_a_card_is_answered_once() {
     let mut w = world_with_question(None).await;
     let card = w.the_card().await;
-    let err = w.core.answer(card.id, "maybe", None, None).await.unwrap_err();
-    assert!(err.to_string().contains("not one of: retry, skip"), "{err}");
-    assert!(w.core.answer(card.id, "3", None, None).await.is_err());
-    w.answer(card.id, "skip").await;
+    let err = w.core.answer(card.id, "3", None, None).await.unwrap_err();
+    assert!(err.to_string().contains("no option 3"), "a wrong number is a typo: {err}");
+    w.answer(card.id, "neither: quarantine the test and open an issue").await;
+    let told = w.prompts_to(1).await.pop().unwrap();
+    assert!(told.contains("neither: quarantine the test and open an issue"), "{told}");
     assert!(w.core.answer(card.id, "retry", None, None).await.unwrap_err().to_string().contains("already answered"));
     assert!(w.core.answer(DecisionId(999), "retry", None, None).await.is_err());
 }

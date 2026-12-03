@@ -66,7 +66,12 @@ pub fn scripted_core(
     cfg: Config,
 ) -> Core {
     let pool = WorkerPool::new(vec![Arc::new(agents.clone()) as Arc<dyn Backend>]);
-    let services = Services { clock, model: Arc::new(model.clone()), notifier: Arc::new(notes.clone()) };
+    let services = Services {
+        clock,
+        model: Arc::new(model.clone()),
+        notifier: Arc::new(notes.clone()),
+        activity: crate::Activity::default(),
+    };
     Core::new(store.clone(), pool, services, cfg)
 }
 
@@ -216,6 +221,19 @@ pub fn recommend(decision_id: impl Into<DecisionId>, option: &str) -> ToolCall {
         tools::RECOMMEND,
         json!({"decision_id": decision_id.into(), "option": option, "reason": "lower risk"}),
     )
+}
+
+/// The lead puts up a card (`extra` merges into the input: tone, priority, card_id, links ...).
+pub fn show_card(title: &str, body: &str, extra: Value) -> ToolCall {
+    let mut input = json!({"title": title, "body": body});
+    if let (Some(input), Value::Object(extra)) = (input.as_object_mut(), extra) {
+        input.extend(extra);
+    }
+    ToolCall::new(tools::SHOW_CARD, input)
+}
+
+pub fn dismiss_card(card_id: i64) -> ToolCall {
+    ToolCall::new(tools::DISMISS_CARD, json!({"card_id": card_id}))
 }
 
 pub fn update_situation(situation_id: i64, understanding: &str) -> ToolCall {

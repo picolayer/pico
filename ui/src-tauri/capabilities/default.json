@@ -1,7 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the panel may do: hide itself, listen for being shown, open links in the browser.",
-  "windows": ["panel"],
-  "permissions": ["core:default", "core:window:allow-hide", "opener:allow-open-url"]
+  "description": "What the panel may do: hide itself, fit its height to what it shows, listen for being shown, open links in the browser.",
+  "windows": [
+    "panel"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-hide",
+    "core:window:allow-set-size",
+    "opener:allow-open-url",
+    "opener:allow-default-urls"
+  ]
 }

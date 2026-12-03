@@ -2,11 +2,38 @@
 //! it makes, refusing any the step isn't allowed (enforced here, not by the prompt).
 
 use super::{Core, CoreError, Result, Trigger};
-use crate::model::{Action, LeadRequest, all_tools, tools};
+use crate::model::{Action, LeadRequest, Progress, Reply, ToolUsed, all_tools, tools};
 use crate::prompt::{self, Context};
-use monism_protocol::{DecisionKind, Priority, SituationStatus, one_line};
-use monism_store::{NewDecision, NewTask};
+use monism_protocol::{ActivityKind, CardBy, CardTone, DecisionKind, Priority, SituationStatus, one_line};
+use monism_store::{NewCard, NewDecision, NewTask};
 use serde_json::json;
+
+/// What a tool the model used means, for the panel: reading which file, searching for what.
+fn describe_tool(tool: &ToolUsed) -> (ActivityKind, Option<String>) {
+    let field = |k: &str| tool.input.get(k).and_then(serde_json::Value::as_str).map(str::to_string);
+    match tool.name.as_str() {
+        "Read" => (ActivityKind::Reading, field("file_path")),
+        "Glob" | "Grep" => (ActivityKind::Searching, field("pattern")),
+        "LS" => (ActivityKind::Searching, field("path")),
+        _ => (ActivityKind::Thinking, Some(tool.name.clone())),
+    }
+}
+
+/// Longest reply shown as a line above your prompt; longer ones become cards.
+const SHORT_REPLY: usize = 120;
+
+/// A card's title and body from reply text: the first sentence (or the whole text, if short) as
+/// the title, the rest as the body.
+fn headline(text: &str) -> (String, Option<String>) {
+    let text = text.trim();
+    if text.chars().count() <= 90 {
+        return (text.to_string(), None);
+    }
+    let cut = text.find(". ").map_or(text.len(), |i| i + 1);
+    let (first, rest) = text.split_at(cut);
+    let rest = rest.trim();
+    (one_line(first, 90), (!rest.is_empty()).then(|| rest.to_string()))
+}
 
 /// How many times a step is tried when its actions fail.
 const LEAD_ATTEMPTS: usize = 2;
@@ -19,7 +46,7 @@ struct Attempt {
     /// "start worker: no repo given ...".
     failures: Vec<String>,
     /// Replies the model wrote, held until the actions succeed.
-    replies: Vec<String>,
+    replies: Vec<Reply>,
 }
 
 impl Attempt {
@@ -43,14 +70,20 @@ impl Core {
     /// step is tried once more with the failure in front of the model, and the held replies are
     /// dropped; if that fails too, you get the errors.
     pub(super) async fn lead_step(&mut self, t: &Trigger, context: Context<'_>) -> Result<()> {
+        let stepped = self.lead_step_attempts(t, context).await;
+        self.activity.clear();
+        stepped
+    }
+
+    async fn lead_step_attempts(&mut self, t: &Trigger, context: Context<'_>) -> Result<()> {
         let mut last_attempt: Option<Attempt> = None;
         for attempt in 0..LEAD_ATTEMPTS {
             let Some(outcome) = self.lead_attempt(t, &context, attempt, last_attempt.as_ref()).await? else {
                 return Ok(()); // the model couldn't be reached; you've been told
             };
             if outcome.failures.is_empty() {
-                for text in outcome.replies {
-                    self.store.insert_message(&text, Some(t.signal.id), self.now()).await?;
+                for r in outcome.replies {
+                    self.post_reply(r, &t.signal).await?;
                 }
                 return Ok(());
             }
@@ -58,7 +91,7 @@ impl Core {
                 "signal": t.signal.id,
                 "attempt": attempt,
                 "failures": outcome.failures,
-                "dropped_replies": outcome.replies,
+                "dropped_replies": outcome.replies.iter().map(|r| &r.text).collect::<Vec<_>>(),
             });
             self.store.append_log(self.now(), "lead_actions_failed", t.signal.task_id, &entry).await?;
             last_attempt = Some(outcome);
@@ -95,9 +128,23 @@ impl Core {
         if let Some(previous) = previous {
             text.push_str(&previous.retry_note());
         }
+        // Say what's happening: thinking, then whatever the model reports doing (reading a file).
+        let kind = if previous.is_some() { ActivityKind::Retrying } else { ActivityKind::Thinking };
+        self.activity.set(s.id, kind, None, self.now());
+        let (activity, clock, signal) = (self.activity.clone(), self.clock.clone(), s.id);
+        let progress = Progress::new(move |tool| {
+            let (kind, detail) = describe_tool(&tool);
+            activity.set(signal, kind, detail, clock.now());
+        });
         // Only steps you started may look at your files: a worker's text could ask for anything.
-        let req =
-            LeadRequest { system: prompt::LEAD_SYSTEM.into(), context: text, tools, message, may_read_files: trusted };
+        let req = LeadRequest {
+            system: prompt::LEAD_SYSTEM.into(),
+            context: text,
+            tools,
+            message,
+            may_read_files: trusted,
+            progress,
+        };
         let allowed: Vec<String> = req.tools.iter().map(|t| t.name.clone()).collect();
 
         let started = std::time::Instant::now();
@@ -145,7 +192,19 @@ impl Core {
             }
             let what = call.name.replace('_', " ");
             match Action::parse(&call) {
-                Ok(Action::Reply(r)) => outcome.replies.push(r.text),
+                Ok(Action::Reply(r)) => outcome.replies.push(r),
+                Ok(action @ (Action::StartWorker(_) | Action::ShowCard(_) | Action::AskUser(_))) => {
+                    let (kind, detail) = match &action {
+                        Action::StartWorker(a) => (ActivityKind::HandingOff, Some(a.title.clone())),
+                        Action::ShowCard(a) => (ActivityKind::Carding, Some(a.title.clone())),
+                        _ => (ActivityKind::Asking, None),
+                    };
+                    self.activity.set(s.id, kind, detail, self.now());
+                    match self.execute(action, t).await {
+                        Ok(()) => outcome.done.push(what),
+                        Err(e) => outcome.failures.push(format!("{what}: {e}")),
+                    }
+                }
                 Ok(action) => match self.execute(action, t).await {
                     Ok(()) => outcome.done.push(what),
                     Err(e) => outcome.failures.push(format!("{what}: {e}")),
@@ -158,6 +217,46 @@ impl Core {
             }
         }
         Ok(Some(outcome))
+    }
+
+    /// Say a reply: short ones above your prompt; anything with substance (a visual, more than a
+    /// short sentence) as a card that answers your message, where it has room and stays.
+    async fn post_reply(&mut self, r: Reply, s: &monism_protocol::Signal) -> Result<()> {
+        if r.visual.is_none() && r.text.chars().count() <= SHORT_REPLY {
+            self.store.insert_reply(&r.text, None, Some(s.id), self.now()).await?;
+            return Ok(());
+        }
+        let (title, body) = headline(&r.text);
+        let card = NewCard {
+            key: None,
+            title,
+            body,
+            tone: CardTone::Info,
+            task_id: s.task_id,
+            situation_id: s.situation_id,
+            priority: Priority::P2,
+            links: vec![],
+            checks: vec![],
+            facts: vec![],
+            actions: vec![],
+            visual: r.visual,
+            signal_id: Some(s.id),
+            by: CardBy::Lead,
+        };
+        self.store.show_card(&card, self.now()).await?;
+        Ok(())
+    }
+
+    /// Record a task and start its worker. A worker that can't start fails the task (with its card).
+    pub(super) async fn start_task(&mut self, new: &NewTask) -> Result<monism_protocol::Task> {
+        let mut task = self.store.insert_task(new, self.now()).await?;
+        let opts = self.worker_options(&task, Self::first_prompt(&task));
+        if let Err(e) = self.pool.start(task.id, &new.backend, opts).await {
+            self.fail_task(&mut task, &e);
+            self.store.update_task(&task).await?;
+            self.task_card(&task, None).await?;
+        }
+        Ok(task)
     }
 
     async fn execute(&mut self, action: Action, t: &Trigger) -> Result<()> {
@@ -174,20 +273,15 @@ impl Core {
                     Some(id) => self.store.situation(id).await?,
                     None => self.store.insert_situation(&a.title, Priority::P2, now).await?,
                 };
-                let backend = self.cfg.worker.backend.clone();
                 let new = NewTask {
                     situation_id: situation.id,
                     title: a.title,
                     repo,
                     instructions: a.instructions,
-                    backend: backend.clone(),
+                    backend: self.cfg.worker.backend.clone(),
+                    signal_id: Some(s.id),
                 };
-                let mut task = self.store.insert_task(&new, now).await?;
-                let opts = self.worker_options(&task, Self::first_prompt(&task));
-                if let Err(e) = self.pool.start(task.id, &backend, opts).await {
-                    self.fail_task(&mut task, &e);
-                    self.store.update_task(&task).await?;
-                }
+                self.start_task(&new).await?;
             }
             Action::MessageWorker(a) => {
                 let task = self.store.task(a.task_id).await?;
@@ -222,9 +316,7 @@ impl Core {
                 let d = self.store.insert_decision(&card, now).await?;
                 self.notify(Priority::P1, format!("{}: {}", d.id, one_line(&a.question, 80)), String::new());
             }
-            Action::Reply(a) => {
-                self.store.insert_message(&a.text, Some(s.id), now).await?;
-            }
+            Action::Reply(a) => self.post_reply(a, s).await?,
             Action::UpdateSituation(a) => {
                 let mut sit = self.store.situation(a.situation_id).await?;
                 if let Some(title) = a.title {
@@ -238,6 +330,31 @@ impl Core {
                 }
                 sit.updated_at = now;
                 self.store.update_situation(&sit).await?;
+            }
+            Action::ShowCard(a) => {
+                let card = NewCard {
+                    key: None,
+                    title: one_line(&a.title, 160),
+                    body: a.body.filter(|b| !b.trim().is_empty()),
+                    tone: a.tone.unwrap_or(CardTone::Info),
+                    task_id: a.task_id.or(s.task_id),
+                    situation_id: a.situation_id.or(s.situation_id),
+                    priority: a.priority.unwrap_or(Priority::P2),
+                    links: a.links,
+                    checks: vec![],
+                    facts: a.facts,
+                    actions: a.actions,
+                    visual: a.visual,
+                    signal_id: Some(s.id),
+                    by: CardBy::Lead,
+                };
+                match a.card_id {
+                    Some(id) => self.store.update_card(id, &card, now).await?,
+                    None => self.store.show_card(&card, now).await?,
+                };
+            }
+            Action::DismissCard(a) => {
+                self.store.dismiss_card(a.card_id, now).await?;
             }
             Action::Recommend(a) => {
                 let d = self.store.decision(a.decision_id).await?;

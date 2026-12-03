@@ -92,3 +92,102 @@ async fn only_steps_you_started_may_look_at_your_files() {
     let from_worker = requests.iter().skip(1).find(|r| r.message.is_none()).expect("a step the worker triggered");
     assert!(!from_worker.may_read_files, "a worker's report");
 }
+
+#[tokio::test]
+async fn an_answer_with_a_tree_is_a_card_that_answers_your_message() {
+    let mut w = World::new().await;
+    w.model.will(vec![ToolCall::new(
+        tools::REPLY,
+        json!({"text": "13 git repos in ~/Developer", "visual": {"type": "tree", "rows": [
+            {"depth": 0, "label": "~/Developer"},
+            {"depth": 1, "label": "lenstica", "note": "git repo"},
+            {"depth": 1, "label": "polythings"},
+            {"depth": 2, "label": "frost", "note": "git repo"}
+        ]}}),
+    )]);
+    w.say("how many projects do I have?").await;
+
+    assert!(w.messages().await.is_empty(), "not a line above the prompt");
+    let card = w.brief().await.cards.pop().expect("a card");
+    assert_eq!(card.title, "13 git repos in ~/Developer");
+    assert_eq!(card.signal_id, Some(monism_protocol::SignalId(1)), "it answers your message");
+    let Some(monism_protocol::Visual::Tree { rows }) = card.visual else { panic!("no tree: {card:?}") };
+    assert_eq!(
+        rows.iter().map(|r| (r.depth, r.label.as_str())).collect::<Vec<_>>(),
+        [(0, "~/Developer"), (1, "lenstica"), (1, "polythings"), (2, "frost")]
+    );
+    assert!(
+        w.model
+            .last_request()
+            .unwrap()
+            .tools
+            .iter()
+            .any(|t| t.name == "reply" && t.input_schema.to_string().contains("\"tree\""))
+    );
+}
+
+#[tokio::test]
+async fn short_replies_stay_lines_and_long_ones_become_cards() {
+    let mut w = World::new().await;
+    w.model.will(vec![reply("On it.")]);
+    w.say("fix the flaky test").await;
+    w.model.will(vec![reply(
+        "Polythings is an IoT platform at the design stage. Only the site and a console prototype are built so far; \
+         the rest is specs and research.",
+    )]);
+    w.say("what's in polythings?").await;
+
+    assert_eq!(w.messages().await, ["On it."]);
+    let card = w.brief().await.cards.pop().unwrap();
+    assert_eq!(card.title, "Polythings is an IoT platform at the design stage.");
+    assert!(card.body.unwrap().starts_with("Only the site"));
+}
+
+/// A model that reads a file mid-step (as the Claude Code lead does), then starts a worker.
+struct ReadingModel;
+
+#[async_trait::async_trait]
+impl monism_core::LeadModel for ReadingModel {
+    async fn step(
+        &self,
+        req: &monism_core::model::LeadRequest,
+    ) -> Result<monism_core::model::LeadResponse, monism_core::model::ModelError> {
+        req.progress.report(monism_core::model::ToolUsed {
+            name: "Read".into(),
+            input: json!({"file_path": "/code/lenstica/README.md"}),
+        });
+        Ok(monism_core::model::LeadResponse::calls(vec![start_worker("Lenstica status", "/code/lenstica", "Report")]))
+    }
+}
+
+#[tokio::test]
+async fn the_lead_says_what_it_is_doing_as_it_goes() {
+    let store = monism_store::Store::in_memory().await.unwrap();
+    let agents = monism_agents::scripted::ScriptedBackend::new();
+    agents.push(Script::new().turn(|t| t.text("on it").hang()));
+    let activity = monism_core::Activity::default();
+    let pool = monism_core::WorkerPool::new(vec![
+        std::sync::Arc::new(agents.clone()) as std::sync::Arc<dyn monism_agents::Backend>
+    ]);
+    let services = monism_core::Services {
+        clock: std::sync::Arc::new(monism_core::FakeClock::at(t0())),
+        model: std::sync::Arc::new(ReadingModel),
+        notifier: std::sync::Arc::new(monism_core::RecordingNotifier::default()),
+        activity: activity.clone(),
+    };
+    let mut core = monism_core::Core::new(store, pool, services, test_config());
+    core.say("status of lenstica?").await.unwrap();
+    core.run_until_idle().await.unwrap();
+
+    let seen: Vec<_> = activity.history().into_iter().map(|a| a.map(|a| (a.kind, a.detail))).collect();
+    use monism_protocol::ActivityKind::*;
+    assert_eq!(
+        seen,
+        [
+            Some((Thinking, None)),
+            Some((Reading, Some("/code/lenstica/README.md".into()))),
+            Some((HandingOff, Some("Lenstica status".into()))),
+            None,
+        ]
+    );
+}

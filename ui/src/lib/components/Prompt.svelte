@@ -5,7 +5,7 @@
   let { monism, input = $bindable() }: { monism: Monism; input?: HTMLInputElement } = $props()
 
   const placeholder = $derived(
-    monism.takesText ? `Type an answer and press ${MOD}↵, or tell monism what to do…` : 'Tell monism what to do…',
+    monism.takesText ? `Type an answer and press ${MOD}Return, or tell monism what to do…` : 'Tell monism what to do…',
   )
 
   function focusOnMount(node: HTMLInputElement) {

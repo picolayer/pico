@@ -59,7 +59,8 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
     }
     let pending =
         store.unprocessed_signals().await?.into_iter().filter(|s| s.source == Source::Me).map(|s| s.id).collect();
-    Ok(Brief { needs_you, in_progress, done, blocked, pending })
+    let cards = store.open_cards().await?;
+    Ok(Brief { needs_you, cards, in_progress, done, blocked, pending })
 }
 
 fn task_line(t: &Task, line: String) -> TaskLine {
@@ -71,6 +72,7 @@ fn task_line(t: &Task, line: String) -> TaskLine {
         summary: t.summary.clone(),
         repo: t.repo.clone(),
         last_activity_at: t.last_activity_at,
+        signal_id: t.signal_id,
         line,
         proof: None,
         unverified: false,

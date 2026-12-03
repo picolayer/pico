@@ -38,6 +38,22 @@ pub fn summary(e: &LogEntry) -> String {
             s(b, "/scope")
         ),
         "lead_message" => format!("lead says: {}", clip(&s(b, "/text"), 160)),
+        "card_shown" => format!(
+            "card c{} ({} {}, by {}): {}",
+            s(b, "/id"),
+            s(b, "/priority"),
+            s(b, "/tone"),
+            s(b, "/by"),
+            clip(&s(b, "/title"), 120)
+        ),
+        "card_dismissed" => format!("dismissed c{}: {}", s(b, "/card"), clip(&s(b, "/title"), 120)),
+        "lead_actions_failed" => format!(
+            "lead step on sig{} attempt {}: {} (replies held back: {})",
+            s(b, "/signal"),
+            s(b, "/attempt"),
+            list(b, "/failures"),
+            b["dropped_replies"].as_array().map_or(0, Vec::len)
+        ),
         "lead_step" => lead_step(b),
         "lead_error" => {
             format!("lead step on sig{} failed after {} ms: {}", s(b, "/signal"), s(b, "/ms"), s(b, "/error"))

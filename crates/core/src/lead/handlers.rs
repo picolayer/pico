@@ -28,7 +28,46 @@ impl Core {
             SignalKind::WorkerExited { code, detail } => self.on_exit(&t, *code, detail).await?,
             SignalKind::WorkerSilent { minutes } => self.on_silent(&t, *minutes).await?,
             SignalKind::DecisionAnswered { decision_id, answer } => self.on_answer(&t, *decision_id, answer).await?,
+            SignalKind::CardAction { card_id, index, .. } => self.on_card_action(&t, *card_id, *index).await?,
         }
+        Ok(())
+    }
+
+    /// You tapped one of a card's next steps: start it as a new task, in the same repo and
+    /// situation as the card's task, with the card as context. No model call: the step already
+    /// says what to do.
+    async fn on_card_action(&mut self, t: &Trigger, card_id: monism_protocol::CardId, index: u32) -> Result<()> {
+        let card = self.store.card(card_id).await?;
+        let Some(step) = card.actions.get(index as usize).cloned() else { return Ok(()) };
+        let Some(instructions) = step.instructions.filter(|i| !i.trim().is_empty()) else { return Ok(()) };
+        let task = match card.task_id {
+            Some(id) => Some(self.store.task(id).await?),
+            None => None,
+        };
+        let Some(repo) = task.as_ref().map(|t| t.repo.clone()).or_else(|| self.cfg.default_repo.clone()) else {
+            let text = format!("Couldn't start {:?}: no repo to run it in.", step.label);
+            self.store.insert_message(&text, Some(t.signal.id), self.now()).await?;
+            return Ok(());
+        };
+        let situation_id = match card.situation_id.or(task.as_ref().map(|t| t.situation_id)) {
+            Some(id) => id,
+            None => self.store.insert_situation(&step.label, Priority::P2, self.now()).await?.id,
+        };
+        let context =
+            [Some(card.title.clone()), card.body.clone()].into_iter().flatten().collect::<Vec<_>>().join(": ");
+        let new = monism_store::NewTask {
+            situation_id,
+            title: step.label.clone(),
+            repo,
+            instructions: format!("{instructions}\n\nContext (from the card the user acted on): {context}"),
+            backend: self.cfg.worker.backend.clone(),
+            signal_id: Some(t.signal.id),
+        };
+        self.activity.set(t.signal.id, monism_protocol::ActivityKind::HandingOff, Some(step.label.clone()), self.now());
+        let started = self.start_task(&new).await;
+        self.activity.clear();
+        started?;
+        self.store.insert_message("On it.", Some(t.signal.id), self.now()).await?;
         Ok(())
     }
 
@@ -51,6 +90,7 @@ impl Core {
                 task.status = TaskStatus::Blocked;
                 task.blocker = Some(one_line(report.blocker.as_deref().unwrap_or(&report.summary), 300));
                 self.store.update_task(&task).await?;
+                self.task_card(&task, Some(report)).await?;
                 let title = format!("{} blocked: {}", task.id, one_line(&task.title, 60));
                 self.notify(Priority::P1, title, task.blocker.clone().unwrap_or_default());
                 Ok(())
@@ -71,9 +111,11 @@ impl Core {
     async fn on_done(&mut self, mut task: Task, report: &Report) -> Result<()> {
         task.status = TaskStatus::Done;
         task.proof = report.proof.clone().filter(|p| !p.trim().is_empty());
-        task.unverified = task.proof.is_none();
+        // Proof is a link or command and its result, or the checks the worker reports running.
+        task.unverified = task.proof.is_none() && report.checks.is_empty();
         task.blocker = None;
         self.store.update_task(&task).await?;
+        self.task_card(&task, Some(report)).await?;
         self.pool.stop(task.id).await;
         // A situation is resolved when all of its work is done.
         let all_done = self
@@ -148,6 +190,7 @@ impl Core {
         task.status = TaskStatus::Blocked;
         task.blocker = Some(format!("ended two turns without a report ({reason})"));
         self.store.update_task(&task).await?;
+        self.task_card(&task, None).await?;
         let title = format!("{} needs a look: {}", task.id, one_line(&task.title, 60));
         self.notify(Priority::P1, title, task.blocker.clone().unwrap_or_default());
         Ok(())
@@ -210,6 +253,7 @@ impl Core {
         });
         task.updated_at = self.now();
         self.store.update_task(&task).await?;
+        self.task_card(&task, None).await?;
         for d in self.store.decisions_for_task(task.id).await? {
             if d.is_open() && matches!(d.kind, DecisionKind::Permission { .. }) {
                 self.expire(&d, monism_protocol::SystemAnswer::Expired, "the worker exited").await?;
@@ -258,7 +302,10 @@ impl Core {
                 let decision = match answer.parse() {
                     Ok(PermissionChoice::Allow) => PermissionDecision::Allow,
                     _ => PermissionDecision::Deny {
-                        message: d.reason.clone().unwrap_or_else(|| "The user said no.".into()),
+                        message: d
+                            .reason
+                            .as_deref()
+                            .map_or_else(|| "The user said no.".into(), |r| format!("The user said no: {r}")),
                     },
                 };
                 if self.pool.answer_permission(task.id, request_id, decision) {

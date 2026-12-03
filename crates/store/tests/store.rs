@@ -53,6 +53,7 @@ async fn tasks_round_trip_every_field() {
                 repo: "/code/ingest".into(),
                 instructions: "Make it pass reliably".into(),
                 backend: "scripted".into(),
+                signal_id: Some(SignalId(7)),
             },
             t0(),
         )
@@ -175,7 +176,7 @@ async fn data_survives_reopening_the_file() {
     let store = Store::open(path).await.unwrap();
     assert_eq!(store.unprocessed_signals().await.unwrap()[0].summary, "remember me");
     assert_eq!(store.meta("hello").await.unwrap().as_deref(), Some("world"));
-    assert_eq!(store.meta("schema_version").await.unwrap().as_deref(), Some("2"));
+    assert_eq!(store.meta("schema_version").await.unwrap(), Some(SCHEMA_VERSION.to_string()));
 }
 
 fn question(text: &str) -> NewDecision {
@@ -317,7 +318,7 @@ async fn a_version_1_store_is_migrated() {
         .unwrap();
     }
     let store = Store::open(&path).await.unwrap();
-    assert_eq!(store.meta("schema_version").await.unwrap().as_deref(), Some("2"));
+    assert_eq!(store.meta("schema_version").await.unwrap(), Some(SCHEMA_VERSION.to_string()));
     let old = store.log_since(0).await.unwrap();
     assert_eq!((old.len(), old[0].task_id), (1, None));
     store.append_log(t0(), "worker_event", Some(TaskId(3)), &serde_json::json!({})).await.unwrap();
@@ -352,4 +353,116 @@ async fn a_reply_says_what_of_yours_it_answers() {
     assert_eq!(replies, [Some("what is the status of lenstica?".to_string()), None, None]);
     assert_eq!(store.last_messages(1).await.unwrap()[0].reply_to, None);
     assert_eq!(store.last_messages(3).await.unwrap()[0].reply_to.as_deref(), Some("what is the status of lenstica?"));
+}
+
+fn card(key: Option<&str>, title: &str, priority: Priority) -> NewCard {
+    NewCard {
+        key: key.map(str::to_string),
+        title: title.into(),
+        body: None,
+        tone: CardTone::Done,
+        task_id: Some(TaskId(3)),
+        situation_id: None,
+        priority,
+        links: vec!["https://github.com/acme/app/pull/43".into()],
+        checks: vec![Check {
+            name: "cargo test".into(),
+            status: CheckStatus::Pass,
+            summary: Some("228 passed".into()),
+            detail: Some("test result: ok. 228 passed".into()),
+            url: None,
+        }],
+        facts: vec![Fact { label: "tests".into(), value: "228 passed".into(), tone: Some(FactTone::Ok) }],
+        actions: vec![NextStep { label: "Pull latest main".into(), instructions: Some("git pull".into()), url: None }],
+        visual: Some(Visual::Tree {
+            rows: vec![TreeRow { depth: 0, label: "~/Developer".into(), note: None, tone: None }],
+        }),
+        signal_id: Some(SignalId(4)),
+        by: CardBy::Rule,
+    }
+}
+
+#[tokio::test]
+async fn cards_show_most_urgent_then_newest_and_go_when_dismissed() {
+    let store = Store::in_memory().await.unwrap();
+    let a = store.show_card(&card(None, "older P2", Priority::P2), t0()).await.unwrap();
+    store.show_card(&card(None, "newer P2", Priority::P2), t0() + chrono::Duration::minutes(1)).await.unwrap();
+    store.show_card(&card(None, "P1", Priority::P1), t0()).await.unwrap();
+    let titles = |cs: Vec<Card>| cs.into_iter().map(|c| c.title).collect::<Vec<_>>();
+    assert_eq!(titles(store.open_cards().await.unwrap()), ["P1", "newer P2", "older P2"]);
+    let stored = store.card(a.id).await.unwrap();
+    assert_eq!(stored.links, ["https://github.com/acme/app/pull/43"]);
+    assert_eq!((stored.facts[0].value.as_str(), stored.actions[0].label.as_str()), ("228 passed", "Pull latest main"));
+    assert_eq!(stored.checks[0].detail.as_deref(), Some("test result: ok. 228 passed"));
+    assert!(matches!(stored.visual, Some(Visual::Tree { .. })));
+    assert_eq!(stored.signal_id, Some(SignalId(4)));
+
+    store.dismiss_card(a.id, t0()).await.unwrap();
+    store.dismiss_card(a.id, t0()).await.unwrap(); // twice is fine
+    assert_eq!(titles(store.open_cards().await.unwrap()), ["P1", "newer P2"]);
+    assert!(matches!(store.dismiss_card(CardId(99), t0()).await, Err(StoreError::NotFound(_))));
+    let kinds: Vec<_> = store.log_since(0).await.unwrap().into_iter().map(|e| e.kind).collect();
+    assert!(kinds.contains(&"card_shown".into()) && kinds.contains(&"card_dismissed".into()), "{kinds:?}");
+}
+
+#[tokio::test]
+async fn a_keyed_card_is_one_card() {
+    let store = Store::in_memory().await.unwrap();
+    let first = store.ensure_card(&card(Some("task:3:done"), "Bump serde: done", Priority::P2), t0()).await.unwrap();
+    assert!(first.is_some());
+    // A rule seeing the same state again doesn't add another, or bring back one you dismissed.
+    assert_eq!(store.ensure_card(&card(Some("task:3:done"), "again", Priority::P2), t0()).await.unwrap(), None);
+    store.dismiss_card_key("task:3:done", t0()).await.unwrap();
+    assert_eq!(store.ensure_card(&card(Some("task:3:done"), "again", Priority::P2), t0()).await.unwrap(), None);
+    assert!(store.open_cards().await.unwrap().is_empty());
+    // Showing it (not just ensuring) updates it and brings it back.
+    let shown =
+        store.show_card(&card(Some("task:3:done"), "Bump serde: done again", Priority::P1), t0()).await.unwrap();
+    assert_eq!(shown.id, first.unwrap().id);
+    assert_eq!(store.open_cards().await.unwrap()[0].title, "Bump serde: done again");
+    assert_eq!(store.dismiss_card_key("nope", t0()).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn the_lead_can_rewrite_its_card() {
+    let store = Store::in_memory().await.unwrap();
+    let mut c = card(None, "Lenstica: looking", Priority::P2);
+    c.by = CardBy::Lead;
+    let shown = store.show_card(&c, t0()).await.unwrap();
+    store.dismiss_card(shown.id, t0()).await.unwrap();
+    c.title = "Lenstica: 3 open PRs, CI red on main".into();
+    c.tone = CardTone::Alert;
+    let updated = store.update_card(shown.id, &c, t0()).await.unwrap();
+    assert_eq!((updated.id, updated.tone, updated.by), (shown.id, CardTone::Alert, CardBy::Lead));
+    assert_eq!(store.open_cards().await.unwrap().len(), 1, "rewriting shows it again");
+}
+
+/// A store from before tasks knew what started them (schema 2) keeps its tasks.
+#[tokio::test]
+async fn a_version_2_store_is_migrated_and_keeps_its_tasks() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("monism.db");
+    {
+        let db = turso::Builder::new_local(path.to_str().unwrap()).build().await.unwrap();
+        let c = db.connect().unwrap();
+        c.execute_batch(
+            "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             INSERT INTO meta VALUES ('schema_version', '2');
+             CREATE TABLE tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, situation_id INTEGER NOT NULL,
+               title TEXT NOT NULL, repo TEXT NOT NULL, instructions TEXT NOT NULL, backend TEXT NOT NULL,
+               status TEXT NOT NULL, native_session_id TEXT, summary TEXT, blocker TEXT, proof TEXT,
+               unverified INTEGER NOT NULL, nudged INTEGER NOT NULL, silent_flagged INTEGER NOT NULL,
+               last_activity_at TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+             INSERT INTO tasks (situation_id, title, repo, instructions, backend, status, unverified, nudged,
+               silent_flagged, last_activity_at, created_at, updated_at)
+             VALUES (1, 'Lenstica status report', '/code/lenstica', 'Report', 'claude', 'running', 0, 0, 0,
+               '2026-12-02T09:00:00.000Z', '2026-12-02T09:00:00.000Z', '2026-12-02T09:00:00.000Z');",
+        )
+        .await
+        .unwrap();
+    }
+    let store = Store::open(&path).await.unwrap();
+    assert_eq!(store.meta("schema_version").await.unwrap(), Some(SCHEMA_VERSION.to_string()));
+    let task = store.task(TaskId(1)).await.unwrap();
+    assert_eq!((task.title.as_str(), task.signal_id), ("Lenstica status report", None));
 }

@@ -15,9 +15,9 @@
         "label": "panel",
         "title": "monism",
         "width": 780,
-        "height": 580,
+        "height": 240,
         "minWidth": 520,
-        "minHeight": 320,
+        "minHeight": 96,
         "center": true,
         "decorations": false,
         "transparent": true,
@@ -37,6 +37,12 @@
     "targets": "all",
     "category": "DeveloperTool",
     "shortDescription": "Spotlight for Agentic Development",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
   }
 }

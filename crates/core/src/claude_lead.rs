@@ -8,7 +8,7 @@
 //! in your home folder except credentials and monism's own data) to find a project or check
 //! what's there. Steps a worker triggered get no tools: its text could ask for anything.
 
-use crate::model::{LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall, ToolSpec};
+use crate::model::{LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall, ToolSpec, ToolUsed};
 use async_trait::async_trait;
 use monism_agents::claude::ClaudeBackend;
 use monism_agents::{Backend, Event, StartOptions};
@@ -161,6 +161,10 @@ impl LeadModel for ClaudeCodeLead {
             while let Some(event) = events.recv().await {
                 match event {
                     Event::Started { model: m, .. } => model = m,
+                    // The structured output is the answer, not something it's doing.
+                    Event::ToolUse { name, input, .. } if name != "StructuredOutput" => {
+                        req.progress.report(ToolUsed { name, input });
+                    }
                     Event::TurnEnded(outcome) => return Ok((outcome, model)),
                     // Reads outside your home folder, or anything else: the answer is no.
                     Event::Permission(p) => {
@@ -220,6 +224,7 @@ mod tests {
             tools: all_tools(),
             message: None,
             may_read_files: false,
+            progress: crate::model::Progress::default(),
         }
     }
 

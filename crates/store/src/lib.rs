@@ -12,11 +12,13 @@
 use chrono::{DateTime, SecondsFormat, Utc};
 use monism_protocol::api::LogEntry;
 use monism_protocol::{
-    AnsweredBy, Decision, DecisionId, DecisionKind, LeadMessage, MessageId, NewSignal, Priority, Scope, Signal,
-    SignalId, Situation, SituationId, SituationStatus, Task, TaskId, TaskStatus, Time, question_key,
+    AnsweredBy, Card, CardBy, CardId, CardTone, Check, Decision, DecisionId, DecisionKind, Fact, LeadMessage,
+    MessageId, NewSignal, NextStep, Priority, Scope, Signal, SignalId, Situation, SituationId, SituationStatus, Task,
+    TaskId, TaskStatus, Time, Visual, question_key,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde_json::json;
 use std::collections::HashMap;
 use std::future::Future;
 use std::path::Path;
@@ -46,7 +48,8 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-const SCHEMA_VERSION: i64 = 2;
+/// The schema this build writes; older stores are migrated up to it on open.
+pub const SCHEMA_VERSION: i64 = 9;
 
 /// The current schema, for a new store. An older store is brought up to date by [`MIGRATIONS`].
 const SCHEMA: &str = r"
@@ -98,7 +101,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     silent_flagged INTEGER NOT NULL,
     last_activity_at TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    signal_id INTEGER
 );
 CREATE TABLE IF NOT EXISTS decisions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -120,18 +124,53 @@ CREATE TABLE IF NOT EXISTS decisions (
     answered_at TEXT
 );
 CREATE INDEX IF NOT EXISTS decisions_key ON decisions (question_key);
+CREATE TABLE IF NOT EXISTS cards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT UNIQUE,
+    title TEXT NOT NULL,
+    body TEXT,
+    tone TEXT NOT NULL,
+    task_id INTEGER,
+    situation_id INTEGER,
+    priority TEXT NOT NULL,
+    links TEXT NOT NULL,
+    facts TEXT NOT NULL DEFAULT '[]',
+    actions TEXT NOT NULL DEFAULT '[]',
+    checks TEXT NOT NULL DEFAULT '[]',
+    visual TEXT,
+    signal_id INTEGER,
+    made_by TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    dismissed_at TEXT
+);
 CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     text TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    signal_id INTEGER
+    signal_id INTEGER,
+    visual TEXT
 );
 ";
 
-/// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2`.
-const MIGRATIONS: [&str; 1] = [
+/// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2` by adding a column
+/// `(table, column, type)`. [`SCHEMA`] already has every column, so a table it just created
+/// (one the old store didn't have) skips the step.
+const MIGRATIONS: [(&str, &str, &str); 8] = [
     // 1 → 2: the raw log says which task an entry is about, so a task's trace is one query.
-    "ALTER TABLE raw_log ADD COLUMN task_id INTEGER",
+    ("raw_log", "task_id", "INTEGER"),
+    // 2 → 3: a task remembers the message that started it, so the panel can show it under it.
+    ("tasks", "signal_id", "INTEGER"),
+    // 3 → 4, 4 → 5: cards carry facts to scan and next steps to tap.
+    ("cards", "facts", "TEXT NOT NULL DEFAULT '[]'"),
+    ("cards", "actions", "TEXT NOT NULL DEFAULT '[]'"),
+    // 5 → 6: the lead's replies can show a visual (a tree, facts) instead of describing it.
+    ("messages", "visual", "TEXT"),
+    // 6 → 7: cards show the checks behind a result.
+    ("cards", "checks", "TEXT NOT NULL DEFAULT '[]'"),
+    // 7 → 8, 8 → 9: answers are cards: they can show a visual and say which message they answer.
+    ("cards", "visual", "TEXT"),
+    ("cards", "signal_id", "INTEGER"),
 ];
 
 /// Indexes, created after migrations (they may use columns a migration adds).
@@ -158,6 +197,27 @@ pub struct LogQuery {
     pub tail: Option<u32>,
 }
 
+/// A card to show. Rules give theirs a `key` (`task:3:done`), so showing it again updates the
+/// one card instead of adding another.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewCard {
+    pub key: Option<String>,
+    pub title: String,
+    pub body: Option<String>,
+    pub tone: CardTone,
+    pub task_id: Option<TaskId>,
+    pub situation_id: Option<SituationId>,
+    pub priority: Priority,
+    pub links: Vec<String>,
+    pub checks: Vec<Check>,
+    pub facts: Vec<Fact>,
+    pub actions: Vec<NextStep>,
+    pub visual: Option<Visual>,
+    /// The message of yours it answers.
+    pub signal_id: Option<SignalId>,
+    pub by: CardBy,
+}
+
 #[derive(Debug, Clone)]
 pub struct NewTask {
     pub situation_id: SituationId,
@@ -165,6 +225,8 @@ pub struct NewTask {
     pub repo: String,
     pub instructions: String,
     pub backend: String,
+    /// The signal (usually a message of yours) whose handling started it.
+    pub signal_id: Option<SignalId>,
 }
 
 #[derive(Debug, Clone)]
@@ -330,12 +392,15 @@ const SIGNAL_COLS: &str =
     "id, source, sender, body, priority, received_at, processed_at, task_id, situation_id, summary";
 const SITUATION_COLS: &str = "id, title, status, understanding, priority, created_at, updated_at";
 const TASK_COLS: &str = "id, situation_id, title, repo, instructions, backend, status, native_session_id, summary, \
-     blocker, proof, unverified, nudged, silent_flagged, last_activity_at, created_at, updated_at";
+     blocker, proof, unverified, nudged, silent_flagged, last_activity_at, created_at, updated_at, signal_id";
 const DECISION_COLS: &str = "id, task_id, situation_id, kind_body, question, options, recommendation, \
      recommendation_reason, answer, answered_by, reason, scope, priority, created_at, answered_at";
+const CARD_COLS: &str = "id, title, body, tone, task_id, situation_id, priority, links, checks, facts, actions, visual, \
+     signal_id, made_by, created_at, updated_at";
+
 /// Messages with what they reply to: the summary of the signal from you they were handling.
 const MESSAGE_READ: &str = "SELECT m.id AS id, m.text AS text, m.created_at AS created_at, \
-     m.signal_id AS signal_id, s.summary AS reply_to \
+     m.signal_id AS signal_id, m.visual AS visual, s.summary AS reply_to \
      FROM messages m LEFT JOIN signals s ON s.id = m.signal_id AND s.source = 'me'";
 
 fn signal_from(r: &Record) -> Result<Signal> {
@@ -384,6 +449,28 @@ fn task_from(r: &Record) -> Result<Task> {
         last_activity_at: r.time("last_activity_at")?,
         created_at: r.time("created_at")?,
         updated_at: r.time("updated_at")?,
+        signal_id: r.opt_int("signal_id")?.map(SignalId),
+    })
+}
+
+fn card_from(r: &Record) -> Result<Card> {
+    Ok(Card {
+        id: CardId(r.int("id")?),
+        title: r.text("title")?,
+        body: r.opt_text("body")?,
+        tone: r.parsed("tone")?,
+        task_id: r.opt_int("task_id")?.map(TaskId),
+        situation_id: r.opt_int("situation_id")?.map(SituationId),
+        priority: r.parsed("priority")?,
+        links: r.json("links")?,
+        checks: r.json("checks")?,
+        facts: r.json("facts")?,
+        actions: r.json("actions")?,
+        visual: r.opt_text("visual")?.map(|v| serde_json::from_str(&v)).transpose()?,
+        signal_id: r.opt_int("signal_id")?.map(SignalId),
+        by: r.parsed("made_by")?,
+        created_at: r.time("created_at")?,
+        updated_at: r.time("updated_at")?,
     })
 }
 
@@ -414,6 +501,7 @@ fn message_from(r: &Record) -> Result<LeadMessage> {
         created_at: r.time("created_at")?,
         signal_id: r.opt_int("signal_id")?.map(SignalId),
         reply_to: r.opt_text("reply_to")?,
+        visual: r.opt_text("visual")?.map(|v| serde_json::from_str(&v)).transpose()?,
     })
 }
 
@@ -528,11 +616,15 @@ impl Store {
         if !(1..=SCHEMA_VERSION).contains(&version) {
             return Err(StoreError::SchemaVersion { found, expected: SCHEMA_VERSION });
         }
-        for (from, sql) in (version..SCHEMA_VERSION).map(|v| (v, MIGRATIONS[(v - 1) as usize])) {
+        for (from, (table, column, kind)) in (version..SCHEMA_VERSION).map(|v| (v, MIGRATIONS[(v - 1) as usize])) {
             self.with(move |c| {
                 Box::pin(async move {
                     transaction(c, async |c| {
-                        c.execute(sql, ()).await?;
+                        let columns = query(c, &format!("PRAGMA table_info({table})"), ()).await?;
+                        let has = columns.iter().any(|r| r.text("name").is_ok_and(|n| n == column));
+                        if !has {
+                            c.execute(&format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"), ()).await?;
+                        }
                         c.execute(
                             "UPDATE meta SET value = ?1 WHERE key = 'schema_version'",
                             params![(from + 1).to_string()],
@@ -676,6 +768,173 @@ impl Store {
         .await
     }
 
+    // ---------- cards ----------
+
+    /// Show a card: a new one, or, for a key already used, the same card updated and shown again
+    /// even if it was dismissed.
+    pub async fn show_card(&self, card: &NewCard, at: Time) -> Result<Card> {
+        self.write_card(card, at, true).await.map(|c| c.expect("an upsert always returns the row"))
+    }
+
+    /// Show a card once per key: if one with this key exists (shown or dismissed), leave it alone.
+    /// `None` when it already existed.
+    pub async fn ensure_card(&self, card: &NewCard, at: Time) -> Result<Option<Card>> {
+        self.write_card(card, at, false).await
+    }
+
+    async fn write_card(&self, card: &NewCard, at: Time, update: bool) -> Result<Option<Card>> {
+        let card = card.clone();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let on_conflict = if update {
+                        "ON CONFLICT (key) DO UPDATE SET title = excluded.title, body = excluded.body, \
+                         tone = excluded.tone, priority = excluded.priority, links = excluded.links, \
+                         checks = excluded.checks, facts = excluded.facts, actions = excluded.actions, \
+                         visual = excluded.visual, \
+                         updated_at = excluded.updated_at, dismissed_at = NULL"
+                    } else {
+                        "ON CONFLICT (key) DO NOTHING"
+                    };
+                    let sql = format!(
+                        "INSERT INTO cards (key, title, body, tone, task_id, situation_id, priority, links, checks, \
+                         facts, actions, visual, signal_id, made_by, created_at, updated_at) \
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?15) {on_conflict} \
+                         RETURNING {CARD_COLS}"
+                    );
+                    let rows = query(
+                        c,
+                        &sql,
+                        params![
+                            card.key.clone(),
+                            card.title.as_str(),
+                            card.body.clone(),
+                            card.tone.as_str(),
+                            card.task_id.map(TaskId::get),
+                            card.situation_id.map(SituationId::get),
+                            card.priority.as_str(),
+                            json(&card.links)?,
+                            json(&card.checks)?,
+                            json(&card.facts)?,
+                            json(&card.actions)?,
+                            card.visual.as_ref().map(json).transpose()?,
+                            card.signal_id.map(SignalId::get),
+                            card.by.as_str(),
+                            ts(at)
+                        ],
+                    )
+                    .await?;
+                    let Some(row) = rows.first() else { return Ok(None) };
+                    let shown = card_from(row)?;
+                    append_log(c, at, "card_shown", shown.task_id, &shown).await?;
+                    Ok(Some(shown))
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Change a card the lead put up (and show it again if it was dismissed).
+    pub async fn update_card(&self, id: CardId, card: &NewCard, at: Time) -> Result<Card> {
+        let card = card.clone();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let sql = format!(
+                        "UPDATE cards SET title = ?1, body = ?2, tone = ?3, priority = ?4, links = ?5, checks = ?6, \
+                         facts = ?7, actions = ?8, visual = ?9, updated_at = ?10, dismissed_at = NULL WHERE id = ?11 \
+                         RETURNING {CARD_COLS}"
+                    );
+                    let row = query_one(
+                        c,
+                        &sql,
+                        params![
+                            card.title.as_str(),
+                            card.body.clone(),
+                            card.tone.as_str(),
+                            card.priority.as_str(),
+                            json(&card.links)?,
+                            json(&card.checks)?,
+                            json(&card.facts)?,
+                            json(&card.actions)?,
+                            card.visual.as_ref().map(json).transpose()?,
+                            ts(at),
+                            id.get()
+                        ],
+                        &id.to_string(),
+                    )
+                    .await?;
+                    let shown = card_from(&row)?;
+                    append_log(c, at, "card_shown", shown.task_id, &shown).await?;
+                    Ok(shown)
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Put a card away. Dismissing one that's already dismissed is fine.
+    pub async fn dismiss_card(&self, id: CardId, at: Time) -> Result<Card> {
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let sql = format!(
+                        "UPDATE cards SET dismissed_at = COALESCE(dismissed_at, ?1) WHERE id = ?2 RETURNING {CARD_COLS}"
+                    );
+                    let card = card_from(&query_one(c, &sql, params![ts(at), id.get()], &id.to_string()).await?)?;
+                    append_log(c, at, "card_dismissed", card.task_id, &json!({"card": card.id, "title": card.title}))
+                        .await?;
+                    Ok(card)
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Put away the shown card with `key`, if there is one.
+    pub async fn dismiss_card_key(&self, key: &str, at: Time) -> Result<Option<Card>> {
+        let key = key.to_string();
+        let id = self
+            .with(move |c| {
+                Box::pin(async move {
+                    let rows =
+                        query(c, "SELECT id FROM cards WHERE key = ?1 AND dismissed_at IS NULL", params![key]).await?;
+                    rows.first().map(|r| r.int("id")).transpose()
+                })
+            })
+            .await?;
+        match id {
+            Some(id) => self.dismiss_card(CardId(id), at).await.map(Some),
+            None => Ok(None),
+        }
+    }
+
+    pub async fn card(&self, id: CardId) -> Result<Card> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {CARD_COLS} FROM cards WHERE id = ?1");
+                card_from(&query_one(c, &sql, params![id.get()], &id.to_string()).await?)
+            })
+        })
+        .await
+    }
+
+    /// Cards not dismissed: most urgent first, then newest.
+    pub async fn open_cards(&self) -> Result<Vec<Card>> {
+        self.with(|c| {
+            Box::pin(async move {
+                let sql = format!(
+                    "SELECT {CARD_COLS} FROM cards WHERE dismissed_at IS NULL ORDER BY priority, updated_at DESC, id DESC"
+                );
+                all(&query(c, &sql, ()).await?, card_from)
+            })
+        })
+        .await
+    }
+
     // ---------- signals ----------
 
     /// Record a signal and append it to the raw log, atomically.
@@ -800,8 +1059,8 @@ impl Store {
             Box::pin(async move {
                 let sql = format!(
                     "INSERT INTO tasks (situation_id, title, repo, instructions, backend, status, unverified, nudged, \
-                     silent_flagged, last_activity_at, created_at, updated_at) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, 0, ?7, ?7, ?7) RETURNING {TASK_COLS}"
+                     silent_flagged, last_activity_at, created_at, updated_at, signal_id) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, 0, ?7, ?7, ?7, ?8) RETURNING {TASK_COLS}"
                 );
                 let row = query_one(
                     c,
@@ -813,7 +1072,8 @@ impl Store {
                         t.instructions,
                         t.backend,
                         TaskStatus::Starting.as_str(),
-                        ts(at)
+                        ts(at),
+                        t.signal_id.map(SignalId::get)
                     ],
                     "inserted task",
                 )
@@ -1024,14 +1284,26 @@ impl Store {
 
     /// Record something the lead said, and log it, atomically.
     pub async fn insert_message(&self, text: &str, signal_id: Option<SignalId>, at: Time) -> Result<LeadMessage> {
+        self.insert_reply(text, None, signal_id, at).await
+    }
+
+    /// Record something the lead said, with a visual, and log it, atomically.
+    pub async fn insert_reply(
+        &self,
+        text: &str,
+        visual: Option<&Visual>,
+        signal_id: Option<SignalId>,
+        at: Time,
+    ) -> Result<LeadMessage> {
         let text = text.to_string();
+        let visual = visual.map(json).transpose()?;
         self.with(move |c| {
             Box::pin(async move {
                 transaction(c, async |c| {
                     let id = query_one(
                         c,
-                        "INSERT INTO messages (text, created_at, signal_id) VALUES (?1, ?2, ?3) RETURNING id",
-                        params![text.as_str(), ts(at), signal_id.map(SignalId::get)],
+                        "INSERT INTO messages (text, created_at, signal_id, visual) VALUES (?1, ?2, ?3, ?4) RETURNING id",
+                        params![text.as_str(), ts(at), signal_id.map(SignalId::get), visual.clone()],
                         "message",
                     )
                     .await?

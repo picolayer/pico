@@ -4,7 +4,7 @@
 //! types, so a tool's schema and its parser can't drift apart.
 
 use async_trait::async_trait;
-use monism_protocol::{DecisionId, SituationId, TaskId};
+use monism_protocol::{CardId, CardTone, DecisionId, Fact, NextStep, Priority, SituationId, TaskId, Visual};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -32,6 +32,45 @@ pub struct LeadRequest {
     /// steps you triggered.
     #[serde(default)]
     pub may_read_files: bool,
+    /// Where the model reports the tools it uses mid-step (Claude Code reading a file).
+    #[serde(skip)]
+    pub progress: Progress,
+}
+
+/// A tool the model used mid-step.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolUsed {
+    pub name: String,
+    pub input: Value,
+}
+
+/// Called with each tool the model uses during a step, so the panel can say "reading x".
+#[derive(Clone, Default)]
+pub struct Progress(Option<Arc<dyn Fn(ToolUsed) + Send + Sync>>);
+
+impl Progress {
+    pub fn new(f: impl Fn(ToolUsed) + Send + Sync + 'static) -> Progress {
+        Progress(Some(Arc::new(f)))
+    }
+
+    pub fn report(&self, tool: ToolUsed) {
+        if let Some(f) = &self.0 {
+            f(tool);
+        }
+    }
+}
+
+impl std::fmt::Debug for Progress {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.0.is_some() { "Progress(..)" } else { "Progress(none)" })
+    }
+}
+
+/// Progress callbacks aren't data: two requests are equal whatever they report to.
+impl PartialEq for Progress {
+    fn eq(&self, _: &Progress) -> bool {
+        true
+    }
 }
 
 impl LeadRequest {
@@ -113,6 +152,8 @@ pub mod tools {
     pub const REPLY: &str = "reply";
     pub const UPDATE_SITUATION: &str = "update_situation";
     pub const RECOMMEND: &str = "recommend";
+    pub const SHOW_CARD: &str = "show_card";
+    pub const DISMISS_CARD: &str = "dismiss_card";
 
     /// Tools that act on the world. Only steps triggered by you (or monism itself) get them.
     pub const ACTING: &[&str] = &[START_WORKER, MESSAGE_WORKER, STOP_WORKER];
@@ -155,7 +196,10 @@ pub struct AskUser {
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
 pub struct Reply {
+    /// A few words: the headline.
     pub text: String,
+    /// Show rather than list: a tree for folders or any hierarchy, facts for status.
+    pub visual: Option<Visual>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
@@ -165,6 +209,39 @@ pub struct UpdateSituation {
     /// Current best understanding, a few lines, replacing the old one.
     pub understanding: Option<String>,
     pub resolved: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct ShowCard {
+    /// A few words: what the user should know.
+    pub title: String,
+    /// At most two short lines of facts, if it needs any.
+    pub body: Option<String>,
+    /// info (news), done (good news) or alert (a problem). Default info.
+    pub tone: Option<CardTone>,
+    /// P0 (urgent) to P3. Default P2.
+    pub priority: Option<Priority>,
+    pub task_id: Option<TaskId>,
+    pub situation_id: Option<SituationId>,
+    /// URLs worth opening: a PR, a CI run, a doc.
+    #[serde(default)]
+    pub links: Vec<String>,
+    /// 2-6 key facts to scan instead of reading: label, value, ok/warn/bad.
+    #[serde(default)]
+    pub facts: Vec<Fact>,
+    /// 1-3 next steps the user may want, one tap each: a few-word label and instructions for a
+    /// worker (or a url to open).
+    #[serde(default)]
+    pub actions: Vec<NextStep>,
+    /// Show rather than list: a tree for folders or any hierarchy, facts for status.
+    pub visual: Option<Visual>,
+    /// To rewrite a card you showed before (see CARDS SHOWN) instead of adding another.
+    pub card_id: Option<CardId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct DismissCard {
+    pub card_id: CardId,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
@@ -186,6 +263,8 @@ pub enum Action {
     Reply(Reply),
     UpdateSituation(UpdateSituation),
     Recommend(Recommend),
+    ShowCard(ShowCard),
+    DismissCard(DismissCard),
 }
 
 impl Action {
@@ -231,9 +310,17 @@ pub fn all_tools() -> Vec<ToolSpec> {
         ),
         spec::<Reply>(
             tools::REPLY,
-            "Say something short to the user (one or two lines). For acknowledgements and answers, not for status \
-             the brief already shows.",
+            "A few words answering what the user just said (\"On it.\" when you started workers for it: the \
+             panel shows them). Gone when they move on: anything they should still see goes on a card.",
         ),
+        spec::<ShowCard>(
+            tools::SHOW_CARD,
+            "Put a card in front of the user: something they should know that isn't a decision (a finding, a \
+             problem). Title: a few words. Body: at most two short lines of facts. Rewrite your existing card on \
+             the same topic (card_id) rather than adding another. Finished, blocked and failed tasks already get \
+             cards.",
+        ),
+        spec::<DismissCard>(tools::DISMISS_CARD, "Take a card away when it's no longer true or useful."),
         spec::<UpdateSituation>(
             tools::UPDATE_SITUATION,
             "Rewrite a situation's title or current understanding, or mark it resolved.",
@@ -408,7 +495,7 @@ impl LeadModel for OfflineModel {
         }
         Ok(LeadResponse::calls(vec![ToolCall::new(
             tools::REPLY,
-            json!({"text": "Offline mode: I only understand `in <path>: <instructions>`. Install Claude Code and log in (or set ANTHROPIC_API_KEY), then restart monism, for the full lead."}),
+            json!({"text": "Offline: I only understand `in <path>: <instructions>`. Log in to Claude Code for more."}),
         )]))
     }
 }
@@ -498,6 +585,7 @@ mod tests {
             tools: all_tools(),
             message: None,
             may_read_files: false,
+            progress: Progress::default(),
         };
         let b = m.body(&req);
         assert_eq!(b["model"], "claude-opus-5-5");

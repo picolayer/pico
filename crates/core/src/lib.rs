@@ -4,6 +4,7 @@
 //! See `docs/design.md` for the why; the `testkit` feature's `testkit::World` for how behavior
 //! is tested.
 
+pub mod activity;
 pub mod brief;
 pub mod claude_lead;
 pub mod clock;
@@ -19,6 +20,7 @@ pub mod prompt;
 pub mod testkit;
 pub mod triage;
 
+pub use activity::Activity;
 pub use claude_lead::ClaudeCodeLead;
 pub use clock::{Clock, SystemClock};
 pub use config::Config;

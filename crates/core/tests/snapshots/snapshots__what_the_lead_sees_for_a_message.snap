@@ -23,6 +23,11 @@ OPEN DECISIONS
 d1 [P1] t2 Squash or merge PR #42? — options: squash | merge — pick: squash
 d2 [P1] t6 Allow Bash: rm -rf target? — options: allow | deny
 
+CARDS SHOWN (what the user sees)
+c1 [P1 alert, by rule] t5 Migrate staging: blocked — Staging DB is down; infra on-call can fix
+c3 [P2 info, by rule] t4 README refresh — Updated the README
+c2 [P2 done, by rule] t3 Bump serde — Bumped serde to 1.0.229
+
 RECENT ANSWERS
 (none)
 
