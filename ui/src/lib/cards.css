@@ -1,6 +1,7 @@
 /* Cards: separate blocks with room between them. The left edge says what kind: teal waits on
    you, green is done, red is a problem, grey is news. */
 .cardbox {
+  min-width: 0;
   margin: 0 10px;
   padding: 8px 12px 8px 11px;
   border: 1px solid var(--border);
@@ -54,13 +55,58 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Closed, a card is two lines: its title and the gist. */
 .cardbox .body.clamped {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cardbox .tally {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 12px var(--sans);
+  color: var(--green);
+}
+.cardbox .tally.fail {
+  color: var(--red);
 }
 .cardbox .section {
   margin-top: 6px;
+}
+
+/* "Checks ✓ 3", "Details 6 facts": one line of buttons that open the reader. */
+.cardbox .more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cardbox .more-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: 11px var(--sans);
+  cursor: pointer;
+}
+.cardbox .more-button:hover {
+  color: var(--text);
+  border-color: var(--dim);
+}
+.cardbox .more-button .count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--dim);
+}
+.cardbox .more-button .count.ok {
+  color: var(--green);
+}
+.cardbox .more-button .count.bad {
+  color: var(--red);
 }

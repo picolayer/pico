@@ -27,7 +27,10 @@
   :global(.stop-overlay) {
     position: fixed;
     inset: 0;
-    background: rgb(0 0 0 / 0.55);
+    background: var(--overlay);
+  }
+  :global(html.desktop .stop-overlay) {
+    border-radius: var(--radius);
   }
   :global(.stop-dialog) {
     position: fixed;

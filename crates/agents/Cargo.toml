@@ -8,13 +8,14 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-# Test doubles: the scripted backend and the `fake-claude` transcript replayer.
+# Test doubles: the scripted backend and the `fake-claude` and `fake-codex` transcript replayers.
 testkit = []
 
 [dependencies]
 async-trait.workspace = true
 claude-codes.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process", "io-util", "sync", "rt", "time", "macros"] }
 
@@ -33,8 +34,16 @@ tokio = { workspace = true, features = ["full"] }
 name = "fake-claude"
 required-features = ["testkit"]
 
+[[bin]]
+name = "fake-codex"
+required-features = ["testkit"]
+
 [[test]]
 name = "claude_backend"
+required-features = ["testkit"]
+
+[[test]]
+name = "codex_backend"
 required-features = ["testkit"]
 
 [lints]

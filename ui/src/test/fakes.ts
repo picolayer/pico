@@ -11,6 +11,7 @@ import type { Brief } from '../lib/api/types/Brief'
 import type { DecisionId } from '../lib/api/types/DecisionId'
 import type { LeadMessage } from '../lib/api/types/LeadMessage'
 import type { MessageId } from '../lib/api/types/MessageId'
+import type { Notification } from '../lib/api/types/Notification'
 import type { NeedsYouItem } from '../lib/api/types/NeedsYouItem'
 import type { StopResponse } from '../lib/api/types/StopResponse'
 import type { StreamEvent } from '../lib/api/types/StreamEvent'
@@ -69,7 +70,7 @@ export class FakeStream implements AsyncIterable<StreamEvent> {
 }
 
 export type Call =
-  | { op: 'events'; after: MessageId | null }
+  | { op: 'events'; after: MessageId | null; notify: boolean }
   | { op: 'say'; text: string }
   | { op: 'answer'; id: DecisionId; req: AnswerRequest }
   | { op: 'stop' }
@@ -96,8 +97,8 @@ export class FakeApi implements Api {
     return s
   }
 
-  events(after: MessageId | null, signal: AbortSignal): AsyncIterable<StreamEvent> {
-    this.calls.push({ op: 'events', after })
+  events(after: MessageId | null, signal: AbortSignal, notify = false): AsyncIterable<StreamEvent> {
+    this.calls.push({ op: 'events', after, notify })
     const s = new FakeStream(signal)
     this.streams.push(s)
     return s
@@ -198,6 +199,10 @@ export class FakeHost implements Host {
   needsYou(count: number) {
     this.counts.push(count)
   }
+  notified: Notification[] = []
+  notify(n: Notification) {
+    this.notified.push(n)
+  }
   openUrl(url: string) {
     this.opened.push(url)
   }
@@ -217,7 +222,7 @@ export class FakeHost implements Host {
 }
 
 export function brief(b: Partial<Brief> = {}): Brief {
-  return { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], ...b }
+  return { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], usage: [], ...b }
 }
 
 /** A card that isn't a decision. */
@@ -236,6 +241,10 @@ export function note(id: CardId, title: string, more: Partial<Card> = {}): Card 
     actions: [],
     visual: null,
     signal_id: null,
+    keep: false,
+    project: null,
+    refs: [],
+    origin: null,
     by: 'lead',
     created_at: NOW,
     updated_at: NOW,
@@ -248,6 +257,8 @@ export function card(id: DecisionId, question: string, options: string[], more: 
     decision_id: id,
     task_id: id,
     task_title: `Task ${id}`,
+    project: null,
+    refs: [],
     kind: { type: 'worker_question' },
     priority: 'P1',
     question,

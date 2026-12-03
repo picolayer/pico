@@ -19,7 +19,9 @@
 
 <div class="request {state.phase}" data-testid="request" data-phase={state.phase}>
   <div class="line">
-    <span class="text">{r.text}</span>
+    <span class="text"
+      >{#if r.context}<span class="re">{`re: ${r.context} · `}</span>{/if}{r.text}</span
+    >
     {#if state.phase === 'working'}
       <Status kind={state.kind} detail={state.detail} />
     {:else if state.phase === 'failed'}
@@ -62,6 +64,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--muted);
+  }
+  .re {
+    color: var(--dim);
   }
   .error {
     display: inline-flex;

@@ -39,6 +39,9 @@ pub struct World {
     pub store: Store,
     pub clock: FakeClock,
     pub agents: ScriptedBackend,
+    /// A second agent (another account or provider), named `spare`. Offered only when the
+    /// config lists it: see [`with_spare_agent`].
+    pub spare: ScriptedBackend,
     pub model: ScriptedModel,
     pub notes: RecordingNotifier,
 }
@@ -46,6 +49,18 @@ pub struct World {
 /// 2026-12-02 09:00 UTC, the start of every test world.
 pub fn t0() -> Time {
     chrono::Utc.with_ymd_and_hms(2026, 12, 2, 9, 0, 0).single().expect("a valid date")
+}
+
+/// [`test_config`] with the `spare` agent offered too.
+pub fn with_spare_agent() -> Config {
+    let mut cfg = test_config();
+    cfg.agents.push(crate::config::AgentConfig {
+        name: "spare".into(),
+        kind: "scripted".into(),
+        home: None,
+        model: None,
+    });
+    cfg
 }
 
 pub fn test_config() -> Config {
@@ -65,7 +80,19 @@ pub fn scripted_core(
     notes: &RecordingNotifier,
     cfg: Config,
 ) -> Core {
-    let pool = WorkerPool::new(vec![Arc::new(agents.clone()) as Arc<dyn Backend>]);
+    scripted_core_with(store, clock, &[agents], model, notes, cfg)
+}
+
+/// [`scripted_core`] with several agents.
+pub fn scripted_core_with(
+    store: &Store,
+    clock: Arc<dyn crate::Clock>,
+    agents: &[&ScriptedBackend],
+    model: &ScriptedModel,
+    notes: &RecordingNotifier,
+    cfg: Config,
+) -> Core {
+    let pool = WorkerPool::new(agents.iter().map(|a| Arc::new((*a).clone()) as Arc<dyn Backend>).collect());
     let services = Services {
         clock,
         model: Arc::new(model.clone()),
@@ -84,10 +111,11 @@ impl World {
         let store = Store::in_memory().await.expect("store");
         let clock = FakeClock::at(t0());
         let agents = ScriptedBackend::new();
+        let spare = ScriptedBackend::named("spare");
         let model = ScriptedModel::new();
         let notes = RecordingNotifier::default();
-        let core = scripted_core(&store, Arc::new(clock.clone()), &agents, &model, &notes, cfg);
-        World { core, store, clock, agents, model, notes }
+        let core = scripted_core_with(&store, Arc::new(clock.clone()), &[&agents, &spare], &model, &notes, cfg);
+        World { core, store, clock, agents, spare, model, notes }
     }
 
     /// Say something to the lead and let everything that follows happen.
@@ -136,8 +164,9 @@ impl World {
     /// own session history survive. Runs recovery and settles.
     pub async fn restart(&mut self) -> Vec<TaskId> {
         let cfg = self.core.config().clone();
+        let agents = [&self.agents, &self.spare];
         self.core =
-            scripted_core(&self.store, Arc::new(self.clock.clone()), &self.agents, &self.model, &self.notes, cfg);
+            scripted_core_with(&self.store, Arc::new(self.clock.clone()), &agents, &self.model, &self.notes, cfg);
         let resumed = self.core.recover().await.expect("recover");
         self.settle().await;
         resumed
@@ -179,7 +208,8 @@ impl World {
     pub async fn prompts_to(&self, task_id: impl Into<TaskId>) -> Vec<String> {
         let task = self.task(task_id).await;
         let native = task.native_session_id.expect("the task has a session");
-        self.agents.prompts_for(&native)
+        let agent = if task.backend == "spare" { &self.spare } else { &self.agents };
+        agent.prompts_for(&native)
     }
 
     /// Raw-log entry kinds, in order.

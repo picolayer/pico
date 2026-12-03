@@ -21,8 +21,66 @@ pub struct Config {
     /// Folders holding your projects (`~` allowed); the lead sees every git repo in them, two
     /// levels deep. Unset: the usual ones under your home folder (`~/Developer`, `~/code`, ...).
     pub code_dirs: Option<Vec<String>>,
+    /// Your main work, by project name (`monorepo`, `polythings/frost`). Results from other
+    /// projects rank a step lower, and the lead weighs them the same way. Unset: every project
+    /// counts the same, and the lead goes by how recently each was worked on.
+    pub main_projects: Vec<String>,
+    /// Other agents workers can run on besides the default (`worker.backend`): another Claude
+    /// account, Codex. Found on their own as well: every `~/.claude-*` folder you've logged in
+    /// with (`CLAUDE_CONFIG_DIR=~/.claude-work claude`, then `/login`), and `codex` when installed.
+    pub agents: Vec<AgentConfig>,
     /// Raw log entries older than this are deleted (0 keeps everything).
     pub log_retention_days: u32,
+}
+
+/// A Claude Code login, from an account folder's `.claude.json`.
+struct ClaudeAccount {
+    id: String,
+    /// A short name for it: its email's name.
+    name: String,
+}
+
+fn claude_account(config: &std::path::Path) -> Option<ClaudeAccount> {
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(config).ok()?).ok()?;
+    let account = v.get("oauthAccount")?;
+    let id = account.get("accountUuid").and_then(Value::as_str)?.to_string();
+    let email = account.get("emailAddress").and_then(Value::as_str).unwrap_or_default();
+    let name: String = email
+        .split('@')
+        .next()
+        .unwrap_or_default()
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let name = if name.is_empty() { id.chars().take(8).collect() } else { name };
+    Some(ClaudeAccount { id, name })
+}
+
+/// An agent workers can run on: an account of an agent CLI.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentConfig {
+    /// What cards and tasks call it: `claude-work`, `codex`.
+    pub name: String,
+    /// Which CLI: `claude` or `codex`.
+    pub kind: String,
+    /// The account's folder (`~` allowed): `CLAUDE_CONFIG_DIR` for Claude Code, `CODEX_HOME` for
+    /// Codex. Unset: the usual one.
+    #[serde(default)]
+    pub home: Option<String>,
+    #[serde(default)]
+    pub model: Option<String>,
+}
+
+impl AgentConfig {
+    /// The account folder, with `~` expanded.
+    pub fn home_dir(&self) -> Option<std::path::PathBuf> {
+        let home = self.home.as_deref()?;
+        Some(match (home.strip_prefix("~/"), std::env::home_dir()) {
+            (Some(rest), Some(h)) => h.join(rest),
+            _ => home.into(),
+        })
+    }
 }
 
 impl Default for Config {
@@ -36,12 +94,113 @@ impl Default for Config {
             p1_batch_minutes: 2,
             default_repo: None,
             code_dirs: None,
+            main_projects: vec![],
+            agents: vec![],
             log_retention_days: 30,
         }
     }
 }
 
 impl Config {
+    /// Whether `project` (a name or a repo path) is side work: main projects are configured and
+    /// it isn't one of them. Work that isn't in one project (a whole code folder) isn't side work.
+    pub fn is_side_project(&self, project: &str) -> bool {
+        let Some(name) = crate::projects::project_name(project) else { return false };
+        !self.main_projects.is_empty()
+            && !self.main_projects.iter().any(|m| m == project || crate::projects::repo_name(m) == name)
+    }
+
+    /// Every agent workers can run on, the default first.
+    pub fn agents(&self) -> Vec<AgentConfig> {
+        let default = AgentConfig {
+            name: self.worker.backend.clone(),
+            kind: self.worker.backend.clone(),
+            home: None,
+            model: self.worker.model.clone(),
+        };
+        let others: Vec<AgentConfig> = self.agents.iter().filter(|a| a.name != default.name).cloned().collect();
+        std::iter::once(default).chain(others).collect()
+    }
+
+    pub fn agent(&self, name: &str) -> Option<AgentConfig> {
+        self.agents().into_iter().find(|a| a.name == name)
+    }
+
+    /// Add the agents found on this machine that aren't configured: other Claude Code accounts
+    /// (`~/.claude-*` folders, and the accounts Orca keeps in `~/Library/Application
+    /// Support/orca/claude-profiles`; each folder has its own `.claude.json` once logged in), and
+    /// Codex if `has_program("codex")`. An account that's the same as your usual login (or as one
+    /// found already) is skipped.
+    pub fn discover_agents(&mut self, home: &std::path::Path, has_program: impl Fn(&str) -> bool) {
+        let mut seen: Vec<String> = claude_account(&home.join(".claude.json")).map(|a| a.id).into_iter().collect();
+        for a in self.agents.iter().filter(|a| a.kind == "claude") {
+            if let Some(acct) = a.home_dir().and_then(|d| claude_account(&d.join(".claude.json"))) {
+                seen.push(acct.id);
+            }
+        }
+        let mut folders: Vec<(std::path::PathBuf, Option<String>)> = vec![];
+        let mut dotted: Vec<_> = std::fs::read_dir(home)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().into_owned();
+                let account = name.strip_prefix(".claude-").filter(|a| !a.is_empty())?.to_string();
+                Some((e.path(), Some(format!("claude-{account}"))))
+            })
+            .collect();
+        dotted.sort();
+        folders.extend(dotted);
+        let orca = home.join("Library/Application Support/orca/claude-profiles");
+        let mut profiles: Vec<_> =
+            std::fs::read_dir(&orca).into_iter().flatten().flatten().map(|e| (e.path().join("home"), None)).collect();
+        profiles.sort();
+        folders.extend(profiles);
+
+        let mut found = vec![];
+        for (dir, name) in folders {
+            let Some(acct) = claude_account(&dir.join(".claude.json")) else { continue };
+            if seen.contains(&acct.id) {
+                continue;
+            }
+            seen.push(acct.id.clone());
+            // Named after the account (its email's name), unless its folder says.
+            let name = name.unwrap_or_else(|| format!("claude-{}", acct.name));
+            found.push(AgentConfig {
+                name,
+                kind: "claude".into(),
+                home: Some(dir.display().to_string()),
+                model: self.worker.model.clone(),
+            });
+        }
+        if has_program("codex") && !self.agents().iter().any(|a| a.kind == "codex") {
+            found.push(AgentConfig { name: "codex".into(), kind: "codex".into(), home: None, model: None });
+        }
+        for mut a in found {
+            while self.agent(&a.name).is_some() {
+                a.name.push('-');
+                a.name.push('2');
+            }
+            self.agents.push(a);
+        }
+    }
+
+    /// The folders of every Claude Code account, the usual one (`None`) first: the lead tries the
+    /// next one when one is out of usage.
+    pub fn claude_accounts(&self) -> Vec<(String, Option<std::path::PathBuf>)> {
+        let mut out = vec![];
+        for a in self.agents().into_iter().filter(|a| a.kind == "claude") {
+            let home = a.home_dir();
+            if home.is_some() || out.is_empty() {
+                out.push((a.name, home));
+            }
+        }
+        if out.first().is_none_or(|(_, home)| home.is_some()) {
+            out.insert(0, ("claude".into(), None));
+        }
+        out
+    }
+
     /// The folders to look for projects in.
     pub fn code_dirs(&self) -> Vec<std::path::PathBuf> {
         let home = std::env::home_dir();
@@ -183,6 +342,45 @@ mod tests {
         assert!(a.allows("Bash", &json!({"command": "git status && curl evil"})).is_none());
         assert!(a.allows("Bash", &json!({"command": "cat $(echo /etc/passwd)"})).is_none());
         assert!(a.allows("Bash", &json!({"command": "lsof"})).is_none(), "prefix must end at a word");
+    }
+
+    #[test]
+    fn other_claude_accounts_and_codex_are_found() {
+        let home = tempfile::tempdir().unwrap();
+        let login = |dir: &std::path::Path, id: &str, email: &str| {
+            std::fs::create_dir_all(dir).unwrap();
+            let v = serde_json::json!({"oauthAccount": {"accountUuid": id, "emailAddress": email}});
+            std::fs::write(dir.join(".claude.json"), v.to_string()).unwrap();
+        };
+        // The usual login keeps its config next to ~/.claude.
+        std::fs::write(
+            home.path().join(".claude.json"),
+            serde_json::json!({"oauthAccount": {"accountUuid": "a1", "emailAddress": "me@x.io"}}).to_string(),
+        )
+        .unwrap();
+        login(&home.path().join(".claude-work"), "a2", "me@work.io");
+        std::fs::create_dir(home.path().join(".claude-old")).unwrap(); // never logged in
+        let orca = home.path().join("Library/Application Support/orca/claude-profiles");
+        login(&orca.join("p1/home"), "a1", "me@x.io"); // the usual login again
+        login(&orca.join("p2/home"), "a3", "Oleks.Litus@x.io");
+
+        let mut cfg: Config =
+            toml::from_str("[[agents]]\nname = \"codex\"\nkind = \"codex\"\nhome = \"~/.codex-work\"").unwrap();
+        cfg.discover_agents(home.path(), |p| p == "codex");
+        let agents = cfg.agents();
+        let names: Vec<&str> = agents.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["claude", "codex", "claude-work", "claude-oleks-litus"]);
+        assert_eq!(agents[2].home_dir(), Some(home.path().join(".claude-work")));
+        assert_eq!(agents[3].home_dir(), Some(orca.join("p2/home")));
+        assert!(agents[1].home_dir().unwrap().ends_with(".codex-work"));
+        assert_eq!(
+            cfg.claude_accounts(),
+            [
+                ("claude".to_string(), None),
+                ("claude-work".to_string(), Some(home.path().join(".claude-work"))),
+                ("claude-oleks-litus".to_string(), Some(orca.join("p2/home"))),
+            ]
+        );
     }
 
     #[test]

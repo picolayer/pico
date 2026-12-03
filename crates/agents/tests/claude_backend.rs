@@ -100,6 +100,82 @@ async fn a_turn_ends_with_the_structured_report() {
     until_exited(&mut events).await;
 }
 
+/// Each turn's tokens per model: (input, output, cache read, cache write), and its cost.
+fn spent(o: &TurnOutcome) -> Vec<(String, u64, u64, u64, u64, f64)> {
+    o.usage
+        .as_ref()
+        .expect("usage reported")
+        .models
+        .iter()
+        .map(|m| {
+            (m.model.clone(), m.input, m.output, m.cache_read, m.cache_write, (m.cost_usd.unwrap() * 1e8).round() / 1e8)
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_turn_says_what_it_used_per_model() {
+    let fake = Fake::new();
+    let (session, mut events) = fake.backend.start(fake.opts("report.jsonl", "Report done")).await.unwrap();
+    let (_, outcome) = until_turn_end(&mut events, true).await;
+    assert_eq!(spent(&outcome), [("claude-haiku-5-5".into(), 2, 77, 0, 4460, 0.0009307)]);
+    let usage = outcome.usage.unwrap();
+    assert_eq!((usage.duration_ms, usage.api_ms), (Some(910), Some(646)));
+    session.stop().await;
+}
+
+#[tokio::test]
+async fn each_turn_counts_only_itself_with_an_older_claude_too() {
+    for fixture in ["two-turns.jsonl", "two-turns-older-cli.jsonl"] {
+        let fake = Fake::new();
+        let (session, mut events) = fake.backend.start(fake.opts(fixture, "ask me")).await.unwrap();
+        let (_, first) = until_turn_end(&mut events, true).await;
+        session.prompt("Decision: spaces").await.unwrap();
+        let (_, second) = until_turn_end(&mut events, true).await;
+        assert_eq!(spent(&first), [("claude-haiku-5-5".into(), 2, 143, 0, 4507, 0.0009731)], "{fixture}");
+        // Not the process's running total (4 in, 220 out, ...).
+        assert_eq!(spent(&second), [("claude-haiku-5-5".into(), 2, 77, 4507, 211, 0.00012597)], "{fixture}");
+        session.stop().await;
+    }
+}
+
+#[tokio::test]
+async fn a_turn_refused_for_usage_says_when_usage_comes_back() {
+    let fake = Fake::new();
+    let (session, mut events) = fake.backend.start(fake.opts("out-of-usage.jsonl", "Report done")).await.unwrap();
+    let (_, outcome) = until_turn_end(&mut events, true).await;
+    assert!(outcome.is_error);
+    let limit = outcome.usage_limit.expect("out of usage");
+    assert_eq!(limit.resets_at, Some(1_796_364_600), "from the rate_limit_event");
+    assert_eq!(limit.message, "You've hit your 5-hour limit · resets 2:10am (America/New_York)");
+    session.stop().await;
+}
+
+#[tokio::test]
+async fn an_account_runs_with_its_own_claude_folder() {
+    let mut fake = Fake::new();
+    fake.backend.name = "claude-work".into();
+    fake.backend.config_dir = Some(PathBuf::from("/Users/me/.claude-work"));
+    assert_eq!(fake.backend.name(), "claude-work");
+    let (session, mut events) = fake.backend.start(fake.opts("report.jsonl", "Report done")).await.unwrap();
+    let _ = until_turn_end(&mut events, true).await;
+    let env: Vec<String> = serde_json::from_value(fake.json_file("env.json")).unwrap();
+    assert!(env.contains(&"CLAUDE_CONFIG_DIR".to_string()));
+    session.stop().await;
+}
+
+#[test]
+fn usage_limit_messages_are_recognised() {
+    use monism_agents::UsageLimit;
+    let old = UsageLimit::from_message("Claude AI usage limit reached|1767225600").unwrap();
+    assert_eq!(old.resets_at, Some(1_767_225_600));
+    assert_eq!(old.message, "Claude AI usage limit reached");
+    assert!(UsageLimit::from_message("You've hit your weekly limit · resets Dec 7, 5pm").is_some());
+    assert!(UsageLimit::from_message("You've hit your usage limit. Try again in 2 hours.").is_some());
+    assert!(UsageLimit::from_message("Not logged in · Please run /login").is_none());
+    assert!(UsageLimit::from_message("the test hit a timeout").is_none());
+}
+
 #[tokio::test]
 async fn permission_requests_are_answered_on_the_same_connection() {
     let fake = Fake::new();

@@ -63,6 +63,7 @@ async fn the_lead_knows_the_projects_on_this_machine() {
     }
     let mut cfg = test_config();
     cfg.code_dirs = Some(vec![code.path().display().to_string()]);
+    cfg.main_projects = vec!["lenstica".into()];
     let mut w = World::with_config(cfg).await;
     w.model.will(vec![reply("Looking.")]);
     w.say("what is the status of lenstica?").await;
@@ -70,9 +71,10 @@ async fn the_lead_knows_the_projects_on_this_machine() {
     let context = w.model.last_request().unwrap().context;
     let lenstica = code.path().join("lenstica");
     let frost = code.path().join("polythings/frost");
-    assert!(context.contains("PROJECTS (git repos on this machine)\n"), "{context}");
-    assert!(context.contains(&format!("lenstica {}\n", lenstica.display())), "{context}");
-    assert!(context.contains(&format!("polythings/frost {}\n", frost.display())), "{context}");
+    assert!(context.contains("PROJECTS (git repos on this machine, with when each was last worked on)\n"), "{context}");
+    // Which is main work, and how recently each was touched, so the lead can rank by it.
+    assert!(context.contains(&format!("lenstica {} main active ", lenstica.display())), "{context}");
+    assert!(context.contains(&format!("polythings/frost {} side active ", frost.display())), "{context}");
 }
 
 #[tokio::test]

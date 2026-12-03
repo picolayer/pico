@@ -9,7 +9,7 @@ use monism_core::{
     AnthropicModel, ClaudeCodeLead, Config, Core, LeadModel, OfflineModel, Services, SystemClock, WorkerPool,
 };
 use monism_daemon::client::Client;
-use monism_daemon::{AppState, DesktopNotifier, logview, paths};
+use monism_daemon::{AppState, DesktopNotifier, Notifications, logview, paths};
 use monism_protocol::{CardId, DecisionId, MessageId, Scope, TaskId};
 use std::sync::Arc;
 use std::time::Duration;
@@ -91,6 +91,18 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// What the lead and the workers used: tokens and cost per agent and model, and the tasks
+    /// that cost the most.
+    Usage {
+        /// Over the last this many days.
+        #[arg(long, default_value_t = 7)]
+        days: u32,
+        /// How many of the costliest tasks to list.
+        #[arg(long, default_value_t = 10)]
+        top: u32,
+        #[arg(long)]
+        json: bool,
+    },
     /// One task from start to finish: its decisions, every event, and the worker's transcript.
     Trace {
         task: TaskId,
@@ -120,6 +132,15 @@ async fn main() -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&b)?);
             } else {
                 print!("{b}");
+            }
+            Ok(())
+        }
+        Command::Usage { days, top, json } => {
+            let r = client()?.usage(days, top).await?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&r)?);
+            } else {
+                print!("{r}");
             }
             Ok(())
         }
@@ -299,12 +320,17 @@ async fn shutdown_signal() {
 }
 
 /// The lead's model, per `[lead] via` (see [`LeadVia`]).
-async fn lead_model(cfg: &LeadConfig) -> Arc<dyn LeadModel> {
+async fn lead_model(cfg: &LeadConfig, accounts: Vec<(String, Option<std::path::PathBuf>)>) -> Arc<dyn LeadModel> {
     let claude_code = || {
         let model = cfg.model.clone().or_else(|| Some("opus".into()));
-        tracing::info!(model = model.as_deref().unwrap_or_default(), "lead: your Claude Code login (claude -p)");
+        tracing::info!(
+            model = model.as_deref().unwrap_or_default(),
+            accounts = accounts.len(),
+            "lead: your Claude Code login (claude -p)"
+        );
         let lead =
-            ClaudeCodeLead::new(ClaudeBackend::default().program, model, paths::home().join("lead"), &[paths::home()]);
+            ClaudeCodeLead::new(ClaudeBackend::default().program, model, paths::home().join("lead"), &[paths::home()])
+                .with_accounts(accounts.clone());
         Arc::new(lead) as Arc<dyn LeadModel>
     };
     let api = async || match AnthropicModel::from_env().await {
@@ -360,11 +386,39 @@ fn init_logging() -> Result<tracing_appender::non_blocking::WorkerGuard> {
     Ok(guard)
 }
 
+/// Whether `program` is on the `PATH`.
+fn on_path(program: &str) -> bool {
+    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(program).is_file()))
+}
+
+/// A backend for every agent workers can run on (see `Config::agents`).
+fn worker_backends(cfg: &Config) -> Vec<Arc<dyn Backend>> {
+    let mut out: Vec<Arc<dyn Backend>> = vec![];
+    for a in cfg.agents() {
+        match a.kind.as_str() {
+            "claude" => out.push(Arc::new(ClaudeBackend {
+                name: a.name.clone(),
+                config_dir: a.home_dir(),
+                setting_sources: cfg.worker.setting_sources.clone(),
+                extra_args: cfg.worker.extra_args.clone(),
+                ..Default::default()
+            })),
+            "codex" => out.push(Arc::new(monism_agents::codex::CodexBackend {
+                name: a.name.clone(),
+                codex_home: a.home_dir(),
+                ..Default::default()
+            })),
+            other => tracing::warn!(agent = %a.name, kind = other, "unknown agent kind; skipped"),
+        }
+    }
+    out
+}
+
 async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     std::fs::create_dir_all(paths::home())?;
     let _log_guard = init_logging()?;
     tracing::info!(version = env!("CARGO_PKG_VERSION"), data = %paths::home().display(), "monism starting");
-    let cfg: Config = match std::fs::read_to_string(paths::config()) {
+    let mut cfg: Config = match std::fs::read_to_string(paths::config()) {
         Ok(text) => toml::from_str(&text).with_context(|| format!("reading {}", paths::config().display()))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::default(),
         Err(e) => return Err(e).with_context(|| format!("reading {}", paths::config().display())),
@@ -372,19 +426,20 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let store = monism_store::Store::open(paths::db()).await.context("opening the store")?;
     let token = paths::token().context("creating the API token")?;
 
-    let model = if offline { Arc::new(OfflineModel) } else { lead_model(&cfg.lead).await };
-    let claude = ClaudeBackend {
-        setting_sources: cfg.worker.setting_sources.clone(),
-        extra_args: cfg.worker.extra_args.clone(),
-        ..Default::default()
-    };
-    let (pool, events) = WorkerPool::new(vec![Arc::new(claude) as Arc<dyn Backend>]);
+    if let Some(home) = std::env::home_dir() {
+        cfg.discover_agents(&home, on_path);
+    }
+    let model = if offline { Arc::new(OfflineModel) } else { lead_model(&cfg.lead, cfg.claude_accounts()).await };
+    let backends = worker_backends(&cfg);
+    tracing::info!(agents = ?backends.iter().map(|b| b.name().to_string()).collect::<Vec<_>>(), "worker agents");
+    let (pool, events) = WorkerPool::new(backends);
     let clock = Arc::new(SystemClock);
     let activity = monism_core::Activity::default();
-    let services =
-        Services { clock: clock.clone(), model, notifier: Arc::new(DesktopNotifier), activity: activity.clone() };
+    let notifications = Notifications::default();
+    let notifier = Arc::new(DesktopNotifier(notifications.clone()));
+    let services = Services { clock: clock.clone(), model, notifier, activity: activity.clone() };
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
-    let state = AppState::new(store, pool, clock, activity, token);
+    let state = AppState::new(store, pool, clock, activity, token, notifications);
 
     let listener =
         tokio::net::TcpListener::bind((bind, port)).await.with_context(|| format!("listening on {bind}:{port}"))?;

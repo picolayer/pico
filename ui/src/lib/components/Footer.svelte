@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { OctagonX } from '@lucide/svelte'
+  import { Monitor, Moon, OctagonX, Sun } from '@lucide/svelte'
   import { Button } from 'bits-ui'
   import { MOD } from '../format'
-  import Keys from './Keys.svelte'
   import { type Monism, type View, VIEWS } from '../monism.svelte'
 
-  let { monism, desktop }: { monism: Monism; desktop: boolean } = $props()
+  let { monism }: { monism: Monism } = $props()
 
   const label = $derived({ connecting: 'connecting', live: 'live', offline: 'offline', unauthorized: 'signed out' }[monism.status])
   const count = $derived<Record<View, number | null>>({
@@ -13,7 +12,6 @@
     tasks: monism.brief.in_progress.length + monism.brief.blocked.length,
     history: null,
   })
-  const selectedIsCard = $derived(monism.currentItem?.kind === 'note')
 
   // The tasks tab bumps when work lands in it.
   let bump = $state(false)
@@ -38,22 +36,25 @@
         class:bump={view === 'tasks' && bump}
         class:active={monism.view === view}
         aria-pressed={monism.view === view}
+        title="Tab switches views"
         onclick={() => monism.showView(view, 'mouse')}
       >
         {view}{#if count[view]}<span class="count">{count[view]}</span>{/if}
       </button>
     {/each}
-    <span class="hint"><Keys keys={['tab']} /></span>
   </nav>
-  <span class="hints">
-    {#if monism.view === 'cards' && monism.items.length > 1}<span><Keys keys={['up', 'down']} /> select</span>{/if}
-    {#if monism.view === 'cards' && monism.items.length > 0}
-      <span><Keys keys={['mod', '1–9']} /> {selectedIsCard ? 'do' : 'answer'}</span>
-      {#if selectedIsCard}<span><Keys keys={['mod', 'backspace']} /> dismiss</span>{/if}
-    {/if}
-    <span><Keys keys={['enter']} /> send</span>
-    <span><Keys keys={['esc']} /> {monism.view !== 'cards' ? 'back' : desktop ? 'close' : 'clear'}</span>
-  </span>
+  <button
+    type="button"
+    class="theme"
+    data-testid="theme"
+    aria-label="Theme: {monism.theme}"
+    title="Theme: {monism.theme} (click for {({ dark: 'light', light: 'system', system: 'dark' } as const)[monism.theme]})"
+    onclick={() => monism.cycleTheme('mouse')}
+  >
+    {#if monism.theme === 'dark'}<Moon size={12} />{:else if monism.theme === 'light'}<Sun size={12} />{:else}<Monitor
+        size={12}
+      />{/if}
+  </button>
   <span class="status {monism.status}"><span aria-hidden="true">●</span> {label}</span>
   <Button.Root
     class="stop"
@@ -76,6 +77,7 @@
     color: var(--dim);
   }
   .views {
+    flex: 1;
     display: flex;
     align-items: center;
     gap: 2px;
@@ -109,19 +111,18 @@
     margin-left: 4px;
     color: var(--muted);
   }
-  .hint {
-    margin-left: 4px;
-  }
-  .hints {
-    flex: 1;
-    display: flex;
-    gap: 14px;
-    flex-wrap: wrap;
-  }
-  .hints > span {
+  .theme {
     display: inline-flex;
-    align-items: center;
-    gap: 5px;
+    padding: 3px;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--dim);
+    cursor: pointer;
+  }
+  .theme:hover {
+    color: var(--text);
+    background: var(--raised);
   }
   .status.live span {
     color: var(--green);

@@ -3,7 +3,7 @@
   import type { Snippet } from 'svelte'
 
   // A section that's one line until you open it: "Checks ✓ 6 ✗ 1 ›".
-  let { title, summary, children }: { title: string; summary: Snippet; children: Snippet } = $props()
+  let { title, summary, children }: { title: string; summary?: Snippet; children: Snippet } = $props()
   let open = $state(false)
 </script>
 
@@ -19,7 +19,7 @@
   >
     <span class="chevron" class:down={open}><ChevronRight size={12} /></span>
     <span class="title">{title}</span>
-    <span class="summary">{@render summary()}</span>
+    {#if summary}<span class="summary">{@render summary()}</span>{/if}
   </button>
   {#if open}<div class="body">{@render children()}</div>{/if}
 </div>

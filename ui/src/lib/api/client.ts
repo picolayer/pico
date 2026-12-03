@@ -43,7 +43,7 @@ export interface Api {
    * Follow `GET /v1/events`: the brief now and whenever it changes, and lead messages after
    * `after` (or the last few, when `null`). Ends when the connection drops or `signal` aborts.
    */
-  events(after: MessageId | null, signal: AbortSignal): AsyncIterable<StreamEvent>
+  events(after: MessageId | null, signal: AbortSignal, notify?: boolean): AsyncIterable<StreamEvent>
   /** Record what you did in the panel (for debugging and improving it). */
   uiEvents(batch: UiEvents): Promise<void>
 }
@@ -81,12 +81,17 @@ export class HttpApi implements Api {
     await this.send('POST', '/v1/ui-events', batch, undefined, true)
   }
 
-  async *events(after: MessageId | null, signal: AbortSignal): AsyncGenerator<StreamEvent> {
-    const query = after === null ? '' : `?after=${after}`
+  /** The live stream. `notify`: this client posts notifications (the desktop app), so the
+   * daemon sends them here instead of posting them itself. */
+  async *events(after: MessageId | null, signal: AbortSignal, notify = false): AsyncGenerator<StreamEvent> {
+    const params = new URLSearchParams()
+    if (after !== null) params.set('after', String(after))
+    if (notify) params.set('notify', 'true')
+    const query = params.size ? `?${params}` : ''
     const resp = await this.send('GET', `/v1/events${query}`, undefined, signal)
     if (!resp.body) return
     for await (const { event, data } of parseSse(resp.body, signal)) {
-      if (event === 'brief' || event === 'message' || event === 'activity') {
+      if (event === 'brief' || event === 'message' || event === 'activity' || event === 'notification') {
         yield { event, data: JSON.parse(data) } as StreamEvent
       }
     }

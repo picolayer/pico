@@ -5,6 +5,7 @@
 //! is tested.
 
 pub mod activity;
+pub mod agents;
 pub mod brief;
 pub mod claude_lead;
 pub mod clock;
@@ -16,9 +17,11 @@ pub mod notify;
 pub mod pool;
 pub mod projects;
 pub mod prompt;
+pub mod refs;
 #[cfg(feature = "testkit")]
 pub mod testkit;
 pub mod triage;
+pub mod usage;
 
 pub use activity::Activity;
 pub use claude_lead::ClaudeCodeLead;

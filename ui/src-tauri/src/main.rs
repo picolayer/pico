@@ -1,7 +1,8 @@
 //! The monism desktop app: the Svelte panel (`ui/`) in a borderless window that a global hotkey
 //! (⌥Space; `MONISM_HOTKEY` to change it) shows and hides, plus a menu bar icon showing how many
 //! cards need you. It talks to the daemon over HTTP like every other client; this side only
-//! tells the panel where the daemon is.
+//! tells the panel where the daemon is, and posts the daemon's notifications as monism (its name
+//! and icon) when the panel passes them on.
 
 // No console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -12,6 +13,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_notification::NotificationExt;
 
 const PANEL: &str = "panel";
 const TRAY: &str = "monism";
@@ -38,6 +40,15 @@ fn set_needs_you(app: AppHandle, count: u32) {
         let _ = tray.set_title(title.as_deref());
         let tip = if count == 0 { "monism".to_string() } else { format!("monism: {count} need you") };
         let _ = tray.set_tooltip(Some(&tip));
+    }
+}
+
+/// A notification from the daemon, posted as monism.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands owned arguments")]
+fn notify(app: AppHandle, title: String, body: String) {
+    if let Err(e) = app.notification().builder().title(title).body(body).show() {
+        eprintln!("couldn't post a notification: {e}");
     }
 }
 
@@ -69,6 +80,7 @@ fn main() {
     let hotkey = hotkey();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _, event| {
@@ -78,7 +90,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![connection, set_needs_you])
+        .invoke_handler(tauri::generate_handler![connection, set_needs_you, notify])
         .setup(move |app| {
             // A menu bar app: no Dock icon, no app switcher entry.
             #[cfg(target_os = "macos")]

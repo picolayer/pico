@@ -17,15 +17,15 @@
 //! what to do when drift shows up.
 
 use crate::{
-    AgentError, Backend, DROPPED_PERMISSION, Event, Events, PermissionDecision, PermissionRequest, ProtocolDrift,
-    Session, StartOptions, TurnOutcome,
+    AgentError, Backend, DROPPED_PERMISSION, Event, Events, ModelTokens, PermissionDecision, PermissionRequest,
+    ProtocolDrift, Session, StartOptions, TurnOutcome, TurnUsage, UsageLimit,
 };
 use async_trait::async_trait;
 use claude_codes::io::{ContentBlock, ToolResultContent};
 use claude_codes::{ClaudeInput, ClaudeOutput, ControlRequestPayload, ControlResponse, PermissionResult};
 use serde_json::{Value, json};
 use std::cmp::Ordering as CmpOrdering;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -96,6 +96,11 @@ pub fn version_fit(agent: &str, tested: &str) -> VersionFit {
 
 #[derive(Debug, Clone)]
 pub struct ClaudeBackend {
+    /// What monism calls it: `claude`, or the account's own name (`claude-work`).
+    pub name: String,
+    /// The account's Claude Code folder (`CLAUDE_CONFIG_DIR`): its login, settings and sessions.
+    /// Unset: your usual one (`~/.claude`).
+    pub config_dir: Option<PathBuf>,
     /// The `claude` executable (or a stand-in for tests).
     pub program: PathBuf,
     /// Passed to `--setting-sources` when set (e.g. `"project"` to ignore user settings).
@@ -106,7 +111,13 @@ pub struct ClaudeBackend {
 
 impl Default for ClaudeBackend {
     fn default() -> Self {
-        ClaudeBackend { program: PathBuf::from("claude"), setting_sources: None, extra_args: vec![] }
+        ClaudeBackend {
+            name: "claude".into(),
+            config_dir: None,
+            program: PathBuf::from("claude"),
+            setting_sources: None,
+            extra_args: vec![],
+        }
     }
 }
 
@@ -194,6 +205,11 @@ fn non_empty(s: String) -> Option<String> {
 struct Reader {
     native_id: Arc<Mutex<Option<String>>>,
     agent_version: Mutex<Option<String>>,
+    /// The turn's request was refused for usage, with when it resets (`rate_limit_event`).
+    rejected: Mutex<Option<Option<u64>>>,
+    /// The process's running totals per model (`modelUsage`), to tell one turn's use from them
+    /// when Claude Code doesn't say it on its own.
+    totals: Mutex<BTreeMap<String, ModelTokens>>,
     /// Message types already reported as drift this session.
     drifted: Mutex<HashSet<String>>,
     events: mpsc::Sender<Event>,
@@ -203,7 +219,15 @@ struct Reader {
 
 impl Reader {
     fn new(native_id: Arc<Mutex<Option<String>>>, events: mpsc::Sender<Event>, stdin: mpsc::Sender<String>) -> Reader {
-        Reader { native_id, agent_version: Mutex::default(), drifted: Mutex::default(), events, stdin }
+        Reader {
+            native_id,
+            agent_version: Mutex::default(),
+            rejected: Mutex::default(),
+            totals: Mutex::default(),
+            drifted: Mutex::default(),
+            events,
+            stdin,
+        }
     }
 
     fn set_native_id(&self, id: &str) {
@@ -302,10 +326,12 @@ impl Reader {
                 }
             }
             ClaudeOutput::Result(r) => {
+                let usage = serde_json::to_value(&r).ok().and_then(|v| self.turn_usage(&v));
                 let native_id = non_empty(r.session_id);
                 if let Some(id) = &native_id {
                     self.set_native_id(id);
                 }
+                let usage_limit = self.usage_limit(r.is_error, r.result.as_deref());
                 self.emit(Event::TurnEnded(TurnOutcome {
                     native_id,
                     is_error: r.is_error,
@@ -313,8 +339,20 @@ impl Reader {
                     structured: r.structured_output.filter(|s| !s.is_null()),
                     cost_usd: Some(r.total_cost_usd),
                     denied_tools: r.permission_denials.into_iter().map(|d| d.tool_name).collect(),
+                    usage_limit,
+                    usage,
                 }))
                 .await?;
+            }
+            ClaudeOutput::RateLimitEvent(e) => {
+                if e.rate_limit_info.status == claude_codes::RateLimitStatus::Rejected {
+                    *self.rejected.lock().unwrap_or_else(PoisonError::into_inner) = Some(e.rate_limit_info.resets_at);
+                }
+                let raw = serde_json::to_value(&e).map(|mut v| {
+                    v["type"] = "rate_limit_event".into();
+                    v
+                });
+                self.emit(Event::Raw(raw.unwrap_or(Value::Null))).await?;
             }
             ClaudeOutput::TranscriptResult(_) => {
                 return Ok(Handled::No("a result without a subtype is a transcript line, not a turn end".into()));
@@ -356,6 +394,80 @@ impl Reader {
             let _ = stdin.send(permission_line(&request_id, input, decision)).await;
         });
         self.emit(Event::Permission(request)).await
+    }
+
+    /// What the turn that just ended used: Claude Code's per-model usage since its last result
+    /// (2.1.309+), else the change in the process's running totals (`modelUsage`).
+    fn turn_usage(&self, result: &Value) -> Option<TurnUsage> {
+        let read = |models: &Value| -> Option<Vec<ModelTokens>> {
+            let n = |m: &Value, k: &str| m.get(k).and_then(Value::as_u64).unwrap_or(0);
+            let models = models.as_object()?;
+            Some(
+                models
+                    .iter()
+                    .map(|(name, m)| ModelTokens {
+                        model: name.clone(),
+                        input: n(m, "inputTokens"),
+                        output: n(m, "outputTokens"),
+                        cache_read: n(m, "cacheReadInputTokens"),
+                        cache_write: n(m, "cacheCreationInputTokens"),
+                        reasoning: n(m, "thinkingTokens"),
+                        cost_usd: m.get("costUSD").and_then(Value::as_f64),
+                    })
+                    .collect(),
+            )
+        };
+        let since_last = result.get("model_usage_since_last_result").and_then(read);
+        let running = result.get("modelUsage").and_then(read);
+        let mut totals = self.totals.lock().unwrap_or_else(PoisonError::into_inner);
+        let models = match (since_last, &running) {
+            (Some(turn), _) => turn,
+            (None, Some(now)) => now
+                .iter()
+                .map(|m| {
+                    let before = totals.get(&m.model).cloned().unwrap_or_default();
+                    ModelTokens {
+                        model: m.model.clone(),
+                        input: m.input.saturating_sub(before.input),
+                        output: m.output.saturating_sub(before.output),
+                        cache_read: m.cache_read.saturating_sub(before.cache_read),
+                        cache_write: m.cache_write.saturating_sub(before.cache_write),
+                        reasoning: m.reasoning.saturating_sub(before.reasoning),
+                        cost_usd: m.cost_usd.map(|c| (c - before.cost_usd.unwrap_or(0.0)).max(0.0)),
+                    }
+                })
+                .filter(|m| m.input + m.output + m.cache_read + m.cache_write > 0)
+                .collect(),
+            (None, None) => return None,
+        };
+        if let Some(now) = running {
+            *totals = now.into_iter().map(|m| (m.model.clone(), m)).collect();
+        }
+        Some(TurnUsage {
+            models,
+            duration_ms: result.get("duration_ms").and_then(Value::as_u64),
+            api_ms: result.get("duration_api_ms").and_then(Value::as_u64),
+        })
+    }
+
+    /// Whether a turn that just ended ran out of usage: it failed, and Claude refused the request
+    /// for usage (a `rate_limit_event`) or said so in its result.
+    fn usage_limit(&self, is_error: bool, result: Option<&str>) -> Option<UsageLimit> {
+        let rejected = self.rejected.lock().unwrap_or_else(PoisonError::into_inner).take();
+        if !is_error {
+            return None;
+        }
+        let said = result.and_then(UsageLimit::from_message);
+        match (rejected, said) {
+            (None, None) => None,
+            (rejected, said) => {
+                let message = said.as_ref().map(|s| s.message.clone()).or_else(|| result.map(str::to_string));
+                Some(UsageLimit {
+                    resets_at: rejected.flatten().or(said.and_then(|s| s.resets_at)),
+                    message: message.unwrap_or_else(|| "out of usage".into()),
+                })
+            }
+        }
     }
 
     /// The tolerant reader, for lines the typed model can't read: picks out only the fields
@@ -410,15 +522,26 @@ impl Reader {
                     .flatten()
                     .filter_map(|d| d.get("tool_name").and_then(Value::as_str).map(str::to_string))
                     .collect();
+                let is_error = v.get("is_error").and_then(Value::as_bool).unwrap_or(false);
+                let result = str_at(&v, "/result").map(str::to_string);
                 self.emit(Event::TurnEnded(TurnOutcome {
                     native_id: id,
-                    is_error: v.get("is_error").and_then(Value::as_bool).unwrap_or(false),
-                    result: str_at(&v, "/result").map(str::to_string),
+                    is_error,
+                    usage_limit: self.usage_limit(is_error, result.as_deref()),
+                    usage: self.turn_usage(&v),
+                    result,
                     structured: v.get("structured_output").filter(|s| !s.is_null()).cloned(),
                     cost_usd: v.get("total_cost_usd").and_then(Value::as_f64),
                     denied_tools,
                 }))
                 .await
+            }
+            "rate_limit_event" => {
+                if str_at(&v, "/rate_limit_info/status") == Some("rejected") {
+                    let resets_at = v.pointer("/rate_limit_info/resetsAt").and_then(Value::as_u64);
+                    *self.rejected.lock().unwrap_or_else(PoisonError::into_inner) = Some(resets_at);
+                }
+                self.emit(Event::Raw(v)).await
             }
             "control_request" => {
                 let request_id = str_at(&v, "/request_id").unwrap_or_default().to_string();
@@ -462,7 +585,7 @@ async fn terminate(child: &mut Child) {
 #[async_trait]
 impl Backend for ClaudeBackend {
     fn name(&self) -> &str {
-        "claude"
+        &self.name
     }
 
     async fn start(&self, opts: StartOptions) -> Result<(Box<dyn Session>, Events), AgentError> {
@@ -475,6 +598,9 @@ impl Backend for ClaudeBackend {
             .kill_on_drop(true);
         for var in PARENT_SESSION_VARS {
             cmd.env_remove(var);
+        }
+        if let Some(dir) = &self.config_dir {
+            cmd.env("CLAUDE_CONFIG_DIR", dir);
         }
         cmd.envs(opts.env.iter().cloned());
         #[cfg(unix)]

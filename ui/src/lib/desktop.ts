@@ -6,6 +6,7 @@ import { listen } from '@tauri-apps/api/event'
 import { LogicalSize, getCurrentWindow } from '@tauri-apps/api/window'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Connection } from './api/client'
+import type { Notification } from './api/types/Notification'
 import type { Host } from './host'
 
 export class DesktopHost implements Host {
@@ -26,6 +27,16 @@ export class DesktopHost implements Host {
 
   needsYou(count: number): void {
     void invoke('set_needs_you', { count })
+  }
+
+  /** macOS draws the window's edge for its appearance: a dark one around a light panel looked
+   * like a black outline. */
+  setTheme(theme: 'dark' | 'light' | 'system'): void {
+    void getCurrentWindow().setTheme(theme === 'system' ? null : theme)
+  }
+
+  notify(n: Notification): void {
+    void invoke('notify', { title: n.title, body: n.body })
   }
 
   openUrl(url: string): void {

@@ -20,14 +20,31 @@
 //! ```
 
 use crate::{
-    AgentError, Backend, DROPPED_PERMISSION, Event, Events, PermissionDecision, PermissionRequest, Session,
-    StartOptions, TurnOutcome,
+    AgentError, Backend, DROPPED_PERMISSION, Event, Events, ModelTokens, PermissionDecision, PermissionRequest,
+    Session, StartOptions, TurnOutcome, TurnUsage, UsageLimit,
 };
 use async_trait::async_trait;
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::mpsc;
+
+/// What every scripted turn says it used: 1000 tokens in (800 from the cache), 100 out, 1¢.
+pub fn scripted_usage() -> TurnUsage {
+    TurnUsage {
+        models: vec![ModelTokens {
+            model: "scripted".into(),
+            input: 200,
+            output: 100,
+            cache_read: 800,
+            cache_write: 0,
+            reasoning: 0,
+            cost_usd: Some(0.01),
+        }],
+        duration_ms: Some(1500),
+        api_ms: Some(1200),
+    }
+}
 
 /// Plenty for any scenario; a test that fills it is stuck in a loop.
 const EVENT_BUFFER: usize = 4096;
@@ -50,6 +67,7 @@ pub enum Step {
         structured: Option<Value>,
         result: Option<String>,
         is_error: bool,
+        usage_limit: Option<UsageLimit>,
     },
     /// The process dies.
     Exit {
@@ -89,13 +107,25 @@ impl Turn {
     #[must_use]
     pub fn end(mut self, structured: Value) -> Turn {
         let result = Some(structured.to_string());
-        self.steps.push(Step::End { structured: Some(structured), result, is_error: false });
+        self.steps.push(Step::End { structured: Some(structured), result, is_error: false, usage_limit: None });
+        self
+    }
+    /// End the turn out of usage (resetting at `resets_at`, Unix seconds), having done nothing.
+    #[must_use]
+    pub fn out_of_usage(mut self, resets_at: Option<u64>) -> Turn {
+        let message = "You've hit your 5-hour limit · resets 2:10am (America/New_York)".to_string();
+        self.steps.push(Step::End {
+            structured: None,
+            result: Some(message.clone()),
+            is_error: true,
+            usage_limit: Some(UsageLimit { resets_at, message }),
+        });
         self
     }
     /// End the turn with plain text and no structured output.
     #[must_use]
     pub fn end_text(mut self, text: &str) -> Turn {
-        self.steps.push(Step::End { structured: None, result: Some(text.into()), is_error: false });
+        self.steps.push(Step::End { structured: None, result: Some(text.into()), is_error: false, usage_limit: None });
         self
     }
     #[must_use]
@@ -159,14 +189,26 @@ struct State {
 }
 
 /// See the [module docs](self).
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct ScriptedBackend {
+    name: String,
     state: Arc<Mutex<State>>,
+}
+
+impl Default for ScriptedBackend {
+    fn default() -> Self {
+        ScriptedBackend::named("scripted")
+    }
 }
 
 impl ScriptedBackend {
     pub fn new() -> ScriptedBackend {
         ScriptedBackend::default()
+    }
+
+    /// Another fake agent (another account or provider), with its own scripts and sessions.
+    pub fn named(name: &str) -> ScriptedBackend {
+        ScriptedBackend { name: name.into(), state: Arc::default() }
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
@@ -243,7 +285,7 @@ impl ScriptedBackend {
                     });
                     break;
                 }
-                Step::End { structured, result, is_error } => {
+                Step::End { structured, result, is_error, usage_limit } => {
                     send(Event::TurnEnded(TurnOutcome {
                         native_id: Some(native_id.to_string()),
                         is_error,
@@ -251,6 +293,8 @@ impl ScriptedBackend {
                         structured,
                         cost_usd: Some(0.0),
                         denied_tools: vec![],
+                        usage: usage_limit.is_none().then(scripted_usage),
+                        usage_limit,
                     }));
                     break;
                 }
@@ -279,7 +323,7 @@ impl ScriptedBackend {
 #[async_trait]
 impl Backend for ScriptedBackend {
     fn name(&self) -> &str {
-        "scripted"
+        &self.name
     }
 
     async fn start(&self, opts: StartOptions) -> Result<(Box<dyn Session>, Events), AgentError> {

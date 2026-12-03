@@ -8,7 +8,10 @@
 
 mod actions;
 mod handlers;
+mod usage;
 mod workers;
+
+pub use usage::LEAD;
 
 use crate::clock::Clock;
 use crate::config::Config;
@@ -48,6 +51,9 @@ pub enum CoreError {
     Invalid(String),
     #[error("the lead loop did not settle after {0} steps")]
     Runaway(usize),
+    /// The lead's model is out of usage: the step waits until it's back.
+    #[error("the lead is out of usage: {}", .0.message)]
+    OutOfUsage(monism_agents::UsageLimit),
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;
@@ -151,22 +157,39 @@ impl Core {
 
         let now = self.now();
         let aging = self.cfg.aging_minutes;
-        let next = self
-            .store
-            .unprocessed_signals()
-            .await?
-            .into_iter()
-            .min_by_key(|s| (effective_priority(s.priority, s.received_at, now, aging), s.id));
+        // While the lead is out of usage, what needs it waits; everything else goes on.
+        let lead_waits = self.is_out(LEAD).await?;
+        let mut ready = vec![];
+        for s in self.store.unprocessed_signals().await? {
+            if !(lead_waits && self.needs_model(&s).await?) {
+                ready.push(s);
+            }
+        }
+        let next = ready.into_iter().min_by_key(|s| (effective_priority(s.priority, s.received_at, now, aging), s.id));
         let Some(signal) = next else {
             self.flush_notifications();
             return Ok(ingested);
         };
-        if let Err(e) = self.handle(&signal).await {
-            tracing::warn!(signal = %signal.id, error = %e, "handling a signal failed");
-            let entry = json!({"signal": signal.id, "error": e.to_string()});
-            self.store.append_log(self.now(), "error", signal.task_id, &entry).await?;
-            let text = format!("I hit a problem handling \"{}\": {e}", one_line(&signal.summary, 60));
-            self.store.insert_message(&text, Some(signal.id), self.now()).await?;
+        let model_step = self.needs_model(&signal).await?;
+        match self.handle(&signal).await {
+            Err(CoreError::OutOfUsage(limit)) => {
+                // Not handled: it waits for usage, like everything else that needs the lead.
+                self.activity.clear();
+                self.ran_out(LEAD, limit.resets_at, &limit.message).await?;
+                self.flush_notifications();
+                return Ok(true);
+            }
+            Err(e) => {
+                tracing::warn!(signal = %signal.id, error = %e, "handling a signal failed");
+                let entry = json!({"signal": signal.id, "error": e.to_string()});
+                self.store.append_log(self.now(), "error", signal.task_id, &entry).await?;
+                let text = format!("I hit a problem handling \"{}\": {e}", one_line(&signal.summary, 60));
+                self.store.insert_message(&text, Some(signal.id), self.now()).await?;
+            }
+            Ok(()) if model_step && self.limit_of(LEAD).await?.is_some() => {
+                self.clear_limit(LEAD).await?; // it thought: usage is back
+            }
+            Ok(()) => {}
         }
         self.store.mark_processed(signal.id, self.now()).await?;
         self.flush_notifications();
@@ -186,8 +209,40 @@ impl Core {
         Ok(n)
     }
 
-    /// Time-based checks: silent workers and batched notifications.
+    /// Whether handling `s` needs the lead's model.
+    async fn needs_model(&self, s: &Signal) -> Result<bool> {
+        Ok(match &s.kind {
+            SignalKind::UserMessage { .. } => true,
+            SignalKind::DecisionAnswered { decision_id, .. } => {
+                matches!(self.store.decision(*decision_id).await?.kind, DecisionKind::LeadQuestion)
+            }
+            _ => false,
+        })
+    }
+
+    /// The names of your projects, for telling which one a card is about (see
+    /// `projects::named_in`); saved for the brief, which reads only the store.
+    pub(super) fn project_names(&mut self) -> Vec<String> {
+        let mut names: Vec<String> =
+            self.projects.get().iter().map(|p| crate::projects::repo_name(&p.path.display().to_string())).collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
+    async fn remember_projects(&mut self) -> Result<()> {
+        let names = self.project_names();
+        let json = serde_json::to_string(&names).unwrap_or_else(|_| "[]".into());
+        if self.store.meta("project_names").await?.as_deref() != Some(json.as_str()) {
+            self.store.set_meta("project_names", &json).await?;
+        }
+        Ok(())
+    }
+
+    /// Time-based checks: usage limits that may be over, silent workers, batched notifications.
     pub async fn tick(&mut self) -> Result<()> {
+        self.remember_projects().await?;
+        self.retry_limits().await?;
         let now = self.now();
         for mut task in self.store.tasks_with_status(&[TaskStatus::Running, TaskStatus::Starting]).await? {
             if task.silent_flagged || now - task.last_activity_at < self.cfg.silence() {
@@ -220,6 +275,8 @@ impl Core {
     /// After a restart: worker processes are gone. Expire their permission prompts and resume
     /// every task that was mid-turn from its own session id.
     pub async fn recover(&mut self) -> Result<Vec<TaskId>> {
+        self.remember_projects().await?;
+        self.requeue_out_of_usage().await?;
         for d in self.store.open_decisions().await? {
             if matches!(d.kind, DecisionKind::Permission { .. }) {
                 self.expire(&d, SystemAnswer::Expired, "the worker restarted").await?;
@@ -247,6 +304,8 @@ impl Core {
             let list = resumed.iter().map(|t| format!("{t}")).collect::<Vec<_>>().join(", ");
             self.store.insert_message(&format!("Restarted. Resumed {list}."), None, self.now()).await?;
         }
+        // Work that waited for usage while monism was down may be able to go now.
+        self.retry_limits().await?;
         Ok(resumed)
     }
 

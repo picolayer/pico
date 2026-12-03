@@ -152,6 +152,11 @@ impl Core {
         let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
         let response = match stepped {
             Ok(r) => r,
+            Err(crate::model::ModelError::UsageLimit(limit)) => {
+                let entry = json!({"signal": s.id, "trigger": context.name(), "out_of_usage": limit.message, "ms": ms});
+                self.store.append_log(self.now(), "lead_error", s.task_id, &entry).await?;
+                return Err(CoreError::OutOfUsage(limit));
+            }
             Err(e) => {
                 let entry = json!({"signal": s.id, "trigger": context.name(), "attempt": attempt, "error": super::workers::error_chain(&e), "ms": ms});
                 self.store.append_log(self.now(), "lead_error", s.task_id, &entry).await?;
@@ -178,9 +183,23 @@ impl Core {
             "stop_reason": response.stop_reason,
             "usage": response.usage,
             "cost_usd": response.cost_usd,
+            "spent": response.spent,
+            "account": response.account,
             "ms": ms,
         });
         self.store.append_log(self.now(), "lead_step", s.task_id, &entry).await?;
+        if let Some(spent) = &response.spent {
+            let of = monism_store::UsageOf {
+                who: "lead".into(),
+                agent: response.account.clone(),
+                task_id: s.task_id,
+                signal_id: Some(s.id),
+                step: context.name().into(),
+                context_chars: Some(u64::try_from(req.context.len() + req.system.len()).unwrap_or(u64::MAX)),
+            };
+            let spent = monism_protocol::StepUse { duration_ms: spent.duration_ms.or(Some(ms)), ..spent.clone() };
+            self.store.record_usage(&of, &spent, self.now()).await?;
+        }
 
         let mut outcome = Attempt::default();
         for call in response.calls {
@@ -227,6 +246,7 @@ impl Core {
             return Ok(());
         }
         let (title, body) = headline(&r.text);
+        let project = self.project_of(s.task_id).await?;
         let card = NewCard {
             key: None,
             title,
@@ -241,15 +261,32 @@ impl Core {
             actions: vec![],
             visual: r.visual,
             signal_id: Some(s.id),
+            keep: false,
+            project,
+            refs: vec![],
+            origin: None,
             by: CardBy::Lead,
         };
         self.store.show_card(&card, self.now()).await?;
         Ok(())
     }
 
-    /// Record a task and start its worker. A worker that can't start fails the task (with its card).
+    /// The project of `task`, by its repo's name.
+    async fn project_of(&self, task: Option<monism_protocol::TaskId>) -> Result<Option<String>> {
+        match task {
+            Some(id) => Ok(crate::projects::project_name(&self.store.task(id).await?.repo)),
+            None => Ok(None),
+        }
+    }
+
+    /// Record a task and start its worker. A worker that can't start fails the task (with its card);
+    /// one whose agent is out of usage waits for it.
     pub(super) async fn start_task(&mut self, new: &NewTask) -> Result<monism_protocol::Task> {
         let mut task = self.store.insert_task(new, self.now()).await?;
+        if self.is_out(&task.backend).await? {
+            self.queue_task(task.clone()).await?;
+            return Ok(self.store.task(task.id).await?);
+        }
         let opts = self.worker_options(&task, Self::first_prompt(&task));
         if let Err(e) = self.pool.start(task.id, &new.backend, opts).await {
             self.fail_task(&mut task, &e);
@@ -273,12 +310,18 @@ impl Core {
                     Some(id) => self.store.situation(id).await?,
                     None => self.store.insert_situation(&a.title, Priority::P2, now).await?,
                 };
+                let backend = match a.agent.filter(|a| !a.trim().is_empty()) {
+                    Some(name) => {
+                        self.cfg.agent(&name).ok_or_else(|| CoreError::Invalid(format!("no agent named {name}")))?.name
+                    }
+                    None => self.cfg.worker.backend.clone(),
+                };
                 let new = NewTask {
                     situation_id: situation.id,
                     title: a.title,
                     repo,
                     instructions: a.instructions,
-                    backend: self.cfg.worker.backend.clone(),
+                    backend,
                     signal_id: Some(s.id),
                 };
                 self.start_task(&new).await?;
@@ -332,12 +375,25 @@ impl Core {
                 self.store.update_situation(&sit).await?;
             }
             Action::ShowCard(a) => {
+                let task_id = a.task_id.or(s.task_id);
+                let project = match a.project.filter(|p| !p.trim().is_empty()) {
+                    Some(p) => Some(one_line(&p, 40)),
+                    None => self.project_of(task_id).await?,
+                };
+                let github = match task_id {
+                    Some(id) => crate::refs::github_repo(&self.store.task(id).await?.repo),
+                    None => None,
+                };
+                let mut refs = vec![];
+                for r in crate::refs::find(&format!("{} {}", a.refs.join(" "), a.links.join(" ")), github.as_deref()) {
+                    crate::refs::add(&mut refs, r);
+                }
                 let card = NewCard {
                     key: None,
                     title: one_line(&a.title, 160),
                     body: a.body.filter(|b| !b.trim().is_empty()),
                     tone: a.tone.unwrap_or(CardTone::Info),
-                    task_id: a.task_id.or(s.task_id),
+                    task_id,
                     situation_id: a.situation_id.or(s.situation_id),
                     priority: a.priority.unwrap_or(Priority::P2),
                     links: a.links,
@@ -346,6 +402,10 @@ impl Core {
                     actions: a.actions,
                     visual: a.visual,
                     signal_id: Some(s.id),
+                    keep: a.keep,
+                    project,
+                    refs,
+                    origin: None,
                     by: CardBy::Lead,
                 };
                 match a.card_id {

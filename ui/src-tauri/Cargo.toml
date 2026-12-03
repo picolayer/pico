@@ -16,6 +16,7 @@ serde.workspace = true
 # Keep the minor version in step with @tauri-apps/api in ui/package.json.
 tauri = { version = "~2.12.7", features = ["macos-private-api", "tray-icon", "image-png"] }
 tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-notification = "2.4.0"
 tauri-plugin-opener = "2.7.3"
 
 [lints]

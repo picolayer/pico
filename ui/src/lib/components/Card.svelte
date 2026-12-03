@@ -2,13 +2,16 @@
   import { ToggleGroup } from 'bits-ui'
   import type { NeedsYouItem } from '../api/types/NeedsYouItem'
   import type { Scope } from '../api/types/Scope'
-  import { ago, toolCall } from '../format'
-  import { orderedOptions } from '../monism.svelte'
+  import { ago, splitQuestion, toolCall } from '../format'
+  import { orderedOptions, type Reading } from '../monism.svelte'
   import Options, { type Option } from './Options.svelte'
+  import ProjectChip from './ProjectChip.svelte'
+  import RefChip from './RefChip.svelte'
 
   // A decision waiting on you: the question, then its options, recommended first, and a reply.
   let {
     card,
+    project,
     selected,
     scope,
     now,
@@ -16,8 +19,12 @@
     onchoose,
     onreply,
     onscope,
+    onread,
+    onopen,
   }: {
     card: NeedsYouItem
+    /** The chip to show (none when the group already says it). */
+    project: string | null
     selected: boolean
     scope: Scope
     now: number
@@ -26,6 +33,9 @@
     onchoose: (n: number) => void
     onreply: () => void
     onscope: (scope: Scope) => void
+    /** Open something in the reader. */
+    onread: (reading: Reading) => void
+    onopen: (url: string) => void
   } = $props()
 
   const scopes: { value: Scope; label: string }[] = [
@@ -34,16 +44,18 @@
     { value: 'situation', label: 'this situation' },
     { value: 'standing', label: 'always' },
   ]
+  const q = $derived(splitQuestion(card.question))
   const call = $derived(card.kind.type === 'permission' ? toolCall(card.kind.tool, card.kind.input) : null)
   const options = $derived<Option[]>([
     ...orderedOptions(card).map((label, i) => ({
       label,
       recommended: label === card.recommendation,
+      detail: label === card.recommendation ? (card.recommendation_reason ?? undefined) : undefined,
       keys: i < 9 ? ['mod', String(i + 1)] : undefined,
       onpick: () => onchoose(i + 1),
     })),
     {
-      label: card.kind.type === 'permission' ? 'No, instead…' : 'Reply…',
+      label: card.kind.type === 'permission' ? 'No, instead…' : 'Ask or reply…',
       quiet: true,
       hint: 'type, then',
       keys: ['mod', 'enter'],
@@ -65,7 +77,9 @@
   onclick={onselect}
 >
   <div class="head">
-    <span class="title">{card.question}</span>
+    {#if project}<ProjectChip name={project} />{/if}
+    {#each card.refs ?? [] as r (r.url ?? r.id)}<RefChip ref={r} {onopen} />{/each}
+    <span class="title">{q.title}</span>
     <span class="meta">{card.task_title ?? 'lead'} · {ago(card.created_at, now)}</span>
   </div>
 
@@ -74,8 +88,18 @@
       <div class="section"><code>{call.line}</code></div>
       {#if call.note}<div class="body">{call.note}</div>{/if}
     {/if}
-    {#if card.recommendation_reason && card.recommendation}
-      <div class="body">{card.recommendation_reason}</div>
+    {#if q.rest}
+      {@const rest = q.rest}
+      <div class="section more">
+        <button
+          type="button"
+          class="more-button"
+          onclick={(e) => {
+            e.stopPropagation()
+            onread({ kind: 'text', title: q.title, text: rest })
+          }}>Details</button
+        >
+      </div>
     {/if}
     <Options {options} />
     <ToggleGroup.Root

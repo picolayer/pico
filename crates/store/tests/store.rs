@@ -373,11 +373,23 @@ fn card(key: Option<&str>, title: &str, priority: Priority) -> NewCard {
             url: None,
         }],
         facts: vec![Fact { label: "tests".into(), value: "228 passed".into(), tone: Some(FactTone::Ok) }],
-        actions: vec![NextStep { label: "Pull latest main".into(), instructions: Some("git pull".into()), url: None }],
+        actions: vec![NextStep {
+            label: "Pull latest main".into(),
+            detail: None,
+            instructions: Some("git pull".into()),
+            url: None,
+            continue_on: None,
+            project: None,
+            taken: None,
+        }],
         visual: Some(Visual::Tree {
             rows: vec![TreeRow { depth: 0, label: "~/Developer".into(), note: None, tone: None }],
         }),
         signal_id: Some(SignalId(4)),
+        keep: false,
+        project: Some("app".into()),
+        refs: vec![],
+        origin: None,
         by: CardBy::Rule,
     }
 }
