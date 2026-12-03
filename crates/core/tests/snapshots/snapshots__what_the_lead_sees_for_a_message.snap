@@ -1,0 +1,30 @@
+---
+source: crates/core/tests/snapshots.rs
+expression: w.model.last_request().unwrap().context
+---
+NOW 2026-12-02 09:00 UTC
+DEFAULT REPO /code
+
+OPEN SITUATIONS
+s1 [P2] Fix flaky ingest test — -
+s2 [P2] Land PR #42 — -
+s5 [P2] Migrate staging — -
+s6 [P2] Clean build cache — -
+
+TASKS
+t1 [running] s1 "Fix flaky ingest test" in /code/ingest — -
+t2 [awaiting_decision] s2 "Land PR #42" in /code/app — Squash or merge PR #42?
+t3 [done] s3 "Bump serde" in /code/app — Bumped serde to 1.0.229 — proof: https://github.com/acme/app/pull/43
+t4 [done] s4 "README refresh" in /code/app — Updated the README — no proof given
+t5 [blocked] s5 "Migrate staging" in /code/api — Can't reach staging — blocked by: Staging DB is down; infra on-call can fix
+t6 [awaiting_decision] s6 "Clean build cache" in /code/app — -
+
+OPEN DECISIONS
+d1 [P1] t2 Squash or merge PR #42? — options: squash | merge — pick: squash
+d2 [P1] t6 Allow Bash: rm -rf target? — options: allow | deny
+
+RECENT ANSWERS
+(none)
+
+MESSAGE FROM ME
+what's blocking staging?

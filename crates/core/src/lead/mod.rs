@@ -1,0 +1,287 @@
+//! The lead loop: plain code that takes the most urgent signal, handles it, and records the
+//! result. The model is called only where interpretation is needed (your messages, answers to the
+//! lead's own questions, recommendations); everything else is deterministic.
+//!
+//! - [`workers`]: worker events in, prompts out.
+//! - [`handlers`]: one handler per signal kind.
+//! - [`actions`]: the model step and the tool calls it makes.
+
+mod actions;
+mod handlers;
+mod workers;
+
+use crate::clock::Clock;
+use crate::config::Config;
+use crate::intake::{self, IntakeError};
+use crate::model::LeadModel;
+use crate::notify::{Batcher, Notifier};
+use crate::pool::{WorkerEvent, WorkerEvents, WorkerPool};
+use crate::prompt;
+use crate::triage::effective_priority;
+use monism_agents::AgentError;
+use monism_protocol::api::{Ack, AnswerResponse};
+use monism_protocol::{
+    AnsweredBy, Brief, Decision, DecisionId, DecisionKind, Notification, Priority, Scope, Signal, SignalId, SignalKind,
+    SystemAnswer, TaskId, TaskStatus, Time, one_line,
+};
+use monism_store::{DecisionAnswer, Store, StoreError};
+use serde_json::json;
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+#[derive(Debug, thiserror::Error)]
+pub enum CoreError {
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    #[error(transparent)]
+    Intake(#[from] IntakeError),
+    #[error(transparent)]
+    Agent(#[from] AgentError),
+    #[error("the model's {tool} call was malformed")]
+    BadToolCall {
+        tool: String,
+        #[source]
+        source: serde_json::Error,
+    },
+    /// Something that makes sense to show you as is ("t3 is done").
+    #[error("{0}")]
+    Invalid(String),
+    #[error("the lead loop did not settle after {0} steps")]
+    Runaway(usize),
+}
+
+pub type Result<T> = std::result::Result<T, CoreError>;
+
+/// What the lead depends on besides the store and the workers.
+pub struct Services {
+    pub clock: Arc<dyn Clock>,
+    pub model: Arc<dyn LeadModel>,
+    pub notifier: Arc<dyn Notifier>,
+}
+
+pub struct Core {
+    store: Store,
+    pool: WorkerPool,
+    events: WorkerEvents,
+    cfg: Config,
+    clock: Arc<dyn Clock>,
+    model: Arc<dyn LeadModel>,
+    notifier: Arc<dyn Notifier>,
+    batch: Batcher,
+}
+
+impl Core {
+    pub fn new(store: Store, (pool, events): (WorkerPool, WorkerEvents), services: Services, cfg: Config) -> Core {
+        let Services { clock, model, notifier } = services;
+        let batch = Batcher::new(cfg.p1_batch());
+        Core { store, pool, events, cfg, clock, model, notifier, batch }
+    }
+
+    pub fn store(&self) -> &Store {
+        &self.store
+    }
+
+    pub fn pool(&self) -> &WorkerPool {
+        &self.pool
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.cfg
+    }
+
+    pub fn now(&self) -> Time {
+        self.clock.now()
+    }
+
+    // ---------- intake ----------
+
+    /// Something you said. "stop" stops every worker right away.
+    pub async fn say(&mut self, text: &str) -> Result<Ack> {
+        let (signal, ack) = intake::say(&self.store, self.now(), text).await?;
+        if signal.kind == SignalKind::Stop {
+            self.kill_switch(Some(signal.id)).await?;
+            self.store.mark_processed(signal.id, self.now()).await?;
+        }
+        Ok(ack)
+    }
+
+    pub async fn answer(
+        &mut self,
+        decision_id: DecisionId,
+        input: &str,
+        scope: Option<Scope>,
+        reason: Option<String>,
+    ) -> Result<AnswerResponse> {
+        Ok(intake::answer(&self.store, self.now(), decision_id, input, scope, reason).await?)
+    }
+
+    pub async fn brief(&self) -> Result<Brief> {
+        Ok(crate::brief::build(&self.store).await?)
+    }
+
+    // ---------- the loop ----------
+
+    /// Wait for the next worker event (for loops that sleep until there's work).
+    pub async fn next_worker_event(&mut self) -> Option<(TaskId, WorkerEvent)> {
+        self.events.recv().await
+    }
+
+    /// Handle arrived worker events, then the most urgent signal. `false` when there was nothing
+    /// to do.
+    pub async fn step(&mut self) -> Result<bool> {
+        let mut arrived = Vec::new();
+        while let Ok(ev) = self.events.try_recv() {
+            arrived.push(ev);
+        }
+        let ingested = !arrived.is_empty();
+        self.ingest(arrived).await?;
+
+        let now = self.now();
+        let aging = self.cfg.aging_minutes;
+        let next = self
+            .store
+            .unprocessed_signals()
+            .await?
+            .into_iter()
+            .min_by_key(|s| (effective_priority(s.priority, s.received_at, now, aging), s.id));
+        let Some(signal) = next else {
+            self.flush_notifications();
+            return Ok(ingested);
+        };
+        if let Err(e) = self.handle(&signal).await {
+            tracing::warn!(signal = %signal.id, error = %e, "handling a signal failed");
+            self.store.append_log(self.now(), "error", &json!({"signal": signal.id, "error": e.to_string()})).await?;
+            let text = format!("I hit a problem handling \"{}\": {e}", one_line(&signal.summary, 60));
+            self.store.insert_message(&text, Some(signal.id), self.now()).await?;
+        }
+        self.store.mark_processed(signal.id, self.now()).await?;
+        self.flush_notifications();
+        Ok(true)
+    }
+
+    /// Step until there's nothing left to do. Returns the number of steps that did something.
+    pub async fn run_until_idle(&mut self) -> Result<usize> {
+        const LIMIT: usize = 10_000;
+        let mut n = 0;
+        while self.step().await? {
+            n += 1;
+            if n > LIMIT {
+                return Err(CoreError::Runaway(LIMIT));
+            }
+        }
+        Ok(n)
+    }
+
+    /// Time-based checks: silent workers and batched notifications.
+    pub async fn tick(&mut self) -> Result<()> {
+        let now = self.now();
+        for mut task in self.store.tasks_with_status(&[TaskStatus::Running, TaskStatus::Starting]).await? {
+            if task.silent_flagged || now - task.last_activity_at < self.cfg.silence() {
+                continue;
+            }
+            let minutes = (now - task.last_activity_at).num_minutes();
+            let summary = format!("{} quiet for {minutes} min", task.id);
+            self.signal(monism_protocol::Source::System, &task, SignalKind::WorkerSilent { minutes }, summary).await?;
+            task.silent_flagged = true;
+            self.store.update_task(&task).await?;
+        }
+        self.flush_notifications();
+        Ok(())
+    }
+
+    /// After a restart: worker processes are gone. Expire their permission prompts and resume
+    /// every task that was mid-turn from its own session id.
+    pub async fn recover(&mut self) -> Result<Vec<TaskId>> {
+        for d in self.store.open_decisions().await? {
+            if matches!(d.kind, DecisionKind::Permission { .. }) {
+                self.expire(&d, SystemAnswer::Expired, "the worker restarted").await?;
+            }
+        }
+        let waiting_on_me: BTreeSet<TaskId> = self
+            .store
+            .open_decisions()
+            .await?
+            .into_iter()
+            .filter(|d| matches!(d.kind, DecisionKind::WorkerQuestion | DecisionKind::LeadQuestion))
+            .filter_map(|d| d.task_id)
+            .collect();
+        let mut resumed = Vec::new();
+        let mid_turn = [TaskStatus::Running, TaskStatus::Starting, TaskStatus::AwaitingDecision];
+        for task in self.store.tasks_with_status(&mid_turn).await? {
+            if waiting_on_me.contains(&task.id) {
+                continue; // its turn had ended; it resumes when you answer
+            }
+            let id = task.id;
+            self.prompt_worker(task, prompt::RESUME_AFTER_RESTART).await?;
+            resumed.push(id);
+        }
+        if !resumed.is_empty() {
+            let list = resumed.iter().map(|t| format!("{t}")).collect::<Vec<_>>().join(", ");
+            self.store.insert_message(&format!("Restarted. Resumed {list}."), None, self.now()).await?;
+        }
+        Ok(resumed)
+    }
+
+    /// Stop every worker now. Used for "stop".
+    pub async fn kill_switch(&mut self, signal_id: Option<SignalId>) -> Result<Vec<TaskId>> {
+        self.pool.stop_all().await;
+        let now = self.now();
+        let mut stopped = Vec::new();
+        for mut task in self.store.tasks().await?.into_iter().filter(|t| t.status.is_open()) {
+            task.status = TaskStatus::Stopped;
+            task.updated_at = now;
+            self.store.update_task(&task).await?;
+            stopped.push(task.id);
+        }
+        for d in self.store.open_decisions().await? {
+            if d.task_id.is_some_and(|t| stopped.contains(&t)) {
+                self.expire(&d, SystemAnswer::Stopped, "you said stop").await?;
+            }
+        }
+        self.store.append_log(now, "kill_switch", &json!({"stopped": stopped})).await?;
+        let msg = match stopped.len() {
+            0 => "Stopped. Nothing was running.".to_string(),
+            1 => "Stopped 1 worker.".to_string(),
+            n => format!("Stopped {n} workers."),
+        };
+        self.store.insert_message(&msg, signal_id, now).await?;
+        Ok(stopped)
+    }
+
+    /// Close a card nobody can answer any more. A race with your own answer is fine.
+    async fn expire(&self, d: &Decision, answer: SystemAnswer, reason: &str) -> Result<()> {
+        let record = DecisionAnswer {
+            answer: answer.to_string(),
+            answered_by: AnsweredBy::Rule,
+            reason: Some(reason.into()),
+            scope: Scope::Once,
+        };
+        match self.store.answer_decision(d.id, &record, self.now()).await {
+            Ok(_) | Err(StoreError::AlreadyAnswered(_)) => Ok(()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    // ---------- notifications ----------
+
+    fn notify(&mut self, priority: Priority, title: String, body: String) {
+        let n = Notification { priority, title, body };
+        match priority {
+            Priority::P0 => self.notifier.send(&n),
+            Priority::P1 => self.batch.push(n, self.clock.now()),
+            Priority::P2 | Priority::P3 => {}
+        }
+    }
+
+    fn flush_notifications(&mut self) {
+        if let Some(n) = self.batch.due(self.clock.now()) {
+            self.notifier.send(&n);
+        }
+    }
+}
+
+/// Everything in `Signal` a handler needs, so handlers can borrow `&mut Core` freely.
+#[derive(Clone)]
+struct Trigger {
+    signal: Signal,
+}

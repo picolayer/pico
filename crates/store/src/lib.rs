@@ -1,0 +1,950 @@
+//! monism's persistent state: the append-only raw log, signals, situations, tasks, the decision
+//! log and the lead's messages, on [Turso](https://github.com/tursodatabase/turso).
+//!
+//! This crate is the only place that knows the database engine; everything here is portable SQL,
+//! and Turso keeps SQLite's file format. Swapping engines (say, back to SQLite via `rusqlite`)
+//! means rewriting this file's internals, nothing else.
+//!
+//! Every operation runs in its own task while holding the one connection. A caller that's
+//! cancelled (a dropped HTTP request, a timeout) therefore can't leave a statement or a
+//! transaction half-done, and writes that belong together are one transaction.
+
+use chrono::{DateTime, SecondsFormat, Utc};
+use monism_protocol::{
+    AnsweredBy, Decision, DecisionId, DecisionKind, LeadMessage, MessageId, NewSignal, Priority, Scope, Signal,
+    SignalId, Situation, SituationId, SituationStatus, Task, TaskId, TaskStatus, Time, question_key,
+};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use std::collections::HashMap;
+use std::future::Future;
+use std::path::Path;
+use std::pin::Pin;
+use std::sync::Arc;
+use turso::{Connection, Value, params};
+
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error(transparent)]
+    Db(#[from] turso::Error),
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+    #[error("unreadable row: {0}")]
+    Decode(String),
+    #[error("{0} not found")]
+    NotFound(String),
+    #[error("{0} was already answered")]
+    AlreadyAnswered(DecisionId),
+    #[error("the store has schema version {found}; this build knows {expected}")]
+    SchemaVersion { found: String, expected: i64 },
+    #[error("a database task failed")]
+    Task(#[from] tokio::task::JoinError),
+}
+
+pub type Result<T> = std::result::Result<T, StoreError>;
+
+type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+const SCHEMA_VERSION: i64 = 1;
+
+const SCHEMA: &str = r"
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS raw_log (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    body TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS signals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source TEXT NOT NULL,
+    sender TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    body TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    processed_at TEXT,
+    task_id INTEGER,
+    situation_id INTEGER,
+    summary TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS signals_processed ON signals (processed_at);
+CREATE TABLE IF NOT EXISTS situations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL,
+    understanding TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    situation_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    repo TEXT NOT NULL,
+    instructions TEXT NOT NULL,
+    backend TEXT NOT NULL,
+    status TEXT NOT NULL,
+    native_session_id TEXT,
+    summary TEXT,
+    blocker TEXT,
+    proof TEXT,
+    unverified INTEGER NOT NULL,
+    nudged INTEGER NOT NULL,
+    silent_flagged INTEGER NOT NULL,
+    last_activity_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    task_id INTEGER,
+    situation_id INTEGER,
+    kind TEXT NOT NULL,
+    kind_body TEXT NOT NULL,
+    question TEXT NOT NULL,
+    question_key TEXT NOT NULL,
+    options TEXT NOT NULL,
+    recommendation TEXT,
+    recommendation_reason TEXT,
+    answer TEXT,
+    answered_by TEXT,
+    reason TEXT,
+    scope TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    answered_at TEXT
+);
+CREATE INDEX IF NOT EXISTS decisions_key ON decisions (question_key);
+CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    signal_id INTEGER
+);
+";
+
+/// Timestamps are stored as RFC 3339 text with millisecond precision, always UTC.
+pub fn ts(t: Time) -> String {
+    t.to_rfc3339_opts(SecondsFormat::Millis, true)
+}
+
+/// An entry in the append-only raw log.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LogEntry {
+    pub seq: i64,
+    pub at: Time,
+    pub kind: String,
+    pub body: serde_json::Value,
+}
+
+#[derive(Debug, Clone)]
+pub struct NewTask {
+    pub situation_id: SituationId,
+    pub title: String,
+    pub repo: String,
+    pub instructions: String,
+    pub backend: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct NewDecision {
+    pub task_id: Option<TaskId>,
+    pub situation_id: Option<SituationId>,
+    pub kind: DecisionKind,
+    pub question: String,
+    pub options: Vec<String>,
+    pub recommendation: Option<String>,
+    pub recommendation_reason: Option<String>,
+    pub scope: Scope,
+    pub priority: Priority,
+}
+
+impl NewDecision {
+    /// A P1 card about `task`, answerable once, with no recommendation yet.
+    pub fn for_task(task: &Task, kind: DecisionKind, question: impl Into<String>, options: Vec<String>) -> NewDecision {
+        NewDecision {
+            task_id: Some(task.id),
+            situation_id: Some(task.situation_id),
+            kind,
+            question: question.into(),
+            options,
+            recommendation: None,
+            recommendation_reason: None,
+            scope: Scope::Once,
+            priority: Priority::P1,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct DecisionAnswer {
+    pub answer: String,
+    pub answered_by: AnsweredBy,
+    pub reason: Option<String>,
+    pub scope: Scope,
+}
+
+// ---------- reading rows by column name ----------
+
+/// One result row, read by column name so a reordered SELECT can't misread a field.
+struct Record {
+    names: Arc<HashMap<String, usize>>,
+    values: Vec<Value>,
+}
+
+impl Record {
+    fn value(&self, col: &str) -> Result<&Value> {
+        self.names
+            .get(col)
+            .and_then(|i| self.values.get(*i))
+            .ok_or_else(|| StoreError::Decode(format!("no column {col}")))
+    }
+
+    fn int(&self, col: &str) -> Result<i64> {
+        match self.value(col)? {
+            Value::Integer(v) => Ok(*v),
+            other => Err(StoreError::Decode(format!("{col}: expected integer, got {other:?}"))),
+        }
+    }
+
+    fn opt_int(&self, col: &str) -> Result<Option<i64>> {
+        match self.value(col)? {
+            Value::Null => Ok(None),
+            _ => self.int(col).map(Some),
+        }
+    }
+
+    fn bool(&self, col: &str) -> Result<bool> {
+        Ok(self.int(col)? != 0)
+    }
+
+    fn text(&self, col: &str) -> Result<String> {
+        match self.value(col)? {
+            Value::Text(v) => Ok(v.clone()),
+            other => Err(StoreError::Decode(format!("{col}: expected text, got {other:?}"))),
+        }
+    }
+
+    fn opt_text(&self, col: &str) -> Result<Option<String>> {
+        match self.value(col)? {
+            Value::Null => Ok(None),
+            _ => self.text(col).map(Some),
+        }
+    }
+
+    fn time(&self, col: &str) -> Result<Time> {
+        parse_ts(&self.text(col)?)
+    }
+
+    fn opt_time(&self, col: &str) -> Result<Option<Time>> {
+        self.opt_text(col)?.map(|s| parse_ts(&s)).transpose()
+    }
+
+    fn json<T: DeserializeOwned>(&self, col: &str) -> Result<T> {
+        Ok(serde_json::from_str(&self.text(col)?)?)
+    }
+
+    /// A column holding an enum's name (`Display`/`FromStr` via strum).
+    fn parsed<T: std::str::FromStr>(&self, col: &str) -> Result<T> {
+        let s = self.text(col)?;
+        s.parse().map_err(|_| StoreError::Decode(format!("{col}: unknown value {s:?}")))
+    }
+}
+
+fn parse_ts(s: &str) -> Result<Time> {
+    DateTime::parse_from_rfc3339(s)
+        .map(|t| t.with_timezone(&Utc))
+        .map_err(|e| StoreError::Decode(format!("bad timestamp {s:?}: {e}")))
+}
+
+fn json<T: Serialize>(v: &T) -> Result<String> {
+    Ok(serde_json::to_string(v)?)
+}
+
+async fn query(c: &Connection, sql: &str, params: impl turso::IntoParams) -> Result<Vec<Record>> {
+    let mut rows = c.query(sql, params).await?;
+    let names: Arc<HashMap<String, usize>> =
+        Arc::new(rows.column_names().into_iter().enumerate().map(|(i, n)| (n, i)).collect());
+    let mut out = Vec::new();
+    while let Some(row) = rows.next().await? {
+        let values = (0..row.column_count()).map(|i| row.get_value(i)).collect::<turso::Result<Vec<_>>>()?;
+        out.push(Record { names: names.clone(), values });
+    }
+    Ok(out)
+}
+
+async fn query_one(c: &Connection, sql: &str, params: impl turso::IntoParams, what: &str) -> Result<Record> {
+    query(c, sql, params).await?.into_iter().next().ok_or_else(|| StoreError::NotFound(what.to_string()))
+}
+
+/// Run `body` in a transaction: COMMIT on success, ROLLBACK on error.
+async fn transaction<T>(c: &Connection, body: impl AsyncFnOnce(&Connection) -> Result<T>) -> Result<T> {
+    c.execute("BEGIN", ()).await?;
+    match body(c).await {
+        Ok(v) => {
+            c.execute("COMMIT", ()).await?;
+            Ok(v)
+        }
+        Err(e) => {
+            let _ = c.execute("ROLLBACK", ()).await;
+            Err(e)
+        }
+    }
+}
+
+async fn append_log(c: &Connection, at: Time, kind: &str, body: &impl Serialize) -> Result<i64> {
+    query_one(
+        c,
+        "INSERT INTO raw_log (at, kind, body) VALUES (?1, ?2, ?3) RETURNING seq",
+        params![ts(at), kind, json(body)?],
+        "raw_log seq",
+    )
+    .await?
+    .int("seq")
+}
+
+// ---------- decoding ----------
+
+const SIGNAL_COLS: &str =
+    "id, source, sender, body, priority, received_at, processed_at, task_id, situation_id, summary";
+const SITUATION_COLS: &str = "id, title, status, understanding, priority, created_at, updated_at";
+const TASK_COLS: &str = "id, situation_id, title, repo, instructions, backend, status, native_session_id, summary, \
+     blocker, proof, unverified, nudged, silent_flagged, last_activity_at, created_at, updated_at";
+const DECISION_COLS: &str = "id, task_id, situation_id, kind_body, question, options, recommendation, \
+     recommendation_reason, answer, answered_by, reason, scope, priority, created_at, answered_at";
+const MESSAGE_COLS: &str = "id, text, created_at, signal_id";
+
+fn signal_from(r: &Record) -> Result<Signal> {
+    Ok(Signal {
+        id: SignalId(r.int("id")?),
+        source: r.parsed("source")?,
+        sender: r.text("sender")?,
+        kind: r.json("body")?,
+        priority: r.parsed("priority")?,
+        received_at: r.time("received_at")?,
+        processed_at: r.opt_time("processed_at")?,
+        task_id: r.opt_int("task_id")?.map(TaskId),
+        situation_id: r.opt_int("situation_id")?.map(SituationId),
+        summary: r.text("summary")?,
+    })
+}
+
+fn situation_from(r: &Record) -> Result<Situation> {
+    Ok(Situation {
+        id: SituationId(r.int("id")?),
+        title: r.text("title")?,
+        status: r.parsed("status")?,
+        understanding: r.text("understanding")?,
+        priority: r.parsed("priority")?,
+        created_at: r.time("created_at")?,
+        updated_at: r.time("updated_at")?,
+    })
+}
+
+fn task_from(r: &Record) -> Result<Task> {
+    Ok(Task {
+        id: TaskId(r.int("id")?),
+        situation_id: SituationId(r.int("situation_id")?),
+        title: r.text("title")?,
+        repo: r.text("repo")?,
+        instructions: r.text("instructions")?,
+        backend: r.text("backend")?,
+        status: r.parsed("status")?,
+        native_session_id: r.opt_text("native_session_id")?,
+        summary: r.opt_text("summary")?,
+        blocker: r.opt_text("blocker")?,
+        proof: r.opt_text("proof")?,
+        unverified: r.bool("unverified")?,
+        nudged: r.bool("nudged")?,
+        silent_flagged: r.bool("silent_flagged")?,
+        last_activity_at: r.time("last_activity_at")?,
+        created_at: r.time("created_at")?,
+        updated_at: r.time("updated_at")?,
+    })
+}
+
+fn decision_from(r: &Record) -> Result<Decision> {
+    Ok(Decision {
+        id: DecisionId(r.int("id")?),
+        task_id: r.opt_int("task_id")?.map(TaskId),
+        situation_id: r.opt_int("situation_id")?.map(SituationId),
+        kind: r.json("kind_body")?,
+        question: r.text("question")?,
+        options: r.json("options")?,
+        recommendation: r.opt_text("recommendation")?,
+        recommendation_reason: r.opt_text("recommendation_reason")?,
+        answer: r.opt_text("answer")?,
+        answered_by: r.opt_text("answered_by")?.map(|_| r.parsed("answered_by")).transpose()?,
+        reason: r.opt_text("reason")?,
+        scope: r.parsed("scope")?,
+        priority: r.parsed("priority")?,
+        created_at: r.time("created_at")?,
+        answered_at: r.opt_time("answered_at")?,
+    })
+}
+
+fn message_from(r: &Record) -> Result<LeadMessage> {
+    Ok(LeadMessage {
+        id: MessageId(r.int("id")?),
+        text: r.text("text")?,
+        created_at: r.time("created_at")?,
+        signal_id: r.opt_int("signal_id")?.map(SignalId),
+    })
+}
+
+fn all<T>(rows: &[Record], f: impl Fn(&Record) -> Result<T>) -> Result<Vec<T>> {
+    rows.iter().map(f).collect()
+}
+
+// ---------- statements shared by several operations ----------
+
+async fn insert_signal_in(c: &Connection, s: &NewSignal, at: Time) -> Result<Signal> {
+    let row = query_one(
+        c,
+        &format!(
+            "INSERT INTO signals (source, sender, kind, body, priority, received_at, task_id, situation_id, summary) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) RETURNING {SIGNAL_COLS}"
+        ),
+        params![
+            s.source.as_str(),
+            s.sender.as_str(),
+            s.kind.name(),
+            json(&s.kind)?,
+            s.priority.as_str(),
+            ts(at),
+            s.task_id.map(TaskId::get),
+            s.situation_id.map(SituationId::get),
+            s.summary.as_str()
+        ],
+        "inserted signal",
+    )
+    .await?;
+    let signal = signal_from(&row)?;
+    append_log(c, at, "signal", &signal).await?;
+    Ok(signal)
+}
+
+async fn insert_decision_in(c: &Connection, d: &NewDecision, at: Time) -> Result<Decision> {
+    let row = query_one(
+        c,
+        &format!(
+            "INSERT INTO decisions (task_id, situation_id, kind, kind_body, question, question_key, options, \
+             recommendation, recommendation_reason, scope, priority, created_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) RETURNING {DECISION_COLS}"
+        ),
+        params![
+            d.task_id.map(TaskId::get),
+            d.situation_id.map(SituationId::get),
+            d.kind.name(),
+            json(&d.kind)?,
+            d.question.as_str(),
+            question_key(&d.question),
+            json(&d.options)?,
+            d.recommendation.clone(),
+            d.recommendation_reason.clone(),
+            d.scope.as_str(),
+            d.priority.as_str(),
+            ts(at)
+        ],
+        "inserted decision",
+    )
+    .await?;
+    let decision = decision_from(&row)?;
+    append_log(c, at, "decision_created", &decision).await?;
+    Ok(decision)
+}
+
+async fn answer_decision_in(c: &Connection, id: DecisionId, a: &DecisionAnswer, at: Time) -> Result<Decision> {
+    let changed = c
+        .execute(
+            "UPDATE decisions SET answer = ?1, answered_by = ?2, reason = ?3, scope = ?4, answered_at = ?5 \
+             WHERE id = ?6 AND answer IS NULL",
+            params![a.answer.as_str(), a.answered_by.as_str(), a.reason.clone(), a.scope.as_str(), ts(at), id.get()],
+        )
+        .await?;
+    let sql = format!("SELECT {DECISION_COLS} FROM decisions WHERE id = ?1");
+    let row = query_one(c, &sql, params![id.get()], &id.to_string()).await?;
+    if changed == 0 {
+        return Err(StoreError::AlreadyAnswered(id));
+    }
+    let decision = decision_from(&row)?;
+    append_log(c, at, "decision_answered", &decision).await?;
+    Ok(decision)
+}
+
+/// Cheap to clone; all clones share one connection.
+#[derive(Clone)]
+pub struct Store {
+    conn: Arc<tokio::sync::Mutex<Connection>>,
+    // Keeps the database alive as long as any connection handle.
+    _db: Arc<turso::Database>,
+}
+
+impl Store {
+    /// Open (or create) the store at `path`.
+    pub async fn open(path: impl AsRef<Path>) -> Result<Store> {
+        let path = path.as_ref().to_str().ok_or_else(|| StoreError::Decode("the store path must be UTF-8".into()))?;
+        let db = turso::Builder::new_local(path).build().await?;
+        let conn = db.connect()?;
+        conn.execute_batch(SCHEMA).await?;
+        let store = Store { conn: Arc::new(tokio::sync::Mutex::new(conn)), _db: Arc::new(db) };
+        match store.meta("schema_version").await? {
+            None => store.set_meta("schema_version", &SCHEMA_VERSION.to_string()).await?,
+            Some(v) if v == SCHEMA_VERSION.to_string() => {}
+            Some(found) => return Err(StoreError::SchemaVersion { found, expected: SCHEMA_VERSION }),
+        }
+        Ok(store)
+    }
+
+    /// A private in-memory store, for tests.
+    pub async fn in_memory() -> Result<Store> {
+        Store::open(":memory:").await
+    }
+
+    /// Run `f` on the connection in its own task, so the caller being cancelled can't cut it
+    /// short. A transaction left open by a panicking task is rolled back first.
+    async fn with<T, F>(&self, f: F) -> Result<T>
+    where
+        T: Send + 'static,
+        F: for<'c> FnOnce(&'c Connection) -> BoxFuture<'c, Result<T>> + Send + 'static,
+    {
+        let conn = self.conn.clone();
+        tokio::spawn(async move {
+            let c = conn.lock().await;
+            if !c.is_autocommit()? {
+                c.execute("ROLLBACK", ()).await?;
+            }
+            f(&c).await
+        })
+        .await?
+    }
+
+    pub async fn meta(&self, key: &str) -> Result<Option<String>> {
+        let key = key.to_string();
+        self.with(move |c| {
+            Box::pin(async move {
+                query(c, "SELECT value FROM meta WHERE key = ?1", params![key])
+                    .await?
+                    .first()
+                    .map(|r| r.text("value"))
+                    .transpose()
+            })
+        })
+        .await
+    }
+
+    pub async fn set_meta(&self, key: &str, value: &str) -> Result<()> {
+        let (key, value) = (key.to_string(), value.to_string());
+        self.with(move |c| {
+            Box::pin(async move {
+                c.execute(
+                    "INSERT INTO meta (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                    params![key, value],
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    // ---------- raw log ----------
+
+    /// Append an event to the raw log. The raw log is never edited.
+    pub async fn append_log(&self, at: Time, kind: &str, body: &serde_json::Value) -> Result<i64> {
+        let (kind, body) = (kind.to_string(), body.clone());
+        self.with(move |c| Box::pin(async move { append_log(c, at, &kind, &body).await })).await
+    }
+
+    pub async fn log_since(&self, after_seq: i64) -> Result<Vec<LogEntry>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let rows =
+                    query(c, "SELECT seq, at, kind, body FROM raw_log WHERE seq > ?1 ORDER BY seq", params![after_seq])
+                        .await?;
+                all(&rows, |r| {
+                    Ok(LogEntry { seq: r.int("seq")?, at: r.time("at")?, kind: r.text("kind")?, body: r.json("body")? })
+                })
+            })
+        })
+        .await
+    }
+
+    // ---------- signals ----------
+
+    /// Record a signal and append it to the raw log, atomically.
+    pub async fn insert_signal(&self, s: &NewSignal, at: Time) -> Result<Signal> {
+        let s = s.clone();
+        self.with(move |c| Box::pin(async move { transaction(c, async |c| insert_signal_in(c, &s, at).await).await }))
+            .await
+    }
+
+    pub async fn signal(&self, id: SignalId) -> Result<Signal> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {SIGNAL_COLS} FROM signals WHERE id = ?1");
+                signal_from(&query_one(c, &sql, params![id.get()], &format!("signal {id}")).await?)
+            })
+        })
+        .await
+    }
+
+    /// Every signal the lead hasn't handled yet, oldest first.
+    pub async fn unprocessed_signals(&self) -> Result<Vec<Signal>> {
+        self.with(|c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {SIGNAL_COLS} FROM signals WHERE processed_at IS NULL ORDER BY id");
+                all(&query(c, &sql, ()).await?, signal_from)
+            })
+        })
+        .await
+    }
+
+    pub async fn mark_processed(&self, id: SignalId, at: Time) -> Result<()> {
+        self.with(move |c| {
+            Box::pin(async move {
+                c.execute("UPDATE signals SET processed_at = ?1 WHERE id = ?2", params![ts(at), id.get()]).await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    pub async fn signals_for_task(&self, task_id: TaskId) -> Result<Vec<Signal>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {SIGNAL_COLS} FROM signals WHERE task_id = ?1 ORDER BY id");
+                all(&query(c, &sql, params![task_id.get()]).await?, signal_from)
+            })
+        })
+        .await
+    }
+
+    // ---------- situations ----------
+
+    pub async fn insert_situation(&self, title: &str, priority: Priority, at: Time) -> Result<Situation> {
+        let title = title.to_string();
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!(
+                    "INSERT INTO situations (title, status, understanding, priority, created_at, updated_at) \
+                     VALUES (?1, ?2, '', ?3, ?4, ?4) RETURNING {SITUATION_COLS}"
+                );
+                let row = query_one(
+                    c,
+                    &sql,
+                    params![title, SituationStatus::Open.to_string(), priority.as_str(), ts(at)],
+                    "inserted situation",
+                )
+                .await?;
+                situation_from(&row)
+            })
+        })
+        .await
+    }
+
+    pub async fn situation(&self, id: SituationId) -> Result<Situation> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {SITUATION_COLS} FROM situations WHERE id = ?1");
+                situation_from(&query_one(c, &sql, params![id.get()], &format!("s{id}")).await?)
+            })
+        })
+        .await
+    }
+
+    pub async fn open_situations(&self) -> Result<Vec<Situation>> {
+        self.with(|c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {SITUATION_COLS} FROM situations WHERE status = ?1 ORDER BY id");
+                all(&query(c, &sql, params![SituationStatus::Open.to_string()]).await?, situation_from)
+            })
+        })
+        .await
+    }
+
+    pub async fn update_situation(&self, s: &Situation) -> Result<()> {
+        let s = s.clone();
+        self.with(move |c| {
+            Box::pin(async move {
+                c.execute(
+                    "UPDATE situations SET title = ?1, status = ?2, understanding = ?3, priority = ?4, updated_at = ?5 \
+                     WHERE id = ?6",
+                    params![
+                        s.title,
+                        s.status.to_string(),
+                        s.understanding,
+                        s.priority.as_str(),
+                        ts(s.updated_at),
+                        s.id.get()
+                    ],
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    // ---------- tasks ----------
+
+    pub async fn insert_task(&self, t: &NewTask, at: Time) -> Result<Task> {
+        let t = t.clone();
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!(
+                    "INSERT INTO tasks (situation_id, title, repo, instructions, backend, status, unverified, nudged, \
+                     silent_flagged, last_activity_at, created_at, updated_at) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, 0, ?7, ?7, ?7) RETURNING {TASK_COLS}"
+                );
+                let row = query_one(
+                    c,
+                    &sql,
+                    params![
+                        t.situation_id.get(),
+                        t.title,
+                        t.repo,
+                        t.instructions,
+                        t.backend,
+                        TaskStatus::Starting.as_str(),
+                        ts(at)
+                    ],
+                    "inserted task",
+                )
+                .await?;
+                task_from(&row)
+            })
+        })
+        .await
+    }
+
+    pub async fn task(&self, id: TaskId) -> Result<Task> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {TASK_COLS} FROM tasks WHERE id = ?1");
+                task_from(&query_one(c, &sql, params![id.get()], &format!("t{id}")).await?)
+            })
+        })
+        .await
+    }
+
+    pub async fn tasks(&self) -> Result<Vec<Task>> {
+        self.with(|c| {
+            Box::pin(async move {
+                all(&query(c, &format!("SELECT {TASK_COLS} FROM tasks ORDER BY id"), ()).await?, task_from)
+            })
+        })
+        .await
+    }
+
+    pub async fn tasks_with_status(&self, statuses: &[TaskStatus]) -> Result<Vec<Task>> {
+        let wanted: Vec<Value> = statuses.iter().map(|s| Value::from(s.as_str())).collect();
+        self.with(move |c| {
+            Box::pin(async move {
+                if wanted.is_empty() {
+                    return Ok(vec![]);
+                }
+                let marks = (1..=wanted.len()).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ");
+                let sql = format!("SELECT {TASK_COLS} FROM tasks WHERE status IN ({marks}) ORDER BY id");
+                all(&query(c, &sql, wanted).await?, task_from)
+            })
+        })
+        .await
+    }
+
+    /// Write every mutable field of `t` back.
+    pub async fn update_task(&self, t: &Task) -> Result<()> {
+        let t = t.clone();
+        self.with(move |c| {
+            Box::pin(async move {
+                c.execute(
+                    "UPDATE tasks SET title = ?1, status = ?2, native_session_id = ?3, summary = ?4, blocker = ?5, \
+                     proof = ?6, unverified = ?7, nudged = ?8, silent_flagged = ?9, last_activity_at = ?10, \
+                     updated_at = ?11 WHERE id = ?12",
+                    params![
+                        t.title,
+                        t.status.as_str(),
+                        t.native_session_id,
+                        t.summary,
+                        t.blocker,
+                        t.proof,
+                        t.unverified,
+                        t.nudged,
+                        t.silent_flagged,
+                        ts(t.last_activity_at),
+                        ts(t.updated_at),
+                        t.id.get()
+                    ],
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    // ---------- decisions ----------
+
+    /// Open a card, and log it, atomically.
+    pub async fn insert_decision(&self, d: &NewDecision, at: Time) -> Result<Decision> {
+        let d = d.clone();
+        self.with(move |c| Box::pin(async move { transaction(c, async |c| insert_decision_in(c, &d, at).await).await }))
+            .await
+    }
+
+    /// Record a decision that was answered without asking you (by a rule or the decision log),
+    /// atomically.
+    pub async fn insert_answered_decision(&self, d: &NewDecision, a: &DecisionAnswer, at: Time) -> Result<Decision> {
+        let (d, a) = (d.clone(), a.clone());
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let open = insert_decision_in(c, &d, at).await?;
+                    answer_decision_in(c, open.id, &a, at).await
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    pub async fn decision(&self, id: DecisionId) -> Result<Decision> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {DECISION_COLS} FROM decisions WHERE id = ?1");
+                decision_from(&query_one(c, &sql, params![id.get()], &format!("d{id}")).await?)
+            })
+        })
+        .await
+    }
+
+    /// Cards waiting on you, most urgent first, then oldest first.
+    pub async fn open_decisions(&self) -> Result<Vec<Decision>> {
+        self.with(|c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {DECISION_COLS} FROM decisions WHERE answer IS NULL ORDER BY priority, id");
+                all(&query(c, &sql, ()).await?, decision_from)
+            })
+        })
+        .await
+    }
+
+    /// Record an answer in the decision log and the raw log, atomically.
+    /// [`StoreError::AlreadyAnswered`] if someone answered first.
+    pub async fn answer_decision(&self, id: DecisionId, a: &DecisionAnswer, at: Time) -> Result<Decision> {
+        let a = a.clone();
+        self.with(move |c| {
+            Box::pin(async move { transaction(c, async |c| answer_decision_in(c, id, &a, at).await).await })
+        })
+        .await
+    }
+
+    /// Record your answer and the signal that routes it, atomically: a crash can't leave an
+    /// answered card that never reaches its worker.
+    pub async fn answer_with_signal(
+        &self,
+        id: DecisionId,
+        a: &DecisionAnswer,
+        signal: &NewSignal,
+        at: Time,
+    ) -> Result<(Decision, Signal)> {
+        let (a, signal) = (a.clone(), signal.clone());
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let d = answer_decision_in(c, id, &a, at).await?;
+                    let s = insert_signal_in(c, &signal, at).await?;
+                    Ok((d, s))
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Set the lead's pick on an open card.
+    pub async fn set_recommendation(&self, id: DecisionId, option: &str, reason: Option<&str>) -> Result<()> {
+        let (option, reason) = (option.to_string(), reason.map(str::to_string));
+        self.with(move |c| {
+            Box::pin(async move {
+                c.execute(
+                    "UPDATE decisions SET recommendation = ?1, recommendation_reason = ?2 WHERE id = ?3 AND answer IS NULL",
+                    params![option, reason, id.get()],
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    /// Past answers to the same question (by [`question_key`]), newest first.
+    pub async fn answered_decisions_like(&self, question: &str) -> Result<Vec<Decision>> {
+        let key = question_key(question);
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!(
+                    "SELECT {DECISION_COLS} FROM decisions WHERE question_key = ?1 AND answer IS NOT NULL ORDER BY id DESC"
+                );
+                all(&query(c, &sql, params![key]).await?, decision_from)
+            })
+        })
+        .await
+    }
+
+    pub async fn decisions_for_task(&self, task_id: TaskId) -> Result<Vec<Decision>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {DECISION_COLS} FROM decisions WHERE task_id = ?1 ORDER BY id");
+                all(&query(c, &sql, params![task_id.get()]).await?, decision_from)
+            })
+        })
+        .await
+    }
+
+    /// The most recent answered decisions, newest first, for the lead's context.
+    pub async fn recent_answers(&self, limit: i64) -> Result<Vec<Decision>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql =
+                    format!("SELECT {DECISION_COLS} FROM decisions WHERE answer IS NOT NULL ORDER BY id DESC LIMIT ?1");
+                all(&query(c, &sql, params![limit]).await?, decision_from)
+            })
+        })
+        .await
+    }
+
+    // ---------- lead messages ----------
+
+    /// Record something the lead said, and log it, atomically.
+    pub async fn insert_message(&self, text: &str, signal_id: Option<SignalId>, at: Time) -> Result<LeadMessage> {
+        let text = text.to_string();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let sql = format!(
+                        "INSERT INTO messages (text, created_at, signal_id) VALUES (?1, ?2, ?3) RETURNING {MESSAGE_COLS}"
+                    );
+                    let m = message_from(&query_one(c, &sql, params![text.as_str(), ts(at), signal_id.map(SignalId::get)], "message").await?)?;
+                    append_log(c, at, "lead_message", &m).await?;
+                    Ok(m)
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Messages after `after`, oldest first; `MessageId(0)` for all.
+    pub async fn messages_after(&self, after: MessageId) -> Result<Vec<LeadMessage>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {MESSAGE_COLS} FROM messages WHERE id > ?1 ORDER BY id");
+                all(&query(c, &sql, params![after.get()]).await?, message_from)
+            })
+        })
+        .await
+    }
+}

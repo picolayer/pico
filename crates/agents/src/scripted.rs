@@ -1,0 +1,380 @@
+//! A fake agent that follows a script, for tests of anything built on this crate: no process, no
+//! model, deterministic. Turn events are sent from `start` and `prompt` before they return; a
+//! permission answer continues the turn on a spawned task, so let the runtime run (yield) before
+//! reading what follows it.
+//!
+//! ```
+//! use monism_agents::scripted::{Script, ScriptedBackend};
+//! use serde_json::json;
+//!
+//! let backend = ScriptedBackend::new();
+//! backend.push(
+//!     Script::new()
+//!         .turn(|t| {
+//!             t.text("Looking at the test")
+//!                 .permission("Bash", json!({"command": "cargo test"}))
+//!                 .end(json!({"status": "needs_decision", "summary": "Retry or skip?"}))
+//!         })
+//!         .turn(|t| t.end(json!({"status": "done", "summary": "Retried", "proof": "cargo test: ok"}))),
+//! );
+//! ```
+
+use crate::{
+    AgentError, Backend, DROPPED_PERMISSION, Event, Events, PermissionDecision, PermissionRequest, Session,
+    StartOptions, TurnOutcome,
+};
+use async_trait::async_trait;
+use serde_json::Value;
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex, PoisonError};
+use tokio::sync::mpsc;
+
+/// Plenty for any scenario; a test that fills it is stuck in a loop.
+const EVENT_BUFFER: usize = 4096;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    Text(String),
+    ToolUse {
+        name: String,
+        input: Value,
+    },
+    /// Ask permission. On allow, the turn continues; on deny, `on_deny` runs instead of the rest.
+    Permission {
+        tool: String,
+        input: Value,
+        on_deny: Vec<Step>,
+    },
+    /// End the turn. `structured` is the turn's final JSON output, if any.
+    End {
+        structured: Option<Value>,
+        result: Option<String>,
+        is_error: bool,
+    },
+    /// The process dies.
+    Exit {
+        code: Option<i32>,
+    },
+    /// Stop here without ending the turn: the agent goes quiet (for silence detection tests).
+    Hang,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Turn {
+    pub steps: Vec<Step>,
+}
+
+impl Turn {
+    #[must_use]
+    pub fn text(mut self, s: &str) -> Turn {
+        self.steps.push(Step::Text(s.into()));
+        self
+    }
+    #[must_use]
+    pub fn tool(mut self, name: &str, input: Value) -> Turn {
+        self.steps.push(Step::ToolUse { name: name.into(), input });
+        self
+    }
+    #[must_use]
+    pub fn permission(mut self, tool: &str, input: Value) -> Turn {
+        self.steps.push(Step::Permission { tool: tool.into(), input, on_deny: vec![] });
+        self
+    }
+    #[must_use]
+    pub fn permission_or(mut self, tool: &str, input: Value, on_deny: Turn) -> Turn {
+        self.steps.push(Step::Permission { tool: tool.into(), input, on_deny: on_deny.steps });
+        self
+    }
+    /// End the turn with this structured output.
+    #[must_use]
+    pub fn end(mut self, structured: Value) -> Turn {
+        let result = Some(structured.to_string());
+        self.steps.push(Step::End { structured: Some(structured), result, is_error: false });
+        self
+    }
+    /// End the turn with plain text and no structured output.
+    #[must_use]
+    pub fn end_text(mut self, text: &str) -> Turn {
+        self.steps.push(Step::End { structured: None, result: Some(text.into()), is_error: false });
+        self
+    }
+    #[must_use]
+    pub fn exit(mut self, code: Option<i32>) -> Turn {
+        self.steps.push(Step::Exit { code });
+        self
+    }
+    #[must_use]
+    pub fn hang(mut self) -> Turn {
+        self.steps.push(Step::Hang);
+        self
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Script {
+    pub native_id: Option<String>,
+    pub turns: VecDeque<Turn>,
+}
+
+impl Script {
+    pub fn new() -> Script {
+        Script::default()
+    }
+    /// Use this native session id instead of a generated one.
+    #[must_use]
+    pub fn id(mut self, native_id: &str) -> Script {
+        self.native_id = Some(native_id.into());
+        self
+    }
+    #[must_use]
+    pub fn turn(mut self, build: impl FnOnce(Turn) -> Turn) -> Script {
+        self.turns.push_back(build(Turn::default()));
+        self
+    }
+}
+
+/// What the fake agents were asked to do, for assertions.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Call {
+    Start { native_id: String, prompt: String, resume: Option<String>, cwd: String, system: Option<String> },
+    Prompt { native_id: String, text: String },
+    Permission { native_id: String, tool: String, decision: PermissionDecision },
+    Interrupt { native_id: String },
+    Stop { native_id: String },
+}
+
+struct Live {
+    turns: VecDeque<Turn>,
+    stopped: bool,
+    events: mpsc::Sender<Event>,
+}
+
+#[derive(Default)]
+struct State {
+    queue: VecDeque<Script>,
+    sessions: HashMap<String, Live>,
+    calls: Vec<Call>,
+    next_id: u64,
+    next_request: u64,
+}
+
+/// See the [module docs](self).
+#[derive(Clone, Default)]
+pub struct ScriptedBackend {
+    state: Arc<Mutex<State>>,
+}
+
+impl ScriptedBackend {
+    pub fn new() -> ScriptedBackend {
+        ScriptedBackend::default()
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        // A panicking test thread must not hide the real failure behind a poison error.
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Queue a script for the next session started without `resume`.
+    pub fn push(&self, script: Script) {
+        self.state().queue.push_back(script);
+    }
+
+    /// Everything the fake agents were asked to do, in order.
+    pub fn calls(&self) -> Vec<Call> {
+        self.state().calls.clone()
+    }
+
+    /// Prompts (including first prompts) received by the session with this native id.
+    pub fn prompts_for(&self, native_id: &str) -> Vec<String> {
+        self.calls()
+            .into_iter()
+            .filter_map(|c| match c {
+                Call::Start { native_id: n, prompt, .. } | Call::Prompt { native_id: n, text: prompt }
+                    if n == native_id =>
+                {
+                    Some(prompt)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Scripts not yet used.
+    pub fn unused_scripts(&self) -> usize {
+        self.state().queue.len()
+    }
+
+    /// Play steps until the turn ends, pauses at a permission, or hangs.
+    fn play(&self, native_id: &str, steps: Vec<Step>) {
+        let mut st = self.state();
+        let request = st.next_request + 1;
+        let Some(live) = st.sessions.get_mut(native_id) else { return };
+        if live.stopped {
+            return;
+        }
+        let events = live.events.clone();
+        let send = |ev: Event| {
+            // A full buffer means a runaway test; a closed one means the reader gave up.
+            if let Err(mpsc::error::TrySendError::Full(_)) = events.try_send(ev) {
+                panic!("scripted session {native_id}: event buffer full");
+            }
+        };
+        let mut steps = VecDeque::from(steps);
+        let mut used_request = false;
+        while let Some(step) = steps.pop_front() {
+            match step {
+                Step::Text(s) => send(Event::Text(s)),
+                Step::ToolUse { name, input } => send(Event::ToolUse { id: format!("tool-{name}"), name, input }),
+                Step::Permission { tool, input, on_deny } => {
+                    used_request = true;
+                    let (req, answer) = PermissionRequest::new(format!("perm-{request}"), tool.clone(), input, None);
+                    send(Event::Permission(req));
+                    let (me, id, rest) = (self.clone(), native_id.to_string(), Vec::from(steps));
+                    tokio::spawn(async move {
+                        let decision =
+                            answer.await.unwrap_or(PermissionDecision::Deny { message: DROPPED_PERMISSION.into() });
+                        me.state().calls.push(Call::Permission {
+                            native_id: id.clone(),
+                            tool,
+                            decision: decision.clone(),
+                        });
+                        let next = if decision == PermissionDecision::Allow { rest } else { on_deny };
+                        me.play(&id, next);
+                    });
+                    break;
+                }
+                Step::End { structured, result, is_error } => {
+                    send(Event::TurnEnded(TurnOutcome {
+                        native_id: Some(native_id.to_string()),
+                        is_error,
+                        result,
+                        structured,
+                        cost_usd: Some(0.0),
+                        denied_tools: vec![],
+                    }));
+                    break;
+                }
+                Step::Exit { code } => {
+                    live.stopped = true;
+                    send(Event::Exited { code, stderr_tail: String::new() });
+                    break;
+                }
+                Step::Hang => break,
+            }
+        }
+        if used_request {
+            st.next_request = request;
+        }
+    }
+
+    fn next_turn(&self, native_id: &str) -> Result<Turn, AgentError> {
+        self.state()
+            .sessions
+            .get_mut(native_id)
+            .and_then(|l| l.turns.pop_front())
+            .ok_or_else(|| AgentError::Unavailable(format!("script for {native_id} has no turn left")))
+    }
+}
+
+#[async_trait]
+impl Backend for ScriptedBackend {
+    fn name(&self) -> &str {
+        "scripted"
+    }
+
+    async fn start(&self, opts: StartOptions) -> Result<(Box<dyn Session>, Events), AgentError> {
+        let (tx, rx) = mpsc::channel(EVENT_BUFFER);
+        let native_id = {
+            let mut st = self.state();
+            let native_id = if let Some(id) = &opts.resume {
+                // Continue an earlier session: same remaining turns, a new channel (as after a restart).
+                let live = st
+                    .sessions
+                    .get_mut(id)
+                    .ok_or_else(|| AgentError::Unavailable(format!("no scripted session {id} to resume")))?;
+                live.events = tx.clone();
+                live.stopped = false;
+                id.clone()
+            } else {
+                let script = st
+                    .queue
+                    .pop_front()
+                    .ok_or_else(|| AgentError::Unavailable("no script queued for this session".into()))?;
+                st.next_id += 1;
+                let id = script.native_id.clone().unwrap_or_else(|| format!("scripted-{}", st.next_id));
+                st.sessions.insert(id.clone(), Live { turns: script.turns, stopped: false, events: tx.clone() });
+                id
+            };
+            st.calls.push(Call::Start {
+                native_id: native_id.clone(),
+                prompt: opts.prompt.clone(),
+                resume: opts.resume.clone(),
+                cwd: opts.cwd.display().to_string(),
+                system: opts.append_system_prompt.clone(),
+            });
+            native_id
+        };
+        let _ = tx.try_send(Event::Started {
+            native_id: native_id.clone(),
+            model: Some("scripted".into()),
+            agent_version: None,
+        });
+        let turn = self.next_turn(&native_id)?;
+        self.play(&native_id, turn.steps);
+        Ok((Box::new(ScriptedSession { backend: self.clone(), native_id }), rx))
+    }
+}
+
+struct ScriptedSession {
+    backend: ScriptedBackend,
+    native_id: String,
+}
+
+#[async_trait]
+impl Session for ScriptedSession {
+    async fn prompt(&self, text: &str) -> Result<(), AgentError> {
+        {
+            let mut st = self.backend.state();
+            st.calls.push(Call::Prompt { native_id: self.native_id.clone(), text: text.into() });
+            if st.sessions.get(&self.native_id).is_none_or(|l| l.stopped) {
+                return Err(AgentError::Closed);
+            }
+        }
+        let turn = self.backend.next_turn(&self.native_id)?;
+        self.backend.play(&self.native_id, turn.steps);
+        Ok(())
+    }
+
+    async fn interrupt(&self) -> Result<(), AgentError> {
+        self.backend.state().calls.push(Call::Interrupt { native_id: self.native_id.clone() });
+        Ok(())
+    }
+
+    async fn stop(&self) {
+        let mut st = self.backend.state();
+        st.calls.push(Call::Stop { native_id: self.native_id.clone() });
+        if let Some(live) = st.sessions.get_mut(&self.native_id)
+            && !live.stopped
+        {
+            live.stopped = true;
+            let _ = live.events.try_send(Event::Exited { code: None, stderr_tail: String::new() });
+        }
+    }
+
+    fn native_id(&self) -> Option<String> {
+        Some(self.native_id.clone())
+    }
+}
+
+/// Like a real agent process, a dropped session ends (silently: no [`Call::Stop`] is recorded).
+impl Drop for ScriptedSession {
+    fn drop(&mut self) {
+        let mut st = self.backend.state();
+        if let Some(live) = st.sessions.get_mut(&self.native_id)
+            && !live.stopped
+        {
+            live.stopped = true;
+            let _ = live.events.try_send(Event::Exited { code: None, stderr_tail: String::new() });
+        }
+    }
+}

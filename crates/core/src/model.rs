@@ -1,0 +1,533 @@
+//! The lead's model. One call per step, stateless: the request carries everything the model needs
+//! (rules, index, the triggering signal) and the reply is a list of tool calls, parsed into typed
+//! [`Action`]s that the core validates and executes. Tool schemas are generated from the same
+//! types, so a tool's schema and its parser can't drift apart.
+
+use async_trait::async_trait;
+use monism_protocol::{DecisionId, SituationId, TaskId};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::sync::Arc;
+use tokio::sync::RwLock;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ToolSpec {
+    pub name: String,
+    pub description: String,
+    pub input_schema: Value,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LeadRequest {
+    /// Rules and role. Stable across steps (cached by the API).
+    pub system: String,
+    /// The index (open situations, tasks, decisions, recent answers) and the triggering signal.
+    pub context: String,
+    /// Only the tools this step may use. Steps triggered by untrusted input get fewer.
+    pub tools: Vec<ToolSpec>,
+    /// Your message, when that's what triggered the step.
+    pub message: Option<String>,
+}
+
+impl LeadRequest {
+    pub fn tool_names(&self) -> Vec<&str> {
+        self.tools.iter().map(|t| t.name.as_str()).collect()
+    }
+}
+
+/// A tool call as the model made it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ToolCall {
+    pub name: String,
+    pub input: Value,
+}
+
+impl ToolCall {
+    pub fn new(name: &str, input: Value) -> ToolCall {
+        ToolCall { name: name.into(), input }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LeadResponse {
+    pub calls: Vec<ToolCall>,
+    /// Text the model wrote outside tool calls (kept for debugging, not shown to you).
+    pub text: Option<String>,
+}
+
+impl LeadResponse {
+    pub fn calls(calls: Vec<ToolCall>) -> LeadResponse {
+        LeadResponse { calls, text: None }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ModelError {
+    #[error("model request failed")]
+    Http(#[from] reqwest::Error),
+    #[error("model API returned {status}: {body}")]
+    Api { status: u16, body: String },
+    #[error("unreadable model response")]
+    Decode(#[from] serde_json::Error),
+    #[error("the model declined this request ({0})")]
+    Refused(String),
+    #[error("no model configured: {0}")]
+    Unavailable(String),
+}
+
+#[async_trait]
+pub trait LeadModel: Send + Sync {
+    async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError>;
+}
+
+// ---------- tools ----------
+
+pub mod tools {
+    pub const START_WORKER: &str = "start_worker";
+    pub const MESSAGE_WORKER: &str = "message_worker";
+    pub const STOP_WORKER: &str = "stop_worker";
+    pub const ASK_USER: &str = "ask_user";
+    pub const REPLY: &str = "reply";
+    pub const UPDATE_SITUATION: &str = "update_situation";
+    pub const RECOMMEND: &str = "recommend";
+
+    /// Tools that act on the world. Only steps triggered by you (or monism itself) get them.
+    pub const ACTING: &[&str] = &[START_WORKER, MESSAGE_WORKER, STOP_WORKER];
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct StartWorker {
+    /// Short name for the task, shown in the brief.
+    pub title: String,
+    /// Absolute path of the directory to work in. Defaults to the configured default repo.
+    pub repo: Option<String>,
+    /// Everything the worker needs: goal, constraints, what proof of done looks like.
+    pub instructions: String,
+    /// Existing situation this belongs to; omit to start a new one titled after the task.
+    pub situation_id: Option<SituationId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct MessageWorker {
+    pub task_id: TaskId,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct StopWorker {
+    pub task_id: TaskId,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct AskUser {
+    pub question: String,
+    /// 2-4 short options.
+    pub options: Vec<String>,
+    /// One of the options.
+    pub recommendation: Option<String>,
+    /// One line: why you'd pick it.
+    pub reason: Option<String>,
+    pub situation_id: Option<SituationId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct Reply {
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct UpdateSituation {
+    pub situation_id: SituationId,
+    pub title: Option<String>,
+    /// Current best understanding, a few lines, replacing the old one.
+    pub understanding: Option<String>,
+    pub resolved: Option<bool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct Recommend {
+    pub decision_id: DecisionId,
+    /// One of the card's options.
+    pub option: String,
+    pub reason: String,
+}
+
+/// A tool call, parsed. The variant names are the tool names.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "name", content = "input", rename_all = "snake_case")]
+pub enum Action {
+    StartWorker(StartWorker),
+    MessageWorker(MessageWorker),
+    StopWorker(StopWorker),
+    AskUser(AskUser),
+    Reply(Reply),
+    UpdateSituation(UpdateSituation),
+    Recommend(Recommend),
+}
+
+impl Action {
+    pub fn parse(call: &ToolCall) -> Result<Action, serde_json::Error> {
+        serde_json::from_value(json!({"name": call.name, "input": call.input}))
+    }
+}
+
+fn schema_of<T: JsonSchema>() -> Value {
+    let generator = schemars::generate::SchemaSettings::draft07()
+        .with(|s| {
+            s.inline_subschemas = true;
+            s.meta_schema = None;
+        })
+        .into_generator();
+    let mut schema = generator.into_root_schema_for::<T>().to_value();
+    if let Some(obj) = schema.as_object_mut() {
+        obj.remove("title");
+    }
+    schema
+}
+
+fn spec<T: JsonSchema>(name: &str, description: &str) -> ToolSpec {
+    ToolSpec { name: name.into(), description: description.into(), input_schema: schema_of::<T>() }
+}
+
+/// Every tool the lead knows. [`crate::Core`] picks the subset each step may use.
+pub fn all_tools() -> Vec<ToolSpec> {
+    vec![
+        spec::<StartWorker>(
+            tools::START_WORKER,
+            "Hand a piece of work to a new worker agent. Use this instead of doing work yourself. The worker \
+             reports back when done, blocked or needing a decision.",
+        ),
+        spec::<MessageWorker>(
+            tools::MESSAGE_WORKER,
+            "Send a follow-up instruction to an existing worker (by task id).",
+        ),
+        spec::<StopWorker>(tools::STOP_WORKER, "Stop a worker (by task id)."),
+        spec::<AskUser>(
+            tools::ASK_USER,
+            "Put a decision card in front of the user: a question, 2-3 options, your pick and why.",
+        ),
+        spec::<Reply>(
+            tools::REPLY,
+            "Say something short to the user (one or two lines). For acknowledgements and answers, not for status \
+             the brief already shows.",
+        ),
+        spec::<UpdateSituation>(
+            tools::UPDATE_SITUATION,
+            "Rewrite a situation's title or current understanding, or mark it resolved.",
+        ),
+        spec::<Recommend>(tools::RECOMMEND, "Give your pick for an open decision card, with a one-line reason."),
+    ]
+}
+
+// ---------- the Messages API ----------
+
+/// How the lead authenticates to the Messages API.
+pub enum Auth {
+    ApiKey(String),
+    Bearer(String),
+    /// A token from the `ant` CLI's logged-in profile, refreshed when it expires.
+    Ant(RwLock<String>),
+}
+
+/// The lead on the Claude Messages API (no official Rust SDK, so plain HTTP).
+pub struct AnthropicModel {
+    http: reqwest::Client,
+    auth: Arc<Auth>,
+    pub model: String,
+    pub effort: String,
+    pub base_url: String,
+}
+
+async fn ant_token() -> Result<String, ModelError> {
+    let out = tokio::process::Command::new("ant")
+        .args(["auth", "print-credentials", "--access-token"])
+        .output()
+        .await
+        .map_err(|e| ModelError::Unavailable(format!("no ANTHROPIC_API_KEY and `ant` is not runnable: {e}")))?;
+    let token = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !out.status.success() || token.is_empty() {
+        return Err(ModelError::Unavailable("no ANTHROPIC_API_KEY and `ant auth` has no active credential".into()));
+    }
+    Ok(token)
+}
+
+fn non_empty_env(name: &str) -> Option<String> {
+    std::env::var(name).ok().map(|v| v.trim().to_string()).filter(|v| !v.is_empty())
+}
+
+impl AnthropicModel {
+    pub const DEFAULT_MODEL: &str = "claude-opus-5-5";
+
+    pub fn new(auth: Auth) -> Result<AnthropicModel, ModelError> {
+        Ok(AnthropicModel {
+            http: reqwest::Client::builder().timeout(std::time::Duration::from_secs(300)).build()?,
+            auth: Arc::new(auth),
+            model: Self::DEFAULT_MODEL.into(),
+            effort: "medium".into(),
+            base_url: "https://api.anthropic.com".into(),
+        })
+    }
+
+    /// Credentials from the environment: `ANTHROPIC_API_KEY`, then `ANTHROPIC_AUTH_TOKEN`, then
+    /// the `ant` CLI's logged-in profile.
+    pub async fn from_env() -> Result<AnthropicModel, ModelError> {
+        if let Some(key) = non_empty_env("ANTHROPIC_API_KEY") {
+            return AnthropicModel::new(Auth::ApiKey(key));
+        }
+        if let Some(token) = non_empty_env("ANTHROPIC_AUTH_TOKEN") {
+            return AnthropicModel::new(Auth::Bearer(token));
+        }
+        AnthropicModel::new(Auth::Ant(RwLock::new(ant_token().await?)))
+    }
+
+    /// The request body for one step. Public for tests.
+    pub fn body(&self, req: &LeadRequest) -> Value {
+        let tools: Vec<Value> = req
+            .tools
+            .iter()
+            .map(|t| json!({"name": t.name, "description": t.description, "input_schema": t.input_schema}))
+            .collect();
+        json!({
+            "model": self.model,
+            "max_tokens": 16000,
+            "system": [{"type": "text", "text": req.system, "cache_control": {"type": "ephemeral"}}],
+            "tools": tools,
+            "tool_choice": {"type": "auto"},
+            "output_config": {"effort": self.effort},
+            "fallbacks": "default",
+            "messages": [{"role": "user", "content": req.context}],
+        })
+    }
+
+    async fn send(&self, body: &Value) -> Result<reqwest::Response, ModelError> {
+        let r = self
+            .http
+            .post(format!("{}/v1/messages", self.base_url))
+            .header("anthropic-version", "2026-10-21")
+            .header("anthropic-beta", "server-side-fallback-2026-07-01")
+            .json(body);
+        let r = match &*self.auth {
+            Auth::ApiKey(k) => r.header("x-api-key", k),
+            Auth::Bearer(t) => r.bearer_auth(t),
+            Auth::Ant(t) => r.bearer_auth(&*t.read().await),
+        };
+        Ok(r.send().await?)
+    }
+}
+
+/// Pull tool calls and text out of a Messages API response.
+pub fn parse_response(v: &Value) -> Result<LeadResponse, ModelError> {
+    if v.get("stop_reason").and_then(Value::as_str) == Some("refusal") {
+        let category = v.pointer("/stop_details/category").and_then(Value::as_str).unwrap_or("unspecified");
+        return Err(ModelError::Refused(category.into()));
+    }
+    let mut out = LeadResponse::default();
+    let mut text = Vec::new();
+    for block in v.get("content").and_then(Value::as_array).into_iter().flatten() {
+        match block.get("type").and_then(Value::as_str) {
+            Some("tool_use") => out.calls.push(ToolCall {
+                name: block.get("name").and_then(Value::as_str).unwrap_or_default().into(),
+                input: block.get("input").cloned().unwrap_or(Value::Null),
+            }),
+            Some("text") => text.extend(block.get("text").and_then(Value::as_str).map(str::to_string)),
+            _ => {}
+        }
+    }
+    if !text.is_empty() {
+        out.text = Some(text.join("\n"));
+    }
+    Ok(out)
+}
+
+#[async_trait]
+impl LeadModel for AnthropicModel {
+    async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError> {
+        let body = self.body(req);
+        let mut resp = self.send(&body).await?;
+        if resp.status() == reqwest::StatusCode::UNAUTHORIZED
+            && let Auth::Ant(token) = &*self.auth
+        {
+            // `ant` access tokens expire; fetch a fresh one and retry once.
+            *token.write().await = ant_token().await?;
+            resp = self.send(&body).await?;
+        }
+        let status = resp.status();
+        let text = resp.text().await?;
+        if !status.is_success() {
+            return Err(ModelError::Api { status: status.as_u16(), body: text });
+        }
+        parse_response(&serde_json::from_str(&text)?)
+    }
+}
+
+/// No model at all: understands `in <path>: <instructions>` and nothing else. Lets the daemon run
+/// (and be demoed) without credentials.
+pub struct OfflineModel;
+
+#[async_trait]
+impl LeadModel for OfflineModel {
+    async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError> {
+        let Some(message) = req.message.as_deref().map(str::trim) else { return Ok(LeadResponse::default()) };
+        if let Some((repo, instructions)) = message.strip_prefix("in ").and_then(|rest| rest.split_once(':')) {
+            let instructions = instructions.trim();
+            let title = monism_protocol::one_line(
+                instructions.split(". ").next().and_then(|s| s.lines().next()).unwrap_or(instructions),
+                60,
+            );
+            return Ok(LeadResponse::calls(vec![ToolCall::new(
+                tools::START_WORKER,
+                json!({"title": title, "repo": repo.trim(), "instructions": instructions}),
+            )]));
+        }
+        Ok(LeadResponse::calls(vec![ToolCall::new(
+            tools::REPLY,
+            json!({"text": "Offline mode: I only understand `in <path>: <instructions>`. Set ANTHROPIC_API_KEY for the full lead."}),
+        )]))
+    }
+}
+
+#[cfg(feature = "testkit")]
+pub use scripted::ScriptedModel;
+
+#[cfg(feature = "testkit")]
+mod scripted {
+    use super::{LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall};
+    use async_trait::async_trait;
+    use std::collections::VecDeque;
+    use std::sync::{Arc, Mutex, PoisonError};
+
+    /// A model that replays queued responses and records every request. For behavioral tests:
+    /// queue what the lead "decides", then assert on what the system did with it, and on what the
+    /// lead was shown.
+    #[derive(Clone, Default)]
+    pub struct ScriptedModel {
+        inner: Arc<Mutex<Inner>>,
+    }
+
+    #[derive(Default)]
+    struct Inner {
+        queue: VecDeque<Result<LeadResponse, String>>,
+        requests: Vec<LeadRequest>,
+    }
+
+    impl ScriptedModel {
+        pub fn new() -> ScriptedModel {
+            ScriptedModel::default()
+        }
+
+        fn inner(&self) -> std::sync::MutexGuard<'_, Inner> {
+            self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+
+        /// The next step returns these tool calls.
+        pub fn will(&self, calls: Vec<ToolCall>) {
+            self.inner().queue.push_back(Ok(LeadResponse::calls(calls)));
+        }
+
+        /// The next step fails.
+        pub fn will_fail(&self, message: &str) {
+            self.inner().queue.push_back(Err(message.into()));
+        }
+
+        /// Every request the lead made, in order.
+        pub fn requests(&self) -> Vec<LeadRequest> {
+            self.inner().requests.clone()
+        }
+
+        pub fn last_request(&self) -> Option<LeadRequest> {
+            self.inner().requests.last().cloned()
+        }
+
+        pub fn unused(&self) -> usize {
+            self.inner().queue.len()
+        }
+    }
+
+    #[async_trait]
+    impl LeadModel for ScriptedModel {
+        async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError> {
+            let mut inner = self.inner();
+            inner.requests.push(req.clone());
+            match inner.queue.pop_front() {
+                Some(Ok(r)) => Ok(r),
+                Some(Err(e)) => Err(ModelError::Unavailable(e)),
+                // Nothing scripted: the lead does nothing this step.
+                None => Ok(LeadResponse::default()),
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_request_body_uses_the_current_api_shape() {
+        let m = AnthropicModel::new(Auth::ApiKey("k".into())).unwrap();
+        let req = LeadRequest { system: "sys".into(), context: "ctx".into(), tools: all_tools(), message: None };
+        let b = m.body(&req);
+        assert_eq!(b["model"], "claude-opus-5-5");
+        assert_eq!(b["output_config"]["effort"], "medium");
+        assert_eq!(b["fallbacks"], "default");
+        assert_eq!(b["system"][0]["cache_control"]["type"], "ephemeral");
+        assert_eq!(b["tool_choice"]["type"], "auto");
+        assert!(b.get("temperature").is_none(), "sampling params are rejected on this API version");
+        assert!(b.get("thinking").is_none(), "Opus 5.5 thinks adaptively; effort is the control");
+        assert_eq!(b["tools"].as_array().unwrap().len(), all_tools().len());
+    }
+
+    #[test]
+    fn tool_schemas_are_generated_from_the_action_types() {
+        let start = all_tools().into_iter().find(|t| t.name == tools::START_WORKER).unwrap();
+        let s = &start.input_schema;
+        assert_eq!(s["type"], "object");
+        assert_eq!(s["required"], json!(["title", "instructions"]));
+        assert!(s["properties"]["repo"]["description"].as_str().unwrap().contains("Absolute path"));
+        assert!(!s.to_string().contains("$ref"));
+        // Every tool name parses back into its action (it fails on missing fields, not the name).
+        for t in all_tools() {
+            let err = Action::parse(&ToolCall::new(&t.name, json!({}))).err();
+            assert!(err.is_none_or(|e| !e.to_string().contains("unknown variant")), "{} has no Action variant", t.name);
+        }
+    }
+
+    #[test]
+    fn tool_calls_parse_into_typed_actions() {
+        let call = ToolCall::new(tools::START_WORKER, json!({"title": "x", "instructions": "y"}));
+        assert_eq!(
+            Action::parse(&call).unwrap(),
+            Action::StartWorker(StartWorker {
+                title: "x".into(),
+                repo: None,
+                instructions: "y".into(),
+                situation_id: None
+            })
+        );
+        assert!(Action::parse(&ToolCall::new("delete_everything", json!({}))).is_err());
+        assert!(Action::parse(&ToolCall::new(tools::REPLY, json!({"txt": "typo"}))).is_err());
+    }
+
+    #[test]
+    fn tool_calls_and_text_are_extracted() {
+        let v = json!({"stop_reason": "tool_use", "content": [
+            {"type": "thinking", "thinking": ""},
+            {"type": "text", "text": "Starting a worker."},
+            {"type": "tool_use", "id": "t1", "name": "start_worker", "input": {"title": "x", "repo": "/r", "instructions": "y"}}
+        ]});
+        let r = parse_response(&v).unwrap();
+        assert_eq!(
+            r.calls,
+            vec![ToolCall::new("start_worker", json!({"title": "x", "repo": "/r", "instructions": "y"}))]
+        );
+        assert_eq!(r.text.as_deref(), Some("Starting a worker."));
+    }
+
+    #[test]
+    fn refusals_are_errors() {
+        let v =
+            json!({"stop_reason": "refusal", "stop_details": {"type": "refusal", "category": "cyber"}, "content": []});
+        assert!(matches!(parse_response(&v), Err(ModelError::Refused(c)) if c == "cyber"));
+    }
+}

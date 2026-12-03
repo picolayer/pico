@@ -1,0 +1,18 @@
+---
+source: crates/core/tests/snapshots.rs
+expression: w.brief_text().await
+---
+NEEDS YOU
+  d1 P1 [t2] Squash or merge PR #42?
+      1) squash *   2) merge
+  d2 P1 [t6] Allow Bash: rm -rf target?
+      1) allow   2) deny
+IN PROGRESS
+  t1 Fix flaky ingest test: working
+  t2 Land PR #42: Squash or merge PR #42? (waiting on you)
+  t6 Clean build cache: waiting on you
+DONE
+  t3 Bump serde: Bumped serde to 1.0.229 (proof: https://github.com/acme/app/pull/43)
+  t4 README refresh: Updated the README (no proof)
+BLOCKED
+  t5 Migrate staging: Can't reach staging (blocked: Staging DB is down; infra on-call can fix)

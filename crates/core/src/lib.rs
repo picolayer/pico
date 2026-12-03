@@ -1,0 +1,28 @@
+//! The lead: intake, triage, the priority queue, deterministic handling of worker reports and
+//! answers, the lead model for what needs interpretation, the brief and notifications.
+//!
+//! See `docs/design.md` for the why; the `testkit` feature's `testkit::World` for how behavior
+//! is tested.
+
+pub mod brief;
+pub mod clock;
+pub mod config;
+pub mod intake;
+pub mod lead;
+pub mod model;
+pub mod notify;
+pub mod pool;
+pub mod prompt;
+#[cfg(feature = "testkit")]
+pub mod testkit;
+pub mod triage;
+
+pub use clock::{Clock, SystemClock};
+pub use config::Config;
+pub use lead::{Core, CoreError, Services};
+pub use model::{AnthropicModel, LeadModel, OfflineModel};
+pub use notify::Notifier;
+pub use pool::{WorkerEvents, WorkerPool};
+
+#[cfg(feature = "testkit")]
+pub use {clock::FakeClock, model::ScriptedModel, notify::RecordingNotifier};
