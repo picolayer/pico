@@ -1,15 +1,19 @@
-/* Cards: separate blocks with room between them. The left edge says what kind: teal waits on
-   you, green is done, red is a problem, grey is news. */
+/* Cards: separate blocks with room between them, all plain. Only what needs you stands out,
+   with a soft ring: red for a problem (blocked, failed, urgent), teal for a decision. */
 .cardbox {
+  --ring: transparent;
   min-width: 0;
   margin: 0 10px;
-  padding: 8px 12px 8px 11px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
-  border-left: 3px solid var(--border-strong);
   border-radius: 8px;
   background: var(--raised);
+  box-shadow: 0 0 0 3px var(--ring);
   cursor: default;
   outline: none;
+  transition:
+    border-color 0.12s,
+    box-shadow 0.12s;
 }
 .cardbox:hover:not(.selected) {
   border-color: var(--border-strong);
@@ -19,14 +23,13 @@
   border-color: var(--border-strong);
 }
 .cardbox.tone-decision {
-  border-left-color: var(--accent);
-}
-.cardbox.tone-done {
-  border-left-color: var(--green);
+  --ring: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 .cardbox.tone-alert,
 .cardbox.urgent {
-  border-left-color: var(--red);
+  --ring: color-mix(in srgb, var(--red) 14%, transparent);
+  border-color: color-mix(in srgb, var(--red) 45%, var(--border));
 }
 .cardbox .head {
   display: flex;
