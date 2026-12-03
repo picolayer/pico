@@ -53,6 +53,7 @@ async fn daemon_with(model: Option<Arc<dyn LeadModel>>) -> Daemon {
     let token = "test-token".to_string();
     let notifications = Notifications::default();
     let state = AppState::new(store, pool, clock, core.activity(), token.clone(), notifications.clone());
+    let _ = state.chat.set(Arc::new(scripted.clone()));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let (tx, rx) = oneshot::channel::<()>();
@@ -115,6 +116,40 @@ async fn a_message_a_card_an_answer_and_proof_over_http() {
     let done = eventually("the task to be done", async || c.brief().await.unwrap().done.into_iter().next()).await;
     assert_eq!(done.proof.as_deref(), Some("cargo test: ok"));
     assert!(c.brief().await.unwrap().needs_you.is_empty());
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_about_a_decision_is_answered_in_the_brief_without_deciding_it() {
+    let d = daemon().await;
+    d.agents.push(
+        Script::new()
+            .turn(|t| t.end(report(Report::needs_decision("Retry or skip?", &["retry", "skip"], Some("retry"))))),
+    );
+    d.model.will(vec![start_worker("Fix flaky test", "/code/ingest", "Fix it")]);
+    d.model.will_answer("Retrying adds about a minute to CI; skipping hides the flake.");
+    let c = d.client();
+    c.say("fix the flaky test").await.unwrap();
+    let card = eventually("a decision card", async || c.brief().await.unwrap().needs_you.into_iter().next()).await;
+
+    let asked = c.ask(card.decision_id, "  what does retry cost?  ").await.unwrap();
+    assert_eq!((asked.decision_id, asked.index), (card.decision_id, 0));
+    let answered = eventually("the answer", async || {
+        let card = c.brief().await.unwrap().needs_you.into_iter().next()?;
+        card.asked.first()?.answer.clone()
+    })
+    .await;
+    assert_eq!(answered, "Retrying adds about a minute to CI; skipping hides the flake.");
+    assert_eq!(c.brief().await.unwrap().needs_you[0].asked[0].question, "what does retry cost?");
+
+    let status = |e: ClientError| match e {
+        ClientError::Api { status, .. } => status,
+        other => panic!("expected an API error, got {other:?}"),
+    };
+    assert_eq!(status(c.ask(card.decision_id, " ").await.unwrap_err()), 400);
+    assert_eq!(status(c.ask(DecisionId(999), "why?").await.unwrap_err()), 404);
+    c.answer(card.decision_id, "retry", None, None).await.unwrap();
+    assert_eq!(status(c.ask(card.decision_id, "and now?").await.unwrap_err()), 409);
     d.shut_down().await.unwrap();
 }
 

@@ -77,8 +77,9 @@
     max-width: 40%;
     padding: 2px 4px 2px 8px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    color: var(--accent);
+    border: 1px solid var(--border-strong);
+    background: var(--raised);
+    color: var(--muted);
     font: 12px var(--sans);
   }
   .to {
@@ -97,7 +98,7 @@
     cursor: pointer;
   }
   .replying button:hover {
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    background: var(--hover);
   }
   input {
     flex: 1;
@@ -106,7 +107,7 @@
     border: 0;
     outline: none;
     color: var(--text);
-    font: 15px/1.4 var(--mono);
+    font: 15px/1.4 var(--sans);
     caret-color: var(--cursor);
   }
   input::placeholder {

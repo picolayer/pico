@@ -3,6 +3,7 @@
 import type { Ack } from './types/Ack'
 import type { AnswerRequest } from './types/AnswerRequest'
 import type { AnswerResponse } from './types/AnswerResponse'
+import type { AskResponse } from './types/AskResponse'
 import type { Card } from './types/Card'
 import type { CardId } from './types/CardId'
 import type { DecisionId } from './types/DecisionId'
@@ -36,6 +37,8 @@ export class Unreachable extends Error {
 export interface Api {
   say(text: string): Promise<Ack>
   answer(id: DecisionId, req: AnswerRequest): Promise<AnswerResponse>
+  /** Ask about an open decision; the answer comes with it, in the brief. */
+  ask(id: DecisionId, question: string): Promise<AskResponse>
   stop(): Promise<StopResponse>
   dismissCard(id: CardId): Promise<Card>
   act(id: CardId, index: number): Promise<Ack>
@@ -62,6 +65,10 @@ export class HttpApi implements Api {
 
   answer(id: DecisionId, req: AnswerRequest): Promise<AnswerResponse> {
     return this.request('POST', `/v1/decisions/${id}/answer`, req)
+  }
+
+  ask(id: DecisionId, question: string): Promise<AskResponse> {
+    return this.request('POST', `/v1/decisions/${id}/ask`, { question })
   }
 
   stop(): Promise<StopResponse> {

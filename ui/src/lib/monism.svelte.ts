@@ -14,12 +14,12 @@ import type { LeadMessage } from './api/types/LeadMessage'
 import type { MessageId } from './api/types/MessageId'
 import type { NeedsYouItem } from './api/types/NeedsYouItem'
 import type { Priority } from './api/types/Priority'
-import type { Scope } from './api/types/Scope'
 import type { SignalId } from './api/types/SignalId'
 import type { StreamEvent } from './api/types/StreamEvent'
 import type { TaskLine } from './api/types/TaskLine'
 import type { UiEvent } from './api/types/UiEvent'
 import type { JsonValue } from './api/types/serde_json/JsonValue'
+import { splitQuestion } from './format'
 import type { Host } from './host'
 
 export type Status = 'connecting' | 'live' | 'offline' | 'unauthorized'
@@ -65,6 +65,8 @@ export type Group = { key: string; label: string; items: Item[] }
 export const URGENCY: Record<Priority, string> = { P0: 'urgent', P1: 'important', P2: 'normal', P3: 'later' }
 const GROUP_BY_KEY = 'monism.groupBy'
 const THEME_KEY = 'monism.theme'
+const OPENED_KEY = 'monism.opened'
+const BRIEF_KEY = 'monism.brief'
 
 /** The panel's look: dark (the default), light, or whatever macOS is set to. */
 export type Theme = 'dark' | 'light' | 'system'
@@ -124,7 +126,9 @@ export type Via = 'key' | 'mouse' | 'text'
 type Detail = { [key: string]: JsonValue | undefined }
 
 export class Monism {
-  brief = $state<Brief>(EMPTY_BRIEF)
+  /** What the daemon last said is going on. Until it says so again (a restart, a reconnect),
+   * the one saved on this machine: the panel never starts blank. */
+  brief = $state<Brief>(savedBrief() ?? EMPTY_BRIEF)
   status = $state<Status>('connecting')
   feed = $state<FeedItem[]>([])
   /** What's typed in the prompt. */
@@ -137,7 +141,6 @@ export class Monism {
   /** The card you chose "Reply…" on: Enter sends what you type to it. */
   replyTarget = $state<Item | null>(null)
   /** How far the next answer reaches. */
-  scope = $state<Scope>('once')
   /** Cards answered here whose answer the daemon hasn't confirmed in a brief yet. */
   answering = $state<DecisionId[]>([])
   /** Cards dismissed here that the daemon hasn't confirmed in a brief yet. */
@@ -261,13 +264,19 @@ export class Monism {
   private cardsSeen = new Set<CardId>()
   /** When each card first appeared here, to measure how long it waited for you. */
   private seenAt = new Map<DecisionId, number>()
+  private readonly remembered = savedOpened()
+  /** The cards you've opened (item keys); any other card is new. Remembered on this machine. */
+  opened = $state<string[]>(this.remembered ?? [])
+  /** Nothing remembered yet: the cards already up when the panel first runs aren't new. */
+  private firstRun = this.remembered === null
 
   constructor(
     private readonly api: Api,
     private readonly host: Host,
     options: Options = {},
   ) {
-    this.retryDelays = options.retryDelays ?? [500, 1000, 2000, 5000]
+    // The daemon is on this machine: look again soon, and never wait long.
+    this.retryDelays = options.retryDelays ?? [250, 500, 1000, 2000]
     this.settleAfter = { ...SETTLE, ...options.settle }
     this.client = options.client ?? (host.desktop ? 'desktop' : 'browser')
     this.reportDelay = options.reportDelay ?? 2000
@@ -402,7 +411,14 @@ export class Monism {
 
   apply(ev: StreamEvent): void {
     if (ev.event === 'brief') {
+      if (!this.loaded) {
+        // How long the panel took to show what's going on (since the page started).
+        this.loaded = true
+        this.track('loaded', { ms: Math.round(performance.now()), had_saved: savedBrief() !== null })
+      }
       this.brief = ev.data
+      this.saveBrief()
+      this.rememberOpened(ev.data)
       const now = Date.now()
       for (const c of ev.data.needs_you) if (!this.seenAt.has(c.decision_id)) this.seenAt.set(c.decision_id, now)
       const open = new Set(ev.data.needs_you.map((c) => c.decision_id))
@@ -510,6 +526,12 @@ export class Monism {
     this.draft = ''
     this.replyTarget = null
     if (item.kind === 'decision' && item.decision.kind.type !== 'silent_worker') {
+      // A question about it isn't the answer: it goes to the decision's chat, and the card stays.
+      if (isQuestion(text)) {
+        if (await this.ask(item.decision, text, 'text')) this.openChat(item.decision, 'text')
+        else this.draft = text
+        return
+      }
       await this.answer(item.decision, text, 'text')
       return
     }
@@ -520,15 +542,35 @@ export class Monism {
     if (sent && item.kind === 'note' && !item.note.keep) await this.dismiss(item.note, 'text')
   }
 
-  async answer(card: NeedsYouItem, answer: string, via: Via, option?: number): Promise<void> {
-    const id = card.decision_id
-    const scope = this.scope
-    this.track('answered', { ...this.cardDetail(card), via, option, scope })
-    this.answering = [...this.answering, id]
-    this.scope = 'once'
+  /** Ask about decision `card` before deciding. The answer comes with the card, in the brief;
+   * false if the question couldn't be sent (and the error says why). */
+  async ask(card: NeedsYouItem, question: string, via: Via): Promise<boolean> {
+    const text = question.trim()
+    if (!text) return false
+    this.track('asked', { ...this.cardDetail(card), via, asked: card.asked.length + 1 })
     this.error = null
     try {
-      await this.api.answer(id, scope === 'once' ? { answer } : { answer, scope })
+      await this.api.ask(card.decision_id, text)
+      return true
+    } catch (e) {
+      this.error = `Couldn't ask about ${splitQuestion(card.question).title}: ${describe(e)}`
+      this.track('ask_failed', { ...this.cardDetail(card), error: describe(e) })
+      return false
+    }
+  }
+
+  /** Open decision `card`'s chat, over the panel. */
+  openChat(card: NeedsYouItem, via: Via): void {
+    this.read({ kind: 'chat', decisionId: card.decision_id }, via)
+  }
+
+  async answer(card: NeedsYouItem, answer: string, via: Via, option?: number): Promise<void> {
+    const id = card.decision_id
+    this.track('answered', { ...this.cardDetail(card), via, option })
+    this.answering = [...this.answering, id]
+    this.error = null
+    try {
+      await this.api.answer(id, { answer })
     } catch (e) {
       // Already answered elsewhere (the CLI, the phone): it's gone either way.
       if (e instanceof ApiError && e.status === 409) return
@@ -545,10 +587,11 @@ export class Monism {
     if (n === 0) return
     if (this.selected < 0) {
       if (delta < 0) return
-      this.selectedKey = itemKey(this.items[0]!)
+      this.open(itemKey(this.items[0]!))
     } else {
       const next = this.selected + delta
-      this.selectedKey = next < 0 ? null : itemKey(this.items[Math.min(n - 1, next)]!)
+      if (next < 0) this.selectedKey = null
+      else this.open(itemKey(this.items[Math.min(n - 1, next)]!))
     }
     this.trackSelected('key')
   }
@@ -593,8 +636,65 @@ export class Monism {
 
   private selectIndex(i: number, via: Via): void {
     if (i < 0 || i === this.selected) return
-    this.selectedKey = itemKey(this.items[i]!)
+    this.open(itemKey(this.items[i]!))
     this.trackSelected(via)
+  }
+
+  /** Clicking a card: opens it, or closes it when it's the open one. */
+  toggle(item: Item, via: Via = 'mouse'): void {
+    if (this.selectedKey === itemKey(item)) {
+      this.deselect()
+      this.track('closed_card', { via })
+    } else this.selectIndex(this.items.findIndex((i) => sameItem(i, item)), via)
+  }
+
+  /** A card you haven't opened yet. */
+  isNew(item: Item): boolean {
+    return !this.opened.includes(itemKey(item))
+  }
+
+  /** Open the card `key`: it's no longer new. */
+  private open(key: string): void {
+    this.selectedKey = key
+    if (this.opened.includes(key)) return
+    this.opened = [...this.opened, key]
+    this.saveOpened()
+  }
+
+  /** Forget cards that are gone; the first time, count the cards already up as opened. */
+  private rememberOpened(brief: Brief): void {
+    const keys = new Set([
+      ...brief.needs_you.map((decision) => itemKey({ kind: 'decision', decision })),
+      ...brief.cards.map((note) => itemKey({ kind: 'note', note })),
+    ])
+    const kept = this.firstRun ? [...keys] : this.opened.filter((k) => keys.has(k))
+    this.firstRun = false
+    if (kept.length === this.opened.length && kept.every((k, i) => this.opened[i] === k)) return
+    this.opened = kept
+    this.saveOpened()
+  }
+
+  private loaded = false
+  private briefTimer: ReturnType<typeof setTimeout> | null = null
+
+  /** Keep the latest brief on this machine (at most a few times a second). */
+  private saveBrief(): void {
+    this.briefTimer ??= setTimeout(() => {
+      this.briefTimer = null
+      try {
+        localStorage.setItem(BRIEF_KEY, JSON.stringify(this.brief))
+      } catch {
+        // Not kept: the next start waits for the daemon.
+      }
+    }, 300)
+  }
+
+  private saveOpened(): void {
+    try {
+      localStorage.setItem(OPENED_KEY, JSON.stringify(this.opened))
+    } catch {
+      // Not remembered: cards may show as new again next time.
+    }
   }
 
   private trackSelected(via: Via): void {
@@ -721,9 +821,23 @@ export function shownSteps(note: Card): number[] {
  * start it), a long text, a card's facts, or its checks. */
 export type Reading =
   | { kind: 'step'; cardId: CardId; index: number }
+  /** A decision's chat: ask about it, read the answers, decide. */
+  | { kind: 'chat'; decisionId: DecisionId }
+  /** One option of a decision: what it does, its pros and cons; pick it from there. */
+  | { kind: 'choice'; decisionId: DecisionId; option: string }
   | { kind: 'text'; title: string; text: string }
   | { kind: 'facts'; title: string; facts: Fact[] }
   | { kind: 'checks'; title: string; checks: Check[] }
+
+/** Words a question starts with, when it doesn't end in "?". (Not "do", "is" and the like:
+ * "do the second one" is an answer.) */
+const ASKING = /^(what|why|how|who|whose|when|where|which|explain|tell me)\b/i
+
+/** Whether `text`, typed as a reply to a decision, asks about it rather than answering it. */
+export function isQuestion(text: string): boolean {
+  const t = text.trim()
+  return t.endsWith('?') || ASKING.test(t)
+}
 
 /** "2:10 AM" today, "Dec 7, 5:00 PM" another day. */
 function clock(iso: string): string {
@@ -770,6 +884,28 @@ export function groupItems(items: Item[], by: GroupBy): Group[] {
       label,
       items: items.sort((a, b) => RANK[priorityOf(a)] - RANK[priorityOf(b)]),
     }))
+}
+
+/** The brief this machine last saw, or null. */
+function savedBrief(): Brief | null {
+  try {
+    const raw = localStorage.getItem(BRIEF_KEY)
+    const b = raw === null ? null : (JSON.parse(raw) as Partial<Brief>)
+    return b && Array.isArray(b.needs_you) && Array.isArray(b.cards) ? { ...EMPTY_BRIEF, ...b } : null
+  } catch {
+    return null
+  }
+}
+
+/** The cards opened on this machine (their item keys), or null the first time. */
+function savedOpened(): string[] | null {
+  try {
+    const raw = localStorage.getItem(OPENED_KEY)
+    const list: unknown = raw === null ? null : JSON.parse(raw)
+    return Array.isArray(list) ? list.filter((k): k is string => typeof k === 'string') : null
+  } catch {
+    return null
+  }
 }
 
 function savedGroupBy(): GroupBy {

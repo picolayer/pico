@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { CircleCheck, CircleX, ExternalLink } from '@lucide/svelte'
+  import { CircleCheck, CircleX, ExternalLink, TriangleAlert } from '@lucide/svelte'
   import type { Card } from '../api/types/Card'
   import { ago } from '../format'
   import { shownLinks, shownSteps, type Reading } from '../monism.svelte'
+  import Linked from './Linked.svelte'
   import Options, { type Option } from './Options.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import RefChip from './RefChip.svelte'
@@ -14,6 +15,7 @@
     note,
     project,
     selected,
+    fresh = false,
     now,
     acted,
     onselect,
@@ -27,6 +29,8 @@
     /** The chip to show (none when the group already says it). */
     project: string | null
     selected: boolean
+    /** Never opened: it says so. */
+    fresh?: boolean
     now: number
     /** Indexes of next steps already started from here. */
     acted: number[]
@@ -74,15 +78,19 @@
 <!-- Keyboard selection is the panel's ↑↓; clicking selects too. -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div
-  class="cardbox tone-{note.tone}"
+  class="cardbox"
   class:selected
   role="option"
   aria-selected={selected}
   tabindex="-1"
   data-testid="card"
-  onclick={onselect}
+  onclick={(e) => {
+    // Its own buttons and links do their thing; anywhere else opens or closes it.
+    if (!(e.target as Element).closest('button, a, input')) onselect()
+  }}
 >
   <div class="head">
+    {#if note.priority === 'P0'}<span class="urgent" role="img" aria-label="urgent" title="Urgent"><TriangleAlert size={14} /></span>{/if}
     {#if project}<ProjectChip name={project} />{/if}
     {#each note.refs as r (r.url ?? r.id)}<RefChip ref={r} {onopen} />{/each}
     <span class="title">{note.title}</span>
@@ -93,13 +101,14 @@
       </span>
     {/if}
     <!-- The task's number stays out of sight (it means nothing to you), in the tooltip. -->
+    {#if fresh}<span class="new">new</span>{/if}
     <span class="meta" title={note.task_id === null ? undefined : `t${note.task_id}`}>{ago(note.updated_at, now)}</span>
   </div>
   {#if selected && note.origin}
     <div class="origin">came up in “{note.origin}”</div>
   {/if}
   {#if note.body}
-    <div class="body" class:clamped={!selected}>{note.body}</div>
+    <div class="body" class:clamped={!selected}><Linked text={note.body} {onopen} /></div>
   {/if}
 
   {#if selected}

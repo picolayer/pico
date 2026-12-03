@@ -1,7 +1,8 @@
 //! A small typed client for the daemon's HTTP API (used by the CLI and tests).
 
 use monism_protocol::api::{
-    Ack, AnswerRequest, AnswerResponse, ErrorBody, LogEntry, LogPage, Messages, SayRequest, StopResponse, TaskTrace,
+    Ack, AnswerRequest, AnswerResponse, AskRequest, AskResponse, ErrorBody, LogEntry, LogPage, Messages, SayRequest,
+    StopResponse, TaskTrace,
 };
 use monism_protocol::{Brief, Card, CardId, Decision, DecisionId, LeadMessage, MessageId, Scope, TaskId};
 use serde::de::DeserializeOwned;
@@ -80,6 +81,12 @@ impl Client {
     ) -> Result<AnswerResponse, ClientError> {
         let body = AnswerRequest { answer: answer.into(), scope, reason };
         self.send(self.http.post(format!("{}/v1/decisions/{id}/answer", self.base)).json(&body)).await
+    }
+
+    /// Ask about an open decision; the answer comes with the decision, in the brief.
+    pub async fn ask(&self, id: DecisionId, question: &str) -> Result<AskResponse, ClientError> {
+        let body = AskRequest { question: question.into() };
+        self.send(self.http.post(format!("{}/v1/decisions/{id}/ask", self.base)).json(&body)).await
     }
 
     pub async fn stop(&self) -> Result<StopResponse, ClientError> {

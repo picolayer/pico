@@ -12,10 +12,10 @@
 use chrono::{DateTime, SecondsFormat, Utc};
 use monism_protocol::api::LogEntry;
 use monism_protocol::{
-    AnsweredBy, Card, CardBy, CardId, CardTone, Check, Decision, DecisionId, DecisionKind, Fact, LeadMessage,
-    MessageId, NewSignal, NextStep, Priority, Scope, Signal, SignalId, Situation, SituationId, SituationStatus,
-    StepUse, Task, TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport, UsageTotal, Visual, WorkRef,
-    question_key,
+    AnsweredBy, Asked, Card, CardBy, CardId, CardTone, Check, Choice, Decision, DecisionId, DecisionKind, Fact,
+    LeadMessage, MessageId, NewSignal, NextStep, Priority, Scope, Signal, SignalId, Situation, SituationId,
+    SituationStatus, StepUse, Task, TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport, UsageTotal, Visual,
+    WorkRef, question_key,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -50,7 +50,7 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The schema this build writes; older stores are migrated up to it on open.
-pub const SCHEMA_VERSION: i64 = 14;
+pub const SCHEMA_VERSION: i64 = 17;
 
 /// The current schema, for a new store. An older store is brought up to date by [`MIGRATIONS`].
 const SCHEMA: &str = r"
@@ -117,6 +117,9 @@ CREATE TABLE IF NOT EXISTS decisions (
     options TEXT NOT NULL,
     recommendation TEXT,
     recommendation_reason TEXT,
+    context TEXT,
+    choices TEXT NOT NULL DEFAULT '[]',
+    asked TEXT NOT NULL DEFAULT '[]',
     answer TEXT,
     answered_by TEXT,
     reason TEXT,
@@ -182,7 +185,7 @@ CREATE TABLE IF NOT EXISTS messages (
 /// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2` by adding a column
 /// `(table, column, type)`. [`SCHEMA`] already has every column, so a table it just created
 /// (one the old store didn't have) skips the step.
-const MIGRATIONS: [(&str, &str, &str); 13] = [
+const MIGRATIONS: [(&str, &str, &str); 16] = [
     // 1 → 2: the raw log says which task an entry is about, so a task's trace is one query.
     ("raw_log", "task_id", "INTEGER"),
     // 2 → 3: a task remembers the message that started it, so the panel can show it under it.
@@ -206,6 +209,11 @@ const MIGRATIONS: [(&str, &str, &str); 13] = [
     // 12 → 13, 13 → 14: a card shows the PRs and issues it's about, and the work it came up in.
     ("cards", "refs", "TEXT NOT NULL DEFAULT '[]'"),
     ("cards", "origin", "TEXT"),
+    // 14 → 15 → 16 → 17: a decision says why it's needed and lays out its options, and keeps
+    // what you asked about it.
+    ("decisions", "context", "TEXT"),
+    ("decisions", "choices", "TEXT NOT NULL DEFAULT '[]'"),
+    ("decisions", "asked", "TEXT NOT NULL DEFAULT '[]'"),
 ];
 
 /// Indexes, created after migrations (they may use columns a migration adds).
@@ -293,7 +301,11 @@ pub struct NewDecision {
     pub situation_id: Option<SituationId>,
     pub kind: DecisionKind,
     pub question: String,
+    /// Why it needs deciding: what happened, what caused it, what waits on it.
+    pub context: Option<String>,
     pub options: Vec<String>,
+    /// The options laid out (what each does, pros and cons).
+    pub choices: Vec<Choice>,
     pub recommendation: Option<String>,
     pub recommendation_reason: Option<String>,
     pub scope: Scope,
@@ -308,7 +320,9 @@ impl NewDecision {
             situation_id: Some(task.situation_id),
             kind,
             question: question.into(),
+            context: None,
             options,
+            choices: vec![],
             recommendation: None,
             recommendation_reason: None,
             scope: Scope::Once,
@@ -463,7 +477,8 @@ const TASK_COLS: &str = "id, situation_id, title, repo, instructions, backend, s
      blocker, proof, unverified, nudged, silent_flagged, last_activity_at, created_at, updated_at, signal_id, \
      pending_prompt";
 const DECISION_COLS: &str = "id, task_id, situation_id, kind_body, question, options, recommendation, \
-     recommendation_reason, answer, answered_by, reason, scope, priority, created_at, answered_at";
+     recommendation_reason, context, choices, asked, answer, answered_by, reason, scope, priority, created_at, \
+     answered_at";
 const CARD_COLS: &str = "id, title, body, tone, task_id, situation_id, priority, links, checks, facts, actions, visual, \
      signal_id, keep, project, refs, origin, made_by, created_at, updated_at";
 
@@ -555,9 +570,12 @@ fn decision_from(r: &Record) -> Result<Decision> {
         situation_id: r.opt_int("situation_id")?.map(SituationId),
         kind: r.json("kind_body")?,
         question: r.text("question")?,
+        context: r.opt_text("context")?,
         options: r.json("options")?,
+        choices: r.json("choices")?,
         recommendation: r.opt_text("recommendation")?,
         recommendation_reason: r.opt_text("recommendation_reason")?,
+        asked: r.json("asked")?,
         answer: r.opt_text("answer")?,
         answered_by: r.opt_text("answered_by")?.map(|_| r.parsed("answered_by")).transpose()?,
         reason: r.opt_text("reason")?,
@@ -616,8 +634,8 @@ async fn insert_decision_in(c: &Connection, d: &NewDecision, at: Time) -> Result
         c,
         &format!(
             "INSERT INTO decisions (task_id, situation_id, kind, kind_body, question, question_key, options, \
-             recommendation, recommendation_reason, scope, priority, created_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12) RETURNING {DECISION_COLS}"
+             recommendation, recommendation_reason, scope, priority, created_at, context, choices) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14) RETURNING {DECISION_COLS}"
         ),
         params![
             d.task_id.map(TaskId::get),
@@ -631,7 +649,9 @@ async fn insert_decision_in(c: &Connection, d: &NewDecision, at: Time) -> Result
             d.recommendation_reason.clone(),
             d.scope.as_str(),
             d.priority.as_str(),
-            ts(at)
+            ts(at),
+            d.context.clone(),
+            json(&d.choices)?
         ],
         "inserted decision",
     )
@@ -1428,6 +1448,77 @@ impl Store {
                     let d = answer_decision_in(c, id, &a, at).await?;
                     let s = insert_signal_in(c, &signal, at).await?;
                     Ok((d, s))
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Add a question about open decision `id` to what you asked about it. Returns the decision
+    /// and the question's place among them. [`StoreError::AlreadyAnswered`] once it's decided.
+    pub async fn ask_about(&self, id: DecisionId, question: &str, at: Time) -> Result<(Decision, usize)> {
+        let question = question.trim().to_string();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let sql = format!("SELECT {DECISION_COLS} FROM decisions WHERE id = ?1");
+                    let mut d = decision_from(&query_one(c, &sql, params![id.get()], &id.to_string()).await?)?;
+                    if !d.is_open() {
+                        return Err(StoreError::AlreadyAnswered(id));
+                    }
+                    d.asked.push(Asked { question, answer: None, error: None, asked_at: at, answered_at: None });
+                    c.execute("UPDATE decisions SET asked = ?1 WHERE id = ?2", params![json(&d.asked)?, id.get()])
+                        .await?;
+                    append_log(
+                        c,
+                        at,
+                        "decision_asked",
+                        d.task_id,
+                        &serde_json::json!({"decision": id, "asked": d.asked.last()}),
+                    )
+                    .await?;
+                    let index = d.asked.len() - 1;
+                    Ok((d, index))
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Record the answer to question `index` about decision `id`, or (`Err`) why there's none.
+    pub async fn answer_asked(
+        &self,
+        id: DecisionId,
+        index: usize,
+        answer: std::result::Result<String, String>,
+        at: Time,
+    ) -> Result<Decision> {
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let sql = format!("SELECT {DECISION_COLS} FROM decisions WHERE id = ?1");
+                    let mut d = decision_from(&query_one(c, &sql, params![id.get()], &id.to_string()).await?)?;
+                    let Some(asked) = d.asked.get_mut(index) else {
+                        return Err(StoreError::NotFound(format!("question {index} about {id}")));
+                    };
+                    match answer {
+                        Ok(a) => asked.answer = Some(a),
+                        Err(e) => asked.error = Some(e),
+                    }
+                    asked.answered_at = Some(at);
+                    c.execute("UPDATE decisions SET asked = ?1 WHERE id = ?2", params![json(&d.asked)?, id.get()])
+                        .await?;
+                    append_log(
+                        c,
+                        at,
+                        "decision_asked",
+                        d.task_id,
+                        &serde_json::json!({"decision": id, "asked": d.asked.get(index)}),
+                    )
+                    .await?;
+                    Ok(d)
                 })
                 .await
             })

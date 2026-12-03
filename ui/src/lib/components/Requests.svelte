@@ -3,7 +3,7 @@
   import type { Monism } from '../monism.svelte'
   import Request from './Request.svelte'
 
-  let { monism }: { monism: Monism } = $props()
+  let { monism, onopen }: { monism: Monism; onopen: (url: string) => void } = $props()
 
   /** A finished request flies to where it went: the tasks tab, or the card that answers it. */
   function leave(node: HTMLElement) {
@@ -30,7 +30,7 @@
 {#if monism.requests.length > 0}
   <section class="requests" aria-label="Requests">
     {#each monism.requests as r (r.id)}
-      <div out:leave><Request {r} {monism} /></div>
+      <div out:leave><Request {r} {monism} {onopen} /></div>
     {/each}
   </section>
 {/if}

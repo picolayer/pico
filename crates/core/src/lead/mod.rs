@@ -11,6 +11,20 @@ mod handlers;
 mod usage;
 mod workers;
 
+/// The laid-out options that go with `options`, in their order and spelled as they are: an
+/// agent's choices may skip one, or name an option that isn't there.
+pub(crate) fn choices_for(options: &[String], choices: &[monism_protocol::Choice]) -> Vec<monism_protocol::Choice> {
+    let key = |s: &str| s.trim().to_lowercase();
+    options
+        .iter()
+        .filter_map(|o| {
+            let mut c = choices.iter().find(|c| key(&c.option) == key(o))?.clone();
+            c.option.clone_from(o);
+            Some(c)
+        })
+        .collect()
+}
+
 pub use usage::LEAD;
 
 use crate::clock::Clock;

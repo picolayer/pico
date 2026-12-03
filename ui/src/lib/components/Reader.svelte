@@ -1,9 +1,12 @@
 <script lang="ts">
-  import { ExternalLink, X } from '@lucide/svelte'
+  import { CircleAlert, ExternalLink, LoaderCircle, Star, X } from '@lucide/svelte'
   import { Dialog } from 'bits-ui'
-  import { projectOf, type Monism } from '../monism.svelte'
+  import { tick } from 'svelte'
+  import { splitQuestion } from '../format'
+  import { orderedOptions, projectOf, type Monism } from '../monism.svelte'
   import Checks from './Checks.svelte'
   import Facts from './Facts.svelte'
+  import Linked from './Linked.svelte'
   import ProjectChip from './ProjectChip.svelte'
 
   // The reader: one panel in the middle, over everything, for reading something in full (a next
@@ -14,9 +17,73 @@
   const r = $derived(monism.reading)
   const note = $derived(r?.kind === 'step' ? monism.brief.cards.find((c) => c.id === r.cardId) : undefined)
   const step = $derived(r?.kind === 'step' ? note?.actions[r.index] : undefined)
-  const project = $derived(note ? projectOf({ kind: 'note', note }) : null)
-  const title = $derived(r === null ? '' : r.kind === 'step' ? (step?.label ?? 'This step is gone') : r.title)
+  // A decision's chat: the decision as the brief has it now (with the latest answers).
+  const decision = $derived(
+    r?.kind === 'chat' || r?.kind === 'choice'
+      ? monism.brief.needs_you.find((d) => d.decision_id === r.decisionId)
+      : undefined,
+  )
+  const choice = $derived(r?.kind === 'choice' ? decision?.choices.find((c) => c.option === r.option) : undefined)
+  const project = $derived(
+    note ? projectOf({ kind: 'note', note }) : decision ? projectOf({ kind: 'decision', decision }) : null,
+  )
+  const title = $derived(
+    r === null
+      ? ''
+      : r.kind === 'step'
+        ? (step?.label ?? 'This step is gone')
+        : r.kind === 'chat'
+          ? decision
+            ? splitQuestion(decision.question).title
+            : 'This is decided'
+          : r.kind === 'choice'
+            ? r.option
+            : r.title,
+  )
   const done = $derived(r?.kind === 'step' && note ? monism.acted.includes(`${note.id}:${r.index}`) : false)
+  const why = $derived(
+    decision ? [splitQuestion(decision.question).rest, decision.context].filter(Boolean).join('\n\n') || null : null,
+  )
+
+  let question = $state('')
+  /** What you just asked, shown until the decision comes back with it. */
+  let sending: string | null = $state(null)
+  /** How many questions the decision had when you asked. */
+  let sentFrom = 0
+  let input: HTMLInputElement | undefined = $state()
+  let thread: HTMLElement | undefined = $state()
+
+  async function ask(e: SubmitEvent) {
+    e.preventDefault()
+    const text = question.trim()
+    if (!decision || !text || sending !== null) return
+    sending = text
+    sentFrom = decision.asked.length
+    question = ''
+    if (!(await monism.ask(decision, text, 'text'))) {
+      question = text
+      sending = null
+    }
+  }
+
+  $effect(() => {
+    if (sending !== null && (decision?.asked.length ?? 0) > sentFrom) sending = null
+  })
+
+  /** Decide from the chat: it closes, and the card goes. */
+  function choose(option: string, n: number) {
+    if (!decision) return
+    const card = decision
+    monism.closeReader()
+    void monism.answer(card, option, 'mouse', n)
+  }
+
+  // The newest answer stays in view.
+  $effect(() => {
+    void decision?.asked.map((a) => a.answer ?? a.error)
+    void sending
+    void tick().then(() => thread?.lastElementChild?.scrollIntoView?.({ block: 'nearest' }))
+  })
 
   function start() {
     if (r?.kind !== 'step' || !note) return
@@ -32,6 +99,12 @@
     <Dialog.Content
       class="reader"
       aria-describedby={undefined}
+      onOpenAutoFocus={(e) => {
+        // In a chat, you're there to type.
+        if (r?.kind !== 'chat') return
+        e.preventDefault()
+        input?.focus()
+      }}
       onEscapeKeydown={(e) => {
         // Esc closes the reader only, not the card or the panel behind it.
         e.preventDefault()
@@ -46,7 +119,7 @@
       <div class="reader-body">
         {#if r?.kind === 'step' && step}
           {#if note}<p class="from">from “{note.title}”</p>{/if}
-          {#if step.detail}<p class="lede">{step.detail}</p>{/if}
+          {#if step.detail}<p class="lede"><Linked text={step.detail} {onopen} /></p>{/if}
           {#if step.instructions}
             <h3>What the worker will be asked</h3>
             <pre>{step.instructions}</pre>
@@ -61,14 +134,100 @@
               }}>{step.url.replace(/^https?:\/\//, '')} <ExternalLink size={11} /></a
             >
           {/if}
+        {:else if r?.kind === 'choice'}
+          {#if decision && choice}
+            <p class="from">for “{splitQuestion(decision.question).title}”</p>
+            <p class="lede"><Linked text={choice.does} {onopen} /></p>
+            {#if choice.option === decision.recommendation}
+              <p class="pick">
+                <span class="icon"><Star size={12} /></span> Recommended{#if decision.recommendation_reason}: <Linked
+                    text={decision.recommendation_reason}
+                    {onopen}
+                  />{/if}
+              </p>
+            {/if}
+            {#if choice.pros.length > 0}
+              <h3>Pros</h3>
+              <ul class="weigh pros">
+                {#each choice.pros as p, i (i)}<li><Linked text={p} {onopen} /></li>{/each}
+              </ul>
+            {/if}
+            {#if choice.cons.length > 0}
+              <h3>Cons</h3>
+              <ul class="weigh cons">
+                {#each choice.cons as c, i (i)}<li><Linked text={c} {onopen} /></li>{/each}
+              </ul>
+            {/if}
+            <p class="undo">
+              {#if choice.one_way}<span class="icon one-way"><CircleAlert size={12} /></span> Can't easily be undone.{:else}Can
+                be undone.{/if}
+            </p>
+          {:else}
+            <p class="lede">It was decided elsewhere.</p>
+          {/if}
+        {:else if r?.kind === 'chat'}
+          {#if decision}
+            {#if why}<p class="lede why"><Linked text={why} {onopen} /></p>{/if}
+            <ol class="thread" aria-label="Questions and answers" bind:this={thread}>
+              {#each decision.asked as a, i (i)}
+                <li class="q">{a.question}</li>
+                {#if a.answer}
+                  <li class="a"><Linked text={a.answer} {onopen} /></li>
+                {:else if a.error}
+                  <li class="a failed">{a.error}</li>
+                {:else}
+                  <li class="a pending"><LoaderCircle size={12} /> looking into it…</li>
+                {/if}
+              {/each}
+              {#if sending}<li class="q">{sending}</li>{/if}
+            </ol>
+            <form class="ask" onsubmit={ask}>
+              <input
+                bind:this={input}
+                bind:value={question}
+                aria-label="Ask about this decision"
+                placeholder={decision.asked.length ? 'Ask more…' : 'Ask anything about it: what it means, what it costs, why…'}
+                autocomplete="off"
+                spellcheck="false"
+              />
+            </form>
+            {#if monism.error}<p class="error" role="alert">{monism.error}</p>{/if}
+          {:else}
+            <p class="lede">It was decided elsewhere, so there's nothing left to ask.</p>
+          {/if}
         {:else if r?.kind === 'text'}
-          <pre class="text">{r.text}</pre>
+          <pre class="text"><Linked text={r.text} {onopen} /></pre>
         {:else if r?.kind === 'facts'}
           <Facts facts={r.facts} />
         {:else if r?.kind === 'checks'}
           <Checks checks={r.checks} open {onopen} />
         {/if}
       </div>
+      {#if r?.kind === 'choice' && decision && choice}
+        <footer>
+          <Dialog.Close class="reader-button">close</Dialog.Close>
+          <button
+            type="button"
+            class="reader-button primary"
+            onclick={() => choose(choice.option, orderedOptions(decision).indexOf(choice.option) + 1)}
+            >{choice.option}</button
+          >
+        </footer>
+      {/if}
+      {#if r?.kind === 'chat' && decision}
+        <footer class="decide">
+          <span class="label">decide</span>
+          {#each orderedOptions(decision) as option, i (option)}
+            <button
+              type="button"
+              class="reader-button"
+              class:primary={option === decision.recommendation}
+              onclick={() => choose(option, i + 1)}
+              >{#if option === decision.recommendation}<Star size={11} />{/if}{option}</button
+            >
+          {/each}
+        </footer>
+      {/if}
       {#if r?.kind === 'step' && step && (step.instructions || step.continue_on !== undefined)}
         <footer>
           <Dialog.Close class="reader-button">close</Dialog.Close>
@@ -105,7 +264,7 @@
     border-radius: var(--radius);
     box-shadow: 0 12px 40px var(--shadow);
     color: var(--text);
-    font: 13px/1.5 var(--mono);
+    font: 13px/1.5 var(--sans);
   }
   header {
     display: flex;
@@ -117,7 +276,7 @@
     flex: 1;
     min-width: 0;
     margin: 0;
-    font: 600 13px/1.4 var(--mono);
+    font: 600 14px/1.4 var(--sans);
   }
   :global(.reader-close) {
     display: inline-flex;
@@ -154,17 +313,123 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: var(--muted);
-    font: 12px/1.55 var(--mono);
+    font: 13px/1.55 var(--sans);
   }
+  /* Prose kept as written (a long question's points, line by line): not code, so not monospace. */
   pre.text {
     color: var(--text);
-    font-size: 13px;
+    font: 13px/1.5 var(--sans);
   }
   .link {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     margin-top: 10px;
+  }
+  .why {
+    color: var(--muted);
+    white-space: pre-wrap;
+  }
+  .pick,
+  .undo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 12px;
+    color: var(--muted);
+    font: 12px var(--sans);
+  }
+  .icon {
+    display: inline-flex;
+    color: var(--accent);
+  }
+  .icon.one-way {
+    color: var(--yellow);
+  }
+  .weigh {
+    margin: 0 0 10px;
+    padding: 0;
+    list-style: none;
+    font: 12px/1.6 var(--sans);
+  }
+  .weigh li::before {
+    display: inline-block;
+    width: 14px;
+  }
+  .weigh.pros li::before {
+    content: '+';
+    color: var(--green);
+  }
+  .weigh.cons li::before {
+    content: '−';
+    color: var(--red);
+  }
+  .undo {
+    margin: 4px 0 0;
+  }
+  /* The chat: your questions on the right, answers under them. */
+  .thread {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .thread .q {
+    align-self: flex-end;
+    max-width: 85%;
+    padding: 4px 10px;
+    border-radius: 10px;
+    background: var(--hover);
+    font: 12px/1.45 var(--sans);
+  }
+  .thread .a {
+    max-width: 92%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .thread .pending,
+  .thread .failed {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--dim);
+    font: 12px var(--sans);
+  }
+  .thread .failed {
+    color: var(--red);
+  }
+  .ask {
+    margin-top: 12px;
+  }
+  .error {
+    margin: 6px 0 0;
+    color: var(--red);
+    font: 12px var(--sans);
+  }
+  .ask input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 7px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--text);
+    font: 13px var(--sans);
+    outline: none;
+  }
+  .ask input:focus {
+    border-color: var(--dim);
+  }
+  footer.decide {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  footer.decide .label {
+    margin-right: auto;
+    color: var(--dim);
+    font: 11px var(--sans);
   }
   footer {
     display: flex;
@@ -174,6 +439,9 @@
     border-top: 1px solid var(--border);
   }
   :global(.reader-button) {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     padding: 4px 12px;
     border: 1px solid var(--border-strong);
     border-radius: 6px;
@@ -183,9 +451,9 @@
     cursor: pointer;
   }
   :global(.reader-button.primary) {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--accent-text);
+    border-color: var(--text);
+    background: var(--text);
+    color: var(--panel);
     font-weight: 600;
   }
   :global(.reader-button:disabled) {

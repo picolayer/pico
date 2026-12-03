@@ -2,6 +2,7 @@
 //! The decision log means you're never asked the same thing twice (within the answer's scope).
 
 use monism_agents::scripted::{Call, Script};
+use monism_core::Clock as _;
 use monism_core::model::tools;
 use monism_core::testkit::*;
 use monism_protocol::*;
@@ -171,4 +172,124 @@ async fn a_question_with_too_few_options_gets_continue_or_stop() {
     w.say("do a").await;
     assert_eq!(w.the_card().await.options, vec!["continue", "stop"]);
     assert!(w.agents.calls().iter().all(|c| !matches!(c, Call::Stop { .. })));
+}
+
+/// The CLA question, the way a worker should bring it: why it's needed, and each option laid out.
+fn cla_question() -> Report {
+    let choice = |option: &str, does: &str, pros: &[&str], cons: &[&str]| Choice {
+        option: option.into(),
+        does: does.into(),
+        pros: pros.iter().map(|s| (*s).to_string()).collect(),
+        cons: cons.iter().map(|s| (*s).to_string()).collect(),
+        one_way: false,
+    };
+    Report {
+        context: Some(
+            "CLA is the bot that asks outside contributors to sign the contributor agreement. A repo admin \
+             disabled its workflow on Dec 2, so every PR waits on it."
+                .into(),
+        ),
+        choices: vec![
+            choice("Re-enable it", "Turns the CLA workflow back on", &["unblocks #518 and #519"], &[]),
+            // Agents don't always match an option's case, or stick to the options.
+            choice(
+                "stop requiring it",
+                "Makes the check optional",
+                &["nothing waits"],
+                &["outside PRs merge unsigned"],
+            ),
+            choice("Ask legal", "Not an option", &[], &[]),
+        ],
+        recommendation: Some("Re-enable it — the outage was by hand, not a bug".into()),
+        ..Report::needs_decision(
+            "Turn the CLA bot back on?",
+            &["Re-enable it", "Stop requiring it"],
+            Some("Re-enable it"),
+        )
+    }
+}
+
+async fn world_with_cla_question() -> World {
+    let mut w = World::new().await;
+    w.agents.push(
+        Script::new()
+            .turn(|t| t.text("The CLA workflow shows disabled_manually since Dec 2").end(report(cla_question())))
+            .turn(|t| t.end(report(Report::done("CLA is back on", Some("https://github.com/acme/lines/pull/518"))))),
+    );
+    w.model.will(vec![start_worker("Watch PR #518's CI", "/code/lines", "Get #518 merged")]);
+    w.say("get 518 merged").await;
+    w
+}
+
+#[tokio::test]
+async fn a_decision_comes_with_why_it_is_needed_and_each_option_laid_out() {
+    let w = world_with_cla_question().await;
+    let card = w.the_card().await;
+    assert!(card.context.as_deref().unwrap().contains("A repo admin disabled its workflow on Dec 2"));
+    let laid_out: Vec<(&str, &str)> = card.choices.iter().map(|c| (c.option.as_str(), c.does.as_str())).collect();
+    assert_eq!(
+        laid_out,
+        vec![("Re-enable it", "Turns the CLA workflow back on"), ("Stop requiring it", "Makes the check optional")]
+    );
+    assert_eq!(card.recommendation.as_deref(), Some("Re-enable it"));
+    assert_eq!(card.recommendation_reason.as_deref(), Some("the outage was by hand, not a bug"));
+    let shown = &w.brief().await.needs_you[0];
+    assert_eq!((shown.context.clone(), shown.choices.clone()), (card.context.clone(), card.choices.clone()));
+}
+
+#[tokio::test]
+async fn a_question_about_a_decision_is_answered_from_everything_known_and_kept_with_it() {
+    let mut w = world_with_cla_question().await;
+    let card = w.the_card().await;
+    let (_, i) = w.store.ask_about(card.id, "what is CLA?", w.clock.now()).await.unwrap();
+    w.model.will_answer("The bot that asks outside contributors to sign the agreement before a PR merges.");
+    monism_core::discuss::answer(&w.store, &w.model, &w.clock, card.id, i).await.unwrap();
+
+    let d = w.decision(card.id).await;
+    assert_eq!(
+        d.asked[0].answer.as_deref(),
+        Some("The bot that asks outside contributors to sign the agreement before a PR merges.")
+    );
+    assert!(d.is_open(), "asking isn't deciding");
+    assert_eq!(w.prompts_to(1).await.len(), 1, "the worker wasn't disturbed");
+
+    // It was given the decision laid out, the work behind it, and what the worker did.
+    let asked = &w.model.questions()[0];
+    for part in [
+        "Question: Turn the CLA bot back on?",
+        "Why: CLA is the bot",
+        "1. Re-enable it (recommended: the outage was by hand, not a bug)",
+        "   + unblocks #518 and #519",
+        "   - outside PRs merge unsigned",
+        "TASK t1 \"Watch PR #518's CI\"",
+        "said: The CLA workflow shows disabled_manually since Dec 2",
+    ] {
+        assert!(asked.context.contains(part), "missing {part:?} in:\n{}", asked.context);
+    }
+    assert!(asked.context.ends_with("THE QUESTION\nwhat is CLA?\n"), "{}", asked.context);
+    assert_eq!(asked.cwd.as_deref(), Some(std::path::Path::new("/code/lines")));
+
+    // A follow-up sees the earlier answer.
+    let (_, j) = w.store.ask_about(card.id, "who disabled it?", w.clock.now()).await.unwrap();
+    w.model.will_answer("A repo admin, by hand: the workflow says disabled_manually.");
+    monism_core::discuss::answer(&w.store, &w.model, &w.clock, card.id, j).await.unwrap();
+    assert!(w.model.questions()[1].context.contains("Q: what is CLA?\nA: The bot that asks"));
+
+    // Deciding tells the worker what the user wanted to know first.
+    w.answer(card.id, "1").await;
+    let told = &w.prompts_to(1).await[1];
+    assert!(told.contains(": Re-enable it"), "{told}");
+    assert!(told.contains("they asked first: \"what is CLA?\", \"who disabled it?\""), "{told}");
+}
+
+#[tokio::test]
+async fn a_question_that_cannot_be_answered_says_why() {
+    let w = world_with_cla_question().await;
+    let card = w.the_card().await;
+    let (_, i) = w.store.ask_about(card.id, "what is CLA?", w.clock.now()).await.unwrap();
+    w.model.will_run_out_answering();
+    monism_core::discuss::answer(&w.store, &w.model, &w.clock, card.id, i).await.unwrap();
+    let asked = &w.decision(card.id).await.asked[0];
+    assert_eq!(asked.answer, None);
+    assert!(asked.error.as_deref().unwrap().starts_with("Out of usage"), "{asked:?}");
 }

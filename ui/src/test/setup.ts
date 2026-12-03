@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { beforeEach } from 'vitest'
 
 // jsdom has no layout or Web Animations: Svelte's transitions and the panel's size reporting
 // need these to exist (they do nothing here).
@@ -21,3 +22,6 @@ globalThis.ResizeObserver ??= class {
   unobserve() {}
   disconnect() {}
 }
+
+// Each test starts on a fresh machine: nothing remembered (theme, grouping, cards opened).
+beforeEach(() => localStorage.clear())
