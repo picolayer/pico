@@ -17,7 +17,7 @@
     monism: Monism
     desktop?: boolean
     openUrl: (url: string) => void
-    onShown?: (f: () => void) => void
+    onShown?: (f: () => void) => () => void
   } = $props()
 
   let input: HTMLInputElement | undefined = $state()
@@ -28,12 +28,14 @@
     return () => clearInterval(t)
   })
 
-  onMount(() => {
+  // Returning the unsubscribe removes the listener when the panel goes (and on hot reload).
+  onMount(() =>
     onShown?.(() => {
       now = Date.now()
       input?.focus()
-    })
-  })
+      monism.shown()
+    }),
+  )
 
   const tasks = $derived([
     { label: 'in progress', items: monism.brief.in_progress },
@@ -84,7 +86,7 @@
               onselect={() => monism.selectCard(card.decision_id)}
               onchoose={(n) => {
                 monism.selectCard(card.decision_id)
-                void monism.choose(n)
+                void monism.choose(n, 'mouse')
               }}
               onscope={(s) => (monism.scope = s)}
             />
@@ -98,7 +100,14 @@
         <section aria-label={section.label}>
           <h2>{section.label} <span class="count">{section.items.length}</span></h2>
           {#each section.items as task (task.task_id)}
-            <TaskRow {task} {now} onopen={openUrl} />
+            <TaskRow
+              {task}
+              {now}
+              onopen={(url) => {
+                monism.track('opened_link', { task_id: task.task_id })
+                openUrl(url)
+              }}
+            />
           {/each}
         </section>
       {/if}

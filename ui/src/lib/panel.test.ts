@@ -13,10 +13,10 @@ let following: AbortController | null = null
 afterEach(() => following?.abort())
 
 /** A panel following a scripted daemon. */
-async function open() {
+async function open(reportDelay = 0) {
   const api = new FakeApi()
   const host = new FakeHost()
-  const monism = new Monism(api, host, { retryDelays: [0] })
+  const monism = new Monism(api, host, { retryDelays: [0], reportDelay })
   following = new AbortController()
   void monism.follow(following.signal)
   render(Panel, { props: { monism, desktop: true, openUrl: (url: string) => host.openUrl(url), onShown: (f: () => void) => host.onShown(f) } })
@@ -208,6 +208,50 @@ describe('talking to the lead', () => {
   })
 })
 
+describe('replies', () => {
+  test('a reply to something asked elsewhere, or before the panel opened, shows what it answers', async () => {
+    const { api } = await open()
+    api.brief({})
+    api.says(3, 'Offline mode: I only understand `in <path>: <instructions>`.', 41, 'what is the status of lenstica?')
+    api.says(4, 'Started t2.', null)
+
+    await screen.findByText('Started t2.')
+    const items = within(screen.getByRole('list', { name: 'Conversation' })).getAllByRole('listitem')
+    // Newest first; within an exchange, your question then the reply.
+    expect(items[0]).toHaveTextContent('Started t2.')
+    expect(items[0]).not.toHaveTextContent('❯')
+    expect(items[1]).toHaveTextContent(/❯ what is the status of lenstica\?.*Offline mode/)
+    expect(within(items[1]!).getByRole('time')).toHaveAttribute('datetime', '2026-12-02T09:00:00Z')
+  })
+
+  test('the newest exchange is on top, right under the prompt', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    await user.keyboard('first{Enter}')
+    api.says(1, 'Reply to first.', 101)
+    await screen.findByText('Reply to first.')
+    await user.keyboard('second{Enter}')
+    api.says(2, 'Reply to second.', 102)
+    await screen.findByText('Reply to second.')
+
+    const items = within(screen.getByRole('list', { name: 'Conversation' })).getAllByRole('listitem')
+    expect(items.map((i) => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      expect.stringMatching(/^❯ second ⎿ Got it\. ● Reply to second\./),
+      expect.stringMatching(/^❯ first ⎿ Got it\. ● Reply to first\./),
+    ])
+  })
+
+  test("a reply to what you just typed here doesn't repeat your message", async () => {
+    const { api, user } = await open()
+    api.brief({})
+    await user.keyboard('hi{Enter}')
+    await screen.findByText('Got it.')
+    api.says(1, 'Hello.', 101, 'hi')
+    await screen.findByText('Hello.')
+    expect(screen.getAllByText('hi', { exact: false }).filter((e) => e.textContent?.trim().endsWith('hi'))).toHaveLength(1)
+  })
+})
+
 describe('keys', () => {
   test('esc clears the prompt first, then closes the panel', async () => {
     const { api, host, user } = await open()
@@ -279,6 +323,17 @@ describe('the connection', () => {
     expect(api.streams).toHaveLength(1)
   })
 
+  test('each opening is recorded once, even after the panel was mounted again', async () => {
+    const { api, host, monism } = await open()
+    api.brief({})
+    await screen.findByText('Nothing needs you.')
+    // Mount a second panel and remove it, as a hot reload does.
+    const again = render(Panel, { props: { monism, openUrl: () => {}, onShown: (f: () => void) => host.onShown(f) } })
+    again.unmount()
+    host.show()
+    await waitFor(() => expect(api.tracked('shown')).toHaveLength(1))
+  })
+
   test('opening the panel again refocuses the prompt', async () => {
     const { api, host, user } = await open()
     api.brief({ needs_you: [squash] })
@@ -286,5 +341,61 @@ describe('the connection', () => {
     screen.getByRole('textbox', { name: 'Message to monism' }).blur()
     host.show()
     expect(screen.getByRole('textbox', { name: 'Message to monism' })).toHaveFocus()
+  })
+})
+
+describe('what gets recorded for debugging', () => {
+  test('answers say whether they came from a key or the mouse, and how long the card waited', async () => {
+    const { api, user } = await open()
+    api.brief({ needs_you: [squash, rmrf] })
+    await screen.findByText('Squash or merge PR #42?')
+
+    await user.keyboard('{Meta>}1{/Meta}')
+    await user.click(screen.getByText('Allow Bash: rm -rf target?'))
+    await user.click(within(cards()[0]!).getByRole('button', { name: /deny/ }))
+
+    await waitFor(() => expect(api.tracked('answered')).toHaveLength(2))
+    const [byKey, byMouse] = api.tracked('answered')
+    expect(byKey).toMatchObject({ decision: 1, task_id: 1, kind: 'worker_question', via: 'key', option: 1, scope: 'once' })
+    expect(byKey!.waited_ms).toEqual(expect.any(Number))
+    expect(byMouse).toMatchObject({ decision: 2, kind: 'permission', via: 'mouse', option: 2 })
+    expect(api.uiClients).toContain('desktop')
+  })
+
+  test('connection changes and the stop dialog are recorded', async () => {
+    const { api, user } = await open()
+    api.brief({ in_progress: [task(1, 'Long job')] })
+    await screen.findByText('Long job')
+    await user.keyboard('{Meta>}.{/Meta}')
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'cancel' }))
+    api.stream.fail(new Unreachable('http://monism.test'))
+    await waitFor(() => expect(api.streams).toHaveLength(2))
+    api.brief({})
+
+    await waitFor(() => expect(api.tracked('connection').map((d) => d.status)).toEqual(['live', 'offline', 'live']))
+    expect(api.tracked('stop_dialog')).toEqual([
+      { action: 'opened', via: 'key' },
+      { action: 'cancelled' },
+    ])
+  })
+
+  test('closing the panel sends what was recorded right away', async () => {
+    const { api, host, user } = await open(60_000)
+    api.brief({})
+    await screen.findByText('Nothing needs you.')
+    await user.keyboard('{Escape}')
+    expect(host.hidden).toBe(1)
+    await waitFor(() => expect(api.tracked('hidden')).toEqual([{ via: 'esc' }]))
+  })
+
+  test('if recording fails, you never hear about it', async () => {
+    const { api, user } = await open()
+    api.failUiEvents = true
+    api.brief({ needs_you: [squash] })
+    await screen.findByText('Squash or merge PR #42?')
+    await user.keyboard('{Meta>}1{/Meta}')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(api.callsOf('answer')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

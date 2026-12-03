@@ -7,6 +7,7 @@ import type { DecisionId } from './types/DecisionId'
 import type { MessageId } from './types/MessageId'
 import type { StopResponse } from './types/StopResponse'
 import type { StreamEvent } from './types/StreamEvent'
+import type { UiEvents } from './types/UiEvents'
 
 /** Where the daemon is and the token to use. */
 export type Connection = { url: string; token: string }
@@ -39,11 +40,15 @@ export interface Api {
    * `after` (or the last few, when `null`). Ends when the connection drops or `signal` aborts.
    */
   events(after: MessageId | null, signal: AbortSignal): AsyncIterable<StreamEvent>
+  /** Record what you did in the panel (for debugging and improving it). */
+  uiEvents(batch: UiEvents): Promise<void>
 }
 
 export class HttpApi implements Api {
   constructor(
     private readonly conn: Connection,
+    /** Sent as `X-Monism-Client`, so the daemon's log says where a request came from. */
+    private readonly client: 'desktop' | 'browser' = 'browser',
     private readonly fetchFn: typeof fetch = (...args) => fetch(...args),
   ) {}
 
@@ -57,6 +62,11 @@ export class HttpApi implements Api {
 
   stop(): Promise<StopResponse> {
     return this.request('POST', '/v1/stop')
+  }
+
+  async uiEvents(batch: UiEvents): Promise<void> {
+    // keepalive: still delivered if the page is closing.
+    await this.send('POST', '/v1/ui-events', batch, undefined, true)
   }
 
   async *events(after: MessageId | null, signal: AbortSignal): AsyncGenerator<StreamEvent> {
@@ -75,8 +85,17 @@ export class HttpApi implements Api {
     return (await resp.json()) as T
   }
 
-  private async send(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
-    const headers: Record<string, string> = { Authorization: `Bearer ${this.conn.token}` }
+  private async send(
+    method: string,
+    path: string,
+    body?: unknown,
+    signal?: AbortSignal,
+    keepalive = false,
+  ): Promise<Response> {
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.conn.token}`,
+      'X-Monism-Client': this.client,
+    }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     let resp: Response
     try {
@@ -85,6 +104,7 @@ export class HttpApi implements Api {
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         signal,
+        keepalive,
       })
     } catch (e) {
       if (signal?.aborted) throw e

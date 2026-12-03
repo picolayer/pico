@@ -13,6 +13,8 @@ import type { NeedsYouItem } from '../lib/api/types/NeedsYouItem'
 import type { StopResponse } from '../lib/api/types/StopResponse'
 import type { StreamEvent } from '../lib/api/types/StreamEvent'
 import type { TaskLine } from '../lib/api/types/TaskLine'
+import type { UiEvent } from '../lib/api/types/UiEvent'
+import type { UiEvents } from '../lib/api/types/UiEvents'
 import type { Host } from '../lib/host'
 
 export const NOW = '2026-12-02T09:00:00Z'
@@ -76,6 +78,10 @@ export class FakeApi implements Api {
   /** Make the next call of that kind fail. */
   failSay: unknown = null
   failAnswer: unknown = null
+  failUiEvents = false
+  /** Panel events received, in order. */
+  received: UiEvent[] = []
+  uiClients: string[] = []
   private nextSignal = 100
 
   get stream(): FakeStream {
@@ -103,6 +109,17 @@ export class FakeApi implements Api {
     return { decision_id: id, answer: req.answer, signal_id: ++this.nextSignal }
   }
 
+  async uiEvents(batch: UiEvents): Promise<void> {
+    if (this.failUiEvents) throw new Error('telemetry down')
+    this.uiClients.push(batch.client)
+    this.received.push(...batch.events)
+  }
+
+  /** The panel events named `event`, with their details. */
+  tracked(event: string): Record<string, unknown>[] {
+    return this.received.filter((e) => e.event === event).map((e) => e.detail as Record<string, unknown>)
+  }
+
   async stop(): Promise<StopResponse> {
     this.calls.push({ op: 'stop' })
     return { stopped_tasks: [] }
@@ -113,9 +130,9 @@ export class FakeApi implements Api {
     this.stream.push({ event: 'brief', data: brief(b) })
   }
 
-  /** The lead says something. */
-  says(id: MessageId, text: string, signal_id: number | null = null): void {
-    this.stream.push({ event: 'message', data: message(id, text, signal_id) })
+  /** The lead says something; `reply_to` is what of yours it answers. */
+  says(id: MessageId, text: string, signal_id: number | null = null, reply_to: string | null = null): void {
+    this.stream.push({ event: 'message', data: message(id, text, signal_id, reply_to) })
   }
 
   callsOf<K extends Call['op']>(op: K): Extract<Call, { op: K }>[] {
@@ -157,6 +174,9 @@ export class FakeHost implements Host {
   }
   onShown(f: () => void) {
     this.shown.push(f)
+    return () => {
+      this.shown = this.shown.filter((g) => g !== f)
+    }
   }
   show() {
     for (const f of this.shown) f()
@@ -198,6 +218,11 @@ export function task(id: number, title: string, more: Partial<TaskLine> = {}): T
   }
 }
 
-export function message(id: MessageId, text: string, signal_id: number | null = null): LeadMessage {
-  return { id, text, created_at: NOW, signal_id }
+export function message(
+  id: MessageId,
+  text: string,
+  signal_id: number | null = null,
+  reply_to: string | null = null,
+): LeadMessage {
+  return { id, text, created_at: NOW, signal_id, reply_to }
 }

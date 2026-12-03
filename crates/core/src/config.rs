@@ -7,6 +7,7 @@ use serde_json::Value;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    pub lead: LeadConfig,
     pub worker: WorkerConfig,
     pub autonomy: Autonomy,
     /// A running worker with no activity for this long raises a signal.
@@ -17,17 +18,21 @@ pub struct Config {
     pub p1_batch_minutes: u32,
     /// Where workers run when you don't say.
     pub default_repo: Option<String>,
+    /// Raw log entries older than this are deleted (0 keeps everything).
+    pub log_retention_days: u32,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Config {
+            lead: LeadConfig::default(),
             worker: WorkerConfig::default(),
             autonomy: Autonomy::default(),
             silence_minutes: 20,
             aging_minutes: 30,
             p1_batch_minutes: 2,
             default_repo: None,
+            log_retention_days: 30,
         }
     }
 }
@@ -40,6 +45,31 @@ impl Config {
     pub fn p1_batch(&self) -> TimeDelta {
         TimeDelta::minutes(self.p1_batch_minutes.into())
     }
+}
+
+/// Which model the lead thinks with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum LeadVia {
+    /// The API if `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) is set, else your Claude Code
+    /// login if `claude` is installed, else an `ant` login, else offline.
+    #[default]
+    Auto,
+    /// Your Claude Code login, through the `claude` CLI (no API key needed).
+    ClaudeCode,
+    /// The Messages API with `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or an `ant` login.
+    Api,
+    /// No model: only `in <path>: <instructions>` is understood.
+    Offline,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LeadConfig {
+    pub via: LeadVia,
+    /// The model: a Claude Code name (`opus`, `sonnet`) for `claude-code`, an API id for `api`.
+    /// Unset: `opus` through Claude Code, `claude-opus-5-5` through the API.
+    pub model: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

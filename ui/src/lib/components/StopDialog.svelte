@@ -7,7 +7,7 @@
   const running = $derived(monism.brief.in_progress.length)
 </script>
 
-<AlertDialog.Root bind:open={monism.confirmingStop}>
+<AlertDialog.Root open={monism.confirmingStop} onOpenChange={(open) => (open ? null : monism.cancelStop())}>
   <AlertDialog.Portal>
     <AlertDialog.Overlay class="stop-overlay" />
     <AlertDialog.Content class="stop-dialog">

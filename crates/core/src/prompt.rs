@@ -51,6 +51,17 @@ pub enum Context<'a> {
     Recommend { decision: &'a Decision, report: &'a Report, task: &'a Task },
 }
 
+impl Context<'_> {
+    /// What triggered the step, for the log.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Context::Message(_) => "message",
+            Context::Answer { .. } => "answer",
+            Context::Recommend { .. } => "recommend",
+        }
+    }
+}
+
 /// The index plus the step's context. Rebuilt from the store on every step.
 pub async fn context(store: &Store, now: Time, cfg: &Config, ctx: &Context<'_>) -> monism_store::Result<String> {
     let mut out = String::new();

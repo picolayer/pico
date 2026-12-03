@@ -40,10 +40,13 @@ The daemon serves the same panel at `http://127.0.0.1:7517` (`monism open` signs
 `:5173` against a running daemon; `cargo run -p monism-daemon --example fixture` is a daemon with
 scripted workers and a busy day already in it (token `e2e-token`).
 
-The lead uses the Claude Messages API (`claude-opus-5-5`) with `ANTHROPIC_API_KEY` (or
-`ANTHROPIC_AUTH_TOKEN`, or an `ant auth login` profile). Without credentials, or with
-`serve --offline`, it runs without a model and only understands `in <path>: <instructions>`.
-Workers run `claude` headless with your own Claude Code login.
+The lead thinks with **your Claude Code login**, like Orca and T3 Code: each step is one short
+headless `claude -p` run (Opus by default) with no tools, no MCP servers, none of your settings or
+hooks, and no saved session, whose structured output is the step's actions. No API key needed;
+just have `claude` installed and logged in. If `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) is
+set, it uses the Messages API instead (`claude-opus-5-5`). With neither, or `serve --offline`, it
+runs without a model and only understands `in <path>: <instructions>`. Workers run `claude`
+headless with your Claude Code login too.
 
 Files live in `$MONISM_HOME` (default `~/Library/Application Support/monism`): `monism.db`
 (Turso), `token` (API token, 0600) and an optional `monism.toml`:
@@ -52,6 +55,11 @@ Files live in `$MONISM_HOME` (default `~/Library/Application Support/monism`): `
 silence_minutes = 20      # a quiet worker raises a card after this long
 p1_batch_minutes = 2      # P1 notifications this close together go out as one
 default_repo = "/Users/me/code"
+log_retention_days = 30   # the event log keeps this long (0: forever)
+
+[lead]
+via = "auto"                              # auto, claude-code (your login), api, offline
+model = "opus"                            # for claude-code: opus, sonnet, ...; for api: a model id
 
 [worker]
 model = "sonnet"                          # passed to claude --model
@@ -62,6 +70,30 @@ allowed_tools = ["Bash(cargo test:*)"]    # never asked about these
 allow_tools = ["Read", "Glob", "Grep"]
 allow_commands = ["git status", "git diff", "cargo test"]
 ```
+
+## Seeing what happened
+
+Everything monism sees and does goes into its **event log**, tagged with the task it's about:
+your messages and answers (and from which client), every lead step with the full context the model
+saw, its tool calls, timing and tokens, failed model calls, every worker's text, tool calls and
+results (clipped; the worker's own transcript has everything), permission requests, turn reports
+with cost, exits, protocol drift, cards and answers, refused tool calls, failed requests, live
+clients connecting and dropping, and what you did in the panel (opened it, picked a card, answered
+by key or mouse and after how long, errors).
+
+```sh
+monism log -f                       # follow everything
+monism log --task t3 -n 200         # one task
+monism log --kind lead_step --json  # the lead's steps, in full
+monism log --kind ui,api            # what you did, and from where
+monism trace t3                     # a task start to finish: decisions, timeline, transcript path
+```
+
+Also on disk, in the data directory: `logs/daemon.YYYY-MM-DD.log` (the daemon's own log as JSON
+lines, kept 14 days; panics included). Workers' full transcripts are Claude Code's own session
+files (`~/.claude/projects/*/<session>.jsonl`); `monism trace` prints the path. The HTTP API has the
+same: `GET /v1/log?task=t3&kind=…&after=…&tail=…` and `GET /v1/tasks/t3/trace`. Nothing leaves
+your machine; logs contain prompts and code.
 
 ## Layout
 

@@ -47,7 +47,7 @@ describe('the HTTP client', () => {
       seen.push({ url, init })
       return respond({ url, init })
     }) as typeof fetch
-    return { api: new HttpApi({ url: 'http://monism.test', token: 'secret' }, fetchFn), seen }
+    return { api: new HttpApi({ url: 'http://monism.test', token: 'secret' }, 'desktop', fetchFn), seen }
   }
 
   test('calls carry the token and JSON bodies', async () => {
@@ -56,6 +56,7 @@ describe('the HTTP client', () => {
     expect(seen[0]!.url).toBe('http://monism.test/v1/messages')
     expect(seen[0]!.init.method).toBe('POST')
     expect((seen[0]!.init.headers as Record<string, string>).Authorization).toBe('Bearer secret')
+    expect((seen[0]!.init.headers as Record<string, string>)['X-Monism-Client']).toBe('desktop')
     expect(seen[0]!.init.body).toBe('{"text":"hello"}')
   })
 

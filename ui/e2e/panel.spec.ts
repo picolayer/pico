@@ -92,3 +92,21 @@ test('a wrong token signs you out', async ({ page, daemon }) => {
   await page.goto(`${daemon.url}/#token=wrong`)
   await expect(page.getByText("monism isn't connected")).toBeVisible()
 })
+
+test('what you do in the panel ends up in the log, with the worker events around it', async ({ page, daemon }) => {
+  await signIn(page, daemon)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ControlOrMeta+1')
+  await expect(section(page, 'done')).toContainText('Freed 2.1 GB')
+
+  await expect
+    .poll(async () => {
+      const { entries } = await (await daemon.api('/v1/log?task=t6')).json()
+      return entries.map((e: { kind: string; body: { event?: string | { type: string } } }) =>
+        e.kind === 'ui' ? `ui:${e.body.event}` : e.kind === 'worker_event' ? `worker:${(e.body.event as { type: string }).type}` : e.kind,
+      )
+    })
+    .toEqual(expect.arrayContaining(['ui:selected', 'ui:answered', 'decision_answered', 'worker:turn_ended']))
+  const { entries } = await (await daemon.api('/v1/log?kind=api')).json()
+  expect(entries.some((e: { body: { path: string; client: string } }) => e.body.path === '/v1/decisions/d2/answer' || e.body.client === 'browser')).toBe(true)
+})

@@ -68,6 +68,12 @@ pub struct StartOptions {
     pub output_schema: Option<Value>,
     /// Extra system-prompt text, appended to the agent's own.
     pub append_system_prompt: Option<String>,
+    /// A system prompt that replaces the agent's own (for agents that aren't coding).
+    pub system_prompt: Option<String>,
+    /// The only built-in tools the agent has; `Some(vec![])` for none. `None` keeps its defaults.
+    pub tools: Option<Vec<String>>,
+    /// Don't keep the session: it can't be resumed, and leaves nothing on disk.
+    pub ephemeral: bool,
     /// Tools the agent may use without asking (agent-specific syntax).
     pub allowed_tools: Vec<String>,
     /// Extra environment variables for the agent process.

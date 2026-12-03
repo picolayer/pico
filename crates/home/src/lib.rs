@@ -4,6 +4,7 @@
 //! - `monism.db`   the store (only the daemon opens it)
 //! - `token`       the API token (mode 0600); the CLI reads it
 //! - `monism.toml` optional config, see `monism_core::Config`
+//! - `logs/`       the daemon's log, `daemon.YYYY-MM-DD.log` (JSON lines, kept 14 days)
 //!
 //! The daemon and the CLI use it as `monism_daemon::paths`; the desktop app uses it directly.
 
@@ -25,6 +26,11 @@ pub fn db() -> PathBuf {
 
 pub fn config() -> PathBuf {
     home().join("monism.toml")
+}
+
+/// The daemon's own log files (JSON lines, one file a day).
+pub fn logs() -> PathBuf {
+    home().join("logs")
 }
 
 /// The API token if there is one (`$MONISM_TOKEN`, or the token file), without creating it.

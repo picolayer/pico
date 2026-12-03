@@ -14,8 +14,8 @@ export interface Host {
   /** How many cards need you, for the tray (desktop) or the tab title (browser). */
   needsYou(count: number): void
   openUrl(url: string): void
-  /** Called when the panel is shown again (desktop hotkey), to refocus the prompt. */
-  onShown(f: () => void): void
+  /** Call `f` when the panel is shown again (desktop hotkey). Returns a function that stops it. */
+  onShown(f: () => void): () => void
 }
 
 const TOKEN_KEY = 'monism.token'
@@ -58,7 +58,9 @@ export class BrowserHost implements Host {
     this.win.open(url, '_blank', 'noopener')
   }
 
-  onShown(): void {}
+  onShown(): () => void {
+    return () => {}
+  }
 
   /** Storage can be missing or throw (private windows, blocked site data). */
   private storage<T>(f: () => T): T | null {

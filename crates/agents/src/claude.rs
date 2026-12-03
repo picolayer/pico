@@ -134,8 +134,13 @@ impl ClaudeBackend {
         flag("--resume", opts.resume.clone());
         flag("--json-schema", opts.output_schema.as_ref().map(Value::to_string));
         flag("--append-system-prompt", opts.append_system_prompt.clone());
+        flag("--system-prompt", opts.system_prompt.clone());
+        flag("--tools", opts.tools.as_ref().map(|t| t.join(",")));
         flag("--allowedTools", (!opts.allowed_tools.is_empty()).then(|| opts.allowed_tools.join(",")));
         flag("--setting-sources", self.setting_sources.clone());
+        if opts.ephemeral {
+            a.push("--no-session-persistence".into());
+        }
         a.extend(self.extra_args.iter().cloned());
         a
     }
@@ -702,6 +707,24 @@ mod tests {
         assert_eq!(d.len(), 1);
         assert_eq!(d[0].message_type, "version");
         assert_eq!(d[0].agent_version.as_deref(), Some("9.0.0"));
+    }
+
+    #[test]
+    fn a_non_coding_agent_gets_its_own_prompt_no_tools_and_no_saved_session() {
+        let mut opts = StartOptions::new("/", "hi");
+        opts.system_prompt = Some("You dispatch work.".into());
+        opts.tools = Some(vec![]);
+        opts.ephemeral = true;
+        let args = ClaudeBackend::default().args(&opts);
+        let after = |flag: &str| args.iter().position(|a| a == flag).map(|i| args[i + 1].as_str());
+        assert_eq!(after("--system-prompt"), Some("You dispatch work."));
+        assert_eq!(after("--tools"), Some(""), "an empty list means no built-in tools");
+        assert!(args.contains(&"--no-session-persistence".to_string()));
+
+        let defaults = ClaudeBackend::default().args(&StartOptions::new("/", "hi"));
+        for flag in ["--system-prompt", "--tools", "--no-session-persistence"] {
+            assert!(!defaults.iter().any(|a| a == flag), "{flag} only when asked for");
+        }
     }
 
     #[test]

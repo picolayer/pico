@@ -10,6 +10,8 @@
 //! holds no data; it asks for the token (`monism open` hands it over in the URL fragment).
 
 pub mod client;
+pub mod logview;
+mod transcripts;
 mod ui;
 
 pub use monism_home as paths;
@@ -25,10 +27,11 @@ use futures_util::Stream;
 use monism_core::intake::{self, IntakeError};
 use monism_core::{Clock, Core, WorkerPool};
 use monism_protocol::api::{
-    Ack, AnswerRequest, AnswerResponse, ErrorBody, Messages, SayRequest, StopResponse, StreamEvent,
+    Ack, AnswerRequest, AnswerResponse, ErrorBody, LogPage, Messages, SayRequest, StopResponse, StreamEvent, TaskTrace,
+    UiEvents,
 };
-use monism_protocol::{Brief, Decision, DecisionId, MessageId, Notification, SignalKind};
-use monism_store::{Store, StoreError};
+use monism_protocol::{Brief, Decision, DecisionId, MessageId, Notification, SignalKind, TaskId};
+use monism_store::{LogQuery, Store, StoreError};
 use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::future::Future;
@@ -125,6 +128,39 @@ fn decision_id(raw: &str) -> Result<DecisionId, ApiError> {
     raw.parse().map_err(|e: monism_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
 }
 
+fn task_id(raw: &str) -> Result<TaskId, ApiError> {
+    raw.parse().map_err(|e: monism_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
+}
+
+/// Which client sent a request (`cli`, `desktop`, `browser`), from the `X-Monism-Client` header.
+pub const CLIENT_HEADER: &str = "x-monism-client";
+
+fn client_of(headers: &axum::http::HeaderMap) -> String {
+    headers.get(CLIENT_HEADER).and_then(|v| v.to_str().ok()).map_or("unknown", |c| c).chars().take(40).collect()
+}
+
+/// Log requests that changed something, and every failed request, to the raw log (kind `api`).
+/// Reads aren't logged: the live stream and polling would drown everything else.
+async fn record_requests(State(s): Shared, req: Request, next: Next) -> Response {
+    let (method, path, client) = (req.method().clone(), req.uri().path().to_string(), client_of(req.headers()));
+    let started = std::time::Instant::now();
+    let resp = next.run(req).await;
+    let status = resp.status();
+    let changed = method != Method::GET && method != Method::OPTIONS && path != "/v1/ui-events";
+    if path.starts_with("/v1/")
+        && path != "/v1/health"
+        && (changed || status.is_client_error() || status.is_server_error())
+    {
+        let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        tracing::info!(%method, %path, status = status.as_u16(), ms, %client, "request");
+        let entry = serde_json::json!({"method": method.as_str(), "path": path, "status": status.as_u16(), "ms": ms, "client": client});
+        if let Err(e) = s.store.append_log(s.clock.now(), "api", None, &entry).await {
+            tracing::warn!(error = %e, "couldn't log a request");
+        }
+    }
+    resp
+}
+
 async fn health() -> Json<serde_json::Value> {
     Json(serde_json::json!({"ok": true, "version": env!("CARGO_PKG_VERSION")}))
 }
@@ -155,8 +191,39 @@ async fn messages(State(s): Shared, Query(q): Query<After>) -> ApiResult<Message
 /// How many earlier messages a new live stream starts with when the client hasn't seen any.
 const RECENT_MESSAGES: u32 = 5;
 
+/// Logs a live client connecting, and (when the stream is dropped) disconnecting.
+struct Connected {
+    state: Arc<AppState>,
+    client: String,
+    since: std::time::Instant,
+}
+
+impl Connected {
+    async fn open(state: Arc<AppState>, client: String) -> Connected {
+        let entry = serde_json::json!({"client": client});
+        if let Err(e) = state.store.append_log(state.clock.now(), "stream_opened", None, &entry).await {
+            tracing::warn!(error = %e, "couldn't log a connection");
+        }
+        Connected { state, client, since: std::time::Instant::now() }
+    }
+}
+
+impl Drop for Connected {
+    fn drop(&mut self) {
+        let (state, client) = (self.state.clone(), std::mem::take(&mut self.client));
+        let seconds = self.since.elapsed().as_secs();
+        if let Ok(rt) = tokio::runtime::Handle::try_current() {
+            rt.spawn(async move {
+                let entry = serde_json::json!({"client": client, "seconds": seconds});
+                let _ = state.store.append_log(state.clock.now(), "stream_closed", None, &entry).await;
+            });
+        }
+    }
+}
+
 /// One client's live stream: what it has been sent so far, and what's queued for it.
 struct Live {
+    _connected: Connected,
     state: Arc<AppState>,
     changed: watch::Receiver<()>,
     closing: watch::Receiver<bool>,
@@ -204,10 +271,15 @@ impl Live {
 
 /// `GET /v1/events`: server-sent events, see [`StreamEvent`]. Starts with the brief and the last
 /// few messages (or those after `?after=`), then follows changes.
-async fn events(State(s): Shared, Query(q): Query<After>) -> Sse<impl Stream<Item = Result<sse::Event, Infallible>>> {
+async fn events(
+    State(s): Shared,
+    headers: axum::http::HeaderMap,
+    Query(q): Query<After>,
+) -> Sse<impl Stream<Item = Result<sse::Event, Infallible>>> {
     let mut changed = s.changed.subscribe();
     changed.mark_changed(); // send the current state right away
     let live = Live {
+        _connected: Connected::open(s.clone(), client_of(&headers)).await,
         closing: s.closing.subscribe(),
         state: s,
         changed,
@@ -237,6 +309,74 @@ async fn answer(State(s): Shared, Path(id): Path<String>, Json(req): Json<Answer
     Ok(Json(r))
 }
 
+#[derive(serde::Deserialize)]
+struct LogParams {
+    after: Option<i64>,
+    /// `t3` or `3`.
+    task: Option<String>,
+    /// Comma-separated kinds.
+    kind: Option<String>,
+    limit: Option<u32>,
+    tail: Option<u32>,
+}
+
+/// Most entries one request returns.
+const LOG_PAGE_MAX: u32 = 5000;
+
+/// `GET /v1/log`: the raw log, oldest first. `?tail=n` for the last `n`; `?after=seq` to page
+/// or follow; `?task=t3`, `?kind=worker_event,lead_step` to filter.
+async fn log(State(s): Shared, Query(p): Query<LogParams>) -> ApiResult<LogPage> {
+    let q = LogQuery {
+        after: p.after.unwrap_or(0),
+        task: p.task.as_deref().map(task_id).transpose()?,
+        kinds: p
+            .kind
+            .iter()
+            .flat_map(|k| k.split(','))
+            .map(str::trim)
+            .filter(|k| !k.is_empty())
+            .map(str::to_string)
+            .collect(),
+        limit: Some(p.limit.unwrap_or(1000).min(LOG_PAGE_MAX)),
+        tail: p.tail.map(|n| n.min(LOG_PAGE_MAX)),
+    };
+    Ok(Json(LogPage { entries: s.store.log(&q).await? }))
+}
+
+/// `GET /v1/tasks/{id}/trace`.
+async fn trace(State(s): Shared, Path(id): Path<String>) -> ApiResult<TaskTrace> {
+    let id = task_id(&id)?;
+    let task = s.store.task(id).await?;
+    let decisions = s.store.decisions_for_task(id).await?;
+    let log = s.store.log(&LogQuery { task: Some(id), ..LogQuery::default() }).await?;
+    let transcript = match (&task.native_session_id, task.backend.as_str()) {
+        (Some(session), "claude") => transcripts::claude(session).map(|p| p.display().to_string()),
+        _ => None,
+    };
+    Ok(Json(TaskTrace { task, decisions, log, transcript }))
+}
+
+/// Most panel events one request may carry.
+const UI_BATCH_MAX: usize = 200;
+/// Largest `detail` kept, as JSON text.
+const UI_DETAIL_MAX: usize = 4000;
+
+/// `POST /v1/ui-events`: what you did in the panel, into the raw log (kind `ui`).
+async fn ui_events(State(s): Shared, Json(batch): Json<UiEvents>) -> Result<StatusCode, ApiError> {
+    if batch.events.len() > UI_BATCH_MAX {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("at most {UI_BATCH_MAX} events per request")));
+    }
+    let client: String = batch.client.chars().take(40).collect();
+    for ev in batch.events {
+        let task = ev.detail.get("task_id").and_then(serde_json::Value::as_i64).map(TaskId);
+        let detail =
+            if ev.detail.to_string().len() > UI_DETAIL_MAX { serde_json::json!({"clipped": true}) } else { ev.detail };
+        let entry = serde_json::json!({"client": client, "event": ev.event, "detail": detail, "client_at": ev.at});
+        s.store.append_log(s.clock.now(), "ui", task, &entry).await?;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
 async fn stop(State(s): Shared) -> ApiResult<StopResponse> {
     let stopped = s.pool.stop_all().await;
     intake::stop(&s.store, s.clock.now()).await?;
@@ -257,16 +397,25 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/decisions/{id}", get(decision))
         .route("/v1/decisions/{id}/answer", post(answer))
         .route("/v1/stop", post(stop))
+        .route("/v1/log", get(log))
+        .route("/v1/tasks/{id}/trace", get(trace))
+        .route("/v1/ui-events", post(ui_events))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
     let cors = CorsLayer::new()
         .allow_origin(ALLOWED_ORIGINS.map(HeaderValue::from_static))
         .allow_methods([Method::GET, Method::POST])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
-    Router::new().route("/v1/health", get(health)).merge(api).fallback(ui::serve).layer(cors).with_state(state)
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::HeaderName::from_static(CLIENT_HEADER)]);
+    Router::new()
+        .route("/v1/health", get(health))
+        .merge(api)
+        .fallback(ui::serve)
+        .layer(middleware::from_fn_with_state(state.clone(), record_requests))
+        .layer(cors)
+        .with_state(state)
 }
 
 enum Wake {
-    Worker(Option<(monism_protocol::TaskId, monism_core::pool::WorkerEvent)>),
+    Worker(Option<(TaskId, monism_core::pool::WorkerEvent)>),
     Intake,
     Tick,
     Shutdown,

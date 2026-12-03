@@ -1,7 +1,9 @@
 //! A small typed client for the daemon's HTTP API (used by the CLI and tests).
 
-use monism_protocol::api::{Ack, AnswerRequest, AnswerResponse, ErrorBody, Messages, SayRequest, StopResponse};
-use monism_protocol::{Brief, Decision, DecisionId, LeadMessage, MessageId, Scope};
+use monism_protocol::api::{
+    Ack, AnswerRequest, AnswerResponse, ErrorBody, LogEntry, LogPage, Messages, SayRequest, StopResponse, TaskTrace,
+};
+use monism_protocol::{Brief, Decision, DecisionId, LeadMessage, MessageId, Scope, TaskId};
 use serde::de::DeserializeOwned;
 
 #[derive(Debug, thiserror::Error)]
@@ -27,8 +29,10 @@ pub struct Client {
 
 impl Client {
     pub fn new(base: impl Into<String>, token: impl Into<String>) -> Client {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(crate::CLIENT_HEADER, reqwest::header::HeaderValue::from_static("cli"));
         Client {
-            http: reqwest::Client::new(),
+            http: reqwest::Client::builder().default_headers(headers).build().unwrap_or_default(),
             base: base.into().trim_end_matches('/').to_string(),
             token: token.into(),
         }
@@ -76,5 +80,31 @@ impl Client {
 
     pub async fn stop(&self) -> Result<StopResponse, ClientError> {
         self.send(self.http.post(format!("{}/v1/stop", self.base))).await
+    }
+
+    /// Raw log entries; see `GET /v1/log`.
+    pub async fn log(
+        &self,
+        after: i64,
+        task: Option<TaskId>,
+        kinds: &[String],
+        tail: Option<u32>,
+    ) -> Result<Vec<LogEntry>, ClientError> {
+        let mut query = vec![("after", after.to_string())];
+        if let Some(t) = task {
+            query.push(("task", t.get().to_string()));
+        }
+        if !kinds.is_empty() {
+            query.push(("kind", kinds.join(",")));
+        }
+        if let Some(n) = tail {
+            query.push(("tail", n.to_string()));
+        }
+        let page: LogPage = self.send(self.http.get(format!("{}/v1/log", self.base)).query(&query)).await?;
+        Ok(page.entries)
+    }
+
+    pub async fn trace(&self, task: TaskId) -> Result<TaskTrace, ClientError> {
+        self.send(self.http.get(format!("{}/v1/tasks/{task}/trace", self.base))).await
     }
 }

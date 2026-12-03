@@ -1,4 +1,4 @@
-//! monism's persistent state: the append-only raw log, signals, situations, tasks, the decision
+//! monism's persistent state: the raw log (append-only; old entries are pruned), signals, situations, tasks, the decision
 //! log and the lead's messages, on [Turso](https://github.com/tursodatabase/turso).
 //!
 //! This crate is the only place that knows the database engine; everything here is portable SQL,
@@ -10,6 +10,7 @@
 //! transaction half-done, and writes that belong together are one transaction.
 
 use chrono::{DateTime, SecondsFormat, Utc};
+use monism_protocol::api::LogEntry;
 use monism_protocol::{
     AnsweredBy, Decision, DecisionId, DecisionKind, LeadMessage, MessageId, NewSignal, Priority, Scope, Signal,
     SignalId, Situation, SituationId, SituationStatus, Task, TaskId, TaskStatus, Time, question_key,
@@ -45,15 +46,17 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-const SCHEMA_VERSION: i64 = 1;
+const SCHEMA_VERSION: i64 = 2;
 
+/// The current schema, for a new store. An older store is brought up to date by [`MIGRATIONS`].
 const SCHEMA: &str = r"
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS raw_log (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     at TEXT NOT NULL,
     kind TEXT NOT NULL,
-    body TEXT NOT NULL
+    body TEXT NOT NULL,
+    task_id INTEGER
 );
 CREATE TABLE IF NOT EXISTS signals (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -125,18 +128,34 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 ";
 
+/// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2`.
+const MIGRATIONS: [&str; 1] = [
+    // 1 → 2: the raw log says which task an entry is about, so a task's trace is one query.
+    "ALTER TABLE raw_log ADD COLUMN task_id INTEGER",
+];
+
+/// Indexes, created after migrations (they may use columns a migration adds).
+const INDEXES: &str = r"
+CREATE INDEX IF NOT EXISTS raw_log_task ON raw_log (task_id, seq);
+CREATE INDEX IF NOT EXISTS raw_log_at ON raw_log (at);
+";
+
 /// Timestamps are stored as RFC 3339 text with millisecond precision, always UTC.
 pub fn ts(t: Time) -> String {
     t.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
-/// An entry in the append-only raw log.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LogEntry {
-    pub seq: i64,
-    pub at: Time,
-    pub kind: String,
-    pub body: serde_json::Value,
+/// Which raw log entries to read.
+#[derive(Debug, Clone, Default)]
+pub struct LogQuery {
+    /// Only entries after this sequence number.
+    pub after: i64,
+    pub task: Option<TaskId>,
+    pub kinds: Vec<String>,
+    /// At most this many, oldest first.
+    pub limit: Option<u32>,
+    /// The last `n` matching entries instead of the first (still oldest first).
+    pub tail: Option<u32>,
 }
 
 #[derive(Debug, Clone)]
@@ -294,11 +313,11 @@ async fn transaction<T>(c: &Connection, body: impl AsyncFnOnce(&Connection) -> R
     }
 }
 
-async fn append_log(c: &Connection, at: Time, kind: &str, body: &impl Serialize) -> Result<i64> {
+async fn append_log(c: &Connection, at: Time, kind: &str, task: Option<TaskId>, body: &impl Serialize) -> Result<i64> {
     query_one(
         c,
-        "INSERT INTO raw_log (at, kind, body) VALUES (?1, ?2, ?3) RETURNING seq",
-        params![ts(at), kind, json(body)?],
+        "INSERT INTO raw_log (at, kind, body, task_id) VALUES (?1, ?2, ?3, ?4) RETURNING seq",
+        params![ts(at), kind, json(body)?, task.map(TaskId::get)],
         "raw_log seq",
     )
     .await?
@@ -314,7 +333,10 @@ const TASK_COLS: &str = "id, situation_id, title, repo, instructions, backend, s
      blocker, proof, unverified, nudged, silent_flagged, last_activity_at, created_at, updated_at";
 const DECISION_COLS: &str = "id, task_id, situation_id, kind_body, question, options, recommendation, \
      recommendation_reason, answer, answered_by, reason, scope, priority, created_at, answered_at";
-const MESSAGE_COLS: &str = "id, text, created_at, signal_id";
+/// Messages with what they reply to: the summary of the signal from you they were handling.
+const MESSAGE_READ: &str = "SELECT m.id AS id, m.text AS text, m.created_at AS created_at, \
+     m.signal_id AS signal_id, s.summary AS reply_to \
+     FROM messages m LEFT JOIN signals s ON s.id = m.signal_id AND s.source = 'me'";
 
 fn signal_from(r: &Record) -> Result<Signal> {
     Ok(Signal {
@@ -391,6 +413,7 @@ fn message_from(r: &Record) -> Result<LeadMessage> {
         text: r.text("text")?,
         created_at: r.time("created_at")?,
         signal_id: r.opt_int("signal_id")?.map(SignalId),
+        reply_to: r.opt_text("reply_to")?,
     })
 }
 
@@ -422,7 +445,7 @@ async fn insert_signal_in(c: &Connection, s: &NewSignal, at: Time) -> Result<Sig
     )
     .await?;
     let signal = signal_from(&row)?;
-    append_log(c, at, "signal", &signal).await?;
+    append_log(c, at, "signal", signal.task_id, &signal).await?;
     Ok(signal)
 }
 
@@ -452,7 +475,7 @@ async fn insert_decision_in(c: &Connection, d: &NewDecision, at: Time) -> Result
     )
     .await?;
     let decision = decision_from(&row)?;
-    append_log(c, at, "decision_created", &decision).await?;
+    append_log(c, at, "decision_created", decision.task_id, &decision).await?;
     Ok(decision)
 }
 
@@ -470,7 +493,7 @@ async fn answer_decision_in(c: &Connection, id: DecisionId, a: &DecisionAnswer, 
         return Err(StoreError::AlreadyAnswered(id));
     }
     let decision = decision_from(&row)?;
-    append_log(c, at, "decision_answered", &decision).await?;
+    append_log(c, at, "decision_answered", decision.task_id, &decision).await?;
     Ok(decision)
 }
 
@@ -490,12 +513,39 @@ impl Store {
         let conn = db.connect()?;
         conn.execute_batch(SCHEMA).await?;
         let store = Store { conn: Arc::new(tokio::sync::Mutex::new(conn)), _db: Arc::new(db) };
-        match store.meta("schema_version").await? {
-            None => store.set_meta("schema_version", &SCHEMA_VERSION.to_string()).await?,
-            Some(v) if v == SCHEMA_VERSION.to_string() => {}
-            Some(found) => return Err(StoreError::SchemaVersion { found, expected: SCHEMA_VERSION }),
-        }
+        store.migrate().await?;
+        store.with(|c| Box::pin(async move { Ok(c.execute_batch(INDEXES).await?) })).await?;
         Ok(store)
+    }
+
+    /// Bring an older store up to [`SCHEMA_VERSION`], one migration per transaction.
+    async fn migrate(&self) -> Result<()> {
+        let Some(found) = self.meta("schema_version").await? else {
+            return self.set_meta("schema_version", &SCHEMA_VERSION.to_string()).await;
+        };
+        let version: i64 =
+            found.parse().map_err(|_| StoreError::SchemaVersion { found: found.clone(), expected: SCHEMA_VERSION })?;
+        if !(1..=SCHEMA_VERSION).contains(&version) {
+            return Err(StoreError::SchemaVersion { found, expected: SCHEMA_VERSION });
+        }
+        for (from, sql) in (version..SCHEMA_VERSION).map(|v| (v, MIGRATIONS[(v - 1) as usize])) {
+            self.with(move |c| {
+                Box::pin(async move {
+                    transaction(c, async |c| {
+                        c.execute(sql, ()).await?;
+                        c.execute(
+                            "UPDATE meta SET value = ?1 WHERE key = 'schema_version'",
+                            params![(from + 1).to_string()],
+                        )
+                        .await?;
+                        Ok(())
+                    })
+                    .await
+                })
+            })
+            .await?;
+        }
+        Ok(())
     }
 
     /// A private in-memory store, for tests.
@@ -552,22 +602,76 @@ impl Store {
 
     // ---------- raw log ----------
 
-    /// Append an event to the raw log. The raw log is never edited.
-    pub async fn append_log(&self, at: Time, kind: &str, body: &serde_json::Value) -> Result<i64> {
+    /// Append an event to the raw log, about `task` if given. Entries are never edited; only
+    /// [`Store::prune_log`] removes old ones.
+    pub async fn append_log(
+        &self,
+        at: Time,
+        kind: &str,
+        task: Option<TaskId>,
+        body: &serde_json::Value,
+    ) -> Result<i64> {
         let (kind, body) = (kind.to_string(), body.clone());
-        self.with(move |c| Box::pin(async move { append_log(c, at, &kind, &body).await })).await
+        self.with(move |c| Box::pin(async move { append_log(c, at, &kind, task, &body).await })).await
     }
 
+    /// Every entry after `after_seq`, oldest first.
     pub async fn log_since(&self, after_seq: i64) -> Result<Vec<LogEntry>> {
+        self.log(&LogQuery { after: after_seq, ..LogQuery::default() }).await
+    }
+
+    pub async fn log(&self, q: &LogQuery) -> Result<Vec<LogEntry>> {
+        let q = q.clone();
         self.with(move |c| {
             Box::pin(async move {
-                let rows =
-                    query(c, "SELECT seq, at, kind, body FROM raw_log WHERE seq > ?1 ORDER BY seq", params![after_seq])
-                        .await?;
-                all(&rows, |r| {
-                    Ok(LogEntry { seq: r.int("seq")?, at: r.time("at")?, kind: r.text("kind")?, body: r.json("body")? })
-                })
+                let mut sql = String::from("SELECT seq, at, kind, body, task_id FROM raw_log WHERE seq > ?1");
+                let mut args = vec![Value::Integer(q.after)];
+                if let Some(task) = q.task {
+                    args.push(Value::Integer(task.get()));
+                    sql.push_str(&format!(" AND task_id = ?{}", args.len()));
+                }
+                if !q.kinds.is_empty() {
+                    let marks: Vec<String> = q
+                        .kinds
+                        .iter()
+                        .map(|k| {
+                            args.push(Value::Text(k.clone()));
+                            format!("?{}", args.len())
+                        })
+                        .collect();
+                    sql.push_str(&format!(" AND kind IN ({})", marks.join(", ")));
+                }
+                let (order, n) = match (q.tail, q.limit) {
+                    (Some(n), _) => ("DESC", Some(n)),
+                    (None, n) => ("ASC", n),
+                };
+                sql.push_str(&format!(" ORDER BY seq {order}"));
+                if let Some(n) = n {
+                    args.push(Value::Integer(i64::from(n)));
+                    sql.push_str(&format!(" LIMIT ?{}", args.len()));
+                }
+                let mut entries = all(&query(c, &sql, args).await?, |r| {
+                    Ok(LogEntry {
+                        seq: r.int("seq")?,
+                        at: r.time("at")?,
+                        kind: r.text("kind")?,
+                        task_id: r.opt_int("task_id")?.map(TaskId),
+                        body: r.json("body")?,
+                    })
+                })?;
+                if q.tail.is_some() {
+                    entries.reverse();
+                }
+                Ok(entries)
             })
+        })
+        .await
+    }
+
+    /// Remove log entries from before `before`. Returns how many went.
+    pub async fn prune_log(&self, before: Time) -> Result<u64> {
+        self.with(move |c| {
+            Box::pin(async move { Ok(c.execute("DELETE FROM raw_log WHERE at < ?1", params![ts(before)]).await?) })
         })
         .await
     }
@@ -924,11 +1028,17 @@ impl Store {
         self.with(move |c| {
             Box::pin(async move {
                 transaction(c, async |c| {
-                    let sql = format!(
-                        "INSERT INTO messages (text, created_at, signal_id) VALUES (?1, ?2, ?3) RETURNING {MESSAGE_COLS}"
-                    );
-                    let m = message_from(&query_one(c, &sql, params![text.as_str(), ts(at), signal_id.map(SignalId::get)], "message").await?)?;
-                    append_log(c, at, "lead_message", &m).await?;
+                    let id = query_one(
+                        c,
+                        "INSERT INTO messages (text, created_at, signal_id) VALUES (?1, ?2, ?3) RETURNING id",
+                        params![text.as_str(), ts(at), signal_id.map(SignalId::get)],
+                        "message",
+                    )
+                    .await?
+                    .int("id")?;
+                    let sql = format!("{MESSAGE_READ} WHERE m.id = ?1");
+                    let m = message_from(&query_one(c, &sql, params![id], "message").await?)?;
+                    append_log(c, at, "lead_message", None, &m).await?;
                     Ok(m)
                 })
                 .await
@@ -941,7 +1051,7 @@ impl Store {
     pub async fn messages_after(&self, after: MessageId) -> Result<Vec<LeadMessage>> {
         self.with(move |c| {
             Box::pin(async move {
-                let sql = format!("SELECT {MESSAGE_COLS} FROM messages WHERE id > ?1 ORDER BY id");
+                let sql = format!("{MESSAGE_READ} WHERE m.id > ?1 ORDER BY m.id");
                 all(&query(c, &sql, params![after.get()]).await?, message_from)
             })
         })
@@ -952,9 +1062,7 @@ impl Store {
     pub async fn last_messages(&self, n: u32) -> Result<Vec<LeadMessage>> {
         self.with(move |c| {
             Box::pin(async move {
-                let sql = format!(
-                    "SELECT * FROM (SELECT {MESSAGE_COLS} FROM messages ORDER BY id DESC LIMIT ?1) ORDER BY id"
-                );
+                let sql = format!("SELECT * FROM ({MESSAGE_READ} ORDER BY m.id DESC LIMIT ?1) ORDER BY id");
                 all(&query(c, &sql, params![i64::from(n)]).await?, message_from)
             })
         })

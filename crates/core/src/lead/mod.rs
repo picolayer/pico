@@ -68,13 +68,15 @@ pub struct Core {
     model: Arc<dyn LeadModel>,
     notifier: Arc<dyn Notifier>,
     batch: Batcher,
+    /// When the raw log was last pruned (at most once a day).
+    pruned_at: Option<Time>,
 }
 
 impl Core {
     pub fn new(store: Store, (pool, events): (WorkerPool, WorkerEvents), services: Services, cfg: Config) -> Core {
         let Services { clock, model, notifier } = services;
         let batch = Batcher::new(cfg.p1_batch());
-        Core { store, pool, events, cfg, clock, model, notifier, batch }
+        Core { store, pool, events, cfg, clock, model, notifier, batch, pruned_at: None }
     }
 
     pub fn store(&self) -> &Store {
@@ -150,7 +152,8 @@ impl Core {
         };
         if let Err(e) = self.handle(&signal).await {
             tracing::warn!(signal = %signal.id, error = %e, "handling a signal failed");
-            self.store.append_log(self.now(), "error", &json!({"signal": signal.id, "error": e.to_string()})).await?;
+            let entry = json!({"signal": signal.id, "error": e.to_string()});
+            self.store.append_log(self.now(), "error", signal.task_id, &entry).await?;
             let text = format!("I hit a problem handling \"{}\": {e}", one_line(&signal.summary, 60));
             self.store.insert_message(&text, Some(signal.id), self.now()).await?;
         }
@@ -186,6 +189,20 @@ impl Core {
             self.store.update_task(&task).await?;
         }
         self.flush_notifications();
+        self.prune_log(now).await
+    }
+
+    /// Delete raw log entries past the retention period, once a day.
+    async fn prune_log(&mut self, now: Time) -> Result<()> {
+        let days = self.cfg.log_retention_days;
+        if days == 0 || self.pruned_at.is_some_and(|at| now - at < chrono::TimeDelta::days(1)) {
+            return Ok(());
+        }
+        self.pruned_at = Some(now);
+        let removed = self.store.prune_log(now - chrono::TimeDelta::days(days.into())).await?;
+        if removed > 0 {
+            tracing::info!(removed, days, "pruned old log entries");
+        }
         Ok(())
     }
 
@@ -238,7 +255,7 @@ impl Core {
                 self.expire(&d, SystemAnswer::Stopped, "you said stop").await?;
             }
         }
-        self.store.append_log(now, "kill_switch", &json!({"stopped": stopped})).await?;
+        self.store.append_log(now, "kill_switch", None, &json!({"stopped": stopped})).await?;
         let msg = match stopped.len() {
             0 => "Stopped. Nothing was running.".to_string(),
             1 => "Stopped 1 worker.".to_string(),
