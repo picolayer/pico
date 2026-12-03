@@ -7,6 +7,10 @@ NEEDS YOU
       1) squash *   2) merge
   d2 P1 [t6] Allow Bash: rm -rf target?
       1) allow   2) deny
+CARDS
+  c1 P1 alert Migrate staging: blocked: Staging DB is down; infra on-call can fix
+  c3 P2 info README refresh: Updated the README
+  c2 P2 done Bump serde: Bumped serde to 1.0.229
 IN PROGRESS
   t1 Fix flaky ingest test: working
   t2 Land PR #42: Squash or merge PR #42? (waiting on you)

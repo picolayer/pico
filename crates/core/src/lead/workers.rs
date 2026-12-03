@@ -4,7 +4,11 @@ use super::{Core, Result};
 use crate::pool::WorkerEvent;
 use crate::prompt;
 use monism_agents::{AgentError, StartOptions};
-use monism_protocol::{NewSignal, Priority, Report, Signal, SignalKind, Source, Task, TaskId, TaskStatus, one_line};
+use monism_protocol::{
+    CardBy, CardTone, Check, CheckStatus, Fact, FactTone, NewSignal, Priority, Report, Signal, SignalKind, Source,
+    Task, TaskId, TaskStatus, one_line,
+};
+use monism_store::NewCard;
 use std::collections::BTreeSet;
 
 /// What a tool use is about, in one line.
@@ -168,6 +172,76 @@ impl Core {
             Err(e) => self.fail_task(&mut task, &e),
         }
         self.store.update_task(&task).await?;
+        self.task_card(&task, None).await
+    }
+
+    /// The cards rules put up for a task, called whenever its state changes: done (with its
+    /// proof), blocked, failed. Each change shows the card again, even if you dismissed an earlier
+    /// one; a task that's moving again takes its blocked or failed card away.
+    pub(super) async fn task_card(&mut self, task: &Task, report: Option<&Report>) -> Result<()> {
+        let now = self.now();
+        // The worker's own checks, facts and next steps, when it reported them.
+        let mut checks = report.map(|r| r.checks.clone()).unwrap_or_default();
+        let mut facts = report.map(|r| r.facts.clone()).unwrap_or_default();
+        let actions = report.map(|r| r.next.clone()).unwrap_or_default();
+        let mut links = vec![];
+        let (state, tone, priority, title, body) = match task.status {
+            TaskStatus::Done => {
+                match &task.proof {
+                    Some(p) if is_link(p) => links.push(p.clone()),
+                    // Proof as text: one check, with the whole text as its evidence.
+                    Some(p) if checks.is_empty() => checks.push(Check {
+                        name: "proof".into(),
+                        status: CheckStatus::Pass,
+                        summary: Some(one_line(p, 100)),
+                        detail: (p.chars().count() > 100 || p.contains('\n')).then(|| p.clone()),
+                        url: None,
+                    }),
+                    Some(_) => {}
+                    None if checks.is_empty() => {
+                        facts.push(Fact {
+                            label: "proof".into(),
+                            value: "none given".into(),
+                            tone: Some(FactTone::Warn),
+                        });
+                    }
+                    None => {}
+                }
+                let tone = if task.unverified { CardTone::Info } else { CardTone::Done };
+                ("done", tone, Priority::P2, task.title.clone(), task.summary.clone())
+            }
+            TaskStatus::Blocked => {
+                ("blocked", CardTone::Alert, Priority::P1, format!("{}: blocked", task.title), task.blocker.clone())
+            }
+            TaskStatus::Failed => {
+                ("failed", CardTone::Alert, Priority::P1, format!("{}: failed", task.title), task.blocker.clone())
+            }
+            _ => return self.clear_task_alerts(task).await,
+        };
+        let card = NewCard {
+            key: Some(format!("task:{}:{state}", task.id)),
+            title,
+            body,
+            tone,
+            task_id: Some(task.id),
+            situation_id: Some(task.situation_id),
+            priority,
+            links,
+            checks,
+            facts,
+            actions,
+            visual: None,
+            signal_id: None,
+            by: CardBy::Rule,
+        };
+        self.store.show_card(&card, now).await?;
+        if task.status == TaskStatus::Done { self.clear_task_alerts(task).await } else { Ok(()) }
+    }
+
+    async fn clear_task_alerts(&mut self, task: &Task) -> Result<()> {
+        for state in ["blocked", "failed"] {
+            self.store.dismiss_card_key(&format!("task:{}:{state}", task.id), self.now()).await?;
+        }
         Ok(())
     }
 
@@ -176,6 +250,12 @@ impl Core {
         task.blocker = Some(format!("couldn't reach the worker: {}", error_chain(e)));
         self.notify(Priority::P1, format!("{} failed: {}", task.id, one_line(&task.title, 60)), e.to_string());
     }
+}
+
+/// A proof that's a link (a PR, a CI run) rather than a command and its result.
+fn is_link(proof: &str) -> bool {
+    let p = proof.trim();
+    (p.starts_with("https://") || p.starts_with("http://")) && !p.contains(char::is_whitespace)
 }
 
 /// An error and its causes, on one line.

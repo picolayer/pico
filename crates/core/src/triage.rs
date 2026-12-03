@@ -7,6 +7,7 @@ pub fn priority_of(kind: &SignalKind) -> Priority {
         SignalKind::Stop => Priority::P0,
         SignalKind::UserMessage { .. }
         | SignalKind::DecisionAnswered { .. }
+        | SignalKind::CardAction { .. }
         | SignalKind::PermissionRequest { .. }
         | SignalKind::WorkerExited { .. }
         | SignalKind::WorkerSilent { .. } => Priority::P1,

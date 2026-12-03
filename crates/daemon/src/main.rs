@@ -10,7 +10,7 @@ use monism_core::{
 };
 use monism_daemon::client::Client;
 use monism_daemon::{AppState, DesktopNotifier, logview, paths};
-use monism_protocol::{DecisionId, MessageId, Scope, TaskId};
+use monism_protocol::{CardId, DecisionId, MessageId, Scope, TaskId};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -62,6 +62,8 @@ enum Command {
     },
     /// Show one decision card in full.
     Show { decision: DecisionId },
+    /// Put a card away: `monism dismiss c3`.
+    Dismiss { card: CardId },
     /// What the lead has said to you.
     Messages {
         /// Only messages after this one (e.g. m12).
@@ -124,6 +126,11 @@ async fn main() -> Result<()> {
         Command::Answer { decision, answer, scope, reason } => {
             let r = client()?.answer(decision, &answer.join(" "), scope, reason).await?;
             println!("{}: {}", r.decision_id, r.answer);
+            Ok(())
+        }
+        Command::Dismiss { card } => {
+            let c = client()?.dismiss_card(card).await?;
+            println!("{}: dismissed ({})", c.id, c.title);
             Ok(())
         }
         Command::Show { decision } => {
@@ -373,9 +380,11 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     };
     let (pool, events) = WorkerPool::new(vec![Arc::new(claude) as Arc<dyn Backend>]);
     let clock = Arc::new(SystemClock);
-    let services = Services { clock: clock.clone(), model, notifier: Arc::new(DesktopNotifier) };
+    let activity = monism_core::Activity::default();
+    let services =
+        Services { clock: clock.clone(), model, notifier: Arc::new(DesktopNotifier), activity: activity.clone() };
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
-    let state = AppState::new(store, pool, clock, token);
+    let state = AppState::new(store, pool, clock, activity, token);
 
     let listener =
         tokio::net::TcpListener::bind((bind, port)).await.with_context(|| format!("listening on {bind}:{port}"))?;

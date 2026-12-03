@@ -13,6 +13,7 @@ fn request(context: &str) -> LeadRequest {
         tools: all_tools(),
         message: None,
         may_read_files: false,
+        progress: monism_core::model::Progress::default(),
     }
 }
 

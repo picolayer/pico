@@ -59,5 +59,11 @@
     }}
   />
 {:else if monism}
-  <Panel {monism} desktop={host.desktop} openUrl={(url) => host.openUrl(url)} onShown={(f) => host.onShown(f)} />
+  <Panel
+    {monism}
+    desktop={host.desktop}
+    openUrl={(url) => host.openUrl(url)}
+    onShown={(f) => host.onShown(f)}
+    fit={(h) => host.fit(h)}
+  />
 {/if}

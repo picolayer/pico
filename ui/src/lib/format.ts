@@ -35,5 +35,7 @@ export function isUrl(s: string): boolean {
   return /^https?:\/\/\S+$/.test(s.trim())
 }
 
-/** The modifier key's label: ⌘ on Apple platforms, Ctrl elsewhere. */
-export const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
+export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+
+/** The modifier key's name in text: ⌘ on Apple platforms, Ctrl elsewhere. */
+export const MOD = IS_MAC ? '⌘' : 'Ctrl+'

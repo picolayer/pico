@@ -3,6 +3,8 @@
 import type { Ack } from './types/Ack'
 import type { AnswerRequest } from './types/AnswerRequest'
 import type { AnswerResponse } from './types/AnswerResponse'
+import type { Card } from './types/Card'
+import type { CardId } from './types/CardId'
 import type { DecisionId } from './types/DecisionId'
 import type { MessageId } from './types/MessageId'
 import type { StopResponse } from './types/StopResponse'
@@ -35,6 +37,8 @@ export interface Api {
   say(text: string): Promise<Ack>
   answer(id: DecisionId, req: AnswerRequest): Promise<AnswerResponse>
   stop(): Promise<StopResponse>
+  dismissCard(id: CardId): Promise<Card>
+  act(id: CardId, index: number): Promise<Ack>
   /**
    * Follow `GET /v1/events`: the brief now and whenever it changes, and lead messages after
    * `after` (or the last few, when `null`). Ends when the connection drops or `signal` aborts.
@@ -64,6 +68,14 @@ export class HttpApi implements Api {
     return this.request('POST', '/v1/stop')
   }
 
+  dismissCard(id: CardId): Promise<Card> {
+    return this.request('POST', `/v1/cards/${id}/dismiss`)
+  }
+
+  act(id: CardId, index: number): Promise<Ack> {
+    return this.request('POST', `/v1/cards/${id}/act`, { index })
+  }
+
   async uiEvents(batch: UiEvents): Promise<void> {
     // keepalive: still delivered if the page is closing.
     await this.send('POST', '/v1/ui-events', batch, undefined, true)
@@ -74,7 +86,7 @@ export class HttpApi implements Api {
     const resp = await this.send('GET', `/v1/events${query}`, undefined, signal)
     if (!resp.body) return
     for await (const { event, data } of parseSse(resp.body, signal)) {
-      if (event === 'brief' || event === 'message') {
+      if (event === 'brief' || event === 'message' || event === 'activity') {
         yield { event, data: JSON.parse(data) } as StreamEvent
       }
     }

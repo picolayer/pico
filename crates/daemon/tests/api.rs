@@ -50,7 +50,7 @@ async fn daemon_with(model: Option<Arc<dyn LeadModel>>) -> Daemon {
     };
     let pool = core.pool().clone();
     let token = "test-token".to_string();
-    let state = AppState::new(store, pool, clock, token.clone());
+    let state = AppState::new(store, pool, clock, core.activity(), token.clone());
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let (tx, rx) = oneshot::channel::<()>();
@@ -67,7 +67,12 @@ fn core_with_model(
     model: Arc<dyn LeadModel>,
 ) -> monism_core::Core {
     let pool = monism_core::WorkerPool::new(vec![Arc::new(agents.clone()) as Arc<dyn monism_agents::Backend>]);
-    let services = monism_core::Services { clock, model, notifier: Arc::new(RecordingNotifier::default()) };
+    let services = monism_core::Services {
+        clock,
+        model,
+        notifier: Arc::new(RecordingNotifier::default()),
+        activity: monism_core::Activity::default(),
+    };
     monism_core::Core::new(store.clone(), pool, services, test_config())
 }
 
@@ -125,7 +130,7 @@ async fn errors_come_back_with_the_right_status() {
         other => panic!("not an API error: {other}"),
     };
     assert_eq!(status(c.answer(DecisionId(999), "a", None, None).await.unwrap_err()), 404);
-    assert_eq!(status(c.answer(card.decision_id, "maybe", None, None).await.unwrap_err()), 400);
+    assert_eq!(status(c.answer(card.decision_id, "7", None, None).await.unwrap_err()), 400);
     c.answer(card.decision_id, "a", None, None).await.unwrap();
     assert_eq!(status(c.answer(card.decision_id, "b", None, None).await.unwrap_err()), 409);
     assert_eq!(status(Client::new(&d.url, "wrong").brief().await.unwrap_err()), 401);
@@ -293,13 +298,16 @@ async fn live_clients_get_the_brief_and_the_leads_replies_as_they_happen() {
     let ack = d.client().say("fix the flaky test").await.unwrap();
 
     let mut replied = None;
+    let mut activities = vec![];
     let card = loop {
         match live.next().await {
             StreamEvent::Message(m) => replied = Some(m),
+            StreamEvent::Activity(a) => activities.push(a),
             StreamEvent::Brief(b) if !b.needs_you.is_empty() => break b.needs_you[0].clone(),
             StreamEvent::Brief(_) => {}
         }
     };
+    let _ = activities; // fast steps may finish before a status goes out; see the next test
     let replied = replied.expect("the lead's reply came before the card");
     assert_eq!(replied.text, "Starting on the flaky test.");
     assert_eq!(replied.signal_id, Some(ack.signal_id), "replies say which message they answer");
@@ -505,5 +513,97 @@ async fn the_cli_shows_the_log_and_a_trace() {
     let json = tokio::task::spawn_blocking(move || r(vec!["log", "--kind", "lead_step", "--json"])).await.unwrap();
     let step: serde_json::Value = serde_json::from_str(json.lines().next().unwrap()).unwrap();
     assert_eq!(step["kind"], "lead_step");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cards_come_live_and_go_when_dismissed() {
+    let d = daemon().await;
+    d.agents.push(
+        Script::new()
+            .turn(|t| t.end(report(Report::done("Bumped serde", Some("https://github.com/acme/app/pull/43"))))),
+    );
+    d.model.will(vec![start_worker("Bump serde", "/code/app", "Bump it")]);
+    let mut live = Live::open(&d).await;
+    d.client().say("bump serde").await.unwrap();
+    let brief = live.brief_where("a card is up", |b| !b.cards.is_empty()).await;
+    let card = brief.cards[0].clone();
+    assert_eq!(card.links, ["https://github.com/acme/app/pull/43"]);
+
+    let c = d.client();
+    assert_eq!(c.dismiss_card(card.id).await.unwrap().id, card.id);
+    live.brief_where("the card is gone", |b| b.cards.is_empty()).await;
+    assert!(matches!(c.dismiss_card(monism_protocol::CardId(99)).await, Err(ClientError::Api { status: 404, .. })));
+    let log: Vec<String> =
+        log_of(&d, "?kind=card_shown,card_dismissed").await.iter().map(monism_daemon::logview::summary).collect();
+    assert_eq!(
+        log,
+        [
+            format!("card c{} (P2 done, by rule): Bump serde", card.id.get()),
+            format!("dismissed c{}: Bump serde", card.id.get())
+        ]
+    );
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tapping_a_cards_next_step_starts_it() {
+    let d = daemon().await;
+    let mut r = Report::done("Bumped serde", Some("https://github.com/acme/app/pull/43"));
+    r.next = vec![
+        monism_protocol::NextStep {
+            label: "Bump tokio too".into(),
+            instructions: Some("Bump tokio".into()),
+            url: None,
+        },
+        monism_protocol::NextStep { label: "Open PR".into(), instructions: None, url: Some("https://x/pr".into()) },
+    ];
+    d.agents.push(Script::new().turn(|t| t.end(report(r))));
+    d.agents.push(Script::new().turn(|t| t.text("bumping").hang()));
+    d.model.will(vec![start_worker("Bump serde", "/code/app", "Bump it")]);
+    let c = d.client();
+    c.say("bump serde").await.unwrap();
+    let card = eventually("the done card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
+
+    let ack = c.act(card.id, 0).await.unwrap();
+    let started = eventually("the step's task", async || {
+        c.brief().await.unwrap().in_progress.into_iter().find(|t| t.signal_id == Some(ack.signal_id))
+    })
+    .await;
+    assert_eq!((started.title.as_str(), started.repo.as_str()), ("Bump tokio too", "/code/app"));
+    assert!(matches!(c.act(card.id, 1).await, Err(ClientError::Api { status: 400, .. })), "a link isn't work");
+    assert!(matches!(c.act(monism_protocol::CardId(99), 0).await, Err(ClientError::Api { status: 404, .. })));
+    d.shut_down().await.unwrap();
+}
+
+/// A lead that takes a moment, like a real one.
+struct SlowModel(ScriptedModel);
+
+#[async_trait]
+impl LeadModel for SlowModel {
+    async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError> {
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        self.0.step(req).await
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_lead_is_doing_streams_live() {
+    let scripted = ScriptedModel::new();
+    scripted.will(vec![start_worker("Fix flaky test", "/code/ingest", "Fix it")]);
+    let d = daemon_with(Some(Arc::new(SlowModel(scripted)))).await;
+    d.agents.push(Script::new().turn(|t| t.text("on it").hang()));
+    let mut live = Live::open(&d).await;
+    live.next().await; // the brief
+    let ack = d.client().say("fix the flaky test").await.unwrap();
+
+    let mut seen = vec![];
+    while seen.last() != Some(&None) || seen.is_empty() {
+        if let StreamEvent::Activity(a) = live.next().await {
+            seen.push(a.map(|a| (a.signal_id, a.kind)));
+        }
+    }
+    assert_eq!(seen.first(), Some(&Some((ack.signal_id, monism_protocol::ActivityKind::Thinking))), "{seen:?}");
+    assert_eq!(seen.last(), Some(&None), "idle when done");
     d.shut_down().await.unwrap();
 }

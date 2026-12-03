@@ -4,7 +4,9 @@
   import Card from './Card.svelte'
   import Feed from './Feed.svelte'
   import Footer from './Footer.svelte'
+  import NoteCard from './NoteCard.svelte'
   import Prompt from './Prompt.svelte'
+  import Requests from './Requests.svelte'
   import StopDialog from './StopDialog.svelte'
   import TaskRow from './TaskRow.svelte'
 
@@ -13,15 +15,19 @@
     desktop = false,
     openUrl,
     onShown,
+    fit = () => {},
   }: {
     monism: Monism
     desktop?: boolean
     openUrl: (url: string) => void
     onShown?: (f: () => void) => () => void
+    /** Told the panel's natural height, so the desktop window can match it. */
+    fit?: (height: number) => void
   } = $props()
 
   let input: HTMLInputElement | undefined = $state()
-  let conversation: HTMLElement | undefined = $state()
+  let panel: HTMLElement | undefined = $state()
+  let history: HTMLElement | undefined = $state()
   let now = $state(Date.now())
 
   $effect(() => {
@@ -35,13 +41,12 @@
       now = Date.now()
       input?.focus()
       monism.shown()
-      void toBottom(true)
     }),
   )
 
-  /** Keep the newest message in view, unless you've scrolled up to read something older. */
+  /** History keeps its newest message in view, unless you've scrolled up to read something older. */
   async function toBottom(force = false) {
-    const el = conversation
+    const el = history
     if (!el) return
     const near = el.scrollHeight - el.scrollTop - el.clientHeight < 80
     await tick()
@@ -49,9 +54,38 @@
   }
 
   $effect(() => {
-    // Track what changes the conversation's height.
+    if (monism.view !== 'history') return
     void monism.exchanges.map((x) => [x.replies.length, x.said?.state, x.said && monism.thinking(x.said)])
     void toBottom()
+  })
+
+  $effect(() => {
+    if (monism.view === 'history') void toBottom(true)
+  })
+
+  // The panel is as tall as what it shows (no empty space): report its natural height, i.e. with
+  // the scrolling view at its full content height, whenever anything in it changes size.
+  $effect(() => {
+    const root = panel
+    if (!root) return
+    const measure = () => {
+      const view = root.querySelector<HTMLElement>('.view')
+      const extra = view ? view.scrollHeight - view.clientHeight : 0
+      fit(root.offsetHeight + extra)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(root)
+    for (const el of root.querySelectorAll('.view > *')) observer.observe(el)
+    const mutations = new MutationObserver(() => {
+      for (const el of root.querySelectorAll('.view > *')) observer.observe(el)
+      measure()
+    })
+    mutations.observe(root, { childList: true, subtree: true })
+    measure()
+    return () => {
+      observer.disconnect()
+      mutations.disconnect()
+    }
   })
 
   const tasks = $derived([
@@ -59,8 +93,12 @@
     { label: 'done', items: monism.brief.done },
     { label: 'blocked', items: monism.brief.blocked },
   ])
-  const working = $derived(tasks.some((s) => s.items.length > 0))
-  const quiet = $derived(monism.cards.length === 0 && !working && monism.exchanges.length === 0)
+  const hasTasks = $derived(tasks.some((s) => s.items.length > 0))
+
+  function open(url: string, detail: Record<string, string | number | null>) {
+    monism.track('opened_link', detail)
+    openUrl(url)
+  }
 
   function onkeydown(e: KeyboardEvent) {
     if (monism.key(e)) e.preventDefault()
@@ -76,70 +114,84 @@
 
 <!-- Clicking anywhere sends typing back to the prompt; the keys work without it. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<main class="panel" class:desktop class:stale={monism.status === 'offline'} onclick={refocus}>
-  {#if working}
-    <div class="tasks">
+<main class="panel" class:desktop class:stale={monism.status === 'offline'} onclick={refocus} bind:this={panel}>
+  {#if monism.status === 'offline'}
+    <div class="banner" role="status">○ can't reach monism — retrying. Is <code>monism serve</code> running?</div>
+  {/if}
+  {#if monism.error}
+    <div class="banner error" role="alert">{monism.error}</div>
+  {/if}
+
+  {#if monism.view === 'cards'}
+    <div class="view">
+      {#if monism.items.length > 0}
+        <section aria-label="Cards">
+          <div role="listbox" aria-label="Cards">
+            {#each monism.items as item, i (item.kind === 'decision' ? `d${item.decision.decision_id}` : `c${item.note.id}`)}
+              {#if item.kind === 'decision'}
+                <Card
+                  card={item.decision}
+                  {now}
+                  selected={i === monism.selected}
+                  scope={monism.scope}
+                  takesText={i === monism.selected && monism.takesText}
+                  onselect={() => monism.selectCard(item.decision.decision_id)}
+                  onchoose={(n) => {
+                    monism.selectCard(item.decision.decision_id)
+                    void monism.choose(n, 'mouse')
+                  }}
+                  onscope={(s) => (monism.scope = s)}
+                />
+              {:else}
+                <NoteCard
+                  note={item.note}
+                  {now}
+                  selected={i === monism.selected}
+                  acted={monism.acted.filter((k) => k.startsWith(`${item.note.id}:`)).map((k) => Number(k.split(':')[1]))}
+                  onselect={() => monism.selectNote(item.note.id)}
+                  onact={(index) => {
+                    monism.selectNote(item.note.id)
+                    void monism.act(item.note, index, 'mouse')
+                  }}
+                  ondismiss={() => void monism.dismiss(item.note, 'mouse')}
+                  onopen={(url) => open(url, { card: item.note.id, task_id: item.note.task_id })}
+                />
+              {/if}
+            {/each}
+          </div>
+        </section>
+      {:else if monism.requests.length === 0 && monism.status !== 'connecting'}
+        <div class="empty">Nothing needs you.</div>
+      {/if}
+    </div>
+  {:else if monism.view === 'tasks'}
+    <div class="view">
       {#each tasks as section (section.label)}
         {#if section.items.length > 0}
           <section aria-label={section.label}>
             <h2>{section.label} <span class="count">{section.items.length}</span></h2>
             {#each section.items as task (task.task_id)}
-              <TaskRow
-                {task}
-                {now}
-                onopen={(url) => {
-                  monism.track('opened_link', { task_id: task.task_id })
-                  openUrl(url)
-                }}
-              />
+              <TaskRow {task} {now} onopen={(url) => open(url, { task_id: task.task_id })} />
             {/each}
           </section>
         {/if}
       {/each}
+      {#if !hasTasks}
+        <div class="empty"><p>No tasks yet.</p></div>
+      {/if}
+    </div>
+  {:else}
+    <div class="view history" bind:this={history}>
+      <div class="bottom">
+        {#if monism.exchanges.length === 0}
+          <div class="empty"><p>No conversation yet.</p></div>
+        {/if}
+        <Feed {monism} exchanges={monism.exchanges} />
+      </div>
     </div>
   {/if}
 
-  <div class="conversation" bind:this={conversation}>
-    <div class="bottom">
-    {#if monism.status === 'offline'}
-      <div class="banner" role="status">○ can't reach monism — retrying. Is <code>monism serve</code> running?</div>
-    {/if}
-    {#if monism.error}
-      <div class="banner error" role="alert">{monism.error}</div>
-    {/if}
-    {#if quiet && monism.status !== 'connecting'}
-      <div class="empty">
-        <p>Nothing needs you.</p>
-        <p class="dim">Tell monism what to do, e.g. <code>what's the status of lenstica?</code></p>
-      </div>
-    {/if}
-    <Feed {monism} />
-    </div>
-  </div>
-
-  {#if monism.cards.length > 0}
-    <section class="cards" aria-label="Needs you">
-      <h2>needs you <span class="count">{monism.cards.length}</span></h2>
-      <div role="listbox" aria-label="Decision cards">
-        {#each monism.cards as card, i (card.decision_id)}
-          <Card
-            {card}
-            {now}
-            selected={i === monism.selected}
-            scope={monism.scope}
-            takesText={i === monism.selected && monism.takesText}
-            onselect={() => monism.selectCard(card.decision_id)}
-            onchoose={(n) => {
-              monism.selectCard(card.decision_id)
-              void monism.choose(n, 'mouse')
-            }}
-            onscope={(s) => (monism.scope = s)}
-          />
-        {/each}
-      </div>
-    </section>
-  {/if}
-
+  <Requests {monism} />
   <Prompt {monism} bind:input />
   <Footer {monism} {desktop} />
   <StopDialog {monism} />
@@ -149,7 +201,6 @@
   .panel {
     display: flex;
     flex-direction: column;
-    height: 100%;
     max-height: 100vh;
     background: var(--panel);
     border: 1px solid var(--border);
@@ -158,66 +209,43 @@
   }
   :global(body:not(.desktop)) .panel {
     max-width: 780px;
-    height: min(84vh, 760px);
+    max-height: 84vh;
     margin: 6vh auto 0;
   }
   @media (max-width: 820px) {
     :global(body:not(.desktop)) .panel {
       margin: 0;
-      height: 100%;
       max-height: 100vh;
       border-radius: 0;
       border: 0;
     }
   }
-  /* Where things stand: compact, at the top, scrolls on its own when long. */
-  .tasks {
-    flex: none;
-    max-height: 38%;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border);
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
-  }
-  /* The conversation: oldest at the top, newest just above the prompt. */
-  .conversation {
-    flex: 1;
+  /* The view: scrolls on its own; the page never does. */
+  .view {
+    flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    display: flex;
-    flex-direction: column;
     padding: 6px 0 10px;
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
   }
-  /* Short conversations sit at the bottom, by the prompt; long ones scroll. */
+  /* History: oldest at the top, newest just above the prompt. */
+  .history {
+    display: flex;
+    flex-direction: column;
+  }
   .bottom {
     margin-top: auto;
   }
-  /* What needs you, right above where you type, like a permission prompt. */
-  .cards {
-    flex: none;
-    max-height: 45%;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 8px 0 6px;
-    border-top: 1px solid var(--border);
-  }
-  .stale .tasks,
-  .stale .cards {
+  .stale .view {
     opacity: 0.55;
   }
   section {
-    padding-top: 10px;
-  }
-  .cards {
-    padding-top: 8px;
+    padding-top: 4px;
   }
   h2 {
-    margin: 0 0 2px;
+    margin: 6px 0 2px;
     padding: 0 16px;
     font: 500 12px var(--sans);
     color: var(--dim);
@@ -238,14 +266,11 @@
     border-color: color-mix(in srgb, var(--red) 40%, transparent);
   }
   .empty {
-    padding: 16px;
+    padding: 8px 16px;
     color: var(--muted);
   }
   .empty p {
-    margin: 0 0 4px;
-  }
-  .dim {
-    color: var(--dim);
+    margin: 0;
   }
   code {
     font: inherit;

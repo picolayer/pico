@@ -27,10 +27,10 @@ use futures_util::Stream;
 use monism_core::intake::{self, IntakeError};
 use monism_core::{Clock, Core, WorkerPool};
 use monism_protocol::api::{
-    Ack, AnswerRequest, AnswerResponse, ErrorBody, LogPage, Messages, SayRequest, StopResponse, StreamEvent, TaskTrace,
-    UiEvents,
+    Ack, ActRequest, AnswerRequest, AnswerResponse, ErrorBody, LogPage, Messages, SayRequest, StopResponse,
+    StreamEvent, TaskTrace, UiEvents,
 };
-use monism_protocol::{Brief, Decision, DecisionId, MessageId, Notification, SignalKind, TaskId};
+use monism_protocol::{Brief, Card, CardId, Decision, DecisionId, MessageId, Notification, SignalKind, TaskId};
 use monism_store::{LogQuery, Store, StoreError};
 use std::collections::VecDeque;
 use std::convert::Infallible;
@@ -51,12 +51,20 @@ pub struct AppState {
     pub changed: watch::Sender<()>,
     /// Set when the daemon is shutting down, so live streams end and shutdown isn't held up.
     pub closing: watch::Sender<bool>,
+    /// What the lead is doing right now (shared with the lead's core).
+    pub activity: monism_core::Activity,
     /// Bearer token every request (except health and the UI's static files) must carry.
     pub token: String,
 }
 
 impl AppState {
-    pub fn new(store: Store, pool: WorkerPool, clock: Arc<dyn Clock>, token: String) -> Arc<AppState> {
+    pub fn new(
+        store: Store,
+        pool: WorkerPool,
+        clock: Arc<dyn Clock>,
+        activity: monism_core::Activity,
+        token: String,
+    ) -> Arc<AppState> {
         Arc::new(AppState {
             store,
             pool,
@@ -64,6 +72,7 @@ impl AppState {
             wake: Arc::default(),
             changed: watch::Sender::new(()),
             closing: watch::Sender::new(false),
+            activity,
             token,
         })
     }
@@ -101,7 +110,7 @@ impl From<IntakeError> for ApiError {
     fn from(e: IntakeError) -> Self {
         match e {
             IntakeError::Store(e) => e.into(),
-            IntakeError::NotFound(_) => ApiError(StatusCode::NOT_FOUND, e.to_string()),
+            IntakeError::NotFound(_) | IntakeError::NoCard(_) => ApiError(StatusCode::NOT_FOUND, e.to_string()),
             IntakeError::AlreadyAnswered(_) => ApiError(StatusCode::CONFLICT, e.to_string()),
             IntakeError::InvalidAnswer(_) | IntakeError::Empty => ApiError(StatusCode::BAD_REQUEST, e.to_string()),
         }
@@ -125,6 +134,10 @@ async fn require_token(State(s): Shared, req: Request, next: Next) -> Result<Res
 }
 
 fn decision_id(raw: &str) -> Result<DecisionId, ApiError> {
+    raw.parse().map_err(|e: monism_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
+}
+
+fn card_id(raw: &str) -> Result<CardId, ApiError> {
     raw.parse().map_err(|e: monism_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
 }
 
@@ -189,7 +202,7 @@ async fn messages(State(s): Shared, Query(q): Query<After>) -> ApiResult<Message
 }
 
 /// How many earlier messages a new live stream starts with when the client hasn't seen any.
-const RECENT_MESSAGES: u32 = 5;
+const RECENT_MESSAGES: u32 = 20;
 
 /// Logs a live client connecting, and (when the stream is dropped) disconnecting.
 struct Connected {
@@ -226,6 +239,9 @@ struct Live {
     _connected: Connected,
     state: Arc<AppState>,
     changed: watch::Receiver<()>,
+    activity: watch::Receiver<Option<monism_protocol::LeadActivity>>,
+    /// What the lead was doing when the client connected, sent after the first brief.
+    initial_activity: Option<monism_protocol::LeadActivity>,
     closing: watch::Receiver<bool>,
     sent_brief: Option<Brief>,
     last_message: Option<MessageId>,
@@ -256,6 +272,13 @@ impl Live {
                 return Some(ev);
             }
             tokio::select! {
+                biased; // what the lead is doing now goes out before slower brief updates
+                activity = self.activity.changed() => {
+                    activity.ok()?;
+                    let now = self.activity.borrow_and_update().clone();
+                    self.queue.push_back(StreamEvent::Activity(now));
+                    continue;
+                }
                 changed = self.changed.changed() => changed.ok()?,
                 _ = self.closing.wait_for(|closing| *closing) => return None,
             }
@@ -264,6 +287,9 @@ impl Live {
             self.changed.mark_unchanged();
             if let Err(e) = self.refresh().await {
                 tracing::warn!(error = %e, "live stream: reading the brief failed");
+            }
+            if let Some(now) = self.initial_activity.take() {
+                self.queue.push_back(StreamEvent::Activity(Some(now)));
             }
         }
     }
@@ -278,7 +304,10 @@ async fn events(
 ) -> Sse<impl Stream<Item = Result<sse::Event, Infallible>>> {
     let mut changed = s.changed.subscribe();
     changed.mark_changed(); // send the current state right away
+    let activity = s.activity.subscribe();
     let live = Live {
+        initial_activity: s.activity.current(),
+        activity,
         _connected: Connected::open(s.clone(), client_of(&headers)).await,
         closing: s.closing.subscribe(),
         state: s,
@@ -292,6 +321,7 @@ async fn events(
         let data = match &ev {
             StreamEvent::Brief(b) => serde_json::to_string(b),
             StreamEvent::Message(m) => serde_json::to_string(m),
+            StreamEvent::Activity(a) => serde_json::to_string(a),
         }
         .expect("protocol types serialize");
         Some((Ok(sse::Event::default().event(ev.name()).data(data)), live))
@@ -377,6 +407,20 @@ async fn ui_events(State(s): Shared, Json(batch): Json<UiEvents>) -> Result<Stat
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// `POST /v1/cards/{id}/act`: start one of the card's next steps.
+async fn act(State(s): Shared, Path(id): Path<String>, Json(req): Json<ActRequest>) -> ApiResult<Ack> {
+    let (_, ack) = intake::act(&s.store, s.clock.now(), card_id(&id)?, req.index).await?;
+    s.recorded();
+    Ok(Json(ack))
+}
+
+/// `POST /v1/cards/{id}/dismiss`: put a card away. Dismissing it again is fine.
+async fn dismiss_card(State(s): Shared, Path(id): Path<String>) -> ApiResult<Card> {
+    let card = s.store.dismiss_card(card_id(&id)?, s.clock.now()).await?;
+    s.changed.send_replace(());
+    Ok(Json(card))
+}
+
 async fn stop(State(s): Shared) -> ApiResult<StopResponse> {
     let stopped = s.pool.stop_all().await;
     intake::stop(&s.store, s.clock.now()).await?;
@@ -400,6 +444,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/log", get(log))
         .route("/v1/tasks/{id}/trace", get(trace))
         .route("/v1/ui-events", post(ui_events))
+        .route("/v1/cards/{id}/dismiss", post(dismiss_card))
+        .route("/v1/cards/{id}/act", post(act))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
     let cors = CorsLayer::new()
         .allow_origin(ALLOWED_ORIGINS.map(HeaderValue::from_static))

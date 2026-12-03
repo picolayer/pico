@@ -3,7 +3,7 @@
 use monism_protocol::api::{
     Ack, AnswerRequest, AnswerResponse, ErrorBody, LogEntry, LogPage, Messages, SayRequest, StopResponse, TaskTrace,
 };
-use monism_protocol::{Brief, Decision, DecisionId, LeadMessage, MessageId, Scope, TaskId};
+use monism_protocol::{Brief, Card, CardId, Decision, DecisionId, LeadMessage, MessageId, Scope, TaskId};
 use serde::de::DeserializeOwned;
 
 #[derive(Debug, thiserror::Error)]
@@ -102,6 +102,15 @@ impl Client {
         }
         let page: LogPage = self.send(self.http.get(format!("{}/v1/log", self.base)).query(&query)).await?;
         Ok(page.entries)
+    }
+
+    pub async fn act(&self, card: CardId, index: u32) -> Result<Ack, ClientError> {
+        let body = monism_protocol::api::ActRequest { index };
+        self.send(self.http.post(format!("{}/v1/cards/{card}/act", self.base)).json(&body)).await
+    }
+
+    pub async fn dismiss_card(&self, card: CardId) -> Result<Card, ClientError> {
+        self.send(self.http.post(format!("{}/v1/cards/{card}/dismiss", self.base))).await
     }
 
     pub async fn trace(&self, task: TaskId) -> Result<TaskTrace, ClientError> {

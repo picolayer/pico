@@ -104,3 +104,29 @@ async fn two_permission_requests_in_a_row_each_get_a_card() {
     w.answer(second.id, "allow").await;
     assert_eq!(w.task(1).await.status, TaskStatus::Done);
 }
+
+#[tokio::test]
+async fn a_free_form_answer_to_a_permission_is_no_with_what_to_do_instead() {
+    let mut w = World::new().await;
+    w.agents.push(Script::new().turn(|t| {
+        t.permission_or(
+            "Bash",
+            json!({"command": "rm -rf target"}),
+            Turn::default().end(report(Report::done("Cleaned with cargo clean", Some("cargo clean: ok")))),
+        )
+        .end(report(Report::done("Deleted target", Some("rm: ok"))))
+    }));
+    w.model.will(vec![start_worker("Clean build cache", "/code/app", "Free disk space")]);
+    w.say("free some disk space").await;
+    let card = w.the_card().await;
+    w.answer(card.id, "use cargo clean instead").await;
+
+    let answered = w.decision(card.id).await;
+    assert_eq!(answered.answer.as_deref(), Some("deny"));
+    assert_eq!(answered.reason.as_deref(), Some("use cargo clean instead"));
+    let denied = w.agents.calls().into_iter().find_map(|c| match c {
+        Call::Permission { decision, .. } => Some(decision),
+        _ => None,
+    });
+    assert!(format!("{denied:?}").contains("The user said no: use cargo clean instead"), "{denied:?}");
+}

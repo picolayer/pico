@@ -10,8 +10,9 @@
   --text: #e3e5ea;
   --muted: #959ba5;
   --dim: #5f6570;
-  --accent: #e2734b;
-  --accent-text: #fff4ee;
+  /* monism's accent: teal. */
+  --accent: #2fc4ad;
+  --accent-text: #04201b;
   --green: #5ccf83;
   --red: #ee6a6a;
   --yellow: #e5c06b;
@@ -19,7 +20,8 @@
   --cursor: #3b82f6;
   --mono: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
   --sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
-  --radius: 10px;
+  /* macOS window corners. */
+  --radius: 12px;
 }
 
 * {
@@ -40,8 +42,10 @@ body {
   overscroll-behavior: none;
 }
 
-body.desktop {
-  /* The desktop window is transparent only so the panel can have rounded corners. */
+/* The desktop window is transparent only so the panel's rounded corners show: nothing behind
+   the panel may paint, the root element included. */
+html.desktop,
+html.desktop body {
   background: transparent;
 }
 

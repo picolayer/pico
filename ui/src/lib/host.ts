@@ -16,6 +16,8 @@ export interface Host {
   openUrl(url: string): void
   /** Call `f` when the panel is shown again (desktop hotkey). Returns a function that stops it. */
   onShown(f: () => void): () => void
+  /** The panel's natural height: the desktop window takes it (a page doesn't need to). */
+  fit(height: number): void
 }
 
 const TOKEN_KEY = 'monism.token'
@@ -61,6 +63,8 @@ export class BrowserHost implements Host {
   onShown(): () => void {
     return () => {}
   }
+
+  fit(): void {}
 
   /** Storage can be missing or throw (private windows, blocked site data). */
   private storage<T>(f: () => T): T | null {

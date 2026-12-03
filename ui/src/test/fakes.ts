@@ -5,6 +5,8 @@ import type { Api } from '../lib/api/client'
 import type { Ack } from '../lib/api/types/Ack'
 import type { AnswerRequest } from '../lib/api/types/AnswerRequest'
 import type { AnswerResponse } from '../lib/api/types/AnswerResponse'
+import type { Card } from '../lib/api/types/Card'
+import type { CardId } from '../lib/api/types/CardId'
 import type { Brief } from '../lib/api/types/Brief'
 import type { DecisionId } from '../lib/api/types/DecisionId'
 import type { LeadMessage } from '../lib/api/types/LeadMessage'
@@ -71,6 +73,8 @@ export type Call =
   | { op: 'say'; text: string }
   | { op: 'answer'; id: DecisionId; req: AnswerRequest }
   | { op: 'stop' }
+  | { op: 'dismiss'; id: CardId }
+  | { op: 'act'; id: CardId; index: number }
 
 export class FakeApi implements Api {
   calls: Call[] = []
@@ -111,6 +115,23 @@ export class FakeApi implements Api {
     return { decision_id: id, answer: req.answer, signal_id: ++this.nextSignal }
   }
 
+  failDismiss: unknown = null
+
+  async dismissCard(id: CardId): Promise<Card> {
+    this.calls.push({ op: 'dismiss', id })
+    if (this.failDismiss) {
+      const e = this.failDismiss
+      this.failDismiss = null
+      throw e
+    }
+    return note(id, 'dismissed')
+  }
+
+  async act(id: CardId, index: number): Promise<Ack> {
+    this.calls.push({ op: 'act', id, index })
+    return { signal_id: ++this.nextSignal, text: 'Got it.' }
+  }
+
   async uiEvents(batch: UiEvents): Promise<void> {
     if (this.failUiEvents) throw new Error('telemetry down')
     this.uiClients.push(batch.client)
@@ -133,8 +154,14 @@ export class FakeApi implements Api {
   }
 
   /** The lead says something; `reply_to` is what of yours it answers. */
-  says(id: MessageId, text: string, signal_id: number | null = null, reply_to: string | null = null): void {
-    this.stream.push({ event: 'message', data: message(id, text, signal_id, reply_to) })
+  says(
+    id: MessageId,
+    text: string,
+    signal_id: number | null = null,
+    reply_to: string | null = null,
+    visual: LeadMessage['visual'] = null,
+  ): void {
+    this.stream.push({ event: 'message', data: message(id, text, signal_id, reply_to, visual) })
   }
 
   callsOf<K extends Call['op']>(op: K): Extract<Call, { op: K }>[] {
@@ -183,10 +210,37 @@ export class FakeHost implements Host {
   show() {
     for (const f of this.shown) f()
   }
+  heights: number[] = []
+  fit(height: number) {
+    this.heights.push(height)
+  }
 }
 
 export function brief(b: Partial<Brief> = {}): Brief {
-  return { needs_you: [], in_progress: [], done: [], blocked: [], pending: [], ...b }
+  return { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], ...b }
+}
+
+/** A card that isn't a decision. */
+export function note(id: CardId, title: string, more: Partial<Card> = {}): Card {
+  return {
+    id,
+    title,
+    body: null,
+    tone: 'info',
+    task_id: null,
+    situation_id: null,
+    priority: 'P2',
+    links: [],
+    checks: [],
+    facts: [],
+    actions: [],
+    visual: null,
+    signal_id: null,
+    by: 'lead',
+    created_at: NOW,
+    updated_at: NOW,
+    ...more,
+  }
 }
 
 export function card(id: DecisionId, question: string, options: string[], more: Partial<NeedsYouItem> = {}): NeedsYouItem {
@@ -214,6 +268,7 @@ export function task(id: number, title: string, more: Partial<TaskLine> = {}): T
     summary: null,
     repo: '/code/app',
     last_activity_at: NOW,
+    signal_id: null,
     line: title,
     unverified: false,
     ...more,
@@ -225,6 +280,7 @@ export function message(
   text: string,
   signal_id: number | null = null,
   reply_to: string | null = null,
+  visual: LeadMessage['visual'] = null,
 ): LeadMessage {
-  return { id, text, created_at: NOW, signal_id, reply_to }
+  return { id, text, created_at: NOW, signal_id, reply_to, visual }
 }

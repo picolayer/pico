@@ -97,6 +97,10 @@ id_type!(
     /// Something the lead said (`m3`).
     MessageId, "m", "message"
 );
+id_type!(
+    /// A card (`c3`): something put in front of you.
+    CardId, "c", "card"
+);
 
 /// What a signal is about decides its priority, never who sent it. `P0` is the most urgent.
 #[derive(
@@ -114,6 +118,7 @@ id_type!(
     EnumString,
     IntoStaticStr,
     TS,
+    JsonSchema,
 )]
 #[ts(export)]
 pub enum Priority {
@@ -183,6 +188,8 @@ pub enum SignalKind {
     WorkerSilent { minutes: i64 },
     /// You answered a decision card.
     DecisionAnswered { decision_id: DecisionId, answer: String },
+    /// You picked one of a card's suggested next steps.
+    CardAction { card_id: CardId, index: u32, label: String },
     /// The kill switch.
     Stop,
 }
@@ -239,7 +246,7 @@ pub struct Report {
     /// done: finished, with proof. blocked: can't continue. needs_decision: a choice is needed
     /// from someone else. in_progress: stopping part-way for another reason.
     pub status: ReportStatus,
-    /// One line: what you did or where things stand.
+    /// The headline: one short sentence (about 12 words at most). Details go in facts.
     pub summary: String,
     /// If blocked: what blocks you and who can fix it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -256,6 +263,147 @@ pub struct Report {
     /// If done: a PR link, a CI link, or the test command you ran and its result.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proof: Option<String>,
+    /// Each check you ran to prove the result (tests, build, lint, CI), so the user sees what
+    /// was verified at a glance and can open the evidence.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<Check>,
+    /// 2-6 key facts the user can scan, instead of prose: a short label, a short value, and ok,
+    /// warn or bad when it's good or bad news.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub facts: Vec<Fact>,
+    /// 1-3 follow-ups the user will likely want next (pull the latest, review a PR, fix the next
+    /// issue), each one tap away: a few-word label, and instructions for a worker to do it, or a
+    /// url to open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub next: Vec<NextStep>,
+}
+
+/// How a check came out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CheckStatus {
+    Pass,
+    Fail,
+    Skip,
+}
+
+/// One piece of proof: what was checked, how it came out, and the evidence behind it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[ts(export)]
+pub struct Check {
+    /// What was checked, a few words: "cargo test --workspace", "CI on main".
+    pub name: String,
+    pub status: CheckStatus,
+    /// The result in one line: "228 passed, 0 failed".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub summary: Option<String>,
+    /// The evidence, shown on demand: the exact command and its output, trimmed to what matters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub detail: Option<String>,
+    /// The full run, when there's a page for it (CI, a PR's checks).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub url: Option<String>,
+}
+
+/// Good or bad news, for a fact's color.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum FactTone {
+    Ok,
+    Warn,
+    Bad,
+}
+
+/// One fact on a card: `CI on main` → `passing` (ok).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[ts(export)]
+pub struct Fact {
+    /// A few words.
+    pub label: String,
+    /// A few words or a number.
+    pub value: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tone: Option<FactTone>,
+}
+
+/// Something the lead shows instead of describing it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[ts(export)]
+pub enum Visual {
+    /// A tree (folders, any hierarchy): rows top to bottom, each with its depth (0 = top level).
+    Tree { rows: Vec<TreeRow> },
+    /// Facts to scan: label, value, ok/warn/bad.
+    Facts { facts: Vec<Fact> },
+}
+
+/// One row of a tree.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[ts(export)]
+pub struct TreeRow {
+    /// 0 for the top level, 1 for its children, and so on.
+    pub depth: u8,
+    pub label: String,
+    /// A few words beside it ("git repo", "3 open PRs").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub note: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tone: Option<FactTone>,
+}
+
+/// What the lead is doing right now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ActivityKind {
+    /// The model is working out what to do.
+    Thinking,
+    /// Reading a file (detail: which).
+    Reading,
+    /// Listing or searching files (detail: the pattern).
+    Searching,
+    /// Starting a worker (detail: the task).
+    HandingOff,
+    /// Putting up a card.
+    Carding,
+    /// Putting a question to you.
+    Asking,
+    /// Trying again after an action failed.
+    Retrying,
+}
+
+/// The lead's current activity, and the signal (usually your message) it's for.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LeadActivity {
+    pub signal_id: SignalId,
+    pub kind: ActivityKind,
+    pub detail: Option<String>,
+    pub since: Time,
+}
+
+/// A follow-up the user can start with one tap.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[ts(export)]
+pub struct NextStep {
+    /// A few words, as on a button: "Pull latest main".
+    pub label: String,
+    /// What a worker should do, self-contained (it starts fresh, in the same repo).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub instructions: Option<String>,
+    /// Or a page to open instead (a PR, a CI run).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub url: Option<String>,
 }
 
 impl Report {
@@ -268,6 +416,9 @@ impl Report {
             options: vec![],
             recommendation: None,
             proof: None,
+            checks: vec![],
+            facts: vec![],
+            next: vec![],
         }
     }
 
@@ -386,6 +537,9 @@ pub struct Task {
     pub last_activity_at: Time,
     pub created_at: Time,
     pub updated_at: Time,
+    /// The signal (usually a message of yours) whose handling started it.
+    #[serde(default)]
+    pub signal_id: Option<SignalId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, IntoStaticStr, TS)]
@@ -524,6 +678,9 @@ pub struct LeadMessage {
     /// What you said (or answered) that this replies to, when it replies to you.
     #[serde(default)]
     pub reply_to: Option<String>,
+    /// What it shows instead of describing: a tree, facts.
+    #[serde(default)]
+    pub visual: Option<Visual>,
 }
 
 /// A notification sent to you outside the brief.
@@ -532,6 +689,76 @@ pub struct Notification {
     pub priority: Priority,
     pub title: String,
     pub body: String,
+}
+
+/// How a card reads: news, good news, or a problem.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, EnumString, IntoStaticStr, TS, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+#[ts(export)]
+pub enum CardTone {
+    Info,
+    Done,
+    Alert,
+}
+
+impl CardTone {
+    pub fn as_str(self) -> &'static str {
+        self.into()
+    }
+}
+
+/// Who put a card up: a rule (a task finished, got blocked, failed) or the lead itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, EnumString, IntoStaticStr, TS)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+#[ts(export)]
+pub enum CardBy {
+    Rule,
+    Lead,
+}
+
+impl CardBy {
+    pub fn as_str(self) -> &'static str {
+        self.into()
+    }
+}
+
+/// Something put in front of you that isn't a decision: a finished task with its proof, a
+/// blocker, a finding. It stays until you (or the lead) dismiss it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Card {
+    pub id: CardId,
+    pub title: String,
+    /// A few lines at most.
+    pub body: Option<String>,
+    pub tone: CardTone,
+    pub task_id: Option<TaskId>,
+    pub situation_id: Option<SituationId>,
+    pub priority: Priority,
+    /// Proof and references: PR, CI, docs.
+    pub links: Vec<String>,
+    /// What was verified, and the evidence on demand.
+    #[serde(default)]
+    pub checks: Vec<Check>,
+    /// Key facts to scan instead of reading.
+    #[serde(default)]
+    pub facts: Vec<Fact>,
+    /// Suggested next steps, one tap each.
+    #[serde(default)]
+    pub actions: Vec<NextStep>,
+    /// What it shows instead of describing: a tree, facts.
+    #[serde(default)]
+    pub visual: Option<Visual>,
+    /// The message of yours it answers, if it answers one.
+    #[serde(default)]
+    pub signal_id: Option<SignalId>,
+    pub by: CardBy,
+    pub created_at: Time,
+    pub updated_at: Time,
 }
 
 /// An open decision card.
@@ -563,6 +790,8 @@ pub struct TaskLine {
     pub summary: Option<String>,
     pub repo: String,
     pub last_activity_at: Time,
+    /// The message of yours that started it, if one did.
+    pub signal_id: Option<SignalId>,
     /// The whole line as the CLI prints it.
     pub line: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -578,6 +807,9 @@ pub struct TaskLine {
 #[ts(export)]
 pub struct Brief {
     pub needs_you: Vec<NeedsYouItem>,
+    /// Everything else put in front of you, most urgent and newest first.
+    #[serde(default)]
+    pub cards: Vec<Card>,
     pub in_progress: Vec<TaskLine>,
     pub done: Vec<TaskLine>,
     pub blocked: Vec<TaskLine>,
@@ -588,7 +820,11 @@ pub struct Brief {
 
 impl Brief {
     pub fn is_empty(&self) -> bool {
-        self.needs_you.is_empty() && self.in_progress.is_empty() && self.done.is_empty() && self.blocked.is_empty()
+        self.needs_you.is_empty()
+            && self.cards.is_empty()
+            && self.in_progress.is_empty()
+            && self.done.is_empty()
+            && self.blocked.is_empty()
     }
 }
 
@@ -616,6 +852,16 @@ impl fmt::Display for Brief {
                     .collect();
                 writeln!(f, "      {}", opts.join("   "))?;
             }
+        }
+        if !self.cards.is_empty() {
+            writeln!(f, "CARDS")?;
+        }
+        for card in &self.cards {
+            write!(f, "  {} {} {} {}", card.id, card.priority, card.tone, card.title)?;
+            if let Some(body) = &card.body {
+                write!(f, ": {}", one_line(body, 100))?;
+            }
+            writeln!(f)?;
         }
         for (title, lines) in [("IN PROGRESS", &self.in_progress), ("DONE", &self.done), ("BLOCKED", &self.blocked)] {
             writeln!(f, "{title}")?;
@@ -660,7 +906,7 @@ pub fn one_line(s: &str, max: usize) -> String {
 // ---------- HTTP API ----------
 
 pub mod api {
-    use super::{Brief, Decision, DecisionId, LeadMessage, Scope, SignalId, Task, TaskId, Time};
+    use super::{Brief, Decision, DecisionId, LeadActivity, LeadMessage, Scope, SignalId, Task, TaskId, Time};
     use serde::{Deserialize, Serialize};
     use serde_json::Value;
     use ts_rs::TS;
@@ -771,6 +1017,13 @@ pub mod api {
         pub transcript: Option<String>,
     }
 
+    /// `POST /v1/cards/{id}/act`: start one of a card's next steps (by index).
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct ActRequest {
+        pub index: u32,
+    }
+
     /// What `GET /v1/events` streams (server-sent events): the event name is the variant
     /// (`brief`, `message`), the data its JSON. A `brief` comes first and then whenever it
     /// changes; each new lead message comes once.
@@ -780,6 +1033,8 @@ pub mod api {
     pub enum StreamEvent {
         Brief(Brief),
         Message(LeadMessage),
+        /// What the lead is doing now (`null` when it's idle).
+        Activity(Option<LeadActivity>),
     }
 
     impl StreamEvent {
@@ -787,6 +1042,7 @@ pub mod api {
             match self {
                 StreamEvent::Brief(_) => "brief",
                 StreamEvent::Message(_) => "message",
+                StreamEvent::Activity(_) => "activity",
             }
         }
     }

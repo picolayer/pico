@@ -15,7 +15,7 @@ use monism_core::testkit::{report, test_config};
 use monism_core::{Clock, Core, OfflineModel, RecordingNotifier, Services, SystemClock, WorkerPool};
 use monism_daemon::AppState;
 use monism_daemon::client::Client;
-use monism_protocol::Report;
+use monism_protocol::{Check, CheckStatus, Fact, FactTone, NextStep, Report};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
@@ -32,9 +32,10 @@ async fn main() -> anyhow::Result<()> {
         clock: clock.clone(),
         model: Arc::new(OfflineModel),
         notifier: Arc::new(RecordingNotifier::default()),
+        activity: monism_core::Activity::default(),
     };
     let core = Core::new(store.clone(), pool, services, test_config());
-    let state = AppState::new(store, core.pool().clone(), clock, TOKEN.into());
+    let state = AppState::new(store, core.pool().clone(), clock, core.activity(), TOKEN.into());
 
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(0);
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
@@ -50,6 +51,46 @@ async fn main() -> anyhow::Result<()> {
     }
     println!("READY {url}");
     server.await?
+}
+
+/// A report the way workers are asked to write them: a headline, checks, facts, next steps.
+fn serde_report() -> Report {
+    let mut r = Report::done("Bumped serde to 1.0.229", Some("https://github.com/acme/app/pull/43"));
+    r.checks = vec![
+        Check {
+            name: "cargo test --workspace".into(),
+            status: CheckStatus::Pass,
+            summary: Some("228 passed, 0 failed".into()),
+            detail: Some(
+                "$ cargo test --workspace\n   Compiling app v0.4.0\ntest result: ok. 228 passed; 0 failed".into(),
+            ),
+            url: None,
+        },
+        Check {
+            name: "cargo clippy".into(),
+            status: CheckStatus::Pass,
+            summary: Some("no warnings".into()),
+            detail: None,
+            url: None,
+        },
+    ];
+    r.facts = vec![
+        Fact { label: "serde".into(), value: "1.0.228 → 1.0.229".into(), tone: None },
+        Fact { label: "breaking changes".into(), value: "none".into(), tone: Some(FactTone::Ok) },
+    ];
+    r.next = vec![
+        NextStep {
+            label: "Bump tokio too".into(),
+            instructions: Some("Bump tokio to the latest 1.x and run the tests.".into()),
+            url: None,
+        },
+        NextStep {
+            label: "Open PR #43".into(),
+            instructions: None,
+            url: Some("https://github.com/acme/app/pull/43".into()),
+        },
+    ];
+    r
 }
 
 /// One of everything: a running task, a question, a permission request, done (with and without
@@ -69,12 +110,7 @@ async fn seed(agents: &ScriptedBackend, c: &Client) -> anyhow::Result<()> {
                 })
                 .turn(|t| t.end(report(Report::done("Merged PR #42", Some("https://github.com/acme/app/pull/42"))))),
         ),
-        (
-            "in /code/app: Bump serde",
-            Script::new().turn(|t| {
-                t.end(report(Report::done("Bumped serde to 1.0.229", Some("https://github.com/acme/app/pull/43"))))
-            }),
-        ),
+        ("in /code/app: Bump serde", Script::new().turn(|t| t.end(report(serde_report())))),
         (
             "in /code/app: README refresh",
             Script::new().turn(|t| t.end(report(Report::done("Updated the README", None)))),

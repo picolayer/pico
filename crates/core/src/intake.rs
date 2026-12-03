@@ -5,7 +5,7 @@
 use crate::triage::{is_stop_command, priority_of};
 use monism_protocol::api::{Ack, AnswerResponse};
 use monism_protocol::{
-    AnsweredBy, Decision, DecisionId, DecisionKind, NewSignal, PermissionChoice, Scope, Signal, SignalKind,
+    AnsweredBy, CardId, Decision, DecisionId, DecisionKind, NewSignal, PermissionChoice, Scope, Signal, SignalKind,
     SituationId, Source, TaskId, Time, one_line,
 };
 use monism_store::{DecisionAnswer, Store, StoreError};
@@ -16,6 +16,8 @@ pub enum IntakeError {
     Store(StoreError),
     #[error("no decision {0}")]
     NotFound(DecisionId),
+    #[error("no card {0}")]
+    NoCard(CardId),
     #[error("{0} was already answered")]
     AlreadyAnswered(DecisionId),
     #[error("{0}")]
@@ -79,26 +81,64 @@ pub async fn stop(store: &Store, now: Time) -> Result<(Signal, Ack), IntakeError
     Ok((signal.clone(), Ack { signal_id: signal.id, text: "Stopping all workers.".into() }))
 }
 
+/// Record that you tapped a card's next step `index`; the lead starts it on its next step.
+/// Only steps with instructions start work (a step that's a link is opened by the client).
+pub async fn act(store: &Store, now: Time, card_id: CardId, index: u32) -> Result<(Signal, Ack), IntakeError> {
+    let card = store.card(card_id).await.map_err(|e| match e {
+        StoreError::NotFound(_) => IntakeError::NoCard(card_id),
+        other => other.into(),
+    })?;
+    let step = card
+        .actions
+        .get(index as usize)
+        .ok_or_else(|| IntakeError::InvalidAnswer(format!("{card_id} has {} next steps", card.actions.len())))?;
+    if step.instructions.as_deref().is_none_or(|i| i.trim().is_empty()) {
+        return Err(IntakeError::InvalidAnswer(format!("{:?} is a link to open, not work to start", step.label)));
+    }
+    let kind = SignalKind::CardAction { card_id, index, label: step.label.clone() };
+    let signal =
+        store.insert_signal(&user_signal(kind, card.task_id, card.situation_id, step.label.clone()), now).await?;
+    Ok((signal.clone(), Ack { signal_id: signal.id, text: "Got it.".into() }))
+}
+
+/// An answer as recorded: the option (or free text), and the reason to pass on with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Resolved {
+    pub answer: String,
+    /// Free text that came with (or became) the answer: for a permission, what to do instead.
+    pub reason: Option<String>,
+}
+
 /// Interpret `input` against a decision's options: an option's text (any case), or its 1-based
-/// number. Permission cards also accept yes/no. Lead questions accept free text.
-pub fn resolve_answer(d: &Decision, input: &str) -> Result<String, IntakeError> {
+/// number. Anything else is a free-form answer: a worker's or the lead's question takes it as the
+/// answer; a permission request takes it as "no, and here's what to do instead". Only a silent
+/// worker's card has fixed options.
+pub fn resolve_answer(d: &Decision, input: &str) -> Result<Resolved, IntakeError> {
     let input = input.trim();
-    if let Ok(n) = input.parse::<usize>()
-        && (1..=d.options.len()).contains(&n)
-    {
-        return Ok(d.options[n - 1].clone());
+    let plain = |answer: String| Ok(Resolved { answer, reason: None });
+    if let Ok(n) = input.parse::<usize>() {
+        // A number is an option's number, and one that isn't is a typo, not an answer.
+        return match d.options.get(n.wrapping_sub(1)) {
+            Some(o) => plain(o.clone()),
+            None => Err(IntakeError::InvalidAnswer(format!("there's no option {n}; pick 1-{}", d.options.len()))),
+        };
     }
     if let Some(o) = d.options.iter().find(|o| o.eq_ignore_ascii_case(input)) {
-        return Ok(o.clone());
+        return plain(o.clone());
+    }
+    if input.is_empty() {
+        return Err(IntakeError::InvalidAnswer("an empty answer".into()));
     }
     match &d.kind {
         DecisionKind::Permission { .. } => match input.to_lowercase().as_str() {
-            "y" | "yes" | "ok" => Ok(PermissionChoice::Allow.to_string()),
-            "n" | "no" => Ok(PermissionChoice::Deny.to_string()),
-            _ => Err(IntakeError::InvalidAnswer(format!("answer allow or deny, not {input:?}"))),
+            "y" | "yes" | "ok" => plain(PermissionChoice::Allow.to_string()),
+            "n" | "no" => plain(PermissionChoice::Deny.to_string()),
+            _ => Ok(Resolved { answer: PermissionChoice::Deny.to_string(), reason: Some(input.to_string()) }),
         },
-        DecisionKind::LeadQuestion if !input.is_empty() => Ok(input.to_string()),
-        _ => Err(IntakeError::InvalidAnswer(format!("{input:?} is not one of: {}", d.options.join(", ")))),
+        DecisionKind::LeadQuestion | DecisionKind::WorkerQuestion => plain(input.to_string()),
+        DecisionKind::SilentWorker => {
+            Err(IntakeError::InvalidAnswer(format!("{input:?} is not one of: {}", d.options.join(", "))))
+        }
     }
 }
 
@@ -119,11 +159,11 @@ pub async fn answer(
     if !d.is_open() {
         return Err(IntakeError::AlreadyAnswered(decision_id));
     }
-    let answer = resolve_answer(&d, input)?;
+    let Resolved { answer, reason: said } = resolve_answer(&d, input)?;
     let record = DecisionAnswer {
         answer: answer.clone(),
         answered_by: AnsweredBy::Me,
-        reason,
+        reason: said.or(reason),
         scope: scope.unwrap_or(Scope::Once),
     };
     let kind = SignalKind::DecisionAnswered { decision_id, answer: answer.clone() };
