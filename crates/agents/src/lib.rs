@@ -74,6 +74,8 @@ pub struct StartOptions {
     pub tools: Option<Vec<String>>,
     /// Don't keep the session: it can't be resumed, and leaves nothing on disk.
     pub ephemeral: bool,
+    /// Directories the agent may use besides `cwd`.
+    pub add_dirs: Vec<PathBuf>,
     /// Tools the agent may use without asking (agent-specific syntax).
     pub allowed_tools: Vec<String>,
     /// Extra environment variables for the agent process.

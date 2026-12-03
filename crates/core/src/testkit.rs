@@ -52,6 +52,7 @@ pub fn test_config() -> Config {
     let mut cfg = Config::default();
     cfg.worker.backend = "scripted".into();
     cfg.default_repo = Some("/code".into());
+    cfg.code_dirs = Some(vec![]);
     cfg
 }
 

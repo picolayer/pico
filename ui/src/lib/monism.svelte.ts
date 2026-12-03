@@ -44,7 +44,10 @@ export type Exchange = {
 export const EMPTY_BRIEF: Brief = { needs_you: [], in_progress: [], done: [], blocked: [], pending: [] }
 
 /** How many feed entries the panel keeps. */
-const FEED_LIMIT = 6
+const FEED_LIMIT = 60
+
+/** The daemon's plain acknowledgement; anything else it says on receipt is worth showing. */
+export const PLAIN_ACK = 'Got it.'
 
 export type Options = {
   /** Waits between reconnection attempts, in ms; the last one repeats. */
@@ -81,7 +84,7 @@ export class Monism {
   /** The selected card takes a typed answer (only the lead's own questions do). */
   takesText = $derived(this.current?.kind.type === 'lead_question')
 
-  /** The conversation as exchanges, newest first: the latest sits right under the prompt. */
+  /** The conversation as exchanges, oldest first: the latest sits right above the prompt. */
   exchanges = $derived.by(() => {
     const out: Exchange[] = []
     for (const item of this.feed) {
@@ -94,7 +97,7 @@ export class Monism {
       if (same) same.replies.push(item)
       else out.push({ id: item.id, said: null, asked: item.message.reply_to, replies: [item] })
     }
-    return out.reverse()
+    return out
   })
 
   /** The lead is still working on what you said in `item`. */

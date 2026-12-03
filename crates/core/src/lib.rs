@@ -13,6 +13,7 @@ pub mod lead;
 pub mod model;
 pub mod notify;
 pub mod pool;
+pub mod projects;
 pub mod prompt;
 #[cfg(feature = "testkit")]
 pub mod testkit;

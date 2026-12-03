@@ -28,6 +28,10 @@ pub struct LeadRequest {
     pub tools: Vec<ToolSpec>,
     /// Your message, when that's what triggered the step.
     pub message: Option<String>,
+    /// The model may read files on this machine (for models that can: Claude Code). Only for
+    /// steps you triggered.
+    #[serde(default)]
+    pub may_read_files: bool,
 }
 
 impl LeadRequest {
@@ -488,7 +492,13 @@ mod tests {
     #[test]
     fn the_request_body_uses_the_current_api_shape() {
         let m = AnthropicModel::new(Auth::ApiKey("k".into())).unwrap();
-        let req = LeadRequest { system: "sys".into(), context: "ctx".into(), tools: all_tools(), message: None };
+        let req = LeadRequest {
+            system: "sys".into(),
+            context: "ctx".into(),
+            tools: all_tools(),
+            message: None,
+            may_read_files: false,
+        };
         let b = m.body(&req);
         assert_eq!(b["model"], "claude-opus-5-5");
         assert_eq!(b["output_config"]["effort"], "medium");

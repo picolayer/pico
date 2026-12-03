@@ -79,6 +79,8 @@ export class FakeApi implements Api {
   failSay: unknown = null
   failAnswer: unknown = null
   failUiEvents = false
+  /** What the daemon says on receiving a message. */
+  sayAck = 'Got it.'
   /** Panel events received, in order. */
   received: UiEvent[] = []
   uiClients: string[] = []
@@ -100,7 +102,7 @@ export class FakeApi implements Api {
   async say(text: string): Promise<Ack> {
     this.calls.push({ op: 'say', text })
     if (this.failSay) throw take(this, 'failSay')
-    return { signal_id: ++this.nextSignal, text: 'Got it.' }
+    return { signal_id: ++this.nextSignal, text: this.sayAck }
   }
 
   async answer(id: DecisionId, req: AnswerRequest): Promise<AnswerResponse> {

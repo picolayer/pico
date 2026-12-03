@@ -1,34 +1,35 @@
 <script lang="ts">
-  import type { Monism } from '../monism.svelte'
+  import { PLAIN_ACK, type Monism } from '../monism.svelte'
 
   let { monism }: { monism: Monism } = $props()
 
   const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 </script>
 
+<!-- Like Claude Code: `❯` is you, `●` is the lead, `✻` while it thinks. Oldest first. -->
 {#if monism.exchanges.length > 0}
   <ol class="feed" aria-label="Conversation">
     {#each monism.exchanges as x (x.id)}
       <li class="exchange">
-        {#if x.said}
-          <div class="said"><span class="mark" aria-hidden="true">❯</span> {x.said.text}</div>
-          <div class="sub">
-            <span aria-hidden="true">⎿</span>
-            {#if x.said.state === 'sending'}
-              <span class="dim">sending…</span>
-            {:else if x.said.state === 'failed'}
-              <span class="error">{x.said.error}</span>
-            {:else}
-              <span class="dim">{x.said.ack}</span>
-              {#if monism.thinking(x.said)}<span class="thinking"><span aria-hidden="true">✻</span> thinking…</span>{/if}
-            {/if}
+        {#if x.said || x.asked}
+          <div class="you">
+            <span class="mark" aria-hidden="true">❯</span>
+            <span class="text">{x.said?.text ?? x.asked}</span>
+            {#if x.said?.state === 'sending'}<span class="meta">sending…</span>{/if}
           </div>
-        {:else if x.asked}
-          <div class="said"><span class="mark" aria-hidden="true">❯</span> {x.asked}</div>
+          {#if x.said?.state === 'failed'}
+            <div class="note error">{x.said.error}</div>
+          {:else if x.said?.ack && x.said.ack !== PLAIN_ACK}
+            <div class="note">{x.said.ack}</div>
+          {/if}
+          {#if x.said && monism.thinking(x.said)}
+            <div class="thinking"><span aria-hidden="true">✻</span> Thinking…</div>
+          {/if}
         {/if}
         {#each x.replies as r (r.id)}
           <div class="reply">
-            <span class="text"><span class="mark" aria-hidden="true">●</span> {r.message.text}</span>
+            <span class="mark" aria-hidden="true">●</span>
+            <span class="text">{r.message.text}</span>
             <time datetime={r.message.created_at}>{time(r.message.created_at)}</time>
           </div>
         {/each}
@@ -41,43 +42,49 @@
   .feed {
     list-style: none;
     margin: 0;
-    padding: 10px 16px 4px;
+    padding: 4px 0 0;
     display: grid;
-    gap: 6px;
+    gap: 10px;
   }
   .exchange {
     display: grid;
-    gap: 2px;
+    gap: 6px;
   }
-  .said {
-    color: var(--muted);
-  }
-  .sub {
-    padding-left: 2ch;
+  .you,
+  .reply {
     display: flex;
+    align-items: baseline;
     gap: 1ch;
-    color: var(--dim);
+    padding: 0 16px;
   }
-  .mark {
-    color: var(--dim);
+  /* Your line stands out the way Claude Code's prompt history does: a band, not a dimmer color. */
+  .you {
+    padding-top: 3px;
+    padding-bottom: 3px;
+    background: var(--raised);
+  }
+  .text {
+    flex: 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .you .mark {
+    color: var(--muted);
   }
   .reply .mark {
     color: var(--text);
   }
-  .reply {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-  }
-  .reply .text {
-    flex: 1;
-    min-width: 0;
-    white-space: pre-wrap;
-  }
+  .meta,
   time {
     flex: none;
     color: var(--dim);
     font: 12px var(--sans);
+  }
+  .note,
+  .thinking {
+    padding: 0 16px 0 calc(16px + 2ch);
+    color: var(--muted);
   }
   .error {
     color: var(--red);
