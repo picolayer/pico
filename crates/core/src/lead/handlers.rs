@@ -1,0 +1,318 @@
+//! One handler per signal kind. Deterministic: only `on_report` (for a recommendation) and
+//! `on_answer` (for the lead's own questions) call the model, through `lead_step`.
+
+use super::workers::describe_tool_use;
+use super::{Core, Result, Trigger};
+use crate::prompt::{self, Context};
+use monism_agents::PermissionDecision;
+use monism_protocol::{
+    AnsweredBy, Decision, DecisionKind, PermissionChoice, Priority, Report, ReportStatus, Scope, SignalKind,
+    SilentChoice, SituationStatus, Task, TaskStatus, one_line,
+};
+use monism_store::{DecisionAnswer, NewDecision};
+use serde_json::Value;
+
+impl Core {
+    pub(super) async fn handle(&mut self, s: &monism_protocol::Signal) -> Result<()> {
+        let t = Trigger { signal: s.clone() };
+        match &s.kind {
+            SignalKind::Stop => {
+                self.kill_switch(Some(s.id)).await?;
+            }
+            SignalKind::UserMessage { text } => self.lead_step(&t, Context::Message(text)).await?,
+            SignalKind::WorkerReport { report } => self.on_report(&t, report).await?,
+            SignalKind::WorkerNoReport { reason } => self.on_no_report(&t, reason).await?,
+            SignalKind::PermissionRequest { request_id, tool, input, .. } => {
+                self.on_permission(&t, request_id, tool, input).await?;
+            }
+            SignalKind::WorkerExited { code, detail } => self.on_exit(&t, *code, detail).await?,
+            SignalKind::WorkerSilent { minutes } => self.on_silent(&t, *minutes).await?,
+            SignalKind::DecisionAnswered { decision_id, answer } => self.on_answer(&t, *decision_id, answer).await?,
+        }
+        Ok(())
+    }
+
+    /// The signal's task, if it has one and its worker may still continue.
+    async fn open_task(&self, t: &Trigger) -> Result<Option<Task>> {
+        match t.signal.task_id {
+            Some(id) => Ok(Some(self.store.task(id).await?).filter(|t| t.status.is_open())),
+            None => Ok(None),
+        }
+    }
+
+    async fn on_report(&mut self, t: &Trigger, report: &Report) -> Result<()> {
+        let Some(mut task) = self.open_task(t).await? else { return Ok(()) };
+        task.summary = Some(one_line(&report.summary, 300));
+        task.nudged = false;
+        self.touch(&mut task);
+        match report.status {
+            ReportStatus::Done => self.on_done(task, report).await,
+            ReportStatus::Blocked => {
+                task.status = TaskStatus::Blocked;
+                task.blocker = Some(one_line(report.blocker.as_deref().unwrap_or(&report.summary), 300));
+                self.store.update_task(&task).await?;
+                let title = format!("{} blocked: {}", task.id, one_line(&task.title, 60));
+                self.notify(Priority::P1, title, task.blocker.clone().unwrap_or_default());
+                Ok(())
+            }
+            ReportStatus::InProgress => {
+                task.status = TaskStatus::Idle;
+                self.store.update_task(&task).await?;
+                Ok(())
+            }
+            ReportStatus::NeedsDecision => {
+                task.status = TaskStatus::AwaitingDecision;
+                self.store.update_task(&task).await?;
+                self.on_question(t, task, report).await
+            }
+        }
+    }
+
+    async fn on_done(&mut self, mut task: Task, report: &Report) -> Result<()> {
+        task.status = TaskStatus::Done;
+        task.proof = report.proof.clone().filter(|p| !p.trim().is_empty());
+        task.unverified = task.proof.is_none();
+        task.blocker = None;
+        self.store.update_task(&task).await?;
+        self.pool.stop(task.id).await;
+        // A situation is resolved when all of its work is done.
+        let all_done = self
+            .store
+            .tasks()
+            .await?
+            .iter()
+            .filter(|t| t.situation_id == task.situation_id)
+            .all(|t| t.status == TaskStatus::Done);
+        if all_done {
+            let mut sit = self.store.situation(task.situation_id).await?;
+            sit.status = SituationStatus::Resolved;
+            sit.updated_at = self.now();
+            self.store.update_situation(&sit).await?;
+        }
+        Ok(())
+    }
+
+    async fn on_question(&mut self, t: &Trigger, task: Task, report: &Report) -> Result<()> {
+        let question =
+            report.question.clone().filter(|q| !q.trim().is_empty()).unwrap_or_else(|| report.summary.clone());
+        let options =
+            if report.options.len() >= 2 { report.options.clone() } else { vec!["continue".into(), "stop".into()] };
+        let mut card = NewDecision::for_task(&task, DecisionKind::WorkerQuestion, question.clone(), options);
+        card.recommendation = report
+            .recommendation
+            .as_ref()
+            .and_then(|r| card.options.iter().find(|o| r.to_lowercase().starts_with(&o.to_lowercase())).cloned());
+
+        if let Some(prev) =
+            self.reusable_answer(&question, &task, |k| matches!(k, DecisionKind::WorkerQuestion)).await?
+        {
+            let answer = prev.answer.clone().unwrap_or_default();
+            card.scope = prev.scope;
+            let record = DecisionAnswer {
+                answer: answer.clone(),
+                answered_by: AnsweredBy::DecisionLog,
+                reason: Some(format!("same as {}", prev.id)),
+                scope: prev.scope,
+            };
+            self.store.insert_answered_decision(&card, &record, self.now()).await?;
+            let msg = format!(
+                "{} asked \"{}\" again; answered \"{answer}\" as you did in {}.",
+                task.id,
+                one_line(&question, 80),
+                prev.id
+            );
+            self.store.insert_message(&msg, Some(t.signal.id), self.now()).await?;
+            return self.deliver_answer(task, &question, &answer, prev.reason.as_deref()).await;
+        }
+
+        card.recommendation_reason = card.recommendation.as_ref().map(|_| "the worker's pick".to_string());
+        let d = self.store.insert_decision(&card, self.now()).await?;
+        self.notify(
+            Priority::P1,
+            format!("{}: {}", d.id, one_line(&question, 80)),
+            format!("from {} {}", task.id, task.title),
+        );
+        if d.recommendation.is_none() {
+            self.lead_step(t, Context::Recommend { decision: &d, report, task: &task }).await?;
+        }
+        Ok(())
+    }
+
+    async fn on_no_report(&mut self, t: &Trigger, reason: &str) -> Result<()> {
+        let Some(mut task) = self.open_task(t).await? else { return Ok(()) };
+        if !task.nudged {
+            task.nudged = true;
+            self.store.update_task(&task).await?;
+            return self.prompt_worker(task, prompt::NUDGE).await;
+        }
+        task.status = TaskStatus::Blocked;
+        task.blocker = Some(format!("ended two turns without a report ({reason})"));
+        self.store.update_task(&task).await?;
+        let title = format!("{} needs a look: {}", task.id, one_line(&task.title, 60));
+        self.notify(Priority::P1, title, task.blocker.clone().unwrap_or_default());
+        Ok(())
+    }
+
+    async fn on_permission(&mut self, t: &Trigger, request_id: &str, tool: &str, input: &Value) -> Result<()> {
+        let Some(mut task) = self.open_task(t).await? else { return Ok(()) };
+        if !self.pool.has_pending_permission(task.id, request_id) {
+            return Ok(()); // the worker went away since; it will ask again when resumed
+        }
+        let question = format!("Allow {}?", describe_tool_use(tool, input));
+        let kind = DecisionKind::Permission { request_id: request_id.into(), tool: tool.into(), input: input.clone() };
+        let mut card = NewDecision::for_task(&task, kind, question.clone(), PermissionChoice::options());
+
+        let auto = match self.cfg.autonomy.allows(tool, input) {
+            Some(reason) => Some((PermissionChoice::Allow, AnsweredBy::Rule, reason, Scope::Once)),
+            None => self
+                .reusable_answer(&question, &task, |k| matches!(k, DecisionKind::Permission { .. }))
+                .await?
+                .and_then(|p| {
+                    let choice = p.answer.as_deref()?.parse().ok()?;
+                    Some((choice, AnsweredBy::DecisionLog, format!("same as {}", p.id), p.scope))
+                }),
+        };
+        if let Some((choice, answered_by, reason, scope)) = auto {
+            card.scope = scope;
+            card.priority = Priority::P2;
+            let record = DecisionAnswer { answer: choice.to_string(), answered_by, reason: Some(reason), scope };
+            self.store.insert_answered_decision(&card, &record, self.now()).await?;
+            let decision = match choice {
+                PermissionChoice::Allow => PermissionDecision::Allow,
+                PermissionChoice::Deny => {
+                    PermissionDecision::Deny { message: "The user said no to this earlier.".into() }
+                }
+            };
+            if self.pool.answer_permission(task.id, request_id, decision) {
+                task.status = TaskStatus::Running;
+                self.store.update_task(&task).await?;
+            }
+            return Ok(());
+        }
+
+        let d = self.store.insert_decision(&card, self.now()).await?;
+        self.notify(
+            Priority::P1,
+            format!("{}: {}", d.id, one_line(&question, 80)),
+            format!("{} {}", task.id, task.title),
+        );
+        Ok(())
+    }
+
+    async fn on_exit(&mut self, t: &Trigger, code: Option<i32>, detail: &str) -> Result<()> {
+        let Some(mut task) = self.open_task(t).await? else { return Ok(()) };
+        task.status = TaskStatus::Failed;
+        let code = code.map(|c| format!(" with code {c}")).unwrap_or_default();
+        task.blocker = Some(if detail.is_empty() {
+            format!("the worker exited{code}")
+        } else {
+            format!("the worker exited{code}: {detail}")
+        });
+        task.updated_at = self.now();
+        self.store.update_task(&task).await?;
+        for d in self.store.decisions_for_task(task.id).await? {
+            if d.is_open() && matches!(d.kind, DecisionKind::Permission { .. }) {
+                self.expire(&d, monism_protocol::SystemAnswer::Expired, "the worker exited").await?;
+            }
+        }
+        self.notify(
+            Priority::P1,
+            format!("{} failed: {}", task.id, one_line(&task.title, 60)),
+            task.blocker.clone().unwrap_or_default(),
+        );
+        Ok(())
+    }
+
+    async fn on_silent(&mut self, t: &Trigger, minutes: i64) -> Result<()> {
+        let Some(task) = self.open_task(t).await? else { return Ok(()) };
+        if !matches!(task.status, TaskStatus::Running | TaskStatus::Starting) || !task.silent_flagged {
+            return Ok(()); // it showed signs of life since
+        }
+        let question = format!(
+            "{} \"{}\" has been quiet for {minutes} min. Keep waiting or stop it?",
+            task.id,
+            one_line(&task.title, 60)
+        );
+        let mut card =
+            NewDecision::for_task(&task, DecisionKind::SilentWorker, question.clone(), SilentChoice::options());
+        card.recommendation = Some(SilentChoice::KeepWaiting.to_string());
+        let d = self.store.insert_decision(&card, self.now()).await?;
+        self.notify(Priority::P1, format!("{}: {}", d.id, one_line(&question, 80)), String::new());
+        Ok(())
+    }
+
+    async fn on_answer(&mut self, t: &Trigger, decision_id: monism_protocol::DecisionId, answer: &str) -> Result<()> {
+        let d = self.store.decision(decision_id).await?;
+        let task = match d.task_id {
+            Some(id) => Some(self.store.task(id).await?).filter(|t| t.status.is_open()),
+            None => None,
+        };
+        match &d.kind {
+            DecisionKind::WorkerQuestion => {
+                if let Some(task) = task {
+                    self.deliver_answer(task, &d.question, answer, d.reason.as_deref()).await?;
+                }
+            }
+            DecisionKind::Permission { request_id, tool, .. } => {
+                let Some(mut task) = task else { return Ok(()) };
+                let decision = match answer.parse() {
+                    Ok(PermissionChoice::Allow) => PermissionDecision::Allow,
+                    _ => PermissionDecision::Deny {
+                        message: d.reason.clone().unwrap_or_else(|| "The user said no.".into()),
+                    },
+                };
+                if self.pool.answer_permission(task.id, request_id, decision) {
+                    task.status = TaskStatus::Running;
+                    self.touch(&mut task);
+                    self.store.update_task(&task).await?;
+                } else {
+                    // The worker's turn is gone (it restarted); tell it when it resumes.
+                    let text = format!(
+                        "While you were stopped, the user answered your request to use {tool}: {answer}. Continue, and end with the report."
+                    );
+                    self.prompt_worker(task, &text).await?;
+                }
+            }
+            DecisionKind::LeadQuestion => self.lead_step(t, Context::Answer { decision: &d, answer }).await?,
+            DecisionKind::SilentWorker => {
+                let Some(mut task) = task else { return Ok(()) };
+                if answer.parse() == Ok(SilentChoice::Stop) {
+                    self.pool.stop(task.id).await;
+                    task.status = TaskStatus::Stopped;
+                    task.updated_at = self.now();
+                } else {
+                    self.touch(&mut task); // wait another full silence period
+                }
+                self.store.update_task(&task).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// An earlier answer to the same question that applies here, given its scope.
+    async fn reusable_answer(
+        &self,
+        question: &str,
+        task: &Task,
+        kind: impl Fn(&DecisionKind) -> bool,
+    ) -> Result<Option<Decision>> {
+        Ok(self.store.answered_decisions_like(question).await?.into_iter().find(|d| {
+            kind(&d.kind)
+                && d.answered_by != Some(AnsweredBy::Rule)
+                && match d.scope {
+                    Scope::Once => false,
+                    Scope::Task => d.task_id == Some(task.id),
+                    Scope::Situation => d.situation_id == Some(task.situation_id),
+                    Scope::Standing => true,
+                }
+        }))
+    }
+
+    async fn deliver_answer(&mut self, task: Task, question: &str, answer: &str, reason: Option<&str>) -> Result<()> {
+        let reason = reason.map(|r| format!(" ({r})")).unwrap_or_default();
+        let text = format!(
+            "Decision on \"{question}\": {answer}{reason}. Continue, and end your turn with the report as before."
+        );
+        self.prompt_worker(task, &text).await
+    }
+}

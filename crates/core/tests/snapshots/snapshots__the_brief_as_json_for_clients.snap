@@ -1,0 +1,74 @@
+---
+source: crates/core/tests/snapshots.rs
+expression: w.brief().await
+---
+{
+  "needs_you": [
+    {
+      "decision_id": 1,
+      "task_id": 2,
+      "priority": "P1",
+      "question": "Squash or merge PR #42?",
+      "options": [
+        "squash",
+        "merge"
+      ],
+      "recommendation": "squash"
+    },
+    {
+      "decision_id": 2,
+      "task_id": 6,
+      "priority": "P1",
+      "question": "Allow Bash: rm -rf target?",
+      "options": [
+        "allow",
+        "deny"
+      ],
+      "recommendation": null
+    }
+  ],
+  "in_progress": [
+    {
+      "task_id": 1,
+      "situation_id": 1,
+      "line": "Fix flaky ingest test: working",
+      "unverified": false
+    },
+    {
+      "task_id": 2,
+      "situation_id": 2,
+      "line": "Land PR #42: Squash or merge PR #42? (waiting on you)",
+      "unverified": false
+    },
+    {
+      "task_id": 6,
+      "situation_id": 6,
+      "line": "Clean build cache: waiting on you",
+      "unverified": false
+    }
+  ],
+  "done": [
+    {
+      "task_id": 3,
+      "situation_id": 3,
+      "line": "Bump serde: Bumped serde to 1.0.229",
+      "proof": "https://github.com/acme/app/pull/43",
+      "unverified": false
+    },
+    {
+      "task_id": 4,
+      "situation_id": 4,
+      "line": "README refresh: Updated the README",
+      "unverified": true
+    }
+  ],
+  "blocked": [
+    {
+      "task_id": 5,
+      "situation_id": 5,
+      "line": "Migrate staging: Can't reach staging",
+      "unverified": false,
+      "blocker": "Staging DB is down; infra on-call can fix"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+[package]
+name = "monism-daemon"
+description = "The monism daemon (HTTP API, lead loop) and the `monism` CLI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+chrono.workspace = true
+clap.workspace = true
+dirs.workspace = true
+monism-agents.workspace = true
+monism-core.workspace = true
+monism-protocol.workspace = true
+monism-store.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["full"] }
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+async-trait.workspace = true
+monism-agents = { workspace = true, features = ["testkit"] }
+monism-core = { workspace = true, features = ["testkit"] }
+tempfile.workspace = true
+
+[[bin]]
+name = "monism"
+path = "src/main.rs"
+
+[lints]
+workspace = true
