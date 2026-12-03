@@ -103,11 +103,12 @@ Grouping by shared entities, time and a dependency map comes in a later step.
 | Store | [Turso](https://github.com/tursodatabase/turso); all SQL inside `crates/store` | Async Rust API, SQLite file format; pre-1.0, so the way back is rewriting one crate's internals |
 | Workers | Our own Rust agent SDK | Claude over stream-json, Codex over `app-server`, the rest over ACP; same split Orca uses |
 | Claude wire types | [`claude-codes`](https://github.com/meawoppl/rust-code-agent-sdks) | Typed stream-json, tested against each CLI release |
-| Lead | Messages API over HTTP (`claude-opus-5-5`) | No official Rust SDK; small surface |
+| Lead | Your Claude Code login: one headless `claude -p` per step, no tools/MCP/settings, actions as structured output; or the Messages API with a key | Uses your subscription like Orca and T3 Code, through the official CLI (never its token); steps stay stateless |
 | Desktop | Tauri 2 + Svelte 5 (same app also served by the daemon) | Proven in Lenstica; renders Mermaid and rich content |
 | UI toolkit | bits-ui (headless components), lucide icons, bun | Accessible primitives we style ourselves; bun installs only releases ≥10 days old |
 | Live updates | `GET /v1/events` (server-sent events): the brief when it changes, each lead message | One stream per client; reconnects resume after the last message seen |
 | UI types | Generated from the Rust protocol types (`ts-rs`) | The UI can't drift from the API |
+| Observability | One event log for everything (tagged by task), `monism log` / `monism trace`, daemon log file, panel events | Debugging and improving monism means seeing what the lead, the workers and you did, in order |
 | Phone | SwiftUI; push straight to APNs | Notification actions, lock screen, Live Activities |
 | Phone transport | Tailscale or iroh: open | |
 

@@ -2,29 +2,37 @@
   import type { Monism } from '../monism.svelte'
 
   let { monism }: { monism: Monism } = $props()
+
+  const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 </script>
 
-{#if monism.feed.length > 0}
+{#if monism.exchanges.length > 0}
   <ol class="feed" aria-label="Conversation">
-    {#each monism.feed as item (item.id)}
-      {#if item.kind === 'said'}
-        <li class="said">
-          <div><span class="mark" aria-hidden="true">❯</span> {item.text}</div>
+    {#each monism.exchanges as x (x.id)}
+      <li class="exchange">
+        {#if x.said}
+          <div class="said"><span class="mark" aria-hidden="true">❯</span> {x.said.text}</div>
           <div class="sub">
             <span aria-hidden="true">⎿</span>
-            {#if item.state === 'sending'}
+            {#if x.said.state === 'sending'}
               <span class="dim">sending…</span>
-            {:else if item.state === 'failed'}
-              <span class="error">{item.error}</span>
+            {:else if x.said.state === 'failed'}
+              <span class="error">{x.said.error}</span>
             {:else}
-              <span class="dim">{item.ack}</span>
-              {#if monism.thinking(item)}<span class="thinking"><span aria-hidden="true">✻</span> thinking…</span>{/if}
+              <span class="dim">{x.said.ack}</span>
+              {#if monism.thinking(x.said)}<span class="thinking"><span aria-hidden="true">✻</span> thinking…</span>{/if}
             {/if}
           </div>
-        </li>
-      {:else}
-        <li class="lead"><span class="mark" aria-hidden="true">●</span> {item.message.text}</li>
-      {/if}
+        {:else if x.asked}
+          <div class="said"><span class="mark" aria-hidden="true">❯</span> {x.asked}</div>
+        {/if}
+        {#each x.replies as r (r.id)}
+          <div class="reply">
+            <span class="text"><span class="mark" aria-hidden="true">●</span> {r.message.text}</span>
+            <time datetime={r.message.created_at}>{time(r.message.created_at)}</time>
+          </div>
+        {/each}
+      </li>
     {/each}
   </ol>
 {/if}
@@ -36,6 +44,10 @@
     padding: 10px 16px 4px;
     display: grid;
     gap: 6px;
+  }
+  .exchange {
+    display: grid;
+    gap: 2px;
   }
   .said {
     color: var(--muted);
@@ -49,11 +61,23 @@
   .mark {
     color: var(--dim);
   }
-  .lead .mark {
+  .reply .mark {
     color: var(--text);
   }
-  .lead {
+  .reply {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .reply .text {
+    flex: 1;
+    min-width: 0;
     white-space: pre-wrap;
+  }
+  time {
+    flex: none;
+    color: var(--dim);
+    font: 12px var(--sans);
   }
   .error {
     color: var(--red);

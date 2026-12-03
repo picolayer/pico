@@ -32,7 +32,8 @@ export class DesktopHost implements Host {
     void openUrl(url)
   }
 
-  onShown(f: () => void): void {
-    void listen('monism://shown', f)
+  onShown(f: () => void): () => void {
+    const unlisten = listen('monism://shown', f)
+    return () => void unlisten.then((stop) => stop())
   }
 }

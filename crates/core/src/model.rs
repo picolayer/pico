@@ -54,11 +54,26 @@ pub struct LeadResponse {
     pub calls: Vec<ToolCall>,
     /// Text the model wrote outside tool calls (kept for debugging, not shown to you).
     pub text: Option<String>,
+    /// The model that answered (with server-side fallback, not always the one asked for).
+    pub model: Option<String>,
+    pub stop_reason: Option<String>,
+    pub usage: Option<Usage>,
+    /// What the step cost, when the model reports it (Claude Code does).
+    pub cost_usd: Option<f64>,
+}
+
+/// Tokens a step used, as the API reports them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Usage {
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub cache_read_input_tokens: Option<u64>,
+    pub cache_creation_input_tokens: Option<u64>,
 }
 
 impl LeadResponse {
     pub fn calls(calls: Vec<ToolCall>) -> LeadResponse {
-        LeadResponse { calls, text: None }
+        LeadResponse { calls, ..LeadResponse::default() }
     }
 }
 
@@ -74,6 +89,9 @@ pub enum ModelError {
     Refused(String),
     #[error("no model configured: {0}")]
     Unavailable(String),
+    /// The lead runs through Claude Code (`claude -p`), and that failed.
+    #[error("Claude Code: {0}")]
+    ClaudeCode(String),
 }
 
 #[async_trait]
@@ -337,6 +355,10 @@ pub fn parse_response(v: &Value) -> Result<LeadResponse, ModelError> {
     if !text.is_empty() {
         out.text = Some(text.join("\n"));
     }
+    let str_at = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
+    out.model = str_at("model");
+    out.stop_reason = str_at("stop_reason");
+    out.usage = v.get("usage").and_then(|u| serde_json::from_value(u.clone()).ok());
     Ok(out)
 }
 
@@ -382,7 +404,7 @@ impl LeadModel for OfflineModel {
         }
         Ok(LeadResponse::calls(vec![ToolCall::new(
             tools::REPLY,
-            json!({"text": "Offline mode: I only understand `in <path>: <instructions>`. Set ANTHROPIC_API_KEY for the full lead."}),
+            json!({"text": "Offline mode: I only understand `in <path>: <instructions>`. Install Claude Code and log in (or set ANTHROPIC_API_KEY), then restart monism, for the full lead."}),
         )]))
     }
 }
@@ -529,5 +551,23 @@ mod tests {
         let v =
             json!({"stop_reason": "refusal", "stop_details": {"type": "refusal", "category": "cyber"}, "content": []});
         assert!(matches!(parse_response(&v), Err(ModelError::Refused(c)) if c == "cyber"));
+    }
+
+    #[test]
+    fn the_answering_model_and_token_usage_are_kept() {
+        let v = json!({
+            "model": "claude-opus-5-5",
+            "stop_reason": "tool_use",
+            "content": [{"type": "tool_use", "name": "reply", "input": {"text": "hi"}}],
+            "usage": {"input_tokens": 3100, "output_tokens": 210, "cache_read_input_tokens": 2900}
+        });
+        let r = parse_response(&v).unwrap();
+        assert_eq!(r.model.as_deref(), Some("claude-opus-5-5"));
+        assert_eq!(r.stop_reason.as_deref(), Some("tool_use"));
+        let usage = r.usage.unwrap();
+        assert_eq!(
+            (usage.input_tokens, usage.output_tokens, usage.cache_read_input_tokens),
+            (Some(3100), Some(210), Some(2900))
+        );
     }
 }

@@ -47,7 +47,9 @@ impl Core {
     pub async fn ingest(&mut self, events: Vec<(TaskId, WorkerEvent)>) -> Result<()> {
         let mut active = BTreeSet::new();
         for (task_id, ev) in events {
-            if ev == WorkerEvent::Activity {
+            if let WorkerEvent::Activity(_) = &ev {
+                let entry = serde_json::json!({"task": task_id, "event": ev});
+                self.store.append_log(self.now(), "worker_event", Some(task_id), &entry).await?;
                 active.insert(task_id);
                 continue;
             }
@@ -56,7 +58,7 @@ impl Core {
                 // protocol model needs updating.
                 tracing::warn!(task = %task_id, %message_type, ?agent_version, %tested_version, %reason, "agent protocol drift");
                 let entry = serde_json::json!({"task": task_id, "event": ev});
-                self.store.append_log(self.now(), "protocol_drift", &entry).await?;
+                self.store.append_log(self.now(), "protocol_drift", Some(task_id), &entry).await?;
                 continue;
             }
             let mut task = match self.store.task(task_id).await {
@@ -65,10 +67,10 @@ impl Core {
                 Err(e) => return Err(e.into()),
             };
             let entry = serde_json::json!({"task": task_id, "event": ev});
-            self.store.append_log(self.now(), "worker_event", &entry).await?;
+            self.store.append_log(self.now(), "worker_event", Some(task_id), &entry).await?;
             self.touch(&mut task);
             match ev {
-                WorkerEvent::Activity | WorkerEvent::Drift { .. } => {}
+                WorkerEvent::Activity(_) | WorkerEvent::Drift { .. } => {}
                 WorkerEvent::Started { native_id, .. } => {
                     task.native_session_id = Some(native_id);
                     if task.status == TaskStatus::Starting {
@@ -177,7 +179,7 @@ impl Core {
 }
 
 /// An error and its causes, on one line.
-fn error_chain(e: &dyn std::error::Error) -> String {
+pub(super) fn error_chain(e: &dyn std::error::Error) -> String {
     let mut out = e.to_string();
     let mut source = e.source();
     while let Some(s) = source {

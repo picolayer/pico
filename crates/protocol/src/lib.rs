@@ -521,6 +521,9 @@ pub struct LeadMessage {
     pub created_at: Time,
     /// The signal the lead was handling when it said this.
     pub signal_id: Option<SignalId>,
+    /// What you said (or answered) that this replies to, when it replies to you.
+    #[serde(default)]
+    pub reply_to: Option<String>,
 }
 
 /// A notification sent to you outside the brief.
@@ -657,8 +660,9 @@ pub fn one_line(s: &str, max: usize) -> String {
 // ---------- HTTP API ----------
 
 pub mod api {
-    use super::{Brief, DecisionId, LeadMessage, Scope, SignalId, TaskId};
+    use super::{Brief, Decision, DecisionId, LeadMessage, Scope, SignalId, Task, TaskId, Time};
     use serde::{Deserialize, Serialize};
+    use serde_json::Value;
     use ts_rs::TS;
 
     #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -712,6 +716,59 @@ pub mod api {
     #[ts(export)]
     pub struct ErrorBody {
         pub error: String,
+    }
+
+    /// One entry of the event log: everything monism saw and did, in order. Kinds include
+    /// `signal`, `lead_step`, `lead_error`, `lead_message`, `decision_created`,
+    /// `decision_answered`, `worker_event`, `protocol_drift`, `refused_tool`, `error`,
+    /// `kill_switch`, `api` (requests that changed something, and errors), `stream_opened` /
+    /// `stream_closed` (live clients) and `ui` (what you did in the panel).
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct LogEntry {
+        pub seq: i64,
+        pub at: Time,
+        pub kind: String,
+        /// The task it's about, if any.
+        pub task_id: Option<TaskId>,
+        pub body: Value,
+    }
+
+    /// `GET /v1/log`.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct LogPage {
+        pub entries: Vec<LogEntry>,
+    }
+
+    /// Something you did in the panel, for `POST /v1/ui-events`.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct UiEvent {
+        /// When it happened, by the client's clock.
+        pub at: Time,
+        /// `shown`, `hidden`, `selected`, `answered`, `said`, `stop_dialog`, `connection`, `error`, ...
+        pub event: String,
+        #[serde(default)]
+        pub detail: Value,
+    }
+
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct UiEvents {
+        /// `desktop` or `browser`.
+        pub client: String,
+        pub events: Vec<UiEvent>,
+    }
+
+    /// `GET /v1/tasks/{id}/trace`: one task from start to finish.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    pub struct TaskTrace {
+        pub task: Task,
+        pub decisions: Vec<Decision>,
+        pub log: Vec<LogEntry>,
+        /// The worker's own full transcript (Claude Code's session file), if it's on this machine.
+        pub transcript: Option<String>,
     }
 
     /// What `GET /v1/events` streams (server-sent events): the event name is the variant

@@ -26,9 +26,14 @@ impl Core {
         let req = LeadRequest { system: prompt::LEAD_SYSTEM.into(), context: text, tools, message };
         let allowed: Vec<String> = req.tools.iter().map(|t| t.name.clone()).collect();
 
-        let response = match self.model.step(&req).await {
+        let started = std::time::Instant::now();
+        let stepped = self.model.step(&req).await;
+        let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let response = match stepped {
             Ok(r) => r,
             Err(e) => {
+                let entry = json!({"signal": s.id, "trigger": context.name(), "error": super::workers::error_chain(&e), "ms": ms});
+                self.store.append_log(self.now(), "lead_error", s.task_id, &entry).await?;
                 let saved =
                     if message_triggered(&context) { " Your message is saved; say it again to retry." } else { "" };
                 self.store
@@ -37,14 +42,27 @@ impl Core {
                 return Ok(());
             }
         };
-        self.store
-            .append_log(self.now(), "lead_step", &json!({"signal": s.id, "tools": allowed, "calls": response.calls}))
-            .await?;
+        // Everything needed to replay or judge the step: what the model saw and what it did.
+        let entry = json!({
+            "signal": s.id,
+            "trigger": context.name(),
+            "tools": allowed,
+            "message": req.message,
+            "context": req.context,
+            "calls": response.calls,
+            "text": response.text,
+            "model": response.model,
+            "stop_reason": response.stop_reason,
+            "usage": response.usage,
+            "cost_usd": response.cost_usd,
+            "ms": ms,
+        });
+        self.store.append_log(self.now(), "lead_step", s.task_id, &entry).await?;
         for call in response.calls {
             if !allowed.contains(&call.name) {
                 // An untrusted step can't act, whatever the model says.
                 let entry = json!({"signal": s.id, "source": s.source, "call": call});
-                self.store.append_log(self.now(), "refused_tool", &entry).await?;
+                self.store.append_log(self.now(), "refused_tool", s.task_id, &entry).await?;
                 continue;
             }
             let result = match Action::parse(&call) {

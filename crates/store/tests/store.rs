@@ -175,7 +175,7 @@ async fn data_survives_reopening_the_file() {
     let store = Store::open(path).await.unwrap();
     assert_eq!(store.unprocessed_signals().await.unwrap()[0].summary, "remember me");
     assert_eq!(store.meta("hello").await.unwrap().as_deref(), Some("world"));
-    assert_eq!(store.meta("schema_version").await.unwrap().as_deref(), Some("1"));
+    assert_eq!(store.meta("schema_version").await.unwrap().as_deref(), Some("2"));
 }
 
 fn question(text: &str) -> NewDecision {
@@ -258,4 +258,98 @@ async fn cancelled_callers_never_leave_a_write_half_done() {
     // And the connection is usable, outside any transaction.
     store.insert_signal(&user_message("after"), t0()).await.unwrap();
     assert_eq!(store.unprocessed_signals().await.unwrap().len(), signals + 1);
+}
+
+#[tokio::test]
+async fn the_log_reads_by_task_kind_and_from_the_end() {
+    let store = Store::in_memory().await.unwrap();
+    let t = |n| Some(TaskId(n));
+    for (kind, task) in [("worker_event", t(1)), ("worker_event", t(2)), ("lead_step", None), ("worker_event", t(1))] {
+        store.append_log(t0(), kind, task, &serde_json::json!({"kind": kind})).await.unwrap();
+    }
+    let seqs = |es: Vec<api::LogEntry>| es.into_iter().map(|e| e.seq).collect::<Vec<_>>();
+
+    let task1 = store.log(&LogQuery { task: t(1), ..Default::default() }).await.unwrap();
+    assert_eq!(task1.iter().map(|e| e.task_id).collect::<Vec<_>>(), vec![t(1), t(1)]);
+    assert_eq!(
+        seqs(store.log(&LogQuery { kinds: vec!["lead_step".into()], ..Default::default() }).await.unwrap()),
+        [3]
+    );
+    assert_eq!(seqs(store.log(&LogQuery { tail: Some(2), ..Default::default() }).await.unwrap()), [3, 4]);
+    assert_eq!(seqs(store.log(&LogQuery { after: 1, limit: Some(2), ..Default::default() }).await.unwrap()), [2, 3]);
+}
+
+#[tokio::test]
+async fn signals_and_cards_are_logged_against_their_task() {
+    let store = Store::in_memory().await.unwrap();
+    let mut s = user_message("worker report");
+    s.task_id = Some(TaskId(7));
+    store.insert_signal(&s, t0()).await.unwrap();
+    let entries = store.log(&LogQuery { task: Some(TaskId(7)), ..Default::default() }).await.unwrap();
+    assert_eq!(entries.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>(), ["signal"]);
+}
+
+#[tokio::test]
+async fn old_log_entries_are_pruned() {
+    let store = Store::in_memory().await.unwrap();
+    let old = t0() - chrono::Duration::days(40);
+    store.append_log(old, "worker_event", None, &serde_json::json!({})).await.unwrap();
+    store.append_log(t0(), "worker_event", None, &serde_json::json!({})).await.unwrap();
+    assert_eq!(store.prune_log(t0() - chrono::Duration::days(30)).await.unwrap(), 1);
+    assert_eq!(store.log_since(0).await.unwrap().len(), 1);
+}
+
+/// A store written by the first release (schema 1, no `task_id` on the log) opens and is upgraded.
+#[tokio::test]
+async fn a_version_1_store_is_migrated() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("monism.db");
+    {
+        let db = turso::Builder::new_local(path.to_str().unwrap()).build().await.unwrap();
+        let c = db.connect().unwrap();
+        c.execute_batch(
+            "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+             INSERT INTO meta VALUES ('schema_version', '1');
+             CREATE TABLE raw_log (seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL);
+             INSERT INTO raw_log (at, kind, body) VALUES ('2026-12-02T09:00:00.000Z', 'signal', '{}');",
+        )
+        .await
+        .unwrap();
+    }
+    let store = Store::open(&path).await.unwrap();
+    assert_eq!(store.meta("schema_version").await.unwrap().as_deref(), Some("2"));
+    let old = store.log_since(0).await.unwrap();
+    assert_eq!((old.len(), old[0].task_id), (1, None));
+    store.append_log(t0(), "worker_event", Some(TaskId(3)), &serde_json::json!({})).await.unwrap();
+    assert_eq!(store.log(&LogQuery { task: Some(TaskId(3)), ..Default::default() }).await.unwrap().len(), 1);
+    drop(store);
+    // Opening again is a no-op.
+    Store::open(&path).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_store_from_a_newer_monism_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("monism.db");
+    Store::open(&path).await.unwrap().set_meta("schema_version", "99").await.unwrap();
+    assert!(matches!(Store::open(&path).await, Err(StoreError::SchemaVersion { .. })));
+}
+
+#[tokio::test]
+async fn a_reply_says_what_of_yours_it_answers() {
+    let store = Store::in_memory().await.unwrap();
+    let mine = store.insert_signal(&user_message("what is the status of lenstica?"), t0()).await.unwrap();
+    let mut from_worker = user_message("worker report");
+    from_worker.source = Source::Worker;
+    let theirs = store.insert_signal(&from_worker, t0()).await.unwrap();
+
+    let reply = store.insert_message("Nothing running for lenstica.", Some(mine.id), t0()).await.unwrap();
+    assert_eq!(reply.reply_to.as_deref(), Some("what is the status of lenstica?"));
+    store.insert_message("t1 is done.", Some(theirs.id), t0()).await.unwrap();
+    store.insert_message("Started.", None, t0()).await.unwrap();
+
+    let replies: Vec<_> = store.messages_after(MessageId(0)).await.unwrap().into_iter().map(|m| m.reply_to).collect();
+    assert_eq!(replies, [Some("what is the status of lenstica?".to_string()), None, None]);
+    assert_eq!(store.last_messages(1).await.unwrap()[0].reply_to, None);
+    assert_eq!(store.last_messages(3).await.unwrap()[0].reply_to.as_deref(), Some("what is the status of lenstica?"));
 }

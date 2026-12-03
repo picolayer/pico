@@ -361,3 +361,149 @@ async fn only_monisms_own_pages_may_call_the_api_from_a_browser() {
     assert_eq!(preflight("https://evil.example").await, None);
     d.shut_down().await.unwrap();
 }
+
+async fn log_of(d: &Daemon, query: &str) -> Vec<monism_protocol::api::LogEntry> {
+    let page: monism_protocol::api::LogPage = reqwest::Client::new()
+        .get(format!("{}/v1/log{query}", d.url))
+        .bearer_auth(&d.token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    page.entries
+}
+
+/// A task that asks one question, then finishes; answered by the CLI client.
+async fn one_task(d: &Daemon) {
+    d.agents.push(
+        Script::new()
+            .turn(|t| {
+                t.text("Looking at the test.")
+                    .tool("Bash", serde_json::json!({"command": "cargo test"}))
+                    .end(report(Report::needs_decision("Retry or skip?", &["retry", "skip"], None)))
+            })
+            .turn(|t| t.end(report(Report::done("Added a retry", Some("cargo test: ok"))))),
+    );
+    d.model.will(vec![start_worker("Fix flaky test", "/code/ingest", "Fix it")]);
+    let c = d.client();
+    c.say("fix the flaky test").await.unwrap();
+    let card = eventually("a card", async || c.brief().await.unwrap().needs_you.into_iter().next()).await;
+    c.answer(card.decision_id, "retry", None, None).await.unwrap();
+    eventually("done", async || c.brief().await.unwrap().done.into_iter().next()).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn everything_that_happened_is_in_the_log() {
+    let d = daemon().await;
+    one_task(&d).await;
+
+    let task: Vec<_> = log_of(&d, "?task=t1").await.into_iter().map(|e| e.kind).collect();
+    for kind in ["signal", "worker_event", "decision_created", "decision_answered"] {
+        assert!(task.contains(&kind.to_string()), "no {kind} in {task:?}");
+    }
+    let steps = log_of(&d, "?kind=lead_step").await;
+    assert_eq!(steps[0].body["message"], "fix the flaky test");
+
+    // What you did, and from where.
+    let api = log_of(&d, "?kind=api").await;
+    let said = api.iter().find(|e| e.body["path"] == "/v1/messages").expect("the message was logged");
+    assert_eq!((said.body["method"].as_str(), said.body["client"].as_str()), (Some("POST"), Some("cli")));
+
+    let last = log_of(&d, "?tail=3").await;
+    let all = log_of(&d, "").await;
+    assert_eq!(last.last().unwrap().seq, all.last().unwrap().seq);
+    assert_eq!(last.len(), 3);
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_trace_shows_one_task_from_start_to_finish() {
+    let d = daemon().await;
+    one_task(&d).await;
+    let t = d.client().trace(TaskId(1)).await.unwrap();
+    assert_eq!(t.task.title, "Fix flaky test");
+    assert_eq!(t.decisions.len(), 1);
+    assert_eq!(t.decisions[0].answer.as_deref(), Some("retry"));
+    let lines: Vec<String> = t.log.iter().map(monism_daemon::logview::summary).collect();
+    assert!(lines.iter().any(|l| l == "worker: Looking at the test."), "{lines:#?}");
+    assert!(lines.iter().any(|l| l == "tool Bash $ cargo test"), "{lines:#?}");
+    assert!(t.log.iter().all(|e| e.task_id == Some(TaskId(1))));
+    assert_eq!(t.transcript, None, "scripted workers have no transcript file");
+
+    let missing = d.client().trace(TaskId(99)).await.unwrap_err();
+    assert!(matches!(missing, ClientError::Api { status: 404, .. }), "{missing}");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_you_do_in_the_panel_is_logged_against_its_task() {
+    let d = daemon().await;
+    let post = |body: serde_json::Value| {
+        reqwest::Client::new().post(format!("{}/v1/ui-events", d.url)).bearer_auth(&d.token).json(&body).send()
+    };
+    let resp = post(serde_json::json!({"client": "desktop", "events": [
+        {"at": "2026-12-02T09:00:00Z", "event": "shown"},
+        {"at": "2026-12-02T09:00:02Z", "event": "answered", "detail": {"decision": 1, "task_id": 4, "via": "key"}}
+    ]}))
+    .await
+    .unwrap();
+    assert_eq!(resp.status(), 204);
+    let ui = log_of(&d, "?kind=ui").await;
+    assert_eq!(ui.len(), 2);
+    assert_eq!((ui[1].body["event"].as_str(), ui[1].body["client"].as_str()), (Some("answered"), Some("desktop")));
+    assert_eq!(ui[1].task_id, Some(TaskId(4)));
+
+    let too_many: Vec<_> = (0..201).map(|_| serde_json::json!({"at": "2026-12-02T09:00:00Z", "event": "x"})).collect();
+    assert_eq!(post(serde_json::json!({"client": "desktop", "events": too_many})).await.unwrap().status(), 400);
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn failed_requests_and_live_connections_are_logged() {
+    let d = daemon().await;
+    assert!(Client::new(&d.url, "wrong").brief().await.is_err());
+    let live = Live::open(&d).await;
+    drop(live);
+    let entries = eventually("the disconnect to be logged", async || {
+        let e = log_of(&d, "?kind=api,stream_opened,stream_closed").await;
+        e.iter().any(|e| e.kind == "stream_closed").then_some(e)
+    })
+    .await;
+    let denied = entries.iter().find(|e| e.kind == "api").expect("the 401 was logged");
+    assert_eq!((denied.body["path"].as_str(), denied.body["status"].as_u64()), (Some("/v1/brief"), Some(401)));
+    assert!(entries.iter().any(|e| e.kind == "stream_opened"));
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_cli_shows_the_log_and_a_trace() {
+    let d = daemon().await;
+    one_task(&d).await;
+    let (url, token) = (d.url.clone(), d.token.clone());
+    let run = move |args: Vec<&'static str>| {
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_monism"))
+            .args(&args)
+            .env("MONISM_URL", &url)
+            .env("MONISM_TOKEN", &token)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "monism {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let r = run.clone();
+    let log = tokio::task::spawn_blocking(move || r(vec!["log", "--task", "t1", "-n", "100"])).await.unwrap();
+    assert!(log.contains("tool Bash $ cargo test"), "{log}");
+    assert!(log.contains("answered d1: retry (by me, once)"), "{log}");
+    let r = run.clone();
+    let trace = tokio::task::spawn_blocking(move || r(vec!["trace", "t1"])).await.unwrap();
+    assert!(trace.starts_with("t1 Fix flaky test  [done]  in /code/ingest"), "{trace}");
+    assert!(trace.contains("d1 Retry or skip?  → retry (by me, once)"), "{trace}");
+    assert!(trace.contains("turn ended: done: Added a retry"), "{trace}");
+    let r = run.clone();
+    let json = tokio::task::spawn_blocking(move || r(vec!["log", "--kind", "lead_step", "--json"])).await.unwrap();
+    let step: serde_json::Value = serde_json::from_str(json.lines().next().unwrap()).unwrap();
+    assert_eq!(step["kind"], "lead_step");
+    d.shut_down().await.unwrap();
+}

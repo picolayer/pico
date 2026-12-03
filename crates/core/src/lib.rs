@@ -5,6 +5,7 @@
 //! is tested.
 
 pub mod brief;
+pub mod claude_lead;
 pub mod clock;
 pub mod config;
 pub mod intake;
@@ -17,6 +18,7 @@ pub mod prompt;
 pub mod testkit;
 pub mod triage;
 
+pub use claude_lead::ClaudeCodeLead;
 pub use clock::{Clock, SystemClock};
 pub use config::Config;
 pub use lead::{Core, CoreError, Services};

@@ -19,7 +19,8 @@
       return
     }
     signedOut = false
-    const m = new Monism(new HttpApi(conn), host)
+    const client = host.desktop ? 'desktop' : 'browser'
+    const m = new Monism(new HttpApi(conn, client), host, { client })
     monism = m
     following = new AbortController()
     await m.follow(following.signal)
@@ -31,7 +32,21 @@
 
   $effect(() => {
     void connect()
-    return () => following?.abort()
+    // Errors nobody caught end up in the daemon's log, with what you were doing around them.
+    const onError = (e: ErrorEvent) => monism?.track('js_error', { message: e.message, source: e.filename, line: e.lineno })
+    const onRejection = (e: PromiseRejectionEvent) => monism?.track('js_error', { message: String(e.reason) })
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') void monism?.report()
+    }
+    window.addEventListener('error', onError)
+    window.addEventListener('unhandledrejection', onRejection)
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      following?.abort()
+      window.removeEventListener('error', onError)
+      window.removeEventListener('unhandledrejection', onRejection)
+      document.removeEventListener('visibilitychange', onHide)
+    }
   })
 </script>
 

@@ -24,9 +24,11 @@ pub enum WorkerEvent {
     Started {
         native_id: String,
         agent_version: Option<String>,
+        model: Option<String>,
     },
-    /// Text, tool use, anything that shows the worker is alive.
-    Activity,
+    /// What the worker is doing: text, tool calls and their results (clipped for the log; the
+    /// agent's own transcript has everything).
+    Activity(Activity),
     Permission {
         request_id: String,
         tool: String,
@@ -49,6 +51,50 @@ pub enum WorkerEvent {
     },
 }
 
+/// Something a worker did mid-turn.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Activity {
+    Text {
+        text: String,
+    },
+    ToolUse {
+        id: String,
+        name: String,
+        input: Value,
+    },
+    ToolResult {
+        id: String,
+        is_error: bool,
+        content: String,
+    },
+    /// A message type the SDK doesn't model (hooks, status updates, ...).
+    Other {
+        message_type: Option<String>,
+    },
+}
+
+/// Longest text, tool output or input string kept in the log, in characters.
+const CLIP: usize = 2000;
+
+fn clip(s: String) -> String {
+    if s.chars().count() <= CLIP {
+        s
+    } else {
+        format!("{}… [{} chars]", s.chars().take(CLIP).collect::<String>(), s.chars().count())
+    }
+}
+
+/// `v` with every long string clipped.
+fn clip_json(v: Value) -> Value {
+    match v {
+        Value::String(s) => Value::String(clip(s)),
+        Value::Array(a) => Value::Array(a.into_iter().map(clip_json).collect()),
+        Value::Object(o) => Value::Object(o.into_iter().map(|(k, v)| (k, clip_json(v))).collect()),
+        other => other,
+    }
+}
+
 /// How a worker's turn ended (the parts of the SDK's [`TurnOutcome`] the lead uses).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct TurnEnd {
@@ -56,11 +102,20 @@ pub struct TurnEnd {
     pub is_error: bool,
     pub result: Option<String>,
     pub structured: Option<Value>,
+    pub cost_usd: Option<f64>,
+    pub denied_tools: Vec<String>,
 }
 
 impl From<TurnOutcome> for TurnEnd {
     fn from(o: TurnOutcome) -> Self {
-        TurnEnd { native_id: o.native_id, is_error: o.is_error, result: o.result, structured: o.structured }
+        TurnEnd {
+            native_id: o.native_id,
+            is_error: o.is_error,
+            result: o.result,
+            structured: o.structured,
+            cost_usd: o.cost_usd,
+            denied_tools: o.denied_tools,
+        }
     }
 }
 
@@ -189,7 +244,19 @@ async fn forward(pool: Weak<Inner>, task_id: TaskId, generation: u64, mut events
     while let Some(event) = events.recv().await {
         let Some(inner) = pool.upgrade() else { return };
         let ev = match event {
-            Event::Started { native_id, agent_version, .. } => WorkerEvent::Started { native_id, agent_version },
+            Event::Started { native_id, agent_version, model } => {
+                WorkerEvent::Started { native_id, agent_version, model }
+            }
+            Event::Text(text) => WorkerEvent::Activity(Activity::Text { text: clip(text) }),
+            Event::ToolUse { id, name, input } => {
+                WorkerEvent::Activity(Activity::ToolUse { id, name, input: clip_json(input) })
+            }
+            Event::ToolResult { id, is_error, content } => {
+                WorkerEvent::Activity(Activity::ToolResult { id, is_error, content: clip(content) })
+            }
+            Event::Raw(v) => WorkerEvent::Activity(Activity::Other {
+                message_type: v.get("type").and_then(Value::as_str).map(str::to_string),
+            }),
             Event::Drift(d) => WorkerEvent::Drift {
                 message_type: d.message_type,
                 reason: d.reason,
@@ -218,7 +285,7 @@ async fn forward(pool: Weak<Inner>, task_id: TaskId, generation: u64, mut events
                 }
                 WorkerEvent::Exited { code, stderr_tail, expected }
             }
-            _ => WorkerEvent::Activity,
+            _ => WorkerEvent::Activity(Activity::Other { message_type: None }),
         };
         let sender = inner.events.clone();
         drop(inner);

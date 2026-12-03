@@ -9,4 +9,8 @@ export type LeadMessage = { id: MessageId, text: string, created_at: string,
 /**
  * The signal the lead was handling when it said this.
  */
-signal_id: SignalId | null, };
+signal_id: SignalId | null, 
+/**
+ * What you said (or answered) that this replies to, when it replies to you.
+ */
+reply_to: string | null, };

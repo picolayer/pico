@@ -20,7 +20,7 @@
   <Button.Root
     class="stop"
     disabled={monism.brief.in_progress.length === 0}
-    onclick={() => (monism.confirmingStop = true)}
+    onclick={() => monism.askToStop('mouse')}
     title="Stop every worker ({MOD}.)"
   >
     <OctagonX size={13} /> stop all
