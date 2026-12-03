@@ -5,6 +5,7 @@ import type { Api } from '../lib/api/client'
 import type { Ack } from '../lib/api/types/Ack'
 import type { AnswerRequest } from '../lib/api/types/AnswerRequest'
 import type { AnswerResponse } from '../lib/api/types/AnswerResponse'
+import type { AskResponse } from '../lib/api/types/AskResponse'
 import type { Card } from '../lib/api/types/Card'
 import type { CardId } from '../lib/api/types/CardId'
 import type { Brief } from '../lib/api/types/Brief'
@@ -73,6 +74,7 @@ export type Call =
   | { op: 'events'; after: MessageId | null; notify: boolean }
   | { op: 'say'; text: string }
   | { op: 'answer'; id: DecisionId; req: AnswerRequest }
+  | { op: 'ask'; id: DecisionId; question: string }
   | { op: 'stop' }
   | { op: 'dismiss'; id: CardId }
   | { op: 'act'; id: CardId; index: number }
@@ -114,6 +116,14 @@ export class FakeApi implements Api {
     this.calls.push({ op: 'answer', id, req })
     if (this.failAnswer) throw take(this, 'failAnswer')
     return { decision_id: id, answer: req.answer, signal_id: ++this.nextSignal }
+  }
+
+  failAsk: unknown = null
+
+  async ask(id: DecisionId, question: string): Promise<AskResponse> {
+    this.calls.push({ op: 'ask', id, question })
+    if (this.failAsk) throw take(this, 'failAsk')
+    return { decision_id: id, index: this.callsOf('ask').filter((c) => c.id === id).length - 1 }
   }
 
   failDismiss: unknown = null
@@ -170,7 +180,7 @@ export class FakeApi implements Api {
   }
 }
 
-function take(api: FakeApi, key: 'failSay' | 'failAnswer'): unknown {
+function take(api: FakeApi, key: 'failSay' | 'failAnswer' | 'failAsk'): unknown {
   const e = api[key]
   api[key] = null
   return e
@@ -262,9 +272,12 @@ export function card(id: DecisionId, question: string, options: string[], more: 
     kind: { type: 'worker_question' },
     priority: 'P1',
     question,
+    context: null,
     options,
+    choices: [],
     recommendation: null,
     recommendation_reason: null,
+    asked: [],
     created_at: NOW,
     ...more,
   }

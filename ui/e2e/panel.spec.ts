@@ -224,3 +224,29 @@ test('the light theme is light, and it stays after a reload', async ({ page, dae
   await expect(page.getByText('● live')).toBeVisible()
   expect(await panelBg()).toBe('rgb(255, 255, 255)')
 })
+
+test('a decision comes laid out, and you can ask about it before deciding', async ({ page, daemon }) => {
+  await signIn(page, daemon)
+  const squash = card(page, 'Squash or merge PR #42?')
+  await squash.click()
+  await expect(squash).toContainText('It has 14 commits, most of them fixups from review.')
+  await squash.getByRole('button', { name: 'Pros and cons of “squash”' }).click()
+  await expect(page.getByRole('dialog')).toContainText("main's history stays linear")
+  await expect(page.getByRole('dialog')).toContainText("Can't easily be undone.")
+  await page.keyboard.press('Escape')
+
+  await squash.getByRole('button', { name: /Ask about this/ }).click()
+  const chat = page.getByRole('dialog')
+  await expect(chat.getByRole('textbox', { name: 'Ask about this decision' })).toBeFocused()
+  await page.keyboard.type('what does squash lose?')
+  await page.keyboard.press('Enter')
+  await expect(chat).toContainText('The fixture can\'t look into "what does squash lose?".')
+
+  // Closed, the answer stays on the card; and you can decide in the chat.
+  await page.keyboard.press('Escape')
+  await expect(squash).toContainText('The fixture can\'t look into "what does squash lose?".')
+  await squash.getByRole('button', { name: /Ask about this/ }).click()
+  await chat.getByRole('button', { name: 'squash' }).click()
+  await expect(chat).toHaveCount(0)
+  await expect(squash).toHaveCount(0)
+})

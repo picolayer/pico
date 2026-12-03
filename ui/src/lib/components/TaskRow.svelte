@@ -129,7 +129,7 @@
     gap: 4px;
   }
   code {
-    font: inherit;
+    font: 12px var(--mono);
     color: var(--text);
   }
   @keyframes pulse {

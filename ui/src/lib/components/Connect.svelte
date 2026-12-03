@@ -39,7 +39,7 @@
   }
   h1 {
     margin: 0 0 12px;
-    font: 600 14px var(--mono);
+    font: 600 15px var(--sans);
   }
   h1 span {
     color: var(--muted);

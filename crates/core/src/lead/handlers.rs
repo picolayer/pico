@@ -181,6 +181,8 @@ impl Core {
         let options =
             if report.options.len() >= 2 { report.options.clone() } else { vec!["continue".into(), "stop".into()] };
         let mut card = NewDecision::for_task(&task, DecisionKind::WorkerQuestion, question.clone(), options);
+        card.context = report.context.clone().filter(|c| !c.trim().is_empty());
+        card.choices = super::choices_for(&card.options, &report.choices);
         card.recommendation = report
             .recommendation
             .as_ref()
@@ -208,7 +210,12 @@ impl Core {
             return self.deliver_answer(task, &question, &answer, prev.reason.as_deref()).await;
         }
 
-        card.recommendation_reason = card.recommendation.as_ref().map(|_| "the worker's pick".to_string());
+        // "squash: keeps history linear" → why: "keeps history linear". (The star says it's the pick.)
+        card.recommendation_reason = card.recommendation.as_ref().and_then(|option| {
+            let stated = report.recommendation.as_deref()?.get(option.len()..)?;
+            let why = stated.trim_start_matches(|c: char| c.is_whitespace() || ":-–—,.;(".contains(c));
+            Some(why.trim_end_matches(')').trim().to_string()).filter(|w| !w.is_empty())
+        });
         let d = self.store.insert_decision(&card, self.now()).await?;
         self.notify(
             Priority::P1,
@@ -339,7 +346,17 @@ impl Core {
         match &d.kind {
             DecisionKind::WorkerQuestion => {
                 if let Some(task) = task {
-                    self.deliver_answer(task, &d.question, answer, d.reason.as_deref()).await?;
+                    // What the user asked before deciding tells the worker what they cared about.
+                    let asked: Vec<&str> = d.asked.iter().map(|a| a.question.as_str()).collect();
+                    let reason = match (d.reason.as_deref(), asked.is_empty()) {
+                        (r, true) => r.map(str::to_string),
+                        (r, false) => Some(format!(
+                            "{}they asked first: {}",
+                            r.map(|r| format!("{r}; ")).unwrap_or_default(),
+                            asked.iter().map(|q| format!("\"{q}\"")).collect::<Vec<_>>().join(", ")
+                        )),
+                    };
+                    self.deliver_answer(task, &d.question, answer, reason.as_deref()).await?;
                 }
             }
             DecisionKind::Permission { request_id, tool, .. } => {

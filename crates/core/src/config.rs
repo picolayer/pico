@@ -248,6 +248,9 @@ pub struct LeadConfig {
     /// The model: a Claude Code name (`opus`, `sonnet`) for `claude-code`, an API id for `api`.
     /// Unset: `opus` through Claude Code, `claude-opus-5-5` through the API.
     pub model: Option<String>,
+    /// The model that answers your questions about a decision, through Claude Code: fast, so
+    /// it feels like a chat. Unset: `sonnet`. (Through the API, the lead's model answers.)
+    pub chat_model: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

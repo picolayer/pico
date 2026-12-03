@@ -3,7 +3,14 @@
   import Mark, { type Motion } from './Mark.svelte'
 
   // What the lead is doing for a request, in a few words, with the mark moving to match.
-  let { kind, detail = null }: { kind: ActivityKind | 'queued' | 'sending'; detail?: string | null } = $props()
+  let {
+    kind,
+    detail = null,
+  }: {
+    /** `working`: the tasks it started are at it; `waiting`: they need you. */
+    kind: ActivityKind | 'queued' | 'sending' | 'working' | 'waiting'
+    detail?: string | null
+  } = $props()
 
   const motion: Record<typeof kind, Motion> = {
     sending: 'still',
@@ -15,6 +22,8 @@
     carding: 'pulse',
     asking: 'pulse',
     retrying: 'reverse',
+    working: 'scan',
+    waiting: 'still',
   }
   const words: Record<typeof kind, string> = {
     sending: 'sending',
@@ -26,6 +35,8 @@
     carding: 'putting up a card',
     asking: 'asking you',
     retrying: 'retrying',
+    working: 'working',
+    waiting: 'waiting on you',
   }
   /** Long paths keep their end: `…/lenstica/README.md`. */
   const short = (d: string) => (d.length > 48 ? `…${d.slice(-47)}` : d)

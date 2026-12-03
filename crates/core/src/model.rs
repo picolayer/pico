@@ -147,6 +147,34 @@ pub enum ModelError {
 #[async_trait]
 pub trait LeadModel: Send + Sync {
     async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError>;
+
+    /// Answer a question about a decision, in a few plain sentences. A model that can't says so.
+    async fn discuss(&self, req: &DiscussRequest) -> Result<DiscussResponse, ModelError> {
+        let _ = req;
+        Err(ModelError::Unavailable("the lead is offline, so it can't look into questions".into()))
+    }
+}
+
+/// A question about a decision, with everything known about it (see `crate::discuss`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DiscussRequest {
+    /// How to answer.
+    pub system: String,
+    /// The decision, the work behind it, what was asked so far, and the question.
+    pub context: String,
+    /// Where it may look (read-only): the task's folder.
+    pub cwd: Option<std::path::PathBuf>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct DiscussResponse {
+    pub answer: String,
+    /// The model that answered.
+    pub model: Option<String>,
+    /// What it used, for the usage record.
+    pub spent: Option<monism_protocol::StepUse>,
+    /// The account it ran on, when there's a choice.
+    pub account: Option<String>,
 }
 
 // ---------- tools ----------
@@ -195,10 +223,18 @@ pub struct StopWorker {
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
 pub struct AskUser {
-    /// One short line (under 100 characters). Context, if needed, in a sentence after it.
+    /// The concern itself, what needs the user's judgment, in one short line (under 100
+    /// characters). Never a list of the options.
     pub question: String,
+    /// Only what the user doesn't already know and needs for this choice: what's new, what
+    /// caused it, what waits on it. Leave out what's obvious to them. 1-3 short sentences.
+    pub context: Option<String>,
     /// 2-4 options, a few words each.
     pub options: Vec<String>,
+    /// Every option laid out, in the order of options: what picking it does, its pros and cons
+    /// (cost, speed, risk, effort, who else it affects), and whether it can be undone.
+    #[serde(default)]
+    pub choices: Vec<monism_protocol::Choice>,
     /// One of the options.
     pub recommendation: Option<String>,
     /// One line: why you'd pick it.
@@ -494,14 +530,40 @@ pub fn parse_response(v: &Value) -> Result<LeadResponse, ModelError> {
 #[async_trait]
 impl LeadModel for AnthropicModel {
     async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError> {
-        let body = self.body(req);
-        let mut resp = self.send(&body).await?;
+        parse_response(&self.call(&self.body(req)).await?)
+    }
+
+    /// No tools here: it answers from what it's given.
+    async fn discuss(&self, req: &DiscussRequest) -> Result<DiscussResponse, ModelError> {
+        let body = json!({
+            "model": self.model,
+            "max_tokens": 4000,
+            "system": req.system,
+            "output_config": {"effort": "low"},
+            "fallbacks": "default",
+            "messages": [{"role": "user", "content": req.context}],
+        });
+        let r = parse_response(&self.call(&body).await?)?;
+        let answer = r.text.map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+        Ok(DiscussResponse {
+            answer: answer.ok_or_else(|| ModelError::Refused("it answered with nothing".into()))?,
+            model: r.model,
+            spent: r.spent,
+            account: None,
+        })
+    }
+}
+
+impl AnthropicModel {
+    /// One Messages API call: the response, or why there isn't one.
+    async fn call(&self, body: &Value) -> Result<Value, ModelError> {
+        let mut resp = self.send(body).await?;
         if resp.status() == reqwest::StatusCode::UNAUTHORIZED
             && let Auth::Ant(token) = &*self.auth
         {
             // `ant` access tokens expire; fetch a fresh one and retry once.
             *token.write().await = ant_token().await?;
-            resp = self.send(&body).await?;
+            resp = self.send(body).await?;
         }
         let status = resp.status();
         // A rate limit says when to try again (in seconds).
@@ -522,7 +584,7 @@ impl LeadModel for AnthropicModel {
         if !status.is_success() {
             return Err(ModelError::Api { status: status.as_u16(), body: text });
         }
-        parse_response(&serde_json::from_str(&text)?)
+        Ok(serde_json::from_str(&text)?)
     }
 }
 
@@ -557,7 +619,7 @@ pub use scripted::ScriptedModel;
 
 #[cfg(feature = "testkit")]
 mod scripted {
-    use super::{LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall};
+    use super::{DiscussRequest, DiscussResponse, LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall};
     use async_trait::async_trait;
     use std::collections::VecDeque;
     use std::sync::{Arc, Mutex, PoisonError};
@@ -574,6 +636,8 @@ mod scripted {
     struct Inner {
         queue: VecDeque<Result<LeadResponse, Failure>>,
         requests: Vec<LeadRequest>,
+        answers: VecDeque<Result<String, Failure>>,
+        questions: Vec<DiscussRequest>,
     }
 
     enum Failure {
@@ -620,6 +684,24 @@ mod scripted {
             self.inner().queue.push_back(Err(Failure::OutOfUsage(monism_agents::UsageLimit { resets_at, message })));
         }
 
+        /// The next question about a decision gets this answer.
+        pub fn will_answer(&self, answer: &str) {
+            self.inner().answers.push_back(Ok(answer.into()));
+        }
+
+        /// The next question about a decision finds the lead out of usage.
+        pub fn will_run_out_answering(&self) {
+            let message = "You've hit your 5-hour limit · resets 2:10am (America/New_York)".into();
+            self.inner()
+                .answers
+                .push_back(Err(Failure::OutOfUsage(monism_agents::UsageLimit { resets_at: None, message })));
+        }
+
+        /// Every question about a decision it was asked, in order.
+        pub fn questions(&self) -> Vec<DiscussRequest> {
+            self.inner().questions.clone()
+        }
+
         /// Every request the lead made, in order.
         pub fn requests(&self) -> Vec<LeadRequest> {
             self.inner().requests.clone()
@@ -645,6 +727,35 @@ mod scripted {
                 Some(Err(Failure::OutOfUsage(l))) => Err(ModelError::UsageLimit(l)),
                 // Nothing scripted: the lead does nothing this step.
                 None => Ok(LeadResponse::default()),
+            }
+        }
+
+        async fn discuss(&self, req: &DiscussRequest) -> Result<DiscussResponse, ModelError> {
+            let mut inner = self.inner();
+            inner.questions.push(req.clone());
+            let spent = monism_protocol::StepUse {
+                models: vec![monism_protocol::TokenUse {
+                    model: "scripted-chat".into(),
+                    input_tokens: 4000,
+                    output_tokens: 80,
+                    cache_read_tokens: 0,
+                    cache_write_tokens: 0,
+                    reasoning_tokens: 0,
+                    cost_usd: Some(0.01),
+                }],
+                duration_ms: None,
+                api_ms: None,
+            };
+            match inner.answers.pop_front() {
+                Some(Ok(answer)) => Ok(DiscussResponse {
+                    answer,
+                    model: Some("scripted-chat".into()),
+                    spent: Some(spent),
+                    account: None,
+                }),
+                Some(Err(Failure::Unavailable(e))) => Err(ModelError::Unavailable(e)),
+                Some(Err(Failure::OutOfUsage(l))) => Err(ModelError::UsageLimit(l)),
+                None => Err(ModelError::Unavailable("nothing scripted to answer with".into())),
             }
         }
     }

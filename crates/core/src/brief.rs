@@ -34,9 +34,12 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
             kind: d.kind,
             priority: d.priority,
             question: d.question,
+            context: d.context,
             options: d.options,
+            choices: d.choices,
             recommendation: d.recommendation,
             recommendation_reason: d.recommendation_reason,
+            asked: d.asked,
             created_at: d.created_at,
         })
         .collect();

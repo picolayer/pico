@@ -1,61 +1,69 @@
 <script lang="ts">
-  import { ToggleGroup } from 'bits-ui'
+  import { LoaderCircle, MessageCircleQuestion, TriangleAlert } from '@lucide/svelte'
   import type { NeedsYouItem } from '../api/types/NeedsYouItem'
-  import type { Scope } from '../api/types/Scope'
   import { ago, splitQuestion, toolCall } from '../format'
-  import { orderedOptions, type Reading } from '../monism.svelte'
+  import { orderedOptions } from '../monism.svelte'
+  import Linked from './Linked.svelte'
   import Options, { type Option } from './Options.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import RefChip from './RefChip.svelte'
 
-  // A decision waiting on you: the question, then its options, recommended first, and a reply.
+  // A decision waiting on you, brought complete: the question; why it needs deciding; what you
+  // asked about it and the answers; then the options laid out (what each does, its pros and
+  // cons, one click away), recommended first. "Ask about this…" opens its chat.
   let {
     card,
     project,
     selected,
-    scope,
+    fresh = false,
     now,
     onselect,
     onchoose,
     onreply,
-    onscope,
-    onread,
+    onask,
+    onweigh,
     onopen,
   }: {
     card: NeedsYouItem
     /** The chip to show (none when the group already says it). */
     project: string | null
     selected: boolean
-    scope: Scope
+    /** Never opened: it says so. */
+    fresh?: boolean
     now: number
     onselect: () => void
     /** Option `n` (1-based) as shown. */
     onchoose: (n: number) => void
     onreply: () => void
-    onscope: (scope: Scope) => void
-    /** Open something in the reader. */
-    onread: (reading: Reading) => void
+    /** Open its chat. */
+    onask: () => void
+    /** Open option `option`'s pros and cons in the reader. */
+    onweigh: (option: string) => void
     onopen: (url: string) => void
   } = $props()
 
-  const scopes: { value: Scope; label: string }[] = [
-    { value: 'once', label: 'just this' },
-    { value: 'task', label: 'this task' },
-    { value: 'situation', label: 'this situation' },
-    { value: 'standing', label: 'always' },
-  ]
   const q = $derived(splitQuestion(card.question))
+  // Why it needs deciding: never hidden behind a button.
+  const why = $derived([q.rest, card.context].filter(Boolean).join('\n\n') || null)
   const call = $derived(card.kind.type === 'permission' ? toolCall(card.kind.tool, card.kind.input) : null)
   const options = $derived<Option[]>([
-    ...orderedOptions(card).map((label, i) => ({
-      label,
-      recommended: label === card.recommendation,
-      detail: label === card.recommendation ? (card.recommendation_reason ?? undefined) : undefined,
-      keys: i < 9 ? ['mod', String(i + 1)] : undefined,
-      onpick: () => onchoose(i + 1),
-    })),
+    ...orderedOptions(card).map((label, i) => {
+      const recommended = label === card.recommendation
+      const reason = recommended ? (card.recommendation_reason ?? undefined) : undefined
+      const laid = card.choices.find((c) => c.option === label)
+      const weighed = laid && (laid.pros.length > 0 || laid.cons.length > 0 || laid.one_way || reason)
+      return {
+        label,
+        recommended,
+        detail: laid?.does ?? reason,
+        keys: i < 9 ? ['mod', String(i + 1)] : undefined,
+        onpick: () => onchoose(i + 1),
+        onweigh: weighed ? () => onweigh(label) : undefined,
+      }
+    }),
+    { label: 'Ask about this…', quiet: true, onpick: onask },
     {
-      label: card.kind.type === 'permission' ? 'No, instead…' : 'Ask or reply…',
+      label: card.kind.type === 'permission' ? 'No, instead…' : 'Something else…',
       quiet: true,
       hint: 'type, then',
       keys: ['mod', 'enter'],
@@ -67,19 +75,26 @@
 <!-- Keyboard selection is the panel's ↑↓; clicking selects too. -->
 <!-- svelte-ignore a11y_click_events_have_key_events -->
 <div
-  class="cardbox tone-decision"
-  class:urgent={card.priority === 'P0'}
+  class="cardbox"
   class:selected
   role="option"
   aria-selected={selected}
   tabindex="-1"
   data-testid="card"
-  onclick={onselect}
+  onclick={(e) => {
+    // Its own buttons and links do their thing; anywhere else opens or closes it.
+    if (!(e.target as Element).closest('button, a, input')) onselect()
+  }}
 >
   <div class="head">
+    {#if card.priority === 'P0'}<span class="urgent" role="img" aria-label="urgent" title="Urgent"><TriangleAlert size={14} /></span>{/if}
     {#if project}<ProjectChip name={project} />{/if}
     {#each card.refs ?? [] as r (r.url ?? r.id)}<RefChip ref={r} {onopen} />{/each}
     <span class="title">{q.title}</span>
+    {#if !selected && card.asked.length > 0}
+      <span class="tally asked-count" title="You asked about it {card.asked.length}×"><MessageCircleQuestion size={12} /> {card.asked.length}</span>
+    {/if}
+    {#if fresh}<span class="new">new</span>{/if}
     <span class="meta">{card.task_title ?? 'lead'} · {ago(card.created_at, now)}</span>
   </div>
 
@@ -88,65 +103,70 @@
       <div class="section"><code>{call.line}</code></div>
       {#if call.note}<div class="body">{call.note}</div>{/if}
     {/if}
-    {#if q.rest}
-      {@const rest = q.rest}
-      <div class="section more">
-        <button
-          type="button"
-          class="more-button"
-          onclick={(e) => {
-            e.stopPropagation()
-            onread({ kind: 'text', title: q.title, text: rest })
-          }}>Details</button
-        >
-      </div>
+    {#if why}<p class="why"><Linked text={why} {onopen} /></p>{/if}
+    {#if card.asked.length > 0}
+      <dl class="asked" aria-label="What you asked">
+        {#each card.asked as a, i (i)}
+          <dt>{a.question}</dt>
+          {#if a.answer}
+            <dd><Linked text={a.answer} {onopen} /></dd>
+          {:else if a.error}
+            <dd class="failed">{a.error}</dd>
+          {:else}
+            <dd class="pending"><LoaderCircle size={12} /> looking into it…</dd>
+          {/if}
+        {/each}
+      </dl>
     {/if}
     <Options {options} />
-    <ToggleGroup.Root
-      type="single"
-      class="scopes"
-      aria-label="Remember this answer for"
-      value={scope}
-      onValueChange={(v: string) => onscope((v || 'once') as Scope)}
-    >
-      <span class="remember">remember for</span>
-      {#each scopes as s (s.value)}
-        <ToggleGroup.Item value={s.value} class="scope">{s.label}</ToggleGroup.Item>
-      {/each}
-    </ToggleGroup.Root>
   {/if}
 </div>
 
 <style>
-  code {
-    font: inherit;
-    color: var(--text);
-    word-break: break-all;
+  .why {
+    margin: 4px 0 0;
+    color: var(--muted);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
-  .cardbox :global(.scopes) {
-    display: flex;
-    align-items: center;
+  .tally.asked-count {
+    color: var(--dim);
+  }
+  /* Your questions and their answers, in sight: a question you asked is what you needed. */
+  .asked {
+    display: grid;
     gap: 2px;
-    margin-top: 6px;
+    margin: 8px 0 0;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--tint);
+  }
+  .asked dt {
+    color: var(--dim);
     font: 11px var(--sans);
   }
-  .remember {
-    margin-right: 6px;
+  .asked dt:not(:first-child) {
+    margin-top: 6px;
+  }
+  .asked dd {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .asked dd.pending,
+  .asked dd.failed {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     color: var(--dim);
+    font: 12px var(--sans);
   }
-  .cardbox :global(.scope) {
-    padding: 2px 7px;
-    border: 0;
-    border-radius: 5px;
-    background: none;
-    color: var(--dim);
-    cursor: pointer;
+  .asked dd.failed {
+    color: var(--red);
   }
-  .cardbox :global(.scope:hover) {
-    color: var(--muted);
-  }
-  .cardbox :global(.scope[data-state='on']) {
-    background: var(--raised);
+  code {
+    font: 12px var(--mono);
     color: var(--text);
+    word-break: break-all;
   }
 </style>

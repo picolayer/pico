@@ -15,12 +15,15 @@ expression: w.brief().await
       },
       "priority": "P1",
       "question": "Squash or merge PR #42?",
+      "context": null,
       "options": [
         "squash",
         "merge"
       ],
+      "choices": [],
       "recommendation": "squash",
-      "recommendation_reason": "the worker's pick",
+      "recommendation_reason": null,
+      "asked": [],
       "created_at": "2026-12-02T09:00:00Z"
     },
     {
@@ -39,12 +42,15 @@ expression: w.brief().await
       },
       "priority": "P1",
       "question": "Allow Bash: rm -rf target?",
+      "context": null,
       "options": [
         "allow",
         "deny"
       ],
+      "choices": [],
       "recommendation": null,
       "recommendation_reason": null,
+      "asked": [],
       "created_at": "2026-12-02T09:00:00Z"
     }
   ],

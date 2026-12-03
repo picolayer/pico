@@ -83,7 +83,15 @@ async fn decisions_answer_once_and_are_found_by_question() {
         situation_id: Some(SituationId(1)),
         kind: DecisionKind::WorkerQuestion,
         question: "Retry the flaky test, or skip it?".into(),
+        context: Some("It failed twice today on CI, never locally.".into()),
         options: vec!["retry".into(), "skip".into()],
+        choices: vec![Choice {
+            option: "retry".into(),
+            does: "Runs it again with logs on".into(),
+            pros: vec!["finds the cause".into()],
+            cons: vec!["10 more minutes".into()],
+            one_way: false,
+        }],
         recommendation: Some("retry".into()),
         recommendation_reason: None,
         scope: Scope::Once,
@@ -91,6 +99,7 @@ async fn decisions_answer_once_and_are_found_by_question() {
     };
     let d = store.insert_decision(&new, t0()).await.unwrap();
     assert_eq!(store.open_decisions().await.unwrap().len(), 1);
+    assert_eq!((d.context.clone(), d.choices.clone()), (new.context.clone(), new.choices.clone()));
 
     let answer =
         DecisionAnswer { answer: "retry".into(), answered_by: AnsweredBy::Me, reason: None, scope: Scope::Standing };
@@ -129,7 +138,9 @@ async fn permission_decisions_keep_their_payload() {
                 situation_id: None,
                 kind: kind.clone(),
                 question: "Allow Bash: rm -rf build?".into(),
+                context: None,
                 options: vec!["allow".into(), "deny".into()],
+                choices: vec![],
                 recommendation: None,
                 recommendation_reason: None,
                 scope: Scope::Once,
@@ -185,7 +196,9 @@ fn question(text: &str) -> NewDecision {
         situation_id: Some(SituationId(1)),
         kind: DecisionKind::WorkerQuestion,
         question: text.into(),
+        context: None,
         options: vec!["a".into(), "b".into()],
+        choices: vec![],
         recommendation: None,
         recommendation_reason: None,
         scope: Scope::Once,
@@ -477,4 +490,28 @@ async fn a_version_2_store_is_migrated_and_keeps_its_tasks() {
     assert_eq!(store.meta("schema_version").await.unwrap(), Some(SCHEMA_VERSION.to_string()));
     let task = store.task(TaskId(1)).await.unwrap();
     assert_eq!((task.title.as_str(), task.signal_id), ("Lenstica status report", None));
+}
+
+#[tokio::test]
+async fn what_you_ask_about_a_decision_is_kept_with_its_answer() {
+    let store = Store::in_memory().await.unwrap();
+    let d = store.insert_decision(&question("Turn the CLA bot back on?"), t0()).await.unwrap();
+    let (asked, i) = store.ask_about(d.id, "  what is CLA? ", t0()).await.unwrap();
+    assert_eq!(i, 0);
+    assert_eq!(asked.asked[0].question, "what is CLA?");
+    assert_eq!(asked.asked[0].answer, None);
+    let (_, j) = store.ask_about(d.id, "does it cost anything?", t0()).await.unwrap();
+    assert_eq!(j, 1);
+
+    store.answer_asked(d.id, 0, Ok("The bot that asks outside contributors to sign.".into()), t0()).await.unwrap();
+    store.answer_asked(d.id, 1, Err("Claude is out of usage".into()), t0()).await.unwrap();
+    let d = store.decision(d.id).await.unwrap();
+    assert_eq!(d.asked[0].answer.as_deref(), Some("The bot that asks outside contributors to sign."));
+    assert!(d.asked[0].answered_at.is_some());
+    assert_eq!((d.asked[1].answer.as_deref(), d.asked[1].error.as_deref()), (None, Some("Claude is out of usage")));
+
+    // Once it's decided, there's nothing left to ask about.
+    let answer = DecisionAnswer { answer: "a".into(), answered_by: AnsweredBy::Me, reason: None, scope: Scope::Once };
+    store.answer_decision(d.id, &answer, t0()).await.unwrap();
+    assert!(matches!(store.ask_about(d.id, "and now?", t0()).await, Err(StoreError::AlreadyAnswered(_))));
 }

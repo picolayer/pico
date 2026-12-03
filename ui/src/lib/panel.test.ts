@@ -3,7 +3,7 @@
 import { render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test } from 'vitest'
-import { FakeApi, FakeHost, NOW, card, note, task } from '../test/fakes'
+import { FakeApi, FakeHost, NOW, brief, card, note, task } from '../test/fakes'
 import { ApiError, Unreachable } from './api/client'
 import Panel from './components/Panel.svelte'
 import { Monism } from './monism.svelte'
@@ -101,7 +101,7 @@ describe('the cards view (what you see by default)', () => {
     expect(open_()).toEqual(['false', 'false'])
   })
 
-  test('an open decision lists its options, recommended first with why, then a free-form reply', async () => {
+  test('an open decision lists its options, recommended first with why, then asking about it and a free-form answer', async () => {
     const { api, user } = await open()
     api.brief({ needs_you: [{ ...squash, options: ['merge', 'squash'] }] })
     await user.click(await screen.findByText('Squash or merge PR #42?'))
@@ -109,15 +109,16 @@ describe('the cards view (what you see by default)', () => {
     expect(options.map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
       expect.stringMatching(/^squash ?\(recommended\) keeps history linear/),
       expect.stringMatching(/^merge/),
-      expect.stringMatching(/^Ask or reply…/),
+      expect.stringMatching(/^Ask about this…/),
+      expect.stringMatching(/^Something else…/),
     ])
     // Shortcuts stay out of the way: no keycaps, just a tooltip when you hover a while.
     expect(cards()[0]!.querySelector('kbd')).toBeNull()
-    expect(options.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['Control+1', 'Control+2', 'Control+Enter'])
-    expect(options.map((b) => b.title)).toEqual(['Ctrl+1', 'Ctrl+2', 'type, then Ctrl+Return'])
+    expect(options.map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual(['Control+1', 'Control+2', null, 'Control+Enter'])
+    expect(options.map((b) => b.title)).toEqual(['Ctrl+1', 'Ctrl+2', '', 'type, then Ctrl+Return'])
   })
 
-  test('a long question shows its headline; the rest opens in the reader, one point per line', async () => {
+  test('a long question shows its headline; opened, the rest is right there, one point per line', async () => {
     const { api, user } = await open()
     const long = card(
       3,
@@ -127,18 +128,138 @@ describe('the cards view (what you see by default)', () => {
     )
     api.brief({ needs_you: [long] })
     await user.click(await screen.findByText('Which cleanup in ~/code/mono should I run?'))
-    expect(screen.queryByText(/196 merged branches/)).not.toBeInTheDocument()
-    await user.click(within(cards()[0]!).getByRole('button', { name: /Details/ }))
-    const reader = await screen.findByRole('dialog')
-    expect(within(reader).getByRole('heading')).toHaveTextContent('Which cleanup in ~/code/mono should I run?')
-    const details = within(reader).getByText(/196 merged branches/)
-    expect(details.textContent).toBe(
+    // What you need to decide is never behind a button.
+    expect(within(cards()[0]!).queryByRole('button', { name: /Details/ })).not.toBeInTheDocument()
+    expect(within(cards()[0]!).getByText(/196 merged branches/).textContent).toBe(
       '(1) Delete the 196 merged branches and 4 worktrees.\n(2) Also delete 7 branches whose commits all landed. ' +
         'Either way I keep the 7 with closed PRs.',
     )
+  })
+
+  test('a decision comes complete but quiet: why it is needed, what each option does; pros and cons one click away', async () => {
+    const { api, user } = await open()
+    const cla = card(4, 'Turn the CLA bot back on so #518 can merge?', ['Re-enable it', 'Stop requiring it'], {
+      context: 'CLA is the bot that asks outside contributors to sign the agreement. A repo admin disabled it on Dec 2.',
+      recommendation: 'Re-enable it',
+      recommendation_reason: 'the outage was by hand, not a bug',
+      choices: [
+        { option: 'Re-enable it', does: 'Turns its workflow back on', pros: ['unblocks #518 now'], cons: [], one_way: false },
+        {
+          option: 'Stop requiring it',
+          does: 'Makes the check optional on main',
+          pros: ['nothing waits on it'],
+          cons: ['outside PRs merge unsigned'],
+          one_way: true,
+        },
+      ],
+    })
+    api.brief({ needs_you: [cla] })
+    await user.click(await screen.findByText('Turn the CLA bot back on so #518 can merge?'))
+    expect(cards()[0]).toHaveTextContent('A repo admin disabled it on Dec 2.')
+    // Each option is a line: what it does. Its pros and cons wait behind a button.
+    const options = within(cards()[0]!).getByRole('list', { name: 'Options' })
+    expect(options).toHaveTextContent(/Re-enable it ?\(recommended\)\s*Turns its workflow back on/)
+    expect(options).toHaveTextContent(/Stop requiring it\s*Makes the check optional on main/)
+    expect(options).not.toHaveTextContent('outside PRs merge unsigned')
+
+    await user.click(within(options).getByRole('button', { name: 'Pros and cons of “Stop requiring it”' }))
+    const reader = await screen.findByRole('dialog')
+    expect(within(reader).getByRole('heading', { level: 2 })).toHaveTextContent('Stop requiring it')
+    expect(reader).toHaveTextContent('Makes the check optional on main')
+    expect(within(reader).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'nothing waits on it',
+      'outside PRs merge unsigned',
+    ])
+    expect(reader).toHaveTextContent("Can't easily be undone.")
+    await user.click(within(reader).getByRole('button', { name: 'Stop requiring it' }))
+    expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 4, req: { answer: 'Stop requiring it' } }])
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  test("the recommended option's pros and cons say why it's the pick", async () => {
+    const { api, user } = await open()
+    const cla = card(4, 'Turn the CLA bot back on?', ['Re-enable it', 'Stop requiring it'], {
+      recommendation: 'Re-enable it',
+      recommendation_reason: 'the outage was by hand, not a bug',
+      choices: [{ option: 'Re-enable it', does: 'Turns its workflow back on', pros: ['unblocks #518 now'], cons: [], one_way: false }],
+    })
+    api.brief({ needs_you: [cla] })
+    await user.click(await screen.findByText('Turn the CLA bot back on?'))
+    // Only an option that's laid out has pros and cons to show.
+    expect(screen.queryByRole('button', { name: /Pros and cons of “Stop requiring it”/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pros and cons of “Re-enable it”' }))
+    const reader = await screen.findByRole('dialog')
+    expect(reader).toHaveTextContent('Recommended: the outage was by hand, not a bug')
+    expect(reader).toHaveTextContent('Can be undone.')
+  })
+
+  test("asking about a decision opens its chat: the answer shows there and stays on the card, and you can decide right there", async () => {
+    const { api, user } = await open()
+    const cla = card(4, 'Turn the CLA bot back on?', ['Re-enable it', 'Stop requiring it'], { recommendation: 'Re-enable it' })
+    api.brief({ needs_you: [cla] })
+    await user.click(await screen.findByText('Turn the CLA bot back on?'))
+    await user.click(within(cards()[0]!).getByRole('button', { name: /Ask about this/ }))
+    const chat = await screen.findByRole('dialog')
+    expect(within(chat).getByRole('heading')).toHaveTextContent('Turn the CLA bot back on?')
+    await waitFor(() => expect(within(chat).getByRole('textbox', { name: 'Ask about this decision' })).toHaveFocus())
+
+    await user.keyboard('what is CLA?{Enter}')
+    expect(api.callsOf('ask')).toEqual([{ op: 'ask', id: 4, question: 'what is CLA?' }])
+    expect(api.callsOf('answer')).toEqual([]) // asking isn't deciding
+    const thread = within(chat).getByRole('list', { name: 'Questions and answers' })
+    expect(thread).toHaveTextContent('what is CLA?')
+
+    const asked = { question: 'what is CLA?', answer: null, error: null, asked_at: NOW, answered_at: null }
+    api.brief({ needs_you: [{ ...cla, asked: [asked] }] })
+    expect(await within(thread).findByText(/looking into it/)).toBeInTheDocument()
+    const answer = 'The bot that asks outside contributors to sign before a PR merges.'
+    api.brief({ needs_you: [{ ...cla, asked: [{ ...asked, answer, answered_at: NOW }] }] })
+    expect(await within(thread).findByText(answer)).toBeInTheDocument()
+
+    // Decide from the chat: it closes, and the card goes.
+    await user.click(within(chat).getByRole('button', { name: 'Re-enable it' }))
+    expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 4, req: { answer: 'Re-enable it' } }])
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  test('what you asked about a decision stays on its card, answered or not', async () => {
+    const { api, user } = await open()
+    const at = { asked_at: NOW, answered_at: NOW }
+    const cla = card(4, 'Turn the CLA bot back on?', ['Re-enable it', 'Stop requiring it'], {
+      asked: [
+        { question: 'what is CLA?', answer: 'The contributor agreement bot.', error: null, ...at },
+        { question: 'who turned it off?', answer: null, error: 'Out of usage, so no answer yet.', ...at },
+      ],
+    })
+    api.brief({ needs_you: [cla] })
+    expect(await screen.findByTitle('You asked about it 2×')).toBeInTheDocument()
+    await user.click(screen.getByText('Turn the CLA bot back on?'))
+    const asked = within(cards()[0]!).getByLabelText('What you asked')
+    expect([...asked.children].map((e) => e.textContent?.trim())).toEqual([
+      'what is CLA?',
+      'The contributor agreement bot.',
+      'who turned it off?',
+      'Out of usage, so no answer yet.',
+    ])
+  })
+
+  test('a question typed as a reply to a decision is asked in its chat, not taken as the answer', async () => {
+    const { api, user } = await open()
+    api.brief({ needs_you: [squash] })
+    await user.click(await screen.findByText('Squash or merge PR #42?'))
+    await user.click(screen.getByRole('button', { name: /Something else/ }))
+    await user.type(prompt(), 'what does squash lose?{Enter}')
+    expect(api.callsOf('ask')).toEqual([{ op: 'ask', id: 1, question: 'what does squash lose?' }])
+    expect(api.callsOf('answer')).toEqual([])
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Squash or merge PR #42?')
+
+    // An answer is still an answer.
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(cards()).toHaveLength(1) // esc closed the reader, not the panel
+    await user.click(screen.getByText('Squash or merge PR #42?'))
+    await user.click(screen.getByRole('button', { name: /Something else/ }))
+    await user.type(prompt(), 'rebase it instead{Enter}')
+    expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 1, req: { answer: 'rebase it instead' } }])
   })
 
   test('the whole of a proposal opens in the reader, where it can be started', async () => {
@@ -414,6 +535,54 @@ describe('the cards view (what you see by default)', () => {
     expect(groups()[0]).toBe('urgent')
   })
 
+  test('clicking a card opens it; clicking it again closes it; an option inside it does not', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [serde, staging] })
+    const open_ = () => cards().map((c) => c.getAttribute('aria-selected'))
+    await user.click(await screen.findByText('Bump serde'))
+    expect(open_()).toEqual(['false', 'true'])
+    await user.click(screen.getByText('Bumped serde to 1.0.229'))
+    expect(open_()).toEqual(['false', 'false'])
+    await user.click(screen.getByText('Bump serde'))
+    await user.click(screen.getByText('Migrate staging: blocked'))
+    expect(open_()).toEqual(['true', 'false'])
+  })
+
+  test('a link anything says opens in one click, and leaves the card open', async () => {
+    const { api, host, user } = await open()
+    const answer =
+      'GitHub now blocks it by default: see [Actions settings](https://github.com/acme/lines/settings/actions), ' +
+      'or the runs at https://github.com/acme/lines/actions.'
+    const cla = card(4, 'Turn the CLA bot back on?', ['Re-enable it', 'Stop requiring it'], {
+      asked: [{ question: 'why did it stop?', answer, error: null, asked_at: NOW, answered_at: NOW }],
+    })
+    api.brief({ needs_you: [cla] })
+    await user.click(await screen.findByText('Turn the CLA bot back on?'))
+    await user.click(screen.getByRole('link', { name: 'Actions settings' }))
+    expect(host.opened).toEqual(['https://github.com/acme/lines/settings/actions'])
+    // A bare URL shows without its scheme, and the sentence's full stop isn't part of it.
+    await user.click(screen.getByRole('link', { name: 'github.com/acme/lines/actions' }))
+    expect(host.opened.at(-1)).toBe('https://github.com/acme/lines/actions')
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('after a restart the panel shows what it last saw at once, then what the daemon says now', async () => {
+    const first = await open()
+    first.api.brief({ needs_you: [squash], cards: [serde] })
+    await screen.findByText('Squash or merge PR #42?')
+    await new Promise((r) => setTimeout(r, 350)) // kept on this machine
+    following?.abort()
+    document.body.innerHTML = ''
+
+    const { api } = await open()
+    expect(cards().map((c) => c.textContent)).toEqual([
+      expect.stringContaining('Squash or merge PR #42?'),
+      expect.stringContaining('Bump serde'),
+    ]) // before the daemon said anything
+    api.brief({ cards: [serde] })
+    await waitFor(() => expect(cards()).toHaveLength(1))
+  })
+
   test('with nothing going on it says so', async () => {
     const { api } = await open()
     api.brief({ in_progress: [task(1, 'Quiet job')] })
@@ -427,6 +596,35 @@ describe('the cards view (what you see by default)', () => {
     expect(host.counts.at(-1)).toBe(3)
     api.brief({ needs_you: [rmrf], cards: [serde] })
     await waitFor(() => expect(host.counts.at(-1)).toBe(2))
+  })
+
+  test('a card you have never opened says new, until you open it, on this machine for good', async () => {
+    const { api, user } = await open()
+    const isNew = () => cards().map((c) => within(c).queryByText('new') !== null)
+    api.brief({ cards: [serde] }) // up before the panel first ran: not new
+    await screen.findByText('Bump serde')
+    expect(isNew()).toEqual([false])
+
+    api.brief({ needs_you: [squash], cards: [serde] })
+    await screen.findByText('Squash or merge PR #42?')
+    expect(isNew()).toEqual([true, false])
+    await user.keyboard('{ArrowDown}') // opens it
+    expect(isNew()).toEqual([false, false])
+    await user.keyboard('{ArrowUp}')
+    expect(isNew()).toEqual([false, false])
+
+    // Next time the panel runs, it remembers; a card that's gone is forgotten.
+    const again = new Monism(new FakeApi(), new FakeHost())
+    again.apply({ event: 'brief', data: brief({ needs_you: [squash, rmrf] }) })
+    expect(again.items.map((i) => again.isNew(i))).toEqual([false, true])
+    expect(JSON.parse(localStorage.getItem('monism.opened')!)).toEqual(['d1'])
+  })
+
+  test('an urgent card carries a red warning sign; other cards carry nothing', async () => {
+    const { api } = await open()
+    api.brief({ cards: [note(7, 'Prod is down', { tone: 'alert', priority: 'P0' }), staging, serde] })
+    await screen.findByText('Prod is down')
+    expect(cards().map((c) => within(c).queryByRole('img', { name: 'urgent' }) !== null)).toEqual([true, false, false])
   })
 })
 
@@ -465,17 +663,6 @@ describe('answering', () => {
     await user.click(await screen.findByText('Allow Bash: rm -rf target?'))
     await user.click(within(cards()[1]!).getByRole('button', { name: /allow/ }))
     expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 2, req: { answer: 'allow' } }])
-  })
-
-  test('an answer can be remembered for the whole task, and the next one is just this once again', async () => {
-    const { api, user } = await open()
-    api.brief({ needs_you: [squash, rmrf] })
-    await user.click(await screen.findByText('Squash or merge PR #42?'))
-
-    await user.click(screen.getByRole('radio', { name: 'this task' }))
-    await user.keyboard('{Meta>}1{/Meta}')
-    await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
-    expect(api.callsOf('answer').map((c) => c.req)).toEqual([{ answer: 'squash', scope: 'task' }, { answer: 'allow' }])
   })
 
   test('a failed answer brings the card back and says why', async () => {
@@ -544,17 +731,26 @@ describe('your requests', () => {
     await waitFor(() => expect(within(row('and the docs')).getByTestId('status')).toHaveAttribute('data-kind', 'queued'))
   })
 
-  test('when it hands off, the task shows in its row, then the row goes to the tasks tab', async () => {
+  test('when it hands off, the row stays, working, while its task is at it; it goes once the task is done', async () => {
     const { api, user } = await open(0, 30)
     api.brief({})
     await user.keyboard('fix the flaky test{Enter}')
     api.brief({ pending: [101] })
     await waitFor(() => expect(row('fix the flaky test')).toHaveAttribute('data-phase', 'working'))
     api.says(1, 'On it.', 101)
-    api.brief({ pending: [], in_progress: [task(1, 'Fix flaky test', { signal_id: 101 })] })
+    const fixing = task(1, 'Fix flaky test', { signal_id: 101, summary: 'reading the test' })
+    api.brief({ pending: [], in_progress: [fixing] })
     await waitFor(() => expect(row('fix the flaky test')).toHaveAttribute('data-phase', 'tasks'))
     expect(within(requests()!).getByRole('button', { name: /Fix flaky test/ }).title).toMatch(/^t1/)
-    await waitFor(() => expect(requests()).not.toBeInTheDocument()) // settled into tasks
+    expect(within(row('fix the flaky test')).getByTestId('status')).toHaveTextContent('working reading the test')
+    await new Promise((r) => setTimeout(r, 80))
+    expect(requests()).toBeInTheDocument() // not dropped: still working
+
+    // Waiting on you, it says so; done, it goes.
+    api.brief({ in_progress: [{ ...fixing, status: 'awaiting_decision' }] })
+    await waitFor(() => expect(within(row('fix the flaky test')).getByTestId('status')).toHaveTextContent('waiting on you'))
+    api.brief({ done: [{ ...fixing, status: 'done' }] })
+    await waitFor(() => expect(requests()).not.toBeInTheDocument())
     expect(screen.queryByText('On it.')).not.toBeInTheDocument() // no chat: the move says it
   })
 
@@ -842,7 +1038,7 @@ describe('what gets recorded for debugging', () => {
 
     await waitFor(() => expect(api.tracked('answered')).toHaveLength(2))
     const [byKey, byMouse] = api.tracked('answered')
-    expect(byKey).toMatchObject({ decision: 1, task_id: 1, kind: 'worker_question', via: 'key', option: 1, scope: 'once' })
+    expect(byKey).toMatchObject({ decision: 1, task_id: 1, kind: 'worker_question', via: 'key', option: 1 })
     expect(byKey!.waited_ms).toEqual(expect.any(Number))
     expect(byMouse).toMatchObject({ decision: 2, kind: 'permission', via: 'mouse', option: 2 })
     expect(api.uiClients).toContain('desktop')

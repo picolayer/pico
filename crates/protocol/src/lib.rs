@@ -261,13 +261,24 @@ pub struct Report {
     /// If blocked: what blocks you and who can fix it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blocker: Option<String>,
-    /// If needs_decision: the question in one short line, then any context in a sentence or two,
-    /// answerable without reading your transcript.
+    /// If needs_decision: the concern itself, what needs the user's judgment and why, in one short
+    /// line. Never a list of the options: they're shown right under it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<String>,
+    /// If needs_decision: only what the user doesn't already know and needs for this choice:
+    /// what's new or surprising, what caused it (something they did or chose, a bug, an outside
+    /// change), and what waits on it. Say what anything unfamiliar is. Leave out what's obvious to
+    /// them (their own setup, what they asked for, how you found it). 1-3 short sentences.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<String>,
     /// If needs_decision: 2-3 options, a few words each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<String>,
+    /// If needs_decision: every option laid out, in the order of options, so the user can decide
+    /// without asking: what picking it does, its pros and cons (cost, speed, risk, effort, who
+    /// else it affects), and whether it can be undone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<Choice>,
     /// If needs_decision: the option you'd pick and why, in one line.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recommendation: Option<String>,
@@ -445,6 +456,42 @@ pub struct LeadActivity {
     pub since: Time,
 }
 
+/// One option of a decision, laid out so you can decide without asking.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[ts(export)]
+pub struct Choice {
+    /// The option, exactly as in options.
+    pub option: String,
+    /// What happens if the user picks it, in one short line. What every option shares goes in
+    /// the context once, not here.
+    pub does: String,
+    /// What's good about it, a few words each: what it gets done, what it saves (money, time,
+    /// risk).
+    #[serde(default)]
+    pub pros: Vec<String>,
+    /// What it costs or risks, a few words each: money, slower or more work, risk, who else it
+    /// affects.
+    #[serde(default)]
+    pub cons: Vec<String>,
+    /// True when it can't easily be undone.
+    #[serde(default)]
+    pub one_way: bool,
+}
+
+/// Something you asked about a decision before deciding, and the answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Asked {
+    pub question: String,
+    /// None while it's being looked into.
+    pub answer: Option<String>,
+    /// Why there's no answer, when looking into it failed.
+    #[serde(default)]
+    pub error: Option<String>,
+    pub asked_at: Time,
+    pub answered_at: Option<Time>,
+}
+
 /// A follow-up the user can start with one tap.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[ts(export)]
@@ -489,7 +536,9 @@ impl Report {
             summary: summary.into(),
             blocker: None,
             question: None,
+            context: None,
             options: vec![],
+            choices: vec![],
             recommendation: None,
             proof: None,
             checks: vec![],
@@ -880,9 +929,18 @@ pub struct Decision {
     pub situation_id: Option<SituationId>,
     pub kind: DecisionKind,
     pub question: String,
+    /// Why it needs deciding: what happened, what caused it, and what waits on it.
+    #[serde(default)]
+    pub context: Option<String>,
     pub options: Vec<String>,
+    /// The options laid out: what each does, its pros and cons, whether it can be undone.
+    #[serde(default)]
+    pub choices: Vec<Choice>,
     pub recommendation: Option<String>,
     pub recommendation_reason: Option<String>,
+    /// What you asked about it before deciding, with the answers.
+    #[serde(default)]
+    pub asked: Vec<Asked>,
     pub answer: Option<String>,
     pub answered_by: Option<AnsweredBy>,
     pub reason: Option<String>,
@@ -1026,9 +1084,18 @@ pub struct NeedsYouItem {
     pub kind: DecisionKind,
     pub priority: Priority,
     pub question: String,
+    /// Why it needs deciding: what happened, what caused it, and what waits on it.
+    #[serde(default)]
+    pub context: Option<String>,
     pub options: Vec<String>,
+    /// The options laid out: what each does, its pros and cons, whether it can be undone.
+    #[serde(default)]
+    pub choices: Vec<Choice>,
     pub recommendation: Option<String>,
     pub recommendation_reason: Option<String>,
+    /// What you asked about it before deciding, with the answers.
+    #[serde(default)]
+    pub asked: Vec<Asked>,
     pub created_at: Time,
 }
 
@@ -1193,6 +1260,22 @@ pub mod api {
         #[serde(default)]
         #[ts(optional)]
         pub reason: Option<String>,
+    }
+
+    /// `POST /v1/decisions/{id}/ask`: a question about a decision, answered in its chat.
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct AskRequest {
+        pub question: String,
+    }
+
+    /// Returned right away; the answer comes with the decision, in the brief.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct AskResponse {
+        pub decision_id: DecisionId,
+        /// Its place among the questions asked about the decision.
+        pub index: u32,
     }
 
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

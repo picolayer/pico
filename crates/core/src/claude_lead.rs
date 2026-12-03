@@ -8,7 +8,9 @@
 //! in your home folder except credentials and monism's own data) to find a project or check
 //! what's there. Steps a worker triggered get no tools: its text could ask for anything.
 
-use crate::model::{LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall, ToolSpec, ToolUsed};
+use crate::model::{
+    DiscussRequest, DiscussResponse, LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall, ToolSpec, ToolUsed,
+};
 use async_trait::async_trait;
 use monism_agents::claude::ClaudeBackend;
 use monism_agents::{Backend, Event, StartOptions};
@@ -25,12 +27,43 @@ const STEP_TIMEOUT: Duration = Duration::from_secs(180);
 /// The tools a step you started may use: looking, never changing.
 const READ_TOOLS: [&str; 3] = ["Read", "Glob", "Grep"];
 
+/// The tools an answer about a decision may use. Bash only for [`LOOK_COMMANDS`]; anything
+/// else is denied.
+const LOOK_TOOLS: [&str; 4] = ["Read", "Glob", "Grep", "Bash"];
+
+/// Commands that only look (git history, GitHub's view of PRs, issues, runs and workflows).
+/// Not `gh api`: it can change things too.
+const LOOK_COMMANDS: [&str; 20] = [
+    "git log",
+    "git show",
+    "git diff",
+    "git status",
+    "git blame",
+    "git branch",
+    "git remote -v",
+    "gh pr view",
+    "gh pr checks",
+    "gh pr list",
+    "gh pr diff",
+    "gh issue view",
+    "gh issue list",
+    "gh run list",
+    "gh run view",
+    "gh workflow list",
+    "gh workflow view",
+    "gh repo view",
+    "gh release list",
+    "gh release view",
+];
+
 /// Never readable by the lead, relative to your home folder.
 const PRIVATE: [&str; 6] = [".ssh", ".aws", ".gnupg", ".config/gh", ".netrc", ".claude/.credentials.json"];
 
 pub struct ClaudeCodeLead {
     backend: ClaudeBackend,
     model: Option<String>,
+    /// The model that answers questions about decisions: fast, so the chat feels like one.
+    chat_model: Option<String>,
     cwd: PathBuf,
     /// Where it may look on steps you started.
     readable: Option<PathBuf>,
@@ -71,7 +104,17 @@ impl ClaudeCodeLead {
             ],
         };
         let accounts = vec![("claude".to_string(), None)];
-        ClaudeCodeLead { backend, model, cwd, readable: home, accounts, out: Mutex::default() }
+        let chat_model = Some("sonnet".into());
+        ClaudeCodeLead { backend, model, chat_model, cwd, readable: home, accounts, out: Mutex::default() }
+    }
+
+    /// Answer questions about decisions with `model` (default `sonnet`).
+    #[must_use]
+    pub fn with_chat_model(mut self, model: Option<String>) -> ClaudeCodeLead {
+        if model.is_some() {
+            self.chat_model = model;
+        }
+        self
     }
 
     /// Think with these accounts, in order (see `Config::claude_accounts`).
@@ -168,17 +211,51 @@ impl ClaudeCodeLead {
     }
 }
 
+/// What a run on one of the accounts is for.
+enum Job<'a> {
+    Step(&'a LeadRequest),
+    Discuss(&'a DiscussRequest),
+}
+
+enum Done {
+    Step(LeadResponse),
+    Discuss(DiscussResponse),
+}
+
 #[async_trait]
 impl LeadModel for ClaudeCodeLead {
     /// A step on the first account that has usage. Out of usage only when every one is.
     async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError> {
+        match self.on_an_account(&Job::Step(req)).await? {
+            (Done::Step(r), account) => Ok(LeadResponse { account: Some(account), ..r }),
+            (Done::Discuss(_), _) => unreachable!("a step's run is a step"),
+        }
+    }
+
+    /// An answer in plain text, looking around the task's folder and GitHub if it needs to
+    /// (read-only), on the chat model (fast) and the first account that has usage.
+    async fn discuss(&self, req: &DiscussRequest) -> Result<DiscussResponse, ModelError> {
+        match self.on_an_account(&Job::Discuss(req)).await? {
+            (Done::Discuss(r), account) => Ok(DiscussResponse { account: Some(account), ..r }),
+            (Done::Step(_), _) => unreachable!("a question's run is an answer"),
+        }
+    }
+}
+
+impl ClaudeCodeLead {
+    /// `job` on the first account that has usage, and the account's name. Out of usage only
+    /// when every account is.
+    async fn on_an_account(&self, job: &Job<'_>) -> Result<(Done, String), ModelError> {
         let mut last = None;
         for (i, (name, account)) in self.accounts.iter().enumerate() {
             if self.is_out(i) {
                 continue;
             }
-            match self.step_on(req, account.as_deref()).await.map(|r| LeadResponse { account: Some(name.clone()), ..r })
-            {
+            let done = match job {
+                Job::Step(req) => self.step_on(req, account.as_deref()).await.map(Done::Step),
+                Job::Discuss(req) => self.discuss_on(req, account.as_deref()).await.map(Done::Discuss),
+            };
+            match done {
                 Err(ModelError::UsageLimit(limit)) => {
                     tracing::info!(account = ?account, message = %limit.message, "lead: account out of usage; trying the next");
                     self.out().insert(i, (limit.resets_at, SystemTime::now()));
@@ -186,7 +263,7 @@ impl LeadModel for ClaudeCodeLead {
                 }
                 other => {
                     self.out().remove(&i);
-                    return other;
+                    return other.map(|r| (r, name.clone()));
                 }
             }
         }
@@ -197,25 +274,18 @@ impl LeadModel for ClaudeCodeLead {
             message: "every Claude account is out of usage".into(),
         })))
     }
-}
 
-impl ClaudeCodeLead {
-    async fn step_on(&self, req: &LeadRequest, account: Option<&std::path::Path>) -> Result<LeadResponse, ModelError> {
+    /// One headless run to the end of its turn: the outcome and the model that answered. Tool
+    /// uses the run wasn't allowed are denied with `denied`.
+    async fn run(
+        &self,
+        opts: StartOptions,
+        account: Option<&std::path::Path>,
+        progress: &crate::model::Progress,
+        denied: &str,
+    ) -> Result<(monism_agents::TurnOutcome, Option<String>), ModelError> {
         std::fs::create_dir_all(&self.cwd)
             .map_err(|e| ModelError::ClaudeCode(format!("creating {}: {e}", self.cwd.display())))?;
-        let mut opts = StartOptions::new(&self.cwd, req.context.clone());
-        opts.system_prompt = Some(Self::system_prompt(req));
-        opts.output_schema = Some(Self::output_schema(&req.tools));
-        match (&self.readable, req.may_read_files) {
-            (Some(home), true) => {
-                opts.tools = Some(READ_TOOLS.map(String::from).to_vec());
-                opts.add_dirs = vec![home.clone()];
-            }
-            _ => opts.tools = Some(vec![]),
-        }
-        opts.ephemeral = true;
-        opts.model = self.model.clone();
-
         let backend = ClaudeBackend { config_dir: account.map(std::path::Path::to_path_buf), ..self.backend.clone() };
         let (session, mut events) =
             backend.start(opts).await.map_err(|e| ModelError::ClaudeCode(format!("couldn't start claude: {e}")))?;
@@ -226,13 +296,13 @@ impl ClaudeCodeLead {
                     Event::Started { model: m, .. } => model = m,
                     // The structured output is the answer, not something it's doing.
                     Event::ToolUse { name, input, .. } if name != "StructuredOutput" => {
-                        req.progress.report(ToolUsed { name, input });
+                        progress.report(ToolUsed { name, input });
                     }
                     Event::TurnEnded(outcome) => return Ok((outcome, model)),
-                    // Reads outside your home folder, or anything else: the answer is no.
+                    // Anything it wasn't allowed up front: the answer is no.
                     Event::Permission(p) => {
                         tracing::info!(tool = %p.tool, input = %p.input, "lead: denied a tool use");
-                        let _ = p.deny("the lead may only read files in your home folder");
+                        let _ = p.deny(denied);
                     }
                     Event::Drift(d) => {
                         tracing::warn!(message_type = %d.message_type, reason = %d.reason, "lead: claude protocol drift");
@@ -261,6 +331,24 @@ impl ClaudeCodeLead {
             let why = outcome.result.unwrap_or_else(|| "it reported an error".into());
             return Err(ModelError::ClaudeCode(why));
         }
+        Ok((outcome, model))
+    }
+
+    async fn step_on(&self, req: &LeadRequest, account: Option<&std::path::Path>) -> Result<LeadResponse, ModelError> {
+        let mut opts = StartOptions::new(&self.cwd, req.context.clone());
+        opts.system_prompt = Some(Self::system_prompt(req));
+        opts.output_schema = Some(Self::output_schema(&req.tools));
+        match (&self.readable, req.may_read_files) {
+            (Some(home), true) => {
+                opts.tools = Some(READ_TOOLS.map(String::from).to_vec());
+                opts.add_dirs = vec![home.clone()];
+            }
+            _ => opts.tools = Some(vec![]),
+        }
+        opts.ephemeral = true;
+        opts.model = self.model.clone();
+        let (outcome, model) =
+            self.run(opts, account, &req.progress, "the lead may only read files in your home folder").await?;
         let structured = outcome.structured.ok_or_else(|| {
             ModelError::ClaudeCode(format!(
                 "no structured output (it said: {})",
@@ -275,6 +363,30 @@ impl ClaudeCodeLead {
             usage: None,
             spent: outcome.usage.map(crate::pool::step_use),
             cost_usd: outcome.cost_usd,
+            account: None,
+        })
+    }
+
+    async fn discuss_on(
+        &self,
+        req: &DiscussRequest,
+        account: Option<&std::path::Path>,
+    ) -> Result<DiscussResponse, ModelError> {
+        let cwd = req.cwd.clone().filter(|d| d.is_dir()).unwrap_or_else(|| self.cwd.clone());
+        let mut opts = StartOptions::new(&cwd, req.context.clone());
+        opts.system_prompt = Some(req.system.clone());
+        opts.tools = Some(LOOK_TOOLS.map(String::from).to_vec());
+        opts.allowed_tools = LOOK_COMMANDS.iter().map(|c| format!("Bash({c}:*)")).collect();
+        opts.ephemeral = true;
+        opts.model = self.chat_model.clone();
+        let (outcome, model) = self
+            .run(opts, account, &crate::model::Progress::default(), "you may only look (read files, git and gh views)")
+            .await?;
+        let answer = outcome.result.as_deref().map(str::trim).filter(|t| !t.is_empty()).map(str::to_string);
+        Ok(DiscussResponse {
+            answer: answer.ok_or_else(|| ModelError::ClaudeCode("it answered with nothing".into()))?,
+            model,
+            spent: outcome.usage.map(crate::pool::step_use),
             account: None,
         })
     }

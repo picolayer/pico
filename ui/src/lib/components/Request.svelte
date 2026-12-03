@@ -1,17 +1,28 @@
 <script lang="ts">
   import { CircleX } from '@lucide/svelte'
   import type { FeedItem, Monism } from '../monism.svelte'
+  import Linked from './Linked.svelte'
   import Status from './Status.svelte'
   import TaskChips from './TaskChips.svelte'
 
-  let { r, monism }: { r: Extract<FeedItem, { kind: 'said' }>; monism: Monism } = $props()
+  let {
+    r,
+    monism,
+    onopen,
+  }: { r: Extract<FeedItem, { kind: 'said' }>; monism: Monism; onopen: (url: string) => void } = $props()
 
   const state = $derived(monism.stateOf(r))
+  // While the tasks it started are at it (or need you), it stays, so nothing looks dropped.
+  const tasks = $derived(state.phase === 'tasks' ? state.tasks : [])
+  const busy = $derived(tasks.filter((t) => t.status === 'starting' || t.status === 'running'))
+  const queued = $derived(tasks.some((t) => t.status === 'queued'))
+  const waiting = $derived(tasks.some((t) => t.status === 'awaiting_decision'))
+  const going = $derived(busy.length > 0 || queued || waiting)
 
   // Once it has ended, give it a moment to be seen, then let it go where it belongs.
   $effect(() => {
     const phase = state.phase
-    if (phase === 'working' || phase === 'failed') return
+    if (phase === 'working' || phase === 'failed' || going) return
     const t = setTimeout(() => monism.settle(r.id), monism.settleAfter[phase])
     return () => clearTimeout(t)
   })
@@ -24,6 +35,12 @@
     >
     {#if state.phase === 'working'}
       <Status kind={state.kind} detail={state.detail} />
+    {:else if busy.length > 0}
+      <Status kind="working" detail={busy.length === 1 ? busy[0]!.summary : `${busy.length} tasks`} />
+    {:else if waiting}
+      <Status kind="waiting" />
+    {:else if queued}
+      <Status kind="queued" detail="out of usage; it starts when usage is back" />
     {:else if state.phase === 'failed'}
       <span class="error"><CircleX size={13} /> {state.error}</span>
     {/if}
@@ -41,7 +58,7 @@
       }}
     />
   {:else if state.phase === 'reply'}
-    <div class="reply">{state.text}</div>
+    <div class="reply"><Linked text={state.text} {onopen} /></div>
   {/if}
 </div>
 

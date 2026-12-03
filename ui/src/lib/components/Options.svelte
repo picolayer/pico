@@ -3,6 +3,8 @@
     label: string
     /** One line under the label: what it does and why. */
     detail?: string
+    /** Open its pros and cons in the reader (a decision's option, laid out). */
+    onweigh?: () => void
     onpick: () => void
     /** The one to pick if unsure: shown first, starred. */
     recommended?: boolean
@@ -25,7 +27,7 @@
 </script>
 
 <script lang="ts">
-  import { Check, ExternalLink, LoaderCircle, Maximize2, Star } from '@lucide/svelte'
+  import { Check, ExternalLink, LoaderCircle, Maximize2, Scale, Star } from '@lucide/svelte'
   import { ariaShortcut, shortcut } from '../format'
 
   // What you can do with a card: one per line, recommended first. Shortcuts stay out of sight
@@ -65,6 +67,18 @@
           {#if o.detail}<span class="detail">{o.detail}</span>{/if}
         </span>
       </button>
+      {#if o.onweigh}
+        <button
+          type="button"
+          class="read"
+          aria-label="Pros and cons of “{o.label}”"
+          title="Pros and cons"
+          onclick={(e) => {
+            e.stopPropagation()
+            o.onweigh?.()
+          }}><Scale size={13} /></button
+        >
+      {/if}
       {#if o.onread}
         <button
           type="button"
@@ -126,7 +140,7 @@
     cursor: pointer;
   }
   .option:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    background: var(--hover);
   }
   .option:disabled {
     color: var(--muted);

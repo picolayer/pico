@@ -32,7 +32,16 @@ fn headline(text: &str) -> (String, Option<String>) {
     let cut = text.find(". ").map_or(text.len(), |i| i + 1);
     let (first, rest) = text.split_at(cut);
     let rest = rest.trim();
-    (one_line(first, 90), (!rest.is_empty()).then(|| rest.to_string()))
+    if first.chars().count() <= 90 {
+        return (first.to_string(), (!rest.is_empty()).then(|| rest.to_string()));
+    }
+    // A long first sentence: the title is its start, up to a word, and the body carries on from
+    // there, so nothing is lost.
+    let limit = first.char_indices().nth(85).map_or(first.len(), |(i, _)| i);
+    let at = first[..limit].rfind(' ').filter(|&i| i > 40).unwrap_or(limit);
+    let (start, more) = first.split_at(at);
+    let body = format!("…{}{}{rest}", more.trim(), if rest.is_empty() { "" } else { " " });
+    (format!("{}…", start.trim_end()), Some(body))
 }
 
 /// How many times a step is tried when its actions fail.
@@ -345,12 +354,15 @@ impl Core {
                     return Err(CoreError::Invalid("a question needs at least two options".into()));
                 }
                 let recommendation = a.recommendation.filter(|r| a.options.contains(r));
+                let choices = crate::lead::choices_for(&a.options, &a.choices);
                 let card = NewDecision {
                     task_id: s.task_id,
                     situation_id: a.situation_id.or(s.situation_id),
                     kind: DecisionKind::LeadQuestion,
                     question: a.question.clone(),
+                    context: a.context.filter(|c| !c.trim().is_empty()),
                     options: a.options,
+                    choices,
                     recommendation,
                     recommendation_reason: a.reason,
                     scope: monism_protocol::Scope::Once,
@@ -430,4 +442,33 @@ impl Core {
 
 fn message_triggered(context: &Context<'_>) -> bool {
     matches!(context, Context::Message(_))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::headline;
+
+    #[test]
+    fn a_long_reply_as_a_card_keeps_every_word() {
+        let text = "Not me directly, but your claude.ai Slack connector has been linked before, so workers can \
+                    read Slack when they run. Want me to check?";
+        let (title, body) = headline(text);
+        assert!(title.ends_with('…') && title.chars().count() <= 90, "{title}");
+        let body = body.expect("the rest");
+        assert!(body.starts_with('…'), "{body}");
+        let joined = format!("{} {}", title.trim_end_matches('…'), body.trim_start_matches('…'));
+        assert_eq!(joined, text);
+    }
+
+    #[test]
+    fn a_short_first_sentence_is_the_title() {
+        let (title, body) = headline(
+            "Slack is connected. Workers can read channels you're in, but can't post; that needs a bot token.",
+        );
+        assert_eq!(title, "Slack is connected.");
+        assert_eq!(
+            body.as_deref(),
+            Some("Workers can read channels you're in, but can't post; that needs a bot token.")
+        );
+    }
 }

@@ -43,11 +43,11 @@
     border: 1px solid var(--border-strong);
     border-radius: var(--radius);
     color: var(--text);
-    font: 13px/1.5 var(--mono);
+    font: 13px/1.5 var(--sans);
   }
   :global(.stop-title) {
     margin: 0 0 6px;
-    font: 600 13px var(--mono);
+    font: 600 14px var(--sans);
   }
   :global(.stop-description) {
     margin: 0;
@@ -65,7 +65,7 @@
     border: 1px solid var(--border-strong);
     background: none;
     color: var(--muted);
-    font: 12px var(--mono);
+    font: 12px var(--sans);
     cursor: pointer;
   }
   :global(.stop-button.danger) {

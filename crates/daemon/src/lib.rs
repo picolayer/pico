@@ -27,8 +27,8 @@ use futures_util::Stream;
 use monism_core::intake::{self, IntakeError};
 use monism_core::{Clock, Core, WorkerPool};
 use monism_protocol::api::{
-    Ack, ActRequest, AnswerRequest, AnswerResponse, ErrorBody, LogPage, Messages, SayRequest, StopResponse,
-    StreamEvent, TaskTrace, UiEvents,
+    Ack, ActRequest, AnswerRequest, AnswerResponse, AskRequest, AskResponse, ErrorBody, LogPage, Messages, SayRequest,
+    StopResponse, StreamEvent, TaskTrace, UiEvents,
 };
 use monism_protocol::{Brief, Card, CardId, Decision, DecisionId, MessageId, Notification, SignalKind, TaskId};
 use monism_store::{LogQuery, Store, StoreError};
@@ -57,6 +57,9 @@ pub struct AppState {
     pub token: String,
     /// Notifications for the desktop app to post (see [`DesktopNotifier`]).
     pub notifications: Notifications,
+    /// Answers questions about decisions (the lead's model). Without one, questions get "no
+    /// one to ask".
+    pub chat: std::sync::OnceLock<Arc<dyn monism_core::LeadModel>>,
 }
 
 impl AppState {
@@ -78,7 +81,44 @@ impl AppState {
             activity,
             token,
             notifications,
+            chat: std::sync::OnceLock::new(),
         })
+    }
+
+    /// Answer question `index` about decision `id` in the background, then tell live clients.
+    fn answer_question(self: &Arc<Self>, id: DecisionId, index: usize) {
+        let s = self.clone();
+        tokio::spawn(async move {
+            let done = match s.chat.get() {
+                Some(model) => monism_core::discuss::answer(&s.store, &**model, &*s.clock, id, index).await,
+                None => s
+                    .store
+                    .answer_asked(
+                        id,
+                        index,
+                        Err("No one to ask: monism runs without a lead model.".into()),
+                        s.clock.now(),
+                    )
+                    .await
+                    .map(drop),
+            };
+            if let Err(e) = done {
+                tracing::error!(decision = %id, error = %e, "couldn't keep the answer to a question");
+            }
+            s.changed.send_replace(());
+        });
+    }
+
+    /// Answer the questions a restart left unanswered.
+    pub async fn answer_open_questions(self: &Arc<Self>) -> Result<(), StoreError> {
+        for d in self.store.open_decisions().await? {
+            for (i, a) in d.asked.iter().enumerate() {
+                if a.answer.is_none() && a.error.is_none() {
+                    self.answer_question(d.id, i);
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Something was recorded: wake the lead and tell live clients.
@@ -373,6 +413,19 @@ async fn answer(State(s): Shared, Path(id): Path<String>, Json(req): Json<Answer
     Ok(Json(r))
 }
 
+/// `POST /v1/decisions/{id}/ask`: a question about an open decision. It's kept with the
+/// decision at once; the answer follows in the brief.
+async fn ask(State(s): Shared, Path(id): Path<String>, Json(req): Json<AskRequest>) -> ApiResult<AskResponse> {
+    let question = req.question.trim();
+    if question.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "the question is empty".into()));
+    }
+    let (d, index) = s.store.ask_about(decision_id(&id)?, question, s.clock.now()).await?;
+    s.changed.send_replace(());
+    s.answer_question(d.id, index);
+    Ok(Json(AskResponse { decision_id: d.id, index: u32::try_from(index).unwrap_or(u32::MAX) }))
+}
+
 #[derive(serde::Deserialize)]
 struct LogParams {
     after: Option<i64>,
@@ -487,6 +540,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/messages", post(say).get(messages))
         .route("/v1/decisions/{id}", get(decision))
         .route("/v1/decisions/{id}/answer", post(answer))
+        .route("/v1/decisions/{id}/ask", post(ask))
         .route("/v1/stop", post(stop))
         .route("/v1/log", get(log))
         .route("/v1/usage", get(usage))
@@ -581,6 +635,9 @@ pub async fn serve(
     tick: Duration,
     shutdown: impl Future<Output = ()> + Send,
 ) -> anyhow::Result<()> {
+    if let Err(e) = state.answer_open_questions().await {
+        tracing::error!(error = %e, "couldn't pick up unanswered questions");
+    }
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut lead = tokio::spawn(run_lead(core, state.wake.clone(), state.changed.clone(), tick, stop_rx.clone()));
     let closing = state.closing.clone();

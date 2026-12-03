@@ -125,6 +125,12 @@
     input?.focus()
   }
 
+  /** A click on a card opens it, or closes it if open; not when it ends a text selection. */
+  function toggle(item: Item) {
+    if (window.getSelection?.()?.toString()) return
+    monism.toggle(item)
+  }
+
   /** Keep typing going to the prompt after a click elsewhere in the panel. */
   function refocus() {
     if (!monism.confirmingStop && !monism.reading) input?.focus()
@@ -145,7 +151,7 @@
 
   <!-- The prompt stays at the top, like Spotlight: opening a card never moves it. -->
   <Prompt {monism} bind:input />
-  <Requests {monism} />
+  <Requests {monism} onopen={(url) => open(url, { from: 'request' })} />
 
   {#if monism.view === 'cards'}
     <div class="view">
@@ -179,6 +185,7 @@
                 {#each group.items as item (itemKey(item))}
                   {@const selected = monism.selectedKey === itemKey(item)}
                   {@const project = monism.groupBy === 'project' ? null : projectOf(item)}
+                  {@const fresh = monism.isNew(item)}
                   <!-- A card you've acted on folds away; the next one doesn't open in its place. -->
                   <div role="presentation" out:slide={{ duration: 180 }}>
                     {#if item.kind === 'decision'}
@@ -187,15 +194,15 @@
                         {project}
                         {now}
                         {selected}
-                        scope={monism.scope}
-                        onselect={() => monism.selectCard(item.decision.decision_id)}
+                        {fresh}
+                        onselect={() => toggle(item)}
                         onchoose={(n) => {
                           monism.selectCard(item.decision.decision_id)
                           void monism.choose(n, 'mouse')
                         }}
                         onreply={() => reply(item)}
-                        onscope={(s) => (monism.scope = s)}
-                        onread={(r) => monism.read(r, 'mouse')}
+                        onask={() => monism.openChat(item.decision, 'mouse')}
+                        onweigh={(option) => monism.read({ kind: 'choice', decisionId: item.decision.decision_id, option }, 'mouse')}
                         onopen={(url) => open(url, { decision: item.decision.decision_id })}
                       />
                     {:else}
@@ -204,8 +211,9 @@
                         {project}
                         {now}
                         {selected}
+                        {fresh}
                         acted={monism.acted.filter((k) => k.startsWith(`${item.note.id}:`)).map((k) => Number(k.split(':')[1]))}
-                        onselect={() => monism.selectNote(item.note.id)}
+                        onselect={() => toggle(item)}
                         onact={(index) => {
                           monism.selectNote(item.note.id)
                           void monism.act(item.note, index, 'mouse')
@@ -326,12 +334,6 @@
   .group-head .label {
     text-transform: uppercase;
     letter-spacing: 0.05em;
-  }
-  .group-head .label.P0 {
-    color: var(--red);
-  }
-  .group-head .label.P1 {
-    color: var(--accent);
   }
   .group-head .count {
     color: var(--dim);

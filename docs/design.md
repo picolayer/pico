@@ -148,3 +148,8 @@ ui/src-tauri      the desktop app: hotkey, menu bar icon, borderless window
 - Phone transport: Tailscale (no code, needs Tailscale everywhere) vs iroh (built in).
 - How the dependency map is maintained (by hand first).
 - First autonomy rules beyond read-only tools.
+- Remembering answers. Decision cards used to offer "remember for: just this / this task / this
+  situation / always"; it's hidden from the panel for now (2026-12-03) because it cluttered every
+  decision, so the panel answers just this once. The daemon, the decision log and the CLI
+  (`monism answer d3 2 --scope standing`) still support scopes. Revisit: when it's worth offering,
+  and how without crowding the card (after deciding? only when the same question comes back?).

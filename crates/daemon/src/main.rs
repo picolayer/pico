@@ -330,7 +330,8 @@ async fn lead_model(cfg: &LeadConfig, accounts: Vec<(String, Option<std::path::P
         );
         let lead =
             ClaudeCodeLead::new(ClaudeBackend::default().program, model, paths::home().join("lead"), &[paths::home()])
-                .with_accounts(accounts.clone());
+                .with_accounts(accounts.clone())
+                .with_chat_model(cfg.chat_model.clone());
         Arc::new(lead) as Arc<dyn LeadModel>
     };
     let api = async || match AnthropicModel::from_env().await {
@@ -430,6 +431,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
         cfg.discover_agents(&home, on_path);
     }
     let model = if offline { Arc::new(OfflineModel) } else { lead_model(&cfg.lead, cfg.claude_accounts()).await };
+    let chat = model.clone();
     let backends = worker_backends(&cfg);
     tracing::info!(agents = ?backends.iter().map(|b| b.name().to_string()).collect::<Vec<_>>(), "worker agents");
     let (pool, events) = WorkerPool::new(backends);
@@ -440,6 +442,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let services = Services { clock: clock.clone(), model, notifier, activity: activity.clone() };
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
     let state = AppState::new(store, pool, clock, activity, token, notifications);
+    let _ = state.chat.set(chat);
 
     let listener =
         tokio::net::TcpListener::bind((bind, port)).await.with_context(|| format!("listening on {bind}:{port}"))?;

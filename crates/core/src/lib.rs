@@ -10,6 +10,7 @@ pub mod brief;
 pub mod claude_lead;
 pub mod clock;
 pub mod config;
+pub mod discuss;
 pub mod intake;
 pub mod lead;
 pub mod model;

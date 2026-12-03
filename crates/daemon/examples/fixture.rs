@@ -11,11 +11,12 @@
 
 use monism_agents::Backend;
 use monism_agents::scripted::{Script, ScriptedBackend};
+use monism_core::model::{DiscussRequest, DiscussResponse, LeadModel, LeadRequest, LeadResponse, ModelError};
 use monism_core::testkit::{report, test_config};
 use monism_core::{Clock, Core, OfflineModel, RecordingNotifier, Services, SystemClock, WorkerPool};
 use monism_daemon::AppState;
 use monism_daemon::client::Client;
-use monism_protocol::{Check, CheckStatus, Fact, FactTone, NextStep, Report};
+use monism_protocol::{Check, CheckStatus, Choice, Fact, FactTone, NextStep, Report};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
@@ -30,12 +31,13 @@ async fn main() -> anyhow::Result<()> {
     let pool = WorkerPool::new(vec![Arc::new(agents.clone()) as Arc<dyn Backend>]);
     let services = Services {
         clock: clock.clone(),
-        model: Arc::new(OfflineModel),
+        model: Arc::new(FixtureLead),
         notifier: Arc::new(RecordingNotifier::default()),
         activity: monism_core::Activity::default(),
     };
     let core = Core::new(store.clone(), pool, services, test_config());
     let state = AppState::new(store, core.pool().clone(), clock, core.activity(), TOKEN.into(), Default::default());
+    let _ = state.chat.set(Arc::new(FixtureLead));
 
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(0);
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
@@ -110,11 +112,29 @@ async fn seed(agents: &ScriptedBackend, c: &Client) -> anyhow::Result<()> {
             "in /code/app: Land PR #42",
             Script::new()
                 .turn(|t| {
-                    t.end(report(Report::needs_decision(
-                        "Squash or merge PR #42?",
-                        &["squash", "merge"],
-                        Some("squash"),
-                    )))
+                    t.end(report(Report {
+                        context: Some(
+                            "PR #42 is approved and CI passed. It has 14 commits, most of them fixups from review."
+                                .into(),
+                        ),
+                        choices: vec![
+                            Choice {
+                                option: "squash".into(),
+                                does: "Merges it as one commit".into(),
+                                pros: vec!["main's history stays linear".into()],
+                                cons: vec!["the review fixups' detail is lost".into()],
+                                one_way: true,
+                            },
+                            Choice {
+                                option: "merge".into(),
+                                does: "Merges all 14 commits with a merge commit".into(),
+                                pros: vec!["keeps every commit".into()],
+                                cons: vec!["noisy history".into()],
+                                one_way: true,
+                            },
+                        ],
+                        ..Report::needs_decision("Squash or merge PR #42?", &["squash", "merge"], Some("squash"))
+                    }))
                 })
                 .turn(|t| t.end(report(Report::done("Merged PR #42", Some("https://github.com/acme/app/pull/42"))))),
         ),
@@ -149,4 +169,19 @@ async fn seed(agents: &ScriptedBackend, c: &Client) -> anyhow::Result<()> {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
     anyhow::bail!("the fixture's day didn't settle: {}", c.brief().await?)
+}
+
+/// The offline lead, which also answers questions about decisions (by repeating them back).
+struct FixtureLead;
+
+#[async_trait::async_trait]
+impl LeadModel for FixtureLead {
+    async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError> {
+        OfflineModel.step(req).await
+    }
+
+    async fn discuss(&self, req: &DiscussRequest) -> Result<DiscussResponse, ModelError> {
+        let question = req.context.rsplit("THE QUESTION\n").next().unwrap_or_default().trim();
+        Ok(DiscussResponse { answer: format!("The fixture can't look into \"{question}\"."), ..Default::default() })
+    }
 }

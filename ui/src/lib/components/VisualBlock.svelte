@@ -25,10 +25,12 @@
 {/if}
 
 <style>
+  /* A file tree reads like `tree` output: monospace, so the guides line up. */
   .tree {
     list-style: none;
     margin: 0;
     padding: 0;
+    font: 12px var(--mono);
   }
   li {
     display: flex;

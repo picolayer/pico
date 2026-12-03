@@ -82,7 +82,7 @@
     border-radius: 7px;
     background: var(--panel);
     color: var(--text);
-    font: 12px var(--mono);
+    font: 12px var(--sans);
     cursor: pointer;
   }
   .chip:hover {
