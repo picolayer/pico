@@ -7,42 +7,74 @@ expression: w.brief().await
     {
       "decision_id": 1,
       "task_id": 2,
+      "task_title": "Land PR #42",
+      "kind": {
+        "type": "worker_question"
+      },
       "priority": "P1",
       "question": "Squash or merge PR #42?",
       "options": [
         "squash",
         "merge"
       ],
-      "recommendation": "squash"
+      "recommendation": "squash",
+      "recommendation_reason": "the worker's pick",
+      "created_at": "2026-12-02T09:00:00Z"
     },
     {
       "decision_id": 2,
       "task_id": 6,
+      "task_title": "Clean build cache",
+      "kind": {
+        "type": "permission",
+        "request_id": "perm-1",
+        "tool": "Bash",
+        "input": {
+          "command": "rm -rf target"
+        }
+      },
       "priority": "P1",
       "question": "Allow Bash: rm -rf target?",
       "options": [
         "allow",
         "deny"
       ],
-      "recommendation": null
+      "recommendation": null,
+      "recommendation_reason": null,
+      "created_at": "2026-12-02T09:00:00Z"
     }
   ],
   "in_progress": [
     {
       "task_id": 1,
       "situation_id": 1,
+      "title": "Fix flaky ingest test",
+      "status": "running",
+      "summary": null,
+      "repo": "/code/ingest",
+      "last_activity_at": "2026-12-02T09:00:00Z",
       "line": "Fix flaky ingest test: working",
       "unverified": false
     },
     {
       "task_id": 2,
       "situation_id": 2,
+      "title": "Land PR #42",
+      "status": "awaiting_decision",
+      "summary": "Squash or merge PR #42?",
+      "repo": "/code/app",
+      "last_activity_at": "2026-12-02T09:00:00Z",
       "line": "Land PR #42: Squash or merge PR #42? (waiting on you)",
       "unverified": false
     },
     {
       "task_id": 6,
       "situation_id": 6,
+      "title": "Clean build cache",
+      "status": "awaiting_decision",
+      "summary": null,
+      "repo": "/code/app",
+      "last_activity_at": "2026-12-02T09:00:00Z",
       "line": "Clean build cache: waiting on you",
       "unverified": false
     }
@@ -51,6 +83,11 @@ expression: w.brief().await
     {
       "task_id": 3,
       "situation_id": 3,
+      "title": "Bump serde",
+      "status": "done",
+      "summary": "Bumped serde to 1.0.229",
+      "repo": "/code/app",
+      "last_activity_at": "2026-12-02T09:00:00Z",
       "line": "Bump serde: Bumped serde to 1.0.229",
       "proof": "https://github.com/acme/app/pull/43",
       "unverified": false
@@ -58,6 +95,11 @@ expression: w.brief().await
     {
       "task_id": 4,
       "situation_id": 4,
+      "title": "README refresh",
+      "status": "done",
+      "summary": "Updated the README",
+      "repo": "/code/app",
+      "last_activity_at": "2026-12-02T09:00:00Z",
       "line": "README refresh: Updated the README",
       "unverified": true
     }
@@ -66,9 +108,15 @@ expression: w.brief().await
     {
       "task_id": 5,
       "situation_id": 5,
+      "title": "Migrate staging",
+      "status": "blocked",
+      "summary": "Can't reach staging",
+      "repo": "/code/api",
+      "last_activity_at": "2026-12-02T09:00:00Z",
       "line": "Migrate staging: Can't reach staging",
       "unverified": false,
       "blocker": "Staging DB is down; infra on-call can fix"
     }
-  ]
+  ],
+  "pending": []
 }

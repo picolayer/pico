@@ -1,5 +1,7 @@
 # monism
 
+**Spotlight for Agentic Development.**
+
 One lead agent you talk to. It hands work to worker agents (Claude Code today), watches them,
 and shows you a short **brief** plus the **decisions** it needs from you, never transcripts.
 
@@ -14,7 +16,29 @@ cargo build --release
 ./target/release/monism brief            # what needs you, in progress, done (with proof), blocked
 ./target/release/monism answer d1 retry  # or: answer d1 1; --scope standing to never be asked again
 ./target/release/monism stop             # kill switch: stops every worker now
+./target/release/monism open             # the panel in your browser, signed in
 ```
+
+### The panel
+
+The desktop app is the panel behind a hotkey, like Spotlight: **⌥Space** shows it (set
+`MONISM_HOTKEY`, e.g. `Ctrl+Shift+Space`, to change it), clicking elsewhere puts it away, and the
+menu bar icon shows how many cards need you. It needs the daemon running.
+
+```sh
+cd ui && bun install
+bun run tauri dev        # the desktop app, with hot reload
+bun run tauri build      # monism.app / .dmg (or .msi, .deb, .AppImage)
+```
+
+Keys: type and **↵** to tell monism something · **↑↓** pick a card · **⌘1–9** answer it (Ctrl on
+Linux and Windows) · **⌘↵** answer the lead's own question with what you typed · **⌘.** stop all ·
+**esc** clear, then close.
+
+The daemon serves the same panel at `http://127.0.0.1:7517` (`monism open` signs the browser in;
+`cd ui && bun run build` first, release builds embed it). For UI work, `bun run dev` serves it on
+`:5173` against a running daemon; `cargo run -p monism-daemon --example fixture` is a daemon with
+scripted workers and a busy day already in it (token `e2e-token`).
 
 The lead uses the Claude Messages API (`claude-opus-5-5`) with `ANTHROPIC_API_KEY` (or
 `ANTHROPIC_AUTH_TOKEN`, or an `ant auth login` profile). Without credentials, or with
@@ -47,7 +71,10 @@ allow_commands = ["git status", "git diff", "cargo test"]
 | `crates/store` | All SQL and the Turso connection: raw log, signals, tasks, decision log; atomic, cancel-safe writes |
 | `crates/agents` | The agent SDK: `Backend`/`Session`/`Events`, the Claude Code backend; with `testkit`, a scripted backend and `fake-claude` |
 | `crates/core` | The lead: intake, triage, queue, handlers, the lead model, brief, notifications; with `testkit`, the `World` harness |
-| `crates/daemon` | The HTTP API, the lead loop task and the `monism` CLI |
+| `crates/home` | Where monism keeps its files; how clients find the daemon and its token |
+| `crates/daemon` | The HTTP API and live event stream, the lead loop task, the web UI and the `monism` CLI |
+| `ui/` | The panel: Svelte 5, bits-ui, lucide icons; TypeScript types generated from `crates/protocol` |
+| `ui/src-tauri` | The desktop app (Tauri 2): global hotkey, menu bar icon, borderless panel window |
 
 ## Tests
 
@@ -55,6 +82,12 @@ allow_commands = ["git status", "git diff", "cargo test"]
 cargo test --workspace          # everything below except live tests; ~1 s
 cargo insta review              # after a change to what the brief or the lead's context looks like
 MONISM_LIVE=1 cargo test -p monism-agents --test claude_live -- --ignored   # real claude CLI, cheapest model
+
+cd ui
+bun run test                    # the panel's behavior (Vitest + Testing Library); ~3 s
+bun run e2e                     # the panel against the real daemon, in Chromium and WebKit (Playwright)
+bun run check                   # types and Svelte diagnostics
+bun run types                   # regenerate ui/src/lib/api/types from the Rust types (CI: then git diff --exit-code)
 ```
 
 The layers, from the outside in:
@@ -95,6 +128,16 @@ The layers, from the outside in:
    is the update process for a new Claude Code release.
 6. **Live** (`claude_live.rs`, ignored by default): the real `claude` CLI, cheapest model, no tools.
    Fails if the installed CLI produced any drift: run it after upgrading Claude Code.
+
+7. **The panel's behavior** (`ui/src/lib/panel.test.ts`): the real Svelte panel rendered in jsdom
+   and driven with keys and clicks against a scripted daemon (`ui/src/test/fakes.ts`: push briefs
+   and lead messages, drop the connection, fail a call). Covers answering from the keyboard and
+   the mouse, scopes, optimistic removal and rollback, the conversation and "thinking", esc, stop
+   all, reconnecting and signing out.
+8. **End to end** (`ui/e2e`): Playwright against a fresh fixture daemon per test (real store, lead
+   loop, HTTP API and live events; scripted workers), serving the built UI, in Chromium and WebKit
+   (the desktop app's engine on macOS). Answering a permission lets the worker finish; an answer
+   from the CLI shows up live; a pasted token signs in.
 
 Store tests (`crates/store/tests`) and unit tests (triage, autonomy rules, the API request body)
 sit alongside.

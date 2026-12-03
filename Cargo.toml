@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "ui/src-tauri"]
+# The desktop app builds on its own (`bun run tauri dev` in ui/): it pulls in a webview stack.
+default-members = ["crates/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -14,6 +16,7 @@ monism-protocol = { path = "crates/protocol" }
 monism-store = { path = "crates/store" }
 monism-agents = { path = "crates/agents" }
 monism-core = { path = "crates/core" }
+monism-home = { path = "crates/home" }
 
 anyhow = "1.0.105"
 async-trait = "0.1.92"
@@ -22,8 +25,11 @@ chrono = { version = "0.4.45", features = ["serde"] }
 clap = { version = "4.6.10", features = ["derive"] }
 claude-codes = { version = "2.1.336", default-features = false, features = ["types"] }
 dirs = "7.0.0"
+futures-util = { version = "0.3.34", default-features = false }
 insta = { version = "1.49.0", features = ["json"] }
+mime_guess = "2.0.5"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
+rust-embed = "8.14.0"
 rustix = { version = "1.1.6", features = ["process"] }
 schemars = "1.2.3"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -33,8 +39,10 @@ tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = "1.54.1"
 toml = "1.2.3"
+tower-http = { version = "0.7.1", features = ["cors"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+ts-rs = { version = "12.0.1", features = ["chrono-impl", "no-serde-warnings", "serde-json-impl"] }
 # Pre-1.0: pinned exactly; bump on purpose and run the store tests.
 turso = { version = "=0.8.4", default-features = false }
 uuid = { version = "1.29.3", features = ["v4"] }

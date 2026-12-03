@@ -4,6 +4,8 @@
 //! - `monism.db`   the store (only the daemon opens it)
 //! - `token`       the API token (mode 0600); the CLI reads it
 //! - `monism.toml` optional config, see `monism_core::Config`
+//!
+//! The daemon and the CLI use it as `monism_daemon::paths`; the desktop app uses it directly.
 
 use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
@@ -23,6 +25,17 @@ pub fn db() -> PathBuf {
 
 pub fn config() -> PathBuf {
     home().join("monism.toml")
+}
+
+/// The API token if there is one (`$MONISM_TOKEN`, or the token file), without creating it.
+/// For clients that must not invent a token the daemon doesn't know (the desktop app).
+pub fn existing_token() -> Option<String> {
+    if let Ok(t) = std::env::var("MONISM_TOKEN") {
+        return Some(t);
+    }
+    let t = std::fs::read_to_string(home().join("token")).ok()?;
+    let t = t.trim();
+    (!t.is_empty()).then(|| t.to_string())
 }
 
 /// The API token, created on first use. Created with mode 0600 in one step (never briefly

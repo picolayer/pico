@@ -1,6 +1,6 @@
 # monism: design
 
-One agent you talk to (the **lead**). It hands work to worker agents, watches them and your other
+**Spotlight for Agentic Development.** One agent you talk to (the **lead**). It hands work to worker agents, watches them and your other
 sources, groups everything into **situations**, and shows you a short **brief** plus the
 **decisions** it needs from you. It never makes you read transcripts.
 
@@ -21,6 +21,12 @@ bottleneck.
 
 **Decision card**: the question, 2–3 options, the lead's pick, and a one-tap answer. The answer
 goes back to the right worker.
+
+**The panel** (desktop): like Spotlight, a hotkey (⌥Space) brings up one window: a prompt to tell
+monism what to do, the lead's replies, then the brief. Everything works from the keyboard: ↑↓ picks
+a card, ⌘1–9 answers it, ↵ sends what you typed, esc puts the panel away. It looks like a
+terminal (dark, solid, monospace), not like a glass Mac panel. The same page is served by the
+daemon to any browser (`monism open`).
 
 **Reply card** (Slack/email, later): who sent it, what they want, related context, a draft.
 [Send] [Edit] [Skip]. Nothing is ever sent as you without approval.
@@ -99,11 +105,16 @@ Grouping by shared entities, time and a dependency map comes in a later step.
 | Claude wire types | [`claude-codes`](https://github.com/meawoppl/rust-code-agent-sdks) | Typed stream-json, tested against each CLI release |
 | Lead | Messages API over HTTP (`claude-opus-5-5`) | No official Rust SDK; small surface |
 | Desktop | Tauri 2 + Svelte 5 (same app also served by the daemon) | Proven in Lenstica; renders Mermaid and rich content |
+| UI toolkit | bits-ui (headless components), lucide icons, bun | Accessible primitives we style ourselves; bun installs only releases ≥10 days old |
+| Live updates | `GET /v1/events` (server-sent events): the brief when it changes, each lead message | One stream per client; reconnects resume after the last message seen |
+| UI types | Generated from the Rust protocol types (`ts-rs`) | The UI can't drift from the API |
 | Phone | SwiftUI; push straight to APNs | Notification actions, lock screen, Live Activities |
 | Phone transport | Tailscale or iroh: open | |
 
 Rejected: TypeScript daemon (we want Rust), SwiftUI desktop (not cross-platform), GPUI (young
-ecosystem: git-pinned Zed revisions and forks), Rex as the substrate (workers need structured
+ecosystem: git-pinned Zed revisions and forks), NitroUI for the phone (React rendering native
+views; announced 2026-12-01, too new, and lock-screen actions need Swift anyway; revisit if we want
+Android), Rex as the substrate (workers need structured
 protocols, not terminals; Rex/tty7 fit a later "take over" button).
 
 ## Layout
@@ -113,7 +124,10 @@ crates/protocol   shared types: signals, tasks, decisions, reports, brief, API
 crates/store      all SQL + the Turso connection + the monism schema
 crates/agents     the agent SDK: Backend/Session/Event, Claude backend, scripted backend
 crates/core       the lead: intake, triage, queue, handlers, lead model, brief, notifier
-crates/daemon     HTTP API, actor loop, `monism` CLI
+crates/home       where monism keeps its files; how clients find the daemon and token
+crates/daemon     HTTP API + live events, lead loop task, web UI, `monism` CLI
+ui/               the Svelte panel (browser and desktop)
+ui/src-tauri      the desktop app: hotkey, menu bar icon, borderless window
 ```
 
 ## Build order
@@ -121,7 +135,7 @@ crates/daemon     HTTP API, actor loop, `monism` CLI
 1. Store + data model ✅
 2. One worker type: Claude Code over stream-json ✅
 3. Lead loop (stateless steps) + restart test ✅
-4. Brief + decision cards: CLI ✅, Svelte/Tauri next
+4. Brief + decision cards: CLI ✅, web panel ✅, desktop app (hotkey, menu bar) ✅
 5. Priority queue + triage + aging ✅, read-only status helper ✅ (`monism brief` never calls the model)
 6. Monitoring input (BetterStack) + incident-worker handoff
 7. Situation grouping + dependency map

@@ -4,6 +4,9 @@
 //! with a one-letter prefix (`s3` situation, `t5` task, `d2` decision), see [`display_id`].
 //! Enum names on the wire, in the database and in the UI all come from one place: the serde and
 //! strum derives on each enum.
+//!
+//! Types the UI reads derive [`TS`]: `cargo test -p monism-protocol` writes their TypeScript
+//! definitions to `ui/src/lib/api/types/` (see `.cargo/config.toml`), and CI checks they're current.
 
 use chrono::{DateTime, Utc};
 use schemars::JsonSchema;
@@ -11,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fmt;
 use strum::{Display, EnumString, IntoStaticStr};
+use ts_rs::TS;
 
 pub type Time = DateTime<Utc>;
 
@@ -36,8 +40,9 @@ impl std::error::Error for ParseIdError {}
 macro_rules! id_type {
     ($(#[$doc:meta])* $name:ident, $prefix:literal, $kind:literal) => {
         $(#[$doc])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema, TS)]
         #[serde(transparent)]
+        #[ts(export)]
         pub struct $name(pub i64);
 
         impl $name {
@@ -95,8 +100,22 @@ id_type!(
 
 /// What a signal is about decides its priority, never who sent it. `P0` is the most urgent.
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Display, EnumString, IntoStaticStr,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    Display,
+    EnumString,
+    IntoStaticStr,
+    TS,
 )]
+#[ts(export)]
 pub enum Priority {
     P0,
     P1,
@@ -311,9 +330,10 @@ pub struct Situation {
     pub updated_at: Time,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, EnumString, IntoStaticStr)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, EnumString, IntoStaticStr, TS)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
+#[ts(export)]
 pub enum TaskStatus {
     /// Asked to start; the worker hasn't confirmed yet.
     Starting,
@@ -368,9 +388,10 @@ pub struct Task {
     pub updated_at: Time,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, IntoStaticStr)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, IntoStaticStr, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
+#[ts(export)]
 pub enum DecisionKind {
     /// A worker asked a question in its report.
     WorkerQuestion,
@@ -428,9 +449,10 @@ pub enum SystemAnswer {
 }
 
 /// How far an answer reaches. The decision log reuses answers only within their scope.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, EnumString, IntoStaticStr)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, EnumString, IntoStaticStr, TS)]
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
+#[ts(export)]
 pub enum Scope {
     /// Just this card.
     Once,
@@ -491,7 +513,8 @@ impl Decision {
 }
 
 /// Something the lead said to you.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct LeadMessage {
     pub id: MessageId,
     pub text: String,
@@ -508,20 +531,36 @@ pub struct Notification {
     pub body: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// An open decision card.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct NeedsYouItem {
     pub decision_id: DecisionId,
     pub task_id: Option<TaskId>,
+    /// The title of the task that asked, if a task asked.
+    pub task_title: Option<String>,
+    pub kind: DecisionKind,
     pub priority: Priority,
     pub question: String,
     pub options: Vec<String>,
     pub recommendation: Option<String>,
+    pub recommendation_reason: Option<String>,
+    pub created_at: Time,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// A task in one of the brief's task sections.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct TaskLine {
     pub task_id: TaskId,
     pub situation_id: SituationId,
+    pub title: String,
+    pub status: TaskStatus,
+    /// The worker's latest one-line summary.
+    pub summary: Option<String>,
+    pub repo: String,
+    pub last_activity_at: Time,
+    /// The whole line as the CLI prints it.
     pub line: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proof: Option<String>,
@@ -532,12 +571,16 @@ pub struct TaskLine {
 }
 
 /// The four-section brief. Built by a query over the store; never calls the model.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
 pub struct Brief {
     pub needs_you: Vec<NeedsYouItem>,
     pub in_progress: Vec<TaskLine>,
     pub done: Vec<TaskLine>,
     pub blocked: Vec<TaskLine>,
+    /// Your messages and answers the lead hasn't handled yet (it's "thinking" about these).
+    #[serde(default)]
+    pub pending: Vec<SignalId>,
 }
 
 impl Brief {
@@ -614,51 +657,81 @@ pub fn one_line(s: &str, max: usize) -> String {
 // ---------- HTTP API ----------
 
 pub mod api {
-    use super::{DecisionId, LeadMessage, Scope, SignalId, TaskId};
+    use super::{Brief, DecisionId, LeadMessage, Scope, SignalId, TaskId};
     use serde::{Deserialize, Serialize};
+    use ts_rs::TS;
 
-    #[derive(Debug, Clone, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
     pub struct SayRequest {
         pub text: String,
     }
 
     /// Returned right away, before the lead has looked at the message.
-    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
     pub struct Ack {
         pub signal_id: SignalId,
         pub text: String,
     }
 
-    #[derive(Debug, Clone, Serialize, Deserialize)]
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
     pub struct AnswerRequest {
         /// An option's text, or its 1-based number.
         pub answer: String,
         #[serde(default)]
+        #[ts(optional)]
         pub scope: Option<Scope>,
         #[serde(default)]
+        #[ts(optional)]
         pub reason: Option<String>,
     }
 
-    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
     pub struct AnswerResponse {
         pub decision_id: DecisionId,
         pub answer: String,
         pub signal_id: SignalId,
     }
 
-    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
     pub struct StopResponse {
         pub stopped_tasks: Vec<TaskId>,
     }
 
-    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
     pub struct Messages {
         pub messages: Vec<LeadMessage>,
     }
 
-    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
     pub struct ErrorBody {
         pub error: String,
+    }
+
+    /// What `GET /v1/events` streams (server-sent events): the event name is the variant
+    /// (`brief`, `message`), the data its JSON. A `brief` comes first and then whenever it
+    /// changes; each new lead message comes once.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[serde(tag = "event", content = "data", rename_all = "snake_case")]
+    #[ts(export)]
+    pub enum StreamEvent {
+        Brief(Brief),
+        Message(LeadMessage),
+    }
+
+    impl StreamEvent {
+        pub fn name(&self) -> &'static str {
+            match self {
+                StreamEvent::Brief(_) => "brief",
+                StreamEvent::Message(_) => "message",
+            }
+        }
     }
 }
 

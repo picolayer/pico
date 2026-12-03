@@ -1,0 +1,38 @@
+// The Tauri desktop app (apps/desktop). Its Rust side knows where the daemon is and reads the
+// token file, owns the tray and the global hotkey.
+
+import { invoke } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import type { Connection } from './api/client'
+import type { Host } from './host'
+
+export class DesktopHost implements Host {
+  readonly desktop = true
+
+  connection(): Promise<Connection | null> {
+    return invoke<Connection | null>('connection')
+  }
+
+  /** The desktop app reads the daemon's token file itself. */
+  saveToken(): void {}
+
+  forgetToken(): void {}
+
+  hide(): void {
+    void getCurrentWindow().hide()
+  }
+
+  needsYou(count: number): void {
+    void invoke('set_needs_you', { count })
+  }
+
+  openUrl(url: string): void {
+    void openUrl(url)
+  }
+
+  onShown(f: () => void): void {
+    void listen('monism://shown', f)
+  }
+}
