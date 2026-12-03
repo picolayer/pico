@@ -3,27 +3,40 @@
 //!
 //! Request handlers record what you say directly in the store (so replies are instant even while
 //! the lead is mid-thought) and wake the lead loop. Reads (the brief, messages) are queries and
-//! never wait for the lead.
+//! never wait for the lead. Clients that stay open (the desktop app, the web UI) follow
+//! `GET /v1/events`, which pushes the brief whenever it changes and each new lead message.
+//!
+//! The daemon also serves the web UI (`ui/dist`, embedded in release builds) at `/`. The page
+//! holds no data; it asks for the token (`monism open` hands it over in the URL fragment).
 
 pub mod client;
-pub mod paths;
+mod ui;
+
+pub use monism_home as paths;
 
 use axum::extract::{Path, Query, Request, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
+use axum::response::sse::{self, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use futures_util::Stream;
 use monism_core::intake::{self, IntakeError};
 use monism_core::{Clock, Core, WorkerPool};
-use monism_protocol::api::{Ack, AnswerRequest, AnswerResponse, ErrorBody, Messages, SayRequest, StopResponse};
+use monism_protocol::api::{
+    Ack, AnswerRequest, AnswerResponse, ErrorBody, Messages, SayRequest, StopResponse, StreamEvent,
+};
 use monism_protocol::{Brief, Decision, DecisionId, MessageId, Notification, SignalKind};
 use monism_store::{Store, StoreError};
+use std::collections::VecDeque;
+use std::convert::Infallible;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Notify, watch};
 use tokio::time::MissedTickBehavior;
+use tower_http::cors::CorsLayer;
 
 pub struct AppState {
     pub store: Store,
@@ -31,8 +44,32 @@ pub struct AppState {
     pub clock: Arc<dyn Clock>,
     /// Wakes the lead loop when something new was recorded.
     pub wake: Arc<Notify>,
-    /// Bearer token every request (except health) must carry.
+    /// Tells live clients that something may have changed (they re-check the brief).
+    pub changed: watch::Sender<()>,
+    /// Set when the daemon is shutting down, so live streams end and shutdown isn't held up.
+    pub closing: watch::Sender<bool>,
+    /// Bearer token every request (except health and the UI's static files) must carry.
     pub token: String,
+}
+
+impl AppState {
+    pub fn new(store: Store, pool: WorkerPool, clock: Arc<dyn Clock>, token: String) -> Arc<AppState> {
+        Arc::new(AppState {
+            store,
+            pool,
+            clock,
+            wake: Arc::default(),
+            changed: watch::Sender::new(()),
+            closing: watch::Sender::new(false),
+            token,
+        })
+    }
+
+    /// Something was recorded: wake the lead and tell live clients.
+    fn recorded(&self) {
+        self.wake.notify_one();
+        self.changed.send_replace(());
+    }
 }
 
 pub struct ApiError(StatusCode, String);
@@ -76,11 +113,8 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 async fn require_token(State(s): Shared, req: Request, next: Next) -> Result<Response, ApiError> {
-    let presented = req
-        .headers()
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "));
+    let presented =
+        req.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
     match presented {
         Some(t) if constant_time_eq(t.as_bytes(), s.token.as_bytes()) => Ok(next.run(req).await),
         _ => Err(ApiError(StatusCode::UNAUTHORIZED, "missing or wrong token".into())),
@@ -105,22 +139,92 @@ async fn say(State(s): Shared, Json(req): Json<SayRequest>) -> ApiResult<Ack> {
         // Don't wait for the lead loop, which may be mid-way through a model call.
         s.pool.stop_all().await;
     }
-    s.wake.notify_one();
+    s.recorded();
     Ok(Json(ack))
 }
 
 #[derive(serde::Deserialize)]
 struct After {
-    #[serde(default = "start")]
-    after: MessageId,
-}
-
-fn start() -> MessageId {
-    MessageId(0)
+    after: Option<MessageId>,
 }
 
 async fn messages(State(s): Shared, Query(q): Query<After>) -> ApiResult<Messages> {
-    Ok(Json(Messages { messages: s.store.messages_after(q.after).await? }))
+    Ok(Json(Messages { messages: s.store.messages_after(q.after.unwrap_or(MessageId(0))).await? }))
+}
+
+/// How many earlier messages a new live stream starts with when the client hasn't seen any.
+const RECENT_MESSAGES: u32 = 5;
+
+/// One client's live stream: what it has been sent so far, and what's queued for it.
+struct Live {
+    state: Arc<AppState>,
+    changed: watch::Receiver<()>,
+    closing: watch::Receiver<bool>,
+    sent_brief: Option<Brief>,
+    last_message: Option<MessageId>,
+    queue: VecDeque<StreamEvent>,
+}
+
+impl Live {
+    /// Queue any new messages, then the brief if it changed since we last sent it. (Messages
+    /// first: the lead's "Starting on it" reads before the card the new worker raises.)
+    async fn refresh(&mut self) -> Result<(), StoreError> {
+        let messages = match self.last_message {
+            Some(after) => self.state.store.messages_after(after).await?,
+            None => self.state.store.last_messages(RECENT_MESSAGES).await?,
+        };
+        self.last_message = Some(messages.last().map_or(self.last_message.unwrap_or(MessageId(0)), |m| m.id));
+        self.queue.extend(messages.into_iter().map(StreamEvent::Message));
+        let brief = monism_core::brief::build(&self.state.store).await?;
+        if self.sent_brief.as_ref() != Some(&brief) {
+            self.sent_brief = Some(brief.clone());
+            self.queue.push_back(StreamEvent::Brief(brief));
+        }
+        Ok(())
+    }
+
+    async fn next(&mut self) -> Option<StreamEvent> {
+        loop {
+            if let Some(ev) = self.queue.pop_front() {
+                return Some(ev);
+            }
+            tokio::select! {
+                changed = self.changed.changed() => changed.ok()?,
+                _ = self.closing.wait_for(|closing| *closing) => return None,
+            }
+            // Coalesce a burst of changes (a worker's tool calls) into one look at the store.
+            tokio::time::sleep(Duration::from_millis(25)).await;
+            self.changed.mark_unchanged();
+            if let Err(e) = self.refresh().await {
+                tracing::warn!(error = %e, "live stream: reading the brief failed");
+            }
+        }
+    }
+}
+
+/// `GET /v1/events`: server-sent events, see [`StreamEvent`]. Starts with the brief and the last
+/// few messages (or those after `?after=`), then follows changes.
+async fn events(State(s): Shared, Query(q): Query<After>) -> Sse<impl Stream<Item = Result<sse::Event, Infallible>>> {
+    let mut changed = s.changed.subscribe();
+    changed.mark_changed(); // send the current state right away
+    let live = Live {
+        closing: s.closing.subscribe(),
+        state: s,
+        changed,
+        sent_brief: None,
+        last_message: q.after,
+        queue: VecDeque::new(),
+    };
+    let stream = futures_util::stream::unfold(live, |mut live| async move {
+        let ev = live.next().await?;
+        let data = match &ev {
+            StreamEvent::Brief(b) => serde_json::to_string(b),
+            StreamEvent::Message(m) => serde_json::to_string(m),
+        }
+        .expect("protocol types serialize");
+        Some((Ok(sse::Event::default().event(ev.name()).data(data)), live))
+    });
+    Sse::new(stream).keep_alive(KeepAlive::default())
 }
 
 async fn decision(State(s): Shared, Path(id): Path<String>) -> ApiResult<Decision> {
@@ -129,26 +233,36 @@ async fn decision(State(s): Shared, Path(id): Path<String>) -> ApiResult<Decisio
 
 async fn answer(State(s): Shared, Path(id): Path<String>, Json(req): Json<AnswerRequest>) -> ApiResult<AnswerResponse> {
     let r = intake::answer(&s.store, s.clock.now(), decision_id(&id)?, &req.answer, req.scope, req.reason).await?;
-    s.wake.notify_one();
+    s.recorded();
     Ok(Json(r))
 }
 
 async fn stop(State(s): Shared) -> ApiResult<StopResponse> {
     let stopped = s.pool.stop_all().await;
     intake::stop(&s.store, s.clock.now()).await?;
-    s.wake.notify_one();
+    s.recorded();
     Ok(Json(StopResponse { stopped_tasks: stopped }))
 }
+
+/// Pages that may call the API from another origin: the desktop app's webview and the UI's dev
+/// server. Every call still needs the token; this only lets those pages read the responses.
+const ALLOWED_ORIGINS: [&str; 4] =
+    ["tauri://localhost", "http://tauri.localhost", "http://localhost:5173", "http://127.0.0.1:5173"];
 
 pub fn router(state: Arc<AppState>) -> Router {
     let api = Router::new()
         .route("/v1/brief", get(brief))
+        .route("/v1/events", get(events))
         .route("/v1/messages", post(say).get(messages))
         .route("/v1/decisions/{id}", get(decision))
         .route("/v1/decisions/{id}/answer", post(answer))
         .route("/v1/stop", post(stop))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
-    Router::new().route("/v1/health", get(health)).merge(api).with_state(state)
+    let cors = CorsLayer::new()
+        .allow_origin(ALLOWED_ORIGINS.map(HeaderValue::from_static))
+        .allow_methods([Method::GET, Method::POST])
+        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE]);
+    Router::new().route("/v1/health", get(health)).merge(api).fallback(ui::serve).layer(cors).with_state(state)
 }
 
 enum Wake {
@@ -161,7 +275,13 @@ enum Wake {
 /// The lead loop: settle, then sleep until something is recorded, a worker does something, or
 /// the timer fires (silence checks, notification batches). On shutdown it stops every worker:
 /// they run in their own process groups, so a Ctrl-C on the daemon never reaches them.
-pub async fn run_lead(mut core: Core, wake: Arc<Notify>, tick: Duration, mut shutdown: watch::Receiver<bool>) {
+pub async fn run_lead(
+    mut core: Core,
+    wake: Arc<Notify>,
+    changed: watch::Sender<()>,
+    tick: Duration,
+    mut shutdown: watch::Receiver<bool>,
+) {
     match core.recover().await {
         Ok(resumed) if !resumed.is_empty() => tracing::info!(?resumed, "resumed workers after restart"),
         Ok(_) => {}
@@ -170,7 +290,9 @@ pub async fn run_lead(mut core: Core, wake: Arc<Notify>, tick: Duration, mut shu
     let mut interval = tokio::time::interval(tick);
     interval.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
-        if let Err(e) = core.run_until_idle().await {
+        let settled = core.run_until_idle().await;
+        changed.send_replace(());
+        if let Err(e) = settled {
             tracing::error!(error = %e, "lead loop error");
             tokio::time::sleep(Duration::from_secs(1)).await; // don't spin on a persistent failure
         }
@@ -186,6 +308,7 @@ pub async fn run_lead(mut core: Core, wake: Arc<Notify>, tick: Duration, mut shu
             Wake::Tick => core.tick().await,
             Wake::Intake => Ok(()),
         };
+        changed.send_replace(());
         if let Err(e) = result {
             tracing::error!(error = %e, "lead loop error");
         }
@@ -216,7 +339,8 @@ pub async fn serve(
     shutdown: impl Future<Output = ()> + Send,
 ) -> anyhow::Result<()> {
     let (stop_tx, stop_rx) = watch::channel(false);
-    let mut lead = tokio::spawn(run_lead(core, state.wake.clone(), tick, stop_rx.clone()));
+    let mut lead = tokio::spawn(run_lead(core, state.wake.clone(), state.changed.clone(), tick, stop_rx.clone()));
+    let closing = state.closing.clone();
     let mut server_stop = stop_rx;
     let server = axum::serve(listener, router(state)).with_graceful_shutdown(async move {
         let _ = server_stop.changed().await;
@@ -229,6 +353,8 @@ pub async fn serve(
         () = shutdown => Ok(()),
     };
     let _ = stop_tx.send(true);
+    // End live streams, or graceful shutdown would wait for them forever.
+    closing.send_replace(true);
     // Only wait for what's still running: a finished JoinHandle must not be polled again.
     if !lead.is_finished() {
         let _ = tokio::time::timeout(Duration::from_secs(10), &mut lead).await;

@@ -1,0 +1,138 @@
+<script lang="ts">
+  import { ExternalLink } from '@lucide/svelte'
+  import type { TaskLine } from '../api/types/TaskLine'
+  import { ago, basename, isUrl } from '../format'
+
+  let { task, now, onopen }: { task: TaskLine; now: number; onopen: (url: string) => void } = $props()
+
+  const tone = $derived(
+    {
+      starting: 'working',
+      running: 'working',
+      awaiting_decision: 'waiting',
+      idle: 'idle',
+      done: task.unverified ? 'unverified' : 'done',
+      blocked: 'blocked',
+      failed: 'blocked',
+      stopped: 'idle',
+    }[task.status],
+  )
+  // A task waiting on you has its card above; repeating the question here is noise.
+  const summary = $derived(
+    (task.status === 'awaiting_decision' ? null : task.summary) ??
+      {
+        starting: 'starting',
+        running: 'working',
+        awaiting_decision: 'waiting on you',
+        idle: 'paused',
+        done: 'done',
+        blocked: 'blocked',
+        failed: 'failed',
+        stopped: 'stopped',
+      }[task.status],
+  )
+</script>
+
+<div class="task" data-testid="task" data-status={task.status}>
+  <div class="head">
+    <span class="dot {tone}" aria-hidden="true">●</span>
+    <span class="title">{task.title}</span>
+    <span class="meta">{basename(task.repo)} · {ago(task.last_activity_at, now)}</span>
+  </div>
+  <div class="sub">
+    <span aria-hidden="true">⎿</span>
+    <span class="text">{summary}</span>
+  </div>
+  {#if task.proof}
+    <div class="sub proof">
+      <span aria-hidden="true">⎿</span>
+      {#if isUrl(task.proof)}
+        <a
+          href={task.proof}
+          onclick={(e) => {
+            e.preventDefault()
+            onopen(task.proof ?? '')
+          }}>{task.proof.replace(/^https?:\/\//, '')} <ExternalLink size={11} /></a
+        >
+      {:else}
+        <code>{task.proof}</code>
+      {/if}
+    </div>
+  {:else if task.unverified}
+    <div class="sub warn"><span aria-hidden="true">⎿</span> no proof given</div>
+  {/if}
+  {#if task.blocker}
+    <div class="sub blocker"><span aria-hidden="true">⎿</span> {task.blocker}</div>
+  {/if}
+</div>
+
+<style>
+  .task {
+    padding: 4px 16px;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 1ch;
+    min-width: 0;
+  }
+  .title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .meta {
+    flex: none;
+    color: var(--dim);
+    font: 12px var(--sans);
+  }
+  .sub {
+    display: flex;
+    gap: 1ch;
+    padding-left: 2ch;
+    color: var(--muted);
+    min-width: 0;
+  }
+  .text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dot.working {
+    color: var(--muted);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  .dot.waiting {
+    color: var(--accent);
+  }
+  .dot.idle {
+    color: var(--dim);
+  }
+  .dot.done {
+    color: var(--green);
+  }
+  .dot.unverified,
+  .warn {
+    color: var(--yellow);
+  }
+  .dot.blocked,
+  .blocker {
+    color: var(--red);
+  }
+  .proof a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  code {
+    font: inherit;
+    color: var(--text);
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+</style>

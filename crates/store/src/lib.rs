@@ -947,4 +947,17 @@ impl Store {
         })
         .await
     }
+
+    /// The last `n` messages, oldest first.
+    pub async fn last_messages(&self, n: u32) -> Result<Vec<LeadMessage>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!(
+                    "SELECT * FROM (SELECT {MESSAGE_COLS} FROM messages ORDER BY id DESC LIMIT ?1) ORDER BY id"
+                );
+                all(&query(c, &sql, params![i64::from(n)]).await?, message_from)
+            })
+        })
+        .await
+    }
 }

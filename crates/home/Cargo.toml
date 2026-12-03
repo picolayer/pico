@@ -1,0 +1,15 @@
+[package]
+name = "monism-home"
+description = "Where monism keeps its files, and how clients find the daemon and its token"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+dirs.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,78 @@
+/* Dark, solid, terminal-like: the look of Rex / Claude Code. No translucency. */
+:root {
+  color-scheme: dark;
+  --bg: #0d0f13;
+  --panel: #111318;
+  --raised: #181b21;
+  --selected: #23262e;
+  --border: #22252c;
+  --border-strong: #2e323a;
+  --text: #e3e5ea;
+  --muted: #959ba5;
+  --dim: #5f6570;
+  --accent: #e2734b;
+  --accent-text: #fff4ee;
+  --green: #5ccf83;
+  --red: #ee6a6a;
+  --yellow: #e5c06b;
+  --blue: #72a9ff;
+  --cursor: #3b82f6;
+  --mono: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+  --radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.55 var(--mono);
+  -webkit-font-smoothing: antialiased;
+}
+
+body.desktop {
+  /* The desktop window is transparent only so the panel can have rounded corners. */
+  background: transparent;
+}
+
+#app {
+  height: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--blue);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+kbd {
+  font: 11px var(--mono);
+  color: var(--muted);
+}
+
+::selection {
+  background: #2f4a7a;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

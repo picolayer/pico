@@ -153,6 +153,16 @@ async fn messages_page_by_id() {
 }
 
 #[tokio::test]
+async fn the_last_messages_come_oldest_first() {
+    let store = Store::in_memory().await.unwrap();
+    for text in ["one", "two", "three"] {
+        store.insert_message(text, None, t0()).await.unwrap();
+    }
+    let last: Vec<_> = store.last_messages(2).await.unwrap().into_iter().map(|m| m.text).collect();
+    assert_eq!(last, ["two", "three"]);
+}
+
+#[tokio::test]
 async fn data_survives_reopening_the_file() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("monism.db");

@@ -67,6 +67,12 @@ enum Command {
     },
     /// Stop every worker now.
     Stop,
+    /// Open the web UI in your browser, already signed in.
+    Open {
+        /// Print the URL (it contains your token) instead of opening it.
+        #[arg(long)]
+        print: bool,
+    },
 }
 
 fn client() -> Result<Client> {
@@ -107,7 +113,29 @@ async fn main() -> Result<()> {
             println!("Stopped {} worker(s).", r.stopped_tasks.len());
             Ok(())
         }
+        Command::Open { print } => open(print),
     }
+}
+
+/// The token travels in the URL fragment, which browsers never send to the server; the page
+/// keeps it and removes it from the address bar.
+fn open(print: bool) -> Result<()> {
+    let base = paths::url();
+    let url = format!("{base}/#token={}", paths::token().context("reading the API token")?);
+    if print {
+        println!("{url}");
+        return Ok(());
+    }
+    let opener = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(windows) {
+        "explorer"
+    } else {
+        "xdg-open"
+    };
+    std::process::Command::new(opener).arg(&url).status().with_context(|| format!("running {opener}"))?;
+    println!("Opened {base}");
+    Ok(())
 }
 
 async fn say(text: &str, wait: u64) -> Result<()> {
@@ -186,7 +214,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let clock = Arc::new(SystemClock);
     let services = Services { clock: clock.clone(), model, notifier: Arc::new(DesktopNotifier) };
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
-    let state = Arc::new(AppState { store, pool, clock, wake: Arc::default(), token });
+    let state = AppState::new(store, pool, clock, token);
 
     let listener =
         tokio::net::TcpListener::bind((bind, port)).await.with_context(|| format!("listening on {bind}:{port}"))?;

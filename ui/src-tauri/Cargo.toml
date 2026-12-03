@@ -1,0 +1,22 @@
+[package]
+name = "monism-desktop"
+description = "The monism desktop app: the panel behind a global hotkey, and a menu bar icon"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "~2.7.6", features = [] }
+
+[dependencies]
+monism-home.workspace = true
+serde.workspace = true
+# Keep the minor version in step with @tauri-apps/api in ui/package.json.
+tauri = { version = "~2.12.7", features = ["macos-private-api", "tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-opener = "2.7.3"
+
+[lints]
+workspace = true
