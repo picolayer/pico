@@ -141,6 +141,9 @@ impl ClaudeBackend {
         if opts.ephemeral {
             a.push("--no-session-persistence".into());
         }
+        for dir in &opts.add_dirs {
+            a.extend(["--add-dir".into(), dir.display().to_string()]);
+        }
         a.extend(self.extra_args.iter().cloned());
         a
     }
@@ -720,6 +723,10 @@ mod tests {
         assert_eq!(after("--system-prompt"), Some("You dispatch work."));
         assert_eq!(after("--tools"), Some(""), "an empty list means no built-in tools");
         assert!(args.contains(&"--no-session-persistence".to_string()));
+        opts.add_dirs = vec!["/Users/me".into(), "/opt/code".into()];
+        let args = ClaudeBackend::default().args(&opts);
+        let dirs: Vec<_> = args.windows(2).filter(|w| w[0] == "--add-dir").map(|w| w[1].as_str()).collect();
+        assert_eq!(dirs, ["/Users/me", "/opt/code"]);
 
         let defaults = ClaudeBackend::default().args(&StartOptions::new("/", "hi"));
         for flag in ["--system-prompt", "--tools", "--no-session-persistence"] {

@@ -70,13 +70,16 @@ pub struct Core {
     batch: Batcher,
     /// When the raw log was last pruned (at most once a day).
     pruned_at: Option<Time>,
+    /// The git repos on this machine, for the lead's context.
+    projects: crate::projects::Projects,
 }
 
 impl Core {
     pub fn new(store: Store, (pool, events): (WorkerPool, WorkerEvents), services: Services, cfg: Config) -> Core {
         let Services { clock, model, notifier } = services;
         let batch = Batcher::new(cfg.p1_batch());
-        Core { store, pool, events, cfg, clock, model, notifier, batch, pruned_at: None }
+        let projects = crate::projects::Projects::new(cfg.code_dirs());
+        Core { store, pool, events, cfg, clock, model, notifier, batch, pruned_at: None, projects }
     }
 
     pub fn store(&self) -> &Store {

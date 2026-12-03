@@ -18,6 +18,9 @@ pub struct Config {
     pub p1_batch_minutes: u32,
     /// Where workers run when you don't say.
     pub default_repo: Option<String>,
+    /// Folders holding your projects (`~` allowed); the lead sees every git repo in them, two
+    /// levels deep. Unset: the usual ones under your home folder (`~/Developer`, `~/code`, ...).
+    pub code_dirs: Option<Vec<String>>,
     /// Raw log entries older than this are deleted (0 keeps everything).
     pub log_retention_days: u32,
 }
@@ -32,12 +35,28 @@ impl Default for Config {
             aging_minutes: 30,
             p1_batch_minutes: 2,
             default_repo: None,
+            code_dirs: None,
             log_retention_days: 30,
         }
     }
 }
 
 impl Config {
+    /// The folders to look for projects in.
+    pub fn code_dirs(&self) -> Vec<std::path::PathBuf> {
+        let home = std::env::home_dir();
+        match &self.code_dirs {
+            Some(dirs) => dirs
+                .iter()
+                .map(|d| match (d.strip_prefix("~/"), &home) {
+                    (Some(rest), Some(home)) => home.join(rest),
+                    _ => d.into(),
+                })
+                .collect(),
+            None => home.map(|h| crate::projects::usual_code_dirs(&h)).unwrap_or_default(),
+        }
+    }
+
     pub fn silence(&self) -> TimeDelta {
         TimeDelta::minutes(self.silence_minutes.into())
     }

@@ -296,8 +296,9 @@ async fn lead_model(cfg: &LeadConfig) -> Arc<dyn LeadModel> {
     let claude_code = || {
         let model = cfg.model.clone().or_else(|| Some("opus".into()));
         tracing::info!(model = model.as_deref().unwrap_or_default(), "lead: your Claude Code login (claude -p)");
-        Arc::new(ClaudeCodeLead::new(ClaudeBackend::default().program, model, paths::home().join("lead")))
-            as Arc<dyn LeadModel>
+        let lead =
+            ClaudeCodeLead::new(ClaudeBackend::default().program, model, paths::home().join("lead"), &[paths::home()]);
+        Arc::new(lead) as Arc<dyn LeadModel>
     };
     let api = async || match AnthropicModel::from_env().await {
         Ok(mut m) => {

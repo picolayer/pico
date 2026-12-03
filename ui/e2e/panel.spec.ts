@@ -53,9 +53,9 @@ test('telling monism to do something starts a worker', async ({ page, daemon }) 
   await signIn(page, daemon)
   await prompt(page).fill('in /code/web: Add a dark mode toggle')
   await prompt(page).press('Enter')
-  await expect(page.getByText('Got it.')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Conversation' })).toContainText('❯ in /code/web: Add a dark mode toggle')
   await expect(section(page, 'in progress')).toContainText('Add a dark mode toggle')
-  await expect(page.getByText('thinking…')).toHaveCount(0)
+  await expect(page.getByText('Thinking…')).toHaveCount(0)
 })
 
 test('stop all stops every worker after you confirm', async ({ page, daemon }) => {
@@ -109,4 +109,34 @@ test('what you do in the panel ends up in the log, with the worker events around
     .toEqual(expect.arrayContaining(['ui:selected', 'ui:answered', 'decision_answered', 'worker:turn_ended']))
   const { entries } = await (await daemon.api('/v1/log?kind=api')).json()
   expect(entries.some((e: { body: { path: string; client: string } }) => e.body.path === '/v1/decisions/d2/answer' || e.body.client === 'browser')).toBe(true)
+})
+
+test('scrolling moves the list under the pointer, never the page', async ({ page, daemon }) => {
+  // Enough conversation to overflow: the offline lead answers anything that isn't `in <path>: ...`.
+  for (let i = 0; i < 14; i++) {
+    await daemon.api('/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: `question ${i}` }),
+    })
+  }
+  await page.setViewportSize({ width: 900, height: 700 })
+  await signIn(page, daemon)
+  const conversation = page.locator('.conversation')
+  await expect(page.getByRole('list', { name: 'Conversation' }).getByRole('listitem')).not.toHaveCount(0)
+  await expect.poll(() => conversation.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+
+  const panelTop = async () => (await page.locator('main.panel').boundingBox())!.y
+  const before = await panelTop()
+  const box = (await conversation.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.wheel(0, -400)
+  await expect.poll(() => conversation.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)).toBeGreaterThan(100)
+  // Past the end of the list: the page stays put.
+  await page.mouse.wheel(0, -5000)
+  await page.mouse.wheel(0, 5000)
+  await page.mouse.wheel(0, 5000)
+  expect(await page.evaluate(() => document.scrollingElement!.scrollTop)).toBe(0)
+  expect(await panelTop()).toBe(before)
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('none')
 })

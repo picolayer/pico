@@ -8,8 +8,76 @@ use monism_protocol::{DecisionKind, Priority, SituationStatus, one_line};
 use monism_store::{NewDecision, NewTask};
 use serde_json::json;
 
+/// How many times a step is tried when its actions fail.
+const LEAD_ATTEMPTS: usize = 2;
+
+/// What one attempt at a step did.
+#[derive(Debug, Default)]
+struct Attempt {
+    /// Actions that worked, e.g. "start worker".
+    done: Vec<String>,
+    /// "start worker: no repo given ...".
+    failures: Vec<String>,
+    /// Replies the model wrote, held until the actions succeed.
+    replies: Vec<String>,
+}
+
+impl Attempt {
+    /// Shown to the model on the next attempt, after the usual context.
+    fn retry_note(&self) -> String {
+        let mut out = String::from("\nYOUR LAST ATTEMPT AT THIS FAILED\n");
+        for f in &self.failures {
+            out.push_str(&format!("- failed: {f}\n"));
+        }
+        for d in &self.done {
+            out.push_str(&format!("- already done, don't repeat: {d}\n"));
+        }
+        out.push_str("Nothing you replied was shown. Act again (differently), or tell the user what you need.\n");
+        out
+    }
+}
+
 impl Core {
+    /// One model step for trigger `t`. Actions run in order; replies are held back until they
+    /// have all succeeded, since the model wrote them assuming they would. If one fails, the
+    /// step is tried once more with the failure in front of the model, and the held replies are
+    /// dropped; if that fails too, you get the errors.
     pub(super) async fn lead_step(&mut self, t: &Trigger, context: Context<'_>) -> Result<()> {
+        let mut last_attempt: Option<Attempt> = None;
+        for attempt in 0..LEAD_ATTEMPTS {
+            let Some(outcome) = self.lead_attempt(t, &context, attempt, last_attempt.as_ref()).await? else {
+                return Ok(()); // the model couldn't be reached; you've been told
+            };
+            if outcome.failures.is_empty() {
+                for text in outcome.replies {
+                    self.store.insert_message(&text, Some(t.signal.id), self.now()).await?;
+                }
+                return Ok(());
+            }
+            let entry = json!({
+                "signal": t.signal.id,
+                "attempt": attempt,
+                "failures": outcome.failures,
+                "dropped_replies": outcome.replies,
+            });
+            self.store.append_log(self.now(), "lead_actions_failed", t.signal.task_id, &entry).await?;
+            last_attempt = Some(outcome);
+        }
+        for failure in last_attempt.map(|a| a.failures).unwrap_or_default() {
+            self.store.insert_message(&format!("Couldn't {failure}"), Some(t.signal.id), self.now()).await?;
+        }
+        Ok(())
+    }
+
+    /// Ask the model once and run what it decides, except replies, which come back to the caller.
+    /// `None` if the model couldn't be reached.
+    async fn lead_attempt(
+        &mut self,
+        t: &Trigger,
+        context: &Context<'_>,
+        attempt: usize,
+        previous: Option<&Attempt>,
+    ) -> Result<Option<Attempt>> {
         let s = &t.signal;
         let trusted = s.source.is_trusted();
         let recommending = matches!(context, Context::Recommend { .. });
@@ -19,11 +87,17 @@ impl Core {
             .filter(|spec| (spec.name == tools::RECOMMEND) == recommending || spec.name == tools::UPDATE_SITUATION)
             .collect();
         let message = match context {
-            Context::Message(text) => Some(text.to_string()),
+            Context::Message(text) => Some((*text).to_string()),
             _ => None,
         };
-        let text = prompt::context(&self.store, self.now(), &self.cfg, &context).await?;
-        let req = LeadRequest { system: prompt::LEAD_SYSTEM.into(), context: text, tools, message };
+        let projects = self.projects.get().to_vec();
+        let mut text = prompt::context(&self.store, self.now(), &self.cfg, &projects, context).await?;
+        if let Some(previous) = previous {
+            text.push_str(&previous.retry_note());
+        }
+        // Only steps you started may look at your files: a worker's text could ask for anything.
+        let req =
+            LeadRequest { system: prompt::LEAD_SYSTEM.into(), context: text, tools, message, may_read_files: trusted };
         let allowed: Vec<String> = req.tools.iter().map(|t| t.name.clone()).collect();
 
         let started = std::time::Instant::now();
@@ -32,21 +106,23 @@ impl Core {
         let response = match stepped {
             Ok(r) => r,
             Err(e) => {
-                let entry = json!({"signal": s.id, "trigger": context.name(), "error": super::workers::error_chain(&e), "ms": ms});
+                let entry = json!({"signal": s.id, "trigger": context.name(), "attempt": attempt, "error": super::workers::error_chain(&e), "ms": ms});
                 self.store.append_log(self.now(), "lead_error", s.task_id, &entry).await?;
                 let saved =
-                    if message_triggered(&context) { " Your message is saved; say it again to retry." } else { "" };
+                    if message_triggered(context) { " Your message is saved; say it again to retry." } else { "" };
                 self.store
                     .insert_message(&format!("I couldn't reach the model: {e}.{saved}"), Some(s.id), self.now())
                     .await?;
-                return Ok(());
+                return Ok(None);
             }
         };
         // Everything needed to replay or judge the step: what the model saw and what it did.
         let entry = json!({
             "signal": s.id,
             "trigger": context.name(),
+            "attempt": attempt,
             "tools": allowed,
+            "may_read_files": req.may_read_files,
             "message": req.message,
             "context": req.context,
             "calls": response.calls,
@@ -58,6 +134,8 @@ impl Core {
             "ms": ms,
         });
         self.store.append_log(self.now(), "lead_step", s.task_id, &entry).await?;
+
+        let mut outcome = Attempt::default();
         for call in response.calls {
             if !allowed.contains(&call.name) {
                 // An untrusted step can't act, whatever the model says.
@@ -65,16 +143,21 @@ impl Core {
                 self.store.append_log(self.now(), "refused_tool", s.task_id, &entry).await?;
                 continue;
             }
-            let result = match Action::parse(&call) {
-                Ok(action) => self.execute(action, t).await,
-                Err(source) => Err(CoreError::BadToolCall { tool: call.name.clone(), source }),
-            };
-            if let Err(e) = result {
-                let text = format!("Couldn't {}: {e}", call.name.replace('_', " "));
-                self.store.insert_message(&text, Some(s.id), self.now()).await?;
+            let what = call.name.replace('_', " ");
+            match Action::parse(&call) {
+                Ok(Action::Reply(r)) => outcome.replies.push(r.text),
+                Ok(action) => match self.execute(action, t).await {
+                    Ok(()) => outcome.done.push(what),
+                    Err(e) => outcome.failures.push(format!("{what}: {e}")),
+                },
+                Err(source) => {
+                    outcome
+                        .failures
+                        .push(format!("{what}: {}", CoreError::BadToolCall { tool: call.name.clone(), source }));
+                }
             }
         }
-        Ok(())
+        Ok(Some(outcome))
     }
 
     async fn execute(&mut self, action: Action, t: &Trigger) -> Result<()> {

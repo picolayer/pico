@@ -1,8 +1,12 @@
 //! The lead through your Claude Code login, the way Orca and T3 Code use it: each step is one
 //! short headless `claude -p` run whose structured output is the step's tool calls. It runs with
-//! no tools, no MCP servers, no settings or hooks, and saves no session, in its own directory, so
-//! nothing of yours (CLAUDE.md, hooks, project settings) leaks into the lead and nothing of the
-//! lead's piles up in Claude Code. It drives the official CLI and never touches its credentials.
+//! no MCP servers, no settings or hooks, and saves no session, in its own directory, so nothing
+//! of yours (CLAUDE.md, hooks, project settings) leaks into the lead and nothing of the lead's
+//! piles up in Claude Code. It drives the official CLI and never touches its credentials.
+//!
+//! On steps you started, it may also look at your files (Read, Glob, Grep; read-only, anywhere
+//! in your home folder except credentials and monism's own data) to find a project or check
+//! what's there. Steps a worker triggered get no tools: its text could ask for anything.
 
 use crate::model::{LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall, ToolSpec};
 use async_trait::async_trait;
@@ -16,23 +20,45 @@ use std::time::Duration;
 /// How long one step may take before it's given up on.
 const STEP_TIMEOUT: Duration = Duration::from_secs(180);
 
+/// The tools a step you started may use: looking, never changing.
+const READ_TOOLS: [&str; 3] = ["Read", "Glob", "Grep"];
+
+/// Never readable by the lead, relative to your home folder.
+const PRIVATE: [&str; 6] = [".ssh", ".aws", ".gnupg", ".config/gh", ".netrc", ".claude/.credentials.json"];
+
 pub struct ClaudeCodeLead {
     backend: ClaudeBackend,
     model: Option<String>,
     cwd: PathBuf,
+    /// Where it may look on steps you started.
+    readable: Option<PathBuf>,
 }
 
 impl ClaudeCodeLead {
     /// `model` is a Claude Code model name (`opus`, `sonnet`, a full id); `cwd` a directory of
-    /// the lead's own (created if missing).
-    pub fn new(program: PathBuf, model: Option<String>, cwd: PathBuf) -> ClaudeCodeLead {
+    /// the lead's own (created if missing); `private` folders it must never read besides the
+    /// usual credentials (monism's data folder, say).
+    pub fn new(program: PathBuf, model: Option<String>, cwd: PathBuf, private: &[PathBuf]) -> ClaudeCodeLead {
+        let home = std::env::home_dir();
+        let deny: Vec<String> = PRIVATE
+            .iter()
+            .map(|p| format!("Read(~/{p}/**)"))
+            .chain(PRIVATE.iter().map(|p| format!("Read(~/{p})")))
+            .chain(private.iter().map(|p| format!("Read(/{}/**)", p.display())))
+            .collect();
+        let settings = json!({"permissions": {"deny": deny}});
         let backend = ClaudeBackend {
             program,
             // No user, project or local settings: no hooks, plugins or permissions rules of yours.
             setting_sources: Some(String::new()),
-            extra_args: vec!["--strict-mcp-config".into(), "--disable-slash-commands".into()],
+            extra_args: vec![
+                "--strict-mcp-config".into(),
+                "--disable-slash-commands".into(),
+                "--settings".into(),
+                settings.to_string(),
+            ],
         };
-        ClaudeCodeLead { backend, model, cwd }
+        ClaudeCodeLead { backend, model, cwd, readable: home }
     }
 
     /// Whether `program` runs (`claude --version`). Doesn't check that you're logged in: a step
@@ -57,6 +83,14 @@ impl ClaudeCodeLead {
         );
         for t in &req.tools {
             let _ = writeln!(out, "- `{}`: {}", t.name, t.description);
+        }
+        if req.may_read_files {
+            out.push_str(
+                "\n## Looking at files\nYou can use Read, Glob and Grep on this machine (read-only) to orient \
+                 yourself: find where a project lives when PROJECTS doesn't list it, or check that something \
+                 exists. Keep it to a few quick lookups. Anything more (status reports, investigation, changes) \
+                 is a worker's job.\n",
+            );
         }
         out
     }
@@ -107,7 +141,13 @@ impl LeadModel for ClaudeCodeLead {
         let mut opts = StartOptions::new(&self.cwd, req.context.clone());
         opts.system_prompt = Some(Self::system_prompt(req));
         opts.output_schema = Some(Self::output_schema(&req.tools));
-        opts.tools = Some(vec![]);
+        match (&self.readable, req.may_read_files) {
+            (Some(home), true) => {
+                opts.tools = Some(READ_TOOLS.map(String::from).to_vec());
+                opts.add_dirs = vec![home.clone()];
+            }
+            _ => opts.tools = Some(vec![]),
+        }
         opts.ephemeral = true;
         opts.model = self.model.clone();
 
@@ -122,9 +162,10 @@ impl LeadModel for ClaudeCodeLead {
                 match event {
                     Event::Started { model: m, .. } => model = m,
                     Event::TurnEnded(outcome) => return Ok((outcome, model)),
-                    // It has no tools, so this shouldn't happen; if it does, the answer is no.
+                    // Reads outside your home folder, or anything else: the answer is no.
                     Event::Permission(p) => {
-                        let _ = p.deny("the lead has no tools");
+                        tracing::info!(tool = %p.tool, input = %p.input, "lead: denied a tool use");
+                        let _ = p.deny("the lead may only read files in your home folder");
                     }
                     Event::Drift(d) => {
                         tracing::warn!(message_type = %d.message_type, reason = %d.reason, "lead: claude protocol drift");
@@ -173,7 +214,13 @@ mod tests {
     use crate::model::all_tools;
 
     fn request() -> LeadRequest {
-        LeadRequest { system: "You are the lead.".into(), context: "NOW ...".into(), tools: all_tools(), message: None }
+        LeadRequest {
+            system: "You are the lead.".into(),
+            context: "NOW ...".into(),
+            tools: all_tools(),
+            message: None,
+            may_read_files: false,
+        }
     }
 
     #[test]

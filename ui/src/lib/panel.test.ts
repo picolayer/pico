@@ -172,7 +172,7 @@ describe('answering', () => {
 })
 
 describe('talking to the lead', () => {
-  test("enter sends what you typed; the acknowledgement, the lead thinking, then its reply show", async () => {
+  test('enter sends what you typed; it shows as yours, the lead thinks, then its reply follows', async () => {
     const { api, user } = await open()
     api.brief({})
     const prompt = screen.getByRole('textbox', { name: 'Message to monism' })
@@ -181,14 +181,25 @@ describe('talking to the lead', () => {
     await user.keyboard('fix the flaky test{Enter}')
     expect(api.callsOf('say')).toEqual([{ op: 'say', text: 'fix the flaky test' }])
     expect(prompt).toHaveValue('')
-    expect(await screen.findByText('Got it.')).toBeInTheDocument()
+    const conversation = await screen.findByRole('list', { name: 'Conversation' })
+    await waitFor(() => expect(conversation).toHaveTextContent('❯ fix the flaky test'))
+    expect(screen.queryByText('Got it.')).not.toBeInTheDocument() // the plain acknowledgement is noise
 
     api.brief({ pending: [101] })
-    expect(await screen.findByText('thinking…', { exact: false })).toBeInTheDocument()
+    expect(await screen.findByText('Thinking…', { exact: false })).toBeInTheDocument()
     api.says(1, 'Starting on the flaky test.', 101)
     api.brief({ pending: [], in_progress: [task(1, 'Fix flaky test')] })
     expect(await screen.findByText('Starting on the flaky test.')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByText('thinking…', { exact: false })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('Thinking…', { exact: false })).not.toBeInTheDocument())
+    expect(conversation).toHaveTextContent(/❯ fix the flaky test.*● Starting on the flaky test\./)
+  })
+
+  test('an acknowledgement that says something (queued behind something urgent) is shown', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    api.sayAck = 'Handling "stop the deploy" first; your message is queued.'
+    await user.keyboard('fix the flaky test{Enter}')
+    expect(await screen.findByText(/your message is queued/)).toBeInTheDocument()
   })
 
   test('a message that fails to send is given back to try again', async () => {
@@ -217,14 +228,14 @@ describe('replies', () => {
 
     await screen.findByText('Started t2.')
     const items = within(screen.getByRole('list', { name: 'Conversation' })).getAllByRole('listitem')
-    // Newest first; within an exchange, your question then the reply.
-    expect(items[0]).toHaveTextContent('Started t2.')
-    expect(items[0]).not.toHaveTextContent('❯')
-    expect(items[1]).toHaveTextContent(/❯ what is the status of lenstica\?.*Offline mode/)
-    expect(within(items[1]!).getByRole('time')).toHaveAttribute('datetime', '2026-12-02T09:00:00Z')
+    // Oldest first; within an exchange, your question then the reply.
+    expect(items[0]).toHaveTextContent(/❯ what is the status of lenstica\?.*● Offline mode/)
+    expect(within(items[0]!).getByRole('time')).toHaveAttribute('datetime', '2026-12-02T09:00:00Z')
+    expect(items[1]).toHaveTextContent('● Started t2.')
+    expect(items[1]).not.toHaveTextContent('❯')
   })
 
-  test('the newest exchange is on top, right under the prompt', async () => {
+  test('history reads oldest to newest, down to the prompt at the bottom', async () => {
     const { api, user } = await open()
     api.brief({})
     await user.keyboard('first{Enter}')
@@ -234,21 +245,40 @@ describe('replies', () => {
     api.says(2, 'Reply to second.', 102)
     await screen.findByText('Reply to second.')
 
-    const items = within(screen.getByRole('list', { name: 'Conversation' })).getAllByRole('listitem')
+    const conversation = screen.getByRole('list', { name: 'Conversation' })
+    const items = within(conversation).getAllByRole('listitem')
     expect(items.map((i) => i.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      expect.stringMatching(/^❯ second ⎿ Got it\. ● Reply to second\./),
-      expect.stringMatching(/^❯ first ⎿ Got it\. ● Reply to first\./),
+      expect.stringMatching(/^❯ first ● Reply to first\./),
+      expect.stringMatching(/^❯ second ● Reply to second\./),
     ])
+    const prompt = screen.getByRole('textbox', { name: 'Message to monism' })
+    expect(conversation.compareDocumentPosition(prompt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  test('cards wait right above the prompt, and what is in progress sits at the top', async () => {
+    const { api } = await open()
+    api.brief({ needs_you: [squash], in_progress: [task(1, 'Long job')] })
+    await screen.findByText('Squash or merge PR #42?')
+    const order = [
+      screen.getByRole('region', { name: 'in progress' }),
+      screen.getByRole('region', { name: 'Needs you' }),
+      screen.getByRole('textbox', { name: 'Message to monism' }),
+    ]
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1]!.compareDocumentPosition(order[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
   })
 
   test("a reply to what you just typed here doesn't repeat your message", async () => {
     const { api, user } = await open()
     api.brief({})
     await user.keyboard('hi{Enter}')
-    await screen.findByText('Got it.')
+    await waitFor(() => expect(api.callsOf('say')).toHaveLength(1))
     api.says(1, 'Hello.', 101, 'hi')
     await screen.findByText('Hello.')
-    expect(screen.getAllByText('hi', { exact: false }).filter((e) => e.textContent?.trim().endsWith('hi'))).toHaveLength(1)
+    const items = within(screen.getByRole('list', { name: 'Conversation' })).getAllByRole('listitem')
+    expect(items).toHaveLength(1)
+    expect(items[0]!.textContent?.match(/❯/g)).toHaveLength(1)
   })
 })
 

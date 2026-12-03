@@ -32,8 +32,9 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--bg);
     cursor: text;
   }
   .chevron {

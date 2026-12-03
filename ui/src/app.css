@@ -34,6 +34,10 @@ body {
   color: var(--text);
   font: 13px/1.55 var(--mono);
   -webkit-font-smoothing: antialiased;
+  /* The page itself never scrolls or rubber-bands: only the panel's own lists do. On macOS a
+     bounce of the page looks like the whole (transparent-edged) window sliding. */
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 body.desktop {
