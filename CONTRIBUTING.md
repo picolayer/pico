@@ -41,3 +41,29 @@ requires) and counts builds in `CURRENT_PROJECT_VERSION`.
 3. Commit as `chore(release): x.y.z`, tag it `vx.y.z`, push the commit and the tag.
 4. Make the GitHub release from the tag with that section as its notes (`--prerelease` for an
    alpha): `gh release create vx.y.z --prerelease --title vx.y.z --notes-file <section>`.
+
+## CI and release builds
+
+- `.github/workflows/ci.yml`, on every push to `main` and every PR, on Linux: Rust format,
+  clippy and tests; the panel's generated API types; svelte-check and the panel's tests; the
+  desktop app compiling on Linux; end-to-end tests in Chromium and WebKit.
+- `.github/workflows/release.yml`, on a `v*` tag (or run by hand for a pushed tag): the GitHub
+  release from this changelog, the macOS app (`.dmg`) and daemon, the Linux daemon and app
+  (`.deb`, AppImage), and the iPhone app on TestFlight. Mac minutes cost about ten times Linux
+  ones, so the Mac and iOS builds run only here.
+
+Signing uses certificates made for monism alone (never another app's), whose keys were made on
+the maintainer's Mac and kept in `~/Library/Application Support/monism-signing/`. The workflow
+reads them from these repository secrets; without them, the same builds run unsigned and iOS is
+built and tested only:
+
+| Secret | What it is |
+| --- | --- |
+| `APPLE_TEAM_ID` | The Apple developer team (`YT4AC6762J`) |
+| `MAC_CERT_P12`, `MAC_CERT_PASSWORD` | The Developer ID Application certificate and its key, as a base64 `.p12` |
+| `MAC_SIGNING_IDENTITY` | Its name: `Developer ID Application: … (YT4AC6762J)` |
+| `IOS_DIST_P12`, `IOS_DIST_PASSWORD` | The Apple Distribution certificate and its key, as a base64 `.p12` |
+| `IOS_PROFILE` | The App Store Connect provisioning profile for `dev.monism.Monism`, base64 |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "monism CI" (App Manager): notarizing and TestFlight |
+| `KEYCHAIN_PASSWORD` | Any random string, for the run's own keychain |
+
