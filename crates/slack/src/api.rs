@@ -390,7 +390,7 @@ impl Client {
                 } else {
                     continue;
                 };
-                let name = if real.trim().is_empty() { display.clone() } else { real.clone() };
+                let name = if real.trim().is_empty() { display } else { real };
                 found.push((
                     rank,
                     Person {

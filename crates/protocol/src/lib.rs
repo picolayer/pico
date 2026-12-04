@@ -79,27 +79,39 @@ macro_rules! id_type {
 
 id_type!(
     /// A signal: anything that arrived for the lead.
-    SignalId, "sig", "signal"
+    SignalId,
+    "sig",
+    "signal"
 );
 id_type!(
     /// A situation (`s3`): related work and signals grouped together.
-    SituationId, "s", "situation"
+    SituationId,
+    "s",
+    "situation"
 );
 id_type!(
     /// A task (`t3`): one piece of work for one worker.
-    TaskId, "t", "task"
+    TaskId,
+    "t",
+    "task"
 );
 id_type!(
     /// A decision card (`d3`).
-    DecisionId, "d", "decision"
+    DecisionId,
+    "d",
+    "decision"
 );
 id_type!(
     /// Something the lead said (`m3`).
-    MessageId, "m", "message"
+    MessageId,
+    "m",
+    "message"
 );
 id_type!(
     /// A card (`c3`): something put in front of you.
-    CardId, "c", "card"
+    CardId,
+    "c",
+    "card"
 );
 
 /// What a signal is about decides its priority, never who sent it. `P0` is the most urgent.

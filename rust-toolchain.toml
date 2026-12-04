@@ -1,0 +1,4 @@
+# One Rust for everyone (CI too): rustfmt and clippy change between versions.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]

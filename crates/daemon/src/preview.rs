@@ -227,7 +227,7 @@ impl Head {
                         && let Some(href) = a.get("href").filter(|h| !h.trim().is_empty())
                     {
                         let get = |k: &str| a.get(k).cloned().unwrap_or_default().to_ascii_lowercase();
-                        head.icons.push((rel.clone(), decode(href.trim()), get("sizes"), get("type")));
+                        head.icons.push((rel, decode(href.trim()), get("sizes"), get("type")));
                     }
                 }
                 _ => {}
