@@ -998,6 +998,60 @@ pub struct TaskUse {
     pub cost_usd: f64,
 }
 
+/// Each agent account's usage, for Settings: its plan's windows as the agent last reported them,
+/// and what monism used of it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AgentsUsage {
+    pub agents: Vec<AgentUsage>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AgentUsage {
+    /// What cards and tasks call it: `claude`, `claude-work`, `codex`.
+    pub name: String,
+    /// Which CLI: `claude` or `codex`.
+    pub kind: String,
+    /// The plan's 5-hour window. None until the agent reports it (Claude Code does, with each
+    /// response; Codex isn't read yet).
+    pub five_hour: Option<PlanWindow>,
+    /// The plan's weekly window.
+    pub seven_day: Option<PlanWindow>,
+    /// The weekly window of models billed past the plan, on accounts that have one.
+    pub seven_day_overage: Option<PlanWindow>,
+    /// When the windows were reported (they're as of then).
+    pub seen_at: Option<Time>,
+    /// What monism used of it (the lead and the workers) in the last 24 hours.
+    pub day: Spent,
+    /// … and in the last 7 days.
+    pub week: Spent,
+    /// Out of usage now, if it is.
+    pub limit: Option<UsageLimit>,
+}
+
+/// A window of an agent's plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct PlanWindow {
+    /// How much of it is used: 0.0 to 1.0 (past 1.0 when usage runs past the cap).
+    pub used: f64,
+    /// When it resets.
+    pub resets_at: Option<Time>,
+}
+
+/// What monism used of an agent over a period.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Spent {
+    /// Lead steps and worker turns.
+    pub steps: u64,
+    /// Input, output and cache tokens.
+    pub tokens: u64,
+    /// What the priced steps cost (Claude Code prices them; on a plan it's what they'd cost).
+    pub cost_usd: f64,
+}
+
 /// An agent (or the lead) ran out of usage: Claude's 5-hour or weekly limit, a Codex plan's.
 /// Work on it waits until the limit resets, then resumes, most important first.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

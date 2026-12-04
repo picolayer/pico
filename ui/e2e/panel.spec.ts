@@ -306,6 +306,11 @@ test('Settings is a tab in the panel', async ({ page, daemon }) => {
   await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible()
   await page.getByRole('tab', { name: 'Slack' }).click()
   await expect(page.getByTestId('slack-status')).toBeVisible()
+  // Usage: Claude's plan as it last said, Codex's not read yet.
+  await page.getByRole('tab', { name: 'Usage' }).click()
+  await expect(page.getByRole('meter', { name: 'claude: 5-hour' })).toHaveAttribute('aria-valuenow', '42')
+  await expect(page.getByRole('listitem', { name: 'codex' })).toContainText("Its plan isn't read yet.")
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/settings-usage.png' })
   await page.keyboard.press('Escape')
   await expect(cards(page)).toBeVisible()
 })

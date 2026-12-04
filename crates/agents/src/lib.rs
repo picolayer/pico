@@ -29,6 +29,7 @@
 
 pub mod claude;
 pub mod codex;
+pub mod limits;
 #[cfg(feature = "testkit")]
 pub mod scripted;
 

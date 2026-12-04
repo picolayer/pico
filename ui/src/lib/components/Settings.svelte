@@ -16,6 +16,7 @@
   import { onMount } from 'svelte'
   import { describe } from '../api/client'
   import PhoneLink from './PhoneLink.svelte'
+  import Usage from './Usage.svelte'
   import type { Learned } from '../api/types/Learned'
   import type { SlackGroup } from '../api/types/SlackGroup'
   import type { SlackStatus } from '../api/types/SlackStatus'
@@ -216,6 +217,7 @@
     { value: 'slack', label: 'Slack' },
     { value: 'contexts', label: 'Contexts' },
     { value: 'learned', label: 'Learned' },
+    { value: 'usage', label: 'Usage' },
     { value: 'phone', label: 'Phone' },
     { value: 'developer', label: 'Developer' },
   ] as const
@@ -561,6 +563,12 @@
             >
           </span>
         </label>
+      </section>
+    </Tabs.Content>
+    <Tabs.Content value="usage">
+      <section aria-labelledby="usage-title">
+        <h2 id="usage-title">Usage</h2>
+        <Usage {api} />
       </section>
     </Tabs.Content>
     <Tabs.Content value="learned">

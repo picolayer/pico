@@ -208,6 +208,8 @@ struct Reader {
     agent_version: Mutex<Option<String>>,
     /// The turn's request was refused for usage, with when it resets (`rate_limit_event`).
     rejected: Mutex<Option<Option<u64>>>,
+    /// Which account it runs on (its Claude Code folder, or `default`), for [`crate::limits`].
+    account: String,
     /// The process's running totals per model (`modelUsage`), to tell one turn's use from them
     /// when Claude Code doesn't say it on its own.
     totals: Mutex<BTreeMap<String, ModelTokens>>,
@@ -219,11 +221,17 @@ struct Reader {
 }
 
 impl Reader {
-    fn new(native_id: Arc<Mutex<Option<String>>>, events: mpsc::Sender<Event>, stdin: mpsc::Sender<String>) -> Reader {
+    fn new(
+        native_id: Arc<Mutex<Option<String>>>,
+        events: mpsc::Sender<Event>,
+        stdin: mpsc::Sender<String>,
+        account: String,
+    ) -> Reader {
         Reader {
             native_id,
             agent_version: Mutex::default(),
             rejected: Mutex::default(),
+            account,
             totals: Mutex::default(),
             drifted: Mutex::default(),
             events,
@@ -353,6 +361,9 @@ impl Reader {
                     v["type"] = "rate_limit_event".into();
                     v
                 });
+                if let Ok(v) = &raw {
+                    crate::limits::observe(&self.account, v);
+                }
                 self.emit(Event::Raw(raw.unwrap_or(Value::Null))).await?;
             }
             ClaudeOutput::TranscriptResult(_) => {
@@ -542,6 +553,7 @@ impl Reader {
                     let resets_at = v.pointer("/rate_limit_info/resetsAt").and_then(Value::as_u64);
                     *self.rejected.lock().unwrap_or_else(PoisonError::into_inner) = Some(resets_at);
                 }
+                crate::limits::observe(&self.account, &v);
                 self.emit(Event::Raw(v)).await
             }
             "control_request" => {
@@ -650,7 +662,8 @@ impl Backend for ClaudeBackend {
         let (events_tx, events_rx) = mpsc::channel(EVENT_BUFFER);
         let native_id = Arc::new(Mutex::new(opts.resume.clone()));
         let stop = Arc::new(Notify::new());
-        let reader = Reader::new(native_id.clone(), events_tx.clone(), stdin_tx.clone());
+        let account = crate::limits::account_key(self.config_dir.as_deref());
+        let reader = Reader::new(native_id.clone(), events_tx.clone(), stdin_tx.clone(), account);
         let stop_signal = stop.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(stdout).lines();
@@ -725,7 +738,7 @@ mod tests {
     fn reader() -> (Reader, mpsc::Receiver<Event>, mpsc::Receiver<String>) {
         let (events, events_rx) = mpsc::channel(1024);
         let (stdin, stdin_rx) = mpsc::channel(64);
-        (Reader::new(Arc::new(Mutex::new(None)), events, stdin), events_rx, stdin_rx)
+        (Reader::new(Arc::new(Mutex::new(None)), events, stdin, "test".into()), events_rx, stdin_rx)
     }
 
     async fn events_of_lines(lines: &[&str]) -> Vec<Event> {

@@ -3,6 +3,7 @@
 
 import { type Api, ApiError } from '../lib/api/client'
 import type { Ack } from '../lib/api/types/Ack'
+import type { AgentsUsage } from '../lib/api/types/AgentsUsage'
 import type { AnswerRequest } from '../lib/api/types/AnswerRequest'
 import type { AnswerResponse } from '../lib/api/types/AnswerResponse'
 import type { AskResponse } from '../lib/api/types/AskResponse'
@@ -221,6 +222,13 @@ export class FakeApi implements Api {
 
   async adversaries(): Promise<Adversary[]> {
     return this.adversaryList
+  }
+
+  /** What `GET /v1/agents/usage` says. */
+  usage: AgentsUsage = { agents: [] }
+
+  async agentsUsage(): Promise<AgentsUsage> {
+    return this.usage
   }
 
   async setAdversaries(list: Adversary[]): Promise<Adversary[]> {

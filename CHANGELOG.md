@@ -12,6 +12,9 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Settings → Usage: each agent account's plan, its 5-hour and weekly windows (how full, when they
+  reset) as Claude Code last said with an answer, whether it's out of usage, and what monism used
+  of it in the last 24 hours and 7 days: cost, tokens and steps, the lead's and the workers'.
 - The lead looks at images shared in Slack (a screenshot), with the message or just before it,
   and sees the messages just before one that isn't in a thread, so a "^" makes sense. Work started
   from it gets the images too. Needs the Slack app updated once (`files:read`).

@@ -20,6 +20,7 @@ pub mod slack;
 pub mod suggest;
 mod transcripts;
 mod ui;
+pub mod usage;
 
 pub use monism_home as paths;
 
@@ -99,6 +100,8 @@ pub struct AppState {
     pub links: links::Links,
     /// The port the API is on: phones reach it there on the tailnet too.
     pub port: std::sync::OnceLock<u16>,
+    /// The agent accounts monism runs on (the workers' and the lead's), for their usage.
+    pub agents: std::sync::OnceLock<Vec<usage::Agent>>,
 }
 
 /// Sends a reply you approved to where it goes (Slack), as you.
@@ -146,6 +149,7 @@ impl AppState {
             channels: suggest::Channels::default(),
             links: links::Links::default(),
             port: std::sync::OnceLock::new(),
+            agents: std::sync::OnceLock::new(),
         })
     }
 
@@ -1562,6 +1566,7 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/stop", post(stop))
         .route("/v1/log", get(log))
         .route("/v1/usage", get(usage))
+        .route("/v1/agents/usage", get(usage::agents_usage))
         .route("/v1/tasks/{id}/trace", get(trace))
         .route("/v1/ui-events", post(ui_events))
         .route("/v1/cards/{id}/dismiss", post(dismiss_card))

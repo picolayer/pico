@@ -306,3 +306,7 @@ live in `design.md` say so.
 ### Slack
 - [x] Asked to review under a PR's post in Slack (a bare "@Oleks" in its thread), the card has the PR and its issue as chips. The post is a bot's (`[CI/GH-26528] … (#26557)`, no links), so refs now come from the message, its thread, and what the lead wrote (title, body, steps, and a new refs on drafts), a bare `#123`/`GH-123` in the project's GitHub repo; `[CI/GH-n]` reads as the issue. A step that only opens the PR then hides (its chip opens it).
 - [x] Follow mentions of Slack groups you're in (`@infrastructure-team`): Settings lists your groups to tick; a mention of one comes to you as a mention of you, and the lead hears it was for the group. Needs the Slack app updated once (new scope `usergroups:read`: paste the manifest again and reinstall).
+
+### Usage
+- [x] Settings → Usage: each agent account's plan, its 5-hour and weekly windows (how full, when they reset) as Claude Code last reported them with an answer, whether it's out of usage, and what monism used of it in the last 24 hours and 7 days (cost, tokens, steps; the lead's and the workers'). Codex shows what monism used; its plan's windows aren't read yet.
+- [ ] Later: Codex's plan windows (its rate-limit events), and other agents as they come.

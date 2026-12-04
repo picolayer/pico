@@ -585,6 +585,22 @@ fn worker_backends(cfg: &Config) -> Vec<Arc<dyn Backend>> {
     out
 }
 
+/// The agent accounts monism runs on, for Settings' usage: the workers', then the lead's that
+/// aren't workers'.
+fn agent_accounts(cfg: &Config) -> Vec<monism_daemon::usage::Agent> {
+    let mut out: Vec<monism_daemon::usage::Agent> = cfg
+        .agents()
+        .into_iter()
+        .map(|a| monism_daemon::usage::Agent { home: a.home_dir(), name: a.name, kind: a.kind })
+        .collect();
+    for (name, home) in cfg.claude_accounts() {
+        if !out.iter().any(|a| a.name == name) {
+            out.push(monism_daemon::usage::Agent { name, kind: "claude".into(), home });
+        }
+    }
+    out
+}
+
 async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     std::fs::create_dir_all(paths::home())?;
     let _log_guard = init_logging()?;
@@ -603,6 +619,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let model = if offline { Arc::new(OfflineModel) } else { lead_model(&cfg.lead, cfg.claude_accounts()).await };
     let chat = model.clone();
     let backends = worker_backends(&cfg);
+    let agents = agent_accounts(&cfg);
     tracing::info!(agents = ?backends.iter().map(|b| b.name().to_string()).collect::<Vec<_>>(), "worker agents");
     let (pool, events) = WorkerPool::new(backends);
     let clock = Arc::new(SystemClock);
@@ -631,6 +648,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let state = AppState::new(store, pool, clock, activity, token, notifications, developer);
     let _ = state.chat.set(chat);
     let _ = state.attachments.set(attachments);
+    let _ = state.agents.set(agents);
     *state.projects.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
         monism_core::projects::Projects::new(code_dirs);
     let _ = state

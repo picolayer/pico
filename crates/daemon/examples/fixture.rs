@@ -50,6 +50,21 @@ async fn main() -> anyhow::Result<()> {
     // Files attached in the prompt are kept here while the fixture runs.
     let attached = tempfile::tempdir()?;
     let _ = state.attachments.set(attached.path().to_path_buf());
+    // Two accounts for Settings' usage: Claude has reported its plan's windows, Codex hasn't.
+    let _ = state.agents.set(vec![
+        monism_daemon::usage::Agent { name: "claude".into(), kind: "claude".into(), home: None },
+        monism_daemon::usage::Agent { name: "codex".into(), kind: "codex".into(), home: None },
+    ]);
+    let in_hours = |h: u64| {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() + h * 3600
+    };
+    monism_agents::limits::observe(
+        &monism_agents::limits::account_key(None),
+        &json!({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "unifiedWindows": {
+            "five_hour": {"utilization": 0.42, "resetsAt": in_hours(3)},
+            "seven_day": {"utilization": 0.18, "resetsAt": in_hours(100)},
+        }}}),
+    );
 
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(0);
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;

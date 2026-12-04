@@ -187,7 +187,7 @@ test('contexts: what belongs to work and to personal, kept apart', async () => {
 test('related settings are together, a tab each, and it opens on the one you were last on', async () => {
   const { user } = open('appearance')
   const tabs = screen.getByRole('tablist', { name: 'Settings' })
-  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Slack', 'Contexts', 'Learned', 'Phone', 'Developer'])
+  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Slack', 'Contexts', 'Learned', 'Usage', 'Phone', 'Developer'])
   expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument()
   expect(screen.queryByLabelText('User OAuth Token')).toBeNull()
   await user.click(within(tabs).getByRole('tab', { name: 'Slack' }))
@@ -221,4 +221,52 @@ test('without Tailscale on the Mac, it says what to do and offers no code', asyn
   render(Settings, { props: { monism: new Monism(api, host), onopen: () => {} } })
   await waitFor(() => expect(screen.getByTestId('tailnet-status')).toHaveTextContent('Tailscale is off on this Mac: turn it on'))
   expect(screen.getByRole('button', { name: 'Link an iPhone' })).toBeDisabled()
+})
+
+test("Usage: each agent's plan, how full it is and when it resets, and what monism used of it", async () => {
+  const soon = new Date(Date.now() + 3 * 3_600_000).toISOString()
+  const none = { steps: 0, tokens: 0, cost_usd: 0 }
+  open('usage', (api) => {
+    api.usage = {
+      agents: [
+        {
+          name: 'claude',
+          kind: 'claude',
+          five_hour: { used: 0.42, resets_at: soon },
+          seven_day: { used: 0.93, resets_at: null },
+          seven_day_overage: null,
+          seen_at: new Date().toISOString(),
+          day: { steps: 85, tokens: 1_234_000, cost_usd: 4.12 },
+          week: none,
+          limit: null,
+        },
+        {
+          name: 'codex',
+          kind: 'codex',
+          five_hour: null,
+          seven_day: null,
+          seven_day_overage: null,
+          seen_at: null,
+          day: none,
+          week: none,
+          limit: { agent: 'codex', resets_at: soon, since: new Date().toISOString(), message: '', queued: [], tried_at: null },
+        },
+      ],
+    }
+  })
+  const claude = await screen.findByRole('listitem', { name: 'claude' })
+  const five = within(claude).getByRole('meter', { name: 'claude: 5-hour' })
+  expect(five).toHaveAttribute('aria-valuenow', '42')
+  expect(five).toHaveClass('low')
+  expect(within(claude).getByText(/^resets /)).toBeInTheDocument()
+  // Nearly out shows as such.
+  expect(within(claude).getByRole('meter', { name: 'claude: Weekly' })).toHaveClass('high')
+  expect(claude).toHaveTextContent('as of now')
+  expect(claude).toHaveTextContent(/24 hours\s*\$4\.12 · 1\.2M tokens · 85 steps/)
+  expect(claude).toHaveTextContent(/7 days\s*nothing/)
+
+  const codex = screen.getByRole('listitem', { name: 'codex' })
+  expect(within(codex).getByRole('status')).toHaveTextContent(/^Out of usage until /)
+  expect(within(codex).queryByRole('meter')).toBeNull()
+  expect(codex).toHaveTextContent("Its plan isn't read yet.")
 })

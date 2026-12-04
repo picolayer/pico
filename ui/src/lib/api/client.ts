@@ -10,6 +10,7 @@ import type { LinkPreview } from './types/LinkPreview'
 import type { Learned } from './types/Learned'
 import type { Settings } from './types/Settings'
 import type { Adversary } from './types/Adversary'
+import type { AgentsUsage } from './types/AgentsUsage'
 import type { SlackGroup } from './types/SlackGroup'
 import type { Suggestion } from './types/Suggestion'
 import type { Brief } from './types/Brief'
@@ -114,6 +115,8 @@ export interface Api {
   markSafe(id: CardId): Promise<Card>
   /** The sources treated as adversarial, and setting them. */
   adversaries(): Promise<Adversary[]>
+  /** Each agent account's plan windows and what monism used of it. */
+  agentsUsage(): Promise<AgentsUsage>
   setAdversaries(list: Adversary[]): Promise<Adversary[]>
   /** What the daemon keeps of Settings (developer mode). */
   settings(): Promise<Settings>
@@ -287,6 +290,10 @@ export class HttpApi implements Api {
 
   adversaries(): Promise<Adversary[]> {
     return this.request('GET', '/v1/adversaries')
+  }
+
+  agentsUsage(): Promise<AgentsUsage> {
+    return this.request('GET', '/v1/agents/usage')
   }
 
   setAdversaries(list: Adversary[]): Promise<Adversary[]> {
