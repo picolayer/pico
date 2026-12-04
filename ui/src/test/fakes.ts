@@ -460,7 +460,7 @@ export class FakeApi implements Api {
   }
 }
 
-function take(api: FakeApi, key: 'failSay' | 'failAnswer' | 'failAsk' | 'failSend' | 'failAttach'): unknown {
+function take(api: FakeApi, key: 'failSay' | 'failAnswer' | 'failAsk' | 'failSend' | 'failAttach' | 'failReact'): unknown {
   const e = api[key]
   api[key] = null
   return e
