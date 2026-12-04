@@ -267,6 +267,10 @@ live in `design.md` say so.
 - [x] Answer a Slack message with a reaction, not just a reply: "React ✅" on a card puts ✅ on their message as you, and the card goes. Reacting in Slack yourself (on the message, or the PR post it's under) answers the card too. Needs the Slack app updated (reactions scopes and the `reaction_added` event).
 - [x] An action that failed because monism couldn't be reached (putting a card away or off) is done once monism is back, and its "can't reach monism" error goes then (it stayed up after monism was back). A reply that didn't send still says so.
 
+### Slack context
+- [x] The lead looks at images shared with a Slack message, or with the messages just before it (Hassan's "^" pointed at his screenshot above, which it never saw): downloaded with your token into a folder per message, and the lead may Read that folder only, even on a Slack step. Work started from it gets their paths. Needs `files:read` (the manifest again, and a reinstall).
+- [x] A message that isn't in a thread comes with the conversation's messages from the half hour before it (up to 5), so "^", "this" and "same here" have what they point at.
+
 ### Commits and releases
 - [x] Commit and push after each change; Conventional Commits; SemVer from 0.1.0-alpha.1; a CHANGELOG whose sections are the GitHub releases' notes (how, in `CONTRIBUTING.md`).
 - [x] The changelog written back to the first commit (alpha.1 to alpha.10 are the earlier milestones, alpha.11 today's work), the old commits reworded to Conventional Commits (same code, authors and dates), tagged, and released on GitHub as pre-releases.

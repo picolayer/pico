@@ -135,9 +135,25 @@ pub struct Message {
     pub group: Option<String>,
     /// The message's permalink (chat.getPermalink); None if Slack wouldn't say.
     pub url: Option<String>,
-    /// Up to 5 earlier messages of its thread, oldest first, "Name: text" (cleaned); empty if not
-    /// in a thread.
+    /// Up to 5 earlier messages, oldest first, "Name: text" (cleaned): of its thread, or, not in a
+    /// thread, of the conversation in the half hour before it (what a "^" points at).
     pub earlier: Vec<String>,
+    /// Files shared with it or with those earlier messages (a screenshot), newest last.
+    pub files: Vec<File>,
+}
+
+/// A file shared in Slack, to fetch with [`Client::download`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct File {
+    pub name: String,
+    pub mimetype: String,
+    pub size: u64,
+    /// Its private link (needs the user token, `files:read`).
+    pub url: Option<String>,
+    /// Who shared it.
+    pub from: String,
+    /// The message it came with.
+    pub ts: String,
 }
 
 /// You reacted to a message in Slack yourself (an answer too: ✅ on a review request).
@@ -288,6 +304,8 @@ pub fn manifest(name: &str) -> serde_json::Value {
                     "search:read",
                     // Mentions of your groups (`@infrastructure-team`): which groups there are.
                     "usergroups:read",
+                    // Screenshots and files shared with messages, so they can be looked at.
+                    "files:read",
                     // Answering with a reaction (✅ on a review request), and seeing yours.
                     "reactions:read",
                     "reactions:write",

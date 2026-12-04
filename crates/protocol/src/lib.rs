@@ -559,9 +559,28 @@ pub struct SlackMessage {
     pub group: Option<String>,
     /// Its link in Slack.
     pub url: Option<String>,
-    /// The thread's earlier messages, oldest first ("Name: text"), for context.
+    /// The messages before it, oldest first ("Name: text"), for context: its thread's, or, not in
+    /// a thread, the conversation's in the half hour before (what a "^" points at).
     #[serde(default)]
     pub earlier: Vec<String>,
+    /// Files shared with it or with those earlier messages (a screenshot).
+    #[serde(default)]
+    pub files: Vec<SlackFile>,
+}
+
+/// A file shared with a Slack message, or with one just before it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SlackFile {
+    pub name: String,
+    pub mimetype: String,
+    /// Who shared it.
+    pub from: String,
+    /// Where it's kept on this machine (images, so they can be looked at); None when it wasn't
+    /// fetched.
+    #[serde(default)]
+    #[ts(optional)]
+    pub path: Option<String>,
 }
 
 /// Why a Slack message came to you.

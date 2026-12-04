@@ -10,6 +10,12 @@ while it changes fast), and commits follow
 
 ## [Unreleased]
 
+### Added
+
+- The lead looks at images shared in Slack (a screenshot), with the message or just before it,
+  and sees the messages just before one that isn't in a thread, so a "^" makes sense. Work started
+  from it gets the images too. Needs the Slack app updated once (`files:read`).
+
 ## [0.1.0-alpha.11] - 2026-12-04
 
 ### Added

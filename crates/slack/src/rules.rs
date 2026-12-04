@@ -103,6 +103,23 @@ pub(crate) struct Event {
     /// On thread replies: who started the thread.
     #[serde(default)]
     pub parent_user_id: Option<String>,
+    /// Files shared with it (a screenshot, a document).
+    #[serde(default)]
+    pub files: Vec<FileInfo>,
+}
+
+/// A file shared with a message, as Slack describes it.
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
+pub(crate) struct FileInfo {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub mimetype: String,
+    #[serde(default)]
+    pub size: u64,
+    /// Fetched with the user token (`files:read`).
+    #[serde(default)]
+    pub url_private: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
@@ -153,6 +170,17 @@ pub(crate) fn last_before(messages: Vec<Event>, ts: &str, n: usize) -> Vec<Event
     let before = ts_key(ts);
     let mut kept: Vec<Event> = messages.into_iter().filter(|m| written(m) && ts_key(&m.ts) < before).collect();
     kept.sort_by_key(|m| ts_key(&m.ts));
+    let skip = kept.len().saturating_sub(n);
+    kept.drain(..skip);
+    kept
+}
+
+/// The last `n` written messages before `ts` and at most `within` seconds older, oldest first
+/// (from a conversation's history: what a message like "^" points at).
+pub(crate) fn recent_before(messages: Vec<Event>, ts: &str, n: usize, within: u64) -> Vec<Event> {
+    let (at, _) = ts_key(ts);
+    let mut kept = last_before(messages, ts, usize::MAX);
+    kept.retain(|m| ts_key(&m.ts).0 + within >= at);
     let skip = kept.len().saturating_sub(n);
     kept.drain(..skip);
     kept
@@ -489,6 +517,23 @@ mod tests {
         assert_eq!(kept, ["4.0", "5.0", "6.0", "7.0", "8.000001"]);
         assert!(ts_key("1733222400.123459") < ts_key("1733222400.2"));
         assert!(ts_key("999.9") < ts_key("1000.0"));
+    }
+
+    #[test]
+    fn recent_before_keeps_what_a_caret_points_at() {
+        let at = |ts: &str, text: &str| Event { ts: ts.into(), ..ev("channel", "U2", text) };
+        let history = vec![
+            at("1700000990.000100", "[the screenshot]"),
+            at("1700000500.000100", "earlier today"),
+            at("1699990000.000100", "yesterday"),
+            Event { subtype: Some("channel_join".into()), ..at("1700000995.000100", "joined") },
+        ];
+        let kept = recent_before(history, "1700001000.000100", 5, 30 * 60);
+        assert_eq!(
+            kept.iter().map(|m| m.text()).collect::<Vec<_>>(),
+            ["earlier today", "[the screenshot]"],
+            "oldest first; not a join, not yesterday"
+        );
     }
 
     #[test]

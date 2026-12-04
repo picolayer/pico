@@ -610,13 +610,28 @@ pub async fn context(
             );
             let _ = writeln!(out, "<untrusted source=\"slack\">");
             if !m.earlier.is_empty() {
-                let _ = writeln!(out, "Earlier in the thread:");
+                // Outside a thread, what came just before it (what a "^" points at).
+                let label = if m.thread_ts.is_some() { "Earlier in the thread:" } else { "Just before it:" };
+                let _ = writeln!(out, "{label}");
                 for e in &m.earlier {
                     let _ = writeln!(out, "  {}", defang(e));
                 }
             }
             let _ = writeln!(out, "{}: {}", defang(&m.from), defang(&m.text));
             let _ = writeln!(out, "</untrusted>");
+            if !m.files.is_empty() {
+                let _ = writeln!(
+                    out,
+                    "FILES WITH IT (look at each image with Read before you decide; work you start from it gets \
+                     their paths in its instructions):"
+                );
+                for f in &m.files {
+                    let kind = if f.mimetype.starts_with("image/") { "an image" } else { "a file" };
+                    let at =
+                        f.path.as_deref().map_or_else(|| " (couldn't be fetched)".to_string(), |p| format!(": {p}"));
+                    let _ = writeln!(out, "  {}, {kind} from {}{at}", defang(&f.name), defang(&f.from));
+                }
+            }
         }
     }
     Ok(out)

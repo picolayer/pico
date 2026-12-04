@@ -261,6 +261,7 @@ mod tests {
             group: None,
             url: None,
             earlier: vec![],
+            files: vec![],
         };
         assert!(l.arrived(&msg("Bob", "#on-call")).is_empty());
         assert!(l.arrived(&msg("Anass Belfatmi", "#general")).is_empty());

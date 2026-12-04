@@ -13,6 +13,7 @@ fn request(context: &str) -> LeadRequest {
         tools: all_tools(),
         message: None,
         may_read_files: false,
+        images: vec![],
         progress: monism_core::model::Progress::default(),
     }
 }
@@ -85,6 +86,26 @@ async fn steps_you_started_may_read_your_files_but_not_your_secrets() {
     }
     assert!(deny.contains(&format!("Read(/{}/**)", data.display()).as_str()), "monism's own data: {deny:?}");
     assert!(after("--system-prompt").unwrap().contains("## Looking at files"));
+}
+
+#[tokio::test]
+async fn a_slack_message_s_images_may_be_looked_at_and_nothing_else() {
+    let dir = tempfile::tempdir().unwrap();
+    let program = stand_in(dir.path(), "claude-lead.jsonl");
+    let lead = ClaudeCodeLead::new(program, None, dir.path().join("lead"), &[]);
+    let shots = dir.path().join("slack/C01-1764666000.000100");
+    let mut req = request("NOW");
+    req.images = vec![shots.join("a.png"), shots.join("b.png")];
+    lead.step(&req).await.unwrap();
+
+    let args: Vec<String> =
+        std::fs::read_to_string(dir.path().join("args.txt")).unwrap().split('\0').map(String::from).collect();
+    let after = |flag: &str| args.iter().position(|a| a == flag).map(|i| args[i + 1].clone());
+    assert_eq!(after("--tools").as_deref(), Some("Read"), "looking at the images only");
+    assert_eq!(after("--add-dir"), Some(shots.display().to_string()), "their folder, once; not your home folder");
+    assert_eq!(args.iter().filter(|a| *a == "--add-dir").count(), 1);
+    let system = after("--system-prompt").unwrap();
+    assert!(system.contains("## Looking at images") && !system.contains("## Looking at files"));
 }
 
 #[tokio::test]

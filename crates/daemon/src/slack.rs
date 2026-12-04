@@ -303,7 +303,7 @@ pub async fn run(state: Arc<AppState>) {
         recheck.tick().await;
         let closed = loop {
             tokio::select! {
-                Some(m) = messages.recv() => record(&state, message(m)).await,
+                Some(m) = messages.recv() => record(&state, with_files(&state, m).await).await,
                 Some(a) = asks.recv() => asked(&state, a).await,
                 Some(r) = reactions.recv() => reacted(&state, r).await,
                 Ok(()) = status.changed() => {
@@ -391,7 +391,46 @@ pub fn message(m: monism_slack::Message) -> SlackMessage {
         group: m.group,
         url: m.url,
         earlier: m.earlier,
+        files: m
+            .files
+            .into_iter()
+            .map(|f| monism_protocol::SlackFile { name: f.name, mimetype: f.mimetype, from: f.from, path: None })
+            .collect(),
     }
+}
+
+/// Largest image fetched from Slack.
+const IMAGE_MAX: u64 = 10 * 1024 * 1024;
+
+/// Slack's message, as monism records it, with its images (and those of the messages just before
+/// it) kept on this machine, in a folder of its own, so the lead and work can look at them.
+pub async fn with_files(state: &AppState, m: monism_slack::Message) -> SlackMessage {
+    let client = state.slack_client.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    let images: Vec<monism_slack::File> = m
+        .files
+        .iter()
+        .filter(|f| f.mimetype.starts_with("image/") && f.size <= IMAGE_MAX && f.url.is_some())
+        .cloned()
+        .collect();
+    let dir = state.attachments.get().map(|root| root.join("slack").join(format!("{}-{}", m.channel, m.ts)));
+    let mine = m.why == monism_slack::Why::Mine;
+    let mut message = message(m);
+    let (Some(client), Some(dir)) = (client.filter(|_| !images.is_empty() && !mine), dir) else { return message };
+    for f in images {
+        let Some(url) = &f.url else { continue };
+        let path = dir.join(format!("{}-{}", f.ts, crate::attachments::safe_name(&f.name)));
+        let kept = match client.download(url, IMAGE_MAX).await {
+            Ok(bytes) => std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, bytes)).is_ok(),
+            Err(e) => {
+                tracing::warn!(file = %f.name, error = %e.plain(), "slack: couldn't fetch an image (files:read?)");
+                false
+            }
+        };
+        if kept && let Some(file) = message.files.iter_mut().find(|x| x.name == f.name && x.path.is_none()) {
+            file.path = Some(path.display().to_string());
+        }
+    }
+    message
 }
 
 #[cfg(test)]

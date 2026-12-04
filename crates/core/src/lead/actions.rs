@@ -151,12 +151,18 @@ impl Core {
             activity.set(signal, kind, detail, clock.now());
         });
         // Only steps you started may look at your files: a worker's text could ask for anything.
+        // Images that came with a Slack message: looked at, whoever sent them (they can't act).
+        let images = match context {
+            Context::Slack(m) => m.files.iter().filter_map(|f| f.path.as_ref().map(std::path::PathBuf::from)).collect(),
+            _ => vec![],
+        };
         let req = LeadRequest {
             system: prompt::LEAD_SYSTEM.into(),
             context: text,
             tools,
             message,
             may_read_files: trusted,
+            images,
             progress,
         };
         let allowed: Vec<String> = req.tools.iter().map(|t| t.name.clone()).collect();

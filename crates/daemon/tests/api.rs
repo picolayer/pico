@@ -1074,6 +1074,15 @@ async fn fake_slack() -> String {
         {"id": "S0OLD", "handle": "old-team", "name": "Gone", "date_delete": 1700000000, "users": ["U2"]}
     ]});
     let app = axum::Router::new()
+        // A screenshot, and what Slack sends instead without files:read (its sign-in page).
+        .route(
+            "/files/shot.png",
+            get(|| async { ([(axum::http::header::CONTENT_TYPE, "image/png")], vec![0x89_u8, b'P', b'N', b'G']) }),
+        )
+        .route(
+            "/files/secret.png",
+            get(|| async { ([(axum::http::header::CONTENT_TYPE, "text/html")], "<html>sign in</html>") }),
+        )
         .route(
             "/auth.test",
             post(|| async { axum::Json(serde_json::json!({"ok": true, "user_id": "U2", "user": "anna"})) }),
@@ -1097,6 +1106,53 @@ async fn fake_slack() -> String {
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await });
     url
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn images_shared_with_a_slack_message_are_kept_for_the_lead_to_look_at() {
+    let d = daemon().await;
+    let kept = tempfile::tempdir().unwrap();
+    d.state.attachments.set(kept.path().to_path_buf()).unwrap();
+    let base = fake_slack().await;
+    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    *d.state.slack_client.write().unwrap() = Some(monism_slack::Client::new(tokens).with_base_url(base.clone()));
+    let file = |name: &str, mimetype: &str, url: &str| monism_slack::File {
+        name: name.into(),
+        mimetype: mimetype.into(),
+        size: 4,
+        url: Some(format!("{base}/files/{url}")),
+        from: "Hassan".into(),
+        ts: "1764665990.000100".into(),
+    };
+    let m = monism_slack::Message {
+        team: "Acme".into(),
+        channel: "C01".into(),
+        place: "#on-call".into(),
+        from: "Hassan".into(),
+        from_id: "U3".into(),
+        text: "^ will talk to Anass".into(),
+        ts: "1764666000.000100".into(),
+        thread_ts: None,
+        why: monism_slack::Why::Channel,
+        group: None,
+        url: None,
+        earlier: vec!["Hassan: [image: camera backlog.png]".into()],
+        files: vec![
+            file("camera backlog.png", "image/png", "shot.png"),
+            file("notes.pdf", "application/pdf", "shot.png"),
+            file("locked.png", "image/png", "secret.png"),
+        ],
+    };
+    let got = monism_daemon::slack::with_files(&d.state, m).await;
+    let paths: Vec<(&str, Option<&str>)> = got.files.iter().map(|f| (f.name.as_str(), f.path.as_deref())).collect();
+    let shot = kept.path().join("slack/C01-1764666000.000100/1764665990.000100-camera backlog.png");
+    assert_eq!(
+        paths,
+        [("camera backlog.png", Some(shot.to_str().unwrap())), ("notes.pdf", None), ("locked.png", None)],
+        "images are fetched (not other files); one Slack won't give stays a name"
+    );
+    assert_eq!(std::fs::read(&shot).unwrap(), [0x89, b'P', b'N', b'G']);
+    d.shut_down().await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]

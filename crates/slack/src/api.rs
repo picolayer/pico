@@ -17,8 +17,10 @@ use crate::{Error, Me, Tokens, clean};
 const DEFAULT_BASE: &str = "https://slack.com/api";
 /// A 429 asking us to wait at most this long is waited out and retried once; longer is an error.
 const MAX_RETRY_WAIT: Duration = Duration::from_secs(10);
-/// How many earlier thread messages a [`crate::Message`] carries.
+/// How many earlier messages a [`crate::Message`] carries.
 const EARLIER: usize = 5;
+/// Outside a thread, how far back (seconds) a message before it still counts as part of it.
+const RECENT: u64 = 30 * 60;
 
 /// A Slack Web API client for one installed app (its user and app tokens). Cheap to clone; clones
 /// share the name caches.
@@ -662,17 +664,63 @@ impl Client {
         Ok(replies.messages)
     }
 
-    /// Up to 5 earlier messages of the thread `ev` replies in, oldest first, as "Name: text";
-    /// empty if it's not a reply.
-    pub(crate) async fn earlier(&self, ev: &Event) -> Result<Vec<String>, Error> {
-        let Some(parent) = ev.reply_to() else { return Ok(Vec::new()) };
-        let messages = self.replies(&ev.channel, parent, &ev.ts).await?;
-        let mut lines = Vec::new();
-        for m in rules::last_before(messages, &ev.ts, EARLIER) {
-            let (name, _) = self.sender(&m).await;
-            lines.push(format!("{name}: {}", self.clean(m.text()).await));
+    /// The conversation's messages before `before` (newest first, as Slack gives them).
+    async fn history(&self, channel: &str, before: &str) -> Result<Vec<Event>, Error> {
+        #[derive(Deserialize)]
+        struct History {
+            #[serde(default)]
+            messages: Vec<Event>,
         }
-        Ok(lines)
+        let limit = EARLIER.to_string();
+        let query = [("channel", channel), ("latest", before), ("inclusive", "false"), ("limit", limit.as_str())];
+        let history: History = self.call("conversations.history", Token::User, Req::Get(&query)).await?;
+        Ok(history.messages.into_iter().map(|m| Event { channel: channel.to_string(), ..m }).collect())
+    }
+
+    /// Up to 5 earlier messages, oldest first, as "Name: text" (a file shared shown as `[image:
+    /// name]`), and the files shared with them: of the thread `ev` replies in, or, when it isn't a
+    /// reply, of the conversation in the half hour before it ("^" points at the one above).
+    pub(crate) async fn earlier(&self, ev: &Event) -> Result<(Vec<String>, Vec<crate::File>), Error> {
+        let messages = match ev.reply_to() {
+            Some(parent) => rules::last_before(self.replies(&ev.channel, parent, &ev.ts).await?, &ev.ts, EARLIER),
+            None => rules::recent_before(self.history(&ev.channel, &ev.ts).await?, &ev.ts, EARLIER, RECENT),
+        };
+        let mut lines = Vec::new();
+        let mut files = Vec::new();
+        for m in messages {
+            let (name, _) = self.sender(&m).await;
+            let shared = crate::socket::files_of(&m, &name);
+            let mut text = self.clean(m.text()).await;
+            for f in &shared {
+                let kind = if f.mimetype.starts_with("image/") { "image" } else { "file" };
+                text = format!("{text} [{kind}: {}]", f.name).trim().to_string();
+            }
+            lines.push(format!("{name}: {text}"));
+            files.extend(shared);
+        }
+        Ok((lines, files))
+    }
+
+    /// A file shared in Slack (its private link), with the user token: at most `max` bytes. Err
+    /// when Slack won't give it (no `files:read`: it answers with its sign-in page instead).
+    pub async fn download(&self, url: &str, max: u64) -> Result<Vec<u8>, Error> {
+        let r = self.http.get(url).bearer_auth(&self.tokens.user).send().await?.error_for_status()?;
+        let html = r
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|t| t.starts_with("text/html"));
+        if html {
+            return Err(Error::Slack("missing_scope".into()));
+        }
+        if r.content_length().is_some_and(|n| n > max) {
+            return Err(Error::Slack("file_too_large".into()));
+        }
+        let bytes = r.bytes().await?;
+        if bytes.len() as u64 > max {
+            return Err(Error::Slack("file_too_large".into()));
+        }
+        Ok(bytes.to_vec())
     }
 
     /// Who sent `ev`: (name, id). A user's display name, or a bot's name and bot id.

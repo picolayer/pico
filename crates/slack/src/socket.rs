@@ -25,7 +25,7 @@ pub struct Out {
 
 /// What the socket hands the worker, in order.
 enum Incoming {
-    Message(Event),
+    Message(Box<Event>),
     Reaction(ReactionEvent),
 }
 
@@ -205,7 +205,7 @@ async fn session(
                 status.send_modify(|s| s.last_event = Some(SystemTime::now()));
                 // Fails only once the worker is gone, i.e. we're stopping.
                 if let Some(ev) = envelope.message() {
-                    let _ = events.send(Incoming::Message(ev));
+                    let _ = events.send(Incoming::Message(Box::new(ev)));
                 } else if let Some(r) = envelope.reaction() {
                     let _ = events.send(Incoming::Reaction(r));
                 }
@@ -250,7 +250,7 @@ async fn work(
     let mut seen = Seen::default();
     while let Some(incoming) = queue.recv().await {
         let ev = match incoming {
-            Incoming::Message(ev) => ev,
+            Incoming::Message(ev) => *ev,
             Incoming::Reaction(r) => {
                 let mine = client.me_cached().await.is_ok_and(|me| me.user_id == r.user);
                 if mine && reactions.send(Reacted { channel: r.channel, ts: r.ts, name: r.name }).await.is_err() {
@@ -309,10 +309,11 @@ async fn build(client: &Client, me: &Me, ev: &Event, why: Why, group: Option<Str
         .await
         .inspect_err(|e| tracing::debug!(error = %e, "slack permalink failed"))
         .ok();
-    let earlier = client.earlier(ev).await.unwrap_or_else(|e| {
+    let (earlier, mut files) = client.earlier(ev).await.unwrap_or_else(|e| {
         tracing::debug!(error = %e, "slack thread lookup failed");
-        Vec::new()
+        (Vec::new(), Vec::new())
     });
+    files.extend(files_of(ev, &from));
     Message {
         team: me.team.clone(),
         channel: ev.channel.clone(),
@@ -326,5 +327,22 @@ async fn build(client: &Client, me: &Me, ev: &Event, why: Why, group: Option<Str
         group,
         url,
         earlier,
+        files,
     }
+}
+
+/// The files shared with `ev`, which `from` sent.
+pub(crate) fn files_of(ev: &Event, from: &str) -> Vec<crate::File> {
+    ev.files
+        .iter()
+        .filter(|f| !f.name.is_empty())
+        .map(|f| crate::File {
+            name: f.name.clone(),
+            mimetype: f.mimetype.clone(),
+            size: f.size,
+            url: f.url_private.clone(),
+            from: from.to_string(),
+            ts: ev.ts.clone(),
+        })
+        .collect()
 }

@@ -32,6 +32,10 @@ pub struct LeadRequest {
     /// steps you triggered.
     #[serde(default)]
     pub may_read_files: bool,
+    /// Images that came with what triggered the step (a screenshot shared in Slack): the model
+    /// may look at these, and only these, even on a step that can't read files.
+    #[serde(default)]
+    pub images: Vec<std::path::PathBuf>,
     /// Where the model reports the tools it uses mid-step (Claude Code reading a file).
     #[serde(skip)]
     pub progress: Progress,
@@ -1039,6 +1043,7 @@ mod tests {
             tools: all_tools(),
             message: None,
             may_read_files: false,
+            images: vec![],
             progress: Progress::default(),
         };
         let b = m.body(&req);
