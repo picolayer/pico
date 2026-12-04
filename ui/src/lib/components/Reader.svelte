@@ -11,6 +11,9 @@
   import type { ArtifactText } from '../api/types/ArtifactText'
   import { describe } from '../api/client'
   import ProjectChip from './ProjectChip.svelte'
+  import RefChip from './RefChip.svelte'
+  import type { HistoryDetail } from '../api/types/HistoryDetail'
+  import { ago } from '../format'
 
   // The reader: one panel in the middle, over everything, for reading something in full (a next
   // step's whole proposal, a question's explanation, a card's facts or checks), so cards stay
@@ -71,6 +74,28 @@
       gone = true
     }
   })
+  // Something from history: loaded when opened.
+  let entry = $state<HistoryDetail | null>(null)
+  let entryError = $state<string | null>(null)
+  $effect(() => {
+    if (r?.kind !== 'history') return
+    const key = r.key
+    entry = null
+    entryError = null
+    let gone = false
+    monism.api.historyDetail(key).then(
+      (d) => {
+        if (!gone) entry = d
+      },
+      (e: unknown) => {
+        if (!gone) entryError = describe(e)
+      },
+    )
+    return () => {
+      gone = true
+    }
+  })
+
   /** The file it is, when it's one: to open in your editor (shown or not: too big, not text).
    * Never one monism keeps secret. */
   const filePath = $derived.by(() => {
@@ -275,6 +300,75 @@
             {#if monism.error}<p class="error" role="alert">{monism.error}</p>{/if}
           {:else}
             <p class="lede">It was decided elsewhere, so there's nothing left to ask.</p>
+          {/if}
+        {:else if r?.kind === 'history'}
+          {#if entry}
+            {@const c = entry.card}
+            {@const d = entry.decision}
+            <p class="from">{entry.item.outcome} · {ago(entry.item.at, Date.now())} ago</p>
+            {#if c}
+              {#if c.refs.length > 0}
+                <div class="refs">{#each c.refs as ref (ref.url ?? ref.id)}<RefChip {ref} {onopen} />{/each}</div>
+              {/if}
+              {#if c.body}<p class="lede"><Linked text={c.body} {onopen} /></p>{/if}
+              {#if c.reply}
+                <h3>{c.reply.sent_at ? 'Sent' : 'Drafted'} to {c.reply.to}</h3>
+                {#if c.reply.said}<blockquote class="said"><Linked text={c.reply.said} {onopen} /></blockquote>{/if}
+                <p class="sent"><Linked text={c.reply.draft} {onopen} /></p>
+              {/if}
+              {#if c.facts.length > 0}<h3>Details</h3><Facts facts={c.facts} />{/if}
+              {#if c.checks.length > 0}<h3>Checks</h3><Checks checks={c.checks} open {onopen} />{/if}
+              {#if c.artifacts.length > 0}
+                <h3>What it made</h3>
+                <ul class="made">
+                  {#each c.artifacts as a, i (i)}
+                    <li>
+                      <button
+                        type="button"
+                        class="open-in"
+                        onclick={() =>
+                          a.url && !a.text && !a.path
+                            ? onopen(a.url)
+                            : monism.read({ kind: 'artifact', cardId: c.id, index: i, title: a.title }, 'mouse')}
+                        >{a.title}</button
+                      >
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+              {#if c.links.length > 0}
+                <h3>Links</h3>
+                <p class="lede">{#each c.links as l, i (i)}<Linked text={l} {onopen} />{' '}{/each}</p>
+              {/if}
+            {/if}
+            {#if d}
+              <h3>{d.question}</h3>
+              {#if d.context}<Markdown text={d.context} {onopen} compact />{/if}
+              <ul class="decided">
+                {#each d.choices.length > 0 ? d.choices.map((x) => x.option) : d.options as option (option)}
+                  {@const does = d.choices.find((x) => x.option === option)?.does}
+                  <li class:chosen={option === d.answer}>
+                    <span class="option">{option}</span>{#if option === d.answer}<span class="pick"> · chosen</span>{/if}
+                    {#if does}<span class="does">{does}</span>{/if}
+                  </li>
+                {/each}
+              </ul>
+              {#if d.answer && !d.choices.some((x) => x.option === d.answer) && !d.options.includes(d.answer)}
+                <p class="lede">Answered: <Linked text={d.answer} {onopen} /></p>
+              {/if}
+              {#each d.asked as a, i (i)}
+                <p class="asked"><strong>{a.question}</strong></p>
+                {#if a.answer}<Markdown text={a.answer} {onopen} compact />{/if}
+              {/each}
+            {/if}
+            {#if entry.steps.length > 0}
+              <h3>What the work did</h3>
+              <pre class="steps">{entry.steps.join('\n')}</pre>
+            {/if}
+          {:else if entryError}
+            <p class="lede failed" role="alert">{entryError}</p>
+          {:else}
+            <p class="lede pending"><LoaderCircle size={12} /> opening…</p>
           {/if}
         {:else if r?.kind === 'text'}
           <pre class="text"><Linked text={r.text} {onopen} /></pre>
@@ -520,6 +614,63 @@
   .ask .send:disabled {
     background: var(--hover);
     color: var(--dim);
+  }
+  .refs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 8px;
+  }
+  .said {
+    margin: 0 0 6px;
+    padding: 4px 10px;
+    border-left: 2px solid var(--border-strong);
+    color: var(--muted);
+    white-space: pre-wrap;
+  }
+  .sent {
+    margin: 0 0 8px;
+    white-space: pre-wrap;
+  }
+  .made,
+  .decided {
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 6px;
+  }
+  .decided li {
+    display: grid;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .decided li.chosen {
+    border-color: var(--border-strong);
+  }
+  .decided .option {
+    font-weight: 500;
+  }
+  .decided .pick {
+    color: var(--green);
+  }
+  .decided .does {
+    color: var(--muted);
+  }
+  .asked {
+    margin: 10px 0 2px;
+  }
+  .steps {
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--tint, var(--hover));
+    font: 11px/1.5 var(--mono);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 320px;
+    overflow: auto;
   }
   .open-in {
     display: inline-flex;

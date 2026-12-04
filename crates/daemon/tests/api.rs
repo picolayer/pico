@@ -719,6 +719,28 @@ async fn one_task(d: &Daemon) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn what_you_handled_opens_from_history_in_full_with_what_the_work_did() {
+    let d = daemon().await;
+    one_task(&d).await;
+    let c = d.client();
+    let done = c.brief().await.unwrap().cards.into_iter().find(|c| c.title == "Fix flaky test").expect("its card");
+    c.dismiss_card(done.id).await.unwrap();
+
+    let card = c.history_detail(&format!("c{}", done.id.get())).await.unwrap();
+    assert_eq!((card.item.title.as_str(), card.item.outcome.as_str()), ("Fix flaky test", "Done"));
+    let kept = card.card.expect("the card as it was");
+    assert_eq!(kept.checks[0].summary.as_deref(), Some("cargo test: ok"), "its checks are kept");
+    assert_eq!(card.task_id, Some(TaskId(1)));
+    assert!(card.steps.iter().any(|l| l.contains("tool Bash $ cargo test")), "what the work did: {:#?}", card.steps);
+
+    let decided = c.history_detail("d1").await.unwrap();
+    let decision = decided.decision.expect("the decision as it was decided");
+    assert_eq!((decision.question.as_str(), decision.answer.as_deref()), ("Retry or skip?", Some("retry")));
+    assert!(matches!(c.history_detail("c999").await, Err(ClientError::Api { status: 404, .. })));
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn everything_that_happened_is_in_the_log() {
     let d = daemon().await;
     // Developer mode: the heavy logs too (each step's message and context, every change).

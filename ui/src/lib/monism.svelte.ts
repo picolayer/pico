@@ -1481,6 +1481,8 @@ export type Reading =
   | { kind: 'choice'; decisionId: DecisionId; option: string }
   /** What a card's work made for you to read (its write-up, a file). */
   | { kind: 'artifact'; cardId: CardId; index: number; title: string }
+  /** Something you handled, from history: the card or decision as it went, and what the work did. */
+  | { kind: 'history'; key: string; title: string }
   | { kind: 'text'; title: string; text: string }
   | { kind: 'facts'; title: string; facts: Fact[] }
   | { kind: 'checks'; title: string; checks: Check[] }

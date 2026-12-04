@@ -738,6 +738,37 @@ struct HistoryParams {
     limit: Option<i64>,
 }
 
+/// Most steps of the work shown with a history entry (the newest).
+const HISTORY_STEPS: u32 = 300;
+
+/// `GET /v1/history/{key}`: one thing you handled (`c5`, `d12`), in full, with what the work
+/// behind it did.
+async fn history_detail(State(s): Shared, Path(key): Path<String>) -> ApiResult<monism_protocol::HistoryDetail> {
+    let items = monism_core::history::build(&s.store, 500).await?;
+    let Some(item) = items.into_iter().find(|i| i.key == key) else {
+        return Err(ApiError(StatusCode::NOT_FOUND, format!("{key} isn't in history")));
+    };
+    let (card, decision) = match key.chars().next() {
+        Some('c') => (Some(s.store.card(card_id(&key)?).await?), None),
+        Some('d') => {
+            let id: DecisionId =
+                key.parse().map_err(|_| ApiError(StatusCode::BAD_REQUEST, format!("{key:?} is not a decision")))?;
+            (None, Some(s.store.decision(id).await?))
+        }
+        _ => (None, None),
+    };
+    let task_id = card.as_ref().and_then(|c| c.task_id).or_else(|| decision.as_ref().and_then(|d| d.task_id));
+    let decision = decision.map(monism_protocol::DecisionDetail::from);
+    let steps = match task_id {
+        Some(task) => {
+            let q = LogQuery { task: Some(task), tail: Some(HISTORY_STEPS), ..LogQuery::default() };
+            s.store.log(&q).await?.iter().map(logview::summary).collect()
+        }
+        None => vec![],
+    };
+    Ok(Json(monism_protocol::HistoryDetail { item, card, decision, task_id, steps }))
+}
+
 /// `GET /v1/history`: what you handled and how (cards put away, decisions made), newest first.
 async fn history(State(s): Shared, Query(p): Query<HistoryParams>) -> ApiResult<Vec<monism_protocol::HistoryItem>> {
     Ok(Json(monism_core::history::build(&s.store, p.limit.unwrap_or(100).clamp(1, 500)).await?))
@@ -1485,6 +1516,7 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/decisions/{id}/later", post(decision_later))
         .route("/v1/later/{key}/cancel", post(cancel_later))
         .route("/v1/history", get(history))
+        .route("/v1/history/{key}", get(history_detail))
         .route("/v1/cards/{id}/act", post(act))
         .route("/v1/cards/{id}/send", post(send_reply))
         .route("/v1/cards/{id}/react", post(react))

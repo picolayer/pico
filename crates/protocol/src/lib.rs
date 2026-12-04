@@ -1461,6 +1461,51 @@ pub struct HistoryItem {
     pub at: Time,
 }
 
+/// One thing from history, in full (`GET /v1/history/{key}`): the card or decision as it was
+/// when it went (its checks, facts, write-ups, reply; its question, options and answer), and
+/// what the work behind it did, step by step.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct HistoryDetail {
+    pub item: HistoryItem,
+    pub card: Option<Card>,
+    pub decision: Option<DecisionDetail>,
+    /// The work behind it, when there was some.
+    pub task_id: Option<TaskId>,
+    /// What that work did, one line a step ("tool Bash $ cargo test", "turn ended: done"), oldest
+    /// first; the newest few hundred.
+    pub steps: Vec<String>,
+}
+
+/// A decision as it was decided: what it asked, each option, the pick, and what you asked first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DecisionDetail {
+    pub question: String,
+    pub context: Option<String>,
+    pub options: Vec<String>,
+    pub choices: Vec<Choice>,
+    pub recommendation: Option<String>,
+    pub asked: Vec<Asked>,
+    pub answer: Option<String>,
+    pub answered_at: Option<Time>,
+}
+
+impl From<Decision> for DecisionDetail {
+    fn from(d: Decision) -> DecisionDetail {
+        DecisionDetail {
+            question: d.question,
+            context: d.context,
+            options: d.options,
+            choices: d.choices,
+            recommendation: d.recommendation,
+            asked: d.asked,
+            answer: d.answer,
+            answered_at: d.answered_at,
+        }
+    }
+}
+
 /// Something that comes back later (`Brief::later`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]

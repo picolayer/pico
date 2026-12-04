@@ -13,6 +13,7 @@ import type { SlackGroup } from './types/SlackGroup'
 import type { Suggestion } from './types/Suggestion'
 import type { Brief } from './types/Brief'
 import type { HistoryItem } from './types/HistoryItem'
+import type { HistoryDetail } from './types/HistoryDetail'
 import type { WritingStyle } from './types/WritingStyle'
 import type { LifeContext } from './types/LifeContext'
 import type { SlackStatus } from './types/SlackStatus'
@@ -91,6 +92,8 @@ export interface Api {
   cancelLater(key: string): Promise<Brief>
   /** What you handled and how (cards put away, decisions made), newest first. */
   history(): Promise<HistoryItem[]>
+  /** One thing from history (`c5`, `d12`) in full, with what the work behind it did. */
+  historyDetail(key: string): Promise<HistoryDetail>
   act(id: CardId, index: number): Promise<Ack>
   /** Put a card, or a decision, in another project (monism learns where its source belongs). */
   moveCard(id: CardId, project: string): Promise<Card>
@@ -221,6 +224,10 @@ export class HttpApi implements Api {
 
   cancelLater(key: string): Promise<Brief> {
     return this.request('POST', `/v1/later/${encodeURIComponent(key)}/cancel`)
+  }
+
+  historyDetail(key: string): Promise<HistoryDetail> {
+    return this.request('GET', `/v1/history/${encodeURIComponent(key)}`)
   }
 
   history(): Promise<HistoryItem[]> {

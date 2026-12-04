@@ -271,6 +271,9 @@ live in `design.md` say so.
 - [x] The lead looks at images shared with a Slack message, or with the messages just before it (Hassan's "^" pointed at his screenshot above, which it never saw): downloaded with your token into a folder per message, and the lead may Read that folder only, even on a Slack step. Work started from it gets their paths. Needs `files:read` (the manifest again, and a reinstall).
 - [x] A message that isn't in a thread comes with the conversation's messages from the half hour before it (up to 5), so "^", "this" and "same here" have what they point at.
 
+### History
+- [x] Checks, details and logs were kept (closed cards keep everything; the log keeps each task's steps) but history only listed titles: an entry now opens in the reader in full: its message, details, checks, what it made (each opens), PRs, the reply sent or drafted; a decision's question, options, what you chose and what you asked; and what the work did, step by step (`GET /v1/history/{key}`).
+
 ### Links
 - [x] A card drafting a new Slack message (c156, to Malek Rekik: no message it answers) had a Slack mark that opened nothing: it opens the conversation now (the DM, the channel), from the workspace's address kept when Slack connects.
 

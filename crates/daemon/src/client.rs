@@ -278,6 +278,11 @@ impl Client {
         self.send(self.http.get(format!("{}/v1/history", self.base))).await
     }
 
+    /// One thing from history (`c5`, `d12`) in full, with what the work behind it did.
+    pub async fn history_detail(&self, key: &str) -> Result<monism_protocol::HistoryDetail, ClientError> {
+        self.send(self.http.get(format!("{}/v1/history/{key}", self.base))).await
+    }
+
     /// Bring back what you put off (`c5`), or cancel scheduled work (`s3`).
     pub async fn cancel_later(&self, key: &str) -> Result<Brief, ClientError> {
         self.send(self.http.post(format!("{}/v1/later/{key}/cancel", self.base))).await

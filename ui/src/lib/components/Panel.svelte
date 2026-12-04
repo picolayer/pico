@@ -365,7 +365,11 @@
     </div>
   {:else if monism.view === 'history'}
     <div class="view">
-      <HistoryList items={monism.handled} {now} />
+      <HistoryList
+        items={monism.handled}
+        {now}
+        onopen={(h) => monism.read({ kind: 'history', key: h.key, title: h.title }, 'mouse')}
+      />
     </div>
   {:else}
     <div class="view chat" bind:this={history}>

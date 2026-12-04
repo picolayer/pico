@@ -2176,3 +2176,33 @@ test('history: what you handled and how, by day', async () => {
   ])
   expect(screen.getByRole('button', { name: /^history/ })).toHaveAttribute('title', 'What you handled, and how (Tab switches views)')
 })
+
+test('history: an entry opens in full: its checks, details, what it made, and what the work did', async () => {
+  const { api, user } = await open()
+  api.brief({})
+  api.handled = [{ key: 'c30', title: 'Fix flaky test', project: 'ingest', outcome: 'Done', at: NOW }]
+  api.files['/work/t3/notes.md'] = '# What changed'
+  api.details['c30'] = {
+    item: api.handled[0]!,
+    card: note(30, 'Fix flaky test', {
+      body: 'Added a retry around the flaky connect.',
+      facts: [{ label: 'flaky runs', value: '0 of 50', tone: 'ok' }],
+      checks: [{ name: 'tests', status: 'pass', summary: 'cargo test: ok' }],
+      artifacts: [{ title: 'Notes', path: '/work/t3/notes.md' }],
+    }),
+    decision: null,
+    task_id: 3,
+    steps: ['tool Bash $ cargo test', 'turn ended: done'],
+  }
+  await user.click(await screen.findByRole('button', { name: /^history/ }))
+  await user.click(await screen.findByRole('button', { name: /Fix flaky test/ }))
+  const reader = await screen.findByRole('dialog')
+  expect(await within(reader).findByText('Added a retry around the flaky connect.')).toBeInTheDocument()
+  expect(reader).toHaveTextContent('Done')
+  expect(reader).toHaveTextContent('0 of 50')
+  expect(reader).toHaveTextContent('cargo test: ok')
+  expect(reader).toHaveTextContent('tool Bash $ cargo test')
+  // What it made opens from there.
+  await user.click(within(reader).getByRole('button', { name: 'Notes' }))
+  expect(await within(await screen.findByRole('dialog')).findByText('What changed')).toBeInTheDocument()
+})

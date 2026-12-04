@@ -17,6 +17,7 @@ import type { Devices } from '../lib/api/types/Devices'
 import type { LinkOffer } from '../lib/api/types/LinkOffer'
 import type { Card } from '../lib/api/types/Card'
 import type { HistoryItem } from '../lib/api/types/HistoryItem'
+import type { HistoryDetail } from '../lib/api/types/HistoryDetail'
 import type { CardId } from '../lib/api/types/CardId'
 import type { Brief } from '../lib/api/types/Brief'
 import type { DecisionId } from '../lib/api/types/DecisionId'
@@ -273,7 +274,9 @@ export class FakeApi implements Api {
   files: Record<string, string | Error> = {}
 
   async artifact(id: CardId, index: number): Promise<ArtifactText> {
-    const card = this.lastBrief?.cards.find((c) => c.id === id)
+    // An open card's, or one put away (in history): the daemon reads either.
+    const card =
+      this.lastBrief?.cards.find((c) => c.id === id) ?? Object.values(this.details).find((d) => d.card?.id === id)?.card
     const a = card?.artifacts[index]
     if (!a) throw new ApiError(404, 'no such artifact')
     if (a.text) return { title: a.title, text: a.text, path: null }
@@ -395,6 +398,15 @@ export class FakeApi implements Api {
   }
 
   handled: HistoryItem[] = []
+
+  /** What `GET /v1/history/{key}` says, by key. */
+  details: Record<string, HistoryDetail> = {}
+
+  async historyDetail(key: string): Promise<HistoryDetail> {
+    const d = this.details[key]
+    if (!d) throw new ApiError(404, `${key} isn't in history`)
+    return d
+  }
 
   async history(): Promise<HistoryItem[]> {
     return this.handled

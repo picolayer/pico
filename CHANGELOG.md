@@ -15,6 +15,9 @@ while it changes fast), and commits follow
 - The lead looks at images shared in Slack (a screenshot), with the message or just before it,
   and sees the messages just before one that isn't in a thread, so a "^" makes sense. Work started
   from it gets the images too. Needs the Slack app updated once (`files:read`).
+- History entries open in full: the card as it went (its message, details, checks, what it made,
+  its PRs and the reply sent), or the decision (its options, what you chose, what you asked),
+  and what the work behind it did, step by step.
 - Files open in your editor: Settings → Appearance → Files picks one of those installed (Zed,
   VS Code, Cursor, …), and the reader has "Open in Zed" for any file a task made, even one too big
   or not text to show.

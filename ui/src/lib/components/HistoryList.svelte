@@ -5,8 +5,9 @@
   import ProjectChip from './ProjectChip.svelte'
   import DevId from './DevId.svelte'
 
-  // What you handled, and how: cards put away and decisions made, newest first, by day.
-  let { items, now }: { items: HistoryItem[]; now: number } = $props()
+  // What you handled, and how: cards put away and decisions made, newest first, by day. Each
+  // opens in full (its checks, details, what the work did).
+  let { items, now, onopen }: { items: HistoryItem[]; now: number; onopen: (item: HistoryItem) => void } = $props()
 
   const day = (iso: string) => {
     const d = new Date(iso)
@@ -51,14 +52,16 @@
         {#each d.items as h (h.key)}
           {@const Icon = icon(h)}
           <li data-testid="handled">
-            <span class="icon" aria-hidden="true"><Icon size={13} /></span>
-            <span class="what">
-              <span class="title">{h.title}</span>
-              <span class="outcome">{h.outcome}</span>
-            </span>
-            {#if h.project}<ProjectChip name={h.project} />{/if}
-            <DevId id={h.key} />
-            <span class="when">{ago(h.at, now)}</span>
+            <button type="button" class="row" onclick={() => onopen(h)}>
+              <span class="icon" aria-hidden="true"><Icon size={13} /></span>
+              <span class="what">
+                <span class="title">{h.title}</span>
+                <span class="outcome">{h.outcome}</span>
+              </span>
+              {#if h.project}<ProjectChip name={h.project} />{/if}
+              <DevId id={h.key} />
+              <span class="when">{ago(h.at, now)}</span>
+            </button>
           </li>
         {/each}
       </ul>
@@ -83,15 +86,21 @@
     margin: 0;
     padding: 0 8px;
   }
-  li {
+  .row {
     display: flex;
     align-items: center;
     gap: 10px;
+    width: 100%;
     min-width: 0;
     padding: 6px 8px;
+    border: 0;
     border-radius: 8px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
   }
-  li:hover {
+  .row:hover {
     background: var(--hover);
   }
   .icon {
