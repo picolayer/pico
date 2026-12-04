@@ -1,0 +1,94 @@
+// monism on the iPhone: what needs you, the work, and a line to the lead, from the Mac monism
+// runs on, over Tailscale.
+
+import SwiftUI
+
+@main
+struct MonismApp: App {
+    @State private var model = AppModel.launching()
+    @Environment(\.scenePhase) private var phase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                // Buttons, links and toolbars in black, white and grey, as on the Mac; the accent
+                // is only for marks (and the caret).
+                .tint(.ink)
+        }
+        .onChange(of: phase) { _, phase in
+            // Follow the Mac while the app is in front; let go in the background.
+            switch phase {
+            case .active: model.start()
+            case .background: model.stop()
+            default: break
+            }
+        }
+    }
+}
+
+/// Linked: the app. Not yet: how to link.
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+    /// A code the Camera app (or a link) opened monism with.
+    @State private var incoming: LinkCode?
+
+    var body: some View {
+        Group {
+            if model.isLinked {
+                MainView()
+                    .transition(.opacity)
+            } else {
+                LinkView(incoming: $incoming)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.smooth, value: model.isLinked)
+        .onOpenURL { url in
+            // `monism://ask`: open ready to type (a shortcut on the Action button, say).
+            if url.scheme == "monism", url.host() == "ask" {
+                model.askForPrompt()
+                return
+            }
+            guard let code = LinkCode(url.absoluteString) else { return }
+            incoming = code
+        }
+        .sheet(item: relinking) { code in
+            RelinkSheet(code: code)
+        }
+    }
+
+    /// A code scanned while already linked: link to that Mac instead?
+    private var relinking: Binding<LinkCode?> {
+        Binding(
+            get: { model.isLinked ? incoming : nil },
+            set: { incoming = $0 }
+        )
+    }
+}
+
+extension AppModel {
+    /// The model the app starts with. For UI tests (debug builds only): `-sample-data` shows made-up
+    /// cards and tasks; `-unlinked` starts from the link screen.
+    static func launching(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppModel {
+        #if DEBUG
+        if arguments.contains("-sample-data") { return .preview() }
+        if arguments.contains("-unlinked") { LinkStore.clear() }
+        #endif
+        return AppModel()
+    }
+}
+
+extension LinkCode: Identifiable {
+    var id: String { code }
+}
+
+#Preview("Linked") {
+    RootView()
+        .environment(AppModel.preview())
+}
+
+#Preview("Not linked") {
+    RootView()
+        .environment(AppModel.preview(linked: false))
+}

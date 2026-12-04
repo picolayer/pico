@@ -1,0 +1,80 @@
+# The monism iPhone app. Generate the Xcode project with `xcodegen` (in phone/), then open
+# Monism.xcodeproj. The project file is generated: change this, not it.
+name: Monism
+options:
+  bundleIdPrefix: dev.monism
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+    # The team that signs it for your iPhone. Change it to yours to build it on another account.
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: YT4AC6762J
+targets:
+  Monism:
+    type: application
+    platform: iOS
+    sources:
+      - path: Monism
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.monism.Monism
+        PRODUCT_NAME: monism
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Monism/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: monism
+        INFOPLIST_KEY_NSCameraUsageDescription: "monism uses the camera to scan the code your Mac shows when you link them."
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+  MonismTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: MonismTests
+    dependencies:
+      - target: Monism
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.monism.MonismTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/monism.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/monism"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+  MonismUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: MonismUITests
+    dependencies:
+      - target: Monism
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.monism.MonismUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Monism
+schemes:
+  Monism:
+    build:
+      targets:
+        Monism: all
+        MonismTests: [test]
+        MonismUITests: [test]
+    test:
+      targets:
+        - MonismTests
+        - MonismUITests
+      gatherCoverageData: false
