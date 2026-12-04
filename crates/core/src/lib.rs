@@ -5,6 +5,7 @@
 //! is tested.
 
 pub mod activity;
+pub mod adversaries;
 pub mod agents;
 pub mod brief;
 pub mod cards;

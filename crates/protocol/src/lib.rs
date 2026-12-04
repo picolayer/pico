@@ -1348,6 +1348,11 @@ pub struct Card {
     /// Cards about the same thing that were folded into this one, oldest first.
     #[serde(default)]
     pub merged: Vec<MergedCard>,
+    /// It looks like an attack (someone after keys, access, money or actions through pressure,
+    /// impersonation or hidden instructions), in a few words: it's in quarantine.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub danger: Option<String>,
     pub by: CardBy,
     pub created_at: Time,
     pub updated_at: Time,
@@ -1475,6 +1480,29 @@ pub struct HistoryDetail {
     /// What that work did, one line a step ("tool Bash $ cargo test", "turn ended: done"), oldest
     /// first; the newest few hundred.
     pub steps: Vec<String>,
+}
+
+/// A source you treat as adversarial: everything from it goes to quarantine, never to the lead.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Adversary {
+    pub kind: AdversaryKind,
+    /// Its Slack id (`U0123`, `C0123`).
+    pub id: String,
+    /// Who or where it is, as shown ("Hassan", "#random").
+    pub name: String,
+    #[serde(default)]
+    pub since: Time,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum AdversaryKind {
+    /// Someone in Slack: their messages, wherever they write.
+    SlackUser,
+    /// A Slack channel: every message in it.
+    SlackChannel,
 }
 
 /// A decision as it was decided: what it asked, each option, the pick, and what you asked first.
@@ -1858,6 +1886,15 @@ pub mod api {
     #[ts(export)]
     pub struct SendRequest {
         pub text: String,
+    }
+
+    /// `POST /v1/cards/{id}/danger`: you say it's an attack (and why); it goes to quarantine.
+    #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct DangerRequest {
+        #[serde(default)]
+        #[ts(optional)]
+        pub why: Option<String>,
     }
 
     /// `POST /v1/cards/{id}/react`: answer the card's message with a reaction instead of a reply.

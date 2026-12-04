@@ -15,6 +15,11 @@ while it changes fast), and commits follow
 - The lead looks at images shared in Slack (a screenshot), with the message or just before it,
   and sees the messages just before one that isn't in a thread, so a "^" makes sense. Work started
   from it gets the images too. Needs the Slack app updated once (`files:read`).
+- Quarantine: a message that looks like an attack (someone after keys, access or money through
+  pressure, impersonation or hidden instructions) gets a card marked dangerous, with why, in its
+  own group, last. "Always treat Hassan as adversarial" sends everything from them there, never
+  to monism's lead; "Not an attack" lets a card out; any card from outside can be called an
+  attack. Settings → Slack lists who's treated as adversarial.
 - History entries open in full: the card as it went (its message, details, checks, what it made,
   its PRs and the reply sent), or the decision (its options, what you chose, what you asked),
   and what the work behind it did, step by step.

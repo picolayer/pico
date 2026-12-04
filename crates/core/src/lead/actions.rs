@@ -304,6 +304,48 @@ impl Core {
         }
     }
 
+    /// A message from a source you treat as adversarial (`who`): a card in quarantine with its
+    /// words as text, and no model call, draft or action.
+    pub(super) async fn quarantine_message(
+        &mut self,
+        t: &Trigger,
+        m: &monism_protocol::SlackMessage,
+        who: &str,
+    ) -> Result<()> {
+        let card = NewCard {
+            key: Some(format!("slack:{}:{}", m.channel, m.ts)),
+            title: one_line(&format!("{}: {}", m.from, m.text), 160),
+            body: Some(format!("{who} is treated as adversarial: shown here, never read by the lead or acted on.")),
+            tone: CardTone::Alert,
+            task_id: None,
+            situation_id: t.signal.situation_id,
+            priority: Priority::P3,
+            links: vec![],
+            checks: vec![],
+            facts: vec![],
+            actions: vec![],
+            visual: None,
+            signal_id: Some(t.signal.id),
+            keep: false,
+            project: None,
+            refs: vec![],
+            origin: None,
+            reply: None,
+            artifacts: vec![],
+            by: CardBy::Rule,
+        };
+        let shown = self.store.show_card(&card, self.now()).await?;
+        self.quarantine(shown.id, &format!("{who} is treated as adversarial")).await
+    }
+
+    /// Card `id` looks like an attack (`why`): it goes to quarantine.
+    pub(super) async fn quarantine(&mut self, id: monism_protocol::CardId, why: &str) -> Result<()> {
+        let card = self.store.set_card_danger(id, Some(&one_line(why, 160)), self.now()).await?;
+        let entry = json!({"card": card.id, "title": card.title, "danger": card.danger});
+        self.store.append_log(self.now(), "quarantined", card.task_id, &entry).await?;
+        Ok(())
+    }
+
     /// The PRs and issues `texts` name, each once, in order: a bare `#123` or `GH-123` is in
     /// `repo` (`owner/name` on GitHub), else in the GitHub repo of `project`.
     fn refs_in(
@@ -536,10 +578,13 @@ impl Core {
                     artifacts: vec![],
                     by: CardBy::Lead,
                 };
-                match a.card_id {
+                let shown = match a.card_id {
                     Some(id) => self.store.update_card(id, &card, now).await?,
                     None => self.store.show_card(&card, now).await?,
                 };
+                if let Some(why) = a.danger.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+                    self.quarantine(shown.id, why).await?;
+                }
             }
             Action::DismissCard(a) => {
                 let card = self.store.dismiss_card(a.card_id, now).await?;
@@ -636,7 +681,10 @@ impl Core {
                 named.push(m.text.clone());
                 named.extend(m.earlier.iter().cloned());
                 let card = NewCard { refs: self.refs_in(&named, card.project.as_deref(), None), ..card };
-                self.store.show_card(&card, now).await?;
+                let shown = self.store.show_card(&card, now).await?;
+                if let Some(why) = a.danger.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+                    self.quarantine(shown.id, why).await?;
+                }
                 self.notify(priority, title, format!("{} in {}", m.from, m.place));
             }
             Action::CloseDecision(a) => {

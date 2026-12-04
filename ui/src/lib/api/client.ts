@@ -9,6 +9,7 @@ import type { Attachment } from './types/Attachment'
 import type { LinkPreview } from './types/LinkPreview'
 import type { Learned } from './types/Learned'
 import type { Settings } from './types/Settings'
+import type { Adversary } from './types/Adversary'
 import type { SlackGroup } from './types/SlackGroup'
 import type { Suggestion } from './types/Suggestion'
 import type { Brief } from './types/Brief'
@@ -108,6 +109,12 @@ export interface Api {
   /** Work, personal and so on, kept apart: what belongs to each, in your words. */
   contexts(): Promise<LifeContext[]>
   setContexts(contexts: LifeContext[]): Promise<LifeContext[]>
+  /** Say a card is an attack (it goes to quarantine), or that it isn't. */
+  markDanger(id: CardId, why?: string): Promise<Card>
+  markSafe(id: CardId): Promise<Card>
+  /** The sources treated as adversarial, and setting them. */
+  adversaries(): Promise<Adversary[]>
+  setAdversaries(list: Adversary[]): Promise<Adversary[]>
   /** What the daemon keeps of Settings (developer mode). */
   settings(): Promise<Settings>
   setSettings(settings: Settings): Promise<Settings>
@@ -268,6 +275,22 @@ export class HttpApi implements Api {
 
   setContexts(contexts: LifeContext[]): Promise<LifeContext[]> {
     return this.request('PUT', '/v1/contexts', contexts)
+  }
+
+  markDanger(id: CardId, why?: string): Promise<Card> {
+    return this.request('POST', `/v1/cards/${id}/danger`, why ? { why } : {})
+  }
+
+  markSafe(id: CardId): Promise<Card> {
+    return this.request('POST', `/v1/cards/${id}/safe`)
+  }
+
+  adversaries(): Promise<Adversary[]> {
+    return this.request('GET', '/v1/adversaries')
+  }
+
+  setAdversaries(list: Adversary[]): Promise<Adversary[]> {
+    return this.request('PUT', '/v1/adversaries', list)
   }
 
   settings(): Promise<Settings> {

@@ -88,4 +88,9 @@ space?: string,
 /**
  * Cards about the same thing that were folded into this one, oldest first.
  */
-merged: Array<MergedCard>, by: CardBy, created_at: string, updated_at: string, };
+merged: Array<MergedCard>, 
+/**
+ * It looks like an attack (someone after keys, access, money or actions through pressure,
+ * impersonation or hidden instructions), in a few words: it's in quarantine.
+ */
+danger?: string, by: CardBy, created_at: string, updated_at: string, };

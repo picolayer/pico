@@ -171,6 +171,27 @@ impl Client {
         self.send(self.http.put(format!("{}/v1/settings", self.base)).json(&settings)).await
     }
 
+    pub async fn adversaries(&self) -> Result<Vec<monism_protocol::Adversary>, ClientError> {
+        self.send(self.http.get(format!("{}/v1/adversaries", self.base))).await
+    }
+
+    pub async fn set_adversaries(
+        &self,
+        list: &[monism_protocol::Adversary],
+    ) -> Result<Vec<monism_protocol::Adversary>, ClientError> {
+        self.send(self.http.put(format!("{}/v1/adversaries", self.base)).json(list)).await
+    }
+
+    /// Say card `id` is an attack (it goes to quarantine), or that it isn't after all.
+    pub async fn mark_danger(&self, id: CardId, why: Option<&str>) -> Result<Card, ClientError> {
+        let body = monism_protocol::api::DangerRequest { why: why.map(String::from) };
+        self.send(self.http.post(format!("{}/v1/cards/{id}/danger", self.base)).json(&body)).await
+    }
+
+    pub async fn mark_safe(&self, id: CardId) -> Result<Card, ClientError> {
+        self.send(self.http.post(format!("{}/v1/cards/{id}/safe", self.base))).await
+    }
+
     /// What monism learned about how you want things and how your team works.
     pub async fn learned(&self) -> Result<Vec<monism_protocol::Learned>, ClientError> {
         self.send(self.http.get(format!("{}/v1/learned", self.base))).await

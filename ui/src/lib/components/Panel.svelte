@@ -327,6 +327,9 @@
                         onread={(r) => monism.read(r, 'mouse')}
                         onsend={(text) => void monism.sendReply(item.note, text, 'mouse')}
                         onreact={(emoji) => void monism.react(item.note, emoji, 'mouse')}
+                        ondanger={() => void monism.markDanger(item.note, 'mouse')}
+                        onsafe={() => void monism.markSafe(item.note, 'mouse')}
+                        onadversary={() => void monism.treatAsAdversarial(item.note, 'mouse')}
                         suggest={(q) => monism.api.suggest(q)}
                       />
                     {/if}

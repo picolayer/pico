@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { CircleCheck, CircleX, ExternalLink, FileText, TriangleAlert } from '@lucide/svelte'
+  import { CircleCheck, CircleX, ExternalLink, FileText, ShieldAlert, TriangleAlert } from '@lucide/svelte'
   import type { Card } from '../api/types/Card'
   import type { Suggestion } from '../api/types/Suggestion'
   import { mentionAt, withMention } from '../atmention'
@@ -38,6 +38,9 @@
     onsend,
     onreact = () => {},
     suggest = async () => [],
+    ondanger = () => {},
+    onsafe = () => {},
+    onadversary = () => {},
   }: {
     note: Card
     /** The chip to show (none when the group already says it). */
@@ -66,6 +69,11 @@
     onreact?: (emoji: string) => void
     /** Who `@sar` could be, to @mention in the reply (Slack's directory). */
     suggest?: (q: string) => Promise<Suggestion[]>
+    /** You say it's an attack (it goes to quarantine), or that it isn't after all. */
+    ondanger?: () => void
+    onsafe?: () => void
+    /** Treat who sent it as adversarial from now on: everything from them goes to quarantine. */
+    onadversary?: () => void
   } = $props()
 
   // @mentions in the reply, as in the prompt: who the `@name` being typed could be; ↑↓ choose,
@@ -223,8 +231,20 @@
       onpick: () => onact(i),
       onread: step.instructions || step.detail ? () => onread({ kind: 'step', cardId: note.id, index: i }) : undefined,
     })),
+    // In quarantine: treat its sender as adversarial for good, or let it out.
+    ...(note.danger && note.source?.from_id
+      ? [
+          {
+            label: `Always treat ${note.source.from ?? 'them'} as adversarial`,
+            detail: 'everything from them goes to quarantine, never read by monism',
+            onpick: onadversary,
+          },
+        ]
+      : []),
+    ...(note.danger ? [{ label: 'Not an attack', detail: 'back with your other cards', quiet: true, onpick: onsafe }] : []),
     { label: 'Ask or reply…', quiet: true, hint: 'type, then', keys: ['mod', 'enter'], onpick: onreply },
     ...(finished ? [] : [done]),
+    ...(!note.danger && note.source ? [{ label: 'It’s an attack', quiet: true, onpick: ondanger }] : []),
     { label: 'Later, or not needed…', quiet: true, onpick: () => (choosing = !choosing) },
   ])
 </script>
@@ -247,7 +267,9 @@
   }}
 >
   <div class="head">
-    {#if note.priority === 'P0'}<span class="urgent" role="img" aria-label="urgent" title="Urgent"><TriangleAlert size={14} /></span>{/if}
+    {#if note.danger}<span class="danger" role="img" aria-label="Looks like an attack" title="Looks like an attack: {note.danger}"
+        ><ShieldAlert size={14} /></span
+      >{:else if note.priority === 'P0'}<span class="urgent" role="img" aria-label="urgent" title="Urgent"><TriangleAlert size={14} /></span>{/if}
     <span class="title">{note.title}</span>
     {#if !selected && note.checks.length > 0}
       {@const said = failed > 0 ? `${failed} of ${note.checks.length} checks failed` : `${passed} checks passed`}
@@ -265,6 +287,7 @@
     <DevId id="c{note.id}" />{#if note.task_id !== null}<DevId id="t{note.task_id}" />{/if}
     <span class="meta" title={note.task_id === null ? undefined : `t${note.task_id}`}>{ago(note.updated_at, now)}</span>
   </div>
+  {#if note.danger}<p class="why-danger">Looks like an attack: {note.danger}</p>{/if}
   <!-- Where it came from, its project and the PRs and issues it's about: under the title, so the
        title has the whole line. -->
   {#if project || space || note.refs.length > 0}
@@ -603,6 +626,16 @@
   .slack-link:hover {
     text-decoration: underline;
     text-underline-offset: 2px;
+  }
+  .danger {
+    flex: none;
+    display: inline-flex;
+    color: var(--red);
+  }
+  .why-danger {
+    margin: 2px 0 0;
+    color: var(--red);
+    font: 12px var(--sans);
   }
   .sender {
     margin-right: 6px;

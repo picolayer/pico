@@ -918,6 +918,59 @@ async fn react(
     Ok(Json(card))
 }
 
+/// `POST /v1/cards/{id}/danger`: you say it's an attack; it goes to quarantine.
+async fn mark_danger(
+    State(s): Shared,
+    Path(id): Path<String>,
+    Json(req): Json<monism_protocol::api::DangerRequest>,
+) -> ApiResult<Card> {
+    let why = req.why.as_deref().map(str::trim).filter(|w| !w.is_empty()).unwrap_or("You marked it as an attack");
+    let card = s.store.set_card_danger(card_id(&id)?, Some(why), s.clock.now()).await?;
+    s.store
+        .append_log(s.clock.now(), "quarantined", card.task_id, &serde_json::json!({"card": card.id, "by": "you"}))
+        .await?;
+    s.changed.send_replace(());
+    Ok(Json(card))
+}
+
+/// `POST /v1/cards/{id}/safe`: it isn't an attack after all; it leaves quarantine.
+async fn mark_safe(State(s): Shared, Path(id): Path<String>) -> ApiResult<Card> {
+    let card = s.store.set_card_danger(card_id(&id)?, None, s.clock.now()).await?;
+    s.store.append_log(s.clock.now(), "released", card.task_id, &serde_json::json!({"card": card.id})).await?;
+    s.changed.send_replace(());
+    Ok(Json(card))
+}
+
+/// `GET /v1/adversaries`: the sources you treat as adversarial.
+async fn adversaries(State(s): Shared) -> ApiResult<Vec<monism_protocol::Adversary>> {
+    Ok(Json(monism_core::adversaries::load(&s.store).await?))
+}
+
+/// `PUT /v1/adversaries`: the sources to treat as adversarial (added, or left out to stop). The
+/// open cards from one go to quarantine at once.
+async fn set_adversaries(
+    State(s): Shared,
+    Json(req): Json<Vec<monism_protocol::Adversary>>,
+) -> ApiResult<Vec<monism_protocol::Adversary>> {
+    let now = s.clock.now();
+    let saved = monism_core::adversaries::save(&s.store, now, &req).await?;
+    let brief = monism_core::brief::build(&s.store).await?;
+    for card in brief.cards.iter().filter(|c| c.danger.is_none()) {
+        let Some(src) = &card.source else { continue };
+        let from = saved.iter().find(|a| match a.kind {
+            monism_protocol::AdversaryKind::SlackUser => src.from_id.as_deref() == Some(a.id.as_str()),
+            monism_protocol::AdversaryKind::SlackChannel => src.channel.as_deref() == Some(a.id.as_str()),
+        });
+        if let Some(a) = from {
+            s.store.set_card_danger(card.id, Some(&format!("{} is treated as adversarial", a.name)), now).await?;
+        }
+    }
+    let entry = serde_json::json!({"adversaries": saved.iter().map(|a| &a.name).collect::<Vec<_>>()});
+    s.store.append_log(now, "adversaries_set", None, &entry).await?;
+    s.changed.send_replace(());
+    Ok(Json(saved))
+}
+
 /// `GET /v1/cards/{id}/artifacts/{n}`: what a card's work made for you to read: its write-up,
 /// or the file it names (text only, not too big, never from where secrets live).
 async fn artifact(
@@ -1520,6 +1573,9 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/cards/{id}/act", post(act))
         .route("/v1/cards/{id}/send", post(send_reply))
         .route("/v1/cards/{id}/react", post(react))
+        .route("/v1/cards/{id}/danger", post(mark_danger))
+        .route("/v1/cards/{id}/safe", post(mark_safe))
+        .route("/v1/adversaries", get(adversaries).put(set_adversaries))
         .route("/v1/cards/{id}/project", post(move_card))
         .route("/v1/decisions/{id}/project", post(move_decision))
         .route("/v1/projects/rename", post(rename_project))

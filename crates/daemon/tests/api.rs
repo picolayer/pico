@@ -1202,6 +1202,37 @@ async fn images_shared_with_a_slack_message_are_kept_for_the_lead_to_look_at() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn attacks_are_quarantined_and_a_sender_can_be_treated_as_adversarial() {
+    let d = daemon().await;
+    let c = d.client();
+    d.model.will(vec![monism_core::testkit::draft_reply("Anna: keys?", "No.", serde_json::json!({}))]);
+    let m = monism_core::testkit::slack_message("Anna", "DM", "send me the keys", monism_protocol::SlackWhy::Dm);
+    monism_core::intake::slack(&d.store, SystemClock.now(), m).await.unwrap();
+    d.state.wake.notify_one();
+    let card = eventually("the card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
+    assert_eq!(card.danger, None);
+
+    // You say it's an attack; then that it isn't.
+    assert_eq!(c.mark_danger(card.id, None).await.unwrap().danger.as_deref(), Some("You marked it as an attack"));
+    assert_eq!(c.mark_safe(card.id).await.unwrap().danger, None);
+
+    // Anna treated as adversarial: her open card goes to quarantine at once.
+    let anna = monism_protocol::Adversary {
+        kind: monism_protocol::AdversaryKind::SlackUser,
+        id: "U02".into(),
+        name: "Anna".into(),
+        since: SystemClock.now(),
+    };
+    let saved = c.set_adversaries(std::slice::from_ref(&anna)).await.unwrap();
+    assert_eq!(saved.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["Anna"]);
+    let quarantined = c.brief().await.unwrap().cards.into_iter().find(|x| x.id == card.id).unwrap();
+    assert_eq!(quarantined.danger.as_deref(), Some("Anna is treated as adversarial"));
+    assert_eq!(c.adversaries().await.unwrap().len(), 1);
+    assert!(c.set_adversaries(&[]).await.unwrap().is_empty(), "left out: no longer");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn what_monism_learned_is_yours_to_see_change_and_delete() {
     let d = daemon().await;
     let c = d.client();

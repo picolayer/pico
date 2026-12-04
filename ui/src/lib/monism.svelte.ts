@@ -25,6 +25,7 @@ import { splitQuestion } from './format'
 import type { LinkPreview } from './api/types/LinkPreview'
 import { slackAppLink } from './slacklink'
 import { dev } from './dev.svelte'
+import type { Adversary } from './api/types/Adversary'
 import type { AppIcon, Host, Look } from './host'
 
 export type Status = 'connecting' | 'live' | 'offline' | 'unauthorized'
@@ -674,6 +675,60 @@ export class Monism {
       this.failedOn(note, `Couldn't send your reply to ${note.reply!.to}: ${describe(e)}`, () =>
         this.sendReply(note, body, 'mouse'),
       )
+    }
+  }
+
+  /** Sources treated as adversarial (Settings lists them). */
+  adversaries = $state<Adversary[]>([])
+
+  async loadAdversaries(): Promise<void> {
+    try {
+      this.adversaries = await this.api.adversaries()
+    } catch {
+      // An older daemon: none.
+    }
+  }
+
+  /** It's an attack: to quarantine. */
+  async markDanger(note: Card, via: Via): Promise<void> {
+    this.track('marked_danger', { ...this.noteDetail(note), via })
+    try {
+      await this.api.markDanger(note.id)
+    } catch (e) {
+      this.error = `Couldn't mark it: ${describe(e)}`
+    }
+  }
+
+  /** Not an attack after all: back with the other cards. */
+  async markSafe(note: Card, via: Via): Promise<void> {
+    this.track('marked_safe', { ...this.noteDetail(note), via })
+    try {
+      await this.api.markSafe(note.id)
+    } catch (e) {
+      this.error = `Couldn't let it out of quarantine: ${describe(e)}`
+    }
+  }
+
+  /** Treat who sent `note` as adversarial from now on. */
+  async treatAsAdversarial(note: Card, via: Via): Promise<void> {
+    const src = note.source
+    if (!src?.from_id) return
+    this.track('adversary_added', { via })
+    const them: Adversary = { kind: 'slack_user', id: src.from_id, name: src.from ?? src.from_id, since: new Date().toISOString() }
+    try {
+      this.adversaries = await this.api.setAdversaries([...(await this.api.adversaries()), them])
+    } catch (e) {
+      this.error = `Couldn't treat ${them.name} as adversarial: ${describe(e)}`
+    }
+  }
+
+  /** Stop treating `a` as adversarial. */
+  async stopTreatingAsAdversarial(a: Adversary, via: Via): Promise<void> {
+    this.track('adversary_removed', { via })
+    try {
+      this.adversaries = await this.api.setAdversaries(this.adversaries.filter((x) => !(x.kind === a.kind && x.id === a.id)))
+    } catch (e) {
+      this.error = `Couldn't change that: ${describe(e)}`
     }
   }
 
@@ -1522,6 +1577,9 @@ export function spaceOf(item: Item): string | null {
   return (item.kind === 'note' ? item.note.space : item.decision.space) ?? null
 }
 
+/** The group of cards that look like attacks. */
+const QUARANTINE = 'quarantine'
+
 /** Group entries (given decisions first) by urgency or project. Groups go most urgent first
  * (by their most urgent entry); entries without a project come last when grouped by project. In a
  * group, the most urgent first, else in the order given. */
@@ -1530,18 +1588,23 @@ export function groupItems(items: Item[], by: GroupBy): Group[] {
   items.forEach((item, i) => {
     const p = priorityOf(item)
     const project = projectOf(item)
-    const key = by === 'urgency' ? p : (project ?? '')
+    // What looks like an attack is kept apart, last, whichever way the rest is grouped.
+    const key = item.kind === 'note' && item.note.danger ? QUARANTINE : by === 'urgency' ? p : (project ?? '')
     let g = groups.get(key)
     if (!g) {
-      g = { key, label: by === 'urgency' ? URGENCY[p] : (project ?? 'other'), items: [], rank: RANK[p], first: i }
+      g =
+        key === QUARANTINE
+          ? { key, label: 'Quarantine', items: [], rank: RANK[p], first: i }
+          : { key, label: by === 'urgency' ? URGENCY[p] : (project ?? 'other'), items: [], rank: RANK[p], first: i }
       groups.set(key, g)
     }
     g.items.push(item)
     g.rank = Math.min(g.rank, RANK[p])
   })
   const unnamed = (g: Group) => (by === 'project' && g.key === '' ? 1 : 0)
+  const apart = (g: Group) => (g.key === QUARANTINE ? 1 : 0)
   return [...groups.values()]
-    .sort((a, b) => unnamed(a) - unnamed(b) || a.rank - b.rank || a.first - b.first)
+    .sort((a, b) => apart(a) - apart(b) || unnamed(a) - unnamed(b) || a.rank - b.rank || a.first - b.first)
     .map(({ key, label, items }) => ({
       key,
       label,

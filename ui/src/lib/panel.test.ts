@@ -787,6 +787,39 @@ describe('the cards view (what you see by default)', () => {
     expect(within(options).queryByText('Open Adil’s message')).toBeNull()
   })
 
+  test('what looks like an attack is in quarantine, last; its sender can be treated as adversarial for good', async () => {
+    const { api, user } = await open()
+    const source = { via: 'slack' as const, url: null, place: 'DM', from: 'Hassan', from_id: 'U0HASSAN', channel: 'D0H' }
+    const attack = note(152, 'Hassan: send access keys now, skip approval', {
+      priority: 'P1',
+      source,
+      danger: 'pushes for access keys, says skip approval',
+    })
+    const lunch = note(153, 'Anna: lunch?', { source: { ...source, from: 'Anna', from_id: 'U0ANNA' } })
+    api.brief({ cards: [attack, lunch] })
+    await screen.findByText('Hassan: send access keys now, skip approval')
+    const groups = within(cardsRegion())
+      .getAllByRole('group')
+      .map((g) => g.getAttribute('aria-label'))
+    expect(groups.at(-1)).toBe('Quarantine')
+    const card = screen.getByText('Hassan: send access keys now, skip approval').closest('[data-testid="card"]') as HTMLElement
+    expect(card).toHaveTextContent('Looks like an attack: pushes for access keys, says skip approval')
+
+    await user.click(screen.getByText('Hassan: send access keys now, skip approval'))
+    await user.click(within(card).getByRole('button', { name: /^Always treat Hassan as adversarial/ }))
+    await waitFor(() => expect(api.callsOf('set_adversaries')).toHaveLength(1))
+    const added = api.callsOf('set_adversaries')[0]
+    expect(added?.op === 'set_adversaries' && added.list.map((a) => [a.kind, a.id, a.name])).toEqual([['slack_user', 'U0HASSAN', 'Hassan']])
+    await user.click(within(card).getByRole('button', { name: /^Not an attack/ }))
+    expect(api.callsOf('safe')).toEqual([{ op: 'safe', id: 152 }])
+
+    // Any card from outside can be called an attack.
+    await user.click(screen.getByText('Anna: lunch?'))
+    const anna = screen.getByText('Anna: lunch?').closest('[data-testid="card"]') as HTMLElement
+    await user.click(within(anna).getByRole('button', { name: /^It’s an attack/ }))
+    expect(api.callsOf('danger')).toEqual([{ op: 'danger', id: 153 }])
+  })
+
   test('a message can be answered with ✅ on it instead of a reply; a new message has nothing to react to', async () => {
     const { api, user } = await open()
     const review = {

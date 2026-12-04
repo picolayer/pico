@@ -29,7 +29,14 @@ impl Core {
             SignalKind::WorkerSilent { minutes } => self.on_silent(&t, *minutes).await?,
             SignalKind::DecisionAnswered { decision_id, answer } => self.on_answer(&t, *decision_id, answer).await?,
             SignalKind::CardAction { card_id, index, .. } => self.on_card_action(&t, *card_id, *index).await?,
-            SignalKind::SlackMessage { message } => self.lead_step(&t, Context::Slack(message)).await?,
+            SignalKind::SlackMessage { message } => {
+                // From a source you treat as adversarial: quarantine, and nothing else.
+                let adversaries = crate::adversaries::load(&self.store).await?;
+                match crate::adversaries::of(&adversaries, message) {
+                    Some(a) => self.quarantine_message(&t, message, &a.name).await?,
+                    None => self.lead_step(&t, Context::Slack(message)).await?,
+                }
+            }
             SignalKind::Renewed { what } => self.lead_step(&t, Context::Renewed(what)).await?,
             SignalKind::Scheduled { what, because } => {
                 self.lead_step(&t, Context::Scheduled { what, because: because.as_deref() }).await?;

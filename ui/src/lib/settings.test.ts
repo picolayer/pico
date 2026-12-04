@@ -134,6 +134,16 @@ test('files open in the editor you choose, from the ones installed', async () =>
   expect(monism.editor).toBe('Visual Studio Code')
 })
 
+test('who is treated as adversarial is listed, and can stop being', async () => {
+  const { api, user } = open('slack', (api) => {
+    api.slackState = { ...api.slackState, configured: true, connected: true, user: 'Oleks', team: 'Acme' }
+    api.adversaryList = [{ kind: 'slack_user', id: 'U0HASSAN', name: 'Hassan', since: '2026-12-04T22:00:00Z' }]
+  })
+  await user.click(await screen.findByRole('button', { name: 'Stop treating Hassan as adversarial' }))
+  expect(api.callsOf('set_adversaries')).toEqual([{ op: 'set_adversaries', list: [] }])
+  await waitFor(() => expect(screen.queryByText('Treated as adversarial')).not.toBeInTheDocument())
+})
+
 test('the theme is chosen here too, and remembered', async () => {
   const { user } = open('appearance')
   await user.click(screen.getByRole('radio', { name: /light/ }))

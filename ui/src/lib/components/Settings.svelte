@@ -95,6 +95,7 @@
     )
     void monism.loadSettings()
     void monism.loadEditors()
+    void monism.loadAdversaries()
     void api.learned().then(
       (r) => (rules = r),
       (e) => (rulesError = describe(e)),
@@ -490,6 +491,22 @@
             {/if}
           </fieldset>
         {/if}
+        {#if monism.adversaries.length > 0}
+          <div class="adversaries">
+            <h3 class="sub">Treated as adversarial</h3>
+            <p class="hint">Everything from them goes to quarantine, never read by monism or acted on.</p>
+            <ul>
+              {#each monism.adversaries as a (`${a.kind}:${a.id}`)}
+                <li>
+                  <span>{a.name}</span>
+                  <button type="button" aria-label="Stop treating {a.name} as adversarial" onclick={() => void monism.stopTreatingAsAdversarial(a, 'mouse')}
+                    >Stop</button
+                  >
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
         {#if error}<p class="error" role="alert">{error}</p>{/if}
       </section>
     </Tabs.Content>
@@ -786,6 +803,19 @@
   }
   .rules .hint {
     margin: 0;
+  }
+  .adversaries ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 4px;
+  }
+  .adversaries li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
   .developer {
     display: flex;

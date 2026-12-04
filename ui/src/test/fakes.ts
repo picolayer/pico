@@ -29,6 +29,7 @@ import type { StopResponse } from '../lib/api/types/StopResponse'
 import type { SlackGroup } from '../lib/api/types/SlackGroup'
 import type { Learned } from '../lib/api/types/Learned'
 import type { Settings } from '../lib/api/types/Settings'
+import type { Adversary } from '../lib/api/types/Adversary'
 import type { StreamEvent } from '../lib/api/types/StreamEvent'
 import type { TaskLine } from '../lib/api/types/TaskLine'
 import type { UiEvent } from '../lib/api/types/UiEvent'
@@ -112,6 +113,9 @@ export type Call =
   | { op: 'set_learned'; rules: Learned[] }
   | { op: 'react'; id: CardId; emoji: string }
   | { op: 'set_settings'; settings: Settings }
+  | { op: 'danger'; id: CardId; why?: string }
+  | { op: 'safe'; id: CardId }
+  | { op: 'set_adversaries'; list: Adversary[] }
 
 export class FakeApi implements Api {
   calls: Call[] = []
@@ -200,6 +204,29 @@ export class FakeApi implements Api {
     this.calls.push({ op: 'set_contexts', contexts })
     this.lifeContexts = contexts.filter((c) => c.name.trim())
     return this.lifeContexts
+  }
+
+  /** Who's treated as adversarial. */
+  adversaryList: Adversary[] = []
+
+  async markDanger(id: CardId, why?: string): Promise<Card> {
+    this.calls.push(why === undefined ? { op: 'danger', id } : { op: 'danger', id, why })
+    return note(id, 'marked')
+  }
+
+  async markSafe(id: CardId): Promise<Card> {
+    this.calls.push({ op: 'safe', id })
+    return note(id, 'safe')
+  }
+
+  async adversaries(): Promise<Adversary[]> {
+    return this.adversaryList
+  }
+
+  async setAdversaries(list: Adversary[]): Promise<Adversary[]> {
+    this.calls.push({ op: 'set_adversaries', list })
+    this.adversaryList = list
+    return list
   }
 
   /** What `GET /v1/settings` says. */

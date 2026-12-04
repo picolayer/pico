@@ -50,7 +50,7 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The schema this build writes; older stores are migrated up to it on open.
-pub const SCHEMA_VERSION: i64 = 21;
+pub const SCHEMA_VERSION: i64 = 22;
 
 /// The current schema, for a new store. An older store is brought up to date by [`MIGRATIONS`].
 const SCHEMA: &str = r"
@@ -152,6 +152,7 @@ CREATE TABLE IF NOT EXISTS cards (
     artifacts TEXT NOT NULL DEFAULT '[]',
     merged TEXT NOT NULL DEFAULT '[]',
     merged_into INTEGER,
+    danger TEXT,
     made_by TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -189,7 +190,7 @@ CREATE TABLE IF NOT EXISTS messages (
 /// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2` by adding a column
 /// `(table, column, type)`. [`SCHEMA`] already has every column, so a table it just created
 /// (one the old store didn't have) skips the step.
-const MIGRATIONS: [(&str, &str, &str); 20] = [
+const MIGRATIONS: [(&str, &str, &str); 21] = [
     // 1 → 2: the raw log says which task an entry is about, so a task's trace is one query.
     ("raw_log", "task_id", "INTEGER"),
     // 2 → 3: a task remembers the message that started it, so the panel can show it under it.
@@ -226,6 +227,8 @@ const MIGRATIONS: [(&str, &str, &str); 20] = [
     // it went (shown again under its key, it stays folded).
     ("cards", "merged", "TEXT NOT NULL DEFAULT '[]'"),
     ("cards", "merged_into", "INTEGER"),
+    // 21 → 22: a card that looks like an attack says why (it's in quarantine).
+    ("cards", "danger", "TEXT"),
 ];
 
 /// Indexes, created after migrations (they may use columns a migration adds).
@@ -496,7 +499,7 @@ const DECISION_COLS: &str = "id, task_id, situation_id, kind_body, question, opt
      recommendation_reason, context, choices, asked, answer, answered_by, reason, scope, priority, created_at, \
      answered_at";
 const CARD_COLS: &str = "id, title, body, tone, task_id, situation_id, priority, links, checks, facts, actions, visual, \
-     signal_id, keep, project, refs, origin, reply, artifacts, merged, made_by, created_at, updated_at";
+     signal_id, keep, project, refs, origin, reply, artifacts, merged, danger, made_by, created_at, updated_at";
 
 /// Messages with what they reply to: the summary of the signal from you they were handling.
 const MESSAGE_READ: &str = "SELECT m.id AS id, m.text AS text, m.created_at AS created_at, \
@@ -615,6 +618,7 @@ fn card_from(r: &Record) -> Result<Card> {
         source: None,
         space: None,
         merged: r.json("merged")?,
+        danger: r.opt_text("danger")?,
         by: r.parsed("made_by")?,
         created_at: r.time("created_at")?,
         updated_at: r.time("updated_at")?,
@@ -1234,6 +1238,19 @@ impl Store {
                     Ok(card)
                 })
                 .await
+            })
+        })
+        .await
+    }
+
+    /// Mark card `id` as looking like an attack, saying why (it goes to quarantine), or, with
+    /// `None`, as not one after all.
+    pub async fn set_card_danger(&self, id: CardId, danger: Option<&str>, at: Time) -> Result<Card> {
+        let danger = danger.map(str::to_string);
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!("UPDATE cards SET danger = ?1, updated_at = ?2 WHERE id = ?3 RETURNING {CARD_COLS}");
+                card_from(&query_one(c, &sql, params![danger, ts(at), id.get()], &id.to_string()).await?)
             })
         })
         .await

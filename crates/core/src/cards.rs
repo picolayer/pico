@@ -111,6 +111,7 @@ mod tests {
             source: None,
             space: None,
             merged: vec![],
+            danger: None,
             by: CardBy::Lead,
             created_at: at,
             updated_at: at,
