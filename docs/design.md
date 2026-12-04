@@ -140,8 +140,21 @@ ui/src-tauri      the desktop app: hotkey, menu bar icon, borderless window
 5. Priority queue + triage + aging ✅, read-only status helper ✅ (`monism brief` never calls the model)
 6. Monitoring input (BetterStack) + incident-worker handoff
 7. Situation grouping + dependency map
-8. Slack + email inputs and reply drafts with approval
+8. Slack (in progress, below) + email inputs and reply drafts with approval
 9. Notifications to the phone (APNs)
+
+## Slack
+
+- **How it connects.** Through the user's own internal Slack app over Socket Mode: Slack pushes
+  events the moment they happen, with no public URL. Replies go out with the user token only when
+  the user taps Send.
+- **Why not MCP** (decided 2026-12-03). Slack's MCP servers (the official `mcp.slack.com` and
+  [korotovsky/slack-mcp-server](https://github.com/korotovsky/slack-mcp-server)) only offer
+  tools that answer when called, with no push. The official one also needs a registered Slack app
+  (Marketplace-listed or internal) with a client secret. MCP notifications (`resources/updated`,
+  `subscriptions/listen` in spec 2026-07-28) carry only a resource address, and no Slack server
+  offers them.
+- **Maybe later.** Use Slack's official MCP server only to read context for reply drafts.
 
 ## Open questions
 
