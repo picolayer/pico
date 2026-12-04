@@ -18,6 +18,11 @@ while it changes fast), and commits follow
 - Developer mode (Settings → Developer): ids on cards, decisions, tasks, requests and history
   (`c95`, `d12`, `t58`), so a screenshot says which one it is.
 
+- CI on every push to main (Linux: Rust format, lint and tests; the panel's types and tests; the
+  desktop app compiling; end-to-end tests in Chromium and WebKit), and release builds on version
+  tags: the Mac app signed and notarized, the daemon for macOS and Linux, the app for Linux (.deb,
+  AppImage), and the iPhone app on TestFlight.
+
 ### Changed
 
 - The detailed logs (each lead step's whole context, the panel's own events, every change made
