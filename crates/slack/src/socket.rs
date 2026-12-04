@@ -1,0 +1,282 @@
+//! The Socket Mode loop (connect, ack, reconnect) and the worker that turns message events into
+//! [`Message`]s. The loop only parses and acks, so a slow Web API lookup never delays an ack
+//! (Slack retries envelopes it doesn't hear back about).
+
+use std::path::PathBuf;
+use std::time::{Duration, SystemTime};
+
+use futures_util::{SinkExt, StreamExt};
+use tokio::sync::mpsc;
+use tokio::time::Instant;
+use tokio_tungstenite::tungstenite::Message as Frame;
+
+use crate::rules::{self, Envelope, Event, Seen, Threads};
+use crate::{Client, Error, Me, Message, Status, Watch, Why};
+
+const MIN_BACKOFF: Duration = Duration::from_secs(1);
+const MAX_BACKOFF: Duration = Duration::from_secs(30);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
+/// We ping this often; a connection silent (not even a pong) for [`SILENT_FOR`] is dead.
+const PING_EVERY: Duration = Duration::from_secs(30);
+const SILENT_FOR: Duration = Duration::from_secs(90);
+
+/// Run until `stop` is true: connect over Socket Mode (apps.connections.open with the app token),
+/// ack every envelope, keep reconnecting (backoff 1s→30s; reconnect at once on `disconnect`),
+/// and send each message that needs the user to `tx`. `threads` is a JSON file remembering the
+/// threads the user is in (create/update it; keep the newest 1000). Report connection state on `status`.
+///
+/// If the `stop` sender is dropped without sending true, this keeps running (abort the task to end it).
+pub async fn watch(
+    client: Client,
+    watch: Watch,
+    threads: PathBuf,
+    tx: mpsc::Sender<Message>,
+    status: tokio::sync::watch::Sender<Status>,
+    mut stop: tokio::sync::watch::Receiver<bool>,
+) {
+    let (events, queue) = mpsc::unbounded_channel();
+    let worker = tokio::spawn(work(client.clone(), watch, Threads::load(threads), queue, tx));
+    let mut backoff = MIN_BACKOFF;
+    while !*stop.borrow() {
+        let end = session(&client, &events, &status, &mut stop).await;
+        status.send_modify(|s| s.connected = false);
+        match end {
+            End::Stopped => break,
+            End::Disconnect(reason) => {
+                tracing::info!(reason, "slack asked us to reconnect");
+                backoff = MIN_BACKOFF;
+            }
+            End::Failed { error, was_connected } => {
+                tracing::warn!(error, "slack connection failed");
+                status.send_modify(|s| s.error = Some(error));
+                if was_connected {
+                    backoff = MIN_BACKOFF;
+                }
+                if paused(backoff, &mut stop).await {
+                    break;
+                }
+                backoff = (backoff * 2).min(MAX_BACKOFF);
+            }
+        }
+    }
+    worker.abort();
+    status.send_modify(|s| s.connected = false);
+}
+
+enum End {
+    Stopped,
+    /// Slack sent `disconnect` (refresh, warning, …): reconnect at once.
+    Disconnect(String),
+    /// In plain words; `was_connected` if we got as far as `hello`.
+    Failed {
+        error: String,
+        was_connected: bool,
+    },
+}
+
+/// Resolves once `stop` is true; never, if its sender is gone.
+async fn until_stop(stop: &mut tokio::sync::watch::Receiver<bool>) {
+    if stop.wait_for(|s| *s).await.is_err() {
+        std::future::pending::<()>().await;
+    }
+}
+
+/// Sleeps for `d`; true if stopped meanwhile.
+async fn paused(d: Duration, stop: &mut tokio::sync::watch::Receiver<bool>) -> bool {
+    tokio::select! {
+        _ = tokio::time::sleep(d) => false,
+        _ = until_stop(stop) => true,
+    }
+}
+
+/// One connection, from auth.test to its end.
+async fn session(
+    client: &Client,
+    events: &mpsc::UnboundedSender<Event>,
+    status: &tokio::sync::watch::Sender<Status>,
+    stop: &mut tokio::sync::watch::Receiver<bool>,
+) -> End {
+    let fail = |error: String| End::Failed { error, was_connected: false };
+    let me = tokio::select! {
+        me = client.me() => me,
+        _ = until_stop(stop) => return End::Stopped,
+    };
+    match me {
+        Ok(me) => status.send_modify(|s| s.me = Some(me)),
+        Err(e) => return fail(token_error("user token", &e)),
+    }
+    let url = tokio::select! {
+        url = client.socket_url() => url,
+        _ = until_stop(stop) => return End::Stopped,
+    };
+    let url = match url {
+        Ok(url) => url,
+        Err(e) => return fail(token_error("app token", &e)),
+    };
+    let connected = tokio::select! {
+        c = tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(url.as_str())) => c,
+        _ = until_stop(stop) => return End::Stopped,
+    };
+    let socket = match connected {
+        Ok(Ok((socket, _))) => socket,
+        Ok(Err(e)) => return fail(Error::from(e).plain()),
+        Err(_) => return fail("connecting to Slack timed out".into()),
+    };
+    let (mut sink, mut stream) = socket.split();
+    let mut was_connected = false;
+    let lost = |e: Error, was_connected| End::Failed { error: e.plain(), was_connected };
+    let mut ping = tokio::time::interval_at(Instant::now() + PING_EVERY, PING_EVERY);
+    let mut heard = Instant::now();
+    loop {
+        let frame = tokio::select! {
+            _ = until_stop(stop) => {
+                let _ = sink.send(Frame::Close(None)).await;
+                return End::Stopped;
+            }
+            _ = ping.tick() => {
+                if heard.elapsed() > SILENT_FOR {
+                    return End::Failed { error: "Slack stopped answering".into(), was_connected };
+                }
+                if let Err(e) = sink.send(Frame::Ping(Default::default())).await {
+                    return lost(e.into(), was_connected);
+                }
+                continue;
+            }
+            frame = stream.next() => frame,
+        };
+        heard = Instant::now();
+        let text = match frame {
+            Some(Ok(Frame::Text(text))) => text,
+            Some(Ok(Frame::Close(_))) | None => {
+                return End::Failed { error: "Slack closed the connection".into(), was_connected };
+            }
+            Some(Ok(_)) => continue,
+            Some(Err(e)) => return lost(e.into(), was_connected),
+        };
+        let envelope = match Envelope::parse(&text) {
+            Ok(envelope) => envelope,
+            Err(e) => {
+                tracing::warn!(error = %e, "unreadable slack frame");
+                continue;
+            }
+        };
+        if let Some(id) = &envelope.envelope_id {
+            let ack = serde_json::json!({ "envelope_id": id }).to_string();
+            if let Err(e) = sink.send(Frame::text(ack)).await {
+                return lost(e.into(), was_connected);
+            }
+        }
+        match envelope.kind.as_str() {
+            "hello" => {
+                was_connected = true;
+                status.send_modify(|s| {
+                    s.connected = true;
+                    s.error = None;
+                });
+            }
+            "disconnect" => {
+                let _ = sink.send(Frame::Close(None)).await;
+                return End::Disconnect(envelope.reason.unwrap_or_default());
+            }
+            "events_api" => {
+                status.send_modify(|s| s.last_event = Some(SystemTime::now()));
+                if let Some(ev) = envelope.message() {
+                    // Fails only once the worker is gone, i.e. we're stopping.
+                    let _ = events.send(ev);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `e` in plain words, naming the token when Slack rejected it.
+fn token_error(token: &str, e: &Error) -> String {
+    match e.code() {
+        Some(
+            code @ ("invalid_auth"
+            | "not_authed"
+            | "token_revoked"
+            | "token_expired"
+            | "account_inactive"
+            | "not_allowed_token_type"),
+        ) => format!("Slack rejected the {token} ({code})"),
+        _ => e.plain(),
+    }
+}
+
+/// Turns message events into [`Message`]s, in order: dedupes, learns the user's threads from
+/// their own messages, applies [`rules::why`], then looks up names, permalink and thread context.
+async fn work(
+    client: Client,
+    watch: Watch,
+    mut threads: Threads,
+    mut queue: mpsc::UnboundedReceiver<Event>,
+    tx: mpsc::Sender<Message>,
+) {
+    let mut seen = Seen::default();
+    while let Some(ev) = queue.recv().await {
+        if !rules::counted(&ev) || !seen.first_time(&ev.channel, &ev.ts) {
+            continue;
+        }
+        let me = match client.me_cached().await {
+            Ok(me) => me,
+            Err(e) => {
+                tracing::warn!(error = %e, "slack message dropped: don't know who the user is");
+                continue;
+            }
+        };
+        if rules::is_mine(&ev, &me.user_id) {
+            let thread = ev.thread_ts.as_deref().unwrap_or(&ev.ts);
+            if threads.remember(&ev.channel, thread)
+                && let Err(e) = threads.save()
+            {
+                tracing::warn!(error = %e, "can't save slack threads");
+            }
+            // What you write may settle something monism is holding for you.
+            if !ev.text().trim().is_empty() {
+                let message = build(&client, &me, &ev, Why::Mine).await;
+                if tx.send(message).await.is_err() {
+                    tracing::debug!("slack message dropped: nobody is listening");
+                }
+            }
+            continue;
+        }
+        let name = if rules::needs_name(&ev, &watch) {
+            client.channel(&ev.channel).await.ok().and_then(|c| c.name)
+        } else {
+            None
+        };
+        let Some(why) = rules::why(&ev, &me.user_id, &threads, &watch, name.as_deref()) else { continue };
+        let message = build(&client, &me, &ev, why).await;
+        if tx.send(message).await.is_err() {
+            tracing::debug!("slack message dropped: nobody is listening");
+        }
+    }
+}
+
+async fn build(client: &Client, me: &Me, ev: &Event, why: Why) -> Message {
+    let (from, from_id) = client.sender(ev).await;
+    let url = client
+        .permalink(&ev.channel, &ev.ts)
+        .await
+        .inspect_err(|e| tracing::debug!(error = %e, "slack permalink failed"))
+        .ok();
+    let earlier = client.earlier(ev).await.unwrap_or_else(|e| {
+        tracing::debug!(error = %e, "slack thread lookup failed");
+        Vec::new()
+    });
+    Message {
+        team: me.team.clone(),
+        channel: ev.channel.clone(),
+        place: client.place(ev).await,
+        from,
+        from_id,
+        text: client.clean(ev.text()).await,
+        ts: ev.ts.clone(),
+        thread_ts: ev.thread_ts.clone(),
+        why,
+        url,
+        earlier,
+    }
+}

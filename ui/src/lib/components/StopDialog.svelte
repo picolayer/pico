@@ -66,11 +66,17 @@
     background: none;
     color: var(--muted);
     font: 12px var(--sans);
-    cursor: pointer;
   }
   :global(.stop-button.danger) {
     color: var(--text);
     background: color-mix(in srgb, var(--red) 70%, black);
     border-color: transparent;
+  }
+  :global(.stop-button:hover) {
+    border-color: var(--dim);
+    background: var(--hover);
+  }
+  :global(.stop-button.danger:hover) {
+    background: color-mix(in srgb, var(--red) 82%, black);
   }
 </style>

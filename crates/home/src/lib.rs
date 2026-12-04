@@ -6,6 +6,8 @@
 //! - `monism.toml` optional config, see `monism_core::Config`
 //! - `logs/`       the daemon's log, `daemon.YYYY-MM-DD.log` (JSON lines, kept 14 days)
 //!
+//! Files you attach to messages live beside it, in `monism-attachments/` (see [`attachments`]).
+//!
 //! The daemon and the CLI use it as `monism_daemon::paths`; the desktop app uses it directly.
 
 use std::io::{ErrorKind, Write};
@@ -26,6 +28,24 @@ pub fn db() -> PathBuf {
 
 pub fn config() -> PathBuf {
     home().join("monism.toml")
+}
+
+/// Slack's tokens (`monism slack connect`): only on this machine, readable by you alone.
+pub fn slack_tokens() -> PathBuf {
+    home().join("slack.json")
+}
+
+/// The Slack threads you're in, so replies in them come to you.
+pub fn slack_threads() -> PathBuf {
+    home().join("slack-threads.json")
+}
+
+/// Files you attach to messages, one folder each. Beside monism's own folder, not in it: the
+/// lead never reads that one (it holds the token and Slack's tokens), and it has to read these.
+pub fn attachments() -> PathBuf {
+    let home = home();
+    let name = home.file_name().map_or_else(|| "monism".into(), |n| n.to_string_lossy().into_owned());
+    home.with_file_name(format!("{name}-attachments"))
 }
 
 /// The daemon's own log files (JSON lines, one file a day).

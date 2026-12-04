@@ -115,6 +115,171 @@ enum Command {
         #[arg(long)]
         print: bool,
     },
+    /// Slack: set it up, connect, and see whether it's connected.
+    Slack {
+        #[command(subcommand)]
+        action: SlackAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum SlackAction {
+    /// How to create monism's Slack app, and the manifest to create it from.
+    Manifest,
+    /// Save the app's two tokens (asked for here, never on the command line) and check them.
+    Connect,
+    /// Whether the daemon is connected to Slack, and as whom.
+    Status,
+    /// Forget the tokens: monism stops watching Slack.
+    Disconnect,
+    /// Read a Slack message and its thread (a link), or a conversation's latest messages.
+    Read { link: String },
+    /// Find Slack messages: words, and Slack's filters (`from:@anna`, `in:#on-call`,
+    /// `after:2026-12-01`). Newest first, each with its link (for `read`).
+    Search { query: Vec<String> },
+    /// Who in Slack matches a name.
+    Who { name: Vec<String> },
+    /// How you write (learned from your Slack messages): follow it when drafting for you.
+    Style {
+        /// Learn it again from your latest messages first.
+        #[arg(long)]
+        learn: bool,
+    },
+    /// Draft a message for the user to send: it shows as a card with Send, and nothing goes out
+    /// until they tap it. The text is the rest of the line, or stdin when it's `-`.
+    Draft {
+        /// A person (name, @handle) or a Slack link to reply in its thread.
+        #[arg(long)]
+        to: String,
+        /// What it's about, in a few words (the card's title).
+        #[arg(long)]
+        title: Option<String>,
+        /// The decision it hands over (`d12`): sending it settles that decision as handed to them.
+        #[arg(long)]
+        about: Option<String>,
+        text: Vec<String>,
+    },
+}
+
+async fn slack(action: SlackAction) -> Result<()> {
+    match action {
+        SlackAction::Manifest => {
+            println!(
+                "1. Open https://api.slack.com/apps?new_app=1 and choose \"From a manifest\", then your workspace.\n\
+                 2. Paste the manifest below (JSON) and create the app.\n\
+                 3. Install it to the workspace (Install App), and copy the User OAuth Token (xoxp-…).\n\
+                 4. Under Basic Information → App-Level Tokens, generate one with connections:write (xapp-…).\n\
+                 5. Run `monism slack connect` and paste both.\n"
+            );
+            println!("{}", serde_json::to_string_pretty(&monism_slack::manifest("monism"))?);
+            Ok(())
+        }
+        SlackAction::Connect => {
+            let user = ask("User OAuth Token (xoxp-…): ")?;
+            let app = ask("App-Level Token (xapp-…): ")?;
+            anyhow::ensure!(user.starts_with("xoxp-"), "the user token starts with xoxp-");
+            anyhow::ensure!(app.starts_with("xapp-"), "the app-level token starts with xapp-");
+            let tokens = monism_slack::Tokens { user, app };
+            let me =
+                monism_slack::Client::new(tokens.clone()).me().await.context("checking the user token with Slack")?;
+            tokens.save(&paths::slack_tokens()).context("saving the tokens")?;
+            println!("Connected as {} in {}. The daemon picks it up within 30 seconds.", me.user_name, me.team);
+            Ok(())
+        }
+        SlackAction::Status => {
+            let s = client()?.slack().await?;
+            match (s.configured, s.connected) {
+                (false, _) => println!("Not set up: `monism slack manifest`, then `monism slack connect`."),
+                (true, true) => println!(
+                    "Connected as {} in {}.",
+                    s.user.as_deref().unwrap_or("?"),
+                    s.team.as_deref().unwrap_or("?")
+                ),
+                (true, false) => {
+                    println!("Not connected{}", s.error.map(|e| format!(": {e}")).unwrap_or_else(|| ".".into()));
+                }
+            }
+            Ok(())
+        }
+        SlackAction::Search { query } => {
+            let found = client()?.slack_search(&query.join(" ")).await?;
+            let found = found.as_array().cloned().unwrap_or_default();
+            if found.is_empty() {
+                println!("Nothing found.");
+            }
+            for m in found {
+                let s = |k: &str| m[k].as_str().unwrap_or_default().to_string();
+                println!("{} in {}: {}", s("from"), s("place"), s("text").replace('\n', " "));
+                if let Some(url) = m["url"].as_str() {
+                    println!("  {url}");
+                }
+            }
+            Ok(())
+        }
+        SlackAction::Read { link } => {
+            let read = client()?.slack_read(&link).await?;
+            let place = read["place"].as_str().unwrap_or_default();
+            println!("{place}");
+            for m in read["messages"].as_array().into_iter().flatten() {
+                println!("{}: {}", m["from"].as_str().unwrap_or("?"), m["text"].as_str().unwrap_or_default());
+            }
+            Ok(())
+        }
+        SlackAction::Style { learn } => {
+            match client()?.slack_style(learn).await? {
+                Some(style) => println!("{}", style.text),
+                None => println!("Not learned yet (it learns once Slack is connected). Write plainly and briefly."),
+            }
+            Ok(())
+        }
+        SlackAction::Who { name } => {
+            let people = client()?.slack_people(&name.join(" ")).await?;
+            let people = people.as_array().cloned().unwrap_or_default();
+            if people.is_empty() {
+                println!("No one matches.");
+            }
+            for p in people {
+                let title = p["title"].as_str().map(|t| format!(", {t}")).unwrap_or_default();
+                println!("{} (@{}{title})", p["name"].as_str().unwrap_or("?"), p["handle"].as_str().unwrap_or("?"));
+            }
+            Ok(())
+        }
+        SlackAction::Draft { to, title, about, text } => {
+            let text = if text == ["-"] {
+                let mut s = String::new();
+                std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)?;
+                s
+            } else {
+                text.join(" ")
+            };
+            let card = client()?.slack_draft(&to, &text, title, about).await?;
+            let reply = card.reply.as_ref();
+            println!(
+                "Drafted for {} ({}): it's on a card for the user to read, change and send.",
+                reply.map_or("?", |r| r.to.as_str()),
+                reply.map_or("?", |r| r.place.as_str())
+            );
+            Ok(())
+        }
+        SlackAction::Disconnect => {
+            match std::fs::remove_file(paths::slack_tokens()) {
+                Ok(()) => println!("Forgot the Slack tokens; the daemon stops watching within 30 seconds."),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => println!("Slack wasn't connected."),
+                Err(e) => return Err(e).context("removing the tokens"),
+            }
+            Ok(())
+        }
+    }
+}
+
+/// One line from the terminal, after `prompt`.
+fn ask(prompt: &str) -> Result<String> {
+    use std::io::Write as _;
+    eprint!("{prompt}");
+    std::io::stderr().flush()?;
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line)?;
+    Ok(line.trim().to_string())
 }
 
 fn client() -> Result<Client> {
@@ -172,6 +337,7 @@ async fn main() -> Result<()> {
         Command::Open { print } => open(print),
         Command::Log { follow, task, kind, lines, json } => log(follow, task, &kind, lines, json).await,
         Command::Trace { task, json } => trace(task, json).await,
+        Command::Slack { action } => slack(action).await,
     }
 }
 
@@ -440,9 +606,26 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let notifications = Notifications::default();
     let notifier = Arc::new(DesktopNotifier(notifications.clone()));
     let services = Services { clock: clock.clone(), model, notifier, activity: activity.clone() };
+    let slack_channels = cfg.slack.channels.clone();
+    let code_dirs = cfg.code_dirs();
+    // Files you attach: kept beside monism's folder, readable by the lead and its workers.
+    let attachments = paths::attachments();
+    std::fs::create_dir_all(&attachments)?;
+    monism_daemon::attachments::make_private(&attachments);
+    cfg.worker.read_dirs = vec![attachments.clone()];
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
     let state = AppState::new(store, pool, clock, activity, token, notifications);
     let _ = state.chat.set(chat);
+    let _ = state.attachments.set(attachments);
+    *state.projects.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
+        monism_core::projects::Projects::new(code_dirs);
+    let _ = state
+        .slack_files
+        .set(monism_daemon::slack::SlackFiles { tokens: paths::slack_tokens(), threads: paths::slack_threads() });
+    let _ = state.slack_default_channels.set(slack_channels);
+    tokio::spawn(monism_daemon::slack::run(state.clone()));
+    tokio::spawn(monism_daemon::signin::run(state.clone()));
+    tokio::spawn(monism_daemon::prs::run(state.clone()));
 
     let listener =
         tokio::net::TcpListener::bind((bind, port)).await.with_context(|| format!("listening on {bind}:{port}"))?;

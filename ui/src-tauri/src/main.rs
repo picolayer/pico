@@ -65,6 +65,18 @@ fn toggle(app: &AppHandle) {
     }
 }
 
+/// Settings is a tab in the panel: show the panel, on it.
+fn show_settings(app: &AppHandle) {
+    let Some(panel) = app.get_webview_window(PANEL) else { return };
+    if !panel.is_visible().unwrap_or(false) {
+        let _ = panel.center();
+    }
+    let _ = panel.show();
+    let _ = panel.set_focus();
+    let _ = panel.emit("monism://shown", ());
+    let _ = panel.emit("monism://settings", ());
+}
+
 fn hotkey() -> Shortcut {
     let default = Shortcut::new(Some(Modifiers::ALT), Code::Space);
     match std::env::var("MONISM_HOTKEY") {
@@ -100,14 +112,16 @@ fn main() {
                 eprintln!("couldn't register the hotkey {hotkey} ({e}); use the menu bar icon");
             }
             let open = MenuItem::with_id(app, "open", "Open monism", true, Some(hotkey.to_string()))?;
+            let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+,"))?;
             let quit = MenuItem::with_id(app, "quit", "Quit monism", true, None::<&str>)?;
             TrayIconBuilder::with_id(TRAY)
                 .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
                 .icon_as_template(true)
                 .tooltip("monism")
-                .menu(&Menu::with_items(app, &[&open, &quit])?)
+                .menu(&Menu::with_items(app, &[&open, &settings, &quit])?)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => toggle(app),
+                    "settings" => show_settings(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })

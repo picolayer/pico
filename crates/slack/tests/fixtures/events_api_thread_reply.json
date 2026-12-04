@@ -1,0 +1,42 @@
+{
+  "envelope_id": "3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a9f",
+  "payload": {
+    "token": "XXYYZZ",
+    "team_id": "T0TEAM",
+    "context_team_id": "T0TEAM",
+    "context_enterprise_id": null,
+    "api_app_id": "A0APP",
+    "event": {
+      "user": "U0CAROL",
+      "type": "message",
+      "ts": "1733222500.000200",
+      "client_msg_id": "1f2e3d4c-5b6a-4978-8a6b-5c4d3e2f1a0b",
+      "text": "Done, shipped in <https://github.com/acme/app/pull/42>",
+      "team": "T0TEAM",
+      "thread_ts": "1733220000.000100",
+      "parent_user_id": "U0ME",
+      "blocks": [],
+      "channel": "C0GENERAL",
+      "event_ts": "1733222500.000200",
+      "channel_type": "channel"
+    },
+    "type": "event_callback",
+    "event_id": "Ev08ABCDEF56",
+    "event_time": 1733222500,
+    "authorizations": [
+      {
+        "enterprise_id": null,
+        "team_id": "T0TEAM",
+        "user_id": "U0ME",
+        "is_bot": false,
+        "is_enterprise_install": false
+      }
+    ],
+    "is_ext_shared_channel": false,
+    "event_context": "4-eyJldCI6Im1lc3NhZ2UiLCJ0aWQiOiJUMFRFQU0iLCJhaWQiOiJBMEFQUCIsImNpZCI6IkMwR0VORVJBTCJ9"
+  },
+  "type": "events_api",
+  "accepts_response_payload": false,
+  "retry_attempt": 0,
+  "retry_reason": ""
+}

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { ChevronRight, CircleCheck, CircleMinus, CircleX, ExternalLink } from '@lucide/svelte'
+  import { ChevronRight, CircleCheck, CircleMinus, CircleX, ExternalLink, Wrench } from '@lucide/svelte'
   import type { Check } from '../api/types/Check'
+  import Linked from './Linked.svelte'
 
   let { checks, open = false, onopen }: { checks: Check[]; open?: boolean; onopen: (url: string) => void } = $props()
 
@@ -58,6 +59,10 @@
             }}><ExternalLink size={11} /></a
           >
         {/if}
+        <!-- What failed comes with how to fix it, in sight. -->
+        {#if c.fix && c.status === 'fail'}
+          <p class="fix"><Wrench size={12} /> <span><Linked text={c.fix} {onopen} /></span></p>
+        {/if}
         {#if c.detail && shown.includes(i)}
           <pre class="detail">{c.detail}</pre>
         {/if}
@@ -102,7 +107,6 @@
     color: var(--text);
     font: inherit;
     text-align: left;
-    cursor: pointer;
   }
   .row:disabled {
     cursor: default;
@@ -140,6 +144,20 @@
   a {
     display: inline-flex;
     padding: 2px 4px;
+  }
+  .fix {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0 0 4px 21px;
+    color: var(--text);
+    font: 12px/1.5 var(--sans);
+  }
+  .fix :global(svg) {
+    flex: none;
+    color: var(--dim);
+    transform: translateY(1px);
   }
   .detail {
     grid-column: 1 / -1;

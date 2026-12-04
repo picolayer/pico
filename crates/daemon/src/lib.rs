@@ -9,8 +9,13 @@
 //! The daemon also serves the web UI (`ui/dist`, embedded in release builds) at `/`. The page
 //! holds no data; it asks for the token (`monism open` hands it over in the URL fragment).
 
+pub mod attachments;
 pub mod client;
 pub mod logview;
+pub mod prs;
+pub mod signin;
+pub mod slack;
+pub mod suggest;
 mod transcripts;
 mod ui;
 
@@ -27,8 +32,9 @@ use futures_util::Stream;
 use monism_core::intake::{self, IntakeError};
 use monism_core::{Clock, Core, WorkerPool};
 use monism_protocol::api::{
-    Ack, ActRequest, AnswerRequest, AnswerResponse, AskRequest, AskResponse, ErrorBody, LogPage, Messages, SayRequest,
-    StopResponse, StreamEvent, TaskTrace, UiEvents,
+    Ack, ActRequest, AnswerRequest, AnswerResponse, AskRequest, AskResponse, Attachment, DismissRequest, ErrorBody,
+    LaterRequest, LogPage, Messages, ProjectMoveRequest, ProjectRenameRequest, ProjectSpaceRequest, SayRequest,
+    SendRequest, StopResponse, StreamEvent, Suggestion, TaskTrace, UiEvents,
 };
 use monism_protocol::{Brief, Card, CardId, Decision, DecisionId, MessageId, Notification, SignalKind, TaskId};
 use monism_store::{LogQuery, Store, StoreError};
@@ -60,6 +66,33 @@ pub struct AppState {
     /// Answers questions about decisions (the lead's model). Without one, questions get "no
     /// one to ask".
     pub chat: std::sync::OnceLock<Arc<dyn monism_core::LeadModel>>,
+    /// Sends the replies you approve (Slack), while it's connected.
+    pub replies: std::sync::RwLock<Option<Arc<dyn ReplySender>>>,
+    /// Slack's connection, for `GET /v1/slack`.
+    pub slack: watch::Sender<monism_protocol::api::SlackStatus>,
+    /// Where Slack's tokens live. Unset (tests): Slack is off.
+    pub slack_files: std::sync::OnceLock<slack::SlackFiles>,
+    /// `[slack] channels` from the config, until channels are set in Settings.
+    pub slack_default_channels: std::sync::OnceLock<Vec<String>>,
+    /// Tells the Slack watcher to look again (connected, disconnected, other channels).
+    pub slack_reload: Notify,
+    /// Look at the sign-ins (AWS) again now.
+    pub signin_check: Notify,
+    /// Slack's Web API, while connected: reading, finding people, drafting.
+    pub slack_client: std::sync::RwLock<Option<monism_slack::Client>>,
+    /// Where the files you attach are kept. Unset: attaching isn't available.
+    pub attachments: std::sync::OnceLock<std::path::PathBuf>,
+    /// The projects on this machine, for suggestions (the daemon sets the folders to look in).
+    pub projects: std::sync::Mutex<monism_core::projects::Projects>,
+    /// Slack's directory, for suggestions.
+    pub people: suggest::People,
+}
+
+/// Sends a reply you approved to where it goes (Slack), as you.
+#[async_trait::async_trait]
+pub trait ReplySender: Send + Sync {
+    /// Ok once it's out; Err says why not, in plain words.
+    async fn send(&self, reply: &monism_protocol::ReplyDraft, text: &str) -> Result<(), String>;
 }
 
 impl AppState {
@@ -82,7 +115,22 @@ impl AppState {
             token,
             notifications,
             chat: std::sync::OnceLock::new(),
+            replies: std::sync::RwLock::default(),
+            slack: watch::Sender::new(monism_protocol::api::SlackStatus::default()),
+            slack_files: std::sync::OnceLock::new(),
+            slack_default_channels: std::sync::OnceLock::new(),
+            slack_reload: Notify::new(),
+            signin_check: Notify::new(),
+            slack_client: std::sync::RwLock::default(),
+            attachments: std::sync::OnceLock::new(),
+            projects: std::sync::Mutex::default(),
+            people: suggest::People::default(),
         })
+    }
+
+    /// Who sends approved replies (None while Slack isn't connected).
+    pub fn set_replies(&self, sender: Option<Arc<dyn ReplySender>>) {
+        *self.replies.write().unwrap_or_else(std::sync::PoisonError::into_inner) = sender;
     }
 
     /// Answer question `index` about decision `id` in the background, then tell live clients.
@@ -227,7 +275,17 @@ async fn brief(State(s): Shared) -> ApiResult<Brief> {
 }
 
 async fn say(State(s): Shared, Json(req): Json<SayRequest>) -> ApiResult<Ack> {
-    let (signal, ack) = intake::say(&s.store, s.clock.now(), &req.text).await?;
+    let files = req
+        .attachments
+        .iter()
+        .map(|id| {
+            s.attachments
+                .get()
+                .and_then(|dir| attachments::find(dir, id))
+                .ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, format!("unknown attachment {id}")))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let (signal, ack) = intake::say_with(&s.store, s.clock.now(), &req.text, &files).await?;
     if signal.kind == SignalKind::Stop {
         // Don't wait for the lead loop, which may be mid-way through a model call.
         s.pool.stop_all().await;
@@ -514,11 +572,533 @@ async fn act(State(s): Shared, Path(id): Path<String>, Json(req): Json<ActReques
     Ok(Json(ack))
 }
 
-/// `POST /v1/cards/{id}/dismiss`: put a card away. Dismissing it again is fine.
-async fn dismiss_card(State(s): Shared, Path(id): Path<String>) -> ApiResult<Card> {
-    let card = s.store.dismiss_card(card_id(&id)?, s.clock.now()).await?;
+/// `POST /v1/cards/{id}/dismiss`: put a card away, optionally saying why (`{"why": "..."}`),
+/// which the lead learns from. Dismissing it again is fine.
+async fn dismiss_card(State(s): Shared, Path(id): Path<String>, body: axum::body::Bytes) -> ApiResult<Card> {
+    let req: DismissRequest = if body.iter().all(u8::is_ascii_whitespace) {
+        DismissRequest::default()
+    } else {
+        serde_json::from_slice(&body).map_err(|e| ApiError(StatusCode::BAD_REQUEST, format!("bad request: {e}")))?
+    };
+    let now = s.clock.now();
+    let card = s.store.dismiss_card(card_id(&id)?, now).await?;
+    if let Some(why) = req.why.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
+        let why: String = why.chars().take(500).collect();
+        monism_core::feedback::record(&s.store, now, &card.title, &why).await?;
+        let entry = serde_json::json!({"card": card.id, "why": why});
+        s.store.append_log(now, "card_dismissed_why", None, &entry).await?;
+    }
     s.changed.send_replace(());
     Ok(Json(card))
+}
+
+/// `POST /v1/cards/{id}/later` and `POST /v1/decisions/{id}/later`: out of sight until `until`,
+/// then back with a notification.
+async fn card_later(State(s): Shared, Path(id): Path<String>, Json(req): Json<LaterRequest>) -> ApiResult<Brief> {
+    let card = s.store.card(card_id(&id)?).await?;
+    put_off(&s, &format!("c{}", card.id.get()), &card.title, req.until).await
+}
+
+async fn decision_later(State(s): Shared, Path(id): Path<String>, Json(req): Json<LaterRequest>) -> ApiResult<Brief> {
+    let id: DecisionId =
+        id.parse().map_err(|_| ApiError(StatusCode::BAD_REQUEST, format!("{id:?} is not a decision")))?;
+    let d = s.store.decision(id).await?;
+    put_off(&s, &format!("d{}", d.id.get()), d.question.lines().next().unwrap_or_default(), req.until).await
+}
+
+async fn put_off(s: &AppState, key: &str, title: &str, until: monism_protocol::Time) -> ApiResult<Brief> {
+    if until <= s.clock.now() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "that time has passed".into()));
+    }
+    let mut later = monism_core::later::Later::load(&s.store).await?;
+    later.snooze(key, title, until);
+    later.save(&s.store).await?;
+    let entry = serde_json::json!({"key": key, "until": until});
+    s.store.append_log(s.clock.now(), "put_off", None, &entry).await?;
+    s.changed.send_replace(());
+    Ok(Json(monism_core::brief::build(&s.store).await?))
+}
+
+#[derive(serde::Deserialize)]
+struct HistoryParams {
+    limit: Option<i64>,
+}
+
+/// `GET /v1/history`: what you handled and how (cards put away, decisions made), newest first.
+async fn history(State(s): Shared, Query(p): Query<HistoryParams>) -> ApiResult<Vec<monism_protocol::HistoryItem>> {
+    Ok(Json(monism_core::history::build(&s.store, p.limit.unwrap_or(100).clamp(1, 500)).await?))
+}
+
+/// `POST /v1/later/{key}/cancel`: a card you put off comes back now; scheduled work won't happen.
+async fn cancel_later(State(s): Shared, Path(key): Path<String>) -> ApiResult<Brief> {
+    let mut later = monism_core::later::Later::load(&s.store).await?;
+    if !later.cancel(&key) {
+        return Err(ApiError(StatusCode::NOT_FOUND, format!("nothing for later is {key}")));
+    }
+    later.save(&s.store).await?;
+    s.changed.send_replace(());
+    Ok(Json(monism_core::brief::build(&s.store).await?))
+}
+
+/// A project's name as given: trimmed, one line, not empty.
+fn project(raw: &str) -> Result<String, ApiError> {
+    let p = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if p.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "the project's name is empty".into()));
+    }
+    Ok(p.chars().take(40).collect())
+}
+
+/// `POST /v1/projects/rename`: call a project by another name from now on, everywhere.
+async fn rename_project(State(s): Shared, Json(req): Json<ProjectRenameRequest>) -> ApiResult<Brief> {
+    let (from, to) = (project(&req.from)?, project(&req.to)?);
+    let mut naming = monism_core::projects::Naming::load(&s.store).await?;
+    naming.rename(&from, &to);
+    naming.save(&s.store).await?;
+    let entry = serde_json::json!({"from": from, "to": to});
+    s.store.append_log(s.clock.now(), "project_renamed", None, &entry).await?;
+    s.changed.send_replace(());
+    Ok(Json(monism_core::brief::build(&s.store).await?))
+}
+
+/// `PUT /v1/projects/space`: put a project in a space (what it's part of); an empty space takes
+/// it out of the one you gave it.
+async fn set_space(State(s): Shared, Json(req): Json<ProjectSpaceRequest>) -> ApiResult<Brief> {
+    let name = project(&req.project)?;
+    let space: String = req.space.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(40).collect();
+    let mut naming = monism_core::projects::Naming::load(&s.store).await?;
+    naming.set_space(&name, &space);
+    naming.save(&s.store).await?;
+    let entry = serde_json::json!({"project": name, "space": space});
+    s.store.append_log(s.clock.now(), "project_space", None, &entry).await?;
+    s.changed.send_replace(());
+    Ok(Json(monism_core::brief::build(&s.store).await?))
+}
+
+/// `POST /v1/cards/{id}/project`: put a card in another project (and learn where things from
+/// its source belong).
+async fn move_card(State(s): Shared, Path(id): Path<String>, Json(req): Json<ProjectMoveRequest>) -> ApiResult<Card> {
+    let card =
+        monism_core::projects::move_card(&s.store, card_id(&id)?, &project(&req.project)?, s.clock.now()).await?;
+    s.changed.send_replace(());
+    Ok(Json(card))
+}
+
+/// `POST /v1/decisions/{id}/project`: put a decision in another project.
+async fn move_decision(
+    State(s): Shared,
+    Path(id): Path<String>,
+    Json(req): Json<ProjectMoveRequest>,
+) -> ApiResult<Brief> {
+    let project = project(&req.project)?;
+    let id = decision_id(&id)?;
+    monism_core::projects::move_decision(&s.store, id, &project).await?;
+    let entry = serde_json::json!({"decision": id, "project": project});
+    s.store.append_log(s.clock.now(), "decision_moved", None, &entry).await?;
+    s.changed.send_replace(());
+    Ok(Json(monism_core::brief::build(&s.store).await?))
+}
+
+/// `POST /v1/cards/{id}/send`: send the card's drafted reply as `text` (you may have changed it),
+/// then put the card away. Only ever on your say-so.
+async fn send_reply(State(s): Shared, Path(id): Path<String>, Json(req): Json<SendRequest>) -> ApiResult<Card> {
+    let text = req.text.trim();
+    if text.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "the reply is empty".into()));
+    }
+    let card = s.store.card(card_id(&id)?).await?;
+    let Some(reply) = &card.reply else {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("{} has no reply to send", card.id)));
+    };
+    if reply.sent_at.is_some() {
+        return Err(ApiError(StatusCode::CONFLICT, "that reply was already sent".into()));
+    }
+    let sender = s.replies.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    let Some(sender) = sender else {
+        return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (`monism slack connect`)".into()));
+    };
+    sender.send(reply, text).await.map_err(|e| ApiError(StatusCode::BAD_GATEWAY, format!("Slack said no: {e}")))?;
+    let card = s.store.reply_sent(card.id, text, s.clock.now()).await?;
+    // It handed a decision over: that decision is settled, and the work behind it hears so.
+    if let Some(reply) = &card.reply
+        && let Some(id) = reply.about.as_deref().and_then(|a| a.parse::<DecisionId>().ok())
+    {
+        let first: String = text.lines().find(|l| !l.trim().is_empty()).unwrap_or_default().chars().take(160).collect();
+        let outcome = format!(
+            "Handed over to {} on Slack ({}): \"{first}\". Wait for them; don't act on it yourself.",
+            reply.to, reply.place
+        );
+        match intake::answer(&s.store, s.clock.now(), id, &outcome, None, None).await {
+            Ok(_) => s.recorded(),
+            Err(e) => {
+                tracing::info!(error = %e, decision = %id, "slack: the decision it handed over is already settled")
+            }
+        }
+    }
+    s.changed.send_replace(());
+    Ok(Json(card))
+}
+
+/// `GET /v1/cards/{id}/artifacts/{n}`: what a card's work made for you to read: its write-up,
+/// or the file it names (text only, not too big, never from where secrets live).
+async fn artifact(
+    State(s): Shared,
+    Path((id, n)): Path<(String, usize)>,
+) -> ApiResult<monism_protocol::api::ArtifactText> {
+    let card = s.store.card(card_id(&id)?).await?;
+    let Some(a) = card.artifacts.get(n) else {
+        return Err(ApiError(StatusCode::NOT_FOUND, format!("{} has no artifact {n}", card.id)));
+    };
+    let title = a.title.clone();
+    if let Some(text) = &a.text {
+        return Ok(Json(monism_protocol::api::ArtifactText { title, text: text.clone(), path: None }));
+    }
+    let Some(path) = &a.path else {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "that's a page: open it in the browser".into()));
+    };
+    let text = read_artifact(std::path::Path::new(path)).map_err(|e| ApiError(StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(monism_protocol::api::ArtifactText { title, text, path: Some(path.clone()) }))
+}
+
+#[derive(serde::Deserialize)]
+struct AttachParams {
+    #[serde(default)]
+    name: String,
+}
+
+/// `POST /v1/attachments?name=`: keep a file you attach (the body, as is) for a message to name.
+async fn attach(
+    State(s): Shared,
+    Query(p): Query<AttachParams>,
+    headers: axum::http::HeaderMap,
+    body: Result<axum::body::Bytes, axum::extract::rejection::BytesRejection>,
+) -> ApiResult<Attachment> {
+    let body = body.map_err(|e| match e.status() {
+        StatusCode::PAYLOAD_TOO_LARGE => ApiError(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            format!("That file is too big to attach: up to {} MB", attachments::MAX / (1024 * 1024)),
+        ),
+        status => ApiError(status, e.body_text()),
+    })?;
+    let dir = s
+        .attachments
+        .get()
+        .ok_or_else(|| ApiError(StatusCode::SERVICE_UNAVAILABLE, "attaching files isn't available here".into()))?;
+    if body.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "the file is empty".into()));
+    }
+    let mime = headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok());
+    let kept = attachments::keep(dir, &p.name, mime, &body)
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, format!("couldn't keep the file: {e}")))?;
+    tracing::info!(id = %kept.id, size = kept.size, mime = %kept.mime, "attached a file");
+    Ok(Json(kept))
+}
+
+#[derive(serde::Deserialize)]
+struct SuggestParams {
+    #[serde(default)]
+    q: String,
+}
+
+/// `GET /v1/suggest?q=`: what the word you're typing might be (people, files, projects).
+async fn suggestions(State(s): Shared, Query(p): Query<SuggestParams>) -> Json<Vec<Suggestion>> {
+    Json(suggest::suggest(&s, &p.q).await)
+}
+
+/// Largest file shown as an artifact.
+const ARTIFACT_MAX: u64 = 2 * 1024 * 1024;
+
+/// Where secrets live, under your home folder: never read as an artifact (a worker could name
+/// anything).
+const SECRET_DIRS: [&str; 6] = [".ssh", ".aws", ".gnupg", ".config/gh", ".netrc", ".claude/.credentials.json"];
+
+fn read_artifact(path: &std::path::Path) -> Result<String, String> {
+    let real = path.canonicalize().map_err(|e| format!("can't open {}: {e}", path.display()))?;
+    let secret =
+        std::env::home_dir().map(|home| SECRET_DIRS.iter().any(|d| real.starts_with(home.join(d)))).unwrap_or(false)
+            || real.starts_with(paths::home());
+    if secret {
+        return Err(format!("{} is somewhere secrets are kept; it isn't shown here", path.display()));
+    }
+    let meta = std::fs::metadata(&real).map_err(|e| e.to_string())?;
+    if !meta.is_file() {
+        return Err(format!("{} isn't a file", path.display()));
+    }
+    if meta.len() > ARTIFACT_MAX {
+        return Err(format!("{} is too big to show here ({} KB)", path.display(), meta.len() / 1024));
+    }
+    let bytes = std::fs::read(&real).map_err(|e| e.to_string())?;
+    String::from_utf8(bytes).map_err(|_| format!("{} isn't text", path.display()))
+}
+
+/// `GET /v1/slack`.
+async fn slack_status(State(s): Shared) -> Json<monism_protocol::api::SlackStatus> {
+    let mut status = s.slack.borrow().clone();
+    status.channels = slack::channels(&s).await;
+    Json(status)
+}
+
+/// `GET /v1/slack/manifest`: the app to create in Slack.
+async fn slack_manifest() -> Json<serde_json::Value> {
+    Json(monism_slack::manifest("monism"))
+}
+
+/// `POST /v1/slack/connect`: check the tokens with Slack, keep them, connect.
+async fn slack_connect(
+    State(s): Shared,
+    Json(req): Json<monism_protocol::api::SlackConnectRequest>,
+) -> ApiResult<monism_protocol::api::SlackStatus> {
+    let status =
+        slack::connect(&s, &req.user_token, &req.app_token).await.map_err(|e| ApiError(StatusCode::BAD_REQUEST, e))?;
+    Ok(Json(status))
+}
+
+/// `POST /v1/slack/disconnect`: forget the tokens.
+async fn slack_disconnect(State(s): Shared) -> ApiResult<monism_protocol::api::SlackStatus> {
+    slack::disconnect(&s).map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let channels = slack::channels(&s).await;
+    Ok(Json(monism_protocol::api::SlackStatus { channels, ..Default::default() }))
+}
+
+fn slack_client(s: &AppState) -> Result<monism_slack::Client, ApiError> {
+    s.slack_client
+        .read()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+        .ok_or_else(|| ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (Settings → Slack)".into()))
+}
+
+fn slack_error(e: &monism_slack::Error) -> ApiError {
+    ApiError(StatusCode::BAD_GATEWAY, format!("Slack: {}", e.plain()))
+}
+
+#[derive(serde::Deserialize)]
+struct SlackReadParams {
+    link: String,
+    limit: Option<usize>,
+}
+
+#[derive(serde::Deserialize)]
+struct SlackSearchParams {
+    q: String,
+    limit: Option<usize>,
+}
+
+/// `GET /v1/slack/search?q=`: messages matching Slack's search (words, `from:@anna`, `in:#ops`),
+/// newest first, with their links.
+async fn slack_search(State(s): Shared, Query(p): Query<SlackSearchParams>) -> ApiResult<Vec<monism_slack::Found>> {
+    let q = p.q.trim();
+    if q.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "search for something".into()));
+    }
+    let client = slack_client(&s)?;
+    let found = client.search(q, p.limit.unwrap_or(20)).await.map_err(|e| {
+        if e.code() == Some("missing_scope") {
+            ApiError(
+                StatusCode::BAD_GATEWAY,
+                "Slack needs the app updated to search: in Slack's app settings, paste the manifest from Settings \
+                 again and reinstall"
+                    .into(),
+            )
+        } else {
+            slack_error(&e)
+        }
+    })?;
+    Ok(Json(found))
+}
+
+/// `GET /v1/slack/read?link=`: a message and its thread, or a conversation's latest messages.
+async fn slack_read(State(s): Shared, Query(p): Query<SlackReadParams>) -> ApiResult<monism_slack::Read> {
+    let client = slack_client(&s)?;
+    Ok(Json(client.read(&p.link, p.limit.unwrap_or(30)).await.map_err(|e| slack_error(&e))?))
+}
+
+#[derive(serde::Deserialize)]
+struct PeopleParams {
+    q: String,
+}
+
+#[derive(serde::Deserialize)]
+struct RenewRequest {
+    /// `aws`, for now.
+    kind: String,
+    profile: String,
+}
+
+/// `POST /v1/signin/renew`: sign in again where it expired. Starts the sign-in (it opens your
+/// browser) and answers at once; the card goes once you're through.
+async fn renew_signin(State(s): Shared, Json(req): Json<RenewRequest>) -> ApiResult<serde_json::Value> {
+    if req.kind != "aws" {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("can't renew {} sign-ins yet", req.kind)));
+    }
+    let entry = serde_json::json!({"kind": req.kind, "profile": req.profile});
+    s.store.append_log(s.clock.now(), "signin_renew", None, &entry).await?;
+    let state = s.clone();
+    tokio::spawn(async move {
+        if let Err(e) = signin::renew(state.clone(), req.profile.clone()).await {
+            tracing::warn!(error = %e, profile = %req.profile, "signin: renewing failed");
+            let _ = state.store.insert_message(&e, None, state.clock.now()).await;
+            state.changed.send_replace(());
+        }
+    });
+    Ok(Json(serde_json::json!({"started": true})))
+}
+
+/// `GET /v1/contexts`: work, personal and so on, as you described them.
+async fn contexts(State(s): Shared) -> ApiResult<Vec<monism_protocol::LifeContext>> {
+    Ok(Json(monism_core::contexts::load(&s.store).await?))
+}
+
+/// `PUT /v1/contexts`: describe them anew.
+async fn set_contexts(
+    State(s): Shared,
+    Json(req): Json<Vec<monism_protocol::LifeContext>>,
+) -> ApiResult<Vec<monism_protocol::LifeContext>> {
+    let saved = monism_core::contexts::save(&s.store, &req).await?;
+    let entry = serde_json::json!({"contexts": saved.iter().map(|c| &c.name).collect::<Vec<_>>()});
+    s.store.append_log(s.clock.now(), "contexts_set", None, &entry).await?;
+    Ok(Json(saved))
+}
+
+/// `GET /v1/slack/style`: how you write, as learned from your Slack messages (null before).
+async fn slack_style(State(s): Shared) -> ApiResult<Option<monism_protocol::WritingStyle>> {
+    Ok(Json(monism_core::style::load(&s.store).await?))
+}
+
+/// `POST /v1/slack/style`: learn it again now.
+async fn learn_slack_style(State(s): Shared) -> ApiResult<monism_protocol::WritingStyle> {
+    let client = slack_client(&s)?;
+    slack::learn_style(&s, &client).await.map(Json).map_err(|e| ApiError(StatusCode::BAD_GATEWAY, e))
+}
+
+/// `GET /v1/slack/people?q=`: who in the workspace matches.
+async fn slack_people(State(s): Shared, Query(p): Query<PeopleParams>) -> ApiResult<Vec<monism_slack::Person>> {
+    let client = slack_client(&s)?;
+    let people = client.people(p.q.trim().trim_start_matches('@')).await.map_err(|e| slack_error(&e))?;
+    Ok(Json(people.into_iter().take(10).collect()))
+}
+
+/// `POST /v1/slack/drafts`: a message drafted for you to send, as a card with Send. Nothing
+/// goes out from here.
+async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::SlackDraftRequest>) -> ApiResult<Card> {
+    let text = req.text.trim();
+    if text.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "the message is empty".into()));
+    }
+    let client = slack_client(&s)?;
+    let to = req.to.trim();
+    let (name, place, said, url, channel, thread_ts) = match monism_slack::Link::parse(to) {
+        // A link: a reply in that message's thread.
+        Some(link) if to.contains('/') => {
+            let read = client.read(to, 50).await.map_err(|e| slack_error(&e))?;
+            let at = link.ts.clone().or(link.thread_ts.clone());
+            let msg = read.messages.iter().find(|m| Some(&m.ts) == at.as_ref()).or(read.messages.first());
+            let name = msg.map_or_else(|| read.place.clone(), |m| m.from.clone());
+            let said = msg.map(|m| m.text.clone()).unwrap_or_default();
+            (name, read.place, said, Some(to.to_string()), read.channel, read.thread_ts.or(at))
+        }
+        _ => {
+            // A person: exactly one, or say who it could be.
+            let query = to.trim_start_matches('@');
+            let mut people = client.people(query).await.map_err(|e| slack_error(&e))?;
+            let exact: Vec<_> = people
+                .iter()
+                .filter(|p| p.id == query || p.handle.eq_ignore_ascii_case(query) || p.name.eq_ignore_ascii_case(query))
+                .cloned()
+                .collect();
+            if exact.len() == 1 {
+                people = exact;
+            }
+            let person = match people.as_slice() {
+                [one] => one.clone(),
+                [] => return Err(ApiError(StatusCode::NOT_FOUND, format!("no one in Slack matches \"{to}\""))),
+                many => {
+                    let who: Vec<String> = many.iter().take(6).map(|p| format!("{} (@{})", p.name, p.handle)).collect();
+                    return Err(ApiError(
+                        StatusCode::CONFLICT,
+                        format!("\"{to}\" could be: {}. Say which.", who.join(", ")),
+                    ));
+                }
+            };
+            let channel = client.open_dm(&[&person.id]).await.map_err(|e| {
+                if e.code() == Some("missing_scope") {
+                    ApiError(
+                        StatusCode::BAD_GATEWAY,
+                        "Slack needs the app updated to open DMs: in Slack's app settings, paste the manifest \
+                         from Settings again and reinstall"
+                            .into(),
+                    )
+                } else {
+                    slack_error(&e)
+                }
+            })?;
+            (person.name, "DM".to_string(), String::new(), None, channel, None)
+        }
+    };
+    let title = req
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map_or_else(|| format!("Message {name}"), |t| monism_protocol::one_line(t, 120));
+    // A decision it hands over: `d12` (anything else isn't one).
+    let about = req.about.as_deref().map(str::trim).filter(|a| a.parse::<DecisionId>().is_ok()).map(str::to_string);
+    // What it's about, not where it goes: Slack shows on the card itself.
+    let project = monism_core::projects::of_message(
+        &s.store,
+        &title,
+        &format!("{text} {said}"),
+        about.as_deref().and_then(|a| a.parse().ok()),
+    )
+    .await?;
+    let card = monism_store::NewCard {
+        key: None,
+        title,
+        body: None,
+        tone: monism_protocol::CardTone::Info,
+        task_id: None,
+        situation_id: None,
+        priority: monism_protocol::Priority::P1,
+        links: vec![],
+        checks: vec![],
+        facts: vec![],
+        actions: vec![],
+        visual: None,
+        signal_id: None,
+        keep: false,
+        project,
+        refs: vec![],
+        origin: None,
+        reply: Some(monism_protocol::ReplyDraft {
+            via: "slack".into(),
+            to: name,
+            place,
+            said,
+            draft: text.to_string(),
+            url,
+            channel,
+            thread_ts,
+            sent_at: None,
+            about,
+        }),
+        artifacts: vec![],
+        by: monism_protocol::CardBy::Lead,
+    };
+    let card = s.store.show_card(&card, s.clock.now()).await?;
+    s.changed.send_replace(());
+    Ok(Json(card))
+}
+
+/// `PUT /v1/slack/channels`.
+async fn slack_channels(
+    State(s): Shared,
+    Json(req): Json<monism_protocol::api::SlackChannelsRequest>,
+) -> ApiResult<monism_protocol::api::SlackStatus> {
+    slack::set_channels(&s, &req.channels).await?;
+    let mut status = s.slack.borrow().clone();
+    status.channels = slack::channels(&s).await;
+    Ok(Json(status))
 }
 
 async fn stop(State(s): Shared) -> ApiResult<StopResponse> {
@@ -547,11 +1127,35 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/tasks/{id}/trace", get(trace))
         .route("/v1/ui-events", post(ui_events))
         .route("/v1/cards/{id}/dismiss", post(dismiss_card))
+        .route("/v1/cards/{id}/later", post(card_later))
+        .route("/v1/decisions/{id}/later", post(decision_later))
+        .route("/v1/later/{key}/cancel", post(cancel_later))
+        .route("/v1/history", get(history))
         .route("/v1/cards/{id}/act", post(act))
+        .route("/v1/cards/{id}/send", post(send_reply))
+        .route("/v1/cards/{id}/project", post(move_card))
+        .route("/v1/decisions/{id}/project", post(move_decision))
+        .route("/v1/projects/rename", post(rename_project))
+        .route("/v1/projects/space", axum::routing::put(set_space))
+        .route("/v1/cards/{id}/artifacts/{n}", get(artifact))
+        .route("/v1/slack", get(slack_status))
+        .route("/v1/slack/manifest", get(slack_manifest))
+        .route("/v1/slack/connect", post(slack_connect))
+        .route("/v1/slack/disconnect", post(slack_disconnect))
+        .route("/v1/slack/channels", axum::routing::put(slack_channels))
+        .route("/v1/slack/read", get(slack_read))
+        .route("/v1/slack/search", get(slack_search))
+        .route("/v1/slack/people", get(slack_people))
+        .route("/v1/slack/drafts", post(slack_draft))
+        .route("/v1/slack/style", get(slack_style).post(learn_slack_style))
+        .route("/v1/signin/renew", post(renew_signin))
+        .route("/v1/contexts", get(contexts).put(set_contexts))
+        .route("/v1/attachments", post(attach).layer(axum::extract::DefaultBodyLimit::max(attachments::MAX)))
+        .route("/v1/suggest", get(suggestions))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
     let cors = CorsLayer::new()
         .allow_origin(ALLOWED_ORIGINS.map(HeaderValue::from_static))
-        .allow_methods([Method::GET, Method::POST])
+        .allow_methods([Method::GET, Method::POST, Method::PUT])
         .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE, header::HeaderName::from_static(CLIENT_HEADER)]);
     Router::new()
         .route("/v1/health", get(health))

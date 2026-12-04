@@ -30,6 +30,18 @@ pub fn copy_claude_session(session: &str, from: &Path, to: &Path) -> std::io::Re
     Ok(false)
 }
 
+/// monism's commands agents may run without asking: they read, or draft for the user to send.
+pub const MONISM_COMMANDS: [&str; 5] =
+    ["monism slack read", "monism slack search", "monism slack who", "monism slack draft", "monism slack style"];
+
+/// `PATH` with this monism's own folder first, so agents run the same `monism` as the daemon.
+pub fn monism_on_path() -> Option<(String, String)> {
+    let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let joined = std::env::join_paths(std::iter::once(dir).chain(std::env::split_paths(&path))).ok()?;
+    Some(("PATH".into(), joined.to_string_lossy().into_owned()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

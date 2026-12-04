@@ -4,6 +4,14 @@ import type { Ack } from './types/Ack'
 import type { AnswerRequest } from './types/AnswerRequest'
 import type { AnswerResponse } from './types/AnswerResponse'
 import type { AskResponse } from './types/AskResponse'
+import type { ArtifactText } from './types/ArtifactText'
+import type { Attachment } from './types/Attachment'
+import type { Suggestion } from './types/Suggestion'
+import type { Brief } from './types/Brief'
+import type { HistoryItem } from './types/HistoryItem'
+import type { WritingStyle } from './types/WritingStyle'
+import type { LifeContext } from './types/LifeContext'
+import type { SlackStatus } from './types/SlackStatus'
 import type { Card } from './types/Card'
 import type { CardId } from './types/CardId'
 import type { DecisionId } from './types/DecisionId'
@@ -35,13 +43,50 @@ export class Unreachable extends Error {
 }
 
 export interface Api {
-  say(text: string): Promise<Ack>
+  /** Tell the lead `text`, with files attached earlier (`attach`) by id. */
+  say(text: string, attachments?: string[]): Promise<Ack>
+  /** Keep a file on the daemon's machine for the next message: an image pasted, a file dropped. */
+  attach(file: File): Promise<Attachment>
+  /** What the word being typed could be: people, paths, projects. */
+  suggest(q: string, signal?: AbortSignal): Promise<Suggestion[]>
   answer(id: DecisionId, req: AnswerRequest): Promise<AnswerResponse>
   /** Ask about an open decision; the answer comes with it, in the brief. */
   ask(id: DecisionId, question: string): Promise<AskResponse>
+  /** What a card's work made for you to read: artifact `index` as text. */
+  artifact(id: CardId, index: number): Promise<ArtifactText>
+  /** Send a card's drafted reply (Slack), as given; the card goes. */
+  sendReply(id: CardId, text: string): Promise<Card>
+  /** Slack: whether it's connected, the app to create, connecting, and the channels to watch. */
+  slack(): Promise<SlackStatus>
+  slackManifest(): Promise<unknown>
+  slackConnect(userToken: string, appToken: string): Promise<SlackStatus>
+  slackDisconnect(): Promise<SlackStatus>
+  slackChannels(channels: string[]): Promise<SlackStatus>
   stop(): Promise<StopResponse>
-  dismissCard(id: CardId): Promise<Card>
+  /** Put a card away; `why`, if given, is what monism learns from. */
+  dismissCard(id: CardId, why?: string): Promise<Card>
+  /** Out of sight until `until` (an ISO time), then back with a notification. */
+  later(id: CardId, until: string): Promise<Brief>
+  /** Bring back what you put off (`c5`) now, or cancel scheduled work (`s3`). */
+  cancelLater(key: string): Promise<Brief>
+  /** What you handled and how (cards put away, decisions made), newest first. */
+  history(): Promise<HistoryItem[]>
   act(id: CardId, index: number): Promise<Ack>
+  /** Put a card, or a decision, in another project (monism learns where its source belongs). */
+  moveCard(id: CardId, project: string): Promise<Card>
+  moveDecision(id: DecisionId, project: string): Promise<Brief>
+  /** Call a project by another name from now on. */
+  renameProject(from: string, to: string): Promise<Brief>
+  /** Put `project` in `space` (what it's part of); empty takes it out. */
+  setSpace(project: string, space: string): Promise<Brief>
+  /** How you write, learned from your Slack messages (null before); `learnSlackStyle` again now. */
+  slackStyle(): Promise<WritingStyle | null>
+  learnSlackStyle(): Promise<WritingStyle>
+  /** Work, personal and so on, kept apart: what belongs to each, in your words. */
+  contexts(): Promise<LifeContext[]>
+  setContexts(contexts: LifeContext[]): Promise<LifeContext[]>
+  /** Sign in again where it expired (`aws`, a profile): it opens your browser. */
+  renewSignin(kind: string, profile: string): Promise<unknown>
   /**
    * Follow `GET /v1/events`: the brief now and whenever it changes, and lead messages after
    * `after` (or the last few, when `null`). Ends when the connection drops or `signal` aborts.
@@ -59,8 +104,16 @@ export class HttpApi implements Api {
     private readonly fetchFn: typeof fetch = (...args) => fetch(...args),
   ) {}
 
-  say(text: string): Promise<Ack> {
-    return this.request('POST', '/v1/messages', { text })
+  say(text: string, attachments: string[] = []): Promise<Ack> {
+    return this.request('POST', '/v1/messages', attachments.length > 0 ? { text, attachments } : { text })
+  }
+
+  attach(file: File): Promise<Attachment> {
+    return this.request('POST', `/v1/attachments?name=${encodeURIComponent(file.name)}`, file)
+  }
+
+  suggest(q: string, signal?: AbortSignal): Promise<Suggestion[]> {
+    return this.request('GET', `/v1/suggest?q=${encodeURIComponent(q)}`, undefined, signal)
   }
 
   answer(id: DecisionId, req: AnswerRequest): Promise<AnswerResponse> {
@@ -71,16 +124,92 @@ export class HttpApi implements Api {
     return this.request('POST', `/v1/decisions/${id}/ask`, { question })
   }
 
+  artifact(id: CardId, index: number): Promise<ArtifactText> {
+    return this.request('GET', `/v1/cards/${id}/artifacts/${index}`)
+  }
+
+  sendReply(id: CardId, text: string): Promise<Card> {
+    return this.request('POST', `/v1/cards/${id}/send`, { text })
+  }
+
+  slack(): Promise<SlackStatus> {
+    return this.request('GET', '/v1/slack')
+  }
+
+  slackManifest(): Promise<unknown> {
+    return this.request('GET', '/v1/slack/manifest')
+  }
+
+  slackConnect(userToken: string, appToken: string): Promise<SlackStatus> {
+    return this.request('POST', '/v1/slack/connect', { user_token: userToken, app_token: appToken })
+  }
+
+  slackDisconnect(): Promise<SlackStatus> {
+    return this.request('POST', '/v1/slack/disconnect')
+  }
+
+  slackChannels(channels: string[]): Promise<SlackStatus> {
+    return this.request('PUT', '/v1/slack/channels', { channels })
+  }
+
   stop(): Promise<StopResponse> {
     return this.request('POST', '/v1/stop')
   }
 
-  dismissCard(id: CardId): Promise<Card> {
-    return this.request('POST', `/v1/cards/${id}/dismiss`)
+  dismissCard(id: CardId, why?: string): Promise<Card> {
+    return this.request('POST', `/v1/cards/${id}/dismiss`, why ? { why } : undefined)
+  }
+
+  later(id: CardId, until: string): Promise<Brief> {
+    return this.request('POST', `/v1/cards/${id}/later`, { until })
+  }
+
+  cancelLater(key: string): Promise<Brief> {
+    return this.request('POST', `/v1/later/${encodeURIComponent(key)}/cancel`)
+  }
+
+  history(): Promise<HistoryItem[]> {
+    return this.request('GET', '/v1/history')
   }
 
   act(id: CardId, index: number): Promise<Ack> {
     return this.request('POST', `/v1/cards/${id}/act`, { index })
+  }
+
+  moveCard(id: CardId, project: string): Promise<Card> {
+    return this.request('POST', `/v1/cards/${id}/project`, { project })
+  }
+
+  moveDecision(id: DecisionId, project: string): Promise<Brief> {
+    return this.request('POST', `/v1/decisions/${id}/project`, { project })
+  }
+
+  renameProject(from: string, to: string): Promise<Brief> {
+    return this.request('POST', '/v1/projects/rename', { from, to })
+  }
+
+  setSpace(project: string, space: string): Promise<Brief> {
+    return this.request('PUT', '/v1/projects/space', { project, space })
+  }
+
+  slackStyle(): Promise<WritingStyle | null> {
+    return this.request('GET', '/v1/slack/style')
+  }
+
+  learnSlackStyle(): Promise<WritingStyle> {
+    return this.request('POST', '/v1/slack/style')
+  }
+
+  contexts(): Promise<LifeContext[]> {
+    return this.request('GET', '/v1/contexts')
+  }
+
+  setContexts(contexts: LifeContext[]): Promise<LifeContext[]> {
+    return this.request('PUT', '/v1/contexts', contexts)
+  }
+
+  renewSignin(kind: string, profile: string): Promise<unknown> {
+    return this.request('POST', '/v1/signin/renew', { kind, profile })
   }
 
   async uiEvents(batch: UiEvents): Promise<void> {
@@ -104,8 +233,8 @@ export class HttpApi implements Api {
     }
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const resp = await this.send(method, path, body)
+  private async request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+    const resp = await this.send(method, path, body, signal)
     return (await resp.json()) as T
   }
 
@@ -120,13 +249,16 @@ export class HttpApi implements Api {
       Authorization: `Bearer ${this.conn.token}`,
       'X-Monism-Client': this.client,
     }
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    // A file goes as it is; anything else as JSON.
+    const raw = body instanceof Blob
+    if (raw) headers['Content-Type'] = body.type || 'application/octet-stream'
+    else if (body !== undefined) headers['Content-Type'] = 'application/json'
     let resp: Response
     try {
       resp = await this.fetchFn(this.conn.url + path, {
         method,
         headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: raw ? body : body === undefined ? undefined : JSON.stringify(body),
         signal,
         keepalive,
       })

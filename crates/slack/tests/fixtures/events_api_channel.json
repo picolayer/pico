@@ -1,0 +1,40 @@
+{
+  "envelope_id": "0f9e8d7c-6b5a-4c3d-8e2f-1a0b9c8d7e6f",
+  "payload": {
+    "token": "XXYYZZ",
+    "team_id": "T0TEAM",
+    "context_team_id": "T0TEAM",
+    "context_enterprise_id": null,
+    "api_app_id": "A0APP",
+    "event": {
+      "user": "U0DAVE",
+      "type": "message",
+      "ts": "1733222450.000700",
+      "client_msg_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+      "text": "anyone up for lunch?",
+      "team": "T0TEAM",
+      "blocks": [],
+      "channel": "C0RANDOM",
+      "event_ts": "1733222450.000700",
+      "channel_type": "channel"
+    },
+    "type": "event_callback",
+    "event_id": "Ev08ABCDEF34",
+    "event_time": 1733222450,
+    "authorizations": [
+      {
+        "enterprise_id": null,
+        "team_id": "T0TEAM",
+        "user_id": "U0ME",
+        "is_bot": false,
+        "is_enterprise_install": false
+      }
+    ],
+    "is_ext_shared_channel": false,
+    "event_context": "4-eyJldCI6Im1lc3NhZ2UiLCJ0aWQiOiJUMFRFQU0iLCJhaWQiOiJBMEFQUCIsImNpZCI6IkMwUkFORE9NIn0"
+  },
+  "type": "events_api",
+  "accepts_response_payload": false,
+  "retry_attempt": 0,
+  "retry_reason": ""
+}

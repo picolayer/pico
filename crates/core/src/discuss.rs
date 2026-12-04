@@ -43,7 +43,19 @@ pub async fn answer(
     };
     let req = DiscussRequest {
         system: prompt::DISCUSS.into(),
-        context: context(&decision, task.as_ref(), &steps, index),
+        context: {
+            let mut c = context(&decision, task.as_ref(), &steps, index);
+            // Messages it drafts for the user sound like them.
+            if let Some(style) = crate::style::for_prompt(store).await? {
+                c.push('\n');
+                c.push_str(&style);
+            }
+            if let Some(contexts) = crate::contexts::for_prompt(store).await? {
+                c.push('\n');
+                c.push_str(&contexts);
+            }
+            c
+        },
         cwd: task.as_ref().map(|t| t.repo.clone().into()),
     };
     let answered = model.discuss(&req).await;

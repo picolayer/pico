@@ -124,6 +124,12 @@ impl Turn {
     }
     /// End the turn with plain text and no structured output.
     #[must_use]
+    /// Say `text`, then end the turn with a report: like Claude Code with a structured report,
+    /// whose `result` is the report and whose last words are the text before it.
+    pub fn end_after(self, text: &str, structured: Value) -> Turn {
+        self.text(text).end(structured)
+    }
+
     pub fn end_text(mut self, text: &str) -> Turn {
         self.steps.push(Step::End { structured: None, result: Some(text.into()), is_error: false, usage_limit: None });
         self

@@ -125,6 +125,14 @@ impl World {
         ack
     }
 
+    /// A Slack message comes in (see [`slack_message`]) and is handled.
+    pub async fn slack(&mut self, message: monism_protocol::SlackMessage) -> monism_protocol::Signal {
+        let signal =
+            crate::intake::slack(&self.store, crate::clock::Clock::now(&self.clock), message).await.expect("slack");
+        self.settle().await;
+        signal
+    }
+
     /// Answer a decision card (by option text or number) and let it play out.
     pub async fn answer(&mut self, decision_id: impl Into<DecisionId>, answer: &str) -> AnswerResponse {
         self.answer_with(decision_id, answer, None).await
@@ -260,6 +268,37 @@ pub fn show_card(title: &str, body: &str, extra: Value) -> ToolCall {
         input.extend(extra);
     }
     ToolCall::new(tools::SHOW_CARD, input)
+}
+
+/// A Slack message from `from` in `place` ("DM" or "#channel").
+pub fn slack_message(
+    from: &str,
+    place: &str,
+    text: &str,
+    why: monism_protocol::SlackWhy,
+) -> monism_protocol::SlackMessage {
+    monism_protocol::SlackMessage {
+        team: "Acme".into(),
+        channel: if place == "DM" { "D01".into() } else { "C01".into() },
+        place: place.into(),
+        from: from.into(),
+        from_id: "U02".into(),
+        text: text.into(),
+        ts: "1764666000.000100".into(),
+        thread_ts: None,
+        why,
+        url: Some("https://acme.slack.com/archives/C01/p1764666000000100".into()),
+        earlier: vec![],
+    }
+}
+
+/// The lead drafts a reply to the Slack message it's looking at (`extra` merges into the input).
+pub fn draft_reply(title: &str, draft: &str, extra: Value) -> ToolCall {
+    let mut input = json!({"title": title, "draft": draft});
+    if let (Some(input), Value::Object(extra)) = (input.as_object_mut(), extra) {
+        input.extend(extra);
+    }
+    ToolCall::new(tools::DRAFT_REPLY, input)
 }
 
 pub fn dismiss_card(card_id: i64) -> ToolCall {

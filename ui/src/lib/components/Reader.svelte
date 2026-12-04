@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleAlert, ExternalLink, LoaderCircle, Star, X } from '@lucide/svelte'
+  import { ArrowUp, CircleAlert, ExternalLink, LoaderCircle, Star, X } from '@lucide/svelte'
   import { Dialog } from 'bits-ui'
   import { tick } from 'svelte'
   import { splitQuestion } from '../format'
@@ -7,6 +7,9 @@
   import Checks from './Checks.svelte'
   import Facts from './Facts.svelte'
   import Linked from './Linked.svelte'
+  import Markdown from './Markdown.svelte'
+  import type { ArtifactText } from '../api/types/ArtifactText'
+  import { describe } from '../api/client'
   import ProjectChip from './ProjectChip.svelte'
 
   // The reader: one panel in the middle, over everything, for reading something in full (a next
@@ -15,6 +18,8 @@
   let { monism, onopen }: { monism: Monism; onopen: (url: string) => void } = $props()
 
   const r = $derived(monism.reading)
+  let doc = $state<ArtifactText | null>(null)
+  let docError = $state<string | null>(null)
   const note = $derived(r?.kind === 'step' ? monism.brief.cards.find((c) => c.id === r.cardId) : undefined)
   const step = $derived(r?.kind === 'step' ? note?.actions[r.index] : undefined)
   // A decision's chat: the decision as the brief has it now (with the latest answers).
@@ -38,12 +43,36 @@
             : 'This is decided'
           : r.kind === 'choice'
             ? r.option
-            : r.title,
+            : r.kind === 'artifact'
+              ? (doc?.title ?? r.title)
+              : r.title,
   )
   const done = $derived(r?.kind === 'step' && note ? monism.acted.includes(`${note.id}:${r.index}`) : false)
   const why = $derived(
     decision ? [splitQuestion(decision.question).rest, decision.context].filter(Boolean).join('\n\n') || null : null,
   )
+
+  // An artifact: loaded when opened.
+  $effect(() => {
+    if (r?.kind !== 'artifact') return
+    const { cardId, index } = r
+    doc = null
+    docError = null
+    let gone = false
+    monism.artifact(cardId, index).then(
+      (d) => {
+        if (!gone) doc = d
+      },
+      (e: unknown) => {
+        if (!gone) docError = describe(e)
+      },
+    )
+    return () => {
+      gone = true
+    }
+  })
+  /** Markdown, unless it's a file that clearly isn't. */
+  const prose = $derived(!doc?.path || /\.(md|markdown|txt)$/i.test(doc.path))
 
   let question = $state('')
   /** What you just asked, shown until the decision comes back with it. */
@@ -121,8 +150,8 @@
           {#if note}<p class="from">from “{note.title}”</p>{/if}
           {#if step.detail}<p class="lede"><Linked text={step.detail} {onopen} /></p>{/if}
           {#if step.instructions}
-            <h3>What the worker will be asked</h3>
-            <pre>{step.instructions}</pre>
+            <h3>What it will do</h3>
+            <div class="instructions"><Markdown text={step.instructions} {onopen} compact /></div>
           {/if}
           {#if step.url}
             <a
@@ -133,6 +162,15 @@
                 onopen(step.url ?? '')
               }}>{step.url.replace(/^https?:\/\//, '')} <ExternalLink size={11} /></a
             >
+          {/if}
+        {:else if r?.kind === 'artifact'}
+          {#if doc}
+            {#if doc.path}<p class="from">{doc.path}</p>{/if}
+            {#if prose}<Markdown text={doc.text} {onopen} {title} />{:else}<pre>{doc.text}</pre>{/if}
+          {:else if docError}
+            <p class="lede failed" role="alert">{docError}</p>
+          {:else}
+            <p class="lede pending"><LoaderCircle size={12} /> opening…</p>
           {/if}
         {:else if r?.kind === 'choice'}
           {#if decision && choice}
@@ -172,7 +210,7 @@
               {#each decision.asked as a, i (i)}
                 <li class="q">{a.question}</li>
                 {#if a.answer}
-                  <li class="a"><Linked text={a.answer} {onopen} /></li>
+                  <li class="a"><Markdown text={a.answer} {onopen} compact /></li>
                 {:else if a.error}
                   <li class="a failed">{a.error}</li>
                 {:else}
@@ -190,6 +228,9 @@
                 autocomplete="off"
                 spellcheck="false"
               />
+              <button type="submit" class="send" aria-label="Ask" title="Ask (Return)" disabled={!question.trim()}
+                ><ArrowUp size={14} /></button
+              >
             </form>
             {#if monism.error}<p class="error" role="alert">{monism.error}</p>{/if}
           {:else}
@@ -285,7 +326,6 @@
     border-radius: 5px;
     background: none;
     color: var(--dim);
-    cursor: pointer;
   }
   :global(.reader-close:hover) {
     color: var(--text);
@@ -329,6 +369,15 @@
   .why {
     color: var(--muted);
     white-space: pre-wrap;
+  }
+  .lede.failed {
+    color: var(--red);
+  }
+  .lede.pending {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--dim);
   }
   .pick,
   .undo {
@@ -386,7 +435,6 @@
   }
   .thread .a {
     max-width: 92%;
-    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   .thread .pending,
@@ -401,7 +449,30 @@
     color: var(--red);
   }
   .ask {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin-top: 12px;
+  }
+  .ask .send {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--text);
+    color: var(--panel);
+  }
+  .ask .send:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 82%, var(--panel));
+  }
+  .ask .send:disabled {
+    background: var(--hover);
+    color: var(--dim);
   }
   .error {
     margin: 6px 0 0;
@@ -448,13 +519,22 @@
     background: none;
     color: var(--muted);
     font: 12px var(--sans);
-    cursor: pointer;
   }
   :global(.reader-button.primary) {
     border-color: var(--text);
     background: var(--text);
     color: var(--panel);
     font-weight: 600;
+  }
+  :global(.reader-button:hover:not(:disabled)) {
+    border-color: var(--dim);
+    color: var(--text);
+    background: var(--hover);
+  }
+  :global(.reader-button.primary:hover:not(:disabled)) {
+    border-color: var(--text);
+    background: color-mix(in srgb, var(--text) 82%, var(--panel));
+    color: var(--panel);
   }
   :global(.reader-button:disabled) {
     opacity: 0.5;

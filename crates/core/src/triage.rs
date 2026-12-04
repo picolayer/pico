@@ -1,6 +1,6 @@
 //! Priority by fixed rules, never by a model. What a signal is about decides it.
 
-use monism_protocol::{Priority, ReportStatus, SignalKind, Time};
+use monism_protocol::{Priority, ReportStatus, SignalKind, SlackWhy, Time};
 
 pub fn priority_of(kind: &SignalKind) -> Priority {
     match kind {
@@ -10,8 +10,15 @@ pub fn priority_of(kind: &SignalKind) -> Priority {
         | SignalKind::CardAction { .. }
         | SignalKind::PermissionRequest { .. }
         | SignalKind::WorkerExited { .. }
-        | SignalKind::WorkerSilent { .. } => Priority::P1,
+        | SignalKind::WorkerSilent { .. }
+        | SignalKind::Renewed { .. }
+        | SignalKind::Scheduled { .. } => Priority::P1,
         SignalKind::WorkerNoReport { .. } => Priority::P2,
+        // A person waiting on you; the lead can raise it (a production fire) on the card.
+        SignalKind::SlackMessage { message } => match message.why {
+            SlackWhy::Dm | SlackWhy::Mention => Priority::P1,
+            SlackWhy::Thread | SlackWhy::Channel | SlackWhy::Mine => Priority::P2,
+        },
         SignalKind::WorkerReport { report } => match report.status {
             ReportStatus::NeedsDecision | ReportStatus::Blocked => Priority::P1,
             ReportStatus::Done | ReportStatus::InProgress => Priority::P2,

@@ -16,6 +16,11 @@ pub struct Config {
     pub aging_minutes: u32,
     /// P1 notifications that arrive within this window go out as one.
     pub p1_batch_minutes: u32,
+    /// Something urgent that still waits on you (an active incident, a P0 decision) is
+    /// notified again this often until it's handled (0: never again).
+    pub remind_p0_minutes: u32,
+    /// The same for P1: a person waiting on your reply, a decision blocking work.
+    pub remind_p1_minutes: u32,
     /// Where workers run when you don't say.
     pub default_repo: Option<String>,
     /// Folders holding your projects (`~` allowed); the lead sees every git repo in them, two
@@ -31,6 +36,16 @@ pub struct Config {
     pub agents: Vec<AgentConfig>,
     /// Raw log entries older than this are deleted (0 keeps everything).
     pub log_retention_days: u32,
+    pub slack: SlackConfig,
+}
+
+/// Slack (connect with `monism slack connect`). Your DMs, @mentions and threads you're in always
+/// come to you; these add whole channels.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SlackConfig {
+    /// Channels to bring every message from, by name (`#incidents`) or id.
+    pub channels: Vec<String>,
 }
 
 /// A Claude Code login, from an account folder's `.claude.json`.
@@ -92,11 +107,14 @@ impl Default for Config {
             silence_minutes: 20,
             aging_minutes: 30,
             p1_batch_minutes: 2,
+            remind_p0_minutes: 15,
+            remind_p1_minutes: 60,
             default_repo: None,
             code_dirs: None,
             main_projects: vec![],
             agents: vec![],
             log_retention_days: 30,
+            slack: SlackConfig::default(),
         }
     }
 }
@@ -265,6 +283,10 @@ pub struct WorkerConfig {
     pub setting_sources: Option<String>,
     /// Extra arguments for the agent CLI.
     pub extra_args: Vec<String>,
+    /// Folders workers may read besides their project: where the files you attach are kept.
+    /// Set by the daemon, not the config file.
+    #[serde(skip)]
+    pub read_dirs: Vec<std::path::PathBuf>,
 }
 
 impl Default for WorkerConfig {
@@ -275,6 +297,7 @@ impl Default for WorkerConfig {
             allowed_tools: vec![],
             setting_sources: None,
             extra_args: vec![],
+            read_dirs: vec![],
         }
     }
 }

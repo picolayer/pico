@@ -81,6 +81,5 @@
     border-radius: 6px;
     border: 1px solid var(--border-strong);
     background: var(--raised);
-    cursor: pointer;
   }
 </style>

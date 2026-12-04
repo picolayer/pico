@@ -24,17 +24,6 @@
   display: inline-flex;
   color: var(--red);
 }
-.cardbox .new {
-  flex: none;
-  align-self: center;
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--text);
-  color: var(--panel);
-  font: 600 10px/16px var(--sans);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
 .cardbox .head {
   display: flex;
   align-items: baseline;
@@ -51,6 +40,18 @@
 }
 .cardbox.selected .title {
   white-space: normal;
+}
+/* The pills under the title: one line, wrapping when there are many. */
+.cardbox .pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  min-width: 0;
+}
+.cardbox .pills + .body {
+  margin-top: 6px;
 }
 .cardbox .meta {
   flex: none;
@@ -91,16 +92,17 @@
   gap: 6px;
 }
 .cardbox .more-button {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 8px;
+  height: var(--pill-h);
+  padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: 999px;
   background: none;
   color: var(--muted);
-  font: 11px var(--sans);
-  cursor: pointer;
+  font: 12px var(--sans);
 }
 .cardbox .more-button:hover {
   color: var(--text);

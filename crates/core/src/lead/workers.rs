@@ -5,11 +5,14 @@ use crate::pool::WorkerEvent;
 use crate::prompt;
 use monism_agents::{AgentError, StartOptions};
 use monism_protocol::{
-    CardBy, CardTone, Check, CheckStatus, Fact, FactTone, NewSignal, NextStep, Priority, Report, Signal, SignalKind,
-    Source, Task, TaskId, TaskStatus, one_line,
+    Artifact, CardBy, CardTone, Check, CheckStatus, Fact, FactTone, NewSignal, NextStep, Priority, Report, Signal,
+    SignalKind, Source, Task, TaskId, TaskStatus, one_line,
 };
 use monism_store::NewCard;
 use std::collections::BTreeSet;
+
+/// Claude Code's own tool for asking the user: workers ask by reporting instead.
+pub(super) const ASK_USER_QUESTION: &str = "AskUserQuestion";
 
 /// What a tool use is about, in one line.
 pub(super) fn describe_tool_use(tool: &str, input: &serde_json::Value) -> String {
@@ -166,7 +169,16 @@ impl Core {
     async fn signal_turn_end(&self, task: &Task, end: crate::pool::TurnEnd) -> Result<()> {
         let parsed = end.structured.clone().map(serde_json::from_value::<Report>);
         let reason = match parsed {
-            Some(Ok(report)) if !report.summary.trim().is_empty() => {
+            Some(Ok(mut report)) if !report.summary.trim().is_empty() => {
+                // A long final message is the work's write-up (findings, an explanation): keep it
+                // for the user to read.
+                report.writeup = end
+                    .final_text
+                    .as_deref()
+                    .or(end.result.as_deref())
+                    .map(str::trim)
+                    .filter(|t| t.chars().count() >= WRITEUP_MIN && !t.starts_with('{'))
+                    .map(str::to_string);
                 let summary = format!("{} {}: {}", task.id, report.status, report.summary);
                 self.signal(Source::Worker, task, SignalKind::WorkerReport { report }, summary).await?;
                 return Ok(());
@@ -189,6 +201,14 @@ impl Core {
         opts.output_schema = Some(Report::json_schema());
         opts.append_system_prompt = Some(prompt::WORKER_SYSTEM.into());
         opts.allowed_tools.clone_from(&self.cfg.worker.allowed_tools);
+        // monism's own commands (Slack: read, find people, draft for the user to send).
+        opts.allowed_tools.extend(crate::agents::MONISM_COMMANDS.iter().map(|c| format!("Bash({c}:*)")));
+        // A worker asks by ending its turn with a question (a decision card), never with Claude
+        // Code's own question tool, which would only show the user raw JSON.
+        opts.disallowed_tools.push(ASK_USER_QUESTION.into());
+        opts.env.extend(crate::agents::monism_on_path());
+        // Files you attached, which the lead names in the instructions.
+        opts.add_dirs.extend(self.cfg.worker.read_dirs.iter().filter(|d| d.is_dir()).cloned());
         opts
     }
 
@@ -234,11 +254,69 @@ impl Core {
         self.task_card(&task, None).await
     }
 
+    /// Where Claude Code keeps sessions: your usual folder and every other account's.
+    fn claude_dirs(&self) -> Vec<std::path::PathBuf> {
+        let usual = std::env::var_os("CLAUDE_CONFIG_DIR")
+            .map(std::path::PathBuf::from)
+            .or_else(|| std::env::home_dir().map(|h| h.join(".claude")));
+        usual.into_iter().chain(self.cfg.claude_accounts().into_iter().filter_map(|(_, dir)| dir)).collect()
+    }
+
+    /// Cards put up before write-ups were kept: find each one's in its task's last turn.
+    pub(super) async fn recover_writeups(&mut self) -> Result<()> {
+        for card in self.store.open_cards().await? {
+            let Some(task) = card.task_id.filter(|_| card.artifacts.is_empty() && card.by == CardBy::Rule) else {
+                continue;
+            };
+            let q = monism_store::LogQuery {
+                after: 0,
+                task: Some(task),
+                kinds: vec!["worker_event".into()],
+                limit: None,
+                tail: Some(400),
+            };
+            // The turn's last words, as logged (full since they're kept; else the report's text).
+            let logged = self.store.log(&q).await?.into_iter().rev().find_map(|e| {
+                let ev = e.body.get("event")?;
+                if ev.get("type")?.as_str()? != "turn_ended" {
+                    return None;
+                }
+                let text = |k: &str| ev.get(k).and_then(|v| v.as_str()).map(str::to_string);
+                Some(text("final_text").or_else(|| text("result")))
+            });
+            // Older turns logged only the report: the agent's own transcript has the words.
+            let text = match logged.flatten().filter(|t| !t.trim_start().starts_with('{')) {
+                Some(t) => Some(t),
+                None => match self.store.task(task).await?.native_session_id {
+                    Some(session) => crate::transcript::last_words(&self.claude_dirs(), &session),
+                    None => None,
+                },
+            };
+            let Some(text) = text.map(|t| t.trim().to_string()) else { continue };
+            if text.chars().count() < WRITEUP_MIN || text.starts_with('{') {
+                continue;
+            }
+            let artifact = Artifact { title: writeup_title(&text), text: Some(text), path: None, url: None };
+            self.store.set_card_artifacts(card.id, &[artifact]).await?;
+        }
+        Ok(())
+    }
+
     /// The cards rules put up for a task, called whenever its state changes: done (with its
     /// proof), blocked, failed. Each change shows the card again, even if you dismissed an earlier
     /// one; a task that's moving again takes its blocked or failed card away.
     pub(super) async fn task_card(&mut self, task: &Task, report: Option<&Report>) -> Result<()> {
         let now = self.now();
+        // What it made for you to read: its write-up first, then the files and pages it named.
+        let mut artifacts: Vec<Artifact> = vec![];
+        if let Some(text) = report.and_then(|r| r.writeup.clone()) {
+            artifacts.push(Artifact { title: writeup_title(&text), text: Some(text), path: None, url: None });
+        }
+        for a in report.map(|r| r.artifacts.clone()).unwrap_or_default() {
+            if a.path.as_deref().is_some_and(|p| p.starts_with('/')) || a.url.as_deref().is_some_and(is_link) {
+                artifacts.push(Artifact { title: one_line(&a.title, 80), text: None, ..a });
+            }
+        }
         // The worker's own checks, facts and next steps, when it reported them.
         let mut checks = report.map(|r| r.checks.clone()).unwrap_or_default();
         let mut facts = report.map(|r| r.facts.clone()).unwrap_or_default();
@@ -259,6 +337,7 @@ impl Core {
                         summary: Some(one_line(p, 100)),
                         detail: (p.chars().count() > 100 || p.contains('\n')).then(|| p.clone()),
                         url: None,
+                        fix: None,
                     }),
                     Some(_) => {}
                     None if checks.is_empty() => {
@@ -328,6 +407,8 @@ impl Core {
             project,
             refs,
             origin: None,
+            reply: None,
+            artifacts,
             by: CardBy::Rule,
         };
         self.store.show_card(&card, now).await?;
@@ -380,6 +461,8 @@ impl Core {
             project,
             refs,
             origin: Some(task.title.clone()),
+            reply: None,
+            artifacts: vec![],
             by: CardBy::Rule,
         };
         self.store.ensure_card(&card, self.now()).await?;
@@ -416,4 +499,16 @@ pub(super) fn error_chain(e: &dyn std::error::Error) -> String {
         source = s.source();
     }
     out
+}
+
+/// A final message at least this long is a write-up worth keeping.
+const WRITEUP_MIN: usize = 600;
+
+/// A write-up's title: its first heading, else "Write-up".
+fn writeup_title(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find_map(|l| l.strip_prefix('#').map(|h| h.trim_start_matches('#').trim()))
+        .filter(|h| !h.is_empty())
+        .map_or_else(|| "Write-up".to_string(), |h| one_line(h, 80))
 }

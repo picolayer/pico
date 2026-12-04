@@ -1,17 +1,26 @@
 <script lang="ts">
-  import { Monitor, Moon, OctagonX, Sun } from '@lucide/svelte'
-  import { Button } from 'bits-ui'
+  import { Monitor, Moon, Settings, Sun } from '@lucide/svelte'
   import { MOD } from '../format'
   import { type Monism, type View, VIEWS } from '../monism.svelte'
 
-  let { monism }: { monism: Monism } = $props()
+  let { monism, onsettings }: { monism: Monism; onsettings: () => void } = $props()
 
   const label = $derived({ connecting: 'connecting', live: 'live', offline: 'offline', unauthorized: 'signed out' }[monism.status])
   const count = $derived<Record<View, number | null>>({
     cards: monism.items.length,
     tasks: monism.brief.in_progress.length + monism.brief.blocked.length,
     history: null,
+    chat: null,
+    settings: null,
   })
+  /** What each view is, for its tooltip. */
+  const about: Record<View, string> = {
+    cards: 'What needs you, or is worth knowing, now',
+    tasks: 'The work: running, waiting and finished',
+    history: 'What you handled, and how',
+    chat: 'What you said to monism, and its answers',
+    settings: 'Settings',
+  }
 
   // The tasks tab bumps when work lands in it.
   let bump = $state(false)
@@ -36,7 +45,7 @@
         class:bump={view === 'tasks' && bump}
         class:active={monism.view === view}
         aria-pressed={monism.view === view}
-        title="Tab switches views"
+        title="{about[view]} (Tab switches views)"
         onclick={() => monism.showView(view, 'mouse')}
       >
         {view}{#if count[view]}<span class="count">{count[view]}</span>{/if}
@@ -55,15 +64,16 @@
         size={12}
       />{/if}
   </button>
-  <span class="status {monism.status}"><span aria-hidden="true">●</span> {label}</span>
-  <Button.Root
-    class="stop"
-    disabled={monism.brief.in_progress.length === 0}
-    onclick={() => monism.askToStop('mouse')}
-    title="Stop every worker ({MOD}.)"
+  <button
+    type="button"
+    class="theme"
+    class:active={monism.view === 'settings'}
+    aria-label="Settings"
+    aria-pressed={monism.view === 'settings'}
+    title="Settings ({MOD},)"
+    onclick={onsettings}><Settings size={12} /></button
   >
-    <OctagonX size={13} /> stop all
-  </Button.Root>
+  <span class="status {monism.status}"><span aria-hidden="true">●</span> {label}</span>
 </footer>
 
 <style>
@@ -89,7 +99,6 @@
     background: none;
     color: var(--dim);
     font: 11px var(--sans);
-    cursor: pointer;
   }
   .view:hover {
     color: var(--muted);
@@ -118,9 +127,9 @@
     border-radius: 5px;
     background: none;
     color: var(--dim);
-    cursor: pointer;
   }
-  .theme:hover {
+  .theme:hover,
+  .theme.active {
     color: var(--text);
     background: var(--raised);
   }
@@ -130,25 +139,5 @@
   .status.offline span,
   .status.unauthorized span {
     color: var(--red);
-  }
-  footer :global(.stop) {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--border-strong);
-    background: none;
-    color: var(--muted);
-    font: 11px var(--sans);
-    cursor: pointer;
-  }
-  footer :global(.stop:hover:not(:disabled)) {
-    color: var(--red);
-    border-color: color-mix(in srgb, var(--red) 50%, transparent);
-  }
-  footer :global(.stop:disabled) {
-    opacity: 0.4;
-    cursor: default;
   }
 </style>

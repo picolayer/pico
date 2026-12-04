@@ -16,6 +16,8 @@ use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 
 struct Daemon {
+    state: Arc<AppState>,
+    store: monism_store::Store,
     url: String,
     token: String,
     agents: ScriptedBackend,
@@ -52,15 +54,15 @@ async fn daemon_with(model: Option<Arc<dyn LeadModel>>) -> Daemon {
     let pool = core.pool().clone();
     let token = "test-token".to_string();
     let notifications = Notifications::default();
-    let state = AppState::new(store, pool, clock, core.activity(), token.clone(), notifications.clone());
+    let state = AppState::new(store.clone(), pool, clock, core.activity(), token.clone(), notifications.clone());
     let _ = state.chat.set(Arc::new(scripted.clone()));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let (tx, rx) = oneshot::channel::<()>();
-    let running = tokio::spawn(monism_daemon::serve(listener, state, core, Duration::from_millis(50), async {
+    let running = tokio::spawn(monism_daemon::serve(listener, state.clone(), core, Duration::from_millis(50), async {
         let _ = rx.await;
     }));
-    Daemon { url, token, agents, model: scripted, notifications, shutdown: Some(tx), running }
+    Daemon { state, store, url, token, agents, model: scripted, notifications, shutdown: Some(tx), running }
 }
 
 fn core_with_model(
@@ -150,6 +152,99 @@ async fn a_question_about_a_decision_is_answered_in_the_brief_without_deciding_i
     assert_eq!(status(c.ask(DecisionId(999), "why?").await.unwrap_err()), 404);
     c.answer(card.decision_id, "retry", None, None).await.unwrap();
     assert_eq!(status(c.ask(card.decision_id, "and now?").await.unwrap_err()), 409);
+    d.shut_down().await.unwrap();
+}
+
+/// Records the replies it was asked to send.
+#[derive(Default)]
+struct Outbox(std::sync::Mutex<Vec<(String, Option<String>, String)>>);
+
+#[async_trait]
+impl monism_daemon::ReplySender for Outbox {
+    async fn send(&self, reply: &monism_protocol::ReplyDraft, text: &str) -> Result<(), String> {
+        self.0.lock().unwrap().push((reply.channel.clone(), reply.thread_ts.clone(), text.to_string()));
+        Ok(())
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_slack_reply_goes_out_only_when_you_send_it_and_then_the_card_goes() {
+    let d = daemon().await;
+    d.model.will(vec![monism_core::testkit::draft_reply("Anna: deploy?", "Yes, CI is green.", serde_json::json!({}))]);
+    let message = monism_core::testkit::slack_message(
+        "Anna",
+        "#eng",
+        "is it safe to deploy?",
+        monism_protocol::SlackWhy::Mention,
+    );
+    monism_core::intake::slack(&d.store, SystemClock.now(), message).await.unwrap();
+    d.state.wake.notify_one();
+    let c = d.client();
+    let card = eventually("the reply card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
+    assert_eq!(card.reply.as_ref().unwrap().draft, "Yes, CI is green.");
+
+    let status = |e: ClientError| match e {
+        ClientError::Api { status, .. } => status,
+        other => panic!("expected an API error, got {other:?}"),
+    };
+    assert_eq!(status(c.send_reply(card.id, "Yes.").await.unwrap_err()), 503, "Slack isn't connected yet");
+    assert!(!c.slack().await.unwrap().connected);
+
+    let outbox = Arc::new(Outbox::default());
+    d.state.set_replies(Some(outbox.clone()));
+    assert_eq!(status(c.send_reply(card.id, "  ").await.unwrap_err()), 400);
+    let sent = c.send_reply(card.id, "Yes, CI is green. Deploying at 2.").await.unwrap();
+    assert!(sent.reply.unwrap().sent_at.is_some());
+    assert_eq!(
+        outbox.0.lock().unwrap().clone(),
+        vec![(
+            "C01".to_string(),
+            Some("1764666000.000100".to_string()),
+            "Yes, CI is green. Deploying at 2.".to_string()
+        )]
+    );
+    assert!(c.brief().await.unwrap().cards.is_empty(), "sent: the card goes");
+    assert_eq!(status(c.send_reply(card.id, "again").await.unwrap_err()), 409, "never twice");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn slack_is_set_up_from_settings_without_the_tokens_ever_coming_back() {
+    let d = daemon().await;
+    let http = reqwest::Client::new();
+    let call =
+        |method: reqwest::Method, path: &str| http.request(method, format!("{}{path}", d.url)).bearer_auth(&d.token);
+    // The app to create in Slack.
+    let manifest: serde_json::Value =
+        call(reqwest::Method::GET, "/v1/slack/manifest").send().await.unwrap().json().await.unwrap();
+    assert_eq!(manifest["settings"]["socket_mode_enabled"], true);
+
+    // Without a place for tokens (tests), Slack is off; with one, wrong tokens say what's wrong.
+    let bad = serde_json::json!({"user_token": "xoxb-1", "app_token": "xapp-1"});
+    let r = call(reqwest::Method::POST, "/v1/slack/connect").json(&bad).send().await.unwrap();
+    assert_eq!(r.status(), 400);
+    let dir = tempfile::tempdir().unwrap();
+    let tokens = dir.path().join("slack.json");
+    let _ = d
+        .state
+        .slack_files
+        .set(monism_daemon::slack::SlackFiles { tokens: tokens.clone(), threads: dir.path().join("threads.json") });
+    let r = call(reqwest::Method::POST, "/v1/slack/connect").json(&bad).send().await.unwrap();
+    assert_eq!(r.status(), 400);
+    assert!(r.text().await.unwrap().contains("starts with xoxp-"));
+    assert!(!tokens.exists());
+
+    // Channels to watch, kept; then disconnecting forgets the tokens.
+    let body = serde_json::json!({"channels": [" #incidents ", "", "C0123"]});
+    let s: monism_protocol::api::SlackStatus =
+        call(reqwest::Method::PUT, "/v1/slack/channels").json(&body).send().await.unwrap().json().await.unwrap();
+    assert_eq!(s.channels, vec!["#incidents", "C0123"]);
+    assert_eq!(d.client().slack().await.unwrap().channels, vec!["#incidents", "C0123"]);
+    monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() }.save(&tokens).unwrap();
+    let r = call(reqwest::Method::POST, "/v1/slack/disconnect").send().await.unwrap();
+    assert_eq!(r.status(), 200);
+    assert!(!tokens.exists());
+    assert!(!r.text().await.unwrap().contains("xoxp-"), "tokens never come back");
     d.shut_down().await.unwrap();
 }
 
@@ -631,6 +726,64 @@ async fn cards_come_live_and_go_when_dismissed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_card_can_be_put_off_or_dismissed_with_a_word_monism_learns_from() {
+    let d = daemon().await;
+    let c = d.client();
+    let show = |title: &str| monism_store::NewCard {
+        key: None,
+        title: title.into(),
+        body: None,
+        tone: monism_protocol::CardTone::Info,
+        task_id: None,
+        situation_id: None,
+        priority: monism_protocol::Priority::P1,
+        links: vec![],
+        checks: vec![],
+        facts: vec![],
+        actions: vec![],
+        visual: None,
+        signal_id: None,
+        keep: false,
+        project: None,
+        refs: vec![],
+        origin: None,
+        reply: None,
+        artifacts: vec![],
+        by: monism_protocol::CardBy::Lead,
+    };
+    let now = SystemClock.now();
+    let flow = d.store.show_card(&show("Adil: flowrate issue"), now).await.unwrap();
+    let queue = d.store.show_card(&show("Queue backlog"), now).await.unwrap();
+
+    // Put off until tomorrow: out of sight, listed for later; brought back on demand.
+    let tomorrow = now + chrono::TimeDelta::hours(20);
+    let brief = c.card_later(flow.id, tomorrow).await.unwrap();
+    assert_eq!(brief.cards.iter().map(|c| c.id).collect::<Vec<_>>(), [queue.id]);
+    assert_eq!((brief.later[0].key.clone(), brief.later[0].at), (format!("c{}", flow.id.get()), Some(tomorrow)));
+    let past = c.card_later(flow.id, now - chrono::TimeDelta::hours(1)).await;
+    assert!(matches!(past, Err(ClientError::Api { status: 400, .. })));
+    let brief = c.cancel_later(&format!("c{}", flow.id.get())).await.unwrap();
+    assert_eq!(brief.cards.len(), 2);
+    assert!(brief.later.is_empty());
+    assert!(matches!(c.cancel_later("s9").await, Err(ClientError::Api { status: 404, .. })));
+
+    // Dismissed with a word: the lead sees it from then on.
+    c.dismiss_card_because(queue.id, "not mine, Anass owns the queue").await.unwrap();
+    let history = c.history().await.unwrap();
+    assert_eq!(
+        (history[0].key.clone(), history[0].outcome.as_str()),
+        (format!("c{}", queue.id.get()), "Not needed: not mine, Anass owns the queue")
+    );
+    let said = monism_core::feedback::load(&d.store).await.unwrap();
+    assert_eq!((said[0].about.as_str(), said[0].said.as_str()), ("Queue backlog", "not mine, Anass owns the queue"));
+    d.model.will(vec![reply("ok")]);
+    c.say("what's up?").await.unwrap();
+    let context = eventually("a lead step", async || d.model.last_request().map(|r| r.context)).await;
+    assert!(context.contains("\"Queue backlog\": not mine, Anass owns the queue"), "{context}");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn tapping_a_cards_next_step_starts_it() {
     let d = daemon().await;
     let mut r = Report::done("Bumped serde", Some("https://github.com/acme/app/pull/43"));
@@ -640,6 +793,7 @@ async fn tapping_a_cards_next_step_starts_it() {
             detail: None,
             instructions: Some("Bump tokio".into()),
             url: None,
+            after: None,
             continue_on: None,
             project: None,
             taken: None,
@@ -649,6 +803,7 @@ async fn tapping_a_cards_next_step_starts_it() {
             detail: None,
             instructions: None,
             url: Some("https://x/pr".into()),
+            after: None,
             continue_on: None,
             project: None,
             taken: None,
@@ -701,5 +856,448 @@ async fn what_the_lead_is_doing_streams_live() {
     }
     assert_eq!(seen.first(), Some(&Some((ack.signal_id, monism_protocol::ActivityKind::Thinking))), "{seen:?}");
     assert_eq!(seen.last(), Some(&None), "idle when done");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cards_write_up_and_files_can_be_read_but_only_as_text() {
+    let d = daemon().await;
+    let dir = tempfile::tempdir().unwrap();
+    let notes = dir.path().join("notes.md");
+    std::fs::write(&notes, "# Notes\n\nT3 Code runs threads in worktrees.").unwrap();
+    let binary = dir.path().join("image.png");
+    std::fs::write(&binary, [0xff_u8, 0xd8, 0x00, 0x9f]).unwrap();
+    let artifact = |title: &str, text: Option<&str>, path: Option<&std::path::Path>, url: Option<&str>| {
+        monism_protocol::Artifact {
+            title: title.into(),
+            text: text.map(Into::into),
+            path: path.map(|p| p.display().to_string()),
+            url: url.map(Into::into),
+        }
+    };
+    let card = monism_store::NewCard {
+        key: None,
+        title: "Explain T3 Code".into(),
+        body: None,
+        tone: monism_protocol::CardTone::Done,
+        task_id: None,
+        situation_id: None,
+        priority: monism_protocol::Priority::P2,
+        links: vec![],
+        checks: vec![],
+        facts: vec![],
+        actions: vec![],
+        visual: None,
+        signal_id: None,
+        keep: false,
+        project: None,
+        refs: vec![],
+        origin: None,
+        reply: None,
+        artifacts: vec![
+            artifact("What T3 Code is", Some("# T3 Code\n\nA control plane."), None, None),
+            artifact("Notes", None, Some(&notes), None),
+            artifact("Image", None, Some(&binary), None),
+            artifact("Docs", None, None, Some("https://t3.codes/docs")),
+        ],
+        by: monism_protocol::CardBy::Rule,
+    };
+    let id = d.store.show_card(&card, SystemClock.now()).await.unwrap().id;
+    let http = reqwest::Client::new();
+    let get = |n: usize| http.get(format!("{}/v1/cards/{id}/artifacts/{n}", d.url)).bearer_auth(&d.token).send();
+
+    let writeup: monism_protocol::api::ArtifactText = get(0).await.unwrap().json().await.unwrap();
+    assert_eq!((writeup.title.as_str(), writeup.text.as_str()), ("What T3 Code is", "# T3 Code\n\nA control plane."));
+    let file: monism_protocol::api::ArtifactText = get(1).await.unwrap().json().await.unwrap();
+    assert!(file.text.contains("worktrees"));
+    assert_eq!(file.path.as_deref(), Some(notes.display().to_string().as_str()));
+    let r = get(2).await.unwrap();
+    assert_eq!(r.status(), 400);
+    assert!(r.text().await.unwrap().contains("isn't text"));
+    assert_eq!(get(3).await.unwrap().status(), 400, "a page opens in the browser");
+    assert_eq!(get(9).await.unwrap().status(), 404);
+    d.shut_down().await.unwrap();
+}
+
+/// A Slack that knows two people with similar names and opens DMs.
+async fn fake_slack() -> String {
+    use axum::routing::{get, post};
+    let members = serde_json::json!({"ok": true, "members": [
+        {"id": "U1", "name": "anass", "real_name": "Anass Belfatmi",
+         "profile": {"display_name": "Anass", "real_name": "Anass Belfatmi", "title": "Backend"}},
+        {"id": "U2", "name": "anna", "real_name": "Anna Smith", "profile": {"real_name": "Anna Smith"}},
+        {"id": "U3", "name": "old", "deleted": true, "real_name": "Ana Gone"}
+    ]});
+    let app = axum::Router::new().route("/users.list", get(move || async move { axum::Json(members.clone()) })).route(
+        "/conversations.open",
+        post(|| async { axum::Json(serde_json::json!({"ok": true, "channel": {"id": "D9"}})) }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    url
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_slack_message_is_drafted_for_the_right_person_and_waits_for_you_to_send_it() {
+    let d = daemon().await;
+    let c = d.client();
+    let status = |e: ClientError| match e {
+        ClientError::Api { status, .. } => status,
+        other => panic!("expected an API error, got {other:?}"),
+    };
+    assert_eq!(status(c.slack_draft("Anass", "hi", None, None).await.unwrap_err()), 503, "not connected yet");
+
+    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    let slack = monism_slack::Client::new(tokens).with_base_url(fake_slack().await);
+    *d.state.slack_client.write().unwrap() = Some(slack);
+
+    // Two people match "an": say which.
+    let err = c.slack_draft("an", "hi", None, None).await.unwrap_err();
+    assert!(
+        err.to_string().contains("Anass Belfatmi (@anass)") && err.to_string().contains("Anna Smith (@anna)"),
+        "{err}"
+    );
+    assert_eq!(status(c.slack_draft("zed", "hi", None, None).await.unwrap_err()), 404);
+
+    let text = "@Anass Belfatmi\n\nThe queue alert is firing because nothing reads it in production.";
+    let card = c.slack_draft("@anass", text, Some("Ask Anass about the queue".into()), None).await.unwrap();
+    assert_eq!(card.title, "Ask Anass about the queue");
+    assert_eq!(card.project, None, "Slack is where it goes, not a project");
+    let reply = card.reply.clone().unwrap();
+    assert_eq!((reply.to.as_str(), reply.place.as_str(), reply.channel.as_str()), ("Anass Belfatmi", "DM", "D9"));
+    assert_eq!(reply.draft, text);
+    assert_eq!(reply.sent_at, None, "nothing went out");
+    assert!(c.brief().await.unwrap().cards.iter().any(|c| c.id == card.id), "it's on a card, waiting for you");
+
+    let people = c.slack_people("anass").await.unwrap();
+    assert_eq!(people[0]["name"], "Anass Belfatmi");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_you_attach_are_kept_and_the_lead_reads_where_they_are() {
+    let d = daemon().await;
+    let c = d.client();
+    let status = |e: ClientError| match e {
+        ClientError::Api { status, .. } => status,
+        other => panic!("expected an API error, got {other:?}"),
+    };
+    assert_eq!(status(c.attach("x.png", Some("image/png"), vec![1]).await.unwrap_err()), 503, "nowhere to keep it");
+
+    let dir = tempfile::tempdir().unwrap();
+    let _ = d.state.attachments.set(dir.path().to_path_buf());
+    let shot = c.attach("../../image", Some("image/png"), vec![7; 1500]).await.unwrap();
+    assert_eq!((shot.name.as_str(), shot.mime.as_str(), shot.size), ("image.png", "image/png", 1500));
+    assert_eq!(std::fs::read(&shot.path).unwrap().len(), 1500);
+    assert!(std::path::Path::new(&shot.path).starts_with(dir.path()), "kept where it belongs: {}", shot.path);
+    let notes = c.attach("notes.md", None, b"# hi".to_vec()).await.unwrap();
+    assert_eq!(notes.mime, "text/markdown", "guessed from the name");
+    assert_eq!(status(c.attach("empty.txt", None, vec![]).await.unwrap_err()), 400);
+    let too_big = vec![0; monism_daemon::attachments::MAX + 1];
+    let err = c.attach("huge.bin", None, too_big).await.unwrap_err();
+    assert!(err.to_string().contains("too big"), "{err}");
+    assert_eq!(status(err), 413);
+
+    let ack = c.say_with("why does it look like this?", std::slice::from_ref(&shot.id)).await.unwrap();
+    let signal = d.store.signal(ack.signal_id).await.unwrap();
+    assert_eq!(signal.summary, "why does it look like this?");
+    let monism_protocol::SignalKind::UserMessage { text } = signal.kind else { panic!("a message") };
+    assert_eq!(text, format!("why does it look like this?\n\nAttached:\n- image.png (image, 2 KB): {}", shot.path));
+
+    let ack = c.say_with("", &[shot.id.clone(), notes.id.clone()]).await.unwrap();
+    assert_eq!(d.store.signal(ack.signal_id).await.unwrap().summary, "attached 2 files", "files alone are a message");
+    assert_eq!(status(c.say_with("look", &["abcdef012345".into()]).await.unwrap_err()), 400);
+    assert_eq!(status(c.say_with("look", &["../token".into()]).await.unwrap_err()), 400);
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn typing_gets_suggestions_for_files_projects_and_people() {
+    let d = daemon().await;
+    let c = d.client();
+    let code = tempfile::tempdir().unwrap();
+    for dir in ["lenstica/.git", "lenstica/src/parts", "lines/.git"] {
+        std::fs::create_dir_all(code.path().join(dir)).unwrap();
+    }
+    std::fs::write(code.path().join("lenstica/src/main.rs"), "").unwrap();
+    *d.state.projects.lock().unwrap() = monism_core::projects::Projects::new(vec![code.path().to_path_buf()]);
+    let values = |s: Vec<monism_protocol::api::Suggestion>| s.into_iter().map(|s| s.value).collect::<Vec<_>>();
+
+    assert!(c.suggest("").await.unwrap().is_empty());
+    assert_eq!(values(c.suggest("len").await.unwrap()), ["lenstica"], "a project");
+    let root = code.path().join("lenstica");
+    let files = c.suggest(&format!("{}/src/", root.display())).await.unwrap();
+    assert_eq!(files.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["parts/", "main.rs"]);
+    assert_eq!(files[1].value, root.join("src/main.rs").display().to_string());
+    let inside = c.suggest("src/ma").await.unwrap();
+    assert_eq!(inside[0].detail.as_deref(), Some("lenstica · src/main.rs"), "a path inside a project");
+
+    assert!(c.suggest("@an").await.unwrap().is_empty(), "no Slack, no people");
+    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    *d.state.slack_client.write().unwrap() = Some(monism_slack::Client::new(tokens).with_base_url(fake_slack().await));
+    let people = c.suggest("@an").await.unwrap();
+    assert_eq!(people.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["Anass Belfatmi", "Anna Smith"]);
+    assert_eq!(people[0].value, "@anass");
+    assert_eq!(people[0].detail.as_deref(), Some("@anass · Backend"));
+    assert_eq!(values(c.suggest("belf").await.unwrap()), ["@anass"], "by any part of their name");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_project_has_one_name_and_cards_move_where_you_put_them() {
+    let d = daemon().await;
+    let c = d.client();
+    let slack = |text: &str, ts: &str| monism_protocol::SlackMessage {
+        ts: ts.into(),
+        ..monism_core::testkit::slack_message("Hassan", "#ampy-dev", text, monism_protocol::SlackWhy::Mention)
+    };
+    // The lead calls the project by its nested name; the card says it the one way.
+    d.model.will(vec![monism_core::testkit::draft_reply(
+        "Hassan: promote the queue?",
+        "Not yet.",
+        serde_json::json!({"project": "Amplified/monorepo"}),
+    )]);
+    monism_core::intake::slack(&d.store, SystemClock.now(), slack("promote it?", "1.1")).await.unwrap();
+    d.state.wake.notify_one();
+    let card = eventually("the Slack card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
+    assert_eq!(card.project.as_deref(), Some("monorepo"));
+    // It says where it came from, and links there.
+    let source = card.source.clone().expect("from Slack");
+    assert_eq!((source.place.as_str(), source.from.as_deref()), ("#ampy-dev", Some("Hassan")));
+    assert_eq!(source.url.as_deref(), Some("https://acme.slack.com/archives/C01/p1764666000000100"));
+
+    // Moved: it's there, and the channel's next message goes there too.
+    assert_eq!(c.move_card(card.id, "ampy").await.unwrap().project.as_deref(), Some("ampy"));
+    d.model.will(vec![monism_core::testkit::draft_reply(
+        "Hassan: and the alarm?",
+        "Muted.",
+        serde_json::json!({"project": "monorepo"}),
+    )]);
+    monism_core::intake::slack(&d.store, SystemClock.now(), slack("and the alarm?", "2.2")).await.unwrap();
+    d.state.wake.notify_one();
+    let cards = eventually("the second card", async || {
+        let cards = c.brief().await.unwrap().cards;
+        (cards.len() == 2).then_some(cards)
+    })
+    .await;
+    assert!(cards.iter().all(|c| c.project.as_deref() == Some("ampy")), "{cards:?}");
+
+    // Renamed: everything in it follows.
+    let brief = c.rename_project("ampy", "Ampy").await.unwrap();
+    assert!(brief.cards.iter().all(|c| c.project.as_deref() == Some("Ampy")));
+    let context = d.model.last_request().unwrap().context;
+    assert!(context.contains("#ampy-dev (slack:C01) belongs to"), "the lead learns it too: {context}");
+    assert!(matches!(c.rename_project(" ", "x").await, Err(ClientError::Api { status: 400, .. })));
+
+    // Put in a space: every card in it says so; an empty space takes it out again.
+    let brief = c.set_space("Ampy", "Amplified").await.unwrap();
+    assert!(brief.cards.iter().all(|c| c.space.as_deref() == Some("Amplified")), "{:?}", brief.cards);
+    let brief = c.set_space("Ampy", " ").await.unwrap();
+    assert!(brief.cards.iter().all(|c| c.space.is_none()));
+    let log = log_of(&d, "?kind=card_moved,project_renamed,project_space").await;
+    assert_eq!(log.len(), 4);
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_name_in_a_reply_you_send_mentions_them_in_slack() {
+    use axum::routing::{get, post};
+    let d = daemon().await;
+    let c = d.client();
+    let posted = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let seen = posted.clone();
+    let members = serde_json::json!({"ok": true, "members": [
+        {"id": "U1", "name": "anass", "real_name": "Anass Belfatmi", "profile": {"real_name": "Anass Belfatmi"}}
+    ]});
+    let app = axum::Router::new()
+        .route("/users.list", get(move || async move { axum::Json(members.clone()) }))
+        .route(
+            "/conversations.open",
+            post(|| async { axum::Json(serde_json::json!({"ok": true, "channel": {"id": "D9"}})) }),
+        )
+        .route(
+            "/chat.postMessage",
+            post(move |body: axum::Json<serde_json::Value>| async move {
+                seen.lock().unwrap().push(body["text"].as_str().unwrap_or_default().to_string());
+                axum::Json(serde_json::json!({"ok": true, "ts": "9.9"}))
+            }),
+        );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    let slack = monism_slack::Client::new(tokens).with_base_url(url);
+    *d.state.slack_client.write().unwrap() = Some(slack.clone());
+    d.state.set_replies(Some(monism_daemon::slack::replies(slack)));
+
+    let card = c.slack_draft("@anass", "@Anass Belfatmi\n\nTwo questions:", None, None).await.unwrap();
+    c.send_reply(card.id, "@Anass Belfatmi\n\nTwo questions:").await.unwrap();
+    assert_eq!(posted.lock().unwrap().clone(), ["<@U1>\n\nTwo questions:"]);
+
+    // A message that hands a decision over settles it once sent.
+    d.agents.push(Script::new().turn(|t| {
+        t.end(report(Report::needs_decision("Promote the queue switch?", &["promote", "keep the scan"], None)))
+    }));
+    d.agents.push(Script::new().turn(|t| t.end(report(Report::done("Waiting on Anass", Some("ok"))))));
+    d.model.will(vec![start_worker("Queue backlog", "/code/app", "look")]);
+    c.say("why is the queue backed up?").await.unwrap();
+    let decision = eventually("the decision", async || c.brief().await.unwrap().needs_you.into_iter().next()).await;
+    let about = format!("d{}", decision.decision_id.get());
+    let card = c.slack_draft("@anass", "@Anass Belfatmi can you promote it?", None, Some(about)).await.unwrap();
+    c.send_reply(card.id, "@Anass Belfatmi can you promote it?").await.unwrap();
+    let settled = d.store.decision(decision.decision_id).await.unwrap();
+    assert_eq!(
+        settled.answer.as_deref(),
+        Some(
+            "Handed over to Anass Belfatmi on Slack (DM): \"@Anass Belfatmi can you promote it?\". Wait for them; don't act on it yourself."
+        )
+    );
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn how_you_write_is_learned_from_your_slack_messages() {
+    use axum::routing::{get, post};
+    let d = daemon().await;
+    let c = d.client();
+    assert_eq!(c.slack_style(false).await.unwrap(), None);
+    let mine: Vec<serde_json::Value> =
+        (0..20).map(|i| serde_json::json!({"type": "message", "user": "U0", "text": format!("can you check {i}?"), "ts": format!("{i}.0")})).collect();
+    let found = serde_json::json!({"ok": true, "messages": {"matches": mine}});
+    let app = axum::Router::new()
+        .route(
+            "/auth.test",
+            post(|| async { axum::Json(serde_json::json!({"ok": true, "user_id": "U0", "user": "me"})) }),
+        )
+        .route("/search.messages", get(move || async move { axum::Json(found.clone()) }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    *d.state.slack_client.write().unwrap() = Some(monism_slack::Client::new(tokens).with_base_url(url));
+
+    d.model.will_answer("- short questions, no greeting: \"can you check x?\"");
+    let style = c.slack_style(true).await.unwrap().unwrap();
+    assert_eq!(style.messages, 20);
+    assert!(style.text.contains("no greeting"));
+    assert_eq!(c.slack_style(false).await.unwrap(), Some(style));
+    let asked = d.model.questions();
+    assert!(asked[0].context.contains("can you check 19?"), "it read your messages");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn replying_yourself_in_slack_takes_the_drafted_reply_down() {
+    let d = daemon().await;
+    d.model.will(vec![monism_core::testkit::draft_reply("Anna: deploy?", "Yes.", serde_json::json!({}))]);
+    let theirs = monism_core::testkit::slack_message("Anna", "#eng", "deploy?", monism_protocol::SlackWhy::Mention);
+    monism_core::intake::slack(&d.store, SystemClock.now(), theirs.clone()).await.unwrap();
+    d.state.wake.notify_one();
+    let c = d.client();
+    eventually("the reply card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
+
+    // You answered in Slack yourself, in their thread.
+    let mine = monism_protocol::SlackMessage {
+        from: "Oleks".into(),
+        from_id: "U0ME".into(),
+        text: "yes, go".into(),
+        ts: "1764666100.000200".into(),
+        thread_ts: Some(theirs.ts.clone()),
+        why: monism_protocol::SlackWhy::Mine,
+        ..theirs
+    };
+    monism_daemon::slack::mine(&d.state, mine).await;
+    assert!(c.brief().await.unwrap().cards.is_empty(), "nothing left to send");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn agents_can_search_slack_for_messages_that_help() {
+    use axum::routing::get;
+    let d = daemon().await;
+    let c = d.client();
+    let queries = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let seen = queries.clone();
+    let adil = serde_json::json!({"ok": true, "user": {"id": "U7", "name": "adil", "real_name": "Adil Khan"}});
+    let app = axum::Router::new().route("/users.info", get(move || async move { axum::Json(adil.clone()) })).route(
+        "/search.messages",
+        get(move |q: axum::extract::Query<std::collections::HashMap<String, String>>| async move {
+            seen.lock().unwrap().push(q.get("query").cloned().unwrap_or_default());
+            axum::Json(serde_json::json!({"ok": true, "messages": {"matches": [{
+                "user": "U7", "text": "got this issue reported <https://github.com/acme/app/issues/26050|#26050>",
+                "ts": "1764700000.000100",
+                "permalink": "https://acme.slack.com/archives/D1/p1764700000000100",
+                "channel": {"id": "D1", "is_im": true}
+            }]}}))
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    *d.state.slack_client.write().unwrap() = Some(monism_slack::Client::new(tokens).with_base_url(url));
+
+    let found = c.slack_search("26050 from:@adil").await.unwrap();
+    assert_eq!(queries.lock().unwrap().clone(), ["26050 from:@adil"]);
+    assert_eq!(found[0]["from"], "Adil Khan");
+    assert_eq!(found[0]["place"], "DM");
+    assert_eq!(found[0]["url"], "https://acme.slack.com/archives/D1/p1764700000000100");
+    assert!(found[0]["text"].as_str().unwrap().contains("26050"), "{found:?}");
+    assert!(matches!(c.slack_search("  ").await, Err(ClientError::Api { status: 400, .. })));
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_card_goes_on_its_own_when_its_pr_merges() {
+    use monism_daemon::prs::{Pr, PrState};
+    let d = daemon().await;
+    let now = SystemClock.now();
+    let mut new = monism_store::NewCard {
+        key: None,
+        title: "Watch CI and mark ready".into(),
+        body: None,
+        tone: monism_protocol::CardTone::Info,
+        task_id: None,
+        situation_id: None,
+        priority: monism_protocol::Priority::P2,
+        links: vec!["https://github.com/acme/app/pull/26442".into()],
+        checks: vec![],
+        facts: vec![],
+        actions: vec![],
+        visual: None,
+        signal_id: None,
+        keep: false,
+        project: None,
+        refs: vec![],
+        origin: None,
+        reply: None,
+        artifacts: vec![],
+        by: monism_protocol::CardBy::Lead,
+    };
+    let watched = d.store.show_card(&new, now).await.unwrap();
+    new.title = "Kept: production is down".into();
+    new.keep = true;
+    let kept = d.store.show_card(&new, now).await.unwrap();
+
+    // Still open: nothing goes.
+    let open = |_: String| async { Some(Pr { state: PrState::Open, ended_at: None }) };
+    assert!(monism_daemon::prs::check(&d.state, open).await.is_empty());
+    // Merged in GitHub: the card goes, and history says why; one the lead keeps stays.
+    let merged = move |_: String| async move {
+        Some(Pr { state: PrState::Merged, ended_at: Some(now + chrono::TimeDelta::minutes(5)) })
+    };
+    let gone = monism_daemon::prs::check(&d.state, merged).await;
+    assert_eq!(
+        gone.iter().map(|(c, why)| (c.id, why.as_str())).collect::<Vec<_>>(),
+        [(watched.id, "PR #26442 merged")]
+    );
+    let left: Vec<_> = d.client().brief().await.unwrap().cards.into_iter().map(|c| c.id).collect();
+    assert_eq!(left, [kept.id]);
+    let log: Vec<String> =
+        log_of(&d, "?kind=card_resolved").await.iter().map(monism_daemon::logview::summary).collect();
+    assert_eq!(log, [format!("resolved c{}: Watch CI and mark ready (PR #26442 merged)", watched.id.get())]);
+    let history = d.client().history().await.unwrap();
+    assert_eq!(history[0].outcome, "Went on its own: PR #26442 merged");
     d.shut_down().await.unwrap();
 }

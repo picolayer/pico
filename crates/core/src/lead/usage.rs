@@ -142,10 +142,11 @@ impl Core {
     /// What moving a task from `from` to `to` does, in a line.
     fn move_detail(&self, from: &str, to: &str) -> String {
         let kind = |name: &str| self.cfg.agent(name).map(|a| a.kind);
+        // Only agents with usage are offered: say so, so it's clear it will run.
         if kind(from).as_deref() == Some("claude") && kind(to).as_deref() == Some("claude") {
-            format!("same session, on your {to} account")
+            format!("has usage now; picks up exactly where it stopped, on your {to} account")
         } else {
-            format!("{to} picks up where {from} stopped, from a handoff")
+            format!("has usage now; picks up where it stopped, on {to}")
         }
     }
 
@@ -188,6 +189,7 @@ impl Core {
                     detail: Some(self.move_detail(agent, &other)),
                     instructions: None,
                     url: None,
+                    after: None,
                     continue_on: Some(other),
                     project: None,
                     taken: None,
@@ -200,6 +202,7 @@ impl Core {
                 detail: Some(format!("in case usage is back early; otherwise it waits until {back}")),
                 instructions: None,
                 url: None,
+                after: None,
                 continue_on: Some(String::new()),
                 project: None,
                 taken: None,
@@ -223,6 +226,8 @@ impl Core {
             project: Some(if agent == LEAD { "monism".into() } else { agent.to_string() }),
             refs: vec![],
             origin: None,
+            reply: None,
+            artifacts: vec![],
             by: CardBy::Rule,
         };
         self.store.show_card(&card, now).await?;
@@ -366,6 +371,7 @@ impl Core {
             detail: Some(format!("ask {} to carry on where it stopped", task.backend)),
             instructions: None,
             url: None,
+            after: None,
             continue_on: Some(String::new()),
             project: None,
             taken: None,
@@ -376,6 +382,7 @@ impl Core {
                 detail: Some(self.move_detail(&task.backend, &other)),
                 instructions: None,
                 url: None,
+                after: None,
                 continue_on: Some(other),
                 project: None,
                 taken: None,

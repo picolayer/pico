@@ -148,6 +148,7 @@ impl ClaudeBackend {
         flag("--system-prompt", opts.system_prompt.clone());
         flag("--tools", opts.tools.as_ref().map(|t| t.join(",")));
         flag("--allowedTools", (!opts.allowed_tools.is_empty()).then(|| opts.allowed_tools.join(",")));
+        flag("--disallowedTools", (!opts.disallowed_tools.is_empty()).then(|| opts.disallowed_tools.join(",")));
         flag("--setting-sources", self.setting_sources.clone());
         if opts.ephemeral {
             a.push("--no-session-persistence".into());
@@ -854,8 +855,13 @@ mod tests {
         let dirs: Vec<_> = args.windows(2).filter(|w| w[0] == "--add-dir").map(|w| w[1].as_str()).collect();
         assert_eq!(dirs, ["/Users/me", "/opt/code"]);
 
+        opts.disallowed_tools = vec!["AskUserQuestion".into()];
+        let args = ClaudeBackend::default().args(&opts);
+        let after = |flag: &str| args.iter().position(|a| a == flag).map(|i| args[i + 1].as_str());
+        assert_eq!(after("--disallowedTools"), Some("AskUserQuestion"));
+
         let defaults = ClaudeBackend::default().args(&StartOptions::new("/", "hi"));
-        for flag in ["--system-prompt", "--tools", "--no-session-persistence"] {
+        for flag in ["--system-prompt", "--tools", "--no-session-persistence", "--disallowedTools"] {
             assert!(!defaults.iter().any(|a| a == flag), "{flag} only when asked for");
         }
     }

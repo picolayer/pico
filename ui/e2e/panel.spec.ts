@@ -12,7 +12,7 @@ const cards = (page: Page) => page.getByRole('region', { name: 'Cards' })
 const card = (page: Page, text: string) => cards(page).getByTestId('card').filter({ hasText: text })
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const prompt = (page: Page) => page.getByRole('textbox', { name: 'Message to monism' })
-const view = (page: Page, name: 'cards' | 'tasks' | 'history') =>
+const view = (page: Page, name: 'cards' | 'tasks' | 'history' | 'chat') =>
   page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
 
 test('the default view is cards: decisions, then what finished and what is blocked', async ({ page, daemon }) => {
@@ -90,13 +90,14 @@ test('telling monism to do something starts a worker', async ({ page, daemon }) 
   await expect(section(page, 'in progress')).toContainText('Add a dark mode toggle')
 })
 
-test('stop all stops every worker after you confirm', async ({ page, daemon }) => {
+test('⌘. stops every worker after you confirm', async ({ page, daemon }) => {
   await signIn(page, daemon)
-  await page.getByRole('button', { name: /stop all/ }).click()
+  await page.keyboard.press('ControlOrMeta+.')
   await page.getByRole('alertdialog').getByRole('button', { name: 'stop all' }).click()
-  await expect(page.locator('footer').getByRole('button', { name: /stop all/ })).toBeDisabled()
-  const brief = await (await daemon.api('/v1/brief')).json()
-  expect(brief.in_progress).toEqual([])
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect
+    .poll(async () => ((await (await daemon.api('/v1/brief')).json()) as { in_progress: unknown[] }).in_progress)
+    .toEqual([])
 })
 
 test('an answer from somewhere else shows up here', async ({ page, daemon }) => {
@@ -168,8 +169,8 @@ test('scrolling moves the list under the pointer, never the page', async ({ page
   }
   await page.setViewportSize({ width: 900, height: 700 })
   await signIn(page, daemon)
-  await view(page, 'history')
-  const conversation = page.locator('.view.history')
+  await view(page, 'chat')
+  const conversation = page.locator('.view.chat')
   await expect(page.getByRole('list', { name: 'Conversation' }).getByRole('listitem')).not.toHaveCount(0)
   await expect.poll(() => conversation.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
 
@@ -249,4 +250,48 @@ test('a decision comes laid out, and you can ask about it before deciding', asyn
   await chat.getByRole('button', { name: 'squash' }).click()
   await expect(chat).toHaveCount(0)
   await expect(squash).toHaveCount(0)
+})
+
+test('the prompt: links paste short, files come along, paths are suggested', async ({ page, daemon }) => {
+  await signIn(page, daemon)
+  const paste = (data: { text?: string; file?: [string, string] }) =>
+    page.evaluate(({ text, file }) => {
+      const dt = new DataTransfer()
+      if (text) dt.setData('text/plain', text)
+      if (file) dt.items.add(new File([file[1]], file[0], { type: 'text/plain' }))
+      document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+    }, data)
+
+  await prompt(page).click()
+  await page.keyboard.type('look at ')
+  await paste({ text: 'https://github.com/acme/app/pull/21989' })
+  await expect(prompt(page).locator('.chip')).toHaveText('#21989')
+  await expect(prompt(page)).not.toContainText('github.com')
+
+  await paste({ file: ['notes.txt', 'hello'] })
+  await expect(page.getByRole('list', { name: 'Attached files' })).toContainText('notes.txt')
+
+  // A path: suggested as it's typed, a file taken with Tab.
+  const here = new URL('.', import.meta.url).pathname
+  await page.keyboard.type(`and ${here}panel.sp`)
+  const offer = page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option', { name: /panel\.spec\.ts/ })
+  await expect(offer).toBeVisible()
+  await page.keyboard.press('Tab')
+  await expect(prompt(page).locator('.chip.path')).toHaveText('panel.spec.ts')
+  await page.keyboard.press('Enter')
+
+  const request = page.getByRole('region', { name: 'Requests' }).getByTestId('request')
+  await expect(request).toContainText('#21989')
+  await expect(request).toContainText('notes.txt')
+  await expect(prompt(page)).toHaveText('')
+  await expect(page.getByRole('list', { name: 'Attached files' })).toHaveCount(0)
+})
+
+test('Settings is a tab in the panel', async ({ page, daemon }) => {
+  await signIn(page, daemon)
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+  await expect(page.getByTestId('slack-status')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(cards(page)).toBeVisible()
 })

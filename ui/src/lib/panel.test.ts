@@ -1,6 +1,6 @@
 // The panel as you use it: rendered for real, driven by keys and clicks, against a scripted daemon.
 
-import { render, screen, waitFor, within } from '@testing-library/svelte'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test } from 'vitest'
 import { FakeApi, FakeHost, NOW, brief, card, note, task } from '../test/fakes'
@@ -29,6 +29,7 @@ async function open(reportDelay = 0, settle = 60_000) {
       desktop: true,
       openUrl: (url: string) => host.openUrl(url),
       onShown: (f: () => void) => host.onShown(f),
+      onSettings: (f: () => void) => host.onSettings(f),
     },
   })
   const user = userEvent.setup()
@@ -212,9 +213,18 @@ describe('the cards view (what you see by default)', () => {
     const asked = { question: 'what is CLA?', answer: null, error: null, asked_at: NOW, answered_at: null }
     api.brief({ needs_you: [{ ...cla, asked: [asked] }] })
     expect(await within(thread).findByText(/looking into it/)).toBeInTheDocument()
-    const answer = 'The bot that asks outside contributors to sign before a PR merges.'
+    const answer = 'The **bot** that asks outside contributors to sign before a PR merges.'
     api.brief({ needs_you: [{ ...cla, asked: [{ ...asked, answer, answered_at: NOW }] }] })
-    expect(await within(thread).findByText(answer)).toBeInTheDocument()
+    // Written as markdown, shown formatted.
+    expect(await within(thread).findByText('bot', { selector: 'strong' })).toBeInTheDocument()
+    expect(thread).not.toHaveTextContent('**')
+
+    // Or asked with the button, for whoever doesn't press Return.
+    const ask = within(chat).getByRole('button', { name: 'Ask' })
+    expect(ask).toBeDisabled()
+    await user.type(within(chat).getByRole('textbox', { name: 'Ask about this decision' }), 'who turned it off?')
+    await user.click(ask)
+    expect(api.callsOf('ask')).toHaveLength(2)
 
     // Decide from the chat: it closes, and the card goes.
     await user.click(within(chat).getByRole('button', { name: 'Re-enable it' }))
@@ -492,7 +502,7 @@ describe('the cards view (what you see by default)', () => {
     api.brief({ cards: [serde] })
     await user.click(await screen.findByText('Bump serde'))
     api.failDismiss = new Unreachable('http://monism.test')
-    await user.click(screen.getByRole('button', { name: /Dismiss/ }))
+    await user.click(screen.getByRole('button', { name: /^Done/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't dismiss Bump serde")
     expect(screen.getByText('Bump serde')).toBeInTheDocument()
   })
@@ -583,6 +593,161 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(cards()).toHaveLength(1))
   })
 
+  test('a Slack message that needs you comes with a reply drafted; change it and send it', async () => {
+    const { api, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: 'Anna',
+      place: '#eng',
+      said: 'is the deploy safe to ship?',
+      draft: 'Yes, CI is green.',
+      url: 'https://acme.slack.com/archives/C01/p1',
+      channel: 'C01',
+      thread_ts: '1.1',
+      sent_at: null,
+    }
+    api.brief({ cards: [note(8, 'Anna: is the deploy safe to ship?', { priority: 'P1', project: 'slack', reply })] })
+    // Closed: who wants what, and what she said.
+    expect(await screen.findByText('is the deploy safe to ship?')).toBeInTheDocument()
+    await user.click(screen.getByText('Anna: is the deploy safe to ship?'))
+    expect(cards()[0]).toHaveTextContent('Anna · #eng')
+    const box = screen.getByRole('textbox', { name: 'Your reply to Anna' })
+    expect(box).toHaveValue('Yes, CI is green.')
+    const options = within(cards()[0]!).getByRole('list', { name: 'Options' })
+    expect(within(options).getByRole('button', { name: /^Send/ })).toHaveTextContent('as you, to Anna in #eng')
+
+    // Typing in the draft stays in the draft: Enter is a new line, not a message to monism.
+    await user.click(box)
+    await user.keyboard(' Shipping after lunch.{Enter}Anything else?')
+    expect(api.callsOf('say')).toEqual([])
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
+    await user.click(within(options).getByRole('button', { name: 'Open in Slack' }))
+
+    await user.click(within(options).getByRole('button', { name: /^Send/ }))
+    expect(api.callsOf('send')).toEqual([
+      { op: 'send', id: 8, text: 'Yes, CI is green. Shipping after lunch.\nAnything else?' },
+    ])
+    await waitFor(() => expect(screen.queryByText('Anna: is the deploy safe to ship?')).not.toBeInTheDocument())
+  })
+
+  test('⌘↵ in the draft sends it; a reply that fails to send brings the card back and says why', async () => {
+    const { api, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: 'Bob',
+      place: 'DM',
+      said: 'lunch?',
+      draft: 'Sure, 12:30.',
+      url: null,
+      channel: 'D01',
+      thread_ts: null,
+      sent_at: null,
+    }
+    api.brief({ cards: [note(9, 'Bob: lunch?', { project: 'slack', reply })] })
+    await user.click(await screen.findByText('Bob: lunch?'))
+    api.failSend = new Error('Slack is not connected')
+    await user.click(screen.getByRole('textbox', { name: 'Your reply to Bob' }))
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    expect(api.callsOf('send')).toEqual([{ op: 'send', id: 9, text: 'Sure, 12:30.' }])
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't send your reply to Bob: Slack is not connected")
+    expect(screen.getByText('Bob: lunch?')).toBeInTheDocument()
+  })
+
+  test('a card that goes away and comes back starts fresh: no step shows as done from before', async () => {
+    const { api, user } = await open()
+    const out = note(13, 'claude is out of usage', {
+      tone: 'alert',
+      priority: 'P1',
+      actions: [
+        { label: 'Continue on claude-work', detail: 'has usage now', continue_on: 'claude-work' },
+        { label: 'Try now', detail: 'in case usage is back early', continue_on: '' },
+      ],
+    })
+    api.brief({ cards: [out] })
+    await user.click(await screen.findByText('claude is out of usage'))
+    await user.click(screen.getByRole('button', { name: /^Continue on claude-work/ }))
+    expect(api.callsOf('act')).toEqual([{ op: 'act', id: 13, index: 0 }])
+    api.brief({ cards: [] }) // handled: the card goes
+    await waitFor(() => expect(screen.queryByText('claude is out of usage')).not.toBeInTheDocument())
+
+    api.brief({ cards: [{ ...out, body: 't15 waits' }] }) // another task runs out: the same card again
+    await user.click(await screen.findByText('claude is out of usage'))
+    expect(screen.getByRole('button', { name: /^Continue on claude-work/ })).toBeEnabled()
+  })
+
+  test('Settings is a tab in the panel: the gear, ⌘, or the menu bar open it, and typing there stays there', async () => {
+    const { api, host, monism, user } = await open()
+    api.brief({ needs_you: [squash] })
+    const gear = await screen.findByRole('button', { name: 'Settings' })
+    await user.click(gear)
+    expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeInTheDocument()
+    expect(gear).toHaveAttribute('aria-pressed', 'true')
+
+    // Typing in a field doesn't send anything to monism, and Tab moves between fields.
+    const channels = screen.getByLabelText('Also bring every message from these channels')
+    await user.click(channels)
+    await user.type(channels, '#alerts{Enter}')
+    expect(api.callsOf('say')).toHaveLength(0)
+    expect(monism.view).toBe('settings')
+
+    // The gear again, or Escape, goes back to the cards.
+    await user.click(gear)
+    expect(await screen.findByText('Squash or merge PR #42?')).toBeInTheDocument()
+    await user.keyboard('{Meta>},{/Meta}')
+    expect(monism.view).toBe('settings')
+    await user.keyboard('{Escape}')
+    expect(monism.view).toBe('cards')
+
+    host.menuSettings()
+    await waitFor(() => expect(monism.view).toBe('settings'))
+  })
+
+  test("what the work made to read is the first thing on its card, and reads in full in the reader", async () => {
+    const { api, host, user } = await open()
+    api.files['/tmp/t3/notes.md'] = '# Notes\n\n- adopt per repo'
+    const explained = note(23, 'Explain t3.codes and how to adopt it', {
+      body: 'Read all 59 T3 Code doc pages.',
+      artifacts: [
+        { title: 'T3 Code: what it is', text: '# T3 Code\n\nIt drives **Claude Code**; see [docs](https://t3.codes/docs).' },
+        { title: 'Adoption notes', path: '/tmp/t3/notes.md' },
+        { title: 'Docs', url: 'https://t3.codes/docs' },
+      ],
+    })
+    api.brief({ cards: [explained] })
+    // Closed, it says there's something to read.
+    expect(await screen.findByTitle(/Something to read: T3 Code: what it is/)).toBeInTheDocument()
+    await user.click(screen.getByText('Explain t3.codes and how to adopt it'))
+    await user.click(screen.getByRole('button', { name: /T3 Code: what it is/ }))
+    const reader = await screen.findByRole('dialog')
+    expect(await within(reader).findByText('Claude Code')).toBeInTheDocument()
+    await user.click(within(reader).getByRole('link', { name: 'docs' }))
+    expect(host.opened).toEqual(['https://t3.codes/docs'])
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: /Adoption notes/ }))
+    expect(await within(await screen.findByRole('dialog')).findByText('adopt per repo')).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toHaveTextContent('/tmp/t3/notes.md')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /^Docs/ }))
+    expect(host.opened.at(-1)).toBe('https://t3.codes/docs')
+  })
+
+  test('a PR or issue link in what anything says shows as a short mention that opens it', async () => {
+    const { api, host, user } = await open()
+    const at = { asked_at: NOW, answered_at: NOW }
+    const answer = 'They opened the PR (github.com/acme/monorepo/pull/21989) and the issue https://github.com/acme/monorepo/issues/21984.'
+    api.brief({
+      needs_you: [card(4, 'Promote the queue?', ['Promote', 'Keep'], { asked: [{ question: 'whose is it?', answer, error: null, ...at }] })],
+    })
+    await user.click(await screen.findByText('Promote the queue?'))
+    const asked = within(cards()[0]!).getByLabelText('What you asked')
+    expect(asked).toHaveTextContent(/They opened the PR \(#21989\) and the issue #21984\.$/)
+    await user.click(within(asked).getByRole('link', { name: '#21989' }))
+    expect(host.opened).toEqual(['https://github.com/acme/monorepo/pull/21989'])
+  })
+
   test('with nothing going on it says so', async () => {
     const { api } = await open()
     api.brief({ in_progress: [task(1, 'Quiet job')] })
@@ -600,7 +765,7 @@ describe('the cards view (what you see by default)', () => {
 
   test('a card you have never opened says new, until you open it, on this machine for good', async () => {
     const { api, user } = await open()
-    const isNew = () => cards().map((c) => within(c).queryByText('new') !== null)
+    const isNew = () => cards().map((c) => within(c).queryByLabelText('new') !== null)
     api.brief({ cards: [serde] }) // up before the panel first ran: not new
     await screen.findByText('Bump serde')
     expect(isNew()).toEqual([false])
@@ -707,7 +872,7 @@ describe('your requests', () => {
     expect(prompt()).toHaveFocus()
     await user.keyboard('status of lenstica?{Enter}')
     expect(api.callsOf('say')).toEqual([{ op: 'say', text: 'status of lenstica?' }])
-    expect(prompt()).toHaveValue('')
+    expect(prompt()).toHaveTextContent(/^$/)
     const status = () => within(row('status of lenstica?')).getByTestId('status')
     expect(screen.queryByText('Got it.')).not.toBeInTheDocument() // the plain acknowledgement is noise
     // Under the prompt, which stays at the top.
@@ -754,6 +919,18 @@ describe('your requests', () => {
     expect(screen.queryByText('On it.')).not.toBeInTheDocument() // no chat: the move says it
   })
 
+  test('the newest request is on top, like the cards', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    await user.keyboard('first thing{Enter}')
+    await user.keyboard('second thing{Enter}')
+    await waitFor(() => expect(within(requests()!).getAllByTestId('request')).toHaveLength(2))
+    expect(within(requests()!).getAllByTestId('request').map((r) => r.textContent)).toEqual([
+      expect.stringContaining('second thing'),
+      expect.stringContaining('first thing'),
+    ])
+  })
+
   test('a short reply shows in its row and fades; esc clears it at once', async () => {
     const { api, user } = await open()
     api.brief({})
@@ -771,7 +948,7 @@ describe('your requests', () => {
     api.failSay = new Unreachable('http://monism.test')
     await user.keyboard('fix the flaky test{Enter}')
     expect(await screen.findByText("can't reach monism at http://monism.test")).toBeInTheDocument()
-    expect(prompt()).toHaveValue('fix the flaky test')
+    expect(prompt()).toHaveTextContent(/^fix the flaky test$/)
   })
 
   test('empty messages are not sent', async () => {
@@ -783,7 +960,7 @@ describe('your requests', () => {
 })
 
 describe('visuals', () => {
-  test('a reply with a tree shows the tree in history', async () => {
+  test('a reply with a tree shows the tree in the chat', async () => {
     const { api, user } = await open()
     api.brief({})
     api.says(1, '13 git repos in ~/Developer', 40, 'how many projects?', {
@@ -795,7 +972,7 @@ describe('visuals', () => {
         { depth: 2, label: 'frost' },
       ],
     })
-    await user.keyboard('{Tab}{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}')
     const tree = await screen.findByRole('list', { name: 'Tree' })
     const drawn = within(tree)
       .getAllByRole('listitem')
@@ -826,14 +1003,14 @@ describe('visuals', () => {
     await waitFor(() => expect(requests()).not.toBeInTheDocument())
   })
 
-  test('history shows the tasks a message started, as chips with their state', async () => {
+  test('the chat shows the tasks a message started, as chips with their state', async () => {
     const { api, user } = await open()
     api.brief({})
     await user.keyboard('status of lenstica?{Enter}')
     api.says(1, 'On it.', 101)
     api.brief({ in_progress: [task(1, 'Lenstica status report', { signal_id: 101 }), task(2, 'Someone else', { signal_id: 99 })] })
     await waitFor(() => expect(row('status of lenstica?')).toHaveAttribute('data-phase', 'tasks'))
-    await user.keyboard('{Tab}{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}')
     const conversation = screen.getByRole('list', { name: 'Conversation' })
     const chips = within(conversation).getAllByRole('button')
     expect(chips.map((c) => c.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Lenstica status report'])
@@ -843,7 +1020,7 @@ describe('visuals', () => {
 })
 
 describe('views', () => {
-  test('tab goes cards → tasks → history → cards; shift-tab goes back; esc returns to the cards', async () => {
+  test('tab goes cards → tasks → history → chat → cards; shift-tab goes back; esc returns to the cards', async () => {
     const { api, user } = await open()
     api.brief({ cards: [serde], in_progress: [task(1, 'Fix flaky ingest test')] })
     await screen.findByText('Bump serde')
@@ -855,9 +1032,11 @@ describe('views', () => {
     await user.keyboard('{Tab}')
     expect(pressed()).toMatch(/^history/)
     await user.keyboard('{Tab}')
+    expect(pressed()).toMatch(/^chat/)
+    await user.keyboard('{Tab}')
     expect(pressed()).toMatch(/^cards/)
     await user.keyboard('{Shift>}{Tab}{/Shift}')
-    expect(pressed()).toMatch(/^history/)
+    expect(pressed()).toMatch(/^chat/)
     await user.keyboard('{Escape}')
     expect(pressed()).toMatch(/^cards/)
     expect(prompt()).toHaveFocus()
@@ -880,14 +1059,14 @@ describe('views', () => {
     expect(within(screen.getByRole('region', { name: 'blocked' })).getByText('Staging DB is down')).toBeInTheDocument()
   })
 
-  test('history reads newest first, right under the prompt, with what each reply answers', async () => {
+  test('the chat reads newest first, right under the prompt, with what each reply answers', async () => {
     const { api, user } = await open()
     api.brief({})
     api.says(3, 'Offline mode: I only understand `in <path>: <instructions>`.', 41, 'what is the status of lenstica?')
     await user.keyboard('first{Enter}')
     api.says(4, 'Reply to first.', 101)
     await screen.findByText('Reply to first.')
-    await user.keyboard('{Tab}{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}')
 
     const conversation = screen.getByRole('list', { name: 'Conversation' })
     const items = within(conversation).getAllByRole('listitem')
@@ -914,7 +1093,7 @@ describe('keys', () => {
     api.brief({})
     await user.keyboard('half a thought')
     await user.keyboard('{Escape}')
-    expect(prompt()).toHaveValue('')
+    expect(prompt()).toHaveTextContent(/^$/)
     expect(host.hidden).toBe(0)
     await user.keyboard('{Escape}')
     expect(host.hidden).toBe(1)
@@ -925,17 +1104,18 @@ describe('keys', () => {
     api.brief({ needs_you: [squash, rmrf] })
     await user.click(await screen.findByText('Allow Bash: rm -rf target?'))
     await user.keyboard('hello')
-    expect(prompt()).toHaveValue('hello')
+    expect(prompt()).toHaveTextContent(/^hello$/)
   })
 })
 
 describe('stopping everything', () => {
-  test('stop all asks first, and stops only when you confirm', async () => {
+  test('⌘. stops every worker, after asking first; there is no button for it', async () => {
     const { api, user } = await open()
     api.brief({ in_progress: [task(1, 'Long job'), task(2, 'Other job')] })
     await screen.findByText('Nothing needs you.')
+    expect(screen.queryByRole('button', { name: /stop all/ })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /stop all/ }))
+    await user.keyboard('{Meta>}.{/Meta}')
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('2 workers will stop now')
     await user.click(within(dialog).getByRole('button', { name: 'cancel' }))
@@ -947,10 +1127,11 @@ describe('stopping everything', () => {
   })
 
   test('there is nothing to stop when nothing is running', async () => {
-    const { api } = await open()
+    const { api, user } = await open()
     api.brief({})
     await screen.findByText('Nothing needs you.')
-    expect(screen.getByRole('button', { name: /stop all/ })).toBeDisabled()
+    await user.keyboard('{Meta>}.{/Meta}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
   })
 })
 
@@ -1050,7 +1231,7 @@ describe('what gets recorded for debugging', () => {
     await screen.findByText('Bump serde')
     await user.keyboard('{ArrowDown}{Meta>}{Backspace}{/Meta}{Tab}')
     await waitFor(() => expect(api.tracked('view')).toEqual([{ view: 'tasks', via: 'key' }]))
-    expect(api.tracked('dismissed')).toEqual([{ card: 5, task_id: 3, tone: 'done', by: 'rule', via: 'key' }])
+    expect(api.tracked('dismissed')).toEqual([{ card: 5, task_id: 3, tone: 'done', by: 'rule', via: 'key', why: false }])
   })
 
   test('connection changes and the stop dialog are recorded', async () => {
@@ -1086,4 +1267,379 @@ describe('what gets recorded for debugging', () => {
     expect(api.callsOf('answer')).toHaveLength(1)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
+})
+
+describe('the prompt', () => {
+  const PR = 'https://github.com/acme/app/pull/21989'
+
+  test('a link to work pasted shows short, and goes to monism whole', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    await user.click(prompt())
+    await user.keyboard('look at ')
+    await user.paste(PR)
+    const chip = within(prompt()).getByText('#21989')
+    expect(chip.closest('.chip')).toHaveAttribute('title', `acme/app: ${PR}`)
+    expect(prompt()).not.toHaveTextContent('github.com')
+    await user.keyboard('please{Enter}')
+    expect(api.callsOf('say')).toEqual([{ op: 'say', text: `look at ${PR} please` }])
+    // Typed, it shows short once the space after it is typed.
+    await user.keyboard(`see ${PR} `)
+    expect(within(prompt()).getByText('#21989')).toBeInTheDocument()
+    expect(api.tracked('pasted_link')).toEqual([{ chips: 1 }])
+  })
+
+  test('files come along: pasted, picked with the clip, or dropped; they upload as they arrive', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    const shot = new File(['png'], 'image.png', { type: 'image/png' })
+    fireEvent.paste(prompt(), { clipboardData: { files: [shot], getData: () => '' } })
+    const files = await screen.findByRole('list', { name: 'Attached files' })
+    expect(within(files).getByText(/^pasted-\d{8}-\d{6}\.png$/)).toBeInTheDocument()
+
+    await user.upload(screen.getByLabelText('Attach files').nextElementSibling as HTMLInputElement, new File(['a'], 'notes.md', { type: 'text/markdown' }))
+    fireEvent.drop(window, { dataTransfer: { files: [new File(['b'], 'trace.log', { type: 'text/plain' })], types: ['Files'] } })
+    await waitFor(() => expect(within(files).getAllByRole('listitem')).toHaveLength(3))
+    expect(api.callsOf('attach').map((c) => c.name)).toEqual([expect.stringMatching(/^pasted-/), 'notes.md', 'trace.log'])
+
+    // One taken off again; the rest go with the message, which can be just the files.
+    await user.click(screen.getByRole('button', { name: 'Remove notes.md' }))
+    await user.click(prompt())
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(api.callsOf('say')).toEqual([{ op: 'say', text: '', attachments: ['a1', 'a3'] }]))
+    expect(screen.queryByRole('list', { name: 'Attached files' })).not.toBeInTheDocument()
+  })
+
+  test("sending waits for uploads; a file that couldn't be kept says so and nothing is sent", async () => {
+    const { api, user } = await open()
+    api.brief({})
+    api.holdUploads = true
+    fireEvent.paste(prompt(), { clipboardData: { files: [new File(['x'], 'big.bin')], getData: () => '' } })
+    await user.click(prompt())
+    await user.keyboard('here it is{Enter}')
+    expect(api.callsOf('say')).toEqual([])
+    api.failAttach = new ApiError(413, 'too big')
+    api.releaseUploads()
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't attach big.bin (too big). Remove it to send.")
+    expect(api.callsOf('say')).toEqual([])
+    expect(prompt()).toHaveTextContent(/^here it is$/)
+  })
+
+  test('people, files and PRs are suggested as you type; Tab takes one', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [{ ...serde, refs: [{ kind: 'pr', provider: 'github', id: '#43', repo: 'acme/app', url: 'https://github.com/acme/app/pull/43' }] }] })
+    await screen.findByText('Bump serde')
+    api.suggestions['@an'] = [
+      { kind: 'person', label: 'Anass Belfatmi', detail: '@anass · Data Scientist', value: '@anass', avatar: null },
+      { kind: 'person', label: 'Ana Lima', detail: '@ana', value: '@ana', avatar: null },
+    ]
+    api.suggestions['~/Dev'] = [{ kind: 'path', label: 'Developer/', detail: '~/Developer/', value: '/Users/me/Developer/', avatar: null }]
+    api.suggestions['~/Developer/'] = [{ kind: 'path', label: 'notes.md', detail: '~/Developer/notes.md', value: '/Users/me/Developer/notes.md', avatar: null }]
+
+    await user.click(prompt())
+    await user.keyboard('ask @an')
+    const list = await screen.findByRole('listbox', { name: 'Suggestions' })
+    expect(within(list).getByRole('option', { name: /Anass Belfatmi/ })).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{ArrowDown}{ArrowUp}{Tab}')
+    expect(within(prompt()).getByText('Anass Belfatmi')).toBeInTheDocument()
+    expect(screen.queryByRole('listbox', { name: 'Suggestions' })).not.toBeInTheDocument()
+
+    // A folder keeps going into it; a file becomes a chip.
+    await user.keyboard('about ~/Dev')
+    await screen.findByRole('option', { name: /Developer\// })
+    await user.keyboard('{Tab}')
+    await screen.findByRole('option', { name: /notes\.md/ })
+    await user.keyboard('{Tab}')
+    // PRs and issues on the cards, by number.
+    await user.keyboard('and #4')
+    await within(await screen.findByRole('listbox', { name: 'Suggestions' })).findByRole('option', { name: /#43/ })
+    await user.keyboard('{Tab}{Enter}')
+    expect(api.callsOf('say')).toEqual([
+      {
+        op: 'say',
+        text: 'ask Anass Belfatmi (@anass on Slack) about /Users/me/Developer/notes.md and https://github.com/acme/app/pull/43',
+      },
+    ])
+    expect(api.tracked('suggestion_taken').map((d) => d.kind)).toEqual(['person', 'path', 'path', 'ref'])
+  })
+
+  test('Escape closes suggestions without clearing what you typed, and Tab switches views again', async () => {
+    const { api, monism, user } = await open()
+    api.brief({})
+    api.suggestions['Ana'] = [{ kind: 'person', label: 'Ana Lima', detail: '@ana', value: '@ana', avatar: null }]
+    await user.click(prompt())
+    await user.keyboard('Ana')
+    await screen.findByRole('listbox', { name: 'Suggestions' })
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox', { name: 'Suggestions' })).not.toBeInTheDocument()
+    expect(prompt()).toHaveTextContent(/^Ana$/)
+    await user.keyboard('{Tab}')
+    expect(monism.view).toBe('tasks')
+  })
+})
+
+describe('where cards come from and which project they are in', () => {
+  const SLACK = 'https://acme.slack.com/archives/C1/p1796334642277859'
+  const fromSlack = note(28, 'Hassan: Anass plans to promote the queue cutover', {
+    project: 'monorepo',
+    source: { via: 'slack', url: SLACK, place: '#ampy-dev', from: 'Hassan Ali' },
+  })
+
+  test("a card from Slack shows Slack's mark, which opens the message", async () => {
+    const { api, host, user } = await open()
+    api.brief({ cards: [fromSlack] })
+    const chip = await screen.findByRole('button', { name: 'From Slack: Hassan Ali in #ampy-dev' })
+    await user.click(chip)
+    expect(host.opened).toEqual([SLACK])
+  })
+
+  test('right-click a card to move it to another project, or rename its project', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [fromSlack, { ...serde, project: 'lenstica' }] })
+    const card = await screen.findByText('Hassan: Anass plans to promote the queue cutover')
+    await user.pointer({ keys: '[MouseRight]', target: card })
+    const menu = screen.getByRole('menu', { name: 'Card' })
+    await user.click(within(menu).getByRole('menuitem', { name: 'lenstica' }))
+    expect(api.callsOf('move_card')).toEqual([{ op: 'move_card', id: 28, project: 'lenstica' }])
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+    await user.pointer({ keys: '[MouseRight]', target: card })
+    await user.click(screen.getByRole('menuitem', { name: 'Rename “monorepo”…' }))
+    const name = screen.getByLabelText('Rename monorepo')
+    expect(name).toHaveValue('monorepo')
+    await user.clear(name)
+    await user.type(name, 'ampy{Enter}')
+    expect(api.callsOf('rename_project')).toEqual([{ op: 'rename_project', from: 'monorepo', to: 'ampy' }])
+    // Typing there never went to monism.
+    expect(api.callsOf('say')).toEqual([])
+
+    // Escape closes it without doing anything.
+    await user.pointer({ keys: '[MouseRight]', target: card })
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(api.tracked('card_menu')).toHaveLength(3)
+  })
+
+  test("a card shows its project inside its space, and Slack only as where it came from", async () => {
+    const { api, user } = await open()
+    const said = 'Hey Oleks, [github.com/AmplifiedIndustries/monorepo/issues/26050](https://github.com/AmplifiedIndustries/monorepo/issues/26050) got reported'
+    api.brief({
+      cards: [
+        {
+          ...fromSlack,
+          space: 'Amplified',
+          reply: {
+            via: 'slack',
+            to: 'Adil',
+            place: 'DM',
+            said,
+            draft: 'On it',
+            url: SLACK,
+            channel: 'D1',
+            thread_ts: null,
+            sent_at: null,
+          },
+        },
+        note(29, 'Anna: lunch at 1?', { project: null, space: 'Amplified' }),
+      ],
+    })
+    expect(await screen.findByLabelText('Amplified › monorepo')).toHaveTextContent('Amplified›monorepo')
+    expect(screen.getByLabelText('Amplified')).toHaveTextContent(/^\s*Amplified\s*$/)
+    // The message's link is a link, not markdown.
+    const card = screen.getByText('Hassan: Anass plans to promote the queue cutover').closest('[data-testid="card"]') as HTMLElement
+    expect(card).not.toHaveTextContent('](')
+    expect(within(card).getByRole('link', { name: /26050/ })).toBeInTheDocument()
+
+    // Say what the project is part of, from the card's menu.
+    await user.pointer({ keys: '[MouseRight]', target: card })
+    await user.click(screen.getByRole('menuitem', { name: '“monorepo” is part of Amplified…' }))
+    const space = screen.getByLabelText('What monorepo is part of')
+    expect(space).toHaveValue('Amplified')
+    await user.clear(space)
+    await user.type(space, 'Amplified Industries{Enter}')
+    expect(api.callsOf('set_space')).toEqual([{ op: 'set_space', project: 'monorepo', space: 'Amplified Industries' }])
+  })
+})
+
+test('the prompt has a Send button for whoever would rather click than press Return', async () => {
+  const { api, user } = await open()
+  api.brief({})
+  const send = await screen.findByRole('button', { name: 'Send' })
+  expect(send).toBeDisabled()
+  await user.click(prompt())
+  await user.keyboard('status of lenstica?')
+  await user.click(send)
+  expect(api.callsOf('say')).toEqual([{ op: 'say', text: 'status of lenstica?' }])
+  await waitFor(() => expect(send).toBeDisabled())
+})
+
+test('an expired sign-in is renewed from its card in one tap', async () => {
+  const { api, host, user } = await open()
+  const expired = note(40, 'AWS sign-in expired: amplified', {
+    tone: 'alert',
+    project: 'aws',
+    actions: [
+      { label: 'Sign in again', detail: 'Opens your browser to sign in', url: 'monism://renew/aws/amplified' },
+    ],
+  })
+  api.brief({ cards: [expired] })
+  await user.click(await screen.findByText('AWS sign-in expired: amplified'))
+  await user.click(within(cards()[0]!).getAllByRole('button', { name: /Sign in again/ })[0]!)
+  expect(api.callsOf('renew')).toEqual([{ op: 'renew', kind: 'aws', profile: 'amplified' }])
+  expect(host.opened).toEqual([]) // not a page to open
+})
+
+describe('handing work over, putting things off', () => {
+  const handed = note(30, 'Adil: turbine meter flowrate data issue', {
+    project: 'monorepo',
+    reply: {
+      via: 'slack',
+      to: 'Adil',
+      place: 'DM',
+      said: 'Could infra investigate #26050 please',
+      draft: 'On it, looking into it now',
+      url: null,
+      channel: 'D1',
+      thread_ts: null,
+      sent_at: null,
+    },
+    actions: [
+      { label: 'Look into it', detail: 'the cause, and who owns it', instructions: 'Find the cause of #26050 and who owns it.' },
+      { label: 'Assign it to Anass', instructions: 'Assign #26050 to Anass.' },
+    ],
+  })
+  const options = () => within(screen.getByRole('list', { name: 'Options' }))
+
+  test('someone hands you a problem: send the short reply and start looking into it in one tap', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [handed] })
+    await user.click(await screen.findByText('Adil: turbine meter flowrate data issue'))
+    const both = options().getByRole('button', { name: /^Send and look into it/ })
+    expect(both).toHaveTextContent('“On it, looking into it now” to Adil, then start it')
+    await user.click(both)
+    expect(api.calls.filter((c) => c.op === 'act' || c.op === 'send').map((c) => c.op)).toEqual(['act', 'send'])
+    expect(api.callsOf('act')).toEqual([{ op: 'act', id: 30, index: 0 }])
+  })
+
+  test('tick several of a card’s options and do them together, sending last', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [handed] })
+    await user.click(await screen.findByText('Adil: turbine meter flowrate data issue'))
+    expect(options().queryByRole('button', { name: /^Do / })).not.toBeInTheDocument()
+    await user.click(options().getByRole('checkbox', { name: 'Pick “Send”' }))
+    await user.click(options().getByRole('checkbox', { name: 'Pick “Assign it to Anass”' }))
+    expect(options().getByRole('checkbox', { name: 'Pick “Send”' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(options().getByRole('button', { name: 'Do these 2' }))
+    expect(api.calls.filter((c) => c.op === 'act' || c.op === 'send')).toEqual([
+      { op: 'act', id: 30, index: 1 },
+      { op: 'send', id: 30, text: 'On it, looking into it now' },
+    ])
+  })
+
+  test('Done; or have it come back later; or put it away as not needed, saying why', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [handed, { ...serde }] })
+    await user.click(await screen.findByText('Adil: turbine meter flowrate data issue'))
+    await user.click(options().getByRole('button', { name: /Later, or not needed…/ }))
+    const menu = () => within(screen.getByRole('group', { name: 'Later, or not needed' }))
+    // Later: it folds away until then.
+    await user.click(menu().getByRole('button', { name: 'Tomorrow at 9:00' }))
+    const [put] = api.callsOf('later')
+    const until = new Date((put as { until: string }).until)
+    expect([until.getHours(), until.getMinutes(), until.getDate()]).toEqual([9, 0, new Date(Date.now() + 86_400_000).getDate()])
+    expect(screen.queryByRole('group', { name: 'Dismiss' })).not.toBeInTheDocument()
+
+    // Finished work: Done comes first, starred.
+    await user.click(await screen.findByText('Bump serde'))
+    const first = options().getAllByRole('button')[0]!
+    expect(first).toHaveTextContent(/^Done/)
+    expect(first).toHaveTextContent('(recommended)')
+
+    // Not needed, and why: monism learns from it.
+    await user.click(options().getByRole('button', { name: /Later, or not needed…/ }))
+    await user.click(menu().getByRole('button', { name: 'Say why…' }))
+    await user.type(menu().getByRole('textbox', { name: "Why it's not needed" }), 'already done by hand{Enter}')
+    expect(api.callsOf('dismiss')).toEqual([{ op: 'dismiss', id: 5, why: 'already done by hand' }])
+  })
+
+  test('what comes back later is listed; bring it back now, or call scheduled work off', async () => {
+    const { api, user } = await open()
+    api.brief({
+      cards: [serde],
+      later: [
+        { key: 'c30', title: 'Adil: turbine meter flowrate data issue', at: new Date(Date.now() + 86_400_000).toISOString(), waiting_for: null },
+        { key: 's2', title: 'Tell me what Anass said', at: null, waiting_for: 'a Slack message from Anass in #on-call' },
+      ],
+    })
+    const later = within(await screen.findByRole('region', { name: 'Later' }))
+    expect(later.getByText('when a Slack message from Anass in #on-call arrives')).toBeInTheDocument()
+    expect(later.getByText(/^tomorrow at/)).toBeInTheDocument()
+    await user.click(later.getByRole('button', { name: 'Bring back “Adil: turbine meter flowrate data issue” now' }))
+    await user.click(later.getByRole('button', { name: 'Call off “Tell me what Anass said”' }))
+    expect(api.callsOf('cancel_later').map((c) => (c as { key: string }).key)).toEqual(['c30', 's2'])
+  })
+})
+
+test('a failing check says how to fix it, with its command as code', async () => {
+  const { api, user } = await open()
+  api.brief({
+    cards: [
+      note(50, 'Diagnose slow internet on OpenVPN', {
+        tone: 'done',
+        checks: [
+          { name: 'DNS via the Mac’s own resolver', status: 'pass', summary: '14–21 ms per lookup' },
+          {
+            name: 'Private names',
+            status: 'fail',
+            summary: "watchtower and *.internal don't resolve",
+            fix: 'Run `sudo scutil --dns` after adding /etc/resolver/internal (the step below does it)',
+          },
+        ],
+      }),
+    ],
+  })
+  await user.click(await screen.findByText('Diagnose slow internet on OpenVPN'))
+  await user.click(screen.getByRole('button', { name: /Checks/ }))
+  const checks = within(await screen.findByRole('dialog')).getByRole('list', { name: 'Checks' })
+  const fix = within(checks).getByText(/after adding/)
+  expect(fix.closest('.fix')).toHaveTextContent('Run sudo scutil --dns after adding /etc/resolver/internal')
+  expect(within(checks).getByText('sudo scutil --dns').tagName).toBe('CODE')
+})
+
+test('a task named in a card is a pill: open it for what it did, how it went, and its thread', async () => {
+  const { api, user } = await open()
+  const vpn = task(24, 'Diagnose slow internet on OpenVPN', { status: 'done', situation_id: 9, summary: 'Fixed the hourly drop on this Mac' })
+  const fix = task(31, 'Fix watchtower not resolving on VPN', { situation_id: 9 })
+  api.brief({
+    cards: [note(51, 'Fix watchtower not resolving on VPN', { body: 'Before t24, the VPN sent all DNS to 10.0.0.2.' })],
+    done: [vpn],
+    in_progress: [fix],
+  })
+  const pill = await screen.findByRole('button', { name: 'Diagnose slow internet on OpenVPN, done' })
+  expect(pill.closest('[data-testid="card"]')).not.toHaveTextContent('t24')
+  await user.click(pill)
+  const pop = (await screen.findByText('Fixed the hourly drop on this Mac')).closest('.task-pop') as HTMLElement
+  expect(pop).toHaveTextContent('done · ')
+  expect([...pop.querySelectorAll('li')].map((li) => li.textContent?.trim())).toEqual([
+    'Diagnose slow internet on OpenVPN',
+    'Fix watchtower not resolving on VPN',
+  ])
+})
+
+test('history: what you handled and how, by day', async () => {
+  const { api, user } = await open()
+  api.brief({})
+  api.handled = [
+    { key: 'c30', title: 'Watch CI and mark ready', project: 'monorepo', outcome: 'Went on its own: PR #26442 merged', at: NOW },
+    { key: 'c28', title: 'Adil: turbine meter flowrate data issue', project: 'monorepo', outcome: 'Sent to Adil', at: NOW },
+    { key: 'd12', title: 'Roll the fix out to all VPN users?', project: null, outcome: 'Chose “roll out”', at: NOW },
+  ]
+  await user.click(await screen.findByRole('button', { name: /^history/ }))
+  const rows = await screen.findAllByTestId('handled')
+  expect(rows.map((r) => r.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+    expect.stringMatching(/^Watch CI and mark ready Went on its own: PR #26442 merged monorepo/),
+    expect.stringMatching(/^Adil: turbine meter flowrate data issue Sent to Adil monorepo/),
+    expect.stringMatching(/^Roll the fix out to all VPN users\? Chose “roll out”/),
+  ])
+  expect(screen.getByRole('button', { name: /^history/ })).toHaveAttribute('title', 'What you handled, and how (Tab switches views)')
 })

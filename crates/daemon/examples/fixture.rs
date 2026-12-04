@@ -38,6 +38,9 @@ async fn main() -> anyhow::Result<()> {
     let core = Core::new(store.clone(), pool, services, test_config());
     let state = AppState::new(store, core.pool().clone(), clock, core.activity(), TOKEN.into(), Default::default());
     let _ = state.chat.set(Arc::new(FixtureLead));
+    // Files attached in the prompt are kept here while the fixture runs.
+    let attached = tempfile::tempdir()?;
+    let _ = state.attachments.set(attached.path().to_path_buf());
 
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(0);
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
@@ -67,6 +70,7 @@ fn serde_report() -> Report {
                 "$ cargo test --workspace\n   Compiling app v0.4.0\ntest result: ok. 228 passed; 0 failed".into(),
             ),
             url: None,
+            fix: None,
         },
         Check {
             name: "cargo clippy".into(),
@@ -74,6 +78,7 @@ fn serde_report() -> Report {
             summary: Some("no warnings".into()),
             detail: None,
             url: None,
+            fix: None,
         },
     ];
     r.facts = vec![
@@ -86,6 +91,7 @@ fn serde_report() -> Report {
             detail: Some("tokio is 2 minors behind; same kind of bump, tests re-run".into()),
             instructions: Some("Bump tokio to the latest 1.x and run the tests.".into()),
             url: None,
+            after: None,
             continue_on: None,
             project: None,
             taken: None,
@@ -95,6 +101,7 @@ fn serde_report() -> Report {
             detail: Some("review the diff on GitHub".into()),
             instructions: None,
             url: Some("https://github.com/acme/app/pull/43".into()),
+            after: None,
             continue_on: None,
             project: None,
             taken: None,

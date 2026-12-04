@@ -8,6 +8,7 @@
 
 mod actions;
 mod handlers;
+mod remind;
 mod usage;
 mod workers;
 
@@ -250,6 +251,12 @@ impl Core {
         if self.store.meta("project_names").await?.as_deref() != Some(json.as_str()) {
             self.store.set_meta("project_names", &json).await?;
         }
+        // And the space each one's folder puts it in (`Amplified/monorepo`: `Amplified`).
+        let spaces = crate::projects::folder_spaces(self.projects.get());
+        let json = serde_json::to_string(&spaces).unwrap_or_else(|_| "{}".into());
+        if self.store.meta(crate::projects::FOLDER_SPACES).await?.as_deref() != Some(json.as_str()) {
+            self.store.set_meta(crate::projects::FOLDER_SPACES, &json).await?;
+        }
         Ok(())
     }
 
@@ -268,6 +275,8 @@ impl Core {
             task.silent_flagged = true;
             self.store.update_task(&task).await?;
         }
+        self.later(now).await?;
+        self.remind(now).await?;
         self.flush_notifications();
         self.prune_log(now).await
     }
@@ -291,6 +300,7 @@ impl Core {
     pub async fn recover(&mut self) -> Result<Vec<TaskId>> {
         self.remember_projects().await?;
         self.requeue_out_of_usage().await?;
+        self.recover_writeups().await?;
         for d in self.store.open_decisions().await? {
             if matches!(d.kind, DecisionKind::Permission { .. }) {
                 self.expire(&d, SystemAnswer::Expired, "the worker restarted").await?;

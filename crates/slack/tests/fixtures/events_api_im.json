@@ -1,0 +1,58 @@
+{
+  "envelope_id": "b6e6f4b0-7a8b-4c7e-9f0a-2d1c3e4f5a6b",
+  "payload": {
+    "token": "XXYYZZ",
+    "team_id": "T0TEAM",
+    "context_team_id": "T0TEAM",
+    "context_enterprise_id": null,
+    "api_app_id": "A0APP",
+    "event": {
+      "user": "U0BOB",
+      "type": "message",
+      "ts": "1733222400.123459",
+      "client_msg_id": "5e1b6d4c-8f2a-4b1e-9c3d-7a6f5e4d3c2b",
+      "text": "hey <@U0ME>, is <https://status.example.com|the status page> right? it says &lt;degraded&gt; in <#C0INC|incidents>",
+      "team": "T0TEAM",
+      "blocks": [
+        {
+          "type": "rich_text",
+          "block_id": "Xy1Z",
+          "elements": [
+            {
+              "type": "rich_text_section",
+              "elements": [
+                { "type": "text", "text": "hey " },
+                { "type": "user", "user_id": "U0ME" },
+                { "type": "text", "text": ", is " },
+                { "type": "link", "url": "https://status.example.com", "text": "the status page" },
+                { "type": "text", "text": " right? it says <degraded> in " },
+                { "type": "channel", "channel_id": "C0INC" }
+              ]
+            }
+          ]
+        }
+      ],
+      "channel": "D0123ABCD",
+      "event_ts": "1733222400.123459",
+      "channel_type": "im"
+    },
+    "type": "event_callback",
+    "event_id": "Ev08ABCDEF12",
+    "event_time": 1733222400,
+    "authorizations": [
+      {
+        "enterprise_id": null,
+        "team_id": "T0TEAM",
+        "user_id": "U0ME",
+        "is_bot": false,
+        "is_enterprise_install": false
+      }
+    ],
+    "is_ext_shared_channel": false,
+    "event_context": "4-eyJldCI6Im1lc3NhZ2UiLCJ0aWQiOiJUMFRFQU0iLCJhaWQiOiJBMEFQUCIsImNpZCI6IkQwMTIzQUJDRCJ9"
+  },
+  "type": "events_api",
+  "accepts_response_payload": false,
+  "retry_attempt": 0,
+  "retry_reason": ""
+}

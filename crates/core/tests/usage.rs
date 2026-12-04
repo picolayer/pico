@@ -102,7 +102,7 @@ async fn waiting_work_can_move_to_another_agent() {
     let card = usage_card(&w.brief().await).unwrap().clone();
     let labels: Vec<&str> = card.actions.iter().map(|a| a.label.as_str()).collect();
     assert_eq!(labels, ["Continue on spare", "Try now"]);
-    assert_eq!(card.actions[0].detail.as_deref(), Some("spare picks up where scripted stopped, from a handoff"));
+    assert_eq!(card.actions[0].detail.as_deref(), Some("has usage now; picks up where it stopped, on spare"));
     monism_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
     w.settle().await;
 

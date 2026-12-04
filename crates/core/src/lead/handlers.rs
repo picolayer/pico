@@ -29,6 +29,11 @@ impl Core {
             SignalKind::WorkerSilent { minutes } => self.on_silent(&t, *minutes).await?,
             SignalKind::DecisionAnswered { decision_id, answer } => self.on_answer(&t, *decision_id, answer).await?,
             SignalKind::CardAction { card_id, index, .. } => self.on_card_action(&t, *card_id, *index).await?,
+            SignalKind::SlackMessage { message } => self.lead_step(&t, Context::Slack(message)).await?,
+            SignalKind::Renewed { what } => self.lead_step(&t, Context::Renewed(what)).await?,
+            SignalKind::Scheduled { what, because } => {
+                self.lead_step(&t, Context::Scheduled { what, because: because.as_deref() }).await?;
+            }
         }
         Ok(())
     }
@@ -47,6 +52,25 @@ impl Core {
             Some(id) => Some(self.store.task(id).await?),
             None => None,
         };
+        // Something to do once something else has happened: watch for it, then do it. Starting
+        // it now would only find it hasn't happened, and say it's blocked.
+        if let Some(after) = step.after.as_deref().map(str::trim).filter(|a| !a.is_empty()) {
+            let repo = task.as_ref().map_or_else(|| "the default repo".to_string(), |t| t.repo.clone());
+            let what = format!(
+                "Watch for: {after}. Check whether it has happened (look only; change nothing). If it hasn't, \
+                 schedule this same check again in 60 minutes, and say nothing. Once it has, start_worker in \
+                 {repo} titled {:?} with these instructions, and tell the user it happened:\n{instructions}\n\n\
+                 Context (from the card the user acted on): {}",
+                step.label, card.title
+            );
+            let now = self.now();
+            let mut later = crate::later::Later::load(&self.store).await?;
+            later.schedule(now, &what, Some(now + chrono::TimeDelta::minutes(30)), None, None);
+            later.save(&self.store).await?;
+            let said = format!("Watching for {after}; then {}.", lower_first(&step.label));
+            self.store.insert_message(&said, Some(t.signal.id), now).await?;
+            return Ok(());
+        }
         // A step in another project runs there.
         let elsewhere = step.project.as_deref().and_then(|p| self.repo_of_project(p));
         let Some(repo) =
@@ -60,8 +84,12 @@ impl Core {
             Some(id) => id,
             None => self.store.insert_situation(&step.label, Priority::P2, self.now()).await?.id,
         };
-        let context =
+        let mut context =
             [Some(card.title.clone()), card.body.clone()].into_iter().flatten().collect::<Vec<_>>().join(": ");
+        // Where it came from in Slack, so the work can read the message and its thread.
+        if let Some(from) = self.slack_origin(&card, task.as_ref()).await? {
+            context.push_str(&format!("\n{from}"));
+        }
         let new = monism_store::NewTask {
             situation_id,
             title: step.label.clone(),
@@ -216,6 +244,34 @@ impl Core {
             let why = stated.trim_start_matches(|c: char| c.is_whitespace() || ":-–—,.;(".contains(c));
             Some(why.trim_end_matches(')').trim().to_string()).filter(|w| !w.is_empty())
         });
+        // The same work asking again (it woke up and ended its turn on the question once more):
+        // one question per task, in its newest words, not another card.
+        let open = self
+            .store
+            .decisions_for_task(task.id)
+            .await?
+            .into_iter()
+            .filter(|d| d.answer.is_none() && matches!(d.kind, DecisionKind::WorkerQuestion))
+            .max_by_key(|d| d.id.get());
+        if let Some(open) = open {
+            let same = crate::brief::same_words(&open.question, &question);
+            let d = self.store.ask_again(open.id, &card, self.now()).await?;
+            if same {
+                return Ok(());
+            }
+            self.notify(
+                Priority::P1,
+                format!("{}: {}", d.id, one_line(&question, 80)),
+                format!("from {} {}", task.id, task.title),
+            );
+            if d.recommendation.is_none() {
+                match self.lead_step(t, Context::Recommend { decision: &d, report, task: &task }).await {
+                    Err(super::CoreError::OutOfUsage(l)) => self.ran_out(super::LEAD, l.resets_at, &l.message).await?,
+                    other => other?,
+                }
+            }
+            return Ok(());
+        }
         let d = self.store.insert_decision(&card, self.now()).await?;
         self.notify(
             Priority::P1,
@@ -252,6 +308,17 @@ impl Core {
         let Some(mut task) = self.open_task(t).await? else { return Ok(()) };
         if !self.pool.has_pending_permission(task.id, request_id) {
             return Ok(()); // the worker went away since; it will ask again when resumed
+        }
+        // Claude Code's own question tool: the question goes the proper way, as a report.
+        if tool == super::workers::ASK_USER_QUESTION {
+            let message = "Don't use AskUserQuestion. To ask the user, end your turn with status \
+                           needs_decision, the question, and its options (each with what it means); the \
+                           user answers on a card and you get the answer.";
+            if self.pool.answer_permission(task.id, request_id, PermissionDecision::Deny { message: message.into() }) {
+                task.status = TaskStatus::Running;
+                self.store.update_task(&task).await?;
+            }
+            return Ok(());
         }
         let question = format!("Allow {}?", describe_tool_use(tool, input));
         let kind = DecisionKind::Permission { request_id: request_id.into(), tool: tool.into(), input: input.clone() };
@@ -424,4 +491,32 @@ impl Core {
         );
         self.prompt_worker(task, &text).await
     }
+}
+
+impl Core {
+    /// The Slack message a card (or its work) came from, as a line for a worker: who said what,
+    /// where, and its link.
+    async fn slack_origin(&self, card: &monism_protocol::Card, task: Option<&Task>) -> Result<Option<String>> {
+        let line = |from: &str, place: &str, said: &str, url: Option<&str>| {
+            let link = url
+                .map(|u| format!(" {u} (read it and its thread with `monism slack read <link>`)"))
+                .unwrap_or_default();
+            format!("From Slack: {from} in {place}: \"{}\"{link}", one_line(said, 300))
+        };
+        if let Some(r) = card.reply.as_ref().filter(|r| r.via == "slack") {
+            return Ok(Some(line(&r.to, &r.place, &r.said, r.url.as_deref())));
+        }
+        for id in [card.signal_id, task.and_then(|t| t.signal_id)].into_iter().flatten() {
+            if let SignalKind::SlackMessage { message: m } = self.store.signal(id).await?.kind {
+                return Ok(Some(line(&m.from, &m.place, &m.text, m.url.as_deref())));
+            }
+        }
+        Ok(None)
+    }
+}
+
+/// "Recheck after promotion" → "recheck after promotion".
+fn lower_first(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map(|f| f.to_lowercase().chain(c).collect()).unwrap_or_default()
 }

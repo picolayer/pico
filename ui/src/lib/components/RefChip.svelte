@@ -23,32 +23,39 @@
     if (ref.url) onopen(ref.url)
   }}
 >
-  {#if ref.kind === 'pr'}<GitPullRequest size={11} />{:else}<CircleDot size={11} />{/if}
+  <span class="icon">{#if ref.kind === 'pr'}<GitPullRequest size={11} />{:else}<CircleDot size={11} />{/if}</span>
   {ref.id}
 </button>
 
 <style>
   .ref {
     flex: none;
+    align-self: center;
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
-    gap: 3px;
-    padding: 0 6px;
+    gap: 4px;
+    height: var(--chip-h);
+    padding: 0 9px 0 7px;
     border: 1px solid var(--border-strong);
-    border-radius: 4px;
+    border-radius: 999px;
     background: none;
     color: var(--muted);
-    font: 500 11px/16px var(--sans);
+    font: 500 11px/1 var(--sans);
     cursor: pointer;
   }
   .ref:hover:not(:disabled) {
     color: var(--text);
     border-color: var(--dim);
   }
-  .ref.pr {
+  .icon {
+    display: inline-flex;
+  }
+  /* Colour on the icon only. */
+  .ref.pr .icon {
     color: var(--green);
   }
-  .ref.linear {
+  .ref.linear .icon {
     color: var(--linear);
   }
   .ref:disabled {

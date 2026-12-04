@@ -23,28 +23,69 @@
     keys?: string[]
     /** Words before the shortcut in the tooltip ("type, then"). */
     hint?: string
+    /** Can be picked together with others (a checkbox): sending a reply, starting a step. */
+    together?: boolean
+    /** Done after the others picked with it (sending, which puts the card away). */
+    last?: boolean
   }
 </script>
 
 <script lang="ts">
-  import { Check, ExternalLink, LoaderCircle, Maximize2, Scale, Star } from '@lucide/svelte'
+  import { Check, ExternalLink, ListChecks, LoaderCircle, Maximize2, Scale, Square, SquareCheck, Star } from '@lucide/svelte'
   import { ariaShortcut, shortcut } from '../format'
 
   // What you can do with a card: one per line, recommended first. Shortcuts stay out of sight
   // until you hover an option for a moment.
+  // Options that can go together get a checkbox, when there are two or more of them: tick some,
+  // then do them in one go.
   let { options }: { options: Option[] } = $props()
 
   const tip = (o: Option) => (o.keys ? [o.hint, shortcut(o.keys)].filter(Boolean).join(' ') : undefined)
+  const joinable = (o: Option) => !!o.together && !o.done && !o.busy
+  const several = $derived(options.filter(joinable).length >= 2)
+  let chosen = $state<string[]>([])
+  // Only what's still there and can still be done.
+  const picked = $derived(options.filter((o) => joinable(o) && chosen.includes(o.label)))
+
+  function toggle(o: Option) {
+    chosen = chosen.includes(o.label) ? chosen.filter((l) => l !== o.label) : [...chosen, o.label]
+  }
+
+  function doPicked() {
+    const all = [...picked.filter((o) => !o.last), ...picked.filter((o) => o.last)]
+    chosen = []
+    for (const o of all) o.onpick()
+  }
 </script>
 
 <ul class="options" aria-label="Options">
   {#each options as o, i (i)}
     <li>
+      {#if several}
+        {#if joinable(o)}
+          <button
+            type="button"
+            class="tick"
+            role="checkbox"
+            aria-checked={chosen.includes(o.label)}
+            aria-label="Pick “{o.label}”"
+            title="Pick it, to do with others"
+            onclick={(e) => {
+              e.stopPropagation()
+              toggle(o)
+            }}
+            >{#if chosen.includes(o.label)}<SquareCheck size={14} />{:else}<Square size={14} />{/if}</button
+          >
+        {:else}
+          <span class="tick-space" aria-hidden="true"></span>
+        {/if}
+      {/if}
       <button
         type="button"
         class="option"
         class:recommended={o.recommended}
         class:quiet={o.quiet}
+        class:link={o.link}
         disabled={o.done || o.busy}
         title={o.done || o.busy ? o.doneBy : tip(o)}
         aria-keyshortcuts={o.keys ? ariaShortcut(o.keys) : undefined}
@@ -93,6 +134,28 @@
       {/if}
     </li>
   {/each}
+  {#if picked.length > 0}
+    <li class="together">
+      <button
+        type="button"
+        class="do"
+        onclick={(e) => {
+          e.stopPropagation()
+          doPicked()
+        }}
+        ><ListChecks size={13} />
+        {picked.length === 1 ? `Do “${picked[0]!.label}”` : `Do these ${picked.length}`}</button
+      >
+      <button
+        type="button"
+        class="clear"
+        onclick={(e) => {
+          e.stopPropagation()
+          chosen = []
+        }}>Clear</button
+      >
+    </li>
+  {/if}
 </ul>
 
 <style>
@@ -109,6 +172,58 @@
     align-items: center;
     gap: 2px;
   }
+  .tick,
+  .tick-space {
+    flex: none;
+    width: 22px;
+  }
+  .tick {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: var(--dim);
+  }
+  .tick:hover,
+  .tick[aria-checked='true'] {
+    color: var(--text);
+  }
+  .tick:hover {
+    background: var(--hover);
+  }
+  .together {
+    gap: 8px;
+    padding: 6px 0 2px 24px;
+  }
+  .do {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: var(--pill-h);
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--text);
+    color: var(--panel);
+    font: 500 12px var(--sans);
+  }
+  .clear {
+    height: var(--pill-h);
+    padding: 0 10px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--dim);
+    font: 12px var(--sans);
+  }
+  .clear:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
   .read {
     flex: none;
     display: inline-flex;
@@ -117,7 +232,6 @@
     border-radius: 5px;
     background: none;
     color: var(--dim);
-    cursor: pointer;
   }
   .read:hover {
     color: var(--text);
@@ -137,6 +251,9 @@
     color: var(--text);
     font: inherit;
     text-align: left;
+  }
+  /* The hand is for links only: an option that opens a page. */
+  .option.link {
     cursor: pointer;
   }
   .option:hover:not(:disabled) {

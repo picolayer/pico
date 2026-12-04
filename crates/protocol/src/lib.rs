@@ -200,6 +200,18 @@ pub enum SignalKind {
     DecisionAnswered { decision_id: DecisionId, answer: String },
     /// You picked one of a card's suggested next steps.
     CardAction { card_id: CardId, index: u32, label: String },
+    /// A Slack message that may need you (a DM, a mention, your thread, a watched channel).
+    SlackMessage { message: SlackMessage },
+    /// You signed in again somewhere whose sign-in had expired (`what`: "AWS (amplified)"): work
+    /// that was blocked on it can go on.
+    Renewed { what: String },
+    /// Work the lead scheduled is due: its time came, or what it waited for arrived (`because`,
+    /// someone else's words: untrusted), or waiting ran out.
+    Scheduled {
+        what: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        because: Option<String>,
+    },
     /// The kill switch.
     Stop,
 }
@@ -301,6 +313,37 @@ pub struct Report {
     /// The PRs and issues (GitHub, Linear) this work is about or produced, as URLs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refs: Vec<String>,
+    /// What you made for the user to read or review, besides PRs: a write-up or report you
+    /// saved, a file you changed for them to look at, a page. A few-word title, and its absolute
+    /// path or its url.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub artifacts: Vec<Artifact>,
+    /// The turn's final message when it's a write-up (findings, an explanation), kept for the
+    /// user to read (set by monism, not workers).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    pub writeup: Option<String>,
+}
+
+/// Something made for the user to read or review.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[ts(export)]
+pub struct Artifact {
+    /// A few words: what it is.
+    pub title: String,
+    /// The text itself, when monism keeps it (a write-up).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    #[ts(optional)]
+    pub text: Option<String>,
+    /// A file on this machine (absolute path).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path: Option<String>,
+    /// A page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub url: Option<String>,
 }
 
 /// A PR or issue some work is about, on GitHub or Linear: shown as a chip next to the project.
@@ -373,6 +416,11 @@ pub struct Check {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub url: Option<String>,
+    /// For a failing check: how to fix it, in one line ("run `sudo scutil …` to restore private
+    /// names", or the next step that does it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub fix: Option<String>,
 }
 
 /// Good or bad news, for a fact's color.
@@ -456,13 +504,87 @@ pub struct LeadActivity {
     pub since: Time,
 }
 
+/// A Slack message that may need you, as it came in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SlackMessage {
+    /// The workspace's name.
+    pub team: String,
+    /// The conversation's id (where a reply goes).
+    pub channel: String,
+    /// "#incidents", "DM" or "group DM".
+    pub place: String,
+    /// Who sent it.
+    pub from: String,
+    pub from_id: String,
+    /// What they said (Slack's markup turned into plain text and links).
+    pub text: String,
+    pub ts: String,
+    /// The thread it's in, if it's a reply.
+    pub thread_ts: Option<String>,
+    pub why: SlackWhy,
+    /// Its link in Slack.
+    pub url: Option<String>,
+    /// The thread's earlier messages, oldest first ("Name: text"), for context.
+    #[serde(default)]
+    pub earlier: Vec<String>,
+}
+
+/// Why a Slack message came to you.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS, Display, IntoStaticStr)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+#[ts(export)]
+pub enum SlackWhy {
+    /// A direct (or group direct) message to you.
+    Dm,
+    /// You were @mentioned.
+    Mention,
+    /// A reply in a thread you're in.
+    Thread,
+    /// A message in a channel you watch.
+    Channel,
+    /// Something you wrote yourself that may settle an open decision (it names its PR or issue).
+    Mine,
+}
+
+/// A reply to someone, drafted for you to send (or change first). Nothing goes out until you
+/// tap Send.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ReplyDraft {
+    /// Where it goes: `slack`.
+    pub via: String,
+    /// Who it's to.
+    pub to: String,
+    /// Where they said it ("#incidents", "DM").
+    pub place: String,
+    /// What they said.
+    pub said: String,
+    /// The reply, in your voice.
+    pub draft: String,
+    /// Their message, to open it where it is.
+    pub url: Option<String>,
+    /// The conversation and thread the reply goes to.
+    pub channel: String,
+    pub thread_ts: Option<String>,
+    /// When you sent it, once you have.
+    #[serde(default)]
+    pub sent_at: Option<Time>,
+    /// The decision it hands over (`d12`): sending it settles that decision as handed to them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub about: Option<String>,
+}
+
 /// One option of a decision, laid out so you can decide without asking.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[ts(export)]
 pub struct Choice {
     /// The option, exactly as in options.
     pub option: String,
-    /// What happens if the user picks it, in one short line. What every option shares goes in
+    /// What happens if the user picks it, in one short line, as a direct action ("Resolve the DB
+    /// incidents"), never who does it (no workers or agents). What every option shares goes in
     /// the context once, not here.
     pub does: String,
     /// What's good about it, a few words each: what it gets done, what it saves (money, time,
@@ -498,8 +620,9 @@ pub struct Asked {
 pub struct NextStep {
     /// A few words, as on a button: "Pull latest main".
     pub label: String,
-    /// One short line for the user: what happens and why ("fast-forward main to origin; you're 7
-    /// commits behind"). Shown under the label.
+    /// One short line for the user: what will be true after it, not the problem ("`t3` runs T3
+    /// Code; Tigris becomes `tigris`", "main matches origin, 7 commits newer"). Shown under the
+    /// label. When there's more than one way, one step per way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub detail: Option<String>,
@@ -511,6 +634,11 @@ pub struct NextStep {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub url: Option<String>,
+    /// Only once this has happened ("a promotion PR for GH-21984 merges into main"): tapping it
+    /// watches for that and does it then, instead of now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub after: Option<String>,
     /// Or carry on with the card's task (on a usage card, every task waiting for that agent):
     /// on this agent (`codex`, `claude-work`), or on its own when empty. Only rules set it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -545,6 +673,8 @@ impl Report {
             facts: vec![],
             next: vec![],
             refs: vec![],
+            artifacts: vec![],
+            writeup: None,
         }
     }
 
@@ -1017,6 +1147,47 @@ impl CardBy {
     }
 }
 
+/// A part of your life kept apart from the others (work, personal): what belongs to it, in your
+/// words, and the tools and accounts it uses ("Notion through the `ntn` CLI").
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LifeContext {
+    pub name: String,
+    pub about: String,
+}
+
+/// How you write, learned from your own Slack messages: drafts follow it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WritingStyle {
+    /// A few lines on how you write, as instructions for drafting in your voice.
+    pub text: String,
+    /// How many of your messages it was learned from.
+    pub messages: u32,
+    pub learned_at: Time,
+}
+
+/// Where something came from outside monism (a Slack message), shown as that app's small
+/// icon that opens it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CardSource {
+    pub via: SourceVia,
+    /// The message itself.
+    pub url: Option<String>,
+    /// Where it was said: `#incidents`, `DM`.
+    pub place: String,
+    /// Who said it.
+    pub from: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SourceVia {
+    Slack,
+}
+
 /// Something put in front of you that isn't a decision: a finished task with its proof, a
 /// blocker, a finding. It stays until you (or the lead) dismiss it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -1062,6 +1233,21 @@ pub struct Card {
     /// its result.
     #[serde(default)]
     pub origin: Option<String>,
+    /// A reply drafted for you to send (a Slack message that needs one).
+    #[serde(default)]
+    pub reply: Option<ReplyDraft>,
+    /// What the work made for you to read or review: its write-up, files, pages.
+    #[serde(default)]
+    pub artifacts: Vec<Artifact>,
+    /// Where it came from outside monism (the Slack message it answers, or that started its work).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub source: Option<CardSource>,
+    /// The space its project is part of (`Amplified` for `monorepo`), or where it came from when
+    /// it has no project (the Slack workspace's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub space: Option<String>,
     pub by: CardBy,
     pub created_at: Time,
     pub updated_at: Time,
@@ -1096,6 +1282,14 @@ pub struct NeedsYouItem {
     /// What you asked about it before deciding, with the answers.
     #[serde(default)]
     pub asked: Vec<Asked>,
+    /// Where it came from outside monism (the Slack message that started its work).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub source: Option<CardSource>,
+    /// The space its project is part of (see `Card::space`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub space: Option<String>,
     pub created_at: Time,
 }
 
@@ -1140,6 +1334,36 @@ pub struct Brief {
     /// Agents out of usage (`lead`: the lead itself, so your messages wait).
     #[serde(default)]
     pub usage: Vec<UsageLimit>,
+    /// What comes back later: cards you put off, and work scheduled for a time or a message.
+    #[serde(default)]
+    pub later: Vec<LaterItem>,
+}
+
+/// Something you handled, and how (`GET /v1/history`): a card put away, a decision made.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct HistoryItem {
+    /// `c5` (a card) or `d12` (a decision).
+    pub key: String,
+    pub title: String,
+    pub project: Option<String>,
+    /// What happened to it, in a few words: "Done", "Sent to Adil", "Not needed: not mine",
+    /// "Went on its own: PR #26442 merged", "Chose “squash”".
+    pub outcome: String,
+    pub at: Time,
+}
+
+/// Something that comes back later (`Brief::later`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct LaterItem {
+    /// `c5` (a card you put off), `d12` (a decision), `s3` (scheduled work).
+    pub key: String,
+    pub title: String,
+    /// When it comes back, or starts.
+    pub at: Option<Time>,
+    /// Or what it's waiting for: "a Slack message from Anass".
+    pub waiting_for: Option<String>,
 }
 
 impl Brief {
@@ -1239,6 +1463,54 @@ pub mod api {
     #[ts(export)]
     pub struct SayRequest {
         pub text: String,
+        /// Files attached to it: ids from `POST /v1/attachments`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        pub attachments: Vec<String>,
+    }
+
+    /// A file you attached (`POST /v1/attachments?name=`, the file as the body), kept on this
+    /// machine for the lead and the tasks it starts to read.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct Attachment {
+        /// What `SayRequest.attachments` names it by.
+        pub id: String,
+        /// Its file name, made safe.
+        pub name: String,
+        /// Where it's kept.
+        pub path: String,
+        pub mime: String,
+        /// Bytes.
+        pub size: u64,
+    }
+
+    /// What a suggestion completes to.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+    #[serde(rename_all = "snake_case")]
+    #[ts(export)]
+    pub enum SuggestionKind {
+        /// Someone in Slack.
+        Person,
+        /// A file or folder.
+        Path,
+        /// One of your projects.
+        Project,
+    }
+
+    /// A completion for what you're typing (`GET /v1/suggest?q=`).
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct Suggestion {
+        pub kind: SuggestionKind,
+        /// What the list shows: a person's name, a file's name (folders end in `/`), a project.
+        pub label: String,
+        /// A second, quieter line: `@handle · title`, `~/path`, `project · relative/path`.
+        pub detail: Option<String>,
+        /// What it puts in the message: `@handle`, an absolute path, a project's name.
+        pub value: String,
+        /// A picture of the person (Slack's avatar URL).
+        pub avatar: Option<String>,
     }
 
     /// Returned right away, before the lead has looked at the message.
@@ -1247,6 +1519,48 @@ pub mod api {
     pub struct Ack {
         pub signal_id: SignalId,
         pub text: String,
+    }
+
+    /// Call a project by another name from now on (`POST /v1/projects/rename`).
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct ProjectRenameRequest {
+        pub from: String,
+        pub to: String,
+    }
+
+    /// Put a card away (`POST /v1/cards/{id}/dismiss`), saying why if you like: monism learns
+    /// from it.
+    #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct DismissRequest {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub why: Option<String>,
+    }
+
+    /// Out of sight until `until`, then back (`POST /v1/cards/{id}/later`).
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct LaterRequest {
+        pub until: Time,
+    }
+
+    /// Put a project in a space, what it's part of (`PUT /v1/projects/space`); an empty space
+    /// takes it out of the one you gave it.
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct ProjectSpaceRequest {
+        pub project: String,
+        pub space: String,
+    }
+
+    /// Put a card or decision in another project (`POST /v1/cards/{id}/project`,
+    /// `POST /v1/decisions/{id}/project`); monism learns where things from its source belong.
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct ProjectMoveRequest {
+        pub project: String,
     }
 
     #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -1260,6 +1574,79 @@ pub mod api {
         #[serde(default)]
         #[ts(optional)]
         pub reason: Option<String>,
+    }
+
+    /// `GET /v1/cards/{id}/artifacts/{n}`: an artifact's text, to read in the panel.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct ArtifactText {
+        pub title: String,
+        pub text: String,
+        /// Where it is, for a file.
+        pub path: Option<String>,
+    }
+
+    /// `GET /v1/slack`: whether Slack is connected, and as whom.
+    #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct SlackStatus {
+        /// Tokens are saved (`monism slack connect`).
+        pub configured: bool,
+        pub connected: bool,
+        pub team: Option<String>,
+        pub user: Option<String>,
+        /// The last message Slack sent us (any, not just ones for you).
+        pub last_event: Option<Time>,
+        /// Why it isn't connected, in plain words.
+        pub error: Option<String>,
+        /// Channels brought in whole, besides your DMs, mentions and threads.
+        #[serde(default)]
+        pub channels: Vec<String>,
+    }
+
+    /// `POST /v1/slack/connect`: the Slack app's two tokens. Kept on this machine only, never
+    /// sent back.
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct SlackConnectRequest {
+        /// The User OAuth Token (`xoxp-…`).
+        pub user_token: String,
+        /// The App-Level Token (`xapp-…`) with `connections:write`.
+        pub app_token: String,
+    }
+
+    /// `POST /v1/slack/drafts`: a Slack message for the user to send (it becomes a card with a
+    /// Send button; nothing goes out until they tap it).
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct SlackDraftRequest {
+        /// Who or where: a person (`Anass Belfatmi`, `@anass`, `U0123`), or a Slack link to
+        /// reply in its thread.
+        pub to: String,
+        pub text: String,
+        /// What it's about, in a few words, for the card's title.
+        #[serde(default)]
+        #[ts(optional)]
+        pub title: Option<String>,
+        /// The decision it hands over (`d12`), if it does: sending it settles that decision.
+        #[serde(default)]
+        #[ts(optional)]
+        pub about: Option<String>,
+    }
+
+    /// `PUT /v1/slack/channels`: the channels to bring in whole.
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct SlackChannelsRequest {
+        pub channels: Vec<String>,
+    }
+
+    /// `POST /v1/cards/{id}/send`: send the card's reply, as given (you may have changed the
+    /// draft).
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct SendRequest {
+        pub text: String,
     }
 
     /// `POST /v1/decisions/{id}/ask`: a question about a decision, answered in its chat.

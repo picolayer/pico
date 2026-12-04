@@ -1,8 +1,8 @@
 //! A small typed client for the daemon's HTTP API (used by the CLI and tests).
 
 use monism_protocol::api::{
-    Ack, AnswerRequest, AnswerResponse, AskRequest, AskResponse, ErrorBody, LogEntry, LogPage, Messages, SayRequest,
-    StopResponse, TaskTrace,
+    Ack, AnswerRequest, AnswerResponse, AskRequest, AskResponse, Attachment, ErrorBody, LogEntry, LogPage, Messages,
+    SayRequest, SendRequest, SlackStatus, StopResponse, Suggestion, TaskTrace,
 };
 use monism_protocol::{Brief, Card, CardId, Decision, DecisionId, LeadMessage, MessageId, Scope, TaskId};
 use serde::de::DeserializeOwned;
@@ -60,7 +60,27 @@ impl Client {
     }
 
     pub async fn say(&self, text: &str) -> Result<Ack, ClientError> {
-        self.send(self.http.post(format!("{}/v1/messages", self.base)).json(&SayRequest { text: text.into() })).await
+        self.say_with(text, &[]).await
+    }
+
+    /// Say `text` with files attached (ids from [`Client::attach`]).
+    pub async fn say_with(&self, text: &str, attachments: &[String]) -> Result<Ack, ClientError> {
+        let body = SayRequest { text: text.into(), attachments: attachments.to_vec() };
+        self.send(self.http.post(format!("{}/v1/messages", self.base)).json(&body)).await
+    }
+
+    /// Attach a file (`bytes`, called `name`) for a message to name.
+    pub async fn attach(&self, name: &str, mime: Option<&str>, bytes: Vec<u8>) -> Result<Attachment, ClientError> {
+        let mut req = self.http.post(format!("{}/v1/attachments", self.base)).query(&[("name", name)]).body(bytes);
+        if let Some(mime) = mime {
+            req = req.header(reqwest::header::CONTENT_TYPE, mime);
+        }
+        self.send(req).await
+    }
+
+    /// What the word being typed might be: people, files, projects.
+    pub async fn suggest(&self, q: &str) -> Result<Vec<Suggestion>, ClientError> {
+        self.send(self.http.get(format!("{}/v1/suggest", self.base)).query(&[("q", q)])).await
     }
 
     pub async fn messages_after(&self, after: MessageId) -> Result<Vec<LeadMessage>, ClientError> {
@@ -87,6 +107,53 @@ impl Client {
     pub async fn ask(&self, id: DecisionId, question: &str) -> Result<AskResponse, ClientError> {
         let body = AskRequest { question: question.into() };
         self.send(self.http.post(format!("{}/v1/decisions/{id}/ask", self.base)).json(&body)).await
+    }
+
+    /// Send a card's drafted reply as `text`.
+    pub async fn send_reply(&self, id: CardId, text: &str) -> Result<Card, ClientError> {
+        let body = SendRequest { text: text.into() };
+        self.send(self.http.post(format!("{}/v1/cards/{id}/send", self.base)).json(&body)).await
+    }
+
+    /// A Slack message with its thread, or a conversation's latest messages.
+    pub async fn slack_read(&self, link: &str) -> Result<serde_json::Value, ClientError> {
+        self.send(self.http.get(format!("{}/v1/slack/read", self.base)).query(&[("link", link)])).await
+    }
+
+    /// Slack messages matching `q` (Slack's search), newest first.
+    pub async fn slack_search(&self, q: &str) -> Result<serde_json::Value, ClientError> {
+        self.send(self.http.get(format!("{}/v1/slack/search", self.base)).query(&[("q", q)])).await
+    }
+
+    /// People in the Slack workspace matching `q`.
+    pub async fn slack_people(&self, q: &str) -> Result<serde_json::Value, ClientError> {
+        self.send(self.http.get(format!("{}/v1/slack/people", self.base)).query(&[("q", q)])).await
+    }
+
+    /// How you write, as learned from your Slack messages; `learn` learns it again first.
+    pub async fn slack_style(&self, learn: bool) -> Result<Option<monism_protocol::WritingStyle>, ClientError> {
+        let url = format!("{}/v1/slack/style", self.base);
+        if learn {
+            return self.send(self.http.post(url)).await.map(Some);
+        }
+        self.send(self.http.get(url)).await
+    }
+
+    /// Draft a Slack message for the user to send: a card with Send.
+    pub async fn slack_draft(
+        &self,
+        to: &str,
+        text: &str,
+        title: Option<String>,
+        about: Option<String>,
+    ) -> Result<Card, ClientError> {
+        let body = monism_protocol::api::SlackDraftRequest { to: to.into(), text: text.into(), title, about };
+        self.send(self.http.post(format!("{}/v1/slack/drafts", self.base)).json(&body)).await
+    }
+
+    /// Whether Slack is connected, and as whom.
+    pub async fn slack(&self) -> Result<SlackStatus, ClientError> {
+        self.send(self.http.get(format!("{}/v1/slack", self.base))).await
     }
 
     pub async fn stop(&self) -> Result<StopResponse, ClientError> {
@@ -120,8 +187,54 @@ impl Client {
         self.send(self.http.post(format!("{}/v1/cards/{card}/act", self.base)).json(&body)).await
     }
 
+    /// Put card `card` in `project`.
+    pub async fn move_card(&self, card: CardId, project: &str) -> Result<Card, ClientError> {
+        let body = monism_protocol::api::ProjectMoveRequest { project: project.into() };
+        self.send(self.http.post(format!("{}/v1/cards/{card}/project", self.base)).json(&body)).await
+    }
+
+    /// Put decision `id` in `project`.
+    pub async fn move_decision(&self, id: DecisionId, project: &str) -> Result<Brief, ClientError> {
+        let body = monism_protocol::api::ProjectMoveRequest { project: project.into() };
+        self.send(self.http.post(format!("{}/v1/decisions/{id}/project", self.base)).json(&body)).await
+    }
+
+    /// Call project `from` `to` from now on.
+    pub async fn rename_project(&self, from: &str, to: &str) -> Result<Brief, ClientError> {
+        let body = monism_protocol::api::ProjectRenameRequest { from: from.into(), to: to.into() };
+        self.send(self.http.post(format!("{}/v1/projects/rename", self.base)).json(&body)).await
+    }
+
+    /// Put `project` in `space` (empty: out of the one you gave it).
+    pub async fn set_space(&self, project: &str, space: &str) -> Result<Brief, ClientError> {
+        let body = monism_protocol::api::ProjectSpaceRequest { project: project.into(), space: space.into() };
+        self.send(self.http.put(format!("{}/v1/projects/space", self.base)).json(&body)).await
+    }
+
     pub async fn dismiss_card(&self, card: CardId) -> Result<Card, ClientError> {
         self.send(self.http.post(format!("{}/v1/cards/{card}/dismiss", self.base))).await
+    }
+
+    /// Put card `card` away, saying why: monism learns from it.
+    pub async fn dismiss_card_because(&self, card: CardId, why: &str) -> Result<Card, ClientError> {
+        let body = monism_protocol::api::DismissRequest { why: Some(why.into()) };
+        self.send(self.http.post(format!("{}/v1/cards/{card}/dismiss", self.base)).json(&body)).await
+    }
+
+    /// Card `card` out of sight until `until`.
+    pub async fn card_later(&self, card: CardId, until: monism_protocol::Time) -> Result<Brief, ClientError> {
+        let body = monism_protocol::api::LaterRequest { until };
+        self.send(self.http.post(format!("{}/v1/cards/{card}/later", self.base)).json(&body)).await
+    }
+
+    /// What you handled and how, newest first.
+    pub async fn history(&self) -> Result<Vec<monism_protocol::HistoryItem>, ClientError> {
+        self.send(self.http.get(format!("{}/v1/history", self.base))).await
+    }
+
+    /// Bring back what you put off (`c5`), or cancel scheduled work (`s3`).
+    pub async fn cancel_later(&self, key: &str) -> Result<Brief, ClientError> {
+        self.send(self.http.post(format!("{}/v1/later/{key}/cancel", self.base))).await
     }
 
     pub async fn trace(&self, task: TaskId) -> Result<TaskTrace, ClientError> {
