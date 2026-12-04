@@ -39,8 +39,8 @@ use crate::triage::effective_priority;
 use monism_agents::AgentError;
 use monism_protocol::api::{Ack, AnswerResponse};
 use monism_protocol::{
-    AnsweredBy, Brief, Decision, DecisionId, DecisionKind, Notification, Priority, Scope, Signal, SignalId, SignalKind,
-    SystemAnswer, TaskId, TaskStatus, Time, one_line,
+    AnsweredBy, Brief, Card, CardId, Decision, DecisionId, DecisionKind, Notification, Priority, Scope, Signal,
+    SignalId, SignalKind, SystemAnswer, TaskId, TaskStatus, Time, one_line,
 };
 use monism_store::{DecisionAnswer, Store, StoreError};
 use serde_json::json;
@@ -96,6 +96,8 @@ pub struct Core {
     /// The git repos on this machine, for the lead's context.
     projects: crate::projects::Projects,
     activity: crate::Activity,
+    /// Where `use_mac` acts: this Mac (a recording in tests).
+    mac: Arc<dyn crate::mac::Mac>,
 }
 
 impl Core {
@@ -103,7 +105,15 @@ impl Core {
         let Services { clock, model, notifier, activity } = services;
         let batch = Batcher::new(cfg.p1_batch());
         let projects = crate::projects::Projects::new(cfg.code_dirs());
-        Core { store, pool, events, cfg, clock, model, notifier, batch, pruned_at: None, projects, activity }
+        let mac: Arc<dyn crate::mac::Mac> = Arc::new(crate::mac::ThisMac);
+        Core { store, pool, events, cfg, clock, model, notifier, batch, pruned_at: None, projects, activity, mac }
+    }
+
+    /// Where `use_mac` acts (tests record instead of opening apps).
+    #[must_use]
+    pub fn with_mac(mut self, mac: Arc<dyn crate::mac::Mac>) -> Core {
+        self.mac = mac;
+        self
     }
 
     pub fn store(&self) -> &Store {
@@ -151,6 +161,35 @@ impl Core {
 
     pub async fn brief(&self) -> Result<Brief> {
         Ok(crate::brief::build(&self.store).await?)
+    }
+
+    /// Fold cards about the same thing into card `into` (see [`crate::cards::combine`]), titled
+    /// to cover them all. Each must be up (not put away), and `into` isn't one of `from`.
+    pub async fn merge_cards(&self, into: CardId, from: &[CardId], title: &str, body: Option<&str>) -> Result<Card> {
+        let open = self.store.open_cards().await?;
+        let find = |id| {
+            open.iter().find(|c| c.id == id).cloned().ok_or_else(|| CoreError::Invalid(format!("{id} isn't shown")))
+        };
+        let target = find(into)?;
+        let mut others = vec![];
+        for &id in from {
+            if id != into && !others.iter().any(|c: &Card| c.id == id) {
+                others.push(find(id)?);
+            }
+        }
+        if others.is_empty() {
+            return Err(CoreError::Invalid("merge_cards needs other cards to fold in".into()));
+        }
+        let (mut card, merged) = crate::cards::combine(&target, &others);
+        let title = one_line(title, 120);
+        if !title.is_empty() {
+            card.title = title;
+        }
+        if let Some(body) = body.map(str::trim) {
+            card.body = (!body.is_empty()).then(|| body.to_string());
+        }
+        let ids: Vec<_> = others.iter().map(|c| c.id).collect();
+        Ok(self.store.merge_cards(into, &card, &merged, &ids, self.now()).await?)
     }
 
     // ---------- the loop ----------

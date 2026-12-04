@@ -227,15 +227,15 @@
   .read {
     flex: none;
     display: inline-flex;
-    padding: 5px;
+    padding: 7px;
     border: 0;
-    border-radius: 5px;
+    border-radius: 8px;
     background: none;
     color: var(--dim);
   }
   .read:hover {
     color: var(--text);
-    background: var(--raised);
+    background: var(--hover);
   }
   .option {
     flex: 1;

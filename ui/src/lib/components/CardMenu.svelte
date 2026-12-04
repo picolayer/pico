@@ -69,6 +69,13 @@
     else if (what === 'space' && from) await monism.setSpace(from, value, 'mouse')
     else await monism.moveToProject(it, value, 'mouse')
   }
+
+  /** On the page itself, not inside the panel: in the island the panel sits in a moved box, and a
+   * fixed menu inside it opened down and to the right of the pointer, not at it. */
+  function onPage(node: HTMLElement) {
+    document.body.appendChild(node)
+    return { destroy: () => node.remove() }
+  }
 </script>
 
 <svelte:window
@@ -78,7 +85,16 @@
   onblur={onclose}
 />
 
-<div class="card-menu" role="menu" aria-label="Card" tabindex="-1" bind:this={menu} style:left="{at.left}px" style:top="{at.top}px">
+<div
+  class="card-menu"
+  role="menu"
+  aria-label="Card"
+  tabindex="-1"
+  bind:this={menu}
+  use:onPage
+  style:left="{at.left}px"
+  style:top="{at.top}px"
+>
   {#if editing}
     <form onsubmit={submit}>
       <label for="card-menu-name"

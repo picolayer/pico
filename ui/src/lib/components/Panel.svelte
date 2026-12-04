@@ -3,6 +3,7 @@
   import { slide } from 'svelte/transition'
   import { ToggleGroup } from 'bits-ui'
   import { MOD } from '../format'
+  import { providePreviews } from '../previews'
   import { provideTasks } from '../taskref'
   import { type GroupBy, type Item, type Monism, itemKey, projectOf, spaceOf } from '../monism.svelte'
   import ProjectChip from './ProjectChip.svelte'
@@ -23,6 +24,7 @@
   let {
     monism,
     desktop = false,
+    footer = true,
     openUrl,
     onShown,
     fit = () => {},
@@ -30,6 +32,8 @@
   }: {
     monism: Monism
     desktop?: boolean
+    /** The views and Settings along the bottom (the island has them in its top bar instead). */
+    footer?: boolean
     openUrl: (url: string) => void
     onShown?: (f: () => void) => () => void
     /** Told the panel's natural height, so the desktop window can match it. */
@@ -40,6 +44,20 @@
 
   // Tasks named in text anywhere below ("t24") show as pills with what they did.
   provideTasks({ task: (id) => monism.task(id), thread: (t) => monism.thread(t) })
+  // Links in what's shown say what they are (their site, their page's title).
+  providePreviews((url) => monism.preview(url))
+
+  // ⌥Space brought it up: start listening, if that's what you chose, once the prompt is back in
+  // front (it isn't on Settings). Here, not in the prompt, which may not be there yet.
+  $effect(() =>
+    monism.host.onHotkey?.(() => {
+      if (!monism.hotkey()) return
+      setTimeout(() => {
+        input?.focus()
+        monism.dictate('hotkey')
+      }, 80)
+    }),
+  )
 
   let input: HTMLElement | undefined = $state()
   /** The right-click menu, on the card it's for. */
@@ -67,6 +85,15 @@
     if (location.hash === '#settings') monism.showView('settings', 'link')
   })
 
+  /** What scrolls around `el`: its nearest parent that scrolls. */
+  function scroller(el: HTMLElement): HTMLElement | null {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const y = getComputedStyle(p).overflowY
+      if (y === 'auto' || y === 'scroll') return p
+    }
+    return null
+  }
+
   /** The gear: Settings, or back to the cards when it's showing. */
   function settings(via: 'mouse' | 'key') {
     monism.showView(monism.view === 'settings' ? 'cards' : 'settings', via)
@@ -92,16 +119,23 @@
     if (monism.view === 'chat') void toBottom(true)
   })
 
-  // The card you open comes into view, options and all. On the desktop, only once the window
-  // has grown to fit it (and only if it still doesn't fit), so the list doesn't jump meanwhile.
+  // The card you open stays where it is: what's below it you scroll to. Only one out of sight
+  // (reached with ↓ or ↑) comes into view, its top first. In the desktop panel, once the window
+  // has grown to fit it; the island grows in the same frame, so there it's at once.
   $effect(() => {
     if (monism.selectedKey === null) return
     let gone = false
     const show = () => {
       if (gone) return
-      panel?.querySelector<HTMLElement>('.cards [role="option"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+      const card = panel?.querySelector<HTMLElement>('.cards [role="option"][aria-selected="true"]')
+      const list = card ? scroller(card) : null
+      if (!card || !list) return
+      const at = card.getBoundingClientRect()
+      const view = list.getBoundingClientRect()
+      if (at.top < view.top) card.scrollIntoView?.({ block: 'start' })
+      else if (at.top > view.bottom - 48) card.scrollIntoView?.({ block: 'nearest' })
     }
-    void tick().then(() => (desktop ? setTimeout(show, 120) : show()))
+    void tick().then(() => (desktop && !monism.host.island ? setTimeout(show, 120) : show()))
     return () => {
       gone = true
     }
@@ -172,9 +206,9 @@
     input?.focus()
   }
 
-  /** A click on a card opens it, or closes it if open; not when it ends a text selection. */
+  /** A click on a card opens it, or closes it if open (the card itself leaves out a click that
+   * ends a text selection in it). */
   function toggle(item: Item) {
-    if (window.getSelection?.()?.toString()) return
     monism.toggle(item)
   }
 
@@ -199,7 +233,8 @@
   {/if}
 
   <!-- The prompt stays at the top, like Spotlight: opening a card never moves it. -->
-  <Prompt {monism} bind:input />
+  <!-- Settings is its own place: no prompt while it's open. -->
+  {#if monism.view !== 'settings'}<Prompt {monism} bind:input />{/if}
   <Requests {monism} onopen={(url) => open(url, { from: 'request' })} />
 
   {#if monism.view === 'cards'}
@@ -214,7 +249,7 @@
                     {#if monism.groupBy === 'project' && group.key !== ''}
                       <ProjectChip name={group.label} />
                     {:else}
-                      <span class="label {group.key}">{group.label}</span>
+                      <span class="label {group.key}">{group.label.charAt(0).toUpperCase() + group.label.slice(1)}</span>
                     {/if}
                     <span class="count">{group.items.length}</span>
                     {#if gi === 0}
@@ -284,6 +319,8 @@
                         onopen={(url) => open(url, { card: item.note.id, task_id: item.note.task_id })}
                         onread={(r) => monism.read(r, 'mouse')}
                         onsend={(text) => void monism.sendReply(item.note, text, 'mouse')}
+                        onreact={(emoji) => void monism.react(item.note, emoji, 'mouse')}
+                        suggest={(q) => monism.api.suggest(q)}
                       />
                     {/if}
                   </div>
@@ -334,7 +371,7 @@
     </div>
   {/if}
 
-  <Footer {monism} onsettings={() => settings('mouse')} />
+  {#if footer}<Footer {monism} onsettings={() => settings('mouse')} />{/if}
   <StopDialog {monism} />
   <Reader {monism} onopen={(url) => open(url, { from: 'reader' })} />
   {#if menu}
@@ -357,8 +394,10 @@
   .panel.reading {
     min-height: min(520px, 100vh);
   }
+  /* The desktop window's edge is macOS's own (its rim, with the window's shadow): no second one. */
   :global(body.desktop) .panel {
     max-height: var(--panel-max, 100vh);
+    border: 0;
   }
   :global(body:not(.desktop)) .panel {
     max-width: 780px;
@@ -409,10 +448,6 @@
     margin: 0 12px -2px;
     font: 500 11px var(--sans);
     color: var(--dim);
-  }
-  .group-head .label {
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
   }
   .group-head .count {
     color: var(--dim);

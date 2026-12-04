@@ -135,6 +135,41 @@ async fn the_lead_puts_up_rewrites_and_dismisses_its_own_cards() {
     assert!(w.brief().await.cards.is_empty());
 }
 
+#[tokio::test]
+async fn cards_about_the_same_thing_fold_into_one() {
+    let mut w = World::new().await;
+    w.model.will(vec![
+        show_card("GH-26050 turbine rows finding", "172 rows are cumulative readings.", json!({"priority": "P1"})),
+        show_card(
+            "Update for Adil on 26050",
+            "Asks the account how the pumper reads the meters.",
+            json!({"links": ["https://github.com/acme/app/issues/26050"]}),
+        ),
+    ]);
+    w.say("look into 26050 and tell Adil").await;
+    let cards = w.brief().await.cards;
+    assert_eq!(cards.len(), 2);
+    let (finding, update) = (cards[0].id, cards[1].id);
+    // It sees what each card is about, and is told to keep one card per thing.
+    let request = w.model.last_request().unwrap();
+    assert!(request.tools.iter().any(|t| t.name == "merge_cards"));
+    assert!(request.system.contains("One card per thing"));
+
+    w.model.will(vec![merge_cards(finding.get(), &[update.get()], "26050: bad turbine rows, update for Adil")]);
+    w.say("those are the same thing").await;
+    let cards = w.brief().await.cards;
+    assert_eq!(titles(&cards), ["26050: bad turbine rows, update for Adil"], "one card");
+    let c = &cards[0];
+    assert_eq!((c.id, c.priority), (finding, Priority::P1), "the card kept, as urgent as the most urgent");
+    assert_eq!(c.links, ["https://github.com/acme/app/issues/26050"], "with what the other had");
+    assert_eq!(c.merged, [MergedCard { id: update, title: "Update for Adil on 26050".into() }], "and says so");
+
+    // A card that's gone can't be folded in, and the step says why.
+    w.model.will(vec![merge_cards(finding.get(), &[update.get()], "Again")]);
+    w.say("merge them again").await;
+    assert_eq!(titles(&w.brief().await.cards), ["26050: bad turbine rows, update for Adil"]);
+}
+
 fn status_report() -> Report {
     let mut r = Report::done("Lenstica is healthy; local main is behind", None);
     r.checks = vec![
@@ -352,6 +387,28 @@ async fn a_follow_up_in_another_project_is_its_own_card_saying_where_it_came_fro
 }
 
 #[tokio::test]
+async fn separate_things_work_turns_up_are_a_card_each_not_steps_on_its_card() {
+    let mut w = World::new().await;
+    let mut r = Report::done("12 open Slack items; 2 promises not kept", Some("Slack search"));
+    r.next = vec![step("Look again next week", None)];
+    r.separate = vec![step("Check the Shock Score aggregate for Louis", None), step("Send Seb the OIDC numbers", None)];
+    w.agents.push(Script::new().turn(|t| t.end(report(r))));
+    w.model.will(vec![start_worker("Find Slack items I missed", "/code/app", "Look")]);
+    w.say("find Slack items I missed or never returned to").await;
+
+    let cards = w.brief().await.cards;
+    let result = cards.iter().find(|c| c.title == "Find Slack items I missed").unwrap();
+    let labels: Vec<&str> = result.actions.iter().map(|a| a.label.as_str()).collect();
+    assert_eq!(labels, ["Look again next week"], "the work's own follow-ups only");
+    for title in ["Check the Shock Score aggregate for Louis", "Send Seb the OIDC numbers"] {
+        let card = cards.iter().find(|c| c.title == title).expect("a card of its own");
+        assert_eq!(card.project.as_deref(), Some("app"), "in the work's project");
+        assert_eq!(card.origin.as_deref(), Some("Find Slack items I missed"));
+        assert_eq!(card.actions.len(), 1, "its one step");
+    }
+}
+
+#[tokio::test]
 async fn a_next_step_that_later_work_already_did_shows_as_done() {
     let mut w = World::new().await;
     let mut r = Report::done("Monism has a lot of uncommitted work", Some("git status"));
@@ -423,6 +480,29 @@ async fn a_short_final_message_is_not_a_write_up() {
     w.say("bump serde").await;
     let card = w.store.open_cards().await.unwrap().into_iter().find(|c| c.task_id == Some(TaskId(1))).unwrap();
     assert!(card.artifacts.is_empty());
+}
+
+#[tokio::test]
+async fn a_task_keeps_what_it_makes_in_a_folder_of_its_own_not_tmp() {
+    let work = tempfile::tempdir().unwrap();
+    let mut cfg = test_config();
+    cfg.worker.work_dir = Some(work.path().to_path_buf());
+    let mut w = World::with_config(cfg).await;
+    let writeup = format!("# Slack complaints\n\n{}", "Three people said the app hangs on login.\n".repeat(20));
+    w.agents.push(
+        Script::new().turn(move |t| t.end_after(&writeup, report(Report::done("Wrote it up", Some("read them"))))),
+    );
+    w.model.will(vec![start_worker("Summarise Slack complaints", "/code/app", "Look")]);
+    w.say("what are people complaining about on slack").await;
+
+    // The write-up is kept as a file in the task's folder, so it opens in a window and stays.
+    let card = w.store.open_cards().await.unwrap().into_iter().find(|c| c.task_id == Some(TaskId(1))).unwrap();
+    let path = card.artifacts[0].path.clone().expect("kept as a file");
+    let folder = work.path().join("t1-summarise-slack-complaints");
+    assert_eq!(path, folder.join("slack-complaints.md").display().to_string());
+    assert!(std::fs::read_to_string(&path).unwrap().contains("hangs on login"));
+    // The worker's folder was made before it started (it's told where, as $MONISM_WORK).
+    assert!(folder.is_dir());
 }
 
 #[tokio::test]

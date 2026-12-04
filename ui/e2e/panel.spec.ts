@@ -5,10 +5,15 @@ import { type Daemon, TOKEN, expect, test } from './daemon'
 
 async function signIn(page: Page, daemon: Daemon) {
   await page.goto(`${daemon.url}/#token=${TOKEN}`)
-  await expect(page.getByText('● live')).toBeVisible()
+  await live(page)
 }
 
 const cards = (page: Page) => page.getByRole('region', { name: 'Cards' })
+/** Connected: the cards are in, and no word about the connection (it only shows when it's wrong). */
+async function live(page: Page) {
+  await expect(cards(page).getByTestId('card').first()).toBeVisible()
+  await expect(page.getByText(/● (connecting|offline|signed out)/)).toHaveCount(0)
+}
 const card = (page: Page, text: string) => cards(page).getByTestId('card').filter({ hasText: text })
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const prompt = (page: Page) => page.getByRole('textbox', { name: 'Message to monism' })
@@ -52,7 +57,7 @@ test('the token is kept and taken out of the address bar', async ({ page, daemon
   await signIn(page, daemon)
   expect(page.url()).toBe(`${daemon.url}/`)
   await page.reload()
-  await expect(page.getByText('● live')).toBeVisible()
+  await live(page)
 })
 
 /** ↓ from the prompt (at the top) opens the first card; each ↓ after that, the next one. */
@@ -218,11 +223,11 @@ test("a check's evidence opens on click", async ({ page, daemon }) => {
 test('the light theme is light, and it stays after a reload', async ({ page, daemon }) => {
   await signIn(page, daemon)
   const panelBg = () => page.locator('main.panel').evaluate((el) => getComputedStyle(el).backgroundColor)
-  expect(await panelBg()).toBe('rgb(17, 19, 24)')
+  expect(await panelBg()).toBe('rgb(0, 0, 0)')
   await page.getByTestId('theme').click()
   expect(await panelBg()).toBe('rgb(255, 255, 255)')
   await page.reload()
-  await expect(page.getByText('● live')).toBeVisible()
+  await live(page)
   expect(await panelBg()).toBe('rgb(255, 255, 255)')
 })
 
@@ -291,6 +296,9 @@ test('Settings is a tab in the panel', async ({ page, daemon }) => {
   await signIn(page, daemon)
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
+  // In tabs: Appearance first, Slack a tab away.
+  await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Slack' }).click()
   await expect(page.getByTestId('slack-status')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(cards(page)).toBeVisible()

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowUp, CircleAlert, ExternalLink, LoaderCircle, Star, X } from '@lucide/svelte'
+  import { AppWindow, ArrowUp, CircleAlert, ExternalLink, LoaderCircle, Star, X } from '@lucide/svelte'
   import { Dialog } from 'bits-ui'
   import { tick } from 'svelte'
   import { splitQuestion } from '../format'
@@ -81,6 +81,8 @@
   /** How many questions the decision had when you asked. */
   let sentFrom = 0
   let input: HTMLInputElement | undefined = $state()
+  /** What you're reading: focused when it opens, so the keys scroll it. */
+  let body: HTMLDivElement | undefined = $state()
   let thread: HTMLElement | undefined = $state()
 
   async function ask(e: SubmitEvent) {
@@ -130,10 +132,11 @@
       class="reader"
       aria-describedby={undefined}
       onOpenAutoFocus={(e) => {
-        // In a chat, you're there to type.
-        if (r?.kind !== 'chat') return
+        // In a chat, you're there to type; otherwise on what you're reading (the keys scroll it),
+        // not on Close.
         e.preventDefault()
-        input?.focus()
+        if (r?.kind === 'chat') input?.focus()
+        else body?.focus()
       }}
       onEscapeKeydown={(e) => {
         // Esc closes the reader only, not the card or the panel behind it.
@@ -144,9 +147,20 @@
       <header>
         {#if project}<ProjectChip name={project} />{/if}
         <Dialog.Title class="reader-title">{title}</Dialog.Title>
+        {#if r?.kind === 'artifact' && doc && prose && monism.host.readWindow}
+          <!-- To keep it open beside your work. -->
+          <button
+            type="button"
+            class="reader-close"
+            aria-label="Open in its own window"
+            title="Open in its own window"
+            onclick={() => r?.kind === 'artifact' && monism.host.readWindow?.(r.cardId, r.index, doc?.title ?? r.title)}
+            ><AppWindow size={14} /></button
+          >
+        {/if}
         <Dialog.Close class="reader-close" aria-label="Close"><X size={14} /></Dialog.Close>
       </header>
-      <div class="reader-body">
+      <div class="reader-body" bind:this={body} tabindex="-1">
         {#if r?.kind === 'step' && step}
           {#if note}<p class="from">from “{note.title}”</p>{/if}
           {#if step.detail}<p class="lede"><Linked text={step.detail} {onopen} /></p>{/if}
@@ -323,19 +337,21 @@
   }
   :global(.reader-close) {
     display: inline-flex;
-    padding: 4px;
+    margin: -4px -4px -4px 0;
+    padding: 7px;
     border: 0;
-    border-radius: 5px;
+    border-radius: 8px;
     background: none;
     color: var(--dim);
   }
   :global(.reader-close:hover) {
     color: var(--text);
-    background: var(--raised);
+    background: var(--hover);
   }
   .reader-body {
     overflow: auto;
     padding: 0 14px 14px;
+    outline: none;
   }
   .from {
     margin: 0 0 8px;

@@ -78,6 +78,8 @@ fn set_look(app: AppHandle, look: Look) {
     if let Err(e) = std::fs::write(look_file(), word) {
         eprintln!("couldn't keep the look: {e}");
     }
+    place_icons(&app);
+    apply_theme(&app);
     match look {
         Look::Island => {
             if let Some(panel) = app.get_webview_window(PANEL) {
@@ -92,6 +94,182 @@ fn set_look(app: AppHandle, look: Look) {
             show_settings(&app);
         }
     }
+}
+
+/// The theme chosen in Settings (`dark`, `light` or `system`), kept so a change of look can apply it.
+struct Theme(Mutex<String>);
+
+/// Match the app (its windows, file pickers, tooltips) to the theme, or the system's. The island
+/// too: it's black either way, but the panel in it (and a file picker opened from it) follows the theme.
+fn apply_theme(app: &AppHandle) {
+    let theme = app.state::<Theme>().0.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    let theme = match theme.as_str() {
+        "dark" => Some(tauri::Theme::Dark),
+        "light" => Some(tauri::Theme::Light),
+        _ => None,
+    };
+    app.set_theme(theme);
+}
+
+/// The panel's theme changed (or it started): match the app to it.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands owned arguments")]
+fn set_theme(app: AppHandle, theme: String) {
+    *app.state::<Theme>().0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = theme;
+    apply_theme(&app);
+}
+
+/// Where monism's icon shows: the Dock, the menu bar, or both. The island is monism's own place
+/// in the menu bar, so with it there's no menu bar icon whatever this says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Icon {
+    Both,
+    Dock,
+    MenuBar,
+}
+
+/// Kept in a file of its own: `both`, `dock` or `menubar` (the default: a menu bar app).
+fn icon_file() -> std::path::PathBuf {
+    monism_home::home().join("icon")
+}
+
+fn saved_icon() -> Icon {
+    match std::fs::read_to_string(icon_file()).unwrap_or_default().trim() {
+        "both" => Icon::Both,
+        "dock" => Icon::Dock,
+        _ => Icon::MenuBar,
+    }
+}
+
+struct Icons(Mutex<Icon>);
+
+fn icons(app: &AppHandle) -> Icon {
+    *app.state::<Icons>().0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Put monism's icon where it goes: in the Dock (and the app switcher) or not, in the menu bar or
+/// not (never with the island).
+fn place_icons(app: &AppHandle) {
+    let icon = icons(app);
+    if let Some(tray) = app.tray_by_id(TRAY) {
+        let _ = tray.set_visible(icon != Icon::Dock && current(app) == Look::Panel);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let policy =
+            if icon == Icon::MenuBar { tauri::ActivationPolicy::Accessory } else { tauri::ActivationPolicy::Regular };
+        if let Err(e) = app.set_activation_policy(policy) {
+            eprintln!("couldn't change the Dock icon: {e}");
+        }
+    }
+}
+
+/// Where monism's icon shows.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
+fn icon(app: AppHandle) -> Icon {
+    icons(&app)
+}
+
+/// Show monism's icon there from now on (and next time).
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
+fn set_icon(app: AppHandle, icon: Icon) {
+    let docked = icons(&app) != Icon::MenuBar;
+    *app.state::<Icons>().0.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = icon;
+    let word = match icon {
+        Icon::Both => "both",
+        Icon::Dock => "dock",
+        Icon::MenuBar => "menubar",
+    };
+    if let Err(e) = std::fs::write(icon_file(), word) {
+        eprintln!("couldn't keep where the icon goes: {e}");
+    }
+    place_icons(&app);
+    // Coming into or leaving the Dock can take the focus away from monism (macOS re-activates the
+    // app); bring Settings back, where the choice was made.
+    if docked != (icon != Icon::MenuBar) {
+        show_settings(&app);
+    }
+}
+
+/// Capture part of the screen for the prompt to attach: a screenshot, or (`video`) a recording,
+/// with macOS's own tool (pick an area or a window; Escape cancels, giving nothing). monism stays
+/// put while you pick, and comes back in front when it's done.
+#[tauri::command]
+async fn capture(app: AppHandle, video: bool) -> tauri::ipc::Response {
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let path = std::env::temp_dir().join(format!("monism-capture-{stamp}.{}", if video { "mov" } else { "png" }));
+    app.state::<Capturing>().0.store(true, std::sync::atomic::Ordering::Relaxed);
+    island::hold(&app, true);
+    let mut cmd = std::process::Command::new("/usr/sbin/screencapture");
+    if video {
+        // The recording toolbar, in video mode, showing clicks.
+        cmd.args(["-i", "-U", "-J", "video", "-k"]);
+    } else {
+        cmd.args(["-i", "-x"]);
+    }
+    cmd.arg(&path);
+    if let Err(e) = tauri::async_runtime::spawn_blocking(move || cmd.status()).await {
+        eprintln!("couldn't capture the screen: {e}");
+    }
+    app.state::<Capturing>().0.store(false, std::sync::atomic::Ordering::Relaxed);
+    island::hold(&app, false);
+    if current(&app) == Look::Panel {
+        reveal(&app);
+    }
+    let bytes = std::fs::read(&path).unwrap_or_default();
+    let _ = std::fs::remove_file(&path);
+    tauri::ipc::Response::new(bytes)
+}
+
+/// Open card `card`'s artifact `index` (what its work made to read) in a window of its own, to
+/// keep beside your work; again, it brings that window to the front.
+#[tauri::command]
+async fn read_window(app: AppHandle, card: u64, index: u64, title: String) -> Result<(), String> {
+    let label = format!("read-{card}-{index}");
+    if let Some(window) = app.get_webview_window(&label) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
+    }
+    let url = tauri::WebviewUrl::App(format!("index.html#read={card}.{index}").into());
+    tauri::WebviewWindowBuilder::new(&app, label, url)
+        .title(window_title(&title))
+        .inner_size(760.0, 860.0)
+        .min_inner_size(420.0, 320.0)
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// A window title: one line, not too long.
+fn window_title(title: &str) -> String {
+    let line = title.lines().next().unwrap_or("monism").trim();
+    let short: String = line.chars().take(80).collect();
+    if short.is_empty() { "monism".into() } else { short }
+}
+
+/// Taking a screenshot for the prompt: the panel stays up while you pick an area.
+struct Capturing(std::sync::atomic::AtomicBool);
+
+/// The island's page is loaded and laid out: show it in the notch, if the island is the look (it
+/// stays hidden until then, so a half-loaded frame never flashes).
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
+fn island_ready(app: AppHandle) {
+    if current(&app) == Look::Island {
+        island::show(&app, true);
+    }
+}
+
+/// Quit monism: without a menu bar icon, there's nowhere else to quit from.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
+fn quit(app: AppHandle) {
+    app.exit(0);
 }
 
 #[derive(Serialize)]
@@ -133,21 +311,57 @@ fn notify(app: AppHandle, window: tauri::Window, title: String, body: String) {
 }
 
 /// Show the panel in front (centered, on the current space), or hide it if it's already there.
-/// The island instead opens ready to type, or closes.
-fn toggle(app: &AppHandle) {
+/// The island instead opens ready to type, or closes. `hotkey`: it was ⌥Space (which can start
+/// dictation), not the menu bar.
+fn toggle(app: &AppHandle, hotkey: bool) {
     if current(app) == Look::Island {
-        island::toggle(app);
+        island::toggle(app, hotkey);
         return;
     }
     let Some(panel) = app.get_webview_window(PANEL) else { return };
     if panel.is_visible().unwrap_or(false) && panel.is_focused().unwrap_or(false) {
         let _ = panel.hide();
     } else {
-        let _ = panel.center();
-        let _ = panel.show();
-        let _ = panel.set_focus();
-        let _ = panel.emit_to(PANEL, "monism://shown", ());
+        reveal(app);
+        if hotkey {
+            let _ = panel.emit_to(PANEL, "monism://hotkey", ());
+        }
     }
+}
+
+/// The accent chosen in Settings: the Dock's icon takes its colour (teal is the app's own).
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands owned arguments")]
+fn set_accent(app: AppHandle, accent: String) {
+    let png: Option<&'static [u8]> = match accent.as_str() {
+        "blue" => Some(include_bytes!("../icons/accents/blue.png")),
+        "violet" => Some(include_bytes!("../icons/accents/violet.png")),
+        "pink" => Some(include_bytes!("../icons/accents/pink.png")),
+        "orange" => Some(include_bytes!("../icons/accents/orange.png")),
+        "lime" => Some(include_bytes!("../icons/accents/lime.png")),
+        _ => None,
+    };
+    let _ = app.run_on_main_thread(move || island::dock_icon(png));
+}
+
+/// Start dictating into the prompt (macOS dictation).
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
+fn dictate(app: AppHandle) {
+    let _ = app.run_on_main_thread(island::dictate);
+}
+
+/// Show monism in front: the panel (centered, on the current space), or the island open.
+fn reveal(app: &AppHandle) {
+    if current(app) == Look::Island {
+        island::open(app);
+        return;
+    }
+    let Some(panel) = app.get_webview_window(PANEL) else { return };
+    let _ = panel.center();
+    let _ = panel.show();
+    let _ = panel.set_focus();
+    let _ = panel.emit_to(PANEL, "monism://shown", ());
 }
 
 /// Settings is a tab in the panel: show the panel (or open the island), on it.
@@ -187,12 +401,15 @@ fn main() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _, event| {
                     if event.state() == ShortcutState::Pressed {
-                        toggle(app);
+                        toggle(app, true);
                     }
                 })
                 .build(),
         )
         .manage(Current(Mutex::new(saved_look())))
+        .manage(Icons(Mutex::new(saved_icon())))
+        .manage(Theme(Mutex::new("system".into())))
+        .manage(Capturing(std::sync::atomic::AtomicBool::new(false)))
         .manage(island::State::default())
         .invoke_handler(tauri::generate_handler![
             connection,
@@ -200,15 +417,20 @@ fn main() {
             notify,
             look,
             set_look,
+            set_theme,
+            capture,
+            dictate,
+            set_accent,
+            read_window,
+            icon,
+            set_icon,
+            quit,
             island::island_hot,
             island::island_notch,
             island::island_release,
+            island_ready,
         ])
         .setup(move |app| {
-            // A menu bar app: no Dock icon, no app switcher entry.
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-
             if let Err(e) = app.global_shortcut().register(hotkey) {
                 eprintln!("couldn't register the hotkey {hotkey} ({e}); use the menu bar icon");
             }
@@ -221,20 +443,20 @@ fn main() {
                 .tooltip("monism")
                 .menu(&Menu::with_items(app, &[&open, &settings, &quit])?)
                 .on_menu_event(|app, event| match event.id.as_ref() {
-                    "open" => toggle(app),
+                    "open" => toggle(app, false),
                     "settings" => show_settings(app),
                     "quit" => app.exit(0),
                     _ => {}
                 })
                 .build(app)?;
 
-            // Show monism once at launch, so starting the app visibly does something: the panel,
-            // or the island in the notch.
+            // Nothing pops up at launch: the panel, shown then, was hidden at once (the app wasn't
+            // focused), which flickered. ⌥Space and the menu bar bring it; the island shows itself
+            // in the notch once its page is ready (`island_ready`), so no half-loaded frame flashes.
             island::follow(app.handle().clone());
-            match current(app.handle()) {
-                Look::Panel => toggle(app.handle()),
-                Look::Island => island::show(app.handle(), true),
-            }
+            // A menu bar app by default: no Dock icon, no app switcher entry (Settings → App icon).
+            place_icons(app.handle());
+            apply_theme(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -250,9 +472,11 @@ fn main() {
                 return;
             }
             match event {
-                // Like Spotlight: clicking elsewhere puts it away.
+                // Like Spotlight: clicking elsewhere puts it away (not while taking a screenshot for it).
                 WindowEvent::Focused(false) => {
-                    let _ = window.hide();
+                    if !window.state::<Capturing>().0.load(std::sync::atomic::Ordering::Relaxed) {
+                        let _ = window.hide();
+                    }
                 }
                 // ⌘W hides; quitting is in the menu bar.
                 WindowEvent::CloseRequested { api, .. } => {
@@ -262,6 +486,15 @@ fn main() {
                 _ => {}
             }
         })
-        .run(tauri::generate_context!())
-        .expect("monism failed to start");
+        .build(tauri::generate_context!())
+        .expect("monism failed to start")
+        .run(|app, event| {
+            // Its Dock icon (when it has one) opens it.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                reveal(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

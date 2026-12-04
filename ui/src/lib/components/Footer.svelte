@@ -3,7 +3,19 @@
   import { MOD } from '../format'
   import { type Monism, type View, VIEWS } from '../monism.svelte'
 
-  let { monism, onsettings }: { monism: Monism; onsettings: () => void } = $props()
+  let {
+    monism,
+    onsettings,
+    part = 'all',
+    theme = true,
+  }: {
+    monism: Monism
+    onsettings: () => void
+    /** All of it (the panel's bottom line), or its views or its controls alone (the island's top bar). */
+    part?: 'all' | 'views' | 'controls'
+    /** The theme button (none in the island's bar, which is kept short: Settings has it). */
+    theme?: boolean
+  } = $props()
 
   const label = $derived({ connecting: 'connecting', live: 'live', offline: 'offline', unauthorized: 'signed out' }[monism.status])
   const count = $derived<Record<View, number | null>>({
@@ -35,45 +47,54 @@
   })
 </script>
 
-<footer>
-  <nav class="views" aria-label="Views">
-    {#each VIEWS as view (view)}
+<footer class:part={part !== 'all'}>
+  {#if part !== 'controls'}
+    <nav class="views" aria-label="Views">
+      {#each VIEWS as view (view)}
+        <button
+          type="button"
+          class="view"
+          data-view={view}
+          class:bump={view === 'tasks' && bump}
+          class:active={monism.view === view}
+          aria-pressed={monism.view === view}
+          title="{about[view]} (Tab switches views)"
+          onclick={() => monism.showView(view, 'mouse')}
+        >
+          {view}{#if count[view]}<span class="count">{count[view]}</span>{/if}
+        </button>
+      {/each}
+    </nav>
+  {/if}
+  {#if part !== 'views'}
+    {#if theme}
       <button
         type="button"
-        class="view"
-        data-view={view}
-        class:bump={view === 'tasks' && bump}
-        class:active={monism.view === view}
-        aria-pressed={monism.view === view}
-        title="{about[view]} (Tab switches views)"
-        onclick={() => monism.showView(view, 'mouse')}
+        class="theme"
+        data-testid="theme"
+        aria-label="Theme: {monism.theme}"
+        title="Theme: {monism.theme} (click for {({ dark: 'light', light: 'system', system: 'dark' } as const)[monism.theme]})"
+        onclick={() => monism.cycleTheme('mouse')}
       >
-        {view}{#if count[view]}<span class="count">{count[view]}</span>{/if}
+        {#if monism.theme === 'dark'}<Moon size={12} />{:else if monism.theme === 'light'}<Sun
+            size={12}
+          />{:else}<Monitor size={12} />{/if}
       </button>
-    {/each}
-  </nav>
-  <button
-    type="button"
-    class="theme"
-    data-testid="theme"
-    aria-label="Theme: {monism.theme}"
-    title="Theme: {monism.theme} (click for {({ dark: 'light', light: 'system', system: 'dark' } as const)[monism.theme]})"
-    onclick={() => monism.cycleTheme('mouse')}
-  >
-    {#if monism.theme === 'dark'}<Moon size={12} />{:else if monism.theme === 'light'}<Sun size={12} />{:else}<Monitor
-        size={12}
-      />{/if}
-  </button>
-  <button
-    type="button"
-    class="theme"
-    class:active={monism.view === 'settings'}
-    aria-label="Settings"
-    aria-pressed={monism.view === 'settings'}
-    title="Settings ({MOD},)"
-    onclick={onsettings}><Settings size={12} /></button
-  >
-  <span class="status {monism.status}"><span aria-hidden="true">●</span> {label}</span>
+    {/if}
+    <button
+      type="button"
+      class="theme"
+      class:active={monism.view === 'settings'}
+      aria-label="Settings"
+      aria-pressed={monism.view === 'settings'}
+      title="Settings ({MOD},)"
+      onclick={onsettings}><Settings size={12} /></button
+    >
+    <!-- Only when something's wrong: live is the usual, and says nothing. -->
+    {#if monism.status !== 'live'}
+      <span class="status {monism.status}"><span aria-hidden="true">●</span> {label}</span>
+    {/if}
+  {/if}
 </footer>
 
 <style>
@@ -85,6 +106,14 @@
     border-top: 1px solid var(--border);
     font: 11px var(--sans);
     color: var(--dim);
+  }
+  footer.part {
+    gap: 8px;
+    padding: 0;
+    border-top: 0;
+  }
+  .part .views {
+    flex: none;
   }
   .views {
     flex: 1;
@@ -104,7 +133,7 @@
     color: var(--muted);
   }
   .view.active {
-    background: var(--raised);
+    background: var(--hover);
     color: var(--text);
   }
   .view.bump {
@@ -122,16 +151,17 @@
   }
   .theme {
     display: inline-flex;
-    padding: 3px;
+    margin: -4px -2px;
+    padding: 7px;
     border: 0;
-    border-radius: 5px;
+    border-radius: 8px;
     background: none;
     color: var(--dim);
   }
   .theme:hover,
   .theme.active {
     color: var(--text);
-    background: var(--raised);
+    background: var(--hover);
   }
   .status.live span {
     color: var(--green);

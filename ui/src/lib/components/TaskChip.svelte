@@ -131,8 +131,6 @@
     margin-top: 8px;
     color: var(--dim);
     font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
   }
   :global(.task-pop .pop-thread) {
     margin: 2px 0 0;

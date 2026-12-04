@@ -1,7 +1,7 @@
 <script lang="ts">
   import { LoaderCircle, MessageCircleQuestion, TriangleAlert } from '@lucide/svelte'
   import type { NeedsYouItem } from '../api/types/NeedsYouItem'
-  import { ago, splitQuestion, toolCall } from '../format'
+  import { ago, selecting, splitQuestion, toolCall } from '../format'
   import { orderedOptions } from '../monism.svelte'
   import Linked from './Linked.svelte'
   import Options, { type Option } from './Options.svelte'
@@ -87,8 +87,11 @@
   tabindex="-1"
   data-testid="card"
   onclick={(e) => {
-    // Its own buttons and links do their thing; anywhere else opens or closes it.
-    if (!(e.target as Element).closest('button, a, input')) onselect()
+    // Its own buttons and links do their thing; anywhere else opens or closes it, unless it
+    // ends a text selection in it, open (you were copying).
+    if ((e.target as Element).closest('button, a, input')) return
+    if (selected && selecting(e.currentTarget)) return
+    onselect()
   }}
 >
   <div class="head">

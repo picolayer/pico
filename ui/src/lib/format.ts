@@ -88,3 +88,9 @@ export function splitQuestion(question: string): { title: string; rest: string |
     .trim()
   return { title: q.slice(0, cut), rest: rest || null }
 }
+
+/** Text is selected inside `el` (a click there ended a selection, not a tap). */
+export function selecting(el: Element): boolean {
+  const sel = window.getSelection?.()
+  return !!sel && sel.toString() !== '' && !!sel.anchorNode && el.contains(sel.anchorNode)
+}

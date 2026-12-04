@@ -1,11 +1,27 @@
 <script lang="ts">
-  import { ArrowUp, CircleAlert, CornerDownRight, File as FileIcon, Folder, FolderGit2, Paperclip, User, X } from '@lucide/svelte'
+  import {
+    ArrowUp,
+    Camera,
+    CircleAlert,
+    CornerDownRight,
+    File as FileIcon,
+    Folder,
+    FolderGit2,
+    Hash,
+    Mic,
+    Paperclip,
+    User,
+    Video,
+    X,
+  } from '@lucide/svelte'
   import type { Suggestion } from '../api/types/Suggestion'
   import type { WorkRef } from '../api/types/WorkRef'
   import {
-    type Word,
     chipNode,
+    backspaceGuard,
     fill,
+    setChipPreviews,
+    guardChips,
     insert,
     nodes,
     pieces,
@@ -13,12 +29,14 @@
     replaceWord,
     serialize,
     textCaret,
+    type Word,
     wordAtCaret,
   } from '../composer'
   import { MOD } from '../format'
   import { mention } from '../mentions'
   import { type Item, type Monism, size } from '../monism.svelte'
   import { MENTION_ICONS } from './Mention.svelte'
+  import { placeholder as friendly } from '../placeholder'
 
   // The prompt: what you tell monism. Links to work you paste show short, people and files are
   // suggested as you type (Tab takes one), and files come along by pasting, dropping, or the clip.
@@ -26,7 +44,7 @@
 
   const title = (item: Item) => (item.kind === 'note' ? item.note.title : item.decision.question)
   const placeholder = $derived(
-    monism.replyTarget ? 'Ask about it, or say what to do instead…' : 'Tell monism what to do…',
+    monism.replyTarget ? 'Ask about it, or say what to do instead…' : friendly(new Date(), monism.turn),
   )
   const tip = $derived(
     monism.currentItem
@@ -35,6 +53,10 @@
   )
 
   let editor: HTMLDivElement | undefined = $state()
+
+  // Page chips say what their page is, asking monism (which keeps what it's told).
+  setChipPreviews((url) => monism.preview(url))
+
   let picker: HTMLInputElement | undefined = $state()
   let dragging = $state(false)
   /** What the prompt said last time it and the draft agreed. */
@@ -73,6 +95,8 @@
   }
 
   function oninput() {
+    // A chip you've cleared the text before still has somewhere for the caret.
+    if (editor) guardChips(editor)
     sync()
     // A link typed (not pasted) shows short once you type the space after it.
     linkBefore()
@@ -174,6 +198,14 @@
   }
   let offers = $state<Offer[]>([])
   let active = $state(0)
+  /** Where the pointer last was over the suggestions. Pointing picks one only when it moves: the
+   * list appearing under a pointer that's still isn't a choice (the first stays picked). */
+  let pointer: { x: number; y: number } | null = null
+  function pointed(e: MouseEvent, i: number) {
+    const moved = pointer !== null && (pointer.x !== e.screenX || pointer.y !== e.screenY)
+    pointer = { x: e.screenX, y: e.screenY }
+    if (moved) active = i
+  }
   let word: Word | null = null
   /** The word you closed suggestions on (Escape): none again until it changes. */
   let closedOn: string | null = null
@@ -181,11 +213,24 @@
   let asking: AbortController | null = null
 
   /** Whether a word is worth suggesting for: `@` a name, `#` a PR or issue, a path, or a word
-   * of three letters or more (a name or a project). */
+   * of three letters or more (a project). People only after `@`. */
   function worth(w: string): boolean {
     if (w.startsWith('@') || w.startsWith('#')) return w.length >= 2
     if (w.includes('/') || w.startsWith('~')) return true
     return w.length >= 3 && /^[\p{L}][\p{L}\p{N}._-]*$/u.test(w)
+  }
+
+  /** The word the suggestions shown are for. */
+  let shown: string | null = null
+
+  /** Of `list`, what still fits `w`: a path whose name starts with what's typed after its last
+   * slash (or after `~`); a person or anything else whose name has what's typed. */
+  function narrow(list: Offer[], w: string): Offer[] {
+    const seg = (w.split('/').pop() ?? '').replace(/^~/, '').toLowerCase()
+    const typed = w.replace(/^[@~]/, '').toLowerCase()
+    return list.filter((o) =>
+      o.kind === 'path' ? o.label.toLowerCase().startsWith(seg) : `${o.label} ${o.value}`.toLowerCase().includes(typed),
+    )
   }
 
   /** PRs and issues on the cards whose number starts with `w` (`#219`). */
@@ -210,13 +255,20 @@
     const w = word?.text ?? null
     if (w === null || w === closedOn || !worth(w)) {
       offers = []
+      shown = null
       return
     }
     closedOn = null
     const local = refOffers(w)
-    offers = local
+    // Typing on in the same word narrows what's shown at once, while the rest is asked for (the
+    // list emptied and came back, or closed, as you typed).
+    const narrowed = shown !== null && w.startsWith(shown) ? narrow(offers, w) : []
+    shown = w
+    offers = local.length > 0 ? local : narrowed
     active = 0
-    if (w.startsWith('#')) return
+    pointer = null
+    // `#` and a number: a PR or issue on the cards (above). `#` and a name: a Slack channel.
+    if (/^#\d/.test(w)) return
     timer = setTimeout(async () => {
       const ask = new AbortController()
       asking = ask
@@ -228,8 +280,11 @@
       }
       // Only if you're still on that word.
       if (ask.signal.aborted || !editor || wordAtCaret(editor)?.text !== w) return
-      offers = [...local, ...found.map((s) => ({ ...s }))].slice(0, 8)
+      // People only after `@`: a plain word is a word, not a name to look up.
+      const fits = found.filter((s) => s.kind !== 'person' || w.startsWith('@'))
+      offers = [...local, ...fits.map((s) => ({ ...s }))].slice(0, 8)
       active = 0
+      pointer = null
     }, 80)
   }
 
@@ -239,11 +294,14 @@
     if (o.kind === 'person') {
       replaceWord(editor, word, [chipNode({ kind: 'person', name: o.label, handle: o.value, avatar: o.avatar }), space()])
     } else if (o.kind === 'path' && o.value.endsWith('/')) {
-      // A folder: keep going into it.
-      const typed = word.text.slice(0, word.text.lastIndexOf('/') + 1)
+      // A folder: keep going into it. `~Ap` (no slash yet) is your home folder's: `~/Applications/`.
+      const slash = word.text.lastIndexOf('/')
+      const typed = slash >= 0 ? word.text.slice(0, slash + 1) : word.text.startsWith('~') ? '~/' : ''
       replaceWord(editor, word, [document.createTextNode(typed + o.label)])
     } else if (o.kind === 'path') {
       replaceWord(editor, word, [chipNode({ kind: 'path', path: o.value, name: o.label }), space()])
+    } else if (o.kind === 'channel') {
+      replaceWord(editor, word, [chipNode({ kind: 'channel', name: o.label, id: o.value, about: o.detail }), space()])
     } else if (o.kind === 'ref') {
       const m = mention(o.value)
       replaceWord(editor, word, m ? [chipNode({ kind: 'link', url: o.value, m }), space()] : [document.createTextNode(`${o.label} `)])
@@ -258,6 +316,11 @@
 
   /** Keys while suggestions show: Tab takes one, ↑↓ choose, Escape closes them. */
   function onkeydown(e: KeyboardEvent) {
+    // Backspace over the invisible character by a chip: past it (see `backspaceGuard`).
+    if (e.key === 'Backspace' && !e.isComposing && editor && backspaceGuard(editor)) {
+      e.preventDefault()
+      return
+    }
     if (offers.length === 0 || e.isComposing) return
     const handled = () => {
       e.preventDefault()
@@ -276,7 +339,7 @@
     }
   }
 
-  const icons = { person: User, path: FileIcon, project: FolderGit2 }
+  const icons = { person: User, path: FileIcon, project: FolderGit2, channel: Hash }
 </script>
 
 <svelte:window {ondragover} {ondragleave} {ondrop} onmouseup={() => (pointing = false)} />
@@ -285,7 +348,6 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="prompt" onmousedown={() => monism.deselect()}>
   <div class="line">
-    <svg class="ring" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><circle cx="8" cy="8" r="5.6" /></svg>
     {#if monism.replyTarget}
       <span class="replying" data-testid="replying">
         <CornerDownRight size={12} />
@@ -331,6 +393,35 @@
         onblur={() => (offers = [])}
       ></div>
     </div>
+    {#if monism.host.dictate}
+      <button
+        type="button"
+        class="clip"
+        aria-label="Dictate"
+        title="Dictate (Settings can have ⌥Space start it)"
+        onclick={() => {
+          editor?.focus()
+          monism.dictate('mouse')
+        }}><Mic size={14} /></button
+      >
+    {/if}
+    {#if monism.host.capture}
+      <!-- Part of the screen, straight onto the prompt: a screenshot, or a recording. -->
+      <button
+        type="button"
+        class="clip"
+        aria-label="Attach a screenshot"
+        title="Screenshot part of the screen (Space: a window) and attach it"
+        onclick={() => void monism.capture(false, 'mouse')}><Camera size={14} /></button
+      >
+      <button
+        type="button"
+        class="clip"
+        aria-label="Attach a screen recording"
+        title="Record part of the screen and attach it"
+        onclick={() => void monism.capture(true, 'mouse')}><Video size={14} /></button
+      >
+    {/if}
     <button type="button" class="clip" aria-label="Attach files" title="Attach files (or paste, or drop them here)" onclick={() => picker?.click()}
       ><Paperclip size={14} /></button
     >
@@ -377,7 +468,7 @@
             e.preventDefault()
             take(o)
           }}
-          onmouseenter={() => (active = i)}
+          onmousemove={(e) => pointed(e, i)}
         >
           {#if o.avatar}
             <img class="avatar" src={o.avatar} alt="" />
@@ -401,12 +492,16 @@
 </div>
 
 <style>
+  /* Framed, apart from what's around it: plainly where you type. Its edge doesn't change with
+     focus: a click elsewhere hands focus back to it, and the edge blinked each time. */
   .prompt {
     position: relative;
+    margin: 8px 12px 4px;
     padding: 12px 16px;
-    border-bottom: 1px solid var(--border);
-    background: var(--bg);
-    cursor: text;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    background: var(--tint);
+    cursor: default;
   }
   .line {
     display: flex;
@@ -414,13 +509,6 @@
     gap: 10px;
   }
   /* monism's mark: a bold ring. */
-  .ring {
-    flex: none;
-    margin-top: 3px;
-    fill: none;
-    stroke: var(--accent);
-    stroke-width: 2.6;
-  }
   .replying {
     flex: none;
     display: inline-flex;
@@ -467,7 +555,9 @@
     pointer-events: none;
     white-space: nowrap;
   }
+  /* Only where you type shows the text cursor: not the gaps between the icons. */
   .editor {
+    cursor: text;
     min-height: 21px;
     max-height: 132px;
     overflow-y: auto;
@@ -478,30 +568,35 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
-  /* A chip: a link to work, a person, a file. One unit; Backspace takes it whole. */
+  /* A chip: a link to work, a person, a file. One unit; Backspace takes it whole. Inline, like
+     text (not a box): beside a box, WebKit drew the caret at the box's height and against its
+     edge, and End stopped at it. */
   .editor :global(.chip) {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
+    display: inline;
     margin: 0 1px;
-    padding: 0 7px 0 5px;
+    padding: 2px 7px 2px 5px;
     border-radius: 999px;
     background: var(--hover);
     font-size: 13.5px;
     font-weight: 500;
-    line-height: 1.45;
     white-space: nowrap;
-    vertical-align: 1px;
     user-select: all;
     cursor: default;
   }
+  .editor :global(.chip .icon),
+  .editor :global(.chip .avatar) {
+    margin-right: 3px;
+    vertical-align: -2px;
+  }
+  /* Icon buttons: room around the icon, so its hover background isn't tight on it. The line
+     keeps its height. */
   .clip {
     flex: none;
     display: inline-flex;
-    margin-top: 1px;
-    padding: 3px;
+    margin: -4px -1px -2px;
+    padding: 7px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 8px;
     background: none;
     color: var(--dim);
   }

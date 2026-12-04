@@ -10,8 +10,24 @@ use tokio::sync::mpsc;
 use tokio::time::Instant;
 use tokio_tungstenite::tungstenite::Message as Frame;
 
-use crate::rules::{self, Envelope, Event, Seen, Threads};
-use crate::{Client, Error, Me, Message, Status, Watch, Why};
+use crate::rules::{self, Envelope, Event, ReactionEvent, Seen, Threads};
+use crate::{Ask, Client, Error, Me, Message, Reacted, Status, Watch, Why};
+
+/// Where [`watch`] sends what it hears.
+pub struct Out {
+    /// Each message that needs the user.
+    pub messages: mpsc::Sender<Message>,
+    /// The user asking monism from Slack (the shortcut, `/monism`).
+    pub asks: mpsc::Sender<Ask>,
+    /// Each reaction the user adds.
+    pub reactions: mpsc::Sender<Reacted>,
+}
+
+/// What the socket hands the worker, in order.
+enum Incoming {
+    Message(Event),
+    Reaction(ReactionEvent),
+}
 
 const MIN_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(30);
@@ -22,23 +38,28 @@ const SILENT_FOR: Duration = Duration::from_secs(90);
 
 /// Run until `stop` is true: connect over Socket Mode (apps.connections.open with the app token),
 /// ack every envelope, keep reconnecting (backoff 1s→30s; reconnect at once on `disconnect`),
-/// and send each message that needs the user to `tx`. `threads` is a JSON file remembering the
-/// threads the user is in (create/update it; keep the newest 1000). Report connection state on `status`.
+/// and send what it hears to `out`: each message that needs the user, their asks, their
+/// reactions. `threads` is a JSON file remembering the threads the user is in (create/update
+/// it; keep the newest 1000). Report connection state on `status`.
 ///
 /// If the `stop` sender is dropped without sending true, this keeps running (abort the task to end it).
 pub async fn watch(
     client: Client,
     watch: Watch,
     threads: PathBuf,
-    tx: mpsc::Sender<Message>,
+    out: Out,
     status: tokio::sync::watch::Sender<Status>,
     mut stop: tokio::sync::watch::Receiver<bool>,
 ) {
+    let Out { messages: tx, asks, reactions } = out;
     let (events, queue) = mpsc::unbounded_channel();
-    let worker = tokio::spawn(work(client.clone(), watch, Threads::load(threads), queue, tx));
+    let worker = tokio::spawn(work(client.clone(), watch, Threads::load(threads), queue, tx, reactions));
+    // What you ask monism from Slack (the shortcut, its box, /monism), handled on the side.
+    let (requests, asked) = mpsc::unbounded_channel();
+    let asker = tokio::spawn(crate::ask::asking(client.clone(), asked, asks));
     let mut backoff = MIN_BACKOFF;
     while !*stop.borrow() {
-        let end = session(&client, &events, &status, &mut stop).await;
+        let end = session(&client, &events, &requests, &status, &mut stop).await;
         status.send_modify(|s| s.connected = false);
         match end {
             End::Stopped => break,
@@ -60,6 +81,7 @@ pub async fn watch(
         }
     }
     worker.abort();
+    asker.abort();
     status.send_modify(|s| s.connected = false);
 }
 
@@ -92,7 +114,8 @@ async fn paused(d: Duration, stop: &mut tokio::sync::watch::Receiver<bool>) -> b
 /// One connection, from auth.test to its end.
 async fn session(
     client: &Client,
-    events: &mpsc::UnboundedSender<Event>,
+    events: &mpsc::UnboundedSender<Incoming>,
+    requests: &mpsc::UnboundedSender<serde_json::Value>,
     status: &tokio::sync::watch::Sender<Status>,
     stop: &mut tokio::sync::watch::Receiver<bool>,
 ) -> End {
@@ -180,9 +203,17 @@ async fn session(
             }
             "events_api" => {
                 status.send_modify(|s| s.last_event = Some(SystemTime::now()));
+                // Fails only once the worker is gone, i.e. we're stopping.
                 if let Some(ev) = envelope.message() {
-                    // Fails only once the worker is gone, i.e. we're stopping.
-                    let _ = events.send(ev);
+                    let _ = events.send(Incoming::Message(ev));
+                } else if let Some(r) = envelope.reaction() {
+                    let _ = events.send(Incoming::Reaction(r));
+                }
+            }
+            // You asking monism: the shortcut and its box (`interactive`), or `/monism`.
+            "interactive" | "slash_commands" => {
+                if let Some(payload) = envelope.payload {
+                    let _ = requests.send(payload);
                 }
             }
             _ => {}
@@ -207,15 +238,27 @@ fn token_error(token: &str, e: &Error) -> String {
 
 /// Turns message events into [`Message`]s, in order: dedupes, learns the user's threads from
 /// their own messages, applies [`rules::why`], then looks up names, permalink and thread context.
+/// Reactions the user adds go to `reactions`; others' are ignored.
 async fn work(
     client: Client,
     watch: Watch,
     mut threads: Threads,
-    mut queue: mpsc::UnboundedReceiver<Event>,
+    mut queue: mpsc::UnboundedReceiver<Incoming>,
     tx: mpsc::Sender<Message>,
+    reactions: mpsc::Sender<Reacted>,
 ) {
     let mut seen = Seen::default();
-    while let Some(ev) = queue.recv().await {
+    while let Some(incoming) = queue.recv().await {
+        let ev = match incoming {
+            Incoming::Message(ev) => ev,
+            Incoming::Reaction(r) => {
+                let mine = client.me_cached().await.is_ok_and(|me| me.user_id == r.user);
+                if mine && reactions.send(Reacted { channel: r.channel, ts: r.ts, name: r.name }).await.is_err() {
+                    tracing::debug!("slack reaction dropped: nobody is listening");
+                }
+                continue;
+            }
+        };
         if !rules::counted(&ev) || !seen.first_time(&ev.channel, &ev.ts) {
             continue;
         }
@@ -235,7 +278,7 @@ async fn work(
             }
             // What you write may settle something monism is holding for you.
             if !ev.text().trim().is_empty() {
-                let message = build(&client, &me, &ev, Why::Mine).await;
+                let message = build(&client, &me, &ev, Why::Mine, None).await;
                 if tx.send(message).await.is_err() {
                     tracing::debug!("slack message dropped: nobody is listening");
                 }
@@ -248,14 +291,18 @@ async fn work(
             None
         };
         let Some(why) = rules::why(&ev, &me.user_id, &threads, &watch, name.as_deref()) else { continue };
-        let message = build(&client, &me, &ev, why).await;
+        // Here for one of your groups, not for you by name: say which.
+        let group = (why == Why::Mention && !rules::mentions(ev.text(), &me.user_id))
+            .then(|| rules::group(ev.text(), &watch).map(|g| g.handle.clone()))
+            .flatten();
+        let message = build(&client, &me, &ev, why, group).await;
         if tx.send(message).await.is_err() {
             tracing::debug!("slack message dropped: nobody is listening");
         }
     }
 }
 
-async fn build(client: &Client, me: &Me, ev: &Event, why: Why) -> Message {
+async fn build(client: &Client, me: &Me, ev: &Event, why: Why, group: Option<String>) -> Message {
     let (from, from_id) = client.sender(ev).await;
     let url = client
         .permalink(&ev.channel, &ev.ts)
@@ -276,6 +323,7 @@ async fn build(client: &Client, me: &Me, ev: &Event, why: Why) -> Message {
         ts: ev.ts.clone(),
         thread_ts: ev.thread_ts.clone(),
         why,
+        group,
         url,
         earlier,
     }

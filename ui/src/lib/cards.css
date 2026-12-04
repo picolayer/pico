@@ -11,9 +11,15 @@
   outline: none;
   transition: border-color 0.12s;
 }
+/* Closed, a click opens it: nothing to select by accident. Open, its text can be copied. */
+.cardbox:not(.selected) {
+  -webkit-user-select: none;
+  user-select: none;
+}
 .cardbox:hover:not(.selected) {
   border-color: var(--border-strong);
 }
+/* The open card: a stronger edge, no colour (colour is for meaning: points, chips, problems). */
 .cardbox.selected {
   background: var(--selected);
   border-color: var(--border-strong);

@@ -157,6 +157,9 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
                 url: r.url.clone(),
                 place: r.place.clone(),
                 from: Some(r.to.clone()),
+                // Who wrote what it answers, when it came from their message.
+                from_id: from.as_ref().and_then(|(s, _)| s.from_id.clone()).filter(|_| r.url.is_some()),
+                channel: Some(r.channel.clone()),
             }),
             _ => from.map(|(s, _)| s),
         };
@@ -177,6 +180,15 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
                 .map(|t| StepTaken { task_id: t.id, status: t.status, at: t.updated_at });
         }
     }
+    // Each PR and issue as GitHub last said: its kind (a bare number may be a PR) and state.
+    let known = crate::refs::known(store).await?;
+    let mut needs_you: Vec<NeedsYouItem> = needs_you;
+    for d in &mut needs_you {
+        crate::refs::as_known(&mut d.refs, &known);
+    }
+    for c in &mut cards {
+        crate::refs::as_known(&mut c.refs, &known);
+    }
     let usage = store.usage_limits().await?;
     Ok(Brief { needs_you, cards, in_progress, done, blocked, pending, usage, later: later.items() })
 }
@@ -185,7 +197,15 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
 async fn source_of(store: &Store, id: SignalId) -> Option<(CardSource, String)> {
     match store.signal(id).await.ok()?.kind {
         SignalKind::SlackMessage { message: m } => {
-            Some((CardSource { via: SourceVia::Slack, url: m.url, place: m.place, from: Some(m.from) }, m.team))
+            let source = CardSource {
+                via: SourceVia::Slack,
+                url: m.url,
+                place: m.place,
+                from: Some(m.from),
+                from_id: Some(m.from_id).filter(|id| id.starts_with('U') || id.starts_with('W')),
+                channel: Some(m.channel),
+            };
+            Some((source, m.team))
         }
         _ => None,
     }

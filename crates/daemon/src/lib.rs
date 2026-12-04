@@ -11,7 +11,9 @@
 
 pub mod attachments;
 pub mod client;
+pub mod links;
 pub mod logview;
+pub mod preview;
 pub mod prs;
 pub mod signin;
 pub mod slack;
@@ -21,7 +23,7 @@ mod ui;
 
 pub use monism_home as paths;
 
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{Extension, Path, Query, Request, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{self, KeepAlive, Sse};
@@ -32,9 +34,10 @@ use futures_util::Stream;
 use monism_core::intake::{self, IntakeError};
 use monism_core::{Clock, Core, WorkerPool};
 use monism_protocol::api::{
-    Ack, ActRequest, AnswerRequest, AnswerResponse, AskRequest, AskResponse, Attachment, DismissRequest, ErrorBody,
-    LaterRequest, LogPage, Messages, ProjectMoveRequest, ProjectRenameRequest, ProjectSpaceRequest, SayRequest,
-    SendRequest, StopResponse, StreamEvent, Suggestion, TaskTrace, UiEvents,
+    Ack, ActRequest, AnswerRequest, AnswerResponse, AskRequest, AskResponse, Attachment, Devices, DismissRequest,
+    ErrorBody, LaterRequest, LinkOffer, LinkRequest, LinkResponse, LogPage, Messages, ProjectMoveRequest,
+    ProjectRenameRequest, ProjectSpaceRequest, SayRequest, SendRequest, StopResponse, StreamEvent, Suggestion, Tailnet,
+    TaskTrace, UiEvents,
 };
 use monism_protocol::{Brief, Card, CardId, Decision, DecisionId, MessageId, Notification, SignalKind, TaskId};
 use monism_store::{LogQuery, Store, StoreError};
@@ -86,6 +89,14 @@ pub struct AppState {
     pub projects: std::sync::Mutex<monism_core::projects::Projects>,
     /// Slack's directory, for suggestions.
     pub people: suggest::People,
+    /// What links are, kept for showing them as mentions.
+    pub previews: preview::Previews,
+    /// Slack's channels, kept for suggestions.
+    pub channels: suggest::Channels,
+    /// Phones linked to this Mac (over Tailscale).
+    pub links: links::Links,
+    /// The port the API is on: phones reach it there on the tailnet too.
+    pub port: std::sync::OnceLock<u16>,
 }
 
 /// Sends a reply you approved to where it goes (Slack), as you.
@@ -93,6 +104,8 @@ pub struct AppState {
 pub trait ReplySender: Send + Sync {
     /// Ok once it's out; Err says why not, in plain words.
     async fn send(&self, reply: &monism_protocol::ReplyDraft, text: &str) -> Result<(), String>;
+    /// React to message `ts` in `channel` with emoji `name` (no colons), as you.
+    async fn react(&self, channel: &str, ts: &str, name: &str) -> Result<(), String>;
 }
 
 impl AppState {
@@ -125,6 +138,10 @@ impl AppState {
             attachments: std::sync::OnceLock::new(),
             projects: std::sync::Mutex::default(),
             people: suggest::People::default(),
+            previews: preview::Previews::default(),
+            channels: suggest::Channels::default(),
+            links: links::Links::default(),
+            port: std::sync::OnceLock::new(),
         })
     }
 
@@ -212,17 +229,91 @@ impl From<IntakeError> for ApiError {
 type ApiResult<T> = Result<Json<T>, ApiError>;
 type Shared = State<Arc<AppState>>;
 
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+pub(crate) fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-async fn require_token(State(s): Shared, req: Request, next: Next) -> Result<Response, ApiError> {
+/// Every API call carries a token: this Mac's (never accepted over the tailnet), or a linked
+/// phone's. Who it was goes with the request ([`links::Caller`]).
+async fn require_token(State(s): Shared, mut req: Request, next: Next) -> Result<Response, ApiError> {
     let presented =
         req.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
-    match presented {
-        Some(t) if constant_time_eq(t.as_bytes(), s.token.as_bytes()) => Ok(next.run(req).await),
-        _ => Err(ApiError(StatusCode::UNAUTHORIZED, "missing or wrong token".into())),
+    let tailnet = req.extensions().get::<links::ViaTailnet>().is_some();
+    let caller = match presented {
+        Some(t) if !tailnet && constant_time_eq(t.as_bytes(), s.token.as_bytes()) => links::Caller::Mac,
+        Some(t) => match s.links.check(t, s.clock.now()) {
+            Some(id) => links::Caller::Phone(id),
+            None => return Err(ApiError(StatusCode::UNAUTHORIZED, "missing or wrong token".into())),
+        },
+        None => return Err(ApiError(StatusCode::UNAUTHORIZED, "missing or wrong token".into())),
+    };
+    req.extensions_mut().insert(caller);
+    Ok(next.run(req).await)
+}
+
+/// Only this Mac links and unlinks phones.
+fn on_the_mac(caller: &links::Caller) -> Result<(), ApiError> {
+    match caller {
+        links::Caller::Mac => Ok(()),
+        links::Caller::Phone(_) => Err(ApiError(StatusCode::FORBIDDEN, "only on the Mac: Settings → Phone".into())),
     }
+}
+
+/// `GET /v1/devices`: the linked phones, and whether they can reach this Mac.
+async fn devices(State(s): Shared, Extension(caller): Extension<links::Caller>) -> ApiResult<Devices> {
+    on_the_mac(&caller)?;
+    Ok(Json(Devices { tailnet: links::tailnet().await, devices: s.links.devices() }))
+}
+
+/// `POST /v1/devices/link`: a code for a phone to scan (the one out before stops working).
+async fn link_offer(State(s): Shared, Extension(caller): Extension<links::Caller>) -> ApiResult<LinkOffer> {
+    on_the_mac(&caller)?;
+    let tailnet = links::tailnet().await;
+    if let Some(problem) = tailnet.problem.clone().filter(|_| tailnet.address.is_none()) {
+        return Err(ApiError(StatusCode::CONFLICT, problem));
+    }
+    let (code, expires_at) = s.links.offer(s.clock.now());
+    let port = s.port.get().copied().unwrap_or(paths::DEFAULT_PORT);
+    let url = links::link_url(&tailnet, port, &code, &links::mac_name())
+        .ok_or_else(|| ApiError(StatusCode::CONFLICT, "Tailscale has no address for this Mac yet".into()))?;
+    let qr = links::qr_svg(&url)
+        .ok_or_else(|| ApiError(StatusCode::INTERNAL_SERVER_ERROR, "couldn't draw the code".into()))?;
+    Ok(Json(LinkOffer { url, qr, expires_at }))
+}
+
+/// `POST /v1/devices/{id}/unlink`: the phone's token stops working now. A phone may unlink
+/// itself; only the Mac unlinks others.
+async fn unlink_device(
+    State(s): Shared,
+    Extension(caller): Extension<links::Caller>,
+    Path(id): Path<String>,
+) -> ApiResult<Devices> {
+    if let links::Caller::Phone(me) = &caller
+        && *me != id
+    {
+        return Err(ApiError(StatusCode::FORBIDDEN, "a phone can only unlink itself".into()));
+    }
+    if !s.links.unlink(&id) {
+        return Err(ApiError(StatusCode::NOT_FOUND, format!("no phone {id}")));
+    }
+    let tailnet = if caller == links::Caller::Mac { links::tailnet().await } else { Tailnet::default() };
+    Ok(Json(Devices { tailnet, devices: s.links.devices() }))
+}
+
+/// `POST /v1/link` (no token; over the tailnet): a phone trades the code it scanned for a token
+/// of its own.
+async fn link(State(s): Shared, Json(req): Json<LinkRequest>) -> ApiResult<LinkResponse> {
+    let (device, token) =
+        s.links.redeem(&req.code, &req.name, req.model.as_deref(), s.clock.now()).map_err(|e| match e {
+            links::LinkError::NoName => ApiError(StatusCode::BAD_REQUEST, e.to_string()),
+            links::LinkError::Unknown | links::LinkError::Expired => ApiError(StatusCode::UNAUTHORIZED, e.to_string()),
+        })?;
+    tracing::info!(device = %device.id, name = %device.name, "a phone linked");
+    let entry = serde_json::json!({"linked": device.id, "name": device.name});
+    if let Err(e) = s.store.append_log(s.clock.now(), "device", None, &entry).await {
+        tracing::warn!(error = %e, "couldn't log the link");
+    }
+    Ok(Json(links::linked(&device, token)))
 }
 
 fn decision_id(raw: &str) -> Result<DecisionId, ApiError> {
@@ -429,9 +520,15 @@ async fn next_notification(rx: Option<&mut broadcast::Receiver<Notification>>) -
 /// posts notifications, so they come here instead of going out from the daemon.
 async fn events(
     State(s): Shared,
+    Extension(caller): Extension<links::Caller>,
     headers: axum::http::HeaderMap,
     Query(q): Query<StreamParams>,
 ) -> Sse<impl Stream<Item = Result<sse::Event, Infallible>>> {
+    // A phone's stream ends the moment it's unlinked.
+    let unlinked: std::pin::Pin<Box<dyn Future<Output = ()> + Send>> = match caller {
+        links::Caller::Phone(id) => Box::pin(links::Links::gone(s.clone(), id)),
+        links::Caller::Mac => Box::pin(std::future::pending()),
+    };
     let mut changed = s.changed.subscribe();
     changed.mark_changed(); // send the current state right away
     let activity = s.activity.subscribe();
@@ -458,7 +555,7 @@ async fn events(
         .expect("protocol types serialize");
         Some((Ok(sse::Event::default().event(ev.name()).data(data)), live))
     });
-    Sse::new(stream).keep_alive(KeepAlive::default())
+    Sse::new(futures_util::StreamExt::take_until(stream, unlinked)).keep_alive(KeepAlive::default())
 }
 
 async fn decision(State(s): Shared, Path(id): Path<String>) -> ApiResult<Decision> {
@@ -587,6 +684,16 @@ async fn dismiss_card(State(s): Shared, Path(id): Path<String>, body: axum::body
         monism_core::feedback::record(&s.store, now, &card.title, &why).await?;
         let entry = serde_json::json!({"card": card.id, "why": why});
         s.store.append_log(now, "card_dismissed_why", None, &entry).await?;
+        // Your words, so the lead may learn a rule from them (it's how you want things, whose
+        // something is, how your team works), and does things that way from then on.
+        let what = format!(
+            "The user put away the card \"{}\", saying: \"{why}\". If that says how they want things, whose \
+             something is, or how their team works, and it will apply again, remember it (replacing the rule \
+             it corrects). If it's only about this card, do nothing. Say nothing either way.",
+            card.title
+        );
+        intake::scheduled(&s.store, now, &what, None).await?;
+        s.recorded();
     }
     s.changed.send_replace(());
     Ok(Json(card))
@@ -718,6 +825,9 @@ async fn send_reply(State(s): Shared, Path(id): Path<String>, Json(req): Json<Se
         return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (`monism slack connect`)".into()));
     };
     sender.send(reply, text).await.map_err(|e| ApiError(StatusCode::BAD_GATEWAY, format!("Slack said no: {e}")))?;
+    // What you changed in the draft before sending it: drafts learn from it.
+    let to = format!("{} in {}", reply.to, reply.place);
+    monism_core::learned::record_edit(&s.store, s.clock.now(), &to, &reply.draft, text).await?;
     let card = s.store.reply_sent(card.id, text, s.clock.now()).await?;
     // It handed a decision over: that decision is settled, and the work behind it hears so.
     if let Some(reply) = &card.reply
@@ -739,6 +849,37 @@ async fn send_reply(State(s): Shared, Path(id): Path<String>, Json(req): Json<Se
     Ok(Json(card))
 }
 
+/// `POST /v1/cards/{id}/react`: answer the message the card is about with a reaction (✅ on a
+/// review request) instead of a reply, as you; the card goes, as when a reply is sent.
+async fn react(
+    State(s): Shared,
+    Path(id): Path<String>,
+    Json(req): Json<monism_protocol::api::ReactRequest>,
+) -> ApiResult<Card> {
+    let emoji = req.emoji.trim().trim_matches(':');
+    if emoji.is_empty() || !emoji.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '+')) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("{:?} isn't an emoji's name", req.emoji)));
+    }
+    let card = s.store.card(card_id(&id)?).await?;
+    let Some(reply) = &card.reply else {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("{} answers no message", card.id)));
+    };
+    if reply.sent_at.is_some() {
+        return Err(ApiError(StatusCode::CONFLICT, "that was already answered".into()));
+    }
+    let Some(ts) = slack::answered_ts(reply) else {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "it answers no message to react to (a new message)".into()));
+    };
+    let sender = s.replies.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+    let Some(sender) = sender else {
+        return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (`monism slack connect`)".into()));
+    };
+    sender.react(&reply.channel, &ts, emoji).await.map_err(|e| ApiError(StatusCode::BAD_GATEWAY, e))?;
+    let card = s.store.reply_sent(card.id, &format!(":{emoji}:"), s.clock.now()).await?;
+    s.changed.send_replace(());
+    Ok(Json(card))
+}
+
 /// `GET /v1/cards/{id}/artifacts/{n}`: what a card's work made for you to read: its write-up,
 /// or the file it names (text only, not too big, never from where secrets live).
 async fn artifact(
@@ -756,7 +897,8 @@ async fn artifact(
     let Some(path) = &a.path else {
         return Err(ApiError(StatusCode::BAD_REQUEST, "that's a page: open it in the browser".into()));
     };
-    let text = read_artifact(std::path::Path::new(path)).map_err(|e| ApiError(StatusCode::BAD_REQUEST, e))?;
+    let text = read_artifact(std::path::Path::new(path), &paths::home(), &paths::work())
+        .map_err(|e| ApiError(StatusCode::BAD_REQUEST, e))?;
     Ok(Json(monism_protocol::api::ArtifactText { title, text, path: Some(path.clone()) }))
 }
 
@@ -801,9 +943,20 @@ struct SuggestParams {
     q: String,
 }
 
-/// `GET /v1/suggest?q=`: what the word you're typing might be (people, files, projects).
+/// `GET /v1/suggest?q=`: what the word you're typing might be (people after `@`, files, projects).
 async fn suggestions(State(s): Shared, Query(p): Query<SuggestParams>) -> Json<Vec<Suggestion>> {
     Json(suggest::suggest(&s, &p.q).await)
+}
+
+#[derive(serde::Deserialize)]
+struct PreviewParams {
+    url: String,
+}
+
+/// `GET /v1/preview?url=`: what a link is (its page's title, its site's name and icon), to show
+/// it as a mention; `null` when there's nothing to say (or it isn't on the public internet).
+async fn preview(State(s): Shared, Query(p): Query<PreviewParams>) -> Json<Option<monism_protocol::api::LinkPreview>> {
+    Json(s.previews.get(&p.url).await)
 }
 
 /// Largest file shown as an artifact.
@@ -813,15 +966,21 @@ const ARTIFACT_MAX: u64 = 2 * 1024 * 1024;
 /// anything).
 const SECRET_DIRS: [&str; 6] = [".ssh", ".aws", ".gnupg", ".config/gh", ".netrc", ".claude/.credentials.json"];
 
-fn read_artifact(path: &std::path::Path) -> Result<String, String> {
+/// A file (or a folder: its text files, one after another) a card's work made for you, as text.
+/// Never from where secrets are kept: your `.ssh` and the like, or monism's own folder (its token,
+/// Slack's tokens), except `work`, where tasks keep what they make for you.
+fn read_artifact(path: &std::path::Path, monism: &std::path::Path, work: &std::path::Path) -> Result<String, String> {
     let real = path.canonicalize().map_err(|e| format!("can't open {}: {e}", path.display()))?;
-    let secret =
-        std::env::home_dir().map(|home| SECRET_DIRS.iter().any(|d| real.starts_with(home.join(d)))).unwrap_or(false)
-            || real.starts_with(paths::home());
+    let under = |dir: &std::path::Path| dir.canonicalize().is_ok_and(|d| real.starts_with(d));
+    let secret = std::env::home_dir().is_some_and(|home| SECRET_DIRS.iter().any(|d| real.starts_with(home.join(d))))
+        || (under(monism) && !under(work));
     if secret {
         return Err(format!("{} is somewhere secrets are kept; it isn't shown here", path.display()));
     }
     let meta = std::fs::metadata(&real).map_err(|e| e.to_string())?;
+    if meta.is_dir() {
+        return Ok(read_folder(&real));
+    }
     if !meta.is_file() {
         return Err(format!("{} isn't a file", path.display()));
     }
@@ -830,6 +989,45 @@ fn read_artifact(path: &std::path::Path) -> Result<String, String> {
     }
     let bytes = std::fs::read(&real).map_err(|e| e.to_string())?;
     String::from_utf8(bytes).map_err(|_| format!("{} isn't text", path.display()))
+}
+
+/// A folder, to read: each text file in it (markdown as is, the rest as code), by name, up to
+/// [`ARTIFACT_MAX`] in all; then what else is in it.
+fn read_folder(dir: &std::path::Path) -> String {
+    let mut entries: Vec<_> = std::fs::read_dir(dir)
+        .map(|r| r.filter_map(Result::ok).filter(|e| !e.file_name().to_string_lossy().starts_with('.')).collect())
+        .unwrap_or_default();
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    let mut out = String::new();
+    let mut rest = vec![];
+    let mut left = ARTIFACT_MAX;
+    for e in entries {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let Ok(meta) = e.metadata() else { continue };
+        if meta.is_dir() {
+            rest.push(format!("- {name}/"));
+            continue;
+        }
+        let text = (meta.len() <= left)
+            .then(|| std::fs::read(e.path()).ok())
+            .flatten()
+            .and_then(|b| String::from_utf8(b).ok());
+        match text {
+            Some(text) => {
+                left = left.saturating_sub(meta.len());
+                if name.ends_with(".md") {
+                    out.push_str(&format!("## {name}\n\n{}\n\n", text.trim_end()));
+                } else {
+                    out.push_str(&format!("## {name}\n\n```\n{}\n```\n\n", text.trim_end()));
+                }
+            }
+            None => rest.push(format!("- {name} ({} KB)", meta.len().div_ceil(1024))),
+        }
+    }
+    if !rest.is_empty() {
+        out.push_str(&format!("## Also in it\n\n{}\n", rest.join("\n")));
+    }
+    if out.is_empty() { "It's empty.".into() } else { out }
 }
 
 /// `GET /v1/slack`.
@@ -945,6 +1143,25 @@ async fn renew_signin(State(s): Shared, Json(req): Json<RenewRequest>) -> ApiRes
     Ok(Json(serde_json::json!({"started": true})))
 }
 
+/// `GET /v1/learned`: what monism learned about how you want things and how your team works.
+async fn learned(State(s): Shared) -> ApiResult<Vec<monism_protocol::Learned>> {
+    Ok(Json(monism_core::learned::load(&s.store).await?))
+}
+
+/// `PUT /v1/learned`: the rules as you left them in Settings (changed, added with id 0, or
+/// deleted by leaving them out).
+async fn set_learned(
+    State(s): Shared,
+    Json(req): Json<Vec<monism_protocol::Learned>>,
+) -> ApiResult<Vec<monism_protocol::Learned>> {
+    if req.len() > monism_core::learned::MAX {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("at most {} rules", monism_core::learned::MAX)));
+    }
+    let saved = monism_core::learned::save(&s.store, s.clock.now(), &req).await?;
+    s.store.append_log(s.clock.now(), "learned_set", None, &serde_json::json!({"rules": saved.len()})).await?;
+    Ok(Json(saved))
+}
+
 /// `GET /v1/contexts`: work, personal and so on, as you described them.
 async fn contexts(State(s): Shared) -> ApiResult<Vec<monism_protocol::LifeContext>> {
     Ok(Json(monism_core::contexts::load(&s.store).await?))
@@ -979,6 +1196,48 @@ async fn slack_people(State(s): Shared, Query(p): Query<PeopleParams>) -> ApiRes
     Ok(Json(people.into_iter().take(10).collect()))
 }
 
+/// The people a draft is `to`: one, or several, by commas or "and" (`Adilbek, Ken`, `Adil and
+/// Ken`), or several @handles (`@adil @ken484`).
+fn recipients(to: &str) -> Vec<&str> {
+    let words: Vec<&str> = to.split_whitespace().collect();
+    if words.len() > 1 && words.iter().all(|w| w.starts_with('@')) {
+        return words.into_iter().map(|w| w.trim_end_matches(',')).collect();
+    }
+    to.split([',', '&']).flat_map(|part| part.split(" and ")).map(str::trim).filter(|p| !p.is_empty()).collect()
+}
+
+/// The one person in Slack `query` names (a name, @handle or id), or why not: no one, or who it
+/// could be.
+async fn person(client: &monism_slack::Client, query: &str) -> Result<monism_slack::Person, ApiError> {
+    let bare = query.trim_start_matches('@');
+    let mut people = client.people(bare).await.map_err(|e| slack_error(&e))?;
+    let exact: Vec<_> = people
+        .iter()
+        .filter(|p| p.id == bare || p.handle.eq_ignore_ascii_case(bare) || p.name.eq_ignore_ascii_case(bare))
+        .cloned()
+        .collect();
+    if exact.len() == 1 {
+        people = exact;
+    }
+    match people.as_slice() {
+        [one] => Ok(one.clone()),
+        [] => Err(ApiError(StatusCode::NOT_FOUND, format!("no one in Slack matches \"{query}\""))),
+        many => {
+            let who: Vec<String> = many.iter().take(6).map(|p| format!("{} (@{})", p.name, p.handle)).collect();
+            Err(ApiError(StatusCode::CONFLICT, format!("\"{query}\" could be: {}. Say which.", who.join(", "))))
+        }
+    }
+}
+
+/// `Adilbek`, `Adilbek and Ken`, `Adilbek, Ken and Sam`.
+fn and_list(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
 /// `POST /v1/slack/drafts`: a message drafted for you to send, as a card with Send. Nothing
 /// goes out from here.
 async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::SlackDraftRequest>) -> ApiResult<Card> {
@@ -988,9 +1247,23 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
     }
     let client = slack_client(&s)?;
     let to = req.to.trim();
-    let (name, place, said, url, channel, thread_ts) = match monism_slack::Link::parse(to) {
+    // A channel (`#random`, or its id): a new message in it, to no one in particular.
+    let channel_target = match monism_slack::Link::parse(to) {
+        Some(link) if !to.contains('/') => Some(suggest::channel(&s, &link.channel).await),
+        _ => match to.strip_prefix('#').filter(|n| !n.is_empty() && !n.contains(char::is_whitespace)) {
+            Some(name) => Some(suggest::channel(&s, name).await),
+            None => None,
+        },
+    };
+    let (name, place, said, url, channel, thread_ts) = match (channel_target, monism_slack::Link::parse(to)) {
+        (Some(found), _) => {
+            let c = found
+                .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, format!("no Slack channel \"{to}\" you can post in")))?;
+            let place = format!("#{}", c.name);
+            (place.clone(), place, String::new(), None, c.id, None)
+        }
         // A link: a reply in that message's thread.
-        Some(link) if to.contains('/') => {
+        (None, Some(link)) if to.contains('/') => {
             let read = client.read(to, 50).await.map_err(|e| slack_error(&e))?;
             let at = link.ts.clone().or(link.thread_ts.clone());
             let msg = read.messages.iter().find(|m| Some(&m.ts) == at.as_ref()).or(read.messages.first());
@@ -999,29 +1272,17 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
             (name, read.place, said, Some(to.to_string()), read.channel, read.thread_ts.or(at))
         }
         _ => {
-            // A person: exactly one, or say who it could be.
-            let query = to.trim_start_matches('@');
-            let mut people = client.people(query).await.map_err(|e| slack_error(&e))?;
-            let exact: Vec<_> = people
-                .iter()
-                .filter(|p| p.id == query || p.handle.eq_ignore_ascii_case(query) || p.name.eq_ignore_ascii_case(query))
-                .cloned()
-                .collect();
-            if exact.len() == 1 {
-                people = exact;
-            }
-            let person = match people.as_slice() {
-                [one] => one.clone(),
-                [] => return Err(ApiError(StatusCode::NOT_FOUND, format!("no one in Slack matches \"{to}\""))),
-                many => {
-                    let who: Vec<String> = many.iter().take(6).map(|p| format!("{} (@{})", p.name, p.handle)).collect();
-                    return Err(ApiError(
-                        StatusCode::CONFLICT,
-                        format!("\"{to}\" could be: {}. Say which.", who.join(", ")),
-                    ));
+            // A person, or several (one message to them together: a group DM). Each exactly one
+            // person, or say who it could be.
+            let mut people = Vec::new();
+            for query in recipients(to) {
+                let person = person(&client, query).await?;
+                if !people.iter().any(|p: &monism_slack::Person| p.id == person.id) {
+                    people.push(person);
                 }
-            };
-            let channel = client.open_dm(&[&person.id]).await.map_err(|e| {
+            }
+            let ids: Vec<&str> = people.iter().map(|p| p.id.as_str()).collect();
+            let channel = client.open_dm(&ids).await.map_err(|e| {
                 if e.code() == Some("missing_scope") {
                     ApiError(
                         StatusCode::BAD_GATEWAY,
@@ -1033,7 +1294,9 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
                     slack_error(&e)
                 }
             })?;
-            (person.name, "DM".to_string(), String::new(), None, channel, None)
+            let names: Vec<String> = people.into_iter().map(|p| p.name).collect();
+            let place = if names.len() > 1 { "group DM" } else { "DM" };
+            (and_list(&names), place.to_string(), String::new(), None, channel, None)
         }
     };
     let title = req
@@ -1057,7 +1320,7 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
         title,
         body: None,
         tone: monism_protocol::CardTone::Info,
-        task_id: None,
+        task_id: req.task,
         situation_id: None,
         priority: monism_protocol::Priority::P1,
         links: vec![],
@@ -1085,7 +1348,22 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
         artifacts: vec![],
         by: monism_protocol::CardBy::Lead,
     };
-    let card = s.store.show_card(&card, s.clock.now()).await?;
+    // Drafting again replaces the draft not sent yet from the same task to the same conversation,
+    // or for the same thread: one reply per thread, the newest. A task drafting to several people
+    // (everyone it found waiting on you) makes a card each.
+    let reply = card.reply.as_ref().expect("a draft card has its reply");
+    let earlier = s.store.open_cards().await?.into_iter().find(|c| {
+        c.reply.as_ref().is_some_and(|r| {
+            r.sent_at.is_none()
+                && r.channel == reply.channel
+                && ((req.task.is_some() && c.task_id == req.task)
+                    || (r.thread_ts.is_some() && r.thread_ts == reply.thread_ts))
+        })
+    });
+    let card = match earlier {
+        Some(c) => s.store.update_card(c.id, &card, s.clock.now()).await?,
+        None => s.store.show_card(&card, s.clock.now()).await?,
+    };
     s.changed.send_replace(());
     Ok(Json(card))
 }
@@ -1101,6 +1379,59 @@ async fn slack_channels(
     Ok(Json(status))
 }
 
+/// `GET /v1/slack/groups`: the workspace's user groups, yours first, and which you follow.
+async fn slack_groups(State(s): Shared) -> ApiResult<Vec<monism_protocol::api::SlackGroup>> {
+    let all = slack_user_groups(&s).await?;
+    let followed = slack::groups(&s).await;
+    Ok(Json(groups_view(all, &followed)))
+}
+
+/// `PUT /v1/slack/groups`: follow these groups' mentions (by id), and no others.
+async fn follow_slack_groups(
+    State(s): Shared,
+    Json(req): Json<monism_protocol::api::SlackGroupsRequest>,
+) -> ApiResult<Vec<monism_protocol::api::SlackGroup>> {
+    let all = slack_user_groups(&s).await?;
+    let followed: Vec<monism_slack::Group> = all.iter().filter(|g| req.groups.contains(&g.id)).cloned().collect();
+    if let Some(unknown) = req.groups.iter().find(|id| !all.iter().any(|g| &g.id == *id)) {
+        return Err(ApiError(StatusCode::NOT_FOUND, format!("Slack has no group {unknown}")));
+    }
+    slack::set_groups(&s, &followed).await?;
+    Ok(Json(groups_view(all, &followed)))
+}
+
+/// Slack's user groups, or why not in plain words (an app installed before groups were followed
+/// lacks `usergroups:read`).
+async fn slack_user_groups(s: &AppState) -> Result<Vec<monism_slack::Group>, ApiError> {
+    slack_client(s)?.groups().await.map_err(|e| {
+        if e.code() == Some("missing_scope") {
+            ApiError(
+                StatusCode::BAD_GATEWAY,
+                "Slack needs the app updated to see your groups: in Slack's app settings, paste the manifest from \
+                 Settings again and reinstall"
+                    .into(),
+            )
+        } else {
+            slack_error(&e)
+        }
+    })
+}
+
+fn groups_view(
+    all: Vec<monism_slack::Group>,
+    followed: &[monism_slack::Group],
+) -> Vec<monism_protocol::api::SlackGroup> {
+    all.into_iter()
+        .map(|g| monism_protocol::api::SlackGroup {
+            followed: followed.iter().any(|f| f.id == g.id),
+            id: g.id,
+            handle: g.handle,
+            name: g.name,
+            mine: g.mine,
+        })
+        .collect()
+}
+
 async fn stop(State(s): Shared) -> ApiResult<StopResponse> {
     let stopped = s.pool.stop_all().await;
     intake::stop(&s.store, s.clock.now()).await?;
@@ -1113,8 +1444,9 @@ async fn stop(State(s): Shared) -> ApiResult<StopResponse> {
 const ALLOWED_ORIGINS: [&str; 4] =
     ["tauri://localhost", "http://tauri.localhost", "http://localhost:5173", "http://127.0.0.1:5173"];
 
-pub fn router(state: Arc<AppState>) -> Router {
-    let api = Router::new()
+/// The API: every route needs a token ([`require_token`]).
+fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
+    Router::new()
         .route("/v1/brief", get(brief))
         .route("/v1/events", get(events))
         .route("/v1/messages", post(say).get(messages))
@@ -1133,6 +1465,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/history", get(history))
         .route("/v1/cards/{id}/act", post(act))
         .route("/v1/cards/{id}/send", post(send_reply))
+        .route("/v1/cards/{id}/react", post(react))
         .route("/v1/cards/{id}/project", post(move_card))
         .route("/v1/decisions/{id}/project", post(move_decision))
         .route("/v1/projects/rename", post(rename_project))
@@ -1143,6 +1476,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/slack/connect", post(slack_connect))
         .route("/v1/slack/disconnect", post(slack_disconnect))
         .route("/v1/slack/channels", axum::routing::put(slack_channels))
+        .route("/v1/slack/groups", get(slack_groups).put(follow_slack_groups))
         .route("/v1/slack/read", get(slack_read))
         .route("/v1/slack/search", get(slack_search))
         .route("/v1/slack/people", get(slack_people))
@@ -1150,9 +1484,31 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/slack/style", get(slack_style).post(learn_slack_style))
         .route("/v1/signin/renew", post(renew_signin))
         .route("/v1/contexts", get(contexts).put(set_contexts))
+        .route("/v1/learned", get(learned).put(set_learned))
         .route("/v1/attachments", post(attach).layer(axum::extract::DefaultBodyLimit::max(attachments::MAX)))
         .route("/v1/suggest", get(suggestions))
-        .route_layer(middleware::from_fn_with_state(state.clone(), require_token));
+        .route("/v1/preview", get(preview))
+        .route("/v1/devices", get(devices))
+        .route("/v1/devices/link", post(link_offer))
+        .route("/v1/devices/{id}/unlink", post(unlink_device))
+        .route_layer(middleware::from_fn_with_state(state.clone(), require_token))
+}
+
+/// What linked phones reach on the tailnet ([`links::run`]): the API (phone tokens only),
+/// linking, and health; not the web UI. Answers tailnet addresses only, unless `open` (the
+/// address was moved for trying the phone app in the Simulator).
+pub fn tailnet_router(state: Arc<AppState>, open: bool) -> Router {
+    Router::new()
+        .route("/v1/health", get(health))
+        .route("/v1/link", post(link))
+        .merge(api(&state))
+        .layer(middleware::from_fn_with_state(state.clone(), record_requests))
+        .layer(middleware::from_fn_with_state(open, links::tailnet_only))
+        .with_state(state)
+}
+
+pub fn router(state: Arc<AppState>) -> Router {
+    let api = api(&state);
     let cors = CorsLayer::new()
         .allow_origin(ALLOWED_ORIGINS.map(HeaderValue::from_static))
         .allow_methods([Method::GET, Method::POST, Method::PUT])
@@ -1312,5 +1668,35 @@ impl monism_core::Notifier for DesktopNotifier {
                 tracing::warn!(error = %e, "desktop notification failed");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod artifact_tests {
+    use super::read_artifact;
+
+    #[test]
+    fn what_tasks_make_opens_but_monisms_secrets_never_do() {
+        let monism = tempfile::tempdir().unwrap();
+        let work = monism.path().join("work");
+        let task = work.join("t58-clean-monism-build-output");
+        std::fs::create_dir_all(&task).unwrap();
+        std::fs::write(monism.path().join("token"), "secret").unwrap();
+        std::fs::write(task.join("disk.txt"), "before: 11 GB free\nafter: 208 GB free").unwrap();
+        std::fs::write(task.join("notes.md"), "# Notes\n\nCleaned.").unwrap();
+        std::fs::write(task.join("build.bin"), [0xff_u8, 0x00]).unwrap();
+        std::fs::create_dir(task.join("logs")).unwrap();
+
+        let token = read_artifact(&monism.path().join("token"), monism.path(), &work).unwrap_err();
+        assert!(token.contains("secrets are kept"), "{token}");
+        let file = read_artifact(&task.join("disk.txt"), monism.path(), &work).unwrap();
+        assert!(file.contains("208 GB free"));
+
+        // A folder: its text files, one after another; then what else is in it.
+        let folder = read_artifact(&task, monism.path(), &work).unwrap();
+        assert!(folder.contains("## disk.txt\n\n```\nbefore: 11 GB free"), "{folder}");
+        assert!(folder.contains("## notes.md\n\n# Notes\n\nCleaned."), "markdown as is: {folder}");
+        assert!(folder.contains("## Also in it\n\n- build.bin (1 KB)\n- logs/"), "{folder}");
+        assert!(!folder.contains("secret"));
     }
 }

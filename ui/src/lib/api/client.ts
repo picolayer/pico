@@ -6,12 +6,17 @@ import type { AnswerResponse } from './types/AnswerResponse'
 import type { AskResponse } from './types/AskResponse'
 import type { ArtifactText } from './types/ArtifactText'
 import type { Attachment } from './types/Attachment'
+import type { LinkPreview } from './types/LinkPreview'
+import type { Learned } from './types/Learned'
+import type { SlackGroup } from './types/SlackGroup'
 import type { Suggestion } from './types/Suggestion'
 import type { Brief } from './types/Brief'
 import type { HistoryItem } from './types/HistoryItem'
 import type { WritingStyle } from './types/WritingStyle'
 import type { LifeContext } from './types/LifeContext'
 import type { SlackStatus } from './types/SlackStatus'
+import type { Devices } from './types/Devices'
+import type { LinkOffer } from './types/LinkOffer'
 import type { Card } from './types/Card'
 import type { CardId } from './types/CardId'
 import type { DecisionId } from './types/DecisionId'
@@ -49,6 +54,8 @@ export interface Api {
   attach(file: File): Promise<Attachment>
   /** What the word being typed could be: people, paths, projects. */
   suggest(q: string, signal?: AbortSignal): Promise<Suggestion[]>
+  /** What a link is (its page's title, its site's name and icon), to show it as a mention. */
+  preview(url: string): Promise<LinkPreview | null>
   answer(id: DecisionId, req: AnswerRequest): Promise<AnswerResponse>
   /** Ask about an open decision; the answer comes with it, in the brief. */
   ask(id: DecisionId, question: string): Promise<AskResponse>
@@ -56,12 +63,24 @@ export interface Api {
   artifact(id: CardId, index: number): Promise<ArtifactText>
   /** Send a card's drafted reply (Slack), as given; the card goes. */
   sendReply(id: CardId, text: string): Promise<Card>
+  /** Answer a card's message with a reaction (`white_check_mark`) instead of a reply; the card goes. */
+  react(id: CardId, emoji: string): Promise<Card>
   /** Slack: whether it's connected, the app to create, connecting, and the channels to watch. */
   slack(): Promise<SlackStatus>
   slackManifest(): Promise<unknown>
   slackConnect(userToken: string, appToken: string): Promise<SlackStatus>
   slackDisconnect(): Promise<SlackStatus>
   slackChannels(channels: string[]): Promise<SlackStatus>
+  /** Slack's user groups (`@infrastructure-team`), yours first, and which you follow. */
+  slackGroups(): Promise<SlackGroup[]>
+  /** Follow these groups' mentions (by id), and no others. */
+  followSlackGroups(ids: string[]): Promise<SlackGroup[]>
+  /** Phones linked to this Mac, and whether they can reach it (Tailscale). */
+  devices(): Promise<Devices>
+  /** A code for a phone to scan (the one out before stops working). */
+  linkPhone(): Promise<LinkOffer>
+  /** The phone's token stops working now. */
+  unlinkPhone(id: string): Promise<Devices>
   stop(): Promise<StopResponse>
   /** Put a card away; `why`, if given, is what monism learns from. */
   dismissCard(id: CardId, why?: string): Promise<Card>
@@ -85,6 +104,10 @@ export interface Api {
   /** Work, personal and so on, kept apart: what belongs to each, in your words. */
   contexts(): Promise<LifeContext[]>
   setContexts(contexts: LifeContext[]): Promise<LifeContext[]>
+  /** What monism learned about how you want things and how your team works. */
+  learned(): Promise<Learned[]>
+  /** The rules as you left them: changed, added (id 0), or deleted by leaving them out. */
+  setLearned(rules: Learned[]): Promise<Learned[]>
   /** Sign in again where it expired (`aws`, a profile): it opens your browser. */
   renewSignin(kind: string, profile: string): Promise<unknown>
   /**
@@ -112,6 +135,10 @@ export class HttpApi implements Api {
     return this.request('POST', `/v1/attachments?name=${encodeURIComponent(file.name)}`, file)
   }
 
+  preview(url: string): Promise<LinkPreview | null> {
+    return this.request('GET', `/v1/preview?url=${encodeURIComponent(url)}`)
+  }
+
   suggest(q: string, signal?: AbortSignal): Promise<Suggestion[]> {
     return this.request('GET', `/v1/suggest?q=${encodeURIComponent(q)}`, undefined, signal)
   }
@@ -126,6 +153,10 @@ export class HttpApi implements Api {
 
   artifact(id: CardId, index: number): Promise<ArtifactText> {
     return this.request('GET', `/v1/cards/${id}/artifacts/${index}`)
+  }
+
+  react(id: CardId, emoji: string): Promise<Card> {
+    return this.request('POST', `/v1/cards/${id}/react`, { emoji })
   }
 
   sendReply(id: CardId, text: string): Promise<Card> {
@@ -150,6 +181,26 @@ export class HttpApi implements Api {
 
   slackChannels(channels: string[]): Promise<SlackStatus> {
     return this.request('PUT', '/v1/slack/channels', { channels })
+  }
+
+  slackGroups(): Promise<SlackGroup[]> {
+    return this.request('GET', '/v1/slack/groups')
+  }
+
+  followSlackGroups(ids: string[]): Promise<SlackGroup[]> {
+    return this.request('PUT', '/v1/slack/groups', { groups: ids })
+  }
+
+  devices(): Promise<Devices> {
+    return this.request('GET', '/v1/devices')
+  }
+
+  linkPhone(): Promise<LinkOffer> {
+    return this.request('POST', '/v1/devices/link')
+  }
+
+  unlinkPhone(id: string): Promise<Devices> {
+    return this.request('POST', `/v1/devices/${encodeURIComponent(id)}/unlink`)
   }
 
   stop(): Promise<StopResponse> {
@@ -206,6 +257,14 @@ export class HttpApi implements Api {
 
   setContexts(contexts: LifeContext[]): Promise<LifeContext[]> {
     return this.request('PUT', '/v1/contexts', contexts)
+  }
+
+  learned(): Promise<Learned[]> {
+    return this.request('GET', '/v1/learned')
+  }
+
+  setLearned(rules: Learned[]): Promise<Learned[]> {
+    return this.request('PUT', '/v1/learned', rules)
   }
 
   renewSignin(kind: string, profile: string): Promise<unknown> {

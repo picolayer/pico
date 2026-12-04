@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Watch, Why};
+use crate::{Group, Watch, Why};
 
 /// One Socket Mode frame: `hello`, `disconnect`, or an envelope (`events_api`, `interactive`, …).
 #[derive(Debug, Deserialize)]
@@ -27,6 +27,28 @@ impl Envelope {
         serde_json::from_str(text)
     }
 
+    /// The `reaction_added` event inside an `events_api` envelope, on a message, if that's what
+    /// it carries.
+    pub fn reaction(&self) -> Option<ReactionEvent> {
+        if self.kind != "events_api" {
+            return None;
+        }
+        let event = self.payload.as_ref()?.get("event")?;
+        if event.get("type")?.as_str()? != "reaction_added" {
+            return None;
+        }
+        let item = event.get("item")?;
+        if item.get("type")?.as_str()? != "message" {
+            return None;
+        }
+        Some(ReactionEvent {
+            user: event.get("user")?.as_str()?.to_string(),
+            name: event.get("reaction")?.as_str()?.to_string(),
+            channel: item.get("channel")?.as_str()?.to_string(),
+            ts: item.get("ts")?.as_str()?.to_string(),
+        })
+    }
+
     /// The `message` event inside an `events_api` envelope, if that's what it carries.
     pub fn message(&self) -> Option<Event> {
         if self.kind != "events_api" {
@@ -38,6 +60,17 @@ impl Envelope {
         }
         serde_json::from_value(event.clone()).ok()
     }
+}
+
+/// Someone reacted to a message (`reaction_added`).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ReactionEvent {
+    pub user: String,
+    /// The emoji, without colons (`white_check_mark`).
+    pub name: String,
+    pub channel: String,
+    /// The message reacted to.
+    pub ts: String,
 }
 
 /// A `message` event, or a message from conversations.replies (same shape, fewer fields).
@@ -138,20 +171,22 @@ pub(crate) fn is_mine(ev: &Event, me: &str) -> bool {
 }
 
 /// Why this message needs the user (`me` is their user id), or None. First match wins:
-/// Dm > Mention > Thread > Channel. The user's own messages never count, and bots only count in
-/// watched channels. `channel_name` is the channel's name if known (for watching by name).
+/// Dm > Mention (them, or a group they watch) > Thread > Channel. The user's own messages never
+/// count, and bots only in watched channels or when they mention a watched group. `channel_name`
+/// is the channel's name if known (for watching by name).
 pub(crate) fn why(ev: &Event, me: &str, threads: &Threads, watch: &Watch, channel_name: Option<&str>) -> Option<Why> {
     if !counted(ev) || is_mine(ev, me) {
         return None;
     }
     let watched = watched(watch, &ev.channel, channel_name);
+    let group = group(ev.text(), watch).is_some();
     if ev.is_bot() {
-        return watched.then_some(Why::Channel);
+        return if group { Some(Why::Mention) } else { watched.then_some(Why::Channel) };
     }
     if ev.is_dm() {
         return Some(Why::Dm);
     }
-    if mentions(ev.text(), me) {
+    if mentions(ev.text(), me) || group {
         return Some(Why::Mention);
     }
     if let Some(parent) = ev.reply_to()
@@ -163,8 +198,16 @@ pub(crate) fn why(ev: &Event, me: &str, threads: &Threads, watch: &Watch, channe
 }
 
 /// `<@ME>` or `<@ME|label>` in the raw text.
-fn mentions(text: &str, me: &str) -> bool {
+pub(crate) fn mentions(text: &str, me: &str) -> bool {
     text.contains(&format!("<@{me}>")) || text.contains(&format!("<@{me}|"))
+}
+
+/// The watched user group the raw text mentions (`<!subteam^S…>`, or with a `|label`), if any.
+pub(crate) fn group<'a>(text: &str, watch: &'a Watch) -> Option<&'a Group> {
+    watch.groups.iter().find(|g| {
+        !g.id.is_empty()
+            && (text.contains(&format!("<!subteam^{}>", g.id)) || text.contains(&format!("<!subteam^{}|", g.id)))
+    })
 }
 
 /// The channel (by id, or by name without `#`, any case) is in `watch`.
@@ -301,7 +344,13 @@ mod tests {
     }
 
     fn watching(c: &str) -> Watch {
-        Watch { channels: vec![c.into()] }
+        Watch { channels: vec![c.into()], ..Watch::default() }
+    }
+
+    fn infra() -> Watch {
+        let group =
+            Group { id: "S0INFRA".into(), handle: "infrastructure-team".into(), name: String::new(), mine: true };
+        Watch { groups: vec![group], ..Watch::default() }
     }
 
     #[test]
@@ -326,6 +375,27 @@ mod tests {
         threads.remember("C1", "1.0");
         let e = Event { text: Some("<@U0ME>".into()), ..reply("1.0") };
         assert_eq!(why(&e, ME, &threads, &watching("C1"), None), Some(Why::Mention));
+    }
+
+    #[test]
+    fn mentions_of_a_group_i_watch() {
+        let threads = Threads::empty();
+        let e = ev("channel", "U2", "<!subteam^S0INFRA> is staging down?");
+        assert_eq!(why(&e, ME, &threads, &infra(), None), Some(Why::Mention));
+        assert_eq!(group(e.text(), &infra()).map(|g| g.handle.as_str()), Some("infrastructure-team"));
+        assert_eq!(why(&e, ME, &threads, &none(), None), None, "a group not watched");
+        let labelled = ev("channel", "U2", "<!subteam^S0INFRA|@infrastructure-team> ping");
+        assert_eq!(why(&labelled, ME, &threads, &infra(), None), Some(Why::Mention));
+        let other = ev("channel", "U2", "<!subteam^S0INFRAX> ping");
+        assert_eq!(why(&other, ME, &threads, &infra(), None), None, "another group");
+        // A bot pinging the group counts too (an alert for the team), unlike a bot elsewhere.
+        let alert = Event {
+            subtype: Some("bot_message".into()),
+            user: None,
+            bot_id: Some("B1".into()),
+            ..ev("channel", "", "<!subteam^S0INFRA> disk at 95%")
+        };
+        assert_eq!(why(&alert, ME, &threads, &infra(), None), Some(Why::Mention));
     }
 
     #[test]

@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { tick, untrack } from 'svelte'
   import { CircleCheck, CircleX, ExternalLink, FileText, TriangleAlert } from '@lucide/svelte'
   import type { Card } from '../api/types/Card'
-  import { ago } from '../format'
+  import type { Suggestion } from '../api/types/Suggestion'
+  import { mentionAt, withMention } from '../atmention'
+  import { ago, selecting } from '../format'
   import { shownLinks, shownSteps, type Reading } from '../monism.svelte'
   import Linked from './Linked.svelte'
   import Options, { type Option } from './Options.svelte'
@@ -11,6 +14,8 @@
   import RefChip from './RefChip.svelte'
   import SourceChip from './SourceChip.svelte'
   import VisualBlock from './VisualBlock.svelte'
+  import { keepReply, keptReply } from '../drafts'
+  import { slackPlaces } from '../slacklink'
 
   // A card the lead or a rule put up: a headline; checks and details one click away; then what
   // you can do about it, recommended first.
@@ -30,6 +35,8 @@
     onopen,
     onread,
     onsend,
+    onreact = () => {},
+    suggest = async () => [],
   }: {
     note: Card
     /** The chip to show (none when the group already says it). */
@@ -54,12 +61,59 @@
     onread: (reading: Reading) => void
     /** Send its drafted reply, as you've left it. */
     onsend: (text: string) => void
+    /** Answer the message with a reaction instead (`white_check_mark`). */
+    onreact?: (emoji: string) => void
+    /** Who `@sar` could be, to @mention in the reply (Slack's directory). */
+    suggest?: (q: string) => Promise<Suggestion[]>
   } = $props()
 
-  // A reply drafted for you (Slack): yours to change before it goes.
+  // @mentions in the reply, as in the prompt: who the `@name` being typed could be; ↑↓ choose,
+  // Tab or Enter takes one (as "@Sara Lee", which Send makes a real mention), Escape closes.
+  let people = $state<Suggestion[]>([])
+  let chosen = $state(0)
+  let typing: { start: number; end: number; query: string } | null = null
+  let lookup: ReturnType<typeof setTimeout> | undefined
+  let asked = 0
+  function lookUp() {
+    clearTimeout(lookup)
+    typing = box && box.selectionStart === box.selectionEnd ? mentionAt(draft, box.selectionStart) : null
+    if (!typing || typing.query.length < 2) {
+      people = []
+      return
+    }
+    const q = typing.query
+    const ask = ++asked
+    lookup = setTimeout(() => {
+      suggest(q).then(
+        (found) => {
+          if (ask !== asked) return
+          people = found.filter((s) => s.kind === 'person').slice(0, 6)
+          chosen = 0
+        },
+        () => {},
+      )
+    }, 80)
+  }
+  async function takePerson(p: Suggestion) {
+    if (!typing) return
+    const next = withMention(draft, typing, p.label)
+    draft = next.value
+    edited = true
+    keepReply(note.id, draft)
+    people = []
+    typing = null
+    asked++
+    await tick()
+    box?.setSelectionRange(next.caret, next.caret)
+  }
+
+  // A reply drafted for you (Slack): yours to change before it goes. Your changes are kept as you
+  // type (the app may quit before you send it).
   const reply = $derived(note.reply)
-  let draft = $state('')
-  let edited = false
+  // (A card's row is keyed by it: its id never changes under it.)
+  const kept = keptReply(untrack(() => note.id))
+  let draft = $state(kept ?? '')
+  let edited = kept !== null
   $effect(() => {
     // A fresh draft from the lead replaces this one, unless you've started changing it.
     const fresh = reply?.draft ?? ''
@@ -90,8 +144,19 @@
       : 'Already being done')
   // With a reply to send and work to start (someone handed you a problem), both in one tap.
   const first = $derived(reply ? steps.find(({ step, i }) => open.includes(i) && !!step.instructions) : undefined)
-  const to = $derived(reply ? `${reply.to}${reply.place === 'DM' ? '' : ` in ${reply.place}`}` : '')
+  /** A new message in a channel is to the channel; a reply, to who wrote what it answers. */
+  const channelPost = $derived(!!reply && reply.to === reply.place)
+  /** Who said it and where, as Slack links (a DM with them; the conversation). */
+  const places = $derived(note.source ? slackPlaces(note.source) : { person: null, place: null })
+  /** Who said what the card's about (its Slack message). */
+  const sender = $derived(note.source?.from ?? (reply && !channelPost ? reply.to : null))
+  const to = $derived(
+    // A DM or group DM is just who it's to: "to Adilbek and Ken".
+    !reply ? '' : channelPost ? reply.place : `${reply.to}${reply.place.endsWith('DM') ? '' : ` in ${reply.place}`}`,
+  )
   const said = $derived(draft.trim().split('\n')[0]!.slice(0, 60) + (draft.trim().length > 60 ? '…' : ''))
+  /** It answers someone's message in Slack (not a new message): a reaction can answer it. */
+  const reactable = $derived(!!reply && !channelPost && !!reply.url && reply.via === 'slack')
   let choosing = $state(false)
   // Finished work: Done is what you'd do, and comes first; what's left of it is still there.
   const finished = $derived(note.tone === 'done' && !reply)
@@ -127,10 +192,21 @@
             hint: 'in the reply,',
             keys: ['mod', 'enter'],
             together: true,
-            last: true,
+            last: !reactable,
             onpick: () => onsend(draft),
           },
-          ...(reply.url ? [{ label: 'Open in Slack', link: true, onpick: () => onopen(reply.url ?? '') }] : []),
+        ]
+      : []),
+    // Often all a message needs (a review request you've done): ✅ on it, as you.
+    ...(reactable
+      ? [
+          {
+            label: 'React ✅',
+            detail: `on ${sender ?? reply?.to}’s message, instead of a reply`,
+            together: true,
+            last: true,
+            onpick: () => onreact('white_check_mark'),
+          },
         ]
       : []),
     ...steps.map(({ step, i }, n) => ({
@@ -162,8 +238,11 @@
   tabindex="-1"
   data-testid="card"
   onclick={(e) => {
-    // Its own buttons and links do their thing; anywhere else opens or closes it.
-    if (!(e.target as Element).closest('button, a, input, textarea, label')) onselect()
+    // Its own buttons and links do their thing; anywhere else opens or closes it, unless it
+    // ends a text selection in it, open (you were copying).
+    if ((e.target as Element).closest('button, a, input, textarea, label')) return
+    if (selected && selecting(e.currentTarget)) return
+    onselect()
   }}
 >
   <div class="head">
@@ -186,9 +265,8 @@
   </div>
   <!-- Where it came from, its project and the PRs and issues it's about: under the title, so the
        title has the whole line. -->
-  {#if note.source || project || space || note.refs.length > 0}
+  {#if project || space || note.refs.length > 0}
     <div class="pills">
-      {#if note.source}<SourceChip source={note.source} {onopen} />{/if}
       {#if project || space}<ProjectChip name={project} {space} />{/if}
       {#each note.refs as r (r.url ?? r.id)}<RefChip ref={r} {onopen} />{/each}
     </div>
@@ -196,17 +274,53 @@
   {#if selected && note.origin}
     <div class="origin">came up in “{note.origin}”</div>
   {/if}
+  {#if selected && note.merged.length > 0}
+    <div class="origin merged">
+      also {note.merged.map((m) => `“${m.title}”`).join(', ')}, about the same thing
+    </div>
+  {/if}
+  <!-- Where it came from leads the message: Slack's mark (it opens the message), who said it,
+       then what they said. -->
+  <!-- Who said it and where open in Slack: a DM with them, the conversation. -->
+  {#snippet link(text: string, url: string | null, what: string, cls: string)}{#if url}<button
+        type="button"
+        class="slack-link {cls}"
+        title={what}
+        onclick={(e) => {
+          e.stopPropagation()
+          onopen(url)
+        }}>{text}</button
+      >{:else}<span class={cls}>{text}</span>{/if}{/snippet}
+  {#snippet from()}{#if note.source}<SourceChip source={note.source} {onopen} inline />{#if sender}{@render link(
+          sender,
+          places.person,
+          `Message ${sender} in Slack`,
+          'sender',
+        )}{/if}{/if}{/snippet}
   {#if reply && !selected}
-    <div class="body clamped"><Linked text={reply.said} {onopen} /></div>
-  {:else if note.body}
-    <div class="body" class:clamped={!selected}><Linked text={note.body} {onopen} /></div>
+    <!-- Closed: what it answers; a new message in a channel, what it says. -->
+    <div class="body clamped">{@render from()}<Linked text={channelPost ? reply.draft : reply.said} {onopen} /></div>
+  {:else if note.body && !reply}
+    <div class="body" class:clamped={!selected}>{@render from()}<Linked text={note.body} {onopen} /></div>
+  {:else if note.source && !reply}
+    <div class="body">{@render from()}{@render link(note.source.place, places.place, `Open ${note.source.place} in Slack`, 'place')}</div>
   {/if}
 
   {#if selected && reply}
-    <div class="said">
-      <div class="who">{reply.to} · {reply.place}</div>
-      <div class="text"><Linked text={reply.said} {onopen} /></div>
-    </div>
+    <!-- What it answers (a new message in a channel answers nothing: the Send says where it goes). -->
+    {#if !channelPost}
+      <div class="said">
+        <div class="who">
+          {#if note.source}<SourceChip source={note.source} {onopen} inline />{/if}{@render link(
+            reply.to,
+            places.person,
+            `Message ${reply.to} in Slack`,
+            '',
+          )} · {@render link(reply.place, places.place, `Open ${reply.place} in Slack`, '')}
+        </div>
+        <div class="text"><Linked text={reply.said} {onopen} /></div>
+      </div>
+    {/if}
     {#if note.body}<div class="body"><Linked text={note.body} {onopen} /></div>{/if}
     <label class="draft">
       <span class="who">Your reply</span>
@@ -216,9 +330,27 @@
         rows="1"
         spellcheck="true"
         aria-label="Your reply to {reply.to}"
-        oninput={() => (edited = true)}
+        oninput={() => {
+          edited = true
+          keepReply(note.id, draft)
+          lookUp()
+        }}
+        onblur={() => (people = [])}
         onclick={(e) => e.stopPropagation()}
         onkeydown={(e) => {
+          // Someone to @mention: choose and take them here.
+          if (people.length > 0) {
+            const n = people.length
+            const plain = !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') chosen = (chosen + (e.key === 'ArrowDown' ? 1 : n - 1)) % n
+            else if ((e.key === 'Tab' || e.key === 'Enter') && plain) void takePerson(people[chosen]!)
+            else if (e.key === 'Escape') people = []
+            if (['ArrowDown', 'ArrowUp', 'Escape'].includes(e.key) || ((e.key === 'Tab' || e.key === 'Enter') && plain)) {
+              e.preventDefault()
+              e.stopPropagation()
+              return
+            }
+          }
           // Typing here is the reply: the panel's keys stay out of it. ⌘↵ sends; esc leaves it.
           if (e.key === 'Escape') {
             box?.blur()
@@ -231,6 +363,26 @@
           }
         }}
       ></textarea>
+      {#if people.length > 0}
+        <ul class="people" role="listbox" aria-label="People">
+          {#each people as p, i (p.value)}
+            <!-- svelte-ignore a11y_click_events_have_key_events -->
+            <li
+              role="option"
+              aria-selected={i === chosen}
+              class:active={i === chosen}
+              onmousedown={(e) => {
+                e.preventDefault()
+                void takePerson(p)
+              }}
+            >
+              {#if p.avatar}<img class="avatar" src={p.avatar} alt="" />{/if}
+              <span class="label">{p.label}</span>
+              {#if p.detail}<span class="detail">{p.detail}</span>{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </label>
   {/if}
 
@@ -361,6 +513,53 @@
     gap: 2px;
     margin-top: 8px;
   }
+  .draft {
+    position: relative;
+  }
+  /* Who the @name could be: over what's below, like the prompt's suggestions. */
+  .people {
+    position: absolute;
+    z-index: 5;
+    top: 100%;
+    left: 0;
+    right: 0;
+    max-width: 420px;
+    margin: 2px 0 0;
+    padding: 4px;
+    list-style: none;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    background: var(--panel);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  }
+  .people li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font: 13px var(--sans);
+  }
+  .people li.active {
+    background: var(--hover);
+  }
+  .people .avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .people .label {
+    flex: none;
+    color: var(--text);
+  }
+  .people .detail {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--dim);
+  }
   .said {
     padding: 6px 10px;
     border-left: 2px solid var(--border-strong);
@@ -380,7 +579,7 @@
     padding: 7px 10px;
     border: 1px solid var(--border-strong);
     border-radius: 8px;
-    background: var(--panel);
+    background: var(--tint);
     color: var(--text);
     font: 13px/1.45 var(--sans);
     resize: none;
@@ -389,6 +588,27 @@
   }
   .draft textarea:focus {
     border-color: var(--dim);
+  }
+  /* A name or a place that opens in Slack: the text it was, underlined when pointed at. */
+  .slack-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .slack-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .sender {
+    margin-right: 6px;
+    color: var(--text);
+    font-weight: 500;
+  }
+  .place {
+    color: var(--dim);
   }
   .origin {
     margin-top: 2px;

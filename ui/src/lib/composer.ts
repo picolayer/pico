@@ -4,31 +4,36 @@
 import { mount, unmount } from 'svelte'
 import { linkSpans } from './components/Linked.svelte'
 import PromptChip from './components/PromptChip.svelte'
+import type { LinkPreview } from './api/types/LinkPreview'
 import { type Mention, mention } from './mentions'
+import type { Previews } from './previews'
 
 export type Chip =
   | { kind: 'link'; url: string; m: Mention }
   | { kind: 'person'; name: string; handle: string; avatar: string | null }
   | { kind: 'path'; path: string; name: string }
+  | { kind: 'channel'; name: string; id: string; about: string | null }
+  | { kind: 'web'; url: string }
 
 export type Piece = { text: string } | { chip: Chip }
 
 /** What a chip says when sent: the link, the person with their handle, the full path. */
 export function sent(chip: Chip): string {
-  if (chip.kind === 'link') return chip.url
+  if (chip.kind === 'link' || chip.kind === 'web') return chip.url
   if (chip.kind === 'person') return `${chip.name} (${chip.handle} on Slack)`
+  if (chip.kind === 'channel') return `${chip.name} (Slack channel ${chip.id})`
   return chip.path
 }
 
-/** `text` split into plain runs and chips for the links to work in it. Other links stay text. */
+/** `text` split into plain runs and chips for its links: links to work by their short names,
+ * pages as what they are (their site and title, once known). */
 export function pieces(text: string): Piece[] {
   const out: Piece[] = []
   let at = 0
   for (const { start, end, url } of linkSpans(text)) {
     const m = mention(url)
-    if (!m) continue
     if (start > at) out.push({ text: text.slice(at, start) })
-    out.push({ chip: { kind: 'link', url, m } })
+    out.push({ chip: m ? { kind: 'link', url, m } : { kind: 'web', url } })
     at = end
   }
   if (at < text.length) out.push({ text: text.slice(at) })
@@ -40,6 +45,15 @@ export function hasChips(text: string): boolean {
   return pieces(text).some((p) => 'chip' in p)
 }
 
+/** How a page chip learns what its page is (the prompt sets it; chips are mounted outside it). */
+let chipPreviews: Previews | null = null
+export function setChipPreviews(previews: Previews | null): void {
+  chipPreviews = previews
+}
+export function previewFor(url: string): Promise<LinkPreview | null> {
+  return chipPreviews ? chipPreviews(url) : Promise.resolve(null)
+}
+
 // Each chip is a small component; it goes when its chip leaves the prompt (`sweep`).
 const mounted = new Map<HTMLElement, ReturnType<typeof mount>>()
 
@@ -49,7 +63,16 @@ export function chipNode(chip: Chip): HTMLElement {
   el.className = `chip ${chip.kind}`
   el.setAttribute('contenteditable', 'false')
   el.dataset.value = sent(chip)
-  el.title = chip.kind === 'link' ? `${chip.m.where}: ${chip.url}` : chip.kind === 'person' ? `${chip.name}, ${chip.handle} on Slack` : chip.path
+  el.title =
+    chip.kind === 'link'
+      ? `${chip.m.where}: ${chip.url}`
+      : chip.kind === 'web'
+        ? chip.url
+      : chip.kind === 'person'
+        ? `${chip.name}, ${chip.handle} on Slack`
+        : chip.kind === 'channel'
+          ? [`${chip.name} on Slack`, chip.about].filter(Boolean).join(': ')
+          : chip.path
   mounted.set(el, mount(PromptChip, { target: el, props: { chip } }))
   return el
 }
@@ -86,7 +109,68 @@ export function nodes(parts: Piece[]): Node[] {
 /** Show `text` in `root`, links to work as chips. */
 export function fill(root: HTMLElement, text: string): void {
   root.replaceChildren(...nodes(pieces(text)))
+  guardChips(root)
   sweep(root)
+}
+
+/** An invisible character before what can't hold the caret. */
+const GUARD = '\u200b'
+
+/** A chip at the start or the end of a line gets an invisible character beside it, so the caret
+ * has text to sit in there: with none, WebKit drew it inside the chip (before it) or off at the
+ * line's far end (after it). The caret, if it was between the chip and the line's edge, goes
+ * into it: before a chip after the character, after a chip before it, so Backspace takes the
+ * chip whole. (It's left out of what's sent.) */
+export function guardChips(root: HTMLElement): void {
+  const sel = root.ownerDocument.getSelection()
+  const range = sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null
+  const lineEdge = (n: Node | null) => !n || (n instanceof HTMLElement && (n.tagName === 'BR' || n.classList.contains('chip')))
+  const skip = (n: Node | null, next: boolean) => {
+    while (n?.nodeType === Node.TEXT_NODE && n.textContent === '') n = next ? n.nextSibling : n.previousSibling
+    return n
+  }
+  const caretAt = (guard: Text) => range?.collapsed && range.startContainer === root && root.childNodes[range.startOffset] === guard
+  const put = (node: Text, offset: number) => {
+    const at = root.ownerDocument.createRange()
+    at.setStart(node, offset)
+    at.collapse(true)
+    sel?.removeAllRanges()
+    sel?.addRange(at)
+  }
+  for (const chip of root.querySelectorAll<HTMLElement>(':scope > .chip')) {
+    if (lineEdge(skip(chip.previousSibling, false))) {
+      const guard = root.ownerDocument.createTextNode(GUARD)
+      root.insertBefore(guard, chip)
+      if (caretAt(guard)) put(guard, 1)
+    }
+    if (lineEdge(skip(chip.nextSibling, true))) {
+      const guard = root.ownerDocument.createTextNode(GUARD)
+      root.insertBefore(guard, chip.nextSibling)
+      if (caretAt(guard)) put(guard, 0)
+    }
+  }
+}
+
+/** Backspace just after the invisible character before a chip: it goes, and Backspace carries on
+ * to what's before it (a line break), instead of taking only the character (which comes back,
+ * leaving Backspace stuck). Returns whether there was nothing before it to take. */
+export function backspaceGuard(root: HTMLElement): boolean {
+  const sel = root.ownerDocument.getSelection()
+  if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return false
+  const { startContainer: node, startOffset: offset } = sel.getRangeAt(0)
+  if (node.nodeType !== Node.TEXT_NODE || offset === 0 || !root.contains(node)) return false
+  const before = (node.textContent ?? '').slice(0, offset)
+  if (before.replaceAll(GUARD, '') !== '') return false
+  const text = node as Text
+  const prev = text.previousSibling
+  if (!prev) return true
+  text.deleteData(0, offset)
+  const at = root.ownerDocument.createRange()
+  at.setStart(text, 0)
+  at.collapse(true)
+  sel.removeAllRanges()
+  sel.addRange(at)
+  return false
 }
 
 /** What `root` says, as sent: chips as their full text. */
@@ -133,6 +217,7 @@ export function insert(root: HTMLElement, ns: Node[], at: Range = caret(root)): 
   if (last) placeAfter(root, last)
   // One run of text, not pieces of it: a word typed next to what was inserted is one word.
   mergeText(root)
+  guardChips(root)
   sweep(root)
 }
 
@@ -207,8 +292,9 @@ export function wordAtCaret(root: HTMLElement): Word | null {
   if (!at) return null
   const { node, offset: end } = at
   const all = node.textContent ?? ''
-  if (end < all.length && !/^\s/.test(all.slice(end))) return null
-  const m = /(\S+)$/.exec(all.slice(0, end))
+  // (The invisible guard before a chip isn't part of a word.)
+  if (end < all.length && !/^[\s\u200b]/.test(all.slice(end))) return null
+  const m = /([^\s\u200b]+)$/.exec(all.slice(0, end))
   if (!m) return null
   return { node, start: end - m[1]!.length, end, text: m[1]! }
 }

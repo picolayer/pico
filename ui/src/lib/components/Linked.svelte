@@ -58,6 +58,7 @@
   import { mention } from '../mentions'
   import { taskParts, tasksHere } from '../taskref'
   import Mention from './Mention.svelte'
+  import WebLink from './WebLink.svelte'
   import TaskChip from './TaskChip.svelte'
 
   // Text with its links clickable (whatever an agent can link to, you can go to in one click),
@@ -78,7 +79,7 @@
       {m}
       url={p.url}
       {onopen}
-    />{:else if p.url}<a
+    />{:else if p.url && (p.text === shownUrl(p.url) || p.text === p.url)}<WebLink url={p.url} text={p.text} {onopen} />{:else if p.url}<a
       class="inline-link"
       href={p.url}
       title={p.url}

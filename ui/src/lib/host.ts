@@ -6,6 +6,8 @@ import type { Notification } from './api/types/Notification'
 
 /** How monism shows itself on the desktop: a panel in the middle of the screen, or an island in the notch. */
 export type Look = 'panel' | 'island'
+/** Where the app's icon shows: the Dock, the menu bar, or both. */
+export type AppIcon = 'both' | 'dock' | 'menubar'
 
 /** The notch the island grows out of, in points (a pill where a screen has none). */
 export interface Notch {
@@ -40,7 +42,10 @@ export interface IslandHost {
   /** A notification: the island shows it for a moment instead of a banner. */
   onPeek(f: (n: Notification) => void): () => void
   /** Where the island is now: clicks there are its own, and the pointer there opens it. */
-  hot(rects: Rect[]): void
+  /** Where its clicks are its own, and whether it's open (the hotkey then closes it). */
+  hot(rects: Rect[], open: boolean): void
+  /** The island is laid out: it can be shown (the desktop app shows it only then). */
+  ready?(): void
   /** Closed: typing goes back to the app you were in. */
   release(): void
 }
@@ -68,9 +73,27 @@ export interface Host {
   fit(height: number): void
   /** Call `f` when Settings is asked for from outside the panel (the menu bar's Settings…). */
   onSettings?(f: () => void): () => void
+  /** Call `f` when ⌥Space brought it up (not the menu bar): it can start listening. */
+  onHotkey?(f: () => void): () => void
+  /** Start dictating into the field you're typing in (macOS dictation). The desktop app only. */
+  dictate?(): void
   /** The panel or the island (the desktop app only). */
   look?(): Promise<Look>
   setLook?(look: Look): void
+  /** Where the app's icon shows (the Dock also gives it a place in the app switcher). */
+  icon?(): Promise<AppIcon>
+  setIcon?(icon: AppIcon): void
+  /** Capture part of the screen (`video`: record it) with the system's tool, for the prompt to
+   * attach. `null` when it was cancelled. The desktop app only. */
+  capture?(video: boolean): Promise<File | null>
+  /** Open card `cardId`'s artifact `index` (what its work made to read) in a window of its own. */
+  readWindow?(cardId: number, index: number, title: string): void
+  /** Open `url` in the app that handles it (`slack://…`); false when none does. Desktop only. */
+  openApp?(url: string): Promise<boolean>
+  /** The accent colour: the desktop app's Dock icon takes it. */
+  setAccent?(accent: string): void
+  /** Quit the app (without a menu bar icon, there's nowhere else to). */
+  quit?(): void
 }
 
 /** Listeners for something that happens, called in turn. */
@@ -174,6 +197,11 @@ export class BrowserHost implements Host {
     this.win.open(url, '_blank', 'noopener')
   }
 
+  /** A tab of its own, here. */
+  readWindow(cardId: number, index: number): void {
+    this.win.open(`${this.win.location.origin}/#read=${cardId}.${index}`, '_blank', 'noopener')
+  }
+
   onShown(): () => void {
     return () => {}
   }
@@ -188,6 +216,12 @@ export class BrowserHost implements Host {
       return null
     }
   }
+}
+
+/** The artifact a window of its own shows (`#read=51.0`: card 51's first), if this is one. */
+export function readingFromHash(hash: string): { cardId: number; index: number } | null {
+  const m = /(?:^#|&)read=(\d+)\.(\d+)(?:&|$)/.exec(hash)
+  return m ? { cardId: Number(m[1]), index: Number(m[2]) } : null
 }
 
 export async function detectHost(): Promise<Host> {

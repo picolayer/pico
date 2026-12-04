@@ -107,6 +107,22 @@ pub async fn scheduled(store: &Store, now: Time, what: &str, because: Option<&st
     Ok(store.insert_signal(&new, now).await?)
 }
 
+/// Record something monism noticed outside that may change a card (a PR merged, you reviewed
+/// it): monism's own words (it asked GitHub), so trusted.
+pub async fn noticed(store: &Store, now: Time, what: &str) -> Result<Signal, IntakeError> {
+    let kind = SignalKind::Noticed { what: what.into() };
+    let new = NewSignal {
+        source: Source::System,
+        sender: "monism".into(),
+        priority: priority_of(&kind),
+        kind,
+        task_id: None,
+        situation_id: None,
+        summary: one_line(&format!("noticed: {what}"), 120),
+    };
+    Ok(store.insert_signal(&new, now).await?)
+}
+
 /// Record a message from you. "stop" becomes the kill switch (P0).
 pub async fn say(store: &Store, now: Time, text: &str) -> Result<(Signal, Ack), IntakeError> {
     say_with(store, now, text, &[]).await

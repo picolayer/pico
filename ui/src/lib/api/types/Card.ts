@@ -6,6 +6,7 @@ import type { CardSource } from "./CardSource";
 import type { CardTone } from "./CardTone";
 import type { Check } from "./Check";
 import type { Fact } from "./Fact";
+import type { MergedCard } from "./MergedCard";
 import type { NextStep } from "./NextStep";
 import type { Priority } from "./Priority";
 import type { ReplyDraft } from "./ReplyDraft";
@@ -83,4 +84,8 @@ source?: CardSource,
  * The space its project is part of (`Amplified` for `monorepo`), or where it came from when
  * it has no project (the Slack workspace's).
  */
-space?: string, by: CardBy, created_at: string, updated_at: string, };
+space?: string, 
+/**
+ * Cards about the same thing that were folded into this one, oldest first.
+ */
+merged: Array<MergedCard>, by: CardBy, created_at: string, updated_at: string, };

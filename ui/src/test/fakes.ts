@@ -8,10 +8,13 @@ import type { AnswerResponse } from '../lib/api/types/AnswerResponse'
 import type { AskResponse } from '../lib/api/types/AskResponse'
 import type { ArtifactText } from '../lib/api/types/ArtifactText'
 import type { Attachment } from '../lib/api/types/Attachment'
+import type { LinkPreview } from '../lib/api/types/LinkPreview'
 import type { Suggestion } from '../lib/api/types/Suggestion'
 import type { WritingStyle } from '../lib/api/types/WritingStyle'
 import type { LifeContext } from '../lib/api/types/LifeContext'
 import type { SlackStatus } from '../lib/api/types/SlackStatus'
+import type { Devices } from '../lib/api/types/Devices'
+import type { LinkOffer } from '../lib/api/types/LinkOffer'
 import type { Card } from '../lib/api/types/Card'
 import type { HistoryItem } from '../lib/api/types/HistoryItem'
 import type { CardId } from '../lib/api/types/CardId'
@@ -22,11 +25,13 @@ import type { MessageId } from '../lib/api/types/MessageId'
 import type { Notification } from '../lib/api/types/Notification'
 import type { NeedsYouItem } from '../lib/api/types/NeedsYouItem'
 import type { StopResponse } from '../lib/api/types/StopResponse'
+import type { SlackGroup } from '../lib/api/types/SlackGroup'
+import type { Learned } from '../lib/api/types/Learned'
 import type { StreamEvent } from '../lib/api/types/StreamEvent'
 import type { TaskLine } from '../lib/api/types/TaskLine'
 import type { UiEvent } from '../lib/api/types/UiEvent'
 import type { UiEvents } from '../lib/api/types/UiEvents'
-import { type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from '../lib/host'
+import { type AppIcon, type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from '../lib/host'
 
 export const NOW = '2026-12-02T09:00:00Z'
 
@@ -86,7 +91,10 @@ export type Call =
   | { op: 'send'; id: CardId; text: string }
   | { op: 'slack_connect'; user: string; app: string }
   | { op: 'slack_disconnect' }
+  | { op: 'link_phone' }
+  | { op: 'unlink_phone'; id: string }
   | { op: 'slack_channels'; channels: string[] }
+  | { op: 'follow_slack_groups'; ids: string[] }
   | { op: 'stop' }
   | { op: 'dismiss'; id: CardId; why?: string }
   | { op: 'later'; id: CardId; until: string }
@@ -99,6 +107,8 @@ export type Call =
   | { op: 'learn_style' }
   | { op: 'renew'; kind: string; profile: string }
   | { op: 'set_contexts'; contexts: LifeContext[] }
+  | { op: 'set_learned'; rules: Learned[] }
+  | { op: 'react'; id: CardId; emoji: string }
 
 export class FakeApi implements Api {
   calls: Call[] = []
@@ -189,6 +199,20 @@ export class FakeApi implements Api {
     return this.lifeContexts
   }
 
+  /** What `GET /v1/learned` says. */
+  rules: Learned[] = []
+
+  async learned(): Promise<Learned[]> {
+    return this.rules
+  }
+
+  async setLearned(rules: Learned[]): Promise<Learned[]> {
+    this.calls.push({ op: 'set_learned', rules })
+    let next = Math.max(0, ...this.rules.map((r) => r.id)) + 1
+    this.rules = rules.filter((r) => r.rule.trim()).map((r) => (r.id === 0 ? { ...r, id: next++ } : r))
+    return this.rules
+  }
+
   async renewSignin(kind: string, profile: string): Promise<unknown> {
     this.calls.push({ op: 'renew', kind, profile })
     return { started: true }
@@ -213,6 +237,15 @@ export class FakeApi implements Api {
     return this.suggestions[q] ?? []
   }
 
+  /** What links are, by URL (none: no preview). */
+  previews: Record<string, LinkPreview> = {}
+  previewed: string[] = []
+
+  async preview(url: string): Promise<LinkPreview | null> {
+    this.previewed.push(url)
+    return this.previews[url] ?? null
+  }
+
   failAsk: unknown = null
 
   async ask(id: DecisionId, question: string): Promise<AskResponse> {
@@ -235,6 +268,11 @@ export class FakeApi implements Api {
   }
 
   failSend: unknown = null
+
+  async react(id: CardId, emoji: string): Promise<Card> {
+    this.calls.push({ op: 'react', id, emoji })
+    return note(id, 'reacted')
+  }
 
   async sendReply(id: CardId, text: string): Promise<Card> {
     this.calls.push({ op: 'send', id, text })
@@ -266,7 +304,7 @@ export class FakeApi implements Api {
   async slackConnect(user: string, app: string): Promise<SlackStatus> {
     this.calls.push({ op: 'slack_connect', user, app })
     if (this.slackRefuses) throw new ApiError(400, this.slackRefuses)
-    this.slackState = { ...this.slackState, configured: true, user: 'Oleks', team: 'Acme' }
+    this.slackState = { ...this.slackState, configured: true, user: 'Oleks', team: 'Acme', team_id: 'T0ACME' }
     return this.slackState
   }
 
@@ -280,6 +318,54 @@ export class FakeApi implements Api {
     this.calls.push({ op: 'slack_channels', channels })
     this.slackState = { ...this.slackState, channels }
     return this.slackState
+  }
+
+  /** What `GET /v1/slack/groups` says; a string: it fails with that. */
+  groups: SlackGroup[] | string = []
+
+  async slackGroups(): Promise<SlackGroup[]> {
+    if (typeof this.groups === 'string') throw new ApiError(502, this.groups)
+    return this.groups
+  }
+
+  async followSlackGroups(ids: string[]): Promise<SlackGroup[]> {
+    this.calls.push({ op: 'follow_slack_groups', ids })
+    if (typeof this.groups === 'string') throw new ApiError(502, this.groups)
+    this.groups = this.groups.map((g) => ({ ...g, followed: ids.includes(g.id) }))
+    return this.groups
+  }
+
+  /** Phones linked, and Tailscale on this Mac (set `problem` to have it off). */
+  devicesState: Devices = { tailnet: { address: '100.101.1.2', name: 'mac.example.ts.net', problem: null }, devices: [] }
+
+  async devices(): Promise<Devices> {
+    return this.devicesState
+  }
+
+  async linkPhone(): Promise<LinkOffer> {
+    this.calls.push({ op: 'link_phone' })
+    const problem = this.devicesState.tailnet.problem
+    if (problem) throw new ApiError(409, problem)
+    return {
+      url: 'monism://link?v=1&host=100.101.1.2&port=7517&code=abc&mac=Mac',
+      qr: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>',
+      expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
+    }
+  }
+
+  /** A phone scans the code: it shows up linked. */
+  phoneLinks(name = 'Test iPhone'): void {
+    const now = new Date().toISOString()
+    this.devicesState = {
+      ...this.devicesState,
+      devices: [...this.devicesState.devices, { id: `p${this.devicesState.devices.length + 1}`, name, model: 'iPhone', linked_at: now, last_seen: now }],
+    }
+  }
+
+  async unlinkPhone(id: string): Promise<Devices> {
+    this.calls.push({ op: 'unlink_phone', id })
+    this.devicesState = { ...this.devicesState, devices: this.devicesState.devices.filter((d) => d.id !== id) }
+    return this.devicesState
   }
 
   failDismiss: unknown = null
@@ -372,6 +458,8 @@ export class FakeIsland implements IslandHost {
   private readonly notches = new Listeners<Notch>()
   rects: Rect[][] = []
   released = 0
+  /** Times the page said it's laid out and can be shown. */
+  readies = 0
 
   async notch(): Promise<Notch> {
     return { width: 184, height: 32, real: true }
@@ -400,6 +488,9 @@ export class FakeIsland implements IslandHost {
   release() {
     this.released += 1
   }
+  ready() {
+    this.readies += 1
+  }
   /** The pointer comes over the island, or leaves it. */
   point(over: boolean) {
     this.hovers.call(over)
@@ -424,6 +515,37 @@ export class FakeHost implements Host {
   setLook(look: Look) {
     this.looks.push(look)
   }
+  icons: AppIcon[] = []
+  async icon(): Promise<AppIcon> {
+    return this.icons.at(-1) ?? 'menubar'
+  }
+  setIcon(icon: AppIcon) {
+    this.icons.push(icon)
+  }
+  /** What the next capture gives (null: cancelled), and what was asked for. */
+  captured: File | null = null
+  captures: boolean[] = []
+  async capture(video: boolean): Promise<File | null> {
+    this.captures.push(video)
+    return this.captured
+  }
+  /** Artifacts opened in a window of their own. */
+  windows: string[] = []
+  readWindow(cardId: number, index: number, title: string) {
+    this.windows.push(`${cardId}.${index} ${title}`)
+  }
+  /** What opened in an app (`slack://…`); `apps` false: no app takes them. */
+  appOpened: string[] = []
+  apps = true
+  async openApp(url: string): Promise<boolean> {
+    if (!this.apps) return false
+    this.appOpened.push(url)
+    return true
+  }
+  quits = 0
+  quit() {
+    this.quits++
+  }
   private settings: (() => void)[] = []
   onSettings(f: () => void) {
     this.settings.push(f)
@@ -434,6 +556,22 @@ export class FakeHost implements Host {
   /** The menu bar's Settings…. */
   menuSettings() {
     for (const f of this.settings) f()
+  }
+  private hotkeys: (() => void)[] = []
+  onHotkey(f: () => void) {
+    this.hotkeys.push(f)
+    return () => {
+      this.hotkeys = this.hotkeys.filter((g) => g !== f)
+    }
+  }
+  /** ⌥Space: brought up (shown), then the hotkey's own event, as the desktop app sends them. */
+  hotkey() {
+    this.show()
+    for (const f of this.hotkeys) f()
+  }
+  dictations = 0
+  dictate() {
+    this.dictations++
   }
   counts: number[] = []
   opened: string[] = []
@@ -505,6 +643,7 @@ export function note(id: CardId, title: string, more: Partial<Card> = {}): Card 
     origin: null,
     reply: null,
     artifacts: [],
+    merged: [],
     by: 'lead',
     created_at: NOW,
     updated_at: NOW,

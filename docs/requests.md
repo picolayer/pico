@@ -15,6 +15,7 @@ live in `design.md` say so.
 - [x] Request rows newest first, like cards.
 - [x] A request row stays animated while its tasks work.
 - [ ] Dependencies between issues and PRs shown visually on cards (issue ← PR, stacked PRs), so they're quick to grasp.
+- [x] monism merges cards about the same thing (one issue, topic or reply): the 26050 finding for Adil, its draft and its redraft were three cards, really one.
 
 ### Decisions
 - [x] Decisions arrive complete: the cause (your choice, a bug, an outside change) and how the agent knows.
@@ -74,8 +75,51 @@ live in `design.md` say so.
 - [x] Recognisable links pasted into the prompt become short mentions.
 - [x] Attach files: paste images from the clipboard, a paperclip on the right of the prompt, drag and drop, copy and paste.
 - [x] Suggestions while typing: known people, file paths and other things, accepted with Tab.
+- [x] `#` and a name suggests your Slack channels (when Slack is connected); one taken is a chip, sent with the channel's id so work can read it. `#` and a number still suggests PRs and issues on the cards.
+- [x] People are looked up only after `@`: a plain word (a name or not) offers no one, only projects.
+- [x] A Slack draft for a channel is a new message in it, "to #random" (it was a reply to whoever wrote there last, Waner).
+- [x] Backspace next to a chip (a person, a file, a channel, a link) keeps the caret beside it (it jumped to the far right), and takes the chip whole.
+- [x] Links to pages show as mentions: the site's icon and name, then the page's title (✳ Claude Platform Docs Terraform provider).
+- [x] Page links pasted or typed in the prompt become chips that show what they are (site, title).
+- [x] Ask monism from Slack privately: "Ask monism" on any message (threads too) opens a box to say what to do; `/monism …` in a channel. Others see nothing. (Needs the Slack app's manifest pasted again and a reinstall.)
+- [x] "Ask monism" in Slack's `/` menu too, threads included (it knows the channel; the ⋯ shortcut knows the thread). Private channels named right (they said "a DM").
+- [x] Slack links ("Open in Slack") open in the Slack app when it's installed, not a new browser tab.
+- [x] A note in Settings → Slack: asking monism from Slack, and Slack links opening in the Slack app.
+- [x] Quick things on this Mac (open or quit an app, open a file or page) done by the lead at once (~4 s, not a ~18 s worker), and plain when it touched the computer (a note in the island, the log).
+- [x] Guard against prompt injection from outside text (Slack, threads, pages, workers): the lead checks a request with other people's words in it, and holds anything that could do harm for the user, with a safer version (do it without the harmful part, as asked, or not); a tapped step with signs of harm is looked at first; outside text can't pass itself off as the user's. Workers keep their full abilities.
+- [x] Remove the "Open in Slack" option on cards (the Slack icon already opens it).
+- [x] An accent colour choice in Settings.
+- [x] Remove the circle at the start of the prompt.
+- [x] No prompt on the Settings tab.
+- [x] A card's message starts with where it's from: the source's logo (Slack), then who sent it, then what they said.
+- [x] Restarting the app doesn't flash (it opened and closed at once): nothing shows at launch, and the island appears only once it's drawn.
+- [x] The accent colours the typing caret too (the island kept teal).
+- [x] The Dock icon's ring takes the accent.
+- [x] The arrow cursor between the prompt's icons and on cards' text (Later items showed the text cursor); the text cursor only where you type.
+- [x] Right-clicking a card opens its menu at the pointer (it opened down and to the right).
 - [ ] Later: suggest a whole prompt from what's typed and what's on the clipboard. Plan in `design.md` (step 13).
 
+- [x] Settings in tabs, so related settings are grouped together.
+- [x] Dictation: a microphone by the prompt, and a setting (off by default) to start listening as soon as ⌥Space opens monism.
+- [x] Friendlier prompt placeholders, some by time of day, that don't name monism.
+- [x] Icon buttons have room around the icon, so their hover background isn't tight on it.
+- [x] A card you open stays where it is (only one out of sight scrolls into view).
+- [x] A file opens in the reader without its Close button picked.
+- [x] Closing the island while a file is open in the reader hides the reader with it (it was left on the screen); opened again, the island is as you left it, reader and all.
+- [x] Markdown files in the reader can open in a window of their own.
+- [x] No shadow on the island: it showed before the island grew, and again at the end of the animation.
+- [x] No explanation by Quit in Settings; the button has a log-out icon.
+- [x] Border greys in dark mode much dimmer (like macOS's own edges on black).
+- [x] Suggestions keep the first one picked when the list appears under a still pointer; only moving the pointer picks another.
+- [x] No border of our own around the panel window: only the edge macOS gives it.
+- [x] The prompt's border doesn't blink when you click something else (a card): it no longer changes with focus.
+- [x] Taking a folder after `~Ap` with Tab gives `~/Applications/` and goes on suggesting inside it (the `~` was dropped).
+- [x] Typing on after `~` narrows the suggestions (`~De` as `~/De`) instead of closing them; the list narrows at once while it's asked for again.
+- [x] The caret next to a chip in the prompt (a file, a link) is drawn right: text height, beside the chip, never inside it or off at the far right.
+- [x] The Dock icon looked small: it was the right size (as Slack's), but dark on a dark Dock. Redrawn in the app's look (black, the neon ring) with a faint light edge so the whole tile shows.
+- [x] What work makes for you (write-ups, reports) is kept in a folder per task, not /tmp, so it can be found and referenced later.
+- [x] No green outlines on the open card or the prompt.
+- [x] A click on a card opens it, rather than selecting its text (copying from an open card still works).
 ### Onboarding, capture, plugins
 - [ ] Onboarding: monism asks for access to your tools, indexes what it can reach, and puts up first cards (from existing agent sessions, tasks, notes). Plan in `design.md` (step 14).
 - [ ] Capture: send in thoughts, notes, ideas, notifications; monism organises them into the right place (Notion, Apple Reminders, Calendar, …). Plan in `design.md` (step 15).
@@ -155,4 +199,78 @@ live in `design.md` say so.
 
 ### Island
 - [x] An island mode: monism lives in the notch (or a pill where the notch would be), only for monism's own work, not music and the rest. Collapsed, glowing points beside the notch say what's running and what needs you; moving the mouse there opens the list and the prompt. Black, neon accents, smooth animation. Panel or island, chosen in Settings.
+- [x] Rounder corners on the closed island.
+- [x] No menu bar icon in island mode (Quit moves to Settings).
+- [x] Keep the top flares as they were; the rounder lower corners only when closed, the open island's corners as before.
+- [x] No bounce in the island's animation: it shouldn't grow past its size and come back.
+- [x] A setting for the Dock icon, like Rex's "Show app icon": Dock and menu bar, Dock only, menu bar only.
+- [x] No theme button in island mode (it's always black).
+- [x] In island mode, open: the tabs and buttons along the bottom move up into the top bar, beside running and need you; the prompt sits clearly apart from the top, so it's obvious you can type there.
+- [x] Section names in normal capitalisation, not all caps.
+- [x] The island closes sooner after the pointer leaves.
+- [x] The island opens faster.
+- [x] Switching desktops: the island stays with the notch instead of sliding away with the desktop (or tucks into the notch and comes back).
+- [x] While taking a screenshot, the island stays open until the screenshot is done.
+- [x] Attaching files opens a dark file picker when the system is dark (it opened white).
+- [x] A button by the prompt to take a screenshot of part of the screen, or record it, attached to the prompt right away.
+- [x] The island's opening animation smooth and fast, not glitchy or staggered.
+- [x] An open card in the island follows its look (black, not the panel's grey), without the glitch as it opens; a reply card no longer shows its note twice.
+- [x] Opening a card in the island still jumps, and the island's size is wrong for it.
+- [x] After a screenshot, the island stays open until the pointer comes in and leaves again (it closed at once).
+- [x] A setting to open the island on click instead of on hover (hover stays the default).
+- [x] No "live" status: it says nothing most of the time, and the green point already shows things are working.
+- [x] One look for both: the panel uses the island's styles, with its parts arranged differently, so there aren't two UI languages to keep up.
+- [x] ⌥Space closes the island when it's already open.
 - [ ] Next for the island: answer permission requests right in it (Allow or Deny), an island per running task, sensitivity settings, hidden from screen sharing. Plan in `design.md` (The island).
+
+### Later: reaching into apps
+- [ ] A browser extension: in capture mode, moni tells it, so you can pick a specific element on the page. Plan in `design.md` (Reaching into apps).
+- [ ] Agents can take control of your computer and browser (more later), and it's plain when they do: a glowing border around the whole screen, and a status in the island. Plan in `design.md` (Reaching into apps).
+
+## 2026-12-04
+### Phone
+- [x] The iPhone app, in modern Swift (SwiftUI, Swift 6), following Apple's design guidance so it feels native and fluid: cards and decisions, tasks, chat and history, as on the Mac. In `phone/`.
+- [x] Link a phone from the desktop app: Settings → Phone shows a code to scan; the phone links when both are on the same Tailscale tailnet.
+- [ ] Notifications on the phone (APNs), and acting on them from the lock screen. Plan in `design.md` (Phone).
+- [x] Install it on my iPhone (signed with my team, set in `phone/project.yml`).
+- [x] The desktop app didn't show after a restart: the island waited for a first frame that a never-shown window doesn't draw. It now shows itself shortly after its page is laid out either way.
+- [x] Settings → Phone said "Tailscale has no address for this Mac yet" with Tailscale connected: the daemon read the address under the wrong name (`TailscaleIps`, not `TailscaleIPs`). Fixed, with a test on the command's real output.
+- [x] The phone app looked stock and lacked the fast prompt: now laid out like the desktop, prompt first (always at the bottom, what you asked and its answer over it), in monism's own look (black, plain rows, colour only for marks). `monism://ask` opens it ready to type.
+- [x] The phone's keyboard didn't close: a tap anywhere above the prompt puts it away (what you typed stays), and Return sends, like Enter on the Mac.
+- [ ] Ask from anywhere on the phone: an App Shortcut for the Action button and Control Center ("Ask monism"), and a share extension.
+
+### Island
+- [x] A light theme for the island: the island stays black (a thick black frame, the counts and tabs in the black bar on top), with a white panel inside it for the prompt and the cards (or the prompt and the cards each on white, black between them).
+
+### Cards and the prompt
+- [x] What you typed survives the app quitting or dying: the prompt (and the card it replies to) and your changes to a drafted reply are kept on this machine as you type, until sent or the card is gone.
+- [x] A message for several people is one draft to all of them: `monism slack draft --to "Adilbek, Ken"` drafts it in their group DM (it couldn't before, so the 26050 update for Adilbek and Ken came as a send to Adil plus "draft a copy in Ken's DM" and "dismiss the other draft" steps). The lead and workers are told: one draft to everyone it's for, never copies, no steps that send, forward or tidy drafts; the lead puts away drafts it replaces itself. A step that only opens the message the card answers isn't shown (the card's Slack mark opens it).
+- [ ] The 26050 card itself: draft the update to Adilbek and Ken together (group DM) and put away the Adil-only drafts, once the new daemon runs.
+- [x] A card per thing: work that finds several separate things that need you (the "Slack items I missed" sweep: 7 people waiting, promises not kept) gives each its own card (a draft per person, a card per other thing, in its project), not one card with a "Draft the owed replies" step. A task drafting to several people makes a card each (a redraft to the same conversation still replaces).
+- [x] monism keeps track of promises by itself: what you write in a DM or thread that may promise something ("will do today") goes to the lead, which schedules a check for when it's due and then shows a card per promise unless it's done.
+- [ ] Later, maybe: a daily sweep of Slack for messages still waiting on you (ones that came while monism wasn't running, or that got no card), each as its own card.
+- [x] The Slack mark on a card sits on the middle of the text after it (it sat about 2px high in the app's WebKit, which puts a button's baseline at its bottom).
+
+### Replies
+- [x] @ and a name in a card's reply looks people up, as in the prompt (↑↓ choose, Tab or Enter takes, Escape closes); taken, it's "@Sara Lee", which Send makes a real Slack mention.
+
+### PRs and issues in sync
+- [x] A number GitHub says is a PR shows as one (#26630 came from a Slack post as a bare number, so it showed as an issue).
+- [x] Each PR and issue chip shows where it is, as GitHub last said (asked every 3 min for open cards and decisions): a PR open, draft, merged (purple) or closed (red); an issue open, done (purple) or not planned.
+- [x] What happens to them reaches the lead (a PR merged or closed, an issue done or not planned, you reviewed the PR, after the card went up): it puts the card away with a note ("You approved PR #26630"), shown in history, so you don't spend time on it. A card whose PRs all merged still goes on its own.
+- [ ] Linear tickets in sync too (needs a Linear connection).
+- [x] Files and folders a task made open in the reader (they're kept in monism's `work` folder, which counted as "where secrets are kept"); a folder shows its text files. monism's token and Slack's tokens still never open.
+- [x] Who said it and where on a Slack card open in Slack: the name, a DM with them; the channel, the channel.
+- [ ] The Slack mark sits level with the text (fixed earlier; in the app once it's rebuilt).
+
+### Reactions and reconnecting
+- [x] Answer a Slack message with a reaction, not just a reply: "React ✅" on a card puts ✅ on their message as you, and the card goes. Reacting in Slack yourself (on the message, or the PR post it's under) answers the card too. Needs the Slack app updated (reactions scopes and the `reaction_added` event).
+- [x] An action that failed because monism couldn't be reached (putting a card away or off) is done once monism is back, and its "can't reach monism" error goes then (it stayed up after monism was back). A reply that didn't send still says so.
+
+### Learning
+- [x] monism learns preferences and team conventions the way we iterate on them now, for anyone who uses it: the lead keeps rules from what you tell it or correct (`remember`/`forget`; from a card put away with a reason too), yours or your team's; the lead, workers and the chat follow them; only your own words teach it; Settings → Learned shows, edits, deletes and adds them; drafts learn from your edits before sending. Plan for the rest (sharing team rules, learning from team Slack and from what you do, a new person's first days) in `design.md`.
+- [ ] Share team rules with teammates (a team file in a shared repo), learn team conventions from Slack, propose rules from what you do. Plan in `design.md`.
+
+### Slack
+- [x] Asked to review under a PR's post in Slack (a bare "@Oleks" in its thread), the card has the PR and its issue as chips. The post is a bot's (`[CI/GH-26528] … (#26557)`, no links), so refs now come from the message, its thread, and what the lead wrote (title, body, steps, and a new refs on drafts), a bare `#123`/`GH-123` in the project's GitHub repo; `[CI/GH-n]` reads as the issue. A step that only opens the PR then hides (its chip opens it).
+- [x] Follow mentions of Slack groups you're in (`@infrastructure-team`): Settings lists your groups to tick; a mention of one comes to you as a mention of you, and the lead hears it was for the group. Needs the Slack app updated once (new scope `usergroups:read`: paste the manifest again and reinstall).

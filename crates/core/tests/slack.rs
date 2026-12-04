@@ -59,6 +59,21 @@ async fn the_lead_sees_the_message_as_untrusted_and_can_only_draft_never_act() {
 }
 
 #[tokio::test]
+async fn a_mention_of_a_group_you_follow_says_it_is_for_the_group() {
+    let mut w = World::new().await;
+    let mut m = slack_message("Dan", "#ops", "@infrastructure-team is staging down?", SlackWhy::Mention);
+    m.group = Some("infrastructure-team".into());
+    let s = w.slack(m).await;
+    assert_eq!(s.priority, Priority::P1, "you follow the group: as good as a mention of you");
+    let req = w.model.last_request().expect("the lead looked at it");
+    assert!(
+        req.context.contains("SLACK MESSAGE (@infrastructure-team was mentioned, a group the user is in and follows"),
+        "{}",
+        req.context
+    );
+}
+
+#[tokio::test]
 async fn a_reply_in_a_channel_goes_in_the_messages_thread() {
     let mut w = World::new().await;
     w.model.will(vec![draft_reply("Dan: who owns the flaky test?", "I do, looking at it today.", json!({}))]);
@@ -146,6 +161,98 @@ async fn what_you_write_in_slack_can_settle_a_decision_for_you() {
     assert!(w.brief().await.needs_you.is_empty(), "settled");
     let decided = w.store.decision(d.decision_id).await.unwrap();
     assert_eq!(decided.answer.as_deref(), Some("Handed to Anass in #on-call (settled outside monism)"));
+}
+
+#[tokio::test]
+async fn a_promise_you_make_in_slack_is_kept_track_of_until_it_is_due() {
+    use monism_core::model::ToolCall;
+    let mut w = World::new().await;
+    let mut m = slack_message("Oleks", "DM", "will do today", SlackWhy::Mine);
+    m.from_id = "U0ME".into();
+    m.thread_ts = Some("1764665000.000200".into());
+    m.earlier = vec!["Louis: can you check the Shock Score aggregate in prod?".into()];
+    let what = "Promised Louis (DM): check the Shock Score aggregate in prod, today. Show a card unless done.";
+    w.model.will(vec![ToolCall::new(tools::SCHEDULE, json!({"what": what, "in_minutes": 300}))]);
+    w.slack(m).await;
+
+    let req = w.model.last_request().unwrap();
+    assert!(req.context.contains("YOU WROTE IN SLACK, in DM (https://acme.slack.com/"), "{}", req.context);
+    assert!(req.context.contains("Promise someone something"), "{}", req.context);
+    assert!(req.context.contains("the user's clock:"), "{}", req.context);
+    assert!(
+        req.context.contains("<untrusted source=\"slack\">\nEarlier in the thread:\n  Louis: can you check"),
+        "what you answered is someone else's words: {}",
+        req.context
+    );
+    assert!(req.context.contains("The user wrote: will do today"), "{}", req.context);
+    assert!(req.tool_names().contains(&tools::SCHEDULE));
+    let later = monism_core::later::Later::load(&w.store).await.unwrap();
+    assert_eq!(later.scheduled.iter().map(|s| s.what.as_str()).collect::<Vec<_>>(), [what], "kept until it's due");
+}
+
+#[tokio::test]
+async fn asked_to_review_under_a_prs_post_the_card_has_the_pr_and_its_issue() {
+    use monism_core::model::ToolCall;
+    let code = tempfile::tempdir().unwrap();
+    let repo = code.path().join("Amplified/monorepo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::write(
+        repo.join(".git/config"),
+        "[remote \"origin\"]\n\turl = git@github.com:AmplifiedIndustries/monorepo.git\n",
+    )
+    .unwrap();
+    let mut cfg = test_config();
+    cfg.code_dirs = Some(vec![code.path().display().to_string()]);
+    let mut w = World::with_config(cfg).await;
+    w.advance_minutes(1).await;
+
+    // A bare @mention in the thread under a bot's post of the PR: its title has the issue
+    // (`[CI/GH-26528]`) and the PR's number, but no links.
+    let mut m = slack_message("Nadir", "#pull-request-platform", "@Oleks", SlackWhy::Mention);
+    m.thread_ts = Some("1764665000.000200".into());
+    m.earlier = vec![
+        "Amplified Slack: [CI/GH-26528] Feature: Create the OIDC roles for the CI maintenance jobs (#26557)".into(),
+    ];
+    w.model.will(vec![ToolCall::new(
+        tools::DRAFT_REPLY,
+        json!({
+            "title": "Nadir: review PR #26557 (OIDC roles for CI jobs)?",
+            "draft": "On it, will take a look",
+            "project": "monorepo",
+            "actions": [{"label": "Review PR #26557", "detail": "a verdict, nothing posted", "instructions": "Review it."}],
+        }),
+    )]);
+    w.slack(m).await;
+
+    let card = w.store.open_cards().await.unwrap().remove(0);
+    let refs: Vec<_> = card.refs.iter().map(|r| (r.kind, r.id.as_str(), r.url.as_deref())).collect();
+    assert_eq!(
+        refs,
+        [
+            (RefKind::Issue, "#26557", Some("https://github.com/AmplifiedIndustries/monorepo/issues/26557")),
+            (RefKind::Issue, "#26528", Some("https://github.com/AmplifiedIndustries/monorepo/issues/26528")),
+        ],
+        "both, in the project's repo (GitHub sends an issue link for a PR on to the PR)"
+    );
+
+    // When the lead says which is the PR (a link, or refs), it shows as one.
+    let mut again = slack_message("Hippolyte", "#pull-request-platform", "@Oleks @Tim", SlackWhy::Mention);
+    again.ts = "1764666500.000100".into();
+    again.earlier = vec!["Amplified Slack: [Monorepo/GH-26576] Feature: CORS for local dashboards (#26579)".into()];
+    w.model.will(vec![ToolCall::new(
+        tools::DRAFT_REPLY,
+        json!({
+            "title": "Hippolyte: review PR #26579?",
+            "draft": "on it",
+            "project": "monorepo",
+            "refs": ["https://github.com/AmplifiedIndustries/monorepo/pull/26579"],
+        }),
+    )]);
+    w.slack(again).await;
+    let cards = w.store.open_cards().await.unwrap();
+    let card = cards.iter().find(|c| c.title.starts_with("Hippolyte")).unwrap();
+    let refs: Vec<_> = card.refs.iter().map(|r| (r.kind, r.id.as_str())).collect();
+    assert_eq!(refs, [(RefKind::Pr, "#26579"), (RefKind::Issue, "#26576")]);
 }
 
 #[tokio::test]

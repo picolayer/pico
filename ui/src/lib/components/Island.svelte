@@ -4,6 +4,7 @@
   import type { IslandHost, Notch, Rect } from '../host'
   import { type Mode, OPEN_WIDTH, ears, hotArea, shape } from '../island'
   import type { Monism } from '../monism.svelte'
+  import Footer from './Footer.svelte'
   import Panel from './Panel.svelte'
 
   // monism in the notch. Closed, it's the notch itself, with points of light beside it: work
@@ -29,7 +30,9 @@
   /** The pointer has to rest a moment before it opens (crossing the menu bar doesn't). */
   const OPEN_MS = 70
   /** And it closes a moment after the pointer leaves (a slip off the edge doesn't). */
-  const CLOSE_MS = 280
+  const CLOSE_MS = 90
+  /** Shown this long after it's laid out, if no frame has been drawn by then. */
+  const READY_MS = 150
   const HINTED = 'monism.island.hinted'
 
   let notch = $state<Notch>({ width: 190, height: 32, real: false })
@@ -42,9 +45,32 @@
   /** The pointer is over the island. */
   let over = false
   let timers: { open?: number; close?: number; peek?: number } = {}
+  /** Open for a moment (done growing): it follows its contents quickly. */
+  let settled = $state(false)
+  $effect(() => {
+    if (mode !== 'open') {
+      settled = false
+      return
+    }
+    const t = setTimeout(() => (settled = true), 280)
+    return () => clearTimeout(t)
+  })
+
+  /** The black frame around the panel: thick in the light theme (a white panel in a black
+   * island), none in the dark one. Set in app.css (`--frame`); read again when the theme changes. */
+  let frame = $state(0)
+  $effect(() => {
+    void monism.theme
+    const read = () => (frame = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--frame')) || 0)
+    read()
+    // "system" follows macOS, light or dark, as it changes.
+    const light = window.matchMedia?.('(prefers-color-scheme: light)')
+    light?.addEventListener('change', read)
+    return () => light?.removeEventListener('change', read)
+  })
 
   const lights = $derived(ears(monism.brief, monism.items.length))
-  const s = $derived(shape(mode, notch, lights, content, room))
+  const s = $derived(shape(mode, notch, lights, content + frame, room))
 
   function stop(which: keyof typeof timers) {
     clearTimeout(timers[which])
@@ -86,7 +112,7 @@
     stop('open')
     stop('close')
     if (inside) {
-      if (mode !== 'open') timers.open = window.setTimeout(() => open('hover'), OPEN_MS)
+      if (mode !== 'open' && monism.islandOpens === 'hover') timers.open = window.setTimeout(() => open('hover'), OPEN_MS)
     } else if (mode === 'open' && !busy()) {
       timers.close = window.setTimeout(() => close(true), CLOSE_MS)
     }
@@ -103,6 +129,17 @@
   }
 
   onMount(() => {
+    // Laid out: now it can be shown (never a half-loaded frame). A window that's never been on
+    // screen may draw no frames at all, so a timer stands in for the first one: else the island
+    // waits for a frame that never comes, and monism is nowhere to be seen.
+    let shown = false
+    const ready = () => {
+      if (shown) return
+      shown = true
+      island.ready?.()
+    }
+    requestAnimationFrame(ready)
+    const readyLate = window.setTimeout(ready, READY_MS)
     void island.notch().then((n) => {
       if (n) notch = n
     })
@@ -131,10 +168,17 @@
       // No storage (a private window): no hint, nothing else lost.
     }
     return () => {
+      window.clearTimeout(readyLate)
       window.removeEventListener('resize', resize)
       for (const f of stops) f()
       for (const k of ['open', 'close', 'peek'] as const) stop(k)
     }
+  })
+
+  // Closed, it keeps what was open in it (a file in the reader): hidden with it, back as you left
+  // it when it opens again. (The reader is drawn over the island, not in it.)
+  $effect(() => {
+    document.documentElement.classList.toggle('island-shut', mode !== 'open')
   })
 
   // The reader and the panel's height follow the island.
@@ -156,7 +200,7 @@
         if (r.width > 0 && r.height > 0) rects.push({ x: r.x, y: r.y, w: r.width, h: r.height })
       }
     }
-    island.hot(rects)
+    island.hot(rects, mode === 'open')
   }
 
   $effect(() => {
@@ -168,23 +212,37 @@
   })
 
   const ahead = $derived(lights.urgent ? 'urgent' : lights.decisions > 0 ? 'decision' : 'card')
+
+  /** The gear: Settings, or back to the cards when it's showing. */
+  function settings() {
+    monism.showView(monism.view === 'settings' ? 'cards' : 'settings', 'mouse')
+  }
 </script>
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
+<!-- Its keyboard way in is ⌥Space; the pointer opens it by resting on it, or a click. -->
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_click_events_have_key_events -->
 <div
   class="shape {mode}"
   data-testid="island"
   class:real={notch.real}
+  class:settled
+  class:framed={frame > 0}
   style:--w="{s.w}px"
   style:--h="{s.h}px"
   style:--r="{s.r}px"
   style:--notch-w="{notch.width}px"
   onpointerenter={() => hover(true)}
   onpointerleave={() => hover(false)}
+  onclick={() => {
+    // Set to open on click (Settings), or clicked before the pointer's rest opened it.
+    if (mode !== 'open') open('click')
+  }}
   data-mode={mode}
 >
   <div class="clip">
-    <header class="strip" style:height="{notch.height}px" aria-label="monism">
+    <!-- Open, the top bar beside the notch also has the views (left) and Settings (right): what
+         the panel has along its bottom. -->
+    <header class="strip on-black" style:height="{notch.height}px" aria-label="monism">
       <span class="ear left">
         {#if lights.running > 0}
           <span class="point running" aria-hidden="true"></span>
@@ -194,8 +252,14 @@
         {:else}
           <span class="label">monism</span>
         {/if}
+        {#if mode === 'open'}
+          <span class="bar"><Footer {monism} part="views" onsettings={settings} /></span>
+        {/if}
       </span>
       <span class="ear right">
+        {#if mode === 'open'}
+          <span class="bar"><Footer {monism} part="controls" theme={false} onsettings={settings} /></span>
+        {/if}
         {#if lights.waiting > 0}
           <span class="count" aria-label="{lights.waiting} waiting on you"
             >{lights.waiting}<span class="label" aria-hidden="true">need you</span></span
@@ -208,7 +272,7 @@
     </header>
 
     {#if peeked}
-      <div class="notice" role="status">
+      <div class="notice on-black" role="status">
         <span class="point {peeked.priority === 'P0' ? 'urgent' : 'decision'}" aria-hidden="true"></span>
         <span class="notice-title">{peeked.title}</span>
         {#if peeked.body}<span class="notice-body">{peeked.body}</span>{/if}
@@ -216,7 +280,7 @@
     {/if}
 
     <div class="inside" style:width="{OPEN_WIDTH}px" inert={mode !== 'open'} aria-hidden={mode !== 'open'}>
-      <Panel {monism} desktop {openUrl} {onShown} {onSettings} fit={(h) => (content = h)} />
+      <Panel {monism} desktop footer={false} {openUrl} {onShown} {onSettings} fit={(h) => (content = h)} />
     </div>
   </div>
 </div>
@@ -224,7 +288,8 @@
 <style>
   /* Grows out of the notch: centred at the top, flush with the screen's edge, round below. */
   .shape {
-    --spring: cubic-bezier(0.3, 1.32, 0.5, 1);
+    /* Out of the notch quickly, settling without going past where it ends up. */
+    --glide: cubic-bezier(0.32, 0.72, 0, 1);
     --ease: cubic-bezier(0.4, 0, 0.2, 1);
     position: absolute;
     top: 0;
@@ -235,19 +300,20 @@
     height: var(--h);
     border-radius: 0 0 var(--r) var(--r);
     background: #000;
+    /* No shadow: black on the screen, like the notch it grows out of. */
     transition:
-      width 0.3s var(--ease),
-      height 0.3s var(--ease),
-      border-radius 0.3s var(--ease),
-      box-shadow 0.3s var(--ease);
+      width 0.2s var(--glide),
+      height 0.2s var(--glide),
+      border-radius 0.2s var(--glide);
+  }
+  /* Open a moment, its height follows what's inside (a card opening) in the same frame: easing
+     after it showed the card cut off for a few frames, then the rest. */
+  .shape.open.settled {
+    transition-duration: 0.2s, 0s, 0.2s;
   }
   .shape.open,
   .shape.peek {
-    transition-duration: 0.46s;
-    transition-timing-function: var(--spring);
-    box-shadow:
-      0 18px 50px rgb(0 0 0 / 0.55),
-      0 0 0 1px rgb(255 255 255 / 0.05);
+    transition-duration: 0.26s;
   }
   /* The flare where the island meets the top edge, like the notch's own. */
   .shape::before,
@@ -296,12 +362,27 @@
     color: var(--muted);
     font-weight: 500;
     letter-spacing: 0.02em;
-    opacity: 0;
-    transition: opacity 0.15s var(--ease);
   }
+  /* The top bar's views and Settings, open. */
+  .bar {
+    display: inline-flex;
+    margin: 0 4px;
+  }
+  /* What only shows open fades in with the panel, as the island finishes growing. */
+  .bar,
   .open .label {
-    opacity: 1;
-    transition-delay: 0.12s;
+    animation: show 0.18s linear 0.04s both;
+  }
+  .bar :global(footer) {
+    color: var(--muted);
+  }
+  .ear.right .bar {
+    margin-right: 10px;
+  }
+  @keyframes show {
+    from {
+      opacity: 0;
+    }
   }
   .count .label {
     margin-left: 0.35em;
@@ -358,7 +439,7 @@
     padding: 0 18px 4px;
     color: #f4f4f6;
     font: 13px/1.3 var(--sans);
-    animation: rise 0.36s var(--spring) both;
+    animation: rise 0.26s var(--glide) both;
   }
   .notice-title {
     flex: none;
@@ -378,47 +459,83 @@
   @keyframes rise {
     from {
       opacity: 0;
-      transform: translateY(-8px);
-      filter: blur(3px);
+      transform: translateY(-6px);
     }
   }
 
   /* The panel: laid out at its full width all along (nothing reflows as the island grows), and
-     shown once there's room for it. */
+     shown once there's room for it. In the light theme it's white, framed in the island's black. */
   .inside {
     position: absolute;
     top: var(--notch-h);
     left: 50%;
     translate: -50% 0;
+    padding: 0 var(--frame) var(--frame);
     opacity: 0;
-    filter: blur(6px);
-    scale: 0.97;
-    transform-origin: 50% 0;
     pointer-events: none;
-    transition:
-      opacity 0.12s var(--ease),
-      filter 0.16s var(--ease),
-      scale 0.2s var(--ease);
+    /* Its own layer: growing the island around it doesn't repaint it. */
+    will-change: opacity;
+    transition: opacity 0.1s linear;
   }
   .open .inside {
     opacity: 1;
-    filter: none;
-    scale: 1;
     pointer-events: auto;
-    transition:
-      opacity 0.24s var(--ease) 0.1s,
-      filter 0.3s var(--ease) 0.08s,
-      scale 0.42s var(--spring) 0.04s;
+    transition: opacity 0.18s linear 0.04s;
   }
 
   /* The panel inside has no frame of its own: the island is its frame. */
   :global(html.island body .panel.panel) {
     max-width: none;
-    max-height: var(--panel-max);
+    max-height: calc(var(--panel-max) - var(--frame));
     margin: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
+  }
+  /* In the light theme, what's in it is on white, set in the island's black: the prompt (with
+     what you asked under it), then the cards, black between them. */
+  .framed .inside :global(.panel > .prompt) {
+    margin: 0 0 var(--frame);
+    border-color: transparent;
+    border-radius: 14px;
+    background: var(--panel);
+  }
+  .framed .inside :global(.panel > .prompt:has(+ .requests)) {
+    margin-bottom: 0;
+    border-radius: 14px 14px 0 0;
+  }
+  .framed .inside :global(.panel > .requests) {
+    margin-bottom: var(--frame);
+    border-top: 1px solid var(--border);
+    border-bottom: 0;
+    border-radius: 0 0 14px 14px;
+    background: var(--panel);
+  }
+  .framed .inside :global(.panel > .banner) {
+    margin: 0 0 var(--frame);
+    border-color: transparent;
+    background: var(--panel);
+  }
+  /* Its lower corners follow the island's (24px, less the frame). */
+  .framed .inside :global(.panel > .view) {
+    border-radius: 14px 14px 16px 16px;
+    background: var(--panel);
+  }
+  /* Nothing in it (only what you asked, above): no empty white strip. */
+  .framed .inside :global(.panel > .view:not(:has(*))) {
+    display: none;
+  }
+  /* Offline, what's in it fades, not the white it's on. */
+  .framed .inside :global(.panel.stale > .view) {
+    opacity: 1;
+  }
+  .framed .inside :global(.panel.stale > .view > *) {
+    opacity: 0.55;
+  }
+  /* Closed, what's open in it stays, out of sight. */
+  :global(html.island-shut .reader-overlay),
+  :global(html.island-shut .reader) {
+    visibility: hidden;
   }
   /* The reader opens within the island. */
   :global(html.island .reader-overlay) {
@@ -438,11 +555,12 @@
   @media (prefers-reduced-motion: reduce) {
     .shape,
     .inside,
-    .open .inside,
-    .label {
+    .open .inside {
       transition: none;
     }
     .notice,
+    .bar,
+    .open .label,
     .point {
       animation: none;
     }

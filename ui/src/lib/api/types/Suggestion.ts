@@ -14,7 +14,8 @@ label: string,
  */
 detail: string | null, 
 /**
- * What it puts in the message: `@handle`, an absolute path, a project's name.
+ * What it puts in the message: `@handle`, an absolute path, a project's name, a
+ * channel's id.
  */
 value: string, 
 /**

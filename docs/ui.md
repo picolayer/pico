@@ -28,12 +28,37 @@ Everything round and small is a pill: full radius (999px), one 1px border, one h
 - Primary actions (Send, Connect) are the only filled controls: `--text` background.
 
 ## Interaction
-- The normal arrow cursor everywhere; the hand only on links.
+- The normal arrow cursor everywhere, over text you read and the gaps between controls too; the
+  text cursor only where you type; the hand only on links.
+- A menu opens at the pointer: it's put on the page itself, not inside the island's moving frame
+  (a transformed parent shifts `position: fixed`).
 - No movement that carries things across the panel (requests used to fly to their tab): things
   appear and go in place.
 - A card you haven't opened has one mark, `NewMark` (a bell with a dot; `NEW_MARK` switches it
   back to the pill).
 - Every button has a hover state (`--hover` background or a darker border).
+- Icon buttons have room around the icon (7px, 8px corners), so the hover background isn't
+  tight on it; hovers use `--hover`, not `--raised` (which is all but black on black).
+- Opening a card keeps it where it is; only a card out of sight (reached with ↑↓) scrolls in.
+- A click on a closed card always opens it (its text can't be selected by accident); an open
+  card's text can be copied, and the click that ends that selection leaves it open.
+- No coloured outlines: the open card gets a stronger grey edge. The prompt's edge stays the same
+  focused or not (focus goes back to it after every click, and a changing edge blinked).
+- Edges in dark mode are barely there (`--border` #141519, `--border-strong` #1f2126): lines to
+  separate things, not to look at.
+- The desktop panel has no border of its own: its edge is macOS's (the window's rim and shadow).
+- The accent (Settings → Appearance) is one of six, with a shade for each theme (`light-dark()`);
+  it colours the caret, picks and selections, and the ring of the Dock icon while monism runs
+  (teal is the icon as shipped). Status points keep their own colours.
+- A card's message starts with where it came from: the source's logo, then who sent it.
+- The prompt has no mark before it: the placeholder and its frame say what it is.
+- Chips in the prompt are inline, like text (not boxes): beside a box WebKit drew the caret at the
+  box's height, and at a line's end it jumped to the far right. A chip at the start or the end of a
+  line has an invisible character beside it, so the caret has text to sit in (not inside the chip,
+  not off at the far end); Backspace steps over it and takes the chip whole. It's never sent.
+- A dialog opens on its content (the keys scroll it), never with Close picked.
+- A list that appears under a still pointer keeps its first item picked: pointing picks only when
+  the pointer moves.
 - What you can type into keeps focus: clicks elsewhere in the panel send typing back to the
   prompt, except in Settings, menus and editors.
 - Nothing important is behind a hover or a click when it's what you came for: info you asked
@@ -54,3 +79,7 @@ Everything round and small is a pill: full radius (999px), one 1px border, one h
   (teal running, amber cards, pink decisions, red urgent); it grows out of the notch with a
   spring, and the panel inside fades in once there's room. Never shows anything but monism's own
   work.
+- The island follows the theme, but stays black: in the light theme its top bar (counts, views,
+  Settings) is still on black (`.on-black` keeps the dark tokens), and what's inside sits on
+  white in a thick black frame (`--frame`, 8px): the prompt, with what you asked under it, on one
+  white tile; the cards (or tasks, history, chat, Settings) on another; black between them.

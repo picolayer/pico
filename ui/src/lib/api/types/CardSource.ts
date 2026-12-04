@@ -17,4 +17,12 @@ place: string,
 /**
  * Who said it.
  */
-from: string | null, };
+from: string | null, 
+/**
+ * Their Slack user id (`U0123`): a tap opens a DM with them.
+ */
+from_id?: string, 
+/**
+ * The conversation's id (`C0123`, `D0123`): a tap on where opens it.
+ */
+channel?: string, };

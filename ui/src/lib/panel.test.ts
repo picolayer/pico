@@ -1,6 +1,6 @@
 // The panel as you use it: rendered for real, driven by keys and clicks, against a scripted daemon.
 
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test } from 'vitest'
 import { FakeApi, FakeHost, NOW, brief, card, note, task } from '../test/fakes'
@@ -304,13 +304,68 @@ describe('the cards view (what you see by default)', () => {
     expect(screen.getByRole('button', { name: /^Pull latest main/ })).toBeEnabled()
   })
 
-  test('a card shows its PRs and issues next to its project, and where a finding came up', async () => {
+  test('a click opens a card even with text selected somewhere; copying from an open card leaves it open', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [note(7, 'Bump serde', { body: 'Bumped serde to 1.0.229' }), note(8, 'README refresh')] })
+    const [bump, readme] = await screen.findAllByTestId('card')
+    // Something selected elsewhere (in another card's title, say) doesn't stop the click.
+    const range = document.createRange()
+    range.selectNodeContents(within(readme!).getByText('README refresh'))
+    window.getSelection()!.removeAllRanges()
+    window.getSelection()!.addRange(range)
+    await user.click(within(bump!).getByText('Bump serde'))
+    expect(bump).toHaveAttribute('aria-selected', 'true')
+    // Selecting text in the open card (to copy it) leaves it open.
+    range.selectNodeContents(within(bump!).getByText('Bumped serde to 1.0.229'))
+    window.getSelection()!.removeAllRanges()
+    window.getSelection()!.addRange(range)
+    // (The click that ends a drag: the selection stays.)
+    fireEvent.click(within(bump!).getByText('Bumped serde to 1.0.229'))
+    expect(bump).toHaveAttribute('aria-selected', 'true')
+    window.getSelection()!.removeAllRanges()
+  })
+
+  test('each PR and issue on a card says where it is: merged, closed, draft; done, not planned', async () => {
+    const { api } = await open()
+    const gh = (kind: 'pr' | 'issue', id: string, state?: 'open' | 'draft' | 'merged' | 'closed' | 'done' | 'canceled') => ({
+      kind,
+      provider: 'github' as const,
+      id,
+      repo: 'acme/mono',
+      url: `https://github.com/acme/mono/${kind === 'pr' ? 'pull' : 'issues'}/${id.slice(1)}`,
+      ...(state ? { state } : {}),
+    })
+    const refs = [
+      gh('pr', '#1', 'merged'),
+      gh('pr', '#2', 'closed'),
+      gh('pr', '#3', 'draft'),
+      gh('pr', '#4', 'open'),
+      gh('issue', '#5', 'done'),
+      gh('issue', '#6', 'canceled'),
+      gh('issue', '#7'),
+    ]
+    api.brief({ cards: [note(70, 'Review the tickets Lambda', { project: 'mono', refs })] })
+    const c = (await screen.findAllByTestId('card'))[0]!
+    expect(within(c).getAllByTestId('ref').map((r) => r.getAttribute('aria-label'))).toEqual([
+      'GitHub PR #1 in acme/mono, merged',
+      'GitHub PR #2 in acme/mono, closed',
+      'GitHub PR #3 in acme/mono, draft',
+      'GitHub PR #4 in acme/mono, open',
+      'GitHub issue #5 in acme/mono, done',
+      'GitHub issue #6 in acme/mono, not planned',
+      'GitHub issue #7 in acme/mono',
+    ])
+    expect(within(c).getAllByTestId('ref')[0]).toHaveClass('merged')
+  })
+
+  test('a card shows its PRs and issues next to its project, where a finding came up, and what was folded into it', async () => {
     const { api, host, user } = await open()
     const finding = note(7, 'Triage stale monorepo PRs', {
       task_id: 2,
       project: 'monorepo',
       origin: 'What am I working on',
       refs: [{ kind: 'pr', provider: 'github', id: '#518', repo: 'acme/mono', url: 'https://github.com/acme/mono/pull/518' }],
+      merged: [{ id: 5, title: 'Draft update to Anna on #518' }],
     })
     api.brief({ cards: [finding] })
     const c = (await screen.findAllByTestId('card'))[0]!
@@ -321,6 +376,8 @@ describe('the cards view (what you see by default)', () => {
     expect(host.opened).toEqual(['https://github.com/acme/mono/pull/518'])
     await user.click(screen.getByText('Triage stale monorepo PRs'))
     expect(c).toHaveTextContent('came up in “What am I working on”')
+    // Cards about the same thing were folded into it: it says which.
+    expect(c).toHaveTextContent('also “Draft update to Anna on #518”, about the same thing')
   })
 
   test('a PR shows once, as its chip: not again as a link or an "Open PR" step', async () => {
@@ -507,6 +564,23 @@ describe('the cards view (what you see by default)', () => {
     expect(screen.getByText('Bump serde')).toBeInTheDocument()
   })
 
+  test("a card put away while monism couldn't be reached is put away once it's back, and the error goes", async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [serde] })
+    await user.click(await screen.findByText('Bump serde'))
+    api.failDismiss = new Unreachable('http://monism.test')
+    await user.click(screen.getByRole('button', { name: /^Done/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("It's done once monism is back")
+    expect(api.callsOf('dismiss')).toHaveLength(1)
+
+    // monism comes back: the stream reconnects with what it has.
+    api.stream.fail(new Unreachable('http://monism.test'))
+    await waitFor(() => expect(api.streams).toHaveLength(2))
+    api.brief({ cards: [serde] })
+    await waitFor(() => expect(api.callsOf('dismiss')).toHaveLength(2))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
   test('each card shows what it is about; grouped by urgency, or by project with ⌘G', async () => {
     const { api, user } = await open()
     const prod = note(10, 'Checkout is down', { project: 'production', priority: 'P0', tone: 'alert' })
@@ -593,6 +667,42 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(cards()).toHaveLength(1))
   })
 
+  test('a link to a page shows as what it is: its site, with its icon, and the page title', async () => {
+    const { api, host, user } = await open()
+    const docs = 'https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/terraform'
+    api.previews[docs] = { url: docs, title: 'Terraform provider', site: 'Claude Platform Docs', icon: 'data:image/png;base64,iVBORw0KGgo=' }
+    api.brief({ cards: [note(9, 'Claude Terraform SDK', { body: `Docs: ${docs}` }), note(10, 'Other', { body: 'See https://unknown.example/x' })] })
+    const link = await screen.findByRole('link', { name: /Claude Platform Docs Terraform provider/ })
+    expect(link).toHaveAttribute('title', docs)
+    expect(link.querySelector('img')).toHaveAttribute('src', 'data:image/png;base64,iVBORw0KGgo=')
+    await user.click(link)
+    expect(host.opened).toEqual([docs])
+    // Nothing to say about it: the link as it is.
+    expect(screen.getByRole('link', { name: 'unknown.example/x' })).toBeInTheDocument()
+  })
+
+  test('a new message for a channel is to the channel, not to whoever wrote there last', async () => {
+    const { api, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: '#random',
+      place: '#random',
+      said: '',
+      draft: 'Claude has a Terraform provider now',
+      url: null,
+      channel: 'C01RANDOM9',
+      thread_ts: null,
+      sent_at: null,
+    }
+    api.brief({ cards: [note(9, 'Claude Terraform SDK', { reply })] })
+    // Closed: what it says (it answers nothing).
+    expect(await screen.findByText('Claude has a Terraform provider now')).toBeInTheDocument()
+    await user.click(screen.getByText('Claude Terraform SDK'))
+    const options = within(cards()[0]!).getByRole('list', { name: 'Options' })
+    expect(within(options).getByRole('button', { name: /^Send/ })).toHaveTextContent('as you, to #random')
+    expect(cards()[0]).not.toHaveTextContent('#random · #random')
+  })
+
   test('a Slack message that needs you comes with a reply drafted; change it and send it', async () => {
     const { api, user } = await open()
     const reply = {
@@ -621,13 +731,102 @@ describe('the cards view (what you see by default)', () => {
     await user.keyboard(' Shipping after lunch.{Enter}Anything else?')
     expect(api.callsOf('say')).toEqual([])
     expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
-    await user.click(within(options).getByRole('button', { name: 'Open in Slack' }))
+    // Slack's own icon on the card opens the message; no second way in the options.
+    expect(within(options).queryByRole('button', { name: 'Open in Slack' })).toBeNull()
 
     await user.click(within(options).getByRole('button', { name: /^Send/ }))
     expect(api.callsOf('send')).toEqual([
       { op: 'send', id: 8, text: 'Yes, CI is green. Shipping after lunch.\nAnything else?' },
     ])
     await waitFor(() => expect(screen.queryByText('Anna: is the deploy safe to ship?')).not.toBeInTheDocument())
+  })
+
+  test('a message for several people is one Send to them all, and no step just reopens the message', async () => {
+    const { api, user } = await open()
+    const url = 'https://acme.slack.com/archives/D099/p1796332041101169'
+    const reply = {
+      via: 'slack',
+      to: 'Adilbek and Ken',
+      place: 'group DM',
+      said: '',
+      draft: '@Adilbek @Ken looked into 26050.',
+      url: null,
+      channel: 'G12',
+      thread_ts: null,
+      sent_at: null,
+    }
+    const update = note(51, '26050: update for Adilbek and Ken', {
+      reply,
+      source: { via: 'slack', url, place: 'DM', from: 'Adil' },
+      actions: [{ label: 'Open Adil’s message', url: `${url}?thread_ts=1796332041.101169` }],
+    })
+    api.brief({ cards: [update] })
+    await user.click(await screen.findByText('26050: update for Adilbek and Ken'))
+    const options = within(cards()[0]!).getByRole('list', { name: 'Options' })
+    expect(within(options).getByRole('button', { name: /^Send/ })).toHaveTextContent('as you, to Adilbek and Ken')
+    expect(within(options).queryByText('Open Adil’s message')).toBeNull()
+  })
+
+  test('a message can be answered with ✅ on it instead of a reply; a new message has nothing to react to', async () => {
+    const { api, user } = await open()
+    const review = {
+      via: 'slack',
+      to: 'Nadir',
+      place: '#pull-request-platform',
+      said: '@Oleks',
+      draft: 'On it, will take a look',
+      url: 'https://acme.slack.com/archives/C0PR/p1796410010866659?thread_ts=1796408919.082259',
+      channel: 'C0PR',
+      thread_ts: '1796408919.082259',
+      sent_at: null,
+    }
+    const post = { ...review, to: '#random', place: '#random', said: '', url: null, thread_ts: null, channel: 'C0R' }
+    api.brief({
+      cards: [note(60, 'Nadir: review PR #26557?', { reply: review }), note(61, 'Claude has a Terraform provider', { reply: post })],
+    })
+    await user.click(await screen.findByText('Nadir: review PR #26557?'))
+    const options = within(cards()[0]!).getByRole('list', { name: 'Options' })
+    const react = within(options).getByRole('button', { name: /^React ✅/ })
+    expect(react).toHaveTextContent('on Nadir’s message, instead of a reply')
+    await user.click(react)
+    expect(api.callsOf('react')).toEqual([{ op: 'react', id: 60, emoji: 'white_check_mark' }])
+    expect(api.callsOf('send')).toEqual([])
+    await waitFor(() => expect(screen.queryByText('Nadir: review PR #26557?')).not.toBeInTheDocument())
+
+    await user.click(screen.getByText('Claude has a Terraform provider'))
+    const postOptions = within(cards()[0]!).getByRole('list', { name: 'Options' })
+    expect(within(postOptions).queryByRole('button', { name: /^React/ })).toBeNull()
+  })
+
+  test('@ and a name in a reply looks people up, as in the prompt; Tab takes one', async () => {
+    const { api, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: 'Ken',
+      place: 'DM',
+      said: 'can I share the account?',
+      draft: '',
+      url: null,
+      channel: 'D01',
+      thread_ts: null,
+      sent_at: null,
+    }
+    api.suggestions['@Sara'] = [
+      { kind: 'person', label: 'Sara Lee', detail: '@sara · Finance', value: '@sara', avatar: null },
+      { kind: 'person', label: 'Sarah Kim', detail: '@sarahk', value: '@sarahk', avatar: null },
+    ]
+    api.brief({ cards: [note(80, 'Ken: can I share the account?', { reply })] })
+    await user.click(await screen.findByText('Ken: can I share the account?'))
+    await user.click(screen.getByRole('textbox', { name: 'Your reply to Ken' }))
+    await user.keyboard('ask @Sara')
+    const list = await screen.findByRole('listbox', { name: 'People' })
+    expect(within(list).getByRole('option', { name: /Sara Lee/ })).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{ArrowDown}{ArrowUp}{Tab}')
+    expect(screen.getByRole('textbox', { name: 'Your reply to Ken' })).toHaveValue('ask @Sara Lee ')
+    expect(screen.queryByRole('listbox', { name: 'People' })).not.toBeInTheDocument()
+    await user.keyboard('first')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    expect(api.callsOf('send')).toEqual([{ op: 'send', id: 80, text: 'ask @Sara Lee first' }])
   })
 
   test('⌘↵ in the draft sends it; a reply that fails to send brings the card back and says why', async () => {
@@ -675,14 +874,31 @@ describe('the cards view (what you see by default)', () => {
     expect(screen.getByRole('button', { name: /^Continue on claude-work/ })).toBeEnabled()
   })
 
-  test('Settings chooses how monism shows itself: the panel, or the island in the notch', async () => {
+  test('Settings chooses how monism shows itself: the panel or the island in the notch, and where its icon goes', async () => {
     const { host, user } = await open()
     host.menuSettings()
     const looks = await screen.findByRole('radiogroup', { name: 'Look' })
     expect(within(looks).getByRole('radio', { name: /Panel/ })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.queryByRole('button', { name: 'Quit monism' })).toBeNull()
     await user.click(within(looks).getByRole('radio', { name: /Island/ }))
     expect(host.looks).toEqual(['island'])
     expect(within(looks).getByRole('radio', { name: /Island/ })).toHaveAttribute('aria-checked', 'true')
+    // The island hides the menu bar icon, and quitting with it: it's here instead.
+    await user.click(screen.getByRole('button', { name: 'Quit monism' }))
+    expect(host.quits).toBe(1)
+    // Its icon: in the Dock too, or not. With the island, that's the menu bar already.
+    const icons = screen.getByRole('radiogroup', { name: 'App icon' })
+    expect(within(icons).getByRole('radio', { name: /Menu bar only/ })).toHaveAttribute('aria-checked', 'true')
+    expect(within(icons).queryByRole('radio', { name: /Dock only/ })).toBeNull()
+    await user.click(within(icons).getByRole('radio', { name: /Dock and menu bar/ }))
+    expect(host.icons).toEqual(['both'])
+
+    // Back to the panel: the menu bar icon is back, so quitting is there again; or the Dock only.
+    await user.click(within(looks).getByRole('radio', { name: /Panel/ }))
+    expect(screen.queryByRole('button', { name: 'Quit monism' })).toBeNull()
+    await user.click(within(icons).getByRole('radio', { name: /Dock only/ }))
+    expect(host.icons).toEqual(['both', 'dock'])
+    expect(screen.getByRole('button', { name: 'Quit monism' })).toBeInTheDocument()
   })
 
   test('Settings is a tab in the panel: the gear, ⌘, or the menu bar open it, and typing there stays there', async () => {
@@ -694,6 +910,7 @@ describe('the cards view (what you see by default)', () => {
     expect(gear).toHaveAttribute('aria-pressed', 'true')
 
     // Typing in a field doesn't send anything to monism, and Tab moves between fields.
+    await user.click(screen.getByRole('tab', { name: 'Slack' }))
     const channels = screen.getByLabelText('Also bring every message from these channels')
     await user.click(channels)
     await user.type(channels, '#alerts{Enter}')
@@ -742,6 +959,12 @@ describe('the cards view (what you see by default)', () => {
     await user.click(screen.getByRole('button', { name: /Adoption notes/ }))
     expect(await within(await screen.findByRole('dialog')).findByText('adopt per repo')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toHaveTextContent('/tmp/t3/notes.md')
+    // It opens on what you're reading, not with Close picked.
+    await waitFor(() => expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' })).not.toHaveFocus())
+    expect(document.activeElement).toHaveClass('reader-body')
+    // A markdown file can go to a window of its own, to keep beside your work.
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open in its own window' }))
+    expect(host.windows).toEqual(['23.1 Adoption notes'])
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
@@ -1318,6 +1541,21 @@ describe('the prompt', () => {
     expect(api.tracked('pasted_link')).toEqual([{ chips: 1 }])
   })
 
+  test('a link to a page pasted in the prompt shows as what it is, and goes as the link', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    const docs = 'https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/terraform'
+    api.previews[docs] = { url: docs, title: 'Terraform provider', site: 'Claude Platform Docs', icon: null }
+    await user.click(prompt())
+    await user.keyboard('read ')
+    await user.paste(docs)
+    expect(await within(prompt()).findByText('Claude Platform Docs')).toBeInTheDocument()
+    expect(prompt()).toHaveTextContent('Terraform provider')
+    expect(prompt()).not.toHaveTextContent('platform.claude.com/docs')
+    await user.keyboard('please{Enter}')
+    expect(api.callsOf('say')).toEqual([{ op: 'say', text: `read ${docs} please` }])
+  })
+
   test('files come along: pasted, picked with the clip, or dropped; they upload as they arrive', async () => {
     const { api, user } = await open()
     api.brief({})
@@ -1337,6 +1575,36 @@ describe('the prompt', () => {
     await user.keyboard('{Enter}')
     await waitFor(() => expect(api.callsOf('say')).toEqual([{ op: 'say', text: '', attachments: ['a1', 'a3'] }]))
     expect(screen.queryByRole('list', { name: 'Attached files' })).not.toBeInTheDocument()
+  })
+
+  test('dictation: the microphone starts it, and ⌥Space can too when Settings says so', async () => {
+    const { host, user } = await open()
+    await user.click(screen.getByRole('button', { name: 'Dictate' }))
+    expect(host.dictations).toBe(1)
+    // ⌥Space opens it to type, by default.
+    host.hotkey()
+    await new Promise((r) => setTimeout(r, 120))
+    expect(host.dictations).toBe(1)
+    host.menuSettings()
+    await user.click(await screen.findByRole('tab', { name: 'Appearance' }))
+    await user.click(within(screen.getByRole('radiogroup', { name: '⌥Space' })).getByRole('radio', { name: /dictate/ }))
+    host.hotkey()
+    await waitFor(() => expect(host.dictations).toBe(2))
+  })
+
+  test('a screenshot or recording of part of the screen goes straight onto the prompt', async () => {
+    const { api, host, user } = await open()
+    api.brief({})
+    host.captured = new File(['png'], 'Screenshot 23.10.00.png', { type: 'image/png' })
+    await user.click(screen.getByRole('button', { name: 'Attach a screenshot' }))
+    const files = await screen.findByRole('list', { name: 'Attached files' })
+    expect(within(files).getByText('Screenshot 23.10.00.png')).toBeInTheDocument()
+    // Cancelled (Escape in the picker): nothing more attached.
+    host.captured = null
+    await user.click(screen.getByRole('button', { name: 'Attach a screen recording' }))
+    expect(host.captures).toEqual([false, true])
+    expect(within(files).getAllByRole('listitem')).toHaveLength(1)
+    expect(api.callsOf('attach').map((c) => c.name)).toEqual(['Screenshot 23.10.00.png'])
   })
 
   test("sending waits for uploads; a file that couldn't be kept says so and nothing is sent", async () => {
@@ -1369,9 +1637,34 @@ describe('the prompt', () => {
     await user.keyboard('ask @an')
     const list = await screen.findByRole('listbox', { name: 'Suggestions' })
     expect(within(list).getByRole('option', { name: /Anass Belfatmi/ })).toHaveAttribute('aria-selected', 'true')
-    await user.keyboard('{ArrowDown}{ArrowUp}{Tab}')
+    // The list appearing under a still pointer doesn't pick what's under it; moving it does.
+    const ana = within(list).getByRole('option', { name: /Ana Lima/ })
+    fireEvent.mouseMove(ana, { screenX: 300, screenY: 200 })
+    expect(ana).toHaveAttribute('aria-selected', 'false')
+    fireEvent.mouseMove(ana, { screenX: 304, screenY: 201 })
+    expect(ana).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{ArrowUp}{ArrowDown}{ArrowUp}{Tab}')
     expect(within(prompt()).getByText('Anass Belfatmi')).toBeInTheDocument()
     expect(screen.queryByRole('listbox', { name: 'Suggestions' })).not.toBeInTheDocument()
+
+    // After ~ (your home folder), typing on narrows the list at once, then it's asked for again.
+    const folder = (label: string) => ({ kind: 'path' as const, label, detail: `~/${label}`, value: `/Users/me/${label}`, avatar: null })
+    api.suggestions['~'] = [folder('Desktop/'), folder('Developer/'), folder('Music/')]
+    api.suggestions['~D'] = [folder('Desktop/'), folder('Developer/'), folder('Documents/')]
+    await user.keyboard('in ~')
+    const home = await screen.findByRole('listbox', { name: 'Suggestions' })
+    await within(home).findByRole('option', { name: /Music/ })
+    await user.keyboard('D')
+    expect(within(home).queryByRole('option', { name: /Music/ })).toBeNull()
+    expect(within(home).getAllByRole('option')).toHaveLength(2)
+    expect(await within(home).findByRole('option', { name: /Documents/ })).toBeInTheDocument()
+    // Taking a folder from there keeps it in your home folder, and goes on into it.
+    api.suggestions['~/Desktop/'] = [{ kind: 'path', label: 'notes.md', detail: '~/Desktop/notes.md', value: '/Users/me/Desktop/notes.md', avatar: null }]
+    await user.keyboard('{Tab}')
+    expect(prompt()).toHaveTextContent('in ~/Desktop/')
+    expect(await screen.findByRole('option', { name: /notes\.md/ })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    for (let i = 0; i < 13; i++) await user.keyboard('{Backspace}')
 
     // A folder keeps going into it; a file becomes a chip.
     await user.keyboard('about ~/Dev')
@@ -1389,21 +1682,127 @@ describe('the prompt', () => {
         text: 'ask Anass Belfatmi (@anass on Slack) about /Users/me/Developer/notes.md and https://github.com/acme/app/pull/43',
       },
     ])
-    expect(api.tracked('suggestion_taken').map((d) => d.kind)).toEqual(['person', 'path', 'path', 'ref'])
+    expect(api.tracked('suggestion_taken').map((d) => d.kind)).toEqual(['person', 'path', 'path', 'path', 'ref'])
+  })
+
+  test('# and a name suggests Slack channels; one taken is a chip, sent as the channel', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    api.suggestions['#de'] = [
+      { kind: 'channel', label: '#dev', detail: '12 members · builds and deploys', value: 'C0DEV', avatar: null },
+      { kind: 'channel', label: '#deploys', detail: 'private', value: 'C0DEPLOYS', avatar: null },
+    ]
+    await user.click(prompt())
+    await user.keyboard('summarise #de')
+    const list = await screen.findByRole('listbox', { name: 'Suggestions' })
+    expect(within(list).getByRole('option', { name: /#dev 12 members/ })).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{Tab}')
+    expect(within(prompt()).getByText('dev')).toBeInTheDocument()
+    await user.keyboard('for today{Enter}')
+    expect(api.callsOf('say')).toEqual([{ op: 'say', text: 'summarise #dev (Slack channel C0DEV) for today' }])
+  })
+
+  test('people are looked up only after @: a plain word that is a name offers no one', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    const ana = { kind: 'person' as const, label: 'Ana Lima', detail: '@ana', value: '@ana', avatar: null }
+    api.suggestions['Ana'] = [ana]
+    api.suggestions['@Ana'] = [ana]
+    await user.click(prompt())
+    await user.keyboard('ask Ana')
+    await new Promise((r) => setTimeout(r, 150))
+    expect(screen.queryByRole('listbox', { name: 'Suggestions' })).not.toBeInTheDocument()
+    await user.keyboard(' or @Ana')
+    const list = await screen.findByRole('listbox', { name: 'Suggestions' })
+    expect(within(list).getByRole('option', { name: /Ana Lima/ })).toBeInTheDocument()
   })
 
   test('Escape closes suggestions without clearing what you typed, and Tab switches views again', async () => {
     const { api, monism, user } = await open()
     api.brief({})
-    api.suggestions['Ana'] = [{ kind: 'person', label: 'Ana Lima', detail: '@ana', value: '@ana', avatar: null }]
+    api.suggestions['@Ana'] = [{ kind: 'person', label: 'Ana Lima', detail: '@ana', value: '@ana', avatar: null }]
     await user.click(prompt())
-    await user.keyboard('Ana')
+    await user.keyboard('@Ana')
     await screen.findByRole('listbox', { name: 'Suggestions' })
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('listbox', { name: 'Suggestions' })).not.toBeInTheDocument()
-    expect(prompt()).toHaveTextContent(/^Ana$/)
+    expect(prompt()).toHaveTextContent(/^@Ana$/)
     await user.keyboard('{Tab}')
     expect(monism.view).toBe('tasks')
+  })
+})
+
+describe('what you type survives the app quitting', () => {
+  const PR = 'https://github.com/acme/app/pull/21989'
+  const reply = {
+    via: 'slack',
+    to: 'Anna',
+    place: '#eng',
+    said: 'is the deploy safe to ship?',
+    draft: 'Yes, CI is green.',
+    url: null,
+    channel: 'C01',
+    thread_ts: '1.1',
+    sent_at: null,
+  }
+
+  /** The app quit and came back: a new panel, on what this machine kept. */
+  async function restart() {
+    following?.abort()
+    cleanup()
+    return open()
+  }
+
+  test('a prompt you were writing is still there after a restart, until it is sent', async () => {
+    let { api, user } = await open()
+    api.brief({})
+    await user.click(prompt())
+    await user.keyboard('half a thought about ')
+    await user.paste(PR)
+    ;({ api, user } = await restart())
+    api.brief({})
+    expect(within(prompt()).getByText('#21989')).toBeInTheDocument()
+    expect(prompt()).toHaveTextContent(/^half a thought about/)
+    await user.click(prompt())
+    await user.keyboard('and more{Enter}')
+    expect(api.callsOf('say')).toEqual([{ op: 'say', text: `half a thought about ${PR} and more` }])
+    // Sent: nothing to bring back.
+    ;({ api } = await restart())
+    api.brief({})
+    expect(prompt()).toHaveTextContent(/^$/)
+  })
+
+  test('a reply to a card keeps where it was going', async () => {
+    let { api, user, monism } = await open()
+    api.brief({ needs_you: [squash] })
+    await screen.findByText('Squash or merge PR #42?')
+    monism.startReply(monism.items[0]!)
+    await user.click(prompt())
+    await user.keyboard('squash, but keep the fixups')
+    ;({ api, user, monism } = await restart())
+    api.brief({ needs_you: [squash] })
+    expect(prompt()).toHaveTextContent('squash, but keep the fixups')
+    await waitFor(() => expect(monism.replyTarget?.kind === 'decision' && monism.replyTarget.decision.decision_id).toBe(1))
+  })
+
+  test('your changes to a drafted reply are kept until the card is gone', async () => {
+    let { api, user } = await open()
+    const anna = note(8, 'Anna: is the deploy safe to ship?', { project: 'slack', reply })
+    api.brief({ cards: [anna] })
+    await user.click(await screen.findByText('Anna: is the deploy safe to ship?'))
+    await user.click(screen.getByRole('textbox', { name: 'Your reply to Anna' }))
+    await user.keyboard(' Shipping after lunch.')
+    ;({ api, user } = await restart())
+    api.brief({ cards: [anna] })
+    await user.click(await screen.findByText('Anna: is the deploy safe to ship?'))
+    expect(screen.getByRole('textbox', { name: 'Your reply to Anna' })).toHaveValue('Yes, CI is green. Shipping after lunch.')
+    // Sent (or put away): the card goes, and so do your changes.
+    api.brief({ cards: [] })
+    await waitFor(() => expect(screen.queryByText('Anna: is the deploy safe to ship?')).not.toBeInTheDocument())
+    ;({ api, user } = await restart())
+    api.brief({ cards: [anna] })
+    await user.click(await screen.findByText('Anna: is the deploy safe to ship?'))
+    expect(screen.getByRole('textbox', { name: 'Your reply to Anna' })).toHaveValue('Yes, CI is green.')
   })
 })
 
@@ -1420,6 +1819,17 @@ describe('where cards come from and which project they are in', () => {
     const chip = await screen.findByRole('button', { name: 'From Slack: Hassan Ali in #ampy-dev' })
     await user.click(chip)
     expect(host.opened).toEqual([SLACK])
+  })
+
+  test('who said it and where open in Slack: a DM with them, and the channel', async () => {
+    const { api, host, user } = await open()
+    const card = { ...fromSlack, source: { ...fromSlack.source!, from_id: 'U0HASSAN', channel: 'C0AMPY' } }
+    api.brief({ cards: [card] })
+    await user.click(await screen.findByRole('button', { name: 'Hassan Ali' }))
+    const host_ = new URL(SLACK).host
+    await waitFor(() => expect([...host.appOpened, ...host.opened]).toHaveLength(1))
+    expect([...host.appOpened, ...host.opened][0]).toMatch(new RegExp(`^(slack://user\\?.*id=U0HASSAN|https://${host_}/team/U0HASSAN)$`))
+    expect(api.callsOf('dismiss')).toEqual([])
   })
 
   test('right-click a card to move it to another project, or rename its project', async () => {

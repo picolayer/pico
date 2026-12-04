@@ -33,19 +33,21 @@
 //!   `conversations.replies` for non-Marketplace distributed apps don't apply.
 
 mod api;
+mod ask;
 mod clean;
 mod rules;
 mod socket;
 
 use std::fmt;
-use std::io::{ErrorKind, Write};
+use std::io::ErrorKind;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
-pub use api::{Client, Found, Line, Link, Person, Read, link_mentions};
-pub use socket::watch;
+pub use api::{Client, Found, Group, Line, Link, Person, Read, WorkspaceChannel, link_mentions};
+pub use ask::Ask;
+pub use socket::{Out, watch};
 
 /// The two tokens of an installed app: the user token (`xoxp-…`) and the app-level token (`xapp-…`).
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,33 +85,16 @@ impl Tokens {
     }
 }
 
-/// Replace `path` with `bytes`: written to a sibling temp file (mode 0600) and renamed over, so a
-/// reader never sees half a file and the contents are never readable by others.
-pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir)?;
-    }
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tmp = path.with_file_name(format!(".{name}.tmp"));
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-    let mut file = options.open(&tmp)?;
-    // The temp file may be left over from a crash, with other permissions.
-    #[cfg(unix)]
-    std::fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-    file.write_all(bytes)?;
-    file.sync_all()?;
-    drop(file);
-    std::fs::rename(&tmp, path)
-}
+pub(crate) use monism_home::write_private;
 
-/// Which messages to bring: DMs, mentions and the user's threads always; plus these channels.
+/// Which messages to bring: DMs, mentions and the user's threads always; plus these channels,
+/// and mentions of these user groups.
 #[derive(Debug, Clone, Default)]
 pub struct Watch {
     /// Names ("#incidents" or "incidents") or ids ("C0123").
     pub channels: Vec<String>,
+    /// User groups (`@infrastructure-team`) whose mentions count as mentions of the user.
+    pub groups: Vec<Group>,
 }
 
 /// Why a message needs the user. When several apply, the first in this order wins.
@@ -117,7 +102,7 @@ pub struct Watch {
 pub enum Why {
     /// A DM or group DM to the user.
     Dm,
-    /// It mentions the user (`<@U…>`).
+    /// It mentions the user (`<@U…>`), or a user group they watch (`<!subteam^S…>`).
     Mention,
     /// A reply in a thread the user started or wrote in.
     Thread,
@@ -145,11 +130,24 @@ pub struct Message {
     pub ts: String,
     pub thread_ts: Option<String>,
     pub why: Why,
+    /// The watched user group it mentions (its handle, without `@`), when that's why it came
+    /// (not a mention of the user by name).
+    pub group: Option<String>,
     /// The message's permalink (chat.getPermalink); None if Slack wouldn't say.
     pub url: Option<String>,
     /// Up to 5 earlier messages of its thread, oldest first, "Name: text" (cleaned); empty if not
     /// in a thread.
     pub earlier: Vec<String>,
+}
+
+/// You reacted to a message in Slack yourself (an answer too: ✅ on a review request).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reacted {
+    pub channel: String,
+    /// The message reacted to.
+    pub ts: String,
+    /// The emoji, without colons (`white_check_mark`).
+    pub name: String,
 }
 
 /// Who the user token belongs to (auth.test).
@@ -234,8 +232,9 @@ impl Error {
 
 /// The app manifest to create the Slack app from (JSON value). `name` is the app's name.
 ///
-/// User scopes only (no bot user): the app reads and writes as the user who installs it.
-/// Events come over Socket Mode, so there is no request URL.
+/// The app reads and writes as the user who installs it (user scopes). Its one bot scope,
+/// `commands`, is only so "Ask monism" (a message shortcut) and `/monism` can exist; its bot never
+/// posts. Events and those requests come over Socket Mode, so there is no request URL.
 pub fn manifest(name: &str) -> serde_json::Value {
     // Slack caps the display name at 35 characters.
     let name: String = name.trim().chars().take(35).collect();
@@ -244,8 +243,35 @@ pub fn manifest(name: &str) -> serde_json::Value {
             "name": name,
             "description": "Brings the Slack messages that need you to monism, and replies as you.",
         },
+        "features": {
+            // Ask monism privately: on any message (a thread's replies too), or in a channel.
+            "bot_user": { "display_name": name, "always_online": false },
+            "shortcuts": [
+                {
+                    "name": "Ask monism",
+                    "type": "message",
+                    "callback_id": ask::CALLBACK,
+                    "description": "Ask monism about this message or its thread; only you see it",
+                },
+                {
+                    // In the `/` menu, threads included.
+                    "name": "Ask monism",
+                    "type": "global",
+                    "callback_id": ask::HERE,
+                    "description": "Ask monism about this conversation; only you see it",
+                },
+            ],
+            "slash_commands": [{
+                "command": "/monism",
+                "description": "Ask monism, privately",
+                "usage_hint": "what to do",
+                "should_escape": false,
+            }],
+        },
         "oauth_config": {
             "scopes": {
+                // Only so the shortcut and /monism can exist; monism reads and writes as you.
+                "bot": ["commands"],
                 "user": [
                     "channels:history",
                     "groups:history",
@@ -260,13 +286,19 @@ pub fn manifest(name: &str) -> serde_json::Value {
                     "im:write",
                     "mpim:write",
                     "search:read",
+                    // Mentions of your groups (`@infrastructure-team`): which groups there are.
+                    "usergroups:read",
+                    // Answering with a reaction (✅ on a review request), and seeing yours.
+                    "reactions:read",
+                    "reactions:write",
                 ],
             },
         },
         "settings": {
             "event_subscriptions": {
-                "user_events": ["message.channels", "message.groups", "message.im", "message.mpim"],
+                "user_events": ["message.channels", "message.groups", "message.im", "message.mpim", "reaction_added"],
             },
+            "interactivity": { "is_enabled": true },
             "org_deploy_enabled": false,
             "socket_mode_enabled": true,
             "token_rotation_enabled": false,
@@ -322,19 +354,35 @@ mod tests {
     }
 
     #[test]
-    fn manifest_has_user_scopes_user_events_and_socket_mode() {
+    fn manifest_has_user_scopes_user_events_socket_mode_and_a_private_ask() {
         let m = manifest("monism");
         assert_eq!(m["display_information"]["name"], "monism");
         let scopes: Vec<&str> =
             m["oauth_config"]["scopes"]["user"].as_array().unwrap().iter().map(|s| s.as_str().unwrap()).collect();
-        for scope in ["channels:history", "im:history", "mpim:history", "groups:history", "users:read", "chat:write"] {
+        for scope in [
+            "channels:history",
+            "im:history",
+            "mpim:history",
+            "groups:history",
+            "users:read",
+            "chat:write",
+            "usergroups:read",
+        ] {
             assert!(scopes.contains(&scope), "{scope}");
         }
-        assert!(m["oauth_config"]["scopes"].get("bot").is_none());
-        assert!(m.get("features").is_none(), "no bot user");
+        // The one bot scope only lets the shortcut and /monism exist: monism reads and writes as you.
+        assert_eq!(m["oauth_config"]["scopes"]["bot"], serde_json::json!(["commands"]));
+        assert_eq!(m["features"]["shortcuts"][0]["callback_id"], "ask_monism");
+        assert_eq!(m["features"]["shortcuts"][0]["type"], "message");
+        assert_eq!(
+            (m["features"]["shortcuts"][1]["type"].as_str(), m["features"]["shortcuts"][1]["callback_id"].as_str()),
+            (Some("global"), Some("ask_monism_here"))
+        );
+        assert_eq!(m["features"]["slash_commands"][0]["command"], "/monism");
+        assert_eq!(m["settings"]["interactivity"]["is_enabled"], true);
         assert_eq!(m["settings"]["socket_mode_enabled"], true);
         assert_eq!(m["settings"]["token_rotation_enabled"], false);
-        assert_eq!(m["settings"]["event_subscriptions"]["user_events"].as_array().unwrap().len(), 4);
+        assert_eq!(m["settings"]["event_subscriptions"]["user_events"].as_array().unwrap().len(), 5);
         assert!(m["settings"]["event_subscriptions"].get("request_url").is_none());
         assert_eq!(manifest(&"x".repeat(50))["display_information"]["name"].as_str().unwrap().len(), 35);
     }

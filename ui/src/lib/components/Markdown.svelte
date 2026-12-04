@@ -1,4 +1,5 @@
 <script lang="ts">
+  import WebLink from './WebLink.svelte'
   import { type Inline, type List, blocks, withoutTitle } from '../markdown'
   import { mention } from '../mentions'
   import { taskParts, tasksHere } from '../taskref'
@@ -20,6 +21,11 @@
 
   const doc = $derived(withoutTitle(blocks(text, { breaks }), title))
   const tasks = tasksHere()
+
+  /** A link written as its address (not with words of its own): shown as what it is. */
+  function bare(p: { text: string; url: string }): boolean {
+    return p.text === p.url || p.text === p.url.replace(/^https?:\/\/(www\.)?/, '')
+  }
 </script>
 
 {#snippet plain(text: string)}{#each taskParts(text, tasks) as t, k (k)}{#if 'task' in t}<TaskChip
@@ -33,7 +39,7 @@
         m={mention(p.url)!}
         url={p.url}
         {onopen}
-      />{:else if p.kind === 'link'}<a
+      />{:else if p.kind === 'link' && bare(p)}<WebLink url={p.url} text={p.text} {onopen} />{:else if p.kind === 'link'}<a
         href={p.url}
         title={p.url}
         onclick={(e) => {

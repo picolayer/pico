@@ -11,12 +11,12 @@ use tauri::{AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, WebviewWi
 
 pub const ISLAND: &str = "island";
 /// The window: room for the open panel under the notch. What isn't island is see-through.
-const WIDTH: f64 = 760.0;
+const WIDTH: f64 = 860.0;
 const TALL: f64 = 720.0;
 /// How often to look where the pointer is (about nothing, while it's idle).
-const EVERY: Duration = Duration::from_millis(50);
+const EVERY: Duration = Duration::from_millis(25);
 /// How often (in looks) to check the screens haven't changed (a display plugged in).
-const RECHECK: u32 = 40;
+const RECHECK: u32 = 80;
 /// A notch for screens without one: a pill where it would be.
 const PILL_WIDTH: f64 = 190.0;
 const MENU_BAR: f64 = 24.0;
@@ -80,6 +80,11 @@ pub struct State {
     hot: Mutex<Vec<Rect>>,
     /// The pointer is over the island now.
     over: AtomicBool,
+    /// The island is open (it says so with its hot rectangles).
+    open: AtomicBool,
+    /// A screenshot or recording is being taken (by the prompt's button, or yours with ⌘⇧4): it
+    /// stays as it is until it's done.
+    holding: AtomicBool,
     /// The screen it's on and where the window is (top-left points), once placed.
     placed: Mutex<Option<(Screen, Rect, f64)>>,
 }
@@ -88,8 +93,9 @@ pub struct State {
 /// the island's (elsewhere they go through to what's under it).
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands owned arguments")]
-pub fn island_hot(state: tauri::State<'_, State>, rects: Vec<Rect>) {
+pub fn island_hot(state: tauri::State<'_, State>, rects: Vec<Rect>, open: bool) {
     *state.hot.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = rects;
+    state.open.store(open, Ordering::Relaxed);
 }
 
 /// The notch the island grows out of (None until it's placed).
@@ -154,14 +160,30 @@ pub fn show(app: &AppHandle, on: bool) {
     }
 }
 
-/// The hotkey: open the island ready to type, or close it if it's open in front.
-pub fn toggle(app: &AppHandle) {
+/// The hotkey (`hotkey`; else the menu bar's Open): open the island ready to type, or close it if
+/// it's open (however it opened).
+pub fn toggle(app: &AppHandle, hotkey: bool) {
     let Some(window) = app.get_webview_window(ISLAND) else { return };
-    if window.is_focused().unwrap_or(false) {
+    if window.is_focused().unwrap_or(false) || app.state::<State>().open.load(Ordering::Relaxed) {
         let _ = window.emit_to(ISLAND, "monism://island-close", ());
     } else {
         open(app);
+        if hotkey {
+            let _ = window.emit_to(ISLAND, "monism://hotkey", ());
+        }
     }
+}
+
+/// Start macOS dictation into the field you're typing in (the prompt): what Edit → Start
+/// Dictation does. Call on the main thread.
+pub fn dictate() {
+    mac::dictate();
+}
+
+/// The Dock's icon in this accent's colour (a PNG), or the app's own (`None`). Call on the main
+/// thread.
+pub fn dock_icon(png: Option<&'static [u8]>) {
+    mac::dock_icon(png);
 }
 
 /// Open the island in front, ready to type.
@@ -173,11 +195,34 @@ pub fn open(app: &AppHandle) {
     let _ = window.emit_to(ISLAND, "monism://shown", ());
 }
 
+/// Taking a screenshot or recording with the prompt's button: the island stays as it is (it
+/// would close as the pointer leaves to pick an area). Done, it's back in front, open.
+pub fn hold(app: &AppHandle, on: bool) {
+    app.state::<State>().holding.store(on, Ordering::Relaxed);
+    if !on && app.state::<State>().on.load(Ordering::Relaxed) {
+        stay_open(app);
+    }
+}
+
+/// Back from a screenshot: in front and open, and it stays so until the pointer comes over it
+/// and leaves again (it isn't over it now, so leaving isn't news).
+fn stay_open(app: &AppHandle) {
+    app.state::<State>().over.store(false, Ordering::Relaxed);
+    open(app);
+}
+
+/// A screenshot is being taken: the prompt's button, or macOS's own tool in front (⌘⇧4, ⌘⇧5).
+fn shooting(state: &State) -> bool {
+    state.holding.load(Ordering::Relaxed) || mac::screenshotting()
+}
+
 /// Watch the pointer until the app quits: over the island, it takes clicks and the panel hears
 /// it's there; away, clicks go through again.
 pub fn follow(app: AppHandle) {
     std::thread::spawn(move || {
         let mut looks: u32 = 0;
+        // Holding still for a screenshot, and whether it was open when that started.
+        let mut held = false;
         loop {
             std::thread::sleep(EVERY);
             let state = app.state::<State>();
@@ -197,6 +242,16 @@ pub fn follow(app: AppHandle) {
             let (x, y) = (x - at.x, y - at.y);
             let inside =
                 state.hot.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|r| r.contains(x, y));
+            // Open, with the pointer gone to take a screenshot: stay until it's done, then come back
+            // in front (to paste it, or carry on).
+            if !inside && state.open.load(Ordering::Relaxed) && shooting(&state) {
+                held = true;
+                continue;
+            }
+            if std::mem::take(&mut held) && !state.holding.load(Ordering::Relaxed) {
+                stay_open(&app);
+                continue;
+            }
             if state.over.swap(inside, Ordering::Relaxed) != inside {
                 hover(&window, inside);
             }
@@ -214,6 +269,10 @@ fn hover(window: &WebviewWindow, inside: bool) {
 
 /// Focus left the island (you clicked elsewhere): clicks go through again where it's not.
 pub fn blurred(window: &tauri::Window) {
+    // Gone to the screenshot tool: not done with the island.
+    if shooting(&window.state::<State>()) {
+        return;
+    }
     let over = window.state::<State>().over.load(Ordering::Relaxed);
     let _ = window.set_ignore_cursor_events(!over);
     let _ = window.emit_to(ISLAND, "monism://island-blur", ());
@@ -223,10 +282,98 @@ pub fn blurred(window: &tauri::Window) {
 mod mac {
     use super::{Screen, notch};
     use objc2::MainThreadMarker;
+    use objc2::rc::Retained;
     use objc2_app_kit::{
-        NSApplication, NSEvent, NSMainMenuWindowLevel, NSScreen, NSWindow, NSWindowCollectionBehavior,
+        NSApplication, NSEvent, NSMainMenuWindowLevel, NSScreen, NSWindow, NSWindowCollectionBehavior, NSWorkspace,
     };
+    use objc2_foundation::{NSArray, NSNumber};
+    use std::ffi::{c_char, c_int, c_void};
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicIsize, Ordering};
     use tauri::AppHandle;
+
+    /// macOS's screenshot tool (⌘⇧4, ⌘⇧5, and `screencapture -i`) is in front.
+    pub fn screenshotting() -> bool {
+        NSWorkspace::sharedWorkspace()
+            .frontmostApplication()
+            .and_then(|a| a.bundleIdentifier())
+            .is_some_and(|id| id.to_string() == "com.apple.screencaptureui")
+    }
+
+    #[expect(unsafe_code, reason = "the C library's dlopen and dlsym, to find SkyLight's calls")]
+    unsafe extern "C" {
+        fn dlopen(path: *const c_char, mode: c_int) -> *mut c_void;
+        fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
+    }
+
+    type Connection = c_int;
+    type SpaceId = u64;
+
+    /// SkyLight's calls for a space of the island's own, looked up when first needed. None
+    /// where they aren't (a macOS without them): the island is on every space as before.
+    struct Sky {
+        connection: Connection,
+        space: SpaceId,
+        add: unsafe extern "C" fn(Connection, *const c_void, *const c_void),
+    }
+
+    #[expect(unsafe_code, reason = "SkyLight's space calls are private: looked up and called by hand")]
+    fn sky() -> Option<&'static Sky> {
+        static SKY: OnceLock<Option<Sky>> = OnceLock::new();
+        SKY.get_or_init(|| {
+            // SAFETY: dlopen and dlsym with NUL-terminated names; each symbol is cast to the
+            // signature SkyLight has had for years (as notch apps declare it), and only called
+            // if it was found.
+            unsafe {
+                let lib = dlopen(c"/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight".as_ptr(), 1);
+                if lib.is_null() {
+                    return None;
+                }
+                let find = |name: &std::ffi::CStr| {
+                    let f = dlsym(lib, name.as_ptr());
+                    (!f.is_null()).then_some(f)
+                };
+                let connection: extern "C" fn() -> Connection = std::mem::transmute(find(c"CGSMainConnectionID")?);
+                let create: extern "C" fn(Connection, isize, *const c_void) -> SpaceId =
+                    std::mem::transmute(find(c"CGSSpaceCreate")?);
+                let level: extern "C" fn(Connection, SpaceId, isize) =
+                    std::mem::transmute(find(c"CGSSpaceSetAbsoluteLevel")?);
+                let show: extern "C" fn(Connection, *const c_void) = std::mem::transmute(find(c"CGSShowSpaces")?);
+                let add: unsafe extern "C" fn(Connection, *const c_void, *const c_void) =
+                    std::mem::transmute(find(c"CGSAddWindowsToSpaces")?);
+                let cid = connection();
+                let space = create(cid, 1, std::ptr::null());
+                if space == 0 {
+                    return None;
+                }
+                // Above every other space: it doesn't slide when you switch desktops.
+                level(cid, space, isize::try_from(i32::MAX).unwrap_or(isize::MAX));
+                let spaces: Retained<NSArray<NSNumber>> =
+                    NSArray::from_retained_slice(&[NSNumber::numberWithUnsignedLongLong(space)]);
+                show(cid, Retained::as_ptr(&spaces).cast());
+                Some(Sky { connection: cid, space, add })
+            }
+        })
+        .as_ref()
+    }
+
+    /// Put the window in the island's own space, once: switching desktops slides them, not it,
+    /// so it stays with the notch.
+    #[expect(unsafe_code, reason = "SkyLight's space calls are private: called by hand")]
+    fn pin(ns: &NSWindow) {
+        static PINNED: AtomicIsize = AtomicIsize::new(0);
+        let number = ns.windowNumber();
+        if number <= 0 || PINNED.swap(number, Ordering::Relaxed) == number {
+            return;
+        }
+        let Some(sky) = sky() else { return };
+        let windows: Retained<NSArray<NSNumber>> = NSArray::from_retained_slice(&[NSNumber::numberWithInteger(number)]);
+        let spaces: Retained<NSArray<NSNumber>> =
+            NSArray::from_retained_slice(&[NSNumber::numberWithUnsignedLongLong(sky.space)]);
+        // SAFETY: SkyLight takes CFArrays of CFNumbers, which these NSArrays are (toll-free
+        // bridged), alive for the call.
+        unsafe { (sky.add)(sky.connection, Retained::as_ptr(&windows).cast(), Retained::as_ptr(&spaces).cast()) };
+    }
 
     pub fn on_main_thread() -> bool {
         MainThreadMarker::new().is_some()
@@ -275,6 +422,9 @@ mod mac {
                 | NSWindowCollectionBehavior::IgnoresCycle,
         );
         ns.setHasShadow(false);
+        if std::env::var_os("MONISM_ISLAND_SPACE").is_none_or(|v| v != "0") {
+            pin(ns);
+        }
     }
 
     /// Where the pointer is, in top-down points.
@@ -288,6 +438,33 @@ mod mac {
         if let Some(mtm) = MainThreadMarker::new() {
             NSApplication::sharedApplication(mtm).deactivate();
         }
+    }
+
+    /// The Dock's icon: `png`, or the app's own (`None`).
+    #[expect(unsafe_code, reason = "AppKit's setter is marked unsafe for its nil case, which restores the app's icon")]
+    pub fn dock_icon(png: Option<&'static [u8]>) {
+        let Some(mtm) = MainThreadMarker::new() else { return };
+        use objc2::AllocAnyThread;
+        let image = png.and_then(|bytes| {
+            objc2_app_kit::NSImage::initWithData(
+                objc2_app_kit::NSImage::alloc(),
+                &objc2_foundation::NSData::with_bytes(bytes),
+            )
+        });
+        // SAFETY: `image` is a live NSImage, or nil, which AppKit documents as restoring the
+        // application's own icon; on the main thread, as AppKit wants.
+        unsafe { NSApplication::sharedApplication(mtm).setApplicationIconImage(image.as_deref()) };
+    }
+
+    /// macOS dictation into the focused field: `startDictation:` up the responder chain, as the
+    /// Edit menu's Start Dictation sends it (macOS asks to turn dictation on, the first time).
+    #[expect(unsafe_code, reason = "sending an AppKit action by selector")]
+    pub fn dictate() {
+        let Some(mtm) = MainThreadMarker::new() else { return };
+        let app = NSApplication::sharedApplication(mtm);
+        // SAFETY: `startDictation:` is the selector AppKit's own menu item sends, with no target
+        // (the responder chain) and no sender, which it accepts.
+        let _ = unsafe { app.sendAction_to_from(objc2::sel!(startDictation:), None, None) };
     }
 }
 
@@ -311,6 +488,11 @@ mod mac {
         (-1.0, -1.0)
     }
     pub fn release(_: &AppHandle) {}
+    pub fn dictate() {}
+    pub fn dock_icon(_: Option<&'static [u8]>) {}
+    pub fn screenshotting() -> bool {
+        false
+    }
 }
 
 #[cfg(test)]
@@ -330,10 +512,10 @@ mod tests {
     #[test]
     fn the_window_hangs_from_the_top_middle_and_the_pointer_opens_it_only_over_the_island() {
         let laptop = Screen { x: 0.0, y: 0.0, w: 1512.0, h: 982.0, notch: notch(1512.0, 664.0, 664.0, 32.0, 32.0) };
-        assert_eq!(frame(&laptop), Rect { x: 376.0, y: 0.0, w: WIDTH, h: TALL });
+        assert_eq!(frame(&laptop), Rect { x: 326.0, y: 0.0, w: WIDTH, h: TALL });
         // A short screen to the right of it: as tall as fits, still at its top.
         let side = Screen { x: 1512.0, y: -200.0, w: 1280.0, h: 720.0, notch: notch(1280.0, 0.0, 0.0, 0.0, 24.0) };
-        assert_eq!(frame(&side), Rect { x: 1772.0, y: -200.0, w: WIDTH, h: 612.0 });
+        assert_eq!(frame(&side), Rect { x: 1722.0, y: -200.0, w: WIDTH, h: 612.0 });
 
         let collapsed = Rect { x: 288.0, y: 0.0, w: 184.0, h: 32.0 };
         assert!(collapsed.contains(380.0, 0.0), "the top edge, under the notch");

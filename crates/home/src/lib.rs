@@ -3,6 +3,7 @@
 //!
 //! - `monism.db`   the store (only the daemon opens it)
 //! - `token`       the API token (mode 0600); the CLI reads it
+//! - `devices.json` the phones linked to this Mac (their tokens hashed; mode 0600)
 //! - `monism.toml` optional config, see `monism_core::Config`
 //! - `logs/`       the daemon's log, `daemon.YYYY-MM-DD.log` (JSON lines, kept 14 days)
 //!
@@ -11,7 +12,7 @@
 //! The daemon and the CLI use it as `monism_daemon::paths`; the desktop app uses it directly.
 
 use std::io::{ErrorKind, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub const DEFAULT_PORT: u16 = 7517;
 
@@ -30,6 +31,11 @@ pub fn config() -> PathBuf {
     home().join("monism.toml")
 }
 
+/// The phones linked to this Mac, their tokens hashed (Settings → Phone).
+pub fn devices() -> PathBuf {
+    home().join("devices.json")
+}
+
 /// Slack's tokens (`monism slack connect`): only on this machine, readable by you alone.
 pub fn slack_tokens() -> PathBuf {
     home().join("slack.json")
@@ -42,6 +48,12 @@ pub fn slack_threads() -> PathBuf {
 
 /// Files you attach to messages, one folder each. Beside monism's own folder, not in it: the
 /// lead never reads that one (it holds the token and Slack's tokens), and it has to read these.
+/// Where tasks keep what they make for you (write-ups, reports, data): a folder each, kept, so
+/// you (and monism) can come back to them. Not `/tmp`.
+pub fn work() -> PathBuf {
+    home().join("work")
+}
+
 pub fn attachments() -> PathBuf {
     let home = home();
     let name = home.file_name().map_or_else(|| "monism".into(), |n| n.to_string_lossy().into_owned());
@@ -95,4 +107,26 @@ pub fn token() -> std::io::Result<String> {
 /// Base URL the CLI talks to: `$MONISM_URL`, or localhost on the default port.
 pub fn url() -> String {
     std::env::var("MONISM_URL").unwrap_or_else(|_| format!("http://127.0.0.1:{DEFAULT_PORT}"))
+}
+
+/// Replace `path` with `bytes`: written to a sibling temp file (mode 0600) and renamed over, so a
+/// reader never sees half a file and the contents are never readable by others.
+pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{name}.tmp"));
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut file = options.open(&tmp)?;
+    // The temp file may be left over from a crash, with other permissions.
+    #[cfg(unix)]
+    std::fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    std::fs::rename(&tmp, path)
 }

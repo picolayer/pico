@@ -1,7 +1,66 @@
 //! The PRs and issues work is about, found in what workers and the lead write: GitHub and Linear
 //! links, and `#123` for a repo whose origin is on GitHub.
 
-use monism_protocol::{RefKind, RefProvider, WorkRef};
+use monism_protocol::{RefKind, RefProvider, RefState, Time, WorkRef};
+use monism_store::Store;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+/// What GitHub last said about a PR or issue: the daemon asks every few minutes, for the ones on
+/// open cards, and cards show it (and the lead hears when it changes).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Known {
+    /// A bare `#123` is an issue until GitHub says it's a PR.
+    pub kind: RefKind,
+    pub state: RefState,
+    /// When it merged or closed.
+    #[serde(default)]
+    pub ended_at: Option<Time>,
+    /// On a PR, the user's latest review (`APPROVED`, `CHANGES_REQUESTED`, `COMMENTED`), and when.
+    #[serde(default)]
+    pub review: Option<String>,
+    #[serde(default)]
+    pub reviewed_at: Option<Time>,
+}
+
+const KNOWN: &str = "ref_states";
+
+/// The key GitHub knows a PR or issue by, either way it's linked: `owner/name#123`.
+pub fn key(r: &WorkRef) -> Option<String> {
+    let number = r.id.strip_prefix('#').filter(|n| n.bytes().all(|b| b.is_ascii_digit()))?;
+    (r.provider == RefProvider::Github).then_some(())?;
+    Some(format!("{}#{number}", r.repo.as_deref()?))
+}
+
+pub async fn known(store: &Store) -> monism_store::Result<HashMap<String, Known>> {
+    Ok(store.meta(KNOWN).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
+}
+
+pub async fn keep_known(store: &Store, known: &HashMap<String, Known>) -> monism_store::Result<()> {
+    store.set_meta(KNOWN, &serde_json::to_string(known).unwrap_or_else(|_| "{}".into())).await
+}
+
+/// `refs` as GitHub last said: a bare number that's a PR becomes one (its link too), each with
+/// its state; then each once.
+pub fn as_known(refs: &mut Vec<WorkRef>, known: &HashMap<String, Known>) {
+    for r in refs.iter_mut() {
+        let Some(k) = key(r).and_then(|key| known.get(&key)) else { continue };
+        if k.kind == RefKind::Pr && r.kind == RefKind::Issue {
+            r.kind = RefKind::Pr;
+            if let (Some(repo), Some(n)) = (r.repo.as_deref(), r.id.strip_prefix('#')) {
+                r.url = Some(format!("https://github.com/{repo}/pull/{n}"));
+            }
+        }
+        r.state = Some(k.state);
+    }
+    let mut seen = vec![];
+    refs.retain(|r| {
+        let id = (r.provider, r.id.clone(), r.repo.clone());
+        let first = !seen.contains(&id);
+        seen.push(id);
+        first
+    });
+}
 
 /// The `owner/name` of a git repo's `origin` on GitHub, from its `.git/config`.
 pub fn github_repo(repo: &str) -> Option<String> {
@@ -68,6 +127,7 @@ fn github_url(word: &str) -> Option<WorkRef> {
         id: format!("#{number}"),
         url: Some(format!("https://github.com/{repo}/{path}/{number}")),
         repo: Some(repo),
+        state: None,
     })
 }
 
@@ -87,14 +147,17 @@ fn linear_url(word: &str) -> Option<WorkRef> {
         id: id.to_uppercase(),
         repo: None,
         url: Some(format!("https://linear.app/{workspace}/issue/{id}")),
+        state: None,
     })
 }
 
 /// `#407` (or `owner/name#407`), as an issue: a bare number could be either, and GitHub sends
 /// an issue link for a PR on to the PR.
 fn hash_number(word: &str, repo: Option<&str>) -> Option<WorkRef> {
-    // `GH-407` is GitHub's other way to write `#407`.
-    if let Some(number) = word.strip_prefix("GH-").filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+    // `GH-407` is GitHub's other way to write `#407`; PR titles put it after an area
+    // (`[CI/GH-407]`).
+    let gh = word.rsplit('/').next().unwrap_or(word);
+    if let Some(number) = gh.strip_prefix("GH-").filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
         return hash_number(&format!("#{number}"), repo);
     }
     let (prefix, number) = word.split_once('#')?;
@@ -110,6 +173,7 @@ fn hash_number(word: &str, repo: Option<&str>) -> Option<WorkRef> {
         id: format!("#{number}"),
         url: Some(format!("https://github.com/{repo}/issues/{number}")),
         repo: Some(repo),
+        state: None,
     })
 }
 
@@ -137,6 +201,17 @@ mod tests {
         );
         assert_eq!(refs[3].url.as_deref(), Some("https://linear.app/amplified/issue/ENG-123"));
         assert_eq!(refs[1].url.as_deref(), Some("https://github.com/olekslitus/lines/issues/407"));
+    }
+
+    #[test]
+    fn a_pr_post_names_its_issue_after_an_area_and_its_number_at_the_end() {
+        let post = "Amplified Slack: [CI/GH-26528] Feature: Create the OIDC roles for the CI jobs (#26557)";
+        let refs = find(post, Some("acme/monorepo"));
+        assert_eq!(
+            ids(&refs),
+            [(RefKind::Issue, "#26528", Some("acme/monorepo")), (RefKind::Issue, "#26557", Some("acme/monorepo"))]
+        );
+        assert!(find("see a/GH-12x or GH-", Some("acme/monorepo")).is_empty());
     }
 
     #[test]

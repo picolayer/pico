@@ -1,11 +1,11 @@
-//! Completions for what you're typing in the prompt (`GET /v1/suggest?q=`): people in Slack,
-//! files and folders, your projects. Fast: Slack's directory is kept and refreshed in the
+//! Completions for what you're typing in the prompt (`GET /v1/suggest?q=`): people in Slack
+//! (after `@`), files and folders, your projects. Fast: Slack's directory is kept and refreshed in the
 //! background, so only the very first lookup waits on Slack.
 
 use crate::AppState;
 use monism_core::projects::{Project, repo_name};
 use monism_protocol::api::{Suggestion, SuggestionKind};
-use monism_slack::Person;
+use monism_slack::{Person, WorkspaceChannel};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
@@ -14,53 +14,108 @@ use std::time::{Duration, Instant};
 const MAX: usize = 10;
 const MAX_PATHS: usize = 8;
 const MAX_PEOPLE: usize = 6;
+const MAX_CHANNELS: usize = 8;
 const MAX_PROJECTS: usize = 4;
-/// How long Slack's directory is used before it's fetched again (in the background).
+/// How long what's kept of Slack (people, channels) is used before it's fetched again (in the
+/// background).
 const PEOPLE_FRESH: Duration = Duration::from_secs(600);
 /// After Slack fails, how soon to try again.
 const PEOPLE_RETRY: Duration = Duration::from_secs(60);
 /// Never suggested unless you've started typing their name.
 const SKIP: [&str; 3] = [".git", "node_modules", "target"];
 
-/// Slack's directory, kept for suggestions.
-#[derive(Default)]
-pub struct People {
-    cached: std::sync::Mutex<Option<Cached>>,
+/// Something of Slack's kept for suggestions (its people, its channels): fetched once, then
+/// refreshed in the background when it's stale.
+pub struct Kept<T> {
+    cached: std::sync::Mutex<Option<Cached<T>>>,
     /// One first load at a time.
     loading: tokio::sync::Mutex<()>,
     refreshing: AtomicBool,
 }
 
-struct Cached {
-    /// When it goes stale.
-    stale_at: Instant,
-    list: Arc<Vec<Person>>,
+/// Slack's directory of people, kept.
+pub type People = Kept<Person>;
+/// Slack's channels, kept.
+pub type Channels = Kept<WorkspaceChannel>;
+
+impl<T> Default for Kept<T> {
+    fn default() -> Self {
+        Kept {
+            cached: std::sync::Mutex::new(None),
+            loading: tokio::sync::Mutex::new(()),
+            refreshing: AtomicBool::new(false),
+        }
+    }
 }
 
-impl People {
-    /// Forget them (Slack connected anew, or disconnected).
+struct Cached<T> {
+    /// When it goes stale.
+    stale_at: Instant,
+    list: Arc<Vec<T>>,
+}
+
+impl<T: Send + Sync + 'static> Kept<T> {
+    /// Forget it (Slack connected anew, or disconnected).
     pub fn clear(&self) {
         *self.cached.lock().unwrap_or_else(PoisonError::into_inner) = None;
     }
 
-    fn get(&self) -> Option<(bool, Arc<Vec<Person>>)> {
+    fn get(&self) -> Option<(bool, Arc<Vec<T>>)> {
         let cached = self.cached.lock().unwrap_or_else(PoisonError::into_inner);
         cached.as_ref().map(|c| (Instant::now() >= c.stale_at, c.list.clone()))
     }
 
-    fn set(&self, list: Vec<Person>, fresh_for: Duration) -> Arc<Vec<Person>> {
+    fn set(&self, list: Vec<T>, fresh_for: Duration) -> Arc<Vec<T>> {
         let list = Arc::new(list);
         *self.cached.lock().unwrap_or_else(PoisonError::into_inner) =
             Some(Cached { stale_at: Instant::now() + fresh_for, list: list.clone() });
         list
     }
 
-    async fn load(&self, client: &monism_slack::Client) -> Arc<Vec<Person>> {
-        match client.people("").await {
+    async fn load(&self, what: &str, fetched: Result<Vec<T>, monism_slack::Error>) -> Arc<Vec<T>> {
+        match fetched {
             Ok(list) => self.set(list, PEOPLE_FRESH),
             Err(e) => {
-                tracing::warn!(error = %e.plain(), "suggest: couldn't list Slack's people");
+                tracing::warn!(error = %e.plain(), "suggest: couldn't list Slack's {what}");
                 self.set(vec![], PEOPLE_RETRY)
+            }
+        }
+    }
+}
+
+/// What `which` keeps of Slack (fetched with `fetch`): kept, refreshed in the background when
+/// stale; the very first time, waited for. Empty when Slack isn't connected.
+async fn kept<T, F, Fut>(
+    state: &Arc<AppState>,
+    which: fn(&AppState) -> &Kept<T>,
+    what: &'static str,
+    fetch: F,
+) -> Arc<Vec<T>>
+where
+    T: Send + Sync + 'static,
+    F: Fn(monism_slack::Client) -> Fut + Send + 'static,
+    Fut: Future<Output = Result<Vec<T>, monism_slack::Error>> + Send,
+{
+    let client = state.slack_client.read().unwrap_or_else(PoisonError::into_inner).clone();
+    let Some(client) = client else { return Arc::new(vec![]) };
+    let store = which(state);
+    match store.get() {
+        Some((stale, list)) => {
+            if stale && !store.refreshing.swap(true, Ordering::SeqCst) {
+                let s = state.clone();
+                tokio::spawn(async move {
+                    let store = which(&s);
+                    store.load(what, fetch(client).await).await;
+                    store.refreshing.store(false, Ordering::SeqCst);
+                });
+            }
+            list
+        }
+        None => {
+            let _first = store.loading.lock().await;
+            match store.get() {
+                Some((_, list)) => list,
+                None => store.load(what, fetch(client).await).await,
             }
         }
     }
@@ -77,20 +132,21 @@ pub async fn suggest(state: &Arc<AppState>, q: &str) -> Vec<Suggestion> {
         let home = std::env::home_dir();
         return tokio::task::spawn_blocking(move || paths(&q, home.as_deref(), &list)).await.unwrap_or_default();
     }
+    // `#` and a name: a Slack channel (a number after `#` is a PR or issue, which the panel has).
+    if let Some(name) = q.strip_prefix('#').filter(|n| n.chars().next().is_some_and(|c| !c.is_ascii_digit())) {
+        return channels(state, name).await;
+    }
+    // People only after `@`: a plain word is a word (or a project), not a name to look up.
     let mut out = match q.strip_prefix('@') {
         Some(who) => people(state, who).await,
-        None => {
-            let mut out = people(state, q).await;
-            out.extend(projects(&project_list(state).await, q));
-            out
-        }
+        None => projects(&project_list(state).await, q),
     };
     out.truncate(MAX);
     out
 }
 
 fn is_path(q: &str) -> bool {
-    q == "~"
+    q.starts_with('~')
         || q.starts_with('/')
         || q.starts_with("~/")
         || q.starts_with("./")
@@ -112,7 +168,15 @@ async fn project_list(state: &Arc<AppState>) -> Vec<Project> {
 /// Files and folders that complete `q`: absolute, under your home folder (`~/`), or inside one
 /// of your projects (`crates/da`). Folders first, then files, by name.
 fn paths(q: &str, home: Option<&Path>, projects: &[Project]) -> Vec<Suggestion> {
-    let q = if q == "~" { "~/" } else { q };
+    // `~` is your home folder, and typing on after it (`~De`) narrows it, as `~/De` does.
+    let home_q;
+    let q = match q.strip_prefix('~') {
+        Some(rest) if !rest.starts_with('/') => {
+            home_q = format!("~/{rest}");
+            home_q.as_str()
+        }
+        _ => q,
+    };
     let cut = q.rfind('/').map_or(0, |i| i + 1);
     let (dir, seg) = q.split_at(cut);
     let bases: Vec<(Option<&Project>, PathBuf)> = if dir.starts_with('/') {
@@ -194,27 +258,7 @@ async fn people(state: &Arc<AppState>, q: &str) -> Vec<Suggestion> {
     if q.chars().count() < 2 {
         return vec![];
     }
-    let client = state.slack_client.read().unwrap_or_else(PoisonError::into_inner).clone();
-    let Some(client) = client else { return vec![] };
-    let list = match state.people.get() {
-        Some((stale, list)) => {
-            if stale && !state.people.refreshing.swap(true, Ordering::SeqCst) {
-                let s = state.clone();
-                tokio::spawn(async move {
-                    s.people.load(&client).await;
-                    s.people.refreshing.store(false, Ordering::SeqCst);
-                });
-            }
-            list
-        }
-        None => {
-            let _first = state.people.loading.lock().await;
-            match state.people.get() {
-                Some((_, list)) => list,
-                None => state.people.load(&client).await,
-            }
-        }
-    };
+    let list = kept(state, |s| &s.people, "people", |c| async move { c.people("").await }).await;
     ranked(&list, q)
         .into_iter()
         .take(MAX_PEOPLE)
@@ -229,6 +273,54 @@ async fn people(state: &Arc<AppState>, q: &str) -> Vec<Suggestion> {
             avatar: p.avatar.clone(),
         })
         .collect()
+}
+
+/// The Slack channel called `name` (any case, without `#`) or with that id, if there is one.
+pub async fn channel(state: &Arc<AppState>, name: &str) -> Option<WorkspaceChannel> {
+    let list = kept(state, |s| &s.channels, "channels", |c| async move { c.channels().await }).await;
+    let name = name.trim_start_matches('#');
+    list.iter().find(|c| c.id == name || c.name.eq_ignore_ascii_case(name)).cloned()
+}
+
+/// Slack channels whose name has `q`: a name that starts with it first, yours before others.
+async fn channels(state: &Arc<AppState>, q: &str) -> Vec<Suggestion> {
+    let list = kept(state, |s| &s.channels, "channels", |c| async move { c.channels().await }).await;
+    matching(&list, q)
+        .into_iter()
+        .take(MAX_CHANNELS)
+        .map(|c| Suggestion {
+            kind: SuggestionKind::Channel,
+            label: format!("#{}", c.name),
+            detail: Some(
+                [
+                    c.private.then(|| "private".to_string()),
+                    c.members.map(|n| format!("{n} member{}", if n == 1 { "" } else { "s" })),
+                    c.about.as_ref().map(|a| monism_protocol::one_line(a, 60)),
+                ]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" · "),
+            )
+            .filter(|d| !d.is_empty()),
+            // Its id: what reading it takes (`monism slack read C0123`).
+            value: c.id.clone(),
+            avatar: None,
+        })
+        .collect()
+}
+
+/// The channels whose name has `q`: a name that starts with it before one that only has it, and
+/// in each, the ones you're in first (then by name, as Slack's list comes).
+fn matching<'a>(list: &'a [WorkspaceChannel], q: &str) -> Vec<&'a WorkspaceChannel> {
+    let want = q.trim().to_lowercase();
+    let mut found: Vec<(bool, &WorkspaceChannel)> = list
+        .iter()
+        .filter(|c| c.name.to_lowercase().contains(&want))
+        .map(|c| (!c.name.to_lowercase().starts_with(&want), c))
+        .collect();
+    found.sort_by_key(|(later, c)| (*later, !c.member));
+    found.into_iter().map(|(_, c)| c).collect()
 }
 
 /// Who `q` could be: their whole name or handle, then a name that starts with it, then any
@@ -322,6 +414,37 @@ mod tests {
             format!("{}/", root.join("crates/core").display())
         );
         assert!(paths("/no/such/place/x", None, &[]).is_empty());
+    }
+
+    #[test]
+    fn channels_that_start_with_it_first_and_yours_before_others() {
+        let channel = |name: &str, member: bool| WorkspaceChannel {
+            id: format!("C{name}"),
+            name: name.into(),
+            private: false,
+            member,
+            members: None,
+            about: None,
+        };
+        let list =
+            [channel("dev", true), channel("deploys", false), channel("devops", false), channel("web-dev", true)];
+        let names = |q| matching(&list, q).iter().map(|c| c.name.as_str()).collect::<Vec<_>>();
+        assert_eq!(names("dev"), ["dev", "devops", "web-dev"]);
+        assert_eq!(names("de"), ["dev", "deploys", "devops", "web-dev"]);
+        assert!(names("zzz").is_empty());
+    }
+
+    #[test]
+    fn typing_on_after_a_tilde_narrows_your_home_folder() {
+        let home = tempfile::tempdir().unwrap();
+        for d in ["Desktop", "Developer", "Documents", "Music"] {
+            std::fs::create_dir_all(home.path().join(d)).unwrap();
+        }
+        let labels = |q: &str| paths(q, Some(home.path()), &[]).into_iter().map(|s| s.label).collect::<Vec<_>>();
+        assert_eq!(labels("~"), ["Desktop/", "Developer/", "Documents/", "Music/"]);
+        assert_eq!(labels("~De"), ["Desktop/", "Developer/"], "as ~/De");
+        assert_eq!(labels("~/Dev"), ["Developer/"]);
+        assert!(is_path("~De"));
     }
 
     #[test]

@@ -1,7 +1,8 @@
 // The panel's state and everything you can do in it. Components only render this and forward
 // events; the behavior lives here (and is what the tests drive).
 
-import { type Api, ApiError, describe } from './api/client'
+import { type Api, ApiError, Unreachable, describe } from './api/client'
+import { forgetRepliesExcept, keepPrompt, keptPrompt } from './drafts'
 import type { Brief } from './api/types/Brief'
 import type { ActivityKind } from './api/types/ActivityKind'
 import type { Card } from './api/types/Card'
@@ -21,7 +22,9 @@ import type { TaskLine } from './api/types/TaskLine'
 import type { UiEvent } from './api/types/UiEvent'
 import type { JsonValue } from './api/types/serde_json/JsonValue'
 import { splitQuestion } from './format'
-import type { Host, Look } from './host'
+import type { LinkPreview } from './api/types/LinkPreview'
+import { slackAppLink } from './slacklink'
+import type { AppIcon, Host, Look } from './host'
 
 export type Status = 'connecting' | 'live' | 'offline' | 'unauthorized'
 
@@ -95,6 +98,29 @@ export type GroupBy = 'urgency' | 'project'
 export type Group = { key: string; label: string; items: Item[] }
 export const URGENCY: Record<Priority, string> = { P0: 'urgent', P1: 'important', P2: 'normal', P3: 'later' }
 const GROUP_BY_KEY = 'monism.groupBy'
+const ISLAND_OPENS_KEY = 'monism.island.opens'
+const DICTATE_KEY = 'monism.dictateOnHotkey'
+
+/** How the island opens: the pointer resting on it, or a click on it. */
+export type IslandOpens = 'hover' | 'click'
+
+/** A preference kept on this machine: `fallback` until one of `allowed` is kept. */
+function savedPref<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const v = localStorage.getItem(key)
+    return allowed.includes(v as T) ? (v as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function keepPref(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Not remembered; it still applies now.
+  }
+}
 const THEME_KEY = 'monism.theme'
 const OPENED_KEY = 'monism.opened'
 const BRIEF_KEY = 'monism.brief'
@@ -116,6 +142,33 @@ export function savedTheme(): Theme {
 /** Show the panel in `theme`. */
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme
+}
+
+/** The accent colours to choose from (Settings), each with its shade for light and for dark. */
+export const ACCENTS = {
+  teal: { light: '#0e9682', dark: '#00f0c8' },
+  blue: { light: '#2563d6', dark: '#4db8ff' },
+  violet: { light: '#6d4fd8', dark: '#a78bfa' },
+  pink: { light: '#c4258f', dark: '#ff5cc8' },
+  orange: { light: '#c26a00', dark: '#ffa84d' },
+  lime: { light: '#4d7c0f', dark: '#b8f548' },
+} as const
+export type Accent = keyof typeof ACCENTS
+const ACCENT_KEY = 'monism.accent'
+
+export function savedAccent(): Accent {
+  try {
+    const a = localStorage.getItem(ACCENT_KEY)
+    return a && a in ACCENTS ? (a as Accent) : 'teal'
+  } catch {
+    return 'teal'
+  }
+}
+
+/** Show the panel in `accent` (teal is the theme's own). */
+export function applyAccent(accent: Accent): void {
+  if (accent === 'teal') delete document.documentElement.dataset.accent
+  else document.documentElement.dataset.accent = accent
 }
 export const VIEWS: View[] = ['cards', 'tasks', 'history', 'chat']
 
@@ -162,8 +215,15 @@ export class Monism {
   brief = $state<Brief>(savedBrief() ?? EMPTY_BRIEF)
   status = $state<Status>('connecting')
   feed = $state<FeedItem[]>([])
-  /** What's typed in the prompt. */
-  draft = $state('')
+  /** What's typed in the prompt. Kept on this machine as you type (`drafts.ts`). */
+  #draft = $state('')
+  get draft(): string {
+    return this.#draft
+  }
+  set draft(text: string) {
+    this.#draft = text
+    this.keepDraft()
+  }
   /** Files going with the next message. */
   attachments = $state<Attached[]>([])
   private uploads = new Map<number, Promise<void>>()
@@ -174,14 +234,25 @@ export class Monism {
   /** The open card, by identity: when it goes (acted on, answered, dismissed) the prompt is
    * selected again rather than whichever card slid into its place. */
   selectedKey = $state<string | null>(null)
-  /** The card you chose "Reply…" on: Enter sends what you type to it. */
-  replyTarget = $state<Item | null>(null)
+  /** The card you chose "Reply…" on: Enter sends what you type to it. Kept with the draft. */
+  #replyTarget = $state<Item | null>(null)
+  get replyTarget(): Item | null {
+    return this.#replyTarget
+  }
+  set replyTarget(item: Item | null) {
+    this.#replyTarget = item
+    this.keepDraft()
+  }
   /** How far the next answer reaches. */
   /** Cards answered here whose answer the daemon hasn't confirmed in a brief yet. */
   answering = $state<DecisionId[]>([])
   /** Cards dismissed here that the daemon hasn't confirmed in a brief yet. */
   dismissing = $state<CardId[]>([])
   error = $state<string | null>(null)
+  /** What couldn't reach monism (putting a card away or off): done again once it's back. */
+  private whenBack: (() => Promise<void>)[] = []
+  /** The error shown when it's only that monism couldn't be reached: it goes once it's back. */
+  private unreachableError: string | null = null
   confirmingStop = $state(false)
   /** What's open in the reader, the panel over everything for reading something in full. */
   reading = $state<Reading | null>(null)
@@ -199,6 +270,8 @@ export class Monism {
   theme = $state<Theme>(savedTheme())
   /** The panel or the island (the desktop app; null until asked, or elsewhere). */
   look = $state<Look | null>(null)
+  /** Where monism's icon shows (the desktop app only). */
+  icon = $state<AppIcon | null>(null)
   /** The cards view's groups, most urgent first; in each, decisions (they wait on you) first. */
   groups = $derived(
     groupItems(
@@ -333,6 +406,22 @@ export class Monism {
     this.settleAfter = { ...SETTLE, ...options.settle }
     this.client = options.client ?? (host.desktop ? 'desktop' : 'browser')
     this.reportDelay = options.reportDelay ?? 2000
+    this.restoreDraft()
+  }
+
+  /** The card the kept draft replies to, until the daemon says whether it's still up. */
+  private replyingTo: string | null = null
+
+  /** Back to what you'd typed and not sent (the app quit or died with it in the prompt). */
+  restoreDraft(): void {
+    const kept = keptPrompt()
+    this.#draft = kept.text
+    this.#replyTarget = kept.replyTo === null ? null : (this.items.find((i) => itemKey(i) === kept.replyTo) ?? null)
+    this.replyingTo = this.#replyTarget ? null : kept.replyTo
+  }
+
+  private keepDraft(): void {
+    keepPrompt({ text: this.#draft, replyTo: this.#replyTarget ? itemKey(this.#replyTarget) : null })
   }
 
   /**
@@ -358,8 +447,45 @@ export class Monism {
     }
   }
 
-  /** The panel was brought up (desktop hotkey or menu bar). */
+  /** How the island opens: the pointer resting on it (the default), or a click. */
+  islandOpens = $state<IslandOpens>(savedPref(ISLAND_OPENS_KEY, ['hover', 'click'], 'hover'))
+  /** ⌥Space starts dictating into the prompt (off by default). */
+  dictateOnHotkey = $state(savedPref(DICTATE_KEY, ['on', 'off'], 'off') === 'on')
+
+  setIslandOpens(how: IslandOpens, via: Via): void {
+    this.islandOpens = how
+    keepPref(ISLAND_OPENS_KEY, how)
+    this.track('island_opens', { how, via })
+  }
+
+  setDictateOnHotkey(on: boolean, via: Via): void {
+    this.dictateOnHotkey = on
+    keepPref(DICTATE_KEY, on ? 'on' : 'off')
+    this.track('dictate_on_hotkey', { on, via })
+  }
+
+  /** Start dictating into the prompt. */
+  dictate(via: Via | 'hotkey'): void {
+    if (!this.host.dictate) return
+    this.track('dictate', { via })
+    this.host.dictate()
+  }
+
+  /** ⌥Space brought it up: listening, if that's what you chose (the setting may have changed in
+   * the other window, so it's read again). */
+  hotkey(): boolean {
+    this.dictateOnHotkey = savedPref(DICTATE_KEY, ['on', 'off'], 'off') === 'on'
+    return this.dictateOnHotkey && !!this.host.dictate
+  }
+
+  /** How many times it's been brought up: the prompt's placeholder changes with it. */
+  turn = $state(Math.floor(Math.random() * 1000))
+
+  /** The panel was brought up (desktop hotkey or menu bar): ready to type, so not on Settings
+   * (which has no prompt; the menu bar's Settings… opens it again right after). */
   shown(): void {
+    this.turn++
+    if (this.view === 'settings') this.view = 'cards'
     this.track('shown', { cards: this.cards.length, notes: this.notes.length, view: this.view })
   }
 
@@ -449,32 +575,75 @@ export class Monism {
     }
   }
 
+  /** Answer the card's message with a reaction (✅) instead of a reply; the card goes. */
+  async react(note: Card, emoji: string, via: Via): Promise<void> {
+    if (!note.reply) return
+    this.track('reacted', { ...this.noteDetail(note), via, emoji })
+    this.dismissing = [...this.dismissing, note.id]
+    this.error = null
+    try {
+      await this.api.react(note.id, emoji)
+    } catch (e) {
+      this.dismissing = this.dismissing.filter((d) => d !== note.id)
+      this.error = `Couldn't react to ${note.reply.to}'s message: ${describe(e)}`
+    }
+  }
+
   /** Put a card away; with `why`, monism learns from what you said. */
   async dismiss(note: Card, via: Via, why?: string): Promise<void> {
     const said = why?.trim() || undefined
     this.track('dismissed', { ...this.noteDetail(note), via, why: !!said })
+    await this.putAway(note, said)
+  }
+
+  private async putAway(note: Card, said: string | undefined): Promise<void> {
     this.dismissing = [...this.dismissing, note.id]
     this.error = null
     try {
       await this.api.dismissCard(note.id, said)
     } catch (e) {
       this.dismissing = this.dismissing.filter((d) => d !== note.id)
-      this.error = `Couldn't dismiss ${note.title}: ${describe(e)}`
+      this.failedUntilBack(`Couldn't dismiss ${note.title}`, e, () => this.putAway(note, said))
     }
   }
 
   /** Put a card off until `until`: it folds away and comes back then, with a notification. */
   async putOff(note: Card, until: Date, via: Via): Promise<void> {
     this.track('put_off', { ...this.noteDetail(note), via, minutes: Math.round((until.getTime() - Date.now()) / 60000) })
+    await this.putOffUntil(note, until)
+  }
+
+  private async putOffUntil(note: Card, until: Date): Promise<void> {
     this.dismissing = [...this.dismissing, note.id]
     this.error = null
     try {
       this.apply({ event: 'brief', data: await this.api.later(note.id, until.toISOString()) })
     } catch (e) {
-      this.error = `Couldn't put off ${note.title}: ${describe(e)}`
+      this.failedUntilBack(`Couldn't put off ${note.title}`, e, () => this.putOffUntil(note, until))
     } finally {
       this.dismissing = this.dismissing.filter((d) => d !== note.id)
     }
+  }
+
+  /** `what` failed. When it's only that monism couldn't be reached, it's done again once monism
+   * is back (and the error goes then). */
+  private failedUntilBack(what: string, e: unknown, again: () => Promise<void>): void {
+    if (!(e instanceof Unreachable)) {
+      this.error = `${what}: ${describe(e)}`
+      return
+    }
+    this.error = `${what}: ${describe(e)}. It's done once monism is back.`
+    this.unreachableError = this.error
+    this.whenBack.push(again)
+  }
+
+  /** monism answers again: what couldn't reach it is done now, and the error about it goes. */
+  private back(): void {
+    if (this.unreachableError !== null && this.error === this.unreachableError) this.error = null
+    this.unreachableError = null
+    const pending = this.whenBack
+    this.whenBack = []
+    for (const again of pending) void again()
   }
 
   /** Bring back something you put off, now; or cancel work scheduled for later. */
@@ -506,6 +675,7 @@ export class Monism {
           attempt = 0
           this.setStatus('live')
           this.apply(ev)
+          if (this.whenBack.length > 0 || this.unreachableError !== null) this.back()
         }
       } catch (e) {
         if (signal.aborted) return
@@ -551,7 +721,13 @@ export class Monism {
       // you tapped on it before was about what it said then.
       this.acted = this.acted.filter((k) => shown.has(Number(k.split(':')[0])))
       if (this.selected < 0) this.selectedKey = null
+      if (this.replyingTo !== null) {
+        const key = this.replyingTo
+        this.replyingTo = null
+        this.replyTarget = this.items.find((i) => itemKey(i) === key) ?? null
+      }
       if (this.replyTarget && !this.items.some((i) => sameItem(i, this.replyTarget!))) this.replyTarget = null
+      forgetRepliesExcept(shown)
       // A card answering what you just said comes up selected, ready to read.
       const asked = this.requests.at(-1)?.signalId ?? this.exchanges.at(-1)?.said?.signalId ?? null
       const answer = ev.data.cards.find((c) => c.signal_id !== null && c.signal_id === asked && !this.cardsSeen.has(c.id))
@@ -878,6 +1054,7 @@ export class Monism {
   /** Ask the desktop app whether monism is the panel or the island. */
   async loadLook(): Promise<void> {
     this.look = (await this.host.look?.()) ?? null
+    this.icon = (await this.host.icon?.()) ?? null
   }
 
   /** The panel or the island, from now on. */
@@ -887,9 +1064,79 @@ export class Monism {
     this.track('look', { look, via })
   }
 
+  /** Show monism's icon in the Dock (and the app switcher), the menu bar, or both. */
+  setIcon(icon: AppIcon, via: Via): void {
+    this.icon = icon
+    this.host.setIcon?.(icon)
+    this.track('icon', { icon, via })
+  }
+
+  /** Whether monism has an icon in the menu bar: never with the island, which is its place there. */
+  get inMenuBar(): boolean {
+    return this.look !== 'island' && this.icon !== 'dock'
+  }
+
+  private slackTeam: Promise<string | null> | null = null
+
+  /** Open a link: a Slack one in the Slack app when it's there (a browser opens Slack's web app
+   * in a new tab), anything else, and Slack without the app, in the browser. */
+  async openLink(url: string): Promise<void> {
+    if (this.host.openApp && /^https:\/\/[\w-]+\.slack\.com\/(archives|team)\//.test(url)) {
+      this.slackTeam ??= this.api.slack().then(
+        (s) => s.team_id ?? null,
+        () => null,
+      )
+      const team = await this.slackTeam
+      const app = team ? slackAppLink(url, team) : null
+      if (app && (await this.host.openApp(app))) return
+    }
+    this.host.openUrl(url)
+  }
+
+  private previews = new Map<string, Promise<LinkPreview | null>>()
+
+  /** What a link is, to show it as a mention: asked once per link (and kept). */
+  preview(url: string): Promise<LinkPreview | null> {
+    let p = this.previews.get(url)
+    if (!p) {
+      p = this.api.preview(url).catch(() => null)
+      this.previews.set(url, p)
+    }
+    return p
+  }
+
+  /** Capture part of the screen (or record it) and attach it to the prompt. */
+  async capture(video: boolean, via: Via): Promise<void> {
+    if (!this.host.capture) return
+    this.track('capture', { video, via })
+    const file = await this.host.capture(video)
+    if (file) this.attach([file], 'mouse')
+  }
+
+  /** Quit the desktop app. */
+  quit(via: Via): void {
+    this.track('quit', { via })
+    this.host.quit?.()
+  }
+
   /** Switch to the next theme: dark → light → system → dark. Remembered on this machine. */
   cycleTheme(via: Via): void {
     this.setTheme(THEMES[(THEMES.indexOf(this.theme) + 1) % THEMES.length]!, via)
+  }
+
+  /** The accent colour, kept on this machine. */
+  accent = $state<Accent>(savedAccent())
+
+  setAccent(accent: Accent, via: Via): void {
+    this.accent = accent
+    applyAccent(accent)
+    this.host.setAccent?.(accent)
+    this.track('accent', { accent, via })
+    try {
+      localStorage.setItem(ACCENT_KEY, accent)
+    } catch {
+      // Not remembered; it still applies now.
+    }
   }
 
   setTheme(theme: Theme, via: Via): void {
@@ -1096,10 +1343,23 @@ export function shownLinks(note: Card): string[] {
 /** The indexes of a card's next steps worth showing: a step that only opens a PR or issue whose
  * chip is right there is left out. ⌘1–9 count these. */
 export function shownSteps(note: Card): number[] {
+  // The message a card answers opens from its own mark: no step just for that.
+  const message = note.reply?.url ?? note.source?.url ?? null
   return note.actions
     .map((step, i) => ({ step, i }))
     .filter(({ step }) => !(step.url && !step.instructions && (note.refs ?? []).some((r) => opens(r, step.url!))))
+    .filter(({ step }) => !(step.url && !step.instructions && message !== null && samePage(step.url, message)))
     .map(({ i }) => i)
+}
+
+/** The same page, whatever its query says (a Slack message, with or without its thread). */
+function samePage(a: string, b: string): boolean {
+  try {
+    const [x, y] = [new URL(a), new URL(b)]
+    return x.origin === y.origin && x.pathname === y.pathname
+  } catch {
+    return a === b
+  }
 }
 
 /** Something to read in full, in the reader: a next step's whole proposal (with a button to

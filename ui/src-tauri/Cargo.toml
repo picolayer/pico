@@ -28,11 +28,22 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "NSApplication",
   "NSEvent",
   "NSGraphics",
+  "NSImage",
   "NSResponder",
+  "NSRunningApplication",
   "NSScreen",
   "NSWindow",
+  "NSWorkspace",
 ] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSGeometry"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSArray",
+  "NSData",
+  "NSEnumerator",
+  "NSGeometry",
+  "NSString",
+  "NSValue",
+] }
 
 # The workspace's lints, but unsafe code denied rather than forbidden: raising the island above
 # the menu bar takes one AppKit call on Tauri's window, allowed there alone (island.rs).

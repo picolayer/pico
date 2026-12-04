@@ -34,7 +34,7 @@ export function lit(e: Ears): boolean {
 /** How wide each ear is, beside the notch. */
 export const EAR = 40
 /** The open island: as wide as the panel. */
-export const OPEN_WIDTH = 680
+export const OPEN_WIDTH = 780
 /** A peek: wide enough for a title. */
 const PEEK_WIDTH = 440
 const PEEK_HEIGHT = 50
@@ -50,7 +50,8 @@ export interface Shape {
  * window's height (it never grows past it). */
 export function shape(mode: Mode, notch: Notch, e: Ears, content: number, room: number): Shape {
   const closed = notch.width + (lit(e) ? EAR * 2 : 0)
-  if (mode === 'closed') return { w: closed, h: notch.height, r: notch.real ? 10 : 12 }
+  // Round below: half its height, like the Dynamic Island.
+  if (mode === 'closed') return { w: closed, h: notch.height, r: Math.round(notch.height / 2) }
   if (mode === 'peek') return { w: Math.max(closed, PEEK_WIDTH), h: notch.height + PEEK_HEIGHT, r: 20 }
   const h = Math.min(Math.max(notch.height + content, notch.height + 120), room - 12)
   return { w: OPEN_WIDTH, h: Math.round(h), r: 24 }

@@ -8,7 +8,7 @@ import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Connection } from './api/client'
 import type { Notification } from './api/types/Notification'
-import { type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from './host'
+import { type AppIcon, type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from './host'
 
 /** Listen for `event` sent to this window only (the panel and the island each get their own). */
 function on<T>(event: string, f: EventCallback<T>): () => void {
@@ -48,14 +48,17 @@ class DesktopIsland implements IslandHost {
   onPeek(f: (n: Notification) => void): () => void {
     return this.peeks.add(f)
   }
-  hot(rects: Rect[]): void {
-    const key = JSON.stringify(rects)
+  hot(rects: Rect[], open: boolean): void {
+    const key = JSON.stringify([rects, open])
     if (key === this.last) return
     this.last = key
-    void invoke('island_hot', { rects })
+    void invoke('island_hot', { rects, open })
   }
   release(): void {
     void invoke('island_release')
+  }
+  ready(): void {
+    void invoke('island_ready')
   }
 }
 
@@ -89,7 +92,8 @@ export class DesktopHost implements Host {
   /** macOS draws the window's edge for its appearance: a dark one around a light panel looked
    * like a black outline. */
   setTheme(theme: 'dark' | 'light' | 'system'): void {
-    void getCurrentWindow().setTheme(theme === 'system' ? null : theme)
+    // The app decides: both windows ask it, so neither undoes the other.
+    void invoke('set_theme', { theme })
   }
 
   /** As a banner, or (the island) shown in the island for a moment. */
@@ -100,6 +104,14 @@ export class DesktopHost implements Host {
 
   openUrl(url: string): void {
     void openUrl(url)
+  }
+
+  onHotkey(f: () => void): () => void {
+    return on('monism://hotkey', () => f())
+  }
+
+  dictate(): void {
+    void invoke('dictate')
   }
 
   onSettings(f: () => void): () => void {
@@ -128,5 +140,43 @@ export class DesktopHost implements Host {
 
   setLook(look: Look): void {
     void invoke('set_look', { look })
+  }
+
+  icon(): Promise<AppIcon> {
+    return invoke<AppIcon>('icon')
+  }
+
+  setIcon(icon: AppIcon): void {
+    void invoke('set_icon', { icon })
+  }
+
+  async capture(video: boolean): Promise<File | null> {
+    const bytes = await invoke<ArrayBuffer>('capture', { video })
+    if (bytes.byteLength === 0) return null
+    const at = new Date().toTimeString().slice(0, 8).replaceAll(':', '.')
+    return video
+      ? new File([bytes], `Recording ${at}.mov`, { type: 'video/quicktime' })
+      : new File([bytes], `Screenshot ${at}.png`, { type: 'image/png' })
+  }
+
+  readWindow(cardId: number, index: number, title: string): void {
+    void invoke('read_window', { card: cardId, index, title })
+  }
+
+  async openApp(url: string): Promise<boolean> {
+    try {
+      await openUrl(url)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  setAccent(accent: string): void {
+    void invoke('set_accent', { accent })
+  }
+
+  quit(): void {
+    void invoke('quit')
   }
 }

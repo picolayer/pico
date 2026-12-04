@@ -7,6 +7,7 @@
 pub mod activity;
 pub mod agents;
 pub mod brief;
+pub mod cards;
 pub mod claude_lead;
 pub mod clock;
 pub mod config;
@@ -17,12 +18,16 @@ pub mod history;
 pub mod intake;
 pub mod later;
 pub mod lead;
+pub mod learned;
+pub mod mac;
 pub mod model;
 pub mod notify;
 pub mod pool;
 pub mod projects;
+pub mod promise;
 pub mod prompt;
 pub mod refs;
+pub mod risk;
 pub mod style;
 #[cfg(feature = "testkit")]
 pub mod testkit;

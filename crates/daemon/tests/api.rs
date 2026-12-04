@@ -165,6 +165,60 @@ impl monism_daemon::ReplySender for Outbox {
         self.0.lock().unwrap().push((reply.channel.clone(), reply.thread_ts.clone(), text.to_string()));
         Ok(())
     }
+
+    /// A reaction, as (channel, the message, `:emoji:`).
+    async fn react(&self, channel: &str, ts: &str, name: &str) -> Result<(), String> {
+        self.0.lock().unwrap().push((channel.to_string(), Some(ts.to_string()), format!(":{name}:")));
+        Ok(())
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_can_be_answered_with_a_reaction_from_monism_or_in_slack() {
+    let d = daemon().await;
+    let c = d.client();
+    let asked = |text: &str, ts: &str| {
+        let mut m = monism_core::testkit::slack_message("Nadir", "#prs", text, monism_protocol::SlackWhy::Mention);
+        m.ts = ts.into();
+        m.url = Some(format!("https://acme.slack.com/archives/C01/p{}", ts.replace('.', "")));
+        m
+    };
+    d.model.will(vec![monism_core::testkit::draft_reply("Nadir: review #26557?", "On it", serde_json::json!({}))]);
+    monism_core::intake::slack(&d.store, SystemClock.now(), asked("@Oleks", "1764666000.000100")).await.unwrap();
+    d.state.wake.notify_one();
+    let card = eventually("the review card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
+
+    let outbox = Arc::new(Outbox::default());
+    d.state.set_replies(Some(outbox.clone()));
+    assert!(matches!(c.react(card.id, "not an emoji!").await, Err(ClientError::Api { status: 400, .. })));
+    let reacted = c.react(card.id, ":white_check_mark:").await.unwrap();
+    assert_eq!(reacted.reply.unwrap().draft, ":white_check_mark:", "answered with the reaction");
+    assert_eq!(
+        outbox.0.lock().unwrap().clone(),
+        vec![("C01".to_string(), Some("1764666000.000100".to_string()), ":white_check_mark:".to_string())],
+        "on their message, as you"
+    );
+    assert!(c.brief().await.unwrap().cards.is_empty(), "answered: the card goes");
+
+    // You react in Slack yourself, on the message (or the post it's under): the card goes too.
+    d.model.will(vec![monism_core::testkit::draft_reply("Nadir: review #26579?", "On it", serde_json::json!({}))]);
+    let mut again = asked("@Oleks this one too", "1764667000.000100");
+    again.thread_ts = Some("1764666900.000100".into());
+    monism_core::intake::slack(&d.store, SystemClock.now(), again).await.unwrap();
+    d.state.wake.notify_one();
+    eventually("the second card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
+    let elsewhere =
+        monism_slack::Reacted { channel: "C09".into(), ts: "1764666900.000100".into(), name: "eyes".into() };
+    monism_daemon::slack::reacted(&d.state, elsewhere).await;
+    assert_eq!(c.brief().await.unwrap().cards.len(), 1, "a reaction somewhere else isn't an answer");
+    let on_the_post = monism_slack::Reacted {
+        channel: "C01".into(),
+        ts: "1764666900.000100".into(),
+        name: "white_check_mark".into(),
+    };
+    monism_daemon::slack::reacted(&d.state, on_the_post).await;
+    assert!(c.brief().await.unwrap().cards.is_empty(), "you answered in Slack");
+    d.shut_down().await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -205,6 +259,12 @@ async fn a_slack_reply_goes_out_only_when_you_send_it_and_then_the_card_goes() {
     );
     assert!(c.brief().await.unwrap().cards.is_empty(), "sent: the card goes");
     assert_eq!(status(c.send_reply(card.id, "again").await.unwrap_err()), 409, "never twice");
+    // You changed the draft before sending it: drafts learn from that.
+    let edits = monism_core::learned::edits(&d.store).await.unwrap();
+    assert_eq!(
+        edits.iter().map(|e| (e.to.as_str(), e.draft.as_str(), e.sent.as_str())).collect::<Vec<_>>(),
+        [("Anna in #eng", "Yes, CI is green.", "Yes, CI is green. Deploying at 2.")]
+    );
     d.shut_down().await.unwrap();
 }
 
@@ -526,6 +586,74 @@ async fn the_ui_is_public_but_the_api_is_not() {
     d.shut_down().await.unwrap();
 }
 
+/// The tailnet side, served the way the daemon serves it for linked phones.
+async fn tailnet(d: &Daemon, open: bool) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let app = monism_daemon::tailnet_router(d.state.clone(), open)
+        .into_make_service_with_connect_info::<std::net::SocketAddr>();
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    url
+}
+
+/// A phone links with the code it scanned, then reaches monism over the tailnet with its own
+/// token, which ends the moment it's unlinked; the Mac's token never works there.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_links_with_a_code_and_unlinking_ends_its_access() {
+    let d = daemon().await;
+    let phone_side = tailnet(&d, true).await;
+    let http = reqwest::Client::new();
+    let link = async |code: &str| {
+        http.post(format!("{phone_side}/v1/link"))
+            .json(&serde_json::json!({"code": code, "name": "Test iPhone", "model": "iPhone"}))
+            .send()
+            .await
+            .unwrap()
+    };
+    assert_eq!(link("not-a-code").await.status(), 401);
+    let (code, _) = d.state.links.offer(chrono::Utc::now());
+    let linked: monism_protocol::api::LinkResponse = link(&code).await.json().await.unwrap();
+    assert!(linked.token.starts_with("mp_"));
+    assert_eq!(link(&code).await.status(), 401, "a code links one phone");
+
+    let get = async |base: &str, path: &str, token: &str| {
+        http.get(format!("{base}{path}")).bearer_auth(token).send().await.unwrap().status().as_u16()
+    };
+    assert_eq!(get(&phone_side, "/v1/brief", &linked.token).await, 200);
+    assert_eq!(get(&phone_side, "/v1/brief", &d.token).await, 401, "the Mac's token stays on the Mac");
+    assert_eq!(get(&d.url, "/v1/devices", &d.token).await, 200);
+    assert_eq!(get(&phone_side, "/v1/devices", &linked.token).await, 403, "only the Mac manages phones");
+    let offer = http.post(format!("{phone_side}/v1/devices/link")).bearer_auth(&linked.token).send().await.unwrap();
+    assert_eq!(offer.status(), 403, "a phone can't hand out codes");
+
+    // Its live stream is open; unlinking it from the Mac ends the stream and the token.
+    let mut stream = http.get(format!("{phone_side}/v1/events")).bearer_auth(&linked.token).send().await.unwrap();
+    let first = stream.chunk().await.unwrap().unwrap();
+    assert!(String::from_utf8_lossy(&first).contains("event: brief"));
+    let unlink = http
+        .post(format!("{}/v1/devices/{}/unlink", d.url, linked.device_id))
+        .bearer_auth(&d.token)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unlink.status(), 200);
+    let ended =
+        tokio::time::timeout(Duration::from_secs(5), async { while let Ok(Some(_)) = stream.chunk().await {} }).await;
+    assert!(ended.is_ok(), "the unlinked phone's stream ends");
+    assert_eq!(get(&phone_side, "/v1/brief", &linked.token).await, 401);
+    d.shut_down().await.unwrap();
+}
+
+/// Off the tailnet (here: localhost, a LAN address in real life), the phone side answers no one.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_phone_side_answers_only_the_tailnet() {
+    let d = daemon().await;
+    let phone_side = tailnet(&d, false).await;
+    let status = reqwest::get(format!("{phone_side}/v1/health")).await.unwrap().status();
+    assert_eq!(status, 403);
+    d.shut_down().await.unwrap();
+}
+
 /// The desktop app's webview may read API responses; other web pages may not.
 #[tokio::test(flavor = "multi_thread")]
 async fn only_monisms_own_pages_may_call_the_api_from_a_browser() {
@@ -776,6 +904,13 @@ async fn a_card_can_be_put_off_or_dismissed_with_a_word_monism_learns_from() {
     );
     let said = monism_core::feedback::load(&d.store).await.unwrap();
     assert_eq!((said[0].about.as_str(), said[0].said.as_str()), ("Queue backlog", "not mine, Anass owns the queue"));
+    // The lead gets a step to learn from it (whose the queue is, from then on).
+    d.state.wake.notify_one();
+    let learning = eventually("the lead to look at why", async || {
+        d.model.requests().into_iter().find(|r| r.context.contains("The user put away the card \"Queue backlog\""))
+    })
+    .await;
+    assert!(learning.tool_names().contains(&monism_core::model::tools::REMEMBER), "your words: it may remember");
     d.model.will(vec![reply("ok")]);
     c.say("what's up?").await.unwrap();
     let context = eventually("a lead step", async || d.model.last_request().map(|r| r.context)).await;
@@ -928,14 +1063,98 @@ async fn fake_slack() -> String {
         {"id": "U2", "name": "anna", "real_name": "Anna Smith", "profile": {"real_name": "Anna Smith"}},
         {"id": "U3", "name": "old", "deleted": true, "real_name": "Ana Gone"}
     ]});
-    let app = axum::Router::new().route("/users.list", get(move || async move { axum::Json(members.clone()) })).route(
-        "/conversations.open",
-        post(|| async { axum::Json(serde_json::json!({"ok": true, "channel": {"id": "D9"}})) }),
-    );
+    let channels = serde_json::json!({"ok": true, "channels": [
+        {"id": "C01RANDOM9", "name": "random", "is_member": true, "num_members": 40},
+        {"id": "C02ENGXYZ1", "name": "eng", "is_member": false, "is_private": false}
+    ]});
+    // You're U2 (Anna); she's in @infrastructure-team, not @design.
+    let groups = serde_json::json!({"ok": true, "usergroups": [
+        {"id": "S0DESIGN", "handle": "design", "name": "Design", "date_delete": 0, "users": ["U1"]},
+        {"id": "S0INFRA", "handle": "infrastructure-team", "name": "Infrastructure", "date_delete": 0, "users": ["U1", "U2"]},
+        {"id": "S0OLD", "handle": "old-team", "name": "Gone", "date_delete": 1700000000, "users": ["U2"]}
+    ]});
+    let app = axum::Router::new()
+        .route(
+            "/auth.test",
+            post(|| async { axum::Json(serde_json::json!({"ok": true, "user_id": "U2", "user": "anna"})) }),
+        )
+        .route("/usergroups.list", get(move || async move { axum::Json(groups.clone()) }))
+        .route("/users.list", get(move || async move { axum::Json(members.clone()) }))
+        .route("/conversations.list", get(move || async move { axum::Json(channels.clone()) }))
+        // A DM with one person, a group DM with several (`users` is their ids, with commas).
+        .route(
+            "/conversations.open",
+            post(|axum::Json(req): axum::Json<serde_json::Value>| async move {
+                let id = match req["users"].as_str() {
+                    Some("U1") => "D9",
+                    Some("U1,U2") => "G12",
+                    _ => "unexpected",
+                };
+                axum::Json(serde_json::json!({"ok": true, "channel": {"id": id}}))
+            }),
+        );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await });
     url
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_monism_learned_is_yours_to_see_change_and_delete() {
+    let d = daemon().await;
+    let c = d.client();
+    assert!(c.learned().await.unwrap().is_empty());
+    monism_core::learned::remember(&d.store, SystemClock.now(), "A card per thing", false, None, Some("you said: …"))
+        .await
+        .unwrap();
+    let mut rules = c.learned().await.unwrap();
+    assert_eq!(rules.iter().map(|r| (r.id, r.rule.as_str())).collect::<Vec<_>>(), [(1, "A card per thing")]);
+    rules[0].rule = "A card per thing, in its project".into();
+    rules.push(monism_protocol::Learned {
+        id: 0,
+        rule: "Reviews are asked in #pull-request-platform".into(),
+        team: true,
+        learned_at: SystemClock.now(),
+        from: None,
+    });
+    let saved = c.set_learned(&rules).await.unwrap();
+    assert_eq!(
+        saved.iter().map(|r| (r.id, r.rule.as_str(), r.team)).collect::<Vec<_>>(),
+        [(1, "A card per thing, in its project", false), (2, "Reviews are asked in #pull-request-platform", true)]
+    );
+    let saved = c.set_learned(&saved[1..]).await.unwrap();
+    assert_eq!(saved.iter().map(|r| r.id).collect::<Vec<_>>(), [2], "left out: deleted");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn you_follow_the_mentions_of_slack_groups_you_choose() {
+    let d = daemon().await;
+    let c = d.client();
+    assert!(c.slack_groups().await.is_err(), "not connected yet");
+    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    *d.state.slack_client.write().unwrap() = Some(monism_slack::Client::new(tokens).with_base_url(fake_slack().await));
+
+    let shown = |groups: Vec<monism_protocol::api::SlackGroup>| {
+        groups.into_iter().map(|g| (g.handle, g.mine, g.followed)).collect::<Vec<_>>()
+    };
+    let yours_first = vec![("infrastructure-team".to_string(), true, false), ("design".to_string(), false, false)];
+    assert_eq!(shown(c.slack_groups().await.unwrap()), yours_first, "yours first; a deleted group isn't one");
+
+    let after = c.follow_slack_groups(&["S0INFRA"]).await.unwrap();
+    assert_eq!(
+        after.iter().filter(|g| g.followed).map(|g| g.handle.as_str()).collect::<Vec<_>>(),
+        ["infrastructure-team"]
+    );
+    let kept = monism_daemon::slack::groups(&d.state).await;
+    assert_eq!(
+        kept.iter().map(|g| (g.id.as_str(), g.handle.as_str())).collect::<Vec<_>>(),
+        [("S0INFRA", "infrastructure-team")]
+    );
+    assert!(c.follow_slack_groups(&["S0NOPE"]).await.is_err(), "a group Slack doesn't have");
+    assert_eq!(c.follow_slack_groups(&[]).await.unwrap().iter().filter(|g| g.followed).count(), 0);
+    assert!(monism_daemon::slack::groups(&d.state).await.is_empty());
+    d.shut_down().await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -946,22 +1165,22 @@ async fn a_slack_message_is_drafted_for_the_right_person_and_waits_for_you_to_se
         ClientError::Api { status, .. } => status,
         other => panic!("expected an API error, got {other:?}"),
     };
-    assert_eq!(status(c.slack_draft("Anass", "hi", None, None).await.unwrap_err()), 503, "not connected yet");
+    assert_eq!(status(c.slack_draft("Anass", "hi", None, None, None).await.unwrap_err()), 503, "not connected yet");
 
     let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
     let slack = monism_slack::Client::new(tokens).with_base_url(fake_slack().await);
     *d.state.slack_client.write().unwrap() = Some(slack);
 
     // Two people match "an": say which.
-    let err = c.slack_draft("an", "hi", None, None).await.unwrap_err();
+    let err = c.slack_draft("an", "hi", None, None, None).await.unwrap_err();
     assert!(
         err.to_string().contains("Anass Belfatmi (@anass)") && err.to_string().contains("Anna Smith (@anna)"),
         "{err}"
     );
-    assert_eq!(status(c.slack_draft("zed", "hi", None, None).await.unwrap_err()), 404);
+    assert_eq!(status(c.slack_draft("zed", "hi", None, None, None).await.unwrap_err()), 404);
 
     let text = "@Anass Belfatmi\n\nThe queue alert is firing because nothing reads it in production.";
-    let card = c.slack_draft("@anass", text, Some("Ask Anass about the queue".into()), None).await.unwrap();
+    let card = c.slack_draft("@anass", text, Some("Ask Anass about the queue".into()), None, None).await.unwrap();
     assert_eq!(card.title, "Ask Anass about the queue");
     assert_eq!(card.project, None, "Slack is where it goes, not a project");
     let reply = card.reply.clone().unwrap();
@@ -970,8 +1189,54 @@ async fn a_slack_message_is_drafted_for_the_right_person_and_waits_for_you_to_se
     assert_eq!(reply.sent_at, None, "nothing went out");
     assert!(c.brief().await.unwrap().cards.iter().any(|c| c.id == card.id), "it's on a card, waiting for you");
 
+    // A channel: a new message in it, to no one in particular (not a reply to its latest message).
+    let post = c.slack_draft("#random", "Claude has a Terraform provider now", None, None, None).await.unwrap();
+    let reply = post.reply.clone().unwrap();
+    assert_eq!((reply.to.as_str(), reply.place.as_str(), reply.channel.as_str()), ("#random", "#random", "C01RANDOM9"));
+    assert_eq!(reply.thread_ts, None);
+    let by_id = c.slack_draft("C02ENGXYZ1", "hello eng", None, None, None).await.unwrap();
+    assert_eq!(by_id.reply.unwrap().place, "#eng", "by its id too");
+    assert_eq!(status(c.slack_draft("#nowhere", "hi", None, None, None).await.unwrap_err()), 404);
+
+    // A worker drafting again replaces its draft: one card, the newest text, and it's the task's.
+    let first = c.slack_draft("@anass", "first try", None, None, Some(TaskId(7))).await.unwrap();
+    let again = c.slack_draft("@anass", "second try", None, None, Some(TaskId(7))).await.unwrap();
+    assert_eq!((again.id, again.task_id), (first.id, Some(TaskId(7))), "the same card");
+    assert_eq!(again.reply.unwrap().draft, "second try");
+    let drafts = c.brief().await.unwrap().cards.into_iter().filter(|c| c.reply.is_some()).count();
+    assert_eq!(drafts, 4, "Anass's draft from before, the two channel posts, and the task's");
+    // The same work drafting to someone else (everyone it found waiting on you): a card each.
+    let other = c.slack_draft("#random", "on it", None, None, Some(TaskId(7))).await.unwrap();
+    assert_ne!(other.id, first.id, "another conversation, another card");
+    let drafts = c.brief().await.unwrap().cards.into_iter().filter(|c| c.task_id == Some(TaskId(7))).count();
+    assert_eq!(drafts, 2);
+
     let people = c.slack_people("anass").await.unwrap();
     assert_eq!(people[0]["name"], "Anass Belfatmi");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_for_several_people_is_one_draft_to_them_together() {
+    let d = daemon().await;
+    let c = d.client();
+    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    let slack = monism_slack::Client::new(tokens).with_base_url(fake_slack().await);
+    *d.state.slack_client.write().unwrap() = Some(slack);
+
+    // By name, with commas or "and", or by @handle: one message in their group DM.
+    for to in ["Anass, Anna Smith", "Anass and @anna", "@anass @anna"] {
+        let card = c.slack_draft(to, "@Anass @Anna looked into it", None, None, None).await.unwrap();
+        let reply = card.reply.unwrap();
+        assert_eq!(
+            (reply.to.as_str(), reply.place.as_str(), reply.channel.as_str(), reply.thread_ts),
+            ("Anass Belfatmi and Anna Smith", "group DM", "G12", None),
+            "{to}"
+        );
+    }
+    // Each has to be one person: who an ambiguous one could be.
+    let err = c.slack_draft("Anna, an", "hi", None, None, None).await.unwrap_err();
+    assert!(err.to_string().contains("\"an\" could be"), "{err}");
     d.shut_down().await.unwrap();
 }
 
@@ -1040,7 +1305,8 @@ async fn typing_gets_suggestions_for_files_projects_and_people() {
     assert_eq!(people.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["Anass Belfatmi", "Anna Smith"]);
     assert_eq!(people[0].value, "@anass");
     assert_eq!(people[0].detail.as_deref(), Some("@anass · Backend"));
-    assert_eq!(values(c.suggest("belf").await.unwrap()), ["@anass"], "by any part of their name");
+    assert_eq!(values(c.suggest("@belf").await.unwrap()), ["@anass"], "by any part of their name");
+    assert!(c.suggest("anass").await.unwrap().is_empty(), "people only after @");
     d.shut_down().await.unwrap();
 }
 
@@ -1131,7 +1397,7 @@ async fn a_name_in_a_reply_you_send_mentions_them_in_slack() {
     *d.state.slack_client.write().unwrap() = Some(slack.clone());
     d.state.set_replies(Some(monism_daemon::slack::replies(slack)));
 
-    let card = c.slack_draft("@anass", "@Anass Belfatmi\n\nTwo questions:", None, None).await.unwrap();
+    let card = c.slack_draft("@anass", "@Anass Belfatmi\n\nTwo questions:", None, None, None).await.unwrap();
     c.send_reply(card.id, "@Anass Belfatmi\n\nTwo questions:").await.unwrap();
     assert_eq!(posted.lock().unwrap().clone(), ["<@U1>\n\nTwo questions:"]);
 
@@ -1144,7 +1410,7 @@ async fn a_name_in_a_reply_you_send_mentions_them_in_slack() {
     c.say("why is the queue backed up?").await.unwrap();
     let decision = eventually("the decision", async || c.brief().await.unwrap().needs_you.into_iter().next()).await;
     let about = format!("d{}", decision.decision_id.get());
-    let card = c.slack_draft("@anass", "@Anass Belfatmi can you promote it?", None, Some(about)).await.unwrap();
+    let card = c.slack_draft("@anass", "@Anass Belfatmi can you promote it?", None, Some(about), None).await.unwrap();
     c.send_reply(card.id, "@Anass Belfatmi can you promote it?").await.unwrap();
     let settled = d.store.decision(decision.decision_id).await.unwrap();
     assert_eq!(
@@ -1207,8 +1473,23 @@ async fn replying_yourself_in_slack_takes_the_drafted_reply_down() {
         why: monism_protocol::SlackWhy::Mine,
         ..theirs
     };
-    monism_daemon::slack::mine(&d.state, mine).await;
+    let asked = d.model.requests().len();
+    monism_daemon::slack::mine(&d.state, mine.clone()).await;
     assert!(c.brief().await.unwrap().cards.is_empty(), "nothing left to send");
+    d.state.wake.notify_one();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(d.model.requests().len(), asked, "\"yes, go\" promises nothing: the lead isn't asked");
+
+    // A promise ("will do today"): monism keeps track of it, so the lead is asked.
+    let promise =
+        monism_protocol::SlackMessage { text: "will do today".into(), ts: "1764666200.000200".into(), ..mine };
+    monism_daemon::slack::mine(&d.state, promise).await;
+    d.state.wake.notify_one();
+    let seen = eventually("the lead to look at the promise", async || {
+        d.model.requests().into_iter().find(|r| r.context.contains("The user wrote: will do today"))
+    })
+    .await;
+    assert!(seen.context.contains("Promise someone something"), "{}", seen.context);
     d.shut_down().await.unwrap();
 }
 
@@ -1250,7 +1531,8 @@ async fn agents_can_search_slack_for_messages_that_help() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_card_goes_on_its_own_when_its_pr_merges() {
-    use monism_daemon::prs::{Pr, PrState};
+    use monism_core::refs::Known;
+    use monism_protocol::{RefKind, RefState};
     let d = daemon().await;
     let now = SystemClock.now();
     let mut new = monism_store::NewCard {
@@ -1280,13 +1562,21 @@ async fn a_card_goes_on_its_own_when_its_pr_merges() {
     new.keep = true;
     let kept = d.store.show_card(&new, now).await.unwrap();
 
-    // Still open: nothing goes.
-    let open = |_: String| async { Some(Pr { state: PrState::Open, ended_at: None }) };
-    assert!(monism_daemon::prs::check(&d.state, open).await.is_empty());
-    // Merged in GitHub: the card goes, and history says why; one the lead keeps stays.
-    let merged = move |_: String| async move {
-        Some(Pr { state: PrState::Merged, ended_at: Some(now + chrono::TimeDelta::minutes(5)) })
+    let pr = |state: RefState, ended_at: Option<monism_protocol::Time>| Known {
+        kind: RefKind::Pr,
+        state,
+        ended_at,
+        review: None,
+        reviewed_at: None,
     };
+    // Still open: nothing goes, and the chip says it's open.
+    let open = move |_: String, _: u64| async move { Some(pr(RefState::Open, None)) };
+    assert!(monism_daemon::prs::check(&d.state, open).await.is_empty());
+    let card = d.client().brief().await.unwrap().cards.into_iter().find(|c| c.id == watched.id).unwrap();
+    assert_eq!(card.refs[0].state, Some(RefState::Open));
+    // Merged in GitHub: the card goes, and history says why; one the lead keeps stays.
+    let merged =
+        move |_: String, _: u64| async move { Some(pr(RefState::Merged, Some(now + chrono::TimeDelta::minutes(5)))) };
     let gone = monism_daemon::prs::check(&d.state, merged).await;
     assert_eq!(
         gone.iter().map(|(c, why)| (c.id, why.as_str())).collect::<Vec<_>>(),
@@ -1299,5 +1589,78 @@ async fn a_card_goes_on_its_own_when_its_pr_merges() {
     assert_eq!(log, [format!("resolved c{}: Watch CI and mark ready (PR #26442 merged)", watched.id.get())]);
     let history = d.client().history().await.unwrap();
     assert_eq!(history[0].outcome, "Went on its own: PR #26442 merged");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_number_github_says_is_a_pr_shows_as_one_and_what_happens_to_it_reaches_the_lead() {
+    use monism_core::refs::Known;
+    use monism_protocol::{RefKind, RefState};
+    let d = daemon().await;
+    let now = SystemClock.now();
+    // A review request from Slack: the bot's post named the PR and its issue by number only.
+    let card = monism_store::NewCard {
+        key: None,
+        title: "Hassan: review the tickets Lambda cherry-pick to main".into(),
+        body: None,
+        tone: monism_protocol::CardTone::Info,
+        task_id: None,
+        situation_id: None,
+        priority: monism_protocol::Priority::P1,
+        links: vec![],
+        checks: vec![],
+        facts: vec![],
+        actions: vec![],
+        visual: None,
+        signal_id: None,
+        keep: false,
+        project: None,
+        refs: monism_core::refs::find("#26630 #26618", Some("acme/monorepo")),
+        origin: None,
+        reply: None,
+        artifacts: vec![],
+        by: monism_protocol::CardBy::Lead,
+    };
+    let card = d.store.show_card(&card, now).await.unwrap();
+    assert!(card.refs.iter().all(|r| r.kind == RefKind::Issue), "numbers alone: issues, until GitHub says");
+
+    // GitHub: #26630 is a PR, still open, and you approved it after the card went up.
+    let at = now + chrono::TimeDelta::minutes(3);
+    let look = move |_: String, n: u64| async move {
+        Some(match n {
+            26630 => Known {
+                kind: RefKind::Pr,
+                state: RefState::Open,
+                ended_at: None,
+                review: Some("APPROVED".into()),
+                reviewed_at: Some(at),
+            },
+            _ => Known { kind: RefKind::Issue, state: RefState::Open, ended_at: None, review: None, reviewed_at: None },
+        })
+    };
+    assert!(monism_daemon::prs::check(&d.state, look).await.is_empty(), "a PR still open: it doesn't go on its own");
+    let shown = d.client().brief().await.unwrap().cards.remove(0);
+    let refs: Vec<_> = shown.refs.iter().map(|r| (r.kind, r.id.as_str(), r.state, r.url.as_deref())).collect();
+    assert_eq!(
+        refs,
+        [
+            (RefKind::Pr, "#26630", Some(RefState::Open), Some("https://github.com/acme/monorepo/pull/26630")),
+            (RefKind::Issue, "#26618", Some(RefState::Open), Some("https://github.com/acme/monorepo/issues/26618")),
+        ]
+    );
+    // The lead hears it, to put the card away with a note.
+    d.state.wake.notify_one();
+    let told = eventually("the lead to hear it", async || {
+        d.model.requests().into_iter().find(|r| r.context.contains("NOTICED: the user approved PR #26630"))
+    })
+    .await;
+    assert!(told.context.contains("dismiss_card it with a note"), "{}", told.context);
+    assert!(told.context.contains(&format!("on card {}", card.id)), "{}", told.context);
+    // Asked again with nothing new: the lead isn't told twice.
+    let asked = d.model.requests().len();
+    monism_daemon::prs::check(&d.state, look).await;
+    d.state.wake.notify_one();
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(d.model.requests().len(), asked);
     d.shut_down().await.unwrap();
 }

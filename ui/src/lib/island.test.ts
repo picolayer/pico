@@ -11,7 +11,7 @@ const QUIET = { running: 0, waiting: 0, decisions: 0, urgent: false }
 
 describe('its shape', () => {
   test('closed it is the notch, with ears when something is going on; it grows to peek and open', () => {
-    expect(shape('closed', NOTCH, QUIET, 0, 720)).toEqual({ w: 184, h: 32, r: 10 })
+    expect(shape('closed', NOTCH, QUIET, 0, 720)).toEqual({ w: 184, h: 32, r: 16 })
     const busy = { ...QUIET, running: 2 }
     expect(shape('closed', NOTCH, busy, 0, 720).w).toBe(184 + EAR * 2)
     expect(shape('peek', NOTCH, busy, 0, 720)).toMatchObject({ w: 440, h: 82 })
@@ -59,6 +59,24 @@ describe('in the notch', () => {
     const shell = () => screen.getByTestId('island')
     return { api, host, island, monism, shell, user: userEvent.setup() }
   }
+
+  test('it says it can be shown once, even in a window that draws no frames before it is shown', async () => {
+    // A window that's never been on screen draws nothing: no frame ever comes.
+    const frames = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 0)
+    try {
+      const { island } = await open()
+      await waitFor(() => expect(island.readies).toBe(1))
+    } finally {
+      frames.mockRestore()
+    }
+  })
+
+  test('when a frame comes first, that is when it says so, and only once', async () => {
+    const { island } = await open()
+    await waitFor(() => expect(island.readies).toBe(1))
+    await new Promise((r) => setTimeout(r, 200))
+    expect(island.readies).toBe(1)
+  })
 
   test('closed, it shows what is running and what needs you beside the notch', async () => {
     const { api, island, shell } = await open()
@@ -115,12 +133,37 @@ describe('in the notch', () => {
     expect(island.released).toBe(1)
   })
 
+  test('closed, it keeps what was open in it, out of sight; opened again, it is as you left it', async () => {
+    const { island, monism, shell } = await open()
+    island.key()
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    monism.read({ kind: 'artifact', cardId: 1, index: 0, title: 'Report' }, 'mouse')
+    island.blur()
+    await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
+    expect(monism.reading).not.toBeNull()
+    expect(document.documentElement).toHaveClass('island-shut') // the reader hides with it
+    island.key()
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    expect(document.documentElement).not.toHaveClass('island-shut')
+    expect(monism.reading).toMatchObject({ kind: 'artifact', title: 'Report' })
+  })
+
   test('the hotkey opens it ready to type; clicking elsewhere closes it', async () => {
     const { island, shell } = await open()
     island.key()
     await waitFor(() => expect(shell().dataset.mode).toBe('open'))
     island.blur()
     await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
+  })
+
+  test('set to open on click, pointing at it does nothing until you click', async () => {
+    localStorage.setItem('monism.island.opens', 'click')
+    const { island, shell, user } = await open()
+    island.point(true)
+    await new Promise((r) => setTimeout(r, 150))
+    expect(shell().dataset.mode).toBe('closed')
+    await user.click(shell())
+    expect(shell().dataset.mode).toBe('open')
   })
 
   test('a notification peeks out of the notch for a moment, instead of a banner', async () => {

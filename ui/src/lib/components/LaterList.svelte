@@ -61,10 +61,6 @@
     font: 500 11px var(--sans);
     color: var(--dim);
   }
-  .label {
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
   ul {
     list-style: none;
     margin: 0;
@@ -121,7 +117,7 @@
     padding: 0 8px;
   }
   .act:hover {
-    background: var(--raised);
+    background: var(--hover);
     color: var(--text);
   }
 </style>

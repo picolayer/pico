@@ -287,6 +287,10 @@ pub struct WorkerConfig {
     /// Set by the daemon, not the config file.
     #[serde(skip)]
     pub read_dirs: Vec<std::path::PathBuf>,
+    /// Where each task gets a folder of its own for what it makes (`<id>-<title>`), kept. Set by
+    /// the daemon; unset (tests), workers get none.
+    #[serde(skip)]
+    pub work_dir: Option<std::path::PathBuf>,
 }
 
 impl Default for WorkerConfig {
@@ -298,6 +302,7 @@ impl Default for WorkerConfig {
             setting_sources: None,
             extra_args: vec![],
             read_dirs: vec![],
+            work_dir: None,
         }
     }
 }

@@ -54,6 +54,10 @@ pub async fn answer(
                 c.push('\n');
                 c.push_str(&contexts);
             }
+            if let Some(learned) = crate::learned::for_others(store).await? {
+                c.push('\n');
+                c.push_str(&learned);
+            }
             c
         },
         cwd: task.as_ref().map(|t| t.repo.clone().into()),

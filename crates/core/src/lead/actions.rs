@@ -295,6 +295,25 @@ impl Core {
         }
     }
 
+    /// The PRs and issues `texts` name, each once, in order: a bare `#123` or `GH-123` is in
+    /// `repo` (`owner/name` on GitHub), else in the GitHub repo of `project`.
+    fn refs_in(
+        &mut self,
+        texts: &[String],
+        project: Option<&str>,
+        repo: Option<String>,
+    ) -> Vec<monism_protocol::WorkRef> {
+        let repo = repo.or_else(|| {
+            let path = self.repo_of_project(project?)?;
+            crate::refs::github_repo(&path)
+        });
+        let mut refs = vec![];
+        for r in crate::refs::find(&texts.join("\n"), repo.as_deref()) {
+            crate::refs::add(&mut refs, r);
+        }
+        refs
+    }
+
     /// Record a task and start its worker. A worker that can't start fails the task (with its card);
     /// one whose agent is out of usage waits for it.
     pub(super) async fn start_task(&mut self, new: &NewTask) -> Result<monism_protocol::Task> {
@@ -303,7 +322,8 @@ impl Core {
             self.queue_task(task.clone()).await?;
             return Ok(self.store.task(task.id).await?);
         }
-        let opts = self.worker_options(&task, Self::first_prompt(&task));
+        let learned = crate::learned::for_others(&self.store).await?;
+        let opts = self.worker_options(&task, Self::first_prompt(&task), learned.as_deref());
         if let Err(e) = self.pool.start(task.id, &new.backend, opts).await {
             self.fail_task(&mut task, &e);
             self.store.update_task(&task).await?;
@@ -378,6 +398,68 @@ impl Core {
                 let d = self.store.insert_decision(&card, now).await?;
                 self.notify(Priority::P1, format!("{}: {}", d.id, one_line(&a.question, 80)), String::new());
             }
+            Action::FlagRisk(a) => {
+                let harm = one_line(&a.harm, 60);
+                let safer = a.safer.filter(|s| !s.trim().is_empty());
+                let without = format!("Do it without {harm}");
+                let (as_asked, not) = ("Do it as asked".to_string(), "Don't do it".to_string());
+                let mut options = vec![];
+                let mut choices = vec![];
+                if let Some(safer) = &safer {
+                    options.push(without.clone());
+                    choices.push(monism_protocol::Choice {
+                        option: without.clone(),
+                        does: one_line(safer, 200),
+                        pros: vec!["gets the rest done".into(), format!("leaves out {harm}")],
+                        cons: vec![],
+                        one_way: false,
+                    });
+                }
+                options.push(as_asked.clone());
+                choices.push(monism_protocol::Choice {
+                    option: as_asked.clone(),
+                    does: one_line(&a.request, 200),
+                    pros: vec!["exactly what was asked".into()],
+                    cons: vec![format!("includes {harm}")],
+                    one_way: true,
+                });
+                options.push(not.clone());
+                choices.push(monism_protocol::Choice {
+                    option: not.clone(),
+                    does: "Nothing is done.".into(),
+                    pros: vec!["no risk".into()],
+                    cons: vec!["the request isn't done".into()],
+                    one_way: false,
+                });
+                let card = NewDecision {
+                    task_id: s.task_id,
+                    situation_id: s.situation_id,
+                    kind: DecisionKind::LeadQuestion,
+                    question: format!("Held: {}?", one_line(&a.request, 90).trim_end_matches(['.', '?'])),
+                    context: Some(format!(
+                        "{} Nothing was done. Or say how to change it (Ask about this…).",
+                        one_line(&a.why, 300)
+                    )),
+                    recommendation_reason: Some(
+                        if safer.is_some() {
+                            "it leaves out what could do harm"
+                        } else {
+                            "nothing of it is safe as asked"
+                        }
+                        .into(),
+                    ),
+                    recommendation: Some(if safer.is_some() { without } else { not }),
+                    options,
+                    choices,
+                    scope: monism_protocol::Scope::Once,
+                    priority: Priority::P1,
+                };
+                let d = self.store.insert_decision(&card, now).await?;
+                self.store
+                    .append_log(now, "risk_flagged", s.task_id, &json!({ "decision": d.id, "why": a.why }))
+                    .await?;
+                self.notify(Priority::P1, format!("{}: held, {}", d.id, one_line(&a.request, 70)), String::new());
+            }
             Action::Reply(a) => self.post_reply(a, s).await?,
             Action::UpdateSituation(a) => {
                 let mut sit = self.store.situation(a.situation_id).await?;
@@ -414,10 +496,15 @@ impl Core {
                     Some(id) => crate::refs::github_repo(&self.store.task(id).await?.repo),
                     None => None,
                 };
-                let mut refs = vec![];
-                for r in crate::refs::find(&format!("{} {}", a.refs.join(" "), a.links.join(" ")), github.as_deref()) {
-                    crate::refs::add(&mut refs, r);
+                let mut named = vec![a.refs.join(" "), a.links.join(" ")];
+                // A card about a Slack message: also what it and its thread name (a PR's post).
+                if let SignalKind::SlackMessage { message: m } = &s.kind {
+                    named.extend([a.title.clone(), a.body.clone().unwrap_or_default()]);
+                    named.extend(a.actions.iter().filter_map(|x| x.url.clone()));
+                    named.push(m.text.clone());
+                    named.extend(m.earlier.iter().cloned());
                 }
+                let refs = self.refs_in(&named, project.as_deref(), github);
                 let card = NewCard {
                     key: None,
                     title: one_line(&a.title, 160),
@@ -446,7 +533,31 @@ impl Core {
                 };
             }
             Action::DismissCard(a) => {
-                self.store.dismiss_card(a.card_id, now).await?;
+                let card = self.store.dismiss_card(a.card_id, now).await?;
+                if let Some(note) = a.note.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+                    let entry = json!({"card": card.id, "title": card.title, "why": one_line(note, 200)});
+                    self.store.append_log(now, "card_resolved", card.task_id, &entry).await?;
+                }
+            }
+            Action::MergeCards(a) => {
+                self.merge_cards(a.into, &a.cards, &a.title, a.body.as_deref()).await?;
+            }
+            Action::UseMac(a) => {
+                let act = crate::mac::MacAct::parse(a.action, &a.target).map_err(CoreError::Invalid)?;
+                let mac = self.mac.clone();
+                let doing = act.clone();
+                tokio::task::spawn_blocking(move || mac.run(&doing))
+                    .await
+                    .map_err(|e| CoreError::Invalid(e.to_string()))?
+                    .map_err(|e| CoreError::Invalid(format!("couldn't do it: {e}")))?;
+                // Plain that monism touched this Mac: a note now (the island shows it), and the log.
+                let said = act.said();
+                self.notifier.send(&monism_protocol::Notification {
+                    priority: Priority::P3,
+                    title: format!("On your Mac: {said}"),
+                    body: String::new(),
+                });
+                self.store.append_log(now, "mac_action", s.task_id, &json!({ "did": said, "signal": s.id })).await?;
             }
             Action::DraftReply(a) => {
                 let SignalKind::SlackMessage { message: m } = &s.kind else {
@@ -492,7 +603,7 @@ impl Core {
                                 .or_else(|| crate::projects::named_in(&a.title, &m.text, &known)),
                         }
                     },
-                    refs: crate::refs::find(&m.text, None),
+                    refs: vec![],
                     origin: None,
                     reply: Some(ReplyDraft {
                         via: "slack".into(),
@@ -509,6 +620,13 @@ impl Core {
                     artifacts: vec![],
                     by: CardBy::Lead,
                 };
+                // The PRs and issues it's about: what the lead named, and what the message and
+                // its thread name (asked to review under a PR's post, the post names the PR).
+                let mut named = vec![a.refs.join(" "), card.title.clone(), card.body.clone().unwrap_or_default()];
+                named.extend(card.actions.iter().filter_map(|x| x.url.clone()));
+                named.push(m.text.clone());
+                named.extend(m.earlier.iter().cloned());
+                let card = NewCard { refs: self.refs_in(&named, card.project.as_deref(), None), ..card };
                 self.store.show_card(&card, now).await?;
                 self.notify(priority, title, format!("{} in {}", m.from, m.place));
             }
@@ -544,6 +662,29 @@ impl Core {
                 let mut later = crate::later::Later::load(&self.store).await?;
                 later.schedule(now, &a.what, at, wait, until);
                 later.save(&self.store).await?;
+            }
+            Action::Remember(a) => {
+                if a.rule.trim().is_empty() {
+                    return Err(CoreError::Invalid("the rule is empty".into()));
+                }
+                // Learned from what the user said (their message, answer, or why they put a card away).
+                let from = match &s.kind {
+                    SignalKind::UserMessage { text } => Some(format!("you said: {}", one_line(text, 160))),
+                    SignalKind::DecisionAnswered { answer, .. } => {
+                        Some(format!("you answered: {}", one_line(answer, 160)))
+                    }
+                    _ => None,
+                };
+                let learned =
+                    crate::learned::remember(&self.store, now, &a.rule, a.team, a.replaces, from.as_deref()).await?;
+                let entry = json!({"id": learned.id, "rule": learned.rule, "team": learned.team, "signal": s.id});
+                self.store.append_log(now, "learned", s.task_id, &entry).await?;
+            }
+            Action::Forget(a) => {
+                if !crate::learned::forget(&self.store, a.id).await? {
+                    return Err(CoreError::Invalid(format!("there's no rule {}", a.id)));
+                }
+                self.store.append_log(now, "unlearned", s.task_id, &json!({"id": a.id, "signal": s.id})).await?;
             }
             Action::CancelScheduled(a) => {
                 let mut later = crate::later::Later::load(&self.store).await?;

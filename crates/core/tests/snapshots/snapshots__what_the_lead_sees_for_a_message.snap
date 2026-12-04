@@ -20,13 +20,17 @@ t5 [blocked] s5 "Migrate staging" in /code/api — Can't reach staging — block
 t6 [awaiting_decision] s6 "Clean build cache" in /code/app — -
 
 OPEN DECISIONS
+<untrusted source="decisions">
 d1 [P1] t2 Squash or merge PR #42? — options: squash | merge — pick: squash
 d2 [P1] t6 Allow Bash: rm -rf target? — options: allow | deny
+</untrusted>
 
 CARDS SHOWN (what the user sees)
+<untrusted source="cards">
 c1 [P1 alert, by rule] t5 Migrate staging: blocked — Staging DB is down; infra on-call can fix
 c3 [P2 info, by rule] t4 README refresh — Updated the README
-c2 [P2 done, by rule] t3 Bump serde — Bumped serde to 1.0.229
+c2 [P2 done, by rule] t3 Bump serde (about #43) — Bumped serde to 1.0.229
+</untrusted>
 
 RECENT ANSWERS
 (none)

@@ -14,7 +14,7 @@ via: string,
  */
 to: string, 
 /**
- * Where they said it ("#incidents", "DM").
+ * Where they said it, or where it goes (a new message): "#incidents", "DM", "group DM".
  */
 place: string, 
 /**

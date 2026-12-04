@@ -3,4 +3,4 @@
 /**
  * What a suggestion completes to.
  */
-export type SuggestionKind = "person" | "path" | "project";
+export type SuggestionKind = "person" | "path" | "project" | "channel";

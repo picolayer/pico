@@ -1,23 +1,33 @@
-/* Dark (or light), solid, terminal-like: the look of Rex / Claude Code. No translucency. */
-:root {
+/* One look, the panel's and the island's alike: black, solid, with neon points of light (or the
+   same on white, in the light theme). No translucency. The island itself is black in either
+   theme: what's on its black (`.on-black`, its top bar) keeps this dark look; in the light theme
+   the panel inside it is white. */
+:root,
+.on-black {
   color-scheme: dark;
-  --bg: #0d0f13;
-  --panel: #111318;
-  --raised: #181b21;
-  --selected: #23262e;
-  --border: #22252c;
-  --border-strong: #2e323a;
-  --text: #e3e5ea;
-  --muted: #959ba5;
-  --dim: #5f6570;
-  /* monism's accent: teal. */
-  --accent: #2fc4ad;
-  --accent-text: #04201b;
-  --green: #5ccf83;
-  --red: #ee6a6a;
-  --yellow: #e5c06b;
-  --blue: #72a9ff;
-  --cursor: #3b82f6;
+  --bg: #000;
+  --panel: #000;
+  --raised: #070709;
+  --selected: #0e0e11;
+  /* Edges barely there, like macOS's own on black: lines to separate, not to look at. */
+  --border: #141519;
+  --border-strong: #1f2126;
+  --text: #f4f4f6;
+  --muted: #9b9ca6;
+  --dim: #5e5f69;
+  /* monism's accent: neon teal. */
+  --accent: #00f0c8;
+  --accent-text: #00150f;
+  --green: #3dffa0;
+  --red: #ff4466;
+  --yellow: #ffd23f;
+  --blue: #4db8ff;
+  --cursor: #00f0c8;
+  /* Points of light: running, a card waiting, a decision, something urgent. */
+  --neon: #00f0c8;
+  --neon-pink: #ff3df0;
+  --neon-amber: #ffb224;
+  --neon-red: #ff3b5c;
   --mono: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
   --sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
   /* macOS window corners. */
@@ -26,10 +36,12 @@
      Checks, Details, files) are --pill-h tall. Always full-round, one border, 11px / 12px text. */
   --chip-h: 20px;
   --pill-h: 24px;
-  --overlay: rgb(0 0 0 / 0.55);
-  --shadow: rgb(0 0 0 / 0.5);
-  --selection: #2f4a7a;
+  --overlay: rgb(0 0 0 / 0.6);
+  --shadow: rgb(0 0 0 / 0.7);
+  --selection: #0b4f46;
   --linear: #8b93f8;
+  /* A merged PR, a completed issue: GitHub's purple. */
+  --merged: #b083ff;
   /* How much of a project's colour its chip text keeps (the rest is darkened, in light). */
   --chip-ink: 100%;
   /* Surfaces are black, white and greys; colour is for icons, chips and dots only. These tints
@@ -62,7 +74,13 @@
   --shadow: rgb(20 24 31 / 0.18);
   --selection: #cfe0ff;
   --linear: #5b62d6;
+  /* A merged PR, a completed issue: GitHub's purple. */
+  --merged: #8250df;
   --chip-ink: 62%;
+  --neon: #00a88c;
+  --neon-pink: #d21cc2;
+  --neon-amber: #c98200;
+  --neon-red: #e0284a;
 }
 @media (prefers-color-scheme: light) {
   :root[data-theme='system'] {
@@ -87,39 +105,59 @@
     --shadow: rgb(20 24 31 / 0.18);
     --selection: #cfe0ff;
     --linear: #5b62d6;
+    /* A merged PR, a completed issue: GitHub's purple. */
+    --merged: #8250df;
     --chip-ink: 62%;
+    --neon: #00a88c;
+    --neon-pink: #d21cc2;
+    --neon-amber: #c98200;
+    --neon-red: #e0284a;
   }
 }
 
-/* The island (in the notch): black, with neon points of light, whatever the theme. */
-:root.island,
-:root.island[data-theme] {
-  color-scheme: dark;
-  --bg: #000;
-  --panel: #000;
-  --raised: #0c0c0f;
-  --selected: #17171c;
-  --border: #1b1b21;
-  --border-strong: #2a2a32;
-  --text: #f4f4f6;
-  --muted: #9b9ca6;
-  --dim: #5e5f69;
-  --accent: #00f0c8;
-  --accent-text: #00150f;
-  --green: #3dffa0;
-  --red: #ff4466;
-  --yellow: #ffd23f;
-  --blue: #4db8ff;
-  --cursor: #00f0c8;
-  --overlay: rgb(0 0 0 / 0.6);
-  --shadow: rgb(0 0 0 / 0.7);
-  --selection: #0b4f46;
-  --chip-ink: 100%;
-  --neon: #00f0c8;
-  --neon-pink: #ff3df0;
-  --neon-amber: #ffb224;
-  --neon-red: #ff3b5c;
+/* The accent (Settings → Appearance): teal unless another is chosen. Its shade follows the
+   theme (light-dark() reads color-scheme); the status points keep their own colours. */
+:root[data-accent='blue'],
+:root[data-accent='blue'] .on-black {
+  --accent: light-dark(#2563d6, #4db8ff);
 }
+:root[data-accent='violet'],
+:root[data-accent='violet'] .on-black {
+  --accent: light-dark(#6d4fd8, #a78bfa);
+}
+:root[data-accent='pink'],
+:root[data-accent='pink'] .on-black {
+  --accent: light-dark(#c4258f, #ff5cc8);
+}
+:root[data-accent='orange'],
+:root[data-accent='orange'] .on-black {
+  --accent: light-dark(#c26a00, #ffa84d);
+}
+:root[data-accent='lime'],
+:root[data-accent='lime'] .on-black {
+  --accent: light-dark(#4d7c0f, #b8f548);
+}
+:root[data-accent],
+:root[data-accent] .on-black {
+  --cursor: var(--accent);
+  --accent-text: light-dark(#ffffff, #000000);
+  --selection: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* The island's black frame around the panel: none in the dark theme (all of it is black), a
+   thick one around the white panel in the light theme. */
+:root {
+  --frame: 0px;
+}
+:root.island[data-theme='light'] {
+  --frame: 8px;
+}
+@media (prefers-color-scheme: light) {
+  :root.island[data-theme='system'] {
+    --frame: 8px;
+  }
+}
+
 /* In a browser tab (#island), something behind it, like a desktop. */
 html.island:not(.desktop) body {
   background: radial-gradient(120% 90% at 50% 0%, #2a2d36, #121318);
@@ -127,6 +165,11 @@ html.island:not(.desktop) body {
 
 * {
   box-sizing: border-box;
+}
+input,
+textarea,
+[contenteditable='true'] {
+  cursor: text;
 }
 
 html,
@@ -136,6 +179,8 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 13px/1.5 var(--sans);
+  /* An app, not a page: the arrow over its words, the text cursor only where you type. */
+  cursor: default;
   -webkit-font-smoothing: antialiased;
   /* The page itself never scrolls or rubber-bands: only the panel's own lists do. On macOS a
      bounce of the page looks like the whole (transparent-edged) window sliding. */

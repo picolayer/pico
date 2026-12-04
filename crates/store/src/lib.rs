@@ -13,8 +13,8 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use monism_protocol::api::LogEntry;
 use monism_protocol::{
     AnsweredBy, Artifact, Asked, Card, CardBy, CardId, CardTone, Check, Choice, Decision, DecisionId, DecisionKind,
-    Fact, LeadMessage, MessageId, NewSignal, NextStep, Priority, ReplyDraft, Scope, Signal, SignalId, Situation,
-    SituationId, SituationStatus, StepUse, Task, TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport,
+    Fact, LeadMessage, MergedCard, MessageId, NewSignal, NextStep, Priority, ReplyDraft, Scope, Signal, SignalId,
+    Situation, SituationId, SituationStatus, StepUse, Task, TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport,
     UsageTotal, Visual, WorkRef, question_key,
 };
 use serde::Serialize;
@@ -50,7 +50,7 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The schema this build writes; older stores are migrated up to it on open.
-pub const SCHEMA_VERSION: i64 = 19;
+pub const SCHEMA_VERSION: i64 = 21;
 
 /// The current schema, for a new store. An older store is brought up to date by [`MIGRATIONS`].
 const SCHEMA: &str = r"
@@ -150,6 +150,8 @@ CREATE TABLE IF NOT EXISTS cards (
     origin TEXT,
     reply TEXT,
     artifacts TEXT NOT NULL DEFAULT '[]',
+    merged TEXT NOT NULL DEFAULT '[]',
+    merged_into INTEGER,
     made_by TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -187,7 +189,7 @@ CREATE TABLE IF NOT EXISTS messages (
 /// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2` by adding a column
 /// `(table, column, type)`. [`SCHEMA`] already has every column, so a table it just created
 /// (one the old store didn't have) skips the step.
-const MIGRATIONS: [(&str, &str, &str); 18] = [
+const MIGRATIONS: [(&str, &str, &str); 20] = [
     // 1 → 2: the raw log says which task an entry is about, so a task's trace is one query.
     ("raw_log", "task_id", "INTEGER"),
     // 2 → 3: a task remembers the message that started it, so the panel can show it under it.
@@ -220,6 +222,10 @@ const MIGRATIONS: [(&str, &str, &str); 18] = [
     ("cards", "reply", "TEXT"),
     // 18 → 19: a card keeps what the work made for you to read (its write-up, files, pages).
     ("cards", "artifacts", "TEXT NOT NULL DEFAULT '[]'"),
+    // 19 → 20 → 21: cards about the same thing fold into one: it lists them, and each says where
+    // it went (shown again under its key, it stays folded).
+    ("cards", "merged", "TEXT NOT NULL DEFAULT '[]'"),
+    ("cards", "merged_into", "INTEGER"),
 ];
 
 /// Indexes, created after migrations (they may use columns a migration adds).
@@ -490,7 +496,7 @@ const DECISION_COLS: &str = "id, task_id, situation_id, kind_body, question, opt
      recommendation_reason, context, choices, asked, answer, answered_by, reason, scope, priority, created_at, \
      answered_at";
 const CARD_COLS: &str = "id, title, body, tone, task_id, situation_id, priority, links, checks, facts, actions, visual, \
-     signal_id, keep, project, refs, origin, reply, artifacts, made_by, created_at, updated_at";
+     signal_id, keep, project, refs, origin, reply, artifacts, merged, made_by, created_at, updated_at";
 
 /// Messages with what they reply to: the summary of the signal from you they were handling.
 const MESSAGE_READ: &str = "SELECT m.id AS id, m.text AS text, m.created_at AS created_at, \
@@ -548,6 +554,43 @@ fn task_from(r: &Record) -> Result<Task> {
     })
 }
 
+/// Write `card` over card `id`, and show it again if it was put away.
+async fn rewrite_card(c: &Connection, id: CardId, card: &NewCard, at: Time) -> Result<Card> {
+    let sql = format!(
+        "UPDATE cards SET title = ?1, body = ?2, tone = ?3, priority = ?4, links = ?5, checks = ?6, \
+         facts = ?7, actions = ?8, visual = ?9, keep = ?10, project = ?11, updated_at = ?12, \
+         refs = ?14, origin = ?15, reply = ?16, artifacts = ?17, task_id = COALESCE(?18, task_id), \
+         dismissed_at = NULL WHERE id = ?13 RETURNING {CARD_COLS}"
+    );
+    let row = query_one(
+        c,
+        &sql,
+        params![
+            card.title.as_str(),
+            card.body.clone(),
+            card.tone.as_str(),
+            card.priority.as_str(),
+            json(&card.links)?,
+            json(&card.checks)?,
+            json(&card.facts)?,
+            json(&card.actions)?,
+            card.visual.as_ref().map(json).transpose()?,
+            i64::from(card.keep),
+            card.project.clone(),
+            ts(at),
+            id.get(),
+            json(&card.refs)?,
+            card.origin.clone(),
+            card.reply.as_ref().map(json).transpose()?,
+            json(&card.artifacts)?,
+            card.task_id.map(TaskId::get)
+        ],
+        &id.to_string(),
+    )
+    .await?;
+    card_from(&row)
+}
+
 fn card_from(r: &Record) -> Result<Card> {
     Ok(Card {
         id: CardId(r.int("id")?),
@@ -571,6 +614,7 @@ fn card_from(r: &Record) -> Result<Card> {
         artifacts: r.json("artifacts")?,
         source: None,
         space: None,
+        merged: r.json("merged")?,
         by: r.parsed("made_by")?,
         created_at: r.time("created_at")?,
         updated_at: r.time("updated_at")?,
@@ -1007,8 +1051,8 @@ impl Store {
                          checks = excluded.checks, facts = excluded.facts, actions = excluded.actions, \
                          visual = excluded.visual, keep = excluded.keep, project = excluded.project, \
                          refs = excluded.refs, origin = excluded.origin, reply = excluded.reply, \
-                         artifacts = excluded.artifacts, \
-                         updated_at = excluded.updated_at, dismissed_at = NULL"
+                         artifacts = excluded.artifacts, updated_at = excluded.updated_at, \
+                         dismissed_at = CASE WHEN cards.merged_into IS NULL THEN NULL ELSE cards.dismissed_at END"
                     } else {
                         "ON CONFLICT (key) DO NOTHING"
                     };
@@ -1066,39 +1110,48 @@ impl Store {
         self.with(move |c| {
             Box::pin(async move {
                 transaction(c, async |c| {
-                    let sql = format!(
-                        "UPDATE cards SET title = ?1, body = ?2, tone = ?3, priority = ?4, links = ?5, checks = ?6, \
-                         facts = ?7, actions = ?8, visual = ?9, keep = ?10, project = ?11, updated_at = ?12, \
-                         refs = ?14, origin = ?15, reply = ?16, artifacts = ?17, dismissed_at = NULL WHERE id = ?13 \
-                         RETURNING {CARD_COLS}"
-                    );
-                    let row = query_one(
-                        c,
-                        &sql,
-                        params![
-                            card.title.as_str(),
-                            card.body.clone(),
-                            card.tone.as_str(),
-                            card.priority.as_str(),
-                            json(&card.links)?,
-                            json(&card.checks)?,
-                            json(&card.facts)?,
-                            json(&card.actions)?,
-                            card.visual.as_ref().map(json).transpose()?,
-                            i64::from(card.keep),
-                            card.project.clone(),
-                            ts(at),
-                            id.get(),
-                            json(&card.refs)?,
-                            card.origin.clone(),
-                            card.reply.as_ref().map(json).transpose()?,
-                            json(&card.artifacts)?
-                        ],
-                        &id.to_string(),
-                    )
-                    .await?;
-                    let shown = card_from(&row)?;
+                    let shown = rewrite_card(c, id, &card, at).await?;
                     append_log(c, at, "card_shown", shown.task_id, &shown).await?;
+                    Ok(shown)
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Fold cards about the same thing into one: card `into` becomes `card` and lists `merged`
+    /// (what it gathered), and each of `from` is put away, folded into it (shown again under its
+    /// key, it stays folded).
+    pub async fn merge_cards(
+        &self,
+        into: CardId,
+        card: &NewCard,
+        merged: &[MergedCard],
+        from: &[CardId],
+        at: Time,
+    ) -> Result<Card> {
+        let card = card.clone();
+        let merged = merged.to_vec();
+        let from = from.to_vec();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    rewrite_card(c, into, &card, at).await?;
+                    let sql = format!("UPDATE cards SET merged = ?1 WHERE id = ?2 RETURNING {CARD_COLS}");
+                    let shown = card_from(&query_one(c, &sql, params![json(&merged)?, into.get()], "card").await?)?;
+                    for id in &from {
+                        query_one(
+                            c,
+                            "UPDATE cards SET merged_into = ?1, dismissed_at = COALESCE(dismissed_at, ?2) WHERE id = ?3 \
+                             RETURNING id",
+                            params![into.get(), ts(at), id.get()],
+                            &id.to_string(),
+                        )
+                        .await?;
+                    }
+                    append_log(c, at, "cards_merged", shown.task_id, &json!({"into": into, "from": from, "card": shown}))
+                        .await?;
                     Ok(shown)
                 })
                 .await

@@ -110,6 +110,12 @@ impl Client {
     }
 
     /// Send a card's drafted reply as `text`.
+    /// Answer the card's message with a reaction (`white_check_mark`) instead of a reply.
+    pub async fn react(&self, id: CardId, emoji: &str) -> Result<Card, ClientError> {
+        let body = monism_protocol::api::ReactRequest { emoji: emoji.into() };
+        self.send(self.http.post(format!("{}/v1/cards/{id}/react", self.base)).json(&body)).await
+    }
+
     pub async fn send_reply(&self, id: CardId, text: &str) -> Result<Card, ClientError> {
         let body = SendRequest { text: text.into() };
         self.send(self.http.post(format!("{}/v1/cards/{id}/send", self.base)).json(&body)).await
@@ -146,12 +152,40 @@ impl Client {
         text: &str,
         title: Option<String>,
         about: Option<String>,
+        task: Option<TaskId>,
     ) -> Result<Card, ClientError> {
-        let body = monism_protocol::api::SlackDraftRequest { to: to.into(), text: text.into(), title, about };
+        let body = monism_protocol::api::SlackDraftRequest { to: to.into(), text: text.into(), title, about, task };
         self.send(self.http.post(format!("{}/v1/slack/drafts", self.base)).json(&body)).await
     }
 
     /// Whether Slack is connected, and as whom.
+    /// What monism learned about how you want things and how your team works.
+    pub async fn learned(&self) -> Result<Vec<monism_protocol::Learned>, ClientError> {
+        self.send(self.http.get(format!("{}/v1/learned", self.base))).await
+    }
+
+    /// The rules as you want them (changed, added with id 0, deleted by leaving them out).
+    pub async fn set_learned(
+        &self,
+        rules: &[monism_protocol::Learned],
+    ) -> Result<Vec<monism_protocol::Learned>, ClientError> {
+        self.send(self.http.put(format!("{}/v1/learned", self.base)).json(rules)).await
+    }
+
+    /// Slack's user groups, yours first, and which you follow.
+    pub async fn slack_groups(&self) -> Result<Vec<monism_protocol::api::SlackGroup>, ClientError> {
+        self.send(self.http.get(format!("{}/v1/slack/groups", self.base))).await
+    }
+
+    /// Follow these user groups' mentions (by id), and no others.
+    pub async fn follow_slack_groups(
+        &self,
+        groups: &[&str],
+    ) -> Result<Vec<monism_protocol::api::SlackGroup>, ClientError> {
+        let req = monism_protocol::api::SlackGroupsRequest { groups: groups.iter().map(|g| g.to_string()).collect() };
+        self.send(self.http.put(format!("{}/v1/slack/groups", self.base)).json(&req)).await
+    }
+
     pub async fn slack(&self) -> Result<SlackStatus, ClientError> {
         self.send(self.http.get(format!("{}/v1/slack", self.base))).await
     }

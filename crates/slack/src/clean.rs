@@ -12,6 +12,8 @@ pub(crate) struct Refs {
     pub users: Vec<String>,
     /// From `<#C…>` without a label.
     pub channels: Vec<String>,
+    /// From `<!subteam^S…>` without a label: a user group (`@infrastructure-team`).
+    pub groups: Vec<String>,
 }
 
 /// The user and channel ids in `text` that [`clean`] would like names for.
@@ -30,6 +32,12 @@ pub(crate) fn refs(text: &str) -> Refs {
             && !refs.channels.iter().any(|c| c == id)
         {
             refs.channels.push(id.to_string());
+        } else if let Some(id) = target.strip_prefix("!subteam^")
+            && label.is_none()
+            && !id.is_empty()
+            && !refs.groups.iter().any(|g| g == id)
+        {
+            refs.groups.push(id.to_string());
         }
     }
     refs
@@ -38,20 +46,29 @@ pub(crate) fn refs(text: &str) -> Refs {
 /// `text` with Slack's markup replaced:
 /// `<@U1>`/`<@U1|x>` → `@Name`, `<#C1|name>` → `#name`, `<!here>` → `@here`,
 /// `<!subteam^S1|@team>` → `@team`, `<https://x|label>` → `[label](https://x)`, `<https://x>` → `https://x`,
-/// and `&lt;` `&gt;` `&amp;` unescaped. `users` and `channels` map ids to names (without `@`/`#`);
-/// unknown ids fall back to the tag's label, else the id.
-pub(crate) fn clean(text: &str, users: &HashMap<String, String>, channels: &HashMap<String, String>) -> String {
+/// and `&lt;` `&gt;` `&amp;` unescaped. [`Names`] maps ids to names (without `@`/`#`); unknown
+/// ids fall back to the tag's label, else the id.
+pub(crate) fn clean(text: &str, names: &Names) -> String {
     let mut out = String::with_capacity(text.len());
     for piece in pieces(text) {
         match piece {
             Piece::Text(t) => out.push_str(&unescape(t)),
-            Piece::Tag(inner) => tag(&mut out, inner, users, channels),
+            Piece::Tag(inner) => tag(&mut out, inner, names),
         }
     }
     out
 }
 
-fn tag(out: &mut String, inner: &str, users: &HashMap<String, String>, channels: &HashMap<String, String>) {
+/// What the ids in a text are called: people, channels and user groups (their handles).
+#[derive(Debug, Default)]
+pub(crate) struct Names {
+    pub users: HashMap<String, String>,
+    pub channels: HashMap<String, String>,
+    pub groups: HashMap<String, String>,
+}
+
+fn tag(out: &mut String, inner: &str, names: &Names) {
+    let Names { users, channels, groups } = names;
     let (target, label) = split_label(inner);
     if let Some(id) = target.strip_prefix('@') {
         match (users.get(id), label) {
@@ -69,6 +86,11 @@ fn tag(out: &mut String, inner: &str, users: &HashMap<String, String>, channels:
         match special {
             "here" | "channel" | "everyone" => out.push_str(&format!("@{special}")),
             _ => match label {
+                // A user group we know: its handle (`<!subteam^S1>` is how Slack writes them).
+                _ if special.strip_prefix("subteam^").is_some_and(|id| groups.contains_key(id)) => {
+                    let id = special.trim_start_matches("subteam^");
+                    at(out, &groups[id]);
+                }
                 // `<!subteam^S1|@team>`, `<!date^…|Feb 18>`: the label is what Slack shows.
                 Some(label) if special.starts_with("subteam^") => at(out, &unescape(label)),
                 Some(label) => out.push_str(&unescape(label)),
@@ -156,16 +178,16 @@ fn unescape(s: &str) -> String {
 mod tests {
     use super::*;
 
-    fn names() -> (HashMap<String, String>, HashMap<String, String>) {
+    fn names() -> Names {
         let users =
             HashMap::from([("U1".to_string(), "Ada Lovelace".to_string()), ("U2".to_string(), "bob".to_string())]);
         let channels = HashMap::from([("C9".to_string(), "general".to_string())]);
-        (users, channels)
+        let groups = HashMap::from([("S4".to_string(), "infrastructure-team".to_string())]);
+        Names { users, channels, groups }
     }
 
     fn c(text: &str) -> String {
-        let (users, channels) = names();
-        clean(text, &users, &channels)
+        clean(text, &names())
     }
 
     #[test]
@@ -186,6 +208,7 @@ mod tests {
         assert_eq!(c("<!here> <!channel> <!everyone|everyone>"), "@here @channel @everyone");
         assert_eq!(c("ping <!subteam^S1|@oncall> and <!subteam^S2|devs>"), "ping @oncall and @devs");
         assert_eq!(c("<!subteam^S3>"), "@S3");
+        assert_eq!(c("<!subteam^S4> can you look?"), "@infrastructure-team can you look?", "a group we know");
         assert_eq!(c("due <!date^1392734382^{date}|Feb 18, 2014>"), "due Feb 18, 2014");
     }
 
@@ -204,7 +227,7 @@ mod tests {
         assert_eq!(c("AT&T & co"), "AT&T & co");
         // A resolved name is taken as is, never unescaped.
         let users = HashMap::from([("U7".to_string(), "R&amp;D bot".to_string())]);
-        assert_eq!(clean("<@U7>", &users, &HashMap::new()), "@R&amp;D bot");
+        assert_eq!(clean("<@U7>", &Names { users, ..Names::default() }), "@R&amp;D bot");
     }
 
     #[test]
@@ -217,7 +240,10 @@ mod tests {
 
     #[test]
     fn lists_refs_to_resolve() {
-        let r = refs("<@U1> <@U2|b> <@U1> <#C1|named> <#C2> <#C2|> <!here> <https://x>");
-        assert_eq!(r, Refs { users: vec!["U1".into(), "U2".into()], channels: vec!["C2".into()] });
+        let r = refs("<@U1> <@U2|b> <@U1> <#C1|named> <#C2> <#C2|> <!here> <!subteam^S4> <https://x>");
+        assert_eq!(
+            r,
+            Refs { users: vec!["U1".into(), "U2".into()], channels: vec!["C2".into()], groups: vec!["S4".into()] }
+        );
     }
 }

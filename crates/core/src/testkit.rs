@@ -44,6 +44,31 @@ pub struct World {
     pub spare: ScriptedBackend,
     pub model: ScriptedModel,
     pub notes: RecordingNotifier,
+    /// What `use_mac` did (nothing is opened in tests).
+    pub mac: RecordingMac,
+}
+
+/// A Mac that only records what it was asked to do (`fail`: says no, with that).
+#[derive(Clone, Default)]
+pub struct RecordingMac {
+    pub done: Arc<std::sync::Mutex<Vec<crate::mac::MacAct>>>,
+    pub fail: Arc<std::sync::Mutex<Option<String>>>,
+}
+
+impl RecordingMac {
+    pub fn acts(&self) -> Vec<crate::mac::MacAct> {
+        self.done.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    }
+}
+
+impl crate::mac::Mac for RecordingMac {
+    fn run(&self, act: &crate::mac::MacAct) -> Result<(), String> {
+        if let Some(why) = self.fail.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
+            return Err(why);
+        }
+        self.done.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(act.clone());
+        Ok(())
+    }
 }
 
 /// 2026-12-02 09:00 UTC, the start of every test world.
@@ -114,8 +139,10 @@ impl World {
         let spare = ScriptedBackend::named("spare");
         let model = ScriptedModel::new();
         let notes = RecordingNotifier::default();
-        let core = scripted_core_with(&store, Arc::new(clock.clone()), &[&agents, &spare], &model, &notes, cfg);
-        World { core, store, clock, agents, spare, model, notes }
+        let mac = RecordingMac::default();
+        let core = scripted_core_with(&store, Arc::new(clock.clone()), &[&agents, &spare], &model, &notes, cfg)
+            .with_mac(Arc::new(mac.clone()));
+        World { core, store, clock, agents, spare, model, notes, mac }
     }
 
     /// Say something to the lead and let everything that follows happen.
@@ -287,6 +314,7 @@ pub fn slack_message(
         ts: "1764666000.000100".into(),
         thread_ts: None,
         why,
+        group: None,
         url: Some("https://acme.slack.com/archives/C01/p1764666000000100".into()),
         earlier: vec![],
     }
@@ -303,6 +331,14 @@ pub fn draft_reply(title: &str, draft: &str, extra: Value) -> ToolCall {
 
 pub fn dismiss_card(card_id: i64) -> ToolCall {
     ToolCall::new(tools::DISMISS_CARD, json!({"card_id": card_id}))
+}
+
+pub fn use_mac(action: &str, target: &str) -> ToolCall {
+    ToolCall::new(tools::USE_MAC, json!({"action": action, "target": target}))
+}
+
+pub fn merge_cards(into: i64, cards: &[i64], title: &str) -> ToolCall {
+    ToolCall::new(tools::MERGE_CARDS, json!({"into": into, "cards": cards, "title": title}))
 }
 
 pub fn update_situation(situation_id: i64, understanding: &str) -> ToolCall {

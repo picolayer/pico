@@ -71,6 +71,21 @@ allow_tools = ["Read", "Glob", "Grep"]
 allow_commands = ["git status", "git diff", "cargo test"]
 ```
 
+### The iPhone app
+
+`phone/` is the iPhone app (SwiftUI, iOS 26+). It reaches the Mac over
+[Tailscale](https://tailscale.com): turn it on on both, signed in to the same account.
+
+```sh
+cd phone && xcodegen          # makes Monism.xcodeproj from project.yml
+open Monism.xcodeproj         # signs with the team in project.yml (change it for another account), then run on your iPhone
+```
+
+Link it: on the Mac, Settings → Phone → Link an iPhone, and scan the code (in the app, or with
+the Camera app). Unlink it there, or from the phone's Settings. To try it in the Simulator, run
+a daemon with `MONISM_TAILNET_ADDRESS=::1` and paste the code's link (Copy link). Tests:
+`xcodebuild test -project phone/Monism.xcodeproj -scheme Monism -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`.
+
 ## Seeing what happened
 
 Everything monism sees and does goes into its **event log**, tagged with the task it's about:
@@ -107,6 +122,7 @@ your machine; logs contain prompts and code.
 | `crates/daemon` | The HTTP API and live event stream, the lead loop task, the web UI and the `monism` CLI |
 | `ui/` | The panel: Svelte 5, bits-ui, lucide icons; TypeScript types generated from `crates/protocol` |
 | `ui/src-tauri` | The desktop app (Tauri 2): global hotkey, menu bar icon, borderless panel window |
+| `phone/` | The iPhone app (SwiftUI): cards, decisions, tasks, chat and history; linked over Tailscale with a code |
 
 ## Tests
 

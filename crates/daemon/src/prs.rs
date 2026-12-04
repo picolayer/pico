@@ -1,11 +1,16 @@
-//! Cards follow their PRs. When the PRs a card was waiting on merge or close (you merged it in
-//! GitHub), the card goes on its own, and history says why. Asked of GitHub through `gh`, every
-//! few minutes, only for the PRs on open cards. A PR that had already merged when the card went up
-//! doesn't count: that card is about something after it (promoting the fix, say).
+//! Cards follow their PRs and issues. Every few minutes monism asks GitHub (through `gh`) about the
+//! PRs and issues on open cards and decisions: what each really is (a bare `#123` from a Slack post
+//! may be a PR) and how it is (open, draft, merged, closed; an issue done or canceled), which their
+//! chips show. When one changes after its card went up (a PR merges, its issue is closed, you
+//! review the PR), the lead hears it, and puts the card away with a note when that's the end of
+//! it, so you don't spend time on it. A card whose PRs have all merged or closed goes on its own.
+//! What had already happened when the card went up doesn't count: that card is about something
+//! after it (promoting the fix, say).
 
 use crate::AppState;
-use monism_protocol::{Card, RefKind, Time};
-use std::collections::HashMap;
+use monism_core::refs::Known;
+use monism_protocol::{Card, RefKind, RefState, Time};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -13,30 +18,20 @@ use tokio::process::Command;
 
 const EVERY: Duration = Duration::from_secs(180);
 
-/// A PR as GitHub has it now: merged, closed (without merging) or open, and since when.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Pr {
-    pub state: PrState,
-    /// When it merged or closed.
-    pub ended_at: Option<Time>,
+/// Merged, closed, done or canceled: it won't change (much), so it isn't asked about again.
+fn ended(state: RefState) -> bool {
+    matches!(state, RefState::Merged | RefState::Closed | RefState::Done | RefState::Canceled)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PrState {
-    Open,
-    Merged,
-    Closed,
-}
-
-/// Why `card` can go, given its PRs (`#id` → how it is): every PR that was still open when the
-/// card went up has merged or closed since. None when it waits on no PR, or one is still open.
-pub fn settled(card: &Card, prs: &[(String, Pr)]) -> Option<String> {
-    let waited: Vec<&(String, Pr)> =
+/// Why `card` can go, given its PRs (`#id` → what GitHub says): every PR that was still open when
+/// the card went up has merged or closed since. None when it waits on no PR, or one is still open.
+pub fn settled(card: &Card, prs: &[(String, Known)]) -> Option<String> {
+    let waited: Vec<&(String, Known)> =
         prs.iter().filter(|(_, p)| p.ended_at.is_none_or(|t| t > card.created_at)).collect();
-    if waited.is_empty() || waited.iter().any(|(_, p)| p.state == PrState::Open) {
+    if waited.is_empty() || waited.iter().any(|(_, p)| !ended(p.state)) {
         return None;
     }
-    let ids = |state: PrState| -> Vec<&str> {
+    let ids = |state: RefState| -> Vec<&str> {
         waited.iter().filter(|(_, p)| p.state == state).map(|(id, _)| id.as_str()).collect()
     };
     let said = |ids: Vec<&str>, what: &str| match ids.as_slice() {
@@ -45,31 +40,107 @@ pub fn settled(card: &Card, prs: &[(String, Pr)]) -> Option<String> {
         many => Some(format!("PRs {} {what}", many.join(", "))),
     };
     let parts: Vec<String> =
-        [said(ids(PrState::Merged), "merged"), said(ids(PrState::Closed), "closed without merging")]
+        [said(ids(RefState::Merged), "merged"), said(ids(RefState::Closed), "closed without merging")]
             .into_iter()
             .flatten()
             .collect();
     Some(parts.join("; "))
 }
 
-/// Ask GitHub how PR `url` is (None when `gh` can't say: not installed, signed out, offline).
-pub async fn lookup(url: String) -> Option<Pr> {
+/// What changed about PR or issue `id` since the card went up (at `since`), in words: given what
+/// was known before (`before`) and what GitHub says now.
+pub fn changed(since: Time, id: &str, before: Option<&Known>, now: &Known) -> Vec<String> {
+    let mut out = vec![];
+    let is_new = before.is_none_or(|b| b.state != now.state);
+    if is_new && now.ended_at.is_some_and(|t| t > since) {
+        let what = match (now.kind, now.state) {
+            (RefKind::Pr, RefState::Merged) => Some(format!("PR {id} merged")),
+            (RefKind::Pr, RefState::Closed) => Some(format!("PR {id} was closed without merging")),
+            (RefKind::Issue, RefState::Done) => Some(format!("issue {id} was completed")),
+            (RefKind::Issue, RefState::Canceled) => Some(format!("issue {id} was closed as not planned")),
+            _ => None,
+        };
+        out.extend(what);
+    }
+    if let (Some(review), Some(at)) = (&now.review, now.reviewed_at)
+        && at > since
+        && before.is_none_or(|b| b.reviewed_at != now.reviewed_at)
+    {
+        let how = match review.as_str() {
+            "APPROVED" => "approved",
+            "CHANGES_REQUESTED" => "requested changes on",
+            _ => "reviewed (comments)",
+        };
+        out.push(format!("the user {how} PR {id}"));
+    }
+    out
+}
+
+/// Ask GitHub about `repo`#`number`: a PR or an issue, and how it is (None when `gh` can't say:
+/// not installed, signed out, offline, no such thing).
+pub async fn lookup(repo: String, number: u64) -> Option<Known> {
+    let time = |v: &serde_json::Value, k: &str| v[k].as_str().and_then(|t| t.parse::<Time>().ok());
+    let issue = gh_json(&format!("repos/{repo}/issues/{number}")).await?;
+    if issue.get("pull_request").is_none_or(serde_json::Value::is_null) {
+        let state = match (issue["state"].as_str()?, issue["state_reason"].as_str()) {
+            ("open", _) => RefState::Open,
+            (_, Some("not_planned" | "duplicate")) => RefState::Canceled,
+            _ => RefState::Done,
+        };
+        return Some(Known {
+            kind: RefKind::Issue,
+            state,
+            ended_at: time(&issue, "closed_at"),
+            review: None,
+            reviewed_at: None,
+        });
+    }
+    let pr = gh_json(&format!("repos/{repo}/pulls/{number}")).await?;
+    let state = if pr["merged_at"].is_string() {
+        RefState::Merged
+    } else if pr["state"].as_str() == Some("closed") {
+        RefState::Closed
+    } else if pr["draft"].as_bool() == Some(true) {
+        RefState::Draft
+    } else {
+        RefState::Open
+    };
+    let (review, reviewed_at) = my_review(&repo, number).await.unzip();
+    Some(Known {
+        kind: RefKind::Pr,
+        state,
+        ended_at: time(&pr, "merged_at").or_else(|| time(&pr, "closed_at")),
+        review,
+        reviewed_at,
+    })
+}
+
+/// Your latest review on a PR (not one still pending), and when.
+async fn my_review(repo: &str, number: u64) -> Option<(String, Time)> {
+    static LOGIN: tokio::sync::OnceCell<Option<String>> = tokio::sync::OnceCell::const_new();
+    let me =
+        LOGIN.get_or_init(|| async { gh_json("user").await.and_then(|u| u["login"].as_str().map(String::from)) }).await;
+    let me = me.as_deref()?;
+    let reviews = gh_json(&format!("repos/{repo}/pulls/{number}/reviews?per_page=100")).await?;
+    reviews
+        .as_array()?
+        .iter()
+        .filter(|r| r["user"]["login"].as_str() == Some(me) && r["state"].as_str() != Some("PENDING"))
+        .filter_map(|r| Some((r["state"].as_str()?.to_string(), r["submitted_at"].as_str()?.parse::<Time>().ok()?)))
+        .max_by_key(|(_, at)| *at)
+}
+
+/// `gh api <path>`, as JSON.
+async fn gh_json(path: &str) -> Option<serde_json::Value> {
     let out = Command::new(gh())
-        .args(["pr", "view", &url, "--json", "state,mergedAt,closedAt"])
+        .args(["api", path])
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true)
         .output()
         .await
         .ok()
         .filter(|o| o.status.success())?;
-    let v: serde_json::Value = serde_json::from_slice(&out.stdout).ok()?;
-    let time = |k: &str| v[k].as_str().and_then(|t| t.parse::<Time>().ok());
-    let state = match v["state"].as_str()? {
-        "MERGED" => PrState::Merged,
-        "CLOSED" => PrState::Closed,
-        _ => PrState::Open,
-    };
-    Some(Pr { state, ended_at: time("mergedAt").or_else(|| time("closedAt")) })
+    serde_json::from_slice(&out.stdout).ok()
 }
 
 fn gh() -> PathBuf {
@@ -84,45 +155,85 @@ fn gh() -> PathBuf {
     PathBuf::from("gh")
 }
 
-/// Put away the open cards whose PRs are done, asking `look` about each PR. What went, and why.
+/// Ask `look` about the PRs and issues on open cards and decisions, and keep what it says (their
+/// chips show it). Put away the cards whose PRs are done; tell the lead what changed on the rest.
+/// What went, and why.
 pub async fn check<F, Fut>(state: &AppState, look: F) -> Vec<(Card, String)>
 where
-    F: Fn(String) -> Fut,
-    Fut: Future<Output = Option<Pr>>,
+    F: Fn(String, u64) -> Fut,
+    Fut: Future<Output = Option<Known>>,
 {
     let Ok(brief) = monism_core::brief::build(&state.store).await else { return vec![] };
-    let mut known: HashMap<String, Option<Pr>> = HashMap::new();
-    let mut gone = vec![];
-    for card in brief.cards.into_iter().filter(|c| !c.keep) {
-        let mut prs = vec![];
-        for r in card.refs.iter().filter(|r| r.kind == RefKind::Pr) {
-            let Some(url) = r.url.clone() else { continue };
-            if !known.contains_key(&url) {
-                known.insert(url.clone(), look(url.clone()).await);
-            }
-            // One we can't see: don't guess.
-            let Some(pr) = known[&url].clone() else {
-                prs.clear();
-                break;
-            };
-            prs.push((r.id.clone(), pr));
-        }
-        let Some(why) = settled(&card, &prs) else { continue };
-        let now = state.clock.now();
-        if state.store.dismiss_card(card.id, now).await.is_err() {
+    let before = monism_core::refs::known(&state.store).await.unwrap_or_default();
+    let mut known = before.clone();
+    let keys: BTreeSet<String> = brief
+        .cards
+        .iter()
+        .flat_map(|c| &c.refs)
+        .chain(brief.needs_you.iter().flat_map(|d| &d.refs))
+        .filter_map(monism_core::refs::key)
+        .collect();
+    for key in keys {
+        if before.get(&key).is_some_and(|k| ended(k.state)) {
             continue;
         }
-        let entry = serde_json::json!({"card": card.id, "title": card.title, "why": why});
-        let _ = state.store.append_log(now, "card_resolved", card.task_id, &entry).await;
-        gone.push((card, why));
+        let Some((repo, number)) = key.rsplit_once('#').and_then(|(r, n)| Some((r.to_string(), n.parse().ok()?)))
+        else {
+            continue;
+        };
+        if let Some(k) = look(repo, number).await {
+            known.insert(key, k);
+        }
     }
-    if !gone.is_empty() {
+    let learned = known != before;
+    if learned && let Err(e) = monism_core::refs::keep_known(&state.store, &known).await {
+        tracing::warn!(error = %e, "couldn't keep what GitHub said about PRs and issues");
+    }
+
+    let now = state.clock.now();
+    let mut gone = vec![];
+    for card in brief.cards.into_iter().filter(|c| !c.keep) {
+        let facts: Vec<(&str, Option<&Known>, Option<&Known>)> = card
+            .refs
+            .iter()
+            .filter_map(|r| {
+                let key = monism_core::refs::key(r)?;
+                Some((r.id.as_str(), before.get(&key), known.get(&key)))
+            })
+            .collect();
+        // Its PRs: all of them, or none if one can't be seen (don't guess).
+        let prs: Option<Vec<(String, Known)>> = facts
+            .iter()
+            .filter(|(_, _, k)| k.is_none_or(|k| k.kind == RefKind::Pr))
+            .map(|(id, _, k)| k.map(|k| ((*id).to_string(), k.clone())))
+            .collect();
+        if let Some(why) = prs.and_then(|prs| settled(&card, &prs)) {
+            if state.store.dismiss_card(card.id, now).await.is_err() {
+                continue;
+            }
+            let entry = serde_json::json!({"card": card.id, "title": card.title, "why": why});
+            let _ = state.store.append_log(now, "card_resolved", card.task_id, &entry).await;
+            gone.push((card, why));
+            continue;
+        }
+        let what: Vec<String> =
+            facts.iter().filter_map(|(id, b, k)| Some(changed(card.created_at, id, *b, (*k)?))).flatten().collect();
+        if what.is_empty() {
+            continue;
+        }
+        let what = format!("{}: on card {} (\"{}\").", what.join("; "), card.id, card.title);
+        match monism_core::intake::noticed(&state.store, now, &what).await {
+            Ok(_) => state.recorded(),
+            Err(e) => tracing::warn!(error = %e, "couldn't tell the lead what changed on GitHub"),
+        }
+    }
+    if learned || !gone.is_empty() {
         state.changed.send_replace(());
     }
     gone
 }
 
-/// Follow the PRs on open cards until the daemon closes.
+/// Follow the PRs and issues on open cards until the daemon closes.
 pub async fn run(state: Arc<AppState>) {
     let mut closing = state.closing.subscribe();
     loop {
@@ -150,31 +261,61 @@ mod tests {
         .unwrap()
     }
 
-    fn pr(state: PrState, ended: Option<&str>) -> Pr {
-        Pr { state, ended_at: ended.map(|t| t.parse().unwrap()) }
+    fn pr(state: RefState, ended: Option<&str>) -> Known {
+        Known { kind: RefKind::Pr, state, ended_at: ended.map(|t| t.parse().unwrap()), review: None, reviewed_at: None }
     }
 
     #[test]
     fn a_card_goes_when_the_prs_it_waited_on_are_done() {
         let c = card("2026-12-03T18:00:00Z");
-        let merged = pr(PrState::Merged, Some("2026-12-03T19:00:00Z"));
+        let merged = pr(RefState::Merged, Some("2026-12-03T19:00:00Z"));
         assert_eq!(settled(&c, &[("#26442".into(), merged.clone())]).as_deref(), Some("PR #26442 merged"));
-        assert_eq!(settled(&c, &[("#1".into(), merged.clone()), ("#2".into(), pr(PrState::Open, None))]), None);
+        assert_eq!(settled(&c, &[("#1".into(), merged.clone()), ("#2".into(), pr(RefState::Open, None))]), None);
+        assert_eq!(settled(&c, &[("#1".into(), merged.clone()), ("#2".into(), pr(RefState::Draft, None))]), None);
         assert_eq!(
             settled(
                 &c,
-                &[("#1".into(), merged.clone()), ("#2".into(), pr(PrState::Closed, Some("2026-12-03T19:30:00Z")))]
+                &[("#1".into(), merged.clone()), ("#2".into(), pr(RefState::Closed, Some("2026-12-03T19:30:00Z")))]
             )
             .as_deref(),
             Some("PR #1 merged; PR #2 closed without merging")
         );
         // Merged before the card went up: it's about something after that, so it stays.
-        let before = pr(PrState::Merged, Some("2026-12-03T17:00:00Z"));
+        let before = pr(RefState::Merged, Some("2026-12-03T17:00:00Z"));
         assert_eq!(settled(&c, &[("#21989".into(), before.clone())]), None);
         assert_eq!(
             settled(&c, &[("#21989".into(), before), ("#22229".into(), merged)]).as_deref(),
             Some("PR #22229 merged")
         );
         assert_eq!(settled(&c, &[]), None, "no PRs, nothing to follow");
+    }
+
+    #[test]
+    fn what_changed_since_the_card_went_up_is_said_once() {
+        let since: Time = "2026-12-04T18:00:00Z".parse().unwrap();
+        let done = Known {
+            kind: RefKind::Issue,
+            state: RefState::Done,
+            ended_at: Some("2026-12-04T19:00:00Z".parse().unwrap()),
+            review: None,
+            reviewed_at: None,
+        };
+        let open = Known { state: RefState::Open, ended_at: None, ..done.clone() };
+        assert_eq!(changed(since, "#26618", Some(&open), &done), ["issue #26618 was completed"]);
+        assert!(changed(since, "#26618", Some(&done), &done).is_empty(), "said once");
+        let early = Known { ended_at: Some("2026-12-04T17:00:00Z".parse().unwrap()), ..done.clone() };
+        assert!(changed(since, "#26618", None, &early).is_empty(), "done before the card: it's not news");
+
+        let approved = Known {
+            kind: RefKind::Pr,
+            state: RefState::Open,
+            ended_at: None,
+            review: Some("APPROVED".into()),
+            reviewed_at: Some("2026-12-04T18:30:00Z".parse().unwrap()),
+        };
+        assert_eq!(changed(since, "#26630", None, &approved), ["the user approved PR #26630"]);
+        assert!(changed(since, "#26630", Some(&approved), &approved).is_empty());
+        let canceled = Known { state: RefState::Canceled, ..done };
+        assert_eq!(changed(since, "#7", Some(&open), &canceled), ["issue #7 was closed as not planned"]);
     }
 }

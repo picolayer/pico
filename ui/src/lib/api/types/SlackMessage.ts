@@ -30,6 +30,11 @@ text: string, ts: string,
  */
 thread_ts: string | null, why: SlackWhy, 
 /**
+ * The group of yours it mentions (`infrastructure-team`, without `@`), when that's why it
+ * came (a mention, not of you by name): it's for anyone in the group.
+ */
+group?: string, 
+/**
  * Its link in Slack.
  */
 url: string | null, 

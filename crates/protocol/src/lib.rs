@@ -212,6 +212,9 @@ pub enum SignalKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         because: Option<String>,
     },
+    /// Something monism noticed outside that may change what's on a card (a PR it's about
+    /// merged, you reviewed it, its issue was closed): for the lead to settle or update the card.
+    Noticed { what: String },
     /// The kill switch.
     Stop,
 }
@@ -310,6 +313,14 @@ pub struct Report {
     /// url to open.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub next: Vec<NextStep>,
+    /// Separate things the work turned up that each need the user on their own, not follow-ups
+    /// of this work: one of several people waiting on them, a promise they made and haven't
+    /// kept, a check someone's waiting for. Each becomes a card of its own, with its one step: a
+    /// few-word label saying what to do and for whom ("Check the Shock Score aggregate for
+    /// Louis"), the detail (who's waiting since when, what was said), and instructions or a url.
+    /// A reply someone's waiting on isn't one of these: draft it (each draft is its own card).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub separate: Vec<NextStep>,
     /// The PRs and issues (GitHub, Linear) this work is about or produced, as URLs.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub refs: Vec<String>,
@@ -359,6 +370,24 @@ pub struct WorkRef {
     pub repo: Option<String>,
     #[serde(default)]
     pub url: Option<String>,
+    /// How it is now, as GitHub last said (monism asks every few minutes); None until asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub state: Option<RefState>,
+}
+
+/// Where a PR or issue is: a PR open, a draft, merged, or closed without merging; an issue open,
+/// done (completed), or canceled (not planned, a duplicate).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum RefState {
+    Open,
+    Draft,
+    Merged,
+    Closed,
+    Done,
+    Canceled,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -523,6 +552,11 @@ pub struct SlackMessage {
     /// The thread it's in, if it's a reply.
     pub thread_ts: Option<String>,
     pub why: SlackWhy,
+    /// The group of yours it mentions (`infrastructure-team`, without `@`), when that's why it
+    /// came (a mention, not of you by name): it's for anyone in the group.
+    #[serde(default)]
+    #[ts(optional)]
+    pub group: Option<String>,
     /// Its link in Slack.
     pub url: Option<String>,
     /// The thread's earlier messages, oldest first ("Name: text"), for context.
@@ -538,7 +572,7 @@ pub struct SlackMessage {
 pub enum SlackWhy {
     /// A direct (or group direct) message to you.
     Dm,
-    /// You were @mentioned.
+    /// You were @mentioned, or a group of yours you follow was (`group` says which).
     Mention,
     /// A reply in a thread you're in.
     Thread,
@@ -557,7 +591,7 @@ pub struct ReplyDraft {
     pub via: String,
     /// Who it's to.
     pub to: String,
-    /// Where they said it ("#incidents", "DM").
+    /// Where they said it, or where it goes (a new message): "#incidents", "DM", "group DM".
     pub place: String,
     /// What they said.
     pub said: String,
@@ -672,6 +706,7 @@ impl Report {
             checks: vec![],
             facts: vec![],
             next: vec![],
+            separate: vec![],
             refs: vec![],
             artifacts: vec![],
             writeup: None,
@@ -1156,6 +1191,29 @@ pub struct LifeContext {
     pub about: String,
 }
 
+/// Something monism learned about how you want things, or how your team works: a rule the
+/// lead, workers and the chat follow from then on. You see, change and delete them in Settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Learned {
+    /// Its number (0 for a new one you add in Settings).
+    #[serde(default)]
+    pub id: u32,
+    /// The rule, as an instruction: "Several things one search finds that each need me: a card
+    /// each".
+    pub rule: String,
+    /// How your team works (which channel is for what, how PRs and issues are named, who owns
+    /// what), rather than how you want things.
+    #[serde(default)]
+    pub team: bool,
+    #[serde(default)]
+    pub learned_at: Time,
+    /// What it was learned from, in a few words ("you said: …"), when monism learned it.
+    #[serde(default)]
+    #[ts(optional)]
+    pub from: Option<String>,
+}
+
 /// How you write, learned from your own Slack messages: drafts follow it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -1179,6 +1237,14 @@ pub struct CardSource {
     pub place: String,
     /// Who said it.
     pub from: Option<String>,
+    /// Their Slack user id (`U0123`): a tap opens a DM with them.
+    #[serde(default)]
+    #[ts(optional)]
+    pub from_id: Option<String>,
+    /// The conversation's id (`C0123`, `D0123`): a tap on where opens it.
+    #[serde(default)]
+    #[ts(optional)]
+    pub channel: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -1248,9 +1314,20 @@ pub struct Card {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub space: Option<String>,
+    /// Cards about the same thing that were folded into this one, oldest first.
+    #[serde(default)]
+    pub merged: Vec<MergedCard>,
     pub by: CardBy,
     pub created_at: Time,
     pub updated_at: Time,
+}
+
+/// A card folded into another because it was about the same thing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct MergedCard {
+    pub id: CardId,
+    pub title: String,
 }
 
 /// An open decision card.
@@ -1496,6 +1573,22 @@ pub mod api {
         Path,
         /// One of your projects.
         Project,
+        /// A Slack channel (`#name`).
+        Channel,
+    }
+
+    /// What a link is, to show it as a mention (`GET /v1/preview?url=`): its page's title, its
+    /// site's name and icon.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct LinkPreview {
+        pub url: String,
+        /// The page's title, without its site's name.
+        pub title: Option<String>,
+        /// The site's name (`Claude Platform Docs`), else its host.
+        pub site: String,
+        /// The site's icon, as a `data:` URL: the panel loads nothing from the site itself.
+        pub icon: Option<String>,
     }
 
     /// A completion for what you're typing (`GET /v1/suggest?q=`).
@@ -1507,7 +1600,8 @@ pub mod api {
         pub label: String,
         /// A second, quieter line: `@handle · title`, `~/path`, `project · relative/path`.
         pub detail: Option<String>,
-        /// What it puts in the message: `@handle`, an absolute path, a project's name.
+        /// What it puts in the message: `@handle`, an absolute path, a project's name, a
+        /// channel's id.
         pub value: String,
         /// A picture of the person (Slack's avatar URL).
         pub avatar: Option<String>,
@@ -1594,6 +1688,10 @@ pub mod api {
         pub configured: bool,
         pub connected: bool,
         pub team: Option<String>,
+        /// The workspace's id (`T0123`): what opening a message in the Slack app takes.
+        #[serde(default)]
+        #[ts(optional)]
+        pub team_id: Option<String>,
         pub user: Option<String>,
         /// The last message Slack sent us (any, not just ones for you).
         pub last_event: Option<Time>,
@@ -1620,8 +1718,9 @@ pub mod api {
     #[derive(Debug, Clone, Serialize, Deserialize, TS)]
     #[ts(export)]
     pub struct SlackDraftRequest {
-        /// Who or where: a person (`Anass Belfatmi`, `@anass`, `U0123`), or a Slack link to
-        /// reply in its thread.
+        /// Who or where: a person (`Anass Belfatmi`, `@anass`, `U0123`), several (`Adilbek, Ken`,
+        /// `@adil @ken`: one message to them together, in a group DM), a channel (`#random`, or its
+        /// id: a new message in it), or a Slack link to reply in its thread.
         pub to: String,
         pub text: String,
         /// What it's about, in a few words, for the card's title.
@@ -1632,6 +1731,11 @@ pub mod api {
         #[serde(default)]
         #[ts(optional)]
         pub about: Option<String>,
+        /// The task drafting it (a worker's `$MONISM_TASK`): drafting again to the same
+        /// conversation replaces its draft there; to someone else, it's another card.
+        #[serde(default)]
+        #[ts(optional)]
+        pub task: Option<TaskId>,
     }
 
     /// `PUT /v1/slack/channels`: the channels to bring in whole.
@@ -1641,12 +1745,42 @@ pub mod api {
         pub channels: Vec<String>,
     }
 
+    /// A Slack user group (`@infrastructure-team`), from `GET /v1/slack/groups`: yours first.
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct SlackGroup {
+        /// `S0123…`.
+        pub id: String,
+        /// Without the `@`.
+        pub handle: String,
+        pub name: String,
+        /// You're in it.
+        pub mine: bool,
+        /// Its mentions come to you as mentions of you.
+        pub followed: bool,
+    }
+
+    /// `PUT /v1/slack/groups`: the user groups whose mentions come to you, by id.
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct SlackGroupsRequest {
+        pub groups: Vec<String>,
+    }
+
     /// `POST /v1/cards/{id}/send`: send the card's reply, as given (you may have changed the
     /// draft).
     #[derive(Debug, Clone, Serialize, Deserialize, TS)]
     #[ts(export)]
     pub struct SendRequest {
         pub text: String,
+    }
+
+    /// `POST /v1/cards/{id}/react`: answer the card's message with a reaction instead of a reply.
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct ReactRequest {
+        /// The emoji's name, as Slack calls it, without colons: `white_check_mark`.
+        pub emoji: String,
     }
 
     /// `POST /v1/decisions/{id}/ask`: a question about a decision, answered in its chat.
@@ -1683,6 +1817,75 @@ pub mod api {
     #[ts(export)]
     pub struct Messages {
         pub messages: Vec<LeadMessage>,
+    }
+
+    /// A phone linked to this Mac (Settings → Phone): it reaches monism over Tailscale with a
+    /// token of its own.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct Device {
+        pub id: String,
+        /// What it's called ("Oleks's iPhone").
+        pub name: String,
+        /// What it is ("iPhone").
+        pub model: Option<String>,
+        pub linked_at: Time,
+        /// When it last reached this Mac.
+        pub last_seen: Option<Time>,
+    }
+
+    /// Whether phones can reach this Mac: over Tailscale, on both.
+    #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct Tailnet {
+        /// This Mac's address on the tailnet (`100.101.1.2`), while Tailscale is on.
+        pub address: Option<String>,
+        /// Its name there (`mac.example.ts.net`).
+        pub name: Option<String>,
+        /// Why a phone can't reach it, in plain words ("Tailscale is off on this Mac").
+        pub problem: Option<String>,
+    }
+
+    /// `GET /v1/devices`: the phones linked to this Mac, and whether they can reach it.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct Devices {
+        pub tailnet: Tailnet,
+        pub devices: Vec<Device>,
+    }
+
+    /// `POST /v1/devices/link`: a code for a phone to scan, good for one phone, for ten minutes.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct LinkOffer {
+        /// What the code says: `monism://link?host=…&port=…&code=…`. The phone's camera opens
+        /// monism with it, or monism scans it.
+        pub url: String,
+        /// The code, as an SVG picture.
+        pub qr: String,
+        pub expires_at: Time,
+    }
+
+    /// `POST /v1/link` (from the phone, over the tailnet): the code it scanned, for a token.
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct LinkRequest {
+        pub code: String,
+        /// The phone's name ("Oleks's iPhone").
+        pub name: String,
+        #[serde(default)]
+        #[ts(optional)]
+        pub model: Option<String>,
+    }
+
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct LinkResponse {
+        pub device_id: String,
+        /// The phone's own token: sent as `Authorization: Bearer …`; unlinking it ends it.
+        pub token: String,
+        /// This Mac's name.
+        pub mac: String,
     }
 
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

@@ -148,7 +148,9 @@ enum SlackAction {
     /// Draft a message for the user to send: it shows as a card with Send, and nothing goes out
     /// until they tap it. The text is the rest of the line, or stdin when it's `-`.
     Draft {
-        /// A person (name, @handle) or a Slack link to reply in its thread.
+        /// A person (name, @handle); several, with commas (`Adilbek, Ken`: one message to them
+        /// together, in a group DM); a channel (`#random`, or its id: a new message in it); or a
+        /// Slack link to reply in its thread.
         #[arg(long)]
         to: String,
         /// What it's about, in a few words (the card's title).
@@ -252,7 +254,9 @@ async fn slack(action: SlackAction) -> Result<()> {
             } else {
                 text.join(" ")
             };
-            let card = client()?.slack_draft(&to, &text, title, about).await?;
+            // A worker's draft is its task's result (monism tells workers which task they are).
+            let task = std::env::var("MONISM_TASK").ok().and_then(|t| t.parse().ok());
+            let card = client()?.slack_draft(&to, &text, title, about, task).await?;
             let reply = card.reply.as_ref();
             println!(
                 "Drafted for {} ({}): it's on a card for the user to read, change and send.",
@@ -613,6 +617,10 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     std::fs::create_dir_all(&attachments)?;
     monism_daemon::attachments::make_private(&attachments);
     cfg.worker.read_dirs = vec![attachments.clone()];
+    // What tasks make for you: a folder each, kept (not /tmp).
+    let work = monism_home::work();
+    std::fs::create_dir_all(&work)?;
+    cfg.worker.work_dir = Some(work);
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
     let state = AppState::new(store, pool, clock, activity, token, notifications);
     let _ = state.chat.set(chat);
@@ -626,6 +634,10 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     tokio::spawn(monism_daemon::slack::run(state.clone()));
     tokio::spawn(monism_daemon::signin::run(state.clone()));
     tokio::spawn(monism_daemon::prs::run(state.clone()));
+    // Phones linked over Tailscale (Settings → Phone): listened for on the tailnet, same port.
+    state.links.open(paths::devices()).context("reading the linked phones")?;
+    let _ = state.port.set(port);
+    tokio::spawn(monism_daemon::links::run(state.clone(), port));
 
     let listener =
         tokio::net::TcpListener::bind((bind, port)).await.with_context(|| format!("listening on {bind}:{port}"))?;

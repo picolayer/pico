@@ -258,6 +258,7 @@ mod tests {
             ts: "1.1".into(),
             thread_ts: None,
             why: monism_protocol::SlackWhy::Channel,
+            group: None,
             url: None,
             earlier: vec![],
         };

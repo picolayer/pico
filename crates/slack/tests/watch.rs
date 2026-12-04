@@ -270,6 +270,8 @@ impl Socket {
 // --- Running `watch` ---
 
 struct Running {
+    asks: mpsc::Receiver<monism_slack::Ask>,
+    reactions: mpsc::Receiver<monism_slack::Reacted>,
     rx: mpsc::Receiver<Message>,
     status: watch::Receiver<Status>,
     stop: watch::Sender<bool>,
@@ -279,11 +281,14 @@ struct Running {
 fn start(base: String, threads: PathBuf, channels: &[&str]) -> Running {
     let client = Client::new(tokens()).with_base_url(base);
     let (tx, rx) = mpsc::channel(16);
+    let (asks_tx, asks) = mpsc::channel(16);
+    let (reactions_tx, reactions) = mpsc::channel(16);
     let (status_tx, status) = watch::channel(Status::default());
     let (stop, stop_rx) = watch::channel(false);
-    let channels = Watch { channels: channels.iter().map(|c| c.to_string()).collect() };
-    let task = tokio::spawn(monism_slack::watch(client, channels, threads, tx, status_tx, stop_rx));
-    Running { rx, status, stop, task }
+    let channels = Watch { channels: channels.iter().map(|c| c.to_string()).collect(), ..Watch::default() };
+    let out = monism_slack::Out { messages: tx, asks: asks_tx, reactions: reactions_tx };
+    let task = tokio::spawn(monism_slack::watch(client, channels, threads, out, status_tx, stop_rx));
+    Running { rx, asks, reactions, status, stop, task }
 }
 
 impl Running {
@@ -297,6 +302,11 @@ impl Running {
         assert!(!self.status.borrow_and_update().connected);
         self.rx
     }
+}
+
+/// The next request for monism from Slack.
+async fn asked(r: &mut mpsc::Receiver<monism_slack::Ask>) -> monism_slack::Ask {
+    tokio::time::timeout(TIMEOUT, r.recv()).await.expect("no request in time").expect("channel closed")
 }
 
 async fn eventually(what: &str, done: impl Fn() -> bool) {
@@ -367,6 +377,7 @@ async fn watch_brings_dms_and_my_threads_acks_everything_and_reconnects_on_disco
             ts: "1733222400.123459".into(),
             thread_ts: None,
             why: Why::Dm,
+            group: None,
             url: Some("https://acme.slack.com/archives/D0123ABCD/p1733222400123459".into()),
             earlier: vec![],
         }
@@ -393,6 +404,7 @@ async fn watch_brings_dms_and_my_threads_acks_everything_and_reconnects_on_disco
             ts: "1733222500.000200".into(),
             thread_ts: Some("1733220000.000100".into()),
             why: Why::Thread,
+            group: None,
             url: Some("https://acme.slack.com/archives/C0GENERAL/p1733222500000200".into()),
             earlier: vec![
                 "Oleks: should we ship the fix today?".into(),
@@ -432,6 +444,47 @@ async fn watch_brings_dms_and_my_threads_acks_everything_and_reconnects_on_disco
 }
 
 #[tokio::test]
+async fn your_reactions_come_through_and_others_do_not() {
+    let socket = Socket::default();
+    let reaction = |id: &str, user: &str, name: &str| {
+        json!({
+            "envelope_id": id, "type": "events_api", "accepts_response_payload": false,
+            "payload": {
+                "type": "event_callback", "team_id": "T0TEAM",
+                "event": {
+                    "type": "reaction_added", "user": user, "reaction": name, "item_user": "U0BOB",
+                    "item": { "type": "message", "channel": "C0PRS", "ts": "1733220000.000100" },
+                    "event_ts": "1733220500.000100",
+                },
+            },
+        })
+        .to_string()
+    };
+    let ws = socket
+        .serve(vec![vec![
+            Step::Send(fixture("hello.json")),
+            Step::Send(reaction("env-bob", "U0BOB", "eyes")),
+            Step::Send(reaction("env-me", "U0ME", "white_check_mark")),
+        ]])
+        .await;
+    let api = Api::default();
+    *api.socket_url.lock().unwrap() = format!("{ws}/link/?ticket=t-react");
+    let dir = tempfile::tempdir().unwrap();
+    let mut running = start(api.serve().await, dir.path().join("threads.json"), &[]);
+    let got = tokio::time::timeout(TIMEOUT, running.reactions.recv()).await.expect("no reaction in time").unwrap();
+    assert_eq!(
+        got,
+        monism_slack::Reacted {
+            channel: "C0PRS".into(),
+            ts: "1733220000.000100".into(),
+            name: "white_check_mark".into()
+        },
+        "yours, not Bob's"
+    );
+    running.stop().await;
+}
+
+#[tokio::test]
 async fn watch_brings_watched_channels_by_name() {
     let socket = Socket::default();
     let lunch = fixture("events_api_channel.json");
@@ -443,6 +496,66 @@ async fn watch_brings_watched_channels_by_name() {
     let got = running.next().await;
     assert_eq!((got.why, got.place.as_str(), got.from.as_str()), (Why::Channel, "#random", "U0DAVE"));
     assert_eq!(got.text, "anyone up for lunch?");
+    running.stop().await;
+}
+
+#[tokio::test]
+async fn asking_monism_from_slack_is_yours_and_nobody_elses() {
+    let socket = Socket::default();
+    // /monism in #random, from you; then from someone else; then the shortcut's box, sent.
+    let command = |id: &str, user: &str| {
+        json!({
+            "envelope_id": id, "type": "slash_commands", "accepts_response_payload": true,
+            "payload": {
+                "command": "/monism", "text": "what was decided here this week?", "user_id": user,
+                "channel_id": "C0RANDOM", "channel_name": "random", "team_domain": "acme",
+                "response_url": "https://example.com/not-slack", "trigger_id": "1.2.3",
+            },
+        })
+        .to_string()
+    };
+    let submitted = json!({
+        "envelope_id": "env-box", "type": "interactive",
+        "payload": {
+            "type": "view_submission", "user": { "id": "U0ME" },
+            "view": {
+                "callback_id": "ask_monism",
+                "private_metadata": json!({
+                    "about": "https://acme.slack.com/archives/C0RANDOM/p1733220001000200?thread_ts=1733220000.000100&cid=C0RANDOM",
+                    "place": "#random",
+                }).to_string(),
+                "state": { "values": { "ask": { "text": { "type": "plain_text_input", "value": " summarise this thread " } } } },
+            },
+        },
+    })
+    .to_string();
+    let ws = socket
+        .serve(vec![vec![
+            Step::Send(fixture("hello.json")),
+            Step::Send(command("env-cmd", "U0ME")),
+            Step::Send(command("env-bob", "U0BOB")),
+            Step::Send(submitted),
+        ]])
+        .await;
+    let api = Api::default();
+    *api.socket_url.lock().unwrap() = format!("{ws}/link/?ticket=t-ask");
+    let dir = tempfile::tempdir().unwrap();
+    let mut running = start(api.serve().await, dir.path().join("threads.json"), &[]);
+
+    let mut got = [asked(&mut running.asks).await, asked(&mut running.asks).await];
+    got.sort_by(|a, b| a.text.cmp(&b.text));
+    assert_eq!(got[0].text, "summarise this thread");
+    assert_eq!(got[0].place, "#random");
+    assert_eq!(
+        got[0].about.as_deref(),
+        Some("https://acme.slack.com/archives/C0RANDOM/p1733220001000200?thread_ts=1733220000.000100&cid=C0RANDOM")
+    );
+    assert_eq!(got[1].text, "what was decided here this week?");
+    assert_eq!(got[1].channel.as_deref(), Some("https://acme.slack.com/archives/C0RANDOM"));
+    // Bob's /monism isn't yours: it never reaches monism.
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(running.asks.try_recv().is_err());
+    eventually("every envelope acked", || socket.acks.lock().unwrap().len() >= 3).await;
     running.stop().await;
 }
 

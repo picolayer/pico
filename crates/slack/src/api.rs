@@ -42,6 +42,8 @@ struct Cache {
     users: HashMap<String, String>,
     bots: HashMap<String, String>,
     channels: HashMap<String, Channel>,
+    /// User groups' handles by id, once [`Client::groups`] has been asked.
+    groups: Option<HashMap<String, String>>,
 }
 
 /// What conversations.info tells us about a conversation.
@@ -106,6 +108,19 @@ impl Client {
         Ok(me)
     }
 
+    /// React to message `ts` in `channel` as the user, with emoji `name` (`white_check_mark`, no
+    /// colons; needs `reactions:write`). Reacting again with the same one is fine.
+    pub async fn react(&self, channel: &str, ts: &str, name: &str) -> Result<(), Error> {
+        #[derive(Deserialize)]
+        struct Reacted {}
+        let name = name.trim().trim_matches(':');
+        let body = json!({ "channel": channel, "timestamp": ts, "name": name });
+        match self.call::<Reacted>("reactions.add", Token::User, Req::Json(body)).await {
+            Err(e) if e.code() == Some("already_reacted") => Ok(()),
+            other => other.map(drop),
+        }
+    }
+
     /// Post as the user (user token); returns the new message's ts.
     pub async fn post(&self, channel: &str, thread_ts: Option<&str>, text: &str) -> Result<String, Error> {
         #[derive(Deserialize)]
@@ -118,6 +133,29 @@ impl Client {
         }
         let posted: Posted = self.call("chat.postMessage", Token::User, Req::Json(body)).await?;
         Ok(posted.ts)
+    }
+
+    /// Open `view` (a modal) for the person who just clicked: `trigger_id` comes with their click,
+    /// and lasts seconds.
+    pub async fn open_view(&self, trigger_id: &str, view: &Value) -> Result<(), Error> {
+        let _: Value =
+            self.call("views.open", Token::User, Req::Json(json!({ "trigger_id": trigger_id, "view": view }))).await?;
+        Ok(())
+    }
+
+    /// Answer a click or a slash command with a message only its person sees, at the
+    /// `response_url` Slack gave with it (only ever Slack's own hooks address).
+    pub async fn respond(&self, response_url: &str, text: &str) -> Result<(), Error> {
+        if !response_url.starts_with("https://hooks.slack.com/") {
+            return Err(Error::Slack("not_a_response_url".into()));
+        }
+        self.http
+            .post(response_url)
+            .json(&json!({ "response_type": "ephemeral", "replace_original": false, "text": text }))
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(())
     }
 
     /// What a Slack link points at, read: a message with its thread, or a conversation's latest
@@ -371,6 +409,110 @@ impl Client {
         Ok(found.into_iter().map(|(_, p)| p).collect())
     }
 
+    /// The workspace's channels: the public ones and the private ones you're in (not archived),
+    /// yours first, then by name (needs `channels:read`, `groups:read`).
+    pub async fn channels(&self) -> Result<Vec<WorkspaceChannel>, Error> {
+        #[derive(Deserialize)]
+        struct Page {
+            #[serde(default)]
+            channels: Vec<Conv>,
+            #[serde(default)]
+            response_metadata: Option<Meta>,
+        }
+        #[derive(Deserialize)]
+        struct Meta {
+            #[serde(default)]
+            next_cursor: String,
+        }
+        #[derive(Deserialize)]
+        struct Conv {
+            id: String,
+            #[serde(default)]
+            name: String,
+            #[serde(default)]
+            is_private: bool,
+            #[serde(default)]
+            is_member: bool,
+            #[serde(default)]
+            num_members: Option<u32>,
+            #[serde(default)]
+            purpose: Option<Text>,
+            #[serde(default)]
+            topic: Option<Text>,
+        }
+        #[derive(Deserialize)]
+        struct Text {
+            #[serde(default)]
+            value: String,
+        }
+        let mut out = Vec::new();
+        let mut cursor = String::new();
+        for _ in 0..20 {
+            let query = [
+                ("types", "public_channel,private_channel"),
+                ("exclude_archived", "true"),
+                ("limit", "1000"),
+                ("cursor", cursor.as_str()),
+            ];
+            let page: Page = self.call("conversations.list", Token::User, Req::Get(&query)).await?;
+            for c in page.channels.into_iter().filter(|c| !c.name.is_empty()) {
+                let about = [c.purpose, c.topic]
+                    .into_iter()
+                    .flatten()
+                    .map(|t| t.value.trim().to_string())
+                    .find(|t| !t.is_empty());
+                out.push(WorkspaceChannel {
+                    id: c.id,
+                    name: c.name,
+                    private: c.is_private,
+                    member: c.is_member,
+                    members: c.num_members,
+                    about,
+                });
+            }
+            cursor = page.response_metadata.map(|m| m.next_cursor).unwrap_or_default();
+            if cursor.is_empty() {
+                break;
+            }
+        }
+        out.sort_by(|a, b| b.member.cmp(&a.member).then_with(|| a.name.cmp(&b.name)));
+        Ok(out)
+    }
+
+    /// The workspace's user groups (`@infrastructure-team`), not disabled: yours first, then by
+    /// handle (`usergroups.list`, needs `usergroups:read`).
+    pub async fn groups(&self) -> Result<Vec<Group>, Error> {
+        #[derive(Deserialize)]
+        struct List {
+            #[serde(default)]
+            usergroups: Vec<UserGroup>,
+        }
+        #[derive(Deserialize)]
+        struct UserGroup {
+            id: String,
+            #[serde(default)]
+            handle: String,
+            #[serde(default)]
+            name: String,
+            #[serde(default)]
+            date_delete: i64,
+            #[serde(default)]
+            users: Vec<String>,
+        }
+        let me = self.me_cached().await?;
+        let query = [("include_users", "true")];
+        let list: List = self.call("usergroups.list", Token::User, Req::Get(&query)).await?;
+        let mut out: Vec<Group> = list
+            .usergroups
+            .into_iter()
+            .filter(|g| g.date_delete == 0 && !g.handle.is_empty())
+            .map(|g| Group { mine: g.users.contains(&me.user_id), id: g.id, handle: g.handle, name: g.name })
+            .collect();
+        out.sort_by(|a, b| b.mine.cmp(&a.mine).then_with(|| a.handle.cmp(&b.handle)));
+        self.cache().groups = Some(out.iter().map(|g| (g.id.clone(), g.handle.clone())).collect());
+        Ok(out)
+    }
+
     /// The direct message conversation with `users` (one for a DM, several for a group DM),
     /// opened if it isn't yet (needs `im:write` / `mpim:write`).
     pub async fn open_dm(&self, users: &[&str]) -> Result<String, Error> {
@@ -600,7 +742,23 @@ impl Client {
                 channels.insert(id, name);
             }
         }
-        clean::clean(text, &users, &channels)
+        // User groups: asked of Slack once (it needs `usergroups:read`; without it they stay ids).
+        let mut groups = HashMap::new();
+        if !refs.groups.is_empty() {
+            let known = self.cache().groups.clone();
+            let known = match known {
+                Some(known) => known,
+                None => {
+                    if let Err(e) = self.groups().await {
+                        tracing::debug!(error = %e, "slack: couldn't list user groups");
+                        self.cache().groups = Some(HashMap::new());
+                    }
+                    self.cache().groups.clone().unwrap_or_default()
+                }
+            };
+            groups = refs.groups.into_iter().filter_map(|id| known.get(&id).map(|h| (id, h.clone()))).collect();
+        }
+        clean::clean(text, &clean::Names { users, channels, groups })
     }
 
     fn cache(&self) -> MutexGuard<'_, Cache> {
@@ -737,6 +895,34 @@ pub struct Person {
     pub handle: String,
     pub title: Option<String>,
     pub avatar: Option<String>,
+}
+
+/// A user group in the workspace: the people `@infrastructure-team` notifies.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Group {
+    /// `S0123…`: how messages mention it (`<!subteam^S0123…>`).
+    pub id: String,
+    /// Without the `@`.
+    pub handle: String,
+    #[serde(default)]
+    pub name: String,
+    /// You're in it.
+    #[serde(default)]
+    pub mine: bool,
+}
+
+/// A channel in the workspace.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct WorkspaceChannel {
+    pub id: String,
+    /// Without the `#`.
+    pub name: String,
+    pub private: bool,
+    /// You're in it.
+    pub member: bool,
+    pub members: Option<u32>,
+    /// Its purpose, else its topic.
+    pub about: Option<String>,
 }
 
 #[cfg(test)]

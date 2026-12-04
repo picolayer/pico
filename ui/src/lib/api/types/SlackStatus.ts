@@ -7,7 +7,11 @@ export type SlackStatus = {
 /**
  * Tokens are saved (`monism slack connect`).
  */
-configured: boolean, connected: boolean, team: string | null, user: string | null, 
+configured: boolean, connected: boolean, team: string | null, 
+/**
+ * The workspace's id (`T0123`): what opening a message in the Slack app takes.
+ */
+team_id?: string, user: string | null, 
 /**
  * The last message Slack sent us (any, not just ones for you).
  */

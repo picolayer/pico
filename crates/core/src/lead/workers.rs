@@ -194,12 +194,23 @@ impl Core {
         Ok(())
     }
 
-    pub(super) fn worker_options(&self, task: &Task, prompt: String) -> StartOptions {
+    /// The task's own folder for what it makes for you, kept: `<work>/<id>-<title>`.
+    pub(super) fn task_folder(&self, task: &Task) -> Option<std::path::PathBuf> {
+        let root = self.cfg.worker.work_dir.as_ref()?;
+        Some(root.join(format!("{}-{}", task.id, slug(&task.title))))
+    }
+
+    /// How a task's worker runs. `learned`: how the user wants things and how their team works
+    /// (see [`crate::learned`]), which it follows too.
+    pub(super) fn worker_options(&self, task: &Task, prompt: String, learned: Option<&str>) -> StartOptions {
         let mut opts = StartOptions::new(&task.repo, prompt);
         // The agent's own model, else the workers' default.
         opts.model = self.cfg.agent(&task.backend).and_then(|a| a.model).or_else(|| self.cfg.worker.model.clone());
         opts.output_schema = Some(Report::json_schema());
-        opts.append_system_prompt = Some(prompt::WORKER_SYSTEM.into());
+        opts.append_system_prompt = Some(match learned {
+            Some(learned) => format!("{}\n\n{learned}", prompt::WORKER_SYSTEM),
+            None => prompt::WORKER_SYSTEM.into(),
+        });
         opts.allowed_tools.clone_from(&self.cfg.worker.allowed_tools);
         // monism's own commands (Slack: read, find people, draft for the user to send).
         opts.allowed_tools.extend(crate::agents::MONISM_COMMANDS.iter().map(|c| format!("Bash({c}:*)")));
@@ -207,6 +218,13 @@ impl Core {
         // Code's own question tool, which would only show the user raw JSON.
         opts.disallowed_tools.push(ASK_USER_QUESTION.into());
         opts.env.extend(crate::agents::monism_on_path());
+        // Which task it is, for monism's commands (a draft it makes is that task's result).
+        opts.env.push(("MONISM_TASK".into(), task.id.to_string()));
+        // Its own folder, kept, for what it makes for you (never /tmp, which goes away).
+        if let Some(dir) = self.task_folder(task).filter(|d| std::fs::create_dir_all(d).is_ok()) {
+            opts.env.push(("MONISM_WORK".into(), dir.display().to_string()));
+            opts.add_dirs.push(dir);
+        }
         // Files you attached, which the lead names in the instructions.
         opts.add_dirs.extend(self.cfg.worker.read_dirs.iter().filter(|d| d.is_dir()).cloned());
         opts
@@ -238,7 +256,8 @@ impl Core {
                 None if text.trim().is_empty() => (None, Self::first_prompt(&task)),
                 None => (None, format!("{}\n\n{text}", Self::first_prompt(&task))),
             };
-            let mut opts = self.worker_options(&task, prompt);
+            let learned = crate::learned::for_others(&self.store).await?;
+            let mut opts = self.worker_options(&task, prompt, learned.as_deref());
             opts.resume = resume;
             self.pool.start(task.id, &task.backend, opts).await
         };
@@ -307,10 +326,25 @@ impl Core {
     /// one; a task that's moving again takes its blocked or failed card away.
     pub(super) async fn task_card(&mut self, task: &Task, report: Option<&Report>) -> Result<()> {
         let now = self.now();
+        // Done drafting a reply for you to send: the draft is its card; another would say the same.
+        if task.status == TaskStatus::Done {
+            let open = self.store.open_cards().await?;
+            if open.iter().any(|c| c.task_id == Some(task.id) && c.reply.as_ref().is_some_and(|r| r.sent_at.is_none()))
+            {
+                return Ok(());
+            }
+        }
         // What it made for you to read: its write-up first, then the files and pages it named.
         let mut artifacts: Vec<Artifact> = vec![];
         if let Some(text) = report.and_then(|r| r.writeup.clone()) {
-            artifacts.push(Artifact { title: writeup_title(&text), text: Some(text), path: None, url: None });
+            let title = writeup_title(&text);
+            // Kept as a file too, in the task's folder: to open in its own window, or come back to.
+            let path = self.task_folder(task).and_then(|dir| {
+                let file = dir.join(format!("{}.md", slug(&title)));
+                std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&file, &text)).ok()?;
+                Some(file.display().to_string())
+            });
+            artifacts.push(Artifact { title, text: Some(text), path, url: None });
         }
         for a in report.map(|r| r.artifacts.clone()).unwrap_or_default() {
             if a.path.as_deref().is_some_and(|p| p.starts_with('/')) || a.url.as_deref().is_some_and(is_link) {
@@ -387,7 +421,14 @@ impl Core {
         let (own, elsewhere): (Vec<NextStep>, Vec<NextStep>) =
             actions.into_iter().partition(|a| a.continue_on.is_some() || self.step_project(a, &project).is_none());
         for step in elsewhere {
-            self.finding_card(task, step).await?;
+            self.finding_card(task, step, None).await?;
+        }
+        // Separate things it turned up (each person waiting, each promise): a card each, in its
+        // project.
+        if task.status == TaskStatus::Done {
+            for step in report.map(|r| r.separate.clone()).unwrap_or_default() {
+                self.finding_card(task, step, project.clone()).await?;
+            }
         }
         let card = NewCard {
             key: Some(format!("task:{}:{state}", task.id)),
@@ -432,10 +473,11 @@ impl Core {
         named.or(linked).filter(|p| own.as_ref() != Some(p))
     }
 
-    /// A follow-up a worker suggested in another project: its own card, in that project, saying
-    /// which work it came up in. Shown once: dismissing it puts it away for good.
-    async fn finding_card(&mut self, task: &Task, step: NextStep) -> Result<()> {
-        let project = self.step_project(&step, &None);
+    /// A follow-up a worker suggested in another project, or a separate thing its work turned up:
+    /// its own card, in that project (else `fallback`, the work's), saying which work it came up
+    /// in. Shown once: dismissing it puts it away for good.
+    async fn finding_card(&mut self, task: &Task, step: NextStep, fallback: Option<String>) -> Result<()> {
+        let project = self.step_project(&step, &None).or(fallback);
         let side = project.as_deref().is_some_and(|p| self.cfg.is_side_project(p));
         let mut refs = vec![];
         for r in crate::refs::find(step.url.as_deref().unwrap_or_default(), None) {
@@ -503,6 +545,24 @@ pub(super) fn error_chain(e: &dyn std::error::Error) -> String {
 
 /// A final message at least this long is a write-up worth keeping.
 const WRITEUP_MIN: usize = 600;
+
+/// A name for a file or folder from a title: lowercase words joined by dashes, at most 48
+/// characters.
+fn slug(title: &str) -> String {
+    let words: Vec<String> =
+        title.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
+    let mut out = String::new();
+    for w in words {
+        if out.len() + w.len() + 1 > 48 {
+            break;
+        }
+        if !out.is_empty() {
+            out.push('-');
+        }
+        out.push_str(&w);
+    }
+    if out.is_empty() { "write-up".into() } else { out }
+}
 
 /// A write-up's title: its first heading, else "Write-up".
 fn writeup_title(text: &str) -> String {

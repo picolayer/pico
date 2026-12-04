@@ -1,14 +1,17 @@
 // Settings: connecting Slack step by step, the channels to watch, and the theme.
 
-import { render, screen, waitFor } from '@testing-library/svelte'
+import { render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { FakeApi, FakeHost } from '../test/fakes'
 import Settings from './components/Settings.svelte'
 import { Monism } from './monism.svelte'
 
-function open() {
+/** Settings, on `tab` (it opens on the one you were last on); `before` sets up the API first. */
+function open(tab = 'slack', before: (api: FakeApi) => void = () => {}) {
+  localStorage.setItem('monism.settings.tab', tab)
   const api = new FakeApi()
+  before(api)
   const host = new FakeHost()
   const monism = new Monism(api, host)
   render(Settings, { props: { monism, onopen: (url: string) => host.openUrl(url) } })
@@ -56,11 +59,75 @@ test('the app to create opens in Slack, and the channels to watch are kept', asy
   expect(api.callsOf('slack_channels')).toEqual([{ op: 'slack_channels', channels: ['#incidents', '#alerts'] }])
 })
 
+test('mentions of Slack groups you are in come to you once you tick them', async () => {
+  const { api, user } = open('slack', (api) => {
+    api.slackState = { ...api.slackState, configured: true, connected: true, user: 'Oleks', team: 'Acme' }
+    api.groups = [
+      { id: 'S0INFRA', handle: 'infrastructure-team', name: 'Infrastructure', mine: true, followed: false },
+      { id: 'S0DESIGN', handle: 'design', name: 'Design', mine: false, followed: false },
+    ]
+  })
+  const infra = await screen.findByRole('checkbox', { name: /@infrastructure-team/ })
+  expect(screen.queryByRole('checkbox', { name: /@design/ }), 'only groups you are in').not.toBeInTheDocument()
+  await user.click(infra)
+  expect(api.callsOf('follow_slack_groups')).toEqual([{ op: 'follow_slack_groups', ids: ['S0INFRA'] }])
+  await waitFor(() => expect(infra).toBeChecked())
+  await user.click(infra)
+  expect(api.callsOf('follow_slack_groups').at(-1)).toEqual({ op: 'follow_slack_groups', ids: [] })
+})
+
+test("without Slack's permission to see groups, it says how to give it", async () => {
+  open('slack', (api) => {
+    api.slackState = { ...api.slackState, configured: true, connected: true, user: 'Oleks', team: 'Acme' }
+    api.groups = 'Slack needs the app updated to see your groups: paste the manifest again and reinstall'
+  })
+  expect(await screen.findByText(/Slack needs the app updated to see your groups/)).toBeInTheDocument()
+})
+
+test('what monism learned is listed, yours and your team’s, to change, delete or add to', async () => {
+  const { api, user } = open('learned', (api) => {
+    api.rules = [
+      { id: 1, rule: 'A card per thing', team: false, learned_at: '2026-12-04T10:00:00Z', from: 'you said: a card per thing' },
+      { id: 2, rule: 'GH-n is a GitHub issue in the monorepo', team: true, learned_at: '2026-12-04T10:00:00Z' },
+    ]
+  })
+  const mine = await screen.findByLabelText('A rule of yours')
+  expect(mine).toHaveValue('A card per thing')
+  expect(screen.getByText('you said: a card per thing')).toBeInTheDocument()
+  expect(screen.getByLabelText('A rule of your team')).toHaveValue('GH-n is a GitHub issue in the monorepo')
+
+  await user.clear(mine)
+  await user.type(mine, 'A card per thing, in its project')
+  await user.click(screen.getByRole('button', { name: 'Delete “GH-n is a GitHub issue in the monorepo”' }))
+  expect(screen.getAllByText('Nothing yet.')).toHaveLength(1)
+  await user.click(screen.getByRole('button', { name: 'Add a team rule' }))
+  await user.type(screen.getByLabelText('A rule of your team'), 'Reviews are asked in #pull-request-platform')
+  await user.click(screen.getByRole('button', { name: 'Save rules' }))
+  const saved = api.callsOf('set_learned')[0]
+  expect(saved?.op === 'set_learned' && saved.rules.map((r) => [r.id, r.rule, r.team])).toEqual([
+    [1, 'A card per thing, in its project', false],
+    [0, 'Reviews are asked in #pull-request-platform', true],
+  ])
+  expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument()
+})
+
 test('the theme is chosen here too, and remembered', async () => {
-  const { user } = open()
+  const { user } = open('appearance')
   await user.click(screen.getByRole('radio', { name: /light/ }))
   expect(document.documentElement.dataset.theme).toBe('light')
   expect(localStorage.getItem('monism.theme')).toBe('light')
+})
+
+test('an accent colour is chosen here too, and remembered', async () => {
+  const { user } = open('appearance')
+  const accents = screen.getByRole('radiogroup', { name: 'Accent' })
+  expect(within(accents).getByRole('radio', { name: 'teal' })).toHaveAttribute('aria-checked', 'true')
+  await user.click(within(accents).getByRole('radio', { name: 'violet' }))
+  expect(document.documentElement.dataset.accent).toBe('violet')
+  expect(localStorage.getItem('monism.accent')).toBe('violet')
+  // Teal is the theme's own: no override.
+  await user.click(within(accents).getByRole('radio', { name: 'teal' }))
+  expect(document.documentElement.dataset.accent).toBeUndefined()
 })
 
 test('how you write: learned from your messages, shown, and learned again on request', async () => {
@@ -74,7 +141,7 @@ test('how you write: learned from your messages, shown, and learned again on req
 })
 
 test('contexts: what belongs to work and to personal, kept apart', async () => {
-  const { api, user } = open()
+  const { api, user } = open('contexts')
   const about = await screen.findByLabelText('What belongs to personal')
   await user.type(about, 'Notion through the ntn CLI')
   await user.click(screen.getByRole('button', { name: 'Remove work' }))
@@ -82,4 +149,43 @@ test('contexts: what belongs to work and to personal, kept apart', async () => {
   expect(api.callsOf('set_contexts')).toEqual([
     { op: 'set_contexts', contexts: [{ name: 'personal', about: 'Notion through the ntn CLI' }] },
   ])
+})
+
+test('related settings are together, a tab each, and it opens on the one you were last on', async () => {
+  const { user } = open('appearance')
+  const tabs = screen.getByRole('tablist', { name: 'Settings' })
+  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Slack', 'Contexts', 'Learned', 'Phone'])
+  expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('User OAuth Token')).toBeNull()
+  await user.click(within(tabs).getByRole('tab', { name: 'Slack' }))
+  expect(await screen.findByLabelText('User OAuth Token')).toBeInTheDocument()
+  expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull()
+  expect(localStorage.getItem('monism.settings.tab')).toBe('slack')
+})
+
+test('a phone links by scanning a code, and unlinking it is one click', async () => {
+  const { api, user } = open('phone')
+  expect(await screen.findByTestId('tailnet-status')).toHaveTextContent('phones reach this Mac at mac.example.ts.net')
+  await user.click(screen.getByRole('button', { name: 'Link an iPhone' }))
+  expect(api.callsOf('link_phone')).toHaveLength(1)
+  const offer = await screen.findByTestId('link-offer')
+  expect(within(offer).getByRole('img', { name: 'Code to scan with your iPhone' })).toBeInTheDocument()
+
+  api.phoneLinks('Test iPhone')
+  expect(await screen.findByRole('status', {}, { timeout: 4000 })).toHaveTextContent('Test iPhone is linked.')
+  expect(screen.queryByTestId('link-offer')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Unlink Test iPhone' }))
+  expect(api.callsOf('unlink_phone')).toEqual([{ op: 'unlink_phone', id: 'p1' }])
+  expect(screen.queryByRole('button', { name: 'Unlink Test iPhone' })).not.toBeInTheDocument()
+})
+
+test('without Tailscale on the Mac, it says what to do and offers no code', async () => {
+  localStorage.setItem('monism.settings.tab', 'phone')
+  const api = new FakeApi()
+  api.devicesState = { tailnet: { address: null, name: null, problem: 'Tailscale is off on this Mac: turn it on' }, devices: [] }
+  const host = new FakeHost()
+  render(Settings, { props: { monism: new Monism(api, host), onopen: () => {} } })
+  await waitFor(() => expect(screen.getByTestId('tailnet-status')).toHaveTextContent('Tailscale is off on this Mac: turn it on'))
+  expect(screen.getByRole('button', { name: 'Link an iPhone' })).toBeDisabled()
 })

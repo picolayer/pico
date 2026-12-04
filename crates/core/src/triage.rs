@@ -13,7 +13,7 @@ pub fn priority_of(kind: &SignalKind) -> Priority {
         | SignalKind::WorkerSilent { .. }
         | SignalKind::Renewed { .. }
         | SignalKind::Scheduled { .. } => Priority::P1,
-        SignalKind::WorkerNoReport { .. } => Priority::P2,
+        SignalKind::WorkerNoReport { .. } | SignalKind::Noticed { .. } => Priority::P2,
         // A person waiting on you; the lead can raise it (a production fire) on the card.
         SignalKind::SlackMessage { message } => match message.why {
             SlackWhy::Dm | SlackWhy::Mention => Priority::P1,
