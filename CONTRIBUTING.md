@@ -2,7 +2,8 @@
 
 ## Every change: commit, changelog, push
 
-Each change is its own commit, pushed right away, with a line under `## [Unreleased]` in
+Each change is its own commit, pushed right away (straight to `main` while monism is in alpha: no
+branches or PRs), with a line under `## [Unreleased]` in
 [CHANGELOG.md](CHANGELOG.md) (Added, Changed, Fixed, Removed, Security), written for the person
 using monism, not about the code.
 
