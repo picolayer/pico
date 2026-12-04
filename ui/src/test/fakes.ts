@@ -26,7 +26,7 @@ import type { StreamEvent } from '../lib/api/types/StreamEvent'
 import type { TaskLine } from '../lib/api/types/TaskLine'
 import type { UiEvent } from '../lib/api/types/UiEvent'
 import type { UiEvents } from '../lib/api/types/UiEvents'
-import type { Host } from '../lib/host'
+import { type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from '../lib/host'
 
 export const NOW = '2026-12-02T09:00:00Z'
 
@@ -362,9 +362,68 @@ function take(api: FakeApi, key: 'failSay' | 'failAnswer' | 'failAsk' | 'failSen
   return e
 }
 
+/** The island's window, driven by the test: the pointer, the hotkey, focus leaving. */
+export class FakeIsland implements IslandHost {
+  readonly peeks = new Listeners<Notification>()
+  readonly closes = new Listeners<void>()
+  private readonly hovers = new Listeners<boolean>()
+  private readonly opens = new Listeners<void>()
+  private readonly blurs = new Listeners<void>()
+  private readonly notches = new Listeners<Notch>()
+  rects: Rect[][] = []
+  released = 0
+
+  async notch(): Promise<Notch> {
+    return { width: 184, height: 32, real: true }
+  }
+  onNotch(f: (n: Notch) => void) {
+    return this.notches.add(f)
+  }
+  onHover(f: (over: boolean) => void) {
+    return this.hovers.add(f)
+  }
+  onOpen(f: () => void) {
+    return this.opens.add(f)
+  }
+  onClose(f: () => void) {
+    return this.closes.add(f)
+  }
+  onBlur(f: () => void) {
+    return this.blurs.add(f)
+  }
+  onPeek(f: (n: Notification) => void) {
+    return this.peeks.add(f)
+  }
+  hot(rects: Rect[]) {
+    this.rects.push(rects)
+  }
+  release() {
+    this.released += 1
+  }
+  /** The pointer comes over the island, or leaves it. */
+  point(over: boolean) {
+    this.hovers.call(over)
+  }
+  /** The hotkey. */
+  key() {
+    this.opens.call()
+  }
+  blur() {
+    this.blurs.call()
+  }
+}
+
 export class FakeHost implements Host {
   desktop = true
   hidden = 0
+  island?: FakeIsland
+  looks: Look[] = []
+  async look(): Promise<Look> {
+    return this.looks.at(-1) ?? 'panel'
+  }
+  setLook(look: Look) {
+    this.looks.push(look)
+  }
   private settings: (() => void)[] = []
   onSettings(f: () => void) {
     this.settings.push(f)
@@ -392,6 +451,7 @@ export class FakeHost implements Host {
   }
   hide() {
     this.hidden += 1
+    this.island?.closes.call()
   }
   needsYou(count: number) {
     this.counts.push(count)
@@ -399,6 +459,7 @@ export class FakeHost implements Host {
   notified: Notification[] = []
   notify(n: Notification) {
     this.notified.push(n)
+    this.island?.peeks.call(n)
   }
   openUrl(url: string) {
     this.opened.push(url)

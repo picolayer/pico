@@ -3,6 +3,7 @@
   import type { Host } from '../host'
   import { Monism } from '../monism.svelte'
   import Connect from './Connect.svelte'
+  import Island from './Island.svelte'
   import Panel from './Panel.svelte'
 
   let { host }: { host: Host } = $props()
@@ -57,6 +58,14 @@
       host.saveToken(token)
       void connect()
     }}
+  />
+{:else if monism && host.island}
+  <Island
+    {monism}
+    island={host.island}
+    openUrl={(url) => host.openUrl(url)}
+    onShown={(f) => host.onShown(f)}
+    onSettings={(f) => host.onSettings?.(f) ?? (() => {})}
   />
 {:else if monism}
   <Panel

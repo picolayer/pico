@@ -1,0 +1,150 @@
+import { render, screen, waitFor, within } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { FakeApi, FakeHost, FakeIsland, brief, card, note, task } from '../test/fakes'
+import Island from './components/Island.svelte'
+import { EAR, OPEN_WIDTH, ears, hotArea, shape } from './island'
+import { Monism } from './monism.svelte'
+
+const NOTCH = { width: 184, height: 32, real: true }
+const QUIET = { running: 0, waiting: 0, decisions: 0, urgent: false }
+
+describe('its shape', () => {
+  test('closed it is the notch, with ears when something is going on; it grows to peek and open', () => {
+    expect(shape('closed', NOTCH, QUIET, 0, 720)).toEqual({ w: 184, h: 32, r: 10 })
+    const busy = { ...QUIET, running: 2 }
+    expect(shape('closed', NOTCH, busy, 0, 720).w).toBe(184 + EAR * 2)
+    expect(shape('peek', NOTCH, busy, 0, 720)).toMatchObject({ w: 440, h: 82 })
+    // Open: the panel's width, as tall as it is (never past the window).
+    expect(shape('open', NOTCH, busy, 300, 720)).toEqual({ w: OPEN_WIDTH, h: 332, r: 24 })
+    expect(shape('open', NOTCH, busy, 2000, 720).h).toBe(708)
+    // A pill where there's no notch.
+    expect(shape('closed', { width: 190, height: 24, real: false }, QUIET, 0, 720)).toEqual({ w: 190, h: 24, r: 12 })
+  })
+
+  test('the pointer opens it over the island, a little generously, centred in the window', () => {
+    expect(hotArea({ w: 184, h: 32, r: 10 }, 760)).toEqual({ x: 282, y: 0, w: 196, h: 38 })
+  })
+
+  test('the ears say what is running and what needs you, and whether any of it is urgent', () => {
+    const b = brief({
+      in_progress: [task(1, 'Fix CI')],
+      needs_you: [card(2, 'Merge?', ['yes', 'no'])],
+      cards: [note(3, 'Prod is down', { tone: 'alert', priority: 'P0' })],
+    })
+    expect(ears(b, 2)).toEqual({ running: 1, waiting: 2, decisions: 1, urgent: true })
+    expect(ears(brief(), 0)).toEqual(QUIET)
+  })
+})
+
+describe('in the notch', () => {
+  let following: AbortController | undefined
+  afterEach(() => {
+    following?.abort()
+    vi.useRealTimers()
+    localStorage.clear()
+  })
+
+  async function open() {
+    localStorage.setItem('monism.island.hinted', '1')
+    const api = new FakeApi()
+    const host = new FakeHost()
+    const island = new FakeIsland()
+    host.island = island
+    const monism = new Monism(api, host, { retryDelays: [0] })
+    following = new AbortController()
+    void monism.follow(following.signal)
+    render(Island, { props: { monism, island, openUrl: (url: string) => host.openUrl(url) } })
+    await waitFor(() => expect(api.streams).toHaveLength(1))
+    const shell = () => screen.getByTestId('island')
+    return { api, host, island, monism, shell, user: userEvent.setup() }
+  }
+
+  test('closed, it shows what is running and what needs you beside the notch', async () => {
+    const { api, island, shell } = await open()
+    api.brief({ in_progress: [task(1, 'Fix CI'), task(2, 'Bump deps')], needs_you: [card(3, 'Merge PR #42?', ['yes', 'no'])] })
+    expect(await screen.findByLabelText('2 running')).toBeInTheDocument()
+    expect(screen.getByLabelText('1 waiting on you')).toBeInTheDocument()
+    expect(shell().dataset.mode).toBe('closed')
+    // Its clicks are only its own where it is: the notch and its ears.
+    await waitFor(() => expect(island.rects.at(-1)).toEqual([hotArea({ w: 184 + EAR * 2, h: 32, r: 10 }, window.innerWidth)]))
+    // The panel inside can't be reached while it's closed.
+    expect(shell().querySelector('.inside')).toHaveAttribute('aria-hidden', 'true')
+    expect(within(shell()).queryByRole('textbox')).toBeNull()
+  })
+
+  test('the pointer over it opens the list and the prompt; away, it closes again', async () => {
+    const { api, island, shell } = await open()
+    api.brief({ needs_you: [card(3, 'Merge PR #42?', ['yes', 'no'])] })
+    await screen.findByLabelText('1 waiting on you')
+
+    island.point(true)
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    const inside = shell().querySelector<HTMLElement>('.inside')!
+    expect(inside).toHaveAttribute('aria-hidden', 'false')
+    expect(within(inside).getByText('Merge PR #42?')).toBeInTheDocument()
+    expect(within(inside).getByRole('textbox')).toBeInTheDocument()
+    await waitFor(() => expect(island.rects.at(-1)?.[0]?.w).toBe(OPEN_WIDTH + 12))
+
+    island.point(false)
+    await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
+  })
+
+  test('passing over it on the way somewhere else does not open it', async () => {
+    const { island, shell } = await open()
+    island.point(true)
+    island.point(false)
+    await new Promise((r) => setTimeout(r, 150))
+    expect(shell().dataset.mode).toBe('closed')
+  })
+
+  test('while you are typing in it, it stays open when the pointer leaves; Escape puts it away', async () => {
+    const { island, monism, shell, user } = await open()
+    island.point(true)
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    await user.click(within(shell()).getByRole('textbox'))
+    await user.keyboard('why is CI red')
+    expect(monism.draft).toBe('why is CI red')
+    island.point(false)
+    await new Promise((r) => setTimeout(r, 400))
+    expect(shell().dataset.mode).toBe('open')
+
+    // Escape clears what you typed, then puts it away (and gives the keyboard back).
+    await user.keyboard('{Escape}{Escape}')
+    await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
+    expect(island.released).toBe(1)
+  })
+
+  test('the hotkey opens it ready to type; clicking elsewhere closes it', async () => {
+    const { island, shell } = await open()
+    island.key()
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    island.blur()
+    await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
+  })
+
+  test('a notification peeks out of the notch for a moment, instead of a banner', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { api, shell } = await open()
+    api.stream.push({ event: 'notification', data: { priority: 'P1', title: 'Anna: is the deploy safe?', body: 'In DM' } })
+    await waitFor(() => expect(shell().dataset.mode).toBe('peek'))
+    expect(within(shell()).getByRole('status')).toHaveTextContent('Anna: is the deploy safe? In DM')
+    vi.advanceTimersByTime(5100)
+    await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
+    expect(within(shell()).queryByRole('status')).toBeNull()
+  })
+
+  test('the first time, it says where monism went', async () => {
+    const { shell } = await open()
+    expect(shell().dataset.mode).toBe('closed')
+    localStorage.clear()
+    following?.abort()
+    document.body.innerHTML = ''
+    const again = new FakeIsland()
+    const host = new FakeHost()
+    host.island = again
+    render(Island, { props: { monism: new Monism(new FakeApi(), host, {}), island: again, openUrl: () => {} } })
+    expect(await screen.findByRole('status')).toHaveTextContent('monism lives here now')
+    expect(localStorage.getItem('monism.island.hinted')).toBe('1')
+  })
+})

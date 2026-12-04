@@ -19,5 +19,29 @@ tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-notification = "2.4.0"
 tauri-plugin-opener = "2.7.3"
 
-[lints]
-workspace = true
+# The island raises its window above the menu bar and reads the notch's size: AppKit, at the
+# versions Tauri already uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "NSApplication",
+  "NSEvent",
+  "NSGraphics",
+  "NSResponder",
+  "NSScreen",
+  "NSWindow",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSGeometry"] }
+
+# The workspace's lints, but unsafe code denied rather than forbidden: raising the island above
+# the menu bar takes one AppKit call on Tauri's window, allowed there alone (island.rs).
+[lints.rust]
+unsafe_code = "deny"
+unused_qualifications = "warn"
+
+[lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+redundant_clone = "warn"
+needless_pass_by_value = "warn"

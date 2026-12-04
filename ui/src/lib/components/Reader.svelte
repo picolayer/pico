@@ -71,8 +71,9 @@
       gone = true
     }
   })
-  /** Markdown, unless it's a file that clearly isn't. */
+  /** Markdown, unless it's a file that clearly isn't. A .txt keeps its line breaks. */
   const prose = $derived(!doc?.path || /\.(md|markdown|txt)$/i.test(doc.path))
+  const plainText = $derived(!!doc?.path && /\.txt$/i.test(doc.path))
 
   let question = $state('')
   /** What you just asked, shown until the decision comes back with it. */
@@ -166,7 +167,8 @@
         {:else if r?.kind === 'artifact'}
           {#if doc}
             {#if doc.path}<p class="from">{doc.path}</p>{/if}
-            {#if prose}<Markdown text={doc.text} {onopen} {title} />{:else}<pre>{doc.text}</pre>{/if}
+            {#if prose}<Markdown text={doc.text} {onopen} {title} breaks={plainText} />{:else}<pre
+                class="file">{doc.text}</pre>{/if}
           {:else if docError}
             <p class="lede failed" role="alert">{docError}</p>
           {:else}
@@ -354,6 +356,11 @@
     overflow-wrap: anywhere;
     color: var(--muted);
     font: 13px/1.55 var(--sans);
+  }
+  /* A file that isn't prose (code, JSON, a log): monospace, as written. */
+  pre.file {
+    color: var(--text);
+    font: 12px/1.55 var(--mono);
   }
   /* Prose kept as written (a long question's points, line by line): not code, so not monospace. */
   pre.text {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Copy, ExternalLink, Monitor, Moon, Sun } from '@lucide/svelte'
+  import { AppWindow, Check, Copy, ExternalLink, Monitor, Moon, Sun, TabletSmartphone } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { describe } from '../api/client'
   import type { SlackStatus } from '../api/types/SlackStatus'
@@ -38,6 +38,7 @@
   }
 
   // Connecting takes a moment after the tokens are in: keep looking while Settings is open.
+  onMount(() => void monism.loadLook())
   onMount(() => {
     void refresh()
     void api.contexts().then(
@@ -137,6 +138,11 @@
           : 'Not connected',
   )
   const icons = { dark: Moon, light: Sun, system: Monitor }
+  /** How monism shows itself on the desktop. */
+  const LOOKS = [
+    { look: 'panel', label: 'Panel', icon: AppWindow, about: 'in the middle of the screen, with the hotkey' },
+    { look: 'island', label: 'Island', icon: TabletSmartphone, about: 'in the notch: point at it to open' },
+  ] as const
 </script>
 
 <div class="settings">
@@ -271,6 +277,20 @@
 
   <section aria-labelledby="look-title">
     <h2 id="look-title">Appearance</h2>
+    {#if monism.look}
+      <div class="themes looks" role="radiogroup" aria-label="Look">
+        {#each LOOKS as l (l.look)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={monism.look === l.look}
+            class:on={monism.look === l.look}
+            title={l.about}
+            onclick={() => monism.setLook(l.look, 'mouse')}><l.icon size={13} /> {l.label}</button
+          >
+        {/each}
+      </div>
+    {/if}
     <div class="themes" role="radiogroup" aria-label="Theme">
       {#each THEMES as t (t)}
         {@const Icon = icons[t]}
@@ -455,6 +475,9 @@
   .themes {
     display: flex;
     gap: 6px;
+  }
+  .looks {
+    margin-bottom: 8px;
   }
   .themes button.on {
     border-color: var(--text);

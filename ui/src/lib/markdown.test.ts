@@ -106,6 +106,56 @@ test('tables: a header, the rule under it with its alignment, and the rows', () 
   expect(blocks('a | b\nc')[0]!.kind).toBe('para')
 })
 
+test('a table as a database prints it: psql, and boxed; numbers right-aligned', () => {
+  const t = (s: string) => (s === '' ? [] : [{ kind: 'text', text: s }])
+  const psql = [
+    'Q1 rows per thing',
+    ' thing_id | user_id |       first_time       | note',
+    '----------+---------+------------------------+------',
+    '    50783 |    1973 | 2026-11-01 15:10:31+00 | late',
+    '          |    1973 | 2026-11-01 15:12:56+00 |',
+    '(2 rows)',
+    '',
+    'Q2 next',
+  ].join('\n')
+  const [title, table, footer, next] = blocks(psql, { breaks: true })
+  expect(title).toEqual({ kind: 'para', inline: t('Q1 rows per thing') })
+  expect(table).toEqual({
+    kind: 'table',
+    align: ['right', 'right', null, null],
+    head: ['thing_id', 'user_id', 'first_time', 'note'].map(t),
+    rows: [
+      ['50783', '1973', '2026-11-01 15:10:31+00', 'late'].map(t),
+      ['', '1973', '2026-11-01 15:12:56+00', ''].map(t),
+    ],
+    printed: true,
+  })
+  expect(footer).toEqual({ kind: 'para', inline: t('(2 rows)') })
+  expect(next).toEqual({ kind: 'para', inline: t('Q2 next') })
+
+  const boxed = ['+----+-------+', '| id | name  |', '+----+-------+', '|  1 | queue |', '+----+-------+'].join('\n')
+  expect(blocks(boxed)).toEqual([
+    {
+      kind: 'table',
+      align: ['right', null],
+      head: ['id', 'name'].map(t),
+      rows: [['1', 'queue'].map(t)],
+      printed: true,
+    },
+  ])
+})
+
+test('plain text keeps its line breaks; markdown runs lines together', () => {
+  expect(blocks('Checked:\nqueue ok\ndb slow')[0]).toEqual({
+    kind: 'para',
+    inline: [{ kind: 'text', text: 'Checked: queue ok db slow' }],
+  })
+  expect(blocks('Checked:\nqueue ok\ndb slow', { breaks: true })[0]).toEqual({
+    kind: 'para',
+    inline: [{ kind: 'text', text: 'Checked:\nqueue ok\ndb slow' }],
+  })
+})
+
 test('bullets under a bullet are its own list, at any depth; blank lines between items keep the list', () => {
   const doc = blocks(
     [

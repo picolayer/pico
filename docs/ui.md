@@ -47,3 +47,10 @@ Everything round and small is a pill: full radius (999px), one 1px border, one h
   work, running and finished; **history** what you handled and how; **chat** what you said to
   monism and its answers.
 - Gender-neutral; never guess from a name.
+- Files in the reader: `.md` as Markdown; `.txt` the same but with its line breaks kept, and
+  tables a database printed (`a | b` over `---+---`, or boxed in `+---+`) drawn as tables, numbers
+  right-aligned; anything else as written, in monospace.
+- The island (Settings → Appearance → Island): pure black, colour only as neon points of light
+  (teal running, amber cards, pink decisions, red urgent); it grows out of the notch with a
+  spring, and the panel inside fades in once there's room. Never shows anything but monism's own
+  work.

@@ -8,14 +8,17 @@
   // A write-up, as written: headings, lists, quotes, code, tables and links (which open in one
   // click). `compact`: a short answer in a chat or under a request, in the text around it.
   // `title`: what's shown above it already, so a first heading saying the same is left out.
+  // `breaks`: plain text (a .txt file), whose line breaks are kept.
   let {
     text,
     onopen,
     compact = false,
     title,
-  }: { text: string; onopen: (url: string) => void; compact?: boolean; title?: string } = $props()
+    breaks = false,
+  }: { text: string; onopen: (url: string) => void; compact?: boolean; title?: string; breaks?: boolean } =
+    $props()
 
-  const doc = $derived(withoutTitle(blocks(text), title))
+  const doc = $derived(withoutTitle(blocks(text, { breaks }), title))
   const tasks = tasksHere()
 </script>
 
@@ -45,7 +48,7 @@
 
 {#snippet listOf(b: List)}{#if b.ordered}<ol>{@render items(b)}</ol>{:else}<ul>{@render items(b)}</ul>{/if}{/snippet}
 
-<div class="md" class:compact>
+<div class="md" class:compact class:breaks>
   {#each doc as b, i (i)}
     {#if b.kind === 'heading'}
       {#if b.level <= 1}<h2>{@render line(b.inline)}</h2>{:else if b.level === 2}<h3>{@render line(b.inline)}</h3>{:else}<h4
@@ -62,7 +65,7 @@
       <pre><code>{b.text}</code></pre>
     {:else if b.kind === 'table'}
       <div class="table">
-        <table>
+        <table class:printed={b.printed}>
           <thead>
             <tr>{#each b.head as cell, k (k)}<th style:text-align={b.align[k]}>{@render line(cell)}</th>{/each}</tr>
           </thead>
@@ -92,6 +95,9 @@
   }
   .md.compact {
     font: inherit;
+  }
+  .breaks p {
+    white-space: pre-line;
   }
   .compact p,
   .compact ul,
@@ -169,6 +175,11 @@
   table {
     border-collapse: collapse;
     font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  /* A database's printout: values, one line each; the table scrolls sideways instead. */
+  .printed td {
+    white-space: nowrap;
   }
   th,
   td {

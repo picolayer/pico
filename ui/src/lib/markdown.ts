@@ -1,6 +1,6 @@
-// A small markdown reader for write-ups: headings, paragraphs, lists, quotes, code, tables, bold,
-// italics, inline code and links. It returns plain data the reader renders with ordinary elements, never
-// HTML: what a worker writes can't run as code in the panel.
+// A small markdown reader for write-ups: headings, paragraphs, lists, quotes, code, tables (also as a
+// database prints them), bold, italics, inline code and links. It returns plain data the reader renders
+// with ordinary elements, never HTML: what a worker writes can't run as code in the panel.
 
 export type Inline =
   | { kind: 'text' | 'bold' | 'italic' | 'code'; text: string }
@@ -12,7 +12,8 @@ export type Block =
   | List
   | { kind: 'quote'; inline: Inline[] }
   | { kind: 'code'; text: string }
-  | { kind: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
+  // `printed`: as a database printed it (values, not prose: each cell stays on one line).
+  | { kind: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][]; printed?: boolean }
   | { kind: 'rule' }
 
 /** A list; an item's own lists are the ones indented under it. */
@@ -24,12 +25,19 @@ export type Align = 'left' | 'center' | 'right' | null
 /** `| --- | :---: | ---: |`: a table's line under its header. */
 const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
 
-/** A table row's cells: split on `|` (not `\|`, not inside `code`), outer pipes dropped. */
-function cells(line: string): string[] {
+/** `----+----` (psql) or `+----+----+` (MySQL and others): the rule of a table as a database prints it. */
+const TEXT_RULE = /^\s*\+?-+(\+-+)+\+?\s*$/
+
+/** A number, as a database prints one (right-aligned, so the digits line up). */
+const NUMBER = /^[-+]?(\d[\d,]*)?\.?\d+(e[-+]?\d+)?%?$/i
+
+/** A table row's cells: split on `|` (not `\|`, not inside `code`), outer pipes dropped (`outer`;
+ * psql prints none, so there a leading `|` is an empty first cell). */
+function cells(line: string, outer = true): string[] {
   const out: string[] = []
   let cell = ''
   let code = false
-  const t = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')
+  const t = outer ? line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '') : line.trim()
   for (let i = 0; i < t.length; i++) {
     const c = t[i]!
     if (c === '\\' && t[i + 1] === '|') {
@@ -109,12 +117,35 @@ function list(lines: string[], start: number): { block: List; next: number } {
   return { block: { kind: 'list', ordered, items }, next: i }
 }
 
-export function blocks(md: string): Block[] {
+/** A table as a database prints it, starting at `lines[start]`: psql's header over `---+---`, or one
+ * boxed in `+---+---+`. Its rows run to a blank line or one without a `|`; null when it isn't one. */
+function textTable(lines: string[], start: number): { block: Block; next: number } | null {
+  const at = (k: number) => lines[k] ?? ''
+  const boxed = TEXT_RULE.test(at(start)) && at(start + 1).includes('|') && TEXT_RULE.test(at(start + 2))
+  if (!boxed && !(at(start).includes('|') && TEXT_RULE.test(at(start + 1)))) return null
+  const header = boxed ? start + 1 : start
+  const head = cells(at(header), boxed)
+  const rows: string[][] = []
+  let i = header + 2
+  for (; i < lines.length && at(i).trim() !== ''; i++) {
+    if (TEXT_RULE.test(at(i))) continue
+    if (!at(i).includes('|')) break
+    const row = cells(at(i), boxed)
+    rows.push(head.map((_, k) => row[k] ?? ''))
+  }
+  const numbers = (k: number) => rows.some((r) => r[k] !== '') && rows.every((r) => r[k] === '' || NUMBER.test(r[k]!))
+  const align = head.map((_, k): Align => (numbers(k) ? 'right' : null))
+  const block: Block = { kind: 'table', align, head: head.map(inline), rows: rows.map((r) => r.map(inline)) }
+  return { block: { ...block, printed: true }, next: i }
+}
+
+/** `breaks`: a line break is kept (a plain text file), not run into the line before. */
+export function blocks(md: string, { breaks = false }: { breaks?: boolean } = {}): Block[] {
   const out: Block[] = []
   const lines = md.replace(/\r\n?/g, '\n').split('\n')
   let para: string[] = []
   const flush = () => {
-    if (para.length > 0) out.push({ kind: 'para', inline: inline(para.join(' ')) })
+    if (para.length > 0) out.push({ kind: 'para', inline: inline(para.join(breaks ? '\n' : ' ')) })
     para = []
   }
   for (let i = 0; i < lines.length; i++) {
@@ -124,6 +155,13 @@ export function blocks(md: string): Block[] {
       const code: string[] = []
       for (i += 1; i < lines.length && !lines[i]!.trimStart().startsWith('```'); i++) code.push(lines[i]!)
       out.push({ kind: 'code', text: code.join('\n') })
+      continue
+    }
+    const printed = textTable(lines, i)
+    if (printed) {
+      flush()
+      out.push(printed.block)
+      i = printed.next - 1
       continue
     }
     // A table: a row of cells, the rule under it, then rows until a line without a `|`.
@@ -164,7 +202,7 @@ export function blocks(md: string): Block[] {
       continue
     }
     if (line.trim() === '') flush()
-    else para.push(line.trim())
+    else para.push(breaks ? line.trimEnd() : line.trim())
   }
   flush()
   return out

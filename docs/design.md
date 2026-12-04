@@ -364,6 +364,32 @@ a recheck after something happened) is one thread: the same situation, each task
 it came from. The tasks view shows a thread together, oldest first, and a task named in a
 write-up shows as a pill with what it did and how it ended, never as a bare id.
 
+## The island
+
+monism can live in the notch instead of a panel in the middle of the screen (Settings →
+Appearance → Island). It shows only monism's own work: no music, weather or calendars.
+
+- **Closed** it is the notch. When something is going on, points of light sit beside it: work
+  running on the left (teal, breathing), what needs you on the right (amber for cards, pink for
+  decisions, red when something is urgent), each with its count.
+- **Peek**: a notification grows out of the notch for five seconds (title, then a line), instead
+  of a banner.
+- **Open**: the pointer resting on it (70 ms, so crossing the menu bar doesn't) grows it into the
+  whole panel: prompt, cards, tasks, history, chat, the reader. It closes 280 ms after the
+  pointer leaves, unless you're typing or reading in it; Escape or the hotkey puts it away and
+  gives the keyboard back to the app you were in.
+- **How**: a see-through window over the top middle of the screen with the notch (else the main
+  screen, with a pill where the notch would be), above the menu bar, on every space and over
+  full-screen apps. It lets clicks through except over the island: the Rust side looks where the
+  pointer is every 50 ms (`ui/src-tauri/src/island.rs`) against the rectangles the island reports,
+  and tells it when the pointer comes and goes. It rechecks the screens every 2 s, so it follows a
+  display being plugged in.
+- **Look**: black, neon points, spring animation out of the notch; the panel inside is laid out
+  at its full width all along, so nothing reflows as it grows.
+- Next: the approval island (a permission request answered right there, Allow or Deny), an
+  island per running task while it works (Notchy's ranked multi-activity pill), sensitivity and
+  per-gesture settings, and hiding it from screen sharing.
+
 ## Open questions
 
 - Phone transport: Tailscale (no code, needs Tailscale everywhere) vs iroh (built in).

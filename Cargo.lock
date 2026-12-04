@@ -3257,6 +3257,9 @@ name = "monism-desktop"
 version = "0.1.0"
 dependencies = [
  "monism-home",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "serde",
  "tauri",
  "tauri-build",

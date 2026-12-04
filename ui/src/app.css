@@ -91,6 +91,40 @@
   }
 }
 
+/* The island (in the notch): black, with neon points of light, whatever the theme. */
+:root.island,
+:root.island[data-theme] {
+  color-scheme: dark;
+  --bg: #000;
+  --panel: #000;
+  --raised: #0c0c0f;
+  --selected: #17171c;
+  --border: #1b1b21;
+  --border-strong: #2a2a32;
+  --text: #f4f4f6;
+  --muted: #9b9ca6;
+  --dim: #5e5f69;
+  --accent: #00f0c8;
+  --accent-text: #00150f;
+  --green: #3dffa0;
+  --red: #ff4466;
+  --yellow: #ffd23f;
+  --blue: #4db8ff;
+  --cursor: #00f0c8;
+  --overlay: rgb(0 0 0 / 0.6);
+  --shadow: rgb(0 0 0 / 0.7);
+  --selection: #0b4f46;
+  --chip-ink: 100%;
+  --neon: #00f0c8;
+  --neon-pink: #ff3df0;
+  --neon-amber: #ffb224;
+  --neon-red: #ff3b5c;
+}
+/* In a browser tab (#island), something behind it, like a desktop. */
+html.island:not(.desktop) body {
+  background: radial-gradient(120% 90% at 50% 0%, #2a2d36, #121318);
+}
+
 * {
   box-sizing: border-box;
 }

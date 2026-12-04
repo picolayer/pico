@@ -4,8 +4,51 @@
 import type { Connection } from './api/client'
 import type { Notification } from './api/types/Notification'
 
+/** How monism shows itself on the desktop: a panel in the middle of the screen, or an island in the notch. */
+export type Look = 'panel' | 'island'
+
+/** The notch the island grows out of, in points (a pill where a screen has none). */
+export interface Notch {
+  width: number
+  height: number
+  /** A MacBook's notch, not a pill standing in for one. */
+  real: boolean
+}
+
+/** A rectangle in the window, from its top left. */
+export interface Rect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/** The island's window: over the notch, see-through and letting clicks through except where the
+ * island is. The pointer coming over it, the hotkey and focus leaving all arrive here. */
+export interface IslandHost {
+  notch(): Promise<Notch | null>
+  /** The screen changed (a display came or went): a new notch. */
+  onNotch(f: (n: Notch) => void): () => void
+  /** The pointer came over the island (`true`) or left it. */
+  onHover(f: (over: boolean) => void): () => void
+  /** The hotkey: open, ready to type. */
+  onOpen(f: () => void): () => void
+  /** The hotkey again (or Escape): close. */
+  onClose(f: () => void): () => void
+  /** You clicked somewhere else. */
+  onBlur(f: () => void): () => void
+  /** A notification: the island shows it for a moment instead of a banner. */
+  onPeek(f: (n: Notification) => void): () => void
+  /** Where the island is now: clicks there are its own, and the pointer there opens it. */
+  hot(rects: Rect[]): void
+  /** Closed: typing goes back to the app you were in. */
+  release(): void
+}
+
 export interface Host {
   readonly desktop: boolean
+  /** The island, when this window is it. */
+  readonly island?: IslandHost
   /** The daemon's address and token, or `null` when there's no token yet. */
   connection(): Promise<Connection | null>
   saveToken(token: string): void
@@ -25,6 +68,57 @@ export interface Host {
   fit(height: number): void
   /** Call `f` when Settings is asked for from outside the panel (the menu bar's Settings…). */
   onSettings?(f: () => void): () => void
+  /** The panel or the island (the desktop app only). */
+  look?(): Promise<Look>
+  setLook?(look: Look): void
+}
+
+/** Listeners for something that happens, called in turn. */
+export class Listeners<T> {
+  private fs: ((v: T) => void)[] = []
+  add(f: (v: T) => void): () => void {
+    this.fs.push(f)
+    return () => {
+      this.fs = this.fs.filter((g) => g !== f)
+    }
+  }
+  call(v: T): void {
+    for (const f of [...this.fs]) f(v)
+  }
+}
+
+/** The island in a browser tab (`#island`, to try it and test it): the page is the window, so
+ * the pointer's comings and goings are the page's own, and there's no notch. */
+export class PageIsland implements IslandHost {
+  readonly peeks = new Listeners<Notification>()
+  readonly closes = new Listeners<void>()
+  rects: Rect[] = []
+
+  async notch(): Promise<Notch> {
+    return { width: 190, height: 32, real: false }
+  }
+  onNotch(): () => void {
+    return () => {}
+  }
+  onHover(): () => void {
+    return () => {}
+  }
+  onOpen(): () => void {
+    return () => {}
+  }
+  onClose(f: () => void): () => void {
+    return this.closes.add(f)
+  }
+  onBlur(): () => void {
+    return () => {}
+  }
+  onPeek(f: (n: Notification) => void): () => void {
+    return this.peeks.add(f)
+  }
+  hot(rects: Rect[]): void {
+    this.rects = rects
+  }
+  release(): void {}
 }
 
 const TOKEN_KEY = 'monism.token'
@@ -32,8 +126,19 @@ const TOKEN_KEY = 'monism.token'
 /** A browser tab, on the page the daemon serves (or the dev server, which forwards `/v1`). */
 export class BrowserHost implements Host {
   readonly desktop = false
+  readonly island?: PageIsland
 
-  constructor(private readonly win: Window = window) {}
+  /** Only the island, in a tab: a notification shows in it. */
+  readonly notify?: (n: Notification) => void
+
+  constructor(private readonly win: Window = window) {
+    // `#island` (and `#island&token=…`): the island, in a tab.
+    if (new URLSearchParams(win.location.hash.slice(1)).has('island')) {
+      const island = new PageIsland()
+      this.island = island
+      this.notify = (n) => island.peeks.call(n)
+    }
+  }
 
   async connection(): Promise<Connection | null> {
     const url = (import.meta.env.VITE_MONISM_URL as string | undefined) ?? this.win.location.origin
@@ -57,7 +162,9 @@ export class BrowserHost implements Host {
     this.storage(() => this.win.localStorage.removeItem(TOKEN_KEY))
   }
 
-  hide(): void {}
+  hide(): void {
+    this.island?.closes.call()
+  }
 
   needsYou(count: number): void {
     this.win.document.title = count > 0 ? `(${count}) monism` : 'monism'
@@ -86,7 +193,8 @@ export class BrowserHost implements Host {
 export async function detectHost(): Promise<Host> {
   if ('__TAURI_INTERNALS__' in window) {
     const { DesktopHost } = await import('./desktop')
-    return new DesktopHost()
+    const { getCurrentWebviewWindow } = await import('@tauri-apps/api/webviewWindow')
+    return new DesktopHost(getCurrentWebviewWindow().label)
   }
   return new BrowserHost()
 }

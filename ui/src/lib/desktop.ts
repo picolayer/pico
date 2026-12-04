@@ -1,16 +1,71 @@
 // The Tauri desktop app (apps/desktop). Its Rust side knows where the daemon is and reads the
-// token file, owns the tray and the global hotkey.
+// token file, owns the tray and the global hotkey, and places the island over the notch.
 
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import type { EventCallback } from '@tauri-apps/api/event'
 import { LogicalSize, getCurrentWindow } from '@tauri-apps/api/window'
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Connection } from './api/client'
 import type { Notification } from './api/types/Notification'
-import type { Host } from './host'
+import { type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from './host'
+
+/** Listen for `event` sent to this window only (the panel and the island each get their own). */
+function on<T>(event: string, f: EventCallback<T>): () => void {
+  const unlisten = getCurrentWebviewWindow().listen<T>(event, f)
+  return () => void unlisten.then((stop) => stop())
+}
+
+/** The island's window: the Rust side watches the pointer and says when it's over the island. */
+class DesktopIsland implements IslandHost {
+  readonly peeks = new Listeners<Notification>()
+  readonly closes = new Listeners<void>()
+  private last = ''
+
+  notch(): Promise<Notch | null> {
+    return invoke<Notch | null>('island_notch')
+  }
+  onNotch(f: (n: Notch) => void): () => void {
+    return on<Notch>('monism://island-notch', (e) => f(e.payload))
+  }
+  onHover(f: (over: boolean) => void): () => void {
+    return on<boolean>('monism://island-hover', (e) => f(e.payload))
+  }
+  onOpen(f: () => void): () => void {
+    return on('monism://island-open', () => f())
+  }
+  onClose(f: () => void): () => void {
+    const stop = on('monism://island-close', () => f())
+    const unadd = this.closes.add(f)
+    return () => {
+      stop()
+      unadd()
+    }
+  }
+  onBlur(f: () => void): () => void {
+    return on('monism://island-blur', () => f())
+  }
+  onPeek(f: (n: Notification) => void): () => void {
+    return this.peeks.add(f)
+  }
+  hot(rects: Rect[]): void {
+    const key = JSON.stringify(rects)
+    if (key === this.last) return
+    this.last = key
+    void invoke('island_hot', { rects })
+  }
+  release(): void {
+    void invoke('island_release')
+  }
+}
 
 export class DesktopHost implements Host {
   readonly desktop = true
+  readonly island?: DesktopIsland
+
+  constructor(label = 'panel') {
+    if (label === 'island') this.island = new DesktopIsland()
+  }
 
   connection(): Promise<Connection | null> {
     return invoke<Connection | null>('connection')
@@ -21,8 +76,10 @@ export class DesktopHost implements Host {
 
   forgetToken(): void {}
 
+  /** The panel hides; the island closes back into the notch. */
   hide(): void {
-    void getCurrentWindow().hide()
+    if (this.island) this.island.closes.call()
+    else void getCurrentWindow().hide()
   }
 
   needsYou(count: number): void {
@@ -35,8 +92,10 @@ export class DesktopHost implements Host {
     void getCurrentWindow().setTheme(theme === 'system' ? null : theme)
   }
 
+  /** As a banner, or (the island) shown in the island for a moment. */
   notify(n: Notification): void {
-    void invoke('notify', { title: n.title, body: n.body })
+    if (this.island) this.island.peeks.call(n)
+    else void invoke('notify', { title: n.title, body: n.body })
   }
 
   openUrl(url: string): void {
@@ -44,12 +103,13 @@ export class DesktopHost implements Host {
   }
 
   onSettings(f: () => void): () => void {
-    const unlisten = listen('monism://settings', f)
-    return () => void unlisten.then((stop) => stop())
+    return on('monism://settings', () => f())
   }
 
-  /** Grow or shrink the window to the panel, within the screen. */
+  /** Grow or shrink the window to the panel, within the screen. (The island's window stays put:
+   * the island grows inside it.) */
   fit(height: number): void {
+    if (this.island) return
     const max = Math.min(680, Math.round(screen.availHeight * 0.75))
     // The panel lays out up to the window's largest height, not the window's height now: when a
     // card opens, nothing inside squeezes and jumps in the moment before the window grows to fit.
@@ -59,7 +119,14 @@ export class DesktopHost implements Host {
   }
 
   onShown(f: () => void): () => void {
-    const unlisten = listen('monism://shown', f)
-    return () => void unlisten.then((stop) => stop())
+    return on('monism://shown', () => f())
+  }
+
+  look(): Promise<Look> {
+    return invoke<Look>('look')
+  }
+
+  setLook(look: Look): void {
+    void invoke('set_look', { look })
   }
 }
