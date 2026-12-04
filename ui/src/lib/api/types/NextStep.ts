@@ -10,8 +10,9 @@ export type NextStep = {
  */
 label: string, 
 /**
- * One short line for the user: what happens and why ("fast-forward main to origin; you're 7
- * commits behind"). Shown under the label.
+ * One short line for the user: what will be true after it, not the problem ("`t3` runs T3
+ * Code; Tigris becomes `tigris`", "main matches origin, 7 commits newer"). Shown under the
+ * label. When there's more than one way, one step per way.
  */
 detail?: string, 
 /**
@@ -22,6 +23,11 @@ instructions?: string,
  * Or a page to open instead (a PR, a CI run).
  */
 url?: string, 
+/**
+ * Only once this has happened ("a promotion PR for GH-21984 merges into main"): tapping it
+ * watches for that and does it then, instead of now.
+ */
+after?: string, 
 /**
  * Or carry on with the card's task (on a usage card, every task waiting for that agent):
  * on this agent (`codex`, `claude-work`), or on its own when empty. Only rules set it.

@@ -12,10 +12,10 @@
 use chrono::{DateTime, SecondsFormat, Utc};
 use monism_protocol::api::LogEntry;
 use monism_protocol::{
-    AnsweredBy, Asked, Card, CardBy, CardId, CardTone, Check, Choice, Decision, DecisionId, DecisionKind, Fact,
-    LeadMessage, MessageId, NewSignal, NextStep, Priority, Scope, Signal, SignalId, Situation, SituationId,
-    SituationStatus, StepUse, Task, TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport, UsageTotal, Visual,
-    WorkRef, question_key,
+    AnsweredBy, Artifact, Asked, Card, CardBy, CardId, CardTone, Check, Choice, Decision, DecisionId, DecisionKind,
+    Fact, LeadMessage, MessageId, NewSignal, NextStep, Priority, ReplyDraft, Scope, Signal, SignalId, Situation,
+    SituationId, SituationStatus, StepUse, Task, TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport,
+    UsageTotal, Visual, WorkRef, question_key,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -50,7 +50,7 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The schema this build writes; older stores are migrated up to it on open.
-pub const SCHEMA_VERSION: i64 = 17;
+pub const SCHEMA_VERSION: i64 = 19;
 
 /// The current schema, for a new store. An older store is brought up to date by [`MIGRATIONS`].
 const SCHEMA: &str = r"
@@ -148,6 +148,8 @@ CREATE TABLE IF NOT EXISTS cards (
     project TEXT,
     refs TEXT NOT NULL DEFAULT '[]',
     origin TEXT,
+    reply TEXT,
+    artifacts TEXT NOT NULL DEFAULT '[]',
     made_by TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
@@ -185,7 +187,7 @@ CREATE TABLE IF NOT EXISTS messages (
 /// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2` by adding a column
 /// `(table, column, type)`. [`SCHEMA`] already has every column, so a table it just created
 /// (one the old store didn't have) skips the step.
-const MIGRATIONS: [(&str, &str, &str); 16] = [
+const MIGRATIONS: [(&str, &str, &str); 18] = [
     // 1 → 2: the raw log says which task an entry is about, so a task's trace is one query.
     ("raw_log", "task_id", "INTEGER"),
     // 2 → 3: a task remembers the message that started it, so the panel can show it under it.
@@ -214,6 +216,10 @@ const MIGRATIONS: [(&str, &str, &str); 16] = [
     ("decisions", "context", "TEXT"),
     ("decisions", "choices", "TEXT NOT NULL DEFAULT '[]'"),
     ("decisions", "asked", "TEXT NOT NULL DEFAULT '[]'"),
+    // 17 → 18: a card can carry a reply drafted for you to send (a Slack message).
+    ("cards", "reply", "TEXT"),
+    // 18 → 19: a card keeps what the work made for you to read (its write-up, files, pages).
+    ("cards", "artifacts", "TEXT NOT NULL DEFAULT '[]'"),
 ];
 
 /// Indexes, created after migrations (they may use columns a migration adds).
@@ -266,6 +272,10 @@ pub struct NewCard {
     pub refs: Vec<WorkRef>,
     /// The work it came up in, for a finding from that work.
     pub origin: Option<String>,
+    /// A reply drafted for you to send.
+    pub reply: Option<ReplyDraft>,
+    /// What the work made for you to read or review.
+    pub artifacts: Vec<Artifact>,
     pub by: CardBy,
 }
 
@@ -480,7 +490,7 @@ const DECISION_COLS: &str = "id, task_id, situation_id, kind_body, question, opt
      recommendation_reason, context, choices, asked, answer, answered_by, reason, scope, priority, created_at, \
      answered_at";
 const CARD_COLS: &str = "id, title, body, tone, task_id, situation_id, priority, links, checks, facts, actions, visual, \
-     signal_id, keep, project, refs, origin, made_by, created_at, updated_at";
+     signal_id, keep, project, refs, origin, reply, artifacts, made_by, created_at, updated_at";
 
 /// Messages with what they reply to: the summary of the signal from you they were handling.
 const MESSAGE_READ: &str = "SELECT m.id AS id, m.text AS text, m.created_at AS created_at, \
@@ -557,6 +567,10 @@ fn card_from(r: &Record) -> Result<Card> {
         project: r.opt_text("project")?,
         refs: r.json("refs")?,
         origin: r.opt_text("origin")?,
+        reply: r.opt_text("reply")?.map(|v| serde_json::from_str(&v)).transpose()?,
+        artifacts: r.json("artifacts")?,
+        source: None,
+        space: None,
         by: r.parsed("made_by")?,
         created_at: r.time("created_at")?,
         updated_at: r.time("updated_at")?,
@@ -992,7 +1006,8 @@ impl Store {
                          tone = excluded.tone, priority = excluded.priority, links = excluded.links, \
                          checks = excluded.checks, facts = excluded.facts, actions = excluded.actions, \
                          visual = excluded.visual, keep = excluded.keep, project = excluded.project, \
-                         refs = excluded.refs, origin = excluded.origin, \
+                         refs = excluded.refs, origin = excluded.origin, reply = excluded.reply, \
+                         artifacts = excluded.artifacts, \
                          updated_at = excluded.updated_at, dismissed_at = NULL"
                     } else {
                         "ON CONFLICT (key) DO NOTHING"
@@ -1000,9 +1015,9 @@ impl Store {
                     let sql = format!(
                         "INSERT INTO cards (key, title, body, tone, task_id, situation_id, priority, links, checks, \
                          facts, actions, visual, signal_id, keep, project, made_by, created_at, updated_at, refs, \
-                         origin) \
+                         origin, reply, artifacts) \
                          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?17, ?18, \
-                         ?19) \
+                         ?19, ?20, ?21) \
                          {on_conflict} \
                          RETURNING {CARD_COLS}"
                     );
@@ -1028,7 +1043,9 @@ impl Store {
                             card.by.as_str(),
                             ts(at),
                             json(&card.refs)?,
-                            card.origin.clone()
+                            card.origin.clone(),
+                            card.reply.as_ref().map(json).transpose()?,
+                            json(&card.artifacts)?
                         ],
                     )
                     .await?;
@@ -1052,7 +1069,7 @@ impl Store {
                     let sql = format!(
                         "UPDATE cards SET title = ?1, body = ?2, tone = ?3, priority = ?4, links = ?5, checks = ?6, \
                          facts = ?7, actions = ?8, visual = ?9, keep = ?10, project = ?11, updated_at = ?12, \
-                         refs = ?14, origin = ?15, dismissed_at = NULL WHERE id = ?13 \
+                         refs = ?14, origin = ?15, reply = ?16, artifacts = ?17, dismissed_at = NULL WHERE id = ?13 \
                          RETURNING {CARD_COLS}"
                     );
                     let row = query_one(
@@ -1073,7 +1090,9 @@ impl Store {
                             ts(at),
                             id.get(),
                             json(&card.refs)?,
-                            card.origin.clone()
+                            card.origin.clone(),
+                            card.reply.as_ref().map(json).transpose()?,
+                            json(&card.artifacts)?
                         ],
                         &id.to_string(),
                     )
@@ -1083,6 +1102,66 @@ impl Store {
                     Ok(shown)
                 })
                 .await
+            })
+        })
+        .await
+    }
+
+    /// Record that card `id`'s reply went out as `text`, and put the card away.
+    pub async fn reply_sent(&self, id: CardId, text: &str, at: Time) -> Result<Card> {
+        let text = text.to_string();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let sql = format!("SELECT {CARD_COLS} FROM cards WHERE id = ?1");
+                    let card = card_from(&query_one(c, &sql, params![id.get()], &id.to_string()).await?)?;
+                    let Some(mut reply) = card.reply else {
+                        return Err(StoreError::NotFound(format!("a reply on {id}")));
+                    };
+                    reply.draft = text;
+                    reply.sent_at = Some(at);
+                    let sql = format!(
+                        "UPDATE cards SET reply = ?1, dismissed_at = COALESCE(dismissed_at, ?2) WHERE id = ?3 \
+                         RETURNING {CARD_COLS}"
+                    );
+                    let card = card_from(&query_one(c, &sql, params![json(&reply)?, ts(at), id.get()], "card").await?)?;
+                    append_log(c, at, "reply_sent", card.task_id, &json!({"card": card.id, "reply": reply})).await?;
+                    Ok(card)
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Put card `id` in `project` (you moved it).
+    pub async fn set_card_project(&self, id: CardId, project: &str, at: Time) -> Result<Card> {
+        let project = project.to_string();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let sql =
+                        format!("UPDATE cards SET project = ?1, updated_at = ?2 WHERE id = ?3 RETURNING {CARD_COLS}");
+                    let card = card_from(
+                        &query_one(c, &sql, params![project.clone(), ts(at), id.get()], &id.to_string()).await?,
+                    )?;
+                    append_log(c, at, "card_moved", card.task_id, &json!({"card": card.id, "project": project}))
+                        .await?;
+                    Ok(card)
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Set what card `id`'s work made for you to read.
+    pub async fn set_card_artifacts(&self, id: CardId, artifacts: &[Artifact]) -> Result<()> {
+        let artifacts = json(&artifacts)?;
+        self.with(move |c| {
+            Box::pin(async move {
+                c.execute("UPDATE cards SET artifacts = ?1 WHERE id = ?2", params![artifacts, id.get()]).await?;
+                Ok(())
             })
         })
         .await
@@ -1148,6 +1227,20 @@ impl Store {
     }
 
     /// Cards not dismissed: most urgent first, then newest.
+    /// Cards put away (done, sent, not needed, gone on their own), newest first, with when.
+    pub async fn closed_cards(&self, limit: i64) -> Result<Vec<(Card, Time)>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!(
+                    "SELECT {CARD_COLS}, dismissed_at FROM cards WHERE dismissed_at IS NOT NULL \
+                     ORDER BY dismissed_at DESC, id DESC LIMIT ?1"
+                );
+                all(&query(c, &sql, params![limit]).await?, |r| Ok((card_from(r)?, r.time("dismissed_at")?)))
+            })
+        })
+        .await
+    }
+
     pub async fn open_cards(&self) -> Result<Vec<Card>> {
         self.with(|c| {
             Box::pin(async move {
@@ -1527,6 +1620,45 @@ impl Store {
     }
 
     /// Set the lead's pick on an open card.
+    /// Ask open decision `id` again with `d`'s question, context and options (the same work
+    /// asking again, its newer words), and log it. Errors if it was answered meanwhile.
+    pub async fn ask_again(&self, id: DecisionId, d: &NewDecision, at: Time) -> Result<Decision> {
+        let d = d.clone();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let changed = c
+                        .execute(
+                            "UPDATE decisions SET question = ?1, question_key = ?2, options = ?3, recommendation = ?4, \
+                             recommendation_reason = ?5, priority = ?6, context = ?7, choices = ?8 \
+                             WHERE id = ?9 AND answer IS NULL",
+                            params![
+                                d.question.as_str(),
+                                question_key(&d.question),
+                                json(&d.options)?,
+                                d.recommendation.clone(),
+                                d.recommendation_reason.clone(),
+                                d.priority.as_str(),
+                                d.context.clone(),
+                                json(&d.choices)?,
+                                id.get()
+                            ],
+                        )
+                        .await?;
+                    if changed == 0 {
+                        return Err(StoreError::AlreadyAnswered(id));
+                    }
+                    let sql = format!("SELECT {DECISION_COLS} FROM decisions WHERE id = ?1");
+                    let decision = decision_from(&query_one(c, &sql, params![id.get()], &id.to_string()).await?)?;
+                    append_log(c, at, "decision_asked_again", decision.task_id, &decision).await?;
+                    Ok(decision)
+                })
+                .await
+            })
+        })
+        .await
+    }
+
     pub async fn set_recommendation(&self, id: DecisionId, option: &str, reason: Option<&str>) -> Result<()> {
         let (option, reason) = (option.to_string(), reason.map(str::to_string));
         self.with(move |c| {

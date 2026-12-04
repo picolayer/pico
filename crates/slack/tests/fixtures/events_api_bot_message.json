@@ -1,0 +1,49 @@
+{
+  "envelope_id": "7d6c5b4a-3928-4170-a6b5-c4d3e2f1a0b9",
+  "payload": {
+    "token": "XXYYZZ",
+    "team_id": "T0TEAM",
+    "context_team_id": "T0TEAM",
+    "context_enterprise_id": null,
+    "api_app_id": "A0APP",
+    "event": {
+      "subtype": "bot_message",
+      "text": "Deployed *api* v1.2.3 to production",
+      "username": "Deploy Bot",
+      "type": "message",
+      "ts": "1733222550.000400",
+      "bot_id": "B0DEPLOY",
+      "app_id": "A0DEPLOY",
+      "bot_profile": {
+        "id": "B0DEPLOY",
+        "deleted": false,
+        "name": "Deploy Bot",
+        "updated": 1700000000,
+        "app_id": "A0DEPLOY",
+        "icons": { "image_36": "https://a.slack-edge.com/80588/img/plugins/app/bot_36.png" },
+        "team_id": "T0TEAM"
+      },
+      "channel": "C0DEPLOYS",
+      "event_ts": "1733222550.000400",
+      "channel_type": "channel"
+    },
+    "type": "event_callback",
+    "event_id": "Ev08ABCDEF78",
+    "event_time": 1733222550,
+    "authorizations": [
+      {
+        "enterprise_id": null,
+        "team_id": "T0TEAM",
+        "user_id": "U0ME",
+        "is_bot": false,
+        "is_enterprise_install": false
+      }
+    ],
+    "is_ext_shared_channel": false,
+    "event_context": "4-eyJldCI6Im1lc3NhZ2UiLCJ0aWQiOiJUMFRFQU0iLCJhaWQiOiJBMEFQUCIsImNpZCI6IkMwREVQTE9ZUyJ9"
+  },
+  "type": "events_api",
+  "accepts_response_payload": false,
+  "retry_attempt": 0,
+  "retry_reason": ""
+}

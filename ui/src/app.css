@@ -22,6 +22,10 @@
   --sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
   /* macOS window corners. */
   --radius: 12px;
+  /* Pills (docs/ui.md): chips in a card's top line are --chip-h tall; buttons on a card (Read,
+     Checks, Details, files) are --pill-h tall. Always full-round, one border, 11px / 12px text. */
+  --chip-h: 20px;
+  --pill-h: 24px;
   --overlay: rgb(0 0 0 / 0.55);
   --shadow: rgb(0 0 0 / 0.5);
   --selection: #2f4a7a;
@@ -130,7 +134,28 @@ button {
   color: inherit;
 }
 
+/* Anything loading spins (unless motion is turned down). */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+svg.lucide-loader-circle {
+  animation: spin 0.9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  svg.lucide-loader-circle {
+    animation: none;
+  }
+}
+
+/* macOS: the arrow everywhere, the hand only on links. */
+button {
+  cursor: default;
+}
+
 a {
+  cursor: pointer;
   color: var(--muted);
   text-decoration: underline;
   text-decoration-color: var(--border-strong);

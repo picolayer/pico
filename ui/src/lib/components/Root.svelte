@@ -65,5 +65,6 @@
     openUrl={(url) => host.openUrl(url)}
     onShown={(f) => host.onShown(f)}
     fit={(h) => host.fit(h)}
+    onSettings={(f) => host.onSettings?.(f) ?? (() => {})}
   />
 {/if}

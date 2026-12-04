@@ -144,6 +144,7 @@ fn status_report() -> Report {
             summary: Some("228 passed, 0 failed".into()),
             detail: Some("$ cargo test --workspace\ntest result: ok. 228 passed; 0 failed".into()),
             url: None,
+            fix: None,
         },
         Check {
             name: "CI on main".into(),
@@ -151,6 +152,7 @@ fn status_report() -> Report {
             summary: Some("success".into()),
             detail: None,
             url: Some("https://github.com/acme/lenstica/actions/runs/1".into()),
+            fix: None,
         },
     ];
     r.facts = vec![
@@ -163,6 +165,7 @@ fn status_report() -> Report {
             detail: None,
             instructions: Some("git pull --ff-only on main".into()),
             url: None,
+            after: None,
             continue_on: None,
             project: None,
             taken: None,
@@ -172,6 +175,7 @@ fn status_report() -> Report {
             detail: None,
             instructions: None,
             url: Some("https://github.com/acme/lenstica/pull/184".into()),
+            after: None,
             continue_on: None,
             project: None,
             taken: None,
@@ -221,6 +225,8 @@ async fn tapping_a_next_step_starts_it_in_the_same_repo_without_asking_the_model
     assert_eq!(w.model.requests().len(), steps_before, "no model call");
     assert_eq!(w.messages().await.last().map(String::as_str), Some("On it."));
     assert!(w.brief().await.cards.iter().all(|c| c.id != card.id), "you've decided: the card goes");
+    let history = monism_core::history::build(&w.store, 10).await.unwrap();
+    assert_eq!(history[0].outcome, "Started “Pull latest main”");
 }
 
 #[tokio::test]
@@ -310,6 +316,7 @@ fn step(label: &str, project: Option<&str>) -> NextStep {
         detail: Some(format!("{label}, because")),
         instructions: Some(format!("{label}.")),
         url: None,
+        after: None,
         continue_on: None,
         project: project.map(Into::into),
         taken: None,
@@ -380,4 +387,100 @@ async fn work_run_in_a_whole_code_folder_takes_the_project_it_names() {
     w.say("make main the default branch").await;
     let card = w.brief().await.cards.into_iter().next().unwrap();
     assert_eq!(card.project.as_deref(), Some("monism"));
+}
+
+#[tokio::test]
+async fn what_the_work_made_to_read_is_on_its_card_its_write_up_first() {
+    let mut w = World::new().await;
+    let writeup = format!(
+        "# T3 Code: what it is and how you could use it\n\nT3 Code is a control plane for coding agents.\n\n{}",
+        "- It runs Claude Code and Codex threads in worktrees.\n".repeat(20)
+    );
+    let mut done = Report::done("Read all 59 T3 Code doc pages", Some("read every page"));
+    done.artifacts = vec![
+        Artifact { title: "Adoption notes".into(), text: None, path: Some("/tmp/t3/notes.md".into()), url: None },
+        Artifact { title: "Docs".into(), text: None, path: None, url: Some("https://t3.codes/docs".into()) },
+        // Not somewhere the user can open: left out.
+        Artifact { title: "Somewhere".into(), text: None, path: Some("notes.md".into()), url: None },
+    ];
+    w.agents.push(Script::new().turn(move |t| t.end_after(&writeup, report(done))));
+    w.model.will(vec![start_worker("Explain T3 Code", "/code/monism", "Explain t3.codes")]);
+    w.say("explain t3.codes").await;
+
+    let card = w.store.open_cards().await.unwrap().into_iter().find(|c| c.task_id == Some(TaskId(1))).unwrap();
+    let titles: Vec<&str> = card.artifacts.iter().map(|a| a.title.as_str()).collect();
+    assert_eq!(titles, vec!["T3 Code: what it is and how you could use it", "Adoption notes", "Docs"]);
+    assert!(card.artifacts[0].text.as_deref().unwrap().contains("control plane for coding agents"));
+    assert_eq!(card.artifacts[1].path.as_deref(), Some("/tmp/t3/notes.md"));
+}
+
+#[tokio::test]
+async fn a_short_final_message_is_not_a_write_up() {
+    let mut w = World::new().await;
+    w.agents
+        .push(Script::new().turn(|t| t.end_after("Done, PR is up.", report(Report::done("Bumped serde", Some("ok"))))));
+    w.model.will(vec![start_worker("Bump serde", "/code/app", "Bump it")]);
+    w.say("bump serde").await;
+    let card = w.store.open_cards().await.unwrap().into_iter().find(|c| c.task_id == Some(TaskId(1))).unwrap();
+    assert!(card.artifacts.is_empty());
+}
+
+#[tokio::test]
+async fn a_card_put_up_before_write_ups_were_kept_gets_its_write_up_back_on_restart() {
+    let mut w = World::new().await;
+    let writeup = format!("# Findings\n\n{}", "The queue backs up when the camera uploads spike.\n".repeat(20));
+    w.agents
+        .push(Script::new().turn(move |t| t.end_after(&writeup, report(Report::done("Found it", Some("read logs"))))));
+    w.model.will(vec![start_worker("Investigate SQS backlog", "/code/app", "Look into it")]);
+    w.say("why is the queue backed up").await;
+    let card = w.store.open_cards().await.unwrap().into_iter().find(|c| c.task_id == Some(TaskId(1))).unwrap();
+    w.store.set_card_artifacts(card.id, &[]).await.unwrap(); // as before the change
+
+    w.core.recover().await.unwrap();
+    let card = w.store.card(card.id).await.unwrap();
+    assert_eq!(card.artifacts.len(), 1);
+    assert_eq!(card.artifacts[0].title, "Findings");
+    assert!(card.artifacts[0].text.as_deref().unwrap().contains("camera uploads spike"));
+}
+
+#[tokio::test]
+async fn a_step_for_after_something_happens_watches_for_it_instead_of_starting_now() {
+    let mut w = World::new().await;
+    w.model.will(vec![start_worker("Resolve the queue incident", "/code/monorepo", "Look")]);
+    let mut r = Report::done("The fix isn't on main yet", Some("no promotion PR"));
+    r.next = vec![NextStep {
+        label: "Recheck after promotion".into(),
+        detail: Some("confirm the queue age drops".into()),
+        instructions: Some("Confirm the GH-21984 fix deployed and the queue age is under 96 h.".into()),
+        url: None,
+        after: Some("a promotion PR for GH-21984 merges into main".into()),
+        continue_on: None,
+        project: None,
+        taken: None,
+    }];
+    w.agents.push(Script::new().turn(move |t| t.end(report(r))));
+    w.say("resolve the incident once the fix is on main").await;
+    let card = w.brief().await.cards[0].clone();
+
+    monism_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    w.settle().await;
+    assert_eq!(w.store.tasks().await.unwrap().len(), 1, "nothing started now: it would only find it hasn't happened");
+    assert_eq!(
+        w.messages().await.last().map(String::as_str),
+        Some("Watching for a promotion PR for GH-21984 merges into main; then recheck after promotion.")
+    );
+    let later = w.brief().await.later;
+    assert_eq!(later.len(), 1);
+    assert!(later[0].title.starts_with("Watch for: a promotion PR for GH-21984 merges into main."));
+
+    // Half an hour on, the lead looks, and may start it (it's monism's own step: trusted).
+    w.model.will(vec![]);
+    w.advance_minutes(31).await;
+    let req = w.model.last_request().unwrap();
+    assert!(
+        req.context.contains("start_worker in /code/monorepo titled \"Recheck after promotion\""),
+        "{}",
+        req.context
+    );
+    assert!(req.tool_names().contains(&monism_core::model::tools::START_WORKER));
 }

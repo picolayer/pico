@@ -30,6 +30,10 @@ pub fn summary(e: &LogEntry) -> String {
             clip(&s(b, "/question"), 120),
             list(b, "/options")
         ),
+        "decision_asked_again" => {
+            format!("card d{} asked again: {}  [{}]", s(b, "/id"), clip(&s(b, "/question"), 120), list(b, "/options"))
+        }
+        "card_resolved" => format!("resolved c{}: {} ({})", s(b, "/card"), clip(&s(b, "/title"), 100), s(b, "/why")),
         "decision_answered" => format!(
             "answered d{}: {} (by {}, {})",
             s(b, "/id"),

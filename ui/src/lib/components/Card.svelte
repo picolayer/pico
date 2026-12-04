@@ -5,8 +5,10 @@
   import { orderedOptions } from '../monism.svelte'
   import Linked from './Linked.svelte'
   import Options, { type Option } from './Options.svelte'
+  import NewMark from './NewMark.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import RefChip from './RefChip.svelte'
+  import SourceChip from './SourceChip.svelte'
 
   // A decision waiting on you, brought complete: the question; why it needs deciding; what you
   // asked about it and the answers; then the options laid out (what each does, its pros and
@@ -14,6 +16,7 @@
   let {
     card,
     project,
+    space = null,
     selected,
     fresh = false,
     now,
@@ -27,6 +30,8 @@
     card: NeedsYouItem
     /** The chip to show (none when the group already says it). */
     project: string | null
+    /** What its project is part of (`Amplified`). */
+    space?: string | null
     selected: boolean
     /** Never opened: it says so. */
     fresh?: boolean
@@ -88,15 +93,22 @@
 >
   <div class="head">
     {#if card.priority === 'P0'}<span class="urgent" role="img" aria-label="urgent" title="Urgent"><TriangleAlert size={14} /></span>{/if}
-    {#if project}<ProjectChip name={project} />{/if}
-    {#each card.refs ?? [] as r (r.url ?? r.id)}<RefChip ref={r} {onopen} />{/each}
     <span class="title">{q.title}</span>
     {#if !selected && card.asked.length > 0}
       <span class="tally asked-count" title="You asked about it {card.asked.length}×"><MessageCircleQuestion size={12} /> {card.asked.length}</span>
     {/if}
-    {#if fresh}<span class="new">new</span>{/if}
+    {#if fresh}<NewMark />{/if}
     <span class="meta">{card.task_title ?? 'lead'} · {ago(card.created_at, now)}</span>
   </div>
+  <!-- Where it came from, its project and the PRs and issues it's about: under the title, so the
+       title has the whole line. -->
+  {#if card.source || project || space || (card.refs ?? []).length > 0}
+    <div class="pills">
+      {#if card.source}<SourceChip source={card.source} {onopen} />{/if}
+      {#if project || space}<ProjectChip name={project} {space} />{/if}
+      {#each card.refs ?? [] as r (r.url ?? r.id)}<RefChip ref={r} {onopen} />{/each}
+    </div>
+  {/if}
 
   {#if selected}
     {#if call}

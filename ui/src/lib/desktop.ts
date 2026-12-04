@@ -43,9 +43,17 @@ export class DesktopHost implements Host {
     void openUrl(url)
   }
 
+  onSettings(f: () => void): () => void {
+    const unlisten = listen('monism://settings', f)
+    return () => void unlisten.then((stop) => stop())
+  }
+
   /** Grow or shrink the window to the panel, within the screen. */
   fit(height: number): void {
     const max = Math.min(680, Math.round(screen.availHeight * 0.75))
+    // The panel lays out up to the window's largest height, not the window's height now: when a
+    // card opens, nothing inside squeezes and jumps in the moment before the window grows to fit.
+    document.documentElement.style.setProperty('--panel-max', `${max}px`)
     const h = Math.max(96, Math.min(Math.ceil(height), max))
     if (h !== window.innerHeight) void getCurrentWindow().setSize(new LogicalSize(window.innerWidth, h))
   }

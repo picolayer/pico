@@ -49,7 +49,9 @@ pub fn add(refs: &mut Vec<WorkRef>, r: WorkRef) {
 
 /// `https://github.com/owner/name/pull/518` (or `/issues/407`), with anything after the number.
 fn github_url(word: &str) -> Option<WorkRef> {
-    let rest = word.strip_prefix("https://github.com/").or_else(|| word.strip_prefix("http://github.com/"))?;
+    // With or without its scheme (agents write both).
+    let bare = word.strip_prefix("https://").or_else(|| word.strip_prefix("http://")).unwrap_or(word);
+    let rest = bare.strip_prefix("www.").unwrap_or(bare).strip_prefix("github.com/")?;
     let mut parts = rest.split(['/', '#', '?']);
     let (owner, name, kind, number) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
     let kind = match kind {
@@ -91,6 +93,10 @@ fn linear_url(word: &str) -> Option<WorkRef> {
 /// `#407` (or `owner/name#407`), as an issue: a bare number could be either, and GitHub sends
 /// an issue link for a PR on to the PR.
 fn hash_number(word: &str, repo: Option<&str>) -> Option<WorkRef> {
+    // `GH-407` is GitHub's other way to write `#407`.
+    if let Some(number) = word.strip_prefix("GH-").filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+        return hash_number(&format!("#{number}"), repo);
+    }
     let (prefix, number) = word.split_once('#')?;
     let number: u64 = number.parse().ok()?;
     let repo = match prefix {
@@ -131,6 +137,15 @@ mod tests {
         );
         assert_eq!(refs[3].url.as_deref(), Some("https://linear.app/amplified/issue/ENG-123"));
         assert_eq!(refs[1].url.as_deref(), Some("https://github.com/olekslitus/lines/issues/407"));
+    }
+
+    #[test]
+    fn links_without_a_scheme_and_gh_numbers_count_too() {
+        let text = "PR github.com/acme/monorepo/pull/21989 (GH-21984) merged; GH-x and SGH-1 don't.";
+        assert_eq!(
+            ids(&find(text, Some("acme/monorepo"))),
+            vec![(RefKind::Pr, "#21989", Some("acme/monorepo")), (RefKind::Issue, "#21984", Some("acme/monorepo"))]
+        );
     }
 
     #[test]

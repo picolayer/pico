@@ -23,6 +23,8 @@ export interface Host {
   onShown(f: () => void): () => void
   /** The panel's natural height: the desktop window takes it (a page doesn't need to). */
   fit(height: number): void
+  /** Call `f` when Settings is asked for from outside the panel (the menu bar's Settings…). */
+  onSettings?(f: () => void): () => void
 }
 
 const TOKEN_KEY = 'monism.token'

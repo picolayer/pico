@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { Paperclip } from '@lucide/svelte'
   import { type Exchange, type Monism, PLAIN_ACK } from '../monism.svelte'
   import TaskChips from './TaskChips.svelte'
   import Status from './Status.svelte'
   import VisualBlock from './VisualBlock.svelte'
+  import Markdown from './Markdown.svelte'
 
   let { x, monism }: { x: Exchange; monism: Monism } = $props()
 
@@ -17,7 +19,11 @@
 {#if x.said || x.asked}
   <div class="you">
     <span class="mark" aria-hidden="true">❯</span>
-    <span class="text">{x.said?.text ?? x.asked}</span>
+    <span class="text"
+      >{x.said?.text ?? x.asked}{#if x.said?.files?.length}<span class="files" title={x.said.files.join(', ')}
+          ><Paperclip size={11} />{x.said.files.join(', ')}</span
+        >{/if}</span
+    >
     {#if x.said?.state === 'sending'}<span class="meta">sending…</span>{/if}
   </div>
   {#if x.said?.state === 'failed'}
@@ -35,7 +41,16 @@
 {#each x.replies as r (r.id)}
   <div class="reply">
     <span class="mark" aria-hidden="true">●</span>
-    <span class="text">{r.message.text}</span>
+    <span class="text"
+      ><Markdown
+        text={r.message.text}
+        compact
+        onopen={(url) => {
+          monism.track('opened_link', { from: 'chat' })
+          monism.host.openUrl(url)
+        }}
+      /></span
+    >
     <time datetime={r.message.created_at}>{time(r.message.created_at)}</time>
   </div>
   {#if r.message.visual}
@@ -55,6 +70,14 @@
 {/if}
 
 <style>
+  .files {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 6px;
+    color: var(--dim);
+    font-size: 12px;
+  }
   .you,
   .reply {
     display: flex;

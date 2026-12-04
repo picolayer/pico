@@ -9,7 +9,8 @@ export type Choice = {
  */
 option: string, 
 /**
- * What happens if the user picks it, in one short line. What every option shares goes in
+ * What happens if the user picks it, in one short line, as a direct action ("Resolve the DB
+ * incidents"), never who does it (no workers or agents). What every option shares goes in
  * the context once, not here.
  */
 does: string, 

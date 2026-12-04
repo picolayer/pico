@@ -293,3 +293,60 @@ async fn a_question_that_cannot_be_answered_says_why() {
     assert_eq!(asked.answer, None);
     assert!(asked.error.as_deref().unwrap().starts_with("Out of usage"), "{asked:?}");
 }
+
+#[tokio::test]
+async fn the_same_work_asking_again_updates_its_question_instead_of_adding_one() {
+    let mut w = World::new().await;
+    let ask = |context: &str| {
+        let mut r =
+            Report::needs_decision("Roll the fix out to all VPN users?", &["roll out", "wait"], Some("roll out"));
+        r.context = Some(context.into());
+        report(r)
+    };
+    let (first, second) = (ask("The drop hits all 31 users."), ask("Still holding after 66 minutes."));
+    w.agents.push(Script::new().turn(move |t| t.end(first)).turn(move |t| t.end(second)));
+    w.model.will(vec![start_worker("Diagnose slow VPN", "/code/vpn", "Diagnose")]);
+    w.say("why is the vpn slow?").await;
+    let d = w.the_card().await;
+
+    // It woke up (a check it left running finished) and asked the same again.
+    w.model.will(vec![message_worker(1, "is it still holding?")]);
+    w.say("is the fix still holding?").await;
+    let brief = w.brief().await;
+    assert_eq!(brief.needs_you.len(), 1, "one question");
+    assert_eq!(brief.needs_you[0].decision_id, d.id, "the same card");
+    assert_eq!(brief.needs_you[0].context.as_deref(), Some("Still holding after 66 minutes."), "in its newest words");
+}
+
+#[tokio::test]
+async fn one_answer_settles_the_same_question_asked_twice_before() {
+    let w = world_with_question(Some("retry")).await;
+    let first = w.the_card().await;
+    // As it was before one question per task: the same one, twice.
+    let task = w.task(1).await;
+    let again = monism_store::NewDecision::for_task(
+        &task,
+        DecisionKind::WorkerQuestion,
+        first.question.clone(),
+        first.options.clone(),
+    );
+    let second = w.store.insert_decision(&again, t0()).await.unwrap();
+    assert_eq!(w.brief().await.needs_you.len(), 1, "shown once: the newest");
+    assert_eq!(w.brief().await.needs_you[0].decision_id, second.id);
+
+    monism_core::intake::answer(&w.store, t0(), second.id, "retry", None, None).await.unwrap();
+    let older = w.store.decision(first.id).await.unwrap();
+    assert_eq!(older.answer.as_deref(), Some("retry"));
+    assert_eq!(older.reason.as_deref(), Some(format!("same as {}", second.id).as_str()));
+    assert!(w.store.open_decisions().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn history_says_what_you_chose() {
+    let mut w = world_with_question(Some("retry")).await;
+    let card = w.the_card().await;
+    w.answer(card.id, "retry").await;
+    let history = monism_core::history::build(&w.store, 10).await.unwrap();
+    let d = history.iter().find(|h| h.key == format!("d{}", card.id.get())).unwrap();
+    assert_eq!((d.title.as_str(), d.outcome.as_str()), ("Retry the flaky call, or skip the test?", "Chose “retry”"));
+}

@@ -83,7 +83,6 @@
     background: var(--panel);
     color: var(--text);
     font: 12px var(--sans);
-    cursor: pointer;
   }
   .chip:hover {
     border-color: var(--muted);

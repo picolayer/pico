@@ -34,7 +34,6 @@
     background: none;
     color: var(--muted);
     font: inherit;
-    cursor: pointer;
   }
   .head:hover .title {
     color: var(--text);

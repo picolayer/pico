@@ -110,6 +110,10 @@ pub struct TurnEnd {
     /// What the turn used.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub used: Option<monism_protocol::StepUse>,
+    /// What the agent wrote last in the turn, in full (after its last tool call): a write-up,
+    /// when it wrote one. (With a structured report, `result` is the report, not this.)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub final_text: Option<String>,
 }
 
 /// The SDK's usage, as monism keeps it.
@@ -158,6 +162,7 @@ impl From<TurnOutcome> for TurnEnd {
             denied_tools: o.denied_tools,
             out_of_usage: o.usage_limit.map(Into::into),
             used: o.usage.map(step_use),
+            final_text: None,
         }
     }
 }
@@ -284,8 +289,20 @@ impl WorkerPool {
 
 /// Forward one session's events to the lead until it ends or the pool is gone.
 async fn forward(pool: Weak<Inner>, task_id: TaskId, generation: u64, mut events: Events) {
+    // What the agent has written since its last tool call: at the end of a turn, its last words.
+    let mut said = String::new();
     while let Some(event) = events.recv().await {
         let Some(inner) = pool.upgrade() else { return };
+        match &event {
+            Event::Text(text) => {
+                if !said.is_empty() {
+                    said.push_str("\n\n");
+                }
+                said.push_str(text);
+            }
+            Event::ToolUse { name, .. } if name != "StructuredOutput" => said.clear(),
+            _ => {}
+        }
         let ev = match event {
             Event::Started { native_id, agent_version, model } => {
                 WorkerEvent::Started { native_id, agent_version, model }
@@ -316,7 +333,12 @@ async fn forward(pool: Weak<Inner>, task_id: TaskId, generation: u64, mut events
                 inner.state().pending.insert((task_id, req.id.clone()), req);
                 ev
             }
-            Event::TurnEnded(o) => WorkerEvent::TurnEnded(o.into()),
+            Event::TurnEnded(o) => {
+                let mut end: TurnEnd = o.into();
+                let last = std::mem::take(&mut said);
+                end.final_text = Some(last).filter(|t| !t.trim().is_empty());
+                WorkerEvent::TurnEnded(end)
+            }
             Event::Exited { code, stderr_tail } => {
                 let mut st = inner.state();
                 let expected = st.stopping.remove(&generation);

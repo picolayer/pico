@@ -52,26 +52,140 @@ fn user_signal(
     }
 }
 
+/// Record that you signed in again where it had expired (`what`: "AWS (amplified)"): the lead
+/// lets work that was blocked on it go on.
+pub async fn renewed(store: &Store, now: Time, what: &str) -> Result<Signal, IntakeError> {
+    let kind = SignalKind::Renewed { what: what.into() };
+    let new = NewSignal {
+        source: Source::System,
+        sender: "monism".into(),
+        priority: priority_of(&kind),
+        kind,
+        task_id: None,
+        situation_id: None,
+        summary: format!("signed in again: {what}"),
+    };
+    Ok(store.insert_signal(&new, now).await?)
+}
+
+/// Record a Slack message that may need you. It's outside input: untrusted, so the lead may
+/// show you cards and draft a reply, but not start work because of it.
+pub async fn slack(store: &Store, now: Time, message: monism_protocol::SlackMessage) -> Result<Signal, IntakeError> {
+    let summary = one_line(&format!("{} in {}: {}", message.from, message.place, message.text), 120);
+    let sender = format!("slack:{}", message.from_id);
+    // What you wrote yourself is yours: trusted, like a message to the lead.
+    let source = if message.why == monism_protocol::SlackWhy::Mine { Source::Me } else { Source::External };
+    // Work that was waiting for this message is due now (after it, so the lead sees it first).
+    let mut later = crate::later::Later::load(store).await?;
+    let due = later.arrived(&message);
+    let kind = SignalKind::SlackMessage { message };
+    let new =
+        NewSignal { source, sender, priority: priority_of(&kind), kind, task_id: None, situation_id: None, summary };
+    let signal = store.insert_signal(&new, now).await?;
+    if !due.is_empty() {
+        later.save(store).await?;
+        for d in due {
+            scheduled(store, now, &d.what, d.because.as_deref()).await?;
+        }
+    }
+    Ok(signal)
+}
+
+/// Record that work the lead scheduled is due (`because`: the message it waited for, or that
+/// nothing came). The lead set it up, so it's monism's own: trusted; `because` isn't.
+pub async fn scheduled(store: &Store, now: Time, what: &str, because: Option<&str>) -> Result<Signal, IntakeError> {
+    let kind = SignalKind::Scheduled { what: what.into(), because: because.map(str::to_string) };
+    let new = NewSignal {
+        source: Source::System,
+        sender: "monism".into(),
+        priority: priority_of(&kind),
+        kind,
+        task_id: None,
+        situation_id: None,
+        summary: one_line(&format!("scheduled: {what}"), 120),
+    };
+    Ok(store.insert_signal(&new, now).await?)
+}
+
 /// Record a message from you. "stop" becomes the kill switch (P0).
 pub async fn say(store: &Store, now: Time, text: &str) -> Result<(Signal, Ack), IntakeError> {
+    say_with(store, now, text, &[]).await
+}
+
+/// A file attached to a message, kept where the lead (and the tasks it starts) can read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Attached {
+    pub name: String,
+    pub path: String,
+    pub mime: String,
+    pub size: u64,
+}
+
+/// Record a message from you with files attached: the lead reads the message with a list of
+/// them and where they are. With files, the message itself may be empty.
+pub async fn say_with(store: &Store, now: Time, text: &str, files: &[Attached]) -> Result<(Signal, Ack), IntakeError> {
     let text = text.trim();
-    if text.is_empty() {
+    if text.is_empty() && files.is_empty() {
         return Err(IntakeError::Empty);
     }
-    if is_stop_command(text) {
+    if files.is_empty() && is_stop_command(text) {
         return stop(store, now).await;
     }
-    let kind = SignalKind::UserMessage { text: text.into() };
+    let summary = match files.len() {
+        _ if !text.is_empty() => one_line(text, 120),
+        1 => format!("attached {}", one_line(&files[0].name, 100)),
+        n => format!("attached {n} files"),
+    };
+    let kind = SignalKind::UserMessage { text: with_attachments(text, files) };
     // Anything as urgent or more that's already waiting gets handled first.
     let mut ahead: Vec<Signal> =
         store.unprocessed_signals().await?.into_iter().filter(|s| s.priority <= priority_of(&kind)).collect();
     ahead.sort_by_key(|s| (s.priority, s.id));
-    let signal = store.insert_signal(&user_signal(kind, None, None, one_line(text, 120)), now).await?;
+    let signal = store.insert_signal(&user_signal(kind, None, None, summary), now).await?;
     let text = match ahead.first() {
         Some(urgent) => format!("Handling \"{}\" first; your message is queued.", one_line(&urgent.summary, 60)),
         None => "Got it.".to_string(),
     };
     Ok((signal.clone(), Ack { signal_id: signal.id, text }))
+}
+
+/// The message as the lead reads it: what you said, then each attached file and where it is.
+fn with_attachments(text: &str, files: &[Attached]) -> String {
+    use std::fmt::Write as _;
+    let mut out = text.to_string();
+    if files.is_empty() {
+        return out;
+    }
+    if !out.is_empty() {
+        out.push_str("\n\n");
+    }
+    out.push_str("Attached:");
+    for f in files {
+        let _ = write!(out, "\n- {} ({}, {}): {}", f.name, kind_of(&f.mime), size_of(f.size), f.path);
+    }
+    out
+}
+
+/// What kind of file, in a word.
+fn kind_of(mime: &str) -> &'static str {
+    match mime {
+        m if m.starts_with("image/") => "image",
+        m if m.starts_with("video/") => "video",
+        m if m.starts_with("audio/") => "audio",
+        "application/pdf" => "PDF",
+        m if m.starts_with("text/") || m.ends_with("json") || m.ends_with("xml") || m.ends_with("yaml") => "text",
+        _ => "file",
+    }
+}
+
+fn size_of(bytes: u64) -> String {
+    const KB: u64 = 1024;
+    match bytes {
+        b if b < KB => format!("{b} bytes"),
+        b if b < KB * KB => format!("{} KB", b.div_ceil(KB)),
+        #[allow(clippy::cast_precision_loss)]
+        b => format!("{:.1} MB", b as f64 / (KB * KB) as f64),
+    }
 }
 
 /// Record the kill switch. The caller stops the workers right away; the lead then closes their
@@ -173,5 +287,22 @@ pub async fn answer(
     let kind = SignalKind::DecisionAnswered { decision_id, answer: answer.clone() };
     let signal = user_signal(kind, d.task_id, d.situation_id, format!("{decision_id}: {answer}"));
     let (_, signal) = store.answer_with_signal(decision_id, &record, &signal, now).await?;
+    // The same question asked twice by the same work: one answer settles both.
+    if let Some(task) = d.task_id {
+        for other in store.decisions_for_task(task).await? {
+            if other.id != decision_id && other.is_open() && crate::brief::same_words(&other.question, &d.question) {
+                let same = DecisionAnswer {
+                    answer: answer.clone(),
+                    answered_by: AnsweredBy::DecisionLog,
+                    reason: Some(format!("same as {decision_id}")),
+                    scope: Scope::Once,
+                };
+                match store.answer_decision(other.id, &same, now).await {
+                    Ok(_) | Err(StoreError::AlreadyAnswered(_)) => {}
+                    Err(e) => return Err(e.into()),
+                }
+            }
+        }
+    }
     Ok(AnswerResponse { decision_id, answer, signal_id: signal.id })
 }

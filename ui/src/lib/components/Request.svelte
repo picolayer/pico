@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { CircleX } from '@lucide/svelte'
+  import { CircleX, Paperclip } from '@lucide/svelte'
   import type { FeedItem, Monism } from '../monism.svelte'
   import Linked from './Linked.svelte'
+  import Markdown from './Markdown.svelte'
   import Status from './Status.svelte'
   import TaskChips from './TaskChips.svelte'
 
@@ -31,7 +32,11 @@
 <div class="request {state.phase}" data-testid="request" data-phase={state.phase}>
   <div class="line">
     <span class="text"
-      >{#if r.context}<span class="re">{`re: ${r.context} · `}</span>{/if}{r.text}</span
+      >{#if r.context}<span class="re">{`re: ${r.context} · `}</span>{/if}<Linked text={r.text} {onopen} />{#if r.files?.length}<span
+          class="files"
+          title={r.files.join(', ')}
+          ><Paperclip size={11} />{r.files.length === 1 ? r.files[0] : `${r.files.length} files`}</span
+        >{/if}</span
     >
     {#if state.phase === 'working'}
       <Status kind={state.kind} detail={state.detail} />
@@ -58,7 +63,7 @@
       }}
     />
   {:else if state.phase === 'reply'}
-    <div class="reply"><Linked text={state.text} {onopen} /></div>
+    <div class="reply"><Markdown text={state.text} {onopen} compact /></div>
   {/if}
 </div>
 
@@ -82,6 +87,14 @@
     white-space: nowrap;
     color: var(--muted);
   }
+  .files {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 6px;
+    color: var(--dim);
+    font-size: 12px;
+  }
   .re {
     color: var(--dim);
   }
@@ -93,7 +106,6 @@
   }
   .reply {
     color: var(--text);
-    white-space: pre-wrap;
   }
   /* Chips sit flush with the request text here, not indented as in history. */
   .request :global(.chips) {

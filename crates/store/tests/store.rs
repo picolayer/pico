@@ -384,6 +384,7 @@ fn card(key: Option<&str>, title: &str, priority: Priority) -> NewCard {
             summary: Some("228 passed".into()),
             detail: Some("test result: ok. 228 passed".into()),
             url: None,
+            fix: None,
         }],
         facts: vec![Fact { label: "tests".into(), value: "228 passed".into(), tone: Some(FactTone::Ok) }],
         actions: vec![NextStep {
@@ -391,6 +392,7 @@ fn card(key: Option<&str>, title: &str, priority: Priority) -> NewCard {
             detail: None,
             instructions: Some("git pull".into()),
             url: None,
+            after: None,
             continue_on: None,
             project: None,
             taken: None,
@@ -403,6 +405,8 @@ fn card(key: Option<&str>, title: &str, priority: Priority) -> NewCard {
         project: Some("app".into()),
         refs: vec![],
         origin: None,
+        reply: None,
+        artifacts: vec![],
         by: CardBy::Rule,
     }
 }

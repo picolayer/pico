@@ -4,7 +4,9 @@
 use super::{Core, CoreError, Result, Trigger};
 use crate::model::{Action, LeadRequest, Progress, Reply, ToolUsed, all_tools, tools};
 use crate::prompt::{self, Context};
-use monism_protocol::{ActivityKind, CardBy, CardTone, DecisionKind, Priority, SituationStatus, one_line};
+use monism_protocol::{
+    ActivityKind, CardBy, CardTone, DecisionKind, Priority, ReplyDraft, SignalKind, SituationStatus, SlackWhy, one_line,
+};
 use monism_store::{NewCard, NewDecision, NewTask};
 use serde_json::json;
 
@@ -123,10 +125,13 @@ impl Core {
         let s = &t.signal;
         let trusted = s.source.is_trusted();
         let recommending = matches!(context, Context::Recommend { .. });
+        // Drafting a reply is only for a Slack message.
+        let slack = matches!(context, Context::Slack(m) if m.why != SlackWhy::Mine);
         let tools: Vec<_> = all_tools()
             .into_iter()
             .filter(|spec| trusted || !tools::ACTING.contains(&spec.name.as_str()))
             .filter(|spec| (spec.name == tools::RECOMMEND) == recommending || spec.name == tools::UPDATE_SITUATION)
+            .filter(|spec| spec.name != tools::DRAFT_REPLY || slack)
             .collect();
         let message = match context {
             Context::Message(text) => Some((*text).to_string()),
@@ -274,6 +279,8 @@ impl Core {
             project,
             refs: vec![],
             origin: None,
+            reply: None,
+            artifacts: vec![],
             by: CardBy::Lead,
         };
         self.store.show_card(&card, self.now()).await?;
@@ -388,9 +395,20 @@ impl Core {
             }
             Action::ShowCard(a) => {
                 let task_id = a.task_id.or(s.task_id);
-                let project = match a.project.filter(|p| !p.trim().is_empty()) {
-                    Some(p) => Some(one_line(&p, 40)),
-                    None => self.project_of(task_id).await?,
+                let naming = crate::projects::Naming::load(&self.store).await?;
+                let learned = match &s.kind {
+                    SignalKind::SlackMessage { message: m } => {
+                        naming.place(&format!("slack:{}", m.channel)).map(str::to_string)
+                    }
+                    _ => None,
+                };
+                let known = self.project_names();
+                // Slack is where it came from, which the card shows; not a project.
+                let guess = a.project.filter(|p| !p.trim().is_empty() && !crate::projects::is_source(p, &known));
+                let project = match (learned, guess) {
+                    (Some(p), _) => Some(p),
+                    (None, Some(p)) => Some(naming.name(&one_line(&p, 40), &known)),
+                    (None, None) => self.project_of(task_id).await?,
                 };
                 let github = match task_id {
                     Some(id) => crate::refs::github_repo(&self.store.task(id).await?.repo),
@@ -418,6 +436,8 @@ impl Core {
                     project,
                     refs,
                     origin: None,
+                    reply: None,
+                    artifacts: vec![],
                     by: CardBy::Lead,
                 };
                 match a.card_id {
@@ -427,6 +447,129 @@ impl Core {
             }
             Action::DismissCard(a) => {
                 self.store.dismiss_card(a.card_id, now).await?;
+            }
+            Action::DraftReply(a) => {
+                let SignalKind::SlackMessage { message: m } = &s.kind else {
+                    return Err(CoreError::Invalid("draft_reply answers a Slack message, and this isn't one".into()));
+                };
+                if a.draft.trim().is_empty() {
+                    return Err(CoreError::Invalid("the draft is empty".into()));
+                }
+                // In a DM the reply goes where they wrote; in a channel, in the message's thread.
+                let thread_ts = match m.why {
+                    SlackWhy::Dm => m.thread_ts.clone(),
+                    _ => Some(m.thread_ts.clone().unwrap_or_else(|| m.ts.clone())),
+                };
+                let priority = a.priority.unwrap_or(Priority::P1);
+                let title = one_line(&a.title, 160);
+                let card = NewCard {
+                    key: Some(format!("slack:{}:{}", m.channel, m.ts)),
+                    title: title.clone(),
+                    body: a.body.filter(|b| !b.trim().is_empty()),
+                    tone: CardTone::Info,
+                    task_id: None,
+                    situation_id: s.situation_id,
+                    priority,
+                    links: vec![],
+                    checks: vec![],
+                    facts: vec![],
+                    actions: a.actions,
+                    visual: None,
+                    signal_id: Some(s.id),
+                    keep: false,
+                    project: {
+                        // Where you put this channel's messages before, else the lead's guess, else
+                        // the project the message names (a link to one of your repos). Slack is
+                        // where it came from, not a project.
+                        let naming = crate::projects::Naming::load(&self.store).await?;
+                        let known = self.project_names();
+                        match naming.place(&format!("slack:{}", m.channel)) {
+                            Some(p) => Some(p.to_string()),
+                            None => a
+                                .project
+                                .filter(|p| !p.trim().is_empty() && !crate::projects::is_source(p, &known))
+                                .map(|p| naming.name(&one_line(&p, 40), &known))
+                                .or_else(|| crate::projects::named_in(&a.title, &m.text, &known)),
+                        }
+                    },
+                    refs: crate::refs::find(&m.text, None),
+                    origin: None,
+                    reply: Some(ReplyDraft {
+                        via: "slack".into(),
+                        to: m.from.clone(),
+                        place: m.place.clone(),
+                        said: m.text.clone(),
+                        draft: a.draft.trim().to_string(),
+                        url: m.url.clone(),
+                        channel: m.channel.clone(),
+                        thread_ts,
+                        sent_at: None,
+                        about: None,
+                    }),
+                    artifacts: vec![],
+                    by: CardBy::Lead,
+                };
+                self.store.show_card(&card, now).await?;
+                self.notify(priority, title, format!("{} in {}", m.from, m.place));
+            }
+            Action::CloseDecision(a) => {
+                let outcome = format!("{} (settled outside monism)", one_line(&a.outcome, 200));
+                crate::intake::answer(&self.store, now, a.decision_id, &outcome, None, None)
+                    .await
+                    .map_err(|e| CoreError::Invalid(e.to_string()))?;
+            }
+            Action::RenameProject(a) => {
+                let mut naming = crate::projects::Naming::load(&self.store).await?;
+                naming.rename(&a.from, &a.to);
+                naming.save(&self.store).await?;
+            }
+            Action::Schedule(a) => {
+                let time = |t: Option<&str>| -> Result<Option<monism_protocol::Time>> {
+                    t.map(str::trim).filter(|t| !t.is_empty()).map_or(Ok(None), |t| {
+                        chrono::DateTime::parse_from_rfc3339(t)
+                            .map(|t| Some(t.with_timezone(&chrono::Utc)))
+                            .map_err(|_| CoreError::Invalid(format!("{t:?} isn't an RFC 3339 time")))
+                    })
+                };
+                let at =
+                    time(a.at.as_deref())?.or_else(|| a.in_minutes.map(|m| now + chrono::TimeDelta::minutes(m.into())));
+                let until = time(a.until.as_deref())?;
+                let wait = a.wait_for.filter(|w| w.from.is_some() || w.place.is_some() || w.contains.is_some());
+                if at.is_none() && wait.is_none() {
+                    return Err(CoreError::Invalid("schedule needs a time (at, in_minutes) or wait_for".into()));
+                }
+                if a.what.trim().is_empty() {
+                    return Err(CoreError::Invalid("schedule needs what to do then".into()));
+                }
+                let mut later = crate::later::Later::load(&self.store).await?;
+                later.schedule(now, &a.what, at, wait, until);
+                later.save(&self.store).await?;
+            }
+            Action::CancelScheduled(a) => {
+                let mut later = crate::later::Later::load(&self.store).await?;
+                let key = format!("s{}", a.id.trim().trim_start_matches('s'));
+                if !later.cancel(&key) {
+                    return Err(CoreError::Invalid(format!("nothing scheduled is {}", a.id)));
+                }
+                later.save(&self.store).await?;
+            }
+            Action::SetSpace(a) => {
+                let mut naming = crate::projects::Naming::load(&self.store).await?;
+                let project = naming.name(&a.project, &self.project_names());
+                naming.set_space(&project, &one_line(&a.space, 40));
+                naming.save(&self.store).await?;
+            }
+            Action::MoveToProject(a) => {
+                let project = one_line(&a.project, 40);
+                match (a.card_id, a.decision_id) {
+                    (Some(id), _) => {
+                        crate::projects::move_card(&self.store, id, &project, now).await?;
+                    }
+                    (None, Some(id)) => crate::projects::move_decision(&self.store, id, &project).await?,
+                    (None, None) => {
+                        return Err(CoreError::Invalid("move_to_project needs a card_id or a decision_id".into()));
+                    }
+                }
             }
             Action::Recommend(a) => {
                 let d = self.store.decision(a.decision_id).await?;

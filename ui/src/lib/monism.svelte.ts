@@ -5,6 +5,7 @@ import { type Api, ApiError, describe } from './api/client'
 import type { Brief } from './api/types/Brief'
 import type { ActivityKind } from './api/types/ActivityKind'
 import type { Card } from './api/types/Card'
+import type { HistoryItem } from './api/types/HistoryItem'
 import type { Check } from './api/types/Check'
 import type { Fact } from './api/types/Fact'
 import type { LeadActivity } from './api/types/LeadActivity'
@@ -40,6 +41,8 @@ export type FeedItem =
       settled?: boolean
       /** The card it replies to (its title), for a reply. */
       context?: string | null
+      /** The names of the files sent with it. */
+      files?: string[]
     }
   | { kind: 'lead'; id: number; message: LeadMessage }
 
@@ -55,10 +58,38 @@ export type Exchange = {
   replies: Extract<FeedItem, { kind: 'lead' }>[]
 }
 
-export const EMPTY_BRIEF: Brief = { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], usage: [] }
+/** A file attached to the next message: uploading to the daemon, ready (it has an id), or failed. */
+export type Attached = {
+  key: number
+  name: string
+  type: string
+  size: number
+  /** A thumbnail, for an image. */
+  preview: string | null
+  state: 'uploading' | 'ready' | 'failed'
+  id: string | null
+  error: string | null
+}
+
+/** The most a file can be (the daemon's limit too). */
+export const MAX_ATTACHMENT = 25 * 1024 * 1024
+
+export const EMPTY_BRIEF: Brief = {
+  needs_you: [],
+  cards: [],
+  in_progress: [],
+  done: [],
+  blocked: [],
+  pending: [],
+  usage: [],
+  later: [],
+}
 
 /** What the panel shows: the cards (the default), the task lists, or the whole conversation. */
-export type View = 'cards' | 'tasks' | 'history'
+/** Settings is a view too, opened from the gear (or ⌘,), not one Tab cycles through. */
+/** Cards: what needs you, or is worth knowing, now. Tasks: the work, running and finished.
+ * History: what you handled and how. Chat: what you said to monism and its answers. */
+export type View = 'cards' | 'tasks' | 'history' | 'chat' | 'settings'
 /** How the cards view groups cards: by how soon to look, or by what they're about. */
 export type GroupBy = 'urgency' | 'project'
 export type Group = { key: string; label: string; items: Item[] }
@@ -86,7 +117,7 @@ export function savedTheme(): Theme {
 export function applyTheme(theme: Theme): void {
   document.documentElement.dataset.theme = theme
 }
-export const VIEWS: View[] = ['cards', 'tasks', 'history']
+export const VIEWS: View[] = ['cards', 'tasks', 'history', 'chat']
 
 /** One entry in the cards view: a decision waiting on you, or a card the lead or a rule put up. */
 export type Item = { kind: 'decision'; decision: NeedsYouItem } | { kind: 'note'; note: Card }
@@ -121,7 +152,7 @@ export type Options = {
 }
 
 /** How you did something: a key, the mouse, or by typing. */
-export type Via = 'key' | 'mouse' | 'text'
+export type Via = 'key' | 'mouse' | 'text' | 'menu' | 'link'
 
 type Detail = { [key: string]: JsonValue | undefined }
 
@@ -133,6 +164,11 @@ export class Monism {
   feed = $state<FeedItem[]>([])
   /** What's typed in the prompt. */
   draft = $state('')
+  /** Files going with the next message. */
+  attachments = $state<Attached[]>([])
+  private uploads = new Map<number, Promise<void>>()
+  /** Sending is waiting for the attachments to finish uploading. */
+  private waiting = false
   /** Which view is showing. */
   view = $state<View>('cards')
   /** The open card, by identity: when it goes (acted on, answered, dismissed) the prompt is
@@ -234,6 +270,21 @@ export class Monism {
 
   readonly settleAfter: typeof SETTLE
 
+  /** Task `id`, if the brief has it. */
+  task(id: number): TaskLine | undefined {
+    const { in_progress, done, blocked } = this.brief
+    return [...in_progress, ...blocked, ...done].find((t) => t.task_id === id)
+  }
+
+  /** The thread `task` is in: the work in its situation (one started from another's card, a
+   * follow-up), oldest first. */
+  thread(task: TaskLine): TaskLine[] {
+    const { in_progress, done, blocked } = this.brief
+    return [...in_progress, ...blocked, ...done]
+      .filter((t) => t.situation_id === task.situation_id)
+      .sort((a, b) => a.task_id - b.task_id)
+  }
+
   /** The tasks started because of signal `id` (your message, or a step you tapped). */
   tasksFor(id: SignalId | null): TaskLine[] {
     if (id === null) return []
@@ -271,8 +322,8 @@ export class Monism {
   private firstRun = this.remembered === null
 
   constructor(
-    private readonly api: Api,
-    private readonly host: Host,
+    readonly api: Api,
+    readonly host: Host,
     options: Options = {},
   ) {
     // The daemon is on this machine: look again soon, and never wait long.
@@ -320,6 +371,18 @@ export class Monism {
     if (view === this.view) return
     this.view = view
     this.track('view', { view, via })
+    if (view === 'history') void this.loadHistory()
+  }
+
+  /** What you handled and how, newest first (loaded when you look at it). */
+  handled = $state<HistoryItem[]>([])
+
+  async loadHistory(): Promise<void> {
+    try {
+      this.handled = await this.api.history()
+    } catch (e) {
+      this.error = `Couldn't load history: ${describe(e)}`
+    }
   }
 
   private noteDetail(note: Card): Detail {
@@ -331,6 +394,18 @@ export class Monism {
     const step = note.actions[index]
     if (!step) return
     this.track('acted', { ...this.noteDetail(note), index, label: step.label, via })
+    // `monism://renew/aws/<profile>`: sign in again (it opens the browser); the card goes after.
+    const renew = step.url ? /^monism:\/\/renew\/([^/]+)\/(.+)$/.exec(step.url) : null
+    if (renew) {
+      this.acted = [...this.acted, `${note.id}:${index}`]
+      try {
+        await this.api.renewSignin(renew[1]!, decodeURIComponent(renew[2]!))
+      } catch (e) {
+        this.acted = this.acted.filter((k) => k !== `${note.id}:${index}`)
+        this.error = `Couldn't start signing in: ${describe(e)}`
+      }
+      return
+    }
     if (step.url && !step.instructions) {
       this.host.openUrl(step.url)
       return
@@ -356,15 +431,57 @@ export class Monism {
   }
 
   /** Put a card away. */
-  async dismiss(note: Card, via: Via): Promise<void> {
-    this.track('dismissed', { ...this.noteDetail(note), via })
+  /** Send card `note`'s reply as `text` (the draft, maybe changed): it goes out as you, and the
+   * card goes. */
+  async sendReply(note: Card, text: string, via: Via): Promise<void> {
+    const body = text.trim()
+    if (!body || !note.reply) return
+    this.track('reply_sent', { ...this.noteDetail(note), via, edited: body !== note.reply.draft.trim() })
     this.dismissing = [...this.dismissing, note.id]
     this.error = null
     try {
-      await this.api.dismissCard(note.id)
+      await this.api.sendReply(note.id, body)
+    } catch (e) {
+      this.dismissing = this.dismissing.filter((d) => d !== note.id)
+      this.error = `Couldn't send your reply to ${note.reply.to}: ${describe(e)}`
+    }
+  }
+
+  /** Put a card away; with `why`, monism learns from what you said. */
+  async dismiss(note: Card, via: Via, why?: string): Promise<void> {
+    const said = why?.trim() || undefined
+    this.track('dismissed', { ...this.noteDetail(note), via, why: !!said })
+    this.dismissing = [...this.dismissing, note.id]
+    this.error = null
+    try {
+      await this.api.dismissCard(note.id, said)
     } catch (e) {
       this.dismissing = this.dismissing.filter((d) => d !== note.id)
       this.error = `Couldn't dismiss ${note.title}: ${describe(e)}`
+    }
+  }
+
+  /** Put a card off until `until`: it folds away and comes back then, with a notification. */
+  async putOff(note: Card, until: Date, via: Via): Promise<void> {
+    this.track('put_off', { ...this.noteDetail(note), via, minutes: Math.round((until.getTime() - Date.now()) / 60000) })
+    this.dismissing = [...this.dismissing, note.id]
+    this.error = null
+    try {
+      this.apply({ event: 'brief', data: await this.api.later(note.id, until.toISOString()) })
+    } catch (e) {
+      this.error = `Couldn't put off ${note.title}: ${describe(e)}`
+    } finally {
+      this.dismissing = this.dismissing.filter((d) => d !== note.id)
+    }
+  }
+
+  /** Bring back something you put off, now; or cancel work scheduled for later. */
+  async cancelLater(key: string, via: Via): Promise<void> {
+    this.track('later_cancelled', { kind: key[0], via })
+    try {
+      this.apply({ event: 'brief', data: await this.api.cancelLater(key) })
+    } catch (e) {
+      this.error = `Couldn't change what's for later: ${describe(e)}`
     }
   }
 
@@ -418,6 +535,8 @@ export class Monism {
       }
       this.brief = ev.data
       this.saveBrief()
+      // Something was put away or decided: history has it.
+      if (this.view === 'history') void this.loadHistory()
       this.rememberOpened(ev.data)
       const now = Date.now()
       for (const c of ev.data.needs_you) if (!this.seenAt.has(c.decision_id)) this.seenAt.set(c.decision_id, now)
@@ -426,6 +545,9 @@ export class Monism {
       this.answering = this.answering.filter((id) => open.has(id))
       const shown = new Set(ev.data.cards.map((c) => c.id))
       this.dismissing = this.dismissing.filter((id) => shown.has(id))
+      // A card that went away and came back (the same alert, raised again) starts fresh: what
+      // you tapped on it before was about what it said then.
+      this.acted = this.acted.filter((k) => shown.has(Number(k.split(':')[0])))
       if (this.selected < 0) this.selectedKey = null
       if (this.replyTarget && !this.items.some((i) => sameItem(i, this.replyTarget!))) this.replyTarget = null
       // A card answering what you just said comes up selected, ready to read.
@@ -458,16 +580,142 @@ export class Monism {
     return this.feed[this.feed.length - 1] as FeedItem
   }
 
-  /** Send what's typed to the lead. */
-  async say(): Promise<void> {
-    const text = this.draft.trim()
-    if (!text) return
-    this.draft = ''
-    await this.send(text, text, null)
+  /** Attach `files` to the next message: each uploads to the daemon right away. */
+  attach(files: Iterable<File>, via: Via | 'paste' | 'drop'): void {
+    let n = 0
+    for (const raw of files) {
+      const file = named(raw)
+      const image = file.type.startsWith('image/') && typeof URL.createObjectURL === 'function'
+      this.attachments.push({
+        key: this.nextId++,
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        preview: image ? URL.createObjectURL(file) : null,
+        state: 'uploading',
+        id: null,
+        error: null,
+      })
+      const a = this.attachments[this.attachments.length - 1]!
+      n += 1
+      if (file.size > MAX_ATTACHMENT) {
+        a.state = 'failed'
+        a.error = `too big (${size(file.size)}; at most ${size(MAX_ATTACHMENT)})`
+        continue
+      }
+      const key = a.key
+      this.uploads.set(
+        key,
+        this.api.attach(file).then(
+          (stored) => {
+            const now = this.attachments.find((x) => x.key === key)
+            if (!now) return
+            now.id = stored.id
+            now.state = 'ready'
+          },
+          (e: unknown) => {
+            const now = this.attachments.find((x) => x.key === key)
+            if (!now) return
+            now.state = 'failed'
+            now.error = describe(e)
+            this.track('attach_failed', { error: describe(e) })
+          },
+        ),
+      )
+    }
+    if (n > 0) this.track('attached', { files: n, via })
   }
 
-  /** Send `message` to the lead, shown as `text` (about the card titled `context`, if any). */
-  private async send(message: string, text: string, context: string | null): Promise<boolean> {
+  /** Put `item` in another project. monism learns where things from its source belong. */
+  async moveToProject(item: Item, project: string, via: Via): Promise<void> {
+    const to = project.trim()
+    if (!to || to === projectOf(item)) return
+    this.track('moved_project', { ...(item.kind === 'note' ? this.noteDetail(item.note) : this.cardDetail(item.decision)), via })
+    try {
+      if (item.kind === 'note') await this.api.moveCard(item.note.id, to)
+      else await this.api.moveDecision(item.decision.decision_id, to)
+    } catch (e) {
+      this.error = `Couldn't move it to ${to}: ${describe(e)}`
+    }
+  }
+
+  /** Call project `from` `to` from now on, everywhere. */
+  async renameProject(from: string, to: string, via: Via): Promise<void> {
+    const name = to.trim()
+    if (!name || name === from) return
+    this.track('renamed_project', { via })
+    try {
+      await this.api.renameProject(from, name)
+    } catch (e) {
+      this.error = `Couldn't rename ${from}: ${describe(e)}`
+    }
+  }
+
+  /** Put `project` in `space` (what it's part of: `Amplified`); empty takes it out. */
+  async setSpace(project: string, space: string, via: Via): Promise<void> {
+    this.track('set_space', { via })
+    try {
+      await this.api.setSpace(project, space.trim())
+    } catch (e) {
+      this.error = `Couldn't put ${project} in ${space.trim() || 'no space'}: ${describe(e)}`
+    }
+  }
+
+  /** The spaces on what's showing. */
+  get spaces(): string[] {
+    const names = [...this.brief.needs_you.map((c) => c.space), ...this.brief.cards.map((c) => c.space)].filter(
+      (p): p is string => !!p,
+    )
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b))
+  }
+
+  /** The projects on what's showing, for moving things between them. */
+  get projects(): string[] {
+    const names = [
+      ...this.brief.needs_you.map((c) => c.project),
+      ...this.brief.cards.map((c) => c.project),
+    ].filter((p): p is string => !!p)
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b))
+  }
+
+  /** Take attachment `key` off the next message. */
+  unattach(key: number): void {
+    const a = this.attachments.find((x) => x.key === key)
+    if (!a) return
+    if (a.preview) URL.revokeObjectURL(a.preview)
+    this.attachments = this.attachments.filter((x) => x.key !== key)
+    this.uploads.delete(key)
+  }
+
+  /** The attachments, once uploaded; null (and the error says which) if one couldn't be. */
+  private async uploaded(): Promise<Attached[] | null> {
+    const keys = this.attachments.map((a) => a.key)
+    await Promise.all(keys.map((k) => this.uploads.get(k)))
+    const files = this.attachments.filter((a) => keys.includes(a.key))
+    const failed = files.filter((a) => a.state === 'failed')
+    if (failed.length > 0) {
+      this.error = `Couldn't attach ${failed.map((a) => `${a.name} (${a.error})`).join(', ')}. Remove it to send.`
+      return null
+    }
+    return files
+  }
+
+  /** Send what's typed (and attached) to the lead. */
+  async say(): Promise<void> {
+    if (this.waiting) return
+    const text = this.draft.trim()
+    if (!text && this.attachments.length === 0) return
+    this.waiting = true
+    const files = await this.uploaded().finally(() => (this.waiting = false))
+    if (files === null) return
+    this.draft = ''
+    this.attachments = []
+    await this.send(text, text, null, files)
+  }
+
+  /** Send `message` to the lead, shown as `text` (about the card titled `context`, if any),
+   * with `files`. */
+  private async send(message: string, text: string, context: string | null, files: Attached[] = []): Promise<boolean> {
     const said = this.push({
       kind: 'said',
       id: this.nextId++,
@@ -478,11 +726,17 @@ export class Monism {
       signalId: null,
       ack: null,
       error: null,
+      ...(files.length > 0 ? { files: files.map((f) => f.name) } : {}),
     })
     if (said.kind !== 'said') return false
     try {
-      const ack = await this.api.say(message)
-      this.track('said', { signal: ack.signal_id, chars: text.length, reply: context !== null })
+      const ack = await this.api.say(
+        message,
+        files.map((f) => f.id!),
+      )
+      for (const f of files) if (f.preview) URL.revokeObjectURL(f.preview)
+      for (const f of files) this.uploads.delete(f.key)
+      this.track('said', { signal: ack.signal_id, chars: text.length, reply: context !== null, files: files.length })
       said.signalId = ack.signal_id
       said.ack = ack.text
       // The reply may have arrived before the acknowledgement.
@@ -494,6 +748,7 @@ export class Monism {
       said.error = describe(e)
       this.track('say_failed', { error: said.error })
       if (!this.draft) this.draft = text // give it back to retry
+      if (this.attachments.length === 0) this.attachments = files
       return false
     }
   }
@@ -537,7 +792,13 @@ export class Monism {
     }
     const [ref, title] =
       item.kind === 'note' ? [`c${item.note.id}`, item.note.title] : [`d${item.decision.decision_id}`, item.decision.question]
-    const sent = await this.send(`Re ${ref} "${title}": ${text}`, text, title)
+    const files = await this.uploaded()
+    if (files === null) {
+      this.draft = text
+      return
+    }
+    this.attachments = []
+    const sent = await this.send(`Re ${ref} "${title}": ${text}`, text, title, files)
     // Replying is acting on it: the card goes, unless the lead keeps it up.
     if (sent && item.kind === 'note' && !item.note.keep) await this.dismiss(item.note, 'text')
   }
@@ -557,6 +818,11 @@ export class Monism {
       this.track('ask_failed', { ...this.cardDetail(card), error: describe(e) })
       return false
     }
+  }
+
+  /** Artifact `index` of card `cardId`, as text. */
+  artifact(cardId: CardId, index: number) {
+    return this.api.artifact(cardId, index)
   }
 
   /** Open decision `card`'s chat, over the panel. */
@@ -609,13 +875,16 @@ export class Monism {
 
   /** Switch to the next theme: dark → light → system → dark. Remembered on this machine. */
   cycleTheme(via: Via): void {
-    const next = THEMES[(THEMES.indexOf(this.theme) + 1) % THEMES.length]!
-    this.theme = next
-    applyTheme(next)
-    this.host.setTheme?.(next)
-    this.track('theme', { theme: next, via })
+    this.setTheme(THEMES[(THEMES.indexOf(this.theme) + 1) % THEMES.length]!, via)
+  }
+
+  setTheme(theme: Theme, via: Via): void {
+    this.theme = theme
+    applyTheme(theme)
+    this.host.setTheme?.(theme)
+    this.track('theme', { theme, via })
     try {
-      localStorage.setItem(THEME_KEY, next)
+      localStorage.setItem(THEME_KEY, theme)
     } catch {
       // Not remembered; it still applies now.
     }
@@ -705,6 +974,7 @@ export class Monism {
 
   /** Ask before stopping everything. */
   askToStop(via: Via): void {
+    if (this.brief.in_progress.length === 0) return // nothing to stop
     this.confirmingStop = true
     this.track('stop_dialog', { action: 'opened', via })
   }
@@ -780,6 +1050,7 @@ export class Monism {
       if (this.error) this.error = null
       else if (this.replyTarget) this.replyTarget = null
       else if (this.draft) this.draft = ''
+      else if (this.attachments.length > 0) for (const a of [...this.attachments]) this.unattach(a.key)
       else if (this.selected >= 0) this.deselect()
       else if (this.view !== 'cards') this.showView('cards', 'key')
       else if (this.requests.some((r) => ['reply', 'failed', 'done'].includes(this.stateOf(r).phase))) {
@@ -825,6 +1096,8 @@ export type Reading =
   | { kind: 'chat'; decisionId: DecisionId }
   /** One option of a decision: what it does, its pros and cons; pick it from there. */
   | { kind: 'choice'; decisionId: DecisionId; option: string }
+  /** What a card's work made for you to read (its write-up, a file). */
+  | { kind: 'artifact'; cardId: CardId; index: number; title: string }
   | { kind: 'text'; title: string; text: string }
   | { kind: 'facts'; title: string; facts: Fact[] }
   | { kind: 'checks'; title: string; checks: Check[] }
@@ -857,6 +1130,11 @@ export function priorityOf(item: Item): Priority {
 /** The project (or source) an entry is about, if it says. */
 export function projectOf(item: Item): string | null {
   return (item.kind === 'note' ? item.note.project : item.decision.project) ?? null
+}
+
+/** What an item's project is part of (`Amplified`), or the Slack workspace's when it has none. */
+export function spaceOf(item: Item): string | null {
+  return (item.kind === 'note' ? item.note.space : item.decision.space) ?? null
 }
 
 /** Group entries (given decisions first) by urgency or project. Groups go most urgent first
@@ -941,4 +1219,19 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
       resolve()
     }
   })
+}
+
+/** A pasted image arrives as `image.png`: name it for when it was pasted. */
+function named(file: File): File {
+  if (file.name && !/^image\.\w+$/.test(file.name)) return file
+  const ext = file.type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
+  return new File([file], `pasted-${stamp}.${ext}`, { type: file.type, lastModified: file.lastModified })
+}
+
+/** A file size, as people say it. */
+export function size(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, '')} MB`
 }

@@ -376,7 +376,9 @@ impl ClaudeCodeLead {
         let mut opts = StartOptions::new(&cwd, req.context.clone());
         opts.system_prompt = Some(req.system.clone());
         opts.tools = Some(LOOK_TOOLS.map(String::from).to_vec());
-        opts.allowed_tools = LOOK_COMMANDS.iter().map(|c| format!("Bash({c}:*)")).collect();
+        opts.allowed_tools =
+            LOOK_COMMANDS.iter().chain(crate::agents::MONISM_COMMANDS.iter()).map(|c| format!("Bash({c}:*)")).collect();
+        opts.env.extend(crate::agents::monism_on_path());
         opts.ephemeral = true;
         opts.model = self.chat_model.clone();
         let (outcome, model) = self

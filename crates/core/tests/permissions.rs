@@ -130,3 +130,18 @@ async fn a_free_form_answer_to_a_permission_is_no_with_what_to_do_instead() {
     });
     assert!(format!("{denied:?}").contains("The user said no: use cargo clean instead"), "{denied:?}");
 }
+
+#[tokio::test]
+async fn claude_codes_own_question_tool_is_turned_away_to_ask_the_proper_way() {
+    let input = json!({"questions": [{"question": "OK to run read-only queries on production?", "header": "Prod read",
+        "multiSelect": false, "options": [{"label": "Yes, run it", "description": "read-only users"}]}]});
+    let w = world_where_worker_wants("AskUserQuestion", input).await;
+    assert!(w.open_decisions().await.is_empty(), "no card of raw JSON");
+    let denied = w.agents.calls().into_iter().find_map(|c| match c {
+        Call::Permission { tool, decision: PermissionDecision::Deny { message }, .. } if tool == "AskUserQuestion" => {
+            Some(message)
+        }
+        _ => None,
+    });
+    assert!(denied.is_some_and(|m| m.contains("needs_decision")), "told how to ask instead");
+}

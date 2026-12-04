@@ -1,12 +1,19 @@
 // Test doubles: a daemon you script event by event, and a host that records what the panel asked
 // of it. Plus builders for protocol values with sensible defaults.
 
-import type { Api } from '../lib/api/client'
+import { type Api, ApiError } from '../lib/api/client'
 import type { Ack } from '../lib/api/types/Ack'
 import type { AnswerRequest } from '../lib/api/types/AnswerRequest'
 import type { AnswerResponse } from '../lib/api/types/AnswerResponse'
 import type { AskResponse } from '../lib/api/types/AskResponse'
+import type { ArtifactText } from '../lib/api/types/ArtifactText'
+import type { Attachment } from '../lib/api/types/Attachment'
+import type { Suggestion } from '../lib/api/types/Suggestion'
+import type { WritingStyle } from '../lib/api/types/WritingStyle'
+import type { LifeContext } from '../lib/api/types/LifeContext'
+import type { SlackStatus } from '../lib/api/types/SlackStatus'
 import type { Card } from '../lib/api/types/Card'
+import type { HistoryItem } from '../lib/api/types/HistoryItem'
 import type { CardId } from '../lib/api/types/CardId'
 import type { Brief } from '../lib/api/types/Brief'
 import type { DecisionId } from '../lib/api/types/DecisionId'
@@ -72,12 +79,26 @@ export class FakeStream implements AsyncIterable<StreamEvent> {
 
 export type Call =
   | { op: 'events'; after: MessageId | null; notify: boolean }
-  | { op: 'say'; text: string }
+  | { op: 'say'; text: string; attachments?: string[] }
+  | { op: 'attach'; name: string; type: string; size: number }
   | { op: 'answer'; id: DecisionId; req: AnswerRequest }
   | { op: 'ask'; id: DecisionId; question: string }
+  | { op: 'send'; id: CardId; text: string }
+  | { op: 'slack_connect'; user: string; app: string }
+  | { op: 'slack_disconnect' }
+  | { op: 'slack_channels'; channels: string[] }
   | { op: 'stop' }
-  | { op: 'dismiss'; id: CardId }
+  | { op: 'dismiss'; id: CardId; why?: string }
+  | { op: 'later'; id: CardId; until: string }
+  | { op: 'cancel_later'; key: string }
   | { op: 'act'; id: CardId; index: number }
+  | { op: 'move_card'; id: CardId; project: string }
+  | { op: 'move_decision'; id: DecisionId; project: string }
+  | { op: 'rename_project'; from: string; to: string }
+  | { op: 'set_space'; project: string; space: string }
+  | { op: 'learn_style' }
+  | { op: 'renew'; kind: string; profile: string }
+  | { op: 'set_contexts'; contexts: LifeContext[] }
 
 export class FakeApi implements Api {
   calls: Call[] = []
@@ -106,8 +127,8 @@ export class FakeApi implements Api {
     return s
   }
 
-  async say(text: string): Promise<Ack> {
-    this.calls.push({ op: 'say', text })
+  async say(text: string, attachments: string[] = []): Promise<Ack> {
+    this.calls.push(attachments.length > 0 ? { op: 'say', text, attachments } : { op: 'say', text })
     if (this.failSay) throw take(this, 'failSay')
     return { signal_id: ++this.nextSignal, text: this.sayAck }
   }
@@ -118,6 +139,80 @@ export class FakeApi implements Api {
     return { decision_id: id, answer: req.answer, signal_id: ++this.nextSignal }
   }
 
+  /** Uploads hold until released (`releaseUploads`), when set; fail with this when it's set. */
+  holdUploads = false
+  failAttach: unknown = null
+  private held: (() => void)[] = []
+  releaseUploads() {
+    for (const go of this.held.splice(0)) go()
+  }
+
+  async attach(file: File): Promise<Attachment> {
+    this.calls.push({ op: 'attach', name: file.name, type: file.type, size: file.size })
+    if (this.holdUploads) await new Promise<void>((go) => this.held.push(go))
+    if (this.failAttach) throw take(this, 'failAttach')
+    const id = `a${this.calls.filter((c) => c.op === 'attach').length}`
+    return { id, name: file.name, path: `/home/.monism/attachments/${id}/${file.name}`, mime: file.type, size: file.size }
+  }
+
+  async moveCard(id: CardId, project: string): Promise<Card> {
+    this.calls.push({ op: 'move_card', id, project })
+    const card = this.lastBrief?.cards.find((c) => c.id === id)
+    if (!card) throw new ApiError(404, `no card ${id}`)
+    return { ...card, project }
+  }
+
+  async moveDecision(id: DecisionId, project: string): Promise<Brief> {
+    this.calls.push({ op: 'move_decision', id, project })
+    return this.lastBrief ?? brief()
+  }
+
+  async renameProject(from: string, to: string): Promise<Brief> {
+    this.calls.push({ op: 'rename_project', from, to })
+    return this.lastBrief ?? brief()
+  }
+
+  async setSpace(project: string, space: string): Promise<Brief> {
+    this.calls.push({ op: 'set_space', project, space })
+    return this.lastBrief ?? brief()
+  }
+
+  lifeContexts: LifeContext[] = []
+
+  async contexts(): Promise<LifeContext[]> {
+    return this.lifeContexts
+  }
+
+  async setContexts(contexts: LifeContext[]): Promise<LifeContext[]> {
+    this.calls.push({ op: 'set_contexts', contexts })
+    this.lifeContexts = contexts.filter((c) => c.name.trim())
+    return this.lifeContexts
+  }
+
+  async renewSignin(kind: string, profile: string): Promise<unknown> {
+    this.calls.push({ op: 'renew', kind, profile })
+    return { started: true }
+  }
+
+  writingStyle: WritingStyle | null = null
+
+  async slackStyle(): Promise<WritingStyle | null> {
+    return this.writingStyle
+  }
+
+  async learnSlackStyle(): Promise<WritingStyle> {
+    this.calls.push({ op: 'learn_style' })
+    this.writingStyle = { text: '- short and lowercase', messages: 120, learned_at: NOW }
+    return this.writingStyle
+  }
+
+  /** What `suggest` offers, by the word typed. */
+  suggestions: Record<string, Suggestion[]> = {}
+
+  async suggest(q: string): Promise<Suggestion[]> {
+    return this.suggestions[q] ?? []
+  }
+
   failAsk: unknown = null
 
   async ask(id: DecisionId, question: string): Promise<AskResponse> {
@@ -126,10 +221,87 @@ export class FakeApi implements Api {
     return { decision_id: id, index: this.callsOf('ask').filter((c) => c.id === id).length - 1 }
   }
 
+  /** What files say, by path, for artifacts read from disk. */
+  files: Record<string, string> = {}
+
+  async artifact(id: CardId, index: number): Promise<ArtifactText> {
+    const card = this.lastBrief?.cards.find((c) => c.id === id)
+    const a = card?.artifacts[index]
+    if (!a) throw new ApiError(404, 'no such artifact')
+    if (a.text) return { title: a.title, text: a.text, path: null }
+    const text = a.path ? this.files[a.path] : undefined
+    if (text === undefined) throw new ApiError(400, "that's a page: open it in the browser")
+    return { title: a.title, text, path: a.path ?? null }
+  }
+
+  failSend: unknown = null
+
+  async sendReply(id: CardId, text: string): Promise<Card> {
+    this.calls.push({ op: 'send', id, text })
+    if (this.failSend) throw take(this, 'failSend')
+    return note(id, 'sent')
+  }
+
+  /** What `GET /v1/slack` says. */
+  slackState: SlackStatus = {
+    configured: false,
+    connected: false,
+    team: null,
+    user: null,
+    last_event: null,
+    error: null,
+    channels: [],
+  }
+  /** Set: connecting fails with this message. */
+  slackRefuses: string | null = null
+
+  async slack(): Promise<SlackStatus> {
+    return this.slackState
+  }
+
+  async slackManifest(): Promise<unknown> {
+    return { display_information: { name: 'monism' }, settings: { socket_mode_enabled: true } }
+  }
+
+  async slackConnect(user: string, app: string): Promise<SlackStatus> {
+    this.calls.push({ op: 'slack_connect', user, app })
+    if (this.slackRefuses) throw new ApiError(400, this.slackRefuses)
+    this.slackState = { ...this.slackState, configured: true, user: 'Oleks', team: 'Acme' }
+    return this.slackState
+  }
+
+  async slackDisconnect(): Promise<SlackStatus> {
+    this.calls.push({ op: 'slack_disconnect' })
+    this.slackState = { ...this.slackState, configured: false, connected: false, user: null, team: null }
+    return this.slackState
+  }
+
+  async slackChannels(channels: string[]): Promise<SlackStatus> {
+    this.calls.push({ op: 'slack_channels', channels })
+    this.slackState = { ...this.slackState, channels }
+    return this.slackState
+  }
+
   failDismiss: unknown = null
 
-  async dismissCard(id: CardId): Promise<Card> {
-    this.calls.push({ op: 'dismiss', id })
+  async later(id: CardId, until: string): Promise<Brief> {
+    this.calls.push({ op: 'later', id, until })
+    return this.lastBrief ?? brief()
+  }
+
+  handled: HistoryItem[] = []
+
+  async history(): Promise<HistoryItem[]> {
+    return this.handled
+  }
+
+  async cancelLater(key: string): Promise<Brief> {
+    this.calls.push({ op: 'cancel_later', key })
+    return this.lastBrief ?? brief()
+  }
+
+  async dismissCard(id: CardId, why?: string): Promise<Card> {
+    this.calls.push(why === undefined ? { op: 'dismiss', id } : { op: 'dismiss', id, why })
     if (this.failDismiss) {
       const e = this.failDismiss
       this.failDismiss = null
@@ -159,9 +331,13 @@ export class FakeApi implements Api {
     return { stopped_tasks: [] }
   }
 
+  /** The last brief sent. */
+  lastBrief: Brief | null = null
+
   /** The daemon sends a brief. */
   brief(b: Partial<Brief>): void {
-    this.stream.push({ event: 'brief', data: brief(b) })
+    this.lastBrief = brief(b)
+    this.stream.push({ event: 'brief', data: this.lastBrief })
   }
 
   /** The lead says something; `reply_to` is what of yours it answers. */
@@ -180,7 +356,7 @@ export class FakeApi implements Api {
   }
 }
 
-function take(api: FakeApi, key: 'failSay' | 'failAnswer' | 'failAsk'): unknown {
+function take(api: FakeApi, key: 'failSay' | 'failAnswer' | 'failAsk' | 'failSend' | 'failAttach'): unknown {
   const e = api[key]
   api[key] = null
   return e
@@ -189,6 +365,17 @@ function take(api: FakeApi, key: 'failSay' | 'failAnswer' | 'failAsk'): unknown 
 export class FakeHost implements Host {
   desktop = true
   hidden = 0
+  private settings: (() => void)[] = []
+  onSettings(f: () => void) {
+    this.settings.push(f)
+    return () => {
+      this.settings = this.settings.filter((g) => g !== f)
+    }
+  }
+  /** The menu bar's Settings…. */
+  menuSettings() {
+    for (const f of this.settings) f()
+  }
   counts: number[] = []
   opened: string[] = []
   token: string | null = 'token'
@@ -232,7 +419,7 @@ export class FakeHost implements Host {
 }
 
 export function brief(b: Partial<Brief> = {}): Brief {
-  return { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], usage: [], ...b }
+  return { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], usage: [], later: [], ...b }
 }
 
 /** A card that isn't a decision. */
@@ -255,6 +442,8 @@ export function note(id: CardId, title: string, more: Partial<Card> = {}): Card 
     project: null,
     refs: [],
     origin: null,
+    reply: null,
+    artifacts: [],
     by: 'lead',
     created_at: NOW,
     updated_at: NOW,

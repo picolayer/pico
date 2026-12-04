@@ -3,15 +3,20 @@
   import { slide } from 'svelte/transition'
   import { ToggleGroup } from 'bits-ui'
   import { MOD } from '../format'
-  import { type GroupBy, type Item, type Monism, itemKey, projectOf } from '../monism.svelte'
+  import { provideTasks } from '../taskref'
+  import { type GroupBy, type Item, type Monism, itemKey, projectOf, spaceOf } from '../monism.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import Card from './Card.svelte'
   import Feed from './Feed.svelte'
   import Footer from './Footer.svelte'
+  import HistoryList from './HistoryList.svelte'
+  import LaterList from './LaterList.svelte'
   import NoteCard from './NoteCard.svelte'
   import Prompt from './Prompt.svelte'
   import Requests from './Requests.svelte'
   import Reader from './Reader.svelte'
+  import Settings from './Settings.svelte'
+  import CardMenu from './CardMenu.svelte'
   import StopDialog from './StopDialog.svelte'
   import TaskRow from './TaskRow.svelte'
 
@@ -21,6 +26,7 @@
     openUrl,
     onShown,
     fit = () => {},
+    onSettings,
   }: {
     monism: Monism
     desktop?: boolean
@@ -28,9 +34,16 @@
     onShown?: (f: () => void) => () => void
     /** Told the panel's natural height, so the desktop window can match it. */
     fit?: (height: number) => void
+    /** Call `f` when Settings is asked for from outside the panel (the menu bar). */
+    onSettings?: (f: () => void) => () => void
   } = $props()
 
-  let input: HTMLInputElement | undefined = $state()
+  // Tasks named in text anywhere below ("t24") show as pills with what they did.
+  provideTasks({ task: (id) => monism.task(id), thread: (t) => monism.thread(t) })
+
+  let input: HTMLElement | undefined = $state()
+  /** The right-click menu, on the card it's for. */
+  let menu = $state<{ item: Item; x: number; y: number } | null>(null)
   let panel: HTMLElement | undefined = $state()
   let history: HTMLElement | undefined = $state()
   let now = $state(Date.now())
@@ -48,8 +61,18 @@
       monism.shown()
     }),
   )
+  onMount(() => onSettings?.(() => monism.showView('settings', 'menu')))
+  // A page opened at `#settings` (a browser) starts on Settings.
+  onMount(() => {
+    if (location.hash === '#settings') monism.showView('settings', 'link')
+  })
 
-  /** History keeps its newest message (at the top, under the prompt) in view, unless you've
+  /** The gear: Settings, or back to the cards when it's showing. */
+  function settings(via: 'mouse' | 'key') {
+    monism.showView(monism.view === 'settings' ? 'cards' : 'settings', via)
+  }
+
+  /** The chat keeps its newest message (at the top, under the prompt) in view, unless you've
    * scrolled down to read something older. */
   async function toBottom(force = false) {
     const el = history
@@ -60,21 +83,28 @@
   }
 
   $effect(() => {
-    if (monism.view !== 'history') return
+    if (monism.view !== 'chat') return
     void monism.exchanges.map((x) => [x.replies.length, x.said?.state, x.said && monism.thinking(x.said)])
     void toBottom()
   })
 
   $effect(() => {
-    if (monism.view === 'history') void toBottom(true)
+    if (monism.view === 'chat') void toBottom(true)
   })
 
-  // The card you open comes into view, options and all.
+  // The card you open comes into view, options and all. On the desktop, only once the window
+  // has grown to fit it (and only if it still doesn't fit), so the list doesn't jump meanwhile.
   $effect(() => {
     if (monism.selectedKey === null) return
-    void tick().then(() =>
-      panel?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }),
-    )
+    let gone = false
+    const show = () => {
+      if (gone) return
+      panel?.querySelector<HTMLElement>('.cards [role="option"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    }
+    void tick().then(() => (desktop ? setTimeout(show, 120) : show()))
+    return () => {
+      gone = true
+    }
   })
 
   // The panel is as tall as what it shows (no empty space): report its natural height, i.e. with
@@ -83,9 +113,12 @@
     const root = panel
     if (!root) return
     const measure = () => {
+      // Everything in it at full height: what spills out of the panel (the footer, when the rows
+      // above the list grow), plus what the list scrolls past, plus the panel's border.
       const view = root.querySelector<HTMLElement>('.view')
-      const extra = view ? view.scrollHeight - view.clientHeight : 0
-      fit(root.offsetHeight + extra)
+      const scrolled = view ? view.scrollHeight - view.clientHeight : 0
+      const border = root.offsetHeight - root.clientHeight
+      fit(root.scrollHeight + scrolled + border)
     }
     const observer = new ResizeObserver(measure)
     observer.observe(root)
@@ -116,6 +149,20 @@
 
   function onkeydown(e: KeyboardEvent) {
     if (e.defaultPrevented) return // handled already (the reader's esc)
+    if (menu) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        menu = null
+      }
+      return
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === ',') {
+      e.preventDefault()
+      settings('key')
+      return
+    }
+    // Typing in Settings stays there; Escape still goes back to the cards.
+    if ((e.target as Element | null)?.closest?.('.settings') && e.key !== 'Escape') return
     if (monism.key(e)) e.preventDefault()
   }
 
@@ -132,7 +179,9 @@
   }
 
   /** Keep typing going to the prompt after a click elsewhere in the panel. */
-  function refocus() {
+  function refocus(e: MouseEvent) {
+    // Not away from something you're typing in (a reply's draft, Settings).
+    if ((e.target as Element | null)?.closest('textarea, input, label, .settings, .card-menu')) return
     if (!monism.confirmingStop && !monism.reading) input?.focus()
   }
 </script>
@@ -185,13 +234,23 @@
                 {#each group.items as item (itemKey(item))}
                   {@const selected = monism.selectedKey === itemKey(item)}
                   {@const project = monism.groupBy === 'project' ? null : projectOf(item)}
+                  {@const space = monism.groupBy === 'project' ? null : spaceOf(item)}
                   {@const fresh = monism.isNew(item)}
                   <!-- A card you've acted on folds away; the next one doesn't open in its place. -->
-                  <div role="presentation" out:slide={{ duration: 180 }}>
+                  <div
+                    role="presentation"
+                    out:slide={{ duration: 180 }}
+                    oncontextmenu={(e) => {
+                      e.preventDefault()
+                      menu = { item, x: e.clientX, y: e.clientY }
+                      monism.track('card_menu', { kind: item.kind })
+                    }}
+                  >
                     {#if item.kind === 'decision'}
                       <Card
                         card={item.decision}
                         {project}
+                        {space}
                         {now}
                         {selected}
                         {fresh}
@@ -209,6 +268,7 @@
                       <NoteCard
                         note={item.note}
                         {project}
+                        {space}
                         {now}
                         {selected}
                         {fresh}
@@ -219,9 +279,11 @@
                           void monism.act(item.note, index, 'mouse')
                         }}
                         onreply={() => reply(item)}
-                        ondismiss={() => void monism.dismiss(item.note, 'mouse')}
+                        ondismiss={(why) => void monism.dismiss(item.note, 'mouse', why)}
+                        onlater={(at) => void monism.putOff(item.note, at, 'mouse')}
                         onopen={(url) => open(url, { card: item.note.id, task_id: item.note.task_id })}
                         onread={(r) => monism.read(r, 'mouse')}
+                        onsend={(text) => void monism.sendReply(item.note, text, 'mouse')}
                       />
                     {/if}
                   </div>
@@ -233,6 +295,13 @@
       {:else if monism.requests.length === 0 && monism.status !== 'connecting'}
         <div class="empty">Nothing needs you.</div>
       {/if}
+      {#if monism.brief.later.length > 0}
+        <LaterList items={monism.brief.later} {now} oncancel={(key) => void monism.cancelLater(key, 'mouse')} />
+      {/if}
+    </div>
+  {:else if monism.view === 'settings'}
+    <div class="view">
+      <Settings {monism} onopen={(url) => open(url, { from: 'settings' })} />
     </div>
   {:else if monism.view === 'tasks'}
     <div class="view">
@@ -250,8 +319,12 @@
         <div class="empty"><p>No tasks yet.</p></div>
       {/if}
     </div>
+  {:else if monism.view === 'history'}
+    <div class="view">
+      <HistoryList items={monism.handled} {now} />
+    </div>
   {:else}
-    <div class="view history" bind:this={history}>
+    <div class="view chat" bind:this={history}>
       <div>
         {#if monism.exchanges.length === 0}
           <div class="empty"><p>No conversation yet.</p></div>
@@ -261,9 +334,12 @@
     </div>
   {/if}
 
-  <Footer {monism} />
+  <Footer {monism} onsettings={() => settings('mouse')} />
   <StopDialog {monism} />
   <Reader {monism} onopen={(url) => open(url, { from: 'reader' })} />
+  {#if menu}
+    <CardMenu {monism} {...menu} onclose={() => (menu = null)} onopen={(url) => open(url, { from: 'card_menu' })} />
+  {/if}
 </main>
 
 <style>
@@ -280,6 +356,9 @@
      never covers anything but the panel. */
   .panel.reading {
     min-height: min(520px, 100vh);
+  }
+  :global(body.desktop) .panel {
+    max-height: var(--panel-max, 100vh);
   }
   :global(body:not(.desktop)) .panel {
     max-width: 780px;
@@ -303,7 +382,7 @@
     padding: 6px 0 10px;
   }
   /* History: newest at the top, right under the prompt. */
-  .history {
+  .chat {
     display: flex;
     flex-direction: column;
   }
@@ -350,7 +429,6 @@
     background: none;
     color: var(--dim);
     font: 11px var(--sans);
-    cursor: pointer;
   }
   .group-head :global(.by:hover) {
     color: var(--muted);

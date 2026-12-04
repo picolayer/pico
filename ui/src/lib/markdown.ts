@@ -1,0 +1,206 @@
+// A small markdown reader for write-ups: headings, paragraphs, lists, quotes, code, tables, bold,
+// italics, inline code and links. It returns plain data the reader renders with ordinary elements, never
+// HTML: what a worker writes can't run as code in the panel.
+
+export type Inline =
+  | { kind: 'text' | 'bold' | 'italic' | 'code'; text: string }
+  | { kind: 'link'; text: string; url: string }
+
+export type Block =
+  | { kind: 'heading'; level: number; inline: Inline[] }
+  | { kind: 'para'; inline: Inline[] }
+  | List
+  | { kind: 'quote'; inline: Inline[] }
+  | { kind: 'code'; text: string }
+  | { kind: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
+  | { kind: 'rule' }
+
+/** A list; an item's own lists are the ones indented under it. */
+export type List = { kind: 'list'; ordered: boolean; items: ListItem[] }
+export type ListItem = { inline: Inline[]; lists: List[] }
+
+export type Align = 'left' | 'center' | 'right' | null
+
+/** `| --- | :---: | ---: |`: a table's line under its header. */
+const TABLE_RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+
+/** A table row's cells: split on `|` (not `\|`, not inside `code`), outer pipes dropped. */
+function cells(line: string): string[] {
+  const out: string[] = []
+  let cell = ''
+  let code = false
+  const t = line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '')
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i]!
+    if (c === '\\' && t[i + 1] === '|') {
+      cell += '|'
+      i += 1
+    } else if (c === '`') {
+      code = !code
+      cell += c
+    } else if (c === '|' && !code) {
+      out.push(cell.trim())
+      cell = ''
+    } else cell += c
+  }
+  out.push(cell.trim())
+  return out
+}
+
+function alignOf(spec: string): Align {
+  const s = spec.trim()
+  if (s.startsWith(':') && s.endsWith(':')) return 'center'
+  if (s.endsWith(':')) return 'right'
+  if (s.startsWith(':')) return 'left'
+  return null
+}
+
+/** A list item: its indent, its marker (`-`, `*`, `+`, `1.`, `1)`), its text. */
+const ITEM = /^([ \t]*)([-*+]|\d+[.)])\s+(.*)$/
+
+/** How far in a line starts (a tab is four spaces). */
+function width(indent: string): number {
+  return [...indent].reduce((n, c) => n + (c === '\t' ? 4 : 1), 0)
+}
+
+/** The list starting at `lines[start]`, with the lists indented under its items, and the line
+ * after it. A blank line between items doesn't end it. */
+function list(lines: string[], start: number): { block: List; next: number } {
+  const first = ITEM.exec(lines[start]!)!
+  const indent = width(first[1]!)
+  const ordered = /\d/.test(first[2]!)
+  const items: ListItem[] = []
+  let i = start
+  while (i < lines.length) {
+    const line = lines[i]!
+    const m = ITEM.exec(line)
+    if (m) {
+      const at = width(m[1]!)
+      if (at < indent) break
+      const last = items[items.length - 1]
+      if (at > indent && last) {
+        const sub = list(lines, i)
+        last.lists.push(sub.block)
+        i = sub.next
+        continue
+      }
+      if (/\d/.test(m[2]!) !== ordered) break
+      items.push({ inline: inline(m[3]!), lists: [] })
+      i += 1
+      continue
+    }
+    const last = items[items.length - 1]
+    if (line.trim() !== '' && width(/^[ \t]*/.exec(line)![0]) > indent && last && last.lists.length === 0) {
+      // A wrapped item: its next line, indented.
+      last.inline.push({ kind: 'text', text: ' ' }, ...inline(line.trim()))
+      i += 1
+      continue
+    }
+    if (line.trim() === '') {
+      const next = lines.slice(i).findIndex((l) => l.trim() !== '')
+      const after = next < 0 ? null : ITEM.exec(lines[i + next]!)
+      if (after && width(after[1]!) >= indent) {
+        i += next
+        continue
+      }
+    }
+    break
+  }
+  return { block: { kind: 'list', ordered, items }, next: i }
+}
+
+export function blocks(md: string): Block[] {
+  const out: Block[] = []
+  const lines = md.replace(/\r\n?/g, '\n').split('\n')
+  let para: string[] = []
+  const flush = () => {
+    if (para.length > 0) out.push({ kind: 'para', inline: inline(para.join(' ')) })
+    para = []
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    if (line.trimStart().startsWith('```')) {
+      flush()
+      const code: string[] = []
+      for (i += 1; i < lines.length && !lines[i]!.trimStart().startsWith('```'); i++) code.push(lines[i]!)
+      out.push({ kind: 'code', text: code.join('\n') })
+      continue
+    }
+    // A table: a row of cells, the rule under it, then rows until a line without a `|`.
+    if (line.includes('|') && i + 1 < lines.length && TABLE_RULE.test(lines[i + 1]!) && lines[i + 1]!.includes('-')) {
+      flush()
+      const head = cells(line)
+      const align = cells(lines[i + 1]!).map(alignOf)
+      const rows: Inline[][][] = []
+      for (i += 2; i < lines.length && lines[i]!.includes('|') && lines[i]!.trim() !== ''; i++) {
+        const row = cells(lines[i]!)
+        rows.push(head.map((_, k) => inline(row[k] ?? '')))
+      }
+      i -= 1
+      out.push({ kind: 'table', align: head.map((_, k) => align[k] ?? null), head: head.map(inline), rows })
+      continue
+    }
+    const heading = /^(#{1,6})\s+(.*)$/.exec(line)
+    if (heading) {
+      flush()
+      out.push({ kind: 'heading', level: heading[1]!.length, inline: inline(heading[2]!.trim()) })
+      continue
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      flush()
+      out.push({ kind: 'rule' })
+      continue
+    }
+    if (ITEM.test(line)) {
+      flush()
+      const { block, next } = list(lines, i)
+      out.push(block)
+      i = next - 1
+      continue
+    }
+    if (line.startsWith('>')) {
+      flush()
+      out.push({ kind: 'quote', inline: inline(line.replace(/^>\s?/, '')) })
+      continue
+    }
+    if (line.trim() === '') flush()
+    else para.push(line.trim())
+  }
+  flush()
+  return out
+}
+
+/** `**bold**`, `*italic*` / `_italic_`, `` `code` ``, `[text](url)`, bare http(s) URLs. */
+const INLINE =
+  /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]])|(?<![\w*])\*([^*\s][^*]*)\*(?!\w)|(?<!\w)_([^_\s][^_]*)_(?!\w)/g
+
+/** Bold or italic text, with the links and code in it still links and code: `**Issue
+ * https://github.com/o/r/issues/1 has no assignee**` keeps its link. */
+function styled(text: string, kind: 'bold' | 'italic'): Inline[] {
+  return inline(text).map((p) => (p.kind === 'link' || p.kind === 'code' ? p : { kind, text: p.text }))
+}
+
+export function inline(s: string): Inline[] {
+  const out: Inline[] = []
+  let at = 0
+  for (const m of s.matchAll(INLINE)) {
+    const start = m.index ?? 0
+    if (start > at) out.push({ kind: 'text', text: s.slice(at, start) })
+    if (m[1] !== undefined) out.push(...styled(m[1], 'bold'))
+    else if (m[2] !== undefined) out.push({ kind: 'code', text: m[2] })
+    else if (m[3] !== undefined) out.push({ kind: 'link', text: m[3], url: m[4]! })
+    else if (m[5] !== undefined) out.push({ kind: 'link', text: m[5].replace(/^https?:\/\/(www\.)?/, ''), url: m[5] })
+    else out.push(...styled((m[6] ?? m[7])!, 'italic'))
+    at = start + m[0].length
+  }
+  if (at < s.length) out.push({ kind: 'text', text: s.slice(at) })
+  return out
+}
+
+/** `doc` without its first heading when that only says `title` again (the reader shows it). */
+export function withoutTitle(doc: Block[], title: string | undefined): Block[] {
+  const first = doc[0]
+  if (!title || first?.kind !== 'heading') return doc
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+  return plain(first.inline.map((p) => p.text).join('')) === plain(title) ? doc.slice(1) : doc
+}

@@ -1,0 +1,50 @@
+{
+  "envelope_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+  "payload": {
+    "token": "XXYYZZ",
+    "team_id": "T0TEAM",
+    "context_team_id": "T0TEAM",
+    "context_enterprise_id": null,
+    "api_app_id": "A0APP",
+    "event": {
+      "type": "message",
+      "subtype": "message_changed",
+      "message": {
+        "user": "U0DAVE",
+        "type": "message",
+        "edited": { "user": "U0DAVE", "ts": "1733222600.000000" },
+        "text": "deploy looks good <@U0ME>",
+        "ts": "1733222590.000500"
+      },
+      "previous_message": {
+        "user": "U0DAVE",
+        "type": "message",
+        "text": "deploy looks godo",
+        "ts": "1733222590.000500"
+      },
+      "channel": "C0DEPLOYS",
+      "hidden": true,
+      "ts": "1733222600.000600",
+      "event_ts": "1733222600.000600",
+      "channel_type": "channel"
+    },
+    "type": "event_callback",
+    "event_id": "Ev08ABCDEF90",
+    "event_time": 1733222600,
+    "authorizations": [
+      {
+        "enterprise_id": null,
+        "team_id": "T0TEAM",
+        "user_id": "U0ME",
+        "is_bot": false,
+        "is_enterprise_install": false
+      }
+    ],
+    "is_ext_shared_channel": false,
+    "event_context": "4-eyJldCI6Im1lc3NhZ2UiLCJ0aWQiOiJUMFRFQU0iLCJhaWQiOiJBMEFQUCIsImNpZCI6IkMwREVQTE9ZUyJ9"
+  },
+  "type": "events_api",
+  "accepts_response_payload": false,
+  "retry_attempt": 0,
+  "retry_reason": ""
+}

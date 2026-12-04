@@ -20,4 +20,9 @@ detail?: string,
 /**
  * The full run, when there's a page for it (CI, a PR's checks).
  */
-url?: string, };
+url?: string, 
+/**
+ * For a failing check: how to fix it, in one line ("run `sudo scutil …` to restore private
+ * names", or the next step that does it).
+ */
+fix?: string, };

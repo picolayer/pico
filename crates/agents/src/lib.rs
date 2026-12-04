@@ -79,6 +79,8 @@ pub struct StartOptions {
     pub add_dirs: Vec<PathBuf>,
     /// Tools the agent may use without asking (agent-specific syntax).
     pub allowed_tools: Vec<String>,
+    /// Tools the agent may not use at all (agent-specific names).
+    pub disallowed_tools: Vec<String>,
     /// Extra environment variables for the agent process.
     pub env: Vec<(String, String)>,
 }

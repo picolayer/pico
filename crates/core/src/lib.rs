@@ -10,8 +10,12 @@ pub mod brief;
 pub mod claude_lead;
 pub mod clock;
 pub mod config;
+pub mod contexts;
 pub mod discuss;
+pub mod feedback;
+pub mod history;
 pub mod intake;
+pub mod later;
 pub mod lead;
 pub mod model;
 pub mod notify;
@@ -19,8 +23,10 @@ pub mod pool;
 pub mod projects;
 pub mod prompt;
 pub mod refs;
+pub mod style;
 #[cfg(feature = "testkit")]
 pub mod testkit;
+pub mod transcript;
 pub mod triage;
 pub mod usage;
 

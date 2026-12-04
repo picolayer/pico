@@ -189,9 +189,27 @@ pub mod tools {
     pub const RECOMMEND: &str = "recommend";
     pub const SHOW_CARD: &str = "show_card";
     pub const DISMISS_CARD: &str = "dismiss_card";
+    pub const DRAFT_REPLY: &str = "draft_reply";
+    pub const RENAME_PROJECT: &str = "rename_project";
+    pub const MOVE_TO_PROJECT: &str = "move_to_project";
+    pub const SET_SPACE: &str = "set_space";
+    pub const SCHEDULE: &str = "schedule";
+    pub const CANCEL_SCHEDULED: &str = "cancel_scheduled";
+    pub const CLOSE_DECISION: &str = "close_decision";
 
-    /// Tools that act on the world. Only steps triggered by you (or monism itself) get them.
-    pub const ACTING: &[&str] = &[START_WORKER, MESSAGE_WORKER, STOP_WORKER];
+    /// Tools that act on the world, or on how monism is set up. Only steps triggered by you (or
+    /// monism itself) get them.
+    pub const ACTING: &[&str] = &[
+        START_WORKER,
+        MESSAGE_WORKER,
+        STOP_WORKER,
+        RENAME_PROJECT,
+        MOVE_TO_PROJECT,
+        SET_SPACE,
+        CLOSE_DECISION,
+        SCHEDULE,
+        CANCEL_SCHEDULED,
+    ];
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
@@ -271,8 +289,8 @@ pub struct ShowCard {
     /// or main work blocked; P2 main work, side-project bugs; P3 side-project features,
     /// long-running work, FYI. Default P2.
     pub priority: Option<Priority>,
-    /// What it's about, a short name: the project (as in PROJECTS) or where it came from
-    /// (production, slack). Default: the task's project.
+    /// The project it's about (as in PROJECTS), if any. Not where it came from (Slack): the card
+    /// shows that itself. Default: the task's project.
     pub project: Option<String>,
     pub task_id: Option<TaskId>,
     pub situation_id: Option<SituationId>,
@@ -326,6 +344,95 @@ pub enum Action {
     Recommend(Recommend),
     ShowCard(ShowCard),
     DismissCard(DismissCard),
+    DraftReply(DraftReply),
+    RenameProject(RenameProject),
+    MoveToProject(MoveToProject),
+    SetSpace(SetSpace),
+    CloseDecision(CloseDecision),
+    Schedule(Schedule),
+    CancelScheduled(CancelScheduled),
+}
+
+/// Do something later: at a time (`at`, or `in_minutes` from NOW), or when a Slack message
+/// arrives (`wait_for`), giving up at `until` (a week by default). Then you get a step with
+/// `what` as your instruction.
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct Schedule {
+    /// What to do then, self-contained (you'll read it fresh): "Check whether PR #21989 merged;
+    /// if not, card it".
+    pub what: String,
+    /// When, as an RFC 3339 time (UTC): "2026-12-04T09:00:00Z".
+    pub at: Option<String>,
+    /// Or in this many minutes from NOW.
+    pub in_minutes: Option<u32>,
+    /// Or when a Slack message like this arrives.
+    pub wait_for: Option<crate::later::Wait>,
+    /// Stop waiting at this time (RFC 3339); you're told nothing came.
+    pub until: Option<String>,
+}
+
+/// Take scheduled work off (`s3`, as SCHEDULED lists it).
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct CancelScheduled {
+    pub id: String,
+}
+
+/// Settle an open decision the user settled elsewhere (they decided, or handed it to someone):
+/// the work behind it hears what happened.
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct CloseDecision {
+    pub decision_id: DecisionId,
+    /// What happened, in a few words: "Handed to Anass in #on-call", or the option they chose.
+    pub outcome: String,
+}
+
+/// Call a project by another name from now on (the user asked).
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct RenameProject {
+    /// Its name now, as cards show it.
+    pub from: String,
+    /// The name the user wants.
+    pub to: String,
+}
+
+/// Put a project in a space: what it's part of (`monorepo` in `Amplified`, `monism` in
+/// `Personal`). Projects in a folder (`Amplified/monorepo`) are already in that folder's space.
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct SetSpace {
+    pub project: String,
+    /// The space; empty takes it out of the one the user gave it.
+    pub space: String,
+}
+
+/// Put a card or a decision in another project (the user asked). monism learns where things
+/// from its source (a Slack channel) belong.
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct MoveToProject {
+    pub card_id: Option<CardId>,
+    pub decision_id: Option<DecisionId>,
+    pub project: String,
+}
+
+/// A card for a Slack message that needs the user, with a reply drafted for them to send.
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct DraftReply {
+    /// What they want, in a few words, starting with who: "Anna: is the deploy safe to ship?".
+    pub title: String,
+    /// Only what the user needs besides their message to answer it (one or two short lines), if
+    /// anything.
+    pub body: Option<String>,
+    /// The reply, in the user's own voice (as WRITING STYLE says, when it's there): ready to send
+    /// as is.
+    pub draft: String,
+    /// P0 production or customers hurting; P1 a person waiting on the user; P2/P3 the rest.
+    /// Default P1.
+    pub priority: Option<Priority>,
+    /// The project it's about (as in PROJECTS), if any; not Slack, which is where it came from.
+    pub project: Option<String>,
+    /// Work it implies, for the user to start with one tap: a few-word label, a one-line detail,
+    /// and instructions for a worker.
+    #[serde(default)]
+    pub actions: Vec<NextStep>,
 }
 
 impl Action {
@@ -382,6 +489,39 @@ pub fn all_tools() -> Vec<ToolSpec> {
              cards.",
         ),
         spec::<DismissCard>(tools::DISMISS_CARD, "Take a card away when it's no longer true or useful."),
+        spec::<DraftReply>(
+            tools::DRAFT_REPLY,
+            "Put the Slack message in front of the user with a reply drafted for them. Nothing is sent until \
+             they tap Send (they can change it first).",
+        ),
+        spec::<RenameProject>(
+            tools::RENAME_PROJECT,
+            "Call a project by another name from now on, everywhere (when the user asks to rename or merge \
+             projects: \"monorepo and Amplified/monorepo are the same\").",
+        ),
+        spec::<MoveToProject>(
+            tools::MOVE_TO_PROJECT,
+            "Put a card (card_id) or decision (decision_id) in another project, when the user asks. Things from \
+             the same Slack channel go there from now on.",
+        ),
+        spec::<SetSpace>(
+            tools::SET_SPACE,
+            "Put a project in a space, what it's part of (\"monism is personal\", \"infra is part of Amplified\"), \
+             when the user says so. Cards show the space with the project.",
+        ),
+        spec::<Schedule>(
+            tools::SCHEDULE,
+            "Do something later: at a time, in some minutes, or when a Slack message arrives (someone replies, \
+             a deploy is announced). When it's due you get a step with what you wrote. For follow-ups the \
+             user asks for (\"check again tomorrow\", \"when Anass replies, ...\") and ones you need (look \
+             again after a deploy).",
+        ),
+        spec::<CancelScheduled>(tools::CANCEL_SCHEDULED, "Take scheduled work off, when it's no longer needed."),
+        spec::<CloseDecision>(
+            tools::CLOSE_DECISION,
+            "Settle an open decision the user settled outside monism (they decided, or handed it to someone): \
+             the work behind it hears what happened.",
+        ),
         spec::<UpdateSituation>(
             tools::UPDATE_SITUATION,
             "Rewrite a situation's title or current understanding, or mark it resolved.",
