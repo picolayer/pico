@@ -27,6 +27,23 @@
         "visibleOnAllWorkspaces": true,
         "visible": false,
         "dragDropEnabled": false
+      },
+      {
+        "label": "island",
+        "title": "monism island",
+        "width": 760,
+        "height": 720,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visibleOnAllWorkspaces": true,
+        "visible": false,
+        "focus": false,
+        "acceptFirstMouse": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {

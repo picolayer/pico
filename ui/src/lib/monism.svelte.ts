@@ -21,7 +21,7 @@ import type { TaskLine } from './api/types/TaskLine'
 import type { UiEvent } from './api/types/UiEvent'
 import type { JsonValue } from './api/types/serde_json/JsonValue'
 import { splitQuestion } from './format'
-import type { Host } from './host'
+import type { Host, Look } from './host'
 
 export type Status = 'connecting' | 'live' | 'offline' | 'unauthorized'
 
@@ -197,6 +197,8 @@ export class Monism {
   /** How the cards view is grouped (remembered on this machine). */
   groupBy = $state<GroupBy>(savedGroupBy())
   theme = $state<Theme>(savedTheme())
+  /** The panel or the island (the desktop app; null until asked, or elsewhere). */
+  look = $state<Look | null>(null)
   /** The cards view's groups, most urgent first; in each, decisions (they wait on you) first. */
   groups = $derived(
     groupItems(
@@ -871,6 +873,18 @@ export class Monism {
     } catch {
       // Not remembered; it still applies now.
     }
+  }
+
+  /** Ask the desktop app whether monism is the panel or the island. */
+  async loadLook(): Promise<void> {
+    this.look = (await this.host.look?.()) ?? null
+  }
+
+  /** The panel or the island, from now on. */
+  setLook(look: Look, via: Via): void {
+    this.look = look
+    this.host.setLook?.(look)
+    this.track('look', { look, via })
   }
 
   /** Switch to the next theme: dark → light → system → dark. Remembered on this machine. */

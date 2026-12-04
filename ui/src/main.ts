@@ -18,6 +18,8 @@ if (host.desktop) {
   document.documentElement.classList.add('desktop')
   document.body.classList.add('desktop')
 }
+// The island's window is see-through but for the island; it has a look of its own.
+if (host.island) document.documentElement.classList.add('island')
 const target = document.getElementById('app')
 if (!target) throw new Error('missing #app')
 mount(Root, { target, props: { host } })

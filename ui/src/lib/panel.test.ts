@@ -675,6 +675,16 @@ describe('the cards view (what you see by default)', () => {
     expect(screen.getByRole('button', { name: /^Continue on claude-work/ })).toBeEnabled()
   })
 
+  test('Settings chooses how monism shows itself: the panel, or the island in the notch', async () => {
+    const { host, user } = await open()
+    host.menuSettings()
+    const looks = await screen.findByRole('radiogroup', { name: 'Look' })
+    expect(within(looks).getByRole('radio', { name: /Panel/ })).toHaveAttribute('aria-checked', 'true')
+    await user.click(within(looks).getByRole('radio', { name: /Island/ }))
+    expect(host.looks).toEqual(['island'])
+    expect(within(looks).getByRole('radio', { name: /Island/ })).toHaveAttribute('aria-checked', 'true')
+  })
+
   test('Settings is a tab in the panel: the gear, ⌘, or the menu bar open it, and typing there stays there', async () => {
     const { api, host, monism, user } = await open()
     api.brief({ needs_you: [squash] })
@@ -705,11 +715,15 @@ describe('the cards view (what you see by default)', () => {
   test("what the work made to read is the first thing on its card, and reads in full in the reader", async () => {
     const { api, host, user } = await open()
     api.files['/tmp/t3/notes.md'] = '# Notes\n\n- adopt per repo'
+    api.files['/tmp/t3/rows.txt'] = 'Rows per repo\n repo | n\n------+---\n t3   | 7\n(1 row)'
+    api.files['/tmp/t3/config.json'] = '{\n  "repo": "t3"\n}'
     const explained = note(23, 'Explain t3.codes and how to adopt it', {
       body: 'Read all 59 T3 Code doc pages.',
       artifacts: [
         { title: 'T3 Code: what it is', text: '# T3 Code\n\nIt drives **Claude Code**; see [docs](https://t3.codes/docs).' },
         { title: 'Adoption notes', path: '/tmp/t3/notes.md' },
+        { title: 'Rows per repo', path: '/tmp/t3/rows.txt' },
+        { title: 'Config', path: '/tmp/t3/config.json' },
         { title: 'Docs', url: 'https://t3.codes/docs' },
       ],
     })
@@ -728,6 +742,21 @@ describe('the cards view (what you see by default)', () => {
     await user.click(screen.getByRole('button', { name: /Adoption notes/ }))
     expect(await within(await screen.findByRole('dialog')).findByText('adopt per repo')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toHaveTextContent('/tmp/t3/notes.md')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // A text file with a table as a database prints it: a table, its lines kept.
+    await user.click(screen.getByRole('button', { name: /Rows per repo/ }))
+    const rows = await within(await screen.findByRole('dialog')).findByRole('table')
+    expect(within(rows).getByRole('columnheader', { name: 'repo' })).toBeInTheDocument()
+    expect(within(rows).getByRole('cell', { name: '7' })).toHaveStyle({ textAlign: 'right' })
+    expect(screen.getByRole('dialog')).toHaveTextContent('(1 row)')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // Anything else is shown as written, in monospace.
+    await user.click(screen.getByRole('button', { name: /^Config/ }))
+    expect(await within(await screen.findByRole('dialog')).findByText(/"repo": "t3"/)).toHaveClass('file')
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: /^Docs/ }))
