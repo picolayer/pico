@@ -15,6 +15,7 @@
 <script lang="ts">
   import { AlarmClock, CalendarClock, X } from '@lucide/svelte'
   import type { LaterItem } from '../api/types/LaterItem'
+  import DevId from './DevId.svelte'
 
   // What comes back later: cards you put off (back at their time, or now if you like) and work
   // scheduled for a time or for a message (which you can call off).
@@ -32,6 +33,7 @@
           >{#if scheduled(item)}<CalendarClock size={13} />{:else}<AlarmClock size={13} />{/if}</span
         >
         <span class="title">{item.title}</span>
+        <DevId id={item.key} />
         <span class="when"
           >{item.waiting_for ? `when ${item.waiting_for} arrives` : item.at ? whenBack(item.at, new Date(now)) : ''}</span
         >

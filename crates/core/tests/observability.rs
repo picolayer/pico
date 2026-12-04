@@ -70,6 +70,8 @@ async fn long_worker_output_is_clipped_in_the_log() {
 #[tokio::test]
 async fn each_lead_step_is_logged_with_what_the_model_saw_and_did() {
     let mut w = World::new().await;
+    // Developer mode keeps what the model saw (often tens of KB); off, only what it did.
+    w.core.developer().set(true);
     w.agents.push(Script::new().turn(|t| t.text("on it").hang()));
     w.model.will(vec![reply("Starting."), start_worker("Fix flaky test", "/code/ingest", "Fix it")]);
     w.say("fix the flaky test").await;
@@ -82,6 +84,18 @@ async fn each_lead_step_is_logged_with_what_the_model_saw_and_did() {
     let calls: Vec<_> = step["calls"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
     assert_eq!(calls, ["reply", "start_worker"]);
     assert!(step["ms"].is_u64());
+}
+
+#[tokio::test]
+async fn without_developer_mode_a_step_s_log_keeps_what_it_did_not_its_whole_context() {
+    let mut w = World::new().await;
+    w.model.will(vec![reply("Hi.")]);
+    w.say("hello").await;
+    let steps = w.store.log(&LogQuery { kinds: vec!["lead_step".into()], ..Default::default() }).await.unwrap();
+    let step = &steps[0].body;
+    assert!(step["context"].is_null() && step["message"].is_null(), "{step}");
+    assert!(step["context_chars"].as_u64().unwrap() > 100);
+    assert_eq!(step["calls"][0]["name"], "reply");
 }
 
 #[tokio::test]

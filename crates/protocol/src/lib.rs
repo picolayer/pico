@@ -1779,6 +1779,15 @@ pub mod api {
         pub followed: bool,
     }
 
+    /// `GET` and `PUT /v1/settings`: what the daemon keeps of Settings.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct Settings {
+        /// Developer mode: ids on everything in the panel (`c95`, `d12`, `t58`), and the heavy
+        /// logs (each lead step's whole context, the panel's own events, every API change).
+        pub developer: bool,
+    }
+
     /// `PUT /v1/slack/groups`: the user groups whose mentions come to you, by id.
     #[derive(Debug, Clone, Serialize, Deserialize, TS)]
     #[ts(export)]

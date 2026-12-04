@@ -12,6 +12,7 @@ pub mod claude_lead;
 pub mod clock;
 pub mod config;
 pub mod contexts;
+pub mod developer;
 pub mod discuss;
 pub mod feedback;
 pub mod history;

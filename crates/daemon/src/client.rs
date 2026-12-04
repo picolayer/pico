@@ -159,6 +159,18 @@ impl Client {
     }
 
     /// Whether Slack is connected, and as whom.
+    /// The settings the daemon keeps (developer mode).
+    pub async fn settings(&self) -> Result<monism_protocol::api::Settings, ClientError> {
+        self.send(self.http.get(format!("{}/v1/settings", self.base))).await
+    }
+
+    pub async fn set_settings(
+        &self,
+        settings: monism_protocol::api::Settings,
+    ) -> Result<monism_protocol::api::Settings, ClientError> {
+        self.send(self.http.put(format!("{}/v1/settings", self.base)).json(&settings)).await
+    }
+
     /// What monism learned about how you want things and how your team works.
     pub async fn learned(&self) -> Result<Vec<monism_protocol::Learned>, ClientError> {
         self.send(self.http.get(format!("{}/v1/learned", self.base))).await

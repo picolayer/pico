@@ -188,15 +188,18 @@ impl Core {
                 return Ok(None);
             }
         };
-        // Everything needed to replay or judge the step: what the model saw and what it did.
+        // What the model did; in developer mode, everything needed to replay or judge the step
+        // (what it saw, often tens of KB).
+        let developer = self.developer.on();
         let entry = json!({
             "signal": s.id,
             "trigger": context.name(),
             "attempt": attempt,
             "tools": allowed,
             "may_read_files": req.may_read_files,
-            "message": req.message,
-            "context": req.context,
+            "message": if developer { req.message.clone() } else { None },
+            "context": if developer { Some(&req.context) } else { None },
+            "context_chars": req.context.chars().count(),
             "calls": response.calls,
             "text": response.text,
             "model": response.model,

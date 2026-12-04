@@ -325,6 +325,26 @@ describe('the cards view (what you see by default)', () => {
     window.getSelection()!.removeAllRanges()
   })
 
+  test('in developer mode every card, decision, task and request shows its id; otherwise none does', async () => {
+    const { api, monism } = await open()
+    api.brief({ needs_you: [squash], cards: [{ ...serde, task_id: 3 }], in_progress: [task(4, 'Long job')] })
+    await screen.findByText('Bump serde')
+    expect(screen.queryAllByTestId('dev-id')).toEqual([])
+    api.settingsState = { developer: true }
+    await monism.loadSettings()
+    await waitFor(() => expect(screen.queryAllByTestId('dev-id').length).toBeGreaterThan(0))
+    const ids = screen.getAllByTestId('dev-id').map((e) => e.textContent)
+    expect(ids).toEqual(expect.arrayContaining([`c${serde.id}`, 't3', `d${squash.decision_id}`]))
+    // The panel's own events: only in developer mode (what went wrong, always).
+    api.settingsState = { developer: false }
+    await monism.loadSettings()
+    monism.track('shown')
+    monism.track('js_error', { message: 'boom' })
+    await monism.report()
+    expect(api.tracked('shown')).toEqual([])
+    expect(api.tracked('js_error')).toEqual([{ message: 'boom' }])
+  })
+
   test('each PR and issue on a card says where it is: merged, closed, draft; done, not planned', async () => {
     const { api } = await open()
     const gh = (kind: 'pr' | 'issue', id: string, state?: 'open' | 'draft' | 'merged' | 'closed' | 'done' | 'canceled') => ({

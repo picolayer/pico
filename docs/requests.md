@@ -271,6 +271,10 @@ live in `design.md` say so.
 - [x] The lead looks at images shared with a Slack message, or with the messages just before it (Hassan's "^" pointed at his screenshot above, which it never saw): downloaded with your token into a folder per message, and the lead may Read that folder only, even on a Slack step. Work started from it gets their paths. Needs `files:read` (the manifest again, and a reinstall).
 - [x] A message that isn't in a thread comes with the conversation's messages from the half hour before it (up to 5), so "^", "this" and "same here" have what they point at.
 
+### Developer mode
+- [x] A developer mode in Settings (Developer tab): ids on cards (`c95`, and its task `t58`), decisions (`d12`), tasks, requests (`s310`), history and Later items, so a screenshot says which one it is.
+- [x] The heavy observability behind the same switch: each lead step's whole context, the panel's own events, and every successful change through the API are logged only in developer mode (off by default; errors and failed requests always).
+
 ### Commits and releases
 - [x] Commit and push after each change; Conventional Commits; SemVer from 0.1.0-alpha.1; a CHANGELOG whose sections are the GitHub releases' notes (how, in `CONTRIBUTING.md`).
 - [x] The changelog written back to the first commit (alpha.1 to alpha.10 are the earlier milestones, alpha.11 today's work), the old commits reworded to Conventional Commits (same code, authors and dates), tagged, and released on GitHub as pre-releases.

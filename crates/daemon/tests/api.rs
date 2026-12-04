@@ -54,7 +54,15 @@ async fn daemon_with(model: Option<Arc<dyn LeadModel>>) -> Daemon {
     let pool = core.pool().clone();
     let token = "test-token".to_string();
     let notifications = Notifications::default();
-    let state = AppState::new(store.clone(), pool, clock, core.activity(), token.clone(), notifications.clone());
+    let state = AppState::new(
+        store.clone(),
+        pool,
+        clock,
+        core.activity(),
+        token.clone(),
+        notifications.clone(),
+        core.developer(),
+    );
     let _ = state.chat.set(Arc::new(scripted.clone()));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -77,6 +85,7 @@ fn core_with_model(
         model,
         notifier: Arc::new(RecordingNotifier::default()),
         activity: monism_core::Activity::default(),
+        developer: monism_core::developer::Developer::default(),
     };
     monism_core::Core::new(store.clone(), pool, services, test_config())
 }
@@ -712,6 +721,9 @@ async fn one_task(d: &Daemon) {
 #[tokio::test(flavor = "multi_thread")]
 async fn everything_that_happened_is_in_the_log() {
     let d = daemon().await;
+    // Developer mode: the heavy logs too (each step's message and context, every change).
+    let on = d.client().set_settings(monism_protocol::api::Settings { developer: true }).await.unwrap();
+    assert!(on.developer);
     one_task(&d).await;
 
     let task: Vec<_> = log_of(&d, "?task=t1").await.into_iter().map(|e| e.kind).collect();
@@ -758,6 +770,18 @@ async fn what_you_do_in_the_panel_is_logged_against_its_task() {
     let post = |body: serde_json::Value| {
         reqwest::Client::new().post(format!("{}/v1/ui-events", d.url)).bearer_auth(&d.token).json(&body).send()
     };
+    // Not in developer mode: only what went wrong is kept.
+    assert!(!d.client().settings().await.unwrap().developer, "off until you turn it on");
+    let resp = post(serde_json::json!({"client": "desktop", "events": [
+        {"at": "2026-12-02T09:00:00Z", "event": "shown"},
+        {"at": "2026-12-02T09:00:01Z", "event": "js_error", "detail": {"message": "boom"}}
+    ]}))
+    .await
+    .unwrap();
+    assert_eq!(resp.status(), 204);
+    let ui = log_of(&d, "?kind=ui").await;
+    assert_eq!(ui.iter().map(|e| e.body["event"].as_str().unwrap()).collect::<Vec<_>>(), ["js_error"]);
+    d.client().set_settings(monism_protocol::api::Settings { developer: true }).await.unwrap();
     let resp = post(serde_json::json!({"client": "desktop", "events": [
         {"at": "2026-12-02T09:00:00Z", "event": "shown"},
         {"at": "2026-12-02T09:00:02Z", "event": "answered", "detail": {"decision": 1, "task_id": 4, "via": "key"}}
@@ -766,9 +790,9 @@ async fn what_you_do_in_the_panel_is_logged_against_its_task() {
     .unwrap();
     assert_eq!(resp.status(), 204);
     let ui = log_of(&d, "?kind=ui").await;
-    assert_eq!(ui.len(), 2);
-    assert_eq!((ui[1].body["event"].as_str(), ui[1].body["client"].as_str()), (Some("answered"), Some("desktop")));
-    assert_eq!(ui[1].task_id, Some(TaskId(4)));
+    assert_eq!(ui.len(), 3, "in developer mode, everything");
+    assert_eq!((ui[2].body["event"].as_str(), ui[2].body["client"].as_str()), (Some("answered"), Some("desktop")));
+    assert_eq!(ui[2].task_id, Some(TaskId(4)));
 
     let too_many: Vec<_> = (0..201).map(|_| serde_json::json!({"at": "2026-12-02T09:00:00Z", "event": "x"})).collect();
     assert_eq!(post(serde_json::json!({"client": "desktop", "events": too_many})).await.unwrap().status(), 400);

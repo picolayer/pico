@@ -123,6 +123,7 @@ pub fn scripted_core_with(
         model: Arc::new(model.clone()),
         notifier: Arc::new(notes.clone()),
         activity: crate::Activity::default(),
+        developer: crate::developer::Developer::default(),
     };
     Core::new(store.clone(), pool, services, cfg)
 }

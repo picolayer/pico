@@ -3,6 +3,7 @@
   import type { HistoryItem } from '../api/types/HistoryItem'
   import { ago } from '../format'
   import ProjectChip from './ProjectChip.svelte'
+  import DevId from './DevId.svelte'
 
   // What you handled, and how: cards put away and decisions made, newest first, by day.
   let { items, now }: { items: HistoryItem[]; now: number } = $props()
@@ -56,6 +57,7 @@
               <span class="outcome">{h.outcome}</span>
             </span>
             {#if h.project}<ProjectChip name={h.project} />{/if}
+            <DevId id={h.key} />
             <span class="when">{ago(h.at, now)}</span>
           </li>
         {/each}

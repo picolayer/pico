@@ -80,6 +80,8 @@ pub struct Services {
     pub notifier: Arc<dyn Notifier>,
     /// Where the lead says what it's doing, for live clients.
     pub activity: crate::Activity,
+    /// Developer mode: the heavy logs (each step's whole context) only while it's on.
+    pub developer: crate::developer::Developer,
 }
 
 pub struct Core {
@@ -98,15 +100,30 @@ pub struct Core {
     activity: crate::Activity,
     /// Where `use_mac` acts: this Mac (a recording in tests).
     mac: Arc<dyn crate::mac::Mac>,
+    developer: crate::developer::Developer,
 }
 
 impl Core {
     pub fn new(store: Store, (pool, events): (WorkerPool, WorkerEvents), services: Services, cfg: Config) -> Core {
-        let Services { clock, model, notifier, activity } = services;
+        let Services { clock, model, notifier, activity, developer } = services;
         let batch = Batcher::new(cfg.p1_batch());
         let projects = crate::projects::Projects::new(cfg.code_dirs());
         let mac: Arc<dyn crate::mac::Mac> = Arc::new(crate::mac::ThisMac);
-        Core { store, pool, events, cfg, clock, model, notifier, batch, pruned_at: None, projects, activity, mac }
+        Core {
+            store,
+            pool,
+            events,
+            cfg,
+            clock,
+            model,
+            notifier,
+            batch,
+            pruned_at: None,
+            projects,
+            activity,
+            mac,
+            developer,
+        }
     }
 
     /// Where `use_mac` acts (tests record instead of opening apps).
@@ -123,6 +140,11 @@ impl Core {
     /// What the lead is doing right now (for live clients).
     pub fn activity(&self) -> crate::Activity {
         self.activity.clone()
+    }
+
+    /// Developer mode, shared with the daemon (which turns it on and off).
+    pub fn developer(&self) -> crate::developer::Developer {
+        self.developer.clone()
     }
 
     pub fn pool(&self) -> &WorkerPool {

@@ -181,6 +181,7 @@ async fn the_lead_says_what_it_is_doing_as_it_goes() {
         model: std::sync::Arc::new(ReadingModel),
         notifier: std::sync::Arc::new(monism_core::RecordingNotifier::default()),
         activity: activity.clone(),
+        developer: monism_core::developer::Developer::default(),
     };
     let mut core = monism_core::Core::new(store, pool, services, test_config());
     core.say("status of lenstica?").await.unwrap();

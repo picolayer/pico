@@ -15,6 +15,13 @@ while it changes fast), and commits follow
 - The lead looks at images shared in Slack (a screenshot), with the message or just before it,
   and sees the messages just before one that isn't in a thread, so a "^" makes sense. Work started
   from it gets the images too. Needs the Slack app updated once (`files:read`).
+- Developer mode (Settings → Developer): ids on cards, decisions, tasks, requests and history
+  (`c95`, `d12`, `t58`), so a screenshot says which one it is.
+
+### Changed
+
+- The detailed logs (each lead step's whole context, the panel's own events, every change made
+  through the API) are kept only in developer mode; what went wrong is always kept.
 
 ## [0.1.0-alpha.11] - 2026-12-04
 

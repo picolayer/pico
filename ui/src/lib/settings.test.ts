@@ -111,6 +111,20 @@ test('what monism learned is listed, yours and your team’s, to change, delete 
   expect(await screen.findByRole('button', { name: 'Saved' })).toBeInTheDocument()
 })
 
+test('developer mode shows ids on everything, and is kept by the daemon', async () => {
+  const { api, monism, user } = open('developer')
+  const toggle = await screen.findByRole('checkbox', { name: /Developer mode/ })
+  await waitFor(() => expect(monism.developer).toBe(false))
+  expect(toggle).not.toBeChecked()
+  await user.click(toggle)
+  expect(api.callsOf('set_settings')).toEqual([{ op: 'set_settings', settings: { developer: true } }])
+  await waitFor(() => expect(toggle).toBeChecked())
+  const { dev } = await import('./dev.svelte')
+  expect(dev.on).toBe(true)
+  await user.click(toggle)
+  await waitFor(() => expect(dev.on).toBe(false))
+})
+
 test('the theme is chosen here too, and remembered', async () => {
   const { user } = open('appearance')
   await user.click(screen.getByRole('radio', { name: /light/ }))
@@ -154,7 +168,7 @@ test('contexts: what belongs to work and to personal, kept apart', async () => {
 test('related settings are together, a tab each, and it opens on the one you were last on', async () => {
   const { user } = open('appearance')
   const tabs = screen.getByRole('tablist', { name: 'Settings' })
-  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Slack', 'Contexts', 'Learned', 'Phone'])
+  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Slack', 'Contexts', 'Learned', 'Phone', 'Developer'])
   expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument()
   expect(screen.queryByLabelText('User OAuth Token')).toBeNull()
   await user.click(within(tabs).getByRole('tab', { name: 'Slack' }))

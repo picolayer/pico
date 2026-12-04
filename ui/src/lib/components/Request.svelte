@@ -5,6 +5,7 @@
   import Markdown from './Markdown.svelte'
   import Status from './Status.svelte'
   import TaskChips from './TaskChips.svelte'
+  import DevId from './DevId.svelte'
 
   let {
     r,
@@ -38,6 +39,7 @@
           ><Paperclip size={11} />{r.files.length === 1 ? r.files[0] : `${r.files.length} files`}</span
         >{/if}</span
     >
+    {#if r.signalId !== null}<DevId id="s{r.signalId}" />{/if}
     {#if state.phase === 'working'}
       <Status kind={state.kind} detail={state.detail} />
     {:else if busy.length > 0}

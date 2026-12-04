@@ -85,6 +85,8 @@ pub struct AppState {
     pub slack_client: std::sync::RwLock<Option<monism_slack::Client>>,
     /// Where the files you attach are kept. Unset: attaching isn't available.
     pub attachments: std::sync::OnceLock<std::path::PathBuf>,
+    /// Developer mode (Settings), shared with the lead: ids in the panel, and the heavy logs.
+    pub developer: monism_core::developer::Developer,
     /// The projects on this machine, for suggestions (the daemon sets the folders to look in).
     pub projects: std::sync::Mutex<monism_core::projects::Projects>,
     /// Slack's directory, for suggestions.
@@ -116,6 +118,7 @@ impl AppState {
         activity: monism_core::Activity,
         token: String,
         notifications: Notifications,
+        developer: monism_core::developer::Developer,
     ) -> Arc<AppState> {
         Arc::new(AppState {
             store,
@@ -136,6 +139,7 @@ impl AppState {
             signin_check: Notify::new(),
             slack_client: std::sync::RwLock::default(),
             attachments: std::sync::OnceLock::new(),
+            developer,
             projects: std::sync::Mutex::default(),
             people: suggest::People::default(),
             previews: preview::Previews::default(),
@@ -342,7 +346,8 @@ async fn record_requests(State(s): Shared, req: Request, next: Next) -> Response
     let started = std::time::Instant::now();
     let resp = next.run(req).await;
     let status = resp.status();
-    let changed = method != Method::GET && method != Method::OPTIONS && path != "/v1/ui-events";
+    // Every change, in developer mode; what failed, always.
+    let changed = s.developer.on() && method != Method::GET && method != Method::OPTIONS && path != "/v1/ui-events";
     if path.starts_with("/v1/")
         && path != "/v1/health"
         && (changed || status.is_client_error() || status.is_server_error())
@@ -652,7 +657,9 @@ async fn ui_events(State(s): Shared, Json(batch): Json<UiEvents>) -> Result<Stat
         return Err(ApiError(StatusCode::BAD_REQUEST, format!("at most {UI_BATCH_MAX} events per request")));
     }
     let client: String = batch.client.chars().take(40).collect();
-    for ev in batch.events {
+    // The panel's own events are developer mode's; what went wrong is always kept.
+    let developer = s.developer.on();
+    for ev in batch.events.into_iter().filter(|ev| developer || ev.event.ends_with("error")) {
         let task = ev.detail.get("task_id").and_then(serde_json::Value::as_i64).map(TaskId);
         let detail =
             if ev.detail.to_string().len() > UI_DETAIL_MAX { serde_json::json!({"clipped": true}) } else { ev.detail };
@@ -1143,6 +1150,21 @@ async fn renew_signin(State(s): Shared, Json(req): Json<RenewRequest>) -> ApiRes
     Ok(Json(serde_json::json!({"started": true})))
 }
 
+/// `GET /v1/settings`: the settings the daemon keeps (developer mode).
+async fn settings(State(s): Shared) -> Json<monism_protocol::api::Settings> {
+    Json(monism_protocol::api::Settings { developer: s.developer.on() })
+}
+
+/// `PUT /v1/settings`: change them.
+async fn set_settings(
+    State(s): Shared,
+    Json(req): Json<monism_protocol::api::Settings>,
+) -> ApiResult<monism_protocol::api::Settings> {
+    s.developer.save(&s.store, req.developer).await?;
+    s.store.append_log(s.clock.now(), "settings", None, &serde_json::json!({"developer": req.developer})).await?;
+    Ok(Json(monism_protocol::api::Settings { developer: s.developer.on() }))
+}
+
 /// `GET /v1/learned`: what monism learned about how you want things and how your team works.
 async fn learned(State(s): Shared) -> ApiResult<Vec<monism_protocol::Learned>> {
     Ok(Json(monism_core::learned::load(&s.store).await?))
@@ -1485,6 +1507,7 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/signin/renew", post(renew_signin))
         .route("/v1/contexts", get(contexts).put(set_contexts))
         .route("/v1/learned", get(learned).put(set_learned))
+        .route("/v1/settings", get(settings).put(set_settings))
         .route("/v1/attachments", post(attach).layer(axum::extract::DefaultBodyLimit::max(attachments::MAX)))
         .route("/v1/suggest", get(suggestions))
         .route("/v1/preview", get(preview))

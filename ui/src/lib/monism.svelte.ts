@@ -24,6 +24,7 @@ import type { JsonValue } from './api/types/serde_json/JsonValue'
 import { splitQuestion } from './format'
 import type { LinkPreview } from './api/types/LinkPreview'
 import { slackAppLink } from './slacklink'
+import { dev } from './dev.svelte'
 import type { AppIcon, Host, Look } from './host'
 
 export type Status = 'connecting' | 'live' | 'offline' | 'unauthorized'
@@ -429,6 +430,8 @@ export class Monism {
    * used, and what went wrong. Sent in batches; never shown, and failures to send are dropped.
    */
   track(event: string, detail: Detail = {}): void {
+    // The panel's own events are developer mode's; what went wrong is always sent.
+    if (this.developer === false && !event.endsWith('error')) return
     const clean = Object.fromEntries(Object.entries(detail).filter(([, v]) => v !== undefined)) as JsonValue
     this.outbox.push({ at: new Date().toISOString(), event, detail: clean })
     this.reportTimer ??= setTimeout(() => void this.report(), this.reportDelay)
@@ -444,6 +447,29 @@ export class Monism {
       await this.api.uiEvents({ client: this.client, events })
     } catch {
       // Losing a few panel events is fine; complaining about it would not be.
+    }
+  }
+
+  /** Developer mode, as the daemon keeps it: null until asked. On, the panel shows ids and
+   * sends its own events for the log. */
+  developer = $state<boolean | null>(null)
+
+  async loadSettings(): Promise<void> {
+    try {
+      this.developer = (await this.api.settings()).developer
+      dev.on = this.developer
+    } catch {
+      // An older daemon, or not reachable yet: as it was.
+    }
+  }
+
+  async setDeveloper(on: boolean, via: Via): Promise<void> {
+    try {
+      this.developer = (await this.api.setSettings({ developer: on })).developer
+      dev.on = this.developer
+      this.track('developer', { on, via })
+    } catch (e) {
+      this.error = `Couldn't turn developer mode ${on ? 'on' : 'off'}: ${describe(e)}`
     }
   }
 

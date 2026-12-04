@@ -93,6 +93,7 @@
       (s) => (style = s),
       () => {},
     )
+    void monism.loadSettings()
     void api.learned().then(
       (r) => (rules = r),
       (e) => (rulesError = describe(e)),
@@ -214,6 +215,7 @@
     { value: 'contexts', label: 'Contexts' },
     { value: 'learned', label: 'Learned' },
     { value: 'phone', label: 'Phone' },
+    { value: 'developer', label: 'Developer' },
   ] as const
   type Tab = (typeof TABS)[number]['value']
   const TAB_KEY = 'monism.settings.tab'
@@ -508,6 +510,27 @@
         </form>
       </section>
     </Tabs.Content>
+    <Tabs.Content value="developer">
+      <section aria-labelledby="developer-title">
+        <h2 id="developer-title">Developer</h2>
+        <p class="lede">For working on monism itself.</p>
+        <label class="developer">
+          <input
+            type="checkbox"
+            checked={monism.developer === true}
+            onchange={(e) => void monism.setDeveloper(e.currentTarget.checked, 'mouse')}
+          />
+          <span>
+            <span class="name">Developer mode</span>
+            <span class="hint"
+              >Ids on cards, decisions, tasks, requests and history (c95, d12, t58), so a screenshot says which one it is;
+              and the detailed logs: each lead step's whole context, the panel's own events, every change made through the
+              API. Off, monism logs what it needs and what went wrong.</span
+            >
+          </span>
+        </label>
+      </section>
+    </Tabs.Content>
     <Tabs.Content value="learned">
       <section aria-labelledby="learned-title">
         <h2 id="learned-title">Learned</h2>
@@ -747,6 +770,26 @@
     font: 11px var(--sans);
   }
   .rules .hint {
+    margin: 0;
+  }
+  .developer {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .developer input {
+    margin: 3px 0 0;
+    accent-color: var(--accent);
+  }
+  .developer > span {
+    display: grid;
+    gap: 2px;
+  }
+  .developer .name {
+    color: var(--text);
+    font-weight: 500;
+  }
+  .developer .hint {
     margin: 0;
   }
   .context {

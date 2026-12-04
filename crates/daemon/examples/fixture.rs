@@ -34,9 +34,18 @@ async fn main() -> anyhow::Result<()> {
         model: Arc::new(FixtureLead),
         notifier: Arc::new(RecordingNotifier::default()),
         activity: monism_core::Activity::default(),
+        developer: monism_core::developer::Developer::default(),
     };
     let core = Core::new(store.clone(), pool, services, test_config());
-    let state = AppState::new(store, core.pool().clone(), clock, core.activity(), TOKEN.into(), Default::default());
+    let state = AppState::new(
+        store,
+        core.pool().clone(),
+        clock,
+        core.activity(),
+        TOKEN.into(),
+        Default::default(),
+        core.developer(),
+    );
     let _ = state.chat.set(Arc::new(FixtureLead));
     // Files attached in the prompt are kept here while the fixture runs.
     let attached = tempfile::tempdir()?;

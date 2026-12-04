@@ -2,6 +2,7 @@
   import { ExternalLink } from '@lucide/svelte'
   import type { TaskLine } from '../api/types/TaskLine'
   import { ago, basename, isUrl } from '../format'
+  import DevId from './DevId.svelte'
 
   let { task, now, onopen }: { task: TaskLine; now: number; onopen: (url: string) => void } = $props()
 
@@ -39,6 +40,7 @@
   <div class="head">
     <span class="dot {tone}" aria-hidden="true">●</span>
     <span class="title">{task.title}</span>
+    <DevId id="t{task.task_id}" />
     <span class="meta">{basename(task.repo)} · {ago(task.last_activity_at, now)}</span>
   </div>
   <div class="sub">

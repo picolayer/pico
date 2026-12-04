@@ -27,6 +27,7 @@ import type { NeedsYouItem } from '../lib/api/types/NeedsYouItem'
 import type { StopResponse } from '../lib/api/types/StopResponse'
 import type { SlackGroup } from '../lib/api/types/SlackGroup'
 import type { Learned } from '../lib/api/types/Learned'
+import type { Settings } from '../lib/api/types/Settings'
 import type { StreamEvent } from '../lib/api/types/StreamEvent'
 import type { TaskLine } from '../lib/api/types/TaskLine'
 import type { UiEvent } from '../lib/api/types/UiEvent'
@@ -109,6 +110,7 @@ export type Call =
   | { op: 'set_contexts'; contexts: LifeContext[] }
   | { op: 'set_learned'; rules: Learned[] }
   | { op: 'react'; id: CardId; emoji: string }
+  | { op: 'set_settings'; settings: Settings }
 
 export class FakeApi implements Api {
   calls: Call[] = []
@@ -197,6 +199,19 @@ export class FakeApi implements Api {
     this.calls.push({ op: 'set_contexts', contexts })
     this.lifeContexts = contexts.filter((c) => c.name.trim())
     return this.lifeContexts
+  }
+
+  /** What `GET /v1/settings` says. */
+  settingsState: Settings = { developer: false }
+
+  async settings(): Promise<Settings> {
+    return this.settingsState
+  }
+
+  async setSettings(settings: Settings): Promise<Settings> {
+    this.calls.push({ op: 'set_settings', settings })
+    this.settingsState = settings
+    return settings
   }
 
   /** What `GET /v1/learned` says. */

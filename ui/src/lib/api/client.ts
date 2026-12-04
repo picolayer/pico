@@ -8,6 +8,7 @@ import type { ArtifactText } from './types/ArtifactText'
 import type { Attachment } from './types/Attachment'
 import type { LinkPreview } from './types/LinkPreview'
 import type { Learned } from './types/Learned'
+import type { Settings } from './types/Settings'
 import type { SlackGroup } from './types/SlackGroup'
 import type { Suggestion } from './types/Suggestion'
 import type { Brief } from './types/Brief'
@@ -104,6 +105,9 @@ export interface Api {
   /** Work, personal and so on, kept apart: what belongs to each, in your words. */
   contexts(): Promise<LifeContext[]>
   setContexts(contexts: LifeContext[]): Promise<LifeContext[]>
+  /** What the daemon keeps of Settings (developer mode). */
+  settings(): Promise<Settings>
+  setSettings(settings: Settings): Promise<Settings>
   /** What monism learned about how you want things and how your team works. */
   learned(): Promise<Learned[]>
   /** The rules as you left them: changed, added (id 0), or deleted by leaving them out. */
@@ -257,6 +261,14 @@ export class HttpApi implements Api {
 
   setContexts(contexts: LifeContext[]): Promise<LifeContext[]> {
     return this.request('PUT', '/v1/contexts', contexts)
+  }
+
+  settings(): Promise<Settings> {
+    return this.request('GET', '/v1/settings')
+  }
+
+  setSettings(settings: Settings): Promise<Settings> {
+    return this.request('PUT', '/v1/settings', settings)
   }
 
   learned(): Promise<Learned[]> {

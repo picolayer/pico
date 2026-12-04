@@ -10,6 +10,7 @@
   import Options, { type Option } from './Options.svelte'
   import DismissChoices from './DismissChoices.svelte'
   import NewMark from './NewMark.svelte'
+  import DevId from './DevId.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import RefChip from './RefChip.svelte'
   import SourceChip from './SourceChip.svelte'
@@ -261,6 +262,7 @@
       >
     {/if}
     {#if fresh}<NewMark />{/if}
+    <DevId id="c{note.id}" />{#if note.task_id !== null}<DevId id="t{note.task_id}" />{/if}
     <span class="meta" title={note.task_id === null ? undefined : `t${note.task_id}`}>{ago(note.updated_at, now)}</span>
   </div>
   <!-- Where it came from, its project and the PRs and issues it's about: under the title, so the

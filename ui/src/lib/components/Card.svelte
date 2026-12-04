@@ -6,6 +6,7 @@
   import Linked from './Linked.svelte'
   import Options, { type Option } from './Options.svelte'
   import NewMark from './NewMark.svelte'
+  import DevId from './DevId.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import RefChip from './RefChip.svelte'
   import SourceChip from './SourceChip.svelte'
@@ -101,6 +102,7 @@
       <span class="tally asked-count" title="You asked about it {card.asked.length}×"><MessageCircleQuestion size={12} /> {card.asked.length}</span>
     {/if}
     {#if fresh}<NewMark />{/if}
+    <DevId id="d{card.decision_id}" />{#if card.task_id !== null}<DevId id="t{card.task_id}" />{/if}
     <span class="meta">{card.task_title ?? 'lead'} · {ago(card.created_at, now)}</span>
   </div>
   <!-- Where it came from, its project and the PRs and issues it's about: under the title, so the

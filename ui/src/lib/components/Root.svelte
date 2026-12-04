@@ -25,6 +25,7 @@
     const client = host.desktop ? 'desktop' : 'browser'
     const m = new Monism(new HttpApi(conn, client), host, { client })
     monism = m
+    void m.loadSettings()
     // A window for reading one thing: it doesn't follow what's happening.
     if (reading) return
     following = new AbortController()

@@ -609,7 +609,13 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let activity = monism_core::Activity::default();
     let notifications = Notifications::default();
     let notifier = Arc::new(DesktopNotifier(notifications.clone()));
-    let services = Services { clock: clock.clone(), model, notifier, activity: activity.clone() };
+    // Developer mode, as you left it (Settings): ids in the panel, and the heavy logs.
+    let developer = monism_core::developer::Developer::default();
+    if let Err(e) = developer.load(&store).await {
+        tracing::warn!(error = %e, "couldn't read whether developer mode is on");
+    }
+    let services =
+        Services { clock: clock.clone(), model, notifier, activity: activity.clone(), developer: developer.clone() };
     let slack_channels = cfg.slack.channels.clone();
     let code_dirs = cfg.code_dirs();
     // Files you attach: kept beside monism's folder, readable by the lead and its workers.
@@ -622,7 +628,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     std::fs::create_dir_all(&work)?;
     cfg.worker.work_dir = Some(work);
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
-    let state = AppState::new(store, pool, clock, activity, token, notifications);
+    let state = AppState::new(store, pool, clock, activity, token, notifications, developer);
     let _ = state.chat.set(chat);
     let _ = state.attachments.set(attachments);
     *state.projects.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
