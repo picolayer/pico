@@ -90,6 +90,10 @@ export interface Host {
   readWindow?(cardId: number, index: number, title: string): void
   /** Open `url` in the app that handles it (`slack://…`); false when none does. Desktop only. */
   openApp?(url: string): Promise<boolean>
+  /** The editors installed, by their app's name ("Zed", "Visual Studio Code"). Desktop only. */
+  editors?(): Promise<string[]>
+  /** Open file (or folder) `path` in `editor`, one of `editors()`. */
+  openInEditor?(editor: string, path: string): Promise<void>
   /** The accent colour: the desktop app's Dock icon takes it. */
   setAccent?(accent: string): void
   /** Quit the app (without a menu bar icon, there's nowhere else to). */

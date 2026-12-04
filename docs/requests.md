@@ -271,6 +271,9 @@ live in `design.md` say so.
 - [x] The lead looks at images shared with a Slack message, or with the messages just before it (Hassan's "^" pointed at his screenshot above, which it never saw): downloaded with your token into a folder per message, and the lead may Read that folder only, even on a Slack step. Work started from it gets their paths. Needs `files:read` (the manifest again, and a reinstall).
 - [x] A message that isn't in a thread comes with the conversation's messages from the half hour before it (up to 5), so "^", "this" and "same here" have what they point at.
 
+### Files
+- [x] A file the reader can't show (too big, not text) offers "Open it in Zed", in the editor chosen in Settings → Appearance → Files (the installed ones of Zed, VS Code, Cursor, Windsurf, Sublime Text, Nova, BBEdit, Xcode, TextEdit); any file it shows has "Open in Zed" up top. Only those editors (`open -a`), so a file named by work is never run.
+
 ### Errors
 - [x] An error ("Couldn't react to Hassan's message: Slack needs the app updated") stayed up after the Slack app was fixed: errors have a close button, a card's failed action (send, react) has "Try again", and the error goes when its card does.
 

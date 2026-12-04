@@ -163,6 +163,14 @@ export class DesktopHost implements Host {
     void invoke('read_window', { card: cardId, index, title })
   }
 
+  async editors(): Promise<string[]> {
+    return invoke<string[]>('editors')
+  }
+
+  async openInEditor(editor: string, path: string): Promise<void> {
+    await invoke('open_in_editor', { editor, path })
+  }
+
   async openApp(url: string): Promise<boolean> {
     try {
       await openUrl(url)

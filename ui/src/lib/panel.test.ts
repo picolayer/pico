@@ -990,6 +990,39 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(monism.view).toBe('settings'))
   })
 
+  test('a file too big to show here opens in your editor, chosen in Settings', async () => {
+    const { api, host, monism, user } = await open()
+    await monism.loadEditors()
+    const big = '/work/t59-aws-cleanup/untagged-to-delete.txt'
+    api.files[big] = new Error(`${big} is too big to show here (4341 KB)`)
+    api.files['/work/t59-aws-cleanup/summary.md'] = '# Summary'
+    api.brief({
+      cards: [
+        note(59, 'AWS cleanup steps for PR 26667', {
+          artifacts: [
+            { title: 'Deleted digests (61,752)', path: big },
+            { title: 'Summary', path: '/work/t59-aws-cleanup/summary.md' },
+          ],
+        }),
+      ],
+    })
+    await user.click(await screen.findByText('AWS cleanup steps for PR 26667'))
+    await user.click(screen.getByRole('button', { name: /Deleted digests/ }))
+    const reader = await screen.findByRole('dialog')
+    expect(await within(reader).findByRole('alert')).toHaveTextContent('is too big to show here')
+    await user.click(within(reader).getByRole('button', { name: 'Open it in Zed' }))
+    expect(host.openedIn).toEqual([['Zed', big]])
+
+    // Any file it shows opens there too; and the editor is yours to choose.
+    monism.setEditor('Visual Studio Code', 'mouse')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: /Summary/ }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Open in VS Code' }))
+    expect(host.openedIn.at(-1)).toEqual(['Visual Studio Code', '/work/t59-aws-cleanup/summary.md'])
+    expect(localStorage.getItem('monism.editor')).toBe('Visual Studio Code')
+  })
+
   test("what the work made to read is the first thing on its card, and reads in full in the reader", async () => {
     const { api, host, user } = await open()
     api.files['/tmp/t3/notes.md'] = '# Notes\n\n- adopt per repo'

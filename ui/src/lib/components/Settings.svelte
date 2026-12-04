@@ -21,7 +21,7 @@
   import type { SlackStatus } from '../api/types/SlackStatus'
   import type { WritingStyle } from '../api/types/WritingStyle'
   import type { LifeContext } from '../api/types/LifeContext'
-  import { ACCENTS, type Accent, type Monism, THEMES } from '../monism.svelte'
+  import { ACCENTS, type Accent, editorName, type Monism, THEMES } from '../monism.svelte'
 
   // Settings: a tab in the panel (the gear, ⌘, or the menu bar's Settings…). Slack, step by
   // step; how monism looks.
@@ -94,6 +94,7 @@
       () => {},
     )
     void monism.loadSettings()
+    void monism.loadEditors()
     void api.learned().then(
       (r) => (rules = r),
       (e) => (rulesError = describe(e)),
@@ -344,6 +345,20 @@
               {/each}
             </div>
           {/if}
+        {/if}
+        {#if monism.host.openInEditor && monism.editors.length > 0}
+          <h3 class="sub">Files</h3>
+          <div class="themes looks" role="radiogroup" aria-label="Open files in">
+            {#each monism.editors as app (app)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={monism.editor === app}
+                class:on={monism.editor === app}
+                onclick={() => monism.setEditor(app, 'mouse')}>{editorName(app)}</button
+              >
+            {/each}
+          </div>
         {/if}
         {#if monism.look && !monism.inMenuBar}
           <!-- No menu bar icon to quit from: it's here. -->

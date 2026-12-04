@@ -269,8 +269,8 @@ export class FakeApi implements Api {
     return { decision_id: id, index: this.callsOf('ask').filter((c) => c.id === id).length - 1 }
   }
 
-  /** What files say, by path, for artifacts read from disk. */
-  files: Record<string, string> = {}
+  /** What files say, by path, for artifacts read from disk; an Error: reading it fails so. */
+  files: Record<string, string | Error> = {}
 
   async artifact(id: CardId, index: number): Promise<ArtifactText> {
     const card = this.lastBrief?.cards.find((c) => c.id === id)
@@ -278,6 +278,7 @@ export class FakeApi implements Api {
     if (!a) throw new ApiError(404, 'no such artifact')
     if (a.text) return { title: a.title, text: a.text, path: null }
     const text = a.path ? this.files[a.path] : undefined
+    if (text instanceof Error) throw new ApiError(400, text.message)
     if (text === undefined) throw new ApiError(400, "that's a page: open it in the browser")
     return { title: a.title, text, path: a.path ?? null }
   }
@@ -524,6 +525,15 @@ export class FakeIsland implements IslandHost {
 
 export class FakeHost implements Host {
   desktop = true
+  /** The editors "installed", and what was opened in which. */
+  installedEditors = ['Zed', 'Visual Studio Code']
+  openedIn: [string, string][] = []
+  async editors(): Promise<string[]> {
+    return this.installedEditors
+  }
+  async openInEditor(editor: string, path: string): Promise<void> {
+    this.openedIn.push([editor, path])
+  }
   hidden = 0
   island?: FakeIsland
   looks: Look[] = []

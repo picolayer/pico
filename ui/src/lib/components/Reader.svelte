@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { AppWindow, ArrowUp, CircleAlert, ExternalLink, LoaderCircle, Star, X } from '@lucide/svelte'
+  import { AppWindow, ArrowUp, CircleAlert, ExternalLink, LoaderCircle, SquarePen, Star, X } from '@lucide/svelte'
   import { Dialog } from 'bits-ui'
   import { tick } from 'svelte'
   import { splitQuestion } from '../format'
-  import { orderedOptions, projectOf, type Monism } from '../monism.svelte'
+  import { editorName, orderedOptions, projectOf, type Monism } from '../monism.svelte'
   import Checks from './Checks.svelte'
   import Facts from './Facts.svelte'
   import Linked from './Linked.svelte'
@@ -71,6 +71,15 @@
       gone = true
     }
   })
+  /** The file it is, when it's one: to open in your editor (shown or not: too big, not text).
+   * Never one monism keeps secret. */
+  const filePath = $derived.by(() => {
+    if (r?.kind !== 'artifact' || docError?.includes('secrets are kept')) return null
+    const card = monism.brief.cards.find((c) => c.id === r.cardId)
+    return doc?.path ?? card?.artifacts[r.index]?.path ?? null
+  })
+  const editor = $derived(monism.editor && monism.host.openInEditor ? editorName(monism.editor) : null)
+
   /** Markdown, unless it's a file that clearly isn't. A .txt keeps its line breaks. */
   const prose = $derived(!doc?.path || /\.(md|markdown|txt)$/i.test(doc.path))
   const plainText = $derived(!!doc?.path && /\.txt$/i.test(doc.path))
@@ -158,6 +167,15 @@
             ><AppWindow size={14} /></button
           >
         {/if}
+        {#if filePath && editor}
+          <button
+            type="button"
+            class="reader-close"
+            aria-label="Open in {editor}"
+            title="Open in {editor}"
+            onclick={() => filePath && void monism.openInEditor(filePath, 'mouse')}><SquarePen size={14} /></button
+          >
+        {/if}
         <Dialog.Close class="reader-close" aria-label="Close"><X size={14} /></Dialog.Close>
       </header>
       <div class="reader-body" bind:this={body} tabindex="-1">
@@ -185,6 +203,12 @@
                 class="file">{doc.text}</pre>{/if}
           {:else if docError}
             <p class="lede failed" role="alert">{docError}</p>
+            {#if filePath && editor}
+              <!-- Too big or not text to show here: your editor can. -->
+              <button type="button" class="open-in" onclick={() => filePath && void monism.openInEditor(filePath, 'mouse')}
+                ><SquarePen size={13} /> Open it in {editor}</button
+              >
+            {/if}
           {:else}
             <p class="lede pending"><LoaderCircle size={12} /> opening…</p>
           {/if}
@@ -496,6 +520,21 @@
   .ask .send:disabled {
     background: var(--hover);
     color: var(--dim);
+  }
+  .open-in {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    padding: 6px 12px;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: none;
+    color: var(--text);
+    font: 13px var(--sans);
+  }
+  .open-in:hover {
+    background: var(--hover);
   }
   .error {
     margin: 6px 0 0;

@@ -125,6 +125,15 @@ test('developer mode shows ids on everything, and is kept by the daemon', async 
   await waitFor(() => expect(dev.on).toBe(false))
 })
 
+test('files open in the editor you choose, from the ones installed', async () => {
+  const { monism, user } = open('appearance')
+  const files = await screen.findByRole('radiogroup', { name: 'Open files in' })
+  expect(within(files).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Zed', 'VS Code'])
+  expect(within(files).getByRole('radio', { name: 'Zed' })).toHaveAttribute('aria-checked', 'true')
+  await user.click(within(files).getByRole('radio', { name: 'VS Code' }))
+  expect(monism.editor).toBe('Visual Studio Code')
+})
+
 test('the theme is chosen here too, and remembered', async () => {
   const { user } = open('appearance')
   await user.click(screen.getByRole('radio', { name: /light/ }))

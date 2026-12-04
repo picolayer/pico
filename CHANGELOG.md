@@ -15,6 +15,9 @@ while it changes fast), and commits follow
 - The lead looks at images shared in Slack (a screenshot), with the message or just before it,
   and sees the messages just before one that isn't in a thread, so a "^" makes sense. Work started
   from it gets the images too. Needs the Slack app updated once (`files:read`).
+- Files open in your editor: Settings → Appearance → Files picks one of those installed (Zed,
+  VS Code, Cursor, …), and the reader has "Open in Zed" for any file a task made, even one too big
+  or not text to show.
 - Developer mode (Settings → Developer): ids on cards, decisions, tasks, requests and history
   (`c95`, `d12`, `t58`), so a screenshot says which one it is.
 

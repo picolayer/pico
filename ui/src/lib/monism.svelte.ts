@@ -101,6 +101,12 @@ export const URGENCY: Record<Priority, string> = { P0: 'urgent', P1: 'important'
 const GROUP_BY_KEY = 'monism.groupBy'
 const ISLAND_OPENS_KEY = 'monism.island.opens'
 const DICTATE_KEY = 'monism.dictateOnHotkey'
+const EDITOR_KEY = 'monism.editor'
+
+/** An editor as people call it: "Visual Studio Code" is VS Code. */
+export function editorName(app: string): string {
+  return app === 'Visual Studio Code' ? 'VS Code' : app
+}
 
 /** How the island opens: the pointer resting on it, or a click on it. */
 export type IslandOpens = 'hover' | 'click'
@@ -479,6 +485,42 @@ export class Monism {
       await this.api.uiEvents({ client: this.client, events })
     } catch {
       // Losing a few panel events is fine; complaining about it would not be.
+    }
+  }
+
+  /** The editors installed (the desktop app looks), and the one files open in (Settings). */
+  editors = $state<string[]>([])
+  editor = $state<string | null>(null)
+
+  async loadEditors(): Promise<void> {
+    try {
+      this.editors = (await this.host.editors?.()) ?? []
+    } catch {
+      this.editors = []
+    }
+    let kept: string | null = null
+    try {
+      kept = localStorage.getItem(EDITOR_KEY)
+    } catch {
+      kept = null
+    }
+    this.editor = kept && this.editors.includes(kept) ? kept : (this.editors[0] ?? null)
+  }
+
+  setEditor(editor: string, via: Via): void {
+    this.editor = editor
+    keepPref(EDITOR_KEY, editor)
+    this.track('editor', { editor, via })
+  }
+
+  /** Open a file (one a task made, say) in your editor. */
+  async openInEditor(path: string, via: Via): Promise<void> {
+    if (!this.editor || !this.host.openInEditor) return
+    this.track('opened_in_editor', { editor: this.editor, via })
+    try {
+      await this.host.openInEditor(this.editor, path)
+    } catch (e) {
+      this.error = `Couldn't open it in ${editorName(this.editor)}: ${describe(e)}`
     }
   }
 

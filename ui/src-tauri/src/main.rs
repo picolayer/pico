@@ -8,6 +8,7 @@
 // No console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod editors;
 mod island;
 
 use serde::{Deserialize, Serialize};
@@ -429,6 +430,8 @@ fn main() {
             island::island_notch,
             island::island_release,
             island_ready,
+            editors::editors,
+            editors::open_in_editor,
         ])
         .setup(move |app| {
             if let Err(e) = app.global_shortcut().register(hotkey) {
