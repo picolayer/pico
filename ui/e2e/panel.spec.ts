@@ -132,6 +132,12 @@ test('a wrong token signs you out', async ({ page, daemon }) => {
 })
 
 test('what you do in the panel ends up in the log, with the worker events around it', async ({ page, daemon }) => {
+  // The panel's own events are logged in developer mode.
+  await daemon.api('/v1/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ developer: true }),
+  })
   await signIn(page, daemon)
   await expect(cards(page).getByTestId('card')).toHaveCount(5)
   await openNth(page, 2)
