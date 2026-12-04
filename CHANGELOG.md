@@ -36,6 +36,8 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- Replying to a card squeezed what you typed between the card's name and the buttons: the card's
+  name is on a line of its own now, and your text gets the whole width.
 - A draft of a new Slack message (to Malek, not a reply) had no Slack link: its Slack mark now
   opens the conversation it goes to.
 - An error stayed up after what caused it was fixed: errors now have a close button, one about a

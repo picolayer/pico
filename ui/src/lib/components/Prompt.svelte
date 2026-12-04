@@ -347,22 +347,23 @@
 <!-- Clicking into the prompt closes the open card: typing here is a new request (unless replying). -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="prompt" onmousedown={() => monism.deselect()}>
+  <!-- What you're replying to, on a line of its own: what you type gets the whole width. -->
+  {#if monism.replyTarget}
+    <span class="replying" data-testid="replying">
+      <CornerDownRight size={12} />
+      <span class="to">{title(monism.replyTarget)}</span>
+      <button
+        type="button"
+        aria-label="Stop replying"
+        onclick={(e) => {
+          e.preventDefault()
+          monism.replyTarget = null
+          editor?.focus()
+        }}><X size={12} /></button
+      >
+    </span>
+  {/if}
   <div class="line">
-    {#if monism.replyTarget}
-      <span class="replying" data-testid="replying">
-        <CornerDownRight size={12} />
-        <span class="to">{title(monism.replyTarget)}</span>
-        <button
-          type="button"
-          aria-label="Stop replying"
-          onclick={(e) => {
-            e.preventDefault()
-            monism.replyTarget = null
-            editor?.focus()
-          }}><X size={12} /></button
-        >
-      </span>
-    {/if}
     <div class="field">
       {#if monism.draft === ''}<span class="placeholder" aria-hidden="true">{placeholder}</span>{/if}
       <div
@@ -510,12 +511,12 @@
   }
   /* monism's mark: a bold ring. */
   .replying {
-    flex: none;
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    max-width: 40%;
-    margin-top: 1px;
+    max-width: 100%;
+    margin: 0 0 8px;
     padding: 2px 4px 2px 8px;
     border-radius: 999px;
     border: 1px solid var(--border-strong);
