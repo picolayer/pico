@@ -284,8 +284,11 @@ export class FakeApi implements Api {
 
   failSend: unknown = null
 
+  failReact: unknown = null
+
   async react(id: CardId, emoji: string): Promise<Card> {
     this.calls.push({ op: 'react', id, emoji })
+    if (this.failReact) throw take(this, 'failReact')
     return note(id, 'reacted')
   }
 

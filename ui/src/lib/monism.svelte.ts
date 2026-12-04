@@ -250,6 +250,38 @@ export class Monism {
   /** Cards dismissed here that the daemon hasn't confirmed in a brief yet. */
   dismissing = $state<CardId[]>([])
   error = $state<string | null>(null)
+  /** The error shown, when it's about a card's action: the card (it goes when the card does) and
+   * how to try again. */
+  private failure: { error: string; card: CardId; again: () => Promise<void> } | null = null
+
+  /** Show what went wrong with `note`'s action, with a way to try it again. */
+  private failedOn(note: Card, error: string, again: () => Promise<void>): void {
+    this.error = error
+    this.failure = { error, card: note.id, again }
+  }
+
+  /** "Try again" on the error: there's a way when it's a card's action that failed. */
+  get canRetry(): boolean {
+    return this.failure !== null && this.failure.error === this.error
+  }
+
+  /** Try the failed action again. */
+  async retry(via: Via): Promise<void> {
+    const failure = this.canRetry ? this.failure : null
+    this.failure = null
+    if (!failure) return
+    this.track('retried', { card: failure.card, via })
+    this.error = null
+    await failure.again()
+  }
+
+  /** Put the error away. */
+  dismissError(via: Via): void {
+    this.track('error_dismissed', { via })
+    this.error = null
+    this.failure = null
+  }
+
   /** What couldn't reach monism (putting a card away or off): done again once it's back. */
   private whenBack: (() => Promise<void>)[] = []
   /** The error shown when it's only that monism couldn't be reached: it goes once it's back. */
@@ -597,7 +629,9 @@ export class Monism {
       await this.api.sendReply(note.id, body)
     } catch (e) {
       this.dismissing = this.dismissing.filter((d) => d !== note.id)
-      this.error = `Couldn't send your reply to ${note.reply.to}: ${describe(e)}`
+      this.failedOn(note, `Couldn't send your reply to ${note.reply!.to}: ${describe(e)}`, () =>
+        this.sendReply(note, body, 'mouse'),
+      )
     }
   }
 
@@ -611,7 +645,9 @@ export class Monism {
       await this.api.react(note.id, emoji)
     } catch (e) {
       this.dismissing = this.dismissing.filter((d) => d !== note.id)
-      this.error = `Couldn't react to ${note.reply.to}'s message: ${describe(e)}`
+      this.failedOn(note, `Couldn't react to ${note.reply.to}'s message: ${describe(e)}`, () =>
+        this.react(note, emoji, 'mouse'),
+      )
     }
   }
 
@@ -743,6 +779,11 @@ export class Monism {
       this.answering = this.answering.filter((id) => open.has(id))
       const shown = new Set(ev.data.cards.map((c) => c.id))
       this.dismissing = this.dismissing.filter((id) => shown.has(id))
+      // The card an error was about is gone (handled, or answered in Slack): so is the error.
+      if (this.failure && !shown.has(this.failure.card)) {
+        if (this.error === this.failure.error) this.error = null
+        this.failure = null
+      }
       // A card that went away and came back (the same alert, raised again) starts fresh: what
       // you tapped on it before was about what it said then.
       this.acted = this.acted.filter((k) => shown.has(Number(k.split(':')[0])))

@@ -849,6 +849,47 @@ describe('the cards view (what you see by default)', () => {
     expect(api.callsOf('send')).toEqual([{ op: 'send', id: 80, text: 'ask @Sara Lee first' }])
   })
 
+  test('an action that failed can be tried again, the error put away, and it goes with its card', async () => {
+    const { api, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: 'Hassan',
+      place: '#on-call',
+      said: '@Oleks',
+      draft: 'On it',
+      url: 'https://acme.slack.com/archives/C0OC/p1796410010866659',
+      channel: 'C0OC',
+      thread_ts: null,
+      sent_at: null,
+    }
+    const review = note(90, 'Hassan: review #26630?', { reply })
+    api.brief({ cards: [review] })
+    await user.click(await screen.findByText('Hassan: review #26630?'))
+    api.failReact = new ApiError(502, 'Slack needs the app updated to react')
+    await user.click(screen.getByRole('button', { name: /^React ✅/ }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("Couldn't react to Hassan's message: Slack needs the app updated to react")
+
+    // You updated the Slack app: try again, and it goes through.
+    await user.click(within(alert).getByRole('button', { name: 'Try again' }))
+    expect(api.callsOf('react')).toHaveLength(2)
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+
+    // An error can be put away; and one about a card goes when the card does.
+    const another = note(91, 'Nadir: review #26557?', { reply })
+    api.brief({ cards: [another] })
+    api.failReact = new ApiError(502, 'still no')
+    await user.click(await screen.findByText('Nadir: review #26557?'))
+    await user.click(screen.getByRole('button', { name: /^React ✅/ }))
+    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Dismiss the error' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    api.failReact = new ApiError(502, 'still no')
+    await user.click(screen.getByRole('button', { name: /^React ✅/ }))
+    await screen.findByRole('alert')
+    api.brief({ cards: [] })
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
   test('⌘↵ in the draft sends it; a reply that fails to send brings the card back and says why', async () => {
     const { api, user } = await open()
     const reply = {

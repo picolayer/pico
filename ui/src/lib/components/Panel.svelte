@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte'
   import { slide } from 'svelte/transition'
+  import { X } from '@lucide/svelte'
   import { ToggleGroup } from 'bits-ui'
   import { MOD } from '../format'
   import { providePreviews } from '../previews'
@@ -229,7 +230,13 @@
     <div class="banner" role="status">○ can't reach monism — retrying. Is <code>monism serve</code> running?</div>
   {/if}
   {#if monism.error}
-    <div class="banner error" role="alert">{monism.error}</div>
+    <div class="banner error" role="alert">
+      <span class="what">{monism.error}</span>
+      {#if monism.canRetry}<button type="button" class="again" onclick={() => void monism.retry('mouse')}>Try again</button>{/if}
+      <button type="button" class="close" aria-label="Dismiss the error" title="Dismiss" onclick={() => monism.dismissError('mouse')}
+        ><X size={13} /></button
+      >
+    </div>
   {/if}
 
   <!-- The prompt stays at the top, like Spotlight: opening a card never moves it. -->
@@ -490,8 +497,36 @@
     color: var(--muted);
   }
   .banner.error {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
     color: var(--red);
     border-color: color-mix(in srgb, var(--red) 40%, transparent);
+  }
+  .banner.error .what {
+    flex: 1;
+    min-width: 0;
+  }
+  .banner.error button {
+    flex: none;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    padding: 0 4px;
+    border-radius: 4px;
+  }
+  .banner.error button:hover {
+    background: var(--hover);
+  }
+  .banner.error .close {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    color: var(--dim);
+  }
+  .banner.error .again {
+    font-weight: 500;
   }
   .empty {
     padding: 8px 16px;

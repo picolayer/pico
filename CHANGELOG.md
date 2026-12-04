@@ -23,6 +23,11 @@ while it changes fast), and commits follow
   tags: the Mac app signed and notarized, the daemon for macOS and Linux, the app for Linux (.deb,
   AppImage), and the iPhone app on TestFlight.
 
+### Fixed
+
+- An error stayed up after what caused it was fixed: errors now have a close button, one about a
+  card's action has "Try again", and it goes when its card does.
+
 ### Changed
 
 - The detailed logs (each lead step's whole context, the panel's own events, every change made
