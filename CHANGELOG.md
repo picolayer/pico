@@ -1,0 +1,193 @@
+# Changelog
+
+What changed in monism, newest first. Each release's section is its GitHub release's notes.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html) (`0.y.z` while it's young, `-alpha.N`
+while it changes fast), and commits follow
+[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). See
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## [Unreleased]
+
+## [0.1.0-alpha.11] - 2026-12-04
+
+### Added
+
+- **The iPhone app** (`phone/`, SwiftUI, Swift 6): cards and decisions, tasks, chat and history,
+  laid out like the desktop with the prompt first, in monism's own look. Link it from Settings →
+  Phone by scanning a code; it reaches the Mac over Tailscale. `monism://ask` opens it ready to
+  type.
+- **Learning how you and your team work.** The lead keeps rules from what you tell it or correct
+  (`remember`, `forget`; a card put away with a reason too), yours or your team's, and the lead,
+  workers and the chat follow them. Only your own words teach it. Settings → Learned shows,
+  edits, deletes and adds them. Drafts learn from what you change before sending.
+- **PRs and issues in sync with GitHub.** Every 3 minutes monism asks about the PRs and issues on
+  open cards: a bare `#123` that's a PR shows as one, and each chip shows where it is (a PR open,
+  draft, merged or closed; an issue open, done or not planned). When one changes after its card
+  went up, or you review the PR, the lead hears it and puts the card away with a note, kept in
+  history.
+- **Slack:**
+  - Answer a message with a reaction: "React ✅" on a card, or react in Slack yourself.
+  - Follow mentions of Slack groups you're in (`@infrastructure-team`), from Settings.
+  - One draft to several people, in their group DM (`--to "Adilbek, Ken"`).
+  - Promises you make ("will do today") are kept track of and come back when they're due.
+  - Ask monism privately from Slack: "Ask monism" on any message, in the `/` menu, or `/monism`.
+  - Slack links, names and channels open in the Slack app.
+  - `#` and a name suggests your channels; a draft to a channel is a new message in it.
+- **Cards:**
+  - A card per thing: separate things one piece of work finds (each person waiting, each
+    promise) get a card each, and cards about the same thing are merged.
+  - A Slack card has its PR and issue as chips, even when the post under it only names them by
+    number (`[CI/GH-26528] … (#26557)`).
+  - Files and folders a task made open in the reader; Markdown files in a window of their own.
+  - Links to pages show as mentions with the site's icon and title.
+- **Prompt:**
+  - What you type survives the app quitting: the prompt, the card it replies to, and your edits
+    to a drafted reply.
+  - `@` and a name in a card's reply looks people up, as in the prompt.
+  - Dictation, a screenshot or screen recording button, friendlier placeholders.
+- **Look:** an accent colour, a light theme for the island (black frame, white inside), a Dock
+  icon setting (Dock, menu bar, or both), opening the island on click, Settings in tabs.
+- Quick things on the Mac (open or quit an app, a file, a page) done by the lead at once.
+- What work makes for you is kept in a folder per task, not `/tmp`.
+
+### Changed
+
+- People are looked up only after `@`; a plain word offers only projects.
+- The panel uses the island's look, so there's one design to keep up.
+- Outside text (Slack, threads, pages, workers) can't pass itself off as you, and anything that
+  could do harm is held for you with a safer version.
+- A dismissed card's reason gives the lead a step to learn from it.
+
+### Fixed
+
+- The island: opening and closing smoothly and faster, no bounce or shadow, staying with the
+  notch across desktops, staying open during a screenshot, showing after a restart.
+- An action that failed because monism couldn't be reached is done once it's back, and the error
+  goes.
+- The Slack mark sits on the middle of the text after it.
+- Settings → Phone read Tailscale's address under the wrong name.
+- The caret beside a chip in the prompt, and Backspace next to one.
+- A dark file picker when the system is dark; the arrow cursor where you don't type.
+
+## [0.1.0-alpha.10] - 2026-12-03
+
+### Added
+
+- **The island:** monism grows out of the notch when the pointer rests on it (Settings →
+  Appearance → Look). Closed, points beside the notch show what's running and what needs you;
+  notifications peek out of the notch. A pill on screens without a notch.
+- Plain `.txt` files keep their line breaks, and tables in them are drawn as tables.
+
+## [0.1.0-alpha.9] - 2026-12-03
+
+### Added
+
+- **Slack, live**, over Socket Mode with your own Slack app: DMs, @mentions, threads you're in,
+  chosen channels. Messages are untrusted; the lead only drafts, written like you, and nothing
+  goes out until you tap Send. Agents can read, search and draft (`monism slack …`).
+- **Projects and spaces:** one name per project, a card's project inside its space
+  ("Amplified › monorepo"); rename or move by asking or right-clicking.
+- **Later, Done and history:** put a card off until later or away with a reason; the lead
+  schedules checks instead of workers that wait; cards follow their PRs and go once they merge;
+  a history of what you handled.
+- Settings as a tab, attachments, suggestions while typing, links as mentions, Send buttons.
+- Reminders until things are handled; a one-tap renew for expired AWS sign-ins.
+
+### Changed
+
+- One open question per task, in its newest words; workers ask through decision cards.
+- Finished work recommends Done; steps say what will be true after them.
+
+### Documentation
+
+- Why Slack uses your own app over Socket Mode, not MCP (#1).
+
+## [0.1.0-alpha.8] - 2026-12-03
+
+### Added
+
+- **Decisions that arrive complete:** the concern as the question, what you don't already know,
+  and each option with what it does, pros and cons, and whether it can be undone.
+- "Ask about this…": a short chat on a decision, answered with read-only access to the repo.
+
+### Changed
+
+- A quieter panel: one-line options, plain cards, colour only for icons and chips, one-click
+  links.
+
+## [0.1.0-alpha.7] - 2026-12-03
+
+### Changed
+
+- Plain cards: the coloured edge is gone; a soft red ring on problems, a teal one on decisions.
+
+## [0.1.0-alpha.6] - 2026-12-03
+
+### Added
+
+- Running out of usage is normal: work waits and resumes when the limit resets, or moves to
+  another agent.
+- Other agents: more Claude Code accounts and Codex.
+- Token usage per lead step and worker turn (`monism usage`).
+- PR and issue chips on cards; a finding in another project becomes its own card.
+- A reader for a step's whole proposal, details and checks; a light theme.
+
+## [0.1.0-alpha.5] - 2026-12-03
+
+### Added
+
+- Cards with one card per thing: when a task finishes, is blocked or its worker dies; the lead's
+  own cards; long replies as cards.
+- Workers report facts, checks and 1–3 next steps; a tap starts a step.
+- The lead says what it's doing as it goes.
+
+## [0.1.0-alpha.4] - 2026-12-02
+
+### Added
+
+- The lead knows the git repos on this machine, and may read your files on steps you started.
+
+### Changed
+
+- Replies wait until the step's actions succeed: an error, never a false claim.
+- The panel laid out like Claude Code, prompt at the bottom.
+
+## [0.1.0-alpha.3] - 2026-12-02
+
+### Added
+
+- An event log for debugging: worker events, lead steps, API requests and panel events
+  (`monism log`, `monism trace`).
+- The lead thinks with your Claude Code login.
+
+## [0.1.0-alpha.2] - 2026-12-02
+
+### Added
+
+- **The panel:** a Svelte UI, keyboard-first, with live events from the daemon.
+- **The desktop app** (Tauri): an ⌥Space hotkey and a menu bar count.
+- End-to-end tests against a fixture daemon, in Chromium and WebKit.
+
+## [0.1.0-alpha.1] - 2026-12-02
+
+### Added
+
+- **The lead agent daemon:** a Rust workspace with an agent SDK (Claude Code), a Turso store, the
+  lead loop with deterministic handlers, a worker pool and a decision log.
+- An HTTP API and a CLI (`serve`, `say`, `brief`, `answer`, `stop`, …).
+- Behavioral tests with a fake clock, a scripted model and scripted workers.
+
+[Unreleased]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.11...HEAD
+[0.1.0-alpha.11]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.10...v0.1.0-alpha.11
+[0.1.0-alpha.10]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.9...v0.1.0-alpha.10
+[0.1.0-alpha.9]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.8...v0.1.0-alpha.9
+[0.1.0-alpha.8]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.7...v0.1.0-alpha.8
+[0.1.0-alpha.7]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.6...v0.1.0-alpha.7
+[0.1.0-alpha.6]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.5...v0.1.0-alpha.6
+[0.1.0-alpha.5]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
+[0.1.0-alpha.4]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
+[0.1.0-alpha.3]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.2...v0.1.0-alpha.3
+[0.1.0-alpha.2]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
+[0.1.0-alpha.1]: https://github.com/olekslitus/monism/releases/tag/v0.1.0-alpha.1
