@@ -310,7 +310,7 @@ pub async fn run(state: Arc<AppState>) {
                     let s = status.borrow_and_update().clone();
                     state.slack.send_replace(status_of(&s, &watched));
                     if let Some(me) = &s.me {
-                        remember_team(&state, &me.team).await;
+                        remember_team(&state, me).await;
                     }
                 }
                 // Connected again, disconnected, or other channels (Settings): start over.
@@ -333,14 +333,16 @@ pub async fn run(state: Arc<AppState>) {
     }
 }
 
-/// The workspace's name, for the space of cards from Slack that have no project.
-async fn remember_team(state: &AppState, team: &str) {
-    let key = monism_core::projects::SLACK_TEAM;
-    if state.store.meta(key).await.ok().flatten().as_deref() == Some(team) {
-        return;
-    }
-    if let Err(e) = state.store.set_meta(key, team).await {
-        tracing::warn!(error = %e, "slack: couldn't keep the workspace's name");
+/// The workspace's name, for the space of cards from Slack that have no project; and its address,
+/// to link to a conversation when there's no message to (a new message drafted to someone).
+async fn remember_team(state: &AppState, me: &monism_slack::Me) {
+    for (key, value) in [(monism_core::projects::SLACK_TEAM, &me.team), (monism_core::projects::SLACK_URL, &me.url)] {
+        if value.is_empty() || state.store.meta(key).await.ok().flatten().as_deref() == Some(value.as_str()) {
+            continue;
+        }
+        if let Err(e) = state.store.set_meta(key, value).await {
+            tracing::warn!(error = %e, "slack: couldn't keep the workspace's name or address");
+        }
     }
 }
 

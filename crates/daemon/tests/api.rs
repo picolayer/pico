@@ -1268,6 +1268,10 @@ async fn a_slack_message_is_drafted_for_the_right_person_and_waits_for_you_to_se
     assert_eq!(reply.draft, text);
     assert_eq!(reply.sent_at, None, "nothing went out");
     assert!(c.brief().await.unwrap().cards.iter().any(|c| c.id == card.id), "it's on a card, waiting for you");
+    // A new message answers none, so its Slack mark opens the conversation it goes to.
+    d.store.set_meta(monism_core::projects::SLACK_URL, "https://acme.slack.com/").await.unwrap();
+    let shown = c.brief().await.unwrap().cards.into_iter().find(|c| c.id == card.id).unwrap();
+    assert_eq!(shown.source.unwrap().url.as_deref(), Some("https://acme.slack.com/archives/D9"));
 
     // A channel: a new message in it, to no one in particular (not a reply to its latest message).
     let post = c.slack_draft("#random", "Claude has a Terraform provider now", None, None, None).await.unwrap();

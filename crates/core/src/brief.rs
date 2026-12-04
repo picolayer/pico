@@ -97,6 +97,7 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
         })
         .collect();
 
+    let slack_url = store.meta(crate::projects::SLACK_URL).await?.filter(|u| u.starts_with("https://"));
     let mut in_progress = Vec::new();
     let mut done = Vec::new();
     let mut blocked = Vec::new();
@@ -154,7 +155,10 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
         c.source = match &c.reply {
             Some(r) if r.via == "slack" => Some(CardSource {
                 via: SourceVia::Slack,
-                url: r.url.clone(),
+                // The message it answers; a new message: the conversation it goes to.
+                url: r.url.clone().or_else(|| {
+                    slack_url.as_deref().map(|u| format!("{}/archives/{}", u.trim_end_matches('/'), r.channel))
+                }),
                 place: r.place.clone(),
                 from: Some(r.to.clone()),
                 // Who wrote what it answers, when it came from their message.

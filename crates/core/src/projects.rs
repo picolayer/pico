@@ -377,6 +377,9 @@ impl Spaces {
 
 /// Where the Slack workspace's name is kept, once connected.
 pub const SLACK_TEAM: &str = "slack_team";
+/// The store key for the Slack workspace's address (`https://acme.slack.com/`): links to a
+/// conversation when there's no message to link to (a new message drafted to someone).
+pub const SLACK_URL: &str = "slack_url";
 
 /// Where things from Slack are, as a project: never. A card whose project is the place it came
 /// from (`slack`) has none, unless you have a project by that name.

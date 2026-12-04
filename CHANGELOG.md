@@ -28,6 +28,8 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- A draft of a new Slack message (to Malek, not a reply) had no Slack link: its Slack mark now
+  opens the conversation it goes to.
 - An error stayed up after what caused it was fixed: errors now have a close button, one about a
   card's action has "Try again", and it goes when its card does.
 
