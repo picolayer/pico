@@ -267,6 +267,10 @@ live in `design.md` say so.
 - [x] Answer a Slack message with a reaction, not just a reply: "React ✅" on a card puts ✅ on their message as you, and the card goes. Reacting in Slack yourself (on the message, or the PR post it's under) answers the card too. Needs the Slack app updated (reactions scopes and the `reaction_added` event).
 - [x] An action that failed because monism couldn't be reached (putting a card away or off) is done once monism is back, and its "can't reach monism" error goes then (it stayed up after monism was back). A reply that didn't send still says so.
 
+### Commits and releases
+- [x] Commit and push after each change; Conventional Commits; SemVer from 0.1.0-alpha.1; a CHANGELOG whose sections are the GitHub releases' notes (how, in `CONTRIBUTING.md`).
+- [x] The changelog written back to the first commit (alpha.1 to alpha.10 are the earlier milestones, alpha.11 today's work), the old commits reworded to Conventional Commits (same code, authors and dates), tagged, and released on GitHub as pre-releases.
+
 ### Learning
 - [x] monism learns preferences and team conventions the way we iterate on them now, for anyone who uses it: the lead keeps rules from what you tell it or correct (`remember`/`forget`; from a card put away with a reason too), yours or your team's; the lead, workers and the chat follow them; only your own words teach it; Settings → Learned shows, edits, deletes and adds them; drafts learn from your edits before sending. Plan for the rest (sharing team rules, learning from team Slack and from what you do, a new person's first days) in `design.md`.
 - [ ] Share team rules with teammates (a team file in a shared repo), learn team conventions from Slack, propose rules from what you do. Plan in `design.md`.
