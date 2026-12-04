@@ -17,12 +17,17 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Small builds: a runner's disk filled up building every test with full debug info.
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
   rust:
     name: Rust (fmt, clippy, tests)
     runs-on: ubuntu-24.04
     steps:
+      - name: Room on the disk (tools monism doesn't use)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - uses: actions/checkout@v4
       - name: Rust, as rust-toolchain.toml says
         run: rustup toolchain install
