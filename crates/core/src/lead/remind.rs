@@ -85,7 +85,7 @@ impl Core {
                 _ => format!("Still waiting on you: {}", w.title),
             };
             let body = format!("{} ago · open monism to {}", ago(w.since, now), w.what);
-            self.notify(w.priority, title, body);
+            self.notify_about(w.priority, Some(w.key.clone()), title, body);
         }
         if reminded != before {
             self.store.set_meta(KEY, &serde_json::to_string(&reminded).unwrap_or_else(|_| "{}".into())).await?;
@@ -106,8 +106,13 @@ impl Core {
             let mut reminded: BTreeMap<String, Time> =
                 self.store.meta(KEY).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
             for (key, title) in back {
-                reminded.insert(key, now);
-                self.notify(Priority::P1, format!("Back: {title}"), "You asked to see it again now".into());
+                reminded.insert(key.clone(), now);
+                self.notify_about(
+                    Priority::P1,
+                    Some(key),
+                    format!("Back: {title}"),
+                    "You asked to see it again now".into(),
+                );
             }
             self.store.set_meta(KEY, &serde_json::to_string(&reminded).unwrap_or_else(|_| "{}".into())).await?;
         }

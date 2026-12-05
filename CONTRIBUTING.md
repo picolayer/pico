@@ -67,3 +67,10 @@ built and tested only:
 | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "monism CI" (App Manager): notarizing and TestFlight |
 | `KEYCHAIN_PASSWORD` | Any random string, for the run's own keychain |
 
+The iPhone app has notifications (push, and time-sensitive), so its App ID (`dev.monism.Monism`)
+has the Push Notifications and Time Sensitive Notifications capabilities, and the App Store
+profile is made (or made again) after they're on. Notifications themselves need no secret in CI:
+each Mac signs its own with a push key (Keys → Apple Push Notifications service, topic-specific
+for `dev.monism.Monism`; Production for TestFlight builds, Sandbox for builds from Xcode), kept
+with `monism push key AuthKey_<key id>.p8 --team <team id> [--sandbox]`.
+

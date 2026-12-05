@@ -231,7 +231,7 @@ live in `design.md` say so.
 ### Phone
 - [x] The iPhone app, in modern Swift (SwiftUI, Swift 6), following Apple's design guidance so it feels native and fluid: cards and decisions, tasks, chat and history, as on the Mac. In `phone/`.
 - [x] Link a phone from the desktop app: Settings → Phone shows a code to scan; the phone links when both are on the same Tailscale tailnet.
-- [ ] Notifications on the phone (APNs), and acting on them from the lock screen. Plan in `design.md` (Phone).
+- [x] Notifications on the phone (APNs), and acting on them from the lock screen (below, under Notifications). Plan in `design.md` (Phone).
 - [x] Install it on my iPhone (signed with my team, set in `phone/project.yml`).
 - [x] The desktop app didn't show after a restart: the island waited for a first frame that a never-shown window doesn't draw. It now shows itself shortly after its page is laid out either way.
 - [x] Settings → Phone said "Tailscale has no address for this Mac yet" with Tailscale connected: the daemon read the address under the wrong name (`TailscaleIps`, not `TailscaleIPs`). Fixed, with a test on the command's real output.
@@ -310,3 +310,9 @@ live in `design.md` say so.
 ### Usage
 - [x] Settings → Usage: each agent account's plan, its 5-hour and weekly windows (how full, when they reset) as Claude Code last reported them with an answer, whether it's out of usage, and what monism used of it in the last 24 hours and 7 days (cost, tokens, steps; the lead's and the workers'). Codex shows what monism used; its plan's windows aren't read yet.
 - [ ] Later: Codex's plan windows (its rate-limit events), and other agents as they come.
+
+### Notifications and TestFlight
+- [x] Notifications on the iPhone: what needs you (decisions, cards, reminders, blocked or failed work) goes from the Mac straight to Apple's push service and on to the phone, signed with a push key made for monism alone (`monism push key AuthKey_….p8 --team …`, kept in monism's folder). The phone asks once linked and tells the Mac its address; Settings → Phone on the Mac shows each phone's notifications and sends a test. Only while you're away from the Mac (two minutes without input; urgent ones always, through Focus); `[phone] notify = "always"` sends every one.
+- [x] From the lock screen (Face ID first): a decision's Ask about it (typed), In 1 hour, Tomorrow at 9:00; a card's Done, Tell monism (typed), In 1 hour, Tomorrow. A tap opens it; what's settled leaves the notification list; a reminder replaces the one before it.
+- [ ] Waiting on you: the Apple setup (the App ID's push capabilities, the push key, the certificates, the App Store profile, the App Store Connect app and its API key), then the first build on TestFlight from a release tag.
+- [ ] Later: a small push relay so other people's Macs don't need monism's push key; answering a decision's options from the lock screen; Live Activities for running work.

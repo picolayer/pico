@@ -12,6 +12,11 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Notifications on the iPhone: what needs you goes from the Mac straight to Apple's push service
+  (a push key made for monism alone, kept on the Mac: `monism push key`), while you're away from
+  the Mac (urgent ones always, through Focus). From the lock screen, after Face ID: ask about a
+  decision, mark a card done, tell monism about it, or put either off; a tap opens it. Settings →
+  Phone on the Mac shows each phone's notifications and sends a test.
 - Settings → Usage: each agent account's plan, its 5-hour and weekly windows (how full, when they
   reset) as Claude Code last said with an answer, whether it's out of usage, and what monism used
   of it in the last 24 hours and 7 days: cost, tokens and steps, the lead's and the workers'.

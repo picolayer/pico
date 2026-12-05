@@ -4,6 +4,8 @@
 
 import Foundation
 import Observation
+import UIKit
+import UserNotifications
 
 /// Something you asked from the phone: on its way, being worked on, answered, or not sent. It
 /// shows over the prompt until it settles (then it's in Chat), like the Mac's requests under its
@@ -81,6 +83,13 @@ final class AppModel {
     private(set) var successes = 0
     /// Goes up when something asks for the prompt (`monism://ask`): the home screen focuses it.
     private(set) var wantsPrompt = 0
+    /// A card or decision a notification was tapped for: the home screen opens it.
+    var opening: Route?
+    /// Whether notifications are allowed (nil until asked).
+    private(set) var notifications: UNAuthorizationStatus?
+    /// This iPhone's address at Apple's push service, and the last one the Mac took.
+    private var pushToken: String?
+    private var pushTokenSent: String?
 
     private var daemon: Daemon?
     private var following: Task<Void, Never>?
@@ -140,6 +149,100 @@ final class AppModel {
         guard link != nil, following == nil, !sample else { return }
         following = Task { [weak self] in
             await self?.follow()
+        }
+        Task { await setUpNotifications() }
+    }
+
+    // MARK: Notifications
+
+    /// Linked: ask for notifications once, then get this iPhone's address for them (every
+    /// launch, as Apple asks: it can change).
+    func setUpNotifications(asking: Bool = true) async {
+        guard link != nil, !sample else { return }
+        let center = UNUserNotificationCenter.current()
+        var status = await center.notificationSettings().authorizationStatus
+        if status == .notDetermined, asking {
+            _ = try? await center.requestAuthorization(options: [.alert, .sound])
+            status = await center.notificationSettings().authorizationStatus
+        }
+        notifications = status
+        switch status {
+        case .authorized, .provisional, .ephemeral:
+            UIApplication.shared.registerForRemoteNotifications()
+        case .denied:
+            // Turned off in Settings: the Mac stops sending.
+            if pushTokenSent != nil || pushToken != nil {
+                pushToken = nil
+                await sendPushToken()
+            }
+        default:
+            break
+        }
+    }
+
+    /// Apple gave this iPhone its address for notifications: the Mac sends them there.
+    func gotPushToken(_ token: Data) async {
+        pushToken = token.map { String(format: "%02x", $0) }.joined()
+        await sendPushToken()
+    }
+
+    private func sendPushToken() async {
+        guard let link, pushToken != pushTokenSent else { return }
+        struct Registration: Encodable {
+            var token: String?
+            var env: String
+        }
+        guard let daemon = await reach() else { return } // sent once the Mac answers (`apply`)
+        do {
+            try await daemon.post("v1/devices/\(link.deviceId)/push", Registration(token: pushToken, env: Notes.service))
+            pushTokenSent = pushToken
+        } catch {
+            // Tried again when the Mac next answers.
+        }
+    }
+
+    /// The Mac, now: the live connection's, or one reached just for this (the app woken in the
+    /// background by a notification's button).
+    private func reach() async -> Daemon? {
+        if let daemon { return daemon }
+        guard let link, let base = await Daemon.reachable(link.bases) else { return nil }
+        return Daemon(base: base, token: link.token)
+    }
+
+    /// A button on a notification, pressed on the lock screen: done without opening the app.
+    /// Says so in a notification when it can't be.
+    func act(_ action: NoteAction, on item: NoteItem, text: String? = nil) async {
+        struct Later: Encodable { var until: Date }
+        struct Dismiss: Encodable { var why: String? }
+        struct Ask: Encodable { var question: String }
+        struct Say: Encodable { var text: String }
+        guard let mac = link?.mac else { return }
+        guard let daemon = await reach() else {
+            await Notes.failed(String(localized: "Can't reach \(mac). Tailscale has to be on, on both."))
+            return
+        }
+        let typed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        do {
+            switch (action, item) {
+            case (.done, .card(let id)):
+                try await daemon.post("v1/cards/\(id)/dismiss", Dismiss(why: nil))
+            case (.inAnHour, _), (.tomorrow, _):
+                let choices = LaterTime.choices()
+                let until = action == .inAnHour ? choices[0].at : choices[2].at
+                let path = switch item {
+                case .card(let id): "v1/cards/\(id)/later"
+                case .decision(let id): "v1/decisions/\(id)/later"
+                }
+                try await daemon.post(path, Later(until: until))
+            case (.ask, .decision(let id)) where !typed.isEmpty:
+                try await daemon.post("v1/decisions/\(id)/ask", Ask(question: typed))
+            case (.tell, .card(let id)) where !typed.isEmpty:
+                try await daemon.post("v1/messages", Say(text: "About c\(id): \(typed)"))
+            default:
+                return
+            }
+        } catch {
+            await Notes.failed(error.localizedDescription)
         }
     }
 
@@ -201,6 +304,12 @@ final class AppModel {
         switch event {
         case .brief(let brief):
             self.brief = brief
+            // Notifications about what's settled go; a token the Mac hasn't taken yet goes to it.
+            let open = Set(brief.needsYou.map { "d\($0.decisionId)" } + brief.cards.map { "c\($0.id)" })
+            Task {
+                await Notes.clear(keeping: open)
+                await sendPushToken()
+            }
         case .message(let message):
             guard !messages.contains(where: { $0.id == message.id }) else { return }
             messages.append(message)

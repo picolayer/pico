@@ -437,7 +437,13 @@ impl Core {
     // ---------- notifications ----------
 
     fn notify(&mut self, priority: Priority, title: String, body: String) {
-        let n = Notification { priority, title, body };
+        self.notify_about(priority, None, title, body);
+    }
+
+    /// A notification about a card or decision (`c156`, `d12`): the phone opens it, and acts on
+    /// it from the lock screen.
+    fn notify_about(&mut self, priority: Priority, about: Option<String>, title: String, body: String) {
+        let n = Notification { priority, title, body, about };
         match priority {
             Priority::P0 => self.notifier.send(&n),
             Priority::P1 => self.batch.push(n, self.clock.now()),

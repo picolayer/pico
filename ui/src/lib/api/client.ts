@@ -20,6 +20,7 @@ import type { WritingStyle } from './types/WritingStyle'
 import type { LifeContext } from './types/LifeContext'
 import type { SlackStatus } from './types/SlackStatus'
 import type { Devices } from './types/Devices'
+import type { PushTest } from './types/PushTest'
 import type { LinkOffer } from './types/LinkOffer'
 import type { Card } from './types/Card'
 import type { CardId } from './types/CardId'
@@ -85,6 +86,8 @@ export interface Api {
   linkPhone(): Promise<LinkOffer>
   /** The phone's token stops working now. */
   unlinkPhone(id: string): Promise<Devices>
+  /** A test notification to that phone now; why it didn't go, if it didn't. */
+  testPush(id: string): Promise<PushTest>
   stop(): Promise<StopResponse>
   /** Put a card away; `why`, if given, is what monism learns from. */
   dismissCard(id: CardId, why?: string): Promise<Card>
@@ -218,6 +221,10 @@ export class HttpApi implements Api {
 
   unlinkPhone(id: string): Promise<Devices> {
     return this.request('POST', `/v1/devices/${encodeURIComponent(id)}/unlink`)
+  }
+
+  testPush(id: string): Promise<PushTest> {
+    return this.request('POST', `/v1/devices/${encodeURIComponent(id)}/test`)
   }
 
   stop(): Promise<StopResponse> {

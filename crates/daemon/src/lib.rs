@@ -15,6 +15,7 @@ pub mod links;
 pub mod logview;
 pub mod preview;
 pub mod prs;
+pub mod push;
 pub mod signin;
 pub mod slack;
 pub mod suggest;
@@ -37,8 +38,8 @@ use monism_core::{Clock, Core, WorkerPool};
 use monism_protocol::api::{
     Ack, ActRequest, AnswerRequest, AnswerResponse, AskRequest, AskResponse, Attachment, Devices, DismissRequest,
     ErrorBody, LaterRequest, LinkOffer, LinkRequest, LinkResponse, LogPage, Messages, ProjectMoveRequest,
-    ProjectRenameRequest, ProjectSpaceRequest, SayRequest, SendRequest, StopResponse, StreamEvent, Suggestion, Tailnet,
-    TaskTrace, UiEvents,
+    ProjectRenameRequest, ProjectSpaceRequest, PushEnv, PushRegistration, PushTest, SayRequest, SendRequest,
+    StopResponse, StreamEvent, Suggestion, Tailnet, TaskTrace, UiEvents,
 };
 use monism_protocol::{Brief, Card, CardId, Decision, DecisionId, MessageId, Notification, SignalKind, TaskId};
 use monism_store::{LogQuery, Store, StoreError};
@@ -102,6 +103,8 @@ pub struct AppState {
     pub port: std::sync::OnceLock<u16>,
     /// The agent accounts monism runs on (the workers' and the lead's), for their usage.
     pub agents: std::sync::OnceLock<Vec<usage::Agent>>,
+    /// Apple's push service, for notifications on the phones.
+    pub push: std::sync::OnceLock<Arc<push::Apns>>,
 }
 
 /// Sends a reply you approved to where it goes (Slack), as you.
@@ -150,6 +153,7 @@ impl AppState {
             links: links::Links::default(),
             port: std::sync::OnceLock::new(),
             agents: std::sync::OnceLock::new(),
+            push: std::sync::OnceLock::new(),
         })
     }
 
@@ -267,10 +271,78 @@ fn on_the_mac(caller: &links::Caller) -> Result<(), ApiError> {
     }
 }
 
+/// The push keys this Mac has, for Settings → Phone.
+fn push_keys(s: &AppState) -> Vec<PushEnv> {
+    s.push.get().map(|p| p.keys().present()).unwrap_or_default()
+}
+
 /// `GET /v1/devices`: the linked phones, and whether they can reach this Mac.
 async fn devices(State(s): Shared, Extension(caller): Extension<links::Caller>) -> ApiResult<Devices> {
     on_the_mac(&caller)?;
-    Ok(Json(Devices { tailnet: links::tailnet().await, devices: s.links.devices() }))
+    Ok(Json(Devices { tailnet: links::tailnet().await, devices: s.links.devices(), push_keys: push_keys(&s) }))
+}
+
+/// `POST /v1/devices/{id}/push`, from the phone itself: where its notifications go (its token at
+/// Apple's push service), or none to stop them.
+async fn device_push(
+    State(s): Shared,
+    Extension(caller): Extension<links::Caller>,
+    Path(id): Path<String>,
+    Json(req): Json<PushRegistration>,
+) -> Result<StatusCode, ApiError> {
+    if caller != links::Caller::Phone(id.clone()) {
+        return Err(ApiError(StatusCode::FORBIDDEN, "only the phone itself says where its notifications go".into()));
+    }
+    let target = match req.token {
+        Some(t) => {
+            let t = t.trim().to_ascii_lowercase();
+            if !(32..=200).contains(&t.len()) || !t.chars().all(|c| c.is_ascii_hexdigit()) {
+                return Err(ApiError(StatusCode::BAD_REQUEST, "that isn't a device token".into()));
+            }
+            Some(links::PushTarget { token: t, env: req.env })
+        }
+        None => None,
+    };
+    let on = target.is_some();
+    if !s.links.set_push(&id, target.as_ref()) {
+        return Err(ApiError(StatusCode::NOT_FOUND, format!("no phone {id}")));
+    }
+    tracing::info!(device = %id, on, env = req.env.as_str(), "a phone's notifications");
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `POST /v1/devices/{id}/test`: a notification to that phone now, to see they work.
+async fn device_test(
+    State(s): Shared,
+    Extension(caller): Extension<links::Caller>,
+    Path(id): Path<String>,
+) -> ApiResult<PushTest> {
+    on_the_mac(&caller)?;
+    let Some(device) = s.links.devices().into_iter().find(|d| d.id == id) else {
+        return Err(ApiError(StatusCode::NOT_FOUND, format!("no phone {id}")));
+    };
+    if device.push.is_none() {
+        let problem = "it hasn't turned notifications on: open monism on the phone and allow them".to_string();
+        return Ok(Json(PushTest { sent: false, problem: Some(problem) }));
+    }
+    let n = Notification {
+        priority: monism_protocol::Priority::P1,
+        title: "Notifications work".into(),
+        body: format!("From {}: what needs you shows up here.", links::mac_name()),
+        about: None,
+    };
+    let outcome = push::deliver(&s, &n, Some(&id)).await.into_iter().next().map(|(_, o)| o);
+    Ok(Json(match outcome {
+        Some(push::Outcome::Sent) => PushTest { sent: true, problem: None },
+        Some(push::Outcome::Gone(why)) => PushTest {
+            sent: false,
+            problem: Some(format!(
+                "Apple says the phone's address is no good ({why}): open monism on it to send it again"
+            )),
+        },
+        Some(push::Outcome::Failed(why)) => PushTest { sent: false, problem: Some(why) },
+        None => PushTest { sent: false, problem: Some("notifications aren't set up on this Mac".into()) },
+    }))
 }
 
 /// `POST /v1/devices/link`: a code for a phone to scan (the one out before stops working).
@@ -305,7 +377,7 @@ async fn unlink_device(
         return Err(ApiError(StatusCode::NOT_FOUND, format!("no phone {id}")));
     }
     let tailnet = if caller == links::Caller::Mac { links::tailnet().await } else { Tailnet::default() };
-    Ok(Json(Devices { tailnet, devices: s.links.devices() }))
+    Ok(Json(Devices { tailnet, devices: s.links.devices(), push_keys: push_keys(&s) }))
 }
 
 /// `POST /v1/link` (no token; over the tailnet): a phone trades the code it scanned for a token
@@ -1607,6 +1679,8 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/devices", get(devices))
         .route("/v1/devices/link", post(link_offer))
         .route("/v1/devices/{id}/unlink", post(unlink_device))
+        .route("/v1/devices/{id}/push", post(device_push))
+        .route("/v1/devices/{id}/test", post(device_test))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token))
 }
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Notifications from the Mac. Xcode builds use Apple's sandbox service; exporting for
+	     TestFlight and the App Store makes it production. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- Urgent ones get through Focus. -->
+	<key>com.apple.developer.usernotifications.time-sensitive</key>
+	<true/>
+</dict>
+</plist>

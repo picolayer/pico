@@ -2,6 +2,7 @@
 
 import Foundation
 import Testing
+import UserNotifications
 @testable import monism
 
 struct LinkCodeTests {
@@ -105,6 +106,34 @@ struct WireTests {
         #expect(times[0] == now.addingTimeInterval(3600))
         #expect(times[2] == Wire.parseDate("2026-12-01T09:00:00Z"))
         #expect(times[3] == Wire.parseDate("2026-12-07T09:00:00Z"), "a week on when it's Monday today")
+    }
+
+    @Test func aNotificationSaysWhatItsAbout() {
+        #expect(NoteItem("d12") == .decision(12))
+        #expect(NoteItem("c156")?.route == .card(156))
+        #expect(NoteItem("c156")?.key == "c156")
+        #expect(NoteItem("t3") == nil)
+        #expect(NoteItem("d") == nil)
+        #expect(NoteItem(nil) == nil)
+    }
+
+    @Test func theLockScreenOffersEachKindItsOwnButtons() {
+        let byKind = Dictionary(uniqueKeysWithValues: Notes.categories.map { ($0.identifier, $0.actions.map(\.identifier)) })
+        #expect(byKind["decision"] == ["ask", "later-hour", "later-tomorrow"])
+        #expect(byKind["card"] == ["done", "tell", "later-hour", "later-tomorrow"])
+        // Every button: Face ID first.
+        #expect(Notes.categories.flatMap(\.actions).allSatisfy { $0.options.contains(.authenticationRequired) })
+    }
+
+    @Test(arguments: [("development", "sandbox"), ("production", "production")])
+    func theProfileSaysWhichPushService(aps: String, service: String) {
+        let profile = Data("""
+            0\u{01}junk<?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0"><dict><key>Entitlements</key><dict>
+            <key>aps-environment</key><string>\(aps)</string></dict></dict></plist>more junk
+            """.utf8)
+        #expect(Notes.service(inProfile: profile) == service)
+        #expect(Notes.service(inProfile: Data("not a profile".utf8)) == "sandbox")
     }
 
     @Test func markdownComesApartInBlocks() {

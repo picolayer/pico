@@ -213,10 +213,38 @@ test('a phone links by scanning a code, and unlinking it is one click', async ()
   expect(screen.queryByRole('button', { name: 'Unlink Test iPhone' })).not.toBeInTheDocument()
 })
 
+test("each phone says whether its notifications are on, a test says why one didn't go, and a missing key is named", async () => {
+  const { user } = open('phone', (api) => {
+    api.phoneLinks('Test iPhone')
+    api.phoneLinks('Old iPhone')
+    api.devicesState.devices[0]!.push = 'production'
+    api.pushTest = { sent: false, problem: 'this Mac has no production push key yet' }
+  })
+  expect(await screen.findByTestId('notifications-p1')).toHaveTextContent('Notifications on')
+  expect(screen.getByTestId('notifications-p2')).toHaveTextContent('Notifications off')
+  expect(screen.queryByRole('button', { name: 'Send Old iPhone a test notification' })).toBeNull()
+  expect(screen.getByTestId('push-key')).toHaveTextContent('monism push key AuthKey_….p8 --team …')
+
+  await user.click(screen.getByRole('button', { name: 'Send Test iPhone a test notification' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Not sent: this Mac has no production push key yet')
+})
+
+test('a test notification that went says so', async () => {
+  const { api, user } = open('phone', (api) => {
+    api.phoneLinks('Test iPhone')
+    api.devicesState.devices[0]!.push = 'production'
+    api.devicesState.push_keys = ['production']
+  })
+  await user.click(await screen.findByRole('button', { name: 'Send Test iPhone a test notification' }))
+  expect(api.callsOf('test_push')).toEqual([{ op: 'test_push', id: 'p1' }])
+  expect(await screen.findByRole('status')).toHaveTextContent('Sent: it should be on Test iPhone now.')
+  expect(screen.queryByTestId('push-key')).toBeNull()
+})
+
 test('without Tailscale on the Mac, it says what to do and offers no code', async () => {
   localStorage.setItem('monism.settings.tab', 'phone')
   const api = new FakeApi()
-  api.devicesState = { tailnet: { address: null, name: null, problem: 'Tailscale is off on this Mac: turn it on' }, devices: [] }
+  api.devicesState = { tailnet: { address: null, name: null, problem: 'Tailscale is off on this Mac: turn it on' }, devices: [], push_keys: [] }
   const host = new FakeHost()
   render(Settings, { props: { monism: new Monism(api, host), onopen: () => {} } })
   await waitFor(() => expect(screen.getByTestId('tailnet-status')).toHaveTextContent('Tailscale is off on this Mac: turn it on'))

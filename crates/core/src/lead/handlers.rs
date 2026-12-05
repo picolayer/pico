@@ -290,8 +290,9 @@ impl Core {
             if same {
                 return Ok(());
             }
-            self.notify(
+            self.notify_about(
                 Priority::P1,
+                Some(d.id.to_string()),
                 format!("{}: {}", d.id, one_line(&question, 80)),
                 format!("from {} {}", task.id, task.title),
             );
@@ -304,8 +305,9 @@ impl Core {
             return Ok(());
         }
         let d = self.store.insert_decision(&card, self.now()).await?;
-        self.notify(
+        self.notify_about(
             Priority::P1,
+            Some(d.id.to_string()),
             format!("{}: {}", d.id, one_line(&question, 80)),
             format!("from {} {}", task.id, task.title),
         );
@@ -384,8 +386,9 @@ impl Core {
         }
 
         let d = self.store.insert_decision(&card, self.now()).await?;
-        self.notify(
+        self.notify_about(
             Priority::P1,
+            Some(d.id.to_string()),
             format!("{}: {}", d.id, one_line(&question, 80)),
             format!("{} {}", task.id, task.title),
         );
@@ -431,7 +434,8 @@ impl Core {
             NewDecision::for_task(&task, DecisionKind::SilentWorker, question.clone(), SilentChoice::options());
         card.recommendation = Some(SilentChoice::KeepWaiting.to_string());
         let d = self.store.insert_decision(&card, self.now()).await?;
-        self.notify(Priority::P1, format!("{}: {}", d.id, one_line(&question, 80)), String::new());
+        let title = format!("{}: {}", d.id, one_line(&question, 80));
+        self.notify_about(Priority::P1, Some(d.id.to_string()), title, String::new());
         Ok(())
     }
 

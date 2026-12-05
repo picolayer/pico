@@ -1,6 +1,6 @@
 //! `monism`: run the daemon, or talk to it.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
 use monism_agents::Backend;
 use monism_agents::claude::ClaudeBackend;
@@ -9,6 +9,7 @@ use monism_core::{
     AnthropicModel, ClaudeCodeLead, Config, Core, LeadModel, OfflineModel, Services, SystemClock, WorkerPool,
 };
 use monism_daemon::client::Client;
+use monism_daemon::push::{Apns, Everywhere, Keys, PhoneNotifier};
 use monism_daemon::{AppState, DesktopNotifier, Notifications, logview, paths};
 use monism_protocol::{CardId, DecisionId, MessageId, Scope, TaskId};
 use std::sync::Arc;
@@ -120,6 +121,33 @@ enum Command {
         #[command(subcommand)]
         action: SlackAction,
     },
+    /// Notifications on your phone: the push key they're signed with, and a test.
+    Push {
+        #[command(subcommand)]
+        action: PushAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum PushAction {
+    /// Keep a push key from Apple (Keys → Apple Push Notifications service, topic-specific for
+    /// dev.monism.Monism) so this Mac can send your phone notifications. Read once; the file
+    /// can go after.
+    Key {
+        /// Apple's `.p8` file (`AuthKey_<key id>.p8`).
+        file: std::path::PathBuf,
+        /// Your Apple developer team's id (Membership details).
+        #[arg(long)]
+        team: String,
+        /// The key's id, if the file was renamed.
+        #[arg(long)]
+        key_id: Option<String>,
+        /// It's for apps built from Xcode (Apple's sandbox service), not TestFlight's.
+        #[arg(long)]
+        sandbox: bool,
+    },
+    /// Send each phone with notifications on a test notification now.
+    Test,
 }
 
 #[derive(Subcommand)]
@@ -342,6 +370,47 @@ async fn main() -> Result<()> {
         Command::Log { follow, task, kind, lines, json } => log(follow, task, &kind, lines, json).await,
         Command::Trace { task, json } => trace(task, json).await,
         Command::Slack { action } => slack(action).await,
+        Command::Push { action } => push(action).await,
+    }
+}
+
+async fn push(action: PushAction) -> Result<()> {
+    use monism_daemon::push::{Keys, PushKey};
+    use monism_protocol::api::PushEnv;
+    match action {
+        PushAction::Key { file, team, key_id, sandbox } => {
+            let pem = std::fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
+            let named =
+                file.file_stem().and_then(|n| n.to_str()).and_then(|n| n.strip_prefix("AuthKey_")).map(String::from);
+            let Some(key_id) = key_id.or(named) else {
+                bail!("which key is it? Say --key-id (it's in Apple's file name: AuthKey_<key id>.p8)");
+            };
+            let key = PushKey::new(&pem, key_id.trim(), team.trim()).map_err(|e| anyhow!(e))?;
+            let env = if sandbox { PushEnv::Sandbox } else { PushEnv::Production };
+            Keys::new(paths::push_keys()).save(env, &key).context("saving the push key")?;
+            println!(
+                "Kept the {} push key {} (team {}). Phones with notifications on get them now; try it with `monism push test`.",
+                env.as_str(),
+                key.key_id,
+                key.team_id
+            );
+            Ok(())
+        }
+        PushAction::Test => {
+            let c = client()?;
+            let devices = c.devices().await?;
+            if devices.devices.is_empty() {
+                println!("No phone is linked yet: Settings → Phone.");
+            }
+            for d in devices.devices {
+                let r = c.test_push(&d.id).await?;
+                match r.problem {
+                    None => println!("{}: sent", d.name),
+                    Some(p) => println!("{}: not sent, {p}", d.name),
+                }
+            }
+            Ok(())
+        }
     }
 }
 
@@ -625,7 +694,13 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let clock = Arc::new(SystemClock);
     let activity = monism_core::Activity::default();
     let notifications = Notifications::default();
-    let notifier = Arc::new(DesktopNotifier(notifications.clone()));
+    // On the Mac, and on the phones (through Apple's push service).
+    let (to_phones, phone_notes) = tokio::sync::mpsc::unbounded_channel();
+    let notifier = Arc::new(Everywhere(vec![
+        Box::new(DesktopNotifier(notifications.clone())),
+        Box::new(PhoneNotifier(to_phones)),
+    ]));
+    let phone_notify = cfg.phone.notify;
     // Developer mode, as you left it (Settings): ids in the panel, and the heavy logs.
     let developer = monism_core::developer::Developer::default();
     if let Err(e) = developer.load(&store).await {
@@ -660,6 +735,8 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     tokio::spawn(monism_daemon::prs::run(state.clone()));
     // Phones linked over Tailscale (Settings → Phone): listened for on the tailnet, same port.
     state.links.open(paths::devices()).context("reading the linked phones")?;
+    let _ = state.push.set(Arc::new(Apns::new(Keys::new(paths::push_keys()))));
+    tokio::spawn(monism_daemon::push::run(state.clone(), phone_notes, phone_notify));
     let _ = state.port.set(port);
     tokio::spawn(monism_daemon::links::run(state.clone(), port));
 

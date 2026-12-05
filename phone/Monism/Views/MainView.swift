@@ -32,9 +32,10 @@ struct MainView: View {
     @State private var draft = ""
     @FocusState private var typing: Bool
     @State private var settingsOpen = false
+    @State private var path: [Route] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             page
                 .connectionBanner()
                 .toolbarVisibility(.hidden, for: .navigationBar)
@@ -54,6 +55,13 @@ struct MainView: View {
         .sensoryFeedback(.success, trigger: model.successes)
         // `monism://ask` (a shortcut, the Action button): straight to typing.
         .onChange(of: model.wantsPrompt) { typing = true }
+        // A notification tapped: straight to what it's about.
+        .onChange(of: model.opening, initial: true) { _, route in
+            guard let route else { return }
+            settingsOpen = false
+            path = [route]
+            model.opening = nil
+        }
         .alert("Something went wrong", isPresented: problem) {
             Button("OK", role: .cancel) {}
         } message: {

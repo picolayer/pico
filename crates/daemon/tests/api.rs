@@ -561,6 +561,7 @@ async fn notifications_go_to_the_desktop_app_when_it_listens() {
         priority: monism_protocol::Priority::P1,
         title: "t5 blocked: Fix Android bugs".into(),
         body: "needs a login".into(),
+        about: None,
     };
     // Nobody posting them: the daemon does (through osascript, not run here).
     assert!(!d.notifications.post(&n));
@@ -650,6 +651,65 @@ async fn a_phone_links_with_a_code_and_unlinking_ends_its_access() {
         tokio::time::timeout(Duration::from_secs(5), async { while let Ok(Some(_)) = stream.chunk().await {} }).await;
     assert!(ended.is_ok(), "the unlinked phone's stream ends");
     assert_eq!(get(&phone_side, "/v1/brief", &linked.token).await, 401);
+    d.shut_down().await.unwrap();
+}
+
+/// A phone turns its notifications on (only it can), the Mac sees it, and a test says plainly
+/// why nothing went while there's no push key.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_turns_notifications_on_and_the_mac_can_test_them() {
+    let d = daemon().await;
+    let keys = tempfile::tempdir().unwrap();
+    let _ = d
+        .state
+        .push
+        .set(Arc::new(monism_daemon::push::Apns::new(monism_daemon::push::Keys::new(keys.path().join("push")))));
+    let phone_side = tailnet(&d, true).await;
+    let http = reqwest::Client::new();
+    let (code, _) = d.state.links.offer(chrono::Utc::now());
+    let linked: monism_protocol::api::LinkResponse = http
+        .post(format!("{phone_side}/v1/link"))
+        .json(&serde_json::json!({"code": code, "name": "Test iPhone"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let push = async |token: &str, body: serde_json::Value| {
+        http.post(format!("{phone_side}/v1/devices/{}/push", linked.device_id))
+            .bearer_auth(token)
+            .json(&body)
+            .send()
+            .await
+            .unwrap()
+            .status()
+            .as_u16()
+    };
+    let token = "a".repeat(64);
+    assert_eq!(push(&linked.token, serde_json::json!({"token": "zz", "env": "production"})).await, 400);
+    assert_eq!(push(&linked.token, serde_json::json!({"token": token, "env": "production"})).await, 204);
+
+    let devices: monism_protocol::api::Devices =
+        http.get(format!("{}/v1/devices", d.url)).bearer_auth(&d.token).send().await.unwrap().json().await.unwrap();
+    assert_eq!(devices.devices[0].push, Some(monism_protocol::api::PushEnv::Production));
+    assert!(devices.push_keys.is_empty());
+
+    let test: monism_protocol::api::PushTest = http
+        .post(format!("{}/v1/devices/{}/test", d.url, linked.device_id))
+        .bearer_auth(&d.token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert!(!test.sent);
+    assert!(test.problem.unwrap().contains("monism push key"));
+
+    // Off again.
+    assert_eq!(push(&linked.token, serde_json::json!({"token": null, "env": "production"})).await, 204);
+    assert!(d.state.links.push_targets().is_empty());
     d.shut_down().await.unwrap();
 }
 

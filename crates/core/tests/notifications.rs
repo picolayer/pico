@@ -37,6 +37,8 @@ async fn a_single_card_goes_out_as_itself() {
     w.say("do a").await;
     w.advance_minutes(2).await;
     assert_eq!(w.notes.sent()[0].title, "d1: Retry or skip?");
+    // The phone opens that decision, and acts on it from the lock screen.
+    assert_eq!(w.notes.sent()[0].about.as_deref(), Some("d1"));
 }
 
 #[tokio::test]
@@ -68,6 +70,7 @@ async fn an_active_incident_is_brought_up_again_until_its_handled() {
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].title, "Still open: Checkout is down");
     assert_eq!(sent[0].body, "16 min ago · open monism to look");
+    assert_eq!(sent[0].about, Some(card.id.to_string()));
     w.advance_minutes(10).await;
     assert_eq!(reminders(&w).len(), 1, "not more often than every 15 min");
     w.advance_minutes(6).await;

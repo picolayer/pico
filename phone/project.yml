@@ -28,6 +28,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.monism.Monism
         PRODUCT_NAME: monism
+        # Notifications (push, and time-sensitive for urgent ones).
+        CODE_SIGN_ENTITLEMENTS: Monism/Monism.entitlements
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"

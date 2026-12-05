@@ -70,6 +70,7 @@ impl Batcher {
                 priority: Priority::P1,
                 title: format!("{n} things need you"),
                 body: items.iter().map(|i| i.title.as_str()).collect::<Vec<_>>().join("\n"),
+                about: None,
             }),
         }
     }

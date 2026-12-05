@@ -1230,6 +1230,11 @@ pub struct Notification {
     pub priority: Priority,
     pub title: String,
     pub body: String,
+    /// The card or decision it's about (`c156`, `d12`): the phone opens it, and acts on it from
+    /// the lock screen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub about: Option<String>,
 }
 
 /// How a card reads: news, good news, or a problem.
@@ -2008,6 +2013,47 @@ pub mod api {
         pub linked_at: Time,
         /// When it last reached this Mac.
         pub last_seen: Option<Time>,
+        /// Where its notifications go, once it has turned them on: `production` (TestFlight, the
+        /// App Store) or `sandbox` (built from Xcode).
+        #[serde(default)]
+        pub push: Option<PushEnv>,
+    }
+
+    /// Apple's two push services: apps from TestFlight and the App Store get theirs from
+    /// `production`, apps built from Xcode from `sandbox`. A push key works for one of them.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+    #[serde(rename_all = "lowercase")]
+    #[ts(export)]
+    pub enum PushEnv {
+        Production,
+        Sandbox,
+    }
+
+    impl PushEnv {
+        pub fn as_str(self) -> &'static str {
+            match self {
+                PushEnv::Production => "production",
+                PushEnv::Sandbox => "sandbox",
+            }
+        }
+    }
+
+    /// `POST /v1/devices/{id}/push`, from the phone itself: where to send its notifications (its
+    /// APNs device token, hex), or none to stop.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct PushRegistration {
+        pub token: Option<String>,
+        pub env: PushEnv,
+    }
+
+    /// `POST /v1/devices/{id}/test`: what Apple said to a test notification.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct PushTest {
+        pub sent: bool,
+        /// Why it didn't go, in plain words.
+        pub problem: Option<String>,
     }
 
     /// Whether phones can reach this Mac: over Tailscale, on both.
@@ -2028,6 +2074,10 @@ pub mod api {
     pub struct Devices {
         pub tailnet: Tailnet,
         pub devices: Vec<Device>,
+        /// The push services this Mac has a key for (`monism push key`): phones get
+        /// notifications through those.
+        #[serde(default)]
+        pub push_keys: Vec<PushEnv>,
     }
 
     /// `POST /v1/devices/link`: a code for a phone to scan, good for one phone, for ten minutes.

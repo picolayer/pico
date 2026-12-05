@@ -36,6 +36,12 @@ pub fn devices() -> PathBuf {
     home().join("devices.json")
 }
 
+/// Push keys for Apple's push service (`monism push key`), one per service: phones'
+/// notifications are signed with them. Readable by you alone.
+pub fn push_keys() -> PathBuf {
+    home().join("push")
+}
+
 /// Slack's tokens (`monism slack connect`): only on this machine, readable by you alone.
 pub fn slack_tokens() -> PathBuf {
     home().join("slack.json")

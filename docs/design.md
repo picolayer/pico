@@ -507,9 +507,25 @@ address comes from `tailscale status` (or the route to the tailnet without the C
 Tailscale going on and off. `MONISM_TAILNET_ADDRESS=::1` moves it for trying the app in the
 Simulator.
 
-**Next**: notifications (APNs) with actions on the lock screen and Live Activities for running
-work (needs an Apple developer team and a push key on the Mac); a share extension for capture;
-iPad layout.
+**Notifications** go from the daemon straight to Apple's push service (HTTP/2, a provider token
+signed with ES256), signed with a push key made for monism alone (topic-specific, for
+`dev.monism.Monism`), kept in monism's folder (`push/production.json`, `push/sandbox.json`,
+readable by you alone; `monism push key`). No server of ours is in between. The phone asks once
+linked, registers every launch, and sends the Mac its device token and which service it's on
+(`POST /v1/devices/{id}/push`: Xcode builds carry a profile that says sandbox; TestFlight and
+App Store builds use production). P0 and P1 go: P0 always (time-sensitive, through Focus), P1
+when the Mac has had no input for two minutes (`[phone] notify = "always"` for every one). Each
+carries what it's about (`d12`, `c156`) as its category (the lock screen's buttons), thread and
+collapse id (a reminder replaces the one before it). The buttons need Face ID and work without
+opening the app (it wakes in the background and reaches the Mac over Tailscale); a tap opens the
+item; settled items leave the notification list. Apple turning a token down (`Unregistered`,
+`BadDeviceToken`) stops sends to it; every send is in the log (`push`).
+
+The key on each Mac is fine while monism is ours alone; for other people's Macs a small relay
+that holds the key (and sees only ciphertext) is the next step.
+
+**Next**: answering a decision's options from the lock screen, Live Activities for running work,
+a share extension for capture, iPad layout.
 
 ## The island
 

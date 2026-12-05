@@ -17,7 +17,7 @@ use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use monism_protocol::Time;
-use monism_protocol::api::{Device, LinkResponse, Tailnet};
+use monism_protocol::api::{Device, LinkResponse, PushEnv, Tailnet};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::net::{IpAddr, SocketAddr};
@@ -58,6 +58,16 @@ struct Stored {
     token_sha256: String,
     linked_at: Time,
     last_seen: Option<Time>,
+    /// Where its notifications go (`POST /v1/devices/{id}/push`), once it turned them on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    push: Option<PushTarget>,
+}
+
+/// A phone's address at Apple's push service: its device token (hex) and which service.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PushTarget {
+    pub token: String,
+    pub env: PushEnv,
 }
 
 impl Stored {
@@ -68,6 +78,7 @@ impl Stored {
             model: self.model.clone(),
             linked_at: self.linked_at,
             last_seen: self.last_seen,
+            push: self.push.as_ref().map(|p| p.env),
         }
     }
 }
@@ -211,6 +222,7 @@ impl Links {
             token_sha256: sha256_hex(&token),
             linked_at: now,
             last_seen: Some(now),
+            push: None,
         };
         let device = stored.device();
         inner.devices.push(stored);
@@ -250,6 +262,45 @@ impl Links {
             self.bump();
         }
         gone
+    }
+
+    /// Send `id`'s notifications to `target` from now on (`None`: stop). `false`: no such phone.
+    /// A device token is one phone's: any other phone that had it (a re-link) lets go of it.
+    pub fn set_push(&self, id: &str, target: Option<&PushTarget>) -> bool {
+        let mut inner = self.lock();
+        if !inner.devices.iter().any(|d| d.id == id) {
+            return false;
+        }
+        for d in &mut inner.devices {
+            if d.id == id {
+                d.push = target.cloned();
+            } else if target.is_some_and(|t| d.push.as_ref().is_some_and(|p| p.token == t.token)) {
+                d.push = None;
+            }
+        }
+        Links::save(&inner);
+        true
+    }
+
+    /// Where each phone's notifications go, for those that turned them on: `(phone, target)`.
+    pub fn push_targets(&self) -> Vec<(String, PushTarget)> {
+        self.lock().devices.iter().filter_map(|d| Some((d.id.clone(), d.push.clone()?))).collect()
+    }
+
+    /// Apple said `token` is no good any more (the app was deleted, or notifications turned off
+    /// for good): stop sending to it.
+    pub fn drop_push(&self, token: &str) {
+        let mut inner = self.lock();
+        let mut changed = false;
+        for d in &mut inner.devices {
+            if d.push.as_ref().is_some_and(|p| p.token == token) {
+                d.push = None;
+                changed = true;
+            }
+        }
+        if changed {
+            Links::save(&inner);
+        }
     }
 
     pub fn is_linked(&self, id: &str) -> bool {
@@ -567,6 +618,26 @@ mod tests {
             let _ = links.redeem("guess", "A", None, now);
         }
         assert_eq!(links.redeem(&second, "A", None, now), Err(LinkError::Unknown), "too many guesses: withdrawn");
+    }
+
+    #[test]
+    fn a_phone_says_where_its_notifications_go_and_a_dead_token_is_let_go() {
+        let links = Links::default();
+        let now = Utc::now();
+        let (code, _) = links.offer(now);
+        let (a, _) = links.redeem(&code, "A", None, now).unwrap();
+        let (code, _) = links.offer(now);
+        let (b, _) = links.redeem(&code, "B", None, now).unwrap();
+        let target = |token: &str| PushTarget { token: token.into(), env: PushEnv::Production };
+        assert!(!links.set_push("p-nobody", Some(&target("aa"))));
+        assert!(links.set_push(&a.id, Some(&target("aa"))));
+        assert_eq!(links.devices()[0].push, Some(PushEnv::Production));
+        // The same phone, linked again: the token goes with the newer link only.
+        assert!(links.set_push(&b.id, Some(&target("aa"))));
+        assert_eq!(links.push_targets(), vec![(b.id, target("aa"))]);
+        links.drop_push("aa");
+        assert!(links.push_targets().is_empty());
+        assert_eq!(links.devices()[1].push, None);
     }
 
     #[test]

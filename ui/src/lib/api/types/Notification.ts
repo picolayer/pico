@@ -4,4 +4,9 @@ import type { Priority } from "./Priority";
 /**
  * A notification sent to you outside the brief.
  */
-export type Notification = { priority: Priority, title: string, body: string, };
+export type Notification = { priority: Priority, title: string, body: string, 
+/**
+ * The card or decision it's about (`c156`, `d12`): the phone opens it, and acts on it from
+ * the lock screen.
+ */
+about?: string, };

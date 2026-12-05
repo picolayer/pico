@@ -37,6 +37,25 @@ pub struct Config {
     /// Raw log entries older than this are deleted (0 keeps everything).
     pub log_retention_days: u32,
     pub slack: SlackConfig,
+    pub phone: PhoneConfig,
+}
+
+/// The phones linked to this Mac (Settings → Phone).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PhoneConfig {
+    pub notify: PhoneNotify,
+}
+
+/// When notifications go to the phone as well as the Mac.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PhoneNotify {
+    /// When you're away from the Mac (no input for two minutes); urgent ones always.
+    #[default]
+    Away,
+    /// Every one.
+    Always,
 }
 
 /// Slack (connect with `monism slack connect`). Your DMs, @mentions and threads you're in always
@@ -115,6 +134,7 @@ impl Default for Config {
             agents: vec![],
             log_retention_days: 30,
             slack: SlackConfig::default(),
+            phone: PhoneConfig::default(),
         }
     }
 }

@@ -22,6 +22,9 @@ monism-slack = { path = "crates/slack" }
 anyhow = "1.0.105"
 async-trait = "0.1.92"
 axum = "0.8.9"
+# Signing push tokens (ES256) for Apple's push service; the same crate rustls already builds.
+aws-lc-rs = { version = "1.19.0", default-features = false, features = ["aws-lc-sys", "alloc"] }
+base64 = "0.22.1"
 chrono = { version = "0.4.45", features = ["serde"] }
 clap = { version = "4.6.10", features = ["derive"] }
 claude-codes = { version = "2.1.336", default-features = false, features = ["types"] }

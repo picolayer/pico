@@ -1,10 +1,12 @@
-// The Mac this iPhone is linked to, and unlinking.
+// The Mac this iPhone is linked to, its notifications, and unlinking.
 
 import SwiftUI
+import UserNotifications
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var unlinking = false
 
     var body: some View {
@@ -27,6 +29,25 @@ struct SettingsView: View {
                         }
                     }
                     Section {
+                        LabeledContent("Notifications", value: notificationsText)
+                        switch model.notifications {
+                        case .notDetermined:
+                            Button("Turn On Notifications") {
+                                Task { await model.setUpNotifications() }
+                            }
+                        case .denied:
+                            Button("Turn On in Settings") {
+                                if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                                    openURL(url)
+                                }
+                            }
+                        default:
+                            EmptyView()
+                        }
+                    } footer: {
+                        Text("What needs you, when you're away from \(link.mac); urgent things always. Answer, put off or tell monism from the lock screen.")
+                    }
+                    Section {
                         Button("Unlink This iPhone", role: .destructive) { unlinking = true }
                     } footer: {
                         Text("It stops reaching \(link.mac) at once. Link it again any time from monism's Settings → Phone on your Mac.")
@@ -45,6 +66,8 @@ struct SettingsView: View {
                     Button("Done", systemImage: "checkmark") { dismiss() }
                 }
             }
+            // Back from the Settings app: it may have changed.
+            .task { await model.setUpNotifications(asking: false) }
             .confirmationDialog("Unlink this iPhone?", isPresented: $unlinking, titleVisibility: .visible) {
                 Button("Unlink", role: .destructive) {
                     Task {
@@ -53,6 +76,15 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var notificationsText: String {
+        switch model.notifications {
+        case .authorized, .provisional, .ephemeral: String(localized: "On")
+        case .denied: String(localized: "Off")
+        case .notDetermined: String(localized: "Not asked yet")
+        default: "…"
         }
     }
 

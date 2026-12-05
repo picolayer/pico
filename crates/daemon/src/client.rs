@@ -223,6 +223,16 @@ impl Client {
         self.send(self.http.get(format!("{}/v1/slack", self.base))).await
     }
 
+    /// The linked phones (Settings → Phone).
+    pub async fn devices(&self) -> Result<monism_protocol::api::Devices, ClientError> {
+        self.send(self.http.get(format!("{}/v1/devices", self.base))).await
+    }
+
+    /// A test notification to a phone, now.
+    pub async fn test_push(&self, device: &str) -> Result<monism_protocol::api::PushTest, ClientError> {
+        self.send(self.http.post(format!("{}/v1/devices/{device}/test", self.base))).await
+    }
+
     pub async fn stop(&self) -> Result<StopResponse, ClientError> {
         self.send(self.http.post(format!("{}/v1/stop", self.base))).await
     }

@@ -447,7 +447,13 @@ impl Core {
                     priority: Priority::P1,
                 };
                 let d = self.store.insert_decision(&card, now).await?;
-                self.notify(Priority::P1, format!("{}: {}", d.id, one_line(&a.question, 80)), String::new());
+                let about = Some(d.id.to_string());
+                self.notify_about(
+                    Priority::P1,
+                    about,
+                    format!("{}: {}", d.id, one_line(&a.question, 80)),
+                    String::new(),
+                );
             }
             Action::FlagRisk(a) => {
                 let harm = one_line(&a.harm, 60);
@@ -509,7 +515,8 @@ impl Core {
                 self.store
                     .append_log(now, "risk_flagged", s.task_id, &json!({ "decision": d.id, "why": a.why }))
                     .await?;
-                self.notify(Priority::P1, format!("{}: held, {}", d.id, one_line(&a.request, 70)), String::new());
+                let title = format!("{}: held, {}", d.id, one_line(&a.request, 70));
+                self.notify_about(Priority::P1, Some(d.id.to_string()), title, String::new());
             }
             Action::Reply(a) => self.post_reply(a, s).await?,
             Action::UpdateSituation(a) => {
@@ -610,6 +617,7 @@ impl Core {
                     priority: Priority::P3,
                     title: format!("On your Mac: {said}"),
                     body: String::new(),
+                    about: None,
                 });
                 self.store.append_log(now, "mac_action", s.task_id, &json!({ "did": said, "signal": s.id })).await?;
             }
@@ -685,7 +693,7 @@ impl Core {
                 if let Some(why) = a.danger.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
                     self.quarantine(shown.id, why).await?;
                 }
-                self.notify(priority, title, format!("{} in {}", m.from, m.place));
+                self.notify_about(priority, Some(shown.id.to_string()), title, format!("{} in {}", m.from, m.place));
             }
             Action::CloseDecision(a) => {
                 let outcome = format!("{} (settled outside monism)", one_line(&a.outcome, 200));

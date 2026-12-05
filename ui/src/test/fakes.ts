@@ -15,6 +15,7 @@ import type { WritingStyle } from '../lib/api/types/WritingStyle'
 import type { LifeContext } from '../lib/api/types/LifeContext'
 import type { SlackStatus } from '../lib/api/types/SlackStatus'
 import type { Devices } from '../lib/api/types/Devices'
+import type { PushTest } from '../lib/api/types/PushTest'
 import type { LinkOffer } from '../lib/api/types/LinkOffer'
 import type { Card } from '../lib/api/types/Card'
 import type { HistoryItem } from '../lib/api/types/HistoryItem'
@@ -97,6 +98,7 @@ export type Call =
   | { op: 'slack_disconnect' }
   | { op: 'link_phone' }
   | { op: 'unlink_phone'; id: string }
+  | { op: 'test_push'; id: string }
   | { op: 'slack_channels'; channels: string[] }
   | { op: 'follow_slack_groups'; ids: string[] }
   | { op: 'stop' }
@@ -393,7 +395,7 @@ export class FakeApi implements Api {
   }
 
   /** Phones linked, and Tailscale on this Mac (set `problem` to have it off). */
-  devicesState: Devices = { tailnet: { address: '100.101.1.2', name: 'mac.example.ts.net', problem: null }, devices: [] }
+  devicesState: Devices = { tailnet: { address: '100.101.1.2', name: 'mac.example.ts.net', problem: null }, devices: [], push_keys: [] }
 
   async devices(): Promise<Devices> {
     return this.devicesState
@@ -415,8 +417,16 @@ export class FakeApi implements Api {
     const now = new Date().toISOString()
     this.devicesState = {
       ...this.devicesState,
-      devices: [...this.devicesState.devices, { id: `p${this.devicesState.devices.length + 1}`, name, model: 'iPhone', linked_at: now, last_seen: now }],
+      devices: [...this.devicesState.devices, { id: `p${this.devicesState.devices.length + 1}`, name, model: 'iPhone', linked_at: now, last_seen: now, push: null }],
     }
+  }
+
+  /** What a test notification comes back with. */
+  pushTest: PushTest = { sent: true, problem: null }
+
+  async testPush(id: string): Promise<PushTest> {
+    this.calls.push({ op: 'test_push', id })
+    return this.pushTest
   }
 
   async unlinkPhone(id: string): Promise<Devices> {

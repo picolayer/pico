@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Copy, QrCode, Smartphone } from '@lucide/svelte'
+  import { Bell, BellOff, Check, Copy, QrCode, Smartphone } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { type Api, describe } from '../api/client'
   import type { Devices } from '../api/types/Devices'
@@ -18,6 +18,9 @@
   let copied = $state(false)
   let error = $state<string | null>(null)
   let now = $state(Date.now())
+  /** What the last test notification did, by phone. */
+  let tested = $state<{ id: string; sent: boolean; text: string } | null>(null)
+  let testing = $state<string | null>(null)
 
   async function refresh() {
     try {
@@ -79,6 +82,21 @@
     }
   }
 
+  async function test(id: string, name: string) {
+    testing = id
+    tested = null
+    try {
+      const r = await api.testPush(id)
+      tested = r.sent
+        ? { id, sent: true, text: `Sent: it should be on ${name} now.` }
+        : { id, sent: false, text: `Not sent: ${r.problem ?? 'no reason given'}` }
+    } catch (e) {
+      tested = { id, sent: false, text: `Couldn't send it: ${describe(e)}` }
+    } finally {
+      testing = null
+    }
+  }
+
   async function copy(url: string) {
     try {
       await navigator.clipboard.writeText(url)
@@ -95,13 +113,16 @@
   }
 
   const tailnet = $derived(devices?.tailnet ?? null)
+  /** Phones whose notifications have no key here to be signed with. */
+  const keyless = $derived(devices?.devices.filter((p) => p.push && !devices!.push_keys.includes(p.push)) ?? [])
 </script>
 
 <section aria-labelledby="phone-title">
   <h2 id="phone-title">Phone</h2>
   <p class="lede">
     Cards, decisions and your tasks on your iPhone, wherever you are: it reaches this Mac over Tailscale, so both need
-    Tailscale on, signed in to the same account.
+    Tailscale on, signed in to the same account. What needs you is notified there when you're away from this Mac (urgent
+    things always).
   </p>
   <p class="status" data-testid="tailnet-status">
     <span class="dot" class:on={tailnet?.address} class:off={tailnet && !tailnet.address}></span>
@@ -153,10 +174,27 @@
           <Smartphone size={14} />
           <span class="name">{p.name}</span>
           <span class="seen">{p.last_seen ? `seen ${ago(p.last_seen, now) === 'now' ? 'just now' : `${ago(p.last_seen, now)} ago`}` : 'not seen yet'}</span>
+          <span class="notes" data-testid="notifications-{p.id}" title={p.push ? `Through Apple's ${p.push} push service` : 'Turned on in monism on the phone'}
+            >{#if p.push}<Bell size={12} /> Notifications on{:else}<BellOff size={12} /> Notifications off{/if}</span
+          >
+          {#if p.push}
+            <button type="button" onclick={() => test(p.id, p.name)} disabled={testing === p.id} aria-label="Send {p.name} a test notification"
+              >{testing === p.id ? 'Sending…' : 'Send a test'}</button
+            >
+          {/if}
           <button type="button" onclick={() => unlink(p.id)} aria-label="Unlink {p.name}">Unlink</button>
         </li>
+        {#if tested?.id === p.id}
+          <li class="tested" class:sent={tested.sent} role="status">{tested.text}</li>
+        {/if}
       {/each}
     </ul>
+    {#if keyless.length}
+      <p class="hint key" data-testid="push-key">
+        Notifications need a push key on this Mac: <code>monism push key AuthKey_….p8 --team …</code>{#if keyless.some((p) => p.push === 'sandbox')}
+          (with <code>--sandbox</code> for the app built from Xcode){/if}.
+      </p>
+    {/if}
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </section>
@@ -260,6 +298,29 @@
     flex: 1;
     color: var(--dim);
     font-size: 12px;
+  }
+  .notes {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--dim);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  .phones li.tested {
+    padding-left: 22px;
+    color: var(--red);
+    font-size: 12px;
+  }
+  .phones li.tested.sent {
+    color: var(--muted);
+  }
+  .key {
+    margin-top: 10px;
+  }
+  code {
+    font: 11.5px var(--mono);
+    color: var(--text);
   }
   .row {
     display: flex;
