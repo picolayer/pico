@@ -5,7 +5,7 @@
 One lead agent you talk to. It hands work to worker agents (Claude Code today), watches them,
 and shows you a short **brief** plus the **decisions** it needs from you, never transcripts.
 
-Design and decisions: [docs/design.md](docs/design.md).
+Design and decisions: [docs/design.md](docs/design.md). Demo scenarios: [docs/demo.md](docs/demo.md).
 
 ## Run it
 
