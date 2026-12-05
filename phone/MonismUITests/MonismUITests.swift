@@ -71,6 +71,8 @@ final class MonismUITests: XCTestCase {
         // A tap elsewhere closes the swipe (and does nothing else).
         app.buttons["tab-cards"].tap()
 
+        app.buttons["tab-notes"].tap()
+        shot(app, "9-notes")
         app.buttons["tab-tasks"].tap()
         shot(app, "9-tasks")
         app.buttons["tab-history"].tap()
@@ -79,6 +81,22 @@ final class MonismUITests: XCTestCase {
         shot(app, "11-chat")
         app.buttons["Settings"].tap()
         shot(app, "12-settings")
+    }
+
+    @MainActor
+    func testNotesListAndOneInFull() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-sample-data"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-notes"].waitForExistence(timeout: 10))
+        app.buttons["tab-notes"].tap()
+        XCTAssertTrue(app.staticTexts["Get groceries"].waitForExistence(timeout: 5))
+        shot(app, "notes-1-list")
+        app.staticTexts["Cache the brief per client"].tap()
+        // Your words and monism's, apart.
+        XCTAssertTrue(app.staticTexts["what if the brief were cached per client"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Done"].exists)
+        shot(app, "notes-2-detail")
     }
 
     @MainActor

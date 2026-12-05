@@ -1861,3 +1861,109 @@ async fn a_number_github_says_is_a_pr_shows_as_one_and_what_happens_to_it_reache
     assert_eq!(d.model.requests().len(), asked);
     d.shut_down().await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn notes_over_http_your_words_done_reminders_and_delete() {
+    use monism_protocol::{EntryKind, Note, NoteBy, NoteEntry, NoteKind, NoteStatus};
+    let d = daemon().await;
+    let now = chrono::Utc::now();
+    let new = |title: &str, said: &str| monism_store::NewNote {
+        kind: NoteKind::Todo,
+        title: title.into(),
+        due_at: None,
+        remind_at: None,
+        project: None,
+        entries: vec![NoteEntry::new(now, NoteBy::User, EntryKind::Said, said)],
+        tasks: vec![],
+        source: None,
+    };
+    let groceries = d.store.insert_note(&new("Get groceries", "get groceries tomorrow"), now).await.unwrap();
+    let http = reqwest::Client::new();
+    let url = |path: &str| format!("{}{path}", d.url);
+
+    let listed: Vec<Note> =
+        http.get(url("/v1/notes")).bearer_auth(&d.token).send().await.unwrap().json().await.unwrap();
+    assert_eq!(listed.iter().map(|n| n.title.as_str()).collect::<Vec<_>>(), ["Get groceries"]);
+    assert_eq!(d.client().brief().await.unwrap().notes, listed, "the brief carries notes too");
+
+    // Your words, as you wrote them, marked as yours and where you wrote them.
+    let added: Note = http
+        .post(url(&format!("/v1/notes/{}/entries", groceries.id)))
+        .bearer_auth(&d.token)
+        .header("x-monism-client", "phone")
+        .json(&serde_json::json!({"text": "and oat milk"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let last = added.entries.last().unwrap();
+    assert_eq!(
+        (last.by, last.kind, last.text.as_str(), last.via.as_deref()),
+        (NoteBy::User, EntryKind::Said, "and oat milk", Some("phone"))
+    );
+    let empty = http
+        .post(url("/v1/notes/n1/entries"))
+        .bearer_auth(&d.token)
+        .json(&serde_json::json!({"text": "  "}))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(empty.status(), 400);
+
+    // A reminder: in Later until it comes; cancelled from there, it won't.
+    let soon = now + chrono::TimeDelta::hours(2);
+    let patch = |body: serde_json::Value| http.patch(url("/v1/notes/n1")).bearer_auth(&d.token).json(&body).send();
+    let reminded: Note = patch(serde_json::json!({"remind_at": soon})).await.unwrap().json().await.unwrap();
+    assert_eq!(reminded.remind_at.map(|t| t.timestamp()), Some(soon.timestamp()));
+    let later = d.client().brief().await.unwrap().later;
+    assert_eq!(later.iter().map(|i| i.key.as_str()).collect::<Vec<_>>(), ["n1"]);
+    let cancelled = http.post(url("/v1/later/n1/cancel")).bearer_auth(&d.token).send().await.unwrap();
+    assert!(cancelled.status().is_success());
+    assert!(d.store.note(groceries.id).await.unwrap().remind_at.is_none());
+    let past = patch(serde_json::json!({"remind_at": now - chrono::TimeDelta::hours(1)})).await.unwrap();
+    assert_eq!(past.status(), 400);
+
+    // Due in a moment: the lead loop's tick brings it back as a card; Done on it is the to-do done.
+    let tire = d.store.insert_note(&new("Change the tire", "change the tire"), now).await.unwrap();
+    let at = chrono::Utc::now() + chrono::TimeDelta::milliseconds(300);
+    let r = http
+        .patch(url(&format!("/v1/notes/{}", tire.id)))
+        .bearer_auth(&d.token)
+        .json(&serde_json::json!({"remind_at": at}))
+        .send()
+        .await
+        .unwrap();
+    assert!(r.status().is_success());
+    let card = eventually("the reminder's card", async || {
+        d.client().brief().await.unwrap().cards.into_iter().find(|c| c.title == "Change the tire")
+    })
+    .await;
+    let r = http.post(url(&format!("/v1/cards/{}/dismiss", card.id))).bearer_auth(&d.token).send().await.unwrap();
+    assert!(r.status().is_success());
+    let tire = d.store.note(tire.id).await.unwrap();
+    assert_eq!(tire.status, NoteStatus::Done);
+    let said: Vec<(NoteBy, &str)> = tire.entries.iter().map(|e| (e.by, e.text.as_str())).collect();
+    assert_eq!(said.len(), 4, "{said:?}");
+    assert!(said[1].1.starts_with("Remind me ") && said[1].0 == NoteBy::User, "{said:?}");
+    assert_eq!(&said[2..], [(NoteBy::Monism, "Reminded you"), (NoteBy::User, "Done")]);
+
+    // Done, back on the list, renamed; then deleted.
+    let done: Note = patch(serde_json::json!({"status": "done"})).await.unwrap().json().await.unwrap();
+    assert_eq!(done.status, NoteStatus::Done);
+    assert!(done.done_at.is_some());
+    let open: Note = patch(serde_json::json!({"status": "open", "title": "Groceries and oat milk"}))
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!((open.status, open.title.as_str(), open.done_at), (NoteStatus::Open, "Groceries and oat milk", None));
+    assert!(open.entries.iter().all(|e| e.by == NoteBy::User), "everything here was you");
+    let gone = http.delete(url("/v1/notes/n1")).bearer_auth(&d.token).send().await.unwrap();
+    assert!(gone.status().is_success());
+    let missing = http.get(url("/v1/notes/n1")).bearer_auth(&d.token).send().await.unwrap();
+    assert_eq!(missing.status(), 404);
+    d.shut_down().await.unwrap();
+}

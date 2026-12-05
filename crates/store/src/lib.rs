@@ -13,9 +13,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use monism_protocol::api::LogEntry;
 use monism_protocol::{
     AnsweredBy, Artifact, Asked, Card, CardBy, CardId, CardTone, Check, Choice, Decision, DecisionId, DecisionKind,
-    Fact, LeadMessage, MergedCard, MessageId, NewSignal, NextStep, Priority, ReplyDraft, Scope, Signal, SignalId,
-    Situation, SituationId, SituationStatus, StepUse, Task, TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport,
-    UsageTotal, Visual, WorkRef, question_key,
+    Fact, LeadMessage, MergedCard, MessageId, NewSignal, NextStep, Note, NoteEntry, NoteId, NoteKind, NoteSource,
+    NoteStatus, Priority, ReplyDraft, Scope, Signal, SignalId, Situation, SituationId, SituationStatus, StepUse, Task,
+    TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport, UsageTotal, Visual, WorkRef, question_key,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -39,6 +39,9 @@ pub enum StoreError {
     NotFound(String),
     #[error("{0} was already answered")]
     AlreadyAnswered(DecisionId),
+    /// A write that would break a rule the store keeps (a note's entries are only ever added).
+    #[error("{0}")]
+    Refused(String),
     #[error("the store has schema version {found}; this build knows {expected}")]
     SchemaVersion { found: String, expected: i64 },
     #[error("a database task failed")]
@@ -185,6 +188,21 @@ CREATE TABLE IF NOT EXISTS messages (
     signal_id INTEGER,
     visual TEXT
 );
+CREATE TABLE IF NOT EXISTS notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL,
+    due_at TEXT,
+    remind_at TEXT,
+    project TEXT,
+    entries TEXT NOT NULL DEFAULT '[]',
+    tasks TEXT NOT NULL DEFAULT '[]',
+    source TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    done_at TEXT
+);
 ";
 
 /// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2` by adding a column
@@ -235,6 +253,7 @@ const MIGRATIONS: [(&str, &str, &str); 21] = [
 const INDEXES: &str = r"
 CREATE INDEX IF NOT EXISTS raw_log_task ON raw_log (task_id, seq);
 CREATE INDEX IF NOT EXISTS raw_log_at ON raw_log (at);
+CREATE INDEX IF NOT EXISTS notes_remind ON notes (status, remind_at);
 ";
 
 /// Timestamps are stored as RFC 3339 text with millisecond precision, always UTC.
@@ -348,6 +367,21 @@ impl NewDecision {
             priority: Priority::P1,
         }
     }
+}
+
+/// A note to keep (see [`Store::insert_note`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewNote {
+    pub kind: NoteKind,
+    pub title: String,
+    pub due_at: Option<Time>,
+    pub remind_at: Option<Time>,
+    pub project: Option<String>,
+    /// Its first entries: usually your words, and what monism added.
+    pub entries: Vec<NoteEntry>,
+    pub tasks: Vec<TaskId>,
+    /// Where it lives outside monism, for a note from another app.
+    pub source: Option<NoteSource>,
 }
 
 #[derive(Debug, Clone)]
@@ -656,6 +690,46 @@ fn message_from(r: &Record) -> Result<LeadMessage> {
         signal_id: r.opt_int("signal_id")?.map(SignalId),
         reply_to: r.opt_text("reply_to")?,
         visual: r.opt_text("visual")?.map(|v| serde_json::from_str(&v)).transpose()?,
+    })
+}
+
+const NOTE_COLS: &str = "id, kind, title, status, due_at, remind_at, project, entries, tasks, source, created_at, \
+     updated_at, done_at";
+
+fn note_from(r: &Record) -> Result<Note> {
+    Ok(Note {
+        id: NoteId(r.int("id")?),
+        kind: r.parsed("kind")?,
+        title: r.text("title")?,
+        status: r.parsed("status")?,
+        due_at: r.opt_time("due_at")?,
+        remind_at: r.opt_time("remind_at")?,
+        project: r.opt_text("project")?,
+        entries: r.json("entries")?,
+        tasks: r.json("tasks")?,
+        source: r.opt_text("source")?.map(|s| serde_json::from_str(&s)).transpose()?,
+        created_at: r.time("created_at")?,
+        updated_at: r.time("updated_at")?,
+        done_at: r.opt_time("done_at")?,
+    })
+}
+
+async fn note_in(c: &Connection, id: NoteId) -> Result<Note> {
+    let sql = format!("SELECT {NOTE_COLS} FROM notes WHERE id = ?1");
+    note_from(&query_one(c, &sql, params![id.get()], &id.to_string()).await?)
+}
+
+/// What the log keeps of a note: what it is and where it stands, not every word in it.
+fn note_brief(n: &Note) -> serde_json::Value {
+    json!({
+        "note": n.id,
+        "kind": n.kind,
+        "title": n.title,
+        "status": n.status,
+        "remind_at": n.remind_at,
+        "due_at": n.due_at,
+        "entries": n.entries.len(),
+        "tasks": n.tasks,
     })
 }
 
@@ -1836,6 +1910,153 @@ impl Store {
             Box::pin(async move {
                 let sql = format!("SELECT * FROM ({MESSAGE_READ} ORDER BY m.id DESC LIMIT ?1) ORDER BY id");
                 all(&query(c, &sql, params![i64::from(n)]).await?, message_from)
+            })
+        })
+        .await
+    }
+}
+
+// ---------- notes ----------
+
+impl Store {
+    /// Keep a new note, and log it, atomically.
+    pub async fn insert_note(&self, n: &NewNote, at: Time) -> Result<Note> {
+        let n = n.clone();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let sql = format!(
+                        "INSERT INTO notes (kind, title, status, due_at, remind_at, project, entries, tasks, source, \
+                         created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10) \
+                         RETURNING {NOTE_COLS}"
+                    );
+                    let row = query_one(
+                        c,
+                        &sql,
+                        params![
+                            n.kind.as_str(),
+                            n.title.as_str(),
+                            NoteStatus::Open.as_str(),
+                            n.due_at.map(ts),
+                            n.remind_at.map(ts),
+                            n.project.clone(),
+                            json(&n.entries)?,
+                            json(&n.tasks)?,
+                            n.source.as_ref().map(json).transpose()?,
+                            ts(at)
+                        ],
+                        "inserted note",
+                    )
+                    .await?;
+                    let note = note_from(&row)?;
+                    append_log(c, at, "note_created", None, &note_brief(&note)).await?;
+                    Ok(note)
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    pub async fn note(&self, id: NoteId) -> Result<Note> {
+        self.with(move |c| Box::pin(async move { note_in(c, id).await })).await
+    }
+
+    /// Every note, the newest first.
+    pub async fn notes(&self) -> Result<Vec<Note>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {NOTE_COLS} FROM notes ORDER BY id DESC");
+                all(&query(c, &sql, ()).await?, note_from)
+            })
+        })
+        .await
+    }
+
+    /// Open notes whose reminder is due at `now`, the earliest first.
+    pub async fn notes_to_remind(&self, now: Time) -> Result<Vec<Note>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!(
+                    "SELECT {NOTE_COLS} FROM notes WHERE status = 'open' AND remind_at IS NOT NULL \
+                     AND remind_at <= ?1 ORDER BY remind_at, id"
+                );
+                all(&query(c, &sql, params![ts(now)]).await?, note_from)
+            })
+        })
+        .await
+    }
+
+    /// Change note `id` with `f`, and log it, atomically. Its entries are only ever added to:
+    /// a change that edits or drops one is refused, and so is one that changes what the note is
+    /// (its id, where it came from, when it was made).
+    pub async fn change_note<F>(&self, id: NoteId, at: Time, f: F) -> Result<Note>
+    where
+        F: FnOnce(&mut Note) + Send + 'static,
+    {
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let old = note_in(c, id).await?;
+                    let mut note = old.clone();
+                    f(&mut note);
+                    if !note.entries.starts_with(&old.entries) {
+                        return Err(StoreError::Refused(format!("{id}'s entries can only be added to")));
+                    }
+                    if note.id != old.id || note.created_at != old.created_at || note.source != old.source {
+                        return Err(StoreError::Refused(format!("{id} is still the same note")));
+                    }
+                    note.updated_at = at;
+                    note.done_at = match (old.status, note.status) {
+                        (NoteStatus::Open, NoteStatus::Done) => Some(at),
+                        (_, NoteStatus::Open) => None,
+                        _ => note.done_at,
+                    };
+                    let sql = format!(
+                        "UPDATE notes SET kind = ?1, title = ?2, status = ?3, due_at = ?4, remind_at = ?5, \
+                         project = ?6, entries = ?7, tasks = ?8, updated_at = ?9, done_at = ?10 WHERE id = ?11 \
+                         RETURNING {NOTE_COLS}"
+                    );
+                    let row = query_one(
+                        c,
+                        &sql,
+                        params![
+                            note.kind.as_str(),
+                            note.title.as_str(),
+                            note.status.as_str(),
+                            note.due_at.map(ts),
+                            note.remind_at.map(ts),
+                            note.project.clone(),
+                            json(&note.entries)?,
+                            json(&note.tasks)?,
+                            ts(at),
+                            note.done_at.map(ts),
+                            id.get()
+                        ],
+                        &id.to_string(),
+                    )
+                    .await?;
+                    let note = note_from(&row)?;
+                    append_log(c, at, "note_changed", None, &note_brief(&note)).await?;
+                    Ok(note)
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Delete note `id` (you asked to), and log what it was. The deleted note.
+    pub async fn delete_note(&self, id: NoteId, at: Time) -> Result<Note> {
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let note = note_in(c, id).await?;
+                    c.execute("DELETE FROM notes WHERE id = ?1", params![id.get()]).await?;
+                    append_log(c, at, "note_deleted", None, &note_brief(&note)).await?;
+                    Ok(note)
+                })
+                .await
             })
         })
         .await

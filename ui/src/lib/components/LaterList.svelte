@@ -13,15 +13,17 @@
 </script>
 
 <script lang="ts">
-  import { AlarmClock, CalendarClock, X } from '@lucide/svelte'
+  import { AlarmClock, BellRing, CalendarClock, X } from '@lucide/svelte'
   import type { LaterItem } from '../api/types/LaterItem'
   import DevId from './DevId.svelte'
 
-  // What comes back later: cards you put off (back at their time, or now if you like) and work
-  // scheduled for a time or for a message (which you can call off).
+  // What comes back later: cards you put off (back at their time, or now if you like), work
+  // scheduled for a time or for a message, and reminders for your notes (both of which you can call
+  // off).
   let { items, now, oncancel }: { items: LaterItem[]; now: number; oncancel: (key: string) => void } = $props()
 
   const scheduled = (i: LaterItem) => i.key.startsWith('s')
+  const reminder = (i: LaterItem) => i.key.startsWith('n')
 </script>
 
 <section class="later" aria-label="Later">
@@ -30,15 +32,22 @@
     {#each items as item (item.key)}
       <li>
         <span class="icon" aria-hidden="true"
-          >{#if scheduled(item)}<CalendarClock size={13} />{:else}<AlarmClock size={13} />{/if}</span
+          >{#if scheduled(item)}<CalendarClock size={13} />{:else if reminder(item)}<BellRing size={13} />{:else}<AlarmClock
+              size={13}
+            />{/if}</span
         >
         <span class="title">{item.title}</span>
         <DevId id={item.key} />
         <span class="when"
           >{item.waiting_for ? `when ${item.waiting_for} arrives` : item.at ? whenBack(item.at, new Date(now)) : ''}</span
         >
-        {#if scheduled(item)}
-          <button type="button" class="act" aria-label="Call off “{item.title}”" title="Call it off" onclick={() => oncancel(item.key)}
+        {#if scheduled(item) || reminder(item)}
+          <button
+            type="button"
+            class="act"
+            aria-label="{reminder(item) ? 'No reminder for' : 'Call off'} “{item.title}”"
+            title={reminder(item) ? 'No reminder' : 'Call it off'}
+            onclick={() => oncancel(item.key)}
             ><X size={12} /></button
           >
         {:else}

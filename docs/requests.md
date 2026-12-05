@@ -316,3 +316,10 @@ live in `design.md` say so.
 - [x] From the lock screen (Face ID first): a decision's Ask about it (typed), In 1 hour, Tomorrow at 9:00; a card's Done, Tell monism (typed), In 1 hour, Tomorrow. A tap opens it; what's settled leaves the notification list; a reminder replaces the one before it.
 - [ ] Waiting on you: the Apple setup (the App ID's push capabilities, the push key, the certificates, the App Store profile, the App Store Connect app and its API key), then the first build on TestFlight from a release tag.
 - [ ] Later: a small push relay so other people's Macs don't need monism's push key; answering a decision's options from the lock screen; Live Activities for running work.
+
+### Notes and to-dos ([#6](https://github.com/olekslitus/monism/issues/6))
+- [x] Tell monism an idea, a thought, a plan or a to-do (desktop, phone, Slack as you) and it keeps it locally as a note: your words verbatim (checked in code against your message), monism's additions apart, every entry with who and when, entries only ever added.
+- [x] Reminders for mundane to-dos ("get groceries", "change the tire on the car"): a time on the note; when it comes, a card and a notification; Done on the card checks it off; Later lists what's coming, and its X calls it off.
+- [x] Work on a note: start_worker with the note links the task to it, and what the work found is added to the note by code.
+- [x] A Notes view on the Mac and a Notes tab on the iPhone: list (to-dos to check off, ideas, notes, finished) and detail (every entry, you or monism; add to it, remind me, done, not needed, delete); `/v1/notes` on the daemon.
+- [ ] Next (in #6): monism grows notes on its own (research in the background, low-risk and read-only), suggests when an idea is ready to build or discuss, recurring reminders, search, and importers and sync for Notion, Apple Notes and Reminders.

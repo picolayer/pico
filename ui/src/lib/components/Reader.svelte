@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { AppWindow, ArrowUp, CircleAlert, ExternalLink, LoaderCircle, SquarePen, Star, X } from '@lucide/svelte'
+  import { AlarmClock, AppWindow, ArrowUp, CircleAlert, ExternalLink, LoaderCircle, SquarePen, Star, Trash2, X } from '@lucide/svelte'
   import { Dialog } from 'bits-ui'
   import { tick } from 'svelte'
   import { splitQuestion } from '../format'
@@ -14,6 +14,8 @@
   import RefChip from './RefChip.svelte'
   import type { HistoryDetail } from '../api/types/HistoryDetail'
   import { ago } from '../format'
+  import NoteDetail from './NoteDetail.svelte'
+  import { laterTimes } from './DismissChoices.svelte'
 
   // The reader: one panel in the middle, over everything, for reading something in full (a next
   // step's whole proposal, a question's explanation, a card's facts or checks), so cards stay
@@ -32,8 +34,14 @@
       : undefined,
   )
   const choice = $derived(r?.kind === 'choice' ? decision?.choices.find((c) => c.option === r.option) : undefined)
+  /** One of your notes, as the brief has it now. */
+  const kept = $derived(r?.kind === 'note' ? monism.note(r.id) : undefined)
   const project = $derived(
-    note ? projectOf({ kind: 'note', note }) : decision ? projectOf({ kind: 'decision', decision }) : null,
+    note
+      ? projectOf({ kind: 'note', note })
+      : decision
+        ? projectOf({ kind: 'decision', decision })
+        : (kept?.project ?? null),
   )
   const title = $derived(
     r === null
@@ -48,8 +56,15 @@
             ? r.option
             : r.kind === 'artifact'
               ? (doc?.title ?? r.title)
-              : r.title,
+              : r.kind === 'note'
+                ? (kept?.title ?? 'This note is gone')
+                : r.title,
   )
+  /** The note's reminder choices, shown when you ask for them. */
+  let reminding = $state(false)
+  $effect(() => {
+    if (r?.kind !== 'note') reminding = false
+  })
   const done = $derived(r?.kind === 'step' && note ? monism.acted.includes(`${note.id}:${r.index}`) : false)
   const why = $derived(
     decision ? [splitQuestion(decision.question).rest, decision.context].filter(Boolean).join('\n\n') || null : null,
@@ -370,6 +385,14 @@
           {:else}
             <p class="lede pending"><LoaderCircle size={12} /> opening…</p>
           {/if}
+        {:else if r?.kind === 'note'}
+          {#if kept}
+            {@const n = kept}
+            <NoteDetail note={n} {onopen} onadd={(text) => monism.addToNote(n, text, 'text')} />
+            {#if monism.error}<p class="error" role="alert">{monism.error}</p>{/if}
+          {:else}
+            <p class="lede">It was deleted.</p>
+          {/if}
         {:else if r?.kind === 'text'}
           <pre class="text"><Linked text={r.text} {onopen} /></pre>
         {:else if r?.kind === 'facts'}
@@ -401,6 +424,55 @@
               >{#if option === decision.recommendation}<Star size={11} />{/if}{option}</button
             >
           {/each}
+        </footer>
+      {/if}
+      {#if r?.kind === 'note' && kept}
+        {@const n = kept}
+        {#if reminding}
+          <footer class="remind" aria-label="Remind me">
+            <span class="label"><AlarmClock size={12} /> Remind me</span>
+            {#each laterTimes(new Date()) as t (t.label)}
+              <button
+                type="button"
+                class="reader-button"
+                title={t.at.toLocaleString()}
+                onclick={() => {
+                  reminding = false
+                  void monism.remindNote(n, t.at, 'mouse')
+                }}>{t.label}</button
+              >
+            {/each}
+            {#if n.remind_at}
+              <button
+                type="button"
+                class="reader-button"
+                onclick={() => {
+                  reminding = false
+                  void monism.remindNote(n, null, 'mouse')
+                }}>No reminder</button
+              >
+            {/if}
+          </footer>
+        {/if}
+        <footer class="note-actions">
+          <button
+            type="button"
+            class="reader-button quiet"
+            aria-label="Delete “{n.title}”"
+            title="Delete it"
+            onclick={() => void monism.deleteNote(n, 'mouse')}><Trash2 size={12} /></button
+          >
+          {#if n.status === 'open'}
+            <button type="button" class="reader-button" onclick={() => void monism.setNoteStatus(n, 'dropped', 'mouse')}>Not needed</button>
+            <button type="button" class="reader-button" aria-expanded={reminding} onclick={() => (reminding = !reminding)}
+              ><AlarmClock size={12} />{n.remind_at ? 'Change reminder' : 'Remind me'}</button
+            >
+            <button type="button" class="reader-button primary" onclick={() => void monism.setNoteStatus(n, 'done', 'mouse')}>Done</button>
+          {:else}
+            <button type="button" class="reader-button primary" onclick={() => void monism.setNoteStatus(n, 'open', 'mouse')}
+              >Back on the list</button
+            >
+          {/if}
         </footer>
       {/if}
       {#if r?.kind === 'step' && step && (step.instructions || step.continue_on !== undefined)}
@@ -706,9 +778,23 @@
   .ask input:focus {
     border-color: var(--dim);
   }
-  footer.decide {
+  footer.decide,
+  footer.remind {
     flex-wrap: wrap;
     align-items: center;
+  }
+  footer.remind .label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: auto;
+    color: var(--dim);
+    font: 11px var(--sans);
+  }
+  footer.note-actions :global(.quiet) {
+    margin-right: auto;
+    border-color: transparent;
+    color: var(--dim);
   }
   footer.decide .label {
     margin-right: auto;

@@ -16,7 +16,9 @@ use monism_core::testkit::{report, test_config};
 use monism_core::{Clock, Core, OfflineModel, RecordingNotifier, Services, SystemClock, WorkerPool};
 use monism_daemon::AppState;
 use monism_daemon::client::Client;
-use monism_protocol::{Check, CheckStatus, Choice, Fact, FactTone, NextStep, Report};
+use monism_protocol::{
+    Check, CheckStatus, Choice, EntryKind, Fact, FactTone, NextStep, NoteBy, NoteEntry, NoteKind, Report,
+};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
@@ -36,6 +38,7 @@ async fn main() -> anyhow::Result<()> {
         activity: monism_core::Activity::default(),
         developer: monism_core::developer::Developer::default(),
     };
+    seed_notes(&store).await?;
     let core = Core::new(store.clone(), pool, services, test_config());
     let state = AppState::new(
         store,
@@ -80,6 +83,42 @@ async fn main() -> anyhow::Result<()> {
     }
     println!("READY {url}");
     server.await?
+}
+
+/// Two notes: a to-do with a reminder tonight, and an idea monism has added to.
+async fn seed_notes(store: &monism_store::Store) -> anyhow::Result<()> {
+    let now = chrono::Utc::now();
+    let said = |text: &str| {
+        let mut e = NoteEntry::new(now, NoteBy::User, EntryKind::Said, text);
+        e.via = Some("phone".into());
+        e
+    };
+    let todo = monism_store::NewNote {
+        kind: NoteKind::Todo,
+        title: "Get groceries".into(),
+        due_at: None,
+        remind_at: Some(now + chrono::TimeDelta::hours(6)),
+        project: None,
+        entries: vec![said("remind me to get groceries tonight")],
+        tasks: vec![],
+        source: None,
+    };
+    let idea = monism_store::NewNote {
+        kind: NoteKind::Idea,
+        title: "Cache the brief per client".into(),
+        due_at: None,
+        remind_at: None,
+        project: Some("app".into()),
+        entries: vec![
+            said("what if the brief were cached per client"),
+            NoteEntry::new(now, NoteBy::Monism, EntryKind::Note, "Each client already gets the whole brief on change."),
+        ],
+        tasks: vec![],
+        source: None,
+    };
+    store.insert_note(&idea, now).await?;
+    store.insert_note(&todo, now).await?;
+    Ok(())
 }
 
 /// A report the way workers are asked to write them: a headline, checks, facts, next steps.

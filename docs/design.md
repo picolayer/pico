@@ -387,6 +387,34 @@ where it belongs.
 - [ ] **Notifications.** Forwarded notifications become signals like any other: triaged, and
   either filed, put on a card, or dropped.
 
+## Notes and to-dos
+
+Your ideas, plans and to-dos, kept on this Mac ([#6](https://github.com/olekslitus/monism/issues/6)).
+You say it; monism keeps it, adds to it over time, reminds you, and hands it to work when it's ready.
+
+- [x] **Your words, apart.** A note is a list of entries, each with who wrote it (you or monism),
+  when, and where from (`via`). Your entries are your words exactly: the lead's `note` tool takes
+  `said`, which must appear in your message (checked in code, `notes::said_in`), or nothing of
+  yours is written. What monism adds (`add`), what work found (`found`, filed by code from the
+  report, never retyped by the model) and what happened (`event`: done, reminded, started) are
+  separate entries. Entries are only ever added: the store refuses a change that rewrites or drops
+  one.
+- [x] **Only you.** `note` is one of the acting tools: steps from other people's messages or
+  worker reports don't get it.
+- [x] **Reminders.** A note's `remind_at` (the lead reads times on your clock and writes UTC; one
+  in the past is refused). When it comes, `Core::tick` puts up a card for it (`note:<id>`) and
+  notifies you; Done on the card checks the note off, Not needed drops it, Later moves the reminder.
+  Coming reminders are in Later (`n<id>`).
+- [x] **Work on a note.** `start_worker` with `note_id` links the task; the task's report is added
+  to every note linked to it.
+- [x] **Seen everywhere.** The brief carries open notes (and the last few finished); the Mac's Notes
+  view and the iPhone's Notes tab list them and open one in full. `/v1/notes` for the rest.
+- [x] **Room for elsewhere.** `source` (app, id, url) is where a note lives outside monism, for
+  importers and sync later (Notion, Apple Notes, Reminders).
+- [ ] **monism grows them.** Research in the background for ideas (read-only, low-risk, within a
+  budget), a suggestion when one's ready to build or discuss, recurring reminders, search,
+  importers.
+
 ## Plugins
 
 Others can personalise monism and connect it to more tools (Rex, Microsoft Teams, Discord, …)

@@ -20,6 +20,7 @@
   const label = $derived({ connecting: 'connecting', live: 'live', offline: 'offline', unauthorized: 'signed out' }[monism.status])
   const count = $derived<Record<View, number | null>>({
     cards: monism.items.length,
+    notes: monism.brief.notes.filter((n) => n.status === 'open' && n.kind === 'todo').length,
     tasks: monism.brief.in_progress.length + monism.brief.blocked.length,
     history: null,
     chat: null,
@@ -28,6 +29,7 @@
   /** What each view is, for its tooltip. */
   const about: Record<View, string> = {
     cards: 'What needs you, or is worth knowing, now',
+    notes: 'Your ideas, plans and to-dos, kept in your words',
     tasks: 'The work: running, waiting and finished',
     history: 'What you handled, and how',
     chat: 'What you said to monism, and its answers',

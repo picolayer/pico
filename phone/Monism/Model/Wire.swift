@@ -224,6 +224,65 @@ struct LaterItem: Codable, Hashable, Sendable, Identifiable {
     var id: String { key }
 }
 
+enum NoteKind: String, Codable, Sendable {
+    case idea, todo, note
+}
+
+enum NoteStatus: String, Codable, Sendable {
+    case open, done, dropped
+}
+
+/// Who wrote an entry: you (your words, as you wrote them) or monism.
+enum NoteBy: String, Codable, Sendable {
+    case user, monism
+}
+
+enum EntryKind: String, Codable, Sendable {
+    case said, note, found, event
+}
+
+/// One entry in a note. Entries are only ever added: a note's history is its entries.
+struct NoteEntry: Codable, Hashable, Sendable {
+    var at: Date
+    var by: NoteBy
+    var kind: EntryKind
+    var text: String
+    var via: String?
+    var taskId: Int?
+    @OrEmpty var links: [String] = []
+}
+
+/// An idea, a plan or a to-do of yours, kept on your Mac.
+struct Note: Codable, Hashable, Sendable, Identifiable {
+    var id: Int
+    var kind: NoteKind
+    var title: String
+    var status: NoteStatus
+    var dueAt: Date?
+    var remindAt: Date?
+    var project: String?
+    @OrEmpty var entries: [NoteEntry] = []
+    @OrEmpty var tasks: [Int] = []
+    var createdAt: Date
+    var updatedAt: Date
+    var doneAt: Date?
+
+    var isOpen: Bool { status == .open }
+
+    /// The last thing said in it (an event isn't).
+    var lastSaid: NoteEntry? { entries.last { $0.kind != .event } }
+
+    /// That, on one line: monism's without its markdown's marks.
+    var lastLine: String? {
+        guard let e = lastSaid else { return nil }
+        var text = e.text
+        if e.by == .monism {
+            for mark in ["**", "__", "`"] { text = text.replacingOccurrences(of: mark, with: "") }
+        }
+        return text.split(whereSeparator: \.isNewline).joined(separator: " ")
+    }
+}
+
 /// Everything in front of you now. Built by a query on the Mac; never waits for the lead.
 struct Brief: Codable, Hashable, Sendable {
     @OrEmpty var needsYou: [Decision] = []
@@ -234,6 +293,7 @@ struct Brief: Codable, Hashable, Sendable {
     @OrEmpty var pending: [Int] = []
     @OrEmpty var usage: [UsageLimit] = []
     @OrEmpty var later: [LaterItem] = []
+    @OrEmpty var notes: [Note] = []
 }
 
 /// Something the lead said to you.

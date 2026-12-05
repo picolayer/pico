@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test } from 'vitest'
-import { FakeApi, FakeHost, NOW, brief, card, note, task } from '../test/fakes'
+import { FakeApi, FakeHost, NOW, brief, card, keptNote, note, task } from '../test/fakes'
 import { ApiError, Unreachable } from './api/client'
 import Panel from './components/Panel.svelte'
 import { Monism } from './monism.svelte'
@@ -1351,7 +1351,7 @@ describe('visuals', () => {
         { depth: 2, label: 'frost' },
       ],
     })
-    await user.keyboard('{Tab}{Tab}{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}{Tab}')
     const tree = await screen.findByRole('list', { name: 'Tree' })
     const drawn = within(tree)
       .getAllByRole('listitem')
@@ -1389,7 +1389,7 @@ describe('visuals', () => {
     api.says(1, 'On it.', 101)
     api.brief({ in_progress: [task(1, 'Lenstica status report', { signal_id: 101 }), task(2, 'Someone else', { signal_id: 99 })] })
     await waitFor(() => expect(row('status of lenstica?')).toHaveAttribute('data-phase', 'tasks'))
-    await user.keyboard('{Tab}{Tab}{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}{Tab}')
     const conversation = screen.getByRole('list', { name: 'Conversation' })
     const chips = within(conversation).getAllByRole('button')
     expect(chips.map((c) => c.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Lenstica status report'])
@@ -1399,12 +1399,14 @@ describe('visuals', () => {
 })
 
 describe('views', () => {
-  test('tab goes cards → tasks → history → chat → cards; shift-tab goes back; esc returns to the cards', async () => {
+  test('tab goes cards → notes → tasks → history → chat → cards; shift-tab goes back; esc returns to the cards', async () => {
     const { api, user } = await open()
     api.brief({ cards: [serde], in_progress: [task(1, 'Fix flaky ingest test')] })
     await screen.findByText('Bump serde')
     const pressed = () => screen.getByRole('navigation', { name: 'Views' }).querySelector('[aria-pressed="true"]')?.textContent
 
+    await user.keyboard('{Tab}')
+    expect(pressed()).toMatch(/^notes/)
     await user.keyboard('{Tab}')
     expect(pressed()).toMatch(/^tasks/)
     expect(screen.getByRole('region', { name: 'in progress' })).toHaveTextContent('Fix flaky ingest test')
@@ -1445,7 +1447,7 @@ describe('views', () => {
     await user.keyboard('first{Enter}')
     api.says(4, 'Reply to first.', 101)
     await screen.findByText('Reply to first.')
-    await user.keyboard('{Tab}{Tab}{Tab}')
+    await user.keyboard('{Tab}{Tab}{Tab}{Tab}')
 
     const conversation = screen.getByRole('list', { name: 'Conversation' })
     const items = within(conversation).getAllByRole('listitem')
@@ -1609,7 +1611,7 @@ describe('what gets recorded for debugging', () => {
     api.brief({ cards: [serde] })
     await screen.findByText('Bump serde')
     await user.keyboard('{ArrowDown}{Meta>}{Backspace}{/Meta}{Tab}')
-    await waitFor(() => expect(api.tracked('view')).toEqual([{ view: 'tasks', via: 'key' }]))
+    await waitFor(() => expect(api.tracked('view')).toEqual([{ view: 'notes', via: 'key' }]))
     expect(api.tracked('dismissed')).toEqual([{ card: 5, task_id: 3, tone: 'done', by: 'rule', via: 'key', why: false }])
   })
 
@@ -1855,7 +1857,7 @@ describe('the prompt', () => {
     expect(screen.queryByRole('listbox', { name: 'Suggestions' })).not.toBeInTheDocument()
     expect(prompt()).toHaveTextContent(/^@Ana$/)
     await user.keyboard('{Tab}')
-    expect(monism.view).toBe('tasks')
+    expect(monism.view).toBe('notes')
   })
 })
 
@@ -2238,4 +2240,110 @@ test('history: an entry opens in full: its checks, details, what it made, and wh
   // What it made opens from there.
   await user.click(within(reader).getByRole('button', { name: 'Notes' }))
   expect(await within(await screen.findByRole('dialog')).findByText('What changed')).toBeInTheDocument()
+})
+
+describe('notes', () => {
+  const groceries = keptNote(1, 'Get groceries', {
+    remind_at: '2099-01-01T18:00:00Z',
+    entries: [{ at: NOW, by: 'user', kind: 'said', text: 'remind me to get groceries tonight', via: 'phone' }],
+  })
+  const tire = keptNote(2, 'Change the tire on the car')
+  const cache = keptNote(3, 'A cache for the brief', {
+    kind: 'idea',
+    project: 'monism',
+    tasks: [7],
+    entries: [
+      { at: NOW, by: 'user', kind: 'said', text: 'what if the brief were cached per client' },
+      { at: NOW, by: 'monism', kind: 'event', text: 'Started: Research brief caching', task_id: 7 },
+      { at: NOW, by: 'monism', kind: 'found', text: '**Research brief caching**: one cache, keyed by the brief hash.', task_id: 7 },
+    ],
+  })
+  const bread = keptNote(4, 'Bake bread', { status: 'done', done_at: NOW })
+
+  test('your notes: to-dos first, then ideas, then what is finished; the tab counts open to-dos', async () => {
+    const { api, user } = await open()
+    api.brief({ notes: [cache, groceries, bread, tire] })
+    const tab = await screen.findByRole('button', { name: /^notes/ })
+    await waitFor(() => expect(tab).toHaveTextContent('notes2'))
+    expect(tab).toHaveAttribute('title', 'Your ideas, plans and to-dos, kept in your words (Tab switches views)')
+    await user.click(tab)
+    const groups = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent?.replace(/\s+/g, ' ').trim())
+    expect(groups).toEqual(['To do 2', 'Ideas 1', 'Finished 1'])
+    const todo = within(screen.getByRole('region', { name: 'To do' }))
+    expect(todo.getAllByTestId('note').map((n) => n.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      expect.stringMatching(/^Get groceries You: remind me to get groceries tonight .*at /),
+      expect.stringMatching(/^Change the tire on the car You: change the tire on the car/),
+    ])
+    // What monism found is the last word on the idea, and says it's monism's.
+    expect(within(screen.getByRole('region', { name: 'Ideas' })).getByTestId('note')).toHaveTextContent(
+      'monism: Research brief caching: one cache',
+    )
+  })
+
+  test('a to-do is checked off from its box, and back on the list from it', async () => {
+    const { api, user } = await open()
+    api.brief({ notes: [groceries, bread] })
+    await user.click(await screen.findByRole('button', { name: /^notes/ }))
+    await user.click(screen.getByRole('checkbox', { name: 'Check off “Get groceries”' }))
+    await waitFor(() => expect(api.callsOf('change_note')).toEqual([{ op: 'change_note', id: 1, change: { status: 'done' } }]))
+    expect(await screen.findByRole('checkbox', { name: 'Put “Get groceries” back on the list' })).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('checkbox', { name: 'Put “Bake bread” back on the list' }))
+    await waitFor(() => expect(api.callsOf('change_note').at(-1)?.change).toEqual({ status: 'open' }))
+  })
+
+  test('a note opens in full: your words and monism’s apart, with the work it started', async () => {
+    const { api, user } = await open()
+    api.brief({ notes: [cache], in_progress: [task(7, 'Research brief caching')] })
+    await user.click(await screen.findByRole('button', { name: /^notes/ }))
+    await user.click(screen.getByRole('button', { name: /A cache for the brief/ }))
+    const reader = within(await screen.findByRole('dialog'))
+    expect(reader.getByRole('heading', { name: 'A cache for the brief' })).toBeInTheDocument()
+    const entries = reader.getByRole('list', { name: "What's in it" })
+    const said = entries.querySelector('[data-by="user"]')!
+    expect(said).toHaveTextContent('You')
+    expect(said).toHaveTextContent('what if the brief were cached per client')
+    const found = entries.querySelector('[data-kind="found"]')!
+    expect(found).toHaveTextContent('monism')
+    expect(found).toHaveTextContent('one cache, keyed by the brief hash.')
+    expect(entries).toHaveTextContent('monism: Started: Research brief caching')
+  })
+
+  test('from its page: add to it in your words, have it remind you, check it off, delete it', async () => {
+    const { api, user } = await open()
+    api.brief({ notes: [tire] })
+    await user.click(await screen.findByRole('button', { name: /^notes/ }))
+    await user.click(screen.getByRole('button', { name: /Change the tire on the car/ }))
+    const reader = within(await screen.findByRole('dialog'))
+
+    await user.type(reader.getByRole('textbox', { name: 'Add to it' }), 'the winter ones are in the garage{Enter}')
+    await waitFor(() =>
+      expect(api.callsOf('add_to_note')).toEqual([{ op: 'add_to_note', id: 2, text: 'the winter ones are in the garage' }]),
+    )
+    expect(await reader.findByText('the winter ones are in the garage')).toBeInTheDocument()
+    expect(reader.getByRole('textbox', { name: 'Add to it' })).toHaveValue('')
+
+    await user.click(reader.getByRole('button', { name: /Remind me/ }))
+    await user.click(reader.getByRole('button', { name: 'Tomorrow at 9:00' }))
+    await waitFor(() => expect(api.callsOf('change_note')).toHaveLength(1))
+    const at = new Date(api.callsOf('change_note')[0]!.change.remind_at!)
+    expect([at.getHours(), at.getMinutes()]).toEqual([9, 0])
+    expect(await reader.findByText(/reminds you tomorrow at/)).toBeInTheDocument()
+
+    await user.click(reader.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(api.callsOf('change_note').at(-1)?.change).toEqual({ status: 'done' }))
+    expect(await reader.findByRole('button', { name: 'Back on the list' })).toBeInTheDocument()
+
+    await user.click(reader.getByRole('button', { name: 'Delete “Change the tire on the car”' }))
+    await waitFor(() => expect(api.callsOf('delete_note')).toEqual([{ op: 'delete_note', id: 2 }]))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(screen.queryByTestId('note')).not.toBeInTheDocument()
+  })
+
+  test('a reminder waits in Later, and its X calls it off', async () => {
+    const { api, user } = await open()
+    api.brief({ later: [{ key: 'n1', title: 'Get groceries', at: '2099-01-01T18:00:00Z', waiting_for: null }] })
+    const later = within(await screen.findByRole('region', { name: 'Later' }))
+    await user.click(later.getByRole('button', { name: 'No reminder for “Get groceries”' }))
+    await waitFor(() => expect(api.callsOf('cancel_later')).toEqual([{ op: 'cancel_later', key: 'n1' }]))
+  })
 })

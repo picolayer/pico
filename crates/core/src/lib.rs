@@ -23,6 +23,7 @@ pub mod lead;
 pub mod learned;
 pub mod mac;
 pub mod model;
+pub mod notes;
 pub mod notify;
 pub mod pool;
 pub mod projects;

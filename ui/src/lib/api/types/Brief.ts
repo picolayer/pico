@@ -2,6 +2,7 @@
 import type { Card } from "./Card";
 import type { LaterItem } from "./LaterItem";
 import type { NeedsYouItem } from "./NeedsYouItem";
+import type { Note } from "./Note";
 import type { SignalId } from "./SignalId";
 import type { TaskLine } from "./TaskLine";
 import type { UsageLimit } from "./UsageLimit";
@@ -25,4 +26,9 @@ usage: Array<UsageLimit>,
 /**
  * What comes back later: cards you put off, and work scheduled for a time or a message.
  */
-later: Array<LaterItem>, };
+later: Array<LaterItem>, 
+/**
+ * Your notes and to-dos: the open ones (to-dos first, soonest first), then what you finished
+ * in the last two days.
+ */
+notes: Array<Note>, };

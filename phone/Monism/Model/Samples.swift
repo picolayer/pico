@@ -76,7 +76,23 @@ extension Brief {
             blocked: [
                 TaskLine(taskId: 29, title: "Rotate the staging keys", status: .blocked, summary: nil, repo: "/code/ops", lastActivityAt: now.addingTimeInterval(-5400), blocker: "Needs access to the staging vault"),
             ],
-            later: [LaterItem(key: "c2", title: "Review the Q1 roadmap draft", at: now.addingTimeInterval(86400), waitingFor: nil)]
+            later: [LaterItem(key: "c2", title: "Review the Q1 roadmap draft", at: now.addingTimeInterval(86400), waitingFor: nil)],
+            notes: [
+                Note(
+                    id: 1, kind: .todo, title: "Get groceries", status: .open, remindAt: now.addingTimeInterval(5400),
+                    entries: [NoteEntry(at: now.addingTimeInterval(-600), by: .user, kind: .said, text: "remind me to get groceries tonight", via: "phone")],
+                    createdAt: now.addingTimeInterval(-600), updatedAt: now.addingTimeInterval(-600)
+                ),
+                Note(
+                    id: 2, kind: .idea, title: "Cache the brief per client", status: .open, project: "monism",
+                    entries: [
+                        NoteEntry(at: now.addingTimeInterval(-7200), by: .user, kind: .said, text: "what if the brief were cached per client"),
+                        NoteEntry(at: now.addingTimeInterval(-7000), by: .monism, kind: .event, text: "Started: Research brief caching", taskId: 33),
+                        NoteEntry(at: now.addingTimeInterval(-3000), by: .monism, kind: .found, text: "**Research brief caching**: one cache keyed by the brief's hash is enough.", taskId: 33),
+                    ],
+                    tasks: [33], createdAt: now.addingTimeInterval(-7200), updatedAt: now.addingTimeInterval(-3000)
+                ),
+            ]
         )
     }()
 }

@@ -23,6 +23,7 @@
 		69FFA3860ACF671329FA3012 /* CardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5208E49463D763440B7D0CA /* CardsView.swift */; };
 		7294E06F9B2C93B0EAC6D261 /* Samples.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED7818E8D66BFDA8A4D18CD0 /* Samples.swift */; };
 		7E5946A937233B1482AB5310 /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B1AFA37AA5CD253C5CF843 /* Notifications.swift */; };
+		820C300D55028CD05A624003 /* NotesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9DF4A20CC5E8737893B3A11 /* NotesView.swift */; };
 		8842B555394F4B5CAED0FC56 /* MonismApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB86B48657302616D986DF84 /* MonismApp.swift */; };
 		8D9F8F7DE059CD9983C02AE7 /* MonismTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2BA51FC3EB46BF7455C2C7C /* MonismTests.swift */; };
 		A820EE629FF405D91EC49D8D /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1946148A7BC351AEFD42A6C5 /* TasksView.swift */; };
@@ -81,6 +82,7 @@
 		DC7A3E3C47990D0A45F0E58C /* Monism.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Monism.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		ED7818E8D66BFDA8A4D18CD0 /* Samples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Samples.swift; sourceTree = "<group>"; };
 		F5AAE4540F2975C9795EE679 /* MonismUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonismUITests.swift; sourceTree = "<group>"; };
+		F9DF4A20CC5E8737893B3A11 /* NotesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesView.swift; sourceTree = "<group>"; };
 		FB86B48657302616D986DF84 /* MonismApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonismApp.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -163,6 +165,7 @@
 				34EF99CF0481F5310A7FA3DC /* HistoryView.swift */,
 				9D0BA66780D58CCE2EA6B42B /* LinkView.swift */,
 				0BD1B525AAA89A7C54AA35B6 /* MainView.swift */,
+				F9DF4A20CC5E8737893B3A11 /* NotesView.swift */,
 				CFB48FDE57DF2AAB58FDF82B /* RequestsView.swift */,
 				B984294A763B2CFACCD0AA7C /* ScannerSheet.swift */,
 				B01176D7BB18AF95CFFCBF15 /* SettingsView.swift */,
@@ -333,6 +336,7 @@
 				5A77C6D143C9FD3109FDB9CA /* MainView.swift in Sources */,
 				AF220C20EE0F546413DA46DB /* Marks.swift in Sources */,
 				8842B555394F4B5CAED0FC56 /* MonismApp.swift in Sources */,
+				820C300D55028CD05A624003 /* NotesView.swift in Sources */,
 				7E5946A937233B1482AB5310 /* Notifications.swift in Sources */,
 				1B578AF9DDBD69E65BBEA630 /* RequestsView.swift in Sources */,
 				7294E06F9B2C93B0EAC6D261 /* Samples.swift in Sources */,

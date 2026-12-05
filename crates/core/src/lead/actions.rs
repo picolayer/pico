@@ -138,7 +138,8 @@ impl Core {
             _ => None,
         };
         let projects = self.projects.get().to_vec();
-        let mut text = prompt::context(&self.store, self.now(), &self.cfg, &projects, context).await?;
+        let now = self.now();
+        let mut text = prompt::context(&self.store, now, self.clock.offset(now), &self.cfg, &projects, context).await?;
         if let Some(previous) = previous {
             text.push_str(&previous.retry_note());
         }
@@ -403,6 +404,10 @@ impl Core {
                     }
                     None => self.cfg.worker.backend.clone(),
                 };
+                // Work for a note: checked before anything starts.
+                if let Some(id) = a.note_id {
+                    self.store.note(id).await?;
+                }
                 let new = NewTask {
                     situation_id: situation.id,
                     title: a.title,
@@ -411,8 +416,12 @@ impl Core {
                     backend,
                     signal_id: Some(s.id),
                 };
-                self.start_task(&new).await?;
+                let task = self.start_task(&new).await?;
+                if let Some(id) = a.note_id {
+                    self.link_note(id, &task).await?;
+                }
             }
+            Action::Note(a) => self.keep_note(a, t).await?,
             Action::MessageWorker(a) => {
                 let task = self.store.task(a.task_id).await?;
                 if !task.status.is_open() {

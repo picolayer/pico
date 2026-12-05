@@ -4,7 +4,9 @@
 //! types, so a tool's schema and its parser can't drift apart.
 
 use async_trait::async_trait;
-use monism_protocol::{CardId, CardTone, DecisionId, Fact, NextStep, Priority, SituationId, TaskId, Visual};
+use monism_protocol::{
+    CardId, CardTone, DecisionId, Fact, NextStep, NoteId, NoteKind, NoteStatus, Priority, SituationId, TaskId, Visual,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -205,6 +207,7 @@ pub mod tools {
     pub const CLOSE_DECISION: &str = "close_decision";
     pub const REMEMBER: &str = "remember";
     pub const FORGET: &str = "forget";
+    pub const NOTE: &str = "note";
 
     /// Tools that act on the world, or on how monism is set up. Only steps triggered by you (or
     /// monism itself) get them.
@@ -222,6 +225,8 @@ pub mod tools {
         // What monism learns is only ever from the user's own words.
         REMEMBER,
         FORGET,
+        // Notes and their reminders are the user's: nobody else's words make or change one.
+        NOTE,
     ];
 }
 
@@ -239,6 +244,10 @@ pub struct StartWorker {
     /// default.
     #[serde(default)]
     pub agent: Option<String>,
+    /// The note this work is for (researching an idea, building it), as NOTES lists it: the work
+    /// is linked to it, and what it finds is added to it.
+    #[serde(default)]
+    pub note_id: Option<NoteId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
@@ -427,6 +436,7 @@ pub enum Action {
     CancelScheduled(CancelScheduled),
     Remember(Remember),
     Forget(Forget),
+    Note(NoteInput),
 }
 
 /// Keep a rule about how the user wants things, or how their team works, and follow it from now
@@ -467,6 +477,39 @@ pub struct Schedule {
     pub wait_for: Option<crate::later::Wait>,
     /// Stop waiting at this time (RFC 3339); you're told nothing came.
     pub until: Option<String>,
+}
+
+/// Keep an idea, a plan or a to-do of the user's as a note, or change one (`note_id`). The user's
+/// words and yours are kept apart: `said` is only ever their words, `add` only ever yours.
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct NoteInput {
+    /// The note to change (`n3`, as NOTES lists it); omit to keep a new one.
+    pub note_id: Option<NoteId>,
+    /// For a new note: idea (may grow into work), todo (something the user does themselves:
+    /// "get groceries"), or note (a thought, a plan, anything else). Default note.
+    pub kind: Option<NoteKind>,
+    /// A few words naming it: "Get groceries", "CLI that turns Slack threads into ADRs".
+    pub title: Option<String>,
+    /// The user's own words for it, copied exactly from their message: all of it, or the part
+    /// that's about this note. Checked against what they wrote, so never reword it. Omit to keep
+    /// their whole message (new notes), or when they said nothing new about it.
+    pub said: Option<String>,
+    /// Your own addition, kept apart from the user's words and shown as yours: what you
+    /// understood, a plan, open questions, related context from CARDS and TASKS. Short.
+    pub add: Option<String>,
+    /// When it's due, as an RFC 3339 time (UTC), for a deadline.
+    pub due: Option<String>,
+    /// When to remind the user, as an RFC 3339 time (UTC): "2026-12-06T18:00:00Z".
+    pub remind_at: Option<String>,
+    /// Or in this many minutes from NOW.
+    pub remind_in_minutes: Option<u32>,
+    /// true: take the reminder off.
+    #[serde(default)]
+    pub no_reminder: bool,
+    /// done (finished), dropped (not needed), or open (back on the list).
+    pub status: Option<NoteStatus>,
+    /// The project it's about (as in PROJECTS), if any.
+    pub project: Option<String>,
 }
 
 /// Take scheduled work off (`s3`, as SCHEDULED lists it).
@@ -654,6 +697,13 @@ pub fn all_tools() -> Vec<ToolSpec> {
              or correct you and it will apply again: from then on you, workers and the chat follow it.",
         ),
         spec::<Forget>(tools::FORGET, "Stop following a rule you learned, when the user says it no longer holds."),
+        spec::<NoteInput>(
+            tools::NOTE,
+            "Keep what the user tells you that isn't work for an agent (an idea, a thought, a plan, or a to-do \
+             they'll do themselves: \"get groceries\", \"change the tire\") as a note, with a reminder when \
+             there's a time; or change one (note_id): more of their words, your addition, a reminder, done or \
+             dropped. Their words (said) and yours (add) stay apart.",
+        ),
         spec::<CloseDecision>(
             tools::CLOSE_DECISION,
             "Settle an open decision the user settled outside monism (they decided, or handed it to someone): \
@@ -1090,7 +1140,8 @@ mod tests {
                 repo: None,
                 instructions: "y".into(),
                 situation_id: None,
-                agent: None
+                agent: None,
+                note_id: None
             })
         );
         assert!(Action::parse(&ToolCall::new("delete_everything", json!({}))).is_err());

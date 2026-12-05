@@ -79,6 +79,19 @@ struct WireTests {
         }
         #expect(brief.inProgress.first?.status == .awaitingDecision)
         #expect(brief.later.first?.waitingFor == "a Slack message from Sam")
+        let note = try #require(brief.notes.first)
+        #expect(note.kind == .todo && note.status == .open)
+        #expect(note.remindAt != nil && note.dueAt == nil)
+        #expect(note.entries.map(\.by) == [.user, .monism])
+        #expect(note.entries.first?.via == "phone")
+        #expect(note.entries.last?.taskId == 33)
+        #expect(note.lastSaid?.kind == .found)
+        #expect(note.lastLine == "The shop closes at 20:00.")
+    }
+
+    @Test func aBriefFromBeforeNotesStillDecodes() throws {
+        let brief = try Wire.decoder.decode(Brief.self, from: Data(#"{"needs_you":[],"cards":[],"in_progress":[],"done":[],"blocked":[],"pending":[]}"#.utf8))
+        #expect(brief.notes.isEmpty)
     }
 
     @Test func listsAndFlagsTheMacLeavesOutAreEmpty() throws {
@@ -177,7 +190,16 @@ enum Fixtures {
       "in_progress": [{"task_id": 31, "situation_id": 7, "title": "Fix the flaky test", "status": "awaiting_decision", "summary": "Found it", "repo": "/code/storefront", "last_activity_at": "2026-12-04T03:00:00Z", "signal_id": null, "line": "t31 …", "unverified": false}],
       "done": [], "blocked": [], "pending": [40],
       "usage": [{"agent": "claude", "resets_at": null, "since": "2026-12-04T01:00:00Z", "message": "limit", "queued": [31], "checked_at": null}],
-      "later": [{"key": "s3", "title": "Follow up", "at": null, "waiting_for": "a Slack message from Sam"}]
+      "later": [{"key": "s3", "title": "Follow up", "at": null, "waiting_for": "a Slack message from Sam"}],
+      "notes": [{
+        "id": 1, "kind": "todo", "title": "Get groceries", "status": "open", "due_at": null,
+        "remind_at": "2026-12-05T18:00:00Z", "project": null,
+        "entries": [
+          {"at": "2026-12-05T10:00:00.123Z", "by": "user", "kind": "said", "text": "remind me to get groceries tonight", "via": "phone"},
+          {"at": "2026-12-05T10:05:00Z", "by": "monism", "kind": "found", "text": "The shop closes at 20:00.", "task_id": 33, "links": ["https://example.com/shop"]}
+        ],
+        "tasks": [33], "created_at": "2026-12-05T10:00:00Z", "updated_at": "2026-12-05T10:05:00Z", "done_at": null
+      }]
     }
     """#
 }

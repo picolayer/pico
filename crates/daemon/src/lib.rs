@@ -217,7 +217,7 @@ impl From<StoreError> for ApiError {
     fn from(e: StoreError) -> Self {
         let status = match &e {
             StoreError::NotFound(_) => StatusCode::NOT_FOUND,
-            StoreError::AlreadyAnswered(_) => StatusCode::CONFLICT,
+            StoreError::AlreadyAnswered(_) | StoreError::Refused(_) => StatusCode::CONFLICT,
             _ => {
                 tracing::error!(error = %e, "store error");
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -405,6 +405,10 @@ fn card_id(raw: &str) -> Result<CardId, ApiError> {
 }
 
 fn task_id(raw: &str) -> Result<TaskId, ApiError> {
+    raw.parse().map_err(|e: monism_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
+}
+
+fn note_id(raw: &str) -> Result<monism_protocol::NoteId, ApiError> {
     raw.parse().map_err(|e: monism_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
 }
 
@@ -762,6 +766,12 @@ async fn dismiss_card(State(s): Shared, Path(id): Path<String>, body: axum::body
     };
     let now = s.clock.now();
     let card = s.store.dismiss_card(card_id(&id)?, now).await?;
+    // A note's reminder: done on it is the to-do done; not needed (with why) drops it.
+    if let Some(note) = s.store.card_key(card.id).await?.as_deref().and_then(monism_core::notes::of_card_key) {
+        monism_core::notes::card_put_away(&s.store, note, req.why.as_deref(), now).await?;
+        s.changed.send_replace(());
+        return Ok(Json(card));
+    }
     if let Some(why) = req.why.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
         let why: String = why.chars().take(500).collect();
         monism_core::feedback::record(&s.store, now, &card.title, &why).await?;
@@ -852,6 +862,23 @@ async fn history(State(s): Shared, Query(p): Query<HistoryParams>) -> ApiResult<
 
 /// `POST /v1/later/{key}/cancel`: a card you put off comes back now; scheduled work won't happen.
 async fn cancel_later(State(s): Shared, Path(key): Path<String>) -> ApiResult<Brief> {
+    // A note's reminder: it won't come.
+    if key.starts_with(monism_protocol::NoteId::PREFIX) {
+        let id = note_id(&key)?;
+        let note = s.store.note(id).await?;
+        if note.remind_at.is_none() {
+            return Err(ApiError(StatusCode::NOT_FOUND, format!("nothing for later is {key}")));
+        }
+        let now = s.clock.now();
+        s.store
+            .change_note(id, now, move |n| {
+                n.remind_at = None;
+                n.entries.push(monism_core::notes::event(now, monism_protocol::NoteBy::User, "No reminder"));
+            })
+            .await?;
+        s.changed.send_replace(());
+        return Ok(Json(monism_core::brief::build(&s.store).await?));
+    }
     let mut later = monism_core::later::Later::load(&s.store).await?;
     if !later.cancel(&key) {
         return Err(ApiError(StatusCode::NOT_FOUND, format!("nothing for later is {key}")));
@@ -859,6 +886,132 @@ async fn cancel_later(State(s): Shared, Path(key): Path<String>) -> ApiResult<Br
     later.save(&s.store).await?;
     s.changed.send_replace(());
     Ok(Json(monism_core::brief::build(&s.store).await?))
+}
+
+// ---------- notes ----------
+
+/// The longest text you can add to a note at once.
+const NOTE_TEXT_MAX: usize = 6000;
+
+/// Where a change to a note came from: what the client says (`phone`, `panel`), or the client
+/// header, one short word.
+fn note_via(said: Option<&str>, headers: &axum::http::HeaderMap) -> Option<String> {
+    said.or_else(|| headers.get(CLIENT_HEADER).and_then(|v| v.to_str().ok()))
+        .map(|v| v.trim().chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(20).collect::<String>())
+        .filter(|v| !v.is_empty())
+}
+
+/// `GET /v1/notes`: every note, open first (to-dos first, the soonest first), then finished ones,
+/// the newest first.
+async fn notes(State(s): Shared) -> ApiResult<Vec<monism_protocol::Note>> {
+    let all = s.store.notes().await?;
+    let (open, closed): (Vec<_>, Vec<_>) = all.into_iter().partition(monism_protocol::Note::is_open);
+    let mut out = monism_core::notes::for_brief(open);
+    let mut closed = closed;
+    closed.sort_by_key(|n| std::cmp::Reverse(n.done_at.unwrap_or(n.updated_at)));
+    out.extend(closed);
+    Ok(Json(out))
+}
+
+/// `GET /v1/notes/{id}`.
+async fn note(State(s): Shared, Path(id): Path<String>) -> ApiResult<monism_protocol::Note> {
+    Ok(Json(s.store.note(note_id(&id)?).await?))
+}
+
+/// `POST /v1/notes/{id}/entries`: your words added to a note, as you wrote them.
+async fn add_to_note(
+    State(s): Shared,
+    Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<monism_protocol::api::NoteAddRequest>,
+) -> ApiResult<monism_protocol::Note> {
+    let text = req.text.trim().to_string();
+    if text.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "nothing to add".into()));
+    }
+    if text.chars().count() > NOTE_TEXT_MAX {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("at most {NOTE_TEXT_MAX} characters at once")));
+    }
+    let via = note_via(req.via.as_deref(), &headers);
+    let now = s.clock.now();
+    let note = s
+        .store
+        .change_note(note_id(&id)?, now, move |n| n.entries.push(monism_core::notes::said(&text, via.as_deref(), now)))
+        .await?;
+    s.changed.send_replace(());
+    Ok(Json(note))
+}
+
+/// `PATCH /v1/notes/{id}`: done, back on the list, not needed, renamed, or reminded at a time.
+async fn change_note(
+    State(s): Shared,
+    Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<monism_protocol::api::NoteChange>,
+) -> ApiResult<monism_protocol::Note> {
+    use monism_protocol::{NoteBy, NoteStatus};
+    let now = s.clock.now();
+    if req.remind_at.is_some_and(|at| at <= now) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "that time has passed".into()));
+    }
+    let title = req.title.as_deref().map(monism_core::notes::title).filter(|t| !t.is_empty());
+    if req.title.is_some() && title.is_none() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "the title is empty".into()));
+    }
+    let via = note_via(req.via.as_deref(), &headers);
+    let id = note_id(&id)?;
+    let note = s
+        .store
+        .change_note(id, now, move |n| {
+            let mut event = |text: String| {
+                let mut e = monism_core::notes::event(now, NoteBy::User, &text);
+                e.via.clone_from(&via);
+                n.entries.push(e);
+            };
+            let mut status = n.status;
+            if let Some(to) = req.status.filter(|st| *st != n.status) {
+                status = to;
+                event(
+                    match to {
+                        NoteStatus::Done => "Done",
+                        NoteStatus::Dropped => "Not needed",
+                        NoteStatus::Open => "Back on the list",
+                    }
+                    .to_string(),
+                );
+            }
+            if let Some(t) = title.filter(|t| *t != n.title) {
+                event(format!("Renamed: {t}"));
+                n.title = t;
+            }
+            let mut remind = n.remind_at;
+            if req.no_reminder && remind.is_some() {
+                remind = None;
+                event("No reminder".to_string());
+            } else if let Some(at) = req.remind_at {
+                remind = Some(at);
+                event(format!("Remind me {}", at.format("%Y-%m-%d %H:%M UTC")));
+            }
+            n.status = status;
+            n.remind_at = if status == NoteStatus::Open { remind } else { None };
+        })
+        .await?;
+    // Its reminder card goes once it's settled or put off.
+    if !note.is_open() || note.remind_at.is_some() {
+        s.store.dismiss_card_key(&format!("{}{}", monism_core::notes::CARD_KEY, id.get()), now).await?;
+    }
+    s.changed.send_replace(());
+    Ok(Json(note))
+}
+
+/// `DELETE /v1/notes/{id}`: gone, with its reminder card.
+async fn delete_note(State(s): Shared, Path(id): Path<String>) -> ApiResult<monism_protocol::Note> {
+    let id = note_id(&id)?;
+    let now = s.clock.now();
+    let note = s.store.delete_note(id, now).await?;
+    s.store.dismiss_card_key(&format!("{}{}", monism_core::notes::CARD_KEY, id.get()), now).await?;
+    s.changed.send_replace(());
+    Ok(Json(note))
 }
 
 /// A project's name as given: trimmed, one line, not empty.
@@ -1645,6 +1798,9 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/cards/{id}/later", post(card_later))
         .route("/v1/decisions/{id}/later", post(decision_later))
         .route("/v1/later/{key}/cancel", post(cancel_later))
+        .route("/v1/notes", get(notes))
+        .route("/v1/notes/{id}", get(note).patch(change_note).delete(delete_note))
+        .route("/v1/notes/{id}/entries", post(add_to_note))
         .route("/v1/history", get(history))
         .route("/v1/history/{key}", get(history_detail))
         .route("/v1/cards/{id}/act", post(act))

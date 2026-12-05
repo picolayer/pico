@@ -5,7 +5,8 @@
  */
 export type LaterItem = { 
 /**
- * `c5` (a card you put off), `d12` (a decision), `s3` (scheduled work).
+ * `c5` (a card you put off), `d12` (a decision), `s3` (scheduled work), `n4` (a note's
+ * reminder).
  */
 key: string, title: string, 
 /**

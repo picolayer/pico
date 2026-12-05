@@ -5,6 +5,12 @@ use monism_protocol::Time;
 /// `testkit`) by hand so timeouts, batching and aging are exact.
 pub trait Clock: Send + Sync {
     fn now(&self) -> Time;
+
+    /// How far the user's clock is from UTC at `at` (this machine's time zone), so "tomorrow at
+    /// 6pm" means their 6pm.
+    fn offset(&self, at: Time) -> chrono::FixedOffset {
+        *at.with_timezone(&chrono::Local).offset()
+    }
 }
 
 pub struct SystemClock;
@@ -44,6 +50,11 @@ mod fake {
     impl Clock for FakeClock {
         fn now(&self) -> Time {
             *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+
+        /// Tests live in UTC, whatever the machine running them says.
+        fn offset(&self, _: Time) -> chrono::FixedOffset {
+            chrono::FixedOffset::east_opt(0).expect("zero is an offset")
         }
     }
 }

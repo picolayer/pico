@@ -160,6 +160,15 @@ final class Daemon: Sendable {
         return try Wire.decoder.decode(T.self, from: await send(request("POST", path, body: data)))
     }
 
+    func patch<T: Decodable>(_ path: String, _ body: some Encodable, as type: T.Type) async throws -> T {
+        let data = try Wire.encoder.encode(body)
+        return try Wire.decoder.decode(T.self, from: await send(request("PATCH", path, body: data)))
+    }
+
+    func delete(_ path: String) async throws {
+        _ = try await send(request("DELETE", path))
+    }
+
     /// For calls whose answer the phone doesn't need.
     func post(_ path: String, _ body: (some Encodable)? = nil as Empty?) async throws {
         let data = try body.map { try Wire.encoder.encode($0) }

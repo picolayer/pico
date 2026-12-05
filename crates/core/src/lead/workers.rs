@@ -326,6 +326,12 @@ impl Core {
     /// one; a task that's moving again takes its blocked or failed card away.
     pub(super) async fn task_card(&mut self, task: &Task, report: Option<&Report>) -> Result<()> {
         let now = self.now();
+        // Work for a note: what it found goes into the note too.
+        if let Some(report) = report
+            && matches!(task.status, TaskStatus::Done | TaskStatus::Blocked | TaskStatus::Failed)
+        {
+            self.note_heard(task, report).await?;
+        }
         // Done drafting a reply for you to send: the draft is its card; another would say the same.
         if task.status == TaskStatus::Done {
             let open = self.store.open_cards().await?;
