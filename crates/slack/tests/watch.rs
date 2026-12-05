@@ -13,7 +13,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::any;
 use futures_util::{SinkExt, StreamExt};
-use monism_slack::{Client, Error, Me, Message, Status, Tokens, Watch, Why};
+use pico_slack::{Client, Error, Me, Message, Status, Tokens, Watch, Why};
 use serde_json::{Value, json};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, watch};
@@ -270,8 +270,8 @@ impl Socket {
 // --- Running `watch` ---
 
 struct Running {
-    asks: mpsc::Receiver<monism_slack::Ask>,
-    reactions: mpsc::Receiver<monism_slack::Reacted>,
+    asks: mpsc::Receiver<pico_slack::Ask>,
+    reactions: mpsc::Receiver<pico_slack::Reacted>,
     rx: mpsc::Receiver<Message>,
     status: watch::Receiver<Status>,
     stop: watch::Sender<bool>,
@@ -286,8 +286,8 @@ fn start(base: String, threads: PathBuf, channels: &[&str]) -> Running {
     let (status_tx, status) = watch::channel(Status::default());
     let (stop, stop_rx) = watch::channel(false);
     let channels = Watch { channels: channels.iter().map(|c| c.to_string()).collect(), ..Watch::default() };
-    let out = monism_slack::Out { messages: tx, asks: asks_tx, reactions: reactions_tx };
-    let task = tokio::spawn(monism_slack::watch(client, channels, threads, out, status_tx, stop_rx));
+    let out = pico_slack::Out { messages: tx, asks: asks_tx, reactions: reactions_tx };
+    let task = tokio::spawn(pico_slack::watch(client, channels, threads, out, status_tx, stop_rx));
     Running { rx, asks, reactions, status, stop, task }
 }
 
@@ -304,8 +304,8 @@ impl Running {
     }
 }
 
-/// The next request for monism from Slack.
-async fn asked(r: &mut mpsc::Receiver<monism_slack::Ask>) -> monism_slack::Ask {
+/// The next request for pico from Slack.
+async fn asked(r: &mut mpsc::Receiver<pico_slack::Ask>) -> pico_slack::Ask {
     tokio::time::timeout(TIMEOUT, r.recv()).await.expect("no request in time").expect("channel closed")
 }
 
@@ -476,7 +476,7 @@ async fn your_reactions_come_through_and_others_do_not() {
     let got = tokio::time::timeout(TIMEOUT, running.reactions.recv()).await.expect("no reaction in time").unwrap();
     assert_eq!(
         got,
-        monism_slack::Reacted {
+        pico_slack::Reacted {
             channel: "C0PRS".into(),
             ts: "1733220000.000100".into(),
             name: "white_check_mark".into()
@@ -502,14 +502,14 @@ async fn watch_brings_watched_channels_by_name() {
 }
 
 #[tokio::test]
-async fn asking_monism_from_slack_is_yours_and_nobody_elses() {
+async fn asking_pico_from_slack_is_yours_and_nobody_elses() {
     let socket = Socket::default();
-    // /monism in #random, from you; then from someone else; then the shortcut's box, sent.
+    // /pico in #random, from you; then from someone else; then the shortcut's box, sent.
     let command = |id: &str, user: &str| {
         json!({
             "envelope_id": id, "type": "slash_commands", "accepts_response_payload": true,
             "payload": {
-                "command": "/monism", "text": "what was decided here this week?", "user_id": user,
+                "command": "/pico", "text": "what was decided here this week?", "user_id": user,
                 "channel_id": "C0RANDOM", "channel_name": "random", "team_domain": "acme",
                 "response_url": "https://example.com/not-slack", "trigger_id": "1.2.3",
             },
@@ -521,7 +521,7 @@ async fn asking_monism_from_slack_is_yours_and_nobody_elses() {
         "payload": {
             "type": "view_submission", "user": { "id": "U0ME" },
             "view": {
-                "callback_id": "ask_monism",
+                "callback_id": "ask_pico",
                 "private_metadata": json!({
                     "about": "https://acme.slack.com/archives/C0RANDOM/p1733220001000200?thread_ts=1733220000.000100&cid=C0RANDOM",
                     "place": "#random",
@@ -554,7 +554,7 @@ async fn asking_monism_from_slack_is_yours_and_nobody_elses() {
     );
     assert_eq!(got[1].text, "what was decided here this week?");
     assert_eq!(got[1].channel.as_deref(), Some("https://acme.slack.com/archives/C0RANDOM"));
-    // Bob's /monism isn't yours: it never reaches monism.
+    // Bob's /pico isn't yours: it never reaches pico.
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(running.asks.try_recv().is_err());
     eventually("every envelope acked", || socket.acks.lock().unwrap().len() >= 3).await;

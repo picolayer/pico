@@ -1,9 +1,9 @@
 //! Cards: what the user sees instead of a transcript. Rules put up the obvious ones (finished,
 //! blocked, failed); the lead adds, rewrites and dismisses the rest.
 
-use monism_agents::scripted::Script;
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::Script;
+use pico_core::testkit::*;
+use pico_protocol::*;
 use serde_json::json;
 
 fn titles(cards: &[Card]) -> Vec<String> {
@@ -249,7 +249,7 @@ async fn tapping_a_next_step_starts_it_in_the_same_repo_without_asking_the_model
     let card = w.brief().await.cards[0].clone();
     let steps_before = w.model.requests().len();
 
-    let (signal, _) = monism_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    let (signal, _) = pico_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
     w.settle().await;
 
     let pull = w.task(2).await;
@@ -260,7 +260,7 @@ async fn tapping_a_next_step_starts_it_in_the_same_repo_without_asking_the_model
     assert_eq!(w.model.requests().len(), steps_before, "no model call");
     assert_eq!(w.messages().await.last().map(String::as_str), Some("On it."));
     assert!(w.brief().await.cards.iter().all(|c| c.id != card.id), "you've decided: the card goes");
-    let history = monism_core::history::build(&w.store, 10).await.unwrap();
+    let history = pico_core::history::build(&w.store, 10).await.unwrap();
     assert_eq!(history[0].outcome, "Started “Pull latest main”");
 }
 
@@ -280,7 +280,7 @@ async fn a_card_the_lead_keeps_stays_up_after_you_act_on_it() {
     assert!(card.keep);
     assert_eq!(card.actions[0].detail.as_deref(), Some("redeploy yesterday's build"));
 
-    monism_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    pico_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
     w.settle().await;
 
     assert_eq!(titles(&w.brief().await.cards), ["Production is down"], "still critical: it stays");
@@ -293,10 +293,10 @@ async fn a_step_that_is_a_link_or_out_of_range_is_not_started() {
     w.model.will(vec![start_worker("Lenstica status", "/code/lenstica", "Report status")]);
     w.say("status of lenstica?").await;
     let card = w.brief().await.cards[0].id;
-    let err = |r: Result<_, monism_core::intake::IntakeError>| r.err().map(|e| e.to_string()).unwrap_or_default();
-    assert!(err(monism_core::intake::act(&w.store, t0(), card, 1).await).contains("a link to open"));
-    assert!(err(monism_core::intake::act(&w.store, t0(), card, 5).await).contains("has 2 next steps"));
-    assert!(err(monism_core::intake::act(&w.store, t0(), CardId(99), 0).await).contains("no card c99"));
+    let err = |r: Result<_, pico_core::intake::IntakeError>| r.err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(err(pico_core::intake::act(&w.store, t0(), card, 1).await).contains("a link to open"));
+    assert!(err(pico_core::intake::act(&w.store, t0(), card, 5).await).contains("has 2 next steps"));
+    assert!(err(pico_core::intake::act(&w.store, t0(), CardId(99), 0).await).contains("no card c99"));
 }
 
 #[tokio::test]
@@ -381,7 +381,7 @@ async fn a_follow_up_in_another_project_is_its_own_card_saying_where_it_came_fro
 
     // Started from there, it runs in that project.
     w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Closed 3 stale PRs", Some("gh pr list: 0"))))));
-    monism_core::intake::act(&w.store, t0(), finding.id, 0).await.unwrap();
+    pico_core::intake::act(&w.store, t0(), finding.id, 0).await.unwrap();
     w.settle().await;
     assert_eq!(w.task(2).await.repo, "/code/monorepo");
 }
@@ -411,16 +411,16 @@ async fn separate_things_work_turns_up_are_a_card_each_not_steps_on_its_card() {
 #[tokio::test]
 async fn a_next_step_that_later_work_already_did_shows_as_done() {
     let mut w = World::new().await;
-    let mut r = Report::done("Monism has a lot of uncommitted work", Some("git status"));
-    r.next = vec![step("Back up monism", None), step("Pull latest main", None)];
+    let mut r = Report::done("Pico has a lot of uncommitted work", Some("git status"));
+    r.next = vec![step("Back up pico", None), step("Pull latest main", None)];
     w.agents.push(Script::new().turn(|t| t.end(report(r))));
     w.model.will(vec![start_worker("What am I working on", "/code/app", "Look")]);
     w.say("what am I working on").await;
 
     w.clock.advance_minutes(5);
     w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Backed up", Some("git push: ok"))))));
-    w.model.will(vec![start_worker("Back up Monism.", "/code/monism", "Push it")]);
-    w.say("back up monism").await;
+    w.model.will(vec![start_worker("Back up Pico.", "/code/pico", "Push it")]);
+    w.say("back up pico").await;
 
     let card = w.brief().await.cards.into_iter().find(|c| c.title == "What am I working on").unwrap();
     let taken = card.actions[0].taken.as_ref().expect("marked as taken");
@@ -431,19 +431,19 @@ async fn a_next_step_that_later_work_already_did_shows_as_done() {
 #[tokio::test]
 async fn work_run_in_a_whole_code_folder_takes_the_project_it_names() {
     let code = tempfile::tempdir().unwrap();
-    for repo in ["monism", "lines"] {
+    for repo in ["pico", "lines"] {
         std::fs::create_dir_all(code.path().join(repo).join(".git")).unwrap();
     }
     let mut cfg = test_config();
     cfg.code_dirs = Some(vec![code.path().display().to_string()]);
     let mut w = World::with_config(cfg).await;
-    let done = Report::done("main is now the default branch of olekslitus/monism", Some("gh repo view: main"));
+    let done = Report::done("main is now the default branch of picolayer/pico", Some("gh repo view: main"));
     w.agents.push(Script::new().turn(|t| t.end(report(done))));
     // `/code` holds every project: the task itself isn't in one.
     w.model.will(vec![start_worker("Make main the default branch", "/code", "Do it")]);
     w.say("make main the default branch").await;
     let card = w.brief().await.cards.into_iter().next().unwrap();
-    assert_eq!(card.project.as_deref(), Some("monism"));
+    assert_eq!(card.project.as_deref(), Some("pico"));
 }
 
 #[tokio::test]
@@ -461,7 +461,7 @@ async fn what_the_work_made_to_read_is_on_its_card_its_write_up_first() {
         Artifact { title: "Somewhere".into(), text: None, path: Some("notes.md".into()), url: None },
     ];
     w.agents.push(Script::new().turn(move |t| t.end_after(&writeup, report(done))));
-    w.model.will(vec![start_worker("Explain T3 Code", "/code/monism", "Explain t3.codes")]);
+    w.model.will(vec![start_worker("Explain T3 Code", "/code/pico", "Explain t3.codes")]);
     w.say("explain t3.codes").await;
 
     let card = w.store.open_cards().await.unwrap().into_iter().find(|c| c.task_id == Some(TaskId(1))).unwrap();
@@ -501,7 +501,7 @@ async fn a_task_keeps_what_it_makes_in_a_folder_of_its_own_not_tmp() {
     let folder = work.path().join("t1-summarise-slack-complaints");
     assert_eq!(path, folder.join("slack-complaints.md").display().to_string());
     assert!(std::fs::read_to_string(&path).unwrap().contains("hangs on login"));
-    // The worker's folder was made before it started (it's told where, as $MONISM_WORK).
+    // The worker's folder was made before it started (it's told where, as $PICO_WORK).
     assert!(folder.is_dir());
 }
 
@@ -542,7 +542,7 @@ async fn a_step_for_after_something_happens_watches_for_it_instead_of_starting_n
     w.say("resolve the incident once the fix is on main").await;
     let card = w.brief().await.cards[0].clone();
 
-    monism_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    pico_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
     w.settle().await;
     assert_eq!(w.store.tasks().await.unwrap().len(), 1, "nothing started now: it would only find it hasn't happened");
     assert_eq!(
@@ -553,7 +553,7 @@ async fn a_step_for_after_something_happens_watches_for_it_instead_of_starting_n
     assert_eq!(later.len(), 1);
     assert!(later[0].title.starts_with("Watch for: a promotion PR for GH-21984 merges into main."));
 
-    // Half an hour on, the lead looks, and may start it (it's monism's own step: trusted).
+    // Half an hour on, the lead looks, and may start it (it's pico's own step: trusted).
     w.model.will(vec![]);
     w.advance_minutes(31).await;
     let req = w.model.last_request().unwrap();
@@ -562,5 +562,5 @@ async fn a_step_for_after_something_happens_watches_for_it_instead_of_starting_n
         "{}",
         req.context
     );
-    assert!(req.tool_names().contains(&monism_core::model::tools::START_WORKER));
+    assert!(req.tool_names().contains(&pico_core::model::tools::START_WORKER));
 }

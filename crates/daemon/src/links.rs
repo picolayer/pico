@@ -16,8 +16,8 @@ use axum::extract::{ConnectInfo, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use monism_protocol::Time;
-use monism_protocol::api::{Device, LinkResponse, PushEnv, Tailnet};
+use pico_protocol::Time;
+use pico_protocol::api::{Device, LinkResponse, PushEnv, Tailnet};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::net::{IpAddr, SocketAddr};
@@ -34,7 +34,7 @@ const MAX_FAILURES: u32 = 20;
 const SEEN_EVERY: chrono::TimeDelta = chrono::TimeDelta::minutes(5);
 /// Set it to listen for phones on another address than Tailscale's (`::1`, to try the phone app
 /// in the Simulator): any peer is answered there.
-pub const ADDRESS_ENV: &str = "MONISM_TAILNET_ADDRESS";
+pub const ADDRESS_ENV: &str = "PICO_TAILNET_ADDRESS";
 
 /// Who made a request (set by the token check).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -162,7 +162,7 @@ impl Links {
         let Some(path) = &inner.path else { return };
         let file = File { devices: inner.devices.clone() };
         let bytes = serde_json::to_vec_pretty(&file).expect("devices serialize");
-        if let Err(e) = monism_home::write_private(path, &bytes) {
+        if let Err(e) = pico_home::write_private(path, &bytes) {
             tracing::error!(error = %e, path = %path.display(), "couldn't save the linked phones");
         }
     }
@@ -446,9 +446,9 @@ pub fn mac_name() -> String {
     std::env::var("HOSTNAME").ok().filter(|h| !h.is_empty()).unwrap_or_else(|| "Mac".into())
 }
 
-/// `monism://link?…`: what the code says. Hosts in the order to try: the address, then the name.
+/// `pico://link?…`: what the code says. Hosts in the order to try: the address, then the name.
 pub fn link_url(tailnet: &Tailnet, port: u16, code: &str, mac: &str) -> Option<String> {
-    let mut url = String::from("monism://link?v=1");
+    let mut url = String::from("pico://link?v=1");
     let hosts: Vec<&String> = tailnet.address.iter().chain(tailnet.name.iter()).collect();
     if hosts.is_empty() {
         return None;
@@ -710,7 +710,7 @@ mod tests {
         let url = link_url(&t, 7517, "abc123", "Oleks's Mac").unwrap();
         assert_eq!(
             url,
-            "monism://link?v=1&host=100.101.1.2&host=mac.example.ts.net&port=7517&code=abc123&mac=Oleks%27s%20Mac"
+            "pico://link?v=1&host=100.101.1.2&host=mac.example.ts.net&port=7517&code=abc123&mac=Oleks%27s%20Mac"
         );
         assert!(link_url(&Tailnet::default(), 7517, "x", "Mac").is_none());
         assert!(qr_svg(&url).unwrap().starts_with("<?xml"));

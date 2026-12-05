@@ -26,16 +26,16 @@ class DesktopIsland implements IslandHost {
     return invoke<Notch | null>('island_notch')
   }
   onNotch(f: (n: Notch) => void): () => void {
-    return on<Notch>('monism://island-notch', (e) => f(e.payload))
+    return on<Notch>('pico://island-notch', (e) => f(e.payload))
   }
   onHover(f: (over: boolean) => void): () => void {
-    return on<boolean>('monism://island-hover', (e) => f(e.payload))
+    return on<boolean>('pico://island-hover', (e) => f(e.payload))
   }
   onOpen(f: () => void): () => void {
-    return on('monism://island-open', () => f())
+    return on('pico://island-open', () => f())
   }
   onClose(f: () => void): () => void {
-    const stop = on('monism://island-close', () => f())
+    const stop = on('pico://island-close', () => f())
     const unadd = this.closes.add(f)
     return () => {
       stop()
@@ -43,7 +43,7 @@ class DesktopIsland implements IslandHost {
     }
   }
   onBlur(f: () => void): () => void {
-    return on('monism://island-blur', () => f())
+    return on('pico://island-blur', () => f())
   }
   onPeek(f: (n: Notification) => void): () => void {
     return this.peeks.add(f)
@@ -107,7 +107,7 @@ export class DesktopHost implements Host {
   }
 
   onHotkey(f: () => void): () => void {
-    return on('monism://hotkey', () => f())
+    return on('pico://hotkey', () => f())
   }
 
   dictate(): void {
@@ -115,7 +115,7 @@ export class DesktopHost implements Host {
   }
 
   onSettings(f: () => void): () => void {
-    return on('monism://settings', () => f())
+    return on('pico://settings', () => f())
   }
 
   /** Grow or shrink the window to the panel, within the screen. (The island's window stays put:
@@ -131,7 +131,7 @@ export class DesktopHost implements Host {
   }
 
   onShown(f: () => void): () => void {
-    return on('monism://shown', () => f())
+    return on('pico://shown', () => f())
   }
 
   look(): Promise<Look> {

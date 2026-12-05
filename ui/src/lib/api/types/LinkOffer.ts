@@ -5,8 +5,8 @@
  */
 export type LinkOffer = { 
 /**
- * What the code says: `monism://link?host=…&port=…&code=…`. The phone's camera opens
- * monism with it, or monism scans it.
+ * What the code says: `pico://link?host=…&port=…&code=…`. The phone's camera opens
+ * pico with it, or pico scans it.
  */
 url: string, 
 /**

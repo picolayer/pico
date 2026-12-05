@@ -3,7 +3,7 @@ import { svelteTesting } from '@testing-library/svelte/vite'
 import { defineConfig } from 'vitest/config'
 
 // The daemon the dev server forwards API calls to (so the page and the API share an origin).
-const daemon = process.env.MONISM_URL ?? 'http://127.0.0.1:7517'
+const daemon = process.env.PICO_URL ?? 'http://127.0.0.1:7517'
 
 export default defineConfig({
   plugins: [svelte(), svelteTesting()],

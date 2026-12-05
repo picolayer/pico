@@ -1,4 +1,4 @@
-//! Slack for monism: listens over Socket Mode on behalf of one user and yields the messages that
+//! Slack for pico: listens over Socket Mode on behalf of one user and yields the messages that
 //! need them (DMs, mentions, replies in their threads, watched channels), and posts as them.
 //!
 //! Setup: the user creates a Slack app from [`manifest`], installs it to one workspace, and gives
@@ -85,7 +85,7 @@ impl Tokens {
     }
 }
 
-pub(crate) use monism_home::write_private;
+pub(crate) use pico_home::write_private;
 
 /// Which messages to bring: DMs, mentions and the user's threads always; plus these channels,
 /// and mentions of these user groups.
@@ -249,7 +249,7 @@ impl Error {
 /// The app manifest to create the Slack app from (JSON value). `name` is the app's name.
 ///
 /// The app reads and writes as the user who installs it (user scopes). Its one bot scope,
-/// `commands`, is only so "Ask monism" (a message shortcut) and `/monism` can exist; its bot never
+/// `commands`, is only so "Ask pico" (a message shortcut) and `/pico` can exist; its bot never
 /// posts. Events and those requests come over Socket Mode, so there is no request URL.
 pub fn manifest(name: &str) -> serde_json::Value {
     // Slack caps the display name at 35 characters.
@@ -257,36 +257,36 @@ pub fn manifest(name: &str) -> serde_json::Value {
     serde_json::json!({
         "display_information": {
             "name": name,
-            "description": "Brings the Slack messages that need you to monism, and replies as you.",
+            "description": "Brings the Slack messages that need you to pico, and replies as you.",
         },
         "features": {
-            // Ask monism privately: on any message (a thread's replies too), or in a channel.
+            // Ask pico privately: on any message (a thread's replies too), or in a channel.
             "bot_user": { "display_name": name, "always_online": false },
             "shortcuts": [
                 {
-                    "name": "Ask monism",
+                    "name": "Ask pico",
                     "type": "message",
                     "callback_id": ask::CALLBACK,
-                    "description": "Ask monism about this message or its thread; only you see it",
+                    "description": "Ask pico about this message or its thread; only you see it",
                 },
                 {
                     // In the `/` menu, threads included.
-                    "name": "Ask monism",
+                    "name": "Ask pico",
                     "type": "global",
                     "callback_id": ask::HERE,
-                    "description": "Ask monism about this conversation; only you see it",
+                    "description": "Ask pico about this conversation; only you see it",
                 },
             ],
             "slash_commands": [{
-                "command": "/monism",
-                "description": "Ask monism, privately",
+                "command": "/pico",
+                "description": "Ask pico, privately",
                 "usage_hint": "what to do",
                 "should_escape": false,
             }],
         },
         "oauth_config": {
             "scopes": {
-                // Only so the shortcut and /monism can exist; monism reads and writes as you.
+                // Only so the shortcut and /pico can exist; pico reads and writes as you.
                 "bot": ["commands"],
                 "user": [
                     "channels:history",
@@ -373,8 +373,8 @@ mod tests {
 
     #[test]
     fn manifest_has_user_scopes_user_events_socket_mode_and_a_private_ask() {
-        let m = manifest("monism");
-        assert_eq!(m["display_information"]["name"], "monism");
+        let m = manifest("pico");
+        assert_eq!(m["display_information"]["name"], "pico");
         let scopes: Vec<&str> =
             m["oauth_config"]["scopes"]["user"].as_array().unwrap().iter().map(|s| s.as_str().unwrap()).collect();
         for scope in [
@@ -388,15 +388,15 @@ mod tests {
         ] {
             assert!(scopes.contains(&scope), "{scope}");
         }
-        // The one bot scope only lets the shortcut and /monism exist: monism reads and writes as you.
+        // The one bot scope only lets the shortcut and /pico exist: pico reads and writes as you.
         assert_eq!(m["oauth_config"]["scopes"]["bot"], serde_json::json!(["commands"]));
-        assert_eq!(m["features"]["shortcuts"][0]["callback_id"], "ask_monism");
+        assert_eq!(m["features"]["shortcuts"][0]["callback_id"], "ask_pico");
         assert_eq!(m["features"]["shortcuts"][0]["type"], "message");
         assert_eq!(
             (m["features"]["shortcuts"][1]["type"].as_str(), m["features"]["shortcuts"][1]["callback_id"].as_str()),
-            (Some("global"), Some("ask_monism_here"))
+            (Some("global"), Some("ask_pico_here"))
         );
-        assert_eq!(m["features"]["slash_commands"][0]["command"], "/monism");
+        assert_eq!(m["features"]["slash_commands"][0]["command"], "/pico");
         assert_eq!(m["settings"]["interactivity"]["is_enabled"], true);
         assert_eq!(m["settings"]["socket_mode_enabled"], true);
         assert_eq!(m["settings"]["token_rotation_enabled"], false);

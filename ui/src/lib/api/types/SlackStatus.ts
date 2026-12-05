@@ -5,7 +5,7 @@
  */
 export type SlackStatus = { 
 /**
- * Tokens are saved (`monism slack connect`).
+ * Tokens are saved (`pico slack connect`).
  */
 configured: boolean, connected: boolean, team: string | null, 
 /**

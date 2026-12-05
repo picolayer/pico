@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CircleX, Paperclip } from '@lucide/svelte'
-  import type { FeedItem, Monism } from '../monism.svelte'
+  import type { FeedItem, Pico } from '../pico.svelte'
   import Linked from './Linked.svelte'
   import Markdown from './Markdown.svelte'
   import Status from './Status.svelte'
@@ -9,11 +9,11 @@
 
   let {
     r,
-    monism,
+    pico,
     onopen,
-  }: { r: Extract<FeedItem, { kind: 'said' }>; monism: Monism; onopen: (url: string) => void } = $props()
+  }: { r: Extract<FeedItem, { kind: 'said' }>; pico: Pico; onopen: (url: string) => void } = $props()
 
-  const state = $derived(monism.stateOf(r))
+  const state = $derived(pico.stateOf(r))
   // While the tasks it started are at it (or need you), it stays, so nothing looks dropped.
   const tasks = $derived(state.phase === 'tasks' ? state.tasks : [])
   const busy = $derived(tasks.filter((t) => t.status === 'starting' || t.status === 'running'))
@@ -25,7 +25,7 @@
   $effect(() => {
     const phase = state.phase
     if (phase === 'working' || phase === 'failed' || going) return
-    const t = setTimeout(() => monism.settle(r.id), monism.settleAfter[phase])
+    const t = setTimeout(() => pico.settle(r.id), pico.settleAfter[phase])
     return () => clearTimeout(t)
   })
 </script>
@@ -53,15 +53,15 @@
     {/if}
   </div>
   {#if state.phase === 'tasks'}
-    <TaskChips tasks={state.tasks} onopen={() => monism.showView('tasks', 'mouse')} />
+    <TaskChips tasks={state.tasks} onopen={() => pico.showView('tasks', 'mouse')} />
   {:else if state.phase === 'card'}
     <TaskChips
       tasks={[]}
       cards={state.cards}
       onopen={() => {}}
       onopencard={(c) => {
-        monism.showView('cards', 'mouse')
-        monism.selectNote(c.id)
+        pico.showView('cards', 'mouse')
+        pico.selectNote(c.id)
       }}
     />
   {:else if state.phase === 'reply'}

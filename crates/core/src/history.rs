@@ -2,12 +2,12 @@
 //! their own when their PR merged, started as work) and decisions made, newest first. Not the
 //! conversation (that's the chat) and not the work itself (that's the tasks).
 
-use monism_protocol::{AnsweredBy, HistoryItem, SignalKind};
-use monism_store::{LogQuery, Store};
+use pico_protocol::{AnsweredBy, HistoryItem, SignalKind};
+use pico_store::{LogQuery, Store};
 use std::collections::HashMap;
 
 /// The last `limit` things you handled.
-pub async fn build(store: &Store, limit: i64) -> monism_store::Result<Vec<HistoryItem>> {
+pub async fn build(store: &Store, limit: i64) -> pico_store::Result<Vec<HistoryItem>> {
     let known: Vec<String> =
         store.meta("project_names").await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
     let naming = crate::projects::Naming::load(store).await?;
@@ -64,8 +64,8 @@ pub async fn build(store: &Store, limit: i64) -> monism_store::Result<Vec<Histor
             // Allowed by your rules without asking: not something you handled.
             Some(AnsweredBy::Rule) => continue,
             Some(AnsweredBy::DecisionLog) => format!("Answered as before: “{answer}”"),
-            _ => match answer.strip_suffix(" (settled outside monism)") {
-                Some(what) => format!("Settled outside monism: {what}"),
+            _ => match answer.strip_suffix(" (settled outside pico)") {
+                Some(what) => format!("Settled outside pico: {what}"),
                 None => format!("Chose “{answer}”"),
             },
         };

@@ -4,7 +4,7 @@
 
 use super::{Core, Result};
 use chrono::TimeDelta;
-use monism_protocol::{Card, CardTone, Decision, Priority, Time};
+use pico_protocol::{Card, CardTone, Decision, Priority, Time};
 use std::collections::BTreeMap;
 
 /// When each waiting thing was last brought up, kept across restarts (so a restart doesn't
@@ -84,7 +84,7 @@ impl Core {
                 (_, "reply") => format!("Still waiting for your reply: {}", w.title),
                 _ => format!("Still waiting on you: {}", w.title),
             };
-            let body = format!("{} ago · open monism to {}", ago(w.since, now), w.what);
+            let body = format!("{} ago · open pico to {}", ago(w.since, now), w.what);
             self.notify_about(w.priority, Some(w.key.clone()), title, body);
         }
         if reminded != before {

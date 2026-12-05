@@ -2,8 +2,8 @@
 //! (`paths::attachments()`), one folder per file, so the lead and the tasks it starts can read
 //! them by path. A message names them by id.
 
-use monism_core::intake::Attached;
-use monism_protocol::api::Attachment;
+use pico_core::intake::Attached;
+use pico_protocol::api::Attachment;
 use std::path::Path;
 
 /// The largest file you can attach.

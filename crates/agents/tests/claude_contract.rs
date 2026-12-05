@@ -24,7 +24,7 @@ fn recorded_cli_output_matches_the_typed_protocol() {
 #[test]
 fn the_tested_version_matches_the_protocol_model() {
     assert_eq!(
-        monism_agents::claude::TESTED_VERSION,
+        pico_agents::claude::TESTED_VERSION,
         claude_codes::version::tested_cli_version(),
         "bump TESTED_VERSION together with claude-codes (see docs/claude-protocol.md)"
     );
@@ -40,7 +40,7 @@ fn the_recordings_come_from_the_tested_version() {
         let v: serde_json::Value = serde_json::from_str(init).unwrap();
         assert_eq!(
             v["claude_code_version"],
-            monism_agents::claude::TESTED_VERSION,
+            pico_agents::claude::TESTED_VERSION,
             "{} was recorded with a different CLI; re-record it",
             path.display()
         );

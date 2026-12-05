@@ -1,14 +1,14 @@
 <script lang="ts">
-  import type { Exchange as X, Monism } from '../monism.svelte'
+  import type { Exchange as X, Pico } from '../pico.svelte'
   import Exchange from './Exchange.svelte'
 
-  let { monism, exchanges }: { monism: Monism; exchanges: X[] } = $props()
+  let { pico, exchanges }: { pico: Pico; exchanges: X[] } = $props()
 </script>
 
 {#if exchanges.length > 0}
   <ol class="feed" aria-label="Conversation">
     {#each exchanges as x (x.id)}
-      <li class="exchange"><Exchange {x} {monism} /></li>
+      <li class="exchange"><Exchange {x} {pico} /></li>
     {/each}
   </ol>
 {/if}

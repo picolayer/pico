@@ -77,7 +77,7 @@ reply: ReplyDraft | null,
  */
 artifacts: Array<Artifact>, 
 /**
- * Where it came from outside monism (the Slack message it answers, or that started its work).
+ * Where it came from outside pico (the Slack message it answers, or that started its work).
  */
 source?: CardSource, 
 /**

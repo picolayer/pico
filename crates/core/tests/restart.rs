@@ -1,9 +1,9 @@
 //! The restart test from the design: a fresh lead must pick up from the store alone. Worker
 //! processes die with the daemon; the agents' own sessions survive and are resumed by id.
 
-use monism_agents::scripted::{Call, Script};
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::{Call, Script};
+use pico_core::testkit::*;
+use pico_protocol::*;
 use serde_json::json;
 
 #[tokio::test]
@@ -53,7 +53,7 @@ async fn workers_cut_off_mid_turn_are_resumed_and_their_stale_permission_cards_e
     let expired = w.decision(card.id).await;
     assert_eq!(expired.answer.as_deref(), Some("expired"));
     assert_eq!(expired.answered_by, Some(AnsweredBy::Rule));
-    assert!(w.prompts_to(1).await.last().unwrap().contains("monism restarted"));
+    assert!(w.prompts_to(1).await.last().unwrap().contains("pico restarted"));
     assert_eq!(w.task(1).await.status, TaskStatus::Done);
     assert!(w.messages().await.contains(&"Restarted. Resumed t1.".to_string()));
 }

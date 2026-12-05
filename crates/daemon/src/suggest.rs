@@ -3,9 +3,9 @@
 //! background, so only the very first lookup waits on Slack.
 
 use crate::AppState;
-use monism_core::projects::{Project, repo_name};
-use monism_protocol::api::{Suggestion, SuggestionKind};
-use monism_slack::{Person, WorkspaceChannel};
+use pico_core::projects::{Project, repo_name};
+use pico_protocol::api::{Suggestion, SuggestionKind};
+use pico_slack::{Person, WorkspaceChannel};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError};
@@ -72,7 +72,7 @@ impl<T: Send + Sync + 'static> Kept<T> {
         list
     }
 
-    async fn load(&self, what: &str, fetched: Result<Vec<T>, monism_slack::Error>) -> Arc<Vec<T>> {
+    async fn load(&self, what: &str, fetched: Result<Vec<T>, pico_slack::Error>) -> Arc<Vec<T>> {
         match fetched {
             Ok(list) => self.set(list, PEOPLE_FRESH),
             Err(e) => {
@@ -93,8 +93,8 @@ async fn kept<T, F, Fut>(
 ) -> Arc<Vec<T>>
 where
     T: Send + Sync + 'static,
-    F: Fn(monism_slack::Client) -> Fut + Send + 'static,
-    Fut: Future<Output = Result<Vec<T>, monism_slack::Error>> + Send,
+    F: Fn(pico_slack::Client) -> Fut + Send + 'static,
+    Fut: Future<Output = Result<Vec<T>, pico_slack::Error>> + Send,
 {
     let client = state.slack_client.read().unwrap_or_else(PoisonError::into_inner).clone();
     let Some(client) = client else { return Arc::new(vec![]) };
@@ -295,7 +295,7 @@ async fn channels(state: &Arc<AppState>, q: &str) -> Vec<Suggestion> {
                 [
                     c.private.then(|| "private".to_string()),
                     c.members.map(|n| format!("{n} member{}", if n == 1 { "" } else { "s" })),
-                    c.about.as_ref().map(|a| monism_protocol::one_line(a, 60)),
+                    c.about.as_ref().map(|a| pico_protocol::one_line(a, 60)),
                 ]
                 .into_iter()
                 .flatten()
@@ -303,7 +303,7 @@ async fn channels(state: &Arc<AppState>, q: &str) -> Vec<Suggestion> {
                 .join(" · "),
             )
             .filter(|d| !d.is_empty()),
-            // Its id: what reading it takes (`monism slack read C0123`).
+            // Its id: what reading it takes (`pico slack read C0123`).
             value: c.id.clone(),
             avatar: None,
         })
@@ -391,18 +391,18 @@ mod tests {
     #[test]
     fn paths_complete_inside_projects_and_from_the_root() {
         let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().join("monism");
+        let root = dir.path().join("pico");
         for d in ["crates/daemon", "crates/core", "crates/.hidden", "target", "node_modules"] {
             std::fs::create_dir_all(root.join(d)).unwrap();
         }
         std::fs::write(root.join("crates/data.txt"), "").unwrap();
-        let project = Project { name: "monism".into(), path: root.clone(), active: None };
+        let project = Project { name: "pico".into(), path: root.clone(), active: None };
 
         let got = paths("crates/d", None, std::slice::from_ref(&project));
         let labels: Vec<_> = got.iter().map(|s| s.label.as_str()).collect();
         assert_eq!(labels, ["daemon/", "data.txt"], "folders first");
         assert_eq!(got[0].value, format!("{}/", root.join("crates/daemon").display()));
-        assert_eq!(got[0].detail.as_deref(), Some("monism · crates/daemon/"));
+        assert_eq!(got[0].detail.as_deref(), Some("pico · crates/daemon/"));
 
         let all = paths(&format!("{}/", root.display()), None, &[]);
         let labels: Vec<_> = all.iter().map(|s| s.label.as_str()).collect();
@@ -457,9 +457,9 @@ mod tests {
     #[test]
     fn projects_match_by_name() {
         let p = |name: &str| Project { name: name.into(), path: PathBuf::from("/code").join(name), active: None };
-        let list = [p("monorepo"), p("polythings/monism"), p("lines")];
-        let got: Vec<_> = projects(&list, "mon").into_iter().map(|s| s.value).collect();
-        assert_eq!(got, ["monorepo", "polythings/monism"]);
-        assert_eq!(projects(&list, "monism")[0].value, "polythings/monism", "an exact name first");
+        let list = [p("picker"), p("polythings/pico"), p("lines")];
+        let got: Vec<_> = projects(&list, "pic").into_iter().map(|s| s.value).collect();
+        assert_eq!(got, ["picker", "polythings/pico"]);
+        assert_eq!(projects(&list, "pico")[0].value, "polythings/pico", "an exact name first");
     }
 }

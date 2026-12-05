@@ -1,8 +1,8 @@
 # Keeping up with Claude Code's protocol
 
-monism drives Claude Code over its stream-json protocol (`claude -p --input-format stream-json
+pico drives Claude Code over its stream-json protocol (`claude -p --input-format stream-json
 --output-format stream-json`). That protocol isn't versioned or documented as stable, and Claude
-Code ships several releases a week. This is how monism stays correct as it changes.
+Code ships several releases a week. This is how pico stays correct as it changes.
 
 ## How lines are read
 
@@ -11,11 +11,11 @@ Code ships several releases a week. This is how monism stays correct as it chang
 1. Parse it into [`claude-codes`](https://github.com/meawoppl/rust-code-agent-sdks)' `ClaudeOutput`,
    a typed model of the protocol that tracks Claude Code releases and is tested against a specific
    CLI version (`TESTED_VERSION`, currently 2.1.334).
-2. Map the typed message to monism's events: init → `Started`, assistant text and tool use,
+2. Map the typed message to pico's events: init → `Started`, assistant text and tool use,
    tool results, `result` → `TurnEnded` (with the structured report), `can_use_tool` → a
    permission request.
 3. Only when the typed model can't read a line (a field changed type, a new message appeared),
-   fall back to a **tolerant reader** that picks out the few fields monism needs by name. The turn
+   fall back to a **tolerant reader** that picks out the few fields pico needs by name. The turn
    still works.
 4. Every fallback is reported as **drift**: `Event::Drift { message_type, reason, agent_version,
    tested_version }`, once per kind of message per session. A CLI newer than `TESTED_VERSION` is
@@ -28,7 +28,7 @@ So a new Claude Code release never breaks a running daemon, and it never goes un
 - **The daemon log:** a `WARN agent protocol drift` line with the message type, the reason, and
   the agent and tested versions.
 - **The raw log:** a `protocol_drift` entry per report, with the task it came from.
-- **The live test** (`MONISM_LIVE=1 cargo test -p monism-agents --test claude_live -- --ignored`)
+- **The live test** (`PICO_LIVE=1 cargo test -p pico-agents --test claude_live -- --ignored`)
   fails if the installed `claude` produced any drift. Run it after upgrading Claude Code.
 
 Drift never reaches your brief: the task carries on, and it's a maintenance job, not your decision.
@@ -43,7 +43,7 @@ Drift never reaches your brief: the task carries on, and it's a maintenance job,
    F=crates/agents/tests/fixtures/claude
    scripts/record-claude-fixture.py $F/report.jsonl "Report status done with summary 'hello from probe'."
    scripts/record-claude-fixture.py $F/permission.jsonl \
-     "Use the Bash tool to run exactly: touch monism-probe.txt   Then report status done with summary 'touched'." --tools Bash
+     "Use the Bash tool to run exactly: touch pico-probe.txt   Then report status done with summary 'touched'." --tools Bash
    scripts/record-claude-fixture.py $F/two-turns.jsonl \
      "You are testing a protocol. Do not use tools. End this turn with status needs_decision, question 'Use tabs or spaces?', options ['tabs','spaces'], summary 'Need indentation choice'.|||Decision: spaces. Now end with status done and summary 'Using spaces'."
    ```
@@ -51,7 +51,7 @@ Drift never reaches your brief: the task carries on, and it's a maintenance job,
 3. **Update the typed model.** `cargo update -p claude-codes` (or bump its version in the root
    `Cargo.toml`), then set `TESTED_VERSION` in `claude.rs` to the CLI version that release of
    `claude-codes` was tested against.
-4. **Run `cargo test -p monism-agents`.** The contract test (`claude_contract.rs`) checks that:
+4. **Run `cargo test -p pico-agents`.** The contract test (`claude_contract.rs`) checks that:
    - every recorded line parses with the strict typed model;
    - `TESTED_VERSION` matches `claude-codes`;
    - the recordings came from that version.
@@ -60,7 +60,7 @@ Drift never reaches your brief: the task carries on, and it's a maintenance job,
    tests replay the new recordings through the real process plumbing.
 5. **If `claude-codes` hasn't caught up yet**, nothing is broken: the tolerant reader keeps the
    daemon working and the drift stays visible. Either wait, or contribute the change upstream.
-6. **If the change touches what monism uses** (a renamed `result` field, a new permission flow),
+6. **If the change touches what pico uses** (a renamed `result` field, a new permission flow),
    update both paths in `claude.rs`: the typed mapping and the tolerant reader's field names. Add
    a fixture that shows the new shape.
 7. **Run the live test again**; it should pass with no drift.

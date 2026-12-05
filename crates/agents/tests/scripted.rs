@@ -1,7 +1,7 @@
 //! The scripted backend is what the lead's behavioral tests stand on, so it gets its own tests.
 
-use monism_agents::scripted::{Call, Script, ScriptedBackend, Turn};
-use monism_agents::{Backend, Event, Events, PermissionDecision, StartOptions};
+use pico_agents::scripted::{Call, Script, ScriptedBackend, Turn};
+use pico_agents::{Backend, Event, Events, PermissionDecision, StartOptions};
 use serde_json::json;
 
 /// Let spawned continuations (permission answers) run, then take everything that arrived.
@@ -33,7 +33,7 @@ fn names(events: &[Event]) -> Vec<String> {
         .collect()
 }
 
-fn take_permission(events: Vec<Event>) -> monism_agents::PermissionRequest {
+fn take_permission(events: Vec<Event>) -> pico_agents::PermissionRequest {
     events
         .into_iter()
         .find_map(|e| match e {

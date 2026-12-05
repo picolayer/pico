@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { FakeApi, FakeHost } from '../test/fakes'
-import { Monism } from './monism.svelte'
+import { Pico } from './pico.svelte'
 import { slackAppLink, slackPlaces } from './slacklink'
 
 test("a Slack link becomes the Slack app's: the message, and the thread it's in", () => {
@@ -18,17 +18,17 @@ test('Slack links open in the Slack app when it is there, else in the browser', 
   const api = new FakeApi()
   api.slackState = { ...api.slackState, configured: true, connected: true, team_id: 'T0ACME' }
   const host = new FakeHost()
-  const monism = new Monism(api, host)
+  const pico = new Pico(api, host)
   const link = 'https://acme.slack.com/archives/C0RANDOM/p1764666000000100'
-  await monism.openLink(link)
+  await pico.openLink(link)
   expect(host.appOpened).toEqual(['slack://channel?team=T0ACME&id=C0RANDOM&message=1764666000.000100'])
   expect(host.opened).toEqual([])
   // No Slack app: the browser.
   host.apps = false
-  await monism.openLink(link)
+  await pico.openLink(link)
   expect(host.opened).toEqual([link])
   // Anything else: the browser, always.
-  await monism.openLink('https://github.com/acme/app/pull/1')
+  await pico.openLink('https://github.com/acme/app/pull/1')
   expect(host.opened).toEqual([link, 'https://github.com/acme/app/pull/1'])
 })
 

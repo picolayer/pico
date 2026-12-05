@@ -1,23 +1,23 @@
-//! `monism`: run the daemon, or talk to it.
+//! `pico`: run the daemon, or talk to it.
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
-use monism_agents::Backend;
-use monism_agents::claude::ClaudeBackend;
-use monism_core::config::{LeadConfig, LeadVia};
-use monism_core::{
+use pico_agents::Backend;
+use pico_agents::claude::ClaudeBackend;
+use pico_core::config::{LeadConfig, LeadVia};
+use pico_core::{
     AnthropicModel, ClaudeCodeLead, Config, Core, LeadModel, OfflineModel, Services, SystemClock, WorkerPool,
 };
-use monism_daemon::client::Client;
-use monism_daemon::push::{Apns, Everywhere, Keys, PhoneNotifier};
-use monism_daemon::{AppState, DesktopNotifier, Notifications, logview, paths};
-use monism_protocol::{CardId, DecisionId, MessageId, Scope, TaskId};
+use pico_daemon::client::Client;
+use pico_daemon::push::{Apns, Everywhere, Keys, PhoneNotifier};
+use pico_daemon::{AppState, DesktopNotifier, Notifications, logview, paths};
+use pico_protocol::{CardId, DecisionId, MessageId, Scope, TaskId};
 use std::sync::Arc;
 use std::time::Duration;
 
 #[derive(Parser)]
 #[command(
-    name = "monism",
+    name = "pico",
     version,
     about = "One lead agent that runs your other agents and shows you only what needs you."
 )]
@@ -51,7 +51,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Answer a decision card: `monism answer d3 retry` or `monism answer d3 1`.
+    /// Answer a decision card: `pico answer d3 retry` or `pico answer d3 1`.
     Answer {
         decision: DecisionId,
         answer: Vec<String>,
@@ -63,7 +63,7 @@ enum Command {
     },
     /// Show one decision card in full.
     Show { decision: DecisionId },
-    /// Put a card away: `monism dismiss c3`.
+    /// Put a card away: `pico dismiss c3`.
     Dismiss { card: CardId },
     /// What the lead has said to you.
     Messages {
@@ -73,7 +73,7 @@ enum Command {
     },
     /// Stop every worker now.
     Stop,
-    /// The event log: everything monism saw and did, oldest first.
+    /// The event log: everything pico saw and did, oldest first.
     Log {
         /// Keep printing new entries as they happen.
         #[arg(short, long)]
@@ -131,7 +131,7 @@ enum Command {
 #[derive(Subcommand)]
 enum PushAction {
     /// Keep a push key from Apple (Keys → Apple Push Notifications service, topic-specific for
-    /// dev.monism.Monism) so this Mac can send your phone notifications. Read once; the file
+    /// com.picolayer.Pico) so this Mac can send your phone notifications. Read once; the file
     /// can go after.
     Key {
         /// Apple's `.p8` file (`AuthKey_<key id>.p8`).
@@ -152,13 +152,13 @@ enum PushAction {
 
 #[derive(Subcommand)]
 enum SlackAction {
-    /// How to create monism's Slack app, and the manifest to create it from.
+    /// How to create pico's Slack app, and the manifest to create it from.
     Manifest,
     /// Save the app's two tokens (asked for here, never on the command line) and check them.
     Connect,
     /// Whether the daemon is connected to Slack, and as whom.
     Status,
-    /// Forget the tokens: monism stops watching Slack.
+    /// Forget the tokens: pico stops watching Slack.
     Disconnect,
     /// Read a Slack message and its thread (a link), or a conversation's latest messages.
     Read { link: String },
@@ -199,9 +199,9 @@ async fn slack(action: SlackAction) -> Result<()> {
                  2. Paste the manifest below (JSON) and create the app.\n\
                  3. Install it to the workspace (Install App), and copy the User OAuth Token (xoxp-…).\n\
                  4. Under Basic Information → App-Level Tokens, generate one with connections:write (xapp-…).\n\
-                 5. Run `monism slack connect` and paste both.\n"
+                 5. Run `pico slack connect` and paste both.\n"
             );
-            println!("{}", serde_json::to_string_pretty(&monism_slack::manifest("monism"))?);
+            println!("{}", serde_json::to_string_pretty(&pico_slack::manifest("pico"))?);
             Ok(())
         }
         SlackAction::Connect => {
@@ -209,9 +209,9 @@ async fn slack(action: SlackAction) -> Result<()> {
             let app = ask("App-Level Token (xapp-…): ")?;
             anyhow::ensure!(user.starts_with("xoxp-"), "the user token starts with xoxp-");
             anyhow::ensure!(app.starts_with("xapp-"), "the app-level token starts with xapp-");
-            let tokens = monism_slack::Tokens { user, app };
+            let tokens = pico_slack::Tokens { user, app };
             let me =
-                monism_slack::Client::new(tokens.clone()).me().await.context("checking the user token with Slack")?;
+                pico_slack::Client::new(tokens.clone()).me().await.context("checking the user token with Slack")?;
             tokens.save(&paths::slack_tokens()).context("saving the tokens")?;
             println!("Connected as {} in {}. The daemon picks it up within 30 seconds.", me.user_name, me.team);
             Ok(())
@@ -219,7 +219,7 @@ async fn slack(action: SlackAction) -> Result<()> {
         SlackAction::Status => {
             let s = client()?.slack().await?;
             match (s.configured, s.connected) {
-                (false, _) => println!("Not set up: `monism slack manifest`, then `monism slack connect`."),
+                (false, _) => println!("Not set up: `pico slack manifest`, then `pico slack connect`."),
                 (true, true) => println!(
                     "Connected as {} in {}.",
                     s.user.as_deref().unwrap_or("?"),
@@ -282,8 +282,8 @@ async fn slack(action: SlackAction) -> Result<()> {
             } else {
                 text.join(" ")
             };
-            // A worker's draft is its task's result (monism tells workers which task they are).
-            let task = std::env::var("MONISM_TASK").ok().and_then(|t| t.parse().ok());
+            // A worker's draft is its task's result (pico tells workers which task they are).
+            let task = std::env::var("PICO_TASK").ok().and_then(|t| t.parse().ok());
             let card = client()?.slack_draft(&to, &text, title, about, task).await?;
             let reply = card.reply.as_ref();
             println!(
@@ -320,7 +320,10 @@ fn client() -> Result<Client> {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    match Cli::parse().command {
+    let cli = Cli::parse();
+    // pico was monism: its folders move over the first time (see `pico_home`).
+    paths::move_from_monism();
+    match cli.command {
         Command::Serve { port, bind, offline } => serve(port, &bind, offline).await,
         Command::Say { text, wait } => say(&text.join(" "), wait).await,
         Command::Brief { json } => {
@@ -375,8 +378,8 @@ async fn main() -> Result<()> {
 }
 
 async fn push(action: PushAction) -> Result<()> {
-    use monism_daemon::push::{Keys, PushKey};
-    use monism_protocol::api::PushEnv;
+    use pico_daemon::push::{Keys, PushKey};
+    use pico_protocol::api::PushEnv;
     match action {
         PushAction::Key { file, team, key_id, sandbox } => {
             let pem = std::fs::read_to_string(&file).with_context(|| format!("reading {}", file.display()))?;
@@ -389,7 +392,7 @@ async fn push(action: PushAction) -> Result<()> {
             let env = if sandbox { PushEnv::Sandbox } else { PushEnv::Production };
             Keys::new(paths::push_keys()).save(env, &key).context("saving the push key")?;
             println!(
-                "Kept the {} push key {} (team {}). Phones with notifications on get them now; try it with `monism push test`.",
+                "Kept the {} push key {} (team {}). Phones with notifications on get them now; try it with `pico push test`.",
                 env.as_str(),
                 key.key_id,
                 key.team_id
@@ -414,7 +417,7 @@ async fn push(action: PushAction) -> Result<()> {
     }
 }
 
-fn print_entry(e: &monism_protocol::api::LogEntry, json: bool) -> Result<()> {
+fn print_entry(e: &pico_protocol::api::LogEntry, json: bool) -> Result<()> {
     if json {
         println!("{}", serde_json::to_string(e)?);
     } else {
@@ -440,7 +443,7 @@ async fn log(follow: bool, task: Option<TaskId>, kinds: &[String], lines: u32, j
         match c.log(last, task, kinds, None).await {
             Ok(entries) => {
                 if away {
-                    eprintln!("(monism is back)");
+                    eprintln!("(pico is back)");
                     away = false;
                 }
                 for e in entries {
@@ -448,9 +451,9 @@ async fn log(follow: bool, task: Option<TaskId>, kinds: &[String], lines: u32, j
                     print_entry(&e, json)?;
                 }
             }
-            Err(monism_daemon::client::ClientError::Unreachable { .. }) => {
+            Err(pico_daemon::client::ClientError::Unreachable { .. }) => {
                 if !away {
-                    eprintln!("(monism isn't running; waiting for it)");
+                    eprintln!("(pico isn't running; waiting for it)");
                     away = true;
                 }
             }
@@ -643,7 +646,7 @@ fn worker_backends(cfg: &Config) -> Vec<Arc<dyn Backend>> {
                 extra_args: cfg.worker.extra_args.clone(),
                 ..Default::default()
             })),
-            "codex" => out.push(Arc::new(monism_agents::codex::CodexBackend {
+            "codex" => out.push(Arc::new(pico_agents::codex::CodexBackend {
                 name: a.name.clone(),
                 codex_home: a.home_dir(),
                 ..Default::default()
@@ -654,17 +657,17 @@ fn worker_backends(cfg: &Config) -> Vec<Arc<dyn Backend>> {
     out
 }
 
-/// The agent accounts monism runs on, for Settings' usage: the workers', then the lead's that
+/// The agent accounts pico runs on, for Settings' usage: the workers', then the lead's that
 /// aren't workers'.
-fn agent_accounts(cfg: &Config) -> Vec<monism_daemon::usage::Agent> {
-    let mut out: Vec<monism_daemon::usage::Agent> = cfg
+fn agent_accounts(cfg: &Config) -> Vec<pico_daemon::usage::Agent> {
+    let mut out: Vec<pico_daemon::usage::Agent> = cfg
         .agents()
         .into_iter()
-        .map(|a| monism_daemon::usage::Agent { home: a.home_dir(), name: a.name, kind: a.kind })
+        .map(|a| pico_daemon::usage::Agent { home: a.home_dir(), name: a.name, kind: a.kind })
         .collect();
     for (name, home) in cfg.claude_accounts() {
         if !out.iter().any(|a| a.name == name) {
-            out.push(monism_daemon::usage::Agent { name, kind: "claude".into(), home });
+            out.push(pico_daemon::usage::Agent { name, kind: "claude".into(), home });
         }
     }
     out
@@ -673,13 +676,13 @@ fn agent_accounts(cfg: &Config) -> Vec<monism_daemon::usage::Agent> {
 async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     std::fs::create_dir_all(paths::home())?;
     let _log_guard = init_logging()?;
-    tracing::info!(version = env!("CARGO_PKG_VERSION"), data = %paths::home().display(), "monism starting");
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), data = %paths::home().display(), "pico starting");
     let mut cfg: Config = match std::fs::read_to_string(paths::config()) {
         Ok(text) => toml::from_str(&text).with_context(|| format!("reading {}", paths::config().display()))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::default(),
         Err(e) => return Err(e).with_context(|| format!("reading {}", paths::config().display())),
     };
-    let store = monism_store::Store::open(paths::db()).await.context("opening the store")?;
+    let store = pico_store::Store::open(paths::db()).await.context("opening the store")?;
     let token = paths::token().context("creating the API token")?;
 
     if let Some(home) = std::env::home_dir() {
@@ -692,7 +695,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     tracing::info!(agents = ?backends.iter().map(|b| b.name().to_string()).collect::<Vec<_>>(), "worker agents");
     let (pool, events) = WorkerPool::new(backends);
     let clock = Arc::new(SystemClock);
-    let activity = monism_core::Activity::default();
+    let activity = pico_core::Activity::default();
     let notifications = Notifications::default();
     // On the Mac, and on the phones (through Apple's push service).
     let (to_phones, phone_notes) = tokio::sync::mpsc::unbounded_channel();
@@ -702,7 +705,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     ]));
     let phone_notify = cfg.phone.notify;
     // Developer mode, as you left it (Settings): ids in the panel, and the heavy logs.
-    let developer = monism_core::developer::Developer::default();
+    let developer = pico_core::developer::Developer::default();
     if let Err(e) = developer.load(&store).await {
         tracing::warn!(error = %e, "couldn't read whether developer mode is on");
     }
@@ -710,13 +713,13 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
         Services { clock: clock.clone(), model, notifier, activity: activity.clone(), developer: developer.clone() };
     let slack_channels = cfg.slack.channels.clone();
     let code_dirs = cfg.code_dirs();
-    // Files you attach: kept beside monism's folder, readable by the lead and its workers.
+    // Files you attach: kept beside pico's folder, readable by the lead and its workers.
     let attachments = paths::attachments();
     std::fs::create_dir_all(&attachments)?;
-    monism_daemon::attachments::make_private(&attachments);
+    pico_daemon::attachments::make_private(&attachments);
     cfg.worker.read_dirs = vec![attachments.clone()];
     // What tasks make for you: a folder each, kept (not /tmp).
-    let work = monism_home::work();
+    let work = pico_home::work();
     std::fs::create_dir_all(&work)?;
     cfg.worker.work_dir = Some(work);
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
@@ -725,23 +728,23 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let _ = state.attachments.set(attachments);
     let _ = state.agents.set(agents);
     *state.projects.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =
-        monism_core::projects::Projects::new(code_dirs);
+        pico_core::projects::Projects::new(code_dirs);
     let _ = state
         .slack_files
-        .set(monism_daemon::slack::SlackFiles { tokens: paths::slack_tokens(), threads: paths::slack_threads() });
+        .set(pico_daemon::slack::SlackFiles { tokens: paths::slack_tokens(), threads: paths::slack_threads() });
     let _ = state.slack_default_channels.set(slack_channels);
-    tokio::spawn(monism_daemon::slack::run(state.clone()));
-    tokio::spawn(monism_daemon::signin::run(state.clone()));
-    tokio::spawn(monism_daemon::prs::run(state.clone()));
+    tokio::spawn(pico_daemon::slack::run(state.clone()));
+    tokio::spawn(pico_daemon::signin::run(state.clone()));
+    tokio::spawn(pico_daemon::prs::run(state.clone()));
     // Phones linked over Tailscale (Settings → Phone): listened for on the tailnet, same port.
     state.links.open(paths::devices()).context("reading the linked phones")?;
     let _ = state.push.set(Arc::new(Apns::new(Keys::new(paths::push_keys()))));
-    tokio::spawn(monism_daemon::push::run(state.clone(), phone_notes, phone_notify));
+    tokio::spawn(pico_daemon::push::run(state.clone(), phone_notes, phone_notify));
     let _ = state.port.set(port);
-    tokio::spawn(monism_daemon::links::run(state.clone(), port));
+    tokio::spawn(pico_daemon::links::run(state.clone(), port));
 
     let listener =
         tokio::net::TcpListener::bind((bind, port)).await.with_context(|| format!("listening on {bind}:{port}"))?;
-    tracing::info!("monism listening on http://{}  (data: {})", listener.local_addr()?, paths::home().display());
-    monism_daemon::serve(listener, state, core, Duration::from_secs(30), shutdown_signal()).await
+    tracing::info!("pico listening on http://{}  (data: {})", listener.local_addr()?, paths::home().display());
+    pico_daemon::serve(listener, state, core, Duration::from_secs(30), shutdown_signal()).await
 }

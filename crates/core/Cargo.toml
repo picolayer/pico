@@ -1,6 +1,6 @@
 [package]
-name = "monism-core"
-description = "The monism lead: intake, triage, queue, handlers, lead model, brief, notifications"
+name = "pico-core"
+description = "The pico lead: intake, triage, queue, handlers, lead model, brief, notifications"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,14 +9,14 @@ publish.workspace = true
 
 [features]
 # The behavioral test harness (`testkit::World`) and the scripted model.
-testkit = ["monism-agents/testkit"]
+testkit = ["pico-agents/testkit"]
 
 [dependencies]
 async-trait.workspace = true
 chrono.workspace = true
-monism-agents.workspace = true
-monism-protocol.workspace = true
-monism-store.workspace = true
+pico-agents.workspace = true
+pico-protocol.workspace = true
+pico-store.workspace = true
 reqwest.workspace = true
 schemars.workspace = true
 serde.workspace = true
@@ -29,7 +29,7 @@ tracing.workspace = true
 insta.workspace = true
 tempfile.workspace = true
 toml.workspace = true
-monism-core = { path = ".", features = ["testkit"] }
+pico-core = { path = ".", features = ["testkit"] }
 tokio = { workspace = true, features = ["full"] }
 
 [lints]

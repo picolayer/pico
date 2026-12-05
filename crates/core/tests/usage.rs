@@ -2,9 +2,9 @@
 //! important first), and can move to another agent. Your messages wait while the lead is out.
 
 use chrono::TimeDelta;
-use monism_agents::scripted::{Call, Script};
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::{Call, Script};
+use pico_core::testkit::*;
+use pico_protocol::*;
 
 /// Unix seconds, `hours` after the test world starts.
 fn in_hours(hours: i64) -> u64 {
@@ -103,7 +103,7 @@ async fn waiting_work_can_move_to_another_agent() {
     let labels: Vec<&str> = card.actions.iter().map(|a| a.label.as_str()).collect();
     assert_eq!(labels, ["Continue on spare", "Try now"]);
     assert_eq!(card.actions[0].detail.as_deref(), Some("has usage now; picks up where it stopped, on spare"));
-    monism_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    pico_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
     w.settle().await;
 
     let t = w.task(1).await;
@@ -130,7 +130,7 @@ async fn a_stopped_task_can_continue_where_it_was_or_on_another_agent() {
     let steps: Vec<(&str, Option<&str>)> =
         card.actions.iter().map(|a| (a.label.as_str(), a.continue_on.as_deref())).collect();
     assert_eq!(steps, [("Continue", Some("")), ("Continue on spare", Some("spare"))]);
-    monism_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    pico_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
     w.settle().await;
     assert_eq!(w.task(1).await.status, TaskStatus::Done);
     assert!(w.prompts_to(1).await.last().unwrap().starts_with("The user asked you to continue."));
@@ -150,7 +150,7 @@ async fn new_work_for_an_agent_that_is_out_waits_without_starting() {
 }
 
 #[tokio::test]
-async fn a_task_an_older_monism_blocked_for_usage_waits_for_it_after_a_restart() {
+async fn a_task_an_older_pico_blocked_for_usage_waits_for_it_after_a_restart() {
     let mut w = World::new().await;
     let limit = "ended two turns without a report (turn ended in an error: You've hit your 5-hour limit · resets \
                  2:10am (America/New_York))";

@@ -1,5 +1,5 @@
 [package]
-name = "monism-agents"
+name = "pico-agents"
 description = "Talk to coding agents (Claude Code today; Codex and ACP agents next) through one session type"
 version.workspace = true
 edition.workspace = true
@@ -25,8 +25,8 @@ rustix.workspace = true
 [dev-dependencies]
 # The client features expose `claude_codes::version`, which the contract test checks TESTED_VERSION against.
 claude-codes = { workspace = true, features = ["async-client"] }
-monism-agents = { path = ".", features = ["testkit"] }
-monism-protocol.workspace = true
+pico-agents = { path = ".", features = ["testkit"] }
+pico-protocol.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }
 

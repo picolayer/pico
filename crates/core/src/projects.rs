@@ -56,7 +56,7 @@ pub fn project_name(repo: &str) -> Option<String> {
 /// `Code` as one).
 /// The one project of `known` that a card about some work names, when the work itself didn't
 /// run in a project (it ran in a whole code folder). In the `title` any mention counts; in the
-/// rest only as a path or `owner/name` (`olekslitus/monism`, `~/Developer/lines`), so an
+/// rest only as a path or `owner/name` (`picolayer/pico`, `~/Developer/lines`), so an
 /// everyday word that happens to be a project's name doesn't count. None when it names several.
 pub fn named_in(title: &str, rest: &str, known: &[String]) -> Option<String> {
     let words = |s: &str| -> Vec<String> {
@@ -165,7 +165,7 @@ impl Projects {
     }
 }
 
-/// What you've taught monism about project names: one name for each project ("Amplified/monorepo"
+/// What you've taught pico about project names: one name for each project ("Amplified/monorepo"
 /// is "monorepo"), where things from elsewhere belong (a Slack channel's messages go to
 /// "monorepo"), and decisions you moved. Kept in the store; the lead sees it too.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -179,7 +179,7 @@ pub struct Naming {
     /// Decisions you moved to another project, by id.
     #[serde(default)]
     pub decisions: std::collections::BTreeMap<i64, String>,
-    /// The space you put a project in (lowercase project → space): `monism` in `Personal`.
+    /// The space you put a project in (lowercase project → space): `pico` in `Personal`.
     #[serde(default)]
     pub spaces: std::collections::BTreeMap<String, String>,
 }
@@ -196,11 +196,11 @@ pub struct PlaceRule {
 const NAMING: &str = "project_naming";
 
 impl Naming {
-    pub async fn load(store: &monism_store::Store) -> monism_store::Result<Naming> {
+    pub async fn load(store: &pico_store::Store) -> pico_store::Result<Naming> {
         Ok(store.meta(NAMING).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
     }
 
-    pub async fn save(&self, store: &monism_store::Store) -> monism_store::Result<()> {
+    pub async fn save(&self, store: &pico_store::Store) -> pico_store::Result<()> {
         store.set_meta(NAMING, &serde_json::to_string(self).unwrap_or_else(|_| "{}".into())).await
     }
 
@@ -327,7 +327,7 @@ pub struct Spaces {
 }
 
 impl Spaces {
-    pub async fn load(store: &monism_store::Store, naming: &Naming) -> monism_store::Result<Spaces> {
+    pub async fn load(store: &pico_store::Store, naming: &Naming) -> pico_store::Result<Spaces> {
         let folders: std::collections::BTreeMap<String, String> =
             store.meta(FOLDER_SPACES).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
         let contexts = crate::contexts::load(store).await?;
@@ -390,11 +390,11 @@ pub fn is_source(project: &str, known: &[String]) -> bool {
 /// Put card `id` in `project`, and learn where things from its source belong: a card from a
 /// Slack channel teaches that the channel's messages go to `project`.
 pub async fn move_card(
-    store: &monism_store::Store,
-    id: monism_protocol::CardId,
+    store: &pico_store::Store,
+    id: pico_protocol::CardId,
     project: &str,
-    now: monism_protocol::Time,
-) -> monism_store::Result<monism_protocol::Card> {
+    now: pico_protocol::Time,
+) -> pico_store::Result<pico_protocol::Card> {
     let card = store.set_card_project(id, project, now).await?;
     let mut place = card.reply.as_ref().filter(|r| r.via == "slack").map(|r| (r.channel.clone(), r.place.clone()));
     let signal = match card.signal_id {
@@ -406,7 +406,7 @@ pub async fn move_card(
     };
     if place.is_none()
         && let Some(s) = signal
-        && let monism_protocol::SignalKind::SlackMessage { message: m } = store.signal(s).await?.kind
+        && let pico_protocol::SignalKind::SlackMessage { message: m } = store.signal(s).await?.kind
     {
         place = Some((m.channel, m.place));
     }
@@ -421,11 +421,11 @@ pub async fn move_card(
 /// The project a message you're sending is about: the decision's it hands over, else the one
 /// its words name (a link to one of your repos). None when it isn't about one.
 pub async fn of_message(
-    store: &monism_store::Store,
+    store: &pico_store::Store,
     title: &str,
     text: &str,
-    about: Option<monism_protocol::DecisionId>,
-) -> monism_store::Result<Option<String>> {
+    about: Option<pico_protocol::DecisionId>,
+) -> pico_store::Result<Option<String>> {
     let known: Vec<String> =
         store.meta("project_names").await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
     let naming = Naming::load(store).await?;
@@ -443,16 +443,16 @@ pub async fn of_message(
 
 /// Put decision `id` in `project` (and learn from its source, like a card).
 pub async fn move_decision(
-    store: &monism_store::Store,
-    id: monism_protocol::DecisionId,
+    store: &pico_store::Store,
+    id: pico_protocol::DecisionId,
     project: &str,
-) -> monism_store::Result<()> {
+) -> pico_store::Result<()> {
     let decision = store.decision(id).await?;
     let mut naming = Naming::load(store).await?;
     naming.decisions.insert(id.get(), project.to_string());
     if let Some(t) = decision.task_id
         && let Some(s) = store.task(t).await?.signal_id
-        && let monism_protocol::SignalKind::SlackMessage { message: m } = store.signal(s).await?.kind
+        && let pico_protocol::SignalKind::SlackMessage { message: m } = store.signal(s).await?.kind
     {
         naming.learn_place(&format!("slack:{}", m.channel), &m.place, project);
     }
@@ -465,17 +465,17 @@ mod tests {
 
     #[test]
     fn a_card_takes_the_one_project_its_work_names() {
-        let known: Vec<String> = ["monism", "lines", "lenstica"].map(String::from).to_vec();
+        let known: Vec<String> = ["pico", "lines", "lenstica"].map(String::from).to_vec();
         let named = |title: &str, rest: &str| named_in(title, rest, &known);
         assert_eq!(
-            named("Make main the default branch", "main is now the default branch of olekslitus/monism"),
-            Some("monism".into())
+            named("Make main the default branch", "main is now the default branch of picolayer/pico"),
+            Some("pico".into())
         );
-        assert_eq!(named("Back up Monism", ""), Some("monism".into()));
+        assert_eq!(named("Back up Pico", ""), Some("pico".into()));
         assert_eq!(named("Fix it", "see https://github.com/olekslitus/lines/pull/518"), Some("lines".into()));
         assert_eq!(named("Tidy up", "changed 40 lines in two files"), None, "an everyday word isn't a project");
         assert_eq!(
-            named("What am I working on", "lenstica, the monorepo and ~/Developer/lines, ~/Developer/monism"),
+            named("What am I working on", "lenstica, the monorepo and ~/Developer/lines, ~/Developer/pico"),
             None,
             "several"
         );
@@ -560,17 +560,17 @@ mod tests {
         let found = |names: &[&str]| -> Vec<Project> {
             names.iter().map(|n| Project { name: (*n).into(), path: PathBuf::from(n), active: None }).collect()
         };
-        let folders = folder_spaces(&found(&["Amplified/monorepo", "Amplified/infra", "monism", "a/api", "b/api"]));
+        let folders = folder_spaces(&found(&["Amplified/monorepo", "Amplified/infra", "pico", "a/api", "b/api"]));
         assert_eq!(folders.get("monorepo").map(String::as_str), Some("Amplified"));
         assert_eq!(folders.get("infra").map(String::as_str), Some("Amplified"));
-        assert_eq!(folders.get("monism"), None, "right in a code folder: no space");
+        assert_eq!(folders.get("pico"), None, "right in a code folder: no space");
         assert_eq!(folders.get("api"), None, "in two spaces: neither");
 
         let mut naming = Naming::default();
-        naming.set_space("monism", "Personal");
+        naming.set_space("pico", "Personal");
         let spaces = Spaces::new(folders, &naming, vec!["Work".into()], Some("Amplified Industries".into()));
         assert_eq!(spaces.of(Some("Monorepo"), None).as_deref(), Some("Amplified"));
-        assert_eq!(spaces.of(Some("monism"), Some("Amplified Industries")).as_deref(), Some("Personal"));
+        assert_eq!(spaces.of(Some("pico"), Some("Amplified Industries")).as_deref(), Some("Personal"));
         assert_eq!(spaces.of(Some("lines"), None), None);
         // No project: from Slack, the workspace's space (its name matched to one you have).
         assert_eq!(spaces.of(None, Some("Amplified Industries")).as_deref(), Some("Amplified"));
@@ -579,7 +579,7 @@ mod tests {
         assert_eq!(spaces.slack().as_deref(), Some("Amplified"));
 
         // Renaming a project keeps its space; a blank space takes it out.
-        naming.rename("monism", "moni");
+        naming.rename("pico", "moni");
         assert_eq!(naming.spaces.get("moni").map(String::as_str), Some("Personal"));
         naming.set_space("moni", " ");
         assert!(naming.spaces.is_empty());

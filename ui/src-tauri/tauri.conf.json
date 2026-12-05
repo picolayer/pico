@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "monism",
-  "identifier": "dev.monism.app",
+  "productName": "pico",
+  "identifier": "com.picolayer.desktop",
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:5173",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "panel",
-        "title": "monism",
+        "title": "pico",
         "width": 780,
         "height": 240,
         "minWidth": 520,
@@ -30,7 +30,7 @@
       },
       {
         "label": "island",
-        "title": "monism island",
+        "title": "pico island",
         "width": 860,
         "height": 720,
         "decorations": false,

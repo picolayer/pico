@@ -2,8 +2,8 @@
 //! written from the CLI's event model (codex-rs/exec/src/exec_events.rs). Covers one process per
 //! turn, resuming the thread on the next prompt, arguments, environment, failures and stopping.
 
-use monism_agents::codex::CodexBackend;
-use monism_agents::{AgentError, Backend, Event, Events, StartOptions, TurnOutcome};
+use pico_agents::codex::CodexBackend;
+use pico_agents::{AgentError, Backend, Event, Events, StartOptions, TurnOutcome};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -27,7 +27,7 @@ impl Fake {
     /// this test's own log files, through the environment the backend passes to every turn.
     fn opts(&self, first: &str, resume: &str, prompt: &str) -> StartOptions {
         let mut o = StartOptions::new(self.dir.path(), prompt);
-        o.output_schema = Some(monism_protocol::Report::json_schema());
+        o.output_schema = Some(pico_protocol::Report::json_schema());
         o.env = vec![
             ("FAKE_CODEX_TRANSCRIPT".into(), fixture(first).display().to_string()),
             ("FAKE_CODEX_RESUME_TRANSCRIPT".into(), fixture(resume).display().to_string()),
@@ -112,8 +112,8 @@ async fn a_turn_ends_with_the_structured_report() {
         outcome.structured,
         Some(json!({"status": "done", "summary": "Fixed the flaky test", "proof": "cargo test -p demo: 12 passed"}))
     );
-    let report: monism_protocol::Report = serde_json::from_value(outcome.structured.unwrap()).unwrap();
-    assert_eq!(report.status, monism_protocol::ReportStatus::Done);
+    let report: pico_protocol::Report = serde_json::from_value(outcome.structured.unwrap()).unwrap();
+    assert_eq!(report.status, pico_protocol::ReportStatus::Done);
     assert!(outcome.result.unwrap().starts_with("{\"status\":\"done\""));
     assert_eq!(outcome.native_id.as_deref(), Some(thread.as_str()));
     assert_eq!(session.native_id(), Some(thread));

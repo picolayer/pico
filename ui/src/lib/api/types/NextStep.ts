@@ -39,6 +39,6 @@ continue_on?: string,
  */
 project?: string, 
 /**
- * Work since the card went up that already does this (set by monism, not workers).
+ * Work since the card went up that already does this (set by pico, not workers).
  */
 taken?: StepTaken, };

@@ -1,16 +1,16 @@
 <script lang="ts">
   import { Paperclip } from '@lucide/svelte'
-  import { type Exchange, type Monism, PLAIN_ACK } from '../monism.svelte'
+  import { type Exchange, type Pico, PLAIN_ACK } from '../pico.svelte'
   import TaskChips from './TaskChips.svelte'
   import Status from './Status.svelte'
   import VisualBlock from './VisualBlock.svelte'
   import Markdown from './Markdown.svelte'
 
-  let { x, monism }: { x: Exchange; monism: Monism } = $props()
+  let { x, pico }: { x: Exchange; pico: Pico } = $props()
 
   const signal = $derived(x.said?.signalId ?? x.replies[0]?.message.signal_id ?? null)
-  const tasks = $derived(monism.tasksFor(signal))
-  const cards = $derived(monism.cardsFor(signal))
+  const tasks = $derived(pico.tasksFor(signal))
+  const cards = $derived(pico.cardsFor(signal))
 
   const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 </script>
@@ -31,8 +31,8 @@
   {:else if x.said?.ack && x.said.ack !== PLAIN_ACK}
     <div class="note">{x.said.ack}</div>
   {/if}
-  {#if x.said && monism.thinking(x.said)}
-    {@const st = monism.stateOf(x.said)}
+  {#if x.said && pico.thinking(x.said)}
+    {@const st = pico.stateOf(x.said)}
     <div class="note">
       {#if st.phase === 'working'}<Status kind={st.kind} detail={st.detail} />{:else}<Status kind="thinking" />{/if}
     </div>
@@ -46,8 +46,8 @@
         text={r.message.text}
         compact
         onopen={(url) => {
-          monism.track('opened_link', { from: 'chat' })
-          monism.host.openUrl(url)
+          pico.track('opened_link', { from: 'chat' })
+          pico.host.openUrl(url)
         }}
       /></span
     >
@@ -61,10 +61,10 @@
   <TaskChips
     {tasks}
     {cards}
-    onopen={() => monism.showView('tasks', 'mouse')}
+    onopen={() => pico.showView('tasks', 'mouse')}
     onopencard={(c) => {
-      monism.showView('cards', 'mouse')
-      monism.selectNote(c.id)
+      pico.showView('cards', 'mouse')
+      pico.selectNote(c.id)
     }}
   />
 {/if}

@@ -9,7 +9,7 @@ export type Artifact = {
  */
 title: string, 
 /**
- * The text itself, when monism keeps it (a write-up).
+ * The text itself, when pico keeps it (a write-up).
  */
 text?: string, 
 /**

@@ -2,21 +2,21 @@
 //! tests (`ui/e2e`) and for trying the UI without real agents:
 //!
 //! ```sh
-//! cargo run -p monism-daemon --example fixture        # prints: READY http://127.0.0.1:<port>
+//! cargo run -p pico-daemon --example fixture        # prints: READY http://127.0.0.1:<port>
 //! ```
 //!
 //! The lead runs offline: `in <path>: <instructions>` starts a worker, which keeps working until
 //! stopped. The store is in memory, so every run starts from the same state. The token is
 //! `e2e-token`; `PORT` picks the port (default: any free one).
 
-use monism_agents::Backend;
-use monism_agents::scripted::{Script, ScriptedBackend};
-use monism_core::model::{DiscussRequest, DiscussResponse, LeadModel, LeadRequest, LeadResponse, ModelError};
-use monism_core::testkit::{report, test_config};
-use monism_core::{Clock, Core, OfflineModel, RecordingNotifier, Services, SystemClock, WorkerPool};
-use monism_daemon::AppState;
-use monism_daemon::client::Client;
-use monism_protocol::{Check, CheckStatus, Choice, Fact, FactTone, NextStep, Report};
+use pico_agents::Backend;
+use pico_agents::scripted::{Script, ScriptedBackend};
+use pico_core::model::{DiscussRequest, DiscussResponse, LeadModel, LeadRequest, LeadResponse, ModelError};
+use pico_core::testkit::{report, test_config};
+use pico_core::{Clock, Core, OfflineModel, RecordingNotifier, Services, SystemClock, WorkerPool};
+use pico_daemon::AppState;
+use pico_daemon::client::Client;
+use pico_protocol::{Check, CheckStatus, Choice, Fact, FactTone, NextStep, Report};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,7 +25,7 @@ const TOKEN: &str = "e2e-token";
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let store = monism_store::Store::in_memory().await?;
+    let store = pico_store::Store::in_memory().await?;
     let agents = ScriptedBackend::new();
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let pool = WorkerPool::new(vec![Arc::new(agents.clone()) as Arc<dyn Backend>]);
@@ -33,8 +33,8 @@ async fn main() -> anyhow::Result<()> {
         clock: clock.clone(),
         model: Arc::new(FixtureLead),
         notifier: Arc::new(RecordingNotifier::default()),
-        activity: monism_core::Activity::default(),
-        developer: monism_core::developer::Developer::default(),
+        activity: pico_core::Activity::default(),
+        developer: pico_core::developer::Developer::default(),
     };
     let core = Core::new(store.clone(), pool, services, test_config());
     let state = AppState::new(
@@ -52,14 +52,14 @@ async fn main() -> anyhow::Result<()> {
     let _ = state.attachments.set(attached.path().to_path_buf());
     // Two accounts for Settings' usage: Claude has reported its plan's windows, Codex hasn't.
     let _ = state.agents.set(vec![
-        monism_daemon::usage::Agent { name: "claude".into(), kind: "claude".into(), home: None },
-        monism_daemon::usage::Agent { name: "codex".into(), kind: "codex".into(), home: None },
+        pico_daemon::usage::Agent { name: "claude".into(), kind: "claude".into(), home: None },
+        pico_daemon::usage::Agent { name: "codex".into(), kind: "codex".into(), home: None },
     ]);
     let in_hours = |h: u64| {
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs() + h * 3600
     };
-    monism_agents::limits::observe(
-        &monism_agents::limits::account_key(None),
+    pico_agents::limits::observe(
+        &pico_agents::limits::account_key(None),
         &json!({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "unifiedWindows": {
             "five_hour": {"utilization": 0.42, "resetsAt": in_hours(3)},
             "seven_day": {"utilization": 0.18, "resetsAt": in_hours(100)},
@@ -69,7 +69,7 @@ async fn main() -> anyhow::Result<()> {
     let port: u16 = std::env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(0);
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     let url = format!("http://{}", listener.local_addr()?);
-    let server = tokio::spawn(monism_daemon::serve(listener, state, core, Duration::from_millis(200), async {
+    let server = tokio::spawn(pico_daemon::serve(listener, state, core, Duration::from_millis(200), async {
         let _ = tokio::signal::ctrl_c().await;
     }));
 

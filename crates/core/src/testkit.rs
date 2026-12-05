@@ -4,9 +4,9 @@
 //!
 //! ```
 //! # tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
-//! use monism_core::testkit::*;
-//! use monism_agents::scripted::Script;
-//! use monism_protocol::Report;
+//! use pico_core::testkit::*;
+//! use pico_agents::scripted::Script;
+//! use pico_protocol::Report;
 //!
 //! let mut w = World::new().await;
 //! w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Fixed", Some("cargo test: ok"))))));
@@ -26,11 +26,11 @@ use crate::model::{ScriptedModel, ToolCall, tools};
 use crate::notify::RecordingNotifier;
 use crate::pool::WorkerPool;
 use chrono::TimeZone;
-use monism_agents::Backend;
-use monism_agents::scripted::ScriptedBackend;
-use monism_protocol::api::{Ack, AnswerResponse};
-use monism_protocol::{Brief, Decision, DecisionId, MessageId, Report, Scope, Task, TaskId, Time};
-use monism_store::Store;
+use pico_agents::Backend;
+use pico_agents::scripted::ScriptedBackend;
+use pico_protocol::api::{Ack, AnswerResponse};
+use pico_protocol::{Brief, Decision, DecisionId, MessageId, Report, Scope, Task, TaskId, Time};
+use pico_store::Store;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -154,7 +154,7 @@ impl World {
     }
 
     /// A Slack message comes in (see [`slack_message`]) and is handled.
-    pub async fn slack(&mut self, message: monism_protocol::SlackMessage) -> monism_protocol::Signal {
+    pub async fn slack(&mut self, message: pico_protocol::SlackMessage) -> pico_protocol::Signal {
         let signal =
             crate::intake::slack(&self.store, crate::clock::Clock::now(&self.clock), message).await.expect("slack");
         self.settle().await;
@@ -299,13 +299,8 @@ pub fn show_card(title: &str, body: &str, extra: Value) -> ToolCall {
 }
 
 /// A Slack message from `from` in `place` ("DM" or "#channel").
-pub fn slack_message(
-    from: &str,
-    place: &str,
-    text: &str,
-    why: monism_protocol::SlackWhy,
-) -> monism_protocol::SlackMessage {
-    monism_protocol::SlackMessage {
+pub fn slack_message(from: &str, place: &str, text: &str, why: pico_protocol::SlackWhy) -> pico_protocol::SlackMessage {
+    pico_protocol::SlackMessage {
         team: "Acme".into(),
         channel: if place == "DM" { "D01".into() } else { "C01".into() },
         place: place.into(),

@@ -4,10 +4,10 @@
 use super::{Core, CoreError, Result, Trigger};
 use crate::model::{Action, LeadRequest, Progress, Reply, ToolUsed, all_tools, tools};
 use crate::prompt::{self, Context};
-use monism_protocol::{
+use pico_protocol::{
     ActivityKind, CardBy, CardTone, DecisionKind, Priority, ReplyDraft, SignalKind, SituationStatus, SlackWhy, one_line,
 };
-use monism_store::{NewCard, NewDecision, NewTask};
+use pico_store::{NewCard, NewDecision, NewTask};
 use serde_json::json;
 
 /// What a tool the model used means, for the panel: reading which file, searching for what.
@@ -212,7 +212,7 @@ impl Core {
         });
         self.store.append_log(self.now(), "lead_step", s.task_id, &entry).await?;
         if let Some(spent) = &response.spent {
-            let of = monism_store::UsageOf {
+            let of = pico_store::UsageOf {
                 who: "lead".into(),
                 agent: response.account.clone(),
                 task_id: s.task_id,
@@ -220,7 +220,7 @@ impl Core {
                 step: context.name().into(),
                 context_chars: Some(u64::try_from(req.context.len() + req.system.len()).unwrap_or(u64::MAX)),
             };
-            let spent = monism_protocol::StepUse { duration_ms: spent.duration_ms.or(Some(ms)), ..spent.clone() };
+            let spent = pico_protocol::StepUse { duration_ms: spent.duration_ms.or(Some(ms)), ..spent.clone() };
             self.store.record_usage(&of, &spent, self.now()).await?;
         }
 
@@ -263,7 +263,7 @@ impl Core {
 
     /// Say a reply: short ones above your prompt; anything with substance (a visual, more than a
     /// short sentence) as a card that answers your message, where it has room and stays.
-    async fn post_reply(&mut self, r: Reply, s: &monism_protocol::Signal) -> Result<()> {
+    async fn post_reply(&mut self, r: Reply, s: &pico_protocol::Signal) -> Result<()> {
         if r.visual.is_none() && r.text.chars().count() <= SHORT_REPLY {
             self.store.insert_reply(&r.text, None, Some(s.id), self.now()).await?;
             return Ok(());
@@ -297,7 +297,7 @@ impl Core {
     }
 
     /// The project of `task`, by its repo's name.
-    async fn project_of(&self, task: Option<monism_protocol::TaskId>) -> Result<Option<String>> {
+    async fn project_of(&self, task: Option<pico_protocol::TaskId>) -> Result<Option<String>> {
         match task {
             Some(id) => Ok(crate::projects::project_name(&self.store.task(id).await?.repo)),
             None => Ok(None),
@@ -309,7 +309,7 @@ impl Core {
     pub(super) async fn quarantine_message(
         &mut self,
         t: &Trigger,
-        m: &monism_protocol::SlackMessage,
+        m: &pico_protocol::SlackMessage,
         who: &str,
     ) -> Result<()> {
         let card = NewCard {
@@ -339,7 +339,7 @@ impl Core {
     }
 
     /// Card `id` looks like an attack (`why`): it goes to quarantine.
-    pub(super) async fn quarantine(&mut self, id: monism_protocol::CardId, why: &str) -> Result<()> {
+    pub(super) async fn quarantine(&mut self, id: pico_protocol::CardId, why: &str) -> Result<()> {
         let card = self.store.set_card_danger(id, Some(&one_line(why, 160)), self.now()).await?;
         let entry = json!({"card": card.id, "title": card.title, "danger": card.danger});
         self.store.append_log(self.now(), "quarantined", card.task_id, &entry).await?;
@@ -353,7 +353,7 @@ impl Core {
         texts: &[String],
         project: Option<&str>,
         repo: Option<String>,
-    ) -> Vec<monism_protocol::WorkRef> {
+    ) -> Vec<pico_protocol::WorkRef> {
         let repo = repo.or_else(|| {
             let path = self.repo_of_project(project?)?;
             crate::refs::github_repo(&path)
@@ -367,7 +367,7 @@ impl Core {
 
     /// Record a task and start its worker. A worker that can't start fails the task (with its card);
     /// one whose agent is out of usage waits for it.
-    pub(super) async fn start_task(&mut self, new: &NewTask) -> Result<monism_protocol::Task> {
+    pub(super) async fn start_task(&mut self, new: &NewTask) -> Result<pico_protocol::Task> {
         let mut task = self.store.insert_task(new, self.now()).await?;
         if self.is_out(&task.backend).await? {
             self.queue_task(task.clone()).await?;
@@ -423,7 +423,7 @@ impl Core {
             Action::StopWorker(a) => {
                 let mut task = self.store.task(a.task_id).await?;
                 self.pool.stop(task.id).await;
-                task.status = monism_protocol::TaskStatus::Stopped;
+                task.status = pico_protocol::TaskStatus::Stopped;
                 task.updated_at = now;
                 self.store.update_task(&task).await?;
             }
@@ -443,7 +443,7 @@ impl Core {
                     choices,
                     recommendation,
                     recommendation_reason: a.reason,
-                    scope: monism_protocol::Scope::Once,
+                    scope: pico_protocol::Scope::Once,
                     priority: Priority::P1,
                 };
                 let d = self.store.insert_decision(&card, now).await?;
@@ -464,7 +464,7 @@ impl Core {
                 let mut choices = vec![];
                 if let Some(safer) = &safer {
                     options.push(without.clone());
-                    choices.push(monism_protocol::Choice {
+                    choices.push(pico_protocol::Choice {
                         option: without.clone(),
                         does: one_line(safer, 200),
                         pros: vec!["gets the rest done".into(), format!("leaves out {harm}")],
@@ -473,7 +473,7 @@ impl Core {
                     });
                 }
                 options.push(as_asked.clone());
-                choices.push(monism_protocol::Choice {
+                choices.push(pico_protocol::Choice {
                     option: as_asked.clone(),
                     does: one_line(&a.request, 200),
                     pros: vec!["exactly what was asked".into()],
@@ -481,7 +481,7 @@ impl Core {
                     one_way: true,
                 });
                 options.push(not.clone());
-                choices.push(monism_protocol::Choice {
+                choices.push(pico_protocol::Choice {
                     option: not.clone(),
                     does: "Nothing is done.".into(),
                     pros: vec!["no risk".into()],
@@ -508,7 +508,7 @@ impl Core {
                     recommendation: Some(if safer.is_some() { without } else { not }),
                     options,
                     choices,
-                    scope: monism_protocol::Scope::Once,
+                    scope: pico_protocol::Scope::Once,
                     priority: Priority::P1,
                 };
                 let d = self.store.insert_decision(&card, now).await?;
@@ -611,9 +611,9 @@ impl Core {
                     .await
                     .map_err(|e| CoreError::Invalid(e.to_string()))?
                     .map_err(|e| CoreError::Invalid(format!("couldn't do it: {e}")))?;
-                // Plain that monism touched this Mac: a note now (the island shows it), and the log.
+                // Plain that pico touched this Mac: a note now (the island shows it), and the log.
                 let said = act.said();
-                self.notifier.send(&monism_protocol::Notification {
+                self.notifier.send(&pico_protocol::Notification {
                     priority: Priority::P3,
                     title: format!("On your Mac: {said}"),
                     body: String::new(),
@@ -696,7 +696,7 @@ impl Core {
                 self.notify_about(priority, Some(shown.id.to_string()), title, format!("{} in {}", m.from, m.place));
             }
             Action::CloseDecision(a) => {
-                let outcome = format!("{} (settled outside monism)", one_line(&a.outcome, 200));
+                let outcome = format!("{} (settled outside pico)", one_line(&a.outcome, 200));
                 crate::intake::answer(&self.store, now, a.decision_id, &outcome, None, None)
                     .await
                     .map_err(|e| CoreError::Invalid(e.to_string()))?;
@@ -707,7 +707,7 @@ impl Core {
                 naming.save(&self.store).await?;
             }
             Action::Schedule(a) => {
-                let time = |t: Option<&str>| -> Result<Option<monism_protocol::Time>> {
+                let time = |t: Option<&str>| -> Result<Option<pico_protocol::Time>> {
                     t.map(str::trim).filter(|t| !t.is_empty()).map_or(Ok(None), |t| {
                         chrono::DateTime::parse_from_rfc3339(t)
                             .map(|t| Some(t.with_timezone(&chrono::Utc)))

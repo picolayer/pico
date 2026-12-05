@@ -1,6 +1,6 @@
 [package]
-name = "monism-store"
-description = "monism's persistent state on Turso: raw log, signals, tasks, decision log"
+name = "pico-store"
+description = "pico's persistent state on Turso: raw log, signals, tasks, decision log"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ publish.workspace = true
 
 [dependencies]
 chrono.workspace = true
-monism-protocol.workspace = true
+pico-protocol.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

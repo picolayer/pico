@@ -1,6 +1,6 @@
 use chrono::{TimeZone, Utc};
-use monism_protocol::*;
-use monism_store::*;
+use pico_protocol::*;
+use pico_store::*;
 
 fn t0() -> Time {
     Utc.with_ymd_and_hms(2026, 12, 2, 9, 0, 0).unwrap()
@@ -177,7 +177,7 @@ async fn the_last_messages_come_oldest_first() {
 #[tokio::test]
 async fn data_survives_reopening_the_file() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("monism.db");
+    let path = dir.path().join("pico.db");
     let path = path.to_str().unwrap();
     {
         let store = Store::open(path).await.unwrap();
@@ -317,7 +317,7 @@ async fn old_log_entries_are_pruned() {
 #[tokio::test]
 async fn a_version_1_store_is_migrated() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("monism.db");
+    let path = dir.path().join("pico.db");
     {
         let db = turso::Builder::new_local(path.to_str().unwrap()).build().await.unwrap();
         let c = db.connect().unwrap();
@@ -342,9 +342,9 @@ async fn a_version_1_store_is_migrated() {
 }
 
 #[tokio::test]
-async fn a_store_from_a_newer_monism_is_refused() {
+async fn a_store_from_a_newer_pico_is_refused() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("monism.db");
+    let path = dir.path().join("pico.db");
     Store::open(&path).await.unwrap().set_meta("schema_version", "99").await.unwrap();
     assert!(matches!(Store::open(&path).await, Err(StoreError::SchemaVersion { .. })));
 }
@@ -470,7 +470,7 @@ async fn the_lead_can_rewrite_its_card() {
 #[tokio::test]
 async fn a_version_2_store_is_migrated_and_keeps_its_tasks() {
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("monism.db");
+    let path = dir.path().join("pico.db");
     {
         let db = turso::Builder::new_local(path.to_str().unwrap()).build().await.unwrap();
         let c = db.connect().unwrap();

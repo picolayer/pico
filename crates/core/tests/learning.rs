@@ -1,10 +1,10 @@
-//! monism learns how you want things, and how your team works, from your own words, and from then
+//! pico learns how you want things, and how your team works, from your own words, and from then
 //! on the lead, workers and the chat do things that way. Nobody else can teach it.
 
-use monism_agents::scripted::{Call, Script};
-use monism_core::model::{ToolCall, tools};
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::{Call, Script};
+use pico_core::model::{ToolCall, tools};
+use pico_core::testkit::*;
+use pico_protocol::*;
 use serde_json::json;
 
 #[tokio::test]
@@ -22,7 +22,7 @@ async fn what_you_tell_it_becomes_a_rule_everyone_follows_from_then_on() {
     let req = w.model.last_request().unwrap();
     assert!(req.tool_names().contains(&tools::REMEMBER), "your own words can teach it");
 
-    let learned = monism_core::learned::load(&w.store).await.unwrap();
+    let learned = pico_core::learned::load(&w.store).await.unwrap();
     assert_eq!(
         learned.iter().map(|l| (l.rule.as_str(), l.team)).collect::<Vec<_>>(),
         [(rule, false), ("PR posts in #pull-request-platform name their issue as GH-n", true)]
@@ -55,14 +55,14 @@ async fn what_you_tell_it_becomes_a_rule_everyone_follows_from_then_on() {
 #[tokio::test]
 async fn a_rule_that_changes_replaces_the_old_one_and_one_that_no_longer_holds_goes() {
     let mut w = World::new().await;
-    monism_core::learned::remember(&w.store, t0(), "Drafts in Slack: no greeting", false, None, None).await.unwrap();
-    monism_core::learned::remember(&w.store, t0(), "Ken owns the queue", true, None, None).await.unwrap();
+    pico_core::learned::remember(&w.store, t0(), "Drafts in Slack: no greeting", false, None, None).await.unwrap();
+    pico_core::learned::remember(&w.store, t0(), "Ken owns the queue", true, None, None).await.unwrap();
     w.model.will(vec![
         ToolCall::new(tools::REMEMBER, json!({"rule": "Drafts in Slack: no greeting, no sign-off", "replaces": 1})),
         ToolCall::new(tools::FORGET, json!({"id": 2})),
     ]);
     w.say("no sign-offs either, and Ken doesn't own the queue anymore").await;
-    let learned = monism_core::learned::load(&w.store).await.unwrap();
+    let learned = pico_core::learned::load(&w.store).await.unwrap();
     assert_eq!(
         learned.iter().map(|l| (l.id, l.rule.as_str())).collect::<Vec<_>>(),
         [(1, "Drafts in Slack: no greeting, no sign-off")]

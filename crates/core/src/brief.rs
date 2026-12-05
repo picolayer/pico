@@ -1,11 +1,11 @@
 //! The brief is a query over the store. It never calls the model, so it's instant and always
 //! available (this is also the read-only "status helper": status questions skip the lead).
 
-use monism_protocol::*;
-use monism_store::Store;
+use pico_protocol::*;
+use pico_store::Store;
 use std::collections::HashMap;
 
-pub async fn build(store: &Store) -> monism_store::Result<Brief> {
+pub async fn build(store: &Store) -> pico_store::Result<Brief> {
     let tasks = store.tasks().await?;
     // Your projects, for cards whose work ran in a whole code folder (see `projects::named_in`).
     let known: Vec<String> =
@@ -15,7 +15,7 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
     let name = |p: Option<String>| p.map(|p| naming.name(&p, &known));
     // What each project is part of (`Amplified` for `monorepo`).
     let spaces = crate::projects::Spaces::load(store, &naming).await?;
-    // Where work came from outside monism (a Slack message, and its workspace), by the signal
+    // Where work came from outside pico (a Slack message, and its workspace), by the signal
     // that started it.
     let started: HashMap<TaskId, SignalId> = tasks.iter().filter_map(|t| Some((t.id, t.signal_id?))).collect();
     let mut sources: HashMap<SignalId, Option<(CardSource, String)>> = HashMap::new();
@@ -197,7 +197,7 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
     Ok(Brief { needs_you, cards, in_progress, done, blocked, pending, usage, later: later.items() })
 }
 
-/// Where signal `id` came from, when that's outside monism: a Slack message, and its workspace.
+/// Where signal `id` came from, when that's outside pico: a Slack message, and its workspace.
 async fn source_of(store: &Store, id: SignalId) -> Option<(CardSource, String)> {
     match store.signal(id).await.ok()?.kind {
         SignalKind::SlackMessage { message: m } => {
@@ -215,7 +215,7 @@ async fn source_of(store: &Store, id: SignalId) -> Option<(CardSource, String)> 
     }
 }
 
-/// The same words, ignoring case and punctuation: "Back up monism" and "back up Monism.".
+/// The same words, ignoring case and punctuation: "Back up pico" and "back up Pico.".
 pub fn same_words(a: &str, b: &str) -> bool {
     let words = |s: &str| {
         s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")

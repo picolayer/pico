@@ -27,12 +27,12 @@ function fakeWindow(href: string, storage: 'works' | 'throws' = 'works') {
 }
 
 describe('signing in from a browser', () => {
-  test('`monism open` hands over the token in the fragment; it is kept and removed from the address bar', async () => {
+  test('`pico open` hands over the token in the fragment; it is kept and removed from the address bar', async () => {
     const { win, url, store } = fakeWindow('http://127.0.0.1:7517/#token=abc')
     const host = new BrowserHost(win)
     expect(await host.connection()).toEqual({ url: 'http://127.0.0.1:7517', token: 'abc' })
     expect(url.href).toBe('http://127.0.0.1:7517/')
-    expect(store.get('monism.token')).toBe('abc')
+    expect(store.get('pico.token')).toBe('abc')
     // Reloading later still works.
     expect(await host.connection()).toEqual({ url: 'http://127.0.0.1:7517', token: 'abc' })
   })
@@ -51,8 +51,8 @@ describe('signing in from a browser', () => {
     const { win } = fakeWindow('http://127.0.0.1:7517/')
     const host = new BrowserHost(win)
     host.needsYou(3)
-    expect(win.document.title).toBe('(3) monism')
+    expect(win.document.title).toBe('(3) pico')
     host.needsYou(0)
-    expect(win.document.title).toBe('monism')
+    expect(win.document.title).toBe('pico')
   })
 })

@@ -34,28 +34,28 @@
   } from '../composer'
   import { MOD } from '../format'
   import { mention } from '../mentions'
-  import { type Item, type Monism, size } from '../monism.svelte'
+  import { type Item, type Pico, size } from '../pico.svelte'
   import { MENTION_ICONS } from './Mention.svelte'
   import { placeholder as friendly } from '../placeholder'
 
-  // The prompt: what you tell monism. Links to work you paste show short, people and files are
+  // The prompt: what you tell pico. Links to work you paste show short, people and files are
   // suggested as you type (Tab takes one), and files come along by pasting, dropping, or the clip.
-  let { monism, input = $bindable() }: { monism: Monism; input?: HTMLElement } = $props()
+  let { pico, input = $bindable() }: { pico: Pico; input?: HTMLElement } = $props()
 
   const title = (item: Item) => (item.kind === 'note' ? item.note.title : item.decision.question)
   const placeholder = $derived(
-    monism.replyTarget ? 'Ask about it, or say what to do instead…' : friendly(new Date(), monism.turn),
+    pico.replyTarget ? 'Ask about it, or say what to do instead…' : friendly(new Date(), pico.turn),
   )
   const tip = $derived(
-    monism.currentItem
-      ? `Return sends to monism · ${MOD}Return replies to the open card`
+    pico.currentItem
+      ? `Return sends to pico · ${MOD}Return replies to the open card`
       : 'Return sends · ↓ opens the cards · Tab takes a suggestion',
   )
 
   let editor: HTMLDivElement | undefined = $state()
 
-  // Page chips say what their page is, asking monism (which keeps what it's told).
-  setChipPreviews((url) => monism.preview(url))
+  // Page chips say what their page is, asking pico (which keeps what it's told).
+  setChipPreviews((url) => pico.preview(url))
 
   let picker: HTMLInputElement | undefined = $state()
   let dragging = $state(false)
@@ -70,7 +70,7 @@
 
   // The draft changed from elsewhere (sent, cleared, given back to retry): show it.
   $effect(() => {
-    const draft = monism.draft
+    const draft = pico.draft
     if (!editor || draft === last) return
     last = draft
     fill(editor, draft)
@@ -81,7 +81,7 @@
   function sync() {
     if (!editor) return
     last = serialize(editor)
-    monism.draft = last
+    pico.draft = last
   }
 
   function focusOnMount(node: HTMLElement) {
@@ -130,7 +130,7 @@
     e.preventDefault()
     const files = [...data.files]
     if (files.length > 0) {
-      monism.attach(files, 'paste')
+      pico.attach(files, 'paste')
       return
     }
     // Files copied in Finder may come only as their addresses: they're on this Mac, so their
@@ -155,7 +155,7 @@
     if (!text) return
     insert(editor, nodes(pieces(text)))
     sync()
-    if (pieces(text).some((p) => 'chip' in p)) monism.track('pasted_link', { chips: pieces(text).filter((p) => 'chip' in p).length })
+    if (pieces(text).some((p) => 'chip' in p)) pico.track('pasted_link', { chips: pieces(text).filter((p) => 'chip' in p).length })
   }
 
   // Files dropped anywhere on the panel come along with the next message.
@@ -177,13 +177,13 @@
     const files = [...(e.dataTransfer?.files ?? [])]
     if (files.length === 0) return
     e.preventDefault()
-    monism.attach(files, 'drop')
+    pico.attach(files, 'drop')
     editor?.focus()
   }
 
   function picked() {
     if (!picker?.files) return
-    monism.attach([...picker.files], 'mouse')
+    pico.attach([...picker.files], 'mouse')
     picker.value = ''
     editor?.focus()
   }
@@ -243,8 +243,8 @@
       seen.add(r.url)
       out.push({ kind: 'ref', label: r.id, detail: [r.repo, about].filter(Boolean).join(' · '), value: r.url, avatar: null })
     }
-    for (const c of monism.brief.needs_you) for (const r of c.refs) add(r, c.question)
-    for (const c of monism.brief.cards) for (const r of c.refs ?? []) add(r, c.title)
+    for (const c of pico.brief.needs_you) for (const r of c.refs) add(r, c.question)
+    for (const c of pico.brief.cards) for (const r of c.refs ?? []) add(r, c.title)
     return out.slice(0, 6)
   }
 
@@ -274,7 +274,7 @@
       asking = ask
       let found: Suggestion[] = []
       try {
-        found = await monism.api.suggest(w, ask.signal)
+        found = await pico.api.suggest(w, ask.signal)
       } catch {
         return
       }
@@ -308,7 +308,7 @@
     } else {
       replaceWord(editor, word, [document.createTextNode(`${o.value} `)])
     }
-    monism.track('suggestion_taken', { kind: o.kind })
+    pico.track('suggestion_taken', { kind: o.kind })
     offers = []
     sync()
     if (o.kind === 'path' && o.value.endsWith('/')) lookup()
@@ -346,18 +346,18 @@
 
 <!-- Clicking into the prompt closes the open card: typing here is a new request (unless replying). -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="prompt" onmousedown={() => monism.deselect()}>
+<div class="prompt" onmousedown={() => pico.deselect()}>
   <!-- What you're replying to, on a line of its own: what you type gets the whole width. -->
-  {#if monism.replyTarget}
+  {#if pico.replyTarget}
     <span class="replying" data-testid="replying">
       <CornerDownRight size={12} />
-      <span class="to">{title(monism.replyTarget)}</span>
+      <span class="to">{title(pico.replyTarget)}</span>
       <button
         type="button"
         aria-label="Stop replying"
         onclick={(e) => {
           e.preventDefault()
-          monism.replyTarget = null
+          pico.replyTarget = null
           editor?.focus()
         }}><X size={12} /></button
       >
@@ -365,12 +365,12 @@
   {/if}
   <div class="line">
     <div class="field">
-      {#if monism.draft === ''}<span class="placeholder" aria-hidden="true">{placeholder}</span>{/if}
+      {#if pico.draft === ''}<span class="placeholder" aria-hidden="true">{placeholder}</span>{/if}
       <div
         class="editor"
         role="textbox"
         tabindex="0"
-        aria-label="Message to monism"
+        aria-label="Message to pico"
         aria-multiline="true"
         aria-autocomplete="list"
         contenteditable="true"
@@ -394,7 +394,7 @@
         onblur={() => (offers = [])}
       ></div>
     </div>
-    {#if monism.host.dictate}
+    {#if pico.host.dictate}
       <button
         type="button"
         class="clip"
@@ -402,25 +402,25 @@
         title="Dictate (Settings can have ⌥Space start it)"
         onclick={() => {
           editor?.focus()
-          monism.dictate('mouse')
+          pico.dictate('mouse')
         }}><Mic size={14} /></button
       >
     {/if}
-    {#if monism.host.capture}
+    {#if pico.host.capture}
       <!-- Part of the screen, straight onto the prompt: a screenshot, or a recording. -->
       <button
         type="button"
         class="clip"
         aria-label="Attach a screenshot"
         title="Screenshot part of the screen (Space: a window) and attach it"
-        onclick={() => void monism.capture(false, 'mouse')}><Camera size={14} /></button
+        onclick={() => void pico.capture(false, 'mouse')}><Camera size={14} /></button
       >
       <button
         type="button"
         class="clip"
         aria-label="Attach a screen recording"
         title="Record part of the screen and attach it"
-        onclick={() => void monism.capture(true, 'mouse')}><Video size={14} /></button
+        onclick={() => void pico.capture(true, 'mouse')}><Video size={14} /></button
       >
     {/if}
     <button type="button" class="clip" aria-label="Attach files" title="Attach files (or paste, or drop them here)" onclick={() => picker?.click()}
@@ -431,26 +431,26 @@
     <button
       type="button"
       class="send"
-      aria-label={monism.replyTarget ? 'Send reply' : 'Send'}
-      title={monism.replyTarget ? 'Send to the card (Return)' : 'Send (Return)'}
-      disabled={!monism.draft.trim() && monism.attachments.length === 0}
+      aria-label={pico.replyTarget ? 'Send reply' : 'Send'}
+      title={pico.replyTarget ? 'Send to the card (Return)' : 'Send (Return)'}
+      disabled={!pico.draft.trim() && pico.attachments.length === 0}
       onclick={() => {
-        if (monism.replyTarget) void monism.reply(monism.replyTarget)
-        else void monism.say()
+        if (pico.replyTarget) void pico.reply(pico.replyTarget)
+        else void pico.say()
         editor?.focus()
       }}><ArrowUp size={14} /></button
     >
   </div>
 
-  {#if monism.attachments.length > 0}
+  {#if pico.attachments.length > 0}
     <div class="files" role="list" aria-label="Attached files">
-      {#each monism.attachments as a (a.key)}
+      {#each pico.attachments as a (a.key)}
         <span class="file {a.state}" role="listitem" title={a.error ? `${a.name}: ${a.error}` : `${a.name}, ${size(a.size)}`}>
           {#if a.preview}<img src={a.preview} alt="" />{:else}<span class="kind"><FileIcon size={13} /></span>{/if}
           <span class="name">{a.name}</span>
           {#if a.state === 'uploading'}<span class="busy" role="status" aria-label="uploading"></span>{/if}
           {#if a.state === 'failed'}<span class="bad"><CircleAlert size={12} /></span>{/if}
-          <button type="button" aria-label="Remove {a.name}" onclick={() => monism.unattach(a.key)}><X size={11} /></button>
+          <button type="button" aria-label="Remove {a.name}" onclick={() => pico.unattach(a.key)}><X size={11} /></button>
         </span>
       {/each}
     </div>
@@ -509,7 +509,7 @@
     align-items: flex-start;
     gap: 10px;
   }
-  /* monism's mark: a bold ring. */
+  /* pico's mark: a bold ring. */
   .replying {
     box-sizing: border-box;
     display: inline-flex;

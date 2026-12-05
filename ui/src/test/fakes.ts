@@ -172,7 +172,7 @@ export class FakeApi implements Api {
     if (this.holdUploads) await new Promise<void>((go) => this.held.push(go))
     if (this.failAttach) throw take(this, 'failAttach')
     const id = `a${this.calls.filter((c) => c.op === 'attach').length}`
-    return { id, name: file.name, path: `/home/.monism/attachments/${id}/${file.name}`, mime: file.type, size: file.size }
+    return { id, name: file.name, path: `/home/.pico/attachments/${id}/${file.name}`, mime: file.type, size: file.size }
   }
 
   async moveCard(id: CardId, project: string): Promise<Card> {
@@ -357,7 +357,7 @@ export class FakeApi implements Api {
   }
 
   async slackManifest(): Promise<unknown> {
-    return { display_information: { name: 'monism' }, settings: { socket_mode_enabled: true } }
+    return { display_information: { name: 'pico' }, settings: { socket_mode_enabled: true } }
   }
 
   async slackConnect(user: string, app: string): Promise<SlackStatus> {
@@ -406,7 +406,7 @@ export class FakeApi implements Api {
     const problem = this.devicesState.tailnet.problem
     if (problem) throw new ApiError(409, problem)
     return {
-      url: 'monism://link?v=1&host=100.101.1.2&port=7517&code=abc&mac=Mac',
+      url: 'pico://link?v=1&host=100.101.1.2&port=7517&code=abc&mac=Mac',
       qr: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>',
       expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
     }
@@ -664,7 +664,7 @@ export class FakeHost implements Host {
   private shown: (() => void)[] = []
 
   async connection() {
-    return this.token ? { url: 'http://monism.test', token: this.token } : null
+    return this.token ? { url: 'http://pico.test', token: this.token } : null
   }
   saveToken(token: string) {
     this.token = token

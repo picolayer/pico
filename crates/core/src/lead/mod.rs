@@ -14,7 +14,7 @@ mod workers;
 
 /// The laid-out options that go with `options`, in their order and spelled as they are: an
 /// agent's choices may skip one, or name an option that isn't there.
-pub(crate) fn choices_for(options: &[String], choices: &[monism_protocol::Choice]) -> Vec<monism_protocol::Choice> {
+pub(crate) fn choices_for(options: &[String], choices: &[pico_protocol::Choice]) -> Vec<pico_protocol::Choice> {
     let key = |s: &str| s.trim().to_lowercase();
     options
         .iter()
@@ -36,13 +36,13 @@ use crate::notify::{Batcher, Notifier};
 use crate::pool::{WorkerEvent, WorkerEvents, WorkerPool};
 use crate::prompt;
 use crate::triage::effective_priority;
-use monism_agents::AgentError;
-use monism_protocol::api::{Ack, AnswerResponse};
-use monism_protocol::{
+use pico_agents::AgentError;
+use pico_protocol::api::{Ack, AnswerResponse};
+use pico_protocol::{
     AnsweredBy, Brief, Card, CardId, Decision, DecisionId, DecisionKind, Notification, Priority, Scope, Signal,
     SignalId, SignalKind, SystemAnswer, TaskId, TaskStatus, Time, one_line,
 };
-use monism_store::{DecisionAnswer, Store, StoreError};
+use pico_store::{DecisionAnswer, Store, StoreError};
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -68,7 +68,7 @@ pub enum CoreError {
     Runaway(usize),
     /// The lead's model is out of usage: the step waits until it's back.
     #[error("the lead is out of usage: {}", .0.message)]
-    OutOfUsage(monism_agents::UsageLimit),
+    OutOfUsage(pico_agents::UsageLimit),
 }
 
 pub type Result<T> = std::result::Result<T, CoreError>;
@@ -332,7 +332,7 @@ impl Core {
             }
             let minutes = (now - task.last_activity_at).num_minutes();
             let summary = format!("{} quiet for {minutes} min", task.id);
-            self.signal(monism_protocol::Source::System, &task, SignalKind::WorkerSilent { minutes }, summary).await?;
+            self.signal(pico_protocol::Source::System, &task, SignalKind::WorkerSilent { minutes }, summary).await?;
             task.silent_flagged = true;
             self.store.update_task(&task).await?;
         }
@@ -389,7 +389,7 @@ impl Core {
             let list = resumed.iter().map(|t| format!("{t}")).collect::<Vec<_>>().join(", ");
             self.store.insert_message(&format!("Restarted. Resumed {list}."), None, self.now()).await?;
         }
-        // Work that waited for usage while monism was down may be able to go now.
+        // Work that waited for usage while pico was down may be able to go now.
         self.retry_limits().await?;
         Ok(resumed)
     }

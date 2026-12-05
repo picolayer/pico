@@ -4,7 +4,7 @@
 //! reading what follows it.
 //!
 //! ```
-//! use monism_agents::scripted::{Script, ScriptedBackend};
+//! use pico_agents::scripted::{Script, ScriptedBackend};
 //! use serde_json::json;
 //!
 //! let backend = ScriptedBackend::new();

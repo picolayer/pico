@@ -11,7 +11,7 @@
 //! session reads like one conversation, as with Claude. [`Event::Exited`] only ends the session:
 //! after [`Session::stop`], or when a turn's process dies without ending its turn.
 //!
-//! Items become monism's events: agent messages [`Event::Text`], commands `Bash` tool uses and
+//! Items become pico's events: agent messages [`Event::Text`], commands `Bash` tool uses and
 //! results, file changes `Edit`, MCP calls `mcp__<server>__<tool>`, web searches `WebSearch`.
 //! Reasoning, to-do lists and other items pass through as [`Event::Raw`] (the item's JSON), and so
 //! does `turn.completed`, which carries the turn's token usage. Lines are read as plain JSON,
@@ -88,7 +88,7 @@ const KNOWN_ITEMS: &[&str] = &[
 
 #[derive(Debug, Clone)]
 pub struct CodexBackend {
-    /// What monism calls it: `codex`, or the account's own name (`codex-work`).
+    /// What pico calls it: `codex`, or the account's own name (`codex-work`).
     pub name: String,
     /// The `codex` executable (or a stand-in for tests).
     pub program: PathBuf,
@@ -97,7 +97,7 @@ pub struct CodexBackend {
     pub codex_home: Option<PathBuf>,
     /// `--sandbox` mode. `exec` can't ask for approval, so this is all the agent may do.
     pub sandbox: String,
-    /// Any other arguments (`-c sandbox_workspace_write.network_access=true`), after monism's own
+    /// Any other arguments (`-c sandbox_workspace_write.network_access=true`), after pico's own
     /// options and before `resume`, so exec-level flags work on every turn.
     pub extra_args: Vec<String>,
 }
@@ -327,8 +327,7 @@ fn with_instructions(opts: &StartOptions, prompt: &str) -> String {
 
 fn write_schema(schema: &Value) -> Result<TempPath, AgentError> {
     let failed = |e: std::io::Error| AgentError::Unavailable(format!("could not write the output schema: {e}"));
-    let mut file =
-        tempfile::Builder::new().prefix("monism-codex-schema-").suffix(".json").tempfile().map_err(failed)?;
+    let mut file = tempfile::Builder::new().prefix("pico-codex-schema-").suffix(".json").tempfile().map_err(failed)?;
     file.write_all(strict_schema(schema).to_string().as_bytes()).map_err(failed)?;
     Ok(file.into_temp_path())
 }
@@ -986,11 +985,11 @@ mod tests {
         assert_eq!(strict["$defs"]["Person"]["properties"]["name"]["type"], json!(["string", "null"]));
     }
 
-    /// monism's own report schema, as workers get it: strict, and what comes back (nulls for
+    /// pico's own report schema, as workers get it: strict, and what comes back (nulls for
     /// everything not said) still reads as a report.
     #[test]
     fn the_report_schema_goes_strict_and_its_answers_still_parse() {
-        let strict = strict_schema(&monism_protocol::Report::json_schema());
+        let strict = strict_schema(&pico_protocol::Report::json_schema());
         assert_strict(&strict, "");
         let required: Vec<&str> = strict["required"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         assert!(required.contains(&"status") && required.contains(&"proof") && required.contains(&"facts"));
@@ -1001,8 +1000,8 @@ mod tests {
             "facts":null,"next":null}"#;
         let structured = structured_output(answer).unwrap();
         assert_eq!(structured["checks"][0], json!({"name": "cargo test", "status": "pass"}));
-        let report: monism_protocol::Report = serde_json::from_value(structured).unwrap();
-        assert_eq!(report.status, monism_protocol::ReportStatus::Done);
+        let report: pico_protocol::Report = serde_json::from_value(structured).unwrap();
+        assert_eq!(report.status, pico_protocol::ReportStatus::Done);
         assert_eq!(report.proof.as_deref(), Some("cargo test: 12 passed"));
         assert!(report.options.is_empty() && report.blocker.is_none());
     }

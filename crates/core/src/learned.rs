@@ -1,11 +1,11 @@
-//! What monism learns about how you want things, and how your team works, so it does them that
+//! What pico learns about how you want things, and how your team works, so it does them that
 //! way from then on: the rules (you tell the lead, or correct it, and it remembers; you can also
 //! write them in Settings), and how you change drafts before sending them. The lead, workers and
 //! the chat all see them. Only you teach it: a rule comes from your own words, never from a Slack
 //! message or a worker's report.
 
-use monism_protocol::{Learned, Time};
-use monism_store::Store;
+use pico_protocol::{Learned, Time};
+use pico_store::Store;
 use serde::{Deserialize, Serialize};
 
 const KEY: &str = "learned";
@@ -16,11 +16,11 @@ pub const MAX: usize = 60;
 const KEEP_EDITS: usize = 12;
 const SHOW_EDITS: usize = 5;
 
-pub async fn load(store: &Store) -> monism_store::Result<Vec<Learned>> {
+pub async fn load(store: &Store) -> pico_store::Result<Vec<Learned>> {
     Ok(store.meta(KEY).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
 }
 
-async fn keep(store: &Store, all: &[Learned]) -> monism_store::Result<()> {
+async fn keep(store: &Store, all: &[Learned]) -> pico_store::Result<()> {
     store.set_meta(KEY, &serde_json::to_string(all).unwrap_or_else(|_| "[]".into())).await
 }
 
@@ -33,7 +33,7 @@ pub async fn remember(
     team: bool,
     replaces: Option<u32>,
     from: Option<&str>,
-) -> monism_store::Result<Learned> {
+) -> pico_store::Result<Learned> {
     let rule = clip(rule, 400);
     let mut all = load(store).await?;
     if let Some(same) = all.iter().find(|l| l.rule.eq_ignore_ascii_case(&rule) && l.team == team) {
@@ -52,7 +52,7 @@ pub async fn remember(
 }
 
 /// Forget rule `id`; false if there's no such rule.
-pub async fn forget(store: &Store, id: u32) -> monism_store::Result<bool> {
+pub async fn forget(store: &Store, id: u32) -> pico_store::Result<bool> {
     let mut all = load(store).await?;
     let before = all.len();
     all.retain(|l| l.id != id);
@@ -61,7 +61,7 @@ pub async fn forget(store: &Store, id: u32) -> monism_store::Result<bool> {
 }
 
 /// The rules as you left them in Settings: blank ones dropped, new ones (id 0) numbered.
-pub async fn save(store: &Store, now: Time, rules: &[Learned]) -> monism_store::Result<Vec<Learned>> {
+pub async fn save(store: &Store, now: Time, rules: &[Learned]) -> pico_store::Result<Vec<Learned>> {
     let old = load(store).await?;
     let mut all: Vec<Learned> = vec![];
     for r in rules {
@@ -95,7 +95,7 @@ fn clip(text: &str, max: usize) -> String {
     if one.chars().count() <= max { one } else { format!("{}…", one.chars().take(max - 1).collect::<String>()) }
 }
 
-/// A draft monism wrote and what you sent instead.
+/// A draft pico wrote and what you sent instead.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Edit {
     pub at: Time,
@@ -105,12 +105,12 @@ pub struct Edit {
     pub sent: String,
 }
 
-pub async fn edits(store: &Store) -> monism_store::Result<Vec<Edit>> {
+pub async fn edits(store: &Store) -> pico_store::Result<Vec<Edit>> {
     Ok(store.meta(EDITS).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
 }
 
-/// You sent `sent` where monism drafted `draft`: kept when you changed it, so drafts learn.
-pub async fn record_edit(store: &Store, now: Time, to: &str, draft: &str, sent: &str) -> monism_store::Result<()> {
+/// You sent `sent` where pico drafted `draft`: kept when you changed it, so drafts learn.
+pub async fn record_edit(store: &Store, now: Time, to: &str, draft: &str, sent: &str) -> pico_store::Result<()> {
     if draft.trim() == sent.trim() {
         return Ok(());
     }
@@ -123,16 +123,16 @@ pub async fn record_edit(store: &Store, now: Time, to: &str, draft: &str, sent: 
 
 /// For the lead: the rules, with their ids (so it can replace or forget one), and your latest
 /// edits to drafts. None when there's nothing.
-pub async fn for_lead(store: &Store) -> monism_store::Result<Option<String>> {
+pub async fn for_lead(store: &Store) -> pico_store::Result<Option<String>> {
     section(store, true).await
 }
 
 /// For workers and the chat: the same, without ids.
-pub async fn for_others(store: &Store) -> monism_store::Result<Option<String>> {
+pub async fn for_others(store: &Store) -> pico_store::Result<Option<String>> {
     section(store, false).await
 }
 
-async fn section(store: &Store, ids: bool) -> monism_store::Result<Option<String>> {
+async fn section(store: &Store, ids: bool) -> pico_store::Result<Option<String>> {
     let rules = load(store).await?;
     let edits = edits(store).await?;
     if rules.is_empty() && edits.is_empty() {

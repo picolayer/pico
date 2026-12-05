@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <!-- monism: black, like the island; its neon ring, the one by the prompt. On macOS's 824 grid,
+  <!-- pico: black, like the island; its neon ring, the one by the prompt. On macOS's 824 grid,
        with its corners; a faint light edge keeps it whole on a dark Dock (dark icons look smaller). -->
   <defs>
     <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">

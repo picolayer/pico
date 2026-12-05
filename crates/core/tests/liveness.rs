@@ -1,8 +1,8 @@
 //! Silence and failure are signals too: a quiet worker, a worker that won't report, a crash.
 
-use monism_agents::scripted::{Call, Script};
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::{Call, Script};
+use pico_core::testkit::*;
+use pico_protocol::*;
 
 async fn world_with_quiet_worker() -> World {
     let mut w = World::new().await;
@@ -96,10 +96,10 @@ async fn a_worker_we_stopped_is_not_reported_as_crashed() {
     assert!(!kinds.contains(&"worker_exited"), "{kinds:?}");
 }
 
-/// Protocol drift doesn't disturb the task; it lands in the raw log for whoever maintains monism.
+/// Protocol drift doesn't disturb the task; it lands in the raw log for whoever maintains pico.
 #[tokio::test]
 async fn protocol_drift_is_logged_not_shown() {
-    use monism_core::pool::WorkerEvent;
+    use pico_core::pool::WorkerEvent;
     let mut w = World::new().await;
     w.agents.push(Script::new().turn(|t| t.hang()));
     w.model.will(vec![start_worker("Job", "/code/app", "Do it")]);

@@ -1,4 +1,4 @@
-//! The island: monism in the notch. A see-through window over the top middle of the screen (the
+//! The island: pico in the notch. A see-through window over the top middle of the screen (the
 //! notch, or where one would be), above the menu bar, on every space and over full-screen apps.
 //! It lets clicks through everywhere but over what it shows (the panel says where, in
 //! `island_hot`); when the pointer comes over that, the panel hears so and opens.
@@ -143,7 +143,7 @@ pub fn place(app: &AppHandle) {
     let _ = window.set_position(LogicalPosition::new(at.x, at.y));
     let w = window.clone();
     main_thread(app, move |_| mac::raise(&w));
-    let _ = window.emit_to(ISLAND, "monism://island-notch", screen.notch);
+    let _ = window.emit_to(ISLAND, "pico://island-notch", screen.notch);
 }
 
 /// Show the island (the look is the island now) or put it away.
@@ -165,11 +165,11 @@ pub fn show(app: &AppHandle, on: bool) {
 pub fn toggle(app: &AppHandle, hotkey: bool) {
     let Some(window) = app.get_webview_window(ISLAND) else { return };
     if window.is_focused().unwrap_or(false) || app.state::<State>().open.load(Ordering::Relaxed) {
-        let _ = window.emit_to(ISLAND, "monism://island-close", ());
+        let _ = window.emit_to(ISLAND, "pico://island-close", ());
     } else {
         open(app);
         if hotkey {
-            let _ = window.emit_to(ISLAND, "monism://hotkey", ());
+            let _ = window.emit_to(ISLAND, "pico://hotkey", ());
         }
     }
 }
@@ -191,8 +191,8 @@ pub fn open(app: &AppHandle) {
     let Some(window) = app.get_webview_window(ISLAND) else { return };
     let _ = window.set_ignore_cursor_events(false);
     let _ = window.set_focus();
-    let _ = window.emit_to(ISLAND, "monism://island-open", ());
-    let _ = window.emit_to(ISLAND, "monism://shown", ());
+    let _ = window.emit_to(ISLAND, "pico://island-open", ());
+    let _ = window.emit_to(ISLAND, "pico://shown", ());
 }
 
 /// Taking a screenshot or recording with the prompt's button: the island stays as it is (it
@@ -264,7 +264,7 @@ fn hover(window: &WebviewWindow, inside: bool) {
     if inside || !window.is_focused().unwrap_or(false) {
         let _ = window.set_ignore_cursor_events(!inside);
     }
-    let _ = window.emit_to(ISLAND, "monism://island-hover", inside);
+    let _ = window.emit_to(ISLAND, "pico://island-hover", inside);
 }
 
 /// Focus left the island (you clicked elsewhere): clicks go through again where it's not.
@@ -275,7 +275,7 @@ pub fn blurred(window: &tauri::Window) {
     }
     let over = window.state::<State>().over.load(Ordering::Relaxed);
     let _ = window.set_ignore_cursor_events(!over);
-    let _ = window.emit_to(ISLAND, "monism://island-blur", ());
+    let _ = window.emit_to(ISLAND, "pico://island-blur", ());
 }
 
 #[cfg(target_os = "macos")]
@@ -422,7 +422,7 @@ mod mac {
                 | NSWindowCollectionBehavior::IgnoresCycle,
         );
         ns.setHasShadow(false);
-        if std::env::var_os("MONISM_ISLAND_SPACE").is_none_or(|v| v != "0") {
+        if std::env::var_os("PICO_ISLAND_SPACE").is_none_or(|v| v != "0") {
             pin(ns);
         }
     }

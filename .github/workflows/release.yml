@@ -1,7 +1,7 @@
 # A release, on a version tag (v0.1.0-alpha.12) or by hand for a tag that's already pushed: the
 # GitHub release (its notes from CHANGELOG.md), then the builds attached to it:
-#   macOS  the app (signed with Developer ID and notarized, as a .dmg) and the monism daemon/CLI
-#   Linux  the monism daemon/CLI, and the app as a .deb and an AppImage
+#   macOS  the app (signed with Developer ID and notarized, as a .dmg) and the pico daemon/CLI
+#   Linux  the pico daemon/CLI, and the app as a .deb and an AppImage
 #   iOS    the iPhone app, uploaded to TestFlight
 # Signing, notarizing and uploading happen only once their secrets are set (see CONTRIBUTING.md);
 # without them the same builds run unsigned, and iOS is built and tested only.
@@ -88,16 +88,16 @@ jobs:
 
       - name: The daemon (signed and notarized when it can be)
         run: |
-          cargo build --release --locked -p monism-daemon --bin monism
-          bin=target/release/monism
+          cargo build --release --locked -p pico-daemon --bin pico
+          bin=target/release/pico
           if [[ "$SIGNED" == true ]]; then
             codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$bin"
-            ditto -c -k "$bin" "$RUNNER_TEMP/monism.zip"
-            xcrun notarytool submit "$RUNNER_TEMP/monism.zip" --key "$APPLE_API_KEY_PATH" \
+            ditto -c -k "$bin" "$RUNNER_TEMP/pico.zip"
+            xcrun notarytool submit "$RUNNER_TEMP/pico.zip" --key "$APPLE_API_KEY_PATH" \
               --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait
           fi
           mkdir -p out
-          tar -C target/release -czf "out/monism-${TAG#v}-macos-arm64.tar.gz" monism
+          tar -C target/release -czf "out/pico-${TAG#v}-macos-arm64.tar.gz" pico
 
       # Tauri signs and notarizes the app itself with APPLE_SIGNING_IDENTITY and APPLE_API_*.
       - name: The app
@@ -107,7 +107,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp target/release/bundle/dmg/*.dmg "out/monism-${TAG#v}-macos-arm64.dmg"
+          cp target/release/bundle/dmg/*.dmg "out/pico-${TAG#v}-macos-arm64.dmg"
           gh release upload "$TAG" out/* --clobber
 
       - name: Forget the keychain
@@ -137,9 +137,9 @@ jobs:
         working-directory: ui
       - name: The daemon
         run: |
-          cargo build --release --locked -p monism-daemon --bin monism
+          cargo build --release --locked -p pico-daemon --bin pico
           mkdir -p out
-          tar -C target/release -czf "out/monism-${TAG#v}-linux-x86_64.tar.gz" monism
+          tar -C target/release -czf "out/pico-${TAG#v}-linux-x86_64.tar.gz" pico
       - name: The app
         working-directory: ui
         run: bun run tauri build --ci --bundles deb,appimage
@@ -147,8 +147,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp target/release/bundle/deb/*.deb "out/monism-${TAG#v}-linux-amd64.deb"
-          cp target/release/bundle/appimage/*.AppImage "out/monism-${TAG#v}-linux-x86_64.AppImage"
+          cp target/release/bundle/deb/*.deb "out/pico-${TAG#v}-linux-amd64.deb"
+          cp target/release/bundle/appimage/*.AppImage "out/pico-${TAG#v}-linux-x86_64.AppImage"
           gh release upload "$TAG" out/* --clobber
 
   ios:
@@ -175,8 +175,8 @@ jobs:
               for d in devices:
                   if "iOS" in runtime and d["name"].startswith("iPhone"):
                       print(d["udid"]); sys.exit()')
-          xcodebuild test -project Monism.xcodeproj -scheme Monism -destination "id=$sim" \
-            -only-testing:MonismTests CODE_SIGNING_ALLOWED=NO | tail -40
+          xcodebuild test -project Pico.xcodeproj -scheme Pico -destination "id=$sim" \
+            -only-testing:PicoTests CODE_SIGNING_ALLOWED=NO | tail -40
 
       - name: The distribution certificate and profile, in a keychain of the run's own
         if: env.SIGNED == 'true'
@@ -200,10 +200,10 @@ jobs:
           rm "$RUNNER_TEMP/distribution.p12"
           profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$profiles"
-          printf '%s' "$IOS_PROFILE" | base64 --decode > "$RUNNER_TEMP/monism.mobileprovision"
-          uuid=$(security cms -D -i "$RUNNER_TEMP/monism.mobileprovision" | plutil -extract UUID raw -)
-          name=$(security cms -D -i "$RUNNER_TEMP/monism.mobileprovision" | plutil -extract Name raw -)
-          cp "$RUNNER_TEMP/monism.mobileprovision" "$profiles/$uuid.mobileprovision"
+          printf '%s' "$IOS_PROFILE" | base64 --decode > "$RUNNER_TEMP/pico.mobileprovision"
+          uuid=$(security cms -D -i "$RUNNER_TEMP/pico.mobileprovision" | plutil -extract UUID raw -)
+          name=$(security cms -D -i "$RUNNER_TEMP/pico.mobileprovision" | plutil -extract Name raw -)
+          cp "$RUNNER_TEMP/pico.mobileprovision" "$profiles/$uuid.mobileprovision"
           printf '%s' "$ASC_KEY_P8" | base64 --decode > "$RUNNER_TEMP/asc.p8"
           echo "PROFILE_NAME=$name" >> "$GITHUB_ENV"
 
@@ -216,8 +216,8 @@ jobs:
         run: |
           # Apple wants plain numbers: 0.1.0 for every 0.1.0 alpha; each upload its own build number.
           version="${TAG#v}"; version="${version%%-*}"
-          xcodebuild archive -project Monism.xcodeproj -scheme Monism -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Monism.xcarchive" \
+          xcodebuild archive -project Pico.xcodeproj -scheme Pico -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Pico.xcarchive" \
             CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
             MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tail -20
@@ -225,8 +225,8 @@ jobs:
           /usr/libexec/PlistBuddy -c 'Add :method string app-store-connect' \
             -c 'Add :destination string upload' -c 'Add :signingStyle string manual' \
             -c "Add :teamID string $TEAM_ID" -c 'Add :provisioningProfiles dict' \
-            -c "Add :provisioningProfiles:dev.monism.Monism string $PROFILE_NAME" "$plist"
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Monism.xcarchive" \
+            -c "Add :provisioningProfiles:com.picolayer.Pico string $PROFILE_NAME" "$plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Pico.xcarchive" \
             -exportOptionsPlist "$plist" -exportPath "$RUNNER_TEMP/export" \
             -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"

@@ -2,7 +2,7 @@
   import { LoaderCircle, MessageCircleQuestion, TriangleAlert } from '@lucide/svelte'
   import type { NeedsYouItem } from '../api/types/NeedsYouItem'
   import { ago, selecting, splitQuestion, toolCall } from '../format'
-  import { orderedOptions } from '../monism.svelte'
+  import { orderedOptions } from '../pico.svelte'
   import Linked from './Linked.svelte'
   import Options, { type Option } from './Options.svelte'
   import NewMark from './NewMark.svelte'

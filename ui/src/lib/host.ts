@@ -4,7 +4,7 @@
 import type { Connection } from './api/client'
 import type { Notification } from './api/types/Notification'
 
-/** How monism shows itself on the desktop: a panel in the middle of the screen, or an island in the notch. */
+/** How pico shows itself on the desktop: a panel in the middle of the screen, or an island in the notch. */
 export type Look = 'panel' | 'island'
 /** Where the app's icon shows: the Dock, the menu bar, or both. */
 export type AppIcon = 'both' | 'dock' | 'menubar'
@@ -62,7 +62,7 @@ export interface Host {
   hide(): void
   /** How many cards need you, for the tray (desktop) or the tab title (browser). */
   needsYou(count: number): void
-  /** Post a notification as monism. Only the desktop app can; elsewhere the daemon posts them. */
+  /** Post a notification as pico. Only the desktop app can; elsewhere the daemon posts them. */
   notify?(n: Notification): void
   /** Match the window itself to the theme (the desktop app: macOS draws its edge to suit). */
   setTheme?(theme: 'dark' | 'light' | 'system'): void
@@ -148,7 +148,7 @@ export class PageIsland implements IslandHost {
   release(): void {}
 }
 
-const TOKEN_KEY = 'monism.token'
+const TOKEN_KEY = 'pico.token'
 
 /** A browser tab, on the page the daemon serves (or the dev server, which forwards `/v1`). */
 export class BrowserHost implements Host {
@@ -168,8 +168,8 @@ export class BrowserHost implements Host {
   }
 
   async connection(): Promise<Connection | null> {
-    const url = (import.meta.env.VITE_MONISM_URL as string | undefined) ?? this.win.location.origin
-    // `monism open` passes the token in the fragment, which never reaches a server.
+    const url = (import.meta.env.VITE_PICO_URL as string | undefined) ?? this.win.location.origin
+    // `pico open` passes the token in the fragment, which never reaches a server.
     const fragment = new URLSearchParams(this.win.location.hash.slice(1))
     const fromUrl = fragment.get('token')
     if (fromUrl) {
@@ -194,7 +194,7 @@ export class BrowserHost implements Host {
   }
 
   needsYou(count: number): void {
-    this.win.document.title = count > 0 ? `(${count}) monism` : 'monism'
+    this.win.document.title = count > 0 ? `(${count}) pico` : 'pico'
   }
 
   openUrl(url: string): void {

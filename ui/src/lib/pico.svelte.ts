@@ -1,0 +1,1685 @@
+// The panel's state and everything you can do in it. Components only render this and forward
+// events; the behavior lives here (and is what the tests drive).
+
+import { type Api, ApiError, Unreachable, describe } from './api/client'
+import { forgetRepliesExcept, keepPrompt, keptPrompt } from './drafts'
+import type { Brief } from './api/types/Brief'
+import type { ActivityKind } from './api/types/ActivityKind'
+import type { Card } from './api/types/Card'
+import type { HistoryItem } from './api/types/HistoryItem'
+import type { Check } from './api/types/Check'
+import type { Fact } from './api/types/Fact'
+import type { LeadActivity } from './api/types/LeadActivity'
+import type { CardId } from './api/types/CardId'
+import type { DecisionId } from './api/types/DecisionId'
+import type { LeadMessage } from './api/types/LeadMessage'
+import type { MessageId } from './api/types/MessageId'
+import type { NeedsYouItem } from './api/types/NeedsYouItem'
+import type { Priority } from './api/types/Priority'
+import type { SignalId } from './api/types/SignalId'
+import type { StreamEvent } from './api/types/StreamEvent'
+import type { TaskLine } from './api/types/TaskLine'
+import type { UiEvent } from './api/types/UiEvent'
+import type { JsonValue } from './api/types/serde_json/JsonValue'
+import { splitQuestion } from './format'
+import type { LinkPreview } from './api/types/LinkPreview'
+import { slackAppLink } from './slacklink'
+import { dev } from './dev.svelte'
+import type { Adversary } from './api/types/Adversary'
+import type { AppIcon, Host, Look } from './host'
+
+export type Status = 'connecting' | 'live' | 'offline' | 'unauthorized'
+
+/** Something you said (with the daemon's acknowledgement), or something the lead said. */
+export type FeedItem =
+  | {
+      kind: 'said'
+      id: number
+      /** When you sent it (ms). */
+      at: number
+      text: string
+      state: 'sending' | 'sent' | 'replied' | 'failed'
+      signalId: SignalId | null
+      ack: string | null
+      error: string | null
+      /** Done showing in flight: it has gone to tasks, a card, or faded. */
+      settled?: boolean
+      /** The card it replies to (its title), for a reply. */
+      context?: string | null
+      /** The names of the files sent with it. */
+      files?: string[]
+    }
+  | { kind: 'lead'; id: number; message: LeadMessage }
+
+/**
+ * One exchange in the conversation: what you said (here, or elsewhere and known only by its
+ * text) and the lead's replies to it. A lead message that answers nothing of yours stands alone.
+ */
+export type Exchange = {
+  id: number
+  said: Extract<FeedItem, { kind: 'said' }> | null
+  /** What you said elsewhere (the CLI, before the panel opened) that the replies answer. */
+  asked: string | null
+  replies: Extract<FeedItem, { kind: 'lead' }>[]
+}
+
+/** A file attached to the next message: uploading to the daemon, ready (it has an id), or failed. */
+export type Attached = {
+  key: number
+  name: string
+  type: string
+  size: number
+  /** A thumbnail, for an image. */
+  preview: string | null
+  state: 'uploading' | 'ready' | 'failed'
+  id: string | null
+  error: string | null
+}
+
+/** The most a file can be (the daemon's limit too). */
+export const MAX_ATTACHMENT = 25 * 1024 * 1024
+
+export const EMPTY_BRIEF: Brief = {
+  needs_you: [],
+  cards: [],
+  in_progress: [],
+  done: [],
+  blocked: [],
+  pending: [],
+  usage: [],
+  later: [],
+}
+
+/** What the panel shows: the cards (the default), the task lists, or the whole conversation. */
+/** Settings is a view too, opened from the gear (or ⌘,), not one Tab cycles through. */
+/** Cards: what needs you, or is worth knowing, now. Tasks: the work, running and finished.
+ * History: what you handled and how. Chat: what you said to pico and its answers. */
+export type View = 'cards' | 'tasks' | 'history' | 'chat' | 'settings'
+/** How the cards view groups cards: by how soon to look, or by what they're about. */
+export type GroupBy = 'urgency' | 'project'
+export type Group = { key: string; label: string; items: Item[] }
+export const URGENCY: Record<Priority, string> = { P0: 'urgent', P1: 'important', P2: 'normal', P3: 'later' }
+const GROUP_BY_KEY = 'pico.groupBy'
+const ISLAND_OPENS_KEY = 'pico.island.opens'
+const DICTATE_KEY = 'pico.dictateOnHotkey'
+const EDITOR_KEY = 'pico.editor'
+
+/** An editor as people call it: "Visual Studio Code" is VS Code. */
+export function editorName(app: string): string {
+  return app === 'Visual Studio Code' ? 'VS Code' : app
+}
+
+/** How the island opens: the pointer resting on it, or a click on it. */
+export type IslandOpens = 'hover' | 'click'
+
+/** A preference kept on this machine: `fallback` until one of `allowed` is kept. */
+function savedPref<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  try {
+    const v = localStorage.getItem(key)
+    return allowed.includes(v as T) ? (v as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
+function keepPref(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Not remembered; it still applies now.
+  }
+}
+const THEME_KEY = 'pico.theme'
+const OPENED_KEY = 'pico.opened'
+const BRIEF_KEY = 'pico.brief'
+
+/** The panel's look: dark (the default), light, or whatever macOS is set to. */
+export type Theme = 'dark' | 'light' | 'system'
+export const THEMES: Theme[] = ['dark', 'light', 'system']
+
+/** The theme saved on this machine, or dark. */
+export function savedTheme(): Theme {
+  try {
+    const t = localStorage.getItem(THEME_KEY)
+    return t === 'light' || t === 'system' ? t : 'dark'
+  } catch {
+    return 'dark'
+  }
+}
+
+/** Show the panel in `theme`. */
+export function applyTheme(theme: Theme): void {
+  document.documentElement.dataset.theme = theme
+}
+
+/** The accent colours to choose from (Settings), each with its shade for light and for dark. */
+export const ACCENTS = {
+  teal: { light: '#0e9682', dark: '#00f0c8' },
+  blue: { light: '#2563d6', dark: '#4db8ff' },
+  violet: { light: '#6d4fd8', dark: '#a78bfa' },
+  pink: { light: '#c4258f', dark: '#ff5cc8' },
+  orange: { light: '#c26a00', dark: '#ffa84d' },
+  lime: { light: '#4d7c0f', dark: '#b8f548' },
+} as const
+export type Accent = keyof typeof ACCENTS
+const ACCENT_KEY = 'pico.accent'
+
+export function savedAccent(): Accent {
+  try {
+    const a = localStorage.getItem(ACCENT_KEY)
+    return a && a in ACCENTS ? (a as Accent) : 'teal'
+  } catch {
+    return 'teal'
+  }
+}
+
+/** Show the panel in `accent` (teal is the theme's own). */
+export function applyAccent(accent: Accent): void {
+  if (accent === 'teal') delete document.documentElement.dataset.accent
+  else document.documentElement.dataset.accent = accent
+}
+export const VIEWS: View[] = ['cards', 'tasks', 'history', 'chat']
+
+/** One entry in the cards view: a decision waiting on you, or a card the lead or a rule put up. */
+export type Item = { kind: 'decision'; decision: NeedsYouItem } | { kind: 'note'; note: Card }
+
+/** How many feed entries the panel keeps. */
+const FEED_LIMIT = 60
+
+/** The daemon's plain acknowledgement; anything else it says on receipt is worth showing. */
+export const PLAIN_ACK = 'Got it.'
+
+/** Where a request stands, for its row above the prompt. */
+export type RequestState =
+  | { phase: 'working'; kind: ActivityKind | 'queued' | 'sending'; detail: string | null }
+  | { phase: 'tasks'; tasks: TaskLine[] }
+  | { phase: 'card'; cards: Card[] }
+  | { phase: 'reply'; text: string }
+  | { phase: 'failed'; error: string }
+  | { phase: 'done' }
+
+/** How long a finished request stays in its row before it settles, by how it ended (ms). */
+export const SETTLE = { tasks: 1400, card: 900, reply: 7000, done: 1200 }
+
+export type Options = {
+  /** Waits between reconnection attempts, in ms; the last one repeats. */
+  retryDelays?: number[]
+  /** Who's asking, in the daemon's log. */
+  client?: 'desktop' | 'browser'
+  /** How long panel events wait to be sent together, in ms. */
+  reportDelay?: number
+  /** Override how long finished requests stay in their row (tests). */
+  settle?: Partial<typeof SETTLE>
+}
+
+/** How you did something: a key, the mouse, or by typing. */
+export type Via = 'key' | 'mouse' | 'text' | 'menu' | 'link'
+
+type Detail = { [key: string]: JsonValue | undefined }
+
+export class Pico {
+  /** What the daemon last said is going on. Until it says so again (a restart, a reconnect),
+   * the one saved on this machine: the panel never starts blank. */
+  brief = $state<Brief>(savedBrief() ?? EMPTY_BRIEF)
+  status = $state<Status>('connecting')
+  feed = $state<FeedItem[]>([])
+  /** What's typed in the prompt. Kept on this machine as you type (`drafts.ts`). */
+  #draft = $state('')
+  get draft(): string {
+    return this.#draft
+  }
+  set draft(text: string) {
+    this.#draft = text
+    this.keepDraft()
+  }
+  /** Files going with the next message. */
+  attachments = $state<Attached[]>([])
+  private uploads = new Map<number, Promise<void>>()
+  /** Sending is waiting for the attachments to finish uploading. */
+  private waiting = false
+  /** Which view is showing. */
+  view = $state<View>('cards')
+  /** The open card, by identity: when it goes (acted on, answered, dismissed) the prompt is
+   * selected again rather than whichever card slid into its place. */
+  selectedKey = $state<string | null>(null)
+  /** The card you chose "Reply…" on: Enter sends what you type to it. Kept with the draft. */
+  #replyTarget = $state<Item | null>(null)
+  get replyTarget(): Item | null {
+    return this.#replyTarget
+  }
+  set replyTarget(item: Item | null) {
+    this.#replyTarget = item
+    this.keepDraft()
+  }
+  /** How far the next answer reaches. */
+  /** Cards answered here whose answer the daemon hasn't confirmed in a brief yet. */
+  answering = $state<DecisionId[]>([])
+  /** Cards dismissed here that the daemon hasn't confirmed in a brief yet. */
+  dismissing = $state<CardId[]>([])
+  error = $state<string | null>(null)
+  /** The error shown, when it's about a card's action: the card (it goes when the card does) and
+   * how to try again. */
+  private failure: { error: string; card: CardId; again: () => Promise<void> } | null = null
+
+  /** Show what went wrong with `note`'s action, with a way to try it again. */
+  private failedOn(note: Card, error: string, again: () => Promise<void>): void {
+    this.error = error
+    this.failure = { error, card: note.id, again }
+  }
+
+  /** "Try again" on the error: there's a way when it's a card's action that failed. */
+  get canRetry(): boolean {
+    return this.failure !== null && this.failure.error === this.error
+  }
+
+  /** Try the failed action again. */
+  async retry(via: Via): Promise<void> {
+    const failure = this.canRetry ? this.failure : null
+    this.failure = null
+    if (!failure) return
+    this.track('retried', { card: failure.card, via })
+    this.error = null
+    await failure.again()
+  }
+
+  /** Put the error away. */
+  dismissError(via: Via): void {
+    this.track('error_dismissed', { via })
+    this.error = null
+    this.failure = null
+  }
+
+  /** What couldn't reach pico (putting a card away or off): done again once it's back. */
+  private whenBack: (() => Promise<void>)[] = []
+  /** The error shown when it's only that pico couldn't be reached: it goes once it's back. */
+  private unreachableError: string | null = null
+  confirmingStop = $state(false)
+  /** What's open in the reader, the panel over everything for reading something in full. */
+  reading = $state<Reading | null>(null)
+  /** What the lead is doing right now (null when idle). */
+  activity = $state<LeadActivity | null>(null)
+  /** Next steps you've started from here (`c5:0`), shown as done on their card. */
+  acted = $state<string[]>([])
+
+  /** Open decision cards, minus the ones just answered. */
+  cards = $derived(this.brief.needs_you.filter((c) => !this.answering.includes(c.decision_id)))
+  /** The other cards, minus the ones just dismissed. */
+  notes = $derived(this.brief.cards.filter((c) => !this.dismissing.includes(c.id)))
+  /** How the cards view is grouped (remembered on this machine). */
+  groupBy = $state<GroupBy>(savedGroupBy())
+  theme = $state<Theme>(savedTheme())
+  /** The panel or the island (the desktop app; null until asked, or elsewhere). */
+  look = $state<Look | null>(null)
+  /** Where pico's icon shows (the desktop app only). */
+  icon = $state<AppIcon | null>(null)
+  /** The cards view's groups, most urgent first; in each, decisions (they wait on you) first. */
+  groups = $derived(
+    groupItems(
+      [
+        ...this.cards.map((decision) => ({ kind: 'decision' as const, decision })),
+        ...this.notes.map((note) => ({ kind: 'note' as const, note })),
+      ],
+      this.groupBy,
+    ),
+  )
+  /** Everything in the cards view, in the order shown. */
+  items = $derived<Item[]>(this.groups.flatMap((g) => g.items))
+  /** Index of the selected entry in `items`; -1 when the prompt is (no card open). */
+  selected = $derived(this.selectedKey === null ? -1 : this.items.findIndex((i) => itemKey(i) === this.selectedKey))
+  currentItem = $derived<Item | null>(this.selected < 0 ? null : (this.items[this.selected] ?? null))
+  /** The selected entry, when it's a decision. */
+  current = $derived<NeedsYouItem | null>(this.currentItem?.kind === 'decision' ? this.currentItem.decision : null)
+  /** The selected card takes a typed answer (only the lead's own questions do). */
+  takesText = $derived(this.current?.kind.type === 'lead_question')
+
+  /** The conversation as exchanges, oldest first (history shows them newest first, under the
+   * prompt). */
+  exchanges = $derived.by(() => {
+    const out: Exchange[] = []
+    for (const item of this.feed) {
+      if (item.kind === 'said') {
+        out.push({ id: item.id, said: item, asked: null, replies: [] })
+        continue
+      }
+      const signal = item.message.signal_id
+      const same = signal === null ? undefined : out.find((x) => (x.said?.signalId ?? x.replies[0]?.message.signal_id) === signal)
+      if (same) same.replies.push(item)
+      else out.push({ id: item.id, said: null, asked: item.message.reply_to, replies: [item] })
+    }
+    return out
+  })
+
+  /** What you last said here, with its replies, shown above the prompt until you move on. */
+  /** Your requests still showing above the prompt (in flight, or just finished), oldest first. */
+  requests = $derived(this.feed.filter((f) => f.kind === 'said' && !f.settled).slice(-3) as Extract<FeedItem, { kind: 'said' }>[])
+
+  /** Where request `r` stands: what the lead is doing for it, or how it ended. */
+  stateOf(r: Extract<FeedItem, { kind: 'said' }>): RequestState {
+    if (r.state === 'failed') return { phase: 'failed', error: r.error ?? 'failed' }
+    if (r.state === 'sending' || r.signalId === null) return { phase: 'working', kind: 'sending', detail: null }
+    const id = r.signalId
+    if (this.activity?.signal_id === id) return { phase: 'working', kind: this.activity.kind, detail: this.activity.detail }
+    if (this.brief.pending.includes(id)) {
+      // The lead is out of usage: it reads this when usage is back.
+      const out = (this.brief.usage ?? []).find((u) => u.agent === 'lead')
+      if (out) {
+        const back = out.resets_at ? `until ${clock(out.resets_at)}` : 'for now'
+        return { phase: 'working', kind: 'queued', detail: `the lead is out of usage ${back}` }
+      }
+      return { phase: 'working', kind: this.activity ? 'queued' : 'thinking', detail: null }
+    }
+    const tasks = this.tasksFor(id)
+    if (tasks.length > 0) return { phase: 'tasks', tasks }
+    const cards = this.cardsFor(id)
+    if (cards.length > 0) return { phase: 'card', cards }
+    const reply = this.feed.find((f) => f.kind === 'lead' && f.message.signal_id === id)
+    if (reply?.kind === 'lead') return { phase: 'reply', text: reply.message.text }
+    return { phase: 'done' }
+  }
+
+  /** A finished request leaves the row (its tasks went to tasks, its card is up, its reply faded). */
+  settle(id: number): void {
+    const r = this.feed.find((f) => f.kind === 'said' && f.id === id)
+    if (r?.kind === 'said') r.settled = true
+  }
+
+  readonly settleAfter: typeof SETTLE
+
+  /** Task `id`, if the brief has it. */
+  task(id: number): TaskLine | undefined {
+    const { in_progress, done, blocked } = this.brief
+    return [...in_progress, ...blocked, ...done].find((t) => t.task_id === id)
+  }
+
+  /** The thread `task` is in: the work in its situation (one started from another's card, a
+   * follow-up), oldest first. */
+  thread(task: TaskLine): TaskLine[] {
+    const { in_progress, done, blocked } = this.brief
+    return [...in_progress, ...blocked, ...done]
+      .filter((t) => t.situation_id === task.situation_id)
+      .sort((a, b) => a.task_id - b.task_id)
+  }
+
+  /** The tasks started because of signal `id` (your message, or a step you tapped). */
+  tasksFor(id: SignalId | null): TaskLine[] {
+    if (id === null) return []
+    const { in_progress, done, blocked } = this.brief
+    return [...in_progress, ...blocked, ...done].filter((t) => t.signal_id === id).sort((a, b) => a.task_id - b.task_id)
+  }
+
+  /** The cards answering signal `id` (your message). */
+  cardsFor(id: SignalId | null): Card[] {
+    if (id === null) return []
+    return this.notes.filter((c) => c.signal_id === id)
+  }
+
+  /** The lead is still working on what you said in `item`. */
+  thinking(item: FeedItem): boolean {
+    return item.kind === 'said' && item.state === 'sent' && item.signalId !== null && this.brief.pending.includes(item.signalId)
+  }
+
+  private lastMessage: MessageId | null = null
+  private nextId = 1
+  private readonly retryDelays: number[]
+  private readonly client: 'desktop' | 'browser'
+  private readonly reportDelay: number
+  /** Panel events not sent yet. */
+  private outbox: UiEvent[] = []
+  private reportTimer: ReturnType<typeof setTimeout> | null = null
+  /** Cards this panel has already shown. */
+  private cardsSeen = new Set<CardId>()
+  /** When each card first appeared here, to measure how long it waited for you. */
+  private seenAt = new Map<DecisionId, number>()
+  private readonly remembered = savedOpened()
+  /** The cards you've opened (item keys); any other card is new. Remembered on this machine. */
+  opened = $state<string[]>(this.remembered ?? [])
+  /** Nothing remembered yet: the cards already up when the panel first runs aren't new. */
+  private firstRun = this.remembered === null
+
+  constructor(
+    readonly api: Api,
+    readonly host: Host,
+    options: Options = {},
+  ) {
+    // The daemon is on this machine: look again soon, and never wait long.
+    this.retryDelays = options.retryDelays ?? [250, 500, 1000, 2000]
+    this.settleAfter = { ...SETTLE, ...options.settle }
+    this.client = options.client ?? (host.desktop ? 'desktop' : 'browser')
+    this.reportDelay = options.reportDelay ?? 2000
+    this.restoreDraft()
+  }
+
+  /** The card the kept draft replies to, until the daemon says whether it's still up. */
+  private replyingTo: string | null = null
+
+  /** Back to what you'd typed and not sent (the app quit or died with it in the prompt). */
+  restoreDraft(): void {
+    const kept = keptPrompt()
+    this.#draft = kept.text
+    this.#replyTarget = kept.replyTo === null ? null : (this.items.find((i) => itemKey(i) === kept.replyTo) ?? null)
+    this.replyingTo = this.#replyTarget ? null : kept.replyTo
+  }
+
+  private keepDraft(): void {
+    keepPrompt({ text: this.#draft, replyTo: this.#replyTarget ? itemKey(this.#replyTarget) : null })
+  }
+
+  /**
+   * Record something you did, for the daemon's log (`pico log --kind ui`): how the panel is
+   * used, and what went wrong. Sent in batches; never shown, and failures to send are dropped.
+   */
+  track(event: string, detail: Detail = {}): void {
+    // The panel's own events are developer mode's; what went wrong is always sent.
+    if (this.developer === false && !event.endsWith('error')) return
+    const clean = Object.fromEntries(Object.entries(detail).filter(([, v]) => v !== undefined)) as JsonValue
+    this.outbox.push({ at: new Date().toISOString(), event, detail: clean })
+    this.reportTimer ??= setTimeout(() => void this.report(), this.reportDelay)
+  }
+
+  /** Send recorded events now. */
+  async report(): Promise<void> {
+    if (this.reportTimer) clearTimeout(this.reportTimer)
+    this.reportTimer = null
+    const events = this.outbox.splice(0, 200)
+    if (events.length === 0) return
+    try {
+      await this.api.uiEvents({ client: this.client, events })
+    } catch {
+      // Losing a few panel events is fine; complaining about it would not be.
+    }
+  }
+
+  /** The editors installed (the desktop app looks), and the one files open in (Settings). */
+  editors = $state<string[]>([])
+  editor = $state<string | null>(null)
+
+  async loadEditors(): Promise<void> {
+    try {
+      this.editors = (await this.host.editors?.()) ?? []
+    } catch {
+      this.editors = []
+    }
+    let kept: string | null = null
+    try {
+      kept = localStorage.getItem(EDITOR_KEY)
+    } catch {
+      kept = null
+    }
+    this.editor = kept && this.editors.includes(kept) ? kept : (this.editors[0] ?? null)
+  }
+
+  setEditor(editor: string, via: Via): void {
+    this.editor = editor
+    keepPref(EDITOR_KEY, editor)
+    this.track('editor', { editor, via })
+  }
+
+  /** Open a file (one a task made, say) in your editor. */
+  async openInEditor(path: string, via: Via): Promise<void> {
+    if (!this.editor || !this.host.openInEditor) return
+    this.track('opened_in_editor', { editor: this.editor, via })
+    try {
+      await this.host.openInEditor(this.editor, path)
+    } catch (e) {
+      this.error = `Couldn't open it in ${editorName(this.editor)}: ${describe(e)}`
+    }
+  }
+
+  /** Developer mode, as the daemon keeps it: null until asked. On, the panel shows ids and
+   * sends its own events for the log. */
+  developer = $state<boolean | null>(null)
+
+  async loadSettings(): Promise<void> {
+    try {
+      this.developer = (await this.api.settings()).developer
+      dev.on = this.developer
+    } catch {
+      // An older daemon, or not reachable yet: as it was.
+    }
+  }
+
+  async setDeveloper(on: boolean, via: Via): Promise<void> {
+    try {
+      this.developer = (await this.api.setSettings({ developer: on })).developer
+      dev.on = this.developer
+      this.track('developer', { on, via })
+    } catch (e) {
+      this.error = `Couldn't turn developer mode ${on ? 'on' : 'off'}: ${describe(e)}`
+    }
+  }
+
+  /** How the island opens: the pointer resting on it (the default), or a click. */
+  islandOpens = $state<IslandOpens>(savedPref(ISLAND_OPENS_KEY, ['hover', 'click'], 'hover'))
+  /** ⌥Space starts dictating into the prompt (off by default). */
+  dictateOnHotkey = $state(savedPref(DICTATE_KEY, ['on', 'off'], 'off') === 'on')
+
+  setIslandOpens(how: IslandOpens, via: Via): void {
+    this.islandOpens = how
+    keepPref(ISLAND_OPENS_KEY, how)
+    this.track('island_opens', { how, via })
+  }
+
+  setDictateOnHotkey(on: boolean, via: Via): void {
+    this.dictateOnHotkey = on
+    keepPref(DICTATE_KEY, on ? 'on' : 'off')
+    this.track('dictate_on_hotkey', { on, via })
+  }
+
+  /** Start dictating into the prompt. */
+  dictate(via: Via | 'hotkey'): void {
+    if (!this.host.dictate) return
+    this.track('dictate', { via })
+    this.host.dictate()
+  }
+
+  /** ⌥Space brought it up: listening, if that's what you chose (the setting may have changed in
+   * the other window, so it's read again). */
+  hotkey(): boolean {
+    this.dictateOnHotkey = savedPref(DICTATE_KEY, ['on', 'off'], 'off') === 'on'
+    return this.dictateOnHotkey && !!this.host.dictate
+  }
+
+  /** How many times it's been brought up: the prompt's placeholder changes with it. */
+  turn = $state(Math.floor(Math.random() * 1000))
+
+  /** The panel was brought up (desktop hotkey or menu bar): ready to type, so not on Settings
+   * (which has no prompt; the menu bar's Settings… opens it again right after). */
+  shown(): void {
+    this.turn++
+    if (this.view === 'settings') this.view = 'cards'
+    this.track('shown', { cards: this.cards.length, notes: this.notes.length, view: this.view })
+  }
+
+  /** Show another view: `delta` 1 for the next (Tab), -1 for the previous (shift-Tab). */
+  cycleView(delta: number, via: Via = 'key'): void {
+    const i = VIEWS.indexOf(this.view)
+    this.showView(VIEWS[(i + delta + VIEWS.length) % VIEWS.length] ?? 'cards', via)
+  }
+
+  showView(view: View, via: Via = 'mouse'): void {
+    if (view === this.view) return
+    this.view = view
+    this.track('view', { view, via })
+    if (view === 'history') void this.loadHistory()
+  }
+
+  /** What you handled and how, newest first (loaded when you look at it). */
+  handled = $state<HistoryItem[]>([])
+
+  async loadHistory(): Promise<void> {
+    try {
+      this.handled = await this.api.history()
+    } catch (e) {
+      this.error = `Couldn't load history: ${describe(e)}`
+    }
+  }
+
+  private noteDetail(note: Card): Detail {
+    return { card: note.id, task_id: note.task_id, tone: note.tone, by: note.by }
+  }
+
+  /** Start a card's next step `index`: open it when it's a link, else hand it to a worker. */
+  async act(note: Card, index: number, via: Via): Promise<void> {
+    const step = note.actions[index]
+    if (!step) return
+    this.track('acted', { ...this.noteDetail(note), index, label: step.label, via })
+    // `pico://renew/aws/<profile>`: sign in again (it opens the browser); the card goes after.
+    const renew = step.url ? /^pico:\/\/renew\/([^/]+)\/(.+)$/.exec(step.url) : null
+    if (renew) {
+      this.acted = [...this.acted, `${note.id}:${index}`]
+      try {
+        await this.api.renewSignin(renew[1]!, decodeURIComponent(renew[2]!))
+      } catch (e) {
+        this.acted = this.acted.filter((k) => k !== `${note.id}:${index}`)
+        this.error = `Couldn't start signing in: ${describe(e)}`
+      }
+      return
+    }
+    if (step.url && !step.instructions) {
+      this.host.openUrl(step.url)
+      return
+    }
+    const key = `${note.id}:${index}`
+    if (this.acted.includes(key)) return
+    this.acted = [...this.acted, key]
+    // You've decided: the card goes (the daemon retires it too), unless the lead keeps it up.
+    if (!note.keep) this.dismissing = [...this.dismissing, note.id]
+    const said = this.push({ kind: 'said', id: this.nextId++, at: Date.now(), text: step.label, state: 'sending', signalId: null, ack: null, error: null })
+    if (said.kind !== 'said') return
+    try {
+      const ack = await this.api.act(note.id, index)
+      said.signalId = ack.signal_id
+      said.ack = ack.text
+      said.state = this.feed.some((f) => f.kind === 'lead' && f.message.signal_id === ack.signal_id) ? 'replied' : 'sent'
+    } catch (e) {
+      this.acted = this.acted.filter((k) => k !== key)
+      this.dismissing = this.dismissing.filter((d) => d !== note.id)
+      said.state = 'failed'
+      said.error = describe(e)
+    }
+  }
+
+  /** Put a card away. */
+  /** Send card `note`'s reply as `text` (the draft, maybe changed): it goes out as you, and the
+   * card goes. */
+  async sendReply(note: Card, text: string, via: Via): Promise<void> {
+    const body = text.trim()
+    if (!body || !note.reply) return
+    this.track('reply_sent', { ...this.noteDetail(note), via, edited: body !== note.reply.draft.trim() })
+    this.dismissing = [...this.dismissing, note.id]
+    this.error = null
+    try {
+      await this.api.sendReply(note.id, body)
+    } catch (e) {
+      this.dismissing = this.dismissing.filter((d) => d !== note.id)
+      this.failedOn(note, `Couldn't send your reply to ${note.reply!.to}: ${describe(e)}`, () =>
+        this.sendReply(note, body, 'mouse'),
+      )
+    }
+  }
+
+  /** Sources treated as adversarial (Settings lists them). */
+  adversaries = $state<Adversary[]>([])
+
+  async loadAdversaries(): Promise<void> {
+    try {
+      this.adversaries = await this.api.adversaries()
+    } catch {
+      // An older daemon: none.
+    }
+  }
+
+  /** It's an attack: to quarantine. */
+  async markDanger(note: Card, via: Via): Promise<void> {
+    this.track('marked_danger', { ...this.noteDetail(note), via })
+    try {
+      await this.api.markDanger(note.id)
+    } catch (e) {
+      this.error = `Couldn't mark it: ${describe(e)}`
+    }
+  }
+
+  /** Not an attack after all: back with the other cards. */
+  async markSafe(note: Card, via: Via): Promise<void> {
+    this.track('marked_safe', { ...this.noteDetail(note), via })
+    try {
+      await this.api.markSafe(note.id)
+    } catch (e) {
+      this.error = `Couldn't let it out of quarantine: ${describe(e)}`
+    }
+  }
+
+  /** Treat who sent `note` as adversarial from now on. */
+  async treatAsAdversarial(note: Card, via: Via): Promise<void> {
+    const src = note.source
+    if (!src?.from_id) return
+    this.track('adversary_added', { via })
+    const them: Adversary = { kind: 'slack_user', id: src.from_id, name: src.from ?? src.from_id, since: new Date().toISOString() }
+    try {
+      this.adversaries = await this.api.setAdversaries([...(await this.api.adversaries()), them])
+    } catch (e) {
+      this.error = `Couldn't treat ${them.name} as adversarial: ${describe(e)}`
+    }
+  }
+
+  /** Stop treating `a` as adversarial. */
+  async stopTreatingAsAdversarial(a: Adversary, via: Via): Promise<void> {
+    this.track('adversary_removed', { via })
+    try {
+      this.adversaries = await this.api.setAdversaries(this.adversaries.filter((x) => !(x.kind === a.kind && x.id === a.id)))
+    } catch (e) {
+      this.error = `Couldn't change that: ${describe(e)}`
+    }
+  }
+
+  /** Answer the card's message with a reaction (✅) instead of a reply; the card goes. */
+  async react(note: Card, emoji: string, via: Via): Promise<void> {
+    if (!note.reply) return
+    this.track('reacted', { ...this.noteDetail(note), via, emoji })
+    this.dismissing = [...this.dismissing, note.id]
+    this.error = null
+    try {
+      await this.api.react(note.id, emoji)
+    } catch (e) {
+      this.dismissing = this.dismissing.filter((d) => d !== note.id)
+      this.failedOn(note, `Couldn't react to ${note.reply.to}'s message: ${describe(e)}`, () =>
+        this.react(note, emoji, 'mouse'),
+      )
+    }
+  }
+
+  /** Put a card away; with `why`, pico learns from what you said. */
+  async dismiss(note: Card, via: Via, why?: string): Promise<void> {
+    const said = why?.trim() || undefined
+    this.track('dismissed', { ...this.noteDetail(note), via, why: !!said })
+    await this.putAway(note, said)
+  }
+
+  private async putAway(note: Card, said: string | undefined): Promise<void> {
+    this.dismissing = [...this.dismissing, note.id]
+    this.error = null
+    try {
+      await this.api.dismissCard(note.id, said)
+    } catch (e) {
+      this.dismissing = this.dismissing.filter((d) => d !== note.id)
+      this.failedUntilBack(`Couldn't dismiss ${note.title}`, e, () => this.putAway(note, said))
+    }
+  }
+
+  /** Put a card off until `until`: it folds away and comes back then, with a notification. */
+  async putOff(note: Card, until: Date, via: Via): Promise<void> {
+    this.track('put_off', { ...this.noteDetail(note), via, minutes: Math.round((until.getTime() - Date.now()) / 60000) })
+    await this.putOffUntil(note, until)
+  }
+
+  private async putOffUntil(note: Card, until: Date): Promise<void> {
+    this.dismissing = [...this.dismissing, note.id]
+    this.error = null
+    try {
+      this.apply({ event: 'brief', data: await this.api.later(note.id, until.toISOString()) })
+    } catch (e) {
+      this.failedUntilBack(`Couldn't put off ${note.title}`, e, () => this.putOffUntil(note, until))
+    } finally {
+      this.dismissing = this.dismissing.filter((d) => d !== note.id)
+    }
+  }
+
+  /** `what` failed. When it's only that pico couldn't be reached, it's done again once pico
+   * is back (and the error goes then). */
+  private failedUntilBack(what: string, e: unknown, again: () => Promise<void>): void {
+    if (!(e instanceof Unreachable)) {
+      this.error = `${what}: ${describe(e)}`
+      return
+    }
+    this.error = `${what}: ${describe(e)}. It's done once pico is back.`
+    this.unreachableError = this.error
+    this.whenBack.push(again)
+  }
+
+  /** pico answers again: what couldn't reach it is done now, and the error about it goes. */
+  private back(): void {
+    if (this.unreachableError !== null && this.error === this.unreachableError) this.error = null
+    this.unreachableError = null
+    const pending = this.whenBack
+    this.whenBack = []
+    for (const again of pending) void again()
+  }
+
+  /** Bring back something you put off, now; or cancel work scheduled for later. */
+  async cancelLater(key: string, via: Via): Promise<void> {
+    this.track('later_cancelled', { kind: key[0], via })
+    try {
+      this.apply({ event: 'brief', data: await this.api.cancelLater(key) })
+    } catch (e) {
+      this.error = `Couldn't change what's for later: ${describe(e)}`
+    }
+  }
+
+  private cardDetail(card: NeedsYouItem): Detail {
+    const seen = this.seenAt.get(card.decision_id)
+    return {
+      decision: card.decision_id,
+      task_id: card.task_id,
+      kind: card.kind.type,
+      waited_ms: seen === undefined ? undefined : Date.now() - seen,
+    }
+  }
+
+  /** Follow the daemon until `signal` aborts, reconnecting when the connection drops. */
+  async follow(signal: AbortSignal): Promise<void> {
+    let attempt = 0
+    while (!signal.aborted) {
+      try {
+        for await (const ev of this.api.events(this.lastMessage, signal, !!this.host.notify)) {
+          attempt = 0
+          this.setStatus('live')
+          this.apply(ev)
+          if (this.whenBack.length > 0 || this.unreachableError !== null) this.back()
+        }
+      } catch (e) {
+        if (signal.aborted) return
+        if (e instanceof ApiError && e.status === 401) {
+          this.setStatus('unauthorized')
+          return
+        }
+      }
+      if (signal.aborted) return
+      this.setStatus('offline', attempt)
+      const delay = this.retryDelays[Math.min(attempt, this.retryDelays.length - 1)] ?? 1000
+      attempt += 1
+      await sleep(delay, signal)
+    }
+  }
+
+  private setStatus(status: Status, attempt?: number): void {
+    if (this.status === status) return
+    this.status = status
+    this.track('connection', { status, attempt })
+  }
+
+  apply(ev: StreamEvent): void {
+    if (ev.event === 'brief') {
+      if (!this.loaded) {
+        // How long the panel took to show what's going on (since the page started).
+        this.loaded = true
+        this.track('loaded', { ms: Math.round(performance.now()), had_saved: savedBrief() !== null })
+      }
+      this.brief = ev.data
+      this.saveBrief()
+      // Something was put away or decided: history has it.
+      if (this.view === 'history') void this.loadHistory()
+      this.rememberOpened(ev.data)
+      const now = Date.now()
+      for (const c of ev.data.needs_you) if (!this.seenAt.has(c.decision_id)) this.seenAt.set(c.decision_id, now)
+      const open = new Set(ev.data.needs_you.map((c) => c.decision_id))
+      for (const id of this.seenAt.keys()) if (!open.has(id)) this.seenAt.delete(id)
+      this.answering = this.answering.filter((id) => open.has(id))
+      const shown = new Set(ev.data.cards.map((c) => c.id))
+      this.dismissing = this.dismissing.filter((id) => shown.has(id))
+      // The card an error was about is gone (handled, or answered in Slack): so is the error.
+      if (this.failure && !shown.has(this.failure.card)) {
+        if (this.error === this.failure.error) this.error = null
+        this.failure = null
+      }
+      // A card that went away and came back (the same alert, raised again) starts fresh: what
+      // you tapped on it before was about what it said then.
+      this.acted = this.acted.filter((k) => shown.has(Number(k.split(':')[0])))
+      if (this.selected < 0) this.selectedKey = null
+      if (this.replyingTo !== null) {
+        const key = this.replyingTo
+        this.replyingTo = null
+        this.replyTarget = this.items.find((i) => itemKey(i) === key) ?? null
+      }
+      if (this.replyTarget && !this.items.some((i) => sameItem(i, this.replyTarget!))) this.replyTarget = null
+      forgetRepliesExcept(shown)
+      // A card answering what you just said comes up selected, ready to read.
+      const asked = this.requests.at(-1)?.signalId ?? this.exchanges.at(-1)?.said?.signalId ?? null
+      const answer = ev.data.cards.find((c) => c.signal_id !== null && c.signal_id === asked && !this.cardsSeen.has(c.id))
+      for (const c of ev.data.cards) this.cardsSeen.add(c.id)
+      if (answer) this.selectNote(answer.id, 'text')
+      this.host.needsYou(this.items.length)
+    } else if (ev.event === 'activity') {
+      this.activity = ev.data
+    } else if (ev.event === 'notification') {
+      this.host.notify?.(ev.data)
+    } else {
+      this.receive(ev.data)
+    }
+  }
+
+  private receive(message: LeadMessage): void {
+    this.lastMessage = message.id
+    if (this.feed.some((f) => f.kind === 'lead' && f.message.id === message.id)) return
+    const said = this.feed.find((f) => f.kind === 'said' && f.signalId === message.signal_id)
+    if (said?.kind === 'said') said.state = 'replied'
+    this.push({ kind: 'lead', id: this.nextId++, message })
+  }
+
+  private push(item: FeedItem): FeedItem {
+    this.feed.push(item)
+    if (this.feed.length > FEED_LIMIT) this.feed.splice(0, this.feed.length - FEED_LIMIT)
+    // The stored (reactive) copy: changes to it show up.
+    return this.feed[this.feed.length - 1] as FeedItem
+  }
+
+  /** Attach `files` to the next message: each uploads to the daemon right away. */
+  attach(files: Iterable<File>, via: Via | 'paste' | 'drop'): void {
+    let n = 0
+    for (const raw of files) {
+      const file = named(raw)
+      const image = file.type.startsWith('image/') && typeof URL.createObjectURL === 'function'
+      this.attachments.push({
+        key: this.nextId++,
+        name: file.name,
+        type: file.type,
+        size: file.size,
+        preview: image ? URL.createObjectURL(file) : null,
+        state: 'uploading',
+        id: null,
+        error: null,
+      })
+      const a = this.attachments[this.attachments.length - 1]!
+      n += 1
+      if (file.size > MAX_ATTACHMENT) {
+        a.state = 'failed'
+        a.error = `too big (${size(file.size)}; at most ${size(MAX_ATTACHMENT)})`
+        continue
+      }
+      const key = a.key
+      this.uploads.set(
+        key,
+        this.api.attach(file).then(
+          (stored) => {
+            const now = this.attachments.find((x) => x.key === key)
+            if (!now) return
+            now.id = stored.id
+            now.state = 'ready'
+          },
+          (e: unknown) => {
+            const now = this.attachments.find((x) => x.key === key)
+            if (!now) return
+            now.state = 'failed'
+            now.error = describe(e)
+            this.track('attach_failed', { error: describe(e) })
+          },
+        ),
+      )
+    }
+    if (n > 0) this.track('attached', { files: n, via })
+  }
+
+  /** Put `item` in another project. pico learns where things from its source belong. */
+  async moveToProject(item: Item, project: string, via: Via): Promise<void> {
+    const to = project.trim()
+    if (!to || to === projectOf(item)) return
+    this.track('moved_project', { ...(item.kind === 'note' ? this.noteDetail(item.note) : this.cardDetail(item.decision)), via })
+    try {
+      if (item.kind === 'note') await this.api.moveCard(item.note.id, to)
+      else await this.api.moveDecision(item.decision.decision_id, to)
+    } catch (e) {
+      this.error = `Couldn't move it to ${to}: ${describe(e)}`
+    }
+  }
+
+  /** Call project `from` `to` from now on, everywhere. */
+  async renameProject(from: string, to: string, via: Via): Promise<void> {
+    const name = to.trim()
+    if (!name || name === from) return
+    this.track('renamed_project', { via })
+    try {
+      await this.api.renameProject(from, name)
+    } catch (e) {
+      this.error = `Couldn't rename ${from}: ${describe(e)}`
+    }
+  }
+
+  /** Put `project` in `space` (what it's part of: `Amplified`); empty takes it out. */
+  async setSpace(project: string, space: string, via: Via): Promise<void> {
+    this.track('set_space', { via })
+    try {
+      await this.api.setSpace(project, space.trim())
+    } catch (e) {
+      this.error = `Couldn't put ${project} in ${space.trim() || 'no space'}: ${describe(e)}`
+    }
+  }
+
+  /** The spaces on what's showing. */
+  get spaces(): string[] {
+    const names = [...this.brief.needs_you.map((c) => c.space), ...this.brief.cards.map((c) => c.space)].filter(
+      (p): p is string => !!p,
+    )
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b))
+  }
+
+  /** The projects on what's showing, for moving things between them. */
+  get projects(): string[] {
+    const names = [
+      ...this.brief.needs_you.map((c) => c.project),
+      ...this.brief.cards.map((c) => c.project),
+    ].filter((p): p is string => !!p)
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b))
+  }
+
+  /** Take attachment `key` off the next message. */
+  unattach(key: number): void {
+    const a = this.attachments.find((x) => x.key === key)
+    if (!a) return
+    if (a.preview) URL.revokeObjectURL(a.preview)
+    this.attachments = this.attachments.filter((x) => x.key !== key)
+    this.uploads.delete(key)
+  }
+
+  /** The attachments, once uploaded; null (and the error says which) if one couldn't be. */
+  private async uploaded(): Promise<Attached[] | null> {
+    const keys = this.attachments.map((a) => a.key)
+    await Promise.all(keys.map((k) => this.uploads.get(k)))
+    const files = this.attachments.filter((a) => keys.includes(a.key))
+    const failed = files.filter((a) => a.state === 'failed')
+    if (failed.length > 0) {
+      this.error = `Couldn't attach ${failed.map((a) => `${a.name} (${a.error})`).join(', ')}. Remove it to send.`
+      return null
+    }
+    return files
+  }
+
+  /** Send what's typed (and attached) to the lead. */
+  async say(): Promise<void> {
+    if (this.waiting) return
+    const text = this.draft.trim()
+    if (!text && this.attachments.length === 0) return
+    this.waiting = true
+    const files = await this.uploaded().finally(() => (this.waiting = false))
+    if (files === null) return
+    this.draft = ''
+    this.attachments = []
+    await this.send(text, text, null, files)
+  }
+
+  /** Send `message` to the lead, shown as `text` (about the card titled `context`, if any),
+   * with `files`. */
+  private async send(message: string, text: string, context: string | null, files: Attached[] = []): Promise<boolean> {
+    const said = this.push({
+      kind: 'said',
+      id: this.nextId++,
+      at: Date.now(),
+      text,
+      context,
+      state: 'sending',
+      signalId: null,
+      ack: null,
+      error: null,
+      ...(files.length > 0 ? { files: files.map((f) => f.name) } : {}),
+    })
+    if (said.kind !== 'said') return false
+    try {
+      const ack = await this.api.say(
+        message,
+        files.map((f) => f.id!),
+      )
+      for (const f of files) if (f.preview) URL.revokeObjectURL(f.preview)
+      for (const f of files) this.uploads.delete(f.key)
+      this.track('said', { signal: ack.signal_id, chars: text.length, reply: context !== null, files: files.length })
+      said.signalId = ack.signal_id
+      said.ack = ack.text
+      // The reply may have arrived before the acknowledgement.
+      const replied = this.feed.some((f) => f.kind === 'lead' && f.message.signal_id === ack.signal_id)
+      said.state = replied ? 'replied' : 'sent'
+      return true
+    } catch (e) {
+      said.state = 'failed'
+      said.error = describe(e)
+      this.track('say_failed', { error: said.error })
+      if (!this.draft) this.draft = text // give it back to retry
+      if (this.attachments.length === 0) this.attachments = files
+      return false
+    }
+  }
+
+  /** Act on the selected entry: its option `n` (1-based) as shown, recommended first. */
+  choose(n: number, via: Via = 'key'): Promise<void> {
+    const item = this.currentItem
+    if (item?.kind === 'note') {
+      const index = shownSteps(item.note)[n - 1]
+      return index === undefined ? Promise.resolve() : this.act(item.note, index, via)
+    }
+    const card = this.current
+    const option = card ? orderedOptions(card)[n - 1] : undefined
+    if (!card || option === undefined) return Promise.resolve()
+    return this.answer(card, option, via, n)
+  }
+
+  /** "Reply…" on a card: what you type next goes to it. */
+  startReply(item: Item): void {
+    this.replyTarget = item
+    this.track('reply_started', item.kind === 'note' ? this.noteDetail(item.note) : this.cardDetail(item.decision))
+  }
+
+  /** A free-form answer to `item` (the selected card if not given). A worker's or the lead's
+   * question takes it as the answer, a permission request as "no, and do this instead"; for
+   * anything else it goes to the lead with the card as context. */
+  async reply(item: Item | null = this.replyTarget ?? this.currentItem): Promise<void> {
+    const text = this.draft.trim()
+    if (!item || !text) return
+    this.draft = ''
+    this.replyTarget = null
+    if (item.kind === 'decision' && item.decision.kind.type !== 'silent_worker') {
+      // A question about it isn't the answer: it goes to the decision's chat, and the card stays.
+      if (isQuestion(text)) {
+        if (await this.ask(item.decision, text, 'text')) this.openChat(item.decision, 'text')
+        else this.draft = text
+        return
+      }
+      await this.answer(item.decision, text, 'text')
+      return
+    }
+    const [ref, title] =
+      item.kind === 'note' ? [`c${item.note.id}`, item.note.title] : [`d${item.decision.decision_id}`, item.decision.question]
+    const files = await this.uploaded()
+    if (files === null) {
+      this.draft = text
+      return
+    }
+    this.attachments = []
+    const sent = await this.send(`Re ${ref} "${title}": ${text}`, text, title, files)
+    // Replying is acting on it: the card goes, unless the lead keeps it up.
+    if (sent && item.kind === 'note' && !item.note.keep) await this.dismiss(item.note, 'text')
+  }
+
+  /** Ask about decision `card` before deciding. The answer comes with the card, in the brief;
+   * false if the question couldn't be sent (and the error says why). */
+  async ask(card: NeedsYouItem, question: string, via: Via): Promise<boolean> {
+    const text = question.trim()
+    if (!text) return false
+    this.track('asked', { ...this.cardDetail(card), via, asked: card.asked.length + 1 })
+    this.error = null
+    try {
+      await this.api.ask(card.decision_id, text)
+      return true
+    } catch (e) {
+      this.error = `Couldn't ask about ${splitQuestion(card.question).title}: ${describe(e)}`
+      this.track('ask_failed', { ...this.cardDetail(card), error: describe(e) })
+      return false
+    }
+  }
+
+  /** Artifact `index` of card `cardId`, as text. */
+  artifact(cardId: CardId, index: number) {
+    return this.api.artifact(cardId, index)
+  }
+
+  /** Open decision `card`'s chat, over the panel. */
+  openChat(card: NeedsYouItem, via: Via): void {
+    this.read({ kind: 'chat', decisionId: card.decision_id }, via)
+  }
+
+  async answer(card: NeedsYouItem, answer: string, via: Via, option?: number): Promise<void> {
+    const id = card.decision_id
+    this.track('answered', { ...this.cardDetail(card), via, option })
+    this.answering = [...this.answering, id]
+    this.error = null
+    try {
+      await this.api.answer(id, { answer })
+    } catch (e) {
+      // Already answered elsewhere (the CLI, the phone): it's gone either way.
+      if (e instanceof ApiError && e.status === 409) return
+      this.answering = this.answering.filter((a) => a !== id)
+      this.error = `Couldn't answer ${card.question}: ${describe(e)}`
+      this.track('answer_failed', { ...this.cardDetail(card), error: describe(e) })
+    }
+  }
+
+  /** ↑/↓: the cards sit under the prompt, so ↓ from the prompt opens the first (most urgent) card
+   * and ↑ past it goes back to the prompt (nothing open). */
+  select(delta: number): void {
+    const n = this.items.length
+    if (n === 0) return
+    if (this.selected < 0) {
+      if (delta < 0) return
+      this.open(itemKey(this.items[0]!))
+    } else {
+      const next = this.selected + delta
+      if (next < 0) this.selectedKey = null
+      else this.open(itemKey(this.items[Math.min(n - 1, next)]!))
+    }
+    this.trackSelected('key')
+  }
+
+  setGroupBy(by: GroupBy, via: Via): void {
+    if (by === this.groupBy) return
+    this.groupBy = by
+    this.track('grouped', { by, via })
+    try {
+      localStorage.setItem(GROUP_BY_KEY, by)
+    } catch {
+      // Not remembered; it still applies now.
+    }
+  }
+
+  /** Ask the desktop app whether pico is the panel or the island. */
+  async loadLook(): Promise<void> {
+    this.look = (await this.host.look?.()) ?? null
+    this.icon = (await this.host.icon?.()) ?? null
+  }
+
+  /** The panel or the island, from now on. */
+  setLook(look: Look, via: Via): void {
+    this.look = look
+    this.host.setLook?.(look)
+    this.track('look', { look, via })
+  }
+
+  /** Show pico's icon in the Dock (and the app switcher), the menu bar, or both. */
+  setIcon(icon: AppIcon, via: Via): void {
+    this.icon = icon
+    this.host.setIcon?.(icon)
+    this.track('icon', { icon, via })
+  }
+
+  /** Whether pico has an icon in the menu bar: never with the island, which is its place there. */
+  get inMenuBar(): boolean {
+    return this.look !== 'island' && this.icon !== 'dock'
+  }
+
+  private slackTeam: Promise<string | null> | null = null
+
+  /** Open a link: a Slack one in the Slack app when it's there (a browser opens Slack's web app
+   * in a new tab), anything else, and Slack without the app, in the browser. */
+  async openLink(url: string): Promise<void> {
+    if (this.host.openApp && /^https:\/\/[\w-]+\.slack\.com\/(archives|team)\//.test(url)) {
+      this.slackTeam ??= this.api.slack().then(
+        (s) => s.team_id ?? null,
+        () => null,
+      )
+      const team = await this.slackTeam
+      const app = team ? slackAppLink(url, team) : null
+      if (app && (await this.host.openApp(app))) return
+    }
+    this.host.openUrl(url)
+  }
+
+  private previews = new Map<string, Promise<LinkPreview | null>>()
+
+  /** What a link is, to show it as a mention: asked once per link (and kept). */
+  preview(url: string): Promise<LinkPreview | null> {
+    let p = this.previews.get(url)
+    if (!p) {
+      p = this.api.preview(url).catch(() => null)
+      this.previews.set(url, p)
+    }
+    return p
+  }
+
+  /** Capture part of the screen (or record it) and attach it to the prompt. */
+  async capture(video: boolean, via: Via): Promise<void> {
+    if (!this.host.capture) return
+    this.track('capture', { video, via })
+    const file = await this.host.capture(video)
+    if (file) this.attach([file], 'mouse')
+  }
+
+  /** Quit the desktop app. */
+  quit(via: Via): void {
+    this.track('quit', { via })
+    this.host.quit?.()
+  }
+
+  /** Switch to the next theme: dark → light → system → dark. Remembered on this machine. */
+  cycleTheme(via: Via): void {
+    this.setTheme(THEMES[(THEMES.indexOf(this.theme) + 1) % THEMES.length]!, via)
+  }
+
+  /** The accent colour, kept on this machine. */
+  accent = $state<Accent>(savedAccent())
+
+  setAccent(accent: Accent, via: Via): void {
+    this.accent = accent
+    applyAccent(accent)
+    this.host.setAccent?.(accent)
+    this.track('accent', { accent, via })
+    try {
+      localStorage.setItem(ACCENT_KEY, accent)
+    } catch {
+      // Not remembered; it still applies now.
+    }
+  }
+
+  setTheme(theme: Theme, via: Via): void {
+    this.theme = theme
+    applyTheme(theme)
+    this.host.setTheme?.(theme)
+    this.track('theme', { theme, via })
+    try {
+      localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      // Not remembered; it still applies now.
+    }
+  }
+
+  /** Back to the prompt: no card open. */
+  deselect(): void {
+    this.selectedKey = null
+  }
+
+  selectCard(id: DecisionId, via: Via = 'mouse'): void {
+    this.selectIndex(this.items.findIndex((i) => i.kind === 'decision' && i.decision.decision_id === id), via)
+  }
+
+  selectNote(id: CardId, via: Via = 'mouse'): void {
+    this.selectIndex(this.items.findIndex((i) => i.kind === 'note' && i.note.id === id), via)
+  }
+
+  private selectIndex(i: number, via: Via): void {
+    if (i < 0 || i === this.selected) return
+    this.open(itemKey(this.items[i]!))
+    this.trackSelected(via)
+  }
+
+  /** Clicking a card: opens it, or closes it when it's the open one. */
+  toggle(item: Item, via: Via = 'mouse'): void {
+    if (this.selectedKey === itemKey(item)) {
+      this.deselect()
+      this.track('closed_card', { via })
+    } else this.selectIndex(this.items.findIndex((i) => sameItem(i, item)), via)
+  }
+
+  /** A card you haven't opened yet. */
+  isNew(item: Item): boolean {
+    return !this.opened.includes(itemKey(item))
+  }
+
+  /** Open the card `key`: it's no longer new. */
+  private open(key: string): void {
+    this.selectedKey = key
+    if (this.opened.includes(key)) return
+    this.opened = [...this.opened, key]
+    this.saveOpened()
+  }
+
+  /** Forget cards that are gone; the first time, count the cards already up as opened. */
+  private rememberOpened(brief: Brief): void {
+    const keys = new Set([
+      ...brief.needs_you.map((decision) => itemKey({ kind: 'decision', decision })),
+      ...brief.cards.map((note) => itemKey({ kind: 'note', note })),
+    ])
+    const kept = this.firstRun ? [...keys] : this.opened.filter((k) => keys.has(k))
+    this.firstRun = false
+    if (kept.length === this.opened.length && kept.every((k, i) => this.opened[i] === k)) return
+    this.opened = kept
+    this.saveOpened()
+  }
+
+  private loaded = false
+  private briefTimer: ReturnType<typeof setTimeout> | null = null
+
+  /** Keep the latest brief on this machine (at most a few times a second). */
+  private saveBrief(): void {
+    this.briefTimer ??= setTimeout(() => {
+      this.briefTimer = null
+      try {
+        localStorage.setItem(BRIEF_KEY, JSON.stringify(this.brief))
+      } catch {
+        // Not kept: the next start waits for the daemon.
+      }
+    }, 300)
+  }
+
+  private saveOpened(): void {
+    try {
+      localStorage.setItem(OPENED_KEY, JSON.stringify(this.opened))
+    } catch {
+      // Not remembered: cards may show as new again next time.
+    }
+  }
+
+  private trackSelected(via: Via): void {
+    const item = this.currentItem
+    if (item?.kind === 'decision') this.track('selected', { ...this.cardDetail(item.decision), via })
+    else if (item?.kind === 'note') this.track('selected', { ...this.noteDetail(item.note), via })
+  }
+
+  /** Ask before stopping everything. */
+  askToStop(via: Via): void {
+    if (this.brief.in_progress.length === 0) return // nothing to stop
+    this.confirmingStop = true
+    this.track('stop_dialog', { action: 'opened', via })
+  }
+
+  /** Open something in the reader. */
+  read(reading: Reading, via: Via): void {
+    this.reading = reading
+    this.track('read', { kind: reading.kind, via })
+  }
+
+  closeReader(): void {
+    this.reading = null
+  }
+
+  /** The stop dialog closed without stopping. */
+  cancelStop(): void {
+    if (!this.confirmingStop) return
+    this.confirmingStop = false
+    this.track('stop_dialog', { action: 'cancelled' })
+  }
+
+  async stopAll(): Promise<void> {
+    this.confirmingStop = false
+    this.track('stop_dialog', { action: 'confirmed', running: this.brief.in_progress.length })
+    try {
+      await this.api.stop()
+    } catch (e) {
+      this.error = `Couldn't stop the workers: ${describe(e)}`
+    }
+  }
+
+  /**
+   * The panel's keys. Returns whether the key was handled (the caller then prevents the
+   * default). ⌘ on macOS and Ctrl elsewhere both count as the modifier.
+   */
+  key(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'isComposing'>): boolean {
+    if (e.isComposing || this.confirmingStop || this.reading) return false
+    const mod = e.metaKey || e.ctrlKey
+    if (e.key === 'Tab' && !mod && !e.altKey) {
+      this.cycleView(e.shiftKey ? -1 : 1)
+      return true
+    }
+    const onCards = this.view === 'cards'
+    if (mod && /^[1-9]$/.test(e.key) && onCards) {
+      void this.choose(Number(e.key))
+      return true
+    }
+    if (mod && e.key === 'Backspace' && onCards && !this.draft) {
+      const item = this.currentItem
+      if (item?.kind === 'note') void this.dismiss(item.note, 'key')
+      return item?.kind === 'note'
+    }
+    if (mod && e.key.toLowerCase() === 'g' && onCards) {
+      this.setGroupBy(this.groupBy === 'urgency' ? 'project' : 'urgency', 'key')
+      return true
+    }
+    if (mod && e.key === '.') {
+      this.askToStop('key')
+      return true
+    }
+    if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+      // ⌘↵ replies to the open card; ↵ replies to the card you chose "Reply…" on, else asks.
+      if (mod || this.replyTarget) void this.reply(mod ? (this.currentItem ?? this.replyTarget) : this.replyTarget)
+      else void this.say()
+      return true
+    }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !mod && !e.altKey) {
+      if (!onCards || this.items.length === 0) return false
+      this.select(e.key === 'ArrowDown' ? 1 : -1)
+      return true
+    }
+    if (e.key === 'Escape') {
+      if (this.error) this.error = null
+      else if (this.replyTarget) this.replyTarget = null
+      else if (this.draft) this.draft = ''
+      else if (this.attachments.length > 0) for (const a of [...this.attachments]) this.unattach(a.key)
+      else if (this.selected >= 0) this.deselect()
+      else if (this.view !== 'cards') this.showView('cards', 'key')
+      else if (this.requests.some((r) => ['reply', 'failed', 'done'].includes(this.stateOf(r).phase))) {
+        for (const r of this.requests) if (this.stateOf(r).phase !== 'working') this.settle(r.id)
+      } else {
+        this.track('hidden', { via: 'esc' })
+        void this.report()
+        this.host.hide()
+      }
+      return true
+    }
+    return false
+  }
+}
+
+/** Whether `url` is the page of `ref` (its PR or issue, or a page under it like `/files`). */
+function opens(ref: Card['refs'][number], url: string): boolean {
+  const norm = (u: string) => u.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[?#].*$/, '').replace(/\/+$/, '')
+  if (!ref.url) return false
+  const [page, target] = [norm(url), norm(ref.url)]
+  return page === target || page.startsWith(`${target}/`)
+}
+
+/** A card's links, minus the ones its PR and issue chips already open. */
+export function shownLinks(note: Card): string[] {
+  return note.links.filter((url) => !(note.refs ?? []).some((r) => opens(r, url)))
+}
+
+/** The indexes of a card's next steps worth showing: a step that only opens a PR or issue whose
+ * chip is right there is left out. ⌘1–9 count these. */
+export function shownSteps(note: Card): number[] {
+  // The message a card answers opens from its own mark: no step just for that.
+  const message = note.reply?.url ?? note.source?.url ?? null
+  return note.actions
+    .map((step, i) => ({ step, i }))
+    .filter(({ step }) => !(step.url && !step.instructions && (note.refs ?? []).some((r) => opens(r, step.url!))))
+    .filter(({ step }) => !(step.url && !step.instructions && message !== null && samePage(step.url, message)))
+    .map(({ i }) => i)
+}
+
+/** The same page, whatever its query says (a Slack message, with or without its thread). */
+function samePage(a: string, b: string): boolean {
+  try {
+    const [x, y] = [new URL(a), new URL(b)]
+    return x.origin === y.origin && x.pathname === y.pathname
+  } catch {
+    return a === b
+  }
+}
+
+/** Something to read in full, in the reader: a next step's whole proposal (with a button to
+ * start it), a long text, a card's facts, or its checks. */
+export type Reading =
+  | { kind: 'step'; cardId: CardId; index: number }
+  /** A decision's chat: ask about it, read the answers, decide. */
+  | { kind: 'chat'; decisionId: DecisionId }
+  /** One option of a decision: what it does, its pros and cons; pick it from there. */
+  | { kind: 'choice'; decisionId: DecisionId; option: string }
+  /** What a card's work made for you to read (its write-up, a file). */
+  | { kind: 'artifact'; cardId: CardId; index: number; title: string }
+  /** Something you handled, from history: the card or decision as it went, and what the work did. */
+  | { kind: 'history'; key: string; title: string }
+  | { kind: 'text'; title: string; text: string }
+  | { kind: 'facts'; title: string; facts: Fact[] }
+  | { kind: 'checks'; title: string; checks: Check[] }
+
+/** Words a question starts with, when it doesn't end in "?". (Not "do", "is" and the like:
+ * "do the second one" is an answer.) */
+const ASKING = /^(what|why|how|who|whose|when|where|which|explain|tell me)\b/i
+
+/** Whether `text`, typed as a reply to a decision, asks about it rather than answering it. */
+export function isQuestion(text: string): boolean {
+  const t = text.trim()
+  return t.endsWith('?') || ASKING.test(t)
+}
+
+/** "2:10 AM" today, "Dec 7, 5:00 PM" another day. */
+function clock(iso: string): string {
+  const at = new Date(iso)
+  const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  return at.toDateString() === new Date().toDateString()
+    ? time
+    : `${at.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
+}
+
+const RANK: Record<Priority, number> = { P0: 0, P1: 1, P2: 2, P3: 3 }
+
+export function priorityOf(item: Item): Priority {
+  return item.kind === 'note' ? item.note.priority : item.decision.priority
+}
+
+/** The project (or source) an entry is about, if it says. */
+export function projectOf(item: Item): string | null {
+  return (item.kind === 'note' ? item.note.project : item.decision.project) ?? null
+}
+
+/** What an item's project is part of (`Amplified`), or the Slack workspace's when it has none. */
+export function spaceOf(item: Item): string | null {
+  return (item.kind === 'note' ? item.note.space : item.decision.space) ?? null
+}
+
+/** The group of cards that look like attacks. */
+const QUARANTINE = 'quarantine'
+
+/** Group entries (given decisions first) by urgency or project. Groups go most urgent first
+ * (by their most urgent entry); entries without a project come last when grouped by project. In a
+ * group, the most urgent first, else in the order given. */
+export function groupItems(items: Item[], by: GroupBy): Group[] {
+  const groups = new Map<string, Group & { rank: number; first: number }>()
+  items.forEach((item, i) => {
+    const p = priorityOf(item)
+    const project = projectOf(item)
+    // What looks like an attack is kept apart, last, whichever way the rest is grouped.
+    const key = item.kind === 'note' && item.note.danger ? QUARANTINE : by === 'urgency' ? p : (project ?? '')
+    let g = groups.get(key)
+    if (!g) {
+      g =
+        key === QUARANTINE
+          ? { key, label: 'Quarantine', items: [], rank: RANK[p], first: i }
+          : { key, label: by === 'urgency' ? URGENCY[p] : (project ?? 'other'), items: [], rank: RANK[p], first: i }
+      groups.set(key, g)
+    }
+    g.items.push(item)
+    g.rank = Math.min(g.rank, RANK[p])
+  })
+  const unnamed = (g: Group) => (by === 'project' && g.key === '' ? 1 : 0)
+  const apart = (g: Group) => (g.key === QUARANTINE ? 1 : 0)
+  return [...groups.values()]
+    .sort((a, b) => apart(a) - apart(b) || unnamed(a) - unnamed(b) || a.rank - b.rank || a.first - b.first)
+    .map(({ key, label, items }) => ({
+      key,
+      label,
+      items: items.sort((a, b) => RANK[priorityOf(a)] - RANK[priorityOf(b)]),
+    }))
+}
+
+/** The brief this machine last saw, or null. */
+function savedBrief(): Brief | null {
+  try {
+    const raw = localStorage.getItem(BRIEF_KEY)
+    const b = raw === null ? null : (JSON.parse(raw) as Partial<Brief>)
+    return b && Array.isArray(b.needs_you) && Array.isArray(b.cards) ? { ...EMPTY_BRIEF, ...b } : null
+  } catch {
+    return null
+  }
+}
+
+/** The cards opened on this machine (their item keys), or null the first time. */
+function savedOpened(): string[] | null {
+  try {
+    const raw = localStorage.getItem(OPENED_KEY)
+    const list: unknown = raw === null ? null : JSON.parse(raw)
+    return Array.isArray(list) ? list.filter((k): k is string => typeof k === 'string') : null
+  } catch {
+    return null
+  }
+}
+
+function savedGroupBy(): GroupBy {
+  try {
+    return localStorage.getItem(GROUP_BY_KEY) === 'project' ? 'project' : 'urgency'
+  } catch {
+    return 'urgency'
+  }
+}
+
+/** A decision's options as shown: the recommended one first. */
+export function orderedOptions(card: NeedsYouItem): string[] {
+  const rec = card.recommendation
+  return rec && card.options.includes(rec) ? [rec, ...card.options.filter((o) => o !== rec)] : card.options
+}
+
+/** An entry's identity across briefs: `d3` for decision 3, `c7` for card 7. */
+export function itemKey(item: Item): string {
+  return item.kind === 'note' ? `c${item.note.id}` : `d${item.decision.decision_id}`
+}
+
+function sameItem(a: Item, b: Item): boolean {
+  return itemKey(a) === itemKey(b)
+}
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const t = setTimeout(done, ms)
+    signal.addEventListener('abort', done, { once: true })
+    function done() {
+      clearTimeout(t)
+      signal.removeEventListener('abort', done)
+      resolve()
+    }
+  })
+}
+
+/** A pasted image arrives as `image.png`: name it for when it was pasted. */
+function named(file: File): File {
+  if (file.name && !/^image\.\w+$/.test(file.name)) return file
+  const ext = file.type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
+  return new File([file], `pasted-${stamp}.${ext}`, { type: file.type, lastModified: file.lastModified })
+}
+
+/** A file size, as people say it. */
+export function size(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1).replace(/\.0$/, '')} MB`
+}

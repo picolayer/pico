@@ -3,7 +3,7 @@ import type { TaskUse } from "./TaskUse";
 import type { UsageTotal } from "./UsageTotal";
 
 /**
- * Usage over a period, for `monism usage`: totals per who, agent and model, and the tasks that
+ * Usage over a period, for `pico usage`: totals per who, agent and model, and the tasks that
  * cost the most.
  */
 export type UsageReport = { since: string, totals: Array<UsageTotal>, tasks: Array<TaskUse>, };

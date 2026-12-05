@@ -10,7 +10,7 @@ describe("the empty prompt's line", () => {
     expect(placeholders(at(11, 15))[0]).toBe('Anything to wrap up before the weekend?')
     expect(placeholders(at(9, 23))).toContain('What can run overnight?')
     for (const hour of [3, 9, 14, 19, 23]) {
-      for (const line of placeholders(at(9, hour))) expect(line.toLowerCase()).not.toContain('monism')
+      for (const line of placeholders(at(9, hour))) expect(line.toLowerCase()).not.toContain('pico')
     }
   })
 

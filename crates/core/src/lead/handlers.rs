@@ -4,16 +4,16 @@
 use super::workers::describe_tool_use;
 use super::{Core, Result, Trigger};
 use crate::prompt::{self, Context, defang};
-use monism_agents::PermissionDecision;
-use monism_protocol::{
+use pico_agents::PermissionDecision;
+use pico_protocol::{
     AnsweredBy, Decision, DecisionKind, PermissionChoice, Priority, Report, ReportStatus, Scope, SignalKind,
     SilentChoice, SituationStatus, Task, TaskStatus, one_line,
 };
-use monism_store::{DecisionAnswer, NewDecision};
+use pico_store::{DecisionAnswer, NewDecision};
 use serde_json::Value;
 
 impl Core {
-    pub(super) async fn handle(&mut self, s: &monism_protocol::Signal) -> Result<()> {
+    pub(super) async fn handle(&mut self, s: &pico_protocol::Signal) -> Result<()> {
         let t = Trigger { signal: s.clone() };
         match &s.kind {
             SignalKind::Stop => {
@@ -49,7 +49,7 @@ impl Core {
     /// You tapped one of a card's next steps: start it as a new task, in the same repo and
     /// situation as the card's task, with the card as context. No model call: the step already
     /// says what to do.
-    async fn on_card_action(&mut self, t: &Trigger, card_id: monism_protocol::CardId, index: u32) -> Result<()> {
+    async fn on_card_action(&mut self, t: &Trigger, card_id: pico_protocol::CardId, index: u32) -> Result<()> {
         let card = self.store.card(card_id).await?;
         let Some(step) = card.actions.get(index as usize).cloned() else { return Ok(()) };
         if let Some(to) = step.continue_on.as_deref() {
@@ -115,7 +115,7 @@ impl Core {
         if let Some(from) = self.slack_origin(&card, task.as_ref()).await? {
             context.push_str(&format!("\n{from}"));
         }
-        let new = monism_store::NewTask {
+        let new = pico_store::NewTask {
             situation_id,
             title: step.label.clone(),
             repo,
@@ -123,7 +123,7 @@ impl Core {
             backend: self.cfg.worker.backend.clone(),
             signal_id: Some(t.signal.id),
         };
-        self.activity.set(t.signal.id, monism_protocol::ActivityKind::HandingOff, Some(step.label.clone()), self.now());
+        self.activity.set(t.signal.id, pico_protocol::ActivityKind::HandingOff, Some(step.label.clone()), self.now());
         let started = self.start_task(&new).await;
         self.activity.clear();
         started?;
@@ -133,7 +133,7 @@ impl Core {
 
     /// A Continue step: carry on with the card's task (or, on a usage card, everything waiting for
     /// that agent), on agent `to` (its own when empty).
-    async fn on_continue(&mut self, t: &Trigger, card: &monism_protocol::Card, to: &str) -> Result<()> {
+    async fn on_continue(&mut self, t: &Trigger, card: &pico_protocol::Card, to: &str) -> Result<()> {
         let to = (!to.is_empty()).then_some(to);
         let key = self.store.card_key(card.id).await?;
         let said = if let Some(agent) = key.as_deref().and_then(|k| k.strip_prefix("usage:")) {
@@ -409,7 +409,7 @@ impl Core {
         self.task_card(&task, None).await?;
         for d in self.store.decisions_for_task(task.id).await? {
             if d.is_open() && matches!(d.kind, DecisionKind::Permission { .. }) {
-                self.expire(&d, monism_protocol::SystemAnswer::Expired, "the worker exited").await?;
+                self.expire(&d, pico_protocol::SystemAnswer::Expired, "the worker exited").await?;
             }
         }
         self.notify(
@@ -439,7 +439,7 @@ impl Core {
         Ok(())
     }
 
-    async fn on_answer(&mut self, t: &Trigger, decision_id: monism_protocol::DecisionId, answer: &str) -> Result<()> {
+    async fn on_answer(&mut self, t: &Trigger, decision_id: pico_protocol::DecisionId, answer: &str) -> Result<()> {
         let d = self.store.decision(decision_id).await?;
         let task = match d.task_id {
             Some(id) => Some(self.store.task(id).await?).filter(|t| t.status.is_open()),
@@ -531,11 +531,10 @@ impl Core {
 impl Core {
     /// The Slack message a card (or its work) came from, as a line for a worker: who said what,
     /// where, and its link.
-    async fn slack_origin(&self, card: &monism_protocol::Card, task: Option<&Task>) -> Result<Option<String>> {
+    async fn slack_origin(&self, card: &pico_protocol::Card, task: Option<&Task>) -> Result<Option<String>> {
         let line = |from: &str, place: &str, said: &str, url: Option<&str>| {
-            let link = url
-                .map(|u| format!(" {u} (read it and its thread with `monism slack read <link>`)"))
-                .unwrap_or_default();
+            let link =
+                url.map(|u| format!(" {u} (read it and its thread with `pico slack read <link>`)")).unwrap_or_default();
             format!("From Slack: {from} in {place}: \"{}\"{link}", one_line(said, 300))
         };
         if let Some(r) = card.reply.as_ref().filter(|r| r.via == "slack") {

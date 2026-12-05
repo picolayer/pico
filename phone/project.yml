@@ -1,8 +1,8 @@
-# The monism iPhone app. Generate the Xcode project with `xcodegen` (in phone/), then open
-# Monism.xcodeproj. The project file is generated: change this, not it.
-name: Monism
+# The pico iPhone app. Generate the Xcode project with `xcodegen` (in phone/), then open
+# Pico.xcodeproj. The project file is generated: change this, not it.
+name: Pico
 options:
-  bundleIdPrefix: dev.monism
+  bundleIdPrefix: com.picolayer
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -19,64 +19,64 @@ settings:
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: YT4AC6762J
 targets:
-  Monism:
+  Pico:
     type: application
     platform: iOS
     sources:
-      - path: Monism
+      - path: Pico
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.monism.Monism
-        PRODUCT_NAME: monism
+        PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.Pico
+        PRODUCT_NAME: pico
         # Notifications (push, and time-sensitive for urgent ones).
-        CODE_SIGN_ENTITLEMENTS: Monism/Monism.entitlements
+        CODE_SIGN_ENTITLEMENTS: Pico/Pico.entitlements
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_FILE: Monism/Info.plist
-        INFOPLIST_KEY_CFBundleDisplayName: monism
-        INFOPLIST_KEY_NSCameraUsageDescription: "monism uses the camera to scan the code your Mac shows when you link them."
+        INFOPLIST_FILE: Pico/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: pico
+        INFOPLIST_KEY_NSCameraUsageDescription: "pico uses the camera to scan the code your Mac shows when you link them."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
-  MonismTests:
+  PicoTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: MonismTests
+      - path: PicoTests
     dependencies:
-      - target: Monism
+      - target: Pico
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.monism.MonismTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.PicoTests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/monism.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/monism"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/pico.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/pico"
         BUNDLE_LOADER: "$(TEST_HOST)"
-  MonismUITests:
+  PicoUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: MonismUITests
+      - path: PicoUITests
     dependencies:
-      - target: Monism
+      - target: Pico
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.monism.MonismUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.PicoUITests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_TARGET_NAME: Monism
+        TEST_TARGET_NAME: Pico
 schemes:
-  Monism:
+  Pico:
     build:
       targets:
-        Monism: all
-        MonismTests: [test]
-        MonismUITests: [test]
+        Pico: all
+        PicoTests: [test]
+        PicoUITests: [test]
     test:
       targets:
-        - MonismTests
-        - MonismUITests
+        - PicoTests
+        - PicoUITests
       gatherCoverageData: false

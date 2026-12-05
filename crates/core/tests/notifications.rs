@@ -1,10 +1,10 @@
 //! Notify on change, not per signal: P1s close together go out as one; routine news only shows
 //! in the brief.
 
-use monism_agents::scripted::Script;
-use monism_core::Clock as _;
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::Script;
+use pico_core::Clock as _;
+use pico_core::testkit::*;
+use pico_protocol::*;
 
 #[tokio::test]
 async fn cards_arriving_together_go_out_as_one_notification_after_the_window() {
@@ -69,7 +69,7 @@ async fn an_active_incident_is_brought_up_again_until_its_handled() {
     let sent = reminders(&w);
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].title, "Still open: Checkout is down");
-    assert_eq!(sent[0].body, "16 min ago · open monism to look");
+    assert_eq!(sent[0].body, "16 min ago · open pico to look");
     assert_eq!(sent[0].about, Some(card.id.to_string()));
     w.advance_minutes(10).await;
     assert_eq!(reminders(&w).len(), 1, "not more often than every 15 min");
@@ -110,7 +110,7 @@ async fn a_card_you_put_off_stays_away_until_its_time_then_comes_back() {
     w.model.will(vec![draft_reply("Adil: flowrate issue", "On it", serde_json::json!({}))]);
     w.slack(slack_message("Adil", "DM", "could infra investigate #26050?", SlackWhy::Dm)).await;
     let card = w.brief().await.cards.remove(0);
-    let mut later = monism_core::later::Later::load(&w.store).await.unwrap();
+    let mut later = pico_core::later::Later::load(&w.store).await.unwrap();
     later.snooze(&format!("c{}", card.id.get()), &card.title, w.clock.now() + chrono::TimeDelta::hours(3));
     later.save(&w.store).await.unwrap();
 
@@ -139,7 +139,7 @@ async fn a_card_you_put_off_stays_away_until_its_time_then_comes_back() {
 
 #[tokio::test]
 async fn the_lead_schedules_work_for_a_time_or_for_a_message_and_does_it_then() {
-    use monism_core::model::{ToolCall, tools};
+    use pico_core::model::{ToolCall, tools};
     let mut w = World::new().await;
     w.model.will(vec![
         ToolCall::new(tools::SCHEDULE, serde_json::json!({"what": "Check whether #21989 merged", "in_minutes": 60})),
@@ -162,7 +162,7 @@ async fn the_lead_schedules_work_for_a_time_or_for_a_message_and_does_it_then() 
         "{}",
         req.context
     );
-    assert!(req.tool_names().contains(&tools::START_WORKER), "it's monism's own: trusted");
+    assert!(req.tool_names().contains(&tools::START_WORKER), "it's pico's own: trusted");
     assert!(
         req.context.contains("SCHEDULED (work you set up for later")
             && req.context.contains("when a Slack message from Anass")

@@ -1,4 +1,4 @@
-//! The monism daemon: one process that owns the store, runs the lead loop, supervises workers,
+//! The pico daemon: one process that owns the store, runs the lead loop, supervises workers,
 //! and serves the HTTP API the CLI, desktop app and phone use.
 //!
 //! Request handlers record what you say directly in the store (so replies are instant even while
@@ -7,7 +7,7 @@
 //! `GET /v1/events`, which pushes the brief whenever it changes and each new lead message.
 //!
 //! The daemon also serves the web UI (`ui/dist`, embedded in release builds) at `/`. The page
-//! holds no data; it asks for the token (`monism open` hands it over in the URL fragment).
+//! holds no data; it asks for the token (`pico open` hands it over in the URL fragment).
 
 pub mod attachments;
 pub mod client;
@@ -23,7 +23,7 @@ mod transcripts;
 mod ui;
 pub mod usage;
 
-pub use monism_home as paths;
+pub use pico_home as paths;
 
 use axum::extract::{Extension, Path, Query, Request, State};
 use axum::http::{HeaderValue, Method, StatusCode, header};
@@ -33,16 +33,16 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures_util::Stream;
-use monism_core::intake::{self, IntakeError};
-use monism_core::{Clock, Core, WorkerPool};
-use monism_protocol::api::{
+use pico_core::intake::{self, IntakeError};
+use pico_core::{Clock, Core, WorkerPool};
+use pico_protocol::api::{
     Ack, ActRequest, AnswerRequest, AnswerResponse, AskRequest, AskResponse, Attachment, Devices, DismissRequest,
     ErrorBody, LaterRequest, LinkOffer, LinkRequest, LinkResponse, LogPage, Messages, ProjectMoveRequest,
     ProjectRenameRequest, ProjectSpaceRequest, PushEnv, PushRegistration, PushTest, SayRequest, SendRequest,
     StopResponse, StreamEvent, Suggestion, Tailnet, TaskTrace, UiEvents,
 };
-use monism_protocol::{Brief, Card, CardId, Decision, DecisionId, MessageId, Notification, SignalKind, TaskId};
-use monism_store::{LogQuery, Store, StoreError};
+use pico_protocol::{Brief, Card, CardId, Decision, DecisionId, MessageId, Notification, SignalKind, TaskId};
+use pico_store::{LogQuery, Store, StoreError};
 use std::collections::VecDeque;
 use std::convert::Infallible;
 use std::future::Future;
@@ -63,18 +63,18 @@ pub struct AppState {
     /// Set when the daemon is shutting down, so live streams end and shutdown isn't held up.
     pub closing: watch::Sender<bool>,
     /// What the lead is doing right now (shared with the lead's core).
-    pub activity: monism_core::Activity,
+    pub activity: pico_core::Activity,
     /// Bearer token every request (except health and the UI's static files) must carry.
     pub token: String,
     /// Notifications for the desktop app to post (see [`DesktopNotifier`]).
     pub notifications: Notifications,
     /// Answers questions about decisions (the lead's model). Without one, questions get "no
     /// one to ask".
-    pub chat: std::sync::OnceLock<Arc<dyn monism_core::LeadModel>>,
+    pub chat: std::sync::OnceLock<Arc<dyn pico_core::LeadModel>>,
     /// Sends the replies you approve (Slack), while it's connected.
     pub replies: std::sync::RwLock<Option<Arc<dyn ReplySender>>>,
     /// Slack's connection, for `GET /v1/slack`.
-    pub slack: watch::Sender<monism_protocol::api::SlackStatus>,
+    pub slack: watch::Sender<pico_protocol::api::SlackStatus>,
     /// Where Slack's tokens live. Unset (tests): Slack is off.
     pub slack_files: std::sync::OnceLock<slack::SlackFiles>,
     /// `[slack] channels` from the config, until channels are set in Settings.
@@ -84,13 +84,13 @@ pub struct AppState {
     /// Look at the sign-ins (AWS) again now.
     pub signin_check: Notify,
     /// Slack's Web API, while connected: reading, finding people, drafting.
-    pub slack_client: std::sync::RwLock<Option<monism_slack::Client>>,
+    pub slack_client: std::sync::RwLock<Option<pico_slack::Client>>,
     /// Where the files you attach are kept. Unset: attaching isn't available.
     pub attachments: std::sync::OnceLock<std::path::PathBuf>,
     /// Developer mode (Settings), shared with the lead: ids in the panel, and the heavy logs.
-    pub developer: monism_core::developer::Developer,
+    pub developer: pico_core::developer::Developer,
     /// The projects on this machine, for suggestions (the daemon sets the folders to look in).
-    pub projects: std::sync::Mutex<monism_core::projects::Projects>,
+    pub projects: std::sync::Mutex<pico_core::projects::Projects>,
     /// Slack's directory, for suggestions.
     pub people: suggest::People,
     /// What links are, kept for showing them as mentions.
@@ -101,7 +101,7 @@ pub struct AppState {
     pub links: links::Links,
     /// The port the API is on: phones reach it there on the tailnet too.
     pub port: std::sync::OnceLock<u16>,
-    /// The agent accounts monism runs on (the workers' and the lead's), for their usage.
+    /// The agent accounts pico runs on (the workers' and the lead's), for their usage.
     pub agents: std::sync::OnceLock<Vec<usage::Agent>>,
     /// Apple's push service, for notifications on the phones.
     pub push: std::sync::OnceLock<Arc<push::Apns>>,
@@ -111,7 +111,7 @@ pub struct AppState {
 #[async_trait::async_trait]
 pub trait ReplySender: Send + Sync {
     /// Ok once it's out; Err says why not, in plain words.
-    async fn send(&self, reply: &monism_protocol::ReplyDraft, text: &str) -> Result<(), String>;
+    async fn send(&self, reply: &pico_protocol::ReplyDraft, text: &str) -> Result<(), String>;
     /// React to message `ts` in `channel` with emoji `name` (no colons), as you.
     async fn react(&self, channel: &str, ts: &str, name: &str) -> Result<(), String>;
 }
@@ -121,10 +121,10 @@ impl AppState {
         store: Store,
         pool: WorkerPool,
         clock: Arc<dyn Clock>,
-        activity: monism_core::Activity,
+        activity: pico_core::Activity,
         token: String,
         notifications: Notifications,
-        developer: monism_core::developer::Developer,
+        developer: pico_core::developer::Developer,
     ) -> Arc<AppState> {
         Arc::new(AppState {
             store,
@@ -138,7 +138,7 @@ impl AppState {
             notifications,
             chat: std::sync::OnceLock::new(),
             replies: std::sync::RwLock::default(),
-            slack: watch::Sender::new(monism_protocol::api::SlackStatus::default()),
+            slack: watch::Sender::new(pico_protocol::api::SlackStatus::default()),
             slack_files: std::sync::OnceLock::new(),
             slack_default_channels: std::sync::OnceLock::new(),
             slack_reload: Notify::new(),
@@ -167,13 +167,13 @@ impl AppState {
         let s = self.clone();
         tokio::spawn(async move {
             let done = match s.chat.get() {
-                Some(model) => monism_core::discuss::answer(&s.store, &**model, &*s.clock, id, index).await,
+                Some(model) => pico_core::discuss::answer(&s.store, &**model, &*s.clock, id, index).await,
                 None => s
                     .store
                     .answer_asked(
                         id,
                         index,
-                        Err("No one to ask: monism runs without a lead model.".into()),
+                        Err("No one to ask: pico runs without a lead model.".into()),
                         s.clock.now(),
                     )
                     .await
@@ -322,11 +322,11 @@ async fn device_test(
         return Err(ApiError(StatusCode::NOT_FOUND, format!("no phone {id}")));
     };
     if device.push.is_none() {
-        let problem = "it hasn't turned notifications on: open monism on the phone and allow them".to_string();
+        let problem = "it hasn't turned notifications on: open pico on the phone and allow them".to_string();
         return Ok(Json(PushTest { sent: false, problem: Some(problem) }));
     }
     let n = Notification {
-        priority: monism_protocol::Priority::P1,
+        priority: pico_protocol::Priority::P1,
         title: "Notifications work".into(),
         body: format!("From {}: what needs you shows up here.", links::mac_name()),
         about: None,
@@ -337,7 +337,7 @@ async fn device_test(
         Some(push::Outcome::Gone(why)) => PushTest {
             sent: false,
             problem: Some(format!(
-                "Apple says the phone's address is no good ({why}): open monism on it to send it again"
+                "Apple says the phone's address is no good ({why}): open pico on it to send it again"
             )),
         },
         Some(push::Outcome::Failed(why)) => PushTest { sent: false, problem: Some(why) },
@@ -397,19 +397,19 @@ async fn link(State(s): Shared, Json(req): Json<LinkRequest>) -> ApiResult<LinkR
 }
 
 fn decision_id(raw: &str) -> Result<DecisionId, ApiError> {
-    raw.parse().map_err(|e: monism_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
+    raw.parse().map_err(|e: pico_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
 }
 
 fn card_id(raw: &str) -> Result<CardId, ApiError> {
-    raw.parse().map_err(|e: monism_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
+    raw.parse().map_err(|e: pico_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
 }
 
 fn task_id(raw: &str) -> Result<TaskId, ApiError> {
-    raw.parse().map_err(|e: monism_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
+    raw.parse().map_err(|e: pico_protocol::ParseIdError| ApiError(StatusCode::BAD_REQUEST, e.to_string()))
 }
 
-/// Which client sent a request (`cli`, `desktop`, `browser`), from the `X-Monism-Client` header.
-pub const CLIENT_HEADER: &str = "x-monism-client";
+/// Which client sent a request (`cli`, `desktop`, `browser`), from the `X-Pico-Client` header.
+pub const CLIENT_HEADER: &str = "x-pico-client";
 
 fn client_of(headers: &axum::http::HeaderMap) -> String {
     headers.get(CLIENT_HEADER).and_then(|v| v.to_str().ok()).map_or("unknown", |c| c).chars().take(40).collect()
@@ -443,7 +443,7 @@ async fn health() -> Json<serde_json::Value> {
 }
 
 async fn brief(State(s): Shared) -> ApiResult<Brief> {
-    Ok(Json(monism_core::brief::build(&s.store).await?))
+    Ok(Json(pico_core::brief::build(&s.store).await?))
 }
 
 async fn say(State(s): Shared, Json(req): Json<SayRequest>) -> ApiResult<Ack> {
@@ -521,9 +521,9 @@ struct Live {
     _connected: Connected,
     state: Arc<AppState>,
     changed: watch::Receiver<()>,
-    activity: watch::Receiver<Option<monism_protocol::LeadActivity>>,
+    activity: watch::Receiver<Option<pico_protocol::LeadActivity>>,
     /// What the lead was doing when the client connected, sent after the first brief.
-    initial_activity: Option<monism_protocol::LeadActivity>,
+    initial_activity: Option<pico_protocol::LeadActivity>,
     closing: watch::Receiver<bool>,
     /// Notifications to pass on, for a client that posts them.
     notifications: Option<broadcast::Receiver<Notification>>,
@@ -542,7 +542,7 @@ impl Live {
         };
         self.last_message = Some(messages.last().map_or(self.last_message.unwrap_or(MessageId(0)), |m| m.id));
         self.queue.extend(messages.into_iter().map(StreamEvent::Message));
-        let brief = monism_core::brief::build(&self.state.store).await?;
+        let brief = pico_core::brief::build(&self.state.store).await?;
         if self.sent_brief.as_ref() != Some(&brief) {
             self.sent_brief = Some(brief.clone());
             self.queue.push_back(StreamEvent::Brief(brief));
@@ -704,7 +704,7 @@ struct UsageParams {
 
 /// `GET /v1/usage?days=7&top=10`: tokens and cost per who, agent and model, and the costliest
 /// tasks, over the last `days` days.
-async fn usage(State(s): Shared, Query(p): Query<UsageParams>) -> ApiResult<monism_protocol::UsageReport> {
+async fn usage(State(s): Shared, Query(p): Query<UsageParams>) -> ApiResult<pico_protocol::UsageReport> {
     let since = s.clock.now() - chrono::TimeDelta::days(i64::from(p.days.unwrap_or(7).clamp(1, 3650)));
     Ok(Json(s.store.usage_report(since, p.top.unwrap_or(10).min(100)).await?))
 }
@@ -764,7 +764,7 @@ async fn dismiss_card(State(s): Shared, Path(id): Path<String>, body: axum::body
     let card = s.store.dismiss_card(card_id(&id)?, now).await?;
     if let Some(why) = req.why.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
         let why: String = why.chars().take(500).collect();
-        monism_core::feedback::record(&s.store, now, &card.title, &why).await?;
+        pico_core::feedback::record(&s.store, now, &card.title, &why).await?;
         let entry = serde_json::json!({"card": card.id, "why": why});
         s.store.append_log(now, "card_dismissed_why", None, &entry).await?;
         // Your words, so the lead may learn a rule from them (it's how you want things, whose
@@ -796,17 +796,17 @@ async fn decision_later(State(s): Shared, Path(id): Path<String>, Json(req): Jso
     put_off(&s, &format!("d{}", d.id.get()), d.question.lines().next().unwrap_or_default(), req.until).await
 }
 
-async fn put_off(s: &AppState, key: &str, title: &str, until: monism_protocol::Time) -> ApiResult<Brief> {
+async fn put_off(s: &AppState, key: &str, title: &str, until: pico_protocol::Time) -> ApiResult<Brief> {
     if until <= s.clock.now() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "that time has passed".into()));
     }
-    let mut later = monism_core::later::Later::load(&s.store).await?;
+    let mut later = pico_core::later::Later::load(&s.store).await?;
     later.snooze(key, title, until);
     later.save(&s.store).await?;
     let entry = serde_json::json!({"key": key, "until": until});
     s.store.append_log(s.clock.now(), "put_off", None, &entry).await?;
     s.changed.send_replace(());
-    Ok(Json(monism_core::brief::build(&s.store).await?))
+    Ok(Json(pico_core::brief::build(&s.store).await?))
 }
 
 #[derive(serde::Deserialize)]
@@ -819,8 +819,8 @@ const HISTORY_STEPS: u32 = 300;
 
 /// `GET /v1/history/{key}`: one thing you handled (`c5`, `d12`), in full, with what the work
 /// behind it did.
-async fn history_detail(State(s): Shared, Path(key): Path<String>) -> ApiResult<monism_protocol::HistoryDetail> {
-    let items = monism_core::history::build(&s.store, 500).await?;
+async fn history_detail(State(s): Shared, Path(key): Path<String>) -> ApiResult<pico_protocol::HistoryDetail> {
+    let items = pico_core::history::build(&s.store, 500).await?;
     let Some(item) = items.into_iter().find(|i| i.key == key) else {
         return Err(ApiError(StatusCode::NOT_FOUND, format!("{key} isn't in history")));
     };
@@ -834,7 +834,7 @@ async fn history_detail(State(s): Shared, Path(key): Path<String>) -> ApiResult<
         _ => (None, None),
     };
     let task_id = card.as_ref().and_then(|c| c.task_id).or_else(|| decision.as_ref().and_then(|d| d.task_id));
-    let decision = decision.map(monism_protocol::DecisionDetail::from);
+    let decision = decision.map(pico_protocol::DecisionDetail::from);
     let steps = match task_id {
         Some(task) => {
             let q = LogQuery { task: Some(task), tail: Some(HISTORY_STEPS), ..LogQuery::default() };
@@ -842,23 +842,23 @@ async fn history_detail(State(s): Shared, Path(key): Path<String>) -> ApiResult<
         }
         None => vec![],
     };
-    Ok(Json(monism_protocol::HistoryDetail { item, card, decision, task_id, steps }))
+    Ok(Json(pico_protocol::HistoryDetail { item, card, decision, task_id, steps }))
 }
 
 /// `GET /v1/history`: what you handled and how (cards put away, decisions made), newest first.
-async fn history(State(s): Shared, Query(p): Query<HistoryParams>) -> ApiResult<Vec<monism_protocol::HistoryItem>> {
-    Ok(Json(monism_core::history::build(&s.store, p.limit.unwrap_or(100).clamp(1, 500)).await?))
+async fn history(State(s): Shared, Query(p): Query<HistoryParams>) -> ApiResult<Vec<pico_protocol::HistoryItem>> {
+    Ok(Json(pico_core::history::build(&s.store, p.limit.unwrap_or(100).clamp(1, 500)).await?))
 }
 
 /// `POST /v1/later/{key}/cancel`: a card you put off comes back now; scheduled work won't happen.
 async fn cancel_later(State(s): Shared, Path(key): Path<String>) -> ApiResult<Brief> {
-    let mut later = monism_core::later::Later::load(&s.store).await?;
+    let mut later = pico_core::later::Later::load(&s.store).await?;
     if !later.cancel(&key) {
         return Err(ApiError(StatusCode::NOT_FOUND, format!("nothing for later is {key}")));
     }
     later.save(&s.store).await?;
     s.changed.send_replace(());
-    Ok(Json(monism_core::brief::build(&s.store).await?))
+    Ok(Json(pico_core::brief::build(&s.store).await?))
 }
 
 /// A project's name as given: trimmed, one line, not empty.
@@ -873,13 +873,13 @@ fn project(raw: &str) -> Result<String, ApiError> {
 /// `POST /v1/projects/rename`: call a project by another name from now on, everywhere.
 async fn rename_project(State(s): Shared, Json(req): Json<ProjectRenameRequest>) -> ApiResult<Brief> {
     let (from, to) = (project(&req.from)?, project(&req.to)?);
-    let mut naming = monism_core::projects::Naming::load(&s.store).await?;
+    let mut naming = pico_core::projects::Naming::load(&s.store).await?;
     naming.rename(&from, &to);
     naming.save(&s.store).await?;
     let entry = serde_json::json!({"from": from, "to": to});
     s.store.append_log(s.clock.now(), "project_renamed", None, &entry).await?;
     s.changed.send_replace(());
-    Ok(Json(monism_core::brief::build(&s.store).await?))
+    Ok(Json(pico_core::brief::build(&s.store).await?))
 }
 
 /// `PUT /v1/projects/space`: put a project in a space (what it's part of); an empty space takes
@@ -887,20 +887,19 @@ async fn rename_project(State(s): Shared, Json(req): Json<ProjectRenameRequest>)
 async fn set_space(State(s): Shared, Json(req): Json<ProjectSpaceRequest>) -> ApiResult<Brief> {
     let name = project(&req.project)?;
     let space: String = req.space.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(40).collect();
-    let mut naming = monism_core::projects::Naming::load(&s.store).await?;
+    let mut naming = pico_core::projects::Naming::load(&s.store).await?;
     naming.set_space(&name, &space);
     naming.save(&s.store).await?;
     let entry = serde_json::json!({"project": name, "space": space});
     s.store.append_log(s.clock.now(), "project_space", None, &entry).await?;
     s.changed.send_replace(());
-    Ok(Json(monism_core::brief::build(&s.store).await?))
+    Ok(Json(pico_core::brief::build(&s.store).await?))
 }
 
 /// `POST /v1/cards/{id}/project`: put a card in another project (and learn where things from
 /// its source belong).
 async fn move_card(State(s): Shared, Path(id): Path<String>, Json(req): Json<ProjectMoveRequest>) -> ApiResult<Card> {
-    let card =
-        monism_core::projects::move_card(&s.store, card_id(&id)?, &project(&req.project)?, s.clock.now()).await?;
+    let card = pico_core::projects::move_card(&s.store, card_id(&id)?, &project(&req.project)?, s.clock.now()).await?;
     s.changed.send_replace(());
     Ok(Json(card))
 }
@@ -913,11 +912,11 @@ async fn move_decision(
 ) -> ApiResult<Brief> {
     let project = project(&req.project)?;
     let id = decision_id(&id)?;
-    monism_core::projects::move_decision(&s.store, id, &project).await?;
+    pico_core::projects::move_decision(&s.store, id, &project).await?;
     let entry = serde_json::json!({"decision": id, "project": project});
     s.store.append_log(s.clock.now(), "decision_moved", None, &entry).await?;
     s.changed.send_replace(());
-    Ok(Json(monism_core::brief::build(&s.store).await?))
+    Ok(Json(pico_core::brief::build(&s.store).await?))
 }
 
 /// `POST /v1/cards/{id}/send`: send the card's drafted reply as `text` (you may have changed it),
@@ -936,12 +935,12 @@ async fn send_reply(State(s): Shared, Path(id): Path<String>, Json(req): Json<Se
     }
     let sender = s.replies.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let Some(sender) = sender else {
-        return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (`monism slack connect`)".into()));
+        return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (`pico slack connect`)".into()));
     };
     sender.send(reply, text).await.map_err(|e| ApiError(StatusCode::BAD_GATEWAY, format!("Slack said no: {e}")))?;
     // What you changed in the draft before sending it: drafts learn from it.
     let to = format!("{} in {}", reply.to, reply.place);
-    monism_core::learned::record_edit(&s.store, s.clock.now(), &to, &reply.draft, text).await?;
+    pico_core::learned::record_edit(&s.store, s.clock.now(), &to, &reply.draft, text).await?;
     let card = s.store.reply_sent(card.id, text, s.clock.now()).await?;
     // It handed a decision over: that decision is settled, and the work behind it hears so.
     if let Some(reply) = &card.reply
@@ -968,7 +967,7 @@ async fn send_reply(State(s): Shared, Path(id): Path<String>, Json(req): Json<Se
 async fn react(
     State(s): Shared,
     Path(id): Path<String>,
-    Json(req): Json<monism_protocol::api::ReactRequest>,
+    Json(req): Json<pico_protocol::api::ReactRequest>,
 ) -> ApiResult<Card> {
     let emoji = req.emoji.trim().trim_matches(':');
     if emoji.is_empty() || !emoji.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '+')) {
@@ -986,7 +985,7 @@ async fn react(
     };
     let sender = s.replies.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let Some(sender) = sender else {
-        return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (`monism slack connect`)".into()));
+        return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (`pico slack connect`)".into()));
     };
     sender.react(&reply.channel, &ts, emoji).await.map_err(|e| ApiError(StatusCode::BAD_GATEWAY, e))?;
     let card = s.store.reply_sent(card.id, &format!(":{emoji}:"), s.clock.now()).await?;
@@ -998,7 +997,7 @@ async fn react(
 async fn mark_danger(
     State(s): Shared,
     Path(id): Path<String>,
-    Json(req): Json<monism_protocol::api::DangerRequest>,
+    Json(req): Json<pico_protocol::api::DangerRequest>,
 ) -> ApiResult<Card> {
     let why = req.why.as_deref().map(str::trim).filter(|w| !w.is_empty()).unwrap_or("You marked it as an attack");
     let card = s.store.set_card_danger(card_id(&id)?, Some(why), s.clock.now()).await?;
@@ -1018,24 +1017,24 @@ async fn mark_safe(State(s): Shared, Path(id): Path<String>) -> ApiResult<Card> 
 }
 
 /// `GET /v1/adversaries`: the sources you treat as adversarial.
-async fn adversaries(State(s): Shared) -> ApiResult<Vec<monism_protocol::Adversary>> {
-    Ok(Json(monism_core::adversaries::load(&s.store).await?))
+async fn adversaries(State(s): Shared) -> ApiResult<Vec<pico_protocol::Adversary>> {
+    Ok(Json(pico_core::adversaries::load(&s.store).await?))
 }
 
 /// `PUT /v1/adversaries`: the sources to treat as adversarial (added, or left out to stop). The
 /// open cards from one go to quarantine at once.
 async fn set_adversaries(
     State(s): Shared,
-    Json(req): Json<Vec<monism_protocol::Adversary>>,
-) -> ApiResult<Vec<monism_protocol::Adversary>> {
+    Json(req): Json<Vec<pico_protocol::Adversary>>,
+) -> ApiResult<Vec<pico_protocol::Adversary>> {
     let now = s.clock.now();
-    let saved = monism_core::adversaries::save(&s.store, now, &req).await?;
-    let brief = monism_core::brief::build(&s.store).await?;
+    let saved = pico_core::adversaries::save(&s.store, now, &req).await?;
+    let brief = pico_core::brief::build(&s.store).await?;
     for card in brief.cards.iter().filter(|c| c.danger.is_none()) {
         let Some(src) = &card.source else { continue };
         let from = saved.iter().find(|a| match a.kind {
-            monism_protocol::AdversaryKind::SlackUser => src.from_id.as_deref() == Some(a.id.as_str()),
-            monism_protocol::AdversaryKind::SlackChannel => src.channel.as_deref() == Some(a.id.as_str()),
+            pico_protocol::AdversaryKind::SlackUser => src.from_id.as_deref() == Some(a.id.as_str()),
+            pico_protocol::AdversaryKind::SlackChannel => src.channel.as_deref() == Some(a.id.as_str()),
         });
         if let Some(a) = from {
             s.store.set_card_danger(card.id, Some(&format!("{} is treated as adversarial", a.name)), now).await?;
@@ -1052,21 +1051,21 @@ async fn set_adversaries(
 async fn artifact(
     State(s): Shared,
     Path((id, n)): Path<(String, usize)>,
-) -> ApiResult<monism_protocol::api::ArtifactText> {
+) -> ApiResult<pico_protocol::api::ArtifactText> {
     let card = s.store.card(card_id(&id)?).await?;
     let Some(a) = card.artifacts.get(n) else {
         return Err(ApiError(StatusCode::NOT_FOUND, format!("{} has no artifact {n}", card.id)));
     };
     let title = a.title.clone();
     if let Some(text) = &a.text {
-        return Ok(Json(monism_protocol::api::ArtifactText { title, text: text.clone(), path: None }));
+        return Ok(Json(pico_protocol::api::ArtifactText { title, text: text.clone(), path: None }));
     }
     let Some(path) = &a.path else {
         return Err(ApiError(StatusCode::BAD_REQUEST, "that's a page: open it in the browser".into()));
     };
     let text = read_artifact(std::path::Path::new(path), &paths::home(), &paths::work())
         .map_err(|e| ApiError(StatusCode::BAD_REQUEST, e))?;
-    Ok(Json(monism_protocol::api::ArtifactText { title, text, path: Some(path.clone()) }))
+    Ok(Json(pico_protocol::api::ArtifactText { title, text, path: Some(path.clone()) }))
 }
 
 #[derive(serde::Deserialize)]
@@ -1122,7 +1121,7 @@ struct PreviewParams {
 
 /// `GET /v1/preview?url=`: what a link is (its page's title, its site's name and icon), to show
 /// it as a mention; `null` when there's nothing to say (or it isn't on the public internet).
-async fn preview(State(s): Shared, Query(p): Query<PreviewParams>) -> Json<Option<monism_protocol::api::LinkPreview>> {
+async fn preview(State(s): Shared, Query(p): Query<PreviewParams>) -> Json<Option<pico_protocol::api::LinkPreview>> {
     Json(s.previews.get(&p.url).await)
 }
 
@@ -1134,13 +1133,13 @@ const ARTIFACT_MAX: u64 = 2 * 1024 * 1024;
 const SECRET_DIRS: [&str; 6] = [".ssh", ".aws", ".gnupg", ".config/gh", ".netrc", ".claude/.credentials.json"];
 
 /// A file (or a folder: its text files, one after another) a card's work made for you, as text.
-/// Never from where secrets are kept: your `.ssh` and the like, or monism's own folder (its token,
+/// Never from where secrets are kept: your `.ssh` and the like, or pico's own folder (its token,
 /// Slack's tokens), except `work`, where tasks keep what they make for you.
-fn read_artifact(path: &std::path::Path, monism: &std::path::Path, work: &std::path::Path) -> Result<String, String> {
+fn read_artifact(path: &std::path::Path, pico: &std::path::Path, work: &std::path::Path) -> Result<String, String> {
     let real = path.canonicalize().map_err(|e| format!("can't open {}: {e}", path.display()))?;
     let under = |dir: &std::path::Path| dir.canonicalize().is_ok_and(|d| real.starts_with(d));
     let secret = std::env::home_dir().is_some_and(|home| SECRET_DIRS.iter().any(|d| real.starts_with(home.join(d))))
-        || (under(monism) && !under(work));
+        || (under(pico) && !under(work));
     if secret {
         return Err(format!("{} is somewhere secrets are kept; it isn't shown here", path.display()));
     }
@@ -1198,7 +1197,7 @@ fn read_folder(dir: &std::path::Path) -> String {
 }
 
 /// `GET /v1/slack`.
-async fn slack_status(State(s): Shared) -> Json<monism_protocol::api::SlackStatus> {
+async fn slack_status(State(s): Shared) -> Json<pico_protocol::api::SlackStatus> {
     let mut status = s.slack.borrow().clone();
     status.channels = slack::channels(&s).await;
     Json(status)
@@ -1206,27 +1205,27 @@ async fn slack_status(State(s): Shared) -> Json<monism_protocol::api::SlackStatu
 
 /// `GET /v1/slack/manifest`: the app to create in Slack.
 async fn slack_manifest() -> Json<serde_json::Value> {
-    Json(monism_slack::manifest("monism"))
+    Json(pico_slack::manifest("pico"))
 }
 
 /// `POST /v1/slack/connect`: check the tokens with Slack, keep them, connect.
 async fn slack_connect(
     State(s): Shared,
-    Json(req): Json<monism_protocol::api::SlackConnectRequest>,
-) -> ApiResult<monism_protocol::api::SlackStatus> {
+    Json(req): Json<pico_protocol::api::SlackConnectRequest>,
+) -> ApiResult<pico_protocol::api::SlackStatus> {
     let status =
         slack::connect(&s, &req.user_token, &req.app_token).await.map_err(|e| ApiError(StatusCode::BAD_REQUEST, e))?;
     Ok(Json(status))
 }
 
 /// `POST /v1/slack/disconnect`: forget the tokens.
-async fn slack_disconnect(State(s): Shared) -> ApiResult<monism_protocol::api::SlackStatus> {
+async fn slack_disconnect(State(s): Shared) -> ApiResult<pico_protocol::api::SlackStatus> {
     slack::disconnect(&s).map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let channels = slack::channels(&s).await;
-    Ok(Json(monism_protocol::api::SlackStatus { channels, ..Default::default() }))
+    Ok(Json(pico_protocol::api::SlackStatus { channels, ..Default::default() }))
 }
 
-fn slack_client(s: &AppState) -> Result<monism_slack::Client, ApiError> {
+fn slack_client(s: &AppState) -> Result<pico_slack::Client, ApiError> {
     s.slack_client
         .read()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1234,7 +1233,7 @@ fn slack_client(s: &AppState) -> Result<monism_slack::Client, ApiError> {
         .ok_or_else(|| ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (Settings → Slack)".into()))
 }
 
-fn slack_error(e: &monism_slack::Error) -> ApiError {
+fn slack_error(e: &pico_slack::Error) -> ApiError {
     ApiError(StatusCode::BAD_GATEWAY, format!("Slack: {}", e.plain()))
 }
 
@@ -1252,7 +1251,7 @@ struct SlackSearchParams {
 
 /// `GET /v1/slack/search?q=`: messages matching Slack's search (words, `from:@anna`, `in:#ops`),
 /// newest first, with their links.
-async fn slack_search(State(s): Shared, Query(p): Query<SlackSearchParams>) -> ApiResult<Vec<monism_slack::Found>> {
+async fn slack_search(State(s): Shared, Query(p): Query<SlackSearchParams>) -> ApiResult<Vec<pico_slack::Found>> {
     let q = p.q.trim();
     if q.is_empty() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "search for something".into()));
@@ -1274,7 +1273,7 @@ async fn slack_search(State(s): Shared, Query(p): Query<SlackSearchParams>) -> A
 }
 
 /// `GET /v1/slack/read?link=`: a message and its thread, or a conversation's latest messages.
-async fn slack_read(State(s): Shared, Query(p): Query<SlackReadParams>) -> ApiResult<monism_slack::Read> {
+async fn slack_read(State(s): Shared, Query(p): Query<SlackReadParams>) -> ApiResult<pico_slack::Read> {
     let client = slack_client(&s)?;
     Ok(Json(client.read(&p.link, p.limit.unwrap_or(30)).await.map_err(|e| slack_error(&e))?))
 }
@@ -1311,68 +1310,68 @@ async fn renew_signin(State(s): Shared, Json(req): Json<RenewRequest>) -> ApiRes
 }
 
 /// `GET /v1/settings`: the settings the daemon keeps (developer mode).
-async fn settings(State(s): Shared) -> Json<monism_protocol::api::Settings> {
-    Json(monism_protocol::api::Settings { developer: s.developer.on() })
+async fn settings(State(s): Shared) -> Json<pico_protocol::api::Settings> {
+    Json(pico_protocol::api::Settings { developer: s.developer.on() })
 }
 
 /// `PUT /v1/settings`: change them.
 async fn set_settings(
     State(s): Shared,
-    Json(req): Json<monism_protocol::api::Settings>,
-) -> ApiResult<monism_protocol::api::Settings> {
+    Json(req): Json<pico_protocol::api::Settings>,
+) -> ApiResult<pico_protocol::api::Settings> {
     s.developer.save(&s.store, req.developer).await?;
     s.store.append_log(s.clock.now(), "settings", None, &serde_json::json!({"developer": req.developer})).await?;
-    Ok(Json(monism_protocol::api::Settings { developer: s.developer.on() }))
+    Ok(Json(pico_protocol::api::Settings { developer: s.developer.on() }))
 }
 
-/// `GET /v1/learned`: what monism learned about how you want things and how your team works.
-async fn learned(State(s): Shared) -> ApiResult<Vec<monism_protocol::Learned>> {
-    Ok(Json(monism_core::learned::load(&s.store).await?))
+/// `GET /v1/learned`: what pico learned about how you want things and how your team works.
+async fn learned(State(s): Shared) -> ApiResult<Vec<pico_protocol::Learned>> {
+    Ok(Json(pico_core::learned::load(&s.store).await?))
 }
 
 /// `PUT /v1/learned`: the rules as you left them in Settings (changed, added with id 0, or
 /// deleted by leaving them out).
 async fn set_learned(
     State(s): Shared,
-    Json(req): Json<Vec<monism_protocol::Learned>>,
-) -> ApiResult<Vec<monism_protocol::Learned>> {
-    if req.len() > monism_core::learned::MAX {
-        return Err(ApiError(StatusCode::BAD_REQUEST, format!("at most {} rules", monism_core::learned::MAX)));
+    Json(req): Json<Vec<pico_protocol::Learned>>,
+) -> ApiResult<Vec<pico_protocol::Learned>> {
+    if req.len() > pico_core::learned::MAX {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("at most {} rules", pico_core::learned::MAX)));
     }
-    let saved = monism_core::learned::save(&s.store, s.clock.now(), &req).await?;
+    let saved = pico_core::learned::save(&s.store, s.clock.now(), &req).await?;
     s.store.append_log(s.clock.now(), "learned_set", None, &serde_json::json!({"rules": saved.len()})).await?;
     Ok(Json(saved))
 }
 
 /// `GET /v1/contexts`: work, personal and so on, as you described them.
-async fn contexts(State(s): Shared) -> ApiResult<Vec<monism_protocol::LifeContext>> {
-    Ok(Json(monism_core::contexts::load(&s.store).await?))
+async fn contexts(State(s): Shared) -> ApiResult<Vec<pico_protocol::LifeContext>> {
+    Ok(Json(pico_core::contexts::load(&s.store).await?))
 }
 
 /// `PUT /v1/contexts`: describe them anew.
 async fn set_contexts(
     State(s): Shared,
-    Json(req): Json<Vec<monism_protocol::LifeContext>>,
-) -> ApiResult<Vec<monism_protocol::LifeContext>> {
-    let saved = monism_core::contexts::save(&s.store, &req).await?;
+    Json(req): Json<Vec<pico_protocol::LifeContext>>,
+) -> ApiResult<Vec<pico_protocol::LifeContext>> {
+    let saved = pico_core::contexts::save(&s.store, &req).await?;
     let entry = serde_json::json!({"contexts": saved.iter().map(|c| &c.name).collect::<Vec<_>>()});
     s.store.append_log(s.clock.now(), "contexts_set", None, &entry).await?;
     Ok(Json(saved))
 }
 
 /// `GET /v1/slack/style`: how you write, as learned from your Slack messages (null before).
-async fn slack_style(State(s): Shared) -> ApiResult<Option<monism_protocol::WritingStyle>> {
-    Ok(Json(monism_core::style::load(&s.store).await?))
+async fn slack_style(State(s): Shared) -> ApiResult<Option<pico_protocol::WritingStyle>> {
+    Ok(Json(pico_core::style::load(&s.store).await?))
 }
 
 /// `POST /v1/slack/style`: learn it again now.
-async fn learn_slack_style(State(s): Shared) -> ApiResult<monism_protocol::WritingStyle> {
+async fn learn_slack_style(State(s): Shared) -> ApiResult<pico_protocol::WritingStyle> {
     let client = slack_client(&s)?;
     slack::learn_style(&s, &client).await.map(Json).map_err(|e| ApiError(StatusCode::BAD_GATEWAY, e))
 }
 
 /// `GET /v1/slack/people?q=`: who in the workspace matches.
-async fn slack_people(State(s): Shared, Query(p): Query<PeopleParams>) -> ApiResult<Vec<monism_slack::Person>> {
+async fn slack_people(State(s): Shared, Query(p): Query<PeopleParams>) -> ApiResult<Vec<pico_slack::Person>> {
     let client = slack_client(&s)?;
     let people = client.people(p.q.trim().trim_start_matches('@')).await.map_err(|e| slack_error(&e))?;
     Ok(Json(people.into_iter().take(10).collect()))
@@ -1390,7 +1389,7 @@ fn recipients(to: &str) -> Vec<&str> {
 
 /// The one person in Slack `query` names (a name, @handle or id), or why not: no one, or who it
 /// could be.
-async fn person(client: &monism_slack::Client, query: &str) -> Result<monism_slack::Person, ApiError> {
+async fn person(client: &pico_slack::Client, query: &str) -> Result<pico_slack::Person, ApiError> {
     let bare = query.trim_start_matches('@');
     let mut people = client.people(bare).await.map_err(|e| slack_error(&e))?;
     let exact: Vec<_> = people
@@ -1422,7 +1421,7 @@ fn and_list(names: &[String]) -> String {
 
 /// `POST /v1/slack/drafts`: a message drafted for you to send, as a card with Send. Nothing
 /// goes out from here.
-async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::SlackDraftRequest>) -> ApiResult<Card> {
+async fn slack_draft(State(s): Shared, Json(req): Json<pico_protocol::api::SlackDraftRequest>) -> ApiResult<Card> {
     let text = req.text.trim();
     if text.is_empty() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "the message is empty".into()));
@@ -1430,14 +1429,14 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
     let client = slack_client(&s)?;
     let to = req.to.trim();
     // A channel (`#random`, or its id): a new message in it, to no one in particular.
-    let channel_target = match monism_slack::Link::parse(to) {
+    let channel_target = match pico_slack::Link::parse(to) {
         Some(link) if !to.contains('/') => Some(suggest::channel(&s, &link.channel).await),
         _ => match to.strip_prefix('#').filter(|n| !n.is_empty() && !n.contains(char::is_whitespace)) {
             Some(name) => Some(suggest::channel(&s, name).await),
             None => None,
         },
     };
-    let (name, place, said, url, channel, thread_ts) = match (channel_target, monism_slack::Link::parse(to)) {
+    let (name, place, said, url, channel, thread_ts) = match (channel_target, pico_slack::Link::parse(to)) {
         (Some(found), _) => {
             let c = found
                 .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, format!("no Slack channel \"{to}\" you can post in")))?;
@@ -1459,7 +1458,7 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
             let mut people = Vec::new();
             for query in recipients(to) {
                 let person = person(&client, query).await?;
-                if !people.iter().any(|p: &monism_slack::Person| p.id == person.id) {
+                if !people.iter().any(|p: &pico_slack::Person| p.id == person.id) {
                     people.push(person);
                 }
             }
@@ -1486,25 +1485,25 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
         .as_deref()
         .map(str::trim)
         .filter(|t| !t.is_empty())
-        .map_or_else(|| format!("Message {name}"), |t| monism_protocol::one_line(t, 120));
+        .map_or_else(|| format!("Message {name}"), |t| pico_protocol::one_line(t, 120));
     // A decision it hands over: `d12` (anything else isn't one).
     let about = req.about.as_deref().map(str::trim).filter(|a| a.parse::<DecisionId>().is_ok()).map(str::to_string);
     // What it's about, not where it goes: Slack shows on the card itself.
-    let project = monism_core::projects::of_message(
+    let project = pico_core::projects::of_message(
         &s.store,
         &title,
         &format!("{text} {said}"),
         about.as_deref().and_then(|a| a.parse().ok()),
     )
     .await?;
-    let card = monism_store::NewCard {
+    let card = pico_store::NewCard {
         key: None,
         title,
         body: None,
-        tone: monism_protocol::CardTone::Info,
+        tone: pico_protocol::CardTone::Info,
         task_id: req.task,
         situation_id: None,
-        priority: monism_protocol::Priority::P1,
+        priority: pico_protocol::Priority::P1,
         links: vec![],
         checks: vec![],
         facts: vec![],
@@ -1515,7 +1514,7 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
         project,
         refs: vec![],
         origin: None,
-        reply: Some(monism_protocol::ReplyDraft {
+        reply: Some(pico_protocol::ReplyDraft {
             via: "slack".into(),
             to: name,
             place,
@@ -1528,7 +1527,7 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
             about,
         }),
         artifacts: vec![],
-        by: monism_protocol::CardBy::Lead,
+        by: pico_protocol::CardBy::Lead,
     };
     // Drafting again replaces the draft not sent yet from the same task to the same conversation,
     // or for the same thread: one reply per thread, the newest. A task drafting to several people
@@ -1553,8 +1552,8 @@ async fn slack_draft(State(s): Shared, Json(req): Json<monism_protocol::api::Sla
 /// `PUT /v1/slack/channels`.
 async fn slack_channels(
     State(s): Shared,
-    Json(req): Json<monism_protocol::api::SlackChannelsRequest>,
-) -> ApiResult<monism_protocol::api::SlackStatus> {
+    Json(req): Json<pico_protocol::api::SlackChannelsRequest>,
+) -> ApiResult<pico_protocol::api::SlackStatus> {
     slack::set_channels(&s, &req.channels).await?;
     let mut status = s.slack.borrow().clone();
     status.channels = slack::channels(&s).await;
@@ -1562,7 +1561,7 @@ async fn slack_channels(
 }
 
 /// `GET /v1/slack/groups`: the workspace's user groups, yours first, and which you follow.
-async fn slack_groups(State(s): Shared) -> ApiResult<Vec<monism_protocol::api::SlackGroup>> {
+async fn slack_groups(State(s): Shared) -> ApiResult<Vec<pico_protocol::api::SlackGroup>> {
     let all = slack_user_groups(&s).await?;
     let followed = slack::groups(&s).await;
     Ok(Json(groups_view(all, &followed)))
@@ -1571,10 +1570,10 @@ async fn slack_groups(State(s): Shared) -> ApiResult<Vec<monism_protocol::api::S
 /// `PUT /v1/slack/groups`: follow these groups' mentions (by id), and no others.
 async fn follow_slack_groups(
     State(s): Shared,
-    Json(req): Json<monism_protocol::api::SlackGroupsRequest>,
-) -> ApiResult<Vec<monism_protocol::api::SlackGroup>> {
+    Json(req): Json<pico_protocol::api::SlackGroupsRequest>,
+) -> ApiResult<Vec<pico_protocol::api::SlackGroup>> {
     let all = slack_user_groups(&s).await?;
-    let followed: Vec<monism_slack::Group> = all.iter().filter(|g| req.groups.contains(&g.id)).cloned().collect();
+    let followed: Vec<pico_slack::Group> = all.iter().filter(|g| req.groups.contains(&g.id)).cloned().collect();
     if let Some(unknown) = req.groups.iter().find(|id| !all.iter().any(|g| &g.id == *id)) {
         return Err(ApiError(StatusCode::NOT_FOUND, format!("Slack has no group {unknown}")));
     }
@@ -1584,7 +1583,7 @@ async fn follow_slack_groups(
 
 /// Slack's user groups, or why not in plain words (an app installed before groups were followed
 /// lacks `usergroups:read`).
-async fn slack_user_groups(s: &AppState) -> Result<Vec<monism_slack::Group>, ApiError> {
+async fn slack_user_groups(s: &AppState) -> Result<Vec<pico_slack::Group>, ApiError> {
     slack_client(s)?.groups().await.map_err(|e| {
         if e.code() == Some("missing_scope") {
             ApiError(
@@ -1599,12 +1598,9 @@ async fn slack_user_groups(s: &AppState) -> Result<Vec<monism_slack::Group>, Api
     })
 }
 
-fn groups_view(
-    all: Vec<monism_slack::Group>,
-    followed: &[monism_slack::Group],
-) -> Vec<monism_protocol::api::SlackGroup> {
+fn groups_view(all: Vec<pico_slack::Group>, followed: &[pico_slack::Group]) -> Vec<pico_protocol::api::SlackGroup> {
     all.into_iter()
-        .map(|g| monism_protocol::api::SlackGroup {
+        .map(|g| pico_protocol::api::SlackGroup {
             followed: followed.iter().any(|f| f.id == g.id),
             id: g.id,
             handle: g.handle,
@@ -1713,7 +1709,7 @@ pub fn router(state: Arc<AppState>) -> Router {
 }
 
 enum Wake {
-    Worker(Option<Box<(TaskId, monism_core::pool::WorkerEvent)>>),
+    Worker(Option<Box<(TaskId, pico_core::pool::WorkerEvent)>>),
     Intake,
     Tick,
     Shutdown,
@@ -1816,7 +1812,7 @@ pub async fn serve(
 }
 
 /// Where notifications go out: to the desktop apps following the event stream, which post them
-/// as monism (its name and icon).
+/// as pico (its name and icon).
 #[derive(Clone)]
 pub struct Notifications(broadcast::Sender<Notification>);
 
@@ -1841,18 +1837,15 @@ impl Notifications {
 /// `osascript`, which shows them as Script Editor's. Logged everywhere.
 pub struct DesktopNotifier(pub Notifications);
 
-impl monism_core::Notifier for DesktopNotifier {
+impl pico_core::Notifier for DesktopNotifier {
     fn send(&self, n: &Notification) {
         let posted = self.0.post(n);
         tracing::info!(priority = n.priority.as_str(), title = %n.title, by_app = posted, "notify");
         #[cfg(target_os = "macos")]
         if !posted {
             let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
-            let script = format!(
-                "display notification \"{}\" with title \"monism\" subtitle \"{}\"",
-                esc(&n.body),
-                esc(&n.title)
-            );
+            let script =
+                format!("display notification \"{}\" with title \"pico\" subtitle \"{}\"", esc(&n.body), esc(&n.title));
             // tokio reaps the child once it exits, so this never leaves a zombie behind.
             if let Err(e) = tokio::process::Command::new("osascript").args(["-e", &script]).spawn() {
                 tracing::warn!(error = %e, "desktop notification failed");
@@ -1866,24 +1859,24 @@ mod artifact_tests {
     use super::read_artifact;
 
     #[test]
-    fn what_tasks_make_opens_but_monisms_secrets_never_do() {
-        let monism = tempfile::tempdir().unwrap();
-        let work = monism.path().join("work");
-        let task = work.join("t58-clean-monism-build-output");
+    fn what_tasks_make_opens_but_picos_secrets_never_do() {
+        let pico = tempfile::tempdir().unwrap();
+        let work = pico.path().join("work");
+        let task = work.join("t58-clean-pico-build-output");
         std::fs::create_dir_all(&task).unwrap();
-        std::fs::write(monism.path().join("token"), "secret").unwrap();
+        std::fs::write(pico.path().join("token"), "secret").unwrap();
         std::fs::write(task.join("disk.txt"), "before: 11 GB free\nafter: 208 GB free").unwrap();
         std::fs::write(task.join("notes.md"), "# Notes\n\nCleaned.").unwrap();
         std::fs::write(task.join("build.bin"), [0xff_u8, 0x00]).unwrap();
         std::fs::create_dir(task.join("logs")).unwrap();
 
-        let token = read_artifact(&monism.path().join("token"), monism.path(), &work).unwrap_err();
+        let token = read_artifact(&pico.path().join("token"), pico.path(), &work).unwrap_err();
         assert!(token.contains("secrets are kept"), "{token}");
-        let file = read_artifact(&task.join("disk.txt"), monism.path(), &work).unwrap();
+        let file = read_artifact(&task.join("disk.txt"), pico.path(), &work).unwrap();
         assert!(file.contains("208 GB free"));
 
         // A folder: its text files, one after another; then what else is in it.
-        let folder = read_artifact(&task, monism.path(), &work).unwrap();
+        let folder = read_artifact(&task, pico.path(), &work).unwrap();
         assert!(folder.contains("## disk.txt\n\n```\nbefore: 11 GB free"), "{folder}");
         assert!(folder.contains("## notes.md\n\n# Notes\n\nCleaned."), "markdown as is: {folder}");
         assert!(folder.contains("## Also in it\n\n- build.bin (1 KB)\n- logs/"), "{folder}");

@@ -1,4 +1,4 @@
-//! monism's persistent state: the raw log (append-only; old entries are pruned), signals, situations, tasks, the decision
+//! pico's persistent state: the raw log (append-only; old entries are pruned), signals, situations, tasks, the decision
 //! log and the lead's messages, on [Turso](https://github.com/tursodatabase/turso).
 //!
 //! This crate is the only place that knows the database engine; everything here is portable SQL,
@@ -10,8 +10,8 @@
 //! transaction half-done, and writes that belong together are one transaction.
 
 use chrono::{DateTime, SecondsFormat, Utc};
-use monism_protocol::api::LogEntry;
-use monism_protocol::{
+use pico_protocol::api::LogEntry;
+use pico_protocol::{
     AnsweredBy, Artifact, Asked, Card, CardBy, CardId, CardTone, Check, Choice, Decision, DecisionId, DecisionKind,
     Fact, LeadMessage, MergedCard, MessageId, NewSignal, NextStep, Priority, ReplyDraft, Scope, Signal, SignalId,
     Situation, SituationId, SituationStatus, StepUse, Task, TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport,

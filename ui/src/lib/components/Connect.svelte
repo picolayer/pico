@@ -6,20 +6,20 @@
 </script>
 
 <main class="connect">
-  <h1><span aria-hidden="true">❯</span> monism isn't connected</h1>
+  <h1><span aria-hidden="true">❯</span> pico isn't connected</h1>
   {#if desktop}
     <p>Start the daemon in a terminal, then reopen this window:</p>
-    <pre>monism serve</pre>
+    <pre>pico serve</pre>
   {:else}
     <p>Open this page from a terminal, which signs you in:</p>
-    <pre>monism open</pre>
+    <pre>pico open</pre>
     <form
       onsubmit={(e) => {
         e.preventDefault()
         if (token.trim()) onconnect(token.trim())
       }}
     >
-      <label for="token">or paste the token from <code>~/Library/Application Support/monism/token</code></label>
+      <label for="token">or paste the token from <code>~/Library/Application Support/pico/token</code></label>
       <div class="row">
         <input id="token" type="password" bind:value={token} autocomplete="off" spellcheck="false" />
         <Button.Root type="submit" class="connect-button">connect</Button.Root>

@@ -5,17 +5,17 @@ import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { FakeApi, FakeHost } from '../test/fakes'
 import Settings from './components/Settings.svelte'
-import { Monism } from './monism.svelte'
+import { Pico } from './pico.svelte'
 
 /** Settings, on `tab` (it opens on the one you were last on); `before` sets up the API first. */
 function open(tab = 'slack', before: (api: FakeApi) => void = () => {}) {
-  localStorage.setItem('monism.settings.tab', tab)
+  localStorage.setItem('pico.settings.tab', tab)
   const api = new FakeApi()
   before(api)
   const host = new FakeHost()
-  const monism = new Monism(api, host)
-  render(Settings, { props: { monism, onopen: (url: string) => host.openUrl(url) } })
-  return { api, host, monism, user: userEvent.setup() }
+  const pico = new Pico(api, host)
+  render(Settings, { props: { pico, onopen: (url: string) => host.openUrl(url) } })
+  return { api, host, pico, user: userEvent.setup() }
 }
 
 test('Slack connects in a few steps: the tokens are checked, and only kept on this Mac', async () => {
@@ -84,7 +84,7 @@ test("without Slack's permission to see groups, it says how to give it", async (
   expect(await screen.findByText(/Slack needs the app updated to see your groups/)).toBeInTheDocument()
 })
 
-test('what monism learned is listed, yours and your team’s, to change, delete or add to', async () => {
+test('what pico learned is listed, yours and your team’s, to change, delete or add to', async () => {
   const { api, user } = open('learned', (api) => {
     api.rules = [
       { id: 1, rule: 'A card per thing', team: false, learned_at: '2026-12-04T10:00:00Z', from: 'you said: a card per thing' },
@@ -112,9 +112,9 @@ test('what monism learned is listed, yours and your team’s, to change, delete 
 })
 
 test('developer mode shows ids on everything, and is kept by the daemon', async () => {
-  const { api, monism, user } = open('developer')
+  const { api, pico, user } = open('developer')
   const toggle = await screen.findByRole('checkbox', { name: /Developer mode/ })
-  await waitFor(() => expect(monism.developer).toBe(false))
+  await waitFor(() => expect(pico.developer).toBe(false))
   expect(toggle).not.toBeChecked()
   await user.click(toggle)
   expect(api.callsOf('set_settings')).toEqual([{ op: 'set_settings', settings: { developer: true } }])
@@ -126,12 +126,12 @@ test('developer mode shows ids on everything, and is kept by the daemon', async 
 })
 
 test('files open in the editor you choose, from the ones installed', async () => {
-  const { monism, user } = open('appearance')
+  const { pico, user } = open('appearance')
   const files = await screen.findByRole('radiogroup', { name: 'Open files in' })
   expect(within(files).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Zed', 'VS Code'])
   expect(within(files).getByRole('radio', { name: 'Zed' })).toHaveAttribute('aria-checked', 'true')
   await user.click(within(files).getByRole('radio', { name: 'VS Code' }))
-  expect(monism.editor).toBe('Visual Studio Code')
+  expect(pico.editor).toBe('Visual Studio Code')
 })
 
 test('who is treated as adversarial is listed, and can stop being', async () => {
@@ -148,7 +148,7 @@ test('the theme is chosen here too, and remembered', async () => {
   const { user } = open('appearance')
   await user.click(screen.getByRole('radio', { name: /light/ }))
   expect(document.documentElement.dataset.theme).toBe('light')
-  expect(localStorage.getItem('monism.theme')).toBe('light')
+  expect(localStorage.getItem('pico.theme')).toBe('light')
 })
 
 test('an accent colour is chosen here too, and remembered', async () => {
@@ -157,7 +157,7 @@ test('an accent colour is chosen here too, and remembered', async () => {
   expect(within(accents).getByRole('radio', { name: 'teal' })).toHaveAttribute('aria-checked', 'true')
   await user.click(within(accents).getByRole('radio', { name: 'violet' }))
   expect(document.documentElement.dataset.accent).toBe('violet')
-  expect(localStorage.getItem('monism.accent')).toBe('violet')
+  expect(localStorage.getItem('pico.accent')).toBe('violet')
   // Teal is the theme's own: no override.
   await user.click(within(accents).getByRole('radio', { name: 'teal' }))
   expect(document.documentElement.dataset.accent).toBeUndefined()
@@ -193,7 +193,7 @@ test('related settings are together, a tab each, and it opens on the one you wer
   await user.click(within(tabs).getByRole('tab', { name: 'Slack' }))
   expect(await screen.findByLabelText('User OAuth Token')).toBeInTheDocument()
   expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull()
-  expect(localStorage.getItem('monism.settings.tab')).toBe('slack')
+  expect(localStorage.getItem('pico.settings.tab')).toBe('slack')
 })
 
 test('a phone links by scanning a code, and unlinking it is one click', async () => {
@@ -223,7 +223,7 @@ test("each phone says whether its notifications are on, a test says why one didn
   expect(await screen.findByTestId('notifications-p1')).toHaveTextContent('Notifications on')
   expect(screen.getByTestId('notifications-p2')).toHaveTextContent('Notifications off')
   expect(screen.queryByRole('button', { name: 'Send Old iPhone a test notification' })).toBeNull()
-  expect(screen.getByTestId('push-key')).toHaveTextContent('monism push key AuthKey_….p8 --team …')
+  expect(screen.getByTestId('push-key')).toHaveTextContent('pico push key AuthKey_….p8 --team …')
 
   await user.click(screen.getByRole('button', { name: 'Send Test iPhone a test notification' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Not sent: this Mac has no production push key yet')
@@ -242,16 +242,16 @@ test('a test notification that went says so', async () => {
 })
 
 test('without Tailscale on the Mac, it says what to do and offers no code', async () => {
-  localStorage.setItem('monism.settings.tab', 'phone')
+  localStorage.setItem('pico.settings.tab', 'phone')
   const api = new FakeApi()
   api.devicesState = { tailnet: { address: null, name: null, problem: 'Tailscale is off on this Mac: turn it on' }, devices: [], push_keys: [] }
   const host = new FakeHost()
-  render(Settings, { props: { monism: new Monism(api, host), onopen: () => {} } })
+  render(Settings, { props: { pico: new Pico(api, host), onopen: () => {} } })
   await waitFor(() => expect(screen.getByTestId('tailnet-status')).toHaveTextContent('Tailscale is off on this Mac: turn it on'))
   expect(screen.getByRole('button', { name: 'Link an iPhone' })).toBeDisabled()
 })
 
-test("Usage: each agent's plan, how full it is and when it resets, and what monism used of it", async () => {
+test("Usage: each agent's plan, how full it is and when it resets, and what pico used of it", async () => {
   const soon = new Date(Date.now() + 3 * 3_600_000).toISOString()
   const none = { steps: 0, tokens: 0, cost_usd: 0 }
   open('usage', (api) => {

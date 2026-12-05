@@ -1,4 +1,4 @@
-# monism
+# pico
 
 **Spotlight for Agentic Development.**
 
@@ -9,35 +9,38 @@ Design and decisions: [docs/design.md](docs/design.md). Demo scenarios: [docs/de
 
 ## Run it
 
+The command is `pico`. macOS has its own `pico` (an old name for `nano`); with pico installed
+ahead of it on your `PATH`, `nano` still opens the editor.
+
 ```sh
 cargo build --release
-./target/release/monism serve            # the daemon: lead loop, workers, HTTP API on 127.0.0.1:7517
-./target/release/monism say "in ~/code/ingest: the retry test is flaky, fix it"
-./target/release/monism brief            # what needs you, in progress, done (with proof), blocked
-./target/release/monism answer d1 retry  # or: answer d1 1; --scope standing to never be asked again
-./target/release/monism stop             # kill switch: stops every worker now
-./target/release/monism open             # the panel in your browser, signed in
+./target/release/pico serve            # the daemon: lead loop, workers, HTTP API on 127.0.0.1:7517
+./target/release/pico say "in ~/code/ingest: the retry test is flaky, fix it"
+./target/release/pico brief            # what needs you, in progress, done (with proof), blocked
+./target/release/pico answer d1 retry  # or: answer d1 1; --scope standing to never be asked again
+./target/release/pico stop             # kill switch: stops every worker now
+./target/release/pico open             # the panel in your browser, signed in
 ```
 
 ### The panel
 
 The desktop app is the panel behind a hotkey, like Spotlight: **⌥Space** shows it (set
-`MONISM_HOTKEY`, e.g. `Ctrl+Shift+Space`, to change it), clicking elsewhere puts it away, and the
+`PICO_HOTKEY`, e.g. `Ctrl+Shift+Space`, to change it), clicking elsewhere puts it away, and the
 menu bar icon shows how many cards need you. It needs the daemon running.
 
 ```sh
 cd ui && bun install
 bun run tauri dev        # the desktop app, with hot reload
-bun run tauri build      # monism.app / .dmg (or .msi, .deb, .AppImage)
+bun run tauri build      # pico.app / .dmg (or .msi, .deb, .AppImage)
 ```
 
-Keys: type and **↵** to tell monism something · **↑↓** pick a card · **⌘1–9** answer it (Ctrl on
+Keys: type and **↵** to tell pico something · **↑↓** pick a card · **⌘1–9** answer it (Ctrl on
 Linux and Windows) · **⌘↵** answer the lead's own question with what you typed · **⌘.** stop all ·
 **esc** clear, then close.
 
-The daemon serves the same panel at `http://127.0.0.1:7517` (`monism open` signs the browser in;
+The daemon serves the same panel at `http://127.0.0.1:7517` (`pico open` signs the browser in;
 `cd ui && bun run build` first, release builds embed it). For UI work, `bun run dev` serves it on
-`:5173` against a running daemon; `cargo run -p monism-daemon --example fixture` is a daemon with
+`:5173` against a running daemon; `cargo run -p pico-daemon --example fixture` is a daemon with
 scripted workers and a busy day already in it (token `e2e-token`).
 
 The lead thinks with **your Claude Code login**, like Orca and T3 Code: each step is one short
@@ -48,8 +51,8 @@ set, it uses the Messages API instead (`claude-opus-5-5`). With neither, or `ser
 runs without a model and only understands `in <path>: <instructions>`. Workers run `claude`
 headless with your Claude Code login too.
 
-Files live in `$MONISM_HOME` (default `~/Library/Application Support/monism`): `monism.db`
-(Turso), `token` (API token, 0600) and an optional `monism.toml`:
+Files live in `$PICO_HOME` (default `~/Library/Application Support/pico`): `pico.db`
+(Turso), `token` (API token, 0600) and an optional `pico.toml`:
 
 ```toml
 silence_minutes = 20      # a quiet worker raises a card after this long
@@ -77,18 +80,18 @@ allow_commands = ["git status", "git diff", "cargo test"]
 [Tailscale](https://tailscale.com): turn it on on both, signed in to the same account.
 
 ```sh
-cd phone && xcodegen          # makes Monism.xcodeproj from project.yml
-open Monism.xcodeproj         # signs with the team in project.yml (change it for another account), then run on your iPhone
+cd phone && xcodegen          # makes Pico.xcodeproj from project.yml
+open Pico.xcodeproj         # signs with the team in project.yml (change it for another account), then run on your iPhone
 ```
 
 Link it: on the Mac, Settings → Phone → Link an iPhone, and scan the code (in the app, or with
 the Camera app). Unlink it there, or from the phone's Settings. To try it in the Simulator, run
-a daemon with `MONISM_TAILNET_ADDRESS=::1` and paste the code's link (Copy link). Tests:
-`xcodebuild test -project phone/Monism.xcodeproj -scheme Monism -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`.
+a daemon with `PICO_TAILNET_ADDRESS=::1` and paste the code's link (Copy link). Tests:
+`xcodebuild test -project phone/Pico.xcodeproj -scheme Pico -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`.
 
 ## Seeing what happened
 
-Everything monism sees and does goes into its **event log**, tagged with the task it's about:
+Everything pico sees and does goes into its **event log**, tagged with the task it's about:
 your messages and answers (and from which client), every lead step with the full context the model
 saw, its tool calls, timing and tokens, failed model calls, every worker's text, tool calls and
 results (clipped; the worker's own transcript has everything), permission requests, turn reports
@@ -97,16 +100,16 @@ clients connecting and dropping, and what you did in the panel (opened it, picke
 by key or mouse and after how long, errors).
 
 ```sh
-monism log -f                       # follow everything
-monism log --task t3 -n 200         # one task
-monism log --kind lead_step --json  # the lead's steps, in full
-monism log --kind ui,api            # what you did, and from where
-monism trace t3                     # a task start to finish: decisions, timeline, transcript path
+pico log -f                       # follow everything
+pico log --task t3 -n 200         # one task
+pico log --kind lead_step --json  # the lead's steps, in full
+pico log --kind ui,api            # what you did, and from where
+pico trace t3                     # a task start to finish: decisions, timeline, transcript path
 ```
 
 Also on disk, in the data directory: `logs/daemon.YYYY-MM-DD.log` (the daemon's own log as JSON
 lines, kept 14 days; panics included). Workers' full transcripts are Claude Code's own session
-files (`~/.claude/projects/*/<session>.jsonl`); `monism trace` prints the path. The HTTP API has the
+files (`~/.claude/projects/*/<session>.jsonl`); `pico trace` prints the path. The HTTP API has the
 same: `GET /v1/log?task=t3&kind=…&after=…&tail=…` and `GET /v1/tasks/t3/trace`. Nothing leaves
 your machine; logs contain prompts and code.
 
@@ -118,8 +121,8 @@ your machine; logs contain prompts and code.
 | `crates/store` | All SQL and the Turso connection: raw log, signals, tasks, decision log; atomic, cancel-safe writes |
 | `crates/agents` | The agent SDK: `Backend`/`Session`/`Events`, the Claude Code backend; with `testkit`, a scripted backend and `fake-claude` |
 | `crates/core` | The lead: intake, triage, queue, handlers, the lead model, brief, notifications; with `testkit`, the `World` harness |
-| `crates/home` | Where monism keeps its files; how clients find the daemon and its token |
-| `crates/daemon` | The HTTP API and live event stream, the lead loop task, the web UI and the `monism` CLI |
+| `crates/home` | Where pico keeps its files; how clients find the daemon and its token |
+| `crates/daemon` | The HTTP API and live event stream, the lead loop task, the web UI and the `pico` CLI |
 | `ui/` | The panel: Svelte 5, bits-ui, lucide icons; TypeScript types generated from `crates/protocol` |
 | `ui/src-tauri` | The desktop app (Tauri 2): global hotkey, menu bar icon, borderless panel window |
 | `phone/` | The iPhone app (SwiftUI): cards, decisions, tasks, chat and history; linked over Tailscale with a code |
@@ -129,7 +132,7 @@ your machine; logs contain prompts and code.
 ```sh
 cargo test --workspace          # everything below except live tests; ~1 s
 cargo insta review              # after a change to what the brief or the lead's context looks like
-MONISM_LIVE=1 cargo test -p monism-agents --test claude_live -- --ignored   # real claude CLI, cheapest model
+PICO_LIVE=1 cargo test -p pico-agents --test claude_live -- --ignored   # real claude CLI, cheapest model
 
 cd ui
 bun run test                    # the panel's behavior (Vitest + Testing Library); ~3 s
@@ -165,12 +168,12 @@ The layers, from the outside in:
 2. **Snapshots** (`crates/core/tests/snapshots.rs`): the brief as text and JSON, and the full context
    the lead model sees. Reviewed like code.
 3. **The daemon over HTTP** (`crates/daemon/tests/api.rs`): real router, lead loop and store with
-   scripted model and workers; also runs the `monism` binary against it.
+   scripted model and workers; also runs the `pico` binary against it.
 4. **The Claude backend** (`crates/agents/tests/claude_backend.rs`): the real backend spawning
    `fake-claude`, which replays transcripts recorded from the real CLI
    (`crates/agents/tests/fixtures/claude/`) and checks what we send back.
 5. **Protocol contract** (`claude_contract.rs`): every recorded CLI line must parse with the strict
-   `claude-codes` types, and the pinned `TESTED_VERSION` must match them. At runtime monism reads
+   `claude-codes` types, and the pinned `TESTED_VERSION` must match them. At runtime pico reads
    Claude Code's output typed first and falls back to a tolerant reader only for lines the typed
    model can't read, reporting each as drift. [docs/claude-protocol.md](docs/claude-protocol.md)
    is the update process for a new Claude Code release.

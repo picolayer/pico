@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { CardSource } from '../api/types/CardSource'
 
-  // Where a card came from outside monism: Slack's mark, small and in one colour, which opens
+  // Where a card came from outside pico: Slack's mark, small and in one colour, which opens
   // the message. It's an icon, not a pill: where a card came from isn't what it's about.
   let {
     source,

@@ -1,8 +1,8 @@
 //! Cards about the same thing, folded into one: a finding, the reply drafted about it and the
 //! redraft are one thing to the user, so they're one card.
 
-use monism_protocol::{Card, CardTone, MergedCard};
-use monism_store::NewCard;
+use pico_protocol::{Card, CardTone, MergedCard};
+use pico_store::NewCard;
 
 /// Card `into` with everything the cards `from` had: their links, refs, checks, facts, next steps
 /// and what they made to read, and the newest draft not sent yet among them all. It takes the most
@@ -84,7 +84,7 @@ fn add_new<T: PartialEq + Clone>(to: &mut Vec<T>, more: &[T]) {
 mod tests {
     use super::*;
     use chrono::{Duration, TimeZone, Utc};
-    use monism_protocol::{CardBy, CardId, Fact, Priority, ReplyDraft};
+    use pico_protocol::{CardBy, CardId, Fact, Priority, ReplyDraft};
 
     fn card(id: i64, title: &str, minutes: i64) -> Card {
         let at = Utc.with_ymd_and_hms(2026, 12, 3, 18, 0, 0).unwrap() + Duration::minutes(minutes);

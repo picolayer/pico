@@ -2,7 +2,7 @@ use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-/// Everything the lead's behavior depends on that isn't code. Loaded from `monism.toml` by the
+/// Everything the lead's behavior depends on that isn't code. Loaded from `pico.toml` by the
 /// daemon; tests build it directly. Durations are whole minutes, never negative.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -58,7 +58,7 @@ pub enum PhoneNotify {
     Always,
 }
 
-/// Slack (connect with `monism slack connect`). Your DMs, @mentions and threads you're in always
+/// Slack (connect with `pico slack connect`). Your DMs, @mentions and threads you're in always
 /// come to you; these add whole channels.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]

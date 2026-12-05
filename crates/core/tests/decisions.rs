@@ -1,11 +1,11 @@
 //! Decision cards: a question, options, the lead's pick, one answer, routed to the right worker.
 //! The decision log means you're never asked the same thing twice (within the answer's scope).
 
-use monism_agents::scripted::{Call, Script};
-use monism_core::Clock as _;
-use monism_core::model::tools;
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::{Call, Script};
+use pico_core::Clock as _;
+use pico_core::model::tools;
+use pico_core::testkit::*;
+use pico_protocol::*;
 
 fn asks(question: &str, options: &[&str], pick: Option<&str>) -> serde_json::Value {
     report(Report::needs_decision(question, options, pick))
@@ -243,7 +243,7 @@ async fn a_question_about_a_decision_is_answered_from_everything_known_and_kept_
     let card = w.the_card().await;
     let (_, i) = w.store.ask_about(card.id, "what is CLA?", w.clock.now()).await.unwrap();
     w.model.will_answer("The bot that asks outside contributors to sign the agreement before a PR merges.");
-    monism_core::discuss::answer(&w.store, &w.model, &w.clock, card.id, i).await.unwrap();
+    pico_core::discuss::answer(&w.store, &w.model, &w.clock, card.id, i).await.unwrap();
 
     let d = w.decision(card.id).await;
     assert_eq!(
@@ -272,7 +272,7 @@ async fn a_question_about_a_decision_is_answered_from_everything_known_and_kept_
     // A follow-up sees the earlier answer.
     let (_, j) = w.store.ask_about(card.id, "who disabled it?", w.clock.now()).await.unwrap();
     w.model.will_answer("A repo admin, by hand: the workflow says disabled_manually.");
-    monism_core::discuss::answer(&w.store, &w.model, &w.clock, card.id, j).await.unwrap();
+    pico_core::discuss::answer(&w.store, &w.model, &w.clock, card.id, j).await.unwrap();
     assert!(w.model.questions()[1].context.contains("Q: what is CLA?\nA: The bot that asks"));
 
     // Deciding tells the worker what the user wanted to know first.
@@ -288,7 +288,7 @@ async fn a_question_that_cannot_be_answered_says_why() {
     let card = w.the_card().await;
     let (_, i) = w.store.ask_about(card.id, "what is CLA?", w.clock.now()).await.unwrap();
     w.model.will_run_out_answering();
-    monism_core::discuss::answer(&w.store, &w.model, &w.clock, card.id, i).await.unwrap();
+    pico_core::discuss::answer(&w.store, &w.model, &w.clock, card.id, i).await.unwrap();
     let asked = &w.decision(card.id).await.asked[0];
     assert_eq!(asked.answer, None);
     assert!(asked.error.as_deref().unwrap().starts_with("Out of usage"), "{asked:?}");
@@ -324,7 +324,7 @@ async fn one_answer_settles_the_same_question_asked_twice_before() {
     let first = w.the_card().await;
     // As it was before one question per task: the same one, twice.
     let task = w.task(1).await;
-    let again = monism_store::NewDecision::for_task(
+    let again = pico_store::NewDecision::for_task(
         &task,
         DecisionKind::WorkerQuestion,
         first.question.clone(),
@@ -334,7 +334,7 @@ async fn one_answer_settles_the_same_question_asked_twice_before() {
     assert_eq!(w.brief().await.needs_you.len(), 1, "shown once: the newest");
     assert_eq!(w.brief().await.needs_you[0].decision_id, second.id);
 
-    monism_core::intake::answer(&w.store, t0(), second.id, "retry", None, None).await.unwrap();
+    pico_core::intake::answer(&w.store, t0(), second.id, "retry", None, None).await.unwrap();
     let older = w.store.decision(first.id).await.unwrap();
     assert_eq!(older.answer.as_deref(), Some("retry"));
     assert_eq!(older.reason.as_deref(), Some(format!("same as {}", second.id).as_str()));
@@ -346,7 +346,7 @@ async fn history_says_what_you_chose() {
     let mut w = world_with_question(Some("retry")).await;
     let card = w.the_card().await;
     w.answer(card.id, "retry").await;
-    let history = monism_core::history::build(&w.store, 10).await.unwrap();
+    let history = pico_core::history::build(&w.store, 10).await.unwrap();
     let d = history.iter().find(|h| h.key == format!("d{}", card.id.get())).unwrap();
     assert_eq!((d.title.as_str(), d.outcome.as_str()), ("Retry the flaky call, or skip the test?", "Chose “retry”"));
 }

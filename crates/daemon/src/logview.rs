@@ -1,9 +1,9 @@
-//! One readable line per log entry, for `monism log` and `monism trace`. The JSON (`--json`) has
+//! One readable line per log entry, for `pico log` and `pico trace`. The JSON (`--json`) has
 //! everything; these lines are for scanning.
 
 use chrono::Local;
-use monism_protocol::api::LogEntry;
-use monism_protocol::one_line;
+use pico_protocol::api::LogEntry;
+use pico_protocol::one_line;
 use serde_json::Value;
 
 /// `09:14:03  #1234  t3  tool Bash $ cargo test`
@@ -195,7 +195,7 @@ fn clip(text: &str, max: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::summary;
-    use monism_protocol::api::LogEntry;
+    use pico_protocol::api::LogEntry;
     use serde_json::{Value, json};
 
     fn entry(kind: &str, body: Value) -> LogEntry {

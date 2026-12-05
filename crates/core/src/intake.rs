@@ -3,12 +3,12 @@
 //! lead picks the signals up on its next step.
 
 use crate::triage::{is_stop_command, priority_of};
-use monism_protocol::api::{Ack, AnswerResponse};
-use monism_protocol::{
+use pico_protocol::api::{Ack, AnswerResponse};
+use pico_protocol::{
     AnsweredBy, CardId, Decision, DecisionId, DecisionKind, NewSignal, PermissionChoice, Scope, Signal, SignalKind,
     SituationId, Source, TaskId, Time, one_line,
 };
-use monism_store::{DecisionAnswer, Store, StoreError};
+use pico_store::{DecisionAnswer, Store, StoreError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum IntakeError {
@@ -58,7 +58,7 @@ pub async fn renewed(store: &Store, now: Time, what: &str) -> Result<Signal, Int
     let kind = SignalKind::Renewed { what: what.into() };
     let new = NewSignal {
         source: Source::System,
-        sender: "monism".into(),
+        sender: "pico".into(),
         priority: priority_of(&kind),
         kind,
         task_id: None,
@@ -70,11 +70,11 @@ pub async fn renewed(store: &Store, now: Time, what: &str) -> Result<Signal, Int
 
 /// Record a Slack message that may need you. It's outside input: untrusted, so the lead may
 /// show you cards and draft a reply, but not start work because of it.
-pub async fn slack(store: &Store, now: Time, message: monism_protocol::SlackMessage) -> Result<Signal, IntakeError> {
+pub async fn slack(store: &Store, now: Time, message: pico_protocol::SlackMessage) -> Result<Signal, IntakeError> {
     let summary = one_line(&format!("{} in {}: {}", message.from, message.place, message.text), 120);
     let sender = format!("slack:{}", message.from_id);
     // What you wrote yourself is yours: trusted, like a message to the lead.
-    let source = if message.why == monism_protocol::SlackWhy::Mine { Source::Me } else { Source::External };
+    let source = if message.why == pico_protocol::SlackWhy::Mine { Source::Me } else { Source::External };
     // Work that was waiting for this message is due now (after it, so the lead sees it first).
     let mut later = crate::later::Later::load(store).await?;
     let due = later.arrived(&message);
@@ -92,12 +92,12 @@ pub async fn slack(store: &Store, now: Time, message: monism_protocol::SlackMess
 }
 
 /// Record that work the lead scheduled is due (`because`: the message it waited for, or that
-/// nothing came). The lead set it up, so it's monism's own: trusted; `because` isn't.
+/// nothing came). The lead set it up, so it's pico's own: trusted; `because` isn't.
 pub async fn scheduled(store: &Store, now: Time, what: &str, because: Option<&str>) -> Result<Signal, IntakeError> {
     let kind = SignalKind::Scheduled { what: what.into(), because: because.map(str::to_string) };
     let new = NewSignal {
         source: Source::System,
-        sender: "monism".into(),
+        sender: "pico".into(),
         priority: priority_of(&kind),
         kind,
         task_id: None,
@@ -107,13 +107,13 @@ pub async fn scheduled(store: &Store, now: Time, what: &str, because: Option<&st
     Ok(store.insert_signal(&new, now).await?)
 }
 
-/// Record something monism noticed outside that may change a card (a PR merged, you reviewed
-/// it): monism's own words (it asked GitHub), so trusted.
+/// Record something pico noticed outside that may change a card (a PR merged, you reviewed
+/// it): pico's own words (it asked GitHub), so trusted.
 pub async fn noticed(store: &Store, now: Time, what: &str) -> Result<Signal, IntakeError> {
     let kind = SignalKind::Noticed { what: what.into() };
     let new = NewSignal {
         source: Source::System,
-        sender: "monism".into(),
+        sender: "pico".into(),
         priority: priority_of(&kind),
         kind,
         task_id: None,

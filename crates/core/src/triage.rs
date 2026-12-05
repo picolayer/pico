@@ -1,6 +1,6 @@
 //! Priority by fixed rules, never by a model. What a signal is about decides it.
 
-use monism_protocol::{Priority, ReportStatus, SignalKind, SlackWhy, Time};
+use pico_protocol::{Priority, ReportStatus, SignalKind, SlackWhy, Time};
 
 pub fn priority_of(kind: &SignalKind) -> Priority {
     match kind {

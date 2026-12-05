@@ -1,19 +1,19 @@
-//! Runs the real `claude` CLI with monism's real report schema. Costs a little money and needs a
+//! Runs the real `claude` CLI with pico's real report schema. Costs a little money and needs a
 //! logged-in Claude Code, so it is ignored by default:
 //!
-//!     MONISM_LIVE=1 cargo test -p monism-agents --test claude_live -- --ignored
+//!     PICO_LIVE=1 cargo test -p pico-agents --test claude_live -- --ignored
 //!
 //! Uses the cheapest model and no tools.
 
-use monism_agents::claude::ClaudeBackend;
-use monism_agents::{Backend, Event, StartOptions};
+use pico_agents::claude::ClaudeBackend;
+use pico_agents::{Backend, Event, StartOptions};
 use std::time::Duration;
 
 #[tokio::test]
-#[ignore = "calls the real Claude CLI; run with MONISM_LIVE=1 and --ignored"]
+#[ignore = "calls the real Claude CLI; run with PICO_LIVE=1 and --ignored"]
 async fn the_real_cli_returns_a_structured_report() {
-    if std::env::var("MONISM_LIVE").is_err() {
-        eprintln!("MONISM_LIVE not set; skipping");
+    if std::env::var("PICO_LIVE").is_err() {
+        eprintln!("PICO_LIVE not set; skipping");
         return;
     }
     let dir = tempfile::tempdir().unwrap();
@@ -24,7 +24,7 @@ async fn the_real_cli_returns_a_structured_report() {
     };
     let mut opts = StartOptions::new(dir.path(), "End this turn with status done and summary 'live ok'.");
     opts.model = Some("haiku".into());
-    opts.output_schema = Some(monism_protocol::Report::json_schema());
+    opts.output_schema = Some(pico_protocol::Report::json_schema());
     let (session, mut events) = backend.start(opts).await.expect("claude starts");
     let mut drift = vec![];
     let outcome = loop {
@@ -39,7 +39,6 @@ async fn the_real_cli_returns_a_structured_report() {
     // model. If not, follow docs/claude-protocol.md.
     assert!(drift.is_empty(), "the installed claude has drifted from the protocol model: {drift:#?}");
     session.stop().await;
-    let report: monism_protocol::Report =
-        serde_json::from_value(outcome.structured.expect("structured output")).unwrap();
-    assert_eq!(report.status, monism_protocol::ReportStatus::Done);
+    let report: pico_protocol::Report = serde_json::from_value(outcome.structured.expect("structured output")).unwrap();
+    assert_eq!(report.status, pico_protocol::ReportStatus::Done);
 }

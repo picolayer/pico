@@ -1,11 +1,11 @@
-//! Types shared by the monism store, core, daemon and its clients (CLI, desktop, phone).
+//! Types shared by the pico store, core, daemon and its clients (CLI, desktop, phone).
 //!
 //! Everything here is plain data with serde. Ids are database row ids; they're shown to people
 //! with a one-letter prefix (`s3` situation, `t5` task, `d2` decision), see [`display_id`].
 //! Enum names on the wire, in the database and in the UI all come from one place: the serde and
 //! strum derives on each enum.
 //!
-//! Types the UI reads derive [`TS`]: `cargo test -p monism-protocol` writes their TypeScript
+//! Types the UI reads derive [`TS`]: `cargo test -p pico-protocol` writes their TypeScript
 //! definitions to `ui/src/lib/api/types/` (see `.cargo/config.toml`), and CI checks they're current.
 
 use chrono::{DateTime, Utc};
@@ -172,9 +172,9 @@ impl Priority {
 #[serde(rename_all = "snake_case")]
 #[strum(serialize_all = "snake_case")]
 pub enum Source {
-    /// The person using monism.
+    /// The person using pico.
     Me,
-    /// monism itself (timers, the kill switch, restarts).
+    /// pico itself (timers, the kill switch, restarts).
     System,
     /// A worker agent. Its text may quote anything it read, so it is untrusted.
     Worker,
@@ -224,7 +224,7 @@ pub enum SignalKind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         because: Option<String>,
     },
-    /// Something monism noticed outside that may change what's on a card (a PR it's about
+    /// Something pico noticed outside that may change what's on a card (a PR it's about
     /// merged, you reviewed it, its issue was closed): for the lead to settle or update the card.
     Noticed { what: String },
     /// The kill switch.
@@ -342,7 +342,7 @@ pub struct Report {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub artifacts: Vec<Artifact>,
     /// The turn's final message when it's a write-up (findings, an explanation), kept for the
-    /// user to read (set by monism, not workers).
+    /// user to read (set by pico, not workers).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(skip)]
     pub writeup: Option<String>,
@@ -354,7 +354,7 @@ pub struct Report {
 pub struct Artifact {
     /// A few words: what it is.
     pub title: String,
-    /// The text itself, when monism keeps it (a write-up).
+    /// The text itself, when pico keeps it (a write-up).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(skip)]
     #[ts(optional)]
@@ -382,7 +382,7 @@ pub struct WorkRef {
     pub repo: Option<String>,
     #[serde(default)]
     pub url: Option<String>,
-    /// How it is now, as GitHub last said (monism asks every few minutes); None until asked.
+    /// How it is now, as GitHub last said (pico asks every few minutes); None until asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub state: Option<RefState>,
@@ -715,7 +715,7 @@ pub struct NextStep {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub project: Option<String>,
-    /// Work since the card went up that already does this (set by monism, not workers).
+    /// Work since the card went up that already does this (set by pico, not workers).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(skip)]
     #[ts(optional)]
@@ -897,7 +897,7 @@ pub struct TokenUse {
     pub cost_usd: Option<f64>,
 }
 
-/// Usage over a period, for `monism usage`: totals per who, agent and model, and the tasks that
+/// Usage over a period, for `pico usage`: totals per who, agent and model, and the tasks that
 /// cost the most.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -999,7 +999,7 @@ pub struct TaskUse {
 }
 
 /// Each agent account's usage, for Settings: its plan's windows as the agent last reported them,
-/// and what monism used of it.
+/// and what pico used of it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct AgentsUsage {
@@ -1022,7 +1022,7 @@ pub struct AgentUsage {
     pub seven_day_overage: Option<PlanWindow>,
     /// When the windows were reported (they're as of then).
     pub seen_at: Option<Time>,
-    /// What monism used of it (the lead and the workers) in the last 24 hours.
+    /// What pico used of it (the lead and the workers) in the last 24 hours.
     pub day: Spent,
     /// … and in the last 7 days.
     pub week: Spent,
@@ -1040,7 +1040,7 @@ pub struct PlanWindow {
     pub resets_at: Option<Time>,
 }
 
-/// What monism used of an agent over a period.
+/// What pico used of an agent over a period.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Spent {
@@ -1068,7 +1068,7 @@ pub struct UsageLimit {
     /// Tasks waiting for it, in the order they'll resume.
     #[serde(default)]
     pub queued: Vec<TaskId>,
-    /// When monism last tried whether usage is back.
+    /// When pico last tried whether usage is back.
     #[serde(default)]
     pub tried_at: Option<Time>,
 }
@@ -1123,7 +1123,7 @@ impl SilentChoice {
     }
 }
 
-/// Answers monism records itself when a card can no longer be answered by you.
+/// Answers pico records itself when a card can no longer be answered by you.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Display, EnumString, IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
 pub enum SystemAnswer {
@@ -1281,7 +1281,7 @@ pub struct LifeContext {
     pub about: String,
 }
 
-/// Something monism learned about how you want things, or how your team works: a rule the
+/// Something pico learned about how you want things, or how your team works: a rule the
 /// lead, workers and the chat follow from then on. You see, change and delete them in Settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -1298,7 +1298,7 @@ pub struct Learned {
     pub team: bool,
     #[serde(default)]
     pub learned_at: Time,
-    /// What it was learned from, in a few words ("you said: …"), when monism learned it.
+    /// What it was learned from, in a few words ("you said: …"), when pico learned it.
     #[serde(default)]
     #[ts(optional)]
     pub from: Option<String>,
@@ -1315,7 +1315,7 @@ pub struct WritingStyle {
     pub learned_at: Time,
 }
 
-/// Where something came from outside monism (a Slack message), shown as that app's small
+/// Where something came from outside pico (a Slack message), shown as that app's small
 /// icon that opens it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -1395,7 +1395,7 @@ pub struct Card {
     /// What the work made for you to read or review: its write-up, files, pages.
     #[serde(default)]
     pub artifacts: Vec<Artifact>,
-    /// Where it came from outside monism (the Slack message it answers, or that started its work).
+    /// Where it came from outside pico (the Slack message it answers, or that started its work).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub source: Option<CardSource>,
@@ -1454,7 +1454,7 @@ pub struct NeedsYouItem {
     /// What you asked about it before deciding, with the answers.
     #[serde(default)]
     pub asked: Vec<Asked>,
-    /// Where it came from outside monism (the Slack message that started its work).
+    /// Where it came from outside pico (the Slack message that started its work).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub source: Option<CardSource>,
@@ -1786,7 +1786,7 @@ pub mod api {
         pub to: String,
     }
 
-    /// Put a card away (`POST /v1/cards/{id}/dismiss`), saying why if you like: monism learns
+    /// Put a card away (`POST /v1/cards/{id}/dismiss`), saying why if you like: pico learns
     /// from it.
     #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
     #[ts(export)]
@@ -1813,7 +1813,7 @@ pub mod api {
     }
 
     /// Put a card or decision in another project (`POST /v1/cards/{id}/project`,
-    /// `POST /v1/decisions/{id}/project`); monism learns where things from its source belong.
+    /// `POST /v1/decisions/{id}/project`); pico learns where things from its source belong.
     #[derive(Debug, Clone, Serialize, Deserialize, TS)]
     #[ts(export)]
     pub struct ProjectMoveRequest {
@@ -1847,7 +1847,7 @@ pub mod api {
     #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
     #[ts(export)]
     pub struct SlackStatus {
-        /// Tokens are saved (`monism slack connect`).
+        /// Tokens are saved (`pico slack connect`).
         pub configured: bool,
         pub connected: bool,
         pub team: Option<String>,
@@ -1894,7 +1894,7 @@ pub mod api {
         #[serde(default)]
         #[ts(optional)]
         pub about: Option<String>,
-        /// The task drafting it (a worker's `$MONISM_TASK`): drafting again to the same
+        /// The task drafting it (a worker's `$PICO_TASK`): drafting again to the same
         /// conversation replaces its draft there; to someone else, it's another card.
         #[serde(default)]
         #[ts(optional)]
@@ -2000,7 +2000,7 @@ pub mod api {
         pub messages: Vec<LeadMessage>,
     }
 
-    /// A phone linked to this Mac (Settings → Phone): it reaches monism over Tailscale with a
+    /// A phone linked to this Mac (Settings → Phone): it reaches pico over Tailscale with a
     /// token of its own.
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
     #[ts(export)]
@@ -2074,7 +2074,7 @@ pub mod api {
     pub struct Devices {
         pub tailnet: Tailnet,
         pub devices: Vec<Device>,
-        /// The push services this Mac has a key for (`monism push key`): phones get
+        /// The push services this Mac has a key for (`pico push key`): phones get
         /// notifications through those.
         #[serde(default)]
         pub push_keys: Vec<PushEnv>,
@@ -2084,8 +2084,8 @@ pub mod api {
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
     #[ts(export)]
     pub struct LinkOffer {
-        /// What the code says: `monism://link?host=…&port=…&code=…`. The phone's camera opens
-        /// monism with it, or monism scans it.
+        /// What the code says: `pico://link?host=…&port=…&code=…`. The phone's camera opens
+        /// pico with it, or pico scans it.
         pub url: String,
         /// The code, as an SVG picture.
         pub qr: String,
@@ -2120,7 +2120,7 @@ pub mod api {
         pub error: String,
     }
 
-    /// One entry of the event log: everything monism saw and did, in order. Kinds include
+    /// One entry of the event log: everything pico saw and did, in order. Kinds include
     /// `signal`, `lead_step`, `lead_error`, `lead_message`, `decision_created`,
     /// `decision_answered`, `worker_event`, `protocol_drift`, `refused_tool`, `error`,
     /// `kill_switch`, `api` (requests that changed something, and errors), `stream_opened` /

@@ -6,7 +6,7 @@
   import { MOD } from '../format'
   import { providePreviews } from '../previews'
   import { provideTasks } from '../taskref'
-  import { type GroupBy, type Item, type Monism, itemKey, projectOf, spaceOf } from '../monism.svelte'
+  import { type GroupBy, type Item, type Pico, itemKey, projectOf, spaceOf } from '../pico.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import Card from './Card.svelte'
   import Feed from './Feed.svelte'
@@ -23,7 +23,7 @@
   import TaskRow from './TaskRow.svelte'
 
   let {
-    monism,
+    pico,
     desktop = false,
     footer = true,
     openUrl,
@@ -31,7 +31,7 @@
     fit = () => {},
     onSettings,
   }: {
-    monism: Monism
+    pico: Pico
     desktop?: boolean
     /** The views and Settings along the bottom (the island has them in its top bar instead). */
     footer?: boolean
@@ -44,18 +44,18 @@
   } = $props()
 
   // Tasks named in text anywhere below ("t24") show as pills with what they did.
-  provideTasks({ task: (id) => monism.task(id), thread: (t) => monism.thread(t) })
+  provideTasks({ task: (id) => pico.task(id), thread: (t) => pico.thread(t) })
   // Links in what's shown say what they are (their site, their page's title).
-  providePreviews((url) => monism.preview(url))
+  providePreviews((url) => pico.preview(url))
 
   // ⌥Space brought it up: start listening, if that's what you chose, once the prompt is back in
   // front (it isn't on Settings). Here, not in the prompt, which may not be there yet.
   $effect(() =>
-    monism.host.onHotkey?.(() => {
-      if (!monism.hotkey()) return
+    pico.host.onHotkey?.(() => {
+      if (!pico.hotkey()) return
       setTimeout(() => {
         input?.focus()
-        monism.dictate('hotkey')
+        pico.dictate('hotkey')
       }, 80)
     }),
   )
@@ -77,13 +77,13 @@
     onShown?.(() => {
       now = Date.now()
       input?.focus()
-      monism.shown()
+      pico.shown()
     }),
   )
-  onMount(() => onSettings?.(() => monism.showView('settings', 'menu')))
+  onMount(() => onSettings?.(() => pico.showView('settings', 'menu')))
   // A page opened at `#settings` (a browser) starts on Settings.
   onMount(() => {
-    if (location.hash === '#settings') monism.showView('settings', 'link')
+    if (location.hash === '#settings') pico.showView('settings', 'link')
   })
 
   /** What scrolls around `el`: its nearest parent that scrolls. */
@@ -97,7 +97,7 @@
 
   /** The gear: Settings, or back to the cards when it's showing. */
   function settings(via: 'mouse' | 'key') {
-    monism.showView(monism.view === 'settings' ? 'cards' : 'settings', via)
+    pico.showView(pico.view === 'settings' ? 'cards' : 'settings', via)
   }
 
   /** The chat keeps its newest message (at the top, under the prompt) in view, unless you've
@@ -111,20 +111,20 @@
   }
 
   $effect(() => {
-    if (monism.view !== 'chat') return
-    void monism.exchanges.map((x) => [x.replies.length, x.said?.state, x.said && monism.thinking(x.said)])
+    if (pico.view !== 'chat') return
+    void pico.exchanges.map((x) => [x.replies.length, x.said?.state, x.said && pico.thinking(x.said)])
     void toBottom()
   })
 
   $effect(() => {
-    if (monism.view === 'chat') void toBottom(true)
+    if (pico.view === 'chat') void toBottom(true)
   })
 
   // The card you open stays where it is: what's below it you scroll to. Only one out of sight
   // (reached with ↓ or ↑) comes into view, its top first. In the desktop panel, once the window
   // has grown to fit it; the island grows in the same frame, so there it's at once.
   $effect(() => {
-    if (monism.selectedKey === null) return
+    if (pico.selectedKey === null) return
     let gone = false
     const show = () => {
       if (gone) return
@@ -136,7 +136,7 @@
       if (at.top < view.top) card.scrollIntoView?.({ block: 'start' })
       else if (at.top > view.bottom - 48) card.scrollIntoView?.({ block: 'nearest' })
     }
-    void tick().then(() => (desktop && !monism.host.island ? setTimeout(show, 120) : show()))
+    void tick().then(() => (desktop && !pico.host.island ? setTimeout(show, 120) : show()))
     return () => {
       gone = true
     }
@@ -171,14 +171,14 @@
   })
 
   const tasks = $derived([
-    { label: 'in progress', items: monism.brief.in_progress },
-    { label: 'done', items: monism.brief.done },
-    { label: 'blocked', items: monism.brief.blocked },
+    { label: 'in progress', items: pico.brief.in_progress },
+    { label: 'done', items: pico.brief.done },
+    { label: 'blocked', items: pico.brief.blocked },
   ])
   const hasTasks = $derived(tasks.some((s) => s.items.length > 0))
 
   function open(url: string, detail: Record<string, string | number | null>) {
-    monism.track('opened_link', detail)
+    pico.track('opened_link', detail)
     openUrl(url)
   }
 
@@ -198,26 +198,26 @@
     }
     // Typing in Settings stays there; Escape still goes back to the cards.
     if ((e.target as Element | null)?.closest?.('.settings') && e.key !== 'Escape') return
-    if (monism.key(e)) e.preventDefault()
+    if (pico.key(e)) e.preventDefault()
   }
 
   /** "Ask or reply…": what you type next goes to this card. */
   function reply(item: Item) {
-    monism.startReply(item)
+    pico.startReply(item)
     input?.focus()
   }
 
   /** A click on a card opens it, or closes it if open (the card itself leaves out a click that
    * ends a text selection in it). */
   function toggle(item: Item) {
-    monism.toggle(item)
+    pico.toggle(item)
   }
 
   /** Keep typing going to the prompt after a click elsewhere in the panel. */
   function refocus(e: MouseEvent) {
     // Not away from something you're typing in (a reply's draft, Settings).
     if ((e.target as Element | null)?.closest('textarea, input, label, .settings, .card-menu')) return
-    if (!monism.confirmingStop && !monism.reading) input?.focus()
+    if (!pico.confirmingStop && !pico.reading) input?.focus()
   }
 </script>
 
@@ -225,15 +225,15 @@
 
 <!-- Clicking anywhere sends typing back to the prompt; the keys work without it. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<main class="panel" class:reading={monism.reading !== null} class:desktop class:stale={monism.status === 'offline'} onclick={refocus} bind:this={panel}>
-  {#if monism.status === 'offline'}
-    <div class="banner" role="status">○ can't reach monism — retrying. Is <code>monism serve</code> running?</div>
+<main class="panel" class:reading={pico.reading !== null} class:desktop class:stale={pico.status === 'offline'} onclick={refocus} bind:this={panel}>
+  {#if pico.status === 'offline'}
+    <div class="banner" role="status">○ can't reach pico — retrying. Is <code>pico serve</code> running?</div>
   {/if}
-  {#if monism.error}
+  {#if pico.error}
     <div class="banner error" role="alert">
-      <span class="what">{monism.error}</span>
-      {#if monism.canRetry}<button type="button" class="again" onclick={() => void monism.retry('mouse')}>Try again</button>{/if}
-      <button type="button" class="close" aria-label="Dismiss the error" title="Dismiss" onclick={() => monism.dismissError('mouse')}
+      <span class="what">{pico.error}</span>
+      {#if pico.canRetry}<button type="button" class="again" onclick={() => void pico.retry('mouse')}>Try again</button>{/if}
+      <button type="button" class="close" aria-label="Dismiss the error" title="Dismiss" onclick={() => pico.dismissError('mouse')}
         ><X size={13} /></button
       >
     </div>
@@ -241,19 +241,19 @@
 
   <!-- The prompt stays at the top, like Spotlight: opening a card never moves it. -->
   <!-- Settings is its own place: no prompt while it's open. -->
-  {#if monism.view !== 'settings'}<Prompt {monism} bind:input />{/if}
-  <Requests {monism} onopen={(url) => open(url, { from: 'request' })} />
+  {#if pico.view !== 'settings'}<Prompt {pico} bind:input />{/if}
+  <Requests {pico} onopen={(url) => open(url, { from: 'request' })} />
 
-  {#if monism.view === 'cards'}
+  {#if pico.view === 'cards'}
     <div class="view">
-      {#if monism.items.length > 0}
+      {#if pico.items.length > 0}
         <section aria-label="Cards">
           <div role="listbox" aria-label="Cards" class="cards">
-            {#each monism.groups as group, gi (group.key)}
+            {#each pico.groups as group, gi (group.key)}
               <div role="group" aria-label={group.label} class="group">
-                {#if monism.items.length > 1}
+                {#if pico.items.length > 1}
                   <div class="group-head">
-                    {#if monism.groupBy === 'project' && group.key !== ''}
+                    {#if pico.groupBy === 'project' && group.key !== ''}
                       <ProjectChip name={group.label} />
                     {:else}
                       <span class="label {group.key}">{group.label.charAt(0).toUpperCase() + group.label.slice(1)}</span>
@@ -264,8 +264,8 @@
                         type="single"
                         class="grouping"
                         aria-label="Group cards by"
-                        value={monism.groupBy}
-                        onValueChange={(v: string) => v && monism.setGroupBy(v as GroupBy, 'mouse')}
+                        value={pico.groupBy}
+                        onValueChange={(v: string) => v && pico.setGroupBy(v as GroupBy, 'mouse')}
                       >
                         <ToggleGroup.Item value="urgency" class="by" title="Group by urgency ({MOD}G)">urgency</ToggleGroup.Item>
                         <ToggleGroup.Item value="project" class="by" title="Group by project ({MOD}G)">project</ToggleGroup.Item>
@@ -274,10 +274,10 @@
                   </div>
                 {/if}
                 {#each group.items as item (itemKey(item))}
-                  {@const selected = monism.selectedKey === itemKey(item)}
-                  {@const project = monism.groupBy === 'project' ? null : projectOf(item)}
-                  {@const space = monism.groupBy === 'project' ? null : spaceOf(item)}
-                  {@const fresh = monism.isNew(item)}
+                  {@const selected = pico.selectedKey === itemKey(item)}
+                  {@const project = pico.groupBy === 'project' ? null : projectOf(item)}
+                  {@const space = pico.groupBy === 'project' ? null : spaceOf(item)}
+                  {@const fresh = pico.isNew(item)}
                   <!-- A card you've acted on folds away; the next one doesn't open in its place. -->
                   <div
                     role="presentation"
@@ -285,7 +285,7 @@
                     oncontextmenu={(e) => {
                       e.preventDefault()
                       menu = { item, x: e.clientX, y: e.clientY }
-                      monism.track('card_menu', { kind: item.kind })
+                      pico.track('card_menu', { kind: item.kind })
                     }}
                   >
                     {#if item.kind === 'decision'}
@@ -298,12 +298,12 @@
                         {fresh}
                         onselect={() => toggle(item)}
                         onchoose={(n) => {
-                          monism.selectCard(item.decision.decision_id)
-                          void monism.choose(n, 'mouse')
+                          pico.selectCard(item.decision.decision_id)
+                          void pico.choose(n, 'mouse')
                         }}
                         onreply={() => reply(item)}
-                        onask={() => monism.openChat(item.decision, 'mouse')}
-                        onweigh={(option) => monism.read({ kind: 'choice', decisionId: item.decision.decision_id, option }, 'mouse')}
+                        onask={() => pico.openChat(item.decision, 'mouse')}
+                        onweigh={(option) => pico.read({ kind: 'choice', decisionId: item.decision.decision_id, option }, 'mouse')}
                         onopen={(url) => open(url, { decision: item.decision.decision_id })}
                       />
                     {:else}
@@ -314,23 +314,23 @@
                         {now}
                         {selected}
                         {fresh}
-                        acted={monism.acted.filter((k) => k.startsWith(`${item.note.id}:`)).map((k) => Number(k.split(':')[1]))}
+                        acted={pico.acted.filter((k) => k.startsWith(`${item.note.id}:`)).map((k) => Number(k.split(':')[1]))}
                         onselect={() => toggle(item)}
                         onact={(index) => {
-                          monism.selectNote(item.note.id)
-                          void monism.act(item.note, index, 'mouse')
+                          pico.selectNote(item.note.id)
+                          void pico.act(item.note, index, 'mouse')
                         }}
                         onreply={() => reply(item)}
-                        ondismiss={(why) => void monism.dismiss(item.note, 'mouse', why)}
-                        onlater={(at) => void monism.putOff(item.note, at, 'mouse')}
+                        ondismiss={(why) => void pico.dismiss(item.note, 'mouse', why)}
+                        onlater={(at) => void pico.putOff(item.note, at, 'mouse')}
                         onopen={(url) => open(url, { card: item.note.id, task_id: item.note.task_id })}
-                        onread={(r) => monism.read(r, 'mouse')}
-                        onsend={(text) => void monism.sendReply(item.note, text, 'mouse')}
-                        onreact={(emoji) => void monism.react(item.note, emoji, 'mouse')}
-                        ondanger={() => void monism.markDanger(item.note, 'mouse')}
-                        onsafe={() => void monism.markSafe(item.note, 'mouse')}
-                        onadversary={() => void monism.treatAsAdversarial(item.note, 'mouse')}
-                        suggest={(q) => monism.api.suggest(q)}
+                        onread={(r) => pico.read(r, 'mouse')}
+                        onsend={(text) => void pico.sendReply(item.note, text, 'mouse')}
+                        onreact={(emoji) => void pico.react(item.note, emoji, 'mouse')}
+                        ondanger={() => void pico.markDanger(item.note, 'mouse')}
+                        onsafe={() => void pico.markSafe(item.note, 'mouse')}
+                        onadversary={() => void pico.treatAsAdversarial(item.note, 'mouse')}
+                        suggest={(q) => pico.api.suggest(q)}
                       />
                     {/if}
                   </div>
@@ -339,18 +339,18 @@
             {/each}
           </div>
         </section>
-      {:else if monism.requests.length === 0 && monism.status !== 'connecting'}
+      {:else if pico.requests.length === 0 && pico.status !== 'connecting'}
         <div class="empty">Nothing needs you.</div>
       {/if}
-      {#if monism.brief.later.length > 0}
-        <LaterList items={monism.brief.later} {now} oncancel={(key) => void monism.cancelLater(key, 'mouse')} />
+      {#if pico.brief.later.length > 0}
+        <LaterList items={pico.brief.later} {now} oncancel={(key) => void pico.cancelLater(key, 'mouse')} />
       {/if}
     </div>
-  {:else if monism.view === 'settings'}
+  {:else if pico.view === 'settings'}
     <div class="view">
-      <Settings {monism} onopen={(url) => open(url, { from: 'settings' })} />
+      <Settings {pico} onopen={(url) => open(url, { from: 'settings' })} />
     </div>
-  {:else if monism.view === 'tasks'}
+  {:else if pico.view === 'tasks'}
     <div class="view">
       {#each tasks as section (section.label)}
         {#if section.items.length > 0}
@@ -366,30 +366,30 @@
         <div class="empty"><p>No tasks yet.</p></div>
       {/if}
     </div>
-  {:else if monism.view === 'history'}
+  {:else if pico.view === 'history'}
     <div class="view">
       <HistoryList
-        items={monism.handled}
+        items={pico.handled}
         {now}
-        onopen={(h) => monism.read({ kind: 'history', key: h.key, title: h.title }, 'mouse')}
+        onopen={(h) => pico.read({ kind: 'history', key: h.key, title: h.title }, 'mouse')}
       />
     </div>
   {:else}
     <div class="view chat" bind:this={history}>
       <div>
-        {#if monism.exchanges.length === 0}
+        {#if pico.exchanges.length === 0}
           <div class="empty"><p>No conversation yet.</p></div>
         {/if}
-        <Feed {monism} exchanges={[...monism.exchanges].reverse()} />
+        <Feed {pico} exchanges={[...pico.exchanges].reverse()} />
       </div>
     </div>
   {/if}
 
-  {#if footer}<Footer {monism} onsettings={() => settings('mouse')} />{/if}
-  <StopDialog {monism} />
-  <Reader {monism} onopen={(url) => open(url, { from: 'reader' })} />
+  {#if footer}<Footer {pico} onsettings={() => settings('mouse')} />{/if}
+  <StopDialog {pico} />
+  <Reader {pico} onopen={(url) => open(url, { from: 'reader' })} />
   {#if menu}
-    <CardMenu {monism} {...menu} onclose={() => (menu = null)} onopen={(url) => open(url, { from: 'card_menu' })} />
+    <CardMenu {pico} {...menu} onclose={() => (menu = null)} onopen={(url) => open(url, { from: 'card_menu' })} />
   {/if}
 </main>
 

@@ -1,21 +1,21 @@
 <script lang="ts">
   import { LoaderCircle } from '@lucide/svelte'
   import { describe } from '../api/client'
-  import type { Monism } from '../monism.svelte'
+  import type { Pico } from '../pico.svelte'
   import { providePreviews } from '../previews'
   import Markdown from './Markdown.svelte'
 
   // What a card's work made for you to read, in a window of its own (the reader's ⧉): to keep
   // open beside your work. The same text the reader shows, fetched the same way.
-  let { monism, cardId, index }: { monism: Monism; cardId: number; index: number } = $props()
+  let { pico, cardId, index }: { pico: Pico; cardId: number; index: number } = $props()
 
-  providePreviews((url) => monism.preview(url))
+  providePreviews((url) => pico.preview(url))
 
   let doc = $state<{ title: string; text: string; path?: string | null } | null>(null)
   let error = $state<string | null>(null)
 
   $effect(() => {
-    monism.artifact(cardId, index).then(
+    pico.artifact(cardId, index).then(
       (d) => {
         doc = d
         document.title = d.title
@@ -34,7 +34,7 @@
     <h1>{doc.title}</h1>
     {#if doc.path}<p class="path">{doc.path}</p>{/if}
     {#if prose}
-      <Markdown text={doc.text} onopen={(url) => void monism.openLink(url)} title={doc.title} breaks={plainText} />
+      <Markdown text={doc.text} onopen={(url) => void pico.openLink(url)} title={doc.title} breaks={plainText} />
     {:else}
       <pre class="file">{doc.text}</pre>
     {/if}

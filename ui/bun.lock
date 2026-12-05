@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "monism-ui",
+      "name": "pico-ui",
       "dependencies": {
         "@internationalized/date": "^3.12.4",
         "@lucide/svelte": "^1.77.0",

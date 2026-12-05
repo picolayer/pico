@@ -4,10 +4,10 @@
 //! All mutable state sits behind one lock, never held across an `.await` or while answering a
 //! permission request (answering can make an agent raise the next request at once).
 
-use monism_agents::{
+use pico_agents::{
     AgentError, Backend, Event, Events, PermissionDecision, PermissionRequest, Session, StartOptions, TurnOutcome,
 };
-use monism_protocol::TaskId;
+use pico_protocol::TaskId;
 use serde::Serialize;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -109,20 +109,20 @@ pub struct TurnEnd {
     pub out_of_usage: Option<OutOfUsage>,
     /// What the turn used.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub used: Option<monism_protocol::StepUse>,
+    pub used: Option<pico_protocol::StepUse>,
     /// What the agent wrote last in the turn, in full (after its last tool call): a write-up,
     /// when it wrote one. (With a structured report, `result` is the report, not this.)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub final_text: Option<String>,
 }
 
-/// The SDK's usage, as monism keeps it.
-pub fn step_use(u: monism_agents::TurnUsage) -> monism_protocol::StepUse {
-    monism_protocol::StepUse {
+/// The SDK's usage, as pico keeps it.
+pub fn step_use(u: pico_agents::TurnUsage) -> pico_protocol::StepUse {
+    pico_protocol::StepUse {
         models: u
             .models
             .into_iter()
-            .map(|m| monism_protocol::TokenUse {
+            .map(|m| pico_protocol::TokenUse {
                 model: m.model,
                 input_tokens: m.input,
                 output_tokens: m.output,
@@ -145,8 +145,8 @@ pub struct OutOfUsage {
     pub message: String,
 }
 
-impl From<monism_agents::UsageLimit> for OutOfUsage {
-    fn from(l: monism_agents::UsageLimit) -> Self {
+impl From<pico_agents::UsageLimit> for OutOfUsage {
+    fn from(l: pico_agents::UsageLimit) -> Self {
         OutOfUsage { resets_at: l.resets_at, message: l.message }
     }
 }

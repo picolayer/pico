@@ -26,7 +26,7 @@ jobs:
     name: Rust (fmt, clippy, tests)
     runs-on: ubuntu-24.04
     steps:
-      - name: Room on the disk (tools monism doesn't use)
+      - name: Room on the disk (tools pico doesn't use)
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
       - uses: actions/checkout@v4
       - name: Rust, as rust-toolchain.toml says
@@ -41,9 +41,9 @@ jobs:
         run: cargo test
       - name: The panel's API types match the daemon's
         run: |
-          cargo test -q -p monism-protocol
+          cargo test -q -p pico-protocol
           git diff --exit-code -- ui/src/lib/api/types || {
-            echo "::error::ui/src/lib/api/types is out of date: run 'cargo test -p monism-protocol' and commit it"
+            echo "::error::ui/src/lib/api/types is out of date: run 'cargo test -p pico-protocol' and commit it"
             exit 1
           }
 
@@ -83,7 +83,7 @@ jobs:
       # The app embeds the panel's build.
       - run: bun install --frozen-lockfile && bun run build
         working-directory: ui
-      - run: cargo clippy -p monism-desktop --all-targets -- -D warnings
+      - run: cargo clippy -p pico-desktop --all-targets -- -D warnings
 
   e2e:
     name: End to end (Chromium, WebKit)

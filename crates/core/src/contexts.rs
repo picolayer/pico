@@ -4,17 +4,17 @@
 //! that's a rule it follows; enforcing it (each context reaching only its own tools and data)
 //! comes later.
 
-use monism_protocol::LifeContext;
-use monism_store::Store;
+use pico_protocol::LifeContext;
+use pico_store::Store;
 
 const KEY: &str = "contexts";
 
-pub async fn load(store: &Store) -> monism_store::Result<Vec<LifeContext>> {
+pub async fn load(store: &Store) -> pico_store::Result<Vec<LifeContext>> {
     Ok(store.meta(KEY).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
 }
 
 /// Keep `contexts` (blank ones dropped, names trimmed).
-pub async fn save(store: &Store, contexts: &[LifeContext]) -> monism_store::Result<Vec<LifeContext>> {
+pub async fn save(store: &Store, contexts: &[LifeContext]) -> pico_store::Result<Vec<LifeContext>> {
     let clean: Vec<LifeContext> = contexts
         .iter()
         .map(|c| LifeContext { name: c.name.trim().to_string(), about: c.about.trim().to_string() })
@@ -25,7 +25,7 @@ pub async fn save(store: &Store, contexts: &[LifeContext]) -> monism_store::Resu
 }
 
 /// For a prompt: the contexts and how to keep them apart. None when there are none.
-pub async fn for_prompt(store: &Store) -> monism_store::Result<Option<String>> {
+pub async fn for_prompt(store: &Store) -> pico_store::Result<Option<String>> {
     let contexts = load(store).await?;
     if contexts.is_empty() {
         return Ok(None);

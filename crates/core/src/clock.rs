@@ -1,5 +1,5 @@
 use chrono::Utc;
-use monism_protocol::Time;
+use pico_protocol::Time;
 
 /// Where "now" comes from. The daemon uses [`SystemClock`]; tests move a `FakeClock` (feature
 /// `testkit`) by hand so timeouts, batching and aging are exact.
@@ -21,7 +21,7 @@ pub use fake::FakeClock;
 #[cfg(feature = "testkit")]
 mod fake {
     use super::Clock;
-    use monism_protocol::Time;
+    use pico_protocol::Time;
     use std::sync::{Arc, Mutex, PoisonError};
 
     #[derive(Clone)]

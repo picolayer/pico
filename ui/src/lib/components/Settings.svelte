@@ -22,12 +22,12 @@
   import type { SlackStatus } from '../api/types/SlackStatus'
   import type { WritingStyle } from '../api/types/WritingStyle'
   import type { LifeContext } from '../api/types/LifeContext'
-  import { ACCENTS, type Accent, editorName, type Monism, THEMES } from '../monism.svelte'
+  import { ACCENTS, type Accent, editorName, type Pico, THEMES } from '../pico.svelte'
 
   // Settings: a tab in the panel (the gear, ⌘, or the menu bar's Settings…). Slack, step by
-  // step; how monism looks.
-  let { monism, onopen }: { monism: Monism; onopen: (url: string) => void } = $props()
-  const api = $derived(monism.api)
+  // step; how pico looks.
+  let { pico, onopen }: { pico: Pico; onopen: (url: string) => void } = $props()
+  const api = $derived(pico.api)
 
   let slack = $state<SlackStatus | null>(null)
   let userToken = $state('')
@@ -45,7 +45,7 @@
   let style = $state<WritingStyle | null>(null)
   let contexts = $state<LifeContext[]>([])
   let contextsSaved = $state(false)
-  /** What monism learned (null until it's loaded), and whether your changes are saved. */
+  /** What pico learned (null until it's loaded), and whether your changes are saved. */
   let rules = $state<Learned[] | null>(null)
   let rulesSaved = $state(false)
   let rulesError = $state<string | null>(null)
@@ -60,7 +60,7 @@
       slack = s
       if (s.configured && groups === null && groupsError === null) void loadGroups()
     } catch (e) {
-      error = `Can't reach monism: ${describe(e)}`
+      error = `Can't reach pico: ${describe(e)}`
     }
   }
 
@@ -83,7 +83,7 @@
   }
 
   // Connecting takes a moment after the tokens are in: keep looking while Settings is open.
-  onMount(() => void monism.loadLook())
+  onMount(() => void pico.loadLook())
   onMount(() => {
     void refresh()
     void api.contexts().then(
@@ -94,9 +94,9 @@
       (s) => (style = s),
       () => {},
     )
-    void monism.loadSettings()
-    void monism.loadEditors()
-    void monism.loadAdversaries()
+    void pico.loadSettings()
+    void pico.loadEditors()
+    void pico.loadAdversaries()
     void api.learned().then(
       (r) => (rules = r),
       (e) => (rulesError = describe(e)),
@@ -206,7 +206,7 @@
           : 'Not connected',
   )
   const icons = { dark: Moon, light: Sun, system: Monitor }
-  /** How monism shows itself on the desktop. */
+  /** How pico shows itself on the desktop. */
   const LOOKS = [
     { look: 'panel', label: 'Panel', icon: AppWindow, about: 'in the middle of the screen, with the hotkey' },
     { look: 'island', label: 'Island', icon: TabletSmartphone, about: 'in the notch: point at it to open' },
@@ -222,7 +222,7 @@
     { value: 'developer', label: 'Developer' },
   ] as const
   type Tab = (typeof TABS)[number]['value']
-  const TAB_KEY = 'monism.settings.tab'
+  const TAB_KEY = 'pico.settings.tab'
   function savedTab(): Tab {
     try {
       const t = localStorage.getItem(TAB_KEY)
@@ -241,7 +241,7 @@
     }
   }
 
-  /** Where monism's icon shows. */
+  /** Where pico's icon shows. */
   const ICONS = [
     { icon: 'both', label: 'Dock and menu bar', glyph: Dock, about: 'an icon in the Dock and the menu bar' },
     { icon: 'dock', label: 'Dock only', glyph: Dock, about: 'an icon in the Dock and the app switcher' },
@@ -261,32 +261,32 @@
     <Tabs.Content value="appearance">
       <section aria-labelledby="look-title">
         <h2 id="look-title">Appearance</h2>
-        {#if monism.look}
+        {#if pico.look}
           <div class="themes looks" role="radiogroup" aria-label="Look">
             {#each LOOKS as l (l.look)}
               <button
                 type="button"
                 role="radio"
-                aria-checked={monism.look === l.look}
-                class:on={monism.look === l.look}
+                aria-checked={pico.look === l.look}
+                class:on={pico.look === l.look}
                 title={l.about}
-                onclick={() => monism.setLook(l.look, 'mouse')}><l.icon size={13} /> {l.label}</button
+                onclick={() => pico.setLook(l.look, 'mouse')}><l.icon size={13} /> {l.label}</button
               >
             {/each}
           </div>
         {/if}
-        {#if monism.icon}
-          <!-- With the island, monism is in the menu bar itself: the choice is the Dock too, or not. -->
-          {@const icon = monism.look === 'island' && monism.icon === 'dock' ? 'both' : monism.icon}
+        {#if pico.icon}
+          <!-- With the island, pico is in the menu bar itself: the choice is the Dock too, or not. -->
+          {@const icon = pico.look === 'island' && pico.icon === 'dock' ? 'both' : pico.icon}
           <div class="themes looks" role="radiogroup" aria-label="App icon">
-            {#each ICONS.filter((i) => monism.look !== 'island' || i.icon !== 'dock') as i (i.icon)}
+            {#each ICONS.filter((i) => pico.look !== 'island' || i.icon !== 'dock') as i (i.icon)}
               <button
                 type="button"
                 role="radio"
                 aria-checked={icon === i.icon}
                 class:on={icon === i.icon}
                 title={i.about}
-                onclick={() => monism.setIcon(i.icon, 'mouse')}><i.glyph size={13} /> {i.label}</button
+                onclick={() => pico.setIcon(i.icon, 'mouse')}><i.glyph size={13} /> {i.label}</button
               >
             {/each}
           </div>
@@ -297,9 +297,9 @@
             <button
               type="button"
               role="radio"
-              aria-checked={monism.theme === t}
-              class:on={monism.theme === t}
-              onclick={() => monism.setTheme(t, 'mouse')}
+              aria-checked={pico.theme === t}
+              class:on={pico.theme === t}
+              onclick={() => pico.setTheme(t, 'mouse')}
               ><Icon size={13} /> {t}</button
             >
           {/each}
@@ -310,64 +310,64 @@
               type="button"
               role="radio"
               class="accent"
-              aria-checked={monism.accent === name}
+              aria-checked={pico.accent === name}
               aria-label={name}
               title={name}
-              class:on={monism.accent === name}
-              onclick={() => monism.setAccent(name as Accent, 'mouse')}
+              class:on={pico.accent === name}
+              onclick={() => pico.setAccent(name as Accent, 'mouse')}
               ><span class="swatch" style:--swatch="light-dark({shade.light}, {shade.dark})"></span></button
             >
           {/each}
         </div>
-        {#if monism.host.dictate || monism.look === 'island'}
+        {#if pico.host.dictate || pico.look === 'island'}
           <h3 class="sub">Opening</h3>
-          {#if monism.look === 'island'}
+          {#if pico.look === 'island'}
             <div class="themes looks" role="radiogroup" aria-label="The island opens">
               {#each [['hover', 'When you point at it'], ['click', 'When you click it']] as const as [how, label] (how)}
                 <button
                   type="button"
                   role="radio"
-                  aria-checked={monism.islandOpens === how}
-                  class:on={monism.islandOpens === how}
-                  onclick={() => monism.setIslandOpens(how, 'mouse')}>{label}</button
+                  aria-checked={pico.islandOpens === how}
+                  class:on={pico.islandOpens === how}
+                  onclick={() => pico.setIslandOpens(how, 'mouse')}>{label}</button
                 >
               {/each}
             </div>
           {/if}
-          {#if monism.host.dictate}
+          {#if pico.host.dictate}
             <div class="themes looks" role="radiogroup" aria-label="⌥Space">
               {#each [[false, '⌥Space: type'], [true, '⌥Space: dictate']] as const as [on, label] (label)}
                 <button
                   type="button"
                   role="radio"
-                  aria-checked={monism.dictateOnHotkey === on}
-                  class:on={monism.dictateOnHotkey === on}
+                  aria-checked={pico.dictateOnHotkey === on}
+                  class:on={pico.dictateOnHotkey === on}
                   title={on ? 'Start listening as soon as ⌥Space opens it' : 'Open ready to type'}
-                  onclick={() => monism.setDictateOnHotkey(on, 'mouse')}>{label}</button
+                  onclick={() => pico.setDictateOnHotkey(on, 'mouse')}>{label}</button
                 >
               {/each}
             </div>
           {/if}
         {/if}
-        {#if monism.host.openInEditor && monism.editors.length > 0}
+        {#if pico.host.openInEditor && pico.editors.length > 0}
           <h3 class="sub">Files</h3>
           <div class="themes looks" role="radiogroup" aria-label="Open files in">
-            {#each monism.editors as app (app)}
+            {#each pico.editors as app (app)}
               <button
                 type="button"
                 role="radio"
-                aria-checked={monism.editor === app}
-                class:on={monism.editor === app}
-                onclick={() => monism.setEditor(app, 'mouse')}>{editorName(app)}</button
+                aria-checked={pico.editor === app}
+                class:on={pico.editor === app}
+                onclick={() => pico.setEditor(app, 'mouse')}>{editorName(app)}</button
               >
             {/each}
           </div>
         {/if}
-        {#if monism.look && !monism.inMenuBar}
+        {#if pico.look && !pico.inMenuBar}
           <!-- No menu bar icon to quit from: it's here. -->
           <p class="quit">
-            <button type="button" class="quit-button" onclick={() => monism.quit('mouse')}
-              ><LogOut size={13} /> Quit monism</button
+            <button type="button" class="quit-button" onclick={() => pico.quit('mouse')}
+              ><LogOut size={13} /> Quit pico</button
             >
           </p>
         {/if}
@@ -377,12 +377,12 @@
       <section aria-labelledby="slack-title">
         <h2 id="slack-title">Slack</h2>
         <p class="lede">
-          Your DMs, @mentions and threads you're in come to monism; it drafts replies, and sends one only when you say
+          Your DMs, @mentions and threads you're in come to pico; it drafts replies, and sends one only when you say
           so.
         </p>
         <p class="hint">
-          Ask monism from Slack, only you see it: <b>Ask monism</b> in a message's ⋯ menu (it knows the thread), in the
-          <code>/</code> menu, or <code>/monism …</code> in a channel. Slack links open in the Slack app when it's installed,
+          Ask pico from Slack, only you see it: <b>Ask pico</b> in a message's ⋯ menu (it knows the thread), in the
+          <code>/</code> menu, or <code>/pico …</code> in a channel. Slack links open in the Slack app when it's installed,
           else in your browser.
         </p>
         <p class="status" data-testid="slack-status">
@@ -393,7 +393,7 @@
         {#if slack && !slack.configured}
           <ol class="steps">
             <li>
-              Create monism's Slack app: open Slack's apps page, choose <b>From a manifest</b>, pick your workspace, and
+              Create pico's Slack app: open Slack's apps page, choose <b>From a manifest</b>, pick your workspace, and
               paste the manifest.
               <span class="row">
                 <button type="button" onclick={copyManifest}
@@ -435,7 +435,7 @@
           </ol>
         {:else if slack}
           <p class="hint">
-            To ask monism from Slack privately ("Ask monism" on any message, or <code>/monism</code> in a channel), draft DMs
+            To ask pico from Slack privately ("Ask pico" on any message, or <code>/pico</code> in a channel), draft DMs
             to anyone, and learn how you write, update the app once: copy the manifest, paste it on your app's App Manifest
             page in Slack, save, and reinstall when Slack asks.
           </p>
@@ -463,7 +463,7 @@
               </p>
               <p class="learned" data-testid="writing-style">{style.text}</p>
             {:else}
-              <p class="hint">monism reads your recent messages and writes drafts the way you do.</p>
+              <p class="hint">pico reads your recent messages and writes drafts the way you do.</p>
             {/if}
             <button type="button" onclick={learn} disabled={learning}>{learning ? 'Learning…' : style ? 'Learn again' : 'Learn now'}</button>
           </div>
@@ -493,15 +493,15 @@
             {/if}
           </fieldset>
         {/if}
-        {#if monism.adversaries.length > 0}
+        {#if pico.adversaries.length > 0}
           <div class="adversaries">
             <h3 class="sub">Treated as adversarial</h3>
-            <p class="hint">Everything from them goes to quarantine, never read by monism or acted on.</p>
+            <p class="hint">Everything from them goes to quarantine, never read by pico or acted on.</p>
             <ul>
-              {#each monism.adversaries as a (`${a.kind}:${a.id}`)}
+              {#each pico.adversaries as a (`${a.kind}:${a.id}`)}
                 <li>
                   <span>{a.name}</span>
-                  <button type="button" aria-label="Stop treating {a.name} as adversarial" onclick={() => void monism.stopTreatingAsAdversarial(a, 'mouse')}
+                  <button type="button" aria-label="Stop treating {a.name} as adversarial" onclick={() => void pico.stopTreatingAsAdversarial(a, 'mouse')}
                     >Stop</button
                   >
                 </li>
@@ -520,7 +520,7 @@
         <h2 id="contexts-title">Contexts</h2>
         <p class="lede">
           Keep work and personal apart: say what belongs to each, and which tools and accounts it uses ("Notion
-          through the ntn CLI"). monism puts every ask in one and keeps to its tools.
+          through the ntn CLI"). pico puts every ask in one and keeps to its tools.
         </p>
         <form class="contexts" onsubmit={saveContexts}>
           {#each contexts as c, i (i)}
@@ -547,19 +547,19 @@
     <Tabs.Content value="developer">
       <section aria-labelledby="developer-title">
         <h2 id="developer-title">Developer</h2>
-        <p class="lede">For working on monism itself.</p>
+        <p class="lede">For working on pico itself.</p>
         <label class="developer">
           <input
             type="checkbox"
-            checked={monism.developer === true}
-            onchange={(e) => void monism.setDeveloper(e.currentTarget.checked, 'mouse')}
+            checked={pico.developer === true}
+            onchange={(e) => void pico.setDeveloper(e.currentTarget.checked, 'mouse')}
           />
           <span>
             <span class="name">Developer mode</span>
             <span class="hint"
               >Ids on cards, decisions, tasks, requests and history (c95, d12, t58), so a screenshot says which one it is;
               and the detailed logs: each lead step's whole context, the panel's own events, every change made through the
-              API. Off, monism logs what it needs and what went wrong.</span
+              API. Off, pico logs what it needs and what went wrong.</span
             >
           </span>
         </label>
@@ -575,7 +575,7 @@
       <section aria-labelledby="learned-title">
         <h2 id="learned-title">Learned</h2>
         <p class="lede">
-          How you want things, and how your team works. monism learns these when you tell it or correct it (or put a
+          How you want things, and how your team works. pico learns these when you tell it or correct it (or put a
           card away saying why), and follows them, and so do its workers. Change, delete or add your own.
         </p>
         {#if rules}

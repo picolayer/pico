@@ -5,15 +5,15 @@
 //! piles up in Claude Code. It drives the official CLI and never touches its credentials.
 //!
 //! On steps you started, it may also look at your files (Read, Glob, Grep; read-only, anywhere
-//! in your home folder except credentials and monism's own data) to find a project or check
+//! in your home folder except credentials and pico's own data) to find a project or check
 //! what's there. Steps a worker triggered get no tools: its text could ask for anything.
 
 use crate::model::{
     DiscussRequest, DiscussResponse, LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall, ToolSpec, ToolUsed,
 };
 use async_trait::async_trait;
-use monism_agents::claude::ClaudeBackend;
-use monism_agents::{Backend, Event, StartOptions};
+use pico_agents::claude::ClaudeBackend;
+use pico_agents::{Backend, Event, StartOptions};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -80,7 +80,7 @@ const OUT_FOR: Duration = Duration::from_secs(15 * 60);
 impl ClaudeCodeLead {
     /// `model` is a Claude Code model name (`opus`, `sonnet`, a full id); `cwd` a directory of
     /// the lead's own (created if missing); `private` folders it must never read besides the
-    /// usual credentials (monism's data folder, say).
+    /// usual credentials (pico's data folder, say).
     pub fn new(program: PathBuf, model: Option<String>, cwd: PathBuf, private: &[PathBuf]) -> ClaudeCodeLead {
         let home = std::env::home_dir();
         let deny: Vec<String> = PRIVATE
@@ -277,7 +277,7 @@ impl ClaudeCodeLead {
         }
         // Every account is out: back when the first one is.
         let first_back = self.out().values().filter_map(|(until, _)| *until).min();
-        Err(ModelError::UsageLimit(last.unwrap_or_else(|| monism_agents::UsageLimit {
+        Err(ModelError::UsageLimit(last.unwrap_or_else(|| pico_agents::UsageLimit {
             resets_at: first_back,
             message: "every Claude account is out of usage".into(),
         })))
@@ -291,7 +291,7 @@ impl ClaudeCodeLead {
         account: Option<&Path>,
         progress: &crate::model::Progress,
         denied: &str,
-    ) -> Result<(monism_agents::TurnOutcome, Option<String>), ModelError> {
+    ) -> Result<(pico_agents::TurnOutcome, Option<String>), ModelError> {
         std::fs::create_dir_all(&self.cwd)
             .map_err(|e| ModelError::ClaudeCode(format!("creating {}: {e}", self.cwd.display())))?;
         let backend = ClaudeBackend { config_dir: account.map(Path::to_path_buf), ..self.backend.clone() };
@@ -390,8 +390,8 @@ impl ClaudeCodeLead {
         opts.system_prompt = Some(req.system.clone());
         opts.tools = Some(LOOK_TOOLS.map(String::from).to_vec());
         opts.allowed_tools =
-            LOOK_COMMANDS.iter().chain(crate::agents::MONISM_COMMANDS.iter()).map(|c| format!("Bash({c}:*)")).collect();
-        opts.env.extend(crate::agents::monism_on_path());
+            LOOK_COMMANDS.iter().chain(crate::agents::PICO_COMMANDS.iter()).map(|c| format!("Bash({c}:*)")).collect();
+        opts.env.extend(crate::agents::pico_on_path());
         opts.ephemeral = true;
         opts.model = self.chat_model.clone();
         let (outcome, model) = self

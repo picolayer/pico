@@ -1,4 +1,4 @@
-//! Sign-ins that expire, AWS first: monism notices before work trips over them, puts up a card,
+//! Sign-ins that expire, AWS first: pico notices before work trips over them, puts up a card,
 //! and renews with one tap (the sign-in opens in your browser). Work that waited on it then
 //! goes on.
 //!
@@ -7,8 +7,8 @@
 //! it is (`aws sts get-caller-identity`), which also refreshes what can be refreshed.
 
 use crate::AppState;
-use monism_protocol::{CardTone, NextStep, Priority};
-use monism_store::NewCard;
+use pico_protocol::{CardTone, NextStep, Priority};
+use pico_store::NewCard;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -19,8 +19,8 @@ use tokio::process::Command;
 const EVERY: Duration = Duration::from_secs(15 * 60);
 /// How long a sign-in in the browser may take.
 const SIGN_IN: Duration = Duration::from_secs(10 * 60);
-/// What a link on a card that renews a sign-in looks like: `monism://renew/aws/<profile>`.
-pub const RENEW: &str = "monism://renew/";
+/// What a link on a card that renews a sign-in looks like: `pico://renew/aws/<profile>`.
+pub const RENEW: &str = "pico://renew/";
 
 /// How a profile signs in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -185,7 +185,7 @@ fn card(p: &Profile) -> NewCard {
         origin: None,
         reply: None,
         artifacts: vec![],
-        by: monism_protocol::CardBy::Rule,
+        by: pico_protocol::CardBy::Rule,
     }
 }
 
@@ -260,7 +260,7 @@ pub async fn renew(state: Arc<AppState>, profile: String) -> Result<(), String> 
         return Err(format!("AWS sign-in didn't finish: {}", err.lines().last().unwrap_or("no reason given")));
     }
     take_down(&state, &p.name).await;
-    let _ = monism_core::intake::renewed(&state.store, state.clock.now(), &what(&p.name)).await;
+    let _ = pico_core::intake::renewed(&state.store, state.clock.now(), &what(&p.name)).await;
     state.recorded();
     Ok(())
 }

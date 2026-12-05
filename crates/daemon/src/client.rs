@@ -1,15 +1,15 @@
 //! A small typed client for the daemon's HTTP API (used by the CLI and tests).
 
-use monism_protocol::api::{
+use pico_protocol::api::{
     Ack, AnswerRequest, AnswerResponse, AskRequest, AskResponse, Attachment, ErrorBody, LogEntry, LogPage, Messages,
     SayRequest, SendRequest, SlackStatus, StopResponse, Suggestion, TaskTrace,
 };
-use monism_protocol::{Brief, Card, CardId, Decision, DecisionId, LeadMessage, MessageId, Scope, TaskId};
+use pico_protocol::{Brief, Card, CardId, Decision, DecisionId, LeadMessage, MessageId, Scope, TaskId};
 use serde::de::DeserializeOwned;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ClientError {
-    #[error("can't reach the monism daemon at {url} (is `monism serve` running?)")]
+    #[error("can't reach the pico daemon at {url} (is `pico serve` running?)")]
     Unreachable {
         url: String,
         #[source]
@@ -55,7 +55,7 @@ impl Client {
         self.send(self.http.get(format!("{}/v1/brief", self.base))).await
     }
 
-    pub async fn usage(&self, days: u32, top: u32) -> Result<monism_protocol::UsageReport, ClientError> {
+    pub async fn usage(&self, days: u32, top: u32) -> Result<pico_protocol::UsageReport, ClientError> {
         self.send(self.http.get(format!("{}/v1/usage?days={days}&top={top}", self.base))).await
     }
 
@@ -112,7 +112,7 @@ impl Client {
     /// Send a card's drafted reply as `text`.
     /// Answer the card's message with a reaction (`white_check_mark`) instead of a reply.
     pub async fn react(&self, id: CardId, emoji: &str) -> Result<Card, ClientError> {
-        let body = monism_protocol::api::ReactRequest { emoji: emoji.into() };
+        let body = pico_protocol::api::ReactRequest { emoji: emoji.into() };
         self.send(self.http.post(format!("{}/v1/cards/{id}/react", self.base)).json(&body)).await
     }
 
@@ -137,7 +137,7 @@ impl Client {
     }
 
     /// How you write, as learned from your Slack messages; `learn` learns it again first.
-    pub async fn slack_style(&self, learn: bool) -> Result<Option<monism_protocol::WritingStyle>, ClientError> {
+    pub async fn slack_style(&self, learn: bool) -> Result<Option<pico_protocol::WritingStyle>, ClientError> {
         let url = format!("{}/v1/slack/style", self.base);
         if learn {
             return self.send(self.http.post(url)).await.map(Some);
@@ -154,37 +154,37 @@ impl Client {
         about: Option<String>,
         task: Option<TaskId>,
     ) -> Result<Card, ClientError> {
-        let body = monism_protocol::api::SlackDraftRequest { to: to.into(), text: text.into(), title, about, task };
+        let body = pico_protocol::api::SlackDraftRequest { to: to.into(), text: text.into(), title, about, task };
         self.send(self.http.post(format!("{}/v1/slack/drafts", self.base)).json(&body)).await
     }
 
     /// Whether Slack is connected, and as whom.
     /// The settings the daemon keeps (developer mode).
-    pub async fn settings(&self) -> Result<monism_protocol::api::Settings, ClientError> {
+    pub async fn settings(&self) -> Result<pico_protocol::api::Settings, ClientError> {
         self.send(self.http.get(format!("{}/v1/settings", self.base))).await
     }
 
     pub async fn set_settings(
         &self,
-        settings: monism_protocol::api::Settings,
-    ) -> Result<monism_protocol::api::Settings, ClientError> {
+        settings: pico_protocol::api::Settings,
+    ) -> Result<pico_protocol::api::Settings, ClientError> {
         self.send(self.http.put(format!("{}/v1/settings", self.base)).json(&settings)).await
     }
 
-    pub async fn adversaries(&self) -> Result<Vec<monism_protocol::Adversary>, ClientError> {
+    pub async fn adversaries(&self) -> Result<Vec<pico_protocol::Adversary>, ClientError> {
         self.send(self.http.get(format!("{}/v1/adversaries", self.base))).await
     }
 
     pub async fn set_adversaries(
         &self,
-        list: &[monism_protocol::Adversary],
-    ) -> Result<Vec<monism_protocol::Adversary>, ClientError> {
+        list: &[pico_protocol::Adversary],
+    ) -> Result<Vec<pico_protocol::Adversary>, ClientError> {
         self.send(self.http.put(format!("{}/v1/adversaries", self.base)).json(list)).await
     }
 
     /// Say card `id` is an attack (it goes to quarantine), or that it isn't after all.
     pub async fn mark_danger(&self, id: CardId, why: Option<&str>) -> Result<Card, ClientError> {
-        let body = monism_protocol::api::DangerRequest { why: why.map(String::from) };
+        let body = pico_protocol::api::DangerRequest { why: why.map(String::from) };
         self.send(self.http.post(format!("{}/v1/cards/{id}/danger", self.base)).json(&body)).await
     }
 
@@ -192,21 +192,21 @@ impl Client {
         self.send(self.http.post(format!("{}/v1/cards/{id}/safe", self.base))).await
     }
 
-    /// What monism learned about how you want things and how your team works.
-    pub async fn learned(&self) -> Result<Vec<monism_protocol::Learned>, ClientError> {
+    /// What pico learned about how you want things and how your team works.
+    pub async fn learned(&self) -> Result<Vec<pico_protocol::Learned>, ClientError> {
         self.send(self.http.get(format!("{}/v1/learned", self.base))).await
     }
 
     /// The rules as you want them (changed, added with id 0, deleted by leaving them out).
     pub async fn set_learned(
         &self,
-        rules: &[monism_protocol::Learned],
-    ) -> Result<Vec<monism_protocol::Learned>, ClientError> {
+        rules: &[pico_protocol::Learned],
+    ) -> Result<Vec<pico_protocol::Learned>, ClientError> {
         self.send(self.http.put(format!("{}/v1/learned", self.base)).json(rules)).await
     }
 
     /// Slack's user groups, yours first, and which you follow.
-    pub async fn slack_groups(&self) -> Result<Vec<monism_protocol::api::SlackGroup>, ClientError> {
+    pub async fn slack_groups(&self) -> Result<Vec<pico_protocol::api::SlackGroup>, ClientError> {
         self.send(self.http.get(format!("{}/v1/slack/groups", self.base))).await
     }
 
@@ -214,8 +214,8 @@ impl Client {
     pub async fn follow_slack_groups(
         &self,
         groups: &[&str],
-    ) -> Result<Vec<monism_protocol::api::SlackGroup>, ClientError> {
-        let req = monism_protocol::api::SlackGroupsRequest { groups: groups.iter().map(|g| g.to_string()).collect() };
+    ) -> Result<Vec<pico_protocol::api::SlackGroup>, ClientError> {
+        let req = pico_protocol::api::SlackGroupsRequest { groups: groups.iter().map(|g| g.to_string()).collect() };
         self.send(self.http.put(format!("{}/v1/slack/groups", self.base)).json(&req)).await
     }
 
@@ -224,12 +224,12 @@ impl Client {
     }
 
     /// The linked phones (Settings → Phone).
-    pub async fn devices(&self) -> Result<monism_protocol::api::Devices, ClientError> {
+    pub async fn devices(&self) -> Result<pico_protocol::api::Devices, ClientError> {
         self.send(self.http.get(format!("{}/v1/devices", self.base))).await
     }
 
     /// A test notification to a phone, now.
-    pub async fn test_push(&self, device: &str) -> Result<monism_protocol::api::PushTest, ClientError> {
+    pub async fn test_push(&self, device: &str) -> Result<pico_protocol::api::PushTest, ClientError> {
         self.send(self.http.post(format!("{}/v1/devices/{device}/test", self.base))).await
     }
 
@@ -260,31 +260,31 @@ impl Client {
     }
 
     pub async fn act(&self, card: CardId, index: u32) -> Result<Ack, ClientError> {
-        let body = monism_protocol::api::ActRequest { index };
+        let body = pico_protocol::api::ActRequest { index };
         self.send(self.http.post(format!("{}/v1/cards/{card}/act", self.base)).json(&body)).await
     }
 
     /// Put card `card` in `project`.
     pub async fn move_card(&self, card: CardId, project: &str) -> Result<Card, ClientError> {
-        let body = monism_protocol::api::ProjectMoveRequest { project: project.into() };
+        let body = pico_protocol::api::ProjectMoveRequest { project: project.into() };
         self.send(self.http.post(format!("{}/v1/cards/{card}/project", self.base)).json(&body)).await
     }
 
     /// Put decision `id` in `project`.
     pub async fn move_decision(&self, id: DecisionId, project: &str) -> Result<Brief, ClientError> {
-        let body = monism_protocol::api::ProjectMoveRequest { project: project.into() };
+        let body = pico_protocol::api::ProjectMoveRequest { project: project.into() };
         self.send(self.http.post(format!("{}/v1/decisions/{id}/project", self.base)).json(&body)).await
     }
 
     /// Call project `from` `to` from now on.
     pub async fn rename_project(&self, from: &str, to: &str) -> Result<Brief, ClientError> {
-        let body = monism_protocol::api::ProjectRenameRequest { from: from.into(), to: to.into() };
+        let body = pico_protocol::api::ProjectRenameRequest { from: from.into(), to: to.into() };
         self.send(self.http.post(format!("{}/v1/projects/rename", self.base)).json(&body)).await
     }
 
     /// Put `project` in `space` (empty: out of the one you gave it).
     pub async fn set_space(&self, project: &str, space: &str) -> Result<Brief, ClientError> {
-        let body = monism_protocol::api::ProjectSpaceRequest { project: project.into(), space: space.into() };
+        let body = pico_protocol::api::ProjectSpaceRequest { project: project.into(), space: space.into() };
         self.send(self.http.put(format!("{}/v1/projects/space", self.base)).json(&body)).await
     }
 
@@ -292,25 +292,25 @@ impl Client {
         self.send(self.http.post(format!("{}/v1/cards/{card}/dismiss", self.base))).await
     }
 
-    /// Put card `card` away, saying why: monism learns from it.
+    /// Put card `card` away, saying why: pico learns from it.
     pub async fn dismiss_card_because(&self, card: CardId, why: &str) -> Result<Card, ClientError> {
-        let body = monism_protocol::api::DismissRequest { why: Some(why.into()) };
+        let body = pico_protocol::api::DismissRequest { why: Some(why.into()) };
         self.send(self.http.post(format!("{}/v1/cards/{card}/dismiss", self.base)).json(&body)).await
     }
 
     /// Card `card` out of sight until `until`.
-    pub async fn card_later(&self, card: CardId, until: monism_protocol::Time) -> Result<Brief, ClientError> {
-        let body = monism_protocol::api::LaterRequest { until };
+    pub async fn card_later(&self, card: CardId, until: pico_protocol::Time) -> Result<Brief, ClientError> {
+        let body = pico_protocol::api::LaterRequest { until };
         self.send(self.http.post(format!("{}/v1/cards/{card}/later", self.base)).json(&body)).await
     }
 
     /// What you handled and how, newest first.
-    pub async fn history(&self) -> Result<Vec<monism_protocol::HistoryItem>, ClientError> {
+    pub async fn history(&self) -> Result<Vec<pico_protocol::HistoryItem>, ClientError> {
         self.send(self.http.get(format!("{}/v1/history", self.base))).await
     }
 
     /// One thing from history (`c5`, `d12`) in full, with what the work behind it did.
-    pub async fn history_detail(&self, key: &str) -> Result<monism_protocol::HistoryDetail, ClientError> {
+    pub async fn history_detail(&self, key: &str) -> Result<pico_protocol::HistoryDetail, ClientError> {
         self.send(self.http.get(format!("{}/v1/history/{key}", self.base))).await
     }
 

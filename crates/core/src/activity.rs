@@ -1,7 +1,7 @@
 //! What the lead is doing right now (thinking, reading a file, handing off a task), for live
 //! clients to show instead of a generic "thinking". Cheap to clone; every clone is the same state.
 
-use monism_protocol::{ActivityKind, LeadActivity, SignalId, Time};
+use pico_protocol::{ActivityKind, LeadActivity, SignalId, Time};
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 use tokio::sync::watch;

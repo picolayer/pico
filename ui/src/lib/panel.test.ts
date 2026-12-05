@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { FakeApi, FakeHost, NOW, brief, card, note, task } from '../test/fakes'
 import { ApiError, Unreachable } from './api/client'
 import Panel from './components/Panel.svelte'
-import { Monism } from './monism.svelte'
+import { Pico } from './pico.svelte'
 
 let following: AbortController | null = null
 
@@ -16,16 +16,16 @@ afterEach(() => following?.abort())
 async function open(reportDelay = 0, settle = 60_000) {
   const api = new FakeApi()
   const host = new FakeHost()
-  const monism = new Monism(api, host, {
+  const pico = new Pico(api, host, {
     retryDelays: [0],
     reportDelay,
     settle: { tasks: settle, card: settle, reply: settle, done: settle },
   })
   following = new AbortController()
-  void monism.follow(following.signal)
+  void pico.follow(following.signal)
   render(Panel, {
     props: {
-      monism,
+      pico,
       desktop: true,
       openUrl: (url: string) => host.openUrl(url),
       onShown: (f: () => void) => host.onShown(f),
@@ -34,7 +34,7 @@ async function open(reportDelay = 0, settle = 60_000) {
   })
   const user = userEvent.setup()
   await waitFor(() => expect(api.streams).toHaveLength(1))
-  return { api, host, monism, user }
+  return { api, host, pico, user }
 }
 
 const squash = card(1, 'Squash or merge PR #42?', ['squash', 'merge'], {
@@ -62,7 +62,7 @@ const staging = note(6, 'Migrate staging: blocked', { tone: 'alert', priority: '
 
 const cardsRegion = () => screen.getByRole('region', { name: 'Cards' })
 const cards = () => within(cardsRegion()).getAllByTestId('card')
-const prompt = () => screen.getByRole('textbox', { name: 'Message to monism' })
+const prompt = () => screen.getByRole('textbox', { name: 'Message to pico' })
 const requests = () => screen.queryByRole('region', { name: 'Requests' })
 const row = (text: string) => within(requests()!).getAllByTestId('request').find((r) => r.textContent?.includes(text))!
 
@@ -292,13 +292,13 @@ describe('the cards view (what you see by default)', () => {
     const { api, user } = await open()
     const report = note(7, 'What am I working on', {
       actions: [
-        { label: 'Back up monism', instructions: 'Push it', taken: { task_id: 7, status: 'done', at: NOW } },
+        { label: 'Back up pico', instructions: 'Push it', taken: { task_id: 7, status: 'done', at: NOW } },
         { label: 'Pull latest main', instructions: 'git pull' },
       ],
     })
     api.brief({ cards: [report] })
     await user.click(await screen.findByText('What am I working on'))
-    const done = screen.getByRole('button', { name: /^Back up monism/ })
+    const done = screen.getByRole('button', { name: /^Back up pico/ })
     expect(done).toBeDisabled()
     expect(done.title).toMatch(/^Already done .* ago, after this card went up$/)
     expect(screen.getByRole('button', { name: /^Pull latest main/ })).toBeEnabled()
@@ -326,21 +326,21 @@ describe('the cards view (what you see by default)', () => {
   })
 
   test('in developer mode every card, decision, task and request shows its id; otherwise none does', async () => {
-    const { api, monism } = await open()
+    const { api, pico } = await open()
     api.brief({ needs_you: [squash], cards: [{ ...serde, task_id: 3 }], in_progress: [task(4, 'Long job')] })
     await screen.findByText('Bump serde')
     expect(screen.queryAllByTestId('dev-id')).toEqual([])
     api.settingsState = { developer: true }
-    await monism.loadSettings()
+    await pico.loadSettings()
     await waitFor(() => expect(screen.queryAllByTestId('dev-id').length).toBeGreaterThan(0))
     const ids = screen.getAllByTestId('dev-id').map((e) => e.textContent)
     expect(ids).toEqual(expect.arrayContaining([`c${serde.id}`, 't3', `d${squash.decision_id}`]))
     // The panel's own events: only in developer mode (what went wrong, always).
     api.settingsState = { developer: false }
-    await monism.loadSettings()
-    monism.track('shown')
-    monism.track('js_error', { message: 'boom' })
-    await monism.report()
+    await pico.loadSettings()
+    pico.track('shown')
+    pico.track('js_error', { message: 'boom' })
+    await pico.report()
     expect(api.tracked('shown')).toEqual([])
     expect(api.tracked('js_error')).toEqual([{ message: 'boom' }])
   })
@@ -578,23 +578,23 @@ describe('the cards view (what you see by default)', () => {
     const { api, user } = await open()
     api.brief({ cards: [serde] })
     await user.click(await screen.findByText('Bump serde'))
-    api.failDismiss = new Unreachable('http://monism.test')
+    api.failDismiss = new Unreachable('http://pico.test')
     await user.click(screen.getByRole('button', { name: /^Done/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't dismiss Bump serde")
     expect(screen.getByText('Bump serde')).toBeInTheDocument()
   })
 
-  test("a card put away while monism couldn't be reached is put away once it's back, and the error goes", async () => {
+  test("a card put away while pico couldn't be reached is put away once it's back, and the error goes", async () => {
     const { api, user } = await open()
     api.brief({ cards: [serde] })
     await user.click(await screen.findByText('Bump serde'))
-    api.failDismiss = new Unreachable('http://monism.test')
+    api.failDismiss = new Unreachable('http://pico.test')
     await user.click(screen.getByRole('button', { name: /^Done/ }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("It's done once monism is back")
+    expect(await screen.findByRole('alert')).toHaveTextContent("It's done once pico is back")
     expect(api.callsOf('dismiss')).toHaveLength(1)
 
-    // monism comes back: the stream reconnects with what it has.
-    api.stream.fail(new Unreachable('http://monism.test'))
+    // pico comes back: the stream reconnects with what it has.
+    api.stream.fail(new Unreachable('http://pico.test'))
     await waitFor(() => expect(api.streams).toHaveLength(2))
     api.brief({ cards: [serde] })
     await waitFor(() => expect(api.callsOf('dismiss')).toHaveLength(2))
@@ -746,7 +746,7 @@ describe('the cards view (what you see by default)', () => {
     const options = within(cards()[0]!).getByRole('list', { name: 'Options' })
     expect(within(options).getByRole('button', { name: /^Send/ })).toHaveTextContent('as you, to Anna in #eng')
 
-    // Typing in the draft stays in the draft: Enter is a new line, not a message to monism.
+    // Typing in the draft stays in the draft: Enter is a new line, not a message to pico.
     await user.click(box)
     await user.keyboard(' Shipping after lunch.{Enter}Anything else?')
     expect(api.callsOf('say')).toEqual([])
@@ -968,17 +968,17 @@ describe('the cards view (what you see by default)', () => {
     expect(screen.getByRole('button', { name: /^Continue on claude-work/ })).toBeEnabled()
   })
 
-  test('Settings chooses how monism shows itself: the panel or the island in the notch, and where its icon goes', async () => {
+  test('Settings chooses how pico shows itself: the panel or the island in the notch, and where its icon goes', async () => {
     const { host, user } = await open()
     host.menuSettings()
     const looks = await screen.findByRole('radiogroup', { name: 'Look' })
     expect(within(looks).getByRole('radio', { name: /Panel/ })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.queryByRole('button', { name: 'Quit monism' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Quit pico' })).toBeNull()
     await user.click(within(looks).getByRole('radio', { name: /Island/ }))
     expect(host.looks).toEqual(['island'])
     expect(within(looks).getByRole('radio', { name: /Island/ })).toHaveAttribute('aria-checked', 'true')
     // The island hides the menu bar icon, and quitting with it: it's here instead.
-    await user.click(screen.getByRole('button', { name: 'Quit monism' }))
+    await user.click(screen.getByRole('button', { name: 'Quit pico' }))
     expect(host.quits).toBe(1)
     // Its icon: in the Dock too, or not. With the island, that's the menu bar already.
     const icons = screen.getByRole('radiogroup', { name: 'App icon' })
@@ -989,43 +989,43 @@ describe('the cards view (what you see by default)', () => {
 
     // Back to the panel: the menu bar icon is back, so quitting is there again; or the Dock only.
     await user.click(within(looks).getByRole('radio', { name: /Panel/ }))
-    expect(screen.queryByRole('button', { name: 'Quit monism' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Quit pico' })).toBeNull()
     await user.click(within(icons).getByRole('radio', { name: /Dock only/ }))
     expect(host.icons).toEqual(['both', 'dock'])
-    expect(screen.getByRole('button', { name: 'Quit monism' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quit pico' })).toBeInTheDocument()
   })
 
   test('Settings is a tab in the panel: the gear, ⌘, or the menu bar open it, and typing there stays there', async () => {
-    const { api, host, monism, user } = await open()
+    const { api, host, pico, user } = await open()
     api.brief({ needs_you: [squash] })
     const gear = await screen.findByRole('button', { name: 'Settings' })
     await user.click(gear)
     expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeInTheDocument()
     expect(gear).toHaveAttribute('aria-pressed', 'true')
 
-    // Typing in a field doesn't send anything to monism, and Tab moves between fields.
+    // Typing in a field doesn't send anything to pico, and Tab moves between fields.
     await user.click(screen.getByRole('tab', { name: 'Slack' }))
     const channels = screen.getByLabelText('Also bring every message from these channels')
     await user.click(channels)
     await user.type(channels, '#alerts{Enter}')
     expect(api.callsOf('say')).toHaveLength(0)
-    expect(monism.view).toBe('settings')
+    expect(pico.view).toBe('settings')
 
     // The gear again, or Escape, goes back to the cards.
     await user.click(gear)
     expect(await screen.findByText('Squash or merge PR #42?')).toBeInTheDocument()
     await user.keyboard('{Meta>},{/Meta}')
-    expect(monism.view).toBe('settings')
+    expect(pico.view).toBe('settings')
     await user.keyboard('{Escape}')
-    expect(monism.view).toBe('cards')
+    expect(pico.view).toBe('cards')
 
     host.menuSettings()
-    await waitFor(() => expect(monism.view).toBe('settings'))
+    await waitFor(() => expect(pico.view).toBe('settings'))
   })
 
   test('a file too big to show here opens in your editor, chosen in Settings', async () => {
-    const { api, host, monism, user } = await open()
-    await monism.loadEditors()
+    const { api, host, pico, user } = await open()
+    await pico.loadEditors()
     const big = '/work/t59-aws-cleanup/untagged-to-delete.txt'
     api.files[big] = new Error(`${big} is too big to show here (4341 KB)`)
     api.files['/work/t59-aws-cleanup/summary.md'] = '# Summary'
@@ -1047,13 +1047,13 @@ describe('the cards view (what you see by default)', () => {
     expect(host.openedIn).toEqual([['Zed', big]])
 
     // Any file it shows opens there too; and the editor is yours to choose.
-    monism.setEditor('Visual Studio Code', 'mouse')
+    pico.setEditor('Visual Studio Code', 'mouse')
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await user.click(screen.getByRole('button', { name: /Summary/ }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Open in VS Code' }))
     expect(host.openedIn.at(-1)).toEqual(['Visual Studio Code', '/work/t59-aws-cleanup/summary.md'])
-    expect(localStorage.getItem('monism.editor')).toBe('Visual Studio Code')
+    expect(localStorage.getItem('pico.editor')).toBe('Visual Studio Code')
   })
 
   test("what the work made to read is the first thing on its card, and reads in full in the reader", async () => {
@@ -1158,10 +1158,10 @@ describe('the cards view (what you see by default)', () => {
     expect(isNew()).toEqual([false, false])
 
     // Next time the panel runs, it remembers; a card that's gone is forgotten.
-    const again = new Monism(new FakeApi(), new FakeHost())
+    const again = new Pico(new FakeApi(), new FakeHost())
     again.apply({ event: 'brief', data: brief({ needs_you: [squash, rmrf] }) })
     expect(again.items.map((i) => again.isNew(i))).toEqual([false, true])
-    expect(JSON.parse(localStorage.getItem('monism.opened')!)).toEqual(['d1'])
+    expect(JSON.parse(localStorage.getItem('pico.opened')!)).toEqual(['d1'])
   })
 
   test('an urgent card carries a red warning sign; other cards carry nothing', async () => {
@@ -1213,10 +1213,10 @@ describe('answering', () => {
     const { api, user } = await open()
     api.brief({ needs_you: [squash] })
     await screen.findByText('Squash or merge PR #42?')
-    api.failAnswer = new Unreachable('http://monism.test')
+    api.failAnswer = new Unreachable('http://pico.test')
 
     await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
-    expect(await screen.findByRole('alert')).toHaveTextContent("can't reach monism")
+    expect(await screen.findByRole('alert')).toHaveTextContent("can't reach pico")
     expect(screen.getByText('Squash or merge PR #42?')).toBeInTheDocument()
   })
 
@@ -1324,9 +1324,9 @@ describe('your requests', () => {
   test('a message that fails to send says why and is given back to try again', async () => {
     const { api, user } = await open()
     api.brief({})
-    api.failSay = new Unreachable('http://monism.test')
+    api.failSay = new Unreachable('http://pico.test')
     await user.keyboard('fix the flaky test{Enter}')
-    expect(await screen.findByText("can't reach monism at http://monism.test")).toBeInTheDocument()
+    expect(await screen.findByText("can't reach pico at http://pico.test")).toBeInTheDocument()
     expect(prompt()).toHaveTextContent(/^fix the flaky test$/)
   })
 
@@ -1516,41 +1516,41 @@ describe('stopping everything', () => {
 
 describe('the theme', () => {
   test('dark by default; the footer button goes light, then system, then dark, and is remembered', async () => {
-    localStorage.removeItem('monism.theme')
+    localStorage.removeItem('pico.theme')
     const { user } = await open()
     const button = () => screen.getByTestId('theme')
     expect(button()).toHaveAccessibleName('Theme: dark')
     await user.click(button())
     expect(document.documentElement.dataset.theme).toBe('light')
-    expect(localStorage.getItem('monism.theme')).toBe('light')
+    expect(localStorage.getItem('pico.theme')).toBe('light')
     await user.click(button())
     expect(document.documentElement.dataset.theme).toBe('system')
     await user.click(button())
     expect(button()).toHaveAccessibleName('Theme: dark')
-    expect(localStorage.getItem('monism.theme')).toBe('dark')
-    localStorage.removeItem('monism.theme')
+    expect(localStorage.getItem('pico.theme')).toBe('dark')
+    localStorage.removeItem('pico.theme')
   })
 })
 
 describe('the connection', () => {
   test('when it drops the panel says so, and picks up after the last message it saw', async () => {
-    const { api, monism } = await open()
+    const { api, pico } = await open()
     api.brief({ needs_you: [squash] })
     api.says(7, 'Started t1.')
-    await waitFor(() => expect(monism.feed).toHaveLength(1))
-    expect(monism.status).toBe('live')
+    await waitFor(() => expect(pico.feed).toHaveLength(1))
+    expect(pico.status).toBe('live')
 
-    api.stream.fail(new Unreachable('http://monism.test'))
-    expect(await screen.findByRole('status')).toHaveTextContent("can't reach monism")
+    api.stream.fail(new Unreachable('http://pico.test'))
+    expect(await screen.findByRole('status')).toHaveTextContent("can't reach pico")
     await waitFor(() => expect(api.streams).toHaveLength(2))
     expect(api.callsOf('events').map((c) => c.after)).toEqual([null, 7])
 
     api.brief({ needs_you: [squash] })
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
-    expect(monism.feed).toHaveLength(1)
+    expect(pico.feed).toHaveLength(1)
   })
 
-  test('the desktop app posts the notifications itself, as monism', async () => {
+  test('the desktop app posts the notifications itself, as pico', async () => {
     const { api, host } = await open()
     expect(api.callsOf('events').map((c) => c.notify)).toEqual([true])
     const n = { priority: 'P1', title: 't5 blocked: Fix Android bugs', body: 'needs a login' } as const
@@ -1559,18 +1559,18 @@ describe('the connection', () => {
   })
 
   test('a wrong token signs you out', async () => {
-    const { api, monism } = await open()
+    const { api, pico } = await open()
     api.stream.fail(new ApiError(401, 'missing or wrong token'))
-    await waitFor(() => expect(monism.status).toBe('unauthorized'))
+    await waitFor(() => expect(pico.status).toBe('unauthorized'))
     expect(api.streams).toHaveLength(1)
   })
 
   test('each opening is recorded once, even after the panel was mounted again', async () => {
-    const { api, host, monism } = await open()
+    const { api, host, pico } = await open()
     api.brief({})
     await screen.findByText('Nothing needs you.')
     // Mount a second panel and remove it, as a hot reload does.
-    const again = render(Panel, { props: { monism, openUrl: () => {}, onShown: (f: () => void) => host.onShown(f) } })
+    const again = render(Panel, { props: { pico, openUrl: () => {}, onShown: (f: () => void) => host.onShown(f) } })
     again.unmount()
     host.show()
     await waitFor(() => expect(api.tracked('shown')).toHaveLength(1))
@@ -1619,7 +1619,7 @@ describe('what gets recorded for debugging', () => {
     await screen.findByText('Nothing needs you.')
     await user.keyboard('{Meta>}.{/Meta}')
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'cancel' }))
-    api.stream.fail(new Unreachable('http://monism.test'))
+    api.stream.fail(new Unreachable('http://pico.test'))
     await waitFor(() => expect(api.streams).toHaveLength(2))
     api.brief({})
 
@@ -1651,7 +1651,7 @@ describe('what gets recorded for debugging', () => {
 describe('the prompt', () => {
   const PR = 'https://github.com/acme/app/pull/21989'
 
-  test('a link to work pasted shows short, and goes to monism whole', async () => {
+  test('a link to work pasted shows short, and goes to pico whole', async () => {
     const { api, user } = await open()
     api.brief({})
     await user.click(prompt())
@@ -1845,7 +1845,7 @@ describe('the prompt', () => {
   })
 
   test('Escape closes suggestions without clearing what you typed, and Tab switches views again', async () => {
-    const { api, monism, user } = await open()
+    const { api, pico, user } = await open()
     api.brief({})
     api.suggestions['@Ana'] = [{ kind: 'person', label: 'Ana Lima', detail: '@ana', value: '@ana', avatar: null }]
     await user.click(prompt())
@@ -1855,7 +1855,7 @@ describe('the prompt', () => {
     expect(screen.queryByRole('listbox', { name: 'Suggestions' })).not.toBeInTheDocument()
     expect(prompt()).toHaveTextContent(/^@Ana$/)
     await user.keyboard('{Tab}')
-    expect(monism.view).toBe('tasks')
+    expect(pico.view).toBe('tasks')
   })
 })
 
@@ -1900,16 +1900,16 @@ describe('what you type survives the app quitting', () => {
   })
 
   test('a reply to a card keeps where it was going', async () => {
-    let { api, user, monism } = await open()
+    let { api, user, pico } = await open()
     api.brief({ needs_you: [squash] })
     await screen.findByText('Squash or merge PR #42?')
-    monism.startReply(monism.items[0]!)
+    pico.startReply(pico.items[0]!)
     await user.click(prompt())
     await user.keyboard('squash, but keep the fixups')
-    ;({ api, user, monism } = await restart())
+    ;({ api, user, pico } = await restart())
     api.brief({ needs_you: [squash] })
     expect(prompt()).toHaveTextContent('squash, but keep the fixups')
-    await waitFor(() => expect(monism.replyTarget?.kind === 'decision' && monism.replyTarget.decision.decision_id).toBe(1))
+    await waitFor(() => expect(pico.replyTarget?.kind === 'decision' && pico.replyTarget.decision.decision_id).toBe(1))
   })
 
   test('your changes to a drafted reply are kept until the card is gone', async () => {
@@ -1976,7 +1976,7 @@ describe('where cards come from and which project they are in', () => {
     await user.clear(name)
     await user.type(name, 'ampy{Enter}')
     expect(api.callsOf('rename_project')).toEqual([{ op: 'rename_project', from: 'monorepo', to: 'ampy' }])
-    // Typing there never went to monism.
+    // Typing there never went to pico.
     expect(api.callsOf('say')).toEqual([])
 
     // Escape closes it without doing anything.
@@ -2045,7 +2045,7 @@ test('an expired sign-in is renewed from its card in one tap', async () => {
     tone: 'alert',
     project: 'aws',
     actions: [
-      { label: 'Sign in again', detail: 'Opens your browser to sign in', url: 'monism://renew/aws/amplified' },
+      { label: 'Sign in again', detail: 'Opens your browser to sign in', url: 'pico://renew/aws/amplified' },
     ],
   })
   api.brief({ cards: [expired] })
@@ -2121,7 +2121,7 @@ describe('handing work over, putting things off', () => {
     expect(first).toHaveTextContent(/^Done/)
     expect(first).toHaveTextContent('(recommended)')
 
-    // Not needed, and why: monism learns from it.
+    // Not needed, and why: pico learns from it.
     await user.click(options().getByRole('button', { name: /Later, or not needed…/ }))
     await user.click(menu().getByRole('button', { name: 'Say why…' }))
     await user.type(menu().getByRole('textbox', { name: "Why it's not needed" }), 'already done by hand{Enter}')

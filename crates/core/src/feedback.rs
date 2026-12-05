@@ -1,8 +1,8 @@
-//! What you told monism about its cards when you dismissed them ("not mine, Anass owns the
+//! What you told pico about its cards when you dismissed them ("not mine, Anass owns the
 //! queue"), kept so the lead learns from it: every step sees the latest.
 
-use monism_protocol::Time;
-use monism_store::Store;
+use pico_protocol::Time;
+use pico_store::Store;
 use serde::{Deserialize, Serialize};
 
 const KEY: &str = "feedback";
@@ -17,12 +17,12 @@ pub struct Feedback {
     pub said: String,
 }
 
-pub async fn load(store: &Store) -> monism_store::Result<Vec<Feedback>> {
+pub async fn load(store: &Store) -> pico_store::Result<Vec<Feedback>> {
     Ok(store.meta(KEY).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
 }
 
 /// Keep what you said about card `about`.
-pub async fn record(store: &Store, at: Time, about: &str, said: &str) -> monism_store::Result<()> {
+pub async fn record(store: &Store, at: Time, about: &str, said: &str) -> pico_store::Result<()> {
     let mut all = load(store).await?;
     all.push(Feedback { at, about: about.to_string(), said: said.trim().to_string() });
     let drop = all.len().saturating_sub(KEEP);
@@ -31,7 +31,7 @@ pub async fn record(store: &Store, at: Time, about: &str, said: &str) -> monism_
 }
 
 /// For a prompt: what the user said about cards they dismissed. None when nothing.
-pub async fn for_prompt(store: &Store) -> monism_store::Result<Option<String>> {
+pub async fn for_prompt(store: &Store) -> pico_store::Result<Option<String>> {
     let all = load(store).await?;
     if all.is_empty() {
         return Ok(None);

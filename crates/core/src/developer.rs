@@ -1,9 +1,9 @@
 //! Developer mode (Settings → Developer): ids on everything in the panel (`c95`, `d12`, `t58`), so
 //! a screenshot says which card it is, and the heavy logs: each lead step's whole context, the
-//! panel's own events, every change made through the API. Off, monism logs what it needs to work
+//! panel's own events, every change made through the API. Off, pico logs what it needs to work
 //! and what went wrong.
 
-use monism_store::Store;
+use pico_store::Store;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -24,14 +24,14 @@ impl Developer {
     }
 
     /// As it was left (off until you turn it on).
-    pub async fn load(&self, store: &Store) -> monism_store::Result<bool> {
+    pub async fn load(&self, store: &Store) -> pico_store::Result<bool> {
         let on = store.meta(KEY).await?.as_deref() == Some("on");
         self.set(on);
         Ok(on)
     }
 
     /// Turn it on or off, from now on.
-    pub async fn save(&self, store: &Store, on: bool) -> monism_store::Result<()> {
+    pub async fn save(&self, store: &Store, on: bool) -> pico_store::Result<()> {
         store.set_meta(KEY, if on { "on" } else { "off" }).await?;
         self.set(on);
         Ok(())

@@ -1,8 +1,8 @@
-//! Opening a file in your editor (Settings → Appearance → Files): the editors monism knows, which
+//! Opening a file in your editor (Settings → Appearance → Files): the editors pico knows, which
 //! of them are installed, and `open -a <editor> <file>`. Only these editors: a file named by work
 //! (a path a worker wrote) is only ever opened to read or edit, never run.
 
-/// Editors monism offers, by their app's name, in the order they're offered.
+/// Editors pico offers, by their app's name, in the order they're offered.
 const EDITORS: [&str; 9] =
     ["Zed", "Visual Studio Code", "Cursor", "Windsurf", "Sublime Text", "Nova", "BBEdit", "Xcode", "TextEdit"];
 
@@ -27,7 +27,7 @@ pub fn editors() -> Vec<String> {
 #[tauri::command]
 pub fn open_in_editor(editor: String, path: String) -> Result<(), String> {
     if !EDITORS.contains(&editor.as_str()) {
-        return Err(format!("{editor} isn't an editor monism knows"));
+        return Err(format!("{editor} isn't an editor pico knows"));
     }
     let file = std::path::Path::new(&path);
     if !file.is_absolute() || !file.exists() {
@@ -50,7 +50,7 @@ mod tests {
 
     #[test]
     fn only_a_known_editor_and_a_file_that_is_there() {
-        let file = std::env::temp_dir().join("monism-editors-test.txt");
+        let file = std::env::temp_dir().join("pico-editors-test.txt");
         std::fs::write(&file, "hi").unwrap();
         let path = file.display().to_string();
         assert!(open_in_editor("Terminal".into(), path).unwrap_err().contains("isn't an editor"));

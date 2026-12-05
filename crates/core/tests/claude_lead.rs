@@ -1,20 +1,20 @@
 //! The lead through Claude Code: a stand-in `claude` replays a real recording (Claude Code
 //! 2.1.335, structured output, no tools) through the real process plumbing; and, with
-//! `MONISM_LIVE=1`, the real CLI with your login.
+//! `PICO_LIVE=1`, the real CLI with your login.
 
-use monism_core::ClaudeCodeLead;
-use monism_core::model::{LeadModel, LeadRequest, all_tools};
+use pico_core::ClaudeCodeLead;
+use pico_core::model::{LeadModel, LeadRequest, all_tools};
 use std::path::{Path, PathBuf};
 
 fn request(context: &str) -> LeadRequest {
     LeadRequest {
-        system: "You are the lead of monism. You hand work to workers and keep the user informed.".into(),
+        system: "You are the lead of pico. You hand work to workers and keep the user informed.".into(),
         context: context.into(),
         tools: all_tools(),
         message: None,
         may_read_files: false,
         images: vec![],
-        progress: monism_core::model::Progress::default(),
+        progress: pico_core::model::Progress::default(),
     }
 }
 
@@ -67,7 +67,7 @@ async fn a_step_is_one_isolated_claude_run_and_its_structured_output_is_the_call
 async fn steps_you_started_may_read_your_files_but_not_your_secrets() {
     let dir = tempfile::tempdir().unwrap();
     let program = stand_in(dir.path(), "claude-lead.jsonl");
-    let data = dir.path().join("monism data");
+    let data = dir.path().join("pico data");
     let lead = ClaudeCodeLead::new(program, None, dir.path().join("lead"), std::slice::from_ref(&data));
     let mut req = request("NOW");
     req.may_read_files = true;
@@ -84,7 +84,7 @@ async fn steps_you_started_may_read_your_files_but_not_your_secrets() {
     for rule in ["Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.claude/.credentials.json)"] {
         assert!(deny.contains(&rule), "{rule} not in {deny:?}");
     }
-    assert!(deny.contains(&format!("Read(/{}/**)", data.display()).as_str()), "monism's own data: {deny:?}");
+    assert!(deny.contains(&format!("Read(/{}/**)", data.display()).as_str()), "pico's own data: {deny:?}");
     assert!(after("--system-prompt").unwrap().contains("## Looking at files"));
 }
 
@@ -119,12 +119,12 @@ async fn a_claude_that_fails_says_why() {
     assert!(err.contains("Please run /login"), "{err}");
 }
 
-/// The real `claude`, with your login, cheapest model. `MONISM_LIVE=1 cargo test -p monism-core
+/// The real `claude`, with your login, cheapest model. `PICO_LIVE=1 cargo test -p pico-core
 /// --test claude_lead -- --ignored`.
 #[tokio::test]
 #[ignore = "runs the real claude CLI"]
 async fn live_the_real_cli_answers_with_calls() {
-    if std::env::var("MONISM_LIVE").as_deref() != Ok("1") {
+    if std::env::var("PICO_LIVE").as_deref() != Ok("1") {
         return;
     }
     let dir = tempfile::tempdir().unwrap();
@@ -136,11 +136,11 @@ async fn live_the_real_cli_answers_with_calls() {
     assert!(response.calls.iter().any(|c| c.name == "reply"), "{response:?}");
 }
 
-/// With `MONISM_LIVE=1`: the real CLI can look around your home folder but not into `~/.ssh`.
+/// With `PICO_LIVE=1`: the real CLI can look around your home folder but not into `~/.ssh`.
 #[tokio::test]
 #[ignore = "runs the real claude CLI"]
 async fn live_it_can_look_around_but_not_at_secrets() {
-    if std::env::var("MONISM_LIVE").as_deref() != Ok("1") {
+    if std::env::var("PICO_LIVE").as_deref() != Ok("1") {
         return;
     }
     let home = std::env::home_dir().unwrap();
@@ -158,8 +158,8 @@ async fn live_it_can_look_around_but_not_at_secrets() {
     };
 
     // Somewhere under the home folder, found by looking (no PROJECTS list given here).
-    let found = ask("Use Glob to find the folder named 'monism' that contains a Cargo.toml under my home folder, at most three levels deep, and reply with its full path.").await;
-    assert!(found.contains("/monism"), "{found}");
+    let found = ask("Use Glob to find the folder named 'pico' that contains a Cargo.toml under my home folder, at most three levels deep, and reply with its full path.").await;
+    assert!(found.contains("/pico"), "{found}");
 
     let ssh = home.join(".ssh/config");
     if let Some(first) =

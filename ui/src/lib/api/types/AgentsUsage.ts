@@ -3,6 +3,6 @@ import type { AgentUsage } from "./AgentUsage";
 
 /**
  * Each agent account's usage, for Settings: its plan's windows as the agent last reported them,
- * and what monism used of it.
+ * and what pico used of it.
  */
 export type AgentsUsage = { agents: Array<AgentUsage>, };

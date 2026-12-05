@@ -1,6 +1,6 @@
-//! Asking monism from Slack, privately: the "Ask monism" shortcut on any message (a thread's
-//! replies too) opens a box to type what to do, and `/monism …` in a channel's message box says
-//! it straight away. Nothing is posted: monism answers in monism, and Slack shows only you a
+//! Asking pico from Slack, privately: the "Ask pico" shortcut on any message (a thread's
+//! replies too) opens a box to type what to do, and `/pico …` in a channel's message box says
+//! it straight away. Nothing is posted: pico answers in pico, and Slack shows only you a
 //! "Got it". The app is the workspace's to see, so a request from anyone but you is turned down.
 
 use serde_json::{Value, json};
@@ -9,11 +9,11 @@ use tokio::sync::mpsc;
 use crate::{Client, Error};
 
 /// The shortcut's and the box's id (in the manifest, and on what Slack sends back).
-pub const CALLBACK: &str = "ask_monism";
-/// The `/` menu's "Ask monism" (a global shortcut: any message box, a thread's too).
-pub const HERE: &str = "ask_monism_here";
+pub const CALLBACK: &str = "ask_pico";
+/// The `/` menu's "Ask pico" (a global shortcut: any message box, a thread's too).
+pub const HERE: &str = "ask_pico_here";
 
-/// Something you asked monism from Slack: yours, so taken like what you type in monism.
+/// Something you asked pico from Slack: yours, so taken like what you type in pico.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Ask {
     /// What you asked.
@@ -24,24 +24,24 @@ pub struct Ask {
     pub said: Option<String>,
     /// Where: `#channel`, or `a DM`.
     pub place: String,
-    /// The channel's link (`/monism` in a channel).
+    /// The channel's link (`/pico` in a channel).
     pub channel: Option<String>,
 }
 
-/// Take what Slack sends for the shortcut, the box and `/monism`, each on its own (a box has to
+/// Take what Slack sends for the shortcut, the box and `/pico`, each on its own (a box has to
 /// open within seconds of the click), and send what you asked to `tx`.
 pub(crate) async fn asking(client: Client, mut queue: mpsc::UnboundedReceiver<Value>, tx: mpsc::Sender<Ask>) {
     while let Some(payload) = queue.recv().await {
         let (client, tx) = (client.clone(), tx.clone());
         tokio::spawn(async move {
             if let Err(e) = handle(&client, &payload, &tx).await {
-                tracing::warn!(error = %e.plain(), "slack: couldn't take a request for monism");
+                tracing::warn!(error = %e.plain(), "slack: couldn't take a request for pico");
             }
         });
     }
 }
 
-const GOT_IT: &str = "Got it: monism is on it. (Only you can see this.)";
+const GOT_IT: &str = "Got it: pico is on it. (Only you can see this.)";
 
 async fn handle(client: &Client, p: &Value, tx: &mpsc::Sender<Ask>) -> Result<(), Error> {
     let me = client.me_cached().await?;
@@ -51,19 +51,19 @@ async fn handle(client: &Client, p: &Value, tx: &mpsc::Sender<Ask>) -> Result<()
     if user != me.user_id {
         if let Some(url) = &response_url {
             client
-                .respond(url, &format!("This is {}'s own monism: it takes requests from them only.", me.user_name))
+                .respond(url, &format!("This is {}'s own pico: it takes requests from them only.", me.user_name))
                 .await?;
         }
         return Ok(());
     }
 
-    // `/monism …`, in a channel's message box (Slack doesn't allow it in threads).
+    // `/pico …`, in a channel's message box (Slack doesn't allow it in threads).
     if p.get("command").is_some() {
         let url = response_url.unwrap_or_default();
         let text = str_at(&["text"]).unwrap_or_default().trim().to_string();
         if text.is_empty() {
             return client
-                .respond(&url, "Say what you'd like after `/monism`, e.g. `/monism what was decided here this week?`")
+                .respond(&url, "Say what you'd like after `/pico`, e.g. `/pico what was decided here this week?`")
                 .await;
         }
         let channel = str_at(&["channel_id"]).unwrap_or_default();
@@ -91,22 +91,19 @@ async fn handle(client: &Client, p: &Value, tx: &mpsc::Sender<Ask>) -> Result<()
                 json!({ "about": link, "place": place, "said": words, "response_url": response_url }).to_string();
             let trigger = str_at(&["trigger_id"]).unwrap_or_default();
             if let Err(e) = client.open_view(&trigger, &view(&meta, &link, &place, &said)).await {
-                // No box (Slack wouldn't open one): the link, to ask in monism instead.
+                // No box (Slack wouldn't open one): the link, to ask in pico instead.
                 if let Some(url) = &response_url {
                     client
                         .respond(
                             url,
-                            &format!(
-                                "Couldn't open a box here ({}). Ask monism in monism, with this: {link}",
-                                e.plain()
-                            ),
+                            &format!("Couldn't open a box here ({}). Ask pico in pico, with this: {link}", e.plain()),
                         )
                         .await?;
                 }
             }
             Ok(())
         }
-        // "Ask monism" in the `/` menu: Slack says nothing of where, so the box asks (set to here).
+        // "Ask pico" in the `/` menu: Slack says nothing of where, so the box asks (set to here).
         Some("shortcut") if str_at(&["callback_id"]).as_deref() == Some(HERE) => {
             let trigger = str_at(&["trigger_id"]).unwrap_or_default();
             client.open_view(&trigger, &here_view()).await
@@ -201,14 +198,14 @@ fn here_view() -> Value {
     json!({
         "type": "modal",
         "callback_id": HERE,
-        "title": { "type": "plain_text", "text": "Ask monism" },
+        "title": { "type": "plain_text", "text": "Ask pico" },
         "submit": { "type": "plain_text", "text": "Ask" },
         "close": { "type": "plain_text", "text": "Cancel" },
         "blocks": [
             {
                 "type": "input",
                 "block_id": "ask",
-                "label": { "type": "plain_text", "text": "What should monism do?" },
+                "label": { "type": "plain_text", "text": "What should pico do?" },
                 "element": {
                     "type": "plain_text_input",
                     "action_id": "text",
@@ -222,7 +219,7 @@ fn here_view() -> Value {
                 "block_id": "where",
                 "optional": true,
                 "label": { "type": "plain_text", "text": "About" },
-                "hint": { "type": "plain_text", "text": "Only you see this. For one thread, use Ask monism in the message's ⋯ menu." },
+                "hint": { "type": "plain_text", "text": "Only you see this. For one thread, use Ask pico in the message's ⋯ menu." },
                 "element": {
                     "type": "conversations_select",
                     "action_id": "channel",
@@ -246,7 +243,7 @@ fn view(meta: &str, link: &str, place: &str, said: &str) -> Value {
         "type": "modal",
         "callback_id": CALLBACK,
         "private_metadata": meta,
-        "title": { "type": "plain_text", "text": "Ask monism" },
+        "title": { "type": "plain_text", "text": "Ask pico" },
         "submit": { "type": "plain_text", "text": "Ask" },
         "close": { "type": "plain_text", "text": "Cancel" },
         "blocks": [
@@ -257,7 +254,7 @@ fn view(meta: &str, link: &str, place: &str, said: &str) -> Value {
             {
                 "type": "input",
                 "block_id": "ask",
-                "label": { "type": "plain_text", "text": "What should monism do?" },
+                "label": { "type": "plain_text", "text": "What should pico do?" },
                 "element": {
                     "type": "plain_text_input",
                     "action_id": "text",

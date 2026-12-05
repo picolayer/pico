@@ -2,7 +2,7 @@
 //! as one; P2 and P3 only ever show in the brief.
 
 use chrono::TimeDelta;
-use monism_protocol::{Notification, Priority, Time};
+use pico_protocol::{Notification, Priority, Time};
 
 pub trait Notifier: Send + Sync {
     fn send(&self, n: &Notification);
@@ -14,7 +14,7 @@ pub use recording::RecordingNotifier;
 #[cfg(feature = "testkit")]
 mod recording {
     use super::Notifier;
-    use monism_protocol::Notification;
+    use pico_protocol::Notification;
     use std::sync::{Arc, Mutex, PoisonError};
 
     /// Keeps what was sent, for tests.

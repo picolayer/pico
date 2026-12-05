@@ -1,7 +1,7 @@
 //! Running out of usage: when an agent's limit resets, and when to try it again.
 
 use chrono::{Datelike, Local, NaiveDate, NaiveTime, TimeDelta, TimeZone};
-use monism_protocol::{Time, UsageLimit};
+use pico_protocol::{Time, UsageLimit};
 
 /// How long to wait between tries when the agent didn't say when its limit resets (or a try
 /// found it still out).

@@ -1,14 +1,14 @@
 //! Notifications on linked phones, through Apple's push service (APNs).
 //!
 //! They go straight from this Mac to Apple and on to the phone, with no server of ours in between,
-//! signed with a push key made for monism alone (topic-specific: `dev.monism.Monism`). The key is
-//! kept in monism's folder (`push/`, readable by you alone); `monism push key AuthKey_….p8 --team …`
+//! signed with a push key made for pico alone (topic-specific: `com.picolayer.Pico`). The key is
+//! kept in pico's folder (`push/`, readable by you alone); `pico push key AuthKey_….p8 --team …`
 //! puts it there. Each phone says where its notifications go when it turns them on
 //! ([`Links::set_push`](crate::links::Links::set_push)).
 //!
 //! What goes: P0 and P1 (P2 and P3 only ever show in the brief and on the Mac). While you're at the
 //! Mac (input in the last two minutes) only P0 goes to the phone too; `[phone] notify = "always"`
-//! in `monism.toml` sends every one.
+//! in `pico.toml` sends every one.
 
 use crate::AppState;
 use crate::links::PushTarget;
@@ -16,9 +16,9 @@ use aws_lc_rs::rand::SystemRandom;
 use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair};
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
-use monism_core::config::PhoneNotify;
-use monism_protocol::api::PushEnv;
-use monism_protocol::{Notification, Priority};
+use pico_core::config::PhoneNotify;
+use pico_protocol::api::PushEnv;
+use pico_protocol::{Notification, Priority};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -28,7 +28,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc;
 
 /// The iPhone app's bundle id: what its notifications are addressed to.
-pub const TOPIC: &str = "dev.monism.Monism";
+pub const TOPIC: &str = "com.picolayer.Pico";
 /// Apple takes a provider token for up to an hour, and wants a new one no more often than every
 /// 20 minutes.
 const TOKEN_FOR: Duration = Duration::from_secs(50 * 60);
@@ -104,7 +104,7 @@ impl Keys {
 
     pub fn save(&self, env: PushEnv, key: &PushKey) -> std::io::Result<()> {
         let bytes = serde_json::to_vec_pretty(key).expect("a push key serializes");
-        monism_home::write_private(&self.path(env), &bytes)
+        pico_home::write_private(&self.path(env), &bytes)
     }
 
     /// The services there's a key for.
@@ -136,7 +136,7 @@ pub fn payload(n: &Notification) -> Value {
         "sound": "default",
         // Urgent ones get through Focus.
         "interruption-level": if n.priority == Priority::P0 { "time-sensitive" } else { "active" },
-        "thread-id": n.about.as_deref().unwrap_or("monism"),
+        "thread-id": n.about.as_deref().unwrap_or("pico"),
     });
     if let Some(c) = category {
         aps["category"] = json!(c);
@@ -190,7 +190,7 @@ impl Apns {
     pub async fn send(&self, to: &PushTarget, n: &Notification) -> Outcome {
         let Some(key) = self.keys.load(to.env) else {
             return Outcome::Failed(format!(
-                "this Mac has no {} push key yet: monism push key AuthKey_….p8 --team …{}",
+                "this Mac has no {} push key yet: pico push key AuthKey_….p8 --team …{}",
                 to.env.as_str(),
                 if to.env == PushEnv::Sandbox { " --sandbox" } else { "" }
             ));
@@ -246,7 +246,7 @@ fn said(reason: &str, env: PushEnv) -> String {
     let env = env.as_str();
     match reason {
         "InvalidProviderToken" | "MissingProviderToken" => {
-            format!("Apple didn't take the {env} push key: check its key id and team (monism push key)")
+            format!("Apple didn't take the {env} push key: check its key id and team (pico push key)")
         }
         "BadEnvironmentKeyInToken" => format!("the push key isn't for {env}: make one for {env}, or one for both"),
         "TopicDisallowed" | "BadTopic" => format!("the push key isn't for {TOPIC}"),
@@ -259,7 +259,7 @@ fn said(reason: &str, env: PushEnv) -> String {
 /// Hands what the lead notifies to [`run`], which sends it on to the phones.
 pub struct PhoneNotifier(pub mpsc::UnboundedSender<Notification>);
 
-impl monism_core::Notifier for PhoneNotifier {
+impl pico_core::Notifier for PhoneNotifier {
     fn send(&self, n: &Notification) {
         if matches!(n.priority, Priority::P0 | Priority::P1) {
             let _ = self.0.send(n.clone());
@@ -268,9 +268,9 @@ impl monism_core::Notifier for PhoneNotifier {
 }
 
 /// Every notifier: the Mac and the phones.
-pub struct Everywhere(pub Vec<Box<dyn monism_core::Notifier>>);
+pub struct Everywhere(pub Vec<Box<dyn pico_core::Notifier>>);
 
-impl monism_core::Notifier for Everywhere {
+impl pico_core::Notifier for Everywhere {
     fn send(&self, n: &Notification) {
         for to in &self.0 {
             to.send(n);
@@ -458,7 +458,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn it_goes_to_apple_signed_and_addressed_to_monism() {
+    async fn it_goes_to_apple_signed_and_addressed_to_pico() {
         let dir = tempfile::tempdir().unwrap();
         let keys = Keys::new(dir.path().join("push"));
         let (base, got) = fake_apple(vec![
@@ -471,7 +471,7 @@ mod tests {
         let n = note(Priority::P1, Some("d12"));
 
         let Outcome::Failed(no_key) = apns.send(&phone("aa"), &n).await else { panic!("sent without a key") };
-        assert!(no_key.contains("monism push key"), "{no_key}");
+        assert!(no_key.contains("pico push key"), "{no_key}");
 
         let (pem, _) = apple_like_key();
         keys.save(PushEnv::Production, &PushKey::new(&pem, "ABC123DEFG", "TEAM123456").unwrap()).unwrap();

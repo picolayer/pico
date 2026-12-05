@@ -8,7 +8,7 @@ import type { Tailnet } from "./Tailnet";
  */
 export type Devices = { tailnet: Tailnet, devices: Array<Device>, 
 /**
- * The push services this Mac has a key for (`monism push key`): phones get
+ * The push services this Mac has a key for (`pico push key`): phones get
  * notifications through those.
  */
 push_keys: Array<PushEnv>, };

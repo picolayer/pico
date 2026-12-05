@@ -2,6 +2,6 @@
 
 /**
  * Put a card or decision in another project (`POST /v1/cards/{id}/project`,
- * `POST /v1/decisions/{id}/project`); monism learns where things from its source belong.
+ * `POST /v1/decisions/{id}/project`); pico learns where things from its source belong.
  */
 export type ProjectMoveRequest = { project: string, };

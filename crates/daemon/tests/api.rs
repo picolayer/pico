@@ -1,15 +1,15 @@
 //! The daemon end to end over HTTP: real router, real lead loop, real store; scripted model and
-//! agents. Also runs the `monism` CLI binary against it, and checks shutdown and supervision.
+//! agents. Also runs the `pico` CLI binary against it, and checks shutdown and supervision.
 
 use async_trait::async_trait;
-use monism_agents::scripted::{Call, Script, ScriptedBackend};
-use monism_core::model::{LeadModel, LeadRequest, LeadResponse, ModelError};
-use monism_core::testkit::{reply, report, scripted_core, start_worker, test_config};
-use monism_core::{Clock, RecordingNotifier, ScriptedModel, SystemClock};
-use monism_daemon::client::{Client, ClientError};
-use monism_daemon::{AppState, DesktopNotifier, Notifications};
-use monism_protocol::api::StreamEvent;
-use monism_protocol::{Brief, DecisionId, Report, TaskId};
+use pico_agents::scripted::{Call, Script, ScriptedBackend};
+use pico_core::model::{LeadModel, LeadRequest, LeadResponse, ModelError};
+use pico_core::testkit::{reply, report, scripted_core, start_worker, test_config};
+use pico_core::{Clock, RecordingNotifier, ScriptedModel, SystemClock};
+use pico_daemon::client::{Client, ClientError};
+use pico_daemon::{AppState, DesktopNotifier, Notifications};
+use pico_protocol::api::StreamEvent;
+use pico_protocol::{Brief, DecisionId, Report, TaskId};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::oneshot;
@@ -17,7 +17,7 @@ use tokio::task::JoinHandle;
 
 struct Daemon {
     state: Arc<AppState>,
-    store: monism_store::Store,
+    store: pico_store::Store,
     url: String,
     token: String,
     agents: ScriptedBackend,
@@ -43,7 +43,7 @@ impl Daemon {
 
 /// A daemon on scripted agents; its lead uses `model` if given, else a scripted model.
 async fn daemon_with(model: Option<Arc<dyn LeadModel>>) -> Daemon {
-    let store = monism_store::Store::in_memory().await.unwrap();
+    let store = pico_store::Store::in_memory().await.unwrap();
     let agents = ScriptedBackend::new();
     let scripted = ScriptedModel::new();
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
@@ -67,27 +67,27 @@ async fn daemon_with(model: Option<Arc<dyn LeadModel>>) -> Daemon {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let (tx, rx) = oneshot::channel::<()>();
-    let running = tokio::spawn(monism_daemon::serve(listener, state.clone(), core, Duration::from_millis(50), async {
+    let running = tokio::spawn(pico_daemon::serve(listener, state.clone(), core, Duration::from_millis(50), async {
         let _ = rx.await;
     }));
     Daemon { state, store, url, token, agents, model: scripted, notifications, shutdown: Some(tx), running }
 }
 
 fn core_with_model(
-    store: &monism_store::Store,
+    store: &pico_store::Store,
     clock: Arc<dyn Clock>,
     agents: &ScriptedBackend,
     model: Arc<dyn LeadModel>,
-) -> monism_core::Core {
-    let pool = monism_core::WorkerPool::new(vec![Arc::new(agents.clone()) as Arc<dyn monism_agents::Backend>]);
-    let services = monism_core::Services {
+) -> pico_core::Core {
+    let pool = pico_core::WorkerPool::new(vec![Arc::new(agents.clone()) as Arc<dyn pico_agents::Backend>]);
+    let services = pico_core::Services {
         clock,
         model,
         notifier: Arc::new(RecordingNotifier::default()),
-        activity: monism_core::Activity::default(),
-        developer: monism_core::developer::Developer::default(),
+        activity: pico_core::Activity::default(),
+        developer: pico_core::developer::Developer::default(),
     };
-    monism_core::Core::new(store.clone(), pool, services, test_config())
+    pico_core::Core::new(store.clone(), pool, services, test_config())
 }
 
 async fn daemon() -> Daemon {
@@ -169,8 +169,8 @@ async fn a_question_about_a_decision_is_answered_in_the_brief_without_deciding_i
 struct Outbox(std::sync::Mutex<Vec<(String, Option<String>, String)>>);
 
 #[async_trait]
-impl monism_daemon::ReplySender for Outbox {
-    async fn send(&self, reply: &monism_protocol::ReplyDraft, text: &str) -> Result<(), String> {
+impl pico_daemon::ReplySender for Outbox {
+    async fn send(&self, reply: &pico_protocol::ReplyDraft, text: &str) -> Result<(), String> {
         self.0.lock().unwrap().push((reply.channel.clone(), reply.thread_ts.clone(), text.to_string()));
         Ok(())
     }
@@ -183,17 +183,17 @@ impl monism_daemon::ReplySender for Outbox {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_message_can_be_answered_with_a_reaction_from_monism_or_in_slack() {
+async fn a_message_can_be_answered_with_a_reaction_from_pico_or_in_slack() {
     let d = daemon().await;
     let c = d.client();
     let asked = |text: &str, ts: &str| {
-        let mut m = monism_core::testkit::slack_message("Nadir", "#prs", text, monism_protocol::SlackWhy::Mention);
+        let mut m = pico_core::testkit::slack_message("Nadir", "#prs", text, pico_protocol::SlackWhy::Mention);
         m.ts = ts.into();
         m.url = Some(format!("https://acme.slack.com/archives/C01/p{}", ts.replace('.', "")));
         m
     };
-    d.model.will(vec![monism_core::testkit::draft_reply("Nadir: review #26557?", "On it", serde_json::json!({}))]);
-    monism_core::intake::slack(&d.store, SystemClock.now(), asked("@Oleks", "1764666000.000100")).await.unwrap();
+    d.model.will(vec![pico_core::testkit::draft_reply("Nadir: review #26557?", "On it", serde_json::json!({}))]);
+    pico_core::intake::slack(&d.store, SystemClock.now(), asked("@Oleks", "1764666000.000100")).await.unwrap();
     d.state.wake.notify_one();
     let card = eventually("the review card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
 
@@ -210,22 +210,18 @@ async fn a_message_can_be_answered_with_a_reaction_from_monism_or_in_slack() {
     assert!(c.brief().await.unwrap().cards.is_empty(), "answered: the card goes");
 
     // You react in Slack yourself, on the message (or the post it's under): the card goes too.
-    d.model.will(vec![monism_core::testkit::draft_reply("Nadir: review #26579?", "On it", serde_json::json!({}))]);
+    d.model.will(vec![pico_core::testkit::draft_reply("Nadir: review #26579?", "On it", serde_json::json!({}))]);
     let mut again = asked("@Oleks this one too", "1764667000.000100");
     again.thread_ts = Some("1764666900.000100".into());
-    monism_core::intake::slack(&d.store, SystemClock.now(), again).await.unwrap();
+    pico_core::intake::slack(&d.store, SystemClock.now(), again).await.unwrap();
     d.state.wake.notify_one();
     eventually("the second card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
-    let elsewhere =
-        monism_slack::Reacted { channel: "C09".into(), ts: "1764666900.000100".into(), name: "eyes".into() };
-    monism_daemon::slack::reacted(&d.state, elsewhere).await;
+    let elsewhere = pico_slack::Reacted { channel: "C09".into(), ts: "1764666900.000100".into(), name: "eyes".into() };
+    pico_daemon::slack::reacted(&d.state, elsewhere).await;
     assert_eq!(c.brief().await.unwrap().cards.len(), 1, "a reaction somewhere else isn't an answer");
-    let on_the_post = monism_slack::Reacted {
-        channel: "C01".into(),
-        ts: "1764666900.000100".into(),
-        name: "white_check_mark".into(),
-    };
-    monism_daemon::slack::reacted(&d.state, on_the_post).await;
+    let on_the_post =
+        pico_slack::Reacted { channel: "C01".into(), ts: "1764666900.000100".into(), name: "white_check_mark".into() };
+    pico_daemon::slack::reacted(&d.state, on_the_post).await;
     assert!(c.brief().await.unwrap().cards.is_empty(), "you answered in Slack");
     d.shut_down().await.unwrap();
 }
@@ -233,14 +229,10 @@ async fn a_message_can_be_answered_with_a_reaction_from_monism_or_in_slack() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_slack_reply_goes_out_only_when_you_send_it_and_then_the_card_goes() {
     let d = daemon().await;
-    d.model.will(vec![monism_core::testkit::draft_reply("Anna: deploy?", "Yes, CI is green.", serde_json::json!({}))]);
-    let message = monism_core::testkit::slack_message(
-        "Anna",
-        "#eng",
-        "is it safe to deploy?",
-        monism_protocol::SlackWhy::Mention,
-    );
-    monism_core::intake::slack(&d.store, SystemClock.now(), message).await.unwrap();
+    d.model.will(vec![pico_core::testkit::draft_reply("Anna: deploy?", "Yes, CI is green.", serde_json::json!({}))]);
+    let message =
+        pico_core::testkit::slack_message("Anna", "#eng", "is it safe to deploy?", pico_protocol::SlackWhy::Mention);
+    pico_core::intake::slack(&d.store, SystemClock.now(), message).await.unwrap();
     d.state.wake.notify_one();
     let c = d.client();
     let card = eventually("the reply card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
@@ -269,7 +261,7 @@ async fn a_slack_reply_goes_out_only_when_you_send_it_and_then_the_card_goes() {
     assert!(c.brief().await.unwrap().cards.is_empty(), "sent: the card goes");
     assert_eq!(status(c.send_reply(card.id, "again").await.unwrap_err()), 409, "never twice");
     // You changed the draft before sending it: drafts learn from that.
-    let edits = monism_core::learned::edits(&d.store).await.unwrap();
+    let edits = pico_core::learned::edits(&d.store).await.unwrap();
     assert_eq!(
         edits.iter().map(|e| (e.to.as_str(), e.draft.as_str(), e.sent.as_str())).collect::<Vec<_>>(),
         [("Anna in #eng", "Yes, CI is green.", "Yes, CI is green. Deploying at 2.")]
@@ -297,7 +289,7 @@ async fn slack_is_set_up_from_settings_without_the_tokens_ever_coming_back() {
     let _ = d
         .state
         .slack_files
-        .set(monism_daemon::slack::SlackFiles { tokens: tokens.clone(), threads: dir.path().join("threads.json") });
+        .set(pico_daemon::slack::SlackFiles { tokens: tokens.clone(), threads: dir.path().join("threads.json") });
     let r = call(reqwest::Method::POST, "/v1/slack/connect").json(&bad).send().await.unwrap();
     assert_eq!(r.status(), 400);
     assert!(r.text().await.unwrap().contains("starts with xoxp-"));
@@ -305,11 +297,11 @@ async fn slack_is_set_up_from_settings_without_the_tokens_ever_coming_back() {
 
     // Channels to watch, kept; then disconnecting forgets the tokens.
     let body = serde_json::json!({"channels": [" #incidents ", "", "C0123"]});
-    let s: monism_protocol::api::SlackStatus =
+    let s: pico_protocol::api::SlackStatus =
         call(reqwest::Method::PUT, "/v1/slack/channels").json(&body).send().await.unwrap().json().await.unwrap();
     assert_eq!(s.channels, vec!["#incidents", "C0123"]);
     assert_eq!(d.client().slack().await.unwrap().channels, vec!["#incidents", "C0123"]);
-    monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() }.save(&tokens).unwrap();
+    pico_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() }.save(&tokens).unwrap();
     let r = call(reqwest::Method::POST, "/v1/slack/disconnect").send().await.unwrap();
     assert_eq!(r.status(), 200);
     assert!(!tokens.exists());
@@ -404,13 +396,13 @@ async fn the_cli_talks_to_the_daemon() {
 
     let (url, token) = (d.url.clone(), d.token.clone());
     let run = move |args: Vec<&'static str>| {
-        let out = std::process::Command::new(env!("CARGO_BIN_EXE_monism"))
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_pico"))
             .args(&args)
-            .env("MONISM_URL", &url)
-            .env("MONISM_TOKEN", &token)
+            .env("PICO_URL", &url)
+            .env("PICO_TOKEN", &token)
             .output()
             .unwrap();
-        assert!(out.status.success(), "monism {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
+        assert!(out.status.success(), "pico {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
         String::from_utf8(out.stdout).unwrap()
     };
 
@@ -516,7 +508,7 @@ async fn live_clients_get_the_brief_and_the_leads_replies_as_they_happen() {
     assert_eq!(replied.text, "Starting on the flaky test.");
     assert_eq!(replied.signal_id, Some(ack.signal_id), "replies say which message they answer");
     assert_eq!(card.task_title.as_deref(), Some("Fix flaky test"));
-    assert_eq!(card.kind, monism_protocol::DecisionKind::WorkerQuestion);
+    assert_eq!(card.kind, pico_protocol::DecisionKind::WorkerQuestion);
 
     d.client().answer(card.decision_id, "1", None, None).await.unwrap();
     let after = live.brief_where("the task is done", |b| !b.done.is_empty()).await;
@@ -555,10 +547,10 @@ async fn usage_says_what_the_lead_and_workers_used() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn notifications_go_to_the_desktop_app_when_it_listens() {
-    use monism_core::Notifier;
+    use pico_core::Notifier;
     let d = daemon().await;
-    let n = monism_protocol::Notification {
-        priority: monism_protocol::Priority::P1,
+    let n = pico_protocol::Notification {
+        priority: pico_protocol::Priority::P1,
         title: "t5 blocked: Fix Android bugs".into(),
         body: "needs a login".into(),
         about: None,
@@ -600,13 +592,13 @@ async fn the_ui_is_public_but_the_api_is_not() {
 async fn tailnet(d: &Daemon, open: bool) -> String {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
-    let app = monism_daemon::tailnet_router(d.state.clone(), open)
+    let app = pico_daemon::tailnet_router(d.state.clone(), open)
         .into_make_service_with_connect_info::<std::net::SocketAddr>();
     tokio::spawn(async move { axum::serve(listener, app).await });
     url
 }
 
-/// A phone links with the code it scanned, then reaches monism over the tailnet with its own
+/// A phone links with the code it scanned, then reaches pico over the tailnet with its own
 /// token, which ends the moment it's unlinked; the Mac's token never works there.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_phone_links_with_a_code_and_unlinking_ends_its_access() {
@@ -622,7 +614,7 @@ async fn a_phone_links_with_a_code_and_unlinking_ends_its_access() {
     };
     assert_eq!(link("not-a-code").await.status(), 401);
     let (code, _) = d.state.links.offer(chrono::Utc::now());
-    let linked: monism_protocol::api::LinkResponse = link(&code).await.json().await.unwrap();
+    let linked: pico_protocol::api::LinkResponse = link(&code).await.json().await.unwrap();
     assert!(linked.token.starts_with("mp_"));
     assert_eq!(link(&code).await.status(), 401, "a code links one phone");
 
@@ -663,11 +655,11 @@ async fn a_phone_turns_notifications_on_and_the_mac_can_test_them() {
     let _ = d
         .state
         .push
-        .set(Arc::new(monism_daemon::push::Apns::new(monism_daemon::push::Keys::new(keys.path().join("push")))));
+        .set(Arc::new(pico_daemon::push::Apns::new(pico_daemon::push::Keys::new(keys.path().join("push")))));
     let phone_side = tailnet(&d, true).await;
     let http = reqwest::Client::new();
     let (code, _) = d.state.links.offer(chrono::Utc::now());
-    let linked: monism_protocol::api::LinkResponse = http
+    let linked: pico_protocol::api::LinkResponse = http
         .post(format!("{phone_side}/v1/link"))
         .json(&serde_json::json!({"code": code, "name": "Test iPhone"}))
         .send()
@@ -690,12 +682,12 @@ async fn a_phone_turns_notifications_on_and_the_mac_can_test_them() {
     assert_eq!(push(&linked.token, serde_json::json!({"token": "zz", "env": "production"})).await, 400);
     assert_eq!(push(&linked.token, serde_json::json!({"token": token, "env": "production"})).await, 204);
 
-    let devices: monism_protocol::api::Devices =
+    let devices: pico_protocol::api::Devices =
         http.get(format!("{}/v1/devices", d.url)).bearer_auth(&d.token).send().await.unwrap().json().await.unwrap();
-    assert_eq!(devices.devices[0].push, Some(monism_protocol::api::PushEnv::Production));
+    assert_eq!(devices.devices[0].push, Some(pico_protocol::api::PushEnv::Production));
     assert!(devices.push_keys.is_empty());
 
-    let test: monism_protocol::api::PushTest = http
+    let test: pico_protocol::api::PushTest = http
         .post(format!("{}/v1/devices/{}/test", d.url, linked.device_id))
         .bearer_auth(&d.token)
         .send()
@@ -705,7 +697,7 @@ async fn a_phone_turns_notifications_on_and_the_mac_can_test_them() {
         .await
         .unwrap();
     assert!(!test.sent);
-    assert!(test.problem.unwrap().contains("monism push key"));
+    assert!(test.problem.unwrap().contains("pico push key"));
 
     // Off again.
     assert_eq!(push(&linked.token, serde_json::json!({"token": null, "env": "production"})).await, 204);
@@ -725,7 +717,7 @@ async fn the_phone_side_answers_only_the_tailnet() {
 
 /// The desktop app's webview may read API responses; other web pages may not.
 #[tokio::test(flavor = "multi_thread")]
-async fn only_monisms_own_pages_may_call_the_api_from_a_browser() {
+async fn only_picos_own_pages_may_call_the_api_from_a_browser() {
     let d = daemon().await;
     let preflight = async |origin: &str| {
         reqwest::Client::new()
@@ -746,8 +738,8 @@ async fn only_monisms_own_pages_may_call_the_api_from_a_browser() {
     d.shut_down().await.unwrap();
 }
 
-async fn log_of(d: &Daemon, query: &str) -> Vec<monism_protocol::api::LogEntry> {
-    let page: monism_protocol::api::LogPage = reqwest::Client::new()
+async fn log_of(d: &Daemon, query: &str) -> Vec<pico_protocol::api::LogEntry> {
+    let page: pico_protocol::api::LogPage = reqwest::Client::new()
         .get(format!("{}/v1/log{query}", d.url))
         .bearer_auth(&d.token)
         .send()
@@ -804,7 +796,7 @@ async fn what_you_handled_opens_from_history_in_full_with_what_the_work_did() {
 async fn everything_that_happened_is_in_the_log() {
     let d = daemon().await;
     // Developer mode: the heavy logs too (each step's message and context, every change).
-    let on = d.client().set_settings(monism_protocol::api::Settings { developer: true }).await.unwrap();
+    let on = d.client().set_settings(pico_protocol::api::Settings { developer: true }).await.unwrap();
     assert!(on.developer);
     one_task(&d).await;
 
@@ -835,7 +827,7 @@ async fn a_trace_shows_one_task_from_start_to_finish() {
     assert_eq!(t.task.title, "Fix flaky test");
     assert_eq!(t.decisions.len(), 1);
     assert_eq!(t.decisions[0].answer.as_deref(), Some("retry"));
-    let lines: Vec<String> = t.log.iter().map(monism_daemon::logview::summary).collect();
+    let lines: Vec<String> = t.log.iter().map(pico_daemon::logview::summary).collect();
     assert!(lines.iter().any(|l| l == "worker: Looking at the test."), "{lines:#?}");
     assert!(lines.iter().any(|l| l == "tool Bash $ cargo test"), "{lines:#?}");
     assert!(t.log.iter().all(|e| e.task_id == Some(TaskId(1))));
@@ -863,7 +855,7 @@ async fn what_you_do_in_the_panel_is_logged_against_its_task() {
     assert_eq!(resp.status(), 204);
     let ui = log_of(&d, "?kind=ui").await;
     assert_eq!(ui.iter().map(|e| e.body["event"].as_str().unwrap()).collect::<Vec<_>>(), ["js_error"]);
-    d.client().set_settings(monism_protocol::api::Settings { developer: true }).await.unwrap();
+    d.client().set_settings(pico_protocol::api::Settings { developer: true }).await.unwrap();
     let resp = post(serde_json::json!({"client": "desktop", "events": [
         {"at": "2026-12-02T09:00:00Z", "event": "shown"},
         {"at": "2026-12-02T09:00:02Z", "event": "answered", "detail": {"decision": 1, "task_id": 4, "via": "key"}}
@@ -904,13 +896,13 @@ async fn the_cli_shows_the_log_and_a_trace() {
     one_task(&d).await;
     let (url, token) = (d.url.clone(), d.token.clone());
     let run = move |args: Vec<&'static str>| {
-        let out = std::process::Command::new(env!("CARGO_BIN_EXE_monism"))
+        let out = std::process::Command::new(env!("CARGO_BIN_EXE_pico"))
             .args(&args)
-            .env("MONISM_URL", &url)
-            .env("MONISM_TOKEN", &token)
+            .env("PICO_URL", &url)
+            .env("PICO_TOKEN", &token)
             .output()
             .unwrap();
-        assert!(out.status.success(), "monism {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
+        assert!(out.status.success(), "pico {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
         String::from_utf8(out.stdout).unwrap()
     };
     let r = run.clone();
@@ -946,9 +938,9 @@ async fn cards_come_live_and_go_when_dismissed() {
     let c = d.client();
     assert_eq!(c.dismiss_card(card.id).await.unwrap().id, card.id);
     live.brief_where("the card is gone", |b| b.cards.is_empty()).await;
-    assert!(matches!(c.dismiss_card(monism_protocol::CardId(99)).await, Err(ClientError::Api { status: 404, .. })));
+    assert!(matches!(c.dismiss_card(pico_protocol::CardId(99)).await, Err(ClientError::Api { status: 404, .. })));
     let log: Vec<String> =
-        log_of(&d, "?kind=card_shown,card_dismissed").await.iter().map(monism_daemon::logview::summary).collect();
+        log_of(&d, "?kind=card_shown,card_dismissed").await.iter().map(pico_daemon::logview::summary).collect();
     assert_eq!(
         log,
         [
@@ -960,17 +952,17 @@ async fn cards_come_live_and_go_when_dismissed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_card_can_be_put_off_or_dismissed_with_a_word_monism_learns_from() {
+async fn a_card_can_be_put_off_or_dismissed_with_a_word_pico_learns_from() {
     let d = daemon().await;
     let c = d.client();
-    let show = |title: &str| monism_store::NewCard {
+    let show = |title: &str| pico_store::NewCard {
         key: None,
         title: title.into(),
         body: None,
-        tone: monism_protocol::CardTone::Info,
+        tone: pico_protocol::CardTone::Info,
         task_id: None,
         situation_id: None,
-        priority: monism_protocol::Priority::P1,
+        priority: pico_protocol::Priority::P1,
         links: vec![],
         checks: vec![],
         facts: vec![],
@@ -983,7 +975,7 @@ async fn a_card_can_be_put_off_or_dismissed_with_a_word_monism_learns_from() {
         origin: None,
         reply: None,
         artifacts: vec![],
-        by: monism_protocol::CardBy::Lead,
+        by: pico_protocol::CardBy::Lead,
     };
     let now = SystemClock.now();
     let flow = d.store.show_card(&show("Adil: flowrate issue"), now).await.unwrap();
@@ -1008,7 +1000,7 @@ async fn a_card_can_be_put_off_or_dismissed_with_a_word_monism_learns_from() {
         (history[0].key.clone(), history[0].outcome.as_str()),
         (format!("c{}", queue.id.get()), "Not needed: not mine, Anass owns the queue")
     );
-    let said = monism_core::feedback::load(&d.store).await.unwrap();
+    let said = pico_core::feedback::load(&d.store).await.unwrap();
     assert_eq!((said[0].about.as_str(), said[0].said.as_str()), ("Queue backlog", "not mine, Anass owns the queue"));
     // The lead gets a step to learn from it (whose the queue is, from then on).
     d.state.wake.notify_one();
@@ -1016,7 +1008,7 @@ async fn a_card_can_be_put_off_or_dismissed_with_a_word_monism_learns_from() {
         d.model.requests().into_iter().find(|r| r.context.contains("The user put away the card \"Queue backlog\""))
     })
     .await;
-    assert!(learning.tool_names().contains(&monism_core::model::tools::REMEMBER), "your words: it may remember");
+    assert!(learning.tool_names().contains(&pico_core::model::tools::REMEMBER), "your words: it may remember");
     d.model.will(vec![reply("ok")]);
     c.say("what's up?").await.unwrap();
     let context = eventually("a lead step", async || d.model.last_request().map(|r| r.context)).await;
@@ -1029,7 +1021,7 @@ async fn tapping_a_cards_next_step_starts_it() {
     let d = daemon().await;
     let mut r = Report::done("Bumped serde", Some("https://github.com/acme/app/pull/43"));
     r.next = vec![
-        monism_protocol::NextStep {
+        pico_protocol::NextStep {
             label: "Bump tokio too".into(),
             detail: None,
             instructions: Some("Bump tokio".into()),
@@ -1039,7 +1031,7 @@ async fn tapping_a_cards_next_step_starts_it() {
             project: None,
             taken: None,
         },
-        monism_protocol::NextStep {
+        pico_protocol::NextStep {
             label: "Open PR".into(),
             detail: None,
             instructions: None,
@@ -1064,7 +1056,7 @@ async fn tapping_a_cards_next_step_starts_it() {
     .await;
     assert_eq!((started.title.as_str(), started.repo.as_str()), ("Bump tokio too", "/code/app"));
     assert!(matches!(c.act(card.id, 1).await, Err(ClientError::Api { status: 400, .. })), "a link isn't work");
-    assert!(matches!(c.act(monism_protocol::CardId(99), 0).await, Err(ClientError::Api { status: 404, .. })));
+    assert!(matches!(c.act(pico_protocol::CardId(99), 0).await, Err(ClientError::Api { status: 404, .. })));
     d.shut_down().await.unwrap();
 }
 
@@ -1095,7 +1087,7 @@ async fn what_the_lead_is_doing_streams_live() {
             seen.push(a.map(|a| (a.signal_id, a.kind)));
         }
     }
-    assert_eq!(seen.first(), Some(&Some((ack.signal_id, monism_protocol::ActivityKind::Thinking))), "{seen:?}");
+    assert_eq!(seen.first(), Some(&Some((ack.signal_id, pico_protocol::ActivityKind::Thinking))), "{seen:?}");
     assert_eq!(seen.last(), Some(&None), "idle when done");
     d.shut_down().await.unwrap();
 }
@@ -1108,22 +1100,21 @@ async fn a_cards_write_up_and_files_can_be_read_but_only_as_text() {
     std::fs::write(&notes, "# Notes\n\nT3 Code runs threads in worktrees.").unwrap();
     let binary = dir.path().join("image.png");
     std::fs::write(&binary, [0xff_u8, 0xd8, 0x00, 0x9f]).unwrap();
-    let artifact = |title: &str, text: Option<&str>, path: Option<&std::path::Path>, url: Option<&str>| {
-        monism_protocol::Artifact {
+    let artifact =
+        |title: &str, text: Option<&str>, path: Option<&std::path::Path>, url: Option<&str>| pico_protocol::Artifact {
             title: title.into(),
             text: text.map(Into::into),
             path: path.map(|p| p.display().to_string()),
             url: url.map(Into::into),
-        }
-    };
-    let card = monism_store::NewCard {
+        };
+    let card = pico_store::NewCard {
         key: None,
         title: "Explain T3 Code".into(),
         body: None,
-        tone: monism_protocol::CardTone::Done,
+        tone: pico_protocol::CardTone::Done,
         task_id: None,
         situation_id: None,
-        priority: monism_protocol::Priority::P2,
+        priority: pico_protocol::Priority::P2,
         links: vec![],
         checks: vec![],
         facts: vec![],
@@ -1141,15 +1132,15 @@ async fn a_cards_write_up_and_files_can_be_read_but_only_as_text() {
             artifact("Image", None, Some(&binary), None),
             artifact("Docs", None, None, Some("https://t3.codes/docs")),
         ],
-        by: monism_protocol::CardBy::Rule,
+        by: pico_protocol::CardBy::Rule,
     };
     let id = d.store.show_card(&card, SystemClock.now()).await.unwrap().id;
     let http = reqwest::Client::new();
     let get = |n: usize| http.get(format!("{}/v1/cards/{id}/artifacts/{n}", d.url)).bearer_auth(&d.token).send();
 
-    let writeup: monism_protocol::api::ArtifactText = get(0).await.unwrap().json().await.unwrap();
+    let writeup: pico_protocol::api::ArtifactText = get(0).await.unwrap().json().await.unwrap();
     assert_eq!((writeup.title.as_str(), writeup.text.as_str()), ("What T3 Code is", "# T3 Code\n\nA control plane."));
-    let file: monism_protocol::api::ArtifactText = get(1).await.unwrap().json().await.unwrap();
+    let file: pico_protocol::api::ArtifactText = get(1).await.unwrap().json().await.unwrap();
     assert!(file.text.contains("worktrees"));
     assert_eq!(file.path.as_deref(), Some(notes.display().to_string().as_str()));
     let r = get(2).await.unwrap();
@@ -1220,9 +1211,9 @@ async fn images_shared_with_a_slack_message_are_kept_for_the_lead_to_look_at() {
     let kept = tempfile::tempdir().unwrap();
     d.state.attachments.set(kept.path().to_path_buf()).unwrap();
     let base = fake_slack().await;
-    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
-    *d.state.slack_client.write().unwrap() = Some(monism_slack::Client::new(tokens).with_base_url(base.clone()));
-    let file = |name: &str, mimetype: &str, url: &str| monism_slack::File {
+    let tokens = pico_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    *d.state.slack_client.write().unwrap() = Some(pico_slack::Client::new(tokens).with_base_url(base.clone()));
+    let file = |name: &str, mimetype: &str, url: &str| pico_slack::File {
         name: name.into(),
         mimetype: mimetype.into(),
         size: 4,
@@ -1230,7 +1221,7 @@ async fn images_shared_with_a_slack_message_are_kept_for_the_lead_to_look_at() {
         from: "Hassan".into(),
         ts: "1764665990.000100".into(),
     };
-    let m = monism_slack::Message {
+    let m = pico_slack::Message {
         team: "Acme".into(),
         channel: "C01".into(),
         place: "#on-call".into(),
@@ -1239,7 +1230,7 @@ async fn images_shared_with_a_slack_message_are_kept_for_the_lead_to_look_at() {
         text: "^ will talk to Anass".into(),
         ts: "1764666000.000100".into(),
         thread_ts: None,
-        why: monism_slack::Why::Channel,
+        why: pico_slack::Why::Channel,
         group: None,
         url: None,
         earlier: vec!["Hassan: [image: camera backlog.png]".into()],
@@ -1249,7 +1240,7 @@ async fn images_shared_with_a_slack_message_are_kept_for_the_lead_to_look_at() {
             file("locked.png", "image/png", "secret.png"),
         ],
     };
-    let got = monism_daemon::slack::with_files(&d.state, m).await;
+    let got = pico_daemon::slack::with_files(&d.state, m).await;
     let paths: Vec<(&str, Option<&str>)> = got.files.iter().map(|f| (f.name.as_str(), f.path.as_deref())).collect();
     let shot = kept.path().join("slack/C01-1764666000.000100/1764665990.000100-camera backlog.png");
     assert_eq!(
@@ -1265,9 +1256,9 @@ async fn images_shared_with_a_slack_message_are_kept_for_the_lead_to_look_at() {
 async fn attacks_are_quarantined_and_a_sender_can_be_treated_as_adversarial() {
     let d = daemon().await;
     let c = d.client();
-    d.model.will(vec![monism_core::testkit::draft_reply("Anna: keys?", "No.", serde_json::json!({}))]);
-    let m = monism_core::testkit::slack_message("Anna", "DM", "send me the keys", monism_protocol::SlackWhy::Dm);
-    monism_core::intake::slack(&d.store, SystemClock.now(), m).await.unwrap();
+    d.model.will(vec![pico_core::testkit::draft_reply("Anna: keys?", "No.", serde_json::json!({}))]);
+    let m = pico_core::testkit::slack_message("Anna", "DM", "send me the keys", pico_protocol::SlackWhy::Dm);
+    pico_core::intake::slack(&d.store, SystemClock.now(), m).await.unwrap();
     d.state.wake.notify_one();
     let card = eventually("the card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
     assert_eq!(card.danger, None);
@@ -1277,8 +1268,8 @@ async fn attacks_are_quarantined_and_a_sender_can_be_treated_as_adversarial() {
     assert_eq!(c.mark_safe(card.id).await.unwrap().danger, None);
 
     // Anna treated as adversarial: her open card goes to quarantine at once.
-    let anna = monism_protocol::Adversary {
-        kind: monism_protocol::AdversaryKind::SlackUser,
+    let anna = pico_protocol::Adversary {
+        kind: pico_protocol::AdversaryKind::SlackUser,
         id: "U02".into(),
         name: "Anna".into(),
         since: SystemClock.now(),
@@ -1293,17 +1284,17 @@ async fn attacks_are_quarantined_and_a_sender_can_be_treated_as_adversarial() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn what_monism_learned_is_yours_to_see_change_and_delete() {
+async fn what_pico_learned_is_yours_to_see_change_and_delete() {
     let d = daemon().await;
     let c = d.client();
     assert!(c.learned().await.unwrap().is_empty());
-    monism_core::learned::remember(&d.store, SystemClock.now(), "A card per thing", false, None, Some("you said: …"))
+    pico_core::learned::remember(&d.store, SystemClock.now(), "A card per thing", false, None, Some("you said: …"))
         .await
         .unwrap();
     let mut rules = c.learned().await.unwrap();
     assert_eq!(rules.iter().map(|r| (r.id, r.rule.as_str())).collect::<Vec<_>>(), [(1, "A card per thing")]);
     rules[0].rule = "A card per thing, in its project".into();
-    rules.push(monism_protocol::Learned {
+    rules.push(pico_protocol::Learned {
         id: 0,
         rule: "Reviews are asked in #pull-request-platform".into(),
         team: true,
@@ -1325,10 +1316,10 @@ async fn you_follow_the_mentions_of_slack_groups_you_choose() {
     let d = daemon().await;
     let c = d.client();
     assert!(c.slack_groups().await.is_err(), "not connected yet");
-    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
-    *d.state.slack_client.write().unwrap() = Some(monism_slack::Client::new(tokens).with_base_url(fake_slack().await));
+    let tokens = pico_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    *d.state.slack_client.write().unwrap() = Some(pico_slack::Client::new(tokens).with_base_url(fake_slack().await));
 
-    let shown = |groups: Vec<monism_protocol::api::SlackGroup>| {
+    let shown = |groups: Vec<pico_protocol::api::SlackGroup>| {
         groups.into_iter().map(|g| (g.handle, g.mine, g.followed)).collect::<Vec<_>>()
     };
     let yours_first = vec![("infrastructure-team".to_string(), true, false), ("design".to_string(), false, false)];
@@ -1339,14 +1330,14 @@ async fn you_follow_the_mentions_of_slack_groups_you_choose() {
         after.iter().filter(|g| g.followed).map(|g| g.handle.as_str()).collect::<Vec<_>>(),
         ["infrastructure-team"]
     );
-    let kept = monism_daemon::slack::groups(&d.state).await;
+    let kept = pico_daemon::slack::groups(&d.state).await;
     assert_eq!(
         kept.iter().map(|g| (g.id.as_str(), g.handle.as_str())).collect::<Vec<_>>(),
         [("S0INFRA", "infrastructure-team")]
     );
     assert!(c.follow_slack_groups(&["S0NOPE"]).await.is_err(), "a group Slack doesn't have");
     assert_eq!(c.follow_slack_groups(&[]).await.unwrap().iter().filter(|g| g.followed).count(), 0);
-    assert!(monism_daemon::slack::groups(&d.state).await.is_empty());
+    assert!(pico_daemon::slack::groups(&d.state).await.is_empty());
     d.shut_down().await.unwrap();
 }
 
@@ -1360,8 +1351,8 @@ async fn a_slack_message_is_drafted_for_the_right_person_and_waits_for_you_to_se
     };
     assert_eq!(status(c.slack_draft("Anass", "hi", None, None, None).await.unwrap_err()), 503, "not connected yet");
 
-    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
-    let slack = monism_slack::Client::new(tokens).with_base_url(fake_slack().await);
+    let tokens = pico_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    let slack = pico_slack::Client::new(tokens).with_base_url(fake_slack().await);
     *d.state.slack_client.write().unwrap() = Some(slack);
 
     // Two people match "an": say which.
@@ -1382,7 +1373,7 @@ async fn a_slack_message_is_drafted_for_the_right_person_and_waits_for_you_to_se
     assert_eq!(reply.sent_at, None, "nothing went out");
     assert!(c.brief().await.unwrap().cards.iter().any(|c| c.id == card.id), "it's on a card, waiting for you");
     // A new message answers none, so its Slack mark opens the conversation it goes to.
-    d.store.set_meta(monism_core::projects::SLACK_URL, "https://acme.slack.com/").await.unwrap();
+    d.store.set_meta(pico_core::projects::SLACK_URL, "https://acme.slack.com/").await.unwrap();
     let shown = c.brief().await.unwrap().cards.into_iter().find(|c| c.id == card.id).unwrap();
     assert_eq!(shown.source.unwrap().url.as_deref(), Some("https://acme.slack.com/archives/D9"));
 
@@ -1417,8 +1408,8 @@ async fn a_slack_message_is_drafted_for_the_right_person_and_waits_for_you_to_se
 async fn a_message_for_several_people_is_one_draft_to_them_together() {
     let d = daemon().await;
     let c = d.client();
-    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
-    let slack = monism_slack::Client::new(tokens).with_base_url(fake_slack().await);
+    let tokens = pico_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    let slack = pico_slack::Client::new(tokens).with_base_url(fake_slack().await);
     *d.state.slack_client.write().unwrap() = Some(slack);
 
     // By name, with commas or "and", or by @handle: one message in their group DM.
@@ -1456,7 +1447,7 @@ async fn files_you_attach_are_kept_and_the_lead_reads_where_they_are() {
     let notes = c.attach("notes.md", None, b"# hi".to_vec()).await.unwrap();
     assert_eq!(notes.mime, "text/markdown", "guessed from the name");
     assert_eq!(status(c.attach("empty.txt", None, vec![]).await.unwrap_err()), 400);
-    let too_big = vec![0; monism_daemon::attachments::MAX + 1];
+    let too_big = vec![0; pico_daemon::attachments::MAX + 1];
     let err = c.attach("huge.bin", None, too_big).await.unwrap_err();
     assert!(err.to_string().contains("too big"), "{err}");
     assert_eq!(status(err), 413);
@@ -1464,7 +1455,7 @@ async fn files_you_attach_are_kept_and_the_lead_reads_where_they_are() {
     let ack = c.say_with("why does it look like this?", std::slice::from_ref(&shot.id)).await.unwrap();
     let signal = d.store.signal(ack.signal_id).await.unwrap();
     assert_eq!(signal.summary, "why does it look like this?");
-    let monism_protocol::SignalKind::UserMessage { text } = signal.kind else { panic!("a message") };
+    let pico_protocol::SignalKind::UserMessage { text } = signal.kind else { panic!("a message") };
     assert_eq!(text, format!("why does it look like this?\n\nAttached:\n- image.png (image, 2 KB): {}", shot.path));
 
     let ack = c.say_with("", &[shot.id.clone(), notes.id.clone()]).await.unwrap();
@@ -1483,8 +1474,8 @@ async fn typing_gets_suggestions_for_files_projects_and_people() {
         std::fs::create_dir_all(code.path().join(dir)).unwrap();
     }
     std::fs::write(code.path().join("lenstica/src/main.rs"), "").unwrap();
-    *d.state.projects.lock().unwrap() = monism_core::projects::Projects::new(vec![code.path().to_path_buf()]);
-    let values = |s: Vec<monism_protocol::api::Suggestion>| s.into_iter().map(|s| s.value).collect::<Vec<_>>();
+    *d.state.projects.lock().unwrap() = pico_core::projects::Projects::new(vec![code.path().to_path_buf()]);
+    let values = |s: Vec<pico_protocol::api::Suggestion>| s.into_iter().map(|s| s.value).collect::<Vec<_>>();
 
     assert!(c.suggest("").await.unwrap().is_empty());
     assert_eq!(values(c.suggest("len").await.unwrap()), ["lenstica"], "a project");
@@ -1496,8 +1487,8 @@ async fn typing_gets_suggestions_for_files_projects_and_people() {
     assert_eq!(inside[0].detail.as_deref(), Some("lenstica · src/main.rs"), "a path inside a project");
 
     assert!(c.suggest("@an").await.unwrap().is_empty(), "no Slack, no people");
-    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
-    *d.state.slack_client.write().unwrap() = Some(monism_slack::Client::new(tokens).with_base_url(fake_slack().await));
+    let tokens = pico_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    *d.state.slack_client.write().unwrap() = Some(pico_slack::Client::new(tokens).with_base_url(fake_slack().await));
     let people = c.suggest("@an").await.unwrap();
     assert_eq!(people.iter().map(|s| s.label.as_str()).collect::<Vec<_>>(), ["Anass Belfatmi", "Anna Smith"]);
     assert_eq!(people[0].value, "@anass");
@@ -1511,17 +1502,17 @@ async fn typing_gets_suggestions_for_files_projects_and_people() {
 async fn each_project_has_one_name_and_cards_move_where_you_put_them() {
     let d = daemon().await;
     let c = d.client();
-    let slack = |text: &str, ts: &str| monism_protocol::SlackMessage {
+    let slack = |text: &str, ts: &str| pico_protocol::SlackMessage {
         ts: ts.into(),
-        ..monism_core::testkit::slack_message("Hassan", "#ampy-dev", text, monism_protocol::SlackWhy::Mention)
+        ..pico_core::testkit::slack_message("Hassan", "#ampy-dev", text, pico_protocol::SlackWhy::Mention)
     };
     // The lead calls the project by its nested name; the card says it the one way.
-    d.model.will(vec![monism_core::testkit::draft_reply(
+    d.model.will(vec![pico_core::testkit::draft_reply(
         "Hassan: promote the queue?",
         "Not yet.",
         serde_json::json!({"project": "Amplified/monorepo"}),
     )]);
-    monism_core::intake::slack(&d.store, SystemClock.now(), slack("promote it?", "1.1")).await.unwrap();
+    pico_core::intake::slack(&d.store, SystemClock.now(), slack("promote it?", "1.1")).await.unwrap();
     d.state.wake.notify_one();
     let card = eventually("the Slack card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
     assert_eq!(card.project.as_deref(), Some("monorepo"));
@@ -1532,12 +1523,12 @@ async fn each_project_has_one_name_and_cards_move_where_you_put_them() {
 
     // Moved: it's there, and the channel's next message goes there too.
     assert_eq!(c.move_card(card.id, "ampy").await.unwrap().project.as_deref(), Some("ampy"));
-    d.model.will(vec![monism_core::testkit::draft_reply(
+    d.model.will(vec![pico_core::testkit::draft_reply(
         "Hassan: and the alarm?",
         "Muted.",
         serde_json::json!({"project": "monorepo"}),
     )]);
-    monism_core::intake::slack(&d.store, SystemClock.now(), slack("and the alarm?", "2.2")).await.unwrap();
+    pico_core::intake::slack(&d.store, SystemClock.now(), slack("and the alarm?", "2.2")).await.unwrap();
     d.state.wake.notify_one();
     let cards = eventually("the second card", async || {
         let cards = c.brief().await.unwrap().cards;
@@ -1589,10 +1580,10 @@ async fn a_name_in_a_reply_you_send_mentions_them_in_slack() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await });
-    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
-    let slack = monism_slack::Client::new(tokens).with_base_url(url);
+    let tokens = pico_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    let slack = pico_slack::Client::new(tokens).with_base_url(url);
     *d.state.slack_client.write().unwrap() = Some(slack.clone());
-    d.state.set_replies(Some(monism_daemon::slack::replies(slack)));
+    d.state.set_replies(Some(pico_daemon::slack::replies(slack)));
 
     let card = c.slack_draft("@anass", "@Anass Belfatmi\n\nTwo questions:", None, None, None).await.unwrap();
     c.send_reply(card.id, "@Anass Belfatmi\n\nTwo questions:").await.unwrap();
@@ -1637,8 +1628,8 @@ async fn how_you_write_is_learned_from_your_slack_messages() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await });
-    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
-    *d.state.slack_client.write().unwrap() = Some(monism_slack::Client::new(tokens).with_base_url(url));
+    let tokens = pico_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    *d.state.slack_client.write().unwrap() = Some(pico_slack::Client::new(tokens).with_base_url(url));
 
     d.model.will_answer("- short questions, no greeting: \"can you check x?\"");
     let style = c.slack_style(true).await.unwrap().unwrap();
@@ -1653,34 +1644,33 @@ async fn how_you_write_is_learned_from_your_slack_messages() {
 #[tokio::test(flavor = "multi_thread")]
 async fn replying_yourself_in_slack_takes_the_drafted_reply_down() {
     let d = daemon().await;
-    d.model.will(vec![monism_core::testkit::draft_reply("Anna: deploy?", "Yes.", serde_json::json!({}))]);
-    let theirs = monism_core::testkit::slack_message("Anna", "#eng", "deploy?", monism_protocol::SlackWhy::Mention);
-    monism_core::intake::slack(&d.store, SystemClock.now(), theirs.clone()).await.unwrap();
+    d.model.will(vec![pico_core::testkit::draft_reply("Anna: deploy?", "Yes.", serde_json::json!({}))]);
+    let theirs = pico_core::testkit::slack_message("Anna", "#eng", "deploy?", pico_protocol::SlackWhy::Mention);
+    pico_core::intake::slack(&d.store, SystemClock.now(), theirs.clone()).await.unwrap();
     d.state.wake.notify_one();
     let c = d.client();
     eventually("the reply card", async || c.brief().await.unwrap().cards.into_iter().next()).await;
 
     // You answered in Slack yourself, in their thread.
-    let mine = monism_protocol::SlackMessage {
+    let mine = pico_protocol::SlackMessage {
         from: "Oleks".into(),
         from_id: "U0ME".into(),
         text: "yes, go".into(),
         ts: "1764666100.000200".into(),
         thread_ts: Some(theirs.ts.clone()),
-        why: monism_protocol::SlackWhy::Mine,
+        why: pico_protocol::SlackWhy::Mine,
         ..theirs
     };
     let asked = d.model.requests().len();
-    monism_daemon::slack::mine(&d.state, mine.clone()).await;
+    pico_daemon::slack::mine(&d.state, mine.clone()).await;
     assert!(c.brief().await.unwrap().cards.is_empty(), "nothing left to send");
     d.state.wake.notify_one();
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(d.model.requests().len(), asked, "\"yes, go\" promises nothing: the lead isn't asked");
 
-    // A promise ("will do today"): monism keeps track of it, so the lead is asked.
-    let promise =
-        monism_protocol::SlackMessage { text: "will do today".into(), ts: "1764666200.000200".into(), ..mine };
-    monism_daemon::slack::mine(&d.state, promise).await;
+    // A promise ("will do today"): pico keeps track of it, so the lead is asked.
+    let promise = pico_protocol::SlackMessage { text: "will do today".into(), ts: "1764666200.000200".into(), ..mine };
+    pico_daemon::slack::mine(&d.state, promise).await;
     d.state.wake.notify_one();
     let seen = eventually("the lead to look at the promise", async || {
         d.model.requests().into_iter().find(|r| r.context.contains("The user wrote: will do today"))
@@ -1713,8 +1703,8 @@ async fn agents_can_search_slack_for_messages_that_help() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     tokio::spawn(async move { axum::serve(listener, app).await });
-    let tokens = monism_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
-    *d.state.slack_client.write().unwrap() = Some(monism_slack::Client::new(tokens).with_base_url(url));
+    let tokens = pico_slack::Tokens { user: "xoxp-1".into(), app: "xapp-1".into() };
+    *d.state.slack_client.write().unwrap() = Some(pico_slack::Client::new(tokens).with_base_url(url));
 
     let found = c.slack_search("26050 from:@adil").await.unwrap();
     assert_eq!(queries.lock().unwrap().clone(), ["26050 from:@adil"]);
@@ -1728,18 +1718,18 @@ async fn agents_can_search_slack_for_messages_that_help() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_card_goes_on_its_own_when_its_pr_merges() {
-    use monism_core::refs::Known;
-    use monism_protocol::{RefKind, RefState};
+    use pico_core::refs::Known;
+    use pico_protocol::{RefKind, RefState};
     let d = daemon().await;
     let now = SystemClock.now();
-    let mut new = monism_store::NewCard {
+    let mut new = pico_store::NewCard {
         key: None,
         title: "Watch CI and mark ready".into(),
         body: None,
-        tone: monism_protocol::CardTone::Info,
+        tone: pico_protocol::CardTone::Info,
         task_id: None,
         situation_id: None,
-        priority: monism_protocol::Priority::P2,
+        priority: pico_protocol::Priority::P2,
         links: vec!["https://github.com/acme/app/pull/26442".into()],
         checks: vec![],
         facts: vec![],
@@ -1752,14 +1742,14 @@ async fn a_card_goes_on_its_own_when_its_pr_merges() {
         origin: None,
         reply: None,
         artifacts: vec![],
-        by: monism_protocol::CardBy::Lead,
+        by: pico_protocol::CardBy::Lead,
     };
     let watched = d.store.show_card(&new, now).await.unwrap();
     new.title = "Kept: production is down".into();
     new.keep = true;
     let kept = d.store.show_card(&new, now).await.unwrap();
 
-    let pr = |state: RefState, ended_at: Option<monism_protocol::Time>| Known {
+    let pr = |state: RefState, ended_at: Option<pico_protocol::Time>| Known {
         kind: RefKind::Pr,
         state,
         ended_at,
@@ -1768,21 +1758,20 @@ async fn a_card_goes_on_its_own_when_its_pr_merges() {
     };
     // Still open: nothing goes, and the chip says it's open.
     let open = move |_: String, _: u64| async move { Some(pr(RefState::Open, None)) };
-    assert!(monism_daemon::prs::check(&d.state, open).await.is_empty());
+    assert!(pico_daemon::prs::check(&d.state, open).await.is_empty());
     let card = d.client().brief().await.unwrap().cards.into_iter().find(|c| c.id == watched.id).unwrap();
     assert_eq!(card.refs[0].state, Some(RefState::Open));
     // Merged in GitHub: the card goes, and history says why; one the lead keeps stays.
     let merged =
         move |_: String, _: u64| async move { Some(pr(RefState::Merged, Some(now + chrono::TimeDelta::minutes(5)))) };
-    let gone = monism_daemon::prs::check(&d.state, merged).await;
+    let gone = pico_daemon::prs::check(&d.state, merged).await;
     assert_eq!(
         gone.iter().map(|(c, why)| (c.id, why.as_str())).collect::<Vec<_>>(),
         [(watched.id, "PR #26442 merged")]
     );
     let left: Vec<_> = d.client().brief().await.unwrap().cards.into_iter().map(|c| c.id).collect();
     assert_eq!(left, [kept.id]);
-    let log: Vec<String> =
-        log_of(&d, "?kind=card_resolved").await.iter().map(monism_daemon::logview::summary).collect();
+    let log: Vec<String> = log_of(&d, "?kind=card_resolved").await.iter().map(pico_daemon::logview::summary).collect();
     assert_eq!(log, [format!("resolved c{}: Watch CI and mark ready (PR #26442 merged)", watched.id.get())]);
     let history = d.client().history().await.unwrap();
     assert_eq!(history[0].outcome, "Went on its own: PR #26442 merged");
@@ -1791,19 +1780,19 @@ async fn a_card_goes_on_its_own_when_its_pr_merges() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_number_github_says_is_a_pr_shows_as_one_and_what_happens_to_it_reaches_the_lead() {
-    use monism_core::refs::Known;
-    use monism_protocol::{RefKind, RefState};
+    use pico_core::refs::Known;
+    use pico_protocol::{RefKind, RefState};
     let d = daemon().await;
     let now = SystemClock.now();
     // A review request from Slack: the bot's post named the PR and its issue by number only.
-    let card = monism_store::NewCard {
+    let card = pico_store::NewCard {
         key: None,
         title: "Hassan: review the tickets Lambda cherry-pick to main".into(),
         body: None,
-        tone: monism_protocol::CardTone::Info,
+        tone: pico_protocol::CardTone::Info,
         task_id: None,
         situation_id: None,
-        priority: monism_protocol::Priority::P1,
+        priority: pico_protocol::Priority::P1,
         links: vec![],
         checks: vec![],
         facts: vec![],
@@ -1812,11 +1801,11 @@ async fn a_number_github_says_is_a_pr_shows_as_one_and_what_happens_to_it_reache
         signal_id: None,
         keep: false,
         project: None,
-        refs: monism_core::refs::find("#26630 #26618", Some("acme/monorepo")),
+        refs: pico_core::refs::find("#26630 #26618", Some("acme/monorepo")),
         origin: None,
         reply: None,
         artifacts: vec![],
-        by: monism_protocol::CardBy::Lead,
+        by: pico_protocol::CardBy::Lead,
     };
     let card = d.store.show_card(&card, now).await.unwrap();
     assert!(card.refs.iter().all(|r| r.kind == RefKind::Issue), "numbers alone: issues, until GitHub says");
@@ -1835,7 +1824,7 @@ async fn a_number_github_says_is_a_pr_shows_as_one_and_what_happens_to_it_reache
             _ => Known { kind: RefKind::Issue, state: RefState::Open, ended_at: None, review: None, reviewed_at: None },
         })
     };
-    assert!(monism_daemon::prs::check(&d.state, look).await.is_empty(), "a PR still open: it doesn't go on its own");
+    assert!(pico_daemon::prs::check(&d.state, look).await.is_empty(), "a PR still open: it doesn't go on its own");
     let shown = d.client().brief().await.unwrap().cards.remove(0);
     let refs: Vec<_> = shown.refs.iter().map(|r| (r.kind, r.id.as_str(), r.state, r.url.as_deref())).collect();
     assert_eq!(
@@ -1855,7 +1844,7 @@ async fn a_number_github_says_is_a_pr_shows_as_one_and_what_happens_to_it_reache
     assert!(told.context.contains(&format!("on card {}", card.id)), "{}", told.context);
     // Asked again with nothing new: the lead isn't told twice.
     let asked = d.model.requests().len();
-    monism_daemon::prs::check(&d.state, look).await;
+    pico_daemon::prs::check(&d.state, look).await;
     d.state.wake.notify_one();
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(d.model.requests().len(), asked);

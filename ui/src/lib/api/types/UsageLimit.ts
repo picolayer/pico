@@ -27,6 +27,6 @@ message: string,
  */
 queued: Array<TaskId>, 
 /**
- * When monism last tried whether usage is back.
+ * When pico last tried whether usage is back.
  */
 tried_at: string | null, };

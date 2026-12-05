@@ -5,7 +5,7 @@
   import type { Suggestion } from '../api/types/Suggestion'
   import { mentionAt, withMention } from '../atmention'
   import { ago, selecting } from '../format'
-  import { shownLinks, shownSteps, type Reading } from '../monism.svelte'
+  import { shownLinks, shownSteps, type Reading } from '../pico.svelte'
   import Linked from './Linked.svelte'
   import Options, { type Option } from './Options.svelte'
   import DismissChoices from './DismissChoices.svelte'
@@ -56,7 +56,7 @@
     onselect: () => void
     onact: (index: number) => void
     onreply: () => void
-    /** Put it away; `why` is what monism learns from. */
+    /** Put it away; `why` is what pico learns from. */
     ondismiss: (why?: string) => void
     /** Put it off: it comes back at `at`. */
     onlater: (at: Date) => void
@@ -236,7 +236,7 @@
       ? [
           {
             label: `Always treat ${note.source.from ?? 'them'} as adversarial`,
-            detail: 'everything from them goes to quarantine, never read by monism',
+            detail: 'everything from them goes to quarantine, never read by pico',
             onpick: onadversary,
           },
         ]

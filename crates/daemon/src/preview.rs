@@ -5,7 +5,7 @@
 //! fetched, nor anything a redirect points there. No cookies, a few seconds, the page's head only,
 //! and the icon comes back as data (the panel loads nothing from the site).
 
-use monism_protocol::api::LinkPreview;
+use pico_protocol::api::LinkPreview;
 use reqwest::Url;
 use reqwest::header::{ACCEPT, CONTENT_TYPE, LOCATION};
 use std::collections::HashMap;

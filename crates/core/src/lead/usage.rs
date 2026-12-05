@@ -7,10 +7,10 @@ use super::{Core, Result};
 use crate::agents;
 use crate::prompt;
 use crate::usage::next_try;
-use monism_protocol::{
+use pico_protocol::{
     CardBy, CardTone, Fact, FactTone, NextStep, Priority, Task, TaskId, TaskStatus, Time, UsageLimit, one_line,
 };
-use monism_store::NewCard;
+use pico_store::NewCard;
 use serde_json::json;
 
 /// The usage limit of the lead itself (its model's account).
@@ -223,7 +223,7 @@ impl Core {
             visual: None,
             signal_id: None,
             keep: false,
-            project: Some(if agent == LEAD { "monism".into() } else { agent.to_string() }),
+            project: Some(if agent == LEAD { "pico".into() } else { agent.to_string() }),
             refs: vec![],
             origin: None,
             reply: None,
@@ -391,13 +391,13 @@ impl Core {
         Ok(steps)
     }
 
-    /// After a restart: tasks that an older monism marked blocked because usage ran out wait
+    /// After a restart: tasks that an older pico marked blocked because usage ran out wait
     /// for usage instead, like they would now.
     pub(super) async fn requeue_out_of_usage(&mut self) -> Result<Vec<TaskId>> {
         let mut moved = vec![];
         let all = self.store.tasks().await?;
         for mut task in self.store.tasks_with_status(&[TaskStatus::Blocked]).await? {
-            let Some(limit) = task.blocker.as_deref().and_then(monism_agents::UsageLimit::from_message) else {
+            let Some(limit) = task.blocker.as_deref().and_then(pico_agents::UsageLimit::from_message) else {
                 continue;
             };
             // Done since by later work (you asked again): nothing left to resume.

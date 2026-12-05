@@ -8,8 +8,8 @@
 //! stops its agent.
 //!
 //! ```no_run
-//! # async fn demo() -> Result<(), monism_agents::AgentError> {
-//! use monism_agents::{Backend, Event, StartOptions, claude::ClaudeBackend};
+//! # async fn demo() -> Result<(), pico_agents::AgentError> {
+//! use pico_agents::{Backend, Event, StartOptions, claude::ClaudeBackend};
 //!
 //! let (session, mut events) =
 //!     ClaudeBackend::default().start(StartOptions::new("/code/app", "Fix the flaky test")).await?;

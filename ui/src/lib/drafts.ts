@@ -1,8 +1,8 @@
 // What you've typed and not sent yet, kept on this machine as you type: if the app quits or dies
 // (a crash, an update, a restart), it's all there when it comes back.
 
-const PROMPT_KEY = 'monism.draft'
-const REPLY_PREFIX = 'monism.reply.'
+const PROMPT_KEY = 'pico.draft'
+const REPLY_PREFIX = 'pico.reply.'
 
 /** The prompt as you left it: its text, and the card it's a reply to (by item key), if any. */
 export interface PromptDraft {

@@ -4,7 +4,7 @@
 //! types, so a tool's schema and its parser can't drift apart.
 
 use async_trait::async_trait;
-use monism_protocol::{CardId, CardTone, DecisionId, Fact, NextStep, Priority, SituationId, TaskId, Visual};
+use pico_protocol::{CardId, CardTone, DecisionId, Fact, NextStep, Priority, SituationId, TaskId, Visual};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -108,7 +108,7 @@ pub struct LeadResponse {
     /// What the step cost, when the model reports it (Claude Code does).
     pub cost_usd: Option<f64>,
     /// What the step used, per model, for the usage record.
-    pub spent: Option<monism_protocol::StepUse>,
+    pub spent: Option<pico_protocol::StepUse>,
     /// The account it thought with, when there's a choice (Claude Code accounts).
     pub account: Option<String>,
 }
@@ -145,7 +145,7 @@ pub enum ModelError {
     ClaudeCode(String),
     /// The model's account is out of usage until it resets; try again then.
     #[error("out of usage: {}", .0.message)]
-    UsageLimit(monism_agents::UsageLimit),
+    UsageLimit(pico_agents::UsageLimit),
 }
 
 #[async_trait]
@@ -176,7 +176,7 @@ pub struct DiscussResponse {
     /// The model that answered.
     pub model: Option<String>,
     /// What it used, for the usage record.
-    pub spent: Option<monism_protocol::StepUse>,
+    pub spent: Option<pico_protocol::StepUse>,
     /// The account it ran on, when there's a choice.
     pub account: Option<String>,
 }
@@ -206,8 +206,8 @@ pub mod tools {
     pub const REMEMBER: &str = "remember";
     pub const FORGET: &str = "forget";
 
-    /// Tools that act on the world, or on how monism is set up. Only steps triggered by you (or
-    /// monism itself) get them.
+    /// Tools that act on the world, or on how pico is set up. Only steps triggered by you (or
+    /// pico itself) get them.
     pub const ACTING: &[&str] = &[
         USE_MAC,
         START_WORKER,
@@ -219,7 +219,7 @@ pub mod tools {
         CLOSE_DECISION,
         SCHEDULE,
         CANCEL_SCHEDULED,
-        // What monism learns is only ever from the user's own words.
+        // What pico learns is only ever from the user's own words.
         REMEMBER,
         FORGET,
     ];
@@ -265,7 +265,7 @@ pub struct AskUser {
     /// Every option laid out, in the order of options: what picking it does, its pros and cons
     /// (cost, speed, risk, effort, who else it affects), and whether it can be undone.
     #[serde(default)]
-    pub choices: Vec<monism_protocol::Choice>,
+    pub choices: Vec<pico_protocol::Choice>,
     /// One of the options.
     pub recommendation: Option<String>,
     /// One line: why you'd pick it.
@@ -493,7 +493,7 @@ pub struct RenameProject {
     pub to: String,
 }
 
-/// Put a project in a space: what it's part of (`monorepo` in `Amplified`, `monism` in
+/// Put a project in a space: what it's part of (`monorepo` in `Amplified`, `pico` in
 /// `Personal`). Projects in a folder (`Amplified/monorepo`) are already in that folder's space.
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
 pub struct SetSpace {
@@ -502,7 +502,7 @@ pub struct SetSpace {
     pub space: String,
 }
 
-/// Put a card or a decision in another project (the user asked). monism learns where things
+/// Put a card or a decision in another project (the user asked). pico learns where things
 /// from its source (a Slack channel) belong.
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
 pub struct MoveToProject {
@@ -637,7 +637,7 @@ pub fn all_tools() -> Vec<ToolSpec> {
         ),
         spec::<SetSpace>(
             tools::SET_SPACE,
-            "Put a project in a space, what it's part of (\"monism is personal\", \"infra is part of Amplified\"), \
+            "Put a project in a space, what it's part of (\"pico is personal\", \"infra is part of Amplified\"), \
              when the user says so. Cards show the space with the project.",
         ),
         spec::<Schedule>(
@@ -656,7 +656,7 @@ pub fn all_tools() -> Vec<ToolSpec> {
         spec::<Forget>(tools::FORGET, "Stop following a rule you learned, when the user says it no longer holds."),
         spec::<CloseDecision>(
             tools::CLOSE_DECISION,
-            "Settle an open decision the user settled outside monism (they decided, or handed it to someone): \
+            "Settle an open decision the user settled outside pico (they decided, or handed it to someone): \
              the work behind it hears what happened.",
         ),
         spec::<UpdateSituation>(
@@ -788,8 +788,8 @@ pub fn parse_response(v: &Value) -> Result<LeadResponse, ModelError> {
     out.model = str_at("model");
     out.stop_reason = str_at("stop_reason");
     out.usage = v.get("usage").and_then(|u| serde_json::from_value(u.clone()).ok());
-    out.spent = out.usage.as_ref().map(|u: &Usage| monism_protocol::StepUse {
-        models: vec![monism_protocol::TokenUse {
+    out.spent = out.usage.as_ref().map(|u: &Usage| pico_protocol::StepUse {
+        models: vec![pico_protocol::TokenUse {
             model: out.model.clone().unwrap_or_default(),
             input_tokens: u.input_tokens.unwrap_or(0),
             output_tokens: u.output_tokens.unwrap_or(0),
@@ -852,8 +852,8 @@ impl AnthropicModel {
         let text = resp.text().await?;
         if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-            let message = format!("the API is rate limiting the lead ({})", monism_protocol::one_line(&text, 120));
-            return Err(ModelError::UsageLimit(monism_agents::UsageLimit {
+            let message = format!("the API is rate limiting the lead ({})", pico_protocol::one_line(&text, 120));
+            return Err(ModelError::UsageLimit(pico_agents::UsageLimit {
                 resets_at: Some(now + retry_after.unwrap_or(60)),
                 message,
             }));
@@ -875,7 +875,7 @@ impl LeadModel for OfflineModel {
         let Some(message) = req.message.as_deref().map(str::trim) else { return Ok(LeadResponse::default()) };
         if let Some((repo, instructions)) = message.strip_prefix("in ").and_then(|rest| rest.split_once(':')) {
             let instructions = instructions.trim();
-            let title = monism_protocol::one_line(
+            let title = pico_protocol::one_line(
                 instructions.split(". ").next().and_then(|s| s.lines().next()).unwrap_or(instructions),
                 60,
             );
@@ -919,7 +919,7 @@ mod scripted {
 
     enum Failure {
         Unavailable(String),
-        OutOfUsage(monism_agents::UsageLimit),
+        OutOfUsage(pico_agents::UsageLimit),
     }
 
     impl ScriptedModel {
@@ -934,8 +934,8 @@ mod scripted {
         /// The next step returns these tool calls (having used 3000 tokens in, 2500 of them
         /// cached, and 50 out, for 2¢).
         pub fn will(&self, calls: Vec<ToolCall>) {
-            let spent = monism_protocol::StepUse {
-                models: vec![monism_protocol::TokenUse {
+            let spent = pico_protocol::StepUse {
+                models: vec![pico_protocol::TokenUse {
                     model: "scripted-lead".into(),
                     input_tokens: 500,
                     output_tokens: 50,
@@ -958,7 +958,7 @@ mod scripted {
         /// The next step finds the lead's account out of usage, until `resets_at` (Unix seconds).
         pub fn will_run_out(&self, resets_at: Option<u64>) {
             let message = "You've hit your 5-hour limit · resets 2:10am (America/New_York)".into();
-            self.inner().queue.push_back(Err(Failure::OutOfUsage(monism_agents::UsageLimit { resets_at, message })));
+            self.inner().queue.push_back(Err(Failure::OutOfUsage(pico_agents::UsageLimit { resets_at, message })));
         }
 
         /// The next question about a decision gets this answer.
@@ -971,7 +971,7 @@ mod scripted {
             let message = "You've hit your 5-hour limit · resets 2:10am (America/New_York)".into();
             self.inner()
                 .answers
-                .push_back(Err(Failure::OutOfUsage(monism_agents::UsageLimit { resets_at: None, message })));
+                .push_back(Err(Failure::OutOfUsage(pico_agents::UsageLimit { resets_at: None, message })));
         }
 
         /// Every question about a decision it was asked, in order.
@@ -1010,8 +1010,8 @@ mod scripted {
         async fn discuss(&self, req: &DiscussRequest) -> Result<DiscussResponse, ModelError> {
             let mut inner = self.inner();
             inner.questions.push(req.clone());
-            let spent = monism_protocol::StepUse {
-                models: vec![monism_protocol::TokenUse {
+            let spent = pico_protocol::StepUse {
+                models: vec![pico_protocol::TokenUse {
                     model: "scripted-chat".into(),
                     input_tokens: 4000,
                     output_tokens: 80,

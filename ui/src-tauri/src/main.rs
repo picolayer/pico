@@ -1,9 +1,9 @@
-//! The monism desktop app: the Svelte panel (`ui/`) in a borderless window that a global hotkey
-//! (⌥Space; `MONISM_HOTKEY` to change it) shows and hides, plus a menu bar icon showing how many
+//! The pico desktop app: the Svelte panel (`ui/`) in a borderless window that a global hotkey
+//! (⌥Space; `PICO_HOTKEY` to change it) shows and hides, plus a menu bar icon showing how many
 //! cards need you. Or, as the island (Settings → Look), the same panel growing out of the notch
 //! when the pointer comes over it (`island.rs`). It talks to the daemon over HTTP like every
 //! other client; this side only tells the panel where the daemon is, and posts the daemon's
-//! notifications as monism (its name and icon) when the panel passes them on.
+//! notifications as pico (its name and icon) when the panel passes them on.
 
 // No console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -21,9 +21,9 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 use tauri_plugin_notification::NotificationExt;
 
 const PANEL: &str = "panel";
-const TRAY: &str = "monism";
+const TRAY: &str = "pico";
 
-/// How monism shows itself: a panel in the middle of the screen, or an island in the notch.
+/// How pico shows itself: a panel in the middle of the screen, or an island in the notch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Look {
@@ -32,7 +32,7 @@ enum Look {
 }
 
 impl Look {
-    /// The window that's monism now.
+    /// The window that's pico now.
     fn window(self) -> &'static str {
         match self {
             Look::Panel => PANEL,
@@ -41,9 +41,9 @@ impl Look {
     }
 }
 
-/// The look, kept in a file of its own beside monism's data: `panel` or `island`.
+/// The look, kept in a file of its own beside pico's data: `panel` or `island`.
 fn look_file() -> std::path::PathBuf {
-    monism_home::home().join("look")
+    pico_home::home().join("look")
 }
 
 fn saved_look() -> Look {
@@ -60,14 +60,14 @@ fn current(app: &AppHandle) -> Look {
     *app.state::<Current>().0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// How monism shows itself.
+/// How pico shows itself.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
 fn look(app: AppHandle) -> Look {
     current(&app)
 }
 
-/// Show monism as the panel or the island from now on (and next time).
+/// Show pico as the panel or the island from now on (and next time).
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
 fn set_look(app: AppHandle, look: Look) {
@@ -88,7 +88,7 @@ fn set_look(app: AppHandle, look: Look) {
             }
             island::show(&app, true);
             island::open(&app);
-            let _ = app.emit_to(island::ISLAND, "monism://settings", ());
+            let _ = app.emit_to(island::ISLAND, "pico://settings", ());
         }
         Look::Panel => {
             island::show(&app, false);
@@ -120,7 +120,7 @@ fn set_theme(app: AppHandle, theme: String) {
     apply_theme(&app);
 }
 
-/// Where monism's icon shows: the Dock, the menu bar, or both. The island is monism's own place
+/// Where pico's icon shows: the Dock, the menu bar, or both. The island is pico's own place
 /// in the menu bar, so with it there's no menu bar icon whatever this says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -132,7 +132,7 @@ enum Icon {
 
 /// Kept in a file of its own: `both`, `dock` or `menubar` (the default: a menu bar app).
 fn icon_file() -> std::path::PathBuf {
-    monism_home::home().join("icon")
+    pico_home::home().join("icon")
 }
 
 fn saved_icon() -> Icon {
@@ -149,7 +149,7 @@ fn icons(app: &AppHandle) -> Icon {
     *app.state::<Icons>().0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Put monism's icon where it goes: in the Dock (and the app switcher) or not, in the menu bar or
+/// Put pico's icon where it goes: in the Dock (and the app switcher) or not, in the menu bar or
 /// not (never with the island).
 fn place_icons(app: &AppHandle) {
     let icon = icons(app);
@@ -166,14 +166,14 @@ fn place_icons(app: &AppHandle) {
     }
 }
 
-/// Where monism's icon shows.
+/// Where pico's icon shows.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
 fn icon(app: AppHandle) -> Icon {
     icons(&app)
 }
 
-/// Show monism's icon there from now on (and next time).
+/// Show pico's icon there from now on (and next time).
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
 fn set_icon(app: AppHandle, icon: Icon) {
@@ -188,7 +188,7 @@ fn set_icon(app: AppHandle, icon: Icon) {
         eprintln!("couldn't keep where the icon goes: {e}");
     }
     place_icons(&app);
-    // Coming into or leaving the Dock can take the focus away from monism (macOS re-activates the
+    // Coming into or leaving the Dock can take the focus away from pico (macOS re-activates the
     // app); bring Settings back, where the choice was made.
     if docked != (icon != Icon::MenuBar) {
         show_settings(&app);
@@ -196,12 +196,12 @@ fn set_icon(app: AppHandle, icon: Icon) {
 }
 
 /// Capture part of the screen for the prompt to attach: a screenshot, or (`video`) a recording,
-/// with macOS's own tool (pick an area or a window; Escape cancels, giving nothing). monism stays
+/// with macOS's own tool (pick an area or a window; Escape cancels, giving nothing). pico stays
 /// put while you pick, and comes back in front when it's done.
 #[tauri::command]
 async fn capture(app: AppHandle, video: bool) -> tauri::ipc::Response {
     let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
-    let path = std::env::temp_dir().join(format!("monism-capture-{stamp}.{}", if video { "mov" } else { "png" }));
+    let path = std::env::temp_dir().join(format!("pico-capture-{stamp}.{}", if video { "mov" } else { "png" }));
     app.state::<Capturing>().0.store(true, std::sync::atomic::Ordering::Relaxed);
     island::hold(&app, true);
     let mut cmd = std::process::Command::new("/usr/sbin/screencapture");
@@ -248,9 +248,9 @@ async fn read_window(app: AppHandle, card: u64, index: u64, title: String) -> Re
 
 /// A window title: one line, not too long.
 fn window_title(title: &str) -> String {
-    let line = title.lines().next().unwrap_or("monism").trim();
+    let line = title.lines().next().unwrap_or("pico").trim();
     let short: String = line.chars().take(80).collect();
-    if short.is_empty() { "monism".into() } else { short }
+    if short.is_empty() { "pico".into() } else { short }
 }
 
 /// Taking a screenshot for the prompt: the panel stays up while you pick an area.
@@ -266,7 +266,7 @@ fn island_ready(app: AppHandle) {
     }
 }
 
-/// Quit monism: without a menu bar icon, there's nowhere else to quit from.
+/// Quit pico: without a menu bar icon, there's nowhere else to quit from.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
 fn quit(app: AppHandle) {
@@ -283,7 +283,7 @@ struct Connection {
 /// token); the panel then says to start it.
 #[tauri::command]
 fn connection() -> Option<Connection> {
-    Some(Connection { url: monism_home::url(), token: monism_home::existing_token()? })
+    Some(Connection { url: pico_home::url(), token: pico_home::existing_token()? })
 }
 
 /// The panel reports how many cards need you; the menu bar shows it.
@@ -293,12 +293,12 @@ fn set_needs_you(app: AppHandle, count: u32) {
     if let Some(tray) = app.tray_by_id(TRAY) {
         let title = (count > 0).then(|| count.to_string());
         let _ = tray.set_title(title.as_deref());
-        let tip = if count == 0 { "monism".to_string() } else { format!("monism: {count} need you") };
+        let tip = if count == 0 { "pico".to_string() } else { format!("pico: {count} need you") };
         let _ = tray.set_tooltip(Some(&tip));
     }
 }
 
-/// A notification from the daemon, posted as monism: from the window that's monism now (both
+/// A notification from the daemon, posted as pico: from the window that's pico now (both
 /// follow the daemon), so it's posted once.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands owned arguments")]
@@ -325,7 +325,7 @@ fn toggle(app: &AppHandle, hotkey: bool) {
     } else {
         reveal(app);
         if hotkey {
-            let _ = panel.emit_to(PANEL, "monism://hotkey", ());
+            let _ = panel.emit_to(PANEL, "pico://hotkey", ());
         }
     }
 }
@@ -352,7 +352,7 @@ fn dictate(app: AppHandle) {
     let _ = app.run_on_main_thread(island::dictate);
 }
 
-/// Show monism in front: the panel (centered, on the current space), or the island open.
+/// Show pico in front: the panel (centered, on the current space), or the island open.
 fn reveal(app: &AppHandle) {
     if current(app) == Look::Island {
         island::open(app);
@@ -362,14 +362,14 @@ fn reveal(app: &AppHandle) {
     let _ = panel.center();
     let _ = panel.show();
     let _ = panel.set_focus();
-    let _ = panel.emit_to(PANEL, "monism://shown", ());
+    let _ = panel.emit_to(PANEL, "pico://shown", ());
 }
 
 /// Settings is a tab in the panel: show the panel (or open the island), on it.
 fn show_settings(app: &AppHandle) {
     if current(app) == Look::Island {
         island::open(app);
-        let _ = app.emit_to(island::ISLAND, "monism://settings", ());
+        let _ = app.emit_to(island::ISLAND, "pico://settings", ());
         return;
     }
     let Some(panel) = app.get_webview_window(PANEL) else { return };
@@ -378,15 +378,15 @@ fn show_settings(app: &AppHandle) {
     }
     let _ = panel.show();
     let _ = panel.set_focus();
-    let _ = panel.emit_to(PANEL, "monism://shown", ());
-    let _ = panel.emit_to(PANEL, "monism://settings", ());
+    let _ = panel.emit_to(PANEL, "pico://shown", ());
+    let _ = panel.emit_to(PANEL, "pico://settings", ());
 }
 
 fn hotkey() -> Shortcut {
     let default = Shortcut::new(Some(Modifiers::ALT), Code::Space);
-    match std::env::var("MONISM_HOTKEY") {
+    match std::env::var("PICO_HOTKEY") {
         Ok(s) => s.parse().unwrap_or_else(|e| {
-            eprintln!("MONISM_HOTKEY={s:?} isn't a shortcut ({e}); using Alt+Space");
+            eprintln!("PICO_HOTKEY={s:?} isn't a shortcut ({e}); using Alt+Space");
             default
         }),
         Err(_) => default,
@@ -394,6 +394,8 @@ fn hotkey() -> Shortcut {
 }
 
 fn main() {
+    // pico was monism: its folders move over the first time (see `pico_home`).
+    pico_home::move_from_monism();
     let hotkey = hotkey();
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -437,13 +439,13 @@ fn main() {
             if let Err(e) = app.global_shortcut().register(hotkey) {
                 eprintln!("couldn't register the hotkey {hotkey} ({e}); use the menu bar icon");
             }
-            let open = MenuItem::with_id(app, "open", "Open monism", true, Some(hotkey.to_string()))?;
+            let open = MenuItem::with_id(app, "open", "Open pico", true, Some(hotkey.to_string()))?;
             let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+,"))?;
-            let quit = MenuItem::with_id(app, "quit", "Quit monism", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit pico", true, None::<&str>)?;
             TrayIconBuilder::with_id(TRAY)
                 .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
                 .icon_as_template(true)
-                .tooltip("monism")
+                .tooltip("pico")
                 .menu(&Menu::with_items(app, &[&open, &settings, &quit])?)
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => toggle(app, false),
@@ -490,7 +492,7 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("monism failed to start")
+        .expect("pico failed to start")
         .run(|app, event| {
             // Its Dock icon (when it has one) opens it.
             #[cfg(target_os = "macos")]

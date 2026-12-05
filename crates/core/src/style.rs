@@ -1,9 +1,9 @@
-//! How you write, learned from your own Slack messages, so the messages monism drafts for you
-//! sound like you: the lead's replies, the chat's drafts, and workers' (`monism slack style`).
+//! How you write, learned from your own Slack messages, so the messages pico drafts for you
+//! sound like you: the lead's replies, the chat's drafts, and workers' (`pico slack style`).
 
 use crate::model::{DiscussRequest, LeadModel};
-use monism_protocol::{Time, WritingStyle};
-use monism_store::Store;
+use pico_protocol::{Time, WritingStyle};
+use pico_store::Store;
 
 const KEY: &str = "writing_style";
 /// Fewer of your messages than this say too little about how you write.
@@ -19,7 +19,7 @@ say thanks; words and phrases they often use; languages. 5-10 short bullet point
 each with a short example in quotes taken from or modelled on theirs. Nothing about who they \
 talk to or what about: no names, no private details. Only the bullet points.";
 
-pub async fn load(store: &Store) -> monism_store::Result<Option<WritingStyle>> {
+pub async fn load(store: &Store) -> pico_store::Result<Option<WritingStyle>> {
     Ok(store.meta(KEY).await?.and_then(|j| serde_json::from_str(&j).ok()))
 }
 
@@ -51,7 +51,7 @@ pub async fn learn(
 }
 
 /// For a prompt: how to write messages for the user, when it's been learned.
-pub async fn for_prompt(store: &Store) -> monism_store::Result<Option<String>> {
+pub async fn for_prompt(store: &Store) -> pico_store::Result<Option<String>> {
     Ok(load(store)
         .await?
         .map(|s| format!("WRITING STYLE (how the user writes; messages you draft for them follow it)\n{}\n", s.text)))

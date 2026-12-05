@@ -1,5 +1,5 @@
 {
-  "name": "monism-ui",
+  "name": "pico-ui",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,8 +8,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "cargo build -q -p monism-daemon --example fixture && vite build && playwright test",
-    "types": "cargo test -q -p monism-protocol",
+    "e2e": "cargo build -q -p pico-daemon --example fixture && vite build && playwright test",
+    "types": "cargo test -q -p pico-protocol",
     "tauri": "tauri"
   },
   "devDependencies": {

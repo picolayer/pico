@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in monism, newest first. Each release's section is its GitHub release's notes.
+What changed in pico, newest first. Each release's section is its GitHub release's notes.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (`0.y.z` while it's young, `-alpha.N`
@@ -10,15 +10,25 @@ while it changes fast), and commits follow
 
 ## [Unreleased]
 
+### Changed
+
+- monism is now pico, everywhere: the apps, the `pico` command (it comes before macOS's own
+  `pico`, an old name for `nano`), the crates, the bundle ids (`com.picolayer.Pico` on the iPhone,
+  `com.picolayer.desktop` on the Mac), the `pico://` links, `PICO_HOME`, and the repository
+  (`picolayer/pico`). The first time pico runs, monism's folders move to pico's
+  (`~/Library/Application Support/pico`, `pico-attachments`), with `monism.db` and `monism.toml`
+  inside, and the old names are left as links so paths kept before still open. The iPhone app is
+  a new app: link it again. The desktop app's own preferences (theme, accent, editor) start over.
+
 ### Added
 
 - Notifications on the iPhone: what needs you goes from the Mac straight to Apple's push service
-  (a push key made for monism alone, kept on the Mac: `monism push key`), while you're away from
+  (a push key made for pico alone, kept on the Mac: `pico push key`), while you're away from
   the Mac (urgent ones always, through Focus). From the lock screen, after Face ID: ask about a
-  decision, mark a card done, tell monism about it, or put either off; a tap opens it. Settings →
+  decision, mark a card done, tell pico about it, or put either off; a tap opens it. Settings →
   Phone on the Mac shows each phone's notifications and sends a test.
 - Settings → Usage: each agent account's plan, its 5-hour and weekly windows (how full, when they
-  reset) as Claude Code last said with an answer, whether it's out of usage, and what monism used
+  reset) as Claude Code last said with an answer, whether it's out of usage, and what pico used
   of it in the last 24 hours and 7 days: cost, tokens and steps, the lead's and the workers'.
 - The lead looks at images shared in Slack (a screenshot), with the message or just before it,
   and sees the messages just before one that isn't in a thread, so a "^" makes sense. Work started
@@ -26,7 +36,7 @@ while it changes fast), and commits follow
 - Quarantine: a message that looks like an attack (someone after keys, access or money through
   pressure, impersonation or hidden instructions) gets a card marked dangerous, with why, in its
   own group, last. "Always treat Hassan as adversarial" sends everything from them there, never
-  to monism's lead; "Not an attack" lets a card out; any card from outside can be called an
+  to pico's lead; "Not an attack" lets a card out; any card from outside can be called an
   attack. Settings → Slack lists who's treated as adversarial.
 - History entries open in full: the card as it went (its message, details, checks, what it made,
   its PRs and the reply sent), or the decision (its options, what you chose, what you asked),
@@ -61,14 +71,14 @@ while it changes fast), and commits follow
 ### Added
 
 - **The iPhone app** (`phone/`, SwiftUI, Swift 6): cards and decisions, tasks, chat and history,
-  laid out like the desktop with the prompt first, in monism's own look. Link it from Settings →
-  Phone by scanning a code; it reaches the Mac over Tailscale. `monism://ask` opens it ready to
+  laid out like the desktop with the prompt first, in pico's own look. Link it from Settings →
+  Phone by scanning a code; it reaches the Mac over Tailscale. `pico://ask` opens it ready to
   type.
 - **Learning how you and your team work.** The lead keeps rules from what you tell it or correct
   (`remember`, `forget`; a card put away with a reason too), yours or your team's, and the lead,
   workers and the chat follow them. Only your own words teach it. Settings → Learned shows,
   edits, deletes and adds them. Drafts learn from what you change before sending.
-- **PRs and issues in sync with GitHub.** Every 3 minutes monism asks about the PRs and issues on
+- **PRs and issues in sync with GitHub.** Every 3 minutes pico asks about the PRs and issues on
   open cards: a bare `#123` that's a PR shows as one, and each chip shows where it is (a PR open,
   draft, merged or closed; an issue open, done or not planned). When one changes after its card
   went up, or you review the PR, the lead hears it and puts the card away with a note, kept in
@@ -78,7 +88,7 @@ while it changes fast), and commits follow
   - Follow mentions of Slack groups you're in (`@infrastructure-team`), from Settings.
   - One draft to several people, in their group DM (`--to "Adilbek, Ken"`).
   - Promises you make ("will do today") are kept track of and come back when they're due.
-  - Ask monism privately from Slack: "Ask monism" on any message, in the `/` menu, or `/monism`.
+  - Ask pico privately from Slack: "Ask pico" on any message, in the `/` menu, or `/pico`.
   - Slack links, names and channels open in the Slack app.
   - `#` and a name suggests your channels; a draft to a channel is a new message in it.
 - **Cards:**
@@ -110,7 +120,7 @@ while it changes fast), and commits follow
 
 - The island: opening and closing smoothly and faster, no bounce or shadow, staying with the
   notch across desktops, staying open during a screenshot, showing after a restart.
-- An action that failed because monism couldn't be reached is done once it's back, and the error
+- An action that failed because pico couldn't be reached is done once it's back, and the error
   goes.
 - The Slack mark sits on the middle of the text after it.
 - Settings → Phone read Tailscale's address under the wrong name.
@@ -121,7 +131,7 @@ while it changes fast), and commits follow
 
 ### Added
 
-- **The island:** monism grows out of the notch when the pointer rests on it (Settings →
+- **The island:** pico grows out of the notch when the pointer rests on it (Settings →
   Appearance → Look). Closed, points beside the notch show what's running and what needs you;
   notifications peek out of the notch. A pill on screens without a notch.
 - Plain `.txt` files keep their line breaks, and tables in them are drawn as tables.
@@ -132,7 +142,7 @@ while it changes fast), and commits follow
 
 - **Slack, live**, over Socket Mode with your own Slack app: DMs, @mentions, threads you're in,
   chosen channels. Messages are untrusted; the lead only drafts, written like you, and nothing
-  goes out until you tap Send. Agents can read, search and draft (`monism slack …`).
+  goes out until you tap Send. Agents can read, search and draft (`pico slack …`).
 - **Projects and spaces:** one name per project, a card's project inside its space
   ("Amplified › monorepo"); rename or move by asking or right-clicking.
 - **Later, Done and history:** put a card off until later or away with a reason; the lead
@@ -176,7 +186,7 @@ while it changes fast), and commits follow
 - Running out of usage is normal: work waits and resumes when the limit resets, or moves to
   another agent.
 - Other agents: more Claude Code accounts and Codex.
-- Token usage per lead step and worker turn (`monism usage`).
+- Token usage per lead step and worker turn (`pico usage`).
 - PR and issue chips on cards; a finding in another project becomes its own card.
 - A reader for a step's whole proposal, details and checks; a light theme.
 
@@ -205,7 +215,7 @@ while it changes fast), and commits follow
 ### Added
 
 - An event log for debugging: worker events, lead steps, API requests and panel events
-  (`monism log`, `monism trace`).
+  (`pico log`, `pico trace`).
 - The lead thinks with your Claude Code login.
 
 ## [0.1.0-alpha.2] - 2026-12-02
@@ -225,15 +235,15 @@ while it changes fast), and commits follow
 - An HTTP API and a CLI (`serve`, `say`, `brief`, `answer`, `stop`, …).
 - Behavioral tests with a fake clock, a scripted model and scripted workers.
 
-[Unreleased]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.11...HEAD
-[0.1.0-alpha.11]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.10...v0.1.0-alpha.11
-[0.1.0-alpha.10]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.9...v0.1.0-alpha.10
-[0.1.0-alpha.9]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.8...v0.1.0-alpha.9
-[0.1.0-alpha.8]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.7...v0.1.0-alpha.8
-[0.1.0-alpha.7]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.6...v0.1.0-alpha.7
-[0.1.0-alpha.6]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.5...v0.1.0-alpha.6
-[0.1.0-alpha.5]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
-[0.1.0-alpha.4]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
-[0.1.0-alpha.3]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.2...v0.1.0-alpha.3
-[0.1.0-alpha.2]: https://github.com/olekslitus/monism/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
-[0.1.0-alpha.1]: https://github.com/olekslitus/monism/releases/tag/v0.1.0-alpha.1
+[Unreleased]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.11...HEAD
+[0.1.0-alpha.11]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.10...v0.1.0-alpha.11
+[0.1.0-alpha.10]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.9...v0.1.0-alpha.10
+[0.1.0-alpha.9]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.8...v0.1.0-alpha.9
+[0.1.0-alpha.8]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.7...v0.1.0-alpha.8
+[0.1.0-alpha.7]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.6...v0.1.0-alpha.7
+[0.1.0-alpha.6]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.5...v0.1.0-alpha.6
+[0.1.0-alpha.5]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.4...v0.1.0-alpha.5
+[0.1.0-alpha.4]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.3...v0.1.0-alpha.4
+[0.1.0-alpha.3]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.2...v0.1.0-alpha.3
+[0.1.0-alpha.2]: https://github.com/picolayer/pico/compare/v0.1.0-alpha.1...v0.1.0-alpha.2
+[0.1.0-alpha.1]: https://github.com/picolayer/pico/releases/tag/v0.1.0-alpha.1

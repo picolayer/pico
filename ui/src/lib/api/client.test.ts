@@ -47,16 +47,16 @@ describe('the HTTP client', () => {
       seen.push({ url, init })
       return respond({ url, init })
     }) as typeof fetch
-    return { api: new HttpApi({ url: 'http://monism.test', token: 'secret' }, 'desktop', fetchFn), seen }
+    return { api: new HttpApi({ url: 'http://pico.test', token: 'secret' }, 'desktop', fetchFn), seen }
   }
 
   test('calls carry the token and JSON bodies', async () => {
     const { api: a, seen } = api(() => Response.json({ signal_id: 3, text: 'Got it.' }))
     expect(await a.say('hello')).toEqual({ signal_id: 3, text: 'Got it.' })
-    expect(seen[0]!.url).toBe('http://monism.test/v1/messages')
+    expect(seen[0]!.url).toBe('http://pico.test/v1/messages')
     expect(seen[0]!.init.method).toBe('POST')
     expect((seen[0]!.init.headers as Record<string, string>).Authorization).toBe('Bearer secret')
-    expect((seen[0]!.init.headers as Record<string, string>)['X-Monism-Client']).toBe('desktop')
+    expect((seen[0]!.init.headers as Record<string, string>)['X-Pico-Client']).toBe('desktop')
     expect(seen[0]!.init.body).toBe('{"text":"hello"}')
   })
 
@@ -85,7 +85,7 @@ describe('the HTTP client', () => {
         ),
     )
     const events = await all(a.events(7, new AbortController().signal))
-    expect(seen[0]!.url).toBe('http://monism.test/v1/events?after=7')
+    expect(seen[0]!.url).toBe('http://pico.test/v1/events?after=7')
     expect(events.map((e) => e.event)).toEqual(['brief', 'message']) // unknown events are ignored
   })
 })

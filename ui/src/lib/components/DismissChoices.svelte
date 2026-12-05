@@ -24,7 +24,7 @@
   import { tick } from 'svelte'
 
   // "Later, or not needed": have it come back later, or put it away as not needed, saying why if
-  // you like (monism learns from it). Done is on the card itself.
+  // you like (pico learns from it). Done is on the card itself.
   let {
     ondismiss,
     onlater,
@@ -77,7 +77,7 @@
         bind:this={field}
         bind:value={why}
         aria-label="Why it's not needed"
-        placeholder="Why? (not mine, already done, …) monism learns from it"
+        placeholder="Why? (not mine, already done, …) pico learns from it"
         autocomplete="off"
       />
       <button type="submit" class="pill strong" disabled={!why.trim()}>Put away</button>

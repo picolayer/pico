@@ -10,7 +10,7 @@ Permission requests are answered with allow. Paths and session-specific data are
     scripts/record-claude-fixture.py out.jsonl "first prompt|||second prompt" --tools Bash
 
 Costs a fraction of a cent per run. Re-record after a Claude Code upgrade, then run
-`cargo test -p monism-agents` (the contract test checks the new lines against claude-codes).
+`cargo test -p pico-agents` (the contract test checks the new lines against claude-codes).
 """
 
 import argparse, json, os, re, subprocess, sys, tempfile, time
@@ -37,7 +37,7 @@ def main():
     ap.add_argument("--model", default="haiku")
     args = ap.parse_args()
 
-    work = tempfile.mkdtemp(prefix="monism-fixture-")
+    work = tempfile.mkdtemp(prefix="pico-fixture-")
     env = {k: v for k, v in os.environ.items() if not (k.startswith("CLAUDE_CODE") or k in PARENT_VARS)}
     cmd = ["claude", "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
            "--model", args.model, "--setting-sources", "project", "--strict-mcp-config",
@@ -74,7 +74,7 @@ def main():
     text = "\n".join(lines) + "\n"
     text = text.replace(work, "/work").replace(os.path.realpath(work), "/work")
     text = text.replace(os.path.expanduser("~"), "/home/me")
-    text = re.sub(r"-private-[A-Za-z0-9_-]*monism-fixture-[A-Za-z0-9_]+", "-work", text)
+    text = re.sub(r"-private-[A-Za-z0-9_-]*pico-fixture-[A-Za-z0-9_]+", "-work", text)
     with open(args.out, "w") as f:
         f.write(text)
     print(f"wrote {len(lines)} lines to {args.out}")

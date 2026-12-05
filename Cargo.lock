@@ -3204,147 +3204,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "monism-agents"
-version = "0.1.0-alpha.11"
-dependencies = [
- "async-trait",
- "claude-codes",
- "monism-agents",
- "monism-protocol",
- "rustix 1.1.6",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
-]
-
-[[package]]
-name = "monism-core"
-version = "0.1.0-alpha.11"
-dependencies = [
- "async-trait",
- "chrono",
- "insta",
- "monism-agents",
- "monism-core",
- "monism-protocol",
- "monism-store",
- "reqwest",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "tracing",
-]
-
-[[package]]
-name = "monism-daemon"
-version = "0.1.0-alpha.11"
-dependencies = [
- "anyhow",
- "async-trait",
- "aws-lc-rs",
- "axum",
- "base64 0.22.1",
- "chrono",
- "clap",
- "dirs",
- "futures-util",
- "mime_guess",
- "monism-agents",
- "monism-core",
- "monism-home",
- "monism-protocol",
- "monism-slack",
- "monism-store",
- "qrcode",
- "reqwest",
- "rust-embed",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "toml 1.2.3+spec-1.1.0",
- "tower-http 0.7.1",
- "tracing",
- "tracing-appender",
- "tracing-subscriber",
- "uuid",
-]
-
-[[package]]
-name = "monism-desktop"
-version = "0.1.0-alpha.11"
-dependencies = [
- "monism-home",
- "objc2",
- "objc2-app-kit",
- "objc2-foundation",
- "serde",
- "tauri",
- "tauri-build",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-notification",
- "tauri-plugin-opener",
-]
-
-[[package]]
-name = "monism-home"
-version = "0.1.0-alpha.11"
-dependencies = [
- "dirs",
- "uuid",
-]
-
-[[package]]
-name = "monism-protocol"
-version = "0.1.0-alpha.11"
-dependencies = [
- "chrono",
- "schemars 1.2.3",
- "serde",
- "serde_json",
- "strum 0.28.0",
- "ts-rs",
-]
-
-[[package]]
-name = "monism-slack"
-version = "0.1.0-alpha.11"
-dependencies = [
- "axum",
- "futures-util",
- "monism-home",
- "reqwest",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-tungstenite",
- "tracing",
-]
-
-[[package]]
-name = "monism-store"
-version = "0.1.0-alpha.11"
-dependencies = [
- "chrono",
- "monism-protocol",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "turso",
-]
-
-[[package]]
 name = "moxcms"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3933,6 +3792,148 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89"
 dependencies = [
  "siphasher",
+]
+
+[[package]]
+name = "pico-agents"
+version = "0.1.0-alpha.11"
+dependencies = [
+ "async-trait",
+ "claude-codes",
+ "pico-agents",
+ "pico-protocol",
+ "rustix 1.1.6",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+]
+
+[[package]]
+name = "pico-core"
+version = "0.1.0-alpha.11"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "insta",
+ "pico-agents",
+ "pico-core",
+ "pico-protocol",
+ "pico-store",
+ "reqwest",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tracing",
+]
+
+[[package]]
+name = "pico-daemon"
+version = "0.1.0-alpha.11"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "aws-lc-rs",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "clap",
+ "dirs",
+ "futures-util",
+ "mime_guess",
+ "pico-agents",
+ "pico-core",
+ "pico-home",
+ "pico-protocol",
+ "pico-slack",
+ "pico-store",
+ "qrcode",
+ "reqwest",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "toml 1.2.3+spec-1.1.0",
+ "tower-http 0.7.1",
+ "tracing",
+ "tracing-appender",
+ "tracing-subscriber",
+ "uuid",
+]
+
+[[package]]
+name = "pico-desktop"
+version = "0.1.0-alpha.11"
+dependencies = [
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
+ "pico-home",
+ "serde",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-notification",
+ "tauri-plugin-opener",
+]
+
+[[package]]
+name = "pico-home"
+version = "0.1.0-alpha.11"
+dependencies = [
+ "dirs",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
+name = "pico-protocol"
+version = "0.1.0-alpha.11"
+dependencies = [
+ "chrono",
+ "schemars 1.2.3",
+ "serde",
+ "serde_json",
+ "strum 0.28.0",
+ "ts-rs",
+]
+
+[[package]]
+name = "pico-slack"
+version = "0.1.0-alpha.11"
+dependencies = [
+ "axum",
+ "futures-util",
+ "pico-home",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-tungstenite",
+ "tracing",
+]
+
+[[package]]
+name = "pico-store"
+version = "0.1.0-alpha.11"
+dependencies = [
+ "chrono",
+ "pico-protocol",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "turso",
 ]
 
 [[package]]

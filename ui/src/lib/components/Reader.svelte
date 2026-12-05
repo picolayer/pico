@@ -3,7 +3,7 @@
   import { Dialog } from 'bits-ui'
   import { tick } from 'svelte'
   import { splitQuestion } from '../format'
-  import { editorName, orderedOptions, projectOf, type Monism } from '../monism.svelte'
+  import { editorName, orderedOptions, projectOf, type Pico } from '../pico.svelte'
   import Checks from './Checks.svelte'
   import Facts from './Facts.svelte'
   import Linked from './Linked.svelte'
@@ -18,17 +18,17 @@
   // The reader: one panel in the middle, over everything, for reading something in full (a next
   // step's whole proposal, a question's explanation, a card's facts or checks), so cards stay
   // short instead of unfolding into each other.
-  let { monism, onopen }: { monism: Monism; onopen: (url: string) => void } = $props()
+  let { pico, onopen }: { pico: Pico; onopen: (url: string) => void } = $props()
 
-  const r = $derived(monism.reading)
+  const r = $derived(pico.reading)
   let doc = $state<ArtifactText | null>(null)
   let docError = $state<string | null>(null)
-  const note = $derived(r?.kind === 'step' ? monism.brief.cards.find((c) => c.id === r.cardId) : undefined)
+  const note = $derived(r?.kind === 'step' ? pico.brief.cards.find((c) => c.id === r.cardId) : undefined)
   const step = $derived(r?.kind === 'step' ? note?.actions[r.index] : undefined)
   // A decision's chat: the decision as the brief has it now (with the latest answers).
   const decision = $derived(
     r?.kind === 'chat' || r?.kind === 'choice'
-      ? monism.brief.needs_you.find((d) => d.decision_id === r.decisionId)
+      ? pico.brief.needs_you.find((d) => d.decision_id === r.decisionId)
       : undefined,
   )
   const choice = $derived(r?.kind === 'choice' ? decision?.choices.find((c) => c.option === r.option) : undefined)
@@ -50,7 +50,7 @@
               ? (doc?.title ?? r.title)
               : r.title,
   )
-  const done = $derived(r?.kind === 'step' && note ? monism.acted.includes(`${note.id}:${r.index}`) : false)
+  const done = $derived(r?.kind === 'step' && note ? pico.acted.includes(`${note.id}:${r.index}`) : false)
   const why = $derived(
     decision ? [splitQuestion(decision.question).rest, decision.context].filter(Boolean).join('\n\n') || null : null,
   )
@@ -62,7 +62,7 @@
     doc = null
     docError = null
     let gone = false
-    monism.artifact(cardId, index).then(
+    pico.artifact(cardId, index).then(
       (d) => {
         if (!gone) doc = d
       },
@@ -83,7 +83,7 @@
     entry = null
     entryError = null
     let gone = false
-    monism.api.historyDetail(key).then(
+    pico.api.historyDetail(key).then(
       (d) => {
         if (!gone) entry = d
       },
@@ -97,13 +97,13 @@
   })
 
   /** The file it is, when it's one: to open in your editor (shown or not: too big, not text).
-   * Never one monism keeps secret. */
+   * Never one pico keeps secret. */
   const filePath = $derived.by(() => {
     if (r?.kind !== 'artifact' || docError?.includes('secrets are kept')) return null
-    const card = monism.brief.cards.find((c) => c.id === r.cardId)
+    const card = pico.brief.cards.find((c) => c.id === r.cardId)
     return doc?.path ?? card?.artifacts[r.index]?.path ?? null
   })
-  const editor = $derived(monism.editor && monism.host.openInEditor ? editorName(monism.editor) : null)
+  const editor = $derived(pico.editor && pico.host.openInEditor ? editorName(pico.editor) : null)
 
   /** Markdown, unless it's a file that clearly isn't. A .txt keeps its line breaks. */
   const prose = $derived(!doc?.path || /\.(md|markdown|txt)$/i.test(doc.path))
@@ -126,7 +126,7 @@
     sending = text
     sentFrom = decision.asked.length
     question = ''
-    if (!(await monism.ask(decision, text, 'text'))) {
+    if (!(await pico.ask(decision, text, 'text'))) {
       question = text
       sending = null
     }
@@ -140,8 +140,8 @@
   function choose(option: string, n: number) {
     if (!decision) return
     const card = decision
-    monism.closeReader()
-    void monism.answer(card, option, 'mouse', n)
+    pico.closeReader()
+    void pico.answer(card, option, 'mouse', n)
   }
 
   // The newest answer stays in view.
@@ -154,12 +154,12 @@
   function start() {
     if (r?.kind !== 'step' || !note) return
     const [card, index] = [note, r.index]
-    monism.closeReader()
-    void monism.act(card, index, 'mouse')
+    pico.closeReader()
+    void pico.act(card, index, 'mouse')
   }
 </script>
 
-<Dialog.Root open={r !== null} onOpenChange={(open) => (open ? null : monism.closeReader())}>
+<Dialog.Root open={r !== null} onOpenChange={(open) => (open ? null : pico.closeReader())}>
   <Dialog.Portal>
     <Dialog.Overlay class="reader-overlay" />
     <Dialog.Content
@@ -175,20 +175,20 @@
       onEscapeKeydown={(e) => {
         // Esc closes the reader only, not the card or the panel behind it.
         e.preventDefault()
-        monism.closeReader()
+        pico.closeReader()
       }}
     >
       <header>
         {#if project}<ProjectChip name={project} />{/if}
         <Dialog.Title class="reader-title">{title}</Dialog.Title>
-        {#if r?.kind === 'artifact' && doc && prose && monism.host.readWindow}
+        {#if r?.kind === 'artifact' && doc && prose && pico.host.readWindow}
           <!-- To keep it open beside your work. -->
           <button
             type="button"
             class="reader-close"
             aria-label="Open in its own window"
             title="Open in its own window"
-            onclick={() => r?.kind === 'artifact' && monism.host.readWindow?.(r.cardId, r.index, doc?.title ?? r.title)}
+            onclick={() => r?.kind === 'artifact' && pico.host.readWindow?.(r.cardId, r.index, doc?.title ?? r.title)}
             ><AppWindow size={14} /></button
           >
         {/if}
@@ -198,7 +198,7 @@
             class="reader-close"
             aria-label="Open in {editor}"
             title="Open in {editor}"
-            onclick={() => filePath && void monism.openInEditor(filePath, 'mouse')}><SquarePen size={14} /></button
+            onclick={() => filePath && void pico.openInEditor(filePath, 'mouse')}><SquarePen size={14} /></button
           >
         {/if}
         <Dialog.Close class="reader-close" aria-label="Close"><X size={14} /></Dialog.Close>
@@ -230,7 +230,7 @@
             <p class="lede failed" role="alert">{docError}</p>
             {#if filePath && editor}
               <!-- Too big or not text to show here: your editor can. -->
-              <button type="button" class="open-in" onclick={() => filePath && void monism.openInEditor(filePath, 'mouse')}
+              <button type="button" class="open-in" onclick={() => filePath && void pico.openInEditor(filePath, 'mouse')}
                 ><SquarePen size={13} /> Open it in {editor}</button
               >
             {/if}
@@ -297,7 +297,7 @@
                 ><ArrowUp size={14} /></button
               >
             </form>
-            {#if monism.error}<p class="error" role="alert">{monism.error}</p>{/if}
+            {#if pico.error}<p class="error" role="alert">{pico.error}</p>{/if}
           {:else}
             <p class="lede">It was decided elsewhere, so there's nothing left to ask.</p>
           {/if}
@@ -329,7 +329,7 @@
                         onclick={() =>
                           a.url && !a.text && !a.path
                             ? onopen(a.url)
-                            : monism.read({ kind: 'artifact', cardId: c.id, index: i, title: a.title }, 'mouse')}
+                            : pico.read({ kind: 'artifact', cardId: c.id, index: i, title: a.title }, 'mouse')}
                         >{a.title}</button
                       >
                     </li>

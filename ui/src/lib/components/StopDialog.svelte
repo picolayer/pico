@@ -1,13 +1,13 @@
 <script lang="ts">
   import { AlertDialog } from 'bits-ui'
-  import type { Monism } from '../monism.svelte'
+  import type { Pico } from '../pico.svelte'
 
-  let { monism }: { monism: Monism } = $props()
+  let { pico }: { pico: Pico } = $props()
 
-  const running = $derived(monism.brief.in_progress.length)
+  const running = $derived(pico.brief.in_progress.length)
 </script>
 
-<AlertDialog.Root open={monism.confirmingStop} onOpenChange={(open) => (open ? null : monism.cancelStop())}>
+<AlertDialog.Root open={pico.confirmingStop} onOpenChange={(open) => (open ? null : pico.cancelStop())}>
   <AlertDialog.Portal>
     <AlertDialog.Overlay class="stop-overlay" />
     <AlertDialog.Content class="stop-dialog">
@@ -17,7 +17,7 @@
       </AlertDialog.Description>
       <div class="stop-actions">
         <AlertDialog.Cancel class="stop-button">cancel</AlertDialog.Cancel>
-        <AlertDialog.Action class="stop-button danger" onclick={() => void monism.stopAll()}>stop all</AlertDialog.Action>
+        <AlertDialog.Action class="stop-button danger" onclick={() => void pico.stopAll()}>stop all</AlertDialog.Action>
       </div>
     </AlertDialog.Content>
   </AlertDialog.Portal>

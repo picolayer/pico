@@ -1,0 +1,662 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		17596D1A90DD55FD2F356A1B /* RequestsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1C4D229359AAFE1D127FEA /* RequestsView.swift */; };
+		2462FE889BAD1441850C5A55 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A818EA1D2BE225F299F05B7B /* TasksView.swift */; };
+		28F1B1E8A326044B395D6B1B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 36914E269DED89FEEFBD83AF /* Assets.xcassets */; };
+		2AE22458BD0D83CAE4E54743 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65F08F1E329B5DFE511DDE6B /* Link.swift */; };
+		5D19DEE09D47BB648A923E13 /* PicoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74BD11EB0EDC6791E781DB65 /* PicoTests.swift */; };
+		649A512EB96A5C7BD0B9309F /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 662D921F72D5183546F0786C /* Notifications.swift */; };
+		66DD27407FE00CE83A5EF28E /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B01EB0679FFB228FAE628A1 /* Composer.swift */; };
+		68022CB776342E6FE928EC62 /* Daemon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D0007B4316ACBC99D45B415 /* Daemon.swift */; };
+		68E69371A52BFF6525D79484 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96FB539D8A2F42A8D2620A9A /* MainView.swift */; };
+		7D371F1322AF2F65C7F3AF01 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21DE19E97E1A09825B389CA6 /* ChatView.swift */; };
+		7E53D517D528332EFAE296F6 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ADF7627D4834A0967C49F6 /* HistoryView.swift */; };
+		7FCDA2985E09A971214CBC3C /* ScannerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */; };
+		8271845D03606B56A8A3E22F /* DecisionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380B0E3EC681A60ABE4F4F69 /* DecisionDetailView.swift */; };
+		87C9EF472BF482D84D15876F /* Wire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0EA9DF28E010978903C0F2B /* Wire.swift */; };
+		925F16CCBF6CD246E44597F4 /* CardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B01D2C54C7582E18444A64E /* CardsView.swift */; };
+		95A519CC9800C341BC2E3A01 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2FF0856A63748F5A447E990 /* SettingsView.swift */; };
+		97A12F5898786625B2939864 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0DE4322520D9F76BC8C4FB /* AppModel.swift */; };
+		A1216922AAE52DA926638E24 /* LinkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A805981C72B059EE6A3FFF7 /* LinkView.swift */; };
+		A6860A7B009B3F7057E86D62 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8E062054969A939FF5EE401 /* Theme.swift */; };
+		BD1DBFF8589011A24640808B /* CardDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 635F45FF8A6C63A1B8AD4314 /* CardDetailView.swift */; };
+		DA0C9D9C3EFD67C2674ECAF8 /* Samples.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E68B7D6FF5AD74C3E1193D6 /* Samples.swift */; };
+		E1C275E85410DD8A7B6795F2 /* Content.swift in Sources */ = {isa = PBXBuildFile; fileRef = 694A07F8E57408BD5AAD93F2 /* Content.swift */; };
+		E91875E082B3907F56448DF2 /* Marks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8930672CC350F3EAABB8968D /* Marks.swift */; };
+		EA7A4024A24F61890251F04D /* PicoApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AFBD2911D5C9F70767EE98C /* PicoApp.swift */; };
+		F866B9D632C929477AA3466D /* PicoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59CAFE207CD27121E0E7CA4B /* PicoUITests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6ECAF72707F76EEF5E33A71D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 531AD374734BFB524E5C551B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7EFCFDBD23F520BA04365D5A;
+			remoteInfo = Pico;
+		};
+		C0B912AC81D526A986B05A3C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 531AD374734BFB524E5C551B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7EFCFDBD23F520BA04365D5A;
+			remoteInfo = Pico;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		17580C5248A953C6423F414E /* PicoUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PicoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		18ADF7627D4834A0967C49F6 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
+		21DE19E97E1A09825B389CA6 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		2B01EB0679FFB228FAE628A1 /* Composer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Composer.swift; sourceTree = "<group>"; };
+		2E68B7D6FF5AD74C3E1193D6 /* Samples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Samples.swift; sourceTree = "<group>"; };
+		31DEFF896719633861D66AB7 /* Pico.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Pico.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		36914E269DED89FEEFBD83AF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		380B0E3EC681A60ABE4F4F69 /* DecisionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecisionDetailView.swift; sourceTree = "<group>"; };
+		4AFBD2911D5C9F70767EE98C /* PicoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoApp.swift; sourceTree = "<group>"; };
+		4B01D2C54C7582E18444A64E /* CardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardsView.swift; sourceTree = "<group>"; };
+		59CAFE207CD27121E0E7CA4B /* PicoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoUITests.swift; sourceTree = "<group>"; };
+		5A805981C72B059EE6A3FFF7 /* LinkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkView.swift; sourceTree = "<group>"; };
+		5D43AC3F62E14D053A62D138 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		635F45FF8A6C63A1B8AD4314 /* CardDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailView.swift; sourceTree = "<group>"; };
+		65F08F1E329B5DFE511DDE6B /* Link.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Link.swift; sourceTree = "<group>"; };
+		662D921F72D5183546F0786C /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
+		694A07F8E57408BD5AAD93F2 /* Content.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Content.swift; sourceTree = "<group>"; };
+		6C0DE4322520D9F76BC8C4FB /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		71153CC3008A6787504E9202 /* Pico.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Pico.entitlements; sourceTree = "<group>"; };
+		74BD11EB0EDC6791E781DB65 /* PicoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoTests.swift; sourceTree = "<group>"; };
+		7D0007B4316ACBC99D45B415 /* Daemon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Daemon.swift; sourceTree = "<group>"; };
+		8930672CC350F3EAABB8968D /* Marks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Marks.swift; sourceTree = "<group>"; };
+		96FB539D8A2F42A8D2620A9A /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
+		A0EA9DF28E010978903C0F2B /* Wire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wire.swift; sourceTree = "<group>"; };
+		A818EA1D2BE225F299F05B7B /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
+		A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerSheet.swift; sourceTree = "<group>"; };
+		B2FF0856A63748F5A447E990 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		B8E062054969A939FF5EE401 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		C95C0BD6E369F6FC6C9F2BA2 /* PicoTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PicoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD1C4D229359AAFE1D127FEA /* RequestsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequestsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0F4D63BD50CA9815A18624A8 /* PicoUITests */ = {
+			isa = PBXGroup;
+			children = (
+				59CAFE207CD27121E0E7CA4B /* PicoUITests.swift */,
+			);
+			path = PicoUITests;
+			sourceTree = "<group>";
+		};
+		18B730EDAED8128EC499B506 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				2B01EB0679FFB228FAE628A1 /* Composer.swift */,
+				694A07F8E57408BD5AAD93F2 /* Content.swift */,
+				8930672CC350F3EAABB8968D /* Marks.swift */,
+				B8E062054969A939FF5EE401 /* Theme.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		35179F10A5B96B762A2619B6 /* PicoTests */ = {
+			isa = PBXGroup;
+			children = (
+				74BD11EB0EDC6791E781DB65 /* PicoTests.swift */,
+			);
+			path = PicoTests;
+			sourceTree = "<group>";
+		};
+		574BA1C72613125FAF3CB3B5 /* Model */ = {
+			isa = PBXGroup;
+			children = (
+				6C0DE4322520D9F76BC8C4FB /* AppModel.swift */,
+				7D0007B4316ACBC99D45B415 /* Daemon.swift */,
+				65F08F1E329B5DFE511DDE6B /* Link.swift */,
+				662D921F72D5183546F0786C /* Notifications.swift */,
+				2E68B7D6FF5AD74C3E1193D6 /* Samples.swift */,
+				A0EA9DF28E010978903C0F2B /* Wire.swift */,
+			);
+			path = Model;
+			sourceTree = "<group>";
+		};
+		6FB0CC56361FD29003CEFA39 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				635F45FF8A6C63A1B8AD4314 /* CardDetailView.swift */,
+				4B01D2C54C7582E18444A64E /* CardsView.swift */,
+				21DE19E97E1A09825B389CA6 /* ChatView.swift */,
+				380B0E3EC681A60ABE4F4F69 /* DecisionDetailView.swift */,
+				18ADF7627D4834A0967C49F6 /* HistoryView.swift */,
+				5A805981C72B059EE6A3FFF7 /* LinkView.swift */,
+				96FB539D8A2F42A8D2620A9A /* MainView.swift */,
+				DD1C4D229359AAFE1D127FEA /* RequestsView.swift */,
+				A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */,
+				B2FF0856A63748F5A447E990 /* SettingsView.swift */,
+				A818EA1D2BE225F299F05B7B /* TasksView.swift */,
+				18B730EDAED8128EC499B506 /* Components */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		A9AD38EB638E3F1B7707A1C8 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				4AFBD2911D5C9F70767EE98C /* PicoApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		BFDC7BFD394047094CFCD000 /* Pico */ = {
+			isa = PBXGroup;
+			children = (
+				36914E269DED89FEEFBD83AF /* Assets.xcassets */,
+				5D43AC3F62E14D053A62D138 /* Info.plist */,
+				71153CC3008A6787504E9202 /* Pico.entitlements */,
+				A9AD38EB638E3F1B7707A1C8 /* App */,
+				574BA1C72613125FAF3CB3B5 /* Model */,
+				6FB0CC56361FD29003CEFA39 /* Views */,
+			);
+			path = Pico;
+			sourceTree = "<group>";
+		};
+		EF5D1B08FD6AE6A2F8CD9200 = {
+			isa = PBXGroup;
+			children = (
+				BFDC7BFD394047094CFCD000 /* Pico */,
+				35179F10A5B96B762A2619B6 /* PicoTests */,
+				0F4D63BD50CA9815A18624A8 /* PicoUITests */,
+				EF785806F2F122A3555A164A /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		EF785806F2F122A3555A164A /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				31DEFF896719633861D66AB7 /* Pico.app */,
+				C95C0BD6E369F6FC6C9F2BA2 /* PicoTests.xctest */,
+				17580C5248A953C6423F414E /* PicoUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7EFCFDBD23F520BA04365D5A /* Pico */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7357D305886D426947C075A6 /* Build configuration list for PBXNativeTarget "Pico" */;
+			buildPhases = (
+				C46E12D56D2CA1AF71A171BB /* Sources */,
+				FCF8FC9B5AEC0C77A43D1372 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Pico;
+			packageProductDependencies = (
+			);
+			productName = Pico;
+			productReference = 31DEFF896719633861D66AB7 /* Pico.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A801947BABF0B6E2663C4330 /* PicoUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3146A2184576E2E065558176 /* Build configuration list for PBXNativeTarget "PicoUITests" */;
+			buildPhases = (
+				CEB09FC14170E69247C9BA91 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				85D6F725E6EB89B6A56D88C4 /* PBXTargetDependency */,
+			);
+			name = PicoUITests;
+			packageProductDependencies = (
+			);
+			productName = PicoUITests;
+			productReference = 17580C5248A953C6423F414E /* PicoUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		B1D047762D8C6572E7E92B37 /* PicoTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 76B42B5F06B9AFB7EF7659CA /* Build configuration list for PBXNativeTarget "PicoTests" */;
+			buildPhases = (
+				C8FEC19E1607AE4589F7FDA9 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3B257C3288371468BAE338CF /* PBXTargetDependency */,
+			);
+			name = PicoTests;
+			packageProductDependencies = (
+			);
+			productName = PicoTests;
+			productReference = C95C0BD6E369F6FC6C9F2BA2 /* PicoTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		531AD374734BFB524E5C551B /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					7EFCFDBD23F520BA04365D5A = {
+						DevelopmentTeam = YT4AC6762J;
+						ProvisioningStyle = Automatic;
+					};
+					A801947BABF0B6E2663C4330 = {
+						DevelopmentTeam = YT4AC6762J;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 7EFCFDBD23F520BA04365D5A;
+					};
+					B1D047762D8C6572E7E92B37 = {
+						DevelopmentTeam = YT4AC6762J;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 63B3B1CFFE56B6C177EEE046 /* Build configuration list for PBXProject "Pico" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = EF5D1B08FD6AE6A2F8CD9200;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = EF785806F2F122A3555A164A /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7EFCFDBD23F520BA04365D5A /* Pico */,
+				B1D047762D8C6572E7E92B37 /* PicoTests */,
+				A801947BABF0B6E2663C4330 /* PicoUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		FCF8FC9B5AEC0C77A43D1372 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				28F1B1E8A326044B395D6B1B /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C46E12D56D2CA1AF71A171BB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				97A12F5898786625B2939864 /* AppModel.swift in Sources */,
+				BD1DBFF8589011A24640808B /* CardDetailView.swift in Sources */,
+				925F16CCBF6CD246E44597F4 /* CardsView.swift in Sources */,
+				7D371F1322AF2F65C7F3AF01 /* ChatView.swift in Sources */,
+				66DD27407FE00CE83A5EF28E /* Composer.swift in Sources */,
+				E1C275E85410DD8A7B6795F2 /* Content.swift in Sources */,
+				68022CB776342E6FE928EC62 /* Daemon.swift in Sources */,
+				8271845D03606B56A8A3E22F /* DecisionDetailView.swift in Sources */,
+				7E53D517D528332EFAE296F6 /* HistoryView.swift in Sources */,
+				2AE22458BD0D83CAE4E54743 /* Link.swift in Sources */,
+				A1216922AAE52DA926638E24 /* LinkView.swift in Sources */,
+				68E69371A52BFF6525D79484 /* MainView.swift in Sources */,
+				E91875E082B3907F56448DF2 /* Marks.swift in Sources */,
+				649A512EB96A5C7BD0B9309F /* Notifications.swift in Sources */,
+				EA7A4024A24F61890251F04D /* PicoApp.swift in Sources */,
+				17596D1A90DD55FD2F356A1B /* RequestsView.swift in Sources */,
+				DA0C9D9C3EFD67C2674ECAF8 /* Samples.swift in Sources */,
+				7FCDA2985E09A971214CBC3C /* ScannerSheet.swift in Sources */,
+				95A519CC9800C341BC2E3A01 /* SettingsView.swift in Sources */,
+				2462FE889BAD1441850C5A55 /* TasksView.swift in Sources */,
+				A6860A7B009B3F7057E86D62 /* Theme.swift in Sources */,
+				87C9EF472BF482D84D15876F /* Wire.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C8FEC19E1607AE4589F7FDA9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5D19DEE09D47BB648A923E13 /* PicoTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CEB09FC14170E69247C9BA91 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F866B9D632C929477AA3466D /* PicoUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		3B257C3288371468BAE338CF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7EFCFDBD23F520BA04365D5A /* Pico */;
+			targetProxy = 6ECAF72707F76EEF5E33A71D /* PBXContainerItemProxy */;
+		};
+		85D6F725E6EB89B6A56D88C4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7EFCFDBD23F520BA04365D5A /* Pico */;
+			targetProxy = C0B912AC81D526A986B05A3C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0539B9B84599C831690AA62F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.PicoTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/pico.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/pico";
+			};
+			name = Release;
+		};
+		101E9543C98B31014F6AAB29 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = YT4AC6762J;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		387E1E01911C9FDC6667AFCB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.PicoTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/pico.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/pico";
+			};
+			name = Debug;
+		};
+		3E85C22A69F8F1626C0D449A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.PicoUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Pico;
+			};
+			name = Release;
+		};
+		58AA2A9879D6F68E97E95CB4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = YT4AC6762J;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		6E84284654C4D12E160ECD3A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Pico/Pico.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Pico/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = pico;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "pico uses the camera to scan the code your Mac shows when you link them.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.Pico;
+				PRODUCT_NAME = pico;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		7B853AC1CEF25640598970F6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Pico/Pico.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Pico/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = pico;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_NSCameraUsageDescription = "pico uses the camera to scan the code your Mac shows when you link them.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.Pico;
+				PRODUCT_NAME = pico;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		DC45FEDCD83E1033C2625095 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.PicoUITests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Pico;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3146A2184576E2E065558176 /* Build configuration list for PBXNativeTarget "PicoUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DC45FEDCD83E1033C2625095 /* Debug */,
+				3E85C22A69F8F1626C0D449A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		63B3B1CFFE56B6C177EEE046 /* Build configuration list for PBXProject "Pico" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				101E9543C98B31014F6AAB29 /* Debug */,
+				58AA2A9879D6F68E97E95CB4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7357D305886D426947C075A6 /* Build configuration list for PBXNativeTarget "Pico" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7B853AC1CEF25640598970F6 /* Debug */,
+				6E84284654C4D12E160ECD3A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		76B42B5F06B9AFB7EF7659CA /* Build configuration list for PBXNativeTarget "PicoTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				387E1E01911C9FDC6667AFCB /* Debug */,
+				0539B9B84599C831690AA62F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 531AD374734BFB524E5C551B /* Project object */;
+}

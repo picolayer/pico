@@ -1,15 +1,15 @@
 <script lang="ts">
   import { Monitor, Moon, Settings, Sun } from '@lucide/svelte'
   import { MOD } from '../format'
-  import { type Monism, type View, VIEWS } from '../monism.svelte'
+  import { type Pico, type View, VIEWS } from '../pico.svelte'
 
   let {
-    monism,
+    pico,
     onsettings,
     part = 'all',
     theme = true,
   }: {
-    monism: Monism
+    pico: Pico
     onsettings: () => void
     /** All of it (the panel's bottom line), or its views or its controls alone (the island's top bar). */
     part?: 'all' | 'views' | 'controls'
@@ -17,10 +17,10 @@
     theme?: boolean
   } = $props()
 
-  const label = $derived({ connecting: 'connecting', live: 'live', offline: 'offline', unauthorized: 'signed out' }[monism.status])
+  const label = $derived({ connecting: 'connecting', live: 'live', offline: 'offline', unauthorized: 'signed out' }[pico.status])
   const count = $derived<Record<View, number | null>>({
-    cards: monism.items.length,
-    tasks: monism.brief.in_progress.length + monism.brief.blocked.length,
+    cards: pico.items.length,
+    tasks: pico.brief.in_progress.length + pico.brief.blocked.length,
     history: null,
     chat: null,
     settings: null,
@@ -30,7 +30,7 @@
     cards: 'What needs you, or is worth knowing, now',
     tasks: 'The work: running, waiting and finished',
     history: 'What you handled, and how',
-    chat: 'What you said to monism, and its answers',
+    chat: 'What you said to pico, and its answers',
     settings: 'Settings',
   }
 
@@ -38,7 +38,7 @@
   let bump = $state(false)
   let lastTasks = 0
   $effect(() => {
-    const n = monism.brief.in_progress.length + monism.brief.done.length + monism.brief.blocked.length
+    const n = pico.brief.in_progress.length + pico.brief.done.length + pico.brief.blocked.length
     if (n > lastTasks && lastTasks > 0) {
       bump = true
       setTimeout(() => (bump = false), 700)
@@ -56,10 +56,10 @@
           class="view"
           data-view={view}
           class:bump={view === 'tasks' && bump}
-          class:active={monism.view === view}
-          aria-pressed={monism.view === view}
+          class:active={pico.view === view}
+          aria-pressed={pico.view === view}
           title="{about[view]} (Tab switches views)"
-          onclick={() => monism.showView(view, 'mouse')}
+          onclick={() => pico.showView(view, 'mouse')}
         >
           {view}{#if count[view]}<span class="count">{count[view]}</span>{/if}
         </button>
@@ -72,11 +72,11 @@
         type="button"
         class="theme"
         data-testid="theme"
-        aria-label="Theme: {monism.theme}"
-        title="Theme: {monism.theme} (click for {({ dark: 'light', light: 'system', system: 'dark' } as const)[monism.theme]})"
-        onclick={() => monism.cycleTheme('mouse')}
+        aria-label="Theme: {pico.theme}"
+        title="Theme: {pico.theme} (click for {({ dark: 'light', light: 'system', system: 'dark' } as const)[pico.theme]})"
+        onclick={() => pico.cycleTheme('mouse')}
       >
-        {#if monism.theme === 'dark'}<Moon size={12} />{:else if monism.theme === 'light'}<Sun
+        {#if pico.theme === 'dark'}<Moon size={12} />{:else if pico.theme === 'light'}<Sun
             size={12}
           />{:else}<Monitor size={12} />{/if}
       </button>
@@ -84,15 +84,15 @@
     <button
       type="button"
       class="theme"
-      class:active={monism.view === 'settings'}
+      class:active={pico.view === 'settings'}
       aria-label="Settings"
-      aria-pressed={monism.view === 'settings'}
+      aria-pressed={pico.view === 'settings'}
       title="Settings ({MOD},)"
       onclick={onsettings}><Settings size={12} /></button
     >
     <!-- Only when something's wrong: live is the usual, and says nothing. -->
-    {#if monism.status !== 'live'}
-      <span class="status {monism.status}"><span aria-hidden="true">●</span> {label}</span>
+    {#if pico.status !== 'live'}
+      <span class="status {pico.status}"><span aria-hidden="true">●</span> {label}</span>
     {/if}
   {/if}
 </footer>

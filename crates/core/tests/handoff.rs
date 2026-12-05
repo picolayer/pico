@@ -1,8 +1,8 @@
 //! The lead hands work off; workers report in a fixed format; the brief shows the result.
 
-use monism_agents::scripted::{Call, Script};
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::{Call, Script};
+use pico_core::testkit::*;
+use pico_protocol::*;
 
 #[tokio::test]
 async fn a_message_becomes_a_worker_with_the_instructions() {

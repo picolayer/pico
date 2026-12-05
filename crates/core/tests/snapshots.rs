@@ -1,9 +1,9 @@
 //! Snapshot tests of what people and the model actually read: the brief, and the lead's context.
 //! Review changes with `cargo insta review`.
 
-use monism_agents::scripted::Script;
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::Script;
+use pico_core::testkit::*;
+use pico_protocol::*;
 use serde_json::json;
 
 /// A day with one of everything.

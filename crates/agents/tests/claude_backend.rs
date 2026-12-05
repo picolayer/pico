@@ -2,8 +2,8 @@
 //! real CLI (2.1.334). Covers process spawning, stdin/stdout plumbing, permission answers,
 //! multi-turn prompts, arguments, environment and stopping.
 
-use monism_agents::claude::ClaudeBackend;
-use monism_agents::{AgentError, Backend, Event, Events, StartOptions, TurnOutcome};
+use pico_agents::claude::ClaudeBackend;
+use pico_agents::{AgentError, Backend, Event, Events, StartOptions, TurnOutcome};
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use std::time::Duration;
@@ -166,7 +166,7 @@ async fn an_account_runs_with_its_own_claude_folder() {
 
 #[test]
 fn usage_limit_messages_are_recognised() {
-    use monism_agents::UsageLimit;
+    use pico_agents::UsageLimit;
     let old = UsageLimit::from_message("Claude AI usage limit reached|1767225600").unwrap();
     assert_eq!(old.resets_at, Some(1_767_225_600));
     assert_eq!(old.message, "Claude AI usage limit reached");
@@ -188,7 +188,7 @@ async fn permission_requests_are_answered_on_the_same_connection() {
     let lines = fake.stdin_lines();
     let answer = lines.iter().find(|l| l["type"] == "control_response").expect("a control response");
     assert_eq!(answer["response"]["response"]["behavior"], "allow");
-    assert_eq!(answer["response"]["response"]["updatedInput"]["command"], "touch monism-probe.txt");
+    assert_eq!(answer["response"]["response"]["updatedInput"]["command"], "touch pico-probe.txt");
     session.stop().await;
 }
 

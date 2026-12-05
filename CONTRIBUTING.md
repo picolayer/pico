@@ -2,10 +2,10 @@
 
 ## Every change: commit, changelog, push
 
-Each change is its own commit, pushed right away (straight to `main` while monism is in alpha: no
+Each change is its own commit, pushed right away (straight to `main` while pico is in alpha: no
 branches or PRs), with a line under `## [Unreleased]` in
 [CHANGELOG.md](CHANGELOG.md) (Added, Changed, Fixed, Removed, Security), written for the person
-using monism, not about the code.
+using pico, not about the code.
 
 ## Commits
 
@@ -52,8 +52,8 @@ requires) and counts builds in `CURRENT_PROJECT_VERSION`.
   (`.deb`, AppImage), and the iPhone app on TestFlight. Mac minutes cost about ten times Linux
   ones, so the Mac and iOS builds run only here.
 
-Signing uses certificates made for monism alone (never another app's), whose keys were made on
-the maintainer's Mac and kept in `~/Library/Application Support/monism-signing/`. The workflow
+Signing uses certificates made for pico alone (never another app's), whose keys were made on
+the maintainer's Mac and kept in `~/Library/Application Support/pico-signing/`. The workflow
 reads them from these repository secrets; without them, the same builds run unsigned and iOS is
 built and tested only:
 
@@ -63,14 +63,14 @@ built and tested only:
 | `MAC_CERT_P12`, `MAC_CERT_PASSWORD` | The Developer ID Application certificate and its key, as a base64 `.p12` |
 | `MAC_SIGNING_IDENTITY` | Its name: `Developer ID Application: … (YT4AC6762J)` |
 | `IOS_DIST_P12`, `IOS_DIST_PASSWORD` | The Apple Distribution certificate and its key, as a base64 `.p12` |
-| `IOS_PROFILE` | The App Store Connect provisioning profile for `dev.monism.Monism`, base64 |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "monism CI" (App Manager): notarizing and TestFlight |
+| `IOS_PROFILE` | The App Store Connect provisioning profile for `com.picolayer.Pico`, base64 |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "pico CI" (App Manager): notarizing and TestFlight |
 | `KEYCHAIN_PASSWORD` | Any random string, for the run's own keychain |
 
-The iPhone app has notifications (push, and time-sensitive), so its App ID (`dev.monism.Monism`)
+The iPhone app has notifications (push, and time-sensitive), so its App ID (`com.picolayer.Pico`)
 has the Push Notifications and Time Sensitive Notifications capabilities, and the App Store
 profile is made (or made again) after they're on. Notifications themselves need no secret in CI:
 each Mac signs its own with a push key (Keys → Apple Push Notifications service, topic-specific
-for `dev.monism.Monism`; Production for TestFlight builds, Sandbox for builds from Xcode), kept
-with `monism push key AuthKey_<key id>.p8 --team <team id> [--sandbox]`.
+for `com.picolayer.Pico`; Production for TestFlight builds, Sandbox for builds from Xcode), kept
+with `pico push key AuthKey_<key id>.p8 --team <team id> [--sandbox]`.
 

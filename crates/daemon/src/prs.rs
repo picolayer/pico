@@ -1,4 +1,4 @@
-//! Cards follow their PRs and issues. Every few minutes monism asks GitHub (through `gh`) about the
+//! Cards follow their PRs and issues. Every few minutes pico asks GitHub (through `gh`) about the
 //! PRs and issues on open cards and decisions: what each really is (a bare `#123` from a Slack post
 //! may be a PR) and how it is (open, draft, merged, closed; an issue done or canceled), which their
 //! chips show. When one changes after its card went up (a PR merges, its issue is closed, you
@@ -8,8 +8,8 @@
 //! after it (promoting the fix, say).
 
 use crate::AppState;
-use monism_core::refs::Known;
-use monism_protocol::{Card, RefKind, RefState, Time};
+use pico_core::refs::Known;
+use pico_protocol::{Card, RefKind, RefState, Time};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -163,15 +163,15 @@ where
     F: Fn(String, u64) -> Fut,
     Fut: Future<Output = Option<Known>>,
 {
-    let Ok(brief) = monism_core::brief::build(&state.store).await else { return vec![] };
-    let before = monism_core::refs::known(&state.store).await.unwrap_or_default();
+    let Ok(brief) = pico_core::brief::build(&state.store).await else { return vec![] };
+    let before = pico_core::refs::known(&state.store).await.unwrap_or_default();
     let mut known = before.clone();
     let keys: BTreeSet<String> = brief
         .cards
         .iter()
         .flat_map(|c| &c.refs)
         .chain(brief.needs_you.iter().flat_map(|d| &d.refs))
-        .filter_map(monism_core::refs::key)
+        .filter_map(pico_core::refs::key)
         .collect();
     for key in keys {
         if before.get(&key).is_some_and(|k| ended(k.state)) {
@@ -186,7 +186,7 @@ where
         }
     }
     let learned = known != before;
-    if learned && let Err(e) = monism_core::refs::keep_known(&state.store, &known).await {
+    if learned && let Err(e) = pico_core::refs::keep_known(&state.store, &known).await {
         tracing::warn!(error = %e, "couldn't keep what GitHub said about PRs and issues");
     }
 
@@ -197,7 +197,7 @@ where
             .refs
             .iter()
             .filter_map(|r| {
-                let key = monism_core::refs::key(r)?;
+                let key = pico_core::refs::key(r)?;
                 Some((r.id.as_str(), before.get(&key), known.get(&key)))
             })
             .collect();
@@ -222,7 +222,7 @@ where
             continue;
         }
         let what = format!("{}: on card {} (\"{}\").", what.join("; "), card.id, card.title);
-        match monism_core::intake::noticed(&state.store, now, &what).await {
+        match pico_core::intake::noticed(&state.store, now, &what).await {
             Ok(_) => state.recorded(),
             Err(e) => tracing::warn!(error = %e, "couldn't tell the lead what changed on GitHub"),
         }

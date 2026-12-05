@@ -1,5 +1,5 @@
 <script module lang="ts">
-  // monism's mark: a ring with one dot. How the dot moves says what's happening:
+  // pico's mark: a ring with one dot. How the dot moves says what's happening:
   // orbit = thinking, scan = looking through files, launch = handing work off,
   // pulse = putting something in front of you, reverse = trying again, still = waiting.
   export type Motion = 'still' | 'orbit' | 'scan' | 'launch' | 'pulse' | 'reverse'

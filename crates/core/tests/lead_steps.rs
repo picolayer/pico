@@ -1,8 +1,8 @@
 //! What the lead knows and may do in a step, and what happens when its actions fail.
 
-use monism_agents::scripted::Script;
-use monism_core::model::{ToolCall, tools};
-use monism_core::testkit::*;
+use pico_agents::scripted::Script;
+use pico_core::model::{ToolCall, tools};
+use pico_core::testkit::*;
 use serde_json::json;
 
 /// `start_worker` with no repo: fails when there's no default repo either.
@@ -10,7 +10,7 @@ fn start_without_repo(title: &str) -> ToolCall {
     ToolCall::new(tools::START_WORKER, json!({"title": title, "instructions": "Report the status."}))
 }
 
-fn no_default_repo() -> monism_core::Config {
+fn no_default_repo() -> pico_core::Config {
     let mut cfg = test_config();
     cfg.default_repo = None;
     cfg
@@ -85,11 +85,10 @@ async fn the_lead_knows_the_projects_on_this_machine() {
 #[tokio::test]
 async fn only_steps_you_started_may_look_at_your_files() {
     let mut w = World::new().await;
-    w.agents.push(
-        Script::new().turn(|t| {
-            t.end(report(monism_protocol::Report::needs_decision("Retry or skip?", &["retry", "skip"], None)))
-        }),
-    );
+    w.agents
+        .push(Script::new().turn(|t| {
+            t.end(report(pico_protocol::Report::needs_decision("Retry or skip?", &["retry", "skip"], None)))
+        }));
     w.model.will(vec![start_worker("Fix test", "/code", "Fix it")]);
     w.model.will(vec![recommend(1, "retry")]); // the worker's question goes to the lead for a pick
     w.say("fix the flaky test").await;
@@ -117,8 +116,8 @@ async fn an_answer_with_a_tree_is_a_card_that_answers_your_message() {
     assert!(w.messages().await.is_empty(), "not a line above the prompt");
     let card = w.brief().await.cards.pop().expect("a card");
     assert_eq!(card.title, "13 git repos in ~/Developer");
-    assert_eq!(card.signal_id, Some(monism_protocol::SignalId(1)), "it answers your message");
-    let Some(monism_protocol::Visual::Tree { rows }) = card.visual else { panic!("no tree: {card:?}") };
+    assert_eq!(card.signal_id, Some(pico_protocol::SignalId(1)), "it answers your message");
+    let Some(pico_protocol::Visual::Tree { rows }) = card.visual else { panic!("no tree: {card:?}") };
     assert_eq!(
         rows.iter().map(|r| (r.depth, r.label.as_str())).collect::<Vec<_>>(),
         [(0, "~/Developer"), (1, "lenstica"), (1, "polythings"), (2, "frost")]
@@ -154,41 +153,41 @@ async fn short_replies_stay_lines_and_long_ones_become_cards() {
 struct ReadingModel;
 
 #[async_trait::async_trait]
-impl monism_core::LeadModel for ReadingModel {
+impl pico_core::LeadModel for ReadingModel {
     async fn step(
         &self,
-        req: &monism_core::model::LeadRequest,
-    ) -> Result<monism_core::model::LeadResponse, monism_core::model::ModelError> {
-        req.progress.report(monism_core::model::ToolUsed {
+        req: &pico_core::model::LeadRequest,
+    ) -> Result<pico_core::model::LeadResponse, pico_core::model::ModelError> {
+        req.progress.report(pico_core::model::ToolUsed {
             name: "Read".into(),
             input: json!({"file_path": "/code/lenstica/README.md"}),
         });
-        Ok(monism_core::model::LeadResponse::calls(vec![start_worker("Lenstica status", "/code/lenstica", "Report")]))
+        Ok(pico_core::model::LeadResponse::calls(vec![start_worker("Lenstica status", "/code/lenstica", "Report")]))
     }
 }
 
 #[tokio::test]
 async fn the_lead_says_what_it_is_doing_as_it_goes() {
-    let store = monism_store::Store::in_memory().await.unwrap();
-    let agents = monism_agents::scripted::ScriptedBackend::new();
+    let store = pico_store::Store::in_memory().await.unwrap();
+    let agents = pico_agents::scripted::ScriptedBackend::new();
     agents.push(Script::new().turn(|t| t.text("on it").hang()));
-    let activity = monism_core::Activity::default();
-    let pool = monism_core::WorkerPool::new(vec![
-        std::sync::Arc::new(agents.clone()) as std::sync::Arc<dyn monism_agents::Backend>
+    let activity = pico_core::Activity::default();
+    let pool = pico_core::WorkerPool::new(vec![
+        std::sync::Arc::new(agents.clone()) as std::sync::Arc<dyn pico_agents::Backend>
     ]);
-    let services = monism_core::Services {
-        clock: std::sync::Arc::new(monism_core::FakeClock::at(t0())),
+    let services = pico_core::Services {
+        clock: std::sync::Arc::new(pico_core::FakeClock::at(t0())),
         model: std::sync::Arc::new(ReadingModel),
-        notifier: std::sync::Arc::new(monism_core::RecordingNotifier::default()),
+        notifier: std::sync::Arc::new(pico_core::RecordingNotifier::default()),
         activity: activity.clone(),
-        developer: monism_core::developer::Developer::default(),
+        developer: pico_core::developer::Developer::default(),
     };
-    let mut core = monism_core::Core::new(store, pool, services, test_config());
+    let mut core = pico_core::Core::new(store, pool, services, test_config());
     core.say("status of lenstica?").await.unwrap();
     core.run_until_idle().await.unwrap();
 
     let seen: Vec<_> = activity.history().into_iter().map(|a| a.map(|a| (a.kind, a.detail))).collect();
-    use monism_protocol::ActivityKind::*;
+    use pico_protocol::ActivityKind::*;
     assert_eq!(
         seen,
         [

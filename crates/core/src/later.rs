@@ -3,8 +3,8 @@
 //! lead scheduled ("look at the deploy again in an hour", "when Anass replies, tell me what he
 //! said") becomes a signal when it's due, so the lead picks it up.
 
-use monism_protocol::{LaterItem, SlackMessage, Time};
-use monism_store::Store;
+use pico_protocol::{LaterItem, SlackMessage, Time};
+use pico_store::Store;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -88,11 +88,11 @@ pub struct Due {
 }
 
 impl Later {
-    pub async fn load(store: &Store) -> monism_store::Result<Later> {
+    pub async fn load(store: &Store) -> pico_store::Result<Later> {
         Ok(store.meta(KEY).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
     }
 
-    pub async fn save(&self, store: &Store) -> monism_store::Result<()> {
+    pub async fn save(&self, store: &Store) -> pico_store::Result<()> {
         store.set_meta(KEY, &serde_json::to_string(self).unwrap_or_else(|_| "{}".into())).await
     }
 
@@ -257,7 +257,7 @@ mod tests {
             text: "promoted it".into(),
             ts: "1.1".into(),
             thread_ts: None,
-            why: monism_protocol::SlackWhy::Channel,
+            why: pico_protocol::SlackWhy::Channel,
             group: None,
             url: None,
             earlier: vec![],

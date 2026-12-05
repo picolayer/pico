@@ -3,12 +3,12 @@
 use super::{Core, Result};
 use crate::pool::WorkerEvent;
 use crate::prompt;
-use monism_agents::{AgentError, StartOptions};
-use monism_protocol::{
+use pico_agents::{AgentError, StartOptions};
+use pico_protocol::{
     Artifact, CardBy, CardTone, Check, CheckStatus, Fact, FactTone, NewSignal, NextStep, Priority, Report, Signal,
     SignalKind, Source, Task, TaskId, TaskStatus, one_line,
 };
-use monism_store::NewCard;
+use pico_store::NewCard;
 use std::collections::BTreeSet;
 
 /// Claude Code's own tool for asking the user: workers ask by reporting instead.
@@ -63,7 +63,7 @@ impl Core {
                 let model_answered = match activity {
                     crate::pool::Activity::ToolUse { .. } => true,
                     // Claude Code says "You've hit your limit" as text, too.
-                    crate::pool::Activity::Text { text } => monism_agents::UsageLimit::from_message(text).is_none(),
+                    crate::pool::Activity::Text { text } => pico_agents::UsageLimit::from_message(text).is_none(),
                     _ => false,
                 };
                 if model_answered {
@@ -81,7 +81,7 @@ impl Core {
             }
             let mut task = match self.store.task(task_id).await {
                 Ok(t) => t,
-                Err(monism_store::StoreError::NotFound(_)) => continue,
+                Err(pico_store::StoreError::NotFound(_)) => continue,
                 Err(e) => return Err(e.into()),
             };
             let entry = serde_json::json!({"task": task_id, "event": ev});
@@ -108,7 +108,7 @@ impl Core {
                         task.native_session_id = Some(id);
                     }
                     if let Some(used) = &end.used {
-                        let of = monism_store::UsageOf {
+                        let of = pico_store::UsageOf {
                             who: "worker".into(),
                             agent: Some(task.backend.clone()),
                             task_id: Some(task.id),
@@ -212,17 +212,17 @@ impl Core {
             None => prompt::WORKER_SYSTEM.into(),
         });
         opts.allowed_tools.clone_from(&self.cfg.worker.allowed_tools);
-        // monism's own commands (Slack: read, find people, draft for the user to send).
-        opts.allowed_tools.extend(crate::agents::MONISM_COMMANDS.iter().map(|c| format!("Bash({c}:*)")));
+        // pico's own commands (Slack: read, find people, draft for the user to send).
+        opts.allowed_tools.extend(crate::agents::PICO_COMMANDS.iter().map(|c| format!("Bash({c}:*)")));
         // A worker asks by ending its turn with a question (a decision card), never with Claude
         // Code's own question tool, which would only show the user raw JSON.
         opts.disallowed_tools.push(ASK_USER_QUESTION.into());
-        opts.env.extend(crate::agents::monism_on_path());
-        // Which task it is, for monism's commands (a draft it makes is that task's result).
-        opts.env.push(("MONISM_TASK".into(), task.id.to_string()));
+        opts.env.extend(crate::agents::pico_on_path());
+        // Which task it is, for pico's commands (a draft it makes is that task's result).
+        opts.env.push(("PICO_TASK".into(), task.id.to_string()));
         // Its own folder, kept, for what it makes for you (never /tmp, which goes away).
         if let Some(dir) = self.task_folder(task).filter(|d| std::fs::create_dir_all(d).is_ok()) {
-            opts.env.push(("MONISM_WORK".into(), dir.display().to_string()));
+            opts.env.push(("PICO_WORK".into(), dir.display().to_string()));
             opts.add_dirs.push(dir);
         }
         // Files you attached, which the lead names in the instructions.
@@ -287,7 +287,7 @@ impl Core {
             let Some(task) = card.task_id.filter(|_| card.artifacts.is_empty() && card.by == CardBy::Rule) else {
                 continue;
             };
-            let q = monism_store::LogQuery {
+            let q = pico_store::LogQuery {
                 after: 0,
                 task: Some(task),
                 kinds: vec!["worker_event".into()],

@@ -1,6 +1,6 @@
 [package]
-name = "monism-desktop"
-description = "The monism desktop app: the panel behind a global hotkey, and a menu bar icon"
+name = "pico-desktop"
+description = "The pico desktop app: the panel behind a global hotkey, and a menu bar icon"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish.workspace = true
 tauri-build = { version = "~2.7.6", features = [] }
 
 [dependencies]
-monism-home.workspace = true
+pico-home.workspace = true
 serde.workspace = true
 # Keep the minor version in step with @tauri-apps/api in ui/package.json.
 tauri = { version = "~2.12.7", features = ["macos-private-api", "tray-icon", "image-png"] }

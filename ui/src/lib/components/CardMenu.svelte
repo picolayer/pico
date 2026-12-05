@@ -1,19 +1,19 @@
 <script lang="ts">
   import { ArrowRight, ExternalLink, FolderInput, Layers, Pencil } from '@lucide/svelte'
   import { tick } from 'svelte'
-  import { type Item, type Monism, projectOf, spaceOf } from '../monism.svelte'
+  import { type Item, type Pico, projectOf, spaceOf } from '../pico.svelte'
 
-  // A card's right-click menu: put it in another project, or rename its project. monism
+  // A card's right-click menu: put it in another project, or rename its project. pico
   // remembers both (and where things from the card's source belong).
   let {
-    monism,
+    pico,
     item,
     x,
     y,
     onclose,
     onopen,
   }: {
-    monism: Monism
+    pico: Pico
     item: Item
     x: number
     y: number
@@ -24,7 +24,7 @@
   const current = $derived(projectOf(item))
   const space = $derived(spaceOf(item))
   const source = $derived(item.kind === 'note' ? item.note.source : item.decision.source)
-  const others = $derived(monism.projects.filter((p) => p !== current))
+  const others = $derived(pico.projects.filter((p) => p !== current))
 
   let menu: HTMLElement | undefined = $state()
   let editing = $state<'move' | 'rename' | 'space' | null>(null)
@@ -55,7 +55,7 @@
   async function move(project: string) {
     const it = item
     onclose()
-    await monism.moveToProject(it, project, 'mouse')
+    await pico.moveToProject(it, project, 'mouse')
   }
 
   async function submit(e: SubmitEvent) {
@@ -65,9 +65,9 @@
     if (!value && editing !== 'space') return
     const [it, from, what] = [item, current, editing]
     onclose()
-    if (what === 'rename' && from) await monism.renameProject(from, value, 'mouse')
-    else if (what === 'space' && from) await monism.setSpace(from, value, 'mouse')
-    else await monism.moveToProject(it, value, 'mouse')
+    if (what === 'rename' && from) await pico.renameProject(from, value, 'mouse')
+    else if (what === 'space' && from) await pico.setSpace(from, value, 'mouse')
+    else await pico.moveToProject(it, value, 'mouse')
   }
 
   /** On the page itself, not inside the panel: in the island the panel sits in a moved box, and a
@@ -118,7 +118,7 @@
         {#each others as p (p)}<option value={p}></option>{/each}
       </datalist>
       <datalist id="card-menu-spaces">
-        {#each monism.spaces as p (p)}<option value={p}></option>{/each}
+        {#each pico.spaces as p (p)}<option value={p}></option>{/each}
       </datalist>
       <button type="submit" class="go" aria-label={editing === 'rename' ? 'Rename' : editing === 'space' ? 'Set space' : 'Move'}
         ><ArrowRight size={13} /></button

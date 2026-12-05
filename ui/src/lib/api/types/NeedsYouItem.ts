@@ -37,7 +37,7 @@ choices: Array<Choice>, recommendation: string | null, recommendation_reason: st
  */
 asked: Array<Asked>, 
 /**
- * Where it came from outside monism (the Slack message that started its work).
+ * Where it came from outside pico (the Slack message that started its work).
  */
 source?: CardSource, 
 /**

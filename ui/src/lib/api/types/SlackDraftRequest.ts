@@ -21,7 +21,7 @@ title?: string,
  */
 about?: string, 
 /**
- * The task drafting it (a worker's `$MONISM_TASK`): drafting again to the same
+ * The task drafting it (a worker's `$PICO_TASK`): drafting again to the same
  * conversation replaces its draft there; to someone else, it's another card.
  */
 task?: TaskId, };

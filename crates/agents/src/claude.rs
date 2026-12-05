@@ -11,7 +11,7 @@
 //!
 //! Every line is parsed into the typed protocol model of [`claude_codes`], which tracks Claude
 //! Code releases. Only a line that model can't read (a newer CLI changed or added a message) goes
-//! to a tolerant reader that picks out the few fields monism needs, and that fallback is reported
+//! to a tolerant reader that picks out the few fields pico needs, and that fallback is reported
 //! as [`Event::Drift`] with the agent's version. A CLI newer than the one `claude-codes` was tested
 //! against is reported the same way when the session starts. `docs/claude-protocol.md` describes
 //! what to do when drift shows up.
@@ -96,7 +96,7 @@ pub fn version_fit(agent: &str, tested: &str) -> VersionFit {
 
 #[derive(Debug, Clone)]
 pub struct ClaudeBackend {
-    /// What monism calls it: `claude`, or the account's own name (`claude-work`).
+    /// What pico calls it: `claude`, or the account's own name (`claude-work`).
     pub name: String,
     /// The account's Claude Code folder (`CLAUDE_CONFIG_DIR`): its login, settings and sessions.
     /// Unset: your usual one (`~/.claude`).
@@ -179,7 +179,7 @@ fn permission_line(request_id: &str, input: Value, decision: PermissionDecision)
 }
 
 fn unsupported_control_line(request_id: &str, subtype: &str) -> String {
-    let error = format!("monism does not handle control request {subtype:?}");
+    let error = format!("pico does not handle control request {subtype:?}");
     json!({"type": "control_response", "response": {"subtype": "error", "request_id": request_id, "error": error}})
         .to_string()
 }
@@ -383,7 +383,7 @@ impl Reader {
                     let _ = self.stdin.send(unsupported_control_line(&req.request_id, &subtype)).await;
                 }
             },
-            // Typed, but nothing monism acts on (rate limits, stream events, progress, ...).
+            // Typed, but nothing pico acts on (rate limits, stream events, progress, ...).
             other => {
                 let raw = serde_json::to_value(&other).unwrap_or(Value::Null);
                 self.emit(Event::Raw(raw)).await?;
@@ -483,7 +483,7 @@ impl Reader {
     }
 
     /// The tolerant reader, for lines the typed model can't read: picks out only the fields
-    /// monism needs, by name, and passes everything else on as [`Event::Raw`].
+    /// pico needs, by name, and passes everything else on as [`Event::Raw`].
     async fn untyped(&self, v: Value) -> Result<(), AgentError> {
         match v.get("type").and_then(Value::as_str).unwrap_or("") {
             "system" if str_at(&v, "/subtype") == Some("init") => {
@@ -577,7 +577,7 @@ impl Reader {
 
 enum Handled {
     Yes,
-    /// The typed model read the line but not in a way monism can use; why.
+    /// The typed model read the line but not in a way pico can use; why.
     No(String),
 }
 
@@ -712,7 +712,7 @@ impl Session for ClaudeSession {
 
     async fn interrupt(&self) -> Result<(), AgentError> {
         let n = self.next_request.fetch_add(1, Ordering::Relaxed) + 1;
-        let line = to_line(&ClaudeInput::interrupt(format!("monism-interrupt-{n}")));
+        let line = to_line(&ClaudeInput::interrupt(format!("pico-interrupt-{n}")));
         self.stdin.send(line).await.map_err(|_| AgentError::Closed)
     }
 
@@ -811,7 +811,7 @@ mod tests {
             })
             .expect("a permission request");
         assert_eq!(req.tool, "Bash");
-        assert_eq!(req.input["command"], "touch monism-probe.txt");
+        assert_eq!(req.input["command"], "touch pico-probe.txt");
     }
 
     /// A newer CLI changed a field's type: the typed model rejects the line, the tolerant reader

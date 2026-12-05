@@ -1,10 +1,10 @@
 //! The queue: priority by what a signal is about, aging so nothing starves, and a kill switch
 //! that doesn't wait in line.
 
-use monism_agents::scripted::{Call, Script};
-use monism_core::Clock;
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::{Call, Script};
+use pico_core::Clock;
+use pico_core::testkit::*;
+use pico_protocol::*;
 use serde_json::json;
 
 fn signal(kind: SignalKind, priority: Priority, summary: &str) -> NewSignal {

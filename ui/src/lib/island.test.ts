@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { FakeApi, FakeHost, FakeIsland, brief, card, note, task } from '../test/fakes'
 import Island from './components/Island.svelte'
 import { EAR, OPEN_WIDTH, ears, hotArea, shape } from './island'
-import { Monism } from './monism.svelte'
+import { Pico } from './pico.svelte'
 
 const NOTCH = { width: 184, height: 32, real: true }
 const QUIET = { running: 0, waiting: 0, decisions: 0, urgent: false }
@@ -46,18 +46,18 @@ describe('in the notch', () => {
   })
 
   async function open() {
-    localStorage.setItem('monism.island.hinted', '1')
+    localStorage.setItem('pico.island.hinted', '1')
     const api = new FakeApi()
     const host = new FakeHost()
     const island = new FakeIsland()
     host.island = island
-    const monism = new Monism(api, host, { retryDelays: [0] })
+    const pico = new Pico(api, host, { retryDelays: [0] })
     following = new AbortController()
-    void monism.follow(following.signal)
-    render(Island, { props: { monism, island, openUrl: (url: string) => host.openUrl(url) } })
+    void pico.follow(following.signal)
+    render(Island, { props: { pico, island, openUrl: (url: string) => host.openUrl(url) } })
     await waitFor(() => expect(api.streams).toHaveLength(1))
     const shell = () => screen.getByTestId('island')
-    return { api, host, island, monism, shell, user: userEvent.setup() }
+    return { api, host, island, pico, shell, user: userEvent.setup() }
   }
 
   test('it says it can be shown once, even in a window that draws no frames before it is shown', async () => {
@@ -117,12 +117,12 @@ describe('in the notch', () => {
   })
 
   test('while you are typing in it, it stays open when the pointer leaves; Escape puts it away', async () => {
-    const { island, monism, shell, user } = await open()
+    const { island, pico, shell, user } = await open()
     island.point(true)
     await waitFor(() => expect(shell().dataset.mode).toBe('open'))
     await user.click(within(shell()).getByRole('textbox'))
     await user.keyboard('why is CI red')
-    expect(monism.draft).toBe('why is CI red')
+    expect(pico.draft).toBe('why is CI red')
     island.point(false)
     await new Promise((r) => setTimeout(r, 400))
     expect(shell().dataset.mode).toBe('open')
@@ -134,18 +134,18 @@ describe('in the notch', () => {
   })
 
   test('closed, it keeps what was open in it, out of sight; opened again, it is as you left it', async () => {
-    const { island, monism, shell } = await open()
+    const { island, pico, shell } = await open()
     island.key()
     await waitFor(() => expect(shell().dataset.mode).toBe('open'))
-    monism.read({ kind: 'artifact', cardId: 1, index: 0, title: 'Report' }, 'mouse')
+    pico.read({ kind: 'artifact', cardId: 1, index: 0, title: 'Report' }, 'mouse')
     island.blur()
     await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
-    expect(monism.reading).not.toBeNull()
+    expect(pico.reading).not.toBeNull()
     expect(document.documentElement).toHaveClass('island-shut') // the reader hides with it
     island.key()
     await waitFor(() => expect(shell().dataset.mode).toBe('open'))
     expect(document.documentElement).not.toHaveClass('island-shut')
-    expect(monism.reading).toMatchObject({ kind: 'artifact', title: 'Report' })
+    expect(pico.reading).toMatchObject({ kind: 'artifact', title: 'Report' })
   })
 
   test('the hotkey opens it ready to type; clicking elsewhere closes it', async () => {
@@ -157,7 +157,7 @@ describe('in the notch', () => {
   })
 
   test('set to open on click, pointing at it does nothing until you click', async () => {
-    localStorage.setItem('monism.island.opens', 'click')
+    localStorage.setItem('pico.island.opens', 'click')
     const { island, shell, user } = await open()
     island.point(true)
     await new Promise((r) => setTimeout(r, 150))
@@ -177,7 +177,7 @@ describe('in the notch', () => {
     expect(within(shell()).queryByRole('status')).toBeNull()
   })
 
-  test('the first time, it says where monism went', async () => {
+  test('the first time, it says where pico went', async () => {
     const { shell } = await open()
     expect(shell().dataset.mode).toBe('closed')
     localStorage.clear()
@@ -186,8 +186,8 @@ describe('in the notch', () => {
     const again = new FakeIsland()
     const host = new FakeHost()
     host.island = again
-    render(Island, { props: { monism: new Monism(new FakeApi(), host, {}), island: again, openUrl: () => {} } })
-    expect(await screen.findByRole('status')).toHaveTextContent('monism lives here now')
-    expect(localStorage.getItem('monism.island.hinted')).toBe('1')
+    render(Island, { props: { pico: new Pico(new FakeApi(), host, {}), island: again, openUrl: () => {} } })
+    expect(await screen.findByRole('status')).toHaveTextContent('pico lives here now')
+    expect(localStorage.getItem('pico.island.hinted')).toBe('1')
   })
 })

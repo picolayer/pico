@@ -1,14 +1,14 @@
 //! `GET /v1/agents/usage`, for Settings: each agent account's plan windows (as the agent last
-//! reported them) and what monism used of it.
+//! reported them) and what pico used of it.
 
 use crate::{ApiResult, Shared};
 use axum::Json;
 use axum::extract::State;
-use monism_agents::limits::{self, AccountLimits, Window};
-use monism_protocol::{AgentUsage, AgentsUsage, PlanWindow, Spent, Time, UsageReport};
+use pico_agents::limits::{self, AccountLimits, Window};
+use pico_protocol::{AgentUsage, AgentsUsage, PlanWindow, Spent, Time, UsageReport};
 use std::path::PathBuf;
 
-/// An agent account monism runs on: the workers' and the lead's.
+/// An agent account pico runs on: the workers' and the lead's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Agent {
     /// What cards and tasks call it: `claude`, `claude-work`, `codex`.
@@ -44,7 +44,7 @@ fn usage_of(
     windows: Option<&AccountLimits>,
     day: &UsageReport,
     week: &UsageReport,
-    limit: Option<monism_protocol::UsageLimit>,
+    limit: Option<pico_protocol::UsageLimit>,
     now: Time,
 ) -> AgentUsage {
     let window = |w: Option<&Window>| w.map(|w| plan_window(w, now));
@@ -83,7 +83,7 @@ fn spent(report: &UsageReport, agent: &str) -> Spent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use monism_protocol::UsageTotal;
+    use pico_protocol::UsageTotal;
     use std::time::{Duration, SystemTime};
 
     fn total(who: &str, agent: &str, steps: u64, cost: f64) -> UsageTotal {
@@ -127,7 +127,7 @@ mod tests {
         assert_eq!(u.seven_day, Some(PlanWindow { used: 0.0, resets_at: None }));
         assert_eq!(u.seen_at, Time::from_timestamp(1_799_999_000, 0));
         assert_eq!(u.day, Spent { steps: 5, tokens: 232, cost_usd: 1.5 });
-        // Nothing reported: no windows, only what monism used.
+        // Nothing reported: no windows, only what pico used.
         let codex = Agent { name: "codex".into(), kind: "codex".into(), home: None };
         let u = usage_of(&codex, None, &report, &report, None, now);
         assert_eq!((u.five_hour, u.seen_at, u.week.steps), (None, None, 9));

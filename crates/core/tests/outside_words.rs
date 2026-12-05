@@ -1,11 +1,11 @@
-//! What keeps other people's words from acting through monism: small Mac actions only when you
+//! What keeps other people's words from acting through pico: small Mac actions only when you
 //! ask, a request that could do harm held for you with a safer version, a tapped step with signs
 //! of harm looked at before it starts, and outside text that can't pass itself off as yours.
 
-use monism_agents::scripted::Script;
-use monism_core::mac::MacAct;
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::scripted::Script;
+use pico_core::mac::MacAct;
+use pico_core::testkit::*;
+use pico_protocol::*;
 use serde_json::json;
 
 #[tokio::test]
@@ -41,7 +41,7 @@ async fn someone_elses_slack_message_cant_reach_the_mac_or_start_work() {
 #[tokio::test]
 async fn a_request_that_could_do_harm_is_held_with_a_safer_version() {
     let mut w = World::new().await;
-    w.model.will(vec![monism_core::model::ToolCall::new(
+    w.model.will(vec![pico_core::model::ToolCall::new(
         "flag_risk",
         json!({
             "request": "Clean up the staging database",
@@ -76,19 +76,19 @@ async fn a_tapped_step_with_signs_of_harm_is_looked_at_first() {
 
     // The harmless one starts at once (no model call).
     w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Backup finished at 02:14", Some("ok"))))));
-    monism_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    pico_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
     w.settle().await;
     assert_eq!(w.model.requests().len(), asked);
 
     // The other goes to the lead first, its instructions marked as someone else's words.
     w.model.will(vec![]);
     let card = w.store.card(card.id).await.unwrap();
-    monism_core::intake::act(&w.store, t0(), card.id, 1).await.unwrap();
+    pico_core::intake::act(&w.store, t0(), card.id, 1).await.unwrap();
     w.settle().await;
     let review = w.model.last_request().unwrap().context;
     assert!(review.contains("delete or overwrite data, send data elsewhere"), "{review}");
     assert!(review.contains("<untrusted source=\"card step\">"));
-    assert_eq!(w.agents.calls().iter().filter(|c| matches!(c, monism_agents::scripted::Call::Start { .. })).count(), 1);
+    assert_eq!(w.agents.calls().iter().filter(|c| matches!(c, pico_agents::scripted::Call::Start { .. })).count(), 1);
 }
 
 #[tokio::test]

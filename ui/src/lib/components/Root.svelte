@@ -2,7 +2,7 @@
   import { HttpApi } from '../api/client'
   import type { Host } from '../host'
   import { isPromptKey } from '../drafts'
-  import { Monism } from '../monism.svelte'
+  import { Pico } from '../pico.svelte'
   import Connect from './Connect.svelte'
   import Island from './Island.svelte'
   import Panel from './Panel.svelte'
@@ -10,7 +10,7 @@
 
   let { host, reading = null }: { host: Host; reading?: { cardId: number; index: number } | null } = $props()
 
-  let monism = $state<Monism | null>(null)
+  let pico = $state<Pico | null>(null)
   let signedOut = $state(false)
   let following: AbortController | null = null
 
@@ -23,8 +23,8 @@
     }
     signedOut = false
     const client = host.desktop ? 'desktop' : 'browser'
-    const m = new Monism(new HttpApi(conn, client), host, { client })
-    monism = m
+    const m = new Pico(new HttpApi(conn, client), host, { client })
+    pico = m
     void m.loadSettings()
     void m.loadEditors()
     // A window for reading one thing: it doesn't follow what's happening.
@@ -40,14 +40,14 @@
   $effect(() => {
     void connect()
     // Errors nobody caught end up in the daemon's log, with what you were doing around them.
-    const onError = (e: ErrorEvent) => monism?.track('js_error', { message: e.message, source: e.filename, line: e.lineno })
-    const onRejection = (e: PromiseRejectionEvent) => monism?.track('js_error', { message: String(e.reason) })
+    const onError = (e: ErrorEvent) => pico?.track('js_error', { message: e.message, source: e.filename, line: e.lineno })
+    const onRejection = (e: PromiseRejectionEvent) => pico?.track('js_error', { message: String(e.reason) })
     const onHide = () => {
-      if (document.visibilityState === 'hidden') void monism?.report()
+      if (document.visibilityState === 'hidden') void pico?.report()
     }
     // Typed in the other window (the panel and the island are two): this one, not in use, follows.
     const onStorage = (e: StorageEvent) => {
-      if (isPromptKey(e.key) && !document.hasFocus()) monism?.restoreDraft()
+      if (isPromptKey(e.key) && !document.hasFocus()) pico?.restoreDraft()
     }
     window.addEventListener('error', onError)
     window.addEventListener('unhandledrejection', onRejection)
@@ -71,21 +71,21 @@
       void connect()
     }}
   />
-{:else if monism && reading}
-  <ReadWindow {monism} cardId={reading.cardId} index={reading.index} />
-{:else if monism && host.island}
+{:else if pico && reading}
+  <ReadWindow {pico} cardId={reading.cardId} index={reading.index} />
+{:else if pico && host.island}
   <Island
-    {monism}
+    {pico}
     island={host.island}
-    openUrl={(url) => void monism?.openLink(url)}
+    openUrl={(url) => void pico?.openLink(url)}
     onShown={(f) => host.onShown(f)}
     onSettings={(f) => host.onSettings?.(f) ?? (() => {})}
   />
-{:else if monism}
+{:else if pico}
   <Panel
-    {monism}
+    {pico}
     desktop={host.desktop}
-    openUrl={(url) => void monism?.openLink(url)}
+    openUrl={(url) => void pico?.openLink(url)}
     onShown={(f) => host.onShown(f)}
     fit={(h) => host.fit(h)}
     onSettings={(f) => host.onSettings?.(f) ?? (() => {})}

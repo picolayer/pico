@@ -1,8 +1,8 @@
 //! The PRs and issues work is about, found in what workers and the lead write: GitHub and Linear
 //! links, and `#123` for a repo whose origin is on GitHub.
 
-use monism_protocol::{RefKind, RefProvider, RefState, Time, WorkRef};
-use monism_store::Store;
+use pico_protocol::{RefKind, RefProvider, RefState, Time, WorkRef};
+use pico_store::Store;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -32,11 +32,11 @@ pub fn key(r: &WorkRef) -> Option<String> {
     Some(format!("{}#{number}", r.repo.as_deref()?))
 }
 
-pub async fn known(store: &Store) -> monism_store::Result<HashMap<String, Known>> {
+pub async fn known(store: &Store) -> pico_store::Result<HashMap<String, Known>> {
     Ok(store.meta(KNOWN).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
 }
 
-pub async fn keep_known(store: &Store, known: &HashMap<String, Known>) -> monism_store::Result<()> {
+pub async fn keep_known(store: &Store, known: &HashMap<String, Known>) -> pico_store::Result<()> {
     store.set_meta(KNOWN, &serde_json::to_string(known).unwrap_or_else(|_| "{}".into())).await
 }
 
@@ -236,9 +236,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         std::fs::create_dir(dir.path().join(".git")).unwrap();
         let config = "[core]\n\tbare = false\n[remote \"upstream\"]\n\turl = git@github.com:other/x.git\n\
-                      [remote \"origin\"]\n\turl = git@github.com:olekslitus/monism.git\n";
+                      [remote \"origin\"]\n\turl = git@github.com:picolayer/pico.git\n";
         std::fs::write(dir.path().join(".git/config"), config).unwrap();
-        assert_eq!(github_repo(dir.path().to_str().unwrap()).as_deref(), Some("olekslitus/monism"));
+        assert_eq!(github_repo(dir.path().to_str().unwrap()).as_deref(), Some("picolayer/pico"));
         assert_eq!(github_repo("/nonexistent"), None);
     }
 }

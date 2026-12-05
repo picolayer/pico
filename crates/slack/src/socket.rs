@@ -17,7 +17,7 @@ use crate::{Ask, Client, Error, Me, Message, Reacted, Status, Watch, Why};
 pub struct Out {
     /// Each message that needs the user.
     pub messages: mpsc::Sender<Message>,
-    /// The user asking monism from Slack (the shortcut, `/monism`).
+    /// The user asking pico from Slack (the shortcut, `/pico`).
     pub asks: mpsc::Sender<Ask>,
     /// Each reaction the user adds.
     pub reactions: mpsc::Sender<Reacted>,
@@ -54,7 +54,7 @@ pub async fn watch(
     let Out { messages: tx, asks, reactions } = out;
     let (events, queue) = mpsc::unbounded_channel();
     let worker = tokio::spawn(work(client.clone(), watch, Threads::load(threads), queue, tx, reactions));
-    // What you ask monism from Slack (the shortcut, its box, /monism), handled on the side.
+    // What you ask pico from Slack (the shortcut, its box, /pico), handled on the side.
     let (requests, asked) = mpsc::unbounded_channel();
     let asker = tokio::spawn(crate::ask::asking(client.clone(), asked, asks));
     let mut backoff = MIN_BACKOFF;
@@ -210,7 +210,7 @@ async fn session(
                     let _ = events.send(Incoming::Reaction(r));
                 }
             }
-            // You asking monism: the shortcut and its box (`interactive`), or `/monism`.
+            // You asking pico: the shortcut and its box (`interactive`), or `/pico`.
             "interactive" | "slash_commands" => {
                 if let Some(payload) = envelope.payload {
                     let _ = requests.send(payload);
@@ -276,7 +276,7 @@ async fn work(
             {
                 tracing::warn!(error = %e, "can't save slack threads");
             }
-            // What you write may settle something monism is holding for you.
+            // What you write may settle something pico is holding for you.
             if !ev.text().trim().is_empty() {
                 let message = build(&client, &me, &ev, Why::Mine, None).await;
                 if tx.send(message).await.is_err() {

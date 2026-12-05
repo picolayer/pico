@@ -1,4 +1,4 @@
 [env]
-# TypeScript definitions of the protocol types, written by `cargo test -p monism-protocol`.
+# TypeScript definitions of the protocol types, written by `cargo test -p pico-protocol`.
 TS_RS_EXPORT_DIR = { value = "ui/src/lib/api/types", relative = true }
 TS_RS_LARGE_INT = "number"

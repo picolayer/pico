@@ -3,22 +3,22 @@
   import type { Notification } from '../api/types/Notification'
   import type { IslandHost, Notch, Rect } from '../host'
   import { type Mode, OPEN_WIDTH, ears, hotArea, shape } from '../island'
-  import type { Monism } from '../monism.svelte'
+  import type { Pico } from '../pico.svelte'
   import Footer from './Footer.svelte'
   import Panel from './Panel.svelte'
 
-  // monism in the notch. Closed, it's the notch itself, with points of light beside it: work
+  // pico in the notch. Closed, it's the notch itself, with points of light beside it: work
   // running on the left, what needs you on the right. A notification peeks out for a moment.
   // The pointer over it (or the hotkey) opens the whole panel, grown out of the notch; it closes
   // when the pointer leaves, unless you're typing or reading in it.
   let {
-    monism,
+    pico,
     island,
     openUrl,
     onShown,
     onSettings,
   }: {
-    monism: Monism
+    pico: Pico
     island: IslandHost
     openUrl: (url: string) => void
     onShown?: (f: () => void) => () => void
@@ -33,7 +33,7 @@
   const CLOSE_MS = 90
   /** Shown this long after it's laid out, if no frame has been drawn by then. */
   const READY_MS = 150
-  const HINTED = 'monism.island.hinted'
+  const HINTED = 'pico.island.hinted'
 
   let notch = $state<Notch>({ width: 190, height: 32, real: false })
   let mode = $state<Mode>('closed')
@@ -60,7 +60,7 @@
    * island), none in the dark one. Set in app.css (`--frame`); read again when the theme changes. */
   let frame = $state(0)
   $effect(() => {
-    void monism.theme
+    void pico.theme
     const read = () => (frame = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--frame')) || 0)
     read()
     // "system" follows macOS, light or dark, as it changes.
@@ -69,7 +69,7 @@
     return () => light?.removeEventListener('change', read)
   })
 
-  const lights = $derived(ears(monism.brief, monism.items.length))
+  const lights = $derived(ears(pico.brief, pico.items.length))
   const s = $derived(shape(mode, notch, lights, content + frame, room))
 
   function stop(which: keyof typeof timers) {
@@ -82,7 +82,7 @@
     stop('close')
     stop('peek')
     peeked = null
-    if (mode !== 'open') monism.track('island_opened', { via })
+    if (mode !== 'open') pico.track('island_opened', { via })
     mode = 'open'
   }
 
@@ -100,9 +100,9 @@
   function busy(): boolean {
     if (!document.hasFocus()) return false
     return (
-      monism.draft.trim() !== '' ||
-      monism.reading !== null ||
-      monism.confirmingStop ||
+      pico.draft.trim() !== '' ||
+      pico.reading !== null ||
+      pico.confirmingStop ||
       document.querySelector('.card-menu') !== null
     )
   }
@@ -112,7 +112,7 @@
     stop('open')
     stop('close')
     if (inside) {
-      if (mode !== 'open' && monism.islandOpens === 'hover') timers.open = window.setTimeout(() => open('hover'), OPEN_MS)
+      if (mode !== 'open' && pico.islandOpens === 'hover') timers.open = window.setTimeout(() => open('hover'), OPEN_MS)
     } else if (mode === 'open' && !busy()) {
       timers.close = window.setTimeout(() => close(true), CLOSE_MS)
     }
@@ -131,7 +131,7 @@
   onMount(() => {
     // Laid out: now it can be shown (never a half-loaded frame). A window that's never been on
     // screen may draw no frames at all, so a timer stands in for the first one: else the island
-    // waits for a frame that never comes, and monism is nowhere to be seen.
+    // waits for a frame that never comes, and pico is nowhere to be seen.
     let shown = false
     const ready = () => {
       if (shown) return
@@ -158,11 +158,11 @@
       }),
       island.onPeek(peek),
     ]
-    // The first time: show where monism went.
+    // The first time: show where pico went.
     try {
       if (!localStorage.getItem(HINTED)) {
         localStorage.setItem(HINTED, '1')
-        peek({ priority: 'P3', title: 'monism lives here now', body: 'Move the pointer up here to open it' })
+        peek({ priority: 'P3', title: 'pico lives here now', body: 'Move the pointer up here to open it' })
       }
     } catch {
       // No storage (a private window): no hint, nothing else lost.
@@ -215,7 +215,7 @@
 
   /** The gear: Settings, or back to the cards when it's showing. */
   function settings() {
-    monism.showView(monism.view === 'settings' ? 'cards' : 'settings', 'mouse')
+    pico.showView(pico.view === 'settings' ? 'cards' : 'settings', 'mouse')
   }
 </script>
 
@@ -242,7 +242,7 @@
   <div class="clip">
     <!-- Open, the top bar beside the notch also has the views (left) and Settings (right): what
          the panel has along its bottom. -->
-    <header class="strip on-black" style:height="{notch.height}px" aria-label="monism">
+    <header class="strip on-black" style:height="{notch.height}px" aria-label="pico">
       <span class="ear left">
         {#if lights.running > 0}
           <span class="point running" aria-hidden="true"></span>
@@ -250,15 +250,15 @@
             >{lights.running}<span class="label" aria-hidden="true">running</span></span
           >
         {:else}
-          <span class="label">monism</span>
+          <span class="label">pico</span>
         {/if}
         {#if mode === 'open'}
-          <span class="bar"><Footer {monism} part="views" onsettings={settings} /></span>
+          <span class="bar"><Footer {pico} part="views" onsettings={settings} /></span>
         {/if}
       </span>
       <span class="ear right">
         {#if mode === 'open'}
-          <span class="bar"><Footer {monism} part="controls" theme={false} onsettings={settings} /></span>
+          <span class="bar"><Footer {pico} part="controls" theme={false} onsettings={settings} /></span>
         {/if}
         {#if lights.waiting > 0}
           <span class="count" aria-label="{lights.waiting} waiting on you"
@@ -280,7 +280,7 @@
     {/if}
 
     <div class="inside" style:width="{OPEN_WIDTH}px" inert={mode !== 'open'} aria-hidden={mode !== 'open'}>
-      <Panel {monism} desktop footer={false} {openUrl} {onShown} {onSettings} fit={(h) => (content = h)} />
+      <Panel {pico} desktop footer={false} {openUrl} {onShown} {onSettings} fit={(h) => (content = h)} />
     </div>
   </div>
 </div>
@@ -341,7 +341,7 @@
     border-radius: inherit;
   }
 
-  /* The top line: the ears beside the notch, closed; monism and its counts, open. */
+  /* The top line: the ears beside the notch, closed; pico and its counts, open. */
   .strip {
     display: flex;
     align-items: center;

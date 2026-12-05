@@ -1,6 +1,6 @@
 [package]
-name = "monism-daemon"
-description = "The monism daemon (HTTP API, lead loop) and the `monism` CLI"
+name = "pico-daemon"
+description = "The pico daemon (HTTP API, lead loop) and the `pico` CLI"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-monism-slack.workspace = true
+pico-slack.workspace = true
 async-trait.workspace = true
 anyhow.workspace = true
 aws-lc-rs.workspace = true
@@ -19,11 +19,11 @@ clap.workspace = true
 dirs.workspace = true
 futures-util.workspace = true
 mime_guess.workspace = true
-monism-agents.workspace = true
-monism-core.workspace = true
-monism-home.workspace = true
-monism-protocol.workspace = true
-monism-store.workspace = true
+pico-agents.workspace = true
+pico-core.workspace = true
+pico-home.workspace = true
+pico-protocol.workspace = true
+pico-store.workspace = true
 qrcode.workspace = true
 # Apple's push service speaks HTTP/2 only.
 reqwest = { workspace = true, features = ["http2"] }
@@ -41,12 +41,12 @@ tracing-subscriber.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-monism-agents = { workspace = true, features = ["testkit"] }
-monism-core = { workspace = true, features = ["testkit"] }
+pico-agents = { workspace = true, features = ["testkit"] }
+pico-core = { workspace = true, features = ["testkit"] }
 tempfile.workspace = true
 
 [[bin]]
-name = "monism"
+name = "pico"
 path = "src/main.rs"
 
 [lints]

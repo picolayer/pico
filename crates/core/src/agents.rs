@@ -30,12 +30,12 @@ pub fn copy_claude_session(session: &str, from: &Path, to: &Path) -> std::io::Re
     Ok(false)
 }
 
-/// monism's commands agents may run without asking: they read, or draft for the user to send.
-pub const MONISM_COMMANDS: [&str; 5] =
-    ["monism slack read", "monism slack search", "monism slack who", "monism slack draft", "monism slack style"];
+/// pico's commands agents may run without asking: they read, or draft for the user to send.
+pub const PICO_COMMANDS: [&str; 5] =
+    ["pico slack read", "pico slack search", "pico slack who", "pico slack draft", "pico slack style"];
 
-/// `PATH` with this monism's own folder first, so agents run the same `monism` as the daemon.
-pub fn monism_on_path() -> Option<(String, String)> {
+/// `PATH` with this pico's own folder first, so agents run the same `pico` as the daemon.
+pub fn pico_on_path() -> Option<(String, String)> {
     let dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
     let path = std::env::var_os("PATH").unwrap_or_default();
     let joined = std::env::join_paths(std::iter::once(dir).chain(std::env::split_paths(&path))).ok()?;

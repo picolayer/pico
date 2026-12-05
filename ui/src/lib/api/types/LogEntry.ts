@@ -3,7 +3,7 @@ import type { TaskId } from "./TaskId";
 import type { JsonValue } from "./serde_json/JsonValue";
 
 /**
- * One entry of the event log: everything monism saw and did, in order. Kinds include
+ * One entry of the event log: everything pico saw and did, in order. Kinds include
  * `signal`, `lead_step`, `lead_error`, `lead_message`, `decision_created`,
  * `decision_answered`, `worker_event`, `protocol_drift`, `refused_tool`, `error`,
  * `kill_switch`, `api` (requests that changed something, and errors), `stream_opened` /

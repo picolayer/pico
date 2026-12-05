@@ -12,12 +12,12 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [workspace.dependencies]
-monism-protocol = { path = "crates/protocol" }
-monism-store = { path = "crates/store" }
-monism-agents = { path = "crates/agents" }
-monism-core = { path = "crates/core" }
-monism-home = { path = "crates/home" }
-monism-slack = { path = "crates/slack" }
+pico-protocol = { path = "crates/protocol" }
+pico-store = { path = "crates/store" }
+pico-agents = { path = "crates/agents" }
+pico-core = { path = "crates/core" }
+pico-home = { path = "crates/home" }
+pico-slack = { path = "crates/slack" }
 
 anyhow = "1.0.105"
 async-trait = "0.1.92"

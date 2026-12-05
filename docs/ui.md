@@ -48,7 +48,7 @@ Everything round and small is a pill: full radius (999px), one 1px border, one h
   separate things, not to look at.
 - The desktop panel has no border of its own: its edge is macOS's (the window's rim and shadow).
 - The accent (Settings → Appearance) is one of six, with a shade for each theme (`light-dark()`);
-  it colours the caret, picks and selections, and the ring of the Dock icon while monism runs
+  it colours the caret, picks and selections, and the ring of the Dock icon while pico runs
   (teal is the icon as shipped). Status points keep their own colours.
 - A card's message starts with where it came from: the source's logo, then who sent it.
 - The prompt has no mark before it: the placeholder and its frame say what it is.
@@ -67,17 +67,17 @@ Everything round and small is a pill: full radius (999px), one 1px border, one h
 ## Words
 - No internals (workers, agents, sessions, tasks) in what you read: "Resolve the incidents".
 - "Done" when something's finished, not "Dismiss". "Later, or not needed…" holds the rest:
-  remind me later, or put away as not needed (and say why, so monism learns).
+  remind me later, or put away as not needed (and say why, so pico learns).
 - Tabs mean one thing each: **cards** what needs you or is worth knowing now; **tasks** the
   work, running and finished; **history** what you handled and how; **chat** what you said to
-  monism and its answers.
+  pico and its answers.
 - Gender-neutral; never guess from a name.
 - Files in the reader: `.md` as Markdown; `.txt` the same but with its line breaks kept, and
   tables a database printed (`a | b` over `---+---`, or boxed in `+---+`) drawn as tables, numbers
   right-aligned; anything else as written, in monospace.
 - The island (Settings → Appearance → Island): pure black, colour only as neon points of light
   (teal running, amber cards, pink decisions, red urgent); it grows out of the notch with a
-  spring, and the panel inside fades in once there's room. Never shows anything but monism's own
+  spring, and the panel inside fades in once there's room. Never shows anything but pico's own
   work.
 - The island follows the theme, but stays black: in the light theme its top bar (counts, views,
   Settings) is still on black (`.on-black` keeps the dark tokens), and what's inside sits on

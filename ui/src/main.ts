@@ -3,14 +3,14 @@ import './lib/cards.css'
 import { mount } from 'svelte'
 import Root from './lib/components/Root.svelte'
 import { detectHost, readingFromHash } from './lib/host'
-import { applyAccent, applyTheme, savedAccent, savedTheme } from './lib/monism.svelte'
+import { applyAccent, applyTheme, savedAccent, savedTheme } from './lib/pico.svelte'
 
 applyTheme(savedTheme()) // before the first paint: no flash of the other theme
 applyAccent(savedAccent())
 // The theme and accent chosen in another tab (or window) apply here too.
 window.addEventListener('storage', (e) => {
-  if (e.key === 'monism.theme') applyTheme(savedTheme())
-  if (e.key === 'monism.accent') applyAccent(savedAccent())
+  if (e.key === 'pico.theme') applyTheme(savedTheme())
+  if (e.key === 'pico.accent') applyAccent(savedAccent())
 })
 
 // A window of its own for something to read (before the host tidies the address).

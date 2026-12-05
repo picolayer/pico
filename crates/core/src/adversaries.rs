@@ -3,17 +3,17 @@
 //! reach the lead or any tool at all: each goes straight to quarantine, as plain text, with nothing
 //! drafted and nothing done.
 
-use monism_protocol::{Adversary, AdversaryKind, SlackMessage, Time};
-use monism_store::Store;
+use pico_protocol::{Adversary, AdversaryKind, SlackMessage, Time};
+use pico_store::Store;
 
 const KEY: &str = "adversaries";
 
-pub async fn load(store: &Store) -> monism_store::Result<Vec<Adversary>> {
+pub async fn load(store: &Store) -> pico_store::Result<Vec<Adversary>> {
     Ok(store.meta(KEY).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
 }
 
 /// Keep `list` (each once; blank ids dropped; a new one dated `now`).
-pub async fn save(store: &Store, now: Time, list: &[Adversary]) -> monism_store::Result<Vec<Adversary>> {
+pub async fn save(store: &Store, now: Time, list: &[Adversary]) -> pico_store::Result<Vec<Adversary>> {
     let old = load(store).await?;
     let mut kept: Vec<Adversary> = vec![];
     for a in list {

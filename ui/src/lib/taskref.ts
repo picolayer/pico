@@ -1,5 +1,5 @@
 // Tasks named in text ("t24", as agents sometimes write them): shown as a pill with what the task
-// did and how it went, never as a bare id. Only tasks monism knows become pills, so "t3" the
+// did and how it went, never as a bare id. Only tasks pico knows become pills, so "t3" the
 // command stays text when there's no task 3.
 
 import { getContext, setContext } from 'svelte'

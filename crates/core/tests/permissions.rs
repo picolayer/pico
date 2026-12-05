@@ -1,10 +1,10 @@
 //! Permission prompts become cards unless an autonomy rule or an earlier answer covers them. The
 //! worker waits, however long you take.
 
-use monism_agents::PermissionDecision;
-use monism_agents::scripted::{Call, Script, Turn};
-use monism_core::testkit::*;
-use monism_protocol::*;
+use pico_agents::PermissionDecision;
+use pico_agents::scripted::{Call, Script, Turn};
+use pico_core::testkit::*;
+use pico_protocol::*;
 use serde_json::json;
 
 async fn world_where_worker_wants(tool: &str, input: serde_json::Value) -> World {
