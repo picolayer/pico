@@ -17,7 +17,7 @@ async function live(page: Page) {
 const card = (page: Page, text: string) => cards(page).getByTestId('card').filter({ hasText: text })
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 const prompt = (page: Page) => page.getByRole('textbox', { name: 'Message to monism' })
-const view = (page: Page, name: 'cards' | 'tasks' | 'history' | 'chat') =>
+const view = (page: Page, name: 'cards' | 'notes' | 'tasks' | 'history' | 'chat') =>
   page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
 
 test('the default view is cards: decisions, then what finished and what is blocked', async ({ page, daemon }) => {
@@ -39,6 +39,7 @@ test('the default view is cards: decisions, then what finished and what is block
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'in progress' })).toHaveCount(0)
 
+  await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await expect(section(page, 'in progress')).toContainText('Fix flaky ingest test')
   await expect(section(page, 'blocked')).toContainText('Staging DB is down')
@@ -313,4 +314,31 @@ test('Settings is a tab in the panel', async ({ page, daemon }) => {
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/settings-usage.png' })
   await page.keyboard.press('Escape')
   await expect(cards(page)).toBeVisible()
+})
+
+test('notes: a to-do checked off, and your words added to an idea, kept on the daemon', async ({ page, daemon }) => {
+  await signIn(page, daemon)
+  await view(page, 'notes')
+  await expect(section(page, 'To do')).toContainText('Get groceries')
+  await expect(section(page, 'Ideas')).toContainText('monism: Each client already gets the whole brief')
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/notes.png' })
+
+  await page.getByRole('checkbox', { name: 'Check off “Get groceries”' }).click()
+  await expect(section(page, 'Finished')).toContainText('Get groceries')
+
+  await page.getByRole('button', { name: /Cache the brief per client/ }).click()
+  const reader = page.getByRole('dialog')
+  await reader.getByRole('textbox', { name: 'Add to it' }).fill('only for the phone, the Mac is fine')
+  await reader.getByRole('textbox', { name: 'Add to it' }).press('Enter')
+  await expect(reader).toContainText('only for the phone, the Mac is fine')
+  if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/note.png' })
+
+  type Entry = { by: string; kind: string; text: string; via?: string }
+  type Kept = { title: string; status: string; entries: Entry[] }
+  const notes: Kept[] = await (await daemon.api('/v1/notes')).json()
+  expect(notes.find((n) => n.title === 'Get groceries')?.status).toBe('done')
+  const idea = notes.find((n) => n.title === 'Cache the brief per client')!
+  expect(idea.entries.at(-1)).toMatchObject({ by: 'user', kind: 'said', text: 'only for the phone, the Mac is fine', via: 'browser' })
+  // Your words and monism's stay apart.
+  expect(idea.entries.map((e) => e.by)).toEqual(['user', 'monism', 'user'])
 })

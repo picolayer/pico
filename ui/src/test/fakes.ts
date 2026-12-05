@@ -20,6 +20,9 @@ import type { LinkOffer } from '../lib/api/types/LinkOffer'
 import type { Card } from '../lib/api/types/Card'
 import type { HistoryItem } from '../lib/api/types/HistoryItem'
 import type { HistoryDetail } from '../lib/api/types/HistoryDetail'
+import type { Note } from '../lib/api/types/Note'
+import type { NoteChange } from '../lib/api/types/NoteChange'
+import type { NoteId } from '../lib/api/types/NoteId'
 import type { CardId } from '../lib/api/types/CardId'
 import type { Brief } from '../lib/api/types/Brief'
 import type { DecisionId } from '../lib/api/types/DecisionId'
@@ -105,6 +108,9 @@ export type Call =
   | { op: 'dismiss'; id: CardId; why?: string }
   | { op: 'later'; id: CardId; until: string }
   | { op: 'cancel_later'; key: string }
+  | { op: 'add_to_note'; id: NoteId; text: string }
+  | { op: 'change_note'; id: NoteId; change: NoteChange }
+  | { op: 'delete_note'; id: NoteId }
   | { op: 'act'; id: CardId; index: number }
   | { op: 'move_card'; id: CardId; project: string }
   | { op: 'move_decision'; id: DecisionId; project: string }
@@ -457,6 +463,38 @@ export class FakeApi implements Api {
     return this.handled
   }
 
+  /** The notes `GET /v1/notes` lists; changes through the API apply to these, else to the brief's. */
+  notesState: Note[] | null = null
+
+  private findNote(id: NoteId): Note {
+    const n = (this.notesState ?? this.lastBrief?.notes ?? []).find((x) => x.id === id)
+    if (!n) throw new ApiError(404, `n${id} not found`)
+    return n
+  }
+
+  async notes(): Promise<Note[]> {
+    return this.notesState ?? this.lastBrief?.notes ?? []
+  }
+
+  async addToNote(id: NoteId, text: string): Promise<Note> {
+    this.calls.push({ op: 'add_to_note', id, text })
+    const n = this.findNote(id)
+    return { ...n, entries: [...n.entries, { at: NOW, by: 'user', kind: 'said', text, via: 'desktop' }] }
+  }
+
+  async changeNote(id: NoteId, change: NoteChange): Promise<Note> {
+    this.calls.push({ op: 'change_note', id, change })
+    const n = this.findNote(id)
+    const status = change.status ?? n.status
+    const remind_at = change.no_reminder ? null : (change.remind_at ?? n.remind_at)
+    return { ...n, status, remind_at: status === 'open' ? remind_at : null, done_at: status === 'done' ? NOW : null }
+  }
+
+  async deleteNote(id: NoteId): Promise<Note> {
+    this.calls.push({ op: 'delete_note', id })
+    return this.findNote(id)
+  }
+
   async cancelLater(key: string): Promise<Brief> {
     this.calls.push({ op: 'cancel_later', key })
     return this.lastBrief ?? brief()
@@ -703,7 +741,26 @@ export class FakeHost implements Host {
 }
 
 export function brief(b: Partial<Brief> = {}): Brief {
-  return { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], usage: [], later: [], ...b }
+  return { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], usage: [], later: [], notes: [], ...b }
+}
+
+/** One of your notes: your words first, then whatever `more` says. */
+export function keptNote(id: NoteId, title: string, more: Partial<Note> = {}): Note {
+  return {
+    id,
+    kind: 'todo',
+    title,
+    status: 'open',
+    due_at: null,
+    remind_at: null,
+    project: null,
+    entries: [{ at: NOW, by: 'user', kind: 'said', text: title.toLowerCase() }],
+    tasks: [],
+    created_at: NOW,
+    updated_at: NOW,
+    done_at: null,
+    ...more,
+  }
 }
 
 /** A card that isn't a decision. */

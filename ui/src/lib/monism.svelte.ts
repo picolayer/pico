@@ -15,6 +15,9 @@ import type { DecisionId } from './api/types/DecisionId'
 import type { LeadMessage } from './api/types/LeadMessage'
 import type { MessageId } from './api/types/MessageId'
 import type { NeedsYouItem } from './api/types/NeedsYouItem'
+import type { Note } from './api/types/Note'
+import type { NoteId } from './api/types/NoteId'
+import type { NoteStatus } from './api/types/NoteStatus'
 import type { Priority } from './api/types/Priority'
 import type { SignalId } from './api/types/SignalId'
 import type { StreamEvent } from './api/types/StreamEvent'
@@ -88,13 +91,15 @@ export const EMPTY_BRIEF: Brief = {
   pending: [],
   usage: [],
   later: [],
+  notes: [],
 }
 
 /** What the panel shows: the cards (the default), the task lists, or the whole conversation. */
 /** Settings is a view too, opened from the gear (or ⌘,), not one Tab cycles through. */
-/** Cards: what needs you, or is worth knowing, now. Tasks: the work, running and finished.
- * History: what you handled and how. Chat: what you said to monism and its answers. */
-export type View = 'cards' | 'tasks' | 'history' | 'chat' | 'settings'
+/** Cards: what needs you, or is worth knowing, now. Notes: your ideas, plans and to-dos. Tasks:
+ * the work, running and finished. History: what you handled and how. Chat: what you said to
+ * monism and its answers. */
+export type View = 'cards' | 'notes' | 'tasks' | 'history' | 'chat' | 'settings'
 /** How the cards view groups cards: by how soon to look, or by what they're about. */
 export type GroupBy = 'urgency' | 'project'
 export type Group = { key: string; label: string; items: Item[] }
@@ -178,7 +183,7 @@ export function applyAccent(accent: Accent): void {
   if (accent === 'teal') delete document.documentElement.dataset.accent
   else document.documentElement.dataset.accent = accent
 }
-export const VIEWS: View[] = ['cards', 'tasks', 'history', 'chat']
+export const VIEWS: View[] = ['cards', 'notes', 'tasks', 'history', 'chat']
 
 /** One entry in the cards view: a decision waiting on you, or a card the lead or a rule put up. */
 export type Item = { kind: 'decision'; decision: NeedsYouItem } | { kind: 'note'; note: Card }
@@ -806,6 +811,66 @@ export class Monism {
   }
 
   /** Bring back something you put off, now; or cancel work scheduled for later. */
+  // ---------- notes ----------
+
+  /** Note `id`, as the brief last had it. */
+  note(id: NoteId): Note | undefined {
+    return this.brief.notes.find((n) => n.id === id)
+  }
+
+  /** Show `note` as the daemon has it now, without waiting for the next brief. */
+  private keepNote(note: Note): void {
+    const has = this.brief.notes.some((n) => n.id === note.id)
+    const notes = has ? this.brief.notes.map((n) => (n.id === note.id ? note : n)) : [note, ...this.brief.notes]
+    this.brief = { ...this.brief, notes }
+  }
+
+  private async changingNote(what: string, work: () => Promise<Note>): Promise<boolean> {
+    this.error = null
+    try {
+      this.keepNote(await work())
+      return true
+    } catch (e) {
+      this.error = `Couldn't ${what}: ${describe(e)}`
+      return false
+    }
+  }
+
+  /** A note done, back on the list, or not needed. */
+  async setNoteStatus(note: Note, status: NoteStatus, via: Via): Promise<void> {
+    this.track('note_status', { note: note.id, kind: note.kind, status, via })
+    const verb = { done: 'check off', open: 'reopen', dropped: 'drop' }[status]
+    await this.changingNote(`${verb} ${note.title}`, () => this.api.changeNote(note.id, { status }))
+  }
+
+  /** Bring `note` back at `at`; `null` for no reminder. */
+  async remindNote(note: Note, at: Date | null, via: Via): Promise<void> {
+    this.track('note_remind', { note: note.id, via, minutes: at ? Math.round((at.getTime() - Date.now()) / 60000) : null })
+    await this.changingNote(`change the reminder for ${note.title}`, () =>
+      this.api.changeNote(note.id, at ? { remind_at: at.toISOString() } : { no_reminder: true }),
+    )
+  }
+
+  /** Your words added to `note`, as you wrote them. Whether they were kept. */
+  async addToNote(note: Note, text: string, via: Via): Promise<boolean> {
+    const words = text.trim()
+    if (!words) return false
+    this.track('note_added', { note: note.id, chars: words.length, via })
+    return this.changingNote(`add to ${note.title}`, () => this.api.addToNote(note.id, words))
+  }
+
+  async deleteNote(note: Note, via: Via): Promise<void> {
+    this.track('note_deleted', { note: note.id, kind: note.kind, via })
+    this.error = null
+    try {
+      await this.api.deleteNote(note.id)
+      this.brief = { ...this.brief, notes: this.brief.notes.filter((n) => n.id !== note.id) }
+      if (this.reading?.kind === 'note' && this.reading.id === note.id) this.closeReader()
+    } catch (e) {
+      this.error = `Couldn't delete ${note.title}: ${describe(e)}`
+    }
+  }
+
   async cancelLater(key: string, via: Via): Promise<void> {
     this.track('later_cancelled', { kind: key[0], via })
     try {
@@ -1538,6 +1603,8 @@ export type Reading =
   | { kind: 'artifact'; cardId: CardId; index: number; title: string }
   /** Something you handled, from history: the card or decision as it went, and what the work did. */
   | { kind: 'history'; key: string; title: string }
+  /** One of your notes: every entry, yours and monism's, and what you can do with it. */
+  | { kind: 'note'; id: NoteId }
   | { kind: 'text'; title: string; text: string }
   | { kind: 'facts'; title: string; facts: Fact[] }
   | { kind: 'checks'; title: string; checks: Check[] }

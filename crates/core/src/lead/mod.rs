@@ -8,6 +8,7 @@
 
 mod actions;
 mod handlers;
+mod notes;
 mod remind;
 mod usage;
 mod workers;
@@ -337,6 +338,7 @@ impl Core {
             self.store.update_task(&task).await?;
         }
         self.later(now).await?;
+        self.remind_notes(now).await?;
         self.remind(now).await?;
         self.flush_notifications();
         self.prune_log(now).await

@@ -1,17 +1,18 @@
 // The app once linked, laid out like the Mac's panel: the prompt first (at the bottom, in reach
-// of your thumb), what you just asked right over it, and cards, tasks, history and chat a tap
-// apart at the top.
+// of your thumb), what you just asked right over it, and cards, notes, tasks, history and chat a
+// tap apart at the top.
 
 import SwiftUI
 
 enum HomeTab: String, CaseIterable, Identifiable {
-    case cards, tasks, history, chat
+    case cards, notes, tasks, history, chat
 
     var id: Self { self }
 
     var title: LocalizedStringKey {
         switch self {
         case .cards: "Cards"
+        case .notes: "Notes"
         case .tasks: "Tasks"
         case .history: "History"
         case .chat: "Chat"
@@ -24,6 +25,7 @@ enum Route: Hashable {
     case card(Int)
     case decision(Int)
     case task(Int)
+    case note(Int)
 }
 
 struct MainView: View {
@@ -48,6 +50,7 @@ struct MainView: View {
                     case .card(let id): CardDetailView(id: id)
                     case .decision(let id): DecisionDetailView(id: id)
                     case .task(let id): TaskDetailView(id: id)
+                    case .note(let id): NoteDetailView(id: id)
                     }
                 }
         }
@@ -73,6 +76,7 @@ struct MainView: View {
         Group {
             switch tab {
             case .cards: CardsView()
+            case .notes: NotesView()
             case .tasks: TasksView()
             case .history: HistoryView()
             case .chat: ChatView()
@@ -130,6 +134,7 @@ struct MainView: View {
         guard let brief = model.brief else { return nil }
         let n = switch item {
         case .cards: brief.needsYou.count + brief.cards.count
+        case .notes: brief.notes.count { $0.isOpen && $0.kind == .todo }
         case .tasks: brief.inProgress.count + brief.blocked.count
         case .history, .chat: 0
         }

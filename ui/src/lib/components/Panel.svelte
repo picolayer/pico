@@ -14,6 +14,7 @@
   import HistoryList from './HistoryList.svelte'
   import LaterList from './LaterList.svelte'
   import NoteCard from './NoteCard.svelte'
+  import NotesList from './NotesList.svelte'
   import Prompt from './Prompt.svelte'
   import Requests from './Requests.svelte'
   import Reader from './Reader.svelte'
@@ -349,6 +350,15 @@
   {:else if monism.view === 'settings'}
     <div class="view">
       <Settings {monism} onopen={(url) => open(url, { from: 'settings' })} />
+    </div>
+  {:else if monism.view === 'notes'}
+    <div class="view">
+      <NotesList
+        notes={monism.brief.notes}
+        {now}
+        onopen={(n) => monism.read({ kind: 'note', id: n.id }, 'mouse')}
+        oncheck={(n) => void monism.setNoteStatus(n, n.status === 'done' ? 'open' : 'done', 'mouse')}
+      />
     </div>
   {:else if monism.view === 'tasks'}
     <div class="view">

@@ -194,7 +194,13 @@ pub async fn build(store: &Store) -> monism_store::Result<Brief> {
         crate::refs::as_known(&mut c.refs, &known);
     }
     let usage = store.usage_limits().await?;
-    Ok(Brief { needs_you, cards, in_progress, done, blocked, pending, usage, later: later.items() })
+    // Your notes, and their reminders still to come (with what else comes back later).
+    let all_notes = store.notes().await?;
+    let mut later_items = later.items();
+    later_items.extend(crate::notes::later_items(&all_notes));
+    later_items.sort_by_key(|i| (i.at.is_none(), i.at));
+    let notes = crate::notes::for_brief(all_notes);
+    Ok(Brief { needs_you, cards, in_progress, done, blocked, pending, usage, later: later_items, notes })
 }
 
 /// Where signal `id` came from, when that's outside monism: a Slack message, and its workspace.

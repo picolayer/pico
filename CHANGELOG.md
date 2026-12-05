@@ -12,6 +12,13 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Notes and to-dos: tell monism an idea, a plan or something to do ("remind me to get groceries
+  tonight") and it keeps it on your Mac, in your words, with what monism adds kept apart (each
+  entry says who wrote it and when). A to-do with a time comes back then, as a card and a
+  notification: Done on it checks it off. Work started on a note is linked to it, and what that
+  work found is added to the note. A Notes view on the Mac and a Notes tab on the iPhone list them
+  (to-dos to check off, ideas, notes, finished), each opening in full: add to it, remind me, done,
+  not needed, delete.
 - Notifications on the iPhone: what needs you goes from the Mac straight to Apple's push service
   (a push key made for monism alone, kept on the Mac: `monism push key`), while you're away from
   the Mac (urgent ones always, through Focus). From the lock screen, after Face ID: ask about a

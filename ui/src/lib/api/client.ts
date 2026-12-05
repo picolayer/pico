@@ -16,6 +16,9 @@ import type { Suggestion } from './types/Suggestion'
 import type { Brief } from './types/Brief'
 import type { HistoryItem } from './types/HistoryItem'
 import type { HistoryDetail } from './types/HistoryDetail'
+import type { Note } from './types/Note'
+import type { NoteChange } from './types/NoteChange'
+import type { NoteId } from './types/NoteId'
 import type { WritingStyle } from './types/WritingStyle'
 import type { LifeContext } from './types/LifeContext'
 import type { SlackStatus } from './types/SlackStatus'
@@ -97,6 +100,13 @@ export interface Api {
   cancelLater(key: string): Promise<Brief>
   /** What you handled and how (cards put away, decisions made), newest first. */
   history(): Promise<HistoryItem[]>
+  /** Your notes and to-dos, open first. */
+  notes(): Promise<Note[]>
+  /** Your words added to a note, as you wrote them. */
+  addToNote(id: NoteId, text: string): Promise<Note>
+  /** A note done, back on the list, not needed, renamed, or reminded at a time. */
+  changeNote(id: NoteId, change: NoteChange): Promise<Note>
+  deleteNote(id: NoteId): Promise<Note>
   /** One thing from history (`c5`, `d12`) in full, with what the work behind it did. */
   historyDetail(key: string): Promise<HistoryDetail>
   act(id: CardId, index: number): Promise<Ack>
@@ -249,6 +259,22 @@ export class HttpApi implements Api {
 
   history(): Promise<HistoryItem[]> {
     return this.request('GET', '/v1/history')
+  }
+
+  notes(): Promise<Note[]> {
+    return this.request('GET', '/v1/notes')
+  }
+
+  addToNote(id: NoteId, text: string): Promise<Note> {
+    return this.request('POST', `/v1/notes/n${id}/entries`, { text, via: this.client === 'desktop' ? 'desktop' : 'browser' })
+  }
+
+  changeNote(id: NoteId, change: NoteChange): Promise<Note> {
+    return this.request('PATCH', `/v1/notes/n${id}`, change)
+  }
+
+  deleteNote(id: NoteId): Promise<Note> {
+    return this.request('DELETE', `/v1/notes/n${id}`)
   }
 
   act(id: CardId, index: number): Promise<Ack> {

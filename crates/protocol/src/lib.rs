@@ -113,6 +113,12 @@ id_type!(
     "c",
     "card"
 );
+id_type!(
+    /// A note (`n3`): an idea, a plan or a to-do of yours that monism keeps.
+    NoteId,
+    "n",
+    "note"
+);
 
 /// What a signal is about decides its priority, never who sent it. `P0` is the most urgent.
 #[derive(
@@ -1509,6 +1515,10 @@ pub struct Brief {
     /// What comes back later: cards you put off, and work scheduled for a time or a message.
     #[serde(default)]
     pub later: Vec<LaterItem>,
+    /// Your notes and to-dos: the open ones (to-dos first, soonest first), then what you finished
+    /// in the last two days.
+    #[serde(default)]
+    pub notes: Vec<Note>,
 }
 
 /// Something you handled, and how (`GET /v1/history`): a card put away, a decision made.
@@ -1597,13 +1607,168 @@ impl From<Decision> for DecisionDetail {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct LaterItem {
-    /// `c5` (a card you put off), `d12` (a decision), `s3` (scheduled work).
+    /// `c5` (a card you put off), `d12` (a decision), `s3` (scheduled work), `n4` (a note's
+    /// reminder).
     pub key: String,
     pub title: String,
     /// When it comes back, or starts.
     pub at: Option<Time>,
     /// Or what it's waiting for: "a Slack message from Anass".
     pub waiting_for: Option<String>,
+}
+
+// ---------- notes ----------
+
+/// What a note is: an idea to grow, something you have to do yourself, or anything else to keep.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, EnumString, IntoStaticStr, TS, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+#[ts(export)]
+pub enum NoteKind {
+    /// Something that may grow into work: researched, discussed, built.
+    Idea,
+    /// Something you do yourself ("get groceries"), often with a reminder. Not work for agents.
+    Todo,
+    /// A thought, a plan, anything else worth keeping.
+    Note,
+}
+
+impl NoteKind {
+    pub fn as_str(self) -> &'static str {
+        self.into()
+    }
+}
+
+/// Where a note stands.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, EnumString, IntoStaticStr, TS, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+#[ts(export)]
+pub enum NoteStatus {
+    Open,
+    /// Finished (a to-do checked off, an idea that became work and landed).
+    Done,
+    /// Not needed any more.
+    Dropped,
+}
+
+impl NoteStatus {
+    pub fn as_str(self) -> &'static str {
+        self.into()
+    }
+}
+
+/// Who wrote an entry: you, or monism. A note always keeps the two apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, IntoStaticStr, TS)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+#[ts(export)]
+pub enum NoteBy {
+    User,
+    Monism,
+}
+
+/// What an entry is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, IntoStaticStr, TS)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+#[ts(export)]
+pub enum EntryKind {
+    /// Your own words, exactly as you wrote them.
+    Said,
+    /// What monism added: what it understood, a plan, questions, context it knows.
+    Note,
+    /// What work on the note found (research, a build), linked to that work.
+    Found,
+    /// Something that happened: done, reopened, reminded, work started.
+    Event,
+}
+
+/// One entry in a note. Entries are only ever added, never changed or removed: a note's history
+/// is its entries, oldest first.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct NoteEntry {
+    pub at: Time,
+    pub by: NoteBy,
+    pub kind: EntryKind,
+    /// Your words as you wrote them; monism's in markdown.
+    pub text: String,
+    /// Where you said it: `panel`, `phone`, `slack`, `cli`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub via: Option<String>,
+    /// The work it came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub task_id: Option<TaskId>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(optional, as = "Option<Vec<String>>")]
+    pub links: Vec<String>,
+}
+
+impl NoteEntry {
+    /// An entry by `by` of `kind` at `at`, with nothing else.
+    pub fn new(at: Time, by: NoteBy, kind: EntryKind, text: impl Into<String>) -> NoteEntry {
+        NoteEntry { at, by, kind, text: text.into(), via: None, task_id: None, links: vec![] }
+    }
+}
+
+/// Where a note lives outside monism, when it came from another app (later: Notion). An importer
+/// finds a note again by `app` and `id`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct NoteSource {
+    /// `notion`.
+    pub app: String,
+    /// Its id there.
+    pub id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub url: Option<String>,
+}
+
+/// An idea, a plan or a to-do of yours, kept on this machine. Your words and monism's are
+/// separate entries, each saying who wrote it and when.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Note {
+    pub id: NoteId,
+    pub kind: NoteKind,
+    /// A few words naming it.
+    pub title: String,
+    pub status: NoteStatus,
+    /// When it's due, if it has a deadline.
+    #[serde(default)]
+    pub due_at: Option<Time>,
+    /// When monism brings it back next.
+    #[serde(default)]
+    pub remind_at: Option<Time>,
+    #[serde(default)]
+    pub project: Option<String>,
+    /// Oldest first.
+    pub entries: Vec<NoteEntry>,
+    /// Work started from it: research, building it.
+    #[serde(default)]
+    pub tasks: Vec<TaskId>,
+    /// Where it lives outside monism; none for a note kept only here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub source: Option<NoteSource>,
+    pub created_at: Time,
+    pub updated_at: Time,
+    #[serde(default)]
+    pub done_at: Option<Time>,
+}
+
+impl Note {
+    pub fn is_open(&self) -> bool {
+        self.status == NoteStatus::Open
+    }
 }
 
 impl Brief {
@@ -1794,6 +1959,41 @@ pub mod api {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         pub why: Option<String>,
+    }
+
+    /// Your words added to a note (`POST /v1/notes/{id}/entries`).
+    #[derive(Debug, Clone, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct NoteAddRequest {
+        pub text: String,
+        /// Where you wrote it: `panel`, `phone`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub via: Option<String>,
+    }
+
+    /// Change a note (`PATCH /v1/notes/{id}`): what's given changes, the rest stays.
+    #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct NoteChange {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub status: Option<super::NoteStatus>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub title: Option<String>,
+        /// Bring it back at this time.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub remind_at: Option<Time>,
+        /// No reminder.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        #[ts(optional, as = "Option<bool>")]
+        pub no_reminder: bool,
+        /// Where you did it: `panel`, `phone`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub via: Option<String>,
     }
 
     /// Out of sight until `until`, then back (`POST /v1/cards/{id}/later`).

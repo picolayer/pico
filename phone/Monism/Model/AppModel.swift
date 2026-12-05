@@ -531,6 +531,59 @@ final class AppModel {
         }
     }
 
+    // MARK: Notes
+
+    /// Show `note` as the Mac has it now, without waiting for the next brief.
+    private func keep(_ note: Note) {
+        guard var b = brief else { return }
+        if let i = b.notes.firstIndex(where: { $0.id == note.id }) {
+            b.notes[i] = note
+        } else {
+            b.notes.insert(note, at: 0)
+        }
+        brief = b
+    }
+
+    private func change(_ note: Note, _ what: String, _ body: some Encodable & Sendable) async {
+        await perform(what) {
+            self.keep(try await $0.patch("v1/notes/n\(note.id)", body, as: Note.self))
+        }
+    }
+
+    /// A to-do done, back on the list, or not needed.
+    func setStatus(_ note: Note, _ status: NoteStatus) async {
+        struct Change: Encodable, Sendable { var status: NoteStatus }
+        await change(note, String(localized: "Couldn't change it"), Change(status: status))
+    }
+
+    /// Bring `note` back at `at`; nil for no reminder.
+    func remind(_ note: Note, at: Date?) async {
+        struct Remind: Encodable, Sendable { var remindAt: Date }
+        struct NoReminder: Encodable, Sendable { var noReminder = true }
+        if let at {
+            await change(note, String(localized: "Couldn't set the reminder"), Remind(remindAt: at))
+        } else {
+            await change(note, String(localized: "Couldn't change the reminder"), NoReminder())
+        }
+    }
+
+    /// Your words, added to `note` as you wrote them. Whether they were kept.
+    func add(to note: Note, _ text: String) async -> Bool {
+        struct Add: Encodable, Sendable { var text: String; var via = "phone" }
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return false }
+        return await perform(String(localized: "Couldn't add to it")) {
+            self.keep(try await $0.post("v1/notes/n\(note.id)/entries", Add(text: text), as: Note.self))
+        }
+    }
+
+    func delete(_ note: Note) async {
+        let ok = await perform(String(localized: "Couldn't delete it")) {
+            try await $0.delete("v1/notes/n\(note.id)")
+        }
+        if ok { brief?.notes.removeAll { $0.id == note.id } }
+    }
+
     /// Stop all work now: every task, at once.
     func stopAll() async {
         await perform(String(localized: "Couldn't stop the work")) {
