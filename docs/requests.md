@@ -320,3 +320,6 @@ live in `design.md` say so.
 ## 2026-12-05
 ### Name
 - [x] Rename the app everywhere to pico: code, crates, the `pico` command, apps and bundle ids (`com.picolayer.*`), links (`pico://`), docs, and the repository (now `picolayer/pico`; the January placeholder there kept as `picolayer/pico-rules`). monism's folders move over on first run, the old names left as links.
+
+### Ideas
+- [ ] Ideas for pico in the iPhone's Dynamic Island (Live Activities): what's possible now and what needs new capabilities, with the top 5 to build first. In [ideas/dynamic-island.md](ideas/dynamic-island.md), in review.
