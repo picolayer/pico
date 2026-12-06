@@ -323,4 +323,5 @@ live in `design.md` say so.
 - [x] Apps capitalized, like other apps: Pico (`Pico.app`, the iPhone's home screen, window and tab titles, notifications, the Slack app, text in the apps and docs); the command, paths, links and code stay lowercase.
 
 ### Quick answers
-- [ ] Immediate answers to quick questions ("what's the weather", "why is my computer slow", "how much disk space do I have"), without waiting behind the lead's work. Plan in `design.md` (Quick answers); no code yet.
+- [x] Immediate answers to quick questions ("what's the weather", "why is my computer slow", "how much disk space do I have"), without waiting behind the lead's work: a fast model with look-only commands about the computer and the web answers over the prompt in seconds (Mac and iPhone, "looking it up" while it does); work, or anything about Pico's own cards, tasks, Slack or code, goes to the lead as before. How, in `design.md` (Quick answers).
+- [ ] Later: show what a quick answer is doing ("Running df -h"), stream it as it's written.

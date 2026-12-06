@@ -1266,6 +1266,21 @@ describe('your requests', () => {
     await waitFor(() => expect(status()).toHaveTextContent('handing off Lenstica status'))
   })
 
+  test('a quick question says it is looking it up, not queued, while the lead is busy, then shows its answer', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    await user.keyboard('how much disk space do I have?{Enter}')
+    // The lead is busy with something else; the quick answer isn't behind it.
+    api.brief({ pending: [99], answering: [101] })
+    api.stream.push({ event: 'activity', data: { signal_id: 99, kind: 'thinking', detail: null, since: '2026-12-02T09:00:00Z' } })
+    const status = () => within(row('how much disk space do I have?')).getByTestId('status')
+    await waitFor(() => expect(status()).toHaveAttribute('data-kind', 'looking'))
+    expect(status()).toHaveTextContent('looking it up')
+    api.brief({ pending: [99], answering: [] })
+    api.says(1, '112 GB free of 994 GB.', 101)
+    await waitFor(() => expect(row('how much disk space do I have?')).toHaveTextContent('112 GB free of 994 GB.'))
+  })
+
   test('it waits, queued, while the lead handles something else', async () => {
     const { api, user } = await open()
     api.brief({})

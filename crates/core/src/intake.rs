@@ -165,6 +165,19 @@ pub async fn say_with(store: &Store, now: Time, text: &str, files: &[Attached]) 
     Ok((signal.clone(), Ack { signal_id: signal.id, text }))
 }
 
+/// A quick question (see `crate::quick`): stored held, so the lead takes it only if it's
+/// handed over, and noted as being answered.
+pub async fn say_quick(store: &Store, now: Time, text: &str) -> Result<(Signal, Ack), IntakeError> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(IntakeError::Empty);
+    }
+    let kind = SignalKind::UserMessage { text: text.to_string() };
+    let signal = store.insert_signal_held(&user_signal(kind, None, None, one_line(text, 120)), now).await?;
+    crate::quick::started(store, signal.id).await?;
+    Ok((signal.clone(), Ack { signal_id: signal.id, text: "Looking it up.".into() }))
+}
+
 /// The message as the lead reads it: what you said, then each attached file and where it is.
 fn with_attachments(text: &str, files: &[Attached]) -> String {
     use std::fmt::Write as _;

@@ -60,6 +60,9 @@ private struct RequestRow: View {
             switch request.state {
             case .sending:
                 WorkingLine(words: String(localized: "Sending…"))
+            case .sent(let signal) where model.brief?.answering.contains(signal) == true:
+                // A quick question: answered beside the lead, not queued behind it.
+                WorkingLine(words: String(localized: "Looking it up…"))
             case .sent:
                 WorkingLine(words: activity?.words ?? String(localized: "Thinking…"))
             case .answered(let message):

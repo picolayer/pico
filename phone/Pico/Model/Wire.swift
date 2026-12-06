@@ -232,6 +232,8 @@ struct Brief: Codable, Hashable, Sendable {
     @OrEmpty var done: [TaskLine] = []
     @OrEmpty var blocked: [TaskLine] = []
     @OrEmpty var pending: [Int] = []
+    /// Quick questions being answered right now, beside the lead.
+    @OrEmpty var answering: [Int] = []
     @OrEmpty var usage: [UsageLimit] = []
     @OrEmpty var later: [LaterItem] = []
 }

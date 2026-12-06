@@ -658,20 +658,23 @@ macOS's accessibility and screen-capture permissions, which the user grants once
 seconds, over the prompt, on the Mac and the iPhone. Not through the lead: it handles one signal
 at a time (a step can take minutes), so a quick question would wait behind work.
 
-- **Route.** In `POST /v1/messages`, a message that reads as a question (no attachments, one
-  short line, ends in "?" or starts with what/why/how/when/where/who/is/are/do/can/…) takes the
-  quick path. Its signal is inserted already processed (a new `Store::insert_signal_held`), so
-  the lead loop never races it; the Ack says "Looking…".
-- **Answer.** A new `LeadModel::quick` (beside `discuss`): one headless `claude -p` on the chat
-  model, structured output `{answer, handoff}`. Tools: Bash only for look-only system commands
+- **Route** (`crates/core/src/quick.rs`). In `POST /v1/messages`, a message that reads as a
+  question (no attachments, one short line, a "?" at the end or a question word first) and isn't
+  about Pico's own things (cards, tasks, Slack, PRs, an id like `t58`, a link, an @mention) takes
+  the quick path. Its signal is stored already processed (`Store::insert_signal_held`), so the
+  lead loop never races it; the Ack says "Looking it up.", and the brief's `answering` lists it
+  while it's being answered (the request says "looking it up", never "queued").
+- **Answer.** `LeadModel::quick` (beside `discuss`): one headless `claude -p` on the chat model,
+  structured output `{answer, handoff}`. Tools: Bash only for look-only system commands
   (`df`, `du`, `top -l`, `ps`, `vm_stat`, `sysctl`, `pmset -g`, `uptime`, `sw_vers`, `uname`,
   `diskutil info|list`, `tmutil status`, `ping -c`, `ls`, `date`; Linux: `free`), WebSearch and
   WebFetch (weather: wttr.in or Open-Meteo, saying which place it's for). No Read/Glob/Grep, no
   `head`/`grep`/`awk`/`sort`: with web access, nothing that reads your files. Context: the time,
   time zone and locale (units).
 - **Then.** An answer becomes a message replying to the signal, so the request over the prompt
-  shows it (no UI change needed). A handoff (it's work, or about Pico's cards, tasks, Slack or
-  code) releases the signal (`processed_at` back to null) for the lead. Usage is recorded as the
-  lead's.
+  shows it. A handoff (it's work, or about Pico's cards, tasks, Slack or code), no answer, or an
+  error releases the signal (`processed_at` back to null) for the lead, which handles it as it
+  would have. Usage is recorded as the lead's (`step: quick`); the log has `quick_answer` and
+  `quick_handoff`. A restart hands any it cut short to the lead.
 - **Later.** Its own activity ("Running df -h") without overwriting the lead's single activity
   slot; streaming the answer as it's written.

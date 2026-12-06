@@ -1332,6 +1332,35 @@ impl Store {
             .await
     }
 
+    /// Record a signal that's being handled beside the lead (a quick answer): marked processed
+    /// as it's stored, in one step, so the lead loop never picks it up unless it's released.
+    pub async fn insert_signal_held(&self, s: &NewSignal, at: Time) -> Result<Signal> {
+        let s = s.clone();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let signal = insert_signal_in(c, &s, at).await?;
+                    c.execute("UPDATE signals SET processed_at = ?1 WHERE id = ?2", params![ts(at), signal.id.get()])
+                        .await?;
+                    Ok(Signal { processed_at: Some(at), ..signal })
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// A held signal goes to the lead after all: unprocessed again.
+    pub async fn release_signal(&self, id: SignalId) -> Result<()> {
+        self.with(move |c| {
+            Box::pin(async move {
+                c.execute("UPDATE signals SET processed_at = NULL WHERE id = ?1", params![id.get()]).await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
     pub async fn signal(&self, id: SignalId) -> Result<Signal> {
         self.with(move |c| {
             Box::pin(async move {

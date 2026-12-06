@@ -134,6 +134,7 @@ pub async fn build(store: &Store) -> pico_store::Result<Brief> {
     }
     let pending =
         store.unprocessed_signals().await?.into_iter().filter(|s| s.source == Source::Me).map(|s| s.id).collect();
+    let answering = crate::quick::answering(store).await?;
     for c in &mut cards {
         let repo = c.task_id.and_then(|id| repos.get(&id)).copied();
         // Slack is where a card came from, never its project (cards from before this said so).
@@ -194,7 +195,7 @@ pub async fn build(store: &Store) -> pico_store::Result<Brief> {
         crate::refs::as_known(&mut c.refs, &known);
     }
     let usage = store.usage_limits().await?;
-    Ok(Brief { needs_you, cards, in_progress, done, blocked, pending, usage, later: later.items() })
+    Ok(Brief { needs_you, cards, in_progress, done, blocked, pending, answering, usage, later: later.items() })
 }
 
 /// Where signal `id` came from, when that's outside pico: a Slack message, and its workspace.

@@ -28,6 +28,7 @@ pub mod pool;
 pub mod projects;
 pub mod promise;
 pub mod prompt;
+pub mod quick;
 pub mod refs;
 pub mod risk;
 pub mod style;

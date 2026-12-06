@@ -8,13 +8,14 @@
     detail = null,
   }: {
     /** `working`: the tasks it started are at it; `waiting`: they need you. */
-    kind: ActivityKind | 'queued' | 'sending' | 'working' | 'waiting'
+    kind: ActivityKind | 'queued' | 'sending' | 'looking' | 'working' | 'waiting'
     detail?: string | null
   } = $props()
 
   const motion: Record<typeof kind, Motion> = {
     sending: 'still',
     queued: 'still',
+    looking: 'scan',
     thinking: 'orbit',
     reading: 'scan',
     searching: 'scan',
@@ -28,6 +29,7 @@
   const words: Record<typeof kind, string> = {
     sending: 'sending',
     queued: 'queued',
+    looking: 'looking it up',
     thinking: 'thinking',
     reading: 'reading',
     searching: 'searching',

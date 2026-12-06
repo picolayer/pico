@@ -104,6 +104,36 @@ async fn eventually<T>(what: &str, mut f: impl AsyncFnMut() -> Option<T>) -> T {
     panic!("timed out waiting for {what}");
 }
 
+/// A quick question is answered beside the lead, which never steps for it; a request for work
+/// goes to the lead as always.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_quick_question_is_answered_right_away_beside_the_lead() {
+    let d = daemon().await;
+    let c = d.client();
+    d.model.will_answer_quickly("112 GB free of 994 GB.");
+    let ack = c.say("how much disk space do I have?").await.unwrap();
+    assert_eq!(ack.text, "Looking it up.");
+    let answer = eventually("the answer", async || {
+        c.messages_after(pico_protocol::MessageId(0))
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|m| m.signal_id == Some(ack.signal_id))
+    })
+    .await;
+    assert_eq!(answer.text, "112 GB free of 994 GB.");
+    assert!(c.brief().await.unwrap().answering.is_empty());
+    assert!(d.model.requests().is_empty(), "the lead never stepped for it");
+
+    // Work goes to the lead, not through a quick answer.
+    d.model.will(vec![reply("On it.")]);
+    let ack = c.say("fix the flaky test").await.unwrap();
+    assert_eq!(ack.text, "Got it.");
+    eventually("the lead's step", async || (!d.model.requests().is_empty()).then_some(())).await;
+    assert_eq!(d.model.quick_questions().len(), 1);
+    d.shut_down().await.unwrap();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_message_a_card_an_answer_and_proof_over_http() {
     let d = daemon().await;

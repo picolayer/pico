@@ -19,6 +19,10 @@ cards: Array<Card>, in_progress: Array<TaskLine>, done: Array<TaskLine>, blocked
  */
 pending: Array<SignalId>, 
 /**
+ * Your quick questions being answered right now, beside the lead.
+ */
+answering: Array<SignalId>, 
+/**
  * Agents out of usage (`lead`: the lead itself, so your messages wait).
  */
 usage: Array<UsageLimit>, 

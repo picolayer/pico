@@ -25,6 +25,10 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Quick answers: a question about your computer or the world ("how much disk space do I have",
+  "why is my computer slow", "what's the weather") is answered over the prompt in seconds, on the
+  Mac and the iPhone, beside the lead and never queued behind its work. It only looks (the
+  computer's own commands, and the web), and work goes to the lead as before.
 - Notifications on the iPhone: what needs you goes from the Mac straight to Apple's push service
   (a push key made for Pico alone, kept on the Mac: `pico push key`), while you're away from
   the Mac (urgent ones always, through Focus). From the lock screen, after Face ID: ask about a

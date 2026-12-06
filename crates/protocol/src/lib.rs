@@ -1503,6 +1503,9 @@ pub struct Brief {
     /// Your messages and answers the lead hasn't handled yet (it's "thinking" about these).
     #[serde(default)]
     pub pending: Vec<SignalId>,
+    /// Your quick questions being answered right now, beside the lead.
+    #[serde(default)]
+    pub answering: Vec<SignalId>,
     /// Agents out of usage (`lead`: the lead itself, so your messages wait).
     #[serde(default)]
     pub usage: Vec<UsageLimit>,

@@ -86,6 +86,7 @@ export const EMPTY_BRIEF: Brief = {
   done: [],
   blocked: [],
   pending: [],
+  answering: [],
   usage: [],
   later: [],
 }
@@ -191,7 +192,7 @@ export const PLAIN_ACK = 'Got it.'
 
 /** Where a request stands, for its row above the prompt. */
 export type RequestState =
-  | { phase: 'working'; kind: ActivityKind | 'queued' | 'sending'; detail: string | null }
+  | { phase: 'working'; kind: ActivityKind | 'queued' | 'sending' | 'looking'; detail: string | null }
   | { phase: 'tasks'; tasks: TaskLine[] }
   | { phase: 'card'; cards: Card[] }
   | { phase: 'reply'; text: string }
@@ -358,6 +359,8 @@ export class Pico {
     if (r.state === 'failed') return { phase: 'failed', error: r.error ?? 'failed' }
     if (r.state === 'sending' || r.signalId === null) return { phase: 'working', kind: 'sending', detail: null }
     const id = r.signalId
+    // A quick question, answered beside the lead (never queued behind it).
+    if (this.brief.answering?.includes(id)) return { phase: 'working', kind: 'looking', detail: null }
     if (this.activity?.signal_id === id) return { phase: 'working', kind: this.activity.kind, detail: this.activity.detail }
     if (this.brief.pending.includes(id)) {
       // The lead is out of usage: it reads this when usage is back.

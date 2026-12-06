@@ -703,7 +703,7 @@ export class FakeHost implements Host {
 }
 
 export function brief(b: Partial<Brief> = {}): Brief {
-  return { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], usage: [], later: [], ...b }
+  return { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], answering: [], usage: [], later: [], ...b }
 }
 
 /** A card that isn't a decision. */

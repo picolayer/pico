@@ -9,7 +9,8 @@
 //! what's there. Steps a worker triggered get no tools: its text could ask for anything.
 
 use crate::model::{
-    DiscussRequest, DiscussResponse, LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall, ToolSpec, ToolUsed,
+    DiscussRequest, DiscussResponse, LeadModel, LeadRequest, LeadResponse, ModelError, QuickRequest, QuickResponse,
+    ToolCall, ToolSpec, ToolUsed,
 };
 use async_trait::async_trait;
 use pico_agents::claude::ClaudeBackend;
@@ -54,6 +55,38 @@ const LOOK_COMMANDS: [&str; 20] = [
     "gh repo view",
     "gh release list",
     "gh release view",
+];
+
+/// The tools a quick answer may use: look-only commands about this computer, and the web.
+/// Nothing that reads your files: with the web in reach, a page could ask for them.
+const QUICK_TOOLS: [&str; 3] = ["Bash", "WebSearch", "WebFetch"];
+
+/// The commands a quick answer may run: they only look at this computer. Not `head`, `grep`,
+/// `awk`, `sort` or anything else that reads or writes files, and nothing interactive.
+const QUICK_COMMANDS: [&str; 23] = [
+    "df",
+    "du",
+    "top -l",
+    "ps",
+    "vm_stat",
+    "sysctl",
+    "pmset -g",
+    "uptime",
+    "sw_vers",
+    "uname",
+    "diskutil info",
+    "diskutil list",
+    "diskutil apfs list",
+    "tmutil status",
+    "tmutil latestbackup",
+    "ping -c",
+    "ls",
+    "date",
+    "whoami",
+    "hostname",
+    "free",
+    "nproc",
+    "lscpu",
 ];
 
 /// Never readable by the lead, relative to your home folder.
@@ -223,11 +256,13 @@ impl ClaudeCodeLead {
 enum Job<'a> {
     Step(&'a LeadRequest),
     Discuss(&'a DiscussRequest),
+    Quick(&'a QuickRequest),
 }
 
 enum Done {
     Step(LeadResponse),
     Discuss(DiscussResponse),
+    Quick(QuickResponse),
 }
 
 #[async_trait]
@@ -236,7 +271,7 @@ impl LeadModel for ClaudeCodeLead {
     async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError> {
         match self.on_an_account(&Job::Step(req)).await? {
             (Done::Step(r), account) => Ok(LeadResponse { account: Some(account), ..r }),
-            (Done::Discuss(_), _) => unreachable!("a step's run is a step"),
+            _ => unreachable!("a step's run is a step"),
         }
     }
 
@@ -245,7 +280,14 @@ impl LeadModel for ClaudeCodeLead {
     async fn discuss(&self, req: &DiscussRequest) -> Result<DiscussResponse, ModelError> {
         match self.on_an_account(&Job::Discuss(req)).await? {
             (Done::Discuss(r), account) => Ok(DiscussResponse { account: Some(account), ..r }),
-            (Done::Step(_), _) => unreachable!("a question's run is an answer"),
+            _ => unreachable!("a question's run is an answer"),
+        }
+    }
+
+    async fn quick(&self, req: &QuickRequest) -> Result<QuickResponse, ModelError> {
+        match self.on_an_account(&Job::Quick(req)).await? {
+            (Done::Quick(r), account) => Ok(QuickResponse { account: Some(account), ..r }),
+            _ => unreachable!("a quick question's run is a quick answer"),
         }
     }
 }
@@ -262,6 +304,7 @@ impl ClaudeCodeLead {
             let done = match job {
                 Job::Step(req) => self.step_on(req, account.as_deref()).await.map(Done::Step),
                 Job::Discuss(req) => self.discuss_on(req, account.as_deref()).await.map(Done::Discuss),
+                Job::Quick(req) => self.quick_on(req, account.as_deref()).await.map(Done::Quick),
             };
             match done {
                 Err(ModelError::UsageLimit(limit)) => {
@@ -384,6 +427,39 @@ impl ClaudeCodeLead {
         })
     }
 
+    /// A quick answer (see `crate::quick`): the chat model, in Pico's own folder, with
+    /// [`QUICK_TOOLS`] and [`QUICK_COMMANDS`]; its output is `{answer, handoff}`.
+    async fn quick_on(&self, req: &QuickRequest, account: Option<&Path>) -> Result<QuickResponse, ModelError> {
+        let mut opts = StartOptions::new(&self.cwd, req.context.clone());
+        opts.system_prompt = Some(req.system.clone());
+        opts.output_schema = Some(quick_schema());
+        opts.tools = Some(QUICK_TOOLS.map(String::from).to_vec());
+        opts.allowed_tools = QUICK_COMMANDS
+            .iter()
+            .map(|c| format!("Bash({c}:*)"))
+            .chain(["WebSearch".to_string(), "WebFetch".to_string()])
+            .collect();
+        opts.ephemeral = true;
+        opts.model = self.chat_model.clone();
+        let (outcome, model) = self
+            .run(
+                opts,
+                account,
+                &crate::model::Progress::default(),
+                "quick answers may only look at this computer and the web",
+            )
+            .await?;
+        let field = |v: &Value, k: &str| {
+            v.get(k).and_then(Value::as_str).map(str::trim).filter(|t| !t.is_empty()).map(String::from)
+        };
+        let (answer, handoff) = match &outcome.structured {
+            Some(v) => (field(v, "answer"), field(v, "handoff")),
+            // No structured output: what it said is the answer.
+            None => (outcome.result.as_deref().map(str::trim).filter(|t| !t.is_empty()).map(String::from), None),
+        };
+        Ok(QuickResponse { answer, handoff, model, spent: outcome.usage.map(crate::pool::step_use), account: None })
+    }
+
     async fn discuss_on(&self, req: &DiscussRequest, account: Option<&Path>) -> Result<DiscussResponse, ModelError> {
         let cwd = req.cwd.clone().filter(|d| d.is_dir()).unwrap_or_else(|| self.cwd.clone());
         let mut opts = StartOptions::new(&cwd, req.context.clone());
@@ -405,6 +481,25 @@ impl ClaudeCodeLead {
             account: None,
         })
     }
+}
+
+/// What a quick answer returns: the answer, or why the lead should take it.
+fn quick_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "answer": {
+                "type": ["string", "null"],
+                "description": "The answer, in 1-3 short sentences; null when handing off."
+            },
+            "handoff": {
+                "type": ["string", "null"],
+                "description": "Why the lead should take it instead, in a few words; null when answered."
+            }
+        },
+        "required": ["answer", "handoff"],
+        "additionalProperties": false
+    })
 }
 
 #[cfg(test)]

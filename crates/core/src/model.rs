@@ -157,6 +157,36 @@ pub trait LeadModel: Send + Sync {
         let _ = req;
         Err(ModelError::Unavailable("the lead is offline, so it can't look into questions".into()))
     }
+
+    /// Answer a quick question right away, or hand it to the lead (see `crate::quick`). A model
+    /// that can't says so, and the question goes to the lead.
+    async fn quick(&self, req: &QuickRequest) -> Result<QuickResponse, ModelError> {
+        let _ = req;
+        Err(ModelError::Unavailable("quick answers need Claude Code".into()))
+    }
+}
+
+/// A quick question, with what answering it needs (see `crate::quick`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct QuickRequest {
+    /// How to answer.
+    pub system: String,
+    /// The question, the time and where the user is.
+    pub context: String,
+}
+
+/// A quick answer, or why it's for the lead instead.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct QuickResponse {
+    pub answer: Option<String>,
+    /// Why it's the lead's (work to do, or about Pico's cards, tasks, Slack, code).
+    pub handoff: Option<String>,
+    /// The model that answered.
+    pub model: Option<String>,
+    /// What it used, for the usage record.
+    pub spent: Option<pico_protocol::StepUse>,
+    /// The account it ran on, when there's a choice.
+    pub account: Option<String>,
 }
 
 /// A question about a decision, with everything known about it (see `crate::discuss`).
@@ -896,7 +926,10 @@ pub use scripted::ScriptedModel;
 
 #[cfg(feature = "testkit")]
 mod scripted {
-    use super::{DiscussRequest, DiscussResponse, LeadModel, LeadRequest, LeadResponse, ModelError, ToolCall};
+    use super::{
+        DiscussRequest, DiscussResponse, LeadModel, LeadRequest, LeadResponse, ModelError, QuickRequest, QuickResponse,
+        ToolCall,
+    };
     use async_trait::async_trait;
     use std::collections::VecDeque;
     use std::sync::{Arc, Mutex, PoisonError};
@@ -915,11 +948,30 @@ mod scripted {
         requests: Vec<LeadRequest>,
         answers: VecDeque<Result<String, Failure>>,
         questions: Vec<DiscussRequest>,
+        quick: VecDeque<Result<QuickResponse, Failure>>,
+        quick_asked: Vec<QuickRequest>,
     }
 
     enum Failure {
         Unavailable(String),
         OutOfUsage(pico_agents::UsageLimit),
+    }
+
+    /// What a scripted answer used: 4000 tokens in, 80 out, a cent.
+    fn chat_spent() -> pico_protocol::StepUse {
+        pico_protocol::StepUse {
+            models: vec![pico_protocol::TokenUse {
+                model: "scripted-chat".into(),
+                input_tokens: 4000,
+                output_tokens: 80,
+                cache_read_tokens: 0,
+                cache_write_tokens: 0,
+                reasoning_tokens: 0,
+                cost_usd: Some(0.01),
+            }],
+            duration_ms: None,
+            api_ms: None,
+        }
     }
 
     impl ScriptedModel {
@@ -974,6 +1026,29 @@ mod scripted {
                 .push_back(Err(Failure::OutOfUsage(pico_agents::UsageLimit { resets_at: None, message })));
         }
 
+        /// The next quick question gets this answer.
+        pub fn will_answer_quickly(&self, answer: &str) {
+            let r =
+                QuickResponse { answer: Some(answer.into()), spent: Some(chat_spent()), ..QuickResponse::default() };
+            self.inner().quick.push_back(Ok(r));
+        }
+
+        /// The next quick question goes to the lead, for this reason.
+        pub fn will_hand_off(&self, why: &str) {
+            let r = QuickResponse { handoff: Some(why.into()), spent: Some(chat_spent()), ..QuickResponse::default() };
+            self.inner().quick.push_back(Ok(r));
+        }
+
+        /// The next quick question fails.
+        pub fn will_fail_quickly(&self, message: &str) {
+            self.inner().quick.push_back(Err(Failure::Unavailable(message.into())));
+        }
+
+        /// Every quick question it was asked, in order.
+        pub fn quick_questions(&self) -> Vec<QuickRequest> {
+            self.inner().quick_asked.clone()
+        }
+
         /// Every question about a decision it was asked, in order.
         pub fn questions(&self) -> Vec<DiscussRequest> {
             self.inner().questions.clone()
@@ -1007,22 +1082,21 @@ mod scripted {
             }
         }
 
+        async fn quick(&self, req: &QuickRequest) -> Result<QuickResponse, ModelError> {
+            let mut inner = self.inner();
+            inner.quick_asked.push(req.clone());
+            match inner.quick.pop_front() {
+                Some(Ok(r)) => Ok(QuickResponse { model: Some("scripted-chat".into()), ..r }),
+                Some(Err(Failure::Unavailable(e))) => Err(ModelError::Unavailable(e)),
+                Some(Err(Failure::OutOfUsage(l))) => Err(ModelError::UsageLimit(l)),
+                None => Err(ModelError::Unavailable("nothing scripted to answer quickly with".into())),
+            }
+        }
+
         async fn discuss(&self, req: &DiscussRequest) -> Result<DiscussResponse, ModelError> {
             let mut inner = self.inner();
             inner.questions.push(req.clone());
-            let spent = pico_protocol::StepUse {
-                models: vec![pico_protocol::TokenUse {
-                    model: "scripted-chat".into(),
-                    input_tokens: 4000,
-                    output_tokens: 80,
-                    cache_read_tokens: 0,
-                    cache_write_tokens: 0,
-                    reasoning_tokens: 0,
-                    cost_usd: Some(0.01),
-                }],
-                duration_ms: None,
-                api_ms: None,
-            };
+            let spent = chat_spent();
             match inner.answers.pop_front() {
                 Some(Ok(answer)) => Ok(DiscussResponse {
                     answer,

@@ -186,6 +186,30 @@ impl AppState {
         });
     }
 
+    /// Answer quick question `signal` beside the lead (see `pico_core::quick`); the lead takes it
+    /// when it's handed over.
+    fn quick_answer(
+        self: &Arc<Self>,
+        signal: pico_protocol::Signal,
+        question: String,
+        model: Arc<dyn pico_core::LeadModel>,
+    ) {
+        let s = self.clone();
+        tokio::spawn(async move {
+            match pico_core::quick::answer(&s.store, &*model, &*s.clock, &signal, &question).await {
+                Ok(pico_core::quick::Outcome::Answered) => s.changed.send_replace(()),
+                Ok(pico_core::quick::Outcome::HandedOff(_)) => s.recorded(),
+                Err(e) => {
+                    tracing::error!(signal = %signal.id, error = %e, "a quick answer failed; the lead takes it");
+                    if let Err(e) = s.store.release_signal(signal.id).await {
+                        tracing::error!(signal = %signal.id, error = %e, "couldn't hand a quick question to the lead");
+                    }
+                    s.recorded();
+                }
+            }
+        });
+    }
+
     /// Answer the questions a restart left unanswered.
     pub async fn answer_open_questions(self: &Arc<Self>) -> Result<(), StoreError> {
         for d in self.store.open_decisions().await? {
@@ -457,6 +481,16 @@ async fn say(State(s): Shared, Json(req): Json<SayRequest>) -> ApiResult<Ack> {
                 .ok_or_else(|| ApiError(StatusCode::BAD_REQUEST, format!("unknown attachment {id}")))
         })
         .collect::<Result<Vec<_>, _>>()?;
+    // A quick question (the weather, this Mac's disk): answered beside the lead, in seconds.
+    if files.is_empty()
+        && pico_core::quick::looks_quick(&req.text)
+        && let Some(model) = s.chat.get().cloned()
+    {
+        let (signal, ack) = intake::say_quick(&s.store, s.clock.now(), &req.text).await?;
+        s.quick_answer(signal, req.text.clone(), model);
+        s.changed.send_replace(());
+        return Ok(Json(ack));
+    }
     let (signal, ack) = intake::say_with(&s.store, s.clock.now(), &req.text, &files).await?;
     if signal.kind == SignalKind::Stop {
         // Don't wait for the lead loop, which may be mid-way through a model call.
@@ -1781,6 +1815,12 @@ pub async fn serve(
     tick: Duration,
     shutdown: impl Future<Output = ()> + Send,
 ) -> anyhow::Result<()> {
+    // Quick answers a restart cut short: the lead takes them.
+    match pico_core::quick::release_unfinished(&state.store).await {
+        Ok(0) => {}
+        Ok(n) => tracing::info!(n, "quick questions a restart cut short went to the lead"),
+        Err(e) => tracing::error!(error = %e, "couldn't hand unfinished quick questions to the lead"),
+    }
     if let Err(e) = state.answer_open_questions().await {
         tracing::error!(error = %e, "couldn't pick up unanswered questions");
     }
