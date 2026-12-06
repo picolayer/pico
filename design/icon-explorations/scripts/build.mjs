@@ -49,36 +49,40 @@ files['tile.svg'] = svg('picolayer: tile',
   `${bg('url(#face)')}
   <path d="${mark()}" fill="${INK}"/>`);
 
-// Pixel grids, shared by the pixel mark and the pixel circle. 32px cells, offset half a cell so a
-// column and a row run down the centre: the star's narrow rays then fall inside one cell each and
-// stay open, instead of straddling two and filling in, and a circle comes out symmetric.
-const CELL = 32, X0 = SIZE / 2 - CELL / 2 - Math.ceil((SIZE / 2 - CELL / 2) / CELL) * CELL;
-const GRID = Math.ceil((SIZE - X0) / CELL);
-// The cells at least half covered by the shape, by 4×4 supersampling, as rows of column indices.
-function pixelate(inside) {
-  const rows = [], sub = 4;
-  for (let r = 0; r < GRID; r++) {
-    const cells = [];
-    for (let c = 0; c < GRID; c++) {
-      let cov = 0;
-      for (let i = 0; i < sub; i++) for (let j = 0; j < sub; j++) {
-        if (inside(X0 + c * CELL + ((i + 0.5) * CELL) / sub, X0 + r * CELL + ((j + 0.5) * CELL) / sub)) cov++;
+// Pixel grids for the pixel mark and the pixel circle, each with its own cell size. The grid is
+// offset half a cell so a column and a row run down the centre: the star's narrow rays then fall
+// inside one cell each and stay open, instead of straddling two and filling in, and a circle comes
+// out symmetric.
+function grid(CELL) {
+  const X0 = SIZE / 2 - CELL / 2 - Math.ceil((SIZE / 2 - CELL / 2) / CELL) * CELL;
+  const GRID = Math.ceil((SIZE - X0) / CELL);
+  // The cells at least half covered by the shape, by 4×4 supersampling, as rows of column indices.
+  const pixelate = (inside) => {
+    const rows = [], sub = 4;
+    for (let r = 0; r < GRID; r++) {
+      const cells = [];
+      for (let c = 0; c < GRID; c++) {
+        let cov = 0;
+        for (let i = 0; i < sub; i++) for (let j = 0; j < sub; j++) {
+          if (inside(X0 + c * CELL + ((i + 0.5) * CELL) / sub, X0 + r * CELL + ((j + 0.5) * CELL) / sub)) cov++;
+        }
+        if (cov / (sub * sub) >= 0.5) cells.push(c);
       }
-      if (cov / (sub * sub) >= 0.5) cells.push(c);
+      if (cells.length) rows.push({ r, cells });
     }
-    if (cells.length) rows.push({ r, cells });
-  }
-  return rows;
+    return rows;
+  };
+  // One rect per run of cells in a row, coloured by row.
+  const rectsOf = (rows, colour, extra = '') => rows.flatMap(({ r, cells }) => {
+    const runs = [];
+    for (const c of cells) {
+      const last = runs[runs.length - 1];
+      if (last && last[1] === c - 1) last[1] = c; else runs.push([c, c]);
+    }
+    return runs.map(([a, b]) => `<rect x="${X0 + a * CELL}" y="${X0 + r * CELL}" width="${(b - a + 1) * CELL}" height="${CELL}" fill="${colour(r)}"${extra}/>`);
+  });
+  return { X0, GRID, pixelate, rectsOf };
 }
-// One rect per run of cells in a row, coloured by row.
-const rectsOf = (rows, colour, extra = '') => rows.flatMap(({ r, cells }) => {
-  const runs = [];
-  for (const c of cells) {
-    const last = runs[runs.length - 1];
-    if (last && last[1] === c - 1) last[1] = c; else runs.push([c, c]);
-  }
-  return runs.map(([a, b]) => `<rect x="${X0 + a * CELL}" y="${X0 + r * CELL}" width="${(b - a + 1) * CELL}" height="${CELL}" fill="${colour(r)}"${extra}/>`);
-});
 // Teal stepping down row by row over the shape's rows, as in Mistral's gradient rows.
 const RAMP = [TEAL, B[300], B[400], B[500]];
 const rowRamp = (rows) => {
@@ -89,6 +93,7 @@ const rowRamp = (rows) => {
 // Pixel: the mark sampled onto a coarse grid, teal stepping down row by row.
 // After Mistral's pixel M and its gradient rows: the 45° edges become clean staircases.
 {
+  const { pixelate, rectsOf } = grid(32);
   const polys = petalPolygons(at());
   const rows = pixelate((x, y) => polys.some((poly) => {
     let hit = false;
@@ -126,7 +131,8 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
 
 // 3D circle: the ring as a solid teal torus, the way macOS and iOS icons have looked since Big Sur.
 // Lit from above: a lighter top, a darker underside, rounded shading across the tube, one soft
-// specular streak on the upper left, and a shadow it casts on a softly lit face.
+// specular streak on the upper left, and a shadow it casts on a near-black face (darker than
+// today's circle at the top, the same black at the bottom), so the teal carries all the light.
 {
   const r = RING.r, w = RING.w * 1.08, rin = r - w / 2, rout = r + w / 2;
   const f = (x) => (x / rout).toFixed(3);
@@ -138,12 +144,12 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
   };
   files['circle-3d.svg'] = svg('Pico: the circle, in 3D',
     `<linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="${N[800]}"/>
-      <stop offset="0.55" stop-color="${N[900]}"/>
-      <stop offset="1" stop-color="${N[950]}"/>
+      <stop offset="0" stop-color="#0a0d0c"/>
+      <stop offset="0.55" stop-color="#030504"/>
+      <stop offset="1" stop-color="#000000"/>
     </linearGradient>
     <radialGradient id="sheen" cx="0.5" cy="0" r="0.75">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.04"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="${C - rout}" x2="0" y2="${C + rout}">
@@ -179,19 +185,26 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
   <path d="${arc(rout - 3, 20, 110)}" fill="none" stroke="#b4fff0" stroke-opacity="0.18" stroke-width="4" filter="url(#contact)"/>`);
 }
 
-// Pixel circle: the circle sampled onto the pixel mark's grid, with a dim ring of cells around it
-// for its glow. The teal steps down a little on every row, a finer gradient than the pixel mark's.
+// Pixel circle: the circle on a grid 1.5× as coarse as the pixel mark's (48px cells, about 21 across),
+// with a dim ring of cells around its outside for its glow. The teal steps down a little on every
+// row, a finer gradient than the pixel mark's.
 {
-  // The shipped ring runs from 204 to 318px; on this grid that leaves a lone cell sticking out at
-  // each of the four points, so the edges are nudged in a little to 200–310 to get a round outline.
-  const rows = pixelate((x, y) => { const d = Math.hypot(x - C, y - C); return d >= 200 && d <= 310; });
+  const CELL = 48, { X0, GRID, pixelate, rectsOf } = grid(CELL);
+  // The shipped ring runs from 204 to 318px. On this grid that leaves a notch at each of the hole's
+  // four points, so the inner edge is moved in to 190 (and the outer to 310): the ring then comes
+  // out three cells thick all round, a round outline with no notches or lone cells. (64px cells were
+  // tried too: the ring then reads as a rounded square.)
+  const RIN = 190, ROUT = 310;
+  const rows = pixelate((x, y) => { const d = Math.hypot(x - C, y - C); return d >= RIN && d <= ROUT; });
   const solid = new Set(rows.flatMap(({ r: row, cells }) => cells.map((c) => `${row},${c}`)));
-  // The glow: every empty cell that touches the ring, sides or corners.
+  // The glow: every empty cell outside the ring that touches it, sides or corners. Inside, cells
+  // this big would fill most of the hole, so it stays dark.
   const halo = [];
   for (let row = 0; row < GRID; row++) {
     const cells = [];
     for (let c = 0; c < GRID; c++) {
       if (solid.has(`${row},${c}`)) continue;
+      if (Math.hypot(X0 + (c + 0.5) * CELL - C, X0 + (row + 0.5) * CELL - C) < (RIN + ROUT) / 2) continue;
       let near = false;
       for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1; dc++) if (solid.has(`${row + dr},${c + dc}`)) { near = true; break; }
       if (near) cells.push(c);

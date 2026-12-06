@@ -32,7 +32,7 @@ export const VARIANTS = [
   { id: 'tile', name: 'Tile', note: 'Solid teal, the mark cut out' },
   { id: 'pixel', name: 'Pixel', note: 'The mark on a 32px grid' },
   { id: 'circle-3d', name: '3D circle', note: 'A lit teal torus, Big Sur style' },
-  { id: 'circle-pixel', name: 'Pixel circle', note: 'Today\'s circle on the 32px grid' },
+  { id: 'circle-pixel', name: 'Pixel circle', note: 'Today\'s circle on a 48px grid' },
 ];
 
 // macOS iconset sizes (16–1024) plus 180 for the iPhone home screen.
