@@ -29,9 +29,10 @@ function shoot(html, out, w, h, transparent = false) {
 export const VARIANTS = [
   { id: 'circle-current', name: 'Circle (today)', note: 'Pico\'s app icon as it ships' },
   { id: 'refined', name: 'Refined', note: 'The picolayer mark, flat teal' },
+  { id: 'refined-3d', name: '3D refined', note: 'Bigger, spaced out, lit in 3D' },
+  { id: 'circle-3d', name: '3D circle', note: 'A lit teal torus, Big Sur style' },
   { id: 'tile', name: 'Tile', note: 'Solid teal, the mark cut out' },
   { id: 'pixel', name: 'Pixel', note: 'The mark on a 32px grid' },
-  { id: 'circle-3d', name: '3D circle', note: 'A lit teal torus, Big Sur style' },
   { id: 'circle-pixel', name: 'Pixel circle', note: 'Today\'s circle on a 48px grid' },
 ];
 
@@ -65,7 +66,7 @@ const band = (theme) => `
       </figure>`).join('')}
     </div>
   </section>`;
-const W = 1848, H = 960;
+const W = 64 * 2 + VARIANTS.length * 240 + (VARIANTS.length - 1) * 56, H = 960;
 shoot(`<!doctype html><html><head>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -94,7 +95,7 @@ shoot(`<!doctype html><html><head>
   .tag { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color:#00f0c8;
          text-transform: uppercase; letter-spacing: 0.08em; }
 </style></head><body>
-<header><h1>picolayer icon</h1><span>today's circle and five options · pico teal <code>#00F0C8</code> · 240 px large, then 64 (Dock), 32 and 16 px (menu bar, tabs)</span></header>
+<header><h1>picolayer icon</h1><span>today's circle and six options · pico teal <code>#00F0C8</code> · 240 px large, then 64 (Dock), 32 and 16 px (menu bar, tabs)</span></header>
 ${band('dark')}
 ${band('light')}
 </body></html>`, join(ROOT, 'comparison.png'), W, H);

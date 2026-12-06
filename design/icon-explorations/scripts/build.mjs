@@ -185,6 +185,79 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
   <path d="${arc(rout - 3, 20, 110)}" fill="none" stroke="#b4fff0" stroke-opacity="0.18" stroke-width="4" filter="url(#contact)"/>`);
 }
 
+// 3D refined: the refined mark, larger (76% of the canvas instead of 57%) and its petals pushed out
+// from the centre (D 340 instead of 317), so the gaps and the star between them open up, then lit
+// the way the 3D circle is: the same near-black face and sheen, the same top-to-bottom teal body,
+// the faint teal light spilling around it and the same two shadows under it. Each petal is shaded
+// as a rounded, raised piece: darker towards its edges and lighter along its middle (the circle's
+// tube shading), a soft highlight on its upper-left slopes (the circle's streak), and a thin rim of
+// reflected light along its lower-right edge.
+{
+  const G = { D: 340 };
+  const k3 = (SIZE * 0.76) / markExtent(G);
+  const d3 = markPath({ cx: C, cy: C, s: k3, ...G });
+  const half = (markExtent(G) * k3) / 2, top = C - half, bot = C + half;
+  // The rim and highlight widths follow the petal's size, so they read the same at any scale.
+  const w = 500 * k3 * 0.2; // about the width of a petal at its middle
+  files['refined-3d.svg'] = svg('picolayer: refined, in 3D',
+    `<linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a0d0c"/>
+      <stop offset="0.55" stop-color="#030504"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0.5" cy="0" r="0.75">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="${top.toFixed(1)}" x2="0" y2="${bot.toFixed(1)}">
+      <stop offset="0" stop-color="#8affea"/>
+      <stop offset="0.3" stop-color="${TEAL}"/>
+      <stop offset="0.7" stop-color="${B[400]}"/>
+      <stop offset="1" stop-color="${B[700]}"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
+    <filter id="contact" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="cast" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="48"/></filter>
+    <filter id="tube" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="${(w * 0.42).toFixed(1)}" result="b"/>
+      <feComposite in="SourceAlpha" in2="b" operator="out" result="edge"/>
+      <feFlood flood-color="#002a22" flood-opacity="0.6"/>
+      <feComposite in2="edge" operator="in" result="dark"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="${(w * 0.45).toFixed(1)}" result="bb"/>
+      <feComponentTransfer in="bb" result="mid"><feFuncA type="table" tableValues="0 0 0 0.06"/></feComponentTransfer>
+      <feFlood flood-color="#ffffff"/>
+      <feComposite in2="mid" operator="in" result="light"/>
+      <feMerge><feMergeNode in="dark"/><feMergeNode in="light"/></feMerge>
+      <feComposite in2="SourceAlpha" operator="in"/>
+    </filter>
+    <filter id="streak" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="${(w * 0.16).toFixed(1)}" result="b"/>
+      <feSpecularLighting in="b" surfaceScale="${(w * 0.12).toFixed(1)}" specularConstant="1.1" specularExponent="36" lighting-color="#ffffff" result="spec">
+        <feDistantLight azimuth="225" elevation="30"/>
+      </feSpecularLighting>
+      <feComposite in="spec" in2="SourceAlpha" operator="in" result="s"/>
+      <feGaussianBlur in="s" stdDeviation="3"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.8"/></feComponentTransfer>
+    </filter>
+    <filter id="rim" x="-10%" y="-10%" width="120%" height="120%">
+      <feOffset in="SourceAlpha" dx="-4" dy="-4" result="o"/>
+      <feComposite in="SourceAlpha" in2="o" operator="out" result="r"/>
+      <feFlood flood-color="#b4fff0" flood-opacity="0.35"/>
+      <feComposite in2="r" operator="in"/>
+      <feGaussianBlur stdDeviation="1.5"/>
+      <feComposite in2="SourceAlpha" operator="in"/>
+    </filter>`,
+    `${bg('url(#face)')}
+  ${bg('url(#sheen)')}
+  <path d="${d3}" fill="${TEAL}" opacity="0.22" filter="url(#cast)"/>
+  <path d="${d3}" fill="#000" opacity="0.65" filter="url(#shadow)" transform="translate(0 34)"/>
+  <path d="${d3}" fill="#000" opacity="0.5" filter="url(#contact)" transform="translate(0 12)"/>
+  <path d="${d3}" fill="url(#body)"/>
+  <path d="${d3}" fill="#000" filter="url(#tube)"/>
+  <path d="${d3}" fill="#000" filter="url(#streak)"/>
+  <path d="${d3}" fill="#000" filter="url(#rim)"/>`);
+}
+
 // Pixel circle: the circle on a grid 1.5× as coarse as the pixel mark's (48px cells, about 21 across),
 // with a dim ring of cells around its outside for its glow. The teal steps down a little on every
 // row, a finer gradient than the pixel mark's.
