@@ -1,6 +1,6 @@
 # picolayer icon explorations
 
-Seven icons side by side, all in pico's teal: Pico's app icon as it ships today (the neon **circle**), the picolayer mark **refined**, the refined mark bigger and **in 3D**, three directions from the mark and the circle (**tile**, **pixel**, **pixel circle**), and the circle **in 3D**. The picolayer mark has four petals on the sides of a diamond, with a four-point star in the gap between them. Nothing here replaces a live icon yet: the GitHub org avatar and the app icons are unchanged.
+Seven icons side by side, all in pico's teal: Pico's app icon as it ships today (the neon **circle**), the picolayer mark **refined**, the refined mark bigger and **in 3D**, three directions from the mark and the circle (**tile**, **pixel**, **pixel circle**), and the circle **in 3D**. Two more rows sit under them: four **subtle 3D** marks, with much less depth than the 3D refined mark, and four **white tiles**, the tile with the mark raised in white. The picolayer mark has four petals on the sides of a diamond, with a four-point star in the gap between them. Nothing here replaces a live icon yet: the GitHub org avatar and the app icons are unchanged.
 
 ![comparison](comparison.png)
 
@@ -33,7 +33,29 @@ All icons are 1024×1024 full-bleed squares, so they work as the GitHub avatar a
 | f | **Pixel** (`pixel`) | The mark sampled onto a 32px grid, so the 45° edges become clean staircases and the teal steps down row by row. The grid is offset half a cell, so the star's narrow rays stay open. | Mistral's pixel M and its gradient rows |
 | g | **Pixel circle** (`circle-pixel`) | Today's ring on a grid 1.5× as coarse as the pixel mark's (48px cells instead of 32), so each pixel still reads at Dock and menu-bar sizes. A dim ring of cells around the outside stands in for the glow; the hole stays dark. The teal steps down a little on every row, a finer gradient than the pixel mark's. The ring's edges are moved to 190–310 (from 204–318) so it comes out three cells thick all round, with no notches or lone cells. 64px cells were tried too, but the ring then reads as a rounded square. | Mistral's gradient rows, f · Pixel |
 
-The comparison sheet shows every icon at 240px, then at 64 (Dock), 32 and 16px (menu bar, tabs), on a dark band (pico's black) and a light band.
+### Subtle 3D
+
+The refined mark with only a little depth, after the Rex Mac app icon (a pale mark with a soft gradient and a soft shadow on a gradient face) and the [Better Stack iPhone app](https://apps.apple.com/app/better-stack-on-call/id6739978181) icon (flat white shapes on a flat colour, a soft shadow down and to the right, a hint of a bevel). Each has a soft gradient on the mark, a gentle bevel (a faint light along the edges that face up, a faint shade along the edges that face down) and a soft shadow under it: no gloss, no specular streak. The mark fills 60% of the canvas (the flat refined one, 57%). All of them are drawn by `raised()` in `build.mjs`.
+
+| | Variant | Idea |
+|---|---|---|
+| h | **Soft** (`soft`) | The least depth: teal fading slightly darker towards the bottom, a faint light along the upper edges, a short soft shadow, on the refined icon's near-black. |
+| i | **Soft bevel** (`soft-bevel`) | The same with a slightly wider, stronger bevel and a faint teal light around the mark. |
+| j | **Soft, deep teal** (`soft-deep`) | The teal mark on a deep teal face instead of near-black, with a longer, softer shadow down and to the right, as on the Better Stack icon. |
+| k | **Soft mint** (`soft-mint`) | The Rex treatment: a pale mint mark that turns teal towards the bottom, on a deep teal face that lightens towards the top left. |
+
+### White tile
+
+The tile (e) with the mark in white instead of cut out, sitting a little above the teal on a soft shadow, and bigger: 66% of the canvas instead of 57%, about 17% clear on each side. Pico's teal is light, so white on it is low-contrast; the shadow carries the edge, and n deepens the teal to help.
+
+| | Variant | Idea |
+|---|---|---|
+| l | **White tile** (`tile-white`) | Flat white with a soft shadow down and to the right, the Better Stack look. |
+| m | **White tile, raised** (`tile-white-raised`) | A white that cools slightly towards the bottom and a faint teal shade along the lower edges, so each petal reads as a raised piece. |
+| n | **White tile, deeper** (`tile-white-deep`) | m on a teal that deepens towards the bottom, for more contrast with the white. |
+| o | **White tile, large** (`tile-white-large`) | m at 70% of the canvas, 15% clear on each side, about as big as it can go inside the icon grid's safe area. |
+
+The comparison sheet shows every icon at 240px, then at 64 (Dock), 32 and 16px (menu bar, tabs), on a dark band (pico's black) and a light band, one pair of bands per row: the options so far (a–g), subtle 3D (h–k) and white tile (l–o).
 
 The layers and spark directions from the previous round were dropped.
 

@@ -298,5 +298,142 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
   </g>`);
 }
 
+// ── Subtle 3D and white tile rows ────────────────────────────────────────────────────────────────
+// Much less depth than the 3D refined mark: a soft gradient on the mark, a gentle bevel (a faint
+// light along the edges that face up, a faint shade along the edges that face down), and a soft
+// shadow under it. After the Rex app icon (a pale mark with a soft gradient and a soft shadow on a
+// gradient face) and the Better Stack iPhone icon (flat white shapes on a flat colour, a soft shadow
+// down and to the right, a hint of a bevel). Flat-ish, no gloss, no specular streak.
+//
+// raised() draws one mark: its shadows, its body and its bevel. Every length is relative to the
+// width of a petal, so the depth reads the same at any size.
+function raised({ fill, G = {}, body, shadow, bevel, glow }) {
+  const k = (SIZE * fill) / markExtent(G);
+  const d = markPath({ cx: C, cy: C, s: k, ...G });
+  const half = (markExtent(G) * k) / 2, top = C - half, bot = C + half;
+  const w = 500 * k * 0.2; // about the width of a petal at its middle
+  const u = (v) => (v * w / 100).toFixed(1); // lengths in hundredths of a petal width
+  const defs = [
+    `<linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="${top.toFixed(1)}" x2="0" y2="${bot.toFixed(1)}">
+      ${body.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('\n      ')}
+    </linearGradient>`,
+    `<filter id="drop" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${u(shadow.blur)}"/></filter>`,
+    `<filter id="contact" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${u(shadow.blur * 0.3)}"/></filter>`,
+    `<filter id="bevel" x="-10%" y="-10%" width="120%" height="120%">
+      <feOffset in="SourceAlpha" dy="-${u(bevel.size)}" result="up"/>
+      <feComposite in="SourceAlpha" in2="up" operator="out" result="low"/>
+      <feGaussianBlur in="low" stdDeviation="${u(bevel.size * 0.7)}" result="lowB"/>
+      <feFlood flood-color="${bevel.shade}" flood-opacity="${bevel.shadeOpacity}"/>
+      <feComposite in2="lowB" operator="in" result="shade"/>
+      <feOffset in="SourceAlpha" dy="${u(bevel.size)}" result="down"/>
+      <feComposite in="SourceAlpha" in2="down" operator="out" result="high"/>
+      <feGaussianBlur in="high" stdDeviation="${u(bevel.size * 0.5)}" result="highB"/>
+      <feFlood flood-color="${bevel.light}" flood-opacity="${bevel.lightOpacity}"/>
+      <feComposite in2="highB" operator="in" result="light"/>
+      <feMerge><feMergeNode in="shade"/><feMergeNode in="light"/></feMerge>
+      <feComposite in2="SourceAlpha" operator="in"/>
+    </filter>`,
+    glow ? `<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${u(glow.blur)}"/></filter>` : '',
+  ].filter(Boolean).join('\n    ');
+  const marks = [
+    glow ? `<path d="${d}" fill="${glow.color}" opacity="${glow.opacity}" filter="url(#glow)"/>` : '',
+    `<path d="${d}" fill="${shadow.color}" opacity="${shadow.opacity}" filter="url(#drop)" transform="translate(${u(shadow.dx ?? 0)} ${u(shadow.dy)})"/>`,
+    `<path d="${d}" fill="${shadow.color}" opacity="${(shadow.opacity * 0.6).toFixed(2)}" filter="url(#contact)" transform="translate(0 ${u(shadow.dy * 0.25)})"/>`,
+    `<path d="${d}" fill="url(#body)"/>`,
+    `<path d="${d}" fill="#000" filter="url(#bevel)"/>`,
+  ].filter(Boolean).join('\n  ');
+  return { defs, marks };
+}
+const face = (stops, x2 = 0, y2 = 1) => `<linearGradient id="face" x1="0" y1="0" x2="${x2}" y2="${y2}">
+      ${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('\n      ')}
+    </linearGradient>`;
+const sheen = (opacity) => `<radialGradient id="sheen" cx="0.5" cy="0" r="0.8">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="${opacity}"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>`;
+const icon = (file, title, faceDefs, m, withSheen = 0.035) => {
+  files[file] = svg(title, `${faceDefs}\n    ${sheen(withSheen)}\n    ${m.defs}`, `${bg('url(#face)')}
+  ${bg('url(#sheen)')}
+  ${m.marks}`);
+};
+// The near-black face of the refined icon, a touch lifted at the top.
+const DARK = face([[0, '#0b1210'], [0.6, INK], [1, '#020605']]);
+
+// Soft: the refined mark, a little bigger (60%), with a soft teal gradient, a faint light along its
+// upper edges and a short soft shadow. The least depth of the four.
+icon('soft.svg', 'picolayer: soft', DARK, raised({
+  fill: 0.6,
+  body: [[0, '#3af8d8'], [1, '#00c7a6']],
+  shadow: { color: '#000', opacity: 0.55, blur: 10, dy: 8 },
+  bevel: { size: 4, light: '#ffffff', lightOpacity: 0.35, shade: B[900], shadeOpacity: 0.3 },
+}));
+
+// Soft bevel: the same, with a slightly deeper bevel (the light and the shade a little wider and
+// stronger) and a faint teal light around the mark.
+icon('soft-bevel.svg', 'picolayer: soft bevel', DARK, raised({
+  fill: 0.6,
+  body: [[0, '#4dfadc'], [0.55, TEAL], [1, '#00b898']],
+  shadow: { color: '#000', opacity: 0.6, blur: 14, dy: 12 },
+  bevel: { size: 8, light: '#ffffff', lightOpacity: 0.5, shade: B[950], shadeOpacity: 0.45 },
+  glow: { color: TEAL, opacity: 0.14, blur: 40 },
+}));
+
+// Deep teal: the teal mark on a deep teal face instead of near-black, with a longer, softer shadow
+// down and to the right, as on the Better Stack icon.
+icon('soft-deep.svg', 'picolayer: soft, on deep teal', face([[0, B[800]], [1, '#00231c']]), raised({
+  fill: 0.6,
+  body: [[0, '#45f9da'], [1, '#00d2ae']],
+  shadow: { color: '#001410', opacity: 0.55, blur: 18, dx: 6, dy: 14 },
+  bevel: { size: 5, light: '#ffffff', lightOpacity: 0.4, shade: B[900], shadeOpacity: 0.35 },
+}), 0.05);
+
+// Mint: the Rex treatment, a pale mint mark that turns teal towards the bottom, on a deep teal face
+// that lightens towards the top left, with a soft shadow.
+icon('soft-mint.svg', 'picolayer: soft, mint', face([[0, B[600]], [0.5, B[800]], [1, '#001d17']], 0.6, 1), raised({
+  fill: 0.6,
+  body: [[0, '#f4fffc'], [0.45, '#c4fbef'], [1, '#5eeccf']],
+  shadow: { color: '#00140f', opacity: 0.5, blur: 16, dx: 3, dy: 12 },
+  bevel: { size: 6, light: '#ffffff', lightOpacity: 0.7, shade: B[600], shadeOpacity: 0.35 },
+}), 0.06);
+
+// White tile: the tile (e) with the mark in white instead of cut out, sitting a little above the
+// teal on a soft shadow, and bigger: 66% of the canvas instead of 57%, about 17% clear on each side.
+const TILE = face([[0, TEAL], [1, B[300]]]);
+const WHITE = [[0, '#ffffff'], [1, '#ffffff']];
+icon('tile-white.svg', 'picolayer: white tile', TILE, raised({
+  fill: 0.66,
+  body: WHITE,
+  shadow: { color: B[800], opacity: 0.55, blur: 14, dx: 5, dy: 12 },
+  bevel: { size: 4, light: '#ffffff', lightOpacity: 0, shade: B[500], shadeOpacity: 0.18 },
+}), 0.1);
+
+// Raised: the same, with a little more lift: a white that cools slightly towards the bottom and a
+// faint teal shade along its lower edges, so each petal reads as a raised piece.
+icon('tile-white-raised.svg', 'picolayer: white tile, raised', TILE, raised({
+  fill: 0.66,
+  body: [[0, '#ffffff'], [1, '#e2f8f2']],
+  shadow: { color: B[800], opacity: 0.6, blur: 16, dx: 5, dy: 14 },
+  bevel: { size: 7, light: '#ffffff', lightOpacity: 0.9, shade: B[500], shadeOpacity: 0.35 },
+}), 0.1);
+
+// Deeper teal: the raised white mark on a teal that deepens towards the bottom, so the white stands
+// out more against it (pico's teal is light, and white on it is low-contrast).
+icon('tile-white-deep.svg', 'picolayer: white tile, deeper teal', face([[0, TEAL], [0.55, B[300]], [1, B[400]]]), raised({
+  fill: 0.66,
+  body: [[0, '#ffffff'], [1, '#e2f8f2']],
+  shadow: { color: B[900], opacity: 0.6, blur: 16, dx: 5, dy: 14 },
+  bevel: { size: 7, light: '#ffffff', lightOpacity: 0.9, shade: B[600], shadeOpacity: 0.35 },
+}), 0.1);
+
+// Large: the raised white mark at 70% of the canvas, 15% clear on each side, about as big as it can
+// go and still sit inside the icon grid's safe area.
+icon('tile-white-large.svg', 'picolayer: white tile, large', TILE, raised({
+  fill: 0.7,
+  body: [[0, '#ffffff'], [1, '#e2f8f2']],
+  shadow: { color: B[800], opacity: 0.6, blur: 16, dx: 5, dy: 14 },
+  bevel: { size: 7, light: '#ffffff', lightOpacity: 0.9, shade: B[500], shadeOpacity: 0.35 },
+}), 0.1);
+
+
 for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), body);
 console.log(Object.keys(files).join('\n'));

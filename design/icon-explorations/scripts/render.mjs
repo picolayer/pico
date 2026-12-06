@@ -3,7 +3,7 @@
 //   bun scripts/render.mjs
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'fs';
 import { execFileSync } from 'child_process';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
@@ -22,7 +22,7 @@ function shoot(html, out, w, h, transparent = false) {
     '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
     '--virtual-time-budget=4000', `--window-size=${w},${h}`, `--screenshot=${out}`,
     ...(transparent ? ['--default-background-color=00000000'] : []),
-    `file://${page}`,
+    pathToFileURL(page).href,
   ], { stdio: 'ignore' });
 }
 
@@ -36,13 +36,34 @@ export const VARIANTS = [
   { id: 'circle-pixel', name: 'Pixel circle', note: 'Today\'s circle on a 48px grid' },
 ];
 
+// Two more rows, each next to the options above: the mark with only a little depth, after the Rex
+// and Better Stack icons, and the tile with the mark in white, raised and bigger.
+export const SUBTLE = [
+  { id: 'soft', name: 'Soft', note: 'Soft gradient, faint edge light' },
+  { id: 'soft-bevel', name: 'Soft bevel', note: 'A gentle bevel, faint teal glow' },
+  { id: 'soft-deep', name: 'Soft, deep teal', note: 'On deep teal, shadow down-right' },
+  { id: 'soft-mint', name: 'Soft mint', note: 'Pale mint mark, Rex style' },
+];
+export const TILES = [
+  { id: 'tile-white', name: 'White tile', note: 'White mark, soft shadow, 66%' },
+  { id: 'tile-white-raised', name: 'White tile, raised', note: 'A little bevel and lift, 66%' },
+  { id: 'tile-white-deep', name: 'White tile, deeper', note: 'Teal deepens at the bottom, 66%' },
+  { id: 'tile-white-large', name: 'White tile, large', note: 'Raised, 70% of the tile' },
+];
+const GROUPS = [
+  { title: 'Options so far', items: VARIANTS },
+  { title: 'Subtle 3D', items: SUBTLE },
+  { title: 'White tile', items: TILES },
+];
+const ALL = GROUPS.flatMap((g) => g.items);
+
 // macOS iconset sizes (16–1024) plus 180 for the iPhone home screen.
 const SIZES = [1024, 512, 256, 180, 128, 64, 32, 16];
-for (const v of [...VARIANTS, { id: 'mark-refined', transparent: true }, { id: 'mark-refined-light', transparent: true }]) {
+for (const v of [...ALL, { id: 'mark-refined', transparent: true }, { id: 'mark-refined-light', transparent: true }]) {
   const dir = join(ROOT, 'png', v.id);
   mkdirSync(dir, { recursive: true });
   const big = join(dir, `${v.id}-1024.png`);
-  const src = `file://${join(ROOT, 'svg', v.id + '.svg')}`;
+  const src = pathToFileURL(join(ROOT, 'svg', v.id + '.svg')).href;
   shoot(`<html><body style="margin:0;background:transparent"><img src="${src}" width="1024" height="1024" style="display:block"></body></html>`,
     big, 1024, 1024, v.transparent);
   for (const size of SIZES.slice(1)) {
@@ -52,21 +73,25 @@ for (const v of [...VARIANTS, { id: 'mark-refined', transparent: true }, { id: '
 
 // Comparison sheet: every variant large and small (Dock and menu bar sizes), on a dark band and a light band.
 const N = T.neutral;
-const src = (id) => `file://${join(ROOT, 'svg', id + '.svg')}`;
+const src = (id) => pathToFileURL(join(ROOT, 'svg', id + '.svg')).href;
 const radius = (px) => `${(px * 0.2237).toFixed(1)}px`; // the macOS / iOS squircle's corner, roughly
 const smalls = (id) => [64, 32, 16].map((px) => `<img src="${src(id)}" width="${px}" height="${px}" style="border-radius:${radius(px)}">`).join('');
-const band = (theme) => `
+// Each group gets a dark band (with captions) and a light band; the letters run on across groups.
+const band = (group, theme, start) => `
   <section class="${theme}">
-    <div class="label">${theme === 'dark' ? 'Dark' : 'Light'}</div>
-    <div class="row">${VARIANTS.map((v, i) => `
+    <div class="label">${group.title} · ${theme === 'dark' ? 'Dark' : 'Light'}</div>
+    <div class="row">${group.items.map((v, i) => `
       <figure>
         <img class="big" src="${src(v.id)}" style="border-radius:${radius(240)}">
         <div class="smalls">${smalls(v.id)}</div>
-        ${theme === 'dark' ? `<figcaption><span class="tag">${String.fromCharCode(97 + i)}</span><b>${v.name}</b><span class="note">${v.note}</span></figcaption>` : ''}
+        ${theme === 'dark' ? `<figcaption><span class="tag">${String.fromCharCode(97 + start + i)}</span><b>${v.name}</b><span class="note">${v.note}</span></figcaption>` : ''}
       </figure>`).join('')}
     </div>
   </section>`;
-const W = 64 * 2 + VARIANTS.length * 240 + (VARIANTS.length - 1) * 56, H = 960;
+const COLS = Math.max(...GROUPS.map((g) => g.items.length));
+const W = 64 * 2 + COLS * 240 + (COLS - 1) * 56, H = 90 + GROUPS.length * 870;
+let start = 0;
+const bands = GROUPS.map((g) => { const html = band(g, 'dark', start) + band(g, 'light', start); start += g.items.length; return html; }).join('');
 shoot(`<!doctype html><html><head>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -95,9 +120,8 @@ shoot(`<!doctype html><html><head>
   .tag { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color:#00f0c8;
          text-transform: uppercase; letter-spacing: 0.08em; }
 </style></head><body>
-<header><h1>picolayer icon</h1><span>today's circle and six options · pico teal <code>#00F0C8</code> · 240 px large, then 64 (Dock), 32 and 16 px (menu bar, tabs)</span></header>
-${band('dark')}
-${band('light')}
+<header><h1>picolayer icon</h1><span>today's circle, six options, a subtle-3D row and a white-tile row · pico teal <code>#00F0C8</code> · 240 px large, then 64 (Dock), 32 and 16 px (menu bar, tabs)</span></header>
+${bands}
 </body></html>`, join(ROOT, 'comparison.png'), W, H);
 
 rmSync(TMP, { recursive: true, force: true });
