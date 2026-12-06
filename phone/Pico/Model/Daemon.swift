@@ -166,6 +166,15 @@ final class Daemon: Sendable {
         _ = try await send(request("POST", path, body: data))
     }
 
+    /// A file as the body, as it is (`POST /v1/attachments?name=`): a photo can take a while.
+    func upload<T: Decodable>(_ path: String, _ file: Data, type: String, as: T.Type) async throws -> T {
+        var req = request("POST", path)
+        req.httpBody = file
+        req.setValue(type, forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 120
+        return try Wire.decoder.decode(T.self, from: await send(req))
+    }
+
     // MARK: The live stream
 
     /// `GET /v1/events`: the brief now and whenever it changes, new messages (after `after`), and

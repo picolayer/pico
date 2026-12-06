@@ -184,9 +184,16 @@ jobs:
           IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
           IOS_DIST_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
           IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
+          IOS_PROFILE_CONTROLS: ${{ secrets.IOS_PROFILE_CONTROLS }}
+          IOS_PROFILE_CAPTURE: ${{ secrets.IOS_PROFILE_CAPTURE }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
         run: |
+          # The app and its two extensions each need their own App Store profile.
+          if [ -z "$IOS_PROFILE_CONTROLS" ] || [ -z "$IOS_PROFILE_CAPTURE" ]; then
+            echo "::error::IOS_PROFILE_CONTROLS and IOS_PROFILE_CAPTURE are needed too (the app's extensions): see CONTRIBUTING.md"
+            exit 1
+          fi
           keychain="$RUNNER_TEMP/signing.keychain-db"
           printf '%s' "$IOS_DIST_P12" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain"
@@ -200,12 +207,18 @@ jobs:
           rm "$RUNNER_TEMP/distribution.p12"
           profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$profiles"
-          printf '%s' "$IOS_PROFILE" | base64 --decode > "$RUNNER_TEMP/pico.mobileprovision"
-          uuid=$(security cms -D -i "$RUNNER_TEMP/pico.mobileprovision" | plutil -extract UUID raw -)
-          name=$(security cms -D -i "$RUNNER_TEMP/pico.mobileprovision" | plutil -extract Name raw -)
-          cp "$RUNNER_TEMP/pico.mobileprovision" "$profiles/$uuid.mobileprovision"
+          # Installs a base64 profile; says its name in $GITHUB_ENV as $2.
+          install_profile() {
+            printf '%s' "$1" | base64 --decode > "$RUNNER_TEMP/$2.mobileprovision"
+            uuid=$(security cms -D -i "$RUNNER_TEMP/$2.mobileprovision" | plutil -extract UUID raw -)
+            name=$(security cms -D -i "$RUNNER_TEMP/$2.mobileprovision" | plutil -extract Name raw -)
+            cp "$RUNNER_TEMP/$2.mobileprovision" "$profiles/$uuid.mobileprovision"
+            echo "$2=$name" >> "$GITHUB_ENV"
+          }
+          install_profile "$IOS_PROFILE" PROFILE_NAME
+          install_profile "$IOS_PROFILE_CONTROLS" CONTROLS_PROFILE_NAME
+          install_profile "$IOS_PROFILE_CAPTURE" CAPTURE_PROFILE_NAME
           printf '%s' "$ASC_KEY_P8" | base64 --decode > "$RUNNER_TEMP/asc.p8"
-          echo "PROFILE_NAME=$name" >> "$GITHUB_ENV"
 
       - name: Archive and upload to TestFlight
         if: env.SIGNED == 'true'
@@ -219,13 +232,16 @@ jobs:
           xcodebuild archive -project Pico.xcodeproj -scheme Pico -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Pico.xcarchive" \
             CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            PICO_PROFILE_APP="$PROFILE_NAME" PICO_PROFILE_CONTROLS="$CONTROLS_PROFILE_NAME" \
+            PICO_PROFILE_CAPTURE="$CAPTURE_PROFILE_NAME" \
             MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tail -20
           plist="$RUNNER_TEMP/ExportOptions.plist"
           /usr/libexec/PlistBuddy -c 'Add :method string app-store-connect' \
             -c 'Add :destination string upload' -c 'Add :signingStyle string manual' \
             -c "Add :teamID string $TEAM_ID" -c 'Add :provisioningProfiles dict' \
-            -c "Add :provisioningProfiles:com.picolayer.Pico string $PROFILE_NAME" "$plist"
+            -c "Add :provisioningProfiles:com.picolayer.Pico string $PROFILE_NAME" \
+            -c "Add :provisioningProfiles:com.picolayer.Pico.Controls string $CONTROLS_PROFILE_NAME" \
+            -c "Add :provisioningProfiles:com.picolayer.Pico.Capture string $CAPTURE_PROFILE_NAME" "$plist"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Pico.xcarchive" \
             -exportOptionsPlist "$plist" -exportPath "$RUNNER_TEMP/export" \
             -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$ASC_KEY_ID" \

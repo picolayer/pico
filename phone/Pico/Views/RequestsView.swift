@@ -38,7 +38,16 @@ private struct RequestRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(request.text)
+                if let photo = request.photos.first {
+                    Image(uiImage: photo.preview)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 22, height: 22)
+                        .clipShape(.rect(cornerRadius: 5))
+                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
+                        .accessibilityHidden(true)
+                }
+                Text(request.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.ink)
                     .lineLimit(2)

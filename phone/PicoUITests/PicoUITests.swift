@@ -90,6 +90,68 @@ final class PicoUITests: XCTestCase {
         shot(app, "0-link")
     }
 
+    /// The Action button, Camera Control, the controls and Siri open Pico as these links do:
+    /// home, ready to type; or on the camera.
+    @MainActor
+    func testOpeningOnThePromptOrTheCamera() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-sample-data"]
+        app.resetAuthorizationStatus(for: .camera)
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-cards"].waitForExistence(timeout: 10))
+
+        // From a card's page, too: back home, to the prompt.
+        app.staticTexts["Reply to Sam about the deploy window"].tap()
+        XCTAssertTrue(app.buttons["Send"].waitForExistence(timeout: 5))
+        open(app, "pico://ask")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "ready to type")
+        XCTAssertTrue(app.buttons["tab-cards"].exists, "back home")
+        shot(app, "16-ask")
+
+        open(app, "pico://camera")
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["kTCCServiceCamera-allow-button"].firstMatch
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        // The camera (a stand-in in newer Simulators), or, with none, a photo from the library.
+        let shutter = app.buttons["PhotoCapture"]
+        let noCamera = app.buttons["choose-photo"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 10) || noCamera.exists, "the camera opens")
+        shot(app, "17-camera")
+        if shutter.exists {
+            app.buttons["DismissButton"].tap()
+        } else {
+            app.buttons["Cancel"].tap()
+        }
+        XCTAssertTrue(app.buttons["tab-cards"].waitForExistence(timeout: 5), "closed, back home")
+    }
+
+    /// A photo taken on the Lock Screen (Camera Control): once unlocked, it waits over the
+    /// prompt, to say what it's about (or send as it is).
+    @MainActor
+    func testAPhotoFromTheLockScreen() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-sample-data", "-sample-photo"]
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["attached-photos"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "ready to say what it's about")
+        XCTAssertTrue(app.buttons["prompt-send"].exists, "a photo can go without words")
+        shot(app, "18-photo-attached")
+        let prompt = app.descendants(matching: .any)["prompt"]
+        prompt.typeText("Why is this going up?")
+        app.buttons["prompt-send"].tap()
+        XCTAssertTrue(app.staticTexts["Why is this going up?"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.descendants(matching: .any)["attached-photos"].exists, "sent with it")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'On it'")).firstMatch.waitForExistence(timeout: 5))
+        shot(app, "19-photo-sent")
+    }
+
+    /// Open a `pico://` link, as the system does (it may ask first).
+    @MainActor
+    private func open(_ app: XCUIApplication, _ link: String) {
+        app.open(URL(string: link)!)
+        let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if open.waitForExistence(timeout: 2) { open.tap() }
+    }
+
     /// Links to a real daemon over the network, then sees it live.
     @MainActor
     func testLinkingToADaemon() throws {

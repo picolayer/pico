@@ -317,6 +317,10 @@ live in `design.md` say so.
 - [ ] Waiting on you: the Apple setup (the App ID's push capabilities, the push key, the certificates, the App Store profile, the App Store Connect app and its API key), then the first build on TestFlight from a release tag.
 - [ ] Later: a small push relay so other people's Macs don't need Pico's push key; answering a decision's options from the lock screen; Live Activities for running work.
 
+### iPhone buttons
+- [x] Open Pico from the Action button and Camera Control: two controls (Ask pico: home, ready to type or dictate; Pico Camera: a photo to show Pico, sent as an attachment) for the Action button, Control Center and the Lock Screen; a locked camera capture extension so Camera Control can launch Pico (Apple lists only apps with one), which takes the photo while locked and hands it to the app on unlock; App Shortcuts for Siri; `pico://camera`; setup steps in the phone's Settings.
+- [ ] Waiting on you: App Store profiles for the two extensions (`com.picolayer.Pico.Controls`, `com.picolayer.Pico.Capture`) as `IOS_PROFILE_CONTROLS` and `IOS_PROFILE_CAPTURE`, for TestFlight builds; then try Camera Control on a real iPhone 16 or later.
+
 ## 2026-12-05
 ### Name
 - [x] Rename the app everywhere to pico: code, crates, the `pico` command, apps and bundle ids (`com.picolayer.*`), links (`pico://`), docs, and the repository (now `picolayer/pico`; the January placeholder there kept as `picolayer/pico-rules`). monism's folders move over on first run, the old names left as links.

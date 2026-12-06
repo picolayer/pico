@@ -20,8 +20,16 @@ struct Request: Identifiable, Equatable {
 
     let id = UUID()
     var text: String
+    /// Photos that went with it.
+    var photos: [Photo] = []
     var state: State
     var at = Date()
+
+    /// What it says over the prompt and in Chat: what you said, or that it's photos.
+    var title: String {
+        if !text.isEmpty { return text }
+        return photos.count == 1 ? String(localized: "Photo") : String(localized: "\(photos.count) photos")
+    }
 
     /// Not answered yet (or not sent): Chat shows it in its place until the reply comes.
     var pending: Bool {
@@ -81,8 +89,11 @@ final class AppModel {
     var problem: String?
     /// Goes up each time something you did worked (for a haptic).
     private(set) var successes = 0
-    /// Goes up when something asks for the prompt (`pico://ask`): the home screen focuses it.
-    private(set) var wantsPrompt = 0
+    /// Where something outside the app asked to open (the Action button, Camera Control, a
+    /// control, Siri, `pico://ask`): the home screen goes there, then clears it.
+    var launch: Launch?
+    /// Photos going with the next message.
+    var photos: [Photo] = []
     /// A card or decision a notification was tapped for: the home screen opens it.
     var opening: Route?
     /// Whether notifications are allowed (nil until asked).
@@ -102,9 +113,17 @@ final class AppModel {
 
     var isLinked: Bool { link != nil }
 
-    /// Open ready to type.
-    func askForPrompt() {
-        wantsPrompt += 1
+    /// Open on the prompt, or on the camera. Not linked yet, the link screen stays.
+    func open(_ launch: Launch) {
+        guard isLinked else { return }
+        self.launch = launch
+    }
+
+    /// Photos taken on the locked iPhone, now it's unlocked: attached, ready to say what
+    /// they're about.
+    func took(_ new: [Photo]) {
+        photos.append(contentsOf: new)
+        open(.prompt)
     }
 
     /// Open decisions and cards together, for the tab's badge.
@@ -360,13 +379,13 @@ final class AppModel {
         }
     }
 
-    /// Tell Pico something, or ask it.
-    func say(_ text: String) async {
+    /// Tell Pico something, or ask it; with photos, show it them.
+    func say(_ text: String, photos: [Photo] = []) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty || !photos.isEmpty else { return }
         // Answered ones make way: what you just asked is what you're watching.
         requests.removeAll { !$0.pending }
-        var item = Request(text: text, state: .sending)
+        var item = Request(text: text, photos: photos, state: .sending)
         requests.append(item)
         if sample {
             await pretendToAnswer(item)
@@ -377,9 +396,19 @@ final class AppModel {
             replace(item)
             return
         }
-        struct Say: Encodable { var text: String }
+        struct Say: Encodable {
+            var text: String
+            var attachments: [String]
+        }
+        struct Attached: Decodable { var id: String }
         do {
-            let ack = try await daemon.post("v1/messages", Say(text: text), as: Ack.self)
+            var attachments: [String] = []
+            for (i, photo) in photos.enumerated() {
+                let name = photos.count == 1 ? "photo.jpg" : "photo-\(i + 1).jpg"
+                let kept = try await daemon.upload("v1/attachments?name=\(name)", photo.jpeg, type: "image/jpeg", as: Attached.self)
+                attachments.append(kept.id)
+            }
+            let ack = try await daemon.post("v1/messages", Say(text: text, attachments: attachments), as: Ack.self)
             successes += 1
             // The reply can come over the stream before this answer does.
             if let reply = messages.last(where: { $0.signalId == ack.signalId }) {
@@ -408,10 +437,10 @@ final class AppModel {
         try? await Task.sleep(for: .seconds(1.5))
         let reply = LeadMessage(
             id: (messages.last?.id ?? 0) + 1,
-            text: "On it: I've asked a worker to look into **\(item.text)** in storefront. It shows in Tasks as it goes.",
+            text: "On it: I've asked a worker to look into **\(item.title)** in storefront. It shows in Tasks as it goes.",
             createdAt: .now,
             signalId: signal,
-            replyTo: item.text,
+            replyTo: item.title,
             visual: nil
         )
         activity = nil
@@ -422,7 +451,7 @@ final class AppModel {
     /// Try a request that didn't go again.
     func retry(_ item: Request) async {
         requests.removeAll { $0.id == item.id }
-        await say(item.text)
+        await say(item.text, photos: item.photos)
     }
 
     /// Done looking at a request: it goes (an answered one is in Chat).

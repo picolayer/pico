@@ -12,11 +12,13 @@ struct Composer: View {
     /// bar never hears that it should let go of the keyboard.
     var focus: FocusState<Bool>.Binding
     var busy = false
+    /// Something's attached (a photo): it can go without words.
+    var attached = false
     var sendLabel: LocalizedStringKey = "Send"
     let send: () -> Void
 
     private var ready: Bool {
-        !busy && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !busy && (attached || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     var body: some View {

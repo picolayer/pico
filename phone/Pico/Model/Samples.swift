@@ -1,6 +1,7 @@
 // Made-up data for previews and tests.
 
 import Foundation
+import UIKit
 
 extension Brief {
     static let sample: Brief = {
@@ -99,5 +100,24 @@ extension HistoryItem {
             HistoryItem(key: "d9", title: "Squash or merge the release PR?", project: "storefront", outcome: "Chose “squash”", at: now.addingTimeInterval(-5400)),
             HistoryItem(key: "c0", title: "Reply to Ana about the offsite", project: nil, outcome: "Sent to Ana", at: now.addingTimeInterval(-90000)),
         ]
+    }()
+}
+
+extension Photo {
+    /// A made-up photo: a dashboard on a screen, its error rate going up.
+    @MainActor
+    static let sample: Photo? = {
+        let size = CGSize(width: 1200, height: 900)
+        let image = UIGraphicsImageRenderer(size: size).image { context in
+            UIColor(white: 0.08, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let bars: [CGFloat] = [0.2, 0.25, 0.22, 0.3, 0.28, 0.45, 0.7, 0.85]
+            for (i, height) in bars.enumerated() {
+                (i >= 5 ? UIColor.systemRed : UIColor.systemTeal).setFill()
+                let h = size.height * height
+                context.fill(CGRect(x: 120 + CGFloat(i) * 125, y: size.height - 100 - h, width: 80, height: h))
+            }
+        }
+        return Photo(image: image)
     }()
 }

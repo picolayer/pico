@@ -32,6 +32,7 @@ struct MainView: View {
     @State private var draft = ""
     @FocusState private var typing: Bool
     @State private var settingsOpen = false
+    @State private var cameraOpen = false
     @State private var path: [Route] = []
 
     var body: some View {
@@ -52,9 +53,26 @@ struct MainView: View {
                 }
         }
         .sheet(isPresented: $settingsOpen) { SettingsView() }
+        // A photo taken: say what it's about.
+        .fullScreenCover(isPresented: $cameraOpen, onDismiss: { if !model.photos.isEmpty { typeSoon() } }) {
+            CameraSheet { model.photos.append($0) }
+        }
         .sensoryFeedback(.success, trigger: model.successes)
-        // `pico://ask` (a shortcut, the Action button): straight to typing.
-        .onChange(of: model.wantsPrompt) { typing = true }
+        // The Action button, Camera Control, a control, Siri or `pico://ask`: back home, then
+        // straight to typing, or to the camera.
+        .onChange(of: model.launch, initial: true) { _, launch in
+            guard let launch else { return }
+            model.launch = nil
+            settingsOpen = false
+            path = []
+            switch launch {
+            case .prompt:
+                cameraOpen = false
+                typeSoon()
+            case .camera:
+                cameraOpen = true
+            }
+        }
         // A notification tapped: straight to what it's about.
         .onChange(of: model.opening, initial: true) { _, route in
             guard let route else { return }
@@ -145,18 +163,40 @@ struct MainView: View {
                 if tab != .chat {
                     RequestsView { tab = .chat }
                 }
-                Composer(text: $draft, placeholder: Placeholder.now(), focus: $typing, send: send)
+                if !model.photos.isEmpty {
+                    AttachedPhotos(photos: model.photos) { photo in
+                        model.photos.removeAll { $0.id == photo.id }
+                    }
+                }
+                Composer(
+                    text: $draft,
+                    placeholder: model.photos.isEmpty ? Placeholder.now() : String(localized: "What's it about?"),
+                    focus: $typing,
+                    attached: !model.photos.isEmpty,
+                    send: send
+                )
             }
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
         .animation(.smooth, value: model.requests)
+        .animation(.smooth, value: model.photos)
     }
 
     private func send() {
         let text = draft
+        let photos = model.photos
         draft = ""
-        Task { await model.say(text) }
+        model.photos = []
+        Task { await model.say(text, photos: photos) }
+    }
+
+    /// Up comes the keyboard, once the screen has settled (opening the app, closing the camera).
+    private func typeSoon() {
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            typing = true
+        }
     }
 
     private var problem: Binding<Bool> {

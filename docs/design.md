@@ -477,7 +477,21 @@ same four views (cards, tasks, history, chat), the same API, live through `GET /
 it's open. It's laid out like the desktop panel, prompt first: one screen with the prompt at the
 bottom (in reach of your thumb, always there), what you just asked right over it (what Pico is
 doing about it, then its answer, until it settles into Chat), and the four views as a row of
-words at the top. `pico://ask` opens it ready to type (for a Shortcut on the Action button).
+words at the top.
+
+**Opening it from the iPhone's buttons.** Two controls (a WidgetKit extension, `PicoControls`):
+*Ask Pico* opens the app home, ready to type or dictate; *Pico Camera* opens its camera, for a
+photo to show Pico (say what it's about, or send it as it is; it goes up as an attachment). Each
+goes on the Action button (Settings → Action Button → Controls), in Control Center and on the
+Lock Screen. Camera Control (iPhone 16 and later) only launches apps with a locked camera capture
+extension, so Pico has one (`PicoCapture`, LockedCameraCapture): pressed on a locked iPhone, it
+opens straight into the system camera without unlocking; the photo is kept in the session's
+folder (the extension has no network and can't see the app's data), the extension asks to unlock,
+and the app picks the photo up (`LockedCameraCaptureManager`) and attaches it to the prompt.
+Unlocked, the system opens the app on its camera instead. Camera Control lists Pico only once it
+has camera access. The same intents are App Shortcuts (*Ask Pico*, *Show Pico a photo*: Siri,
+Spotlight, the Action button's Shortcut), and `pico://ask` / `pico://camera` do the same from a
+link. Settings in the app says where to set each up.
 
 It looks like Pico, not stock iOS (`docs/ui.md`): black (white in light mode), plain rows on
 thin lines, project chips in the Mac's colours, a red triangle only on urgent cards, teal only

@@ -64,6 +64,8 @@ built and tested only:
 | `MAC_SIGNING_IDENTITY` | Its name: `Developer ID Application: … (YT4AC6762J)` |
 | `IOS_DIST_P12`, `IOS_DIST_PASSWORD` | The Apple Distribution certificate and its key, as a base64 `.p12` |
 | `IOS_PROFILE` | The App Store Connect provisioning profile for `com.picolayer.Pico`, base64 |
+| `IOS_PROFILE_CONTROLS` | The same for the controls extension, `com.picolayer.Pico.Controls` (Action button, Control Center), base64 |
+| `IOS_PROFILE_CAPTURE` | The same for the camera extension, `com.picolayer.Pico.Capture` (Camera Control, locked), base64 |
 | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "Pico CI" (App Manager): notarizing and TestFlight |
 | `KEYCHAIN_PASSWORD` | Any random string, for the run's own keychain |
 
@@ -73,4 +75,9 @@ profile is made (or made again) after they're on. Notifications themselves need 
 each Mac signs its own with a push key (Keys → Apple Push Notifications service, topic-specific
 for `com.picolayer.Pico`; Production for TestFlight builds, Sandbox for builds from Xcode), kept
 with `pico push key AuthKey_<key id>.p8 --team <team id> [--sandbox]`.
+
+It has two extensions, each with its own App ID and App Store profile (no capabilities):
+`com.picolayer.Pico.Controls` (its controls, for the Action button, Control Center and the Lock
+Screen) and `com.picolayer.Pico.Capture` (its camera on a locked iPhone, what Camera Control
+opens). Builds from Xcode register them on their own (automatic signing).
 
