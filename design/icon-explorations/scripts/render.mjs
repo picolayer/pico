@@ -27,11 +27,12 @@ function shoot(html, out, w, h, transparent = false) {
 }
 
 export const VARIANTS = [
-  { id: 'a-refined', name: 'Refined', note: 'The mark as is, rounded tips, flat teal' },
-  { id: 'b-layers', name: 'Layers', note: 'Three stacked sheets: pico·layer' },
-  { id: 'c-spark', name: 'Spark', note: 'The star between the petals, lit' },
-  { id: 'd-tile', name: 'Tile', note: 'Solid teal, the mark cut out' },
-  { id: 'e-pixel', name: 'Pixel', note: 'On a 32px grid, rows stepping down' },
+  { id: 'circle-current', name: 'Circle (today)', note: 'Pico\'s app icon as it ships' },
+  { id: 'refined', name: 'Refined', note: 'The picolayer mark, flat teal' },
+  { id: 'tile', name: 'Tile', note: 'Solid teal, the mark cut out' },
+  { id: 'pixel', name: 'Pixel', note: 'The mark on a 32px grid' },
+  { id: 'circle-3d', name: '3D circle', note: 'A lit teal torus, Big Sur style' },
+  { id: 'circle-pixel', name: 'Pixel circle', note: 'Today\'s circle on the 32px grid' },
 ];
 
 // macOS iconset sizes (16–1024) plus 180 for the iPhone home screen.
@@ -48,7 +49,7 @@ for (const v of [...VARIANTS, { id: 'mark-refined', transparent: true }, { id: '
   }
 }
 
-// Comparison sheet: every variant large and small, on a dark band and a light band.
+// Comparison sheet: every variant large and small (Dock and menu bar sizes), on a dark band and a light band.
 const N = T.neutral;
 const src = (id) => `file://${join(ROOT, 'svg', id + '.svg')}`;
 const radius = (px) => `${(px * 0.2237).toFixed(1)}px`; // the macOS / iOS squircle's corner, roughly
@@ -64,7 +65,7 @@ const band = (theme) => `
       </figure>`).join('')}
     </div>
   </section>`;
-const W = 1720, H = 976;
+const W = 1848, H = 960;
 shoot(`<!doctype html><html><head>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
@@ -80,7 +81,7 @@ shoot(`<!doctype html><html><head>
   section.light { background:#f4f5f7; color:#1b1e23; }
   .label { position:absolute; top: 14px; left: 64px; font-family: 'JetBrains Mono', ui-monospace, monospace;
            font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color:${N[500]}; }
-  .row { display:flex; gap: 72px; }
+  .row { display:flex; gap: 56px; }
   figure { margin:0; width: 240px; }
   .big { width:240px; height:240px; display:block; }
   .dark .big { box-shadow: 0 0 0 1px #1f2126; }
@@ -93,7 +94,7 @@ shoot(`<!doctype html><html><head>
   .tag { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color:#00f0c8;
          text-transform: uppercase; letter-spacing: 0.08em; }
 </style></head><body>
-<header><h1>picolayer icon</h1><span>refined, and four directions from it · pico teal <code>#00F0C8</code> · 240, 64, 32, 16 px</span></header>
+<header><h1>picolayer icon</h1><span>today's circle and five options · pico teal <code>#00F0C8</code> · 240 px large, then 64 (Dock), 32 and 16 px (menu bar, tabs)</span></header>
 ${band('dark')}
 ${band('light')}
 </body></html>`, join(ROOT, 'comparison.png'), W, H);

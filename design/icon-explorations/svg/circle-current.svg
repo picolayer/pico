@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Pico: the circle, as it ships today</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15161b"/>
+      <stop offset="0.5" stop-color="#060607"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="27.3"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#face)"/>
+  <circle cx="512" cy="512" r="261.0" fill="none" stroke-width="114.3" stroke="#00f0c8" opacity="0.55" filter="url(#glow)"/>
+  <circle cx="512" cy="512" r="261.0" fill="none" stroke-width="114.3" stroke="#00f0c8"/>
+</svg>

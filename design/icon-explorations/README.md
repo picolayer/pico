@@ -1,6 +1,6 @@
 # picolayer icon explorations
 
-The picolayer mark has four petals on the sides of a diamond, with a four-point star in the gap between them. This folder has the **refined** version of that mark in pico's teal, plus four directions that start from it. Nothing here replaces a live icon yet: the GitHub org avatar and the app icons are unchanged.
+Six options side by side, all in pico's teal: Pico's app icon as it ships today (the neon **circle**), the picolayer mark **refined**, two directions from the mark (**tile** and **pixel**), and two new takes on the circle (**3D** and **pixel**). The picolayer mark has four petals on the sides of a diamond, with a four-point star in the gap between them. Nothing here replaces a live icon yet: the GitHub org avatar and the app icons are unchanged.
 
 ![comparison](comparison.png)
 
@@ -25,36 +25,39 @@ All icons are 1024×1024 full-bleed squares, so they work as the GitHub avatar a
 
 | | Variant | Idea | Fed by |
 |---|---|---|---|
-| a | **Refined** (`a-refined`) | The mark as it is today: rounded tips, smoother curves, flat teal on near-black. | — |
-| b | **Layers** (`b-layers`) | The name, literally: three sheets of the mark stacked downwards, from teal to deep teal. A hairline of background separates each sheet from the one below, so they read as layers rather than a 3D extrusion. All the depth comes from flat planes, with no gradients. | Cursor's 2.5D cube, Raycast's keycap |
-| c | **Spark** (`c-spark`) | The star the petals leave between them becomes the mark, and the petals drop out. Its sides pass through the tops of the petals' inner curves, and its points run out to where the gaps end. A faint teal glow sits behind it. It is the boldest at 16px, but it says "AI" in the same way everyone else does. | Claude's spark, Gemini's four-point spark |
-| d | **Tile** (`d-tile`) | The colours flipped: a solid teal tile with the mark cut out in near-black. It is easy to spot in a Dock, a tab bar or a list of avatars. | Perplexity's turquoise, ChatGPT's single-colour mark |
-| e | **Pixel** (`e-pixel`) | The mark sampled onto a 32px grid, so the 45° edges become clean staircases and the teal steps down row by row. The grid is offset half a cell, so the star's narrow rays stay open. | Mistral's pixel M and its gradient rows |
+| a | **Circle, today** (`circle-current`) | Pico's app icon as it ships (`ui/src-tauri/icons/icon.svg`): black, with the neon ring by the prompt and its glow. The shipped file draws its own rounded face on macOS's 824 grid; here it is scaled to full bleed, as the iPhone's icon already is (`phone/scripts/icon.swift`), so it sits under the same mask as the rest. Here for comparison, unchanged. | — |
+| b | **Refined** (`refined`) | The picolayer mark: rounded tips, smoother curves, flat teal on near-black. | — |
+| c | **Tile** (`tile`) | The colours flipped: a solid teal tile with the mark cut out in near-black. It is easy to spot in a Dock, a tab bar or a list of avatars. | Perplexity's turquoise, ChatGPT's single-colour mark |
+| d | **Pixel** (`pixel`) | The mark sampled onto a 32px grid, so the 45° edges become clean staircases and the teal steps down row by row. The grid is offset half a cell, so the star's narrow rays stay open. | Mistral's pixel M and its gradient rows |
+| e | **3D circle** (`circle-3d`) | Today's ring as a solid teal torus, the way macOS and iOS icons have looked since Big Sur. It is lit from above: a lighter top and darker underside, rounded shading across the tube, one soft highlight on the upper left, a shadow cast onto a softly lit face, and a faint teal light spilling around it. | macOS / iOS Big Sur+ app icons |
+| f | **Pixel circle** (`circle-pixel`) | Today's ring on the pixel mark's 32px grid, with a dim ring of cells around it where the glow was. The teal steps down a little on every row, a finer gradient than the pixel mark's. The ring is nudged in by a few pixels (200–310 instead of 204–318) so the grid draws a round outline with no lone cells at the four points. | Mistral's gradient rows, d · Pixel |
 
-The comparison sheet shows every icon at 240, 64, 32 and 16px, on a dark band (pico's black) and a light band.
+The comparison sheet shows every icon at 240px, then at 64 (Dock), 32 and 16px (menu bar, tabs), on a dark band (pico's black) and a light band.
+
+The layers and spark directions from the previous round were dropped.
 
 ## What other AI brands are doing
 
 | Brand | What the mark is going for | Used in |
 |---|---|---|
-| **Claude** (Anthropic) | An uneven spark or asterisk, drawn as if by hand, in warm terracotta. Its trademark filing calls it a "creative spark". It deliberately looks nothing like the cold blue of tech. [DesignRush](https://www.designrush.com/best-designs/logo/claude-logo-design-the-ai-mark-built-to-look-none-of-its-rivals) · [1000logos](https://1000logos.net/claude-logo/) | c · Spark |
-| **Gemini** (Google) | A four-point "spark" with rounded points. In 2025 it moved to Google's four-colour gradient, so it reads as part of the Google family. [9to5Google](https://9to5google.com/2025/06/30/new-gemini-icon/) · [Creative Bloq](https://www.creativebloq.com/design/logos-icons/googles-new-gemini-logo-finally-feels-part-of-the-family) | c · Spark |
-| **OpenAI / ChatGPT** | The 2025 refresh kept the blossom but made its strokes even and its centre more open. It is single-colour and used sparingly. The wordmark, the OpenAI Sans typeface and a pulsing "voice" dot carry more of the identity. [Wallpaper](https://wallpaper.com/tech/openai-has-undergone-its-first-ever-rebrand-giving-fresh-life-to-chatgpt-interactions) · [Fast Company](https://www.fastcompany.com/91273217/open-ai-rebrand-chat-gpt-logo) | d · Tile (one colour, no effects) |
-| **Perplexity** | Outlined rectangles that combine a cursor, an asterisk for citations and an open book, by Smith & Diction. It is shown mostly in turquoise on dark, or the reverse. [Smith & Diction](https://medium.com/smith-diction/branding-perplexity-ai-70eb2cb2ef48) · [brand hub](https://www.perplexity.ai/hub/brand) | d · Tile |
-| **Cursor** | A cube with a cursor in it. The refresh, made with Chimera, kept it but softened the corners and opened a gap between the cursor and the walls. The mark comes as 2D by default and 2.5D for large uses. [Cursor brand](https://cursor.com/brand) · [Design Compass](https://designcompass.org/en/2025/11/27/typographically-focused-branding-of-ai-tool-cursors/) | b · Layers |
-| **Raycast** | They tried glass cubes and magnifiers for a 3D icon, then settled on a keycap, for the keyboard. It is tactile and built from flat faces. [Raycast blog](https://raycast.com/blog/a-fresh-look-and-feel) | b · Layers |
-| **Mistral** | A pixel-built M with gradient rows from yellow to red, by Sylvain Boyer Studio. It suggests modular building and nods to 8-bit games. [Mistral brand](https://mistral.ai/brand) · [Logos-World](https://logos-world.net/mistral-ai-unveils-new-logo-and-brand-identity/) | e · Pixel |
-| **Linear** | A wordmark first. Its icon is a simple "chip" for small places, and app icon refreshes come with each UI reset. It shows restraint more than ornament. [Linear brand](https://linear.app/brand) · [Linear changelog](https://linear.app/changelog/2024-03-20-new-linear-ui) | a · Refined (restraint), d · Tile (the chip) |
+| **Claude** (Anthropic) | An uneven spark or asterisk, drawn as if by hand, in warm terracotta. Its trademark filing calls it a "creative spark". It deliberately looks nothing like the cold blue of tech. [DesignRush](https://www.designrush.com/best-designs/logo/claude-logo-design-the-ai-mark-built-to-look-none-of-its-rivals) · [1000logos](https://1000logos.net/claude-logo/) | — (the spark direction was dropped) |
+| **Gemini** (Google) | A four-point "spark" with rounded points. In 2025 it moved to Google's four-colour gradient, so it reads as part of the Google family. [9to5Google](https://9to5google.com/2025/06/30/new-gemini-icon/) · [Creative Bloq](https://www.creativebloq.com/design/logos-icons/googles-new-gemini-logo-finally-feels-part-of-the-family) | — (the spark direction was dropped) |
+| **OpenAI / ChatGPT** | The 2025 refresh kept the blossom but made its strokes even and its centre more open. It is single-colour and used sparingly. The wordmark, the OpenAI Sans typeface and a pulsing "voice" dot carry more of the identity. [Wallpaper](https://wallpaper.com/tech/openai-has-undergone-its-first-ever-rebrand-giving-fresh-life-to-chatgpt-interactions) · [Fast Company](https://www.fastcompany.com/91273217/open-ai-rebrand-chat-gpt-logo) | c · Tile (one colour, no effects) |
+| **Perplexity** | Outlined rectangles that combine a cursor, an asterisk for citations and an open book, by Smith & Diction. It is shown mostly in turquoise on dark, or the reverse. [Smith & Diction](https://medium.com/smith-diction/branding-perplexity-ai-70eb2cb2ef48) · [brand hub](https://www.perplexity.ai/hub/brand) | c · Tile |
+| **Cursor** | A cube with a cursor in it. The refresh, made with Chimera, kept it but softened the corners and opened a gap between the cursor and the walls. The mark comes as 2D by default and 2.5D for large uses. [Cursor brand](https://cursor.com/brand) · [Design Compass](https://designcompass.org/en/2025/11/27/typographically-focused-branding-of-ai-tool-cursors/) | e · 3D circle (depth for large uses) |
+| **Raycast** | They tried glass cubes and magnifiers for a 3D icon, then settled on a keycap, for the keyboard. It is tactile and built from flat faces. [Raycast blog](https://raycast.com/blog/a-fresh-look-and-feel) | e · 3D circle |
+| **Mistral** | A pixel-built M with gradient rows from yellow to red, by Sylvain Boyer Studio. It suggests modular building and nods to 8-bit games. [Mistral brand](https://mistral.ai/brand) · [Logos-World](https://logos-world.net/mistral-ai-unveils-new-logo-and-brand-identity/) | d · Pixel, f · Pixel circle |
+| **Linear** | A wordmark first. Its icon is a simple "chip" for small places, and app icon refreshes come with each UI reset. It shows restraint more than ornament. [Linear brand](https://linear.app/brand) · [Linear changelog](https://linear.app/changelog/2024-03-20-new-linear-ui) | b · Refined (restraint), c · Tile (the chip) |
 
 What they share:
 
 - Most of them are **one flat colour** and look good at 16px.
-- Depth, where it exists, comes from **flat planes** (Cursor 2.5D, Raycast) rather than glossy effects.
-- The four-point **spark** has become the shorthand for "AI". That makes c instantly legible, but also the least distinctive.
+- Depth, where it exists, comes from **flat planes** (Cursor 2.5D, Raycast) rather than glossy effects. The 3D circle goes further than they do, towards Apple's own icons.
+- The four-point **spark** has become the shorthand for "AI", which is why the spark direction was dropped: legible, but the least distinctive.
 
 ## Geometry
 
-`scripts/geometry.mjs` rebuilds the mark from parameters. It keeps the original's straight outer edges, proportions and gaps, rounds the sharp tips, and lets the inner curves flow into them. It also draws the star on its own (`starPath`) and samples the petals as polygons for the pixel grid (`petalPolygons`). `svg/mark-refined.svg` and `svg/mark-refined-light.svg` are the mark alone, on a transparent background.
+`scripts/geometry.mjs` rebuilds the mark from parameters. It keeps the original's straight outer edges, proportions and gaps, rounds the sharp tips, and lets the inner curves flow into them. It also samples the petals as polygons for the pixel grid (`petalPolygons`). The circles are drawn in `build.mjs`. `svg/mark-refined.svg` and `svg/mark-refined-light.svg` are the mark alone, on a transparent background.
 
 ## Originals
 
@@ -62,6 +65,7 @@ What they share:
 |---|---|
 | `originals/org-avatar-github.png` | The org avatar as GitHub serves it today (460×460): `#16C484` on black. |
 | `originals/picolayer-mark.svg` | The same mark as a vector, from `picolayer/hardening-bot` → `static/logo.svg`. |
+| `originals/pico-app-icon.svg` | Pico's Mac app icon as it ships, copied from `ui/src-tauri/icons/icon.svg`: the neon circle. |
 
 ## Rebuild
 

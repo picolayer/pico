@@ -1,7 +1,7 @@
 // Builds the icon variants as SVG from the refined geometry (geometry.mjs), in pico's teal.
 //   bun scripts/build.mjs   →  ../svg/*.svg
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
-import { markPath, petalPolygons, starPath, markExtent } from './geometry.mjs';
+import { markPath, petalPolygons, markExtent } from './geometry.mjs';
 
 const T = JSON.parse(readFileSync(new URL('../tokens.json', import.meta.url)));
 const B = T.brand, N = T.neutral;
@@ -34,42 +34,14 @@ const files = {};
 files['mark-refined.svg'] = svg('picolayer mark, refined', '', `<path d="${mark()}" fill="${TEAL}"/>`);
 files['mark-refined-light.svg'] = svg('picolayer mark, refined, for light backgrounds', '', `<path d="${mark()}" fill="${TEAL_LIGHT}"/>`);
 
-// (a) Refined: the same mark, rounded tips and smoother curves, flat teal on near-black.
-files['a-refined.svg'] = svg('picolayer: refined', '', `${bg(INK)}
+// Refined: the same mark, rounded tips and smoother curves, flat teal on near-black.
+files['refined.svg'] = svg('picolayer: refined', '', `${bg(INK)}
   <path d="${mark()}" fill="${TEAL}"/>`);
 
-// (b) Layers: picolayer, literally. Three sheets of the mark stacked downwards, each cut out of
-// the one below by a hairline of background, so they read as layers rather than an extrusion.
-// After Cursor's 2.5D cube and Raycast's keycap: depth from flat planes, no gradients.
-{
-  const L = 34; // step between sheets
-  const sheets = [
-    { dy: L, fill: B[800] },
-    { dy: 0, fill: B[500] },
-    { dy: -L, fill: TEAL },
-  ];
-  files['b-layers.svg'] = svg('picolayer: layers', '', `${bg(INK)}
-  ${sheets.map((l) => `<path d="${mark(l.dy, 0.94)}" fill="${l.fill}" stroke="${INK}" stroke-width="14" stroke-linejoin="round" paint-order="stroke"/>`).join('\n  ')}`);
-}
-
-// (c) Spark: the four-point star the petals leave between them becomes the mark, lit in teal;
-// the petals drop out. Its points run out to where the gaps between the petals end. After Claude's spark and Gemini's rounded four-point spark.
-{
-  const k = 1.1; // the star alone is lighter than the mark, so it is drawn a little larger
-  files['c-spark.svg'] = svg('picolayer: spark',
-    `<radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="${TEAL}" stop-opacity="0.28"/>
-      <stop offset="1" stop-color="${TEAL}" stop-opacity="0"/>
-    </radialGradient>`,
-    `${bg(INK)}
-  <circle cx="${C}" cy="${C}" r="340" fill="url(#glow)"/>
-  <path d="${starPath(at(0, k))}" fill="${TEAL}" stroke="${TEAL}" stroke-width="8" stroke-linejoin="round"/>`);
-}
-
-// (d) Tile: the colours flipped, a solid teal tile with the mark cut out in near-black.
+// Tile: the colours flipped, a solid teal tile with the mark cut out in near-black.
 // After Perplexity's turquoise tile and ChatGPT's single-colour mark: one colour you can spot
 // in a Dock or a tab bar from across the room.
-files['d-tile.svg'] = svg('picolayer: tile',
+files['tile.svg'] = svg('picolayer: tile',
   `<linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="${TEAL}"/>
       <stop offset="1" stop-color="${B[300]}"/>
@@ -77,49 +49,162 @@ files['d-tile.svg'] = svg('picolayer: tile',
   `${bg('url(#face)')}
   <path d="${mark()}" fill="${INK}"/>`);
 
-// (e) Pixel: the mark sampled onto a coarse grid, teal stepping down row by row.
+// Pixel grids, shared by the pixel mark and the pixel circle. 32px cells, offset half a cell so a
+// column and a row run down the centre: the star's narrow rays then fall inside one cell each and
+// stay open, instead of straddling two and filling in, and a circle comes out symmetric.
+const CELL = 32, X0 = SIZE / 2 - CELL / 2 - Math.ceil((SIZE / 2 - CELL / 2) / CELL) * CELL;
+const GRID = Math.ceil((SIZE - X0) / CELL);
+// The cells at least half covered by the shape, by 4×4 supersampling, as rows of column indices.
+function pixelate(inside) {
+  const rows = [], sub = 4;
+  for (let r = 0; r < GRID; r++) {
+    const cells = [];
+    for (let c = 0; c < GRID; c++) {
+      let cov = 0;
+      for (let i = 0; i < sub; i++) for (let j = 0; j < sub; j++) {
+        if (inside(X0 + c * CELL + ((i + 0.5) * CELL) / sub, X0 + r * CELL + ((j + 0.5) * CELL) / sub)) cov++;
+      }
+      if (cov / (sub * sub) >= 0.5) cells.push(c);
+    }
+    if (cells.length) rows.push({ r, cells });
+  }
+  return rows;
+}
+// One rect per run of cells in a row, coloured by row.
+const rectsOf = (rows, colour, extra = '') => rows.flatMap(({ r, cells }) => {
+  const runs = [];
+  for (const c of cells) {
+    const last = runs[runs.length - 1];
+    if (last && last[1] === c - 1) last[1] = c; else runs.push([c, c]);
+  }
+  return runs.map(([a, b]) => `<rect x="${X0 + a * CELL}" y="${X0 + r * CELL}" width="${(b - a + 1) * CELL}" height="${CELL}" fill="${colour(r)}"${extra}/>`);
+});
+// Teal stepping down row by row over the shape's rows, as in Mistral's gradient rows.
+const RAMP = [TEAL, B[300], B[400], B[500]];
+const rowRamp = (rows) => {
+  const r0 = rows[0].r, r1 = rows[rows.length - 1].r;
+  return (r) => RAMP[Math.max(0, Math.min(RAMP.length - 1, Math.floor(((r - r0) / (r1 - r0 + 1)) * RAMP.length)))];
+};
+
+// Pixel: the mark sampled onto a coarse grid, teal stepping down row by row.
 // After Mistral's pixel M and its gradient rows: the 45° edges become clean staircases.
 {
-  // 32px cells, offset half a cell so a column and a row run down the centre: the star's narrow
-  // rays then fall inside one cell each and stay open, instead of straddling two and filling in.
-  const cell = 32, x0 = SIZE / 2 - cell / 2 - Math.ceil((SIZE / 2 - cell / 2) / cell) * cell;
   const polys = petalPolygons(at());
-  const inside = (x, y) => polys.some((poly) => {
+  const rows = pixelate((x, y) => polys.some((poly) => {
     let hit = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
       const [xi, yi] = poly[i], [xj, yj] = poly[j];
       if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
     }
     return hit;
-  });
-  const rows = [];
-  const n = Math.ceil((SIZE - x0) / cell), sub = 4;
-  for (let r = 0; r < n; r++) {
+  }));
+  files['pixel.svg'] = svg('picolayer: pixel', '', `${bg(INK)}
+  <g shape-rendering="crispEdges">
+    ${rectsOf(rows, rowRamp(rows)).join('\n    ')}
+  </g>`);
+}
+
+// The circle: Pico's app icon as it ships today (ui/src-tauri/icons/icon.svg), black with the neon
+// ring by the prompt. The shipped file draws its own rounded face on macOS's 824 grid; here it is
+// scaled to full bleed, as the iPhone's icon is (phone/scripts/icon.swift), so it sits under the
+// same mask as the others.
+const K = SIZE / 824;
+const RING = { r: 210 * K, w: 92 * K };
+const ring = (r, w, attrs) => `<circle cx="${C}" cy="${C}" r="${r.toFixed(1)}" fill="none" stroke-width="${w.toFixed(1)}" ${attrs}/>`;
+files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
+  `<linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15161b"/>
+      <stop offset="0.5" stop-color="#060607"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="${(22 * K).toFixed(1)}"/>
+    </filter>`,
+  `${bg('url(#face)')}
+  ${ring(RING.r, RING.w, `stroke="${TEAL}" opacity="0.55" filter="url(#glow)"`)}
+  ${ring(RING.r, RING.w, `stroke="${TEAL}"`)}`);
+
+// 3D circle: the ring as a solid teal torus, the way macOS and iOS icons have looked since Big Sur.
+// Lit from above: a lighter top, a darker underside, rounded shading across the tube, one soft
+// specular streak on the upper left, and a shadow it casts on a softly lit face.
+{
+  const r = RING.r, w = RING.w * 1.08, rin = r - w / 2, rout = r + w / 2;
+  const f = (x) => (x / rout).toFixed(3);
+  // An arc of the ring between two angles (degrees, clockwise from 3 o'clock, y down).
+  const arc = (rad, a0, a1) => {
+    const p = (a) => [C + rad * Math.cos((a * Math.PI) / 180), C + rad * Math.sin((a * Math.PI) / 180)].map((v) => v.toFixed(1));
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return `M${x0} ${y0} A${rad.toFixed(1)} ${rad.toFixed(1)} 0 0 1 ${x1} ${y1}`;
+  };
+  files['circle-3d.svg'] = svg('Pico: the circle, in 3D',
+    `<linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${N[800]}"/>
+      <stop offset="0.55" stop-color="${N[900]}"/>
+      <stop offset="1" stop-color="${N[950]}"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0.5" cy="0" r="0.75">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="${C - rout}" x2="0" y2="${C + rout}">
+      <stop offset="0" stop-color="#8affea"/>
+      <stop offset="0.3" stop-color="${TEAL}"/>
+      <stop offset="0.7" stop-color="${B[400]}"/>
+      <stop offset="1" stop-color="${B[700]}"/>
+    </linearGradient>
+    <radialGradient id="tube" gradientUnits="userSpaceOnUse" cx="${C}" cy="${C}" r="${rout.toFixed(1)}">
+      <stop offset="${f(rin)}" stop-color="#002a22" stop-opacity="0.55"/>
+      <stop offset="${f(rin + w * 0.22)}" stop-color="#002a22" stop-opacity="0"/>
+      <stop offset="${f(r + w * 0.05)}" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="${f(rout - w * 0.22)}" stop-color="#002a22" stop-opacity="0"/>
+      <stop offset="1" stop-color="#002a22" stop-opacity="0.6"/>
+    </radialGradient>
+    <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="${C - r}" y1="${C}" x2="${C}" y2="${C - r}">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
+    <filter id="contact" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="cast" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="48"/></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>`,
+    `${bg('url(#face)')}
+  ${bg('url(#sheen)')}
+  ${ring(r, w, `stroke="${TEAL}" opacity="0.22" filter="url(#cast)"`)}
+  <g transform="translate(0 34)">${ring(r, w, `stroke="#000" opacity="0.65" filter="url(#shadow)"`)}</g>
+  <g transform="translate(0 12)">${ring(r, w * 0.96, `stroke="#000" opacity="0.5" filter="url(#contact)"`)}</g>
+  ${ring(r, w, `stroke="url(#body)"`)}
+  ${ring(r, w, `stroke="url(#tube)"`)}
+  <path d="${arc(r - w * 0.12, 192, 262)}" fill="none" stroke="url(#streak)" stroke-width="${(w * 0.2).toFixed(1)}" stroke-linecap="round" filter="url(#soft)"/>
+  <path d="${arc(rout - 3, 20, 110)}" fill="none" stroke="#b4fff0" stroke-opacity="0.18" stroke-width="4" filter="url(#contact)"/>`);
+}
+
+// Pixel circle: the circle sampled onto the pixel mark's grid, with a dim ring of cells around it
+// for its glow. The teal steps down a little on every row, a finer gradient than the pixel mark's.
+{
+  // The shipped ring runs from 204 to 318px; on this grid that leaves a lone cell sticking out at
+  // each of the four points, so the edges are nudged in a little to 200–310 to get a round outline.
+  const rows = pixelate((x, y) => { const d = Math.hypot(x - C, y - C); return d >= 200 && d <= 310; });
+  const solid = new Set(rows.flatMap(({ r: row, cells }) => cells.map((c) => `${row},${c}`)));
+  // The glow: every empty cell that touches the ring, sides or corners.
+  const halo = [];
+  for (let row = 0; row < GRID; row++) {
     const cells = [];
-    for (let c = 0; c < n; c++) {
-      let cov = 0;
-      for (let i = 0; i < sub; i++) for (let j = 0; j < sub; j++) {
-        if (inside(x0 + c * cell + ((i + 0.5) * cell) / sub, x0 + r * cell + ((j + 0.5) * cell) / sub)) cov++;
-      }
-      if (cov / (sub * sub) >= 0.5) cells.push(c);
+    for (let c = 0; c < GRID; c++) {
+      if (solid.has(`${row},${c}`)) continue;
+      let near = false;
+      for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1; dc++) if (solid.has(`${row + dr},${c + dc}`)) { near = true; break; }
+      if (near) cells.push(c);
     }
-    if (cells.length) rows.push({ r, cells });
+    if (cells.length) halo.push({ r: row, cells });
   }
   const r0 = rows[0].r, r1 = rows[rows.length - 1].r;
-  const ramp = [TEAL, B[300], B[400], B[500]];
-  const colour = (r) => ramp[Math.min(ramp.length - 1, Math.floor(((r - r0) / (r1 - r0 + 1)) * ramp.length))];
-  const rects = rows.flatMap(({ r, cells }) => {
-    // one rect per run of cells
-    const runs = [];
-    for (const c of cells) {
-      const last = runs[runs.length - 1];
-      if (last && last[1] === c - 1) last[1] = c; else runs.push([c, c]);
-    }
-    return runs.map(([a, b]) => `<rect x="${x0 + a * cell}" y="${x0 + r * cell}" width="${(b - a + 1) * cell}" height="${cell}" fill="${colour(r)}"/>`);
-  });
-  files['e-pixel.svg'] = svg('picolayer: pixel', '', `${bg(INK)}
+  const mix = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+  const colour = (row) => mix(TEAL, B[500], Math.max(0, Math.min(1, (row - r0) / (r1 - r0))));
+  files['circle-pixel.svg'] = svg('Pico: the circle, in pixels', '', `${bg(INK)}
   <g shape-rendering="crispEdges">
-    ${rects.join('\n    ')}
+    ${rectsOf(halo, colour, ' opacity="0.2"').join('\n    ')}
+    ${rectsOf(rows, colour).join('\n    ')}
   </g>`);
 }
 
