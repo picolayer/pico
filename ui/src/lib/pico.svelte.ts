@@ -938,12 +938,15 @@ export class Pico {
       // you tapped on it before was about what it said then.
       this.acted = this.acted.filter((k) => shown.has(Number(k.split(':')[0])))
       if (this.selected < 0) this.selectedKey = null
+      // Only what you do keeps the draft: catching up with the cards here never writes it, or a
+      // window not in use (its cards not in yet) would take your reply's card from the one you
+      // type in, which follows it.
       if (this.replyingTo !== null) {
         const key = this.replyingTo
         this.replyingTo = null
-        this.replyTarget = this.items.find((i) => itemKey(i) === key) ?? null
+        this.#replyTarget = this.items.find((i) => itemKey(i) === key) ?? null
       }
-      if (this.replyTarget && !this.items.some((i) => sameItem(i, this.replyTarget!))) this.replyTarget = null
+      if (this.#replyTarget && !this.items.some((i) => sameItem(i, this.#replyTarget!))) this.#replyTarget = null
       forgetRepliesExcept(shown)
       // A card answering what you just said comes up selected, ready to read.
       const asked = this.requests.at(-1)?.signalId ?? this.exchanges.at(-1)?.said?.signalId ?? null

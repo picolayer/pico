@@ -80,6 +80,12 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- A reply to a card went out as a plain message, so the card stayed: the window not in use,
+  catching up with its cards, rewrote the kept draft without the reply's card, and the window you
+  typed in followed it. Only what you do keeps the draft now.
+- The island closed while you chose in a menu that opened out of it (the prompt's +, the shield):
+  the pointer on the menu was outside the island. A menu open keeps it open; when the menu goes
+  with the pointer away, the island goes too.
 - A message you'd sent came back in the prompt: the other window (panel or island) could miss
   that it was sent and keep its copy. A window now follows the other whenever it showed the
   same, and what was sent last never comes back as a draft.

@@ -341,3 +341,5 @@ live in `design.md` say so.
 - [x] The prompt's four icons (dictate, screenshot, record, attach) are one + menu, like Discord's, Claude's and Slack's.
 - [x] A shield by the prompt, like Codex's, for what work may do without asking: ask for approval, accept edits, approve for me (Pico allows what shows no sign of harm), full access. Kept by the daemon (`/v1/settings`), applied at every permission request.
 - [x] How much usage is left, by the Settings gear.
+- [x] "Ask or reply…" on c317 (Develop Pip further), then the message went out as a new one (s561) and the card stayed: the other window, catching up with its cards, rewrote the kept draft without the reply's card, and the window being typed in followed it (a regression from the fix for sent messages coming back). Only what you do keeps the draft now; a test covers it.
+- [x] The island closed while choosing in the + menu: a menu open now keeps it open, and it goes when the menu closes with the pointer away.

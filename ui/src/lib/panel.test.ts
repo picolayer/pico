@@ -2030,6 +2030,23 @@ describe('what you type survives the app quitting', () => {
     await waitFor(() => expect(pico.replyTarget?.kind === 'decision' && pico.replyTarget.decision.decision_id).toBe(1))
   })
 
+  test("catching up with the cards never rewrites the kept draft, so the other window keeps its reply's card", async () => {
+    let { api, user, pico } = await open()
+    api.brief({ cards: [serde] })
+    await screen.findByText('Bump serde')
+    pico.startReply(pico.items[0]!)
+    await user.click(prompt())
+    await user.keyboard('make it disableable in settings')
+    const kept = localStorage.getItem('pico.draft')
+    expect(JSON.parse(kept!)).toEqual({ text: 'make it disableable in settings', replyTo: `c${serde.id}` })
+    // The other window starts with its cards not in yet, then gets a brief without that card.
+    ;({ api, pico } = await restart())
+    api.brief({ cards: [] })
+    await waitFor(() => expect(pico.status).toBe('live'))
+    expect(pico.replyTarget).toBeNull()
+    expect(localStorage.getItem('pico.draft'), 'it wrote nothing').toBe(kept)
+  })
+
   test('your changes to a drafted reply are kept until the card is gone', async () => {
     let { api, user } = await open()
     const anna = note(8, 'Anna: is the deploy safe to ship?', { project: 'slack', reply })

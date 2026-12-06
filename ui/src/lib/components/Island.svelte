@@ -96,15 +96,26 @@
     if (release && document.hasFocus()) island.release()
   }
 
+  /** A menu that opened out of it (the prompt's +, the shield, a card's): on the page, so the
+   * pointer on it is outside the island. */
+  const MENUS = '.card-menu, .menu, [data-bits-floating-content]'
+  const menuOpen = () => document.querySelector(MENUS) !== null
+
   /** Typing, reading or choosing in it: it stays open when the pointer wanders off. */
   function busy(): boolean {
     if (!document.hasFocus()) return false
-    return (
-      pico.draft.trim() !== '' ||
-      pico.reading !== null ||
-      pico.confirmingStop ||
-      document.querySelector('.card-menu') !== null
-    )
+    return pico.draft.trim() !== '' || pico.reading !== null || pico.confirmingStop || menuOpen()
+  }
+
+  /** A menu was open last time it looked. */
+  let hadMenu = false
+  /** A menu closed with the pointer outside: it goes, as it would have when the pointer left. */
+  function afterMenu() {
+    const now = menuOpen()
+    if (hadMenu && !now && mode === 'open' && !over && !busy() && timers.close === undefined) {
+      timers.close = window.setTimeout(() => close(true), CLOSE_MS)
+    }
+    hadMenu = now
   }
 
   function hover(inside: boolean) {
@@ -207,7 +218,10 @@
     void [s.w, s.h, width, mode]
     report()
     if (mode !== 'open') return
-    const t = setInterval(report, 300)
+    const t = setInterval(() => {
+      report()
+      afterMenu()
+    }, 300)
     return () => clearInterval(t)
   })
 

@@ -133,6 +133,22 @@ describe('in the notch', () => {
     expect(island.released).toBe(1)
   })
 
+  test('choosing in a menu that opened out of it keeps it open; when the menu goes, so does it', async () => {
+    const { island, shell, user } = await open()
+    island.point(true)
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    await user.click(within(shell()).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(document.querySelector('.menu')).not.toBeNull())
+    // The pointer goes down onto the menu: outside the island.
+    island.point(false)
+    await new Promise((r) => setTimeout(r, 400))
+    expect(shell().dataset.mode).toBe('open')
+    // The menu closes with the pointer still out there: it goes back into the notch.
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(document.querySelector('.menu')).toBeNull())
+    await waitFor(() => expect(shell().dataset.mode).toBe('closed'), { timeout: 2000 })
+  })
+
   test('closed, it keeps what was open in it, out of sight; opened again, it is as you left it', async () => {
     const { island, pico, shell } = await open()
     island.key()
