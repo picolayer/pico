@@ -51,6 +51,9 @@ fn usage_of(
     AgentUsage {
         name: agent.name.clone(),
         kind: agent.kind.clone(),
+        account: (agent.kind == "claude")
+            .then(|| pico_core::config::claude_account_name(agent.home.as_deref()))
+            .flatten(),
         five_hour: window(windows.and_then(|w| w.five_hour.as_ref())),
         seven_day: window(windows.and_then(|w| w.seven_day.as_ref())),
         seven_day_overage: window(windows.and_then(|w| w.seven_day_overage.as_ref())),
@@ -75,6 +78,7 @@ fn spent(report: &UsageReport, agent: &str) -> Spent {
     report.totals.iter().filter(|t| t.agent.as_deref() == Some(agent)).fold(Spent::default(), |mut s, t| {
         s.steps += t.steps;
         s.tokens += t.input_tokens + t.output_tokens + t.cache_read_tokens + t.cache_write_tokens;
+        s.cached_tokens += t.cache_read_tokens;
         s.cost_usd += t.cost_usd;
         s
     })
@@ -126,7 +130,7 @@ mod tests {
         assert_eq!(u.five_hour, Some(PlanWindow { used: 0.4, resets_at: Time::from_timestamp(1_800_003_600, 0) }));
         assert_eq!(u.seven_day, Some(PlanWindow { used: 0.0, resets_at: None }));
         assert_eq!(u.seen_at, Time::from_timestamp(1_799_999_000, 0));
-        assert_eq!(u.day, Spent { steps: 5, tokens: 232, cost_usd: 1.5 });
+        assert_eq!(u.day, Spent { steps: 5, tokens: 232, cached_tokens: 200, cost_usd: 1.5 });
         // Nothing reported: no windows, only what Pico used.
         let codex = Agent { name: "codex".into(), kind: "codex".into(), home: None };
         let u = usage_of(&codex, None, &report, &report, None, now);

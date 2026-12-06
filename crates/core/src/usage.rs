@@ -1,7 +1,10 @@
 //! Running out of usage: when an agent's limit resets, and when to try it again.
 
 use chrono::{Datelike, Local, NaiveDate, NaiveTime, TimeDelta, TimeZone};
+use pico_agents::limits::{AccountLimits, Window, account_key};
 use pico_protocol::{Time, UsageLimit};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
 
 /// How long to wait between tries when the agent didn't say when its limit resets (or a try
 /// found it still out).
@@ -42,6 +45,38 @@ pub fn reset_time(message: &str, since: Time) -> Option<Time> {
     Some(at)
 }
 
+/// Why `limit` no longer holds, if it doesn't. `homes` are the Claude folders behind its agent
+/// (the lead's accounts, or a Claude agent's own; none for other agents), `ids` the accounts
+/// signed in to them now, `latest` what Claude Code last said of each folder's plan. It's over
+/// when a folder is signed in to an account that wasn't the one out (you signed in to another),
+/// or when Claude Code said, after it ran out, that one of them has usage (every window under its
+/// limit). The lead falls back across its accounts, so one with usage is enough.
+pub fn stale(
+    limit: &UsageLimit,
+    homes: &[Option<PathBuf>],
+    ids: &[String],
+    latest: &BTreeMap<String, AccountLimits>,
+    now: Time,
+) -> Option<String> {
+    if homes.is_empty() {
+        return None;
+    }
+    if !limit.accounts.is_empty() && ids.iter().any(|id| !limit.accounts.contains(id)) {
+        return Some("signed in to another Claude account".into());
+    }
+    let has_usage = |a: &AccountLimits| {
+        let open = |w: &Window| {
+            w.used < 1.0 || w.resets_at.is_some_and(|r| i64::try_from(r).is_ok_and(|r| r <= now.timestamp()))
+        };
+        let windows = [a.five_hour.as_ref(), a.seven_day.as_ref()];
+        windows.iter().any(Option::is_some) && windows.iter().flatten().all(|w| open(w))
+    };
+    let said = homes.iter().filter_map(|h| latest.get(&account_key(h.as_deref())));
+    said.into_iter()
+        .any(|a| Time::from(a.seen_at) > limit.since && has_usage(a))
+        .then(|| "Claude Code says it has usage".into())
+}
+
 /// When to next try whether `limit` is over: at its reset, and never sooner than [`RETRY`] after
 /// the last try.
 pub fn next_try(limit: &UsageLimit) -> Time {
@@ -74,6 +109,62 @@ mod tests {
         assert_eq!(reset_time("You've hit your usage limit", local(9, 0)), None);
     }
 
+    fn window(used: f64) -> Option<Window> {
+        Some(Window { used, resets_at: None })
+    }
+
+    fn said(five_hour: f64, seven_day: f64, at: Time) -> AccountLimits {
+        AccountLimits {
+            five_hour: window(five_hour),
+            seven_day: window(seven_day),
+            seven_day_overage: None,
+            seen_at: at.into(),
+        }
+    }
+
+    #[test]
+    fn a_limit_is_over_when_you_sign_in_to_another_account_or_claude_code_says_theres_usage() {
+        let since = local(0, 22);
+        let limit = UsageLimit {
+            agent: "claude".into(),
+            resets_at: Some(since + TimeDelta::days(3)),
+            since,
+            message: "You've hit your weekly limit".into(),
+            queued: vec![],
+            tried_at: None,
+            accounts: vec!["old-account".into()],
+        };
+        let homes = [None];
+        let none = BTreeMap::new();
+        let now = since + TimeDelta::hours(1);
+        let ids = |id: &str| vec![id.to_string()];
+
+        assert_eq!(stale(&limit, &homes, &ids("old-account"), &none, now), None, "same account, nothing said");
+        assert_eq!(
+            stale(&limit, &homes, &ids("new-account"), &none, now).as_deref(),
+            Some("signed in to another Claude account")
+        );
+        assert_eq!(stale(&limit, &[], &ids("new-account"), &none, now), None, "not a Claude agent");
+
+        // What Claude Code said of the folder: after it ran out, with room in every window.
+        let latest = |a: AccountLimits| BTreeMap::from([(account_key(None), a)]);
+        let after = since + TimeDelta::minutes(30);
+        let fine = latest(said(0.27, 0.06, after));
+        assert_eq!(
+            stale(&limit, &homes, &ids("old-account"), &fine, now).as_deref(),
+            Some("Claude Code says it has usage")
+        );
+        let full = latest(said(0.02, 1.0, after));
+        assert_eq!(stale(&limit, &homes, &ids("old-account"), &full, now), None, "the week is still used up");
+        let before = latest(said(0.27, 0.06, since - TimeDelta::minutes(5)));
+        assert_eq!(stale(&limit, &homes, &ids("old-account"), &before, now), None, "said before it ran out");
+
+        // Limits kept before accounts were noted: only what Claude Code says counts.
+        let unnoted = UsageLimit { accounts: vec![], ..limit };
+        assert_eq!(stale(&unnoted, &homes, &ids("new-account"), &none, now), None);
+        assert!(stale(&unnoted, &homes, &ids("new-account"), &fine, now).is_some());
+    }
+
     #[test]
     fn tries_wait_for_the_reset_and_space_out() {
         let since = local(0, 22);
@@ -84,6 +175,7 @@ mod tests {
             message: String::new(),
             queued: vec![],
             tried_at: None,
+            accounts: vec![],
         };
         assert_eq!(next_try(&l), local(2, 10));
         l.tried_at = Some(local(2, 10));

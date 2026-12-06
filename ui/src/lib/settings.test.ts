@@ -253,24 +253,26 @@ test('without Tailscale on the Mac, it says what to do and offers no code', asyn
 
 test("Usage: each agent's plan, how full it is and when it resets, and what Pico used of it", async () => {
   const soon = new Date(Date.now() + 3 * 3_600_000).toISOString()
-  const none = { steps: 0, tokens: 0, cost_usd: 0 }
+  const none = { steps: 0, tokens: 0, cached_tokens: 0, cost_usd: 0 }
   open('usage', (api) => {
     api.usage = {
       agents: [
         {
           name: 'claude',
           kind: 'claude',
+          account: 'oleks',
           five_hour: { used: 0.42, resets_at: soon },
           seven_day: { used: 0.93, resets_at: null },
           seven_day_overage: null,
           seen_at: new Date().toISOString(),
-          day: { steps: 85, tokens: 1_234_000, cost_usd: 4.12 },
+          day: { steps: 85, tokens: 1_234_000, cached_tokens: 1_110_600, cost_usd: 4.12 },
           week: none,
           limit: null,
         },
         {
           name: 'codex',
           kind: 'codex',
+          account: null,
           five_hour: null,
           seven_day: null,
           seven_day_overage: null,
@@ -290,7 +292,9 @@ test("Usage: each agent's plan, how full it is and when it resets, and what Pico
   // Nearly out shows as such.
   expect(within(claude).getByRole('meter', { name: 'claude: Weekly' })).toHaveClass('high')
   expect(claude).toHaveTextContent('as of now')
-  expect(claude).toHaveTextContent(/24 hours\s*\$4\.12 · 1\.2M tokens · 85 steps/)
+  expect(claude).toHaveTextContent(/24 hours\s*\$4\.12 · 1\.2M tokens \(90% cached\) · 85 steps/)
+  // Which account the folder is signed in to now: what Pico used is kept by folder.
+  expect(within(claude).getByText('as oleks')).toBeInTheDocument()
   expect(claude).toHaveTextContent(/7 days\s*nothing/)
 
   const codex = screen.getByRole('listitem', { name: 'codex' })

@@ -91,6 +91,25 @@ fn claude_account(config: &std::path::Path) -> Option<ClaudeAccount> {
     Some(ClaudeAccount { id, name })
 }
 
+/// The Claude account signed in to folder `dir` (`None`: the usual one, `~/.claude.json`), by
+/// its id.
+pub fn claude_account_id(dir: Option<&std::path::Path>) -> Option<String> {
+    let file = match dir {
+        Some(d) => d.join(".claude.json"),
+        None => std::env::home_dir()?.join(".claude.json"),
+    };
+    claude_account(&file).map(|a| a.id)
+}
+
+/// Who folder `dir` is signed in to Claude as (`None`: the usual one): the account's email name.
+pub fn claude_account_name(dir: Option<&std::path::Path>) -> Option<String> {
+    let file = match dir {
+        Some(d) => d.join(".claude.json"),
+        None => std::env::home_dir()?.join(".claude.json"),
+    };
+    claude_account(&file).map(|a| a.name)
+}
+
 /// An agent workers can run on: an account of an agent CLI.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AgentConfig {

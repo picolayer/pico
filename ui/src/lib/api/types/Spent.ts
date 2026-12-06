@@ -13,6 +13,10 @@ steps: number,
  */
 tokens: number, 
 /**
+ * Of those, read back from the prompt cache (cheap, and most of a long turn).
+ */
+cached_tokens: number, 
+/**
  * What the priced steps cost (Claude Code prices them; on a plan it's what they'd cost).
  */
 cost_usd: number, };

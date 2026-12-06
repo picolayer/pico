@@ -13,6 +13,11 @@ name: string,
  */
 kind: string, 
 /**
+ * Who its folder is signed in as now (a Claude account's email name, `oleks`): a folder can
+ * be signed in to another account later, and what Pico used is kept by folder.
+ */
+account: string | null, 
+/**
  * The plan's 5-hour window. None until the agent reports it (Claude Code does, with each
  * response; Codex isn't read yet).
  */

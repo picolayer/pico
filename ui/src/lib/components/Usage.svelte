@@ -48,7 +48,9 @@
 
   function spent(s: Spent): string {
     if (s.steps === 0) return 'nothing'
-    return `$${s.cost_usd.toFixed(2)} · ${count(s.tokens)} tokens · ${s.steps} ${s.steps === 1 ? 'step' : 'steps'}`
+    // Most of a long turn is read back from the prompt cache: say so, or the count misleads.
+    const cached = s.tokens > 0 && s.cached_tokens > 0 ? ` (${Math.round((s.cached_tokens / s.tokens) * 100)}% cached)` : ''
+    return `$${s.cost_usd.toFixed(2)} · ${count(s.tokens)} tokens${cached} · ${s.steps} ${s.steps === 1 ? 'step' : 'steps'}`
   }
 
   /** How full: calm, getting there, nearly out. */
@@ -68,7 +70,8 @@
 </script>
 
 <p class="lede">
-  Each agent's plan, as the agent last said, and what Pico used of it: the lead's steps and the workers' turns.
+  Each agent's plan, as the agent last said, and what Pico used of it: the lead's steps and the workers' turns. Costs
+  are at API prices; a plan covers them.
 </p>
 {#if agents}
   {#if agents.length === 0}<p class="hint">No agents yet.</p>{/if}
@@ -76,7 +79,10 @@
     {#each agents as a (a.name)}
       <li class="agent" aria-label={a.name}>
         <div class="head">
-          <span class="name">{a.name}</span>
+          <span class="who">
+            <span class="name">{a.name}</span>
+            {#if a.account}<span class="account" title="Who this folder is signed in to Claude as now">as {a.account}</span>{/if}
+          </span>
           {#if a.limit}
             <span class="out" role="status"
               >Out of usage{#if a.limit.resets_at}&nbsp;until {resets(a.limit.resets_at)}{/if}</span
@@ -149,8 +155,18 @@
     justify-content: space-between;
     gap: 8px;
   }
+  .who {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
   .name {
     font: 500 13px var(--mono);
+  }
+  .account {
+    color: var(--dim);
+    font-size: 12px;
   }
   .seen {
     color: var(--dim);

@@ -32,9 +32,33 @@ impl Core {
         Ok(self.store.usage_limits().await?.into_iter().find(|l| l.agent == agent))
     }
 
-    /// Whether work on `agent` has to wait right now.
+    /// Whether work on `agent` has to wait right now (not when its limit no longer holds).
     pub(super) async fn is_out(&self, agent: &str) -> Result<bool> {
-        Ok(self.limit_of(agent).await?.is_some_and(|l| self.now() < next_try(&l)))
+        Ok(self.limit_of(agent).await?.is_some_and(|l| self.now() < next_try(&l) && self.stale(&l).is_none()))
+    }
+
+    /// The Claude folders behind `agent`: the lead's accounts for the lead, its own for a Claude
+    /// agent; none for others.
+    fn claude_homes(&self, agent: &str) -> Vec<Option<std::path::PathBuf>> {
+        if agent == LEAD {
+            return self.cfg.claude_accounts().into_iter().map(|(_, home)| home).collect();
+        }
+        match self.cfg.agent(agent) {
+            Some(a) if a.kind == "claude" => vec![a.home_dir()],
+            _ => vec![],
+        }
+    }
+
+    /// The Claude accounts signed in to `agent`'s folders now, by id.
+    fn claude_accounts_of(&self, agent: &str) -> Vec<String> {
+        self.claude_homes(agent).iter().filter_map(|h| crate::config::claude_account_id(h.as_deref())).collect()
+    }
+
+    /// Why `limit` no longer holds, if it doesn't (see [`crate::usage::stale`]).
+    fn stale(&self, limit: &UsageLimit) -> Option<String> {
+        let homes = self.claude_homes(&limit.agent);
+        let ids = self.claude_accounts_of(&limit.agent);
+        crate::usage::stale(limit, &homes, &ids, &pico_agents::limits::latest(), self.now())
     }
 
     async fn save_limit(&self, limit: UsageLimit) -> Result<()> {
@@ -69,6 +93,7 @@ impl Core {
                 l.resets_at = said.filter(|r| *r > now).or(l.resets_at);
                 l.message = message.to_string();
                 l.tried_at = Some(now);
+                l.accounts = self.claude_accounts_of(agent);
                 l
             }
             None => {
@@ -92,6 +117,7 @@ impl Core {
                     message: message.into(),
                     queued: vec![],
                     tried_at: None,
+                    accounts: self.claude_accounts_of(agent),
                 }
             }
         };
@@ -239,6 +265,14 @@ impl Core {
     /// For the lead, your oldest waiting message is tried at the next step.
     pub(super) async fn retry_limits(&mut self) -> Result<()> {
         let now = self.now();
+        // Over before its time: signed in to another account, or Claude Code says it has usage.
+        for limit in self.store.usage_limits().await? {
+            if let Some(why) = self.stale(&limit) {
+                let entry = json!({"agent": limit.agent, "why": why});
+                self.store.append_log(now, "usage_stale", None, &entry).await?;
+                self.limit_over(&limit.agent, &why).await?;
+            }
+        }
         for limit in self.store.usage_limits().await? {
             if now < next_try(&limit) || limit.agent == LEAD {
                 continue; // the lead's step itself is the try (see `step`)
@@ -253,6 +287,21 @@ impl Core {
             self.save_limit(UsageLimit { tried_at: Some(now), ..limit }).await?;
             self.resume_task(first).await?;
         }
+        Ok(())
+    }
+
+    /// `agent`'s limit is over before its time (`why`): clear it, and resume what waits on it.
+    async fn limit_over(&mut self, agent: &str, why: &str) -> Result<()> {
+        self.clear_limit(agent).await?;
+        let queued = self.queued_on(agent).await?;
+        if queued.is_empty() {
+            return Ok(());
+        }
+        let text = format!("{agent} has usage again ({why}); resumed {}.", ids(&queued));
+        for t in queued {
+            self.resume_task(t).await?;
+        }
+        self.store.insert_message(&text, None, self.now()).await?;
         Ok(())
     }
 
@@ -423,6 +472,7 @@ impl Core {
                     message: one_line(&limit.message, 200),
                     queued: vec![],
                     tried_at: None,
+                    accounts: self.claude_accounts_of(&task.backend),
                 };
                 self.save_limit(l).await?;
             }

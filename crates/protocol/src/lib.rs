@@ -1013,6 +1013,10 @@ pub struct AgentUsage {
     pub name: String,
     /// Which CLI: `claude` or `codex`.
     pub kind: String,
+    /// Who its folder is signed in as now (a Claude account's email name, `oleks`): a folder can
+    /// be signed in to another account later, and what Pico used is kept by folder.
+    #[serde(default)]
+    pub account: Option<String>,
     /// The plan's 5-hour window. None until the agent reports it (Claude Code does, with each
     /// response; Codex isn't read yet).
     pub five_hour: Option<PlanWindow>,
@@ -1048,6 +1052,9 @@ pub struct Spent {
     pub steps: u64,
     /// Input, output and cache tokens.
     pub tokens: u64,
+    /// Of those, read back from the prompt cache (cheap, and most of a long turn).
+    #[serde(default)]
+    pub cached_tokens: u64,
     /// What the priced steps cost (Claude Code prices them; on a plan it's what they'd cost).
     pub cost_usd: f64,
 }
@@ -1071,6 +1078,11 @@ pub struct UsageLimit {
     /// When Pico last tried whether usage is back.
     #[serde(default)]
     pub tried_at: Option<Time>,
+    /// The Claude accounts behind it when it ran out (their ids): signed in to another one, the
+    /// limit is over.
+    #[serde(default)]
+    #[ts(skip)]
+    pub accounts: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, IntoStaticStr, TS)]
