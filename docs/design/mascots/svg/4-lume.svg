@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>pico mascot sketch: Lume</title>
+  <defs><radialGradient id="light"><stop offset="0" stop-color="#00f0c8" stop-opacity="0.32"/><stop offset="0.55" stop-color="#00f0c8" stop-opacity="0.08"/><stop offset="1" stop-color="#00f0c8" stop-opacity="0"/></radialGradient>
+     <radialGradient id="tail" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#e9faf5"/><stop offset="0.35" stop-color="#00f0c8"/><stop offset="1" stop-color="#00bb9b"/></radialGradient>
+     <filter id="bloom" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="34"/></filter></defs>
+  <rect width="1024" height="1024" fill="#050c0a"/>
+
+  <circle cx="110" cy="830" r="3" fill="#00f0c8" fill-opacity="0.12"/><circle cx="143" cy="755.4118677317618" r="3.4" fill="#00f0c8" fill-opacity="0.16"/><circle cx="176" cy="685.4763730544107" r="3.8" fill="#00f0c8" fill-opacity="0.2"/><circle cx="209" cy="624.4766753776034" r="4.2" fill="#00f0c8" fill-opacity="0.24"/><circle cx="242" cy="575.9863189821359" r="4.6" fill="#00f0c8" fill-opacity="0.28"/><circle cx="275" cy="542.585448475021" r="5" fill="#00f0c8" fill-opacity="0.32"/><circle cx="308" cy="525.6559127239597" r="5.4" fill="#00f0c8" fill-opacity="0.36"/><circle cx="341" cy="525.271528606364" r="5.8" fill="#00f0c8" fill-opacity="0.39999999999999997"/><circle cx="374" cy="540.1922190170842" r="6.2" fill="#00f0c8" fill-opacity="0.44000000000000006"/><circle cx="407" cy="567.9624906510526" r="6.6" fill="#00f0c8" fill-opacity="0.48000000000000004"/><circle cx="440" cy="605.1064311812611" r="7" fill="#00f0c8" fill-opacity="0.52"/>
+  <circle cx="618" cy="540" r="230" fill="url(#light)"/>
+  <!-- wings -->
+  <ellipse cx="560" cy="300" rx="132" ry="58" transform="rotate(-32 560 300)" fill="#ccf4e8" fill-opacity="0.13" stroke="#ccf4e8" stroke-opacity="0.5" stroke-width="4"/>
+  <ellipse cx="632" cy="330" rx="120" ry="50" transform="rotate(-8 632 330)" fill="#ccf4e8" fill-opacity="0.10" stroke="#ccf4e8" stroke-opacity="0.4" stroke-width="4"/>
+  <!-- glowing tail: the ring -->
+  <ellipse cx="628" cy="548" rx="108" ry="100" transform="rotate(-30 628 548)" fill="#00f0c8" filter="url(#bloom)" opacity="0.8"/>
+  <ellipse cx="628" cy="548" rx="108" ry="100" transform="rotate(-30 628 548)" fill="url(#tail)"/>
+  <path d="M556 494 Q600 530 640 610" stroke="#00846d" stroke-width="6" fill="none" opacity="0.5"/>
+  <path d="M590 470 Q640 510 680 590" stroke="#00846d" stroke-width="6" fill="none" opacity="0.5"/>
+  <!-- legs -->
+  <path d="M470 500 l-36 52 M510 520 l-18 62 M550 520 l10 60" stroke="#6a7673" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <!-- body and head -->
+  <ellipse cx="518" cy="452" rx="92" ry="78" transform="rotate(-30 518 452)" fill="#1f2926"/>
+  <circle cx="440" cy="410" r="96" fill="#101917" stroke="#009e83" stroke-width="6"/>
+  <!-- antennae -->
+  <path d="M410 322 Q380 240 330 214" stroke="#99a4a0" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M458 318 Q470 236 440 186" stroke="#99a4a0" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <circle cx="330" cy="214" r="11" fill="#00f0c8"/><circle cx="440" cy="186" r="11" fill="#00f0c8"/>
+  <!-- face -->
+  <ellipse cx="404" cy="404" rx="24" ry="28" fill="#e9faf5"/><ellipse cx="470" cy="404" rx="24" ry="28" fill="#e9faf5"/>
+  <circle cx="398" cy="410" r="12" fill="#050c0a"/><circle cx="464" cy="410" r="12" fill="#050c0a"/>
+  <circle cx="394" cy="404" r="4" fill="#e9faf5"/><circle cx="460" cy="404" r="4" fill="#e9faf5"/>
+  <path d="M420 458 Q436 470 452 458" stroke="#ccf4e8" stroke-width="5" fill="none" stroke-linecap="round"/>
+  
+  <text x="512" y="938" text-anchor="middle" font-family="Inter, -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="34" font-weight="600" fill="#e9faf5" letter-spacing="-0.5">Lume</text>
+  <text x="512" y="980" text-anchor="middle" font-family="Inter, -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="22" fill="#99a4a0">a firefly · dark while things run, it glows when something needs you</text>
+</svg>

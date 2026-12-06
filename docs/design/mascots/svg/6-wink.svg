@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>pico mascot sketch: Wink</title>
+  <defs><filter id="ring" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter></defs>
+  <rect width="1024" height="1024" fill="#050c0a"/>
+
+  <circle cx="820" cy="190" r="60" fill="#ccf4e8" opacity="0.08"/><circle cx="820" cy="190" r="34" fill="#ccf4e8" opacity="0.14"/>
+  <!-- branch -->
+  <path d="M90 806 C300 790 700 796 934 812" stroke="#38433f" stroke-width="22" stroke-linecap="round" fill="none"/>
+  <path d="M760 800 C800 760 850 748 900 750 C860 770 820 790 790 806Z" fill="#005c4b"/>
+  <!-- body -->
+  <path d="M512 250 C660 250 720 380 716 520 C712 690 630 790 512 790 C394 790 312 690 308 520 C304 380 364 250 512 250Z" fill="#142a25"/>
+  <!-- ear tufts -->
+  <path d="M372 312 L366 252 L428 286Z" fill="#142a25"/><path d="M652 312 L658 252 L596 286Z" fill="#142a25"/>
+  <!-- wings -->
+  <path d="M318 470 C280 560 300 690 380 760 C360 660 360 560 360 470Z" fill="#101917"/>
+  <path d="M706 470 C744 560 724 690 644 760 C664 660 664 560 664 470Z" fill="#101917"/>
+  <!-- belly -->
+  <ellipse cx="512" cy="660" rx="150" ry="120" fill="#16231f"/>
+  <path d="M448 610 L470 628 L492 610" stroke="#005c4b" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M532 610 L554 628 L576 610" stroke="#005c4b" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M490 660 L512 678 L534 660" stroke="#005c4b" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M406 660 L428 678 L450 660" stroke="#005c4b" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M574 660 L596 678 L618 660" stroke="#005c4b" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M448 710 L470 728 L492 710" stroke="#005c4b" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M532 710 L554 728 L576 710" stroke="#005c4b" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- face disk -->
+  <circle cx="432" cy="440" r="104" fill="#14231f"/><circle cx="592" cy="440" r="104" fill="#14231f"/>
+  <!-- left eye: the neon ring -->
+  <circle cx="432" cy="440" r="66" fill="none" stroke="#00f0c8" stroke-width="26" opacity="0.6" filter="url(#ring)"/>
+  <circle cx="432" cy="440" r="66" fill="#050c0a" stroke="#00f0c8" stroke-width="22"/>
+  <circle cx="440" cy="446" r="30" fill="#000"/><circle cx="426" cy="430" r="9" fill="#e9faf5"/>
+  <!-- right eye: winking -->
+  <path d="M532 448 Q592 404 652 448" stroke="#00f0c8" stroke-width="20" fill="none" stroke-linecap="round"/>
+  <!-- beak -->
+  <path d="M496 498 L528 498 L512 540Z" fill="#38ddbb"/>
+  <!-- feet -->
+  <path d="M452 786 v26 M470 788 v26 M554 788 v26 M572 786 v26" stroke="#00bb9b" stroke-width="10" stroke-linecap="round"/>
+  
+  <text x="512" y="938" text-anchor="middle" font-family="Inter, -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="34" font-weight="600" fill="#e9faf5" letter-spacing="-0.5">Wink</text>
+  <text x="512" y="980" text-anchor="middle" font-family="Inter, -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="22" fill="#99a4a0">an elf owl, the smallest owl · keeps watch at night, one eye is the ring</text>
+</svg>

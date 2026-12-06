@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>pico mascot sketch: The petal crew</title>
+  <defs><linearGradient id="petal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00f0c8"/><stop offset="1" stop-color="#00bb9b"/></linearGradient><filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter></defs>
+  <rect width="1024" height="1024" fill="#050c0a"/>
+
+  <g transform="translate(512 470) scale(0.86) translate(-512 -512)">
+    <line x1="392" y1="392" x2="334" y2="334" stroke="#00846d" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 16"/><line x1="632" y1="392" x2="690" y2="334" stroke="#00846d" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 16"/><line x1="632" y1="632" x2="690" y2="690" stroke="#00846d" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 16"/><line x1="392" y1="632" x2="334" y2="690" stroke="#00846d" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 16"/>
+    <path d="M512 400 C524 478 546 500 624 512 C546 524 524 546 512 624 C500 546 478 524 400 512 C478 500 500 478 512 400Z" fill="#e9faf5" filter="url(#soft)" opacity="0.45"/>
+    <path d="M512 400 C524 478 546 500 624 512 C546 524 524 546 512 624 C500 546 478 524 400 512 C478 500 500 478 512 400Z" fill="#e9faf5"/>
+    <ellipse cx="496" cy="505" rx="7" ry="9" fill="#050c0a"/><ellipse cx="528" cy="505" rx="7" ry="9" fill="#050c0a"/>
+    <path d="M502 527 Q512 535 522 527" stroke="#050c0a" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <g transform="translate(-34 -34)">
+      <path d="M225.29 458.75L458.75 225.29C469.37 214.66 482.07 220.66 488.51 242.25C501.53 285.84 502.79 345.1 423.94 423.94C345.1 502.79 285.84 501.53 242.25 488.51C220.66 482.07 214.66 469.37 225.29 458.75Z" fill="url(#petal)"/>
+      <ellipse cx="348" cy="367" rx="11" ry="14" fill="#050c0a"/><ellipse cx="382" cy="367" rx="11" ry="14" fill="#050c0a"/>
+      <circle cx="352" cy="367" r="3.5" fill="#e9faf5"/><circle cx="386" cy="367" r="3.5" fill="#e9faf5"/>
+    </g><g transform="translate(34 -34)">
+      <path d="M565.25 225.29L798.71 458.75C809.34 469.37 803.34 482.07 781.75 488.51C738.16 501.53 678.9 502.79 600.06 423.94C521.21 345.1 522.47 285.84 535.49 242.25C541.93 220.66 554.63 214.66 565.25 225.29Z" fill="url(#petal)"/>
+      <ellipse cx="642" cy="367" rx="11" ry="14" fill="#050c0a"/><ellipse cx="676" cy="367" rx="11" ry="14" fill="#050c0a"/>
+      <circle cx="638" cy="367" r="3.5" fill="#e9faf5"/><circle cx="672" cy="367" r="3.5" fill="#e9faf5"/>
+    </g><g transform="translate(34 34)">
+      <path d="M798.71 565.25L565.25 798.71C554.63 809.34 541.93 803.34 535.49 781.75C522.47 738.16 521.21 678.9 600.06 600.06C678.9 521.21 738.16 522.47 781.75 535.49C803.34 541.93 809.34 554.63 798.71 565.25Z" fill="url(#petal)"/>
+      <ellipse cx="642" cy="661" rx="11" ry="14" fill="#050c0a"/><ellipse cx="676" cy="661" rx="11" ry="14" fill="#050c0a"/>
+      <circle cx="638" cy="653" r="3.5" fill="#e9faf5"/><circle cx="672" cy="653" r="3.5" fill="#e9faf5"/>
+    </g><g transform="translate(-34 34)">
+      <path d="M458.75 798.71L225.29 565.25C214.66 554.63 220.66 541.93 242.25 535.49C285.84 522.47 345.1 521.21 423.94 600.06C502.79 678.9 501.53 738.16 488.51 781.75C482.07 803.34 469.37 809.34 458.75 798.71Z" fill="url(#petal)"/>
+      <ellipse cx="348" cy="661" rx="11" ry="14" fill="#050c0a"/><ellipse cx="382" cy="661" rx="11" ry="14" fill="#050c0a"/>
+      <circle cx="352" cy="653" r="3.5" fill="#e9faf5"/><circle cx="386" cy="653" r="3.5" fill="#e9faf5"/>
+    </g>
+  </g>
+  
+  <text x="512" y="938" text-anchor="middle" font-family="Inter, -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="34" font-weight="600" fill="#e9faf5" letter-spacing="-0.5">The petal crew</text>
+  <text x="512" y="980" text-anchor="middle" font-family="Inter, -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="22" fill="#99a4a0">the picolayer mark with faces · the star is the lead, the petals are the workers</text>
+</svg>
