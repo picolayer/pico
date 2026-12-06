@@ -87,6 +87,8 @@ private struct YouBubble: View {
                 .textSelection(.enabled)
             if let request {
                 switch request.state {
+                case .queued:
+                    Text("Waiting for your Mac").font(.caption).foregroundStyle(.dim)
                 case .sending:
                     Text("Sending…").font(.caption).foregroundStyle(.dim)
                 case .sent, .answered:

@@ -374,8 +374,8 @@ can't reach, and opens on cards about your actual work, not an empty panel.
 Send pico anything (a thought, a note, an idea, a reminder, a notification) and it files it
 where it belongs.
 
-- [ ] **One way in.** Typed in the prompt, shared from the phone (a share extension), forwarded
-  by email, or saved from Slack. Not every message is a request: the lead tells a task for an agent
+- [ ] **One way in.** Typed in the prompt, shared from the phone (a share extension: built, see
+  Phone), forwarded by email, or saved from Slack. Not every message is a request: the lead tells a task for an agent
   from something to keep.
 - [ ] **Filed where it belongs.** Reminders (Apple Reminders, with a date when one is said),
   events (Calendar), notes and ideas (Notion: the right database or page; or Apple Notes), and
@@ -524,8 +524,21 @@ item; settled items leave the notification list. Apple turning a token down (`Un
 The key on each Mac is fine while pico is ours alone; for other people's Macs a small relay
 that holds the key (and sees only ciphertext) is the next step.
 
+**Sharing from other apps**: pico is in the iPhone's share sheet (a share extension, `PicoShare`).
+It takes a page from Safari (title, address and the selected text, read by a preprocessing
+script), a link, text, or up to four images (HEIC and anything large become JPEGs), and a comment
+that says what to do with it. It goes to the lead as one message: the comment first, then
+"Shared from my iPhone:" with the title, link and selected text marked as the page's words (never
+instructions), images as attachments (`POST /v1/attachments`). The app and the extension share an
+App Group (`group.com.picolayer.pico`): the link to the Mac moves into its keychain group, and
+each share is written to its folder before the first try to send it. Sent at once when the Mac
+answers; otherwise kept, and the app sends what waits, oldest first, when it starts and each time
+it reaches the Mac, showing each over the prompt ("Waiting for Studio Mac", then the reply). The
+share's id goes as an `Idempotency-Key`, so a share sent from the sheet and again from the app is
+one message (kept in memory for a week; the store, for every route, is #9).
+
 **Next**: answering a decision's options from the lock screen, Live Activities for running work,
-a share extension for capture, iPad layout.
+the Mac's Share menu, iPad layout.
 
 ## The island
 

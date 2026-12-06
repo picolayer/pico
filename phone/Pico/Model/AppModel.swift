@@ -12,6 +12,9 @@ import UserNotifications
 /// prompt.
 struct Request: Identifiable, Equatable {
     enum State: Equatable {
+        /// Shared from another app while the Mac couldn't be reached: kept on the phone, it goes
+        /// when the Mac answers.
+        case queued
         case sending
         case sent(signal: Int)
         case answered(LeadMessage)
@@ -22,6 +25,8 @@ struct Request: Identifiable, Equatable {
     var text: String
     var state: State
     var at = Date()
+    /// Shared from another app (the share sheet): the share it is, kept until the Mac has it.
+    var share: UUID?
 
     /// Not answered yet (or not sent): Chat shows it in its place until the reply comes.
     var pending: Bool {
@@ -151,6 +156,7 @@ final class AppModel {
             await self?.follow()
         }
         Task { await setUpNotifications() }
+        Task { await sendShares() }
     }
 
     // MARK: Notifications
@@ -270,7 +276,11 @@ final class AppModel {
                 }
                 do {
                     for try await event in daemon!.events(after: messages.last?.id) {
-                        connection = .live
+                        if connection != .live {
+                            connection = .live
+                            // The Mac answers again: what you shared meanwhile goes now.
+                            Task { await sendShares() }
+                        }
                         wait = .seconds(1)
                         apply(event)
                     }
@@ -421,19 +431,99 @@ final class AppModel {
 
     /// Try a request that didn't go again.
     func retry(_ item: Request) async {
+        if let id = item.share {
+            await retryShare(id)
+            return
+        }
         requests.removeAll { $0.id == item.id }
         await say(item.text)
     }
 
-    /// Done looking at a request: it goes (an answered one is in Chat).
+    /// Done looking at a request: it goes (an answered one is in Chat). A share that wasn't sent
+    /// is discarded: you closed it.
     func settle(_ item: Request) {
         requests.removeAll { $0.id == item.id }
+        if let id = item.share { ShareQueue.shared?.remove(id) }
     }
 
     /// What pico is doing about a request right now, if it's on it.
     func activity(for item: Request) -> LeadActivity? {
         guard case .sent(let signal) = item.state, let activity, activity.signalId == signal else { return nil }
         return activity
+    }
+
+    // MARK: Shared from other apps
+
+    private var sendingShares = false
+    /// Asked again while sending (the Mac came back meanwhile): one more round after this one.
+    private var sharesAgain = false
+
+    /// What you shared from other apps (the share sheet), kept on this iPhone: each shows over
+    /// the prompt like something you asked here. Those the share sheet sent show with their reply;
+    /// the rest go to the Mac, oldest first, stopping while it can't be reached (so they stay in
+    /// order). One the Mac said no to waits for Try Again.
+    func sendShares() async {
+        guard !sample, let link, let queue = ShareQueue.shared else { return }
+        guard !sendingShares else {
+            sharesAgain = true
+            return
+        }
+        sendingShares = true
+        defer {
+            sendingShares = false
+            if sharesAgain {
+                sharesAgain = false
+                Task { await sendShares() }
+            }
+        }
+        for share in queue.all() {
+            if let signal = share.signalId {
+                queue.remove(share.id)
+                // Sent from the share sheet a while ago: its reply is in Chat, not news.
+                if share.createdAt.timeIntervalSinceNow > -3600 { show(share, .sent(signal: signal)) }
+                continue
+            }
+            if let why = share.failure {
+                show(share, .failed(why))
+                continue
+            }
+            show(share, .sending)
+            do {
+                let signal = try await ShareSender.send(share, from: queue, to: link, client: "phone")
+                queue.remove(share.id)
+                show(share, .sent(signal: signal))
+            } catch where error.waits {
+                show(share, .queued)
+                break
+            } catch {
+                var refused = share
+                refused.failure = error.message
+                try? queue.save(refused)
+                show(share, .failed(error.message))
+            }
+        }
+    }
+
+    /// The request a share shows as, in `state` (answered, if its reply is here already).
+    private func show(_ share: Share, _ state: Request.State) {
+        var state = state
+        if case .sent(let signal) = state, let reply = messages.last(where: { $0.signalId == signal }) {
+            state = .answered(reply)
+        }
+        if let i = requests.firstIndex(where: { $0.share == share.id }) {
+            requests[i].state = state
+        } else {
+            requests.append(Request(text: share.headline, state: state, at: share.createdAt, share: share.id))
+            requests.sort { $0.at < $1.at }
+        }
+    }
+
+    /// Send a share the Mac said no to again.
+    private func retryShare(_ id: UUID) async {
+        guard let queue = ShareQueue.shared, var share = queue.share(id) else { return }
+        share.failure = nil
+        try? queue.save(share)
+        await sendShares()
     }
 
     func answer(_ decision: Decision, with option: String) async -> Bool {

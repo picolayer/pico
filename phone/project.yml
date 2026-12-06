@@ -24,11 +24,15 @@ targets:
     platform: iOS
     sources:
       - path: Pico
+      - path: Shared
+    dependencies:
+      - target: PicoShare
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.Pico
         PRODUCT_NAME: pico
-        # Notifications (push, and time-sensitive for urgent ones).
+        # Notifications (push, and time-sensitive for urgent ones), and the App Group it shares
+        # with the share extension.
         CODE_SIGN_ENTITLEMENTS: Pico/Pico.entitlements
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
@@ -43,6 +47,31 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+  # pico in other apps' share sheets (Safari first): sends a page, link, text or images to the
+  # Mac, or keeps it for the app to send when the Mac can't be reached.
+  PicoShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PicoShare
+        excludes:
+          - Page.js
+      - path: PicoShare/Page.js
+        buildPhase: resources
+      # The link to the Mac, the share queue and sender, and pico's look: the app has them too.
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.Pico.share
+        PRODUCT_NAME: PicoShare
+        CODE_SIGN_ENTITLEMENTS: PicoShare/PicoShare.entitlements
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: PicoShare/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: pico
+        SKIP_INSTALL: YES
   PicoTests:
     type: bundle.unit-test
     platform: iOS

@@ -43,7 +43,7 @@ private struct RequestRow: View {
                     .foregroundStyle(.ink)
                     .lineLimit(2)
                 Spacer(minLength: 0)
-                if !request.pending || isFailed {
+                if !request.pending || isFailed || request.state == .queued {
                     Button {
                         withAnimation(.smooth) { model.settle(request) }
                     } label: {
@@ -54,10 +54,15 @@ private struct RequestRow: View {
                             .contentShape(.rect)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Close")
+                    // Closing a share that wasn't sent discards it.
+                    .accessibilityLabel(request.share != nil && request.pending ? "Discard" : "Close")
                 }
             }
             switch request.state {
+            case .queued:
+                Label("Waiting for \(model.link?.mac ?? String(localized: "your Mac")). It goes when it answers.", systemImage: "clock")
+                    .font(.footnote)
+                    .foregroundStyle(.muted)
             case .sending:
                 WorkingLine(words: String(localized: "Sending…"))
             case .sent:
@@ -79,7 +84,9 @@ private struct RequestRow: View {
         .padding(.vertical, 12)
         .task(id: request.pending) {
             guard !request.pending else { return }
-            try? await Task.sleep(for: Self.settleAfter)
+            // Cancelled (the row was drawn again, as while the app is still connecting): it isn't
+            // time yet. With `try?` it closed at once, and an answer that came early was never seen.
+            do { try await Task.sleep(for: Self.settleAfter) } catch { return }
             withAnimation(.smooth) { model.settle(request) }
         }
     }

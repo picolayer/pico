@@ -320,3 +320,7 @@ live in `design.md` say so.
 ## 2026-12-05
 ### Name
 - [x] Rename the app everywhere to pico: code, crates, the `pico` command, apps and bundle ids (`com.picolayer.*`), links (`pico://`), docs, and the repository (now `picolayer/pico`; the January placeholder there kept as `picolayer/pico-rules`). monism's folders move over on first run, the old names left as links.
+
+### Sharing to pico
+- [ ] Share to pico from other apps, the phone's browser first: pico in the iPhone's share sheet takes a page (title, address, selected text), a link, text or images, with an optional comment ("summarize this", "save as an idea"), and sends it to the lead. Made while the Mac can't be reached, it's kept on the phone and sent once, in order, when the app next reaches the Mac. Issue #23, in a PR; tried in the Simulator against a daemon.
+- [ ] Later: the Mac's Share menu (a share extension in the desktop app, or a Shortcut that runs `pico say`), and sending what waits in the background (not only when the app is opened).
