@@ -41,6 +41,10 @@
   /** Yours, and any you follow that you've since left. */
   const shownGroups = $derived((groups ?? []).filter((g) => g.mine || g.followed))
   let style = $state<WritingStyle | null>(null)
+  /** The whole of how you write, not just its first lines. */
+  let styleOpen = $state(false)
+  /** More than the few lines shown. */
+  const long = (text: string) => text.length > 260 || text.split('\n').length > 3
   let contexts = $state<LifeContext[]>([])
   let contextsSaved = $state(false)
   /** What Pico learned (null until it's loaded), and whether your changes are saved. */
@@ -424,22 +428,27 @@
 
         {#if slack?.configured}
           <Group title="How you write">
-            <Row stacked>
-              {#if style}
-                <p class="learned" data-testid="writing-style">{style.text}</p>
-                <span class="actions">
-                  <span class="dim"
-                    >Drafts follow this, learned from {style.messages} of your messages on {new Date(style.learned_at).toLocaleDateString()}.</span
+            {#if style}
+              <Row
+                label="Learned from {style.messages} of your messages"
+                detail="{new Date(style.learned_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · drafts follow it"
+              >
+                <Button onclick={learn} disabled={learning}>{learning ? 'Learning…' : 'Learn again'}</Button>
+              </Row>
+              <Row stacked>
+                <!-- A few lines of it; the rest when you ask. -->
+                <p class="learned" class:clamped={!styleOpen} data-testid="writing-style">{style.text}</p>
+                {#if long(style.text)}
+                  <button type="button" class="more" aria-expanded={styleOpen} onclick={() => (styleOpen = !styleOpen)}
+                    >{styleOpen ? 'Show less' : 'Show all'}</button
                   >
-                  <Button onclick={learn} disabled={learning}>{learning ? 'Learning…' : 'Learn again'}</Button>
-                </span>
-              {:else}
-                <span class="actions">
-                  <span class="dim">Pico reads your recent messages and writes drafts the way you do.</span>
-                  <Button onclick={learn} disabled={learning}>{learning ? 'Learning…' : 'Learn now'}</Button>
-                </span>
-              {/if}
-            </Row>
+                {/if}
+              </Row>
+            {:else}
+              <Row label="Not learned yet" detail="Pico reads your recent messages and writes drafts the way you do">
+                <Button onclick={learn} disabled={learning}>{learning ? 'Learning…' : 'Learn now'}</Button>
+              </Row>
+            {/if}
           </Group>
         {/if}
 
@@ -710,12 +719,6 @@
     gap: 10px;
     margin-top: 8px;
   }
-  .actions .dim {
-    flex: 1;
-    min-width: 160px;
-    color: var(--dim);
-    font-size: 12px;
-  }
   form > .actions {
     margin: -6px 2px 0;
   }
@@ -741,8 +744,27 @@
   .learned {
     margin: 0;
     white-space: pre-wrap;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .learned.clamped {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+  .more {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--text);
-    line-height: 1.45;
+    font: 12px var(--sans);
+  }
+  .more:hover {
+    text-decoration: underline;
   }
   .context {
     display: grid;

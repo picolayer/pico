@@ -336,3 +336,4 @@ live in `design.md` say so.
 ### Look
 - [x] Settings looked like a beta: now grouped panels of rows like macOS's (label left, control right, a hint under each group), theme and look as pictures to pick, segmented controls, switches and the system's pop-up; every tab (Appearance, Slack, Contexts, Learned, Usage, Phone, Developer) on the same shared pieces (`components/ui/`: Group, Row, Segmented, Switch, Select, Tiles, Field, Button), described in `docs/ui.md`.
 - [x] Rough spots elsewhere: one button look for the stop dialog, signing in and "Later, or not needed" (they each had their own), and their words in sentence case.
+- [x] Settings → Slack → How you write showed the whole learned text, with "Learn again" oddly at the bottom right: now a top row says how many messages it learned from and when, with Learn again beside it, and the text shows three lines, the rest behind Show all.

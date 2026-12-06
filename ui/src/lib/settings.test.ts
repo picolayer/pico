@@ -170,7 +170,9 @@ test('how you write: learned from your messages, shown, and learned again on req
   await user.click(screen.getByRole('button', { name: 'Learn now' }))
   expect(api.callsOf('learn_style')).toHaveLength(1)
   expect(await screen.findByTestId('writing-style')).toHaveTextContent('short and lowercase')
-  expect(screen.getByText(/learned from 120 of your messages/)).toBeInTheDocument()
+  expect(screen.getByText('Learned from 120 of your messages')).toBeInTheDocument()
+  // Learning again is up top, by when it was learned.
+  expect(screen.getByRole('button', { name: 'Learn again' })).toBeInTheDocument()
 })
 
 test('contexts: what belongs to work and to personal, kept apart', async () => {
@@ -239,6 +241,22 @@ test('a test notification that went says so', async () => {
   expect(api.callsOf('test_push')).toEqual([{ op: 'test_push', id: 'p1' }])
   expect(await screen.findByRole('status')).toHaveTextContent('Sent: it should be on Test iPhone now.')
   expect(screen.queryByTestId('push-key')).toBeNull()
+})
+
+test('how you write shows its first lines, the rest when asked; learning again is up top', async () => {
+  const long = Array.from({ length: 8 }, (_, i) => `- habit ${i + 1}: short sentences, no greetings, lowercase most of the time`).join('\n')
+  const { user } = open('slack', (api) => {
+    api.slackState = { ...api.slackState, configured: true, connected: true, user: 'Oleks', team: 'Acme' }
+    api.writingStyle = { text: long, messages: 300, learned_at: '2026-12-04T10:00:00Z' }
+  })
+  const text = await screen.findByTestId('writing-style', {}, { timeout: 3000 })
+  expect(text).toHaveClass('clamped')
+  const more = screen.getByRole('button', { name: 'Show all' })
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+  await user.click(more)
+  expect(text).not.toHaveClass('clamped')
+  expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText('Learned from 300 of your messages')).toBeInTheDocument()
 })
 
 test('without Tailscale on the Mac, it says what to do and offers no code', async () => {
