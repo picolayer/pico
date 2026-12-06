@@ -50,7 +50,7 @@ It never takes over. The hero is the product screenshot, and the site is near-bl
 - **A lead with helpers.** One calm character the user talks to, with busy ones behind it.
 - **Calm signal over noise.** Quiet while work runs; it lights up only when something needs you.
 - **pico's look.** Teal `#00F0C8` on the teal-tinted near-black `#050C0A`, holding up at 16 px.
-- **States that match the brief:** idle, working (In progress), needs you, done, asleep. Blocked could be one more pose.
+- **States that match the brief:** idle, working (In progress), needs you, blocked, done, asleep.
 
 Where it could show up in pico:
 
@@ -71,12 +71,35 @@ Where it could show up in pico:
 - **What it is:** the neon ring from today's app icon as a small round creature. The ring is its body and the dark hole is its face. Pixel art on a 24×24 grid.
 - **Why it fits:** it is the move pogon made, the logo with a face, so the shipped icon doesn't have to change. It lives where the ring already is, by the prompt. The ring shows state:
   - an arc that spins while workers run
+  - the picolayer star above it when something needs you
+  - broken open at the top right, under a striped road barrier, when it's blocked; its eyes squeeze shut (> <) and its mouth wobbles
   - full and bright when done
   - dim when asleep
-  - the picolayer star above it when something needs you
 - **Personality:** small, eager and quiet. It speaks only when it has something for you.
 - **Visual style:** the pixel grid of options f, g and o–r in the icon PR, with the teal stepping darker row by row and mint eyes.
-- **Logo and app icon:** keep the ring as the icon, and Pip is the ring waking up in the app. Or Pip's face becomes the icon (see below). Its spinner and "needs you" poses fit the Dynamic Island's compact view.
+- **Logo and app icon:** keep the ring as the icon, and Pip is the ring waking up in the app. Or Pip's face becomes the icon (see below). It also works in one colour in the menu bar, and its spinner pose fits the Dynamic Island's compact view (both below).
+
+#### Pip in the menu bar
+
+![Pip in the menu bar](mascots/png/8-pip-menu-bar.png)
+
+- **One colour.** It is a template image: macOS uses only its alpha and paints it black on a light menu bar and white on a dark one. So every pose has to read by its shape alone:
+  - working: the arc is faint (22% alpha)
+  - needs you: a small star in the top-right corner, with a clear gap cut in the ring around it
+  - blocked: the ring breaks open and the eyes squeeze shut (> <)
+  - done: happy closed eyes (^ ^) and a wide smile
+  - asleep: the whole icon at 40%
+- **Two sizes.** Drawn pixel by pixel on its own 16×16 and 18×18 grids, not scaled down from the 24×24 sprite. The @2x files double every pixel, so it stays pixel art on Retina screens. 16 is closer to the size of the system's own icons (Wi-Fi, battery); 18 has room for 2-pixel eyes and reads better at a glance.
+- **Files.** `mascots/menubar/pip-<pose>-<16|18>Template.png` and `…Template@2x.png`, one pair per pose. The `Template` suffix tells AppKit to treat them as template images.
+- **In the app.** Today's menu-bar icon is a plain ring (`ui/src-tauri/icons/tray.png`, already set as a template with `icon_as_template(true)`). Swapping in Pip is a file change. Showing state means setting the tray icon whenever the brief changes, and stepping the working arc through its frames on a timer.
+
+#### Pip in the Dynamic Island
+
+![Pip in the Dynamic Island](mascots/png/9-pip-dynamic-island.png)
+
+- **Compact view.** Pip at work is on the leading side, and the trailing side shows how many tasks are running. Pip is 24 pt here, one cell per point, so its pixels land on whole device pixels at @3x. The same spot shows the other states with their own count (2 waiting on you, 1 blocked, ✓ 4 done). When another app's Live Activity shares the island (the minimal view), Pip sits alone in the small circle.
+- **It can't spin there.** iOS redraws a Live Activity only when its content changes (system timers and progress bars aside), so the arc can't loop. It moves one step with each update instead, and the eight frames make one turn. The real spinning is for the Mac. `mascots/svg/pip-working-animated.svg` shows it spinning in a browser.
+- **Fits the pico island idea.** Pip takes the place of the teal point in the compact view of idea 1, "the pico island", in `docs/ideas/dynamic-island.md` (on the `docs/dynamic-island-ideas` branch).
 
 ### 2 · The petal crew, the picolayer mark with faces
 
@@ -160,7 +183,7 @@ The three ideas that grow out of today's marks, as icons: under the macOS and iO
 
 Pick the icon first, and the mascot follows:
 
-- **The icon stays the ring:** **Pip.** It is the pogon move, it needs no change to the brand, its poses match the brief one to one (needs you, in progress, done, asleep), and pixel art makes new poses cheap.
+- **The icon stays the ring:** **Pip.** It is the pogon move, it needs no change to the brand, its poses match the brief's four sections one to one (needs you, in progress, done, blocked), and pixel art makes new poses cheap. It already works in the menu bar and the Dynamic Island.
 - **The icon moves to the picolayer mark:** **the petal crew.** It tells the lead-and-workers story best.
 - **One shape that is both:** **Moon.** It is the most ownable of the twelve and the best one to hand to an illustrator next.
 
@@ -168,7 +191,8 @@ The animals (Lume, Wink, Post, Raft, Zip, Bit) and the characters (Cairn, Blink,
 
 ## Files
 
-- `mascots/svg/`: the SVG source of every sketch and of the three icons.
-- `mascots/png/`: every sketch at 1024×1024, the overview sheet and the app icon sheet.
+- `mascots/svg/`: the SVG source of every sketch, of the three icons and of Pip's two extra sheets, plus `pip-working-animated.svg` (Pip spinning, for a browser).
+- `mascots/png/`: every sketch at 1024×1024, the overview sheet, the app icon sheet, and Pip in the menu bar (`8-pip-menu-bar.png`) and in the Dynamic Island (`9-pip-dynamic-island.png`).
+- `mascots/menubar/`: Pip's menu-bar template images, every pose at 16 and 18 pt, @1x and @2x.
 - `mascots/reference/`: two crops of pogon's mascot, as references.
 - `mascots/build.mjs`: draws all of them. Rebuild with `bun docs/design/mascots/build.mjs` (needs Google Chrome, which renders the PNGs headless).
