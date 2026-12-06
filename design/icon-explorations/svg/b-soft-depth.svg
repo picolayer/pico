@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>picolayer: soft depth</title>
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.32" r="0.85">
+      <stop offset="0" stop-color="#202924"/>
+      <stop offset="0.55" stop-color="#121915"/>
+      <stop offset="1" stop-color="#060c08"/>
+    </radialGradient>
+    <linearGradient id="petal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#81d5aa"/>
+      <stop offset="0.42" stop-color="#16c484"/>
+      <stop offset="1" stop-color="#008658"/>
+    </linearGradient>
+    <filter id="shadow" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <feMorphology in="SourceAlpha" operator="erode" radius="12.8" result="e0"/><feGaussianBlur in="e0" stdDeviation="32.0"/><feOffset dx="0" dy="25.6" result="o0"/><feFlood flood-color="rgb(0,0,0)" flood-opacity="0.4"/><feComposite in2="o0" operator="in" result="s0"/>
+      <feMorphology in="SourceAlpha" operator="erode" radius="9.6" result="e1"/><feGaussianBlur in="e1" stdDeviation="9.6"/><feOffset dx="0" dy="9.6" result="o1"/><feFlood flood-color="rgb(0,0,0)" flood-opacity="0.2"/><feComposite in2="o1" operator="in" result="s1"/>
+      <feMerge><feMergeNode in="s0"/><feMergeNode in="s1"/></feMerge>
+    </filter>
+    <filter id="bevel" x="-10%" y="-10%" width="120%" height="120%">
+      <feOffset in="SourceAlpha" dy="6" result="down"/>
+      <feGaussianBlur in="down" stdDeviation="3" result="downb"/>
+      <feComposite in="SourceAlpha" in2="downb" operator="out" result="top"/>
+      <feFlood flood-color="#eef9f2" flood-opacity="0.55"/><feComposite in2="top" operator="in" result="hi"/>
+      <feOffset in="SourceAlpha" dy="-10" result="up"/>
+      <feGaussianBlur in="up" stdDeviation="5" result="upb"/>
+      <feComposite in="SourceAlpha" in2="upb" operator="out" result="bottom"/>
+      <feFlood flood-color="#00331f" flood-opacity="0.35"/><feComposite in2="bottom" operator="in" result="lo"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="hi"/><feMergeNode in="lo"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <path d="M225.29 450.75L458.75 217.29C469.37 206.66 482.07 212.66 488.51 234.25C501.53 277.84 502.79 337.1 423.94 415.94C345.1 494.79 285.84 493.53 242.25 480.51C220.66 474.07 214.66 461.37 225.29 450.75ZM565.25 217.29L798.71 450.75C809.34 461.37 803.34 474.07 781.75 480.51C738.16 493.53 678.9 494.79 600.06 415.94C521.21 337.1 522.47 277.84 535.49 234.25C541.93 212.66 554.63 206.66 565.25 217.29ZM798.71 557.25L565.25 790.71C554.63 801.34 541.93 795.34 535.49 773.75C522.47 730.16 521.21 670.9 600.06 592.06C678.9 513.21 738.16 514.47 781.75 527.49C803.34 533.93 809.34 546.63 798.71 557.25ZM458.75 790.71L225.29 557.25C214.66 546.63 220.66 533.93 242.25 527.49C285.84 514.47 345.1 513.21 423.94 592.06C502.79 670.9 501.53 730.16 488.51 773.75C482.07 795.34 469.37 801.34 458.75 790.71Z" fill="#000" filter="url(#shadow)"/>
+  <g filter="url(#bevel)">
+    <path d="M225.29 450.75L458.75 217.29C469.37 206.66 482.07 212.66 488.51 234.25C501.53 277.84 502.79 337.1 423.94 415.94C345.1 494.79 285.84 493.53 242.25 480.51C220.66 474.07 214.66 461.37 225.29 450.75Z" fill="url(#petal)"/>
+    <path d="M565.25 217.29L798.71 450.75C809.34 461.37 803.34 474.07 781.75 480.51C738.16 493.53 678.9 494.79 600.06 415.94C521.21 337.1 522.47 277.84 535.49 234.25C541.93 212.66 554.63 206.66 565.25 217.29Z" fill="url(#petal)"/>
+    <path d="M798.71 557.25L565.25 790.71C554.63 801.34 541.93 795.34 535.49 773.75C522.47 730.16 521.21 670.9 600.06 592.06C678.9 513.21 738.16 514.47 781.75 527.49C803.34 533.93 809.34 546.63 798.71 557.25Z" fill="url(#petal)"/>
+    <path d="M458.75 790.71L225.29 557.25C214.66 546.63 220.66 533.93 242.25 527.49C285.84 514.47 345.1 513.21 423.94 592.06C502.79 670.9 501.53 730.16 488.51 773.75C482.07 795.34 469.37 801.34 458.75 790.71Z" fill="url(#petal)"/>
+  </g>
+</svg>
