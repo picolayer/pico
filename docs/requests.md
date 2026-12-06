@@ -320,3 +320,5 @@ live in `design.md` say so.
 ## 2026-12-05
 ### Name
 - [x] Rename the app everywhere to pico: code, crates, the `pico` command, apps and bundle ids (`com.picolayer.*`), links (`pico://`), docs, and the repository (now `picolayer/pico`; the January placeholder there kept as `picolayer/pico-rules`). monism's folders move over on first run, the old names left as links.
+### Research
+- [x] A wide UX analysis: what confuses pico's users and what's low value (names and terms, how the concepts relate, settings, views, cards and their parts, decisions, onboarding, Mac vs iPhone, Slack drafts, notifications), grounded in UX research and comparable products, walked through eight customer stories, with a ranked list of problems and fixes and naming proposals. In `docs/research/ux-analysis.md`; no code changed.
