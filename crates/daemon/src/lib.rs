@@ -13,6 +13,7 @@ pub mod attachments;
 pub mod client;
 pub mod links;
 pub mod logview;
+pub mod once;
 pub mod preview;
 pub mod prs;
 pub mod push;
@@ -105,6 +106,8 @@ pub struct AppState {
     pub agents: std::sync::OnceLock<Vec<usage::Agent>>,
     /// Apple's push service, for notifications on the phones.
     pub push: std::sync::OnceLock<Arc<push::Apns>>,
+    /// Messages sent with an `Idempotency-Key`, so a repeat gets the first answer.
+    pub once: once::Once,
 }
 
 /// Sends a reply you approved to where it goes (Slack), as you.
@@ -154,6 +157,7 @@ impl AppState {
             port: std::sync::OnceLock::new(),
             agents: std::sync::OnceLock::new(),
             push: std::sync::OnceLock::new(),
+            once: once::Once::default(),
         })
     }
 
@@ -446,7 +450,30 @@ async fn brief(State(s): Shared) -> ApiResult<Brief> {
     Ok(Json(pico_core::brief::build(&s.store).await?))
 }
 
-async fn say(State(s): Shared, Json(req): Json<SayRequest>) -> ApiResult<Ack> {
+/// `POST /v1/messages`. With an `Idempotency-Key` (the phone sends one with what you share), the
+/// same key again gets the first answer and records nothing new.
+async fn say(
+    State(s): Shared,
+    Extension(caller): Extension<links::Caller>,
+    headers: axum::http::HeaderMap,
+    Json(req): Json<SayRequest>,
+) -> ApiResult<Ack> {
+    let key = once::key_of(&headers).map_err(|e| ApiError(StatusCode::BAD_REQUEST, e))?;
+    let Some(key) = key else { return say_now(&s, &req).await.map(Json) };
+    let who = match &caller {
+        links::Caller::Mac => "mac",
+        links::Caller::Phone(id) => id.as_str(),
+    };
+    let held = s.once.hold(who, &key).await;
+    if let Some(first) = held.first() {
+        return Ok(Json(first));
+    }
+    let ack = say_now(&s, &req).await?;
+    held.done(&ack);
+    Ok(Json(ack))
+}
+
+async fn say_now(s: &AppState, req: &SayRequest) -> Result<Ack, ApiError> {
     let files = req
         .attachments
         .iter()
@@ -463,7 +490,7 @@ async fn say(State(s): Shared, Json(req): Json<SayRequest>) -> ApiResult<Ack> {
         s.pool.stop_all().await;
     }
     s.recorded();
-    Ok(Json(ack))
+    Ok(ack)
 }
 
 #[derive(serde::Deserialize)]

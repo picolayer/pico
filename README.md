@@ -84,6 +84,12 @@ cd phone && xcodegen          # makes Pico.xcodeproj from project.yml
 open Pico.xcodeproj         # signs with the team in project.yml (change it for another account), then run on your iPhone
 ```
 
+It comes with a share extension: pico in other apps' share sheets (Safari first) sends a page,
+link, text or images to the lead, with a comment; when the Mac can't be reached it waits on the
+phone. The app and the extension share the App Group `group.com.picolayer.pico`, which Xcode
+registers for your team the first time it signs for a device (with another team, change it in
+both `.entitlements` files and `Shared/AppGroup.swift`).
+
 Link it: on the Mac, Settings → Phone → Link an iPhone, and scan the code (in the app, or with
 the Camera app). Unlink it there, or from the phone's Settings. To try it in the Simulator, run
 a daemon with `PICO_TAILNET_ADDRESS=::1` and paste the code's link (Copy link). Tests:

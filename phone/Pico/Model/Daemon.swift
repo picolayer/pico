@@ -82,17 +82,7 @@ final class Daemon: Sendable {
 
     /// The first of `bases` that answers, quickly.
     static func reachable(_ bases: [URL]) async -> URL? {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 4
-        let session = URLSession(configuration: config)
-        for base in bases {
-            var req = URLRequest(url: base.appending(path: "v1/health"))
-            req.timeoutInterval = 4
-            if let (_, resp) = try? await session.data(for: req), (resp as? HTTPURLResponse)?.statusCode == 200 {
-                return base
-            }
-        }
-        return nil
+        await MacLink.reachable(bases)
     }
 
     /// Trade the code the Mac showed for this phone's own token.

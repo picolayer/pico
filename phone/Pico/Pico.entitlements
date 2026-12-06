@@ -9,5 +9,11 @@
 	<!-- Urgent ones get through Focus. -->
 	<key>com.apple.developer.usernotifications.time-sensitive</key>
 	<true/>
+	<!-- Shared with the share extension: the link to the Mac (keychain) and what you shared that
+	     waits to be sent (a folder). -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.picolayer.pico</string>
+	</array>
 </dict>
 </plist>

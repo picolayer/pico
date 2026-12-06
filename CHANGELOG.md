@@ -22,6 +22,11 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Share to pico from other apps on the iPhone: pick pico in Safari's (or any app's) share sheet
+  and it takes the page (its title, address and the text you selected), a link, text or up to four
+  images, with a comment if you want one ("summarize this", "save as an idea"); the lead does what
+  it says. When the Mac can't be reached, it's kept on the phone and goes, once and in order, the
+  next time pico can reach it; you see it waiting over the prompt.
 - Notifications on the iPhone: what needs you goes from the Mac straight to Apple's push service
   (a push key made for pico alone, kept on the Mac: `pico push key`), while you're away from
   the Mac (urgent ones always, through Focus). From the lock screen, after Face ID: ask about a

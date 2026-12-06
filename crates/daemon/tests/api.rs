@@ -646,6 +646,53 @@ async fn a_phone_links_with_a_code_and_unlinking_ends_its_access() {
     d.shut_down().await.unwrap();
 }
 
+/// Something shared on the phone is tried at once and again later when the answer was lost: the
+/// same `Idempotency-Key` gets the first answer and no second message. Keys are per phone.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_message_sent_again_with_its_key_is_recorded_once() {
+    let d = daemon().await;
+    let phone_side = tailnet(&d, true).await;
+    let http = reqwest::Client::new();
+    let (code, _) = d.state.links.offer(chrono::Utc::now());
+    let phone: pico_protocol::api::LinkResponse = http
+        .post(format!("{phone_side}/v1/link"))
+        .json(&serde_json::json!({"code": code, "name": "Test iPhone", "model": "iPhone"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let say = async |key: Option<&str>, token: &str, base: &str| {
+        let mut req = http.post(format!("{base}/v1/messages")).bearer_auth(token);
+        if let Some(key) = key {
+            req = req.header("Idempotency-Key", key);
+        }
+        req.json(&serde_json::json!({"text": "summarize this\n\nShared from my iPhone:\nhttps://example.com"}))
+            .send()
+            .await
+            .unwrap()
+    };
+    let ack = async |key: Option<&str>, token: &str, base: &str| -> pico_protocol::api::Ack {
+        let resp = say(key, token, base).await;
+        assert_eq!(resp.status(), 200);
+        resp.json().await.unwrap()
+    };
+
+    let first = ack(Some("share-1"), &phone.token, &phone_side).await;
+    let again = ack(Some("share-1"), &phone.token, &phone_side).await;
+    assert_eq!(again.signal_id, first.signal_id, "the repeat gets the first answer");
+    let other = ack(Some("share-2"), &phone.token, &phone_side).await;
+    assert_ne!(other.signal_id, first.signal_id, "another key is another message");
+    let mac = ack(Some("share-1"), &d.token, &d.url).await;
+    assert_ne!(mac.signal_id, first.signal_id, "keys are per caller");
+    let a = ack(None, &phone.token, &phone_side).await;
+    let b = ack(None, &phone.token, &phone_side).await;
+    assert_ne!(a.signal_id, b.signal_id, "without a key, every message counts");
+    assert_eq!(say(Some(&"x".repeat(101)), &phone.token, &phone_side).await.status(), 400);
+    d.shut_down().await.unwrap();
+}
+
 /// A phone turns its notifications on (only it can), the Mac sees it, and a test says plainly
 /// why nothing went while there's no push key.
 #[tokio::test(flavor = "multi_thread")]
