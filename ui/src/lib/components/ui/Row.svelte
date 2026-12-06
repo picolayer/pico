@@ -73,8 +73,11 @@
     gap: 8px;
     min-width: 0;
   }
+  /* Stacked, what's in it goes down the row: a text, then what to do with it. */
   .stacked .control {
     flex: auto;
+    flex-direction: column;
+    align-items: stretch;
     justify-content: flex-start;
   }
 </style>

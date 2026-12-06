@@ -3,6 +3,7 @@
   import { RadioGroup, Tabs } from 'bits-ui'
   import { onMount } from 'svelte'
   import { describe } from '../api/client'
+  import Markdown from './Markdown.svelte'
   import PhoneLink from './PhoneLink.svelte'
   import Usage from './Usage.svelte'
   import Button from './ui/Button.svelte'
@@ -437,7 +438,9 @@
               </Row>
               <Row stacked>
                 <!-- A few lines of it; the rest when you ask. -->
-                <p class="learned" class:clamped={!styleOpen} data-testid="writing-style">{style.text}</p>
+                <div class="learned" class:clamped={!styleOpen && long(style.text)} data-testid="writing-style">
+                  <Markdown text={style.text} {onopen} compact />
+                </div>
                 {#if long(style.text)}
                   <button type="button" class="more" aria-expanded={styleOpen} onclick={() => (styleOpen = !styleOpen)}
                     >{styleOpen ? 'Show less' : 'Show all'}</button
@@ -742,18 +745,15 @@
     font-size: 12px;
   }
   .learned {
-    margin: 0;
-    white-space: pre-wrap;
     color: var(--muted);
     font-size: 12.5px;
     line-height: 1.5;
   }
+  /* The first few lines, fading out; Show all for the rest. */
   .learned.clamped {
-    display: -webkit-box;
+    max-height: 4.6em;
     overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
+    mask-image: linear-gradient(to bottom, #000 55%, transparent);
   }
   .more {
     align-self: flex-start;
