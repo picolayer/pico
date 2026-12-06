@@ -112,6 +112,17 @@ pub fn island_release(app: AppHandle) {
     main_thread(&app, mac::release);
 }
 
+/// Opened by the pointer or a click (and opening puts the cursor in the prompt, Settings → Look):
+/// take the keyboard, Pico in front, so typing goes to the prompt; the panel hears it's shown.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
+pub fn island_focus(app: AppHandle) {
+    if !app.state::<State>().on.load(Ordering::Relaxed) {
+        return;
+    }
+    open(&app);
+}
+
 /// Run `f` on the main thread (AppKit wants it there) and wait for what it returns.
 fn main_thread<R: Send + 'static>(app: &AppHandle, f: impl FnOnce(&AppHandle) -> R + Send + 'static) -> Option<R> {
     if mac::on_main_thread() {

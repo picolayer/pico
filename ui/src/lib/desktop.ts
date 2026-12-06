@@ -57,6 +57,9 @@ class DesktopIsland implements IslandHost {
   release(): void {
     void invoke('island_release')
   }
+  focus(): void {
+    void invoke('island_focus')
+  }
   ready(): void {
     void invoke('island_ready')
   }

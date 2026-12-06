@@ -431,6 +431,7 @@ fn main() {
             island::island_hot,
             island::island_notch,
             island::island_release,
+            island::island_focus,
             island_ready,
             editors::editors,
             editors::open_in_editor,

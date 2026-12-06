@@ -298,3 +298,18 @@ test("Usage: each agent's plan, how full it is and when it resets, and what Pico
   expect(within(codex).queryByRole('meter')).toBeNull()
   expect(codex).toHaveTextContent("Its plan isn't read yet.")
 })
+
+test('"Focus prompt when opening" is on until you turn it off, and stays as you left it', async () => {
+  const { pico, user } = open('appearance')
+  const box = screen.getByRole('checkbox', { name: /Focus prompt when opening/ })
+  expect(box).toBeChecked()
+  expect(pico.focusesOnOpen()).toBe(true)
+  await user.click(box)
+  expect(box).not.toBeChecked()
+  expect(pico.focusesOnOpen()).toBe(false)
+  expect(localStorage.getItem('pico.focusOnOpen')).toBe('off')
+  // Next time (or in the other window) it's still off.
+  expect(new Pico(new FakeApi(), new FakeHost()).focusOnOpen).toBe(false)
+  await user.click(box)
+  expect(localStorage.getItem('pico.focusOnOpen')).toBe('on')
+})

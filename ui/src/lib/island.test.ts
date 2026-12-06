@@ -54,7 +54,9 @@ describe('in the notch', () => {
     const pico = new Pico(api, host, { retryDelays: [0] })
     following = new AbortController()
     void pico.follow(following.signal)
-    render(Island, { props: { pico, island, openUrl: (url: string) => host.openUrl(url) } })
+    render(Island, {
+      props: { pico, island, openUrl: (url: string) => host.openUrl(url), onShown: (f: () => void) => host.onShown(f) },
+    })
     await waitFor(() => expect(api.streams).toHaveLength(1))
     const shell = () => screen.getByTestId('island')
     return { api, host, island, pico, shell, user: userEvent.setup() }
@@ -156,6 +158,39 @@ describe('in the notch', () => {
     await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
   })
 
+  test('pointing at it opens it with the cursor in the prompt, ready to type', async () => {
+    const { host, island, pico, shell } = await open()
+    // As the desktop app does: taking the keyboard says the island is shown.
+    island.onFocus = () => host.show()
+    island.point(true)
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    expect(island.focused).toBe(1)
+    await waitFor(() => expect(within(shell()).getByRole('textbox', { name: 'Message to Pico' })).toHaveFocus())
+    // The hotkey's opening has the keyboard already: it isn't asked for again.
+    island.point(false)
+    await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
+    island.key()
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    expect(island.focused).toBe(1)
+    expect(pico.focusOnOpen).toBe(true)
+  })
+
+  test('with "Focus prompt when opening" off, pointing at it opens it without taking the keyboard', async () => {
+    localStorage.setItem('pico.focusOnOpen', 'off')
+    const { island, shell } = await open()
+    island.point(true)
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    expect(island.focused).toBe(0)
+  })
+
+  test('opened over something you were reading, it leaves the keyboard where it is', async () => {
+    const { island, pico, shell } = await open()
+    pico.read({ kind: 'artifact', cardId: 1, index: 0, title: 'Report' }, 'mouse')
+    island.point(true)
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    expect(island.focused).toBe(0)
+  })
+
   test('set to open on click, pointing at it does nothing until you click', async () => {
     localStorage.setItem('pico.island.opens', 'click')
     const { island, shell, user } = await open()
@@ -164,6 +199,7 @@ describe('in the notch', () => {
     expect(shell().dataset.mode).toBe('closed')
     await user.click(shell())
     expect(shell().dataset.mode).toBe('open')
+    expect(island.focused).toBe(1) // the click opened it: typing goes to the prompt
   })
 
   test('a notification peeks out of the notch for a moment, instead of a banner', async () => {

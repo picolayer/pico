@@ -564,6 +564,14 @@ export class FakeIsland implements IslandHost {
   release() {
     this.released += 1
   }
+  /** Times it took the keyboard on its own (opened by the pointer or a click). */
+  focused = 0
+  /** Set by a test: what taking the keyboard does then (the desktop app says it's shown). */
+  onFocus: () => void = () => {}
+  focus() {
+    this.focused += 1
+    this.onFocus()
+  }
   ready() {
     this.readies += 1
   }

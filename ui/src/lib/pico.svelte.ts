@@ -102,6 +102,7 @@ export const URGENCY: Record<Priority, string> = { P0: 'urgent', P1: 'important'
 const GROUP_BY_KEY = 'pico.groupBy'
 const ISLAND_OPENS_KEY = 'pico.island.opens'
 const DICTATE_KEY = 'pico.dictateOnHotkey'
+const FOCUS_KEY = 'pico.focusOnOpen'
 const EDITOR_KEY = 'pico.editor'
 
 /** An editor as people call it: "Visual Studio Code" is VS Code. */
@@ -557,6 +558,24 @@ export class Pico {
     this.islandOpens = how
     keepPref(ISLAND_OPENS_KEY, how)
     this.track('island_opens', { how, via })
+  }
+
+  /** Opening Pico (the hotkey, the pointer on the island, the menu bar) puts the cursor in the
+   * prompt, so you can type at once (on by default). */
+  focusOnOpen = $state(savedPref(FOCUS_KEY, ['on', 'off'], 'on') === 'on')
+
+  setFocusOnOpen(on: boolean, via: Via): void {
+    this.focusOnOpen = on
+    keepPref(FOCUS_KEY, on ? 'on' : 'off')
+    this.track('focus_on_open', { on, via })
+  }
+
+  /** Pico was just opened: should it take the keyboard and put it in the prompt? Not when it's
+   * turned off (read again: it may have changed in the other window), nor over something you're
+   * in the middle of (the stop dialog, something open in the reader). */
+  focusesOnOpen(): boolean {
+    this.focusOnOpen = savedPref(FOCUS_KEY, ['on', 'off'], 'on') === 'on'
+    return this.focusOnOpen && !this.confirmingStop && this.reading === null
   }
 
   setDictateOnHotkey(on: boolean, via: Via): void {
