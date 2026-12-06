@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="960" viewBox="0 0 1320 960" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="tc dc">
+<title id="tc">Map C: Whose agents it runs, and how much it orchestrates</title>
+<desc id="dc">Positioning map of AI agent harnesses, ADEs and lead agents, December 2026, with pico highlighted. The placement table is in docs/research/positioning-map.md.</desc>
+<rect width="1320" height="960" fill="#ffffff"/>
+<text x="70" y="44" font-size="24" font-weight="650" fill="#191919">Map C · Whose agents it runs, and how much it orchestrates</text>
+<text x="70" y="70" font-size="14" fill="#5f5f5f">Agent harnesses, ADEs and lead agents vs pico, December 2026. Scores are rubric judgements (±0.5); reasons and sources: docs/research/positioning-map.md</text>
+<circle cx="77.0" cy="99.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="90" y="104" font-size="13.5" fill="#5f5f5f">Agent harness or CLI</text>
+<rect x="258.8" y="93.6" width="10.8" height="10.8" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="277.20000000000005" y="104" font-size="13.5" fill="#5f5f5f">ADE: editor, workbench or cloud agent</text>
+<path d="M579.9,90.9 L588.0,99.0 L579.9,107.1 L571.8,99.0 Z" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<text x="592.9200000000001" y="104" font-size="13.5" fill="#5f5f5f">Lead agent or always-on assistant</text>
+<polygon points="865.4,90.0 867.8,95.7 874.0,96.2 869.3,100.3 870.7,106.3 865.4,103.0 860.1,106.3 861.5,100.3 856.8,96.2 863.0,95.7" fill="#0e9682" stroke="#ffffff" stroke-width="2"/>
+<text x="878.4000000000001" y="104" font-size="13.5" fill="#5f5f5f">pico</text>
+<circle cx="931.6" cy="99.0" r="6" fill="#ffffff" stroke="#5f5f5f" stroke-width="2"/>
+<text x="944.6400000000001" y="104" font-size="13.5" fill="#5f5f5f">† retired or closing</text>
+<ellipse cx="1122.8400000000001" cy="99" rx="11" ry="7" fill="#5f5f5f" fill-opacity="0.12" stroke="#5f5f5f" stroke-width="1.2"/>
+<text x="1141.8400000000001" y="104" font-size="13.5" fill="#5f5f5f">several tools in one spot</text>
+<line x1="348.5" y1="150" x2="348.5" y2="840" stroke="#ececec" stroke-width="1"/>
+<line x1="245" y1="771.0" x2="1280" y2="771.0" stroke="#ececec" stroke-width="1"/>
+<line x1="555.5" y1="150" x2="555.5" y2="840" stroke="#ececec" stroke-width="1"/>
+<line x1="245" y1="633.0" x2="1280" y2="633.0" stroke="#ececec" stroke-width="1"/>
+<line x1="762.5" y1="150" x2="762.5" y2="840" stroke="#ececec" stroke-width="1"/>
+<line x1="245" y1="495.0" x2="1280" y2="495.0" stroke="#ececec" stroke-width="1"/>
+<line x1="969.5" y1="150" x2="969.5" y2="840" stroke="#ececec" stroke-width="1"/>
+<line x1="245" y1="357.0" x2="1280" y2="357.0" stroke="#ececec" stroke-width="1"/>
+<line x1="1176.5" y1="150" x2="1176.5" y2="840" stroke="#ececec" stroke-width="1"/>
+<line x1="245" y1="219.0" x2="1280" y2="219.0" stroke="#ececec" stroke-width="1"/>
+<rect x="245" y="150" width="1035" height="690" fill="none" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="866.0" y="150.0" width="414.0" height="172.5" fill="#0e9682" fill-opacity="0.060"/>
+<text x="1272.0" y="313.5" font-size="12.5" font-style="italic" text-anchor="end" fill="#5f5f5f">a lead over anyone&#x27;s agents</text>
+<text x="348.5" y="862" font-size="12.5" text-anchor="middle" fill="#5f5f5f">one vendor</text>
+<text x="555.5" y="862" font-size="12.5" text-anchor="middle" fill="#5f5f5f">two vendors</text>
+<text x="762.5" y="862" font-size="12.5" text-anchor="middle" fill="#5f5f5f">three or four</text>
+<text x="969.5" y="862" font-size="12.5" text-anchor="middle" fill="#5f5f5f">five or more</text>
+<text x="1176.5" y="862" font-size="12.5" text-anchor="middle" fill="#5f5f5f">any (ACP, any CLI)</text>
+<text x="235" y="775.0" font-size="12.5" text-anchor="end" fill="#5f5f5f">one session</text>
+<text x="235" y="637.0" font-size="12.5" text-anchor="end" fill="#5f5f5f">parallel sessions</text>
+<text x="235" y="499.0" font-size="12.5" text-anchor="end" fill="#5f5f5f">agents start agents</text>
+<text x="235" y="361.0" font-size="12.5" text-anchor="end" fill="#5f5f5f">a coordinator feature</text>
+<text x="235" y="223.0" font-size="12.5" text-anchor="end" fill="#5f5f5f">the lead is the interface</text>
+<text x="245" y="896" font-size="14.5" font-weight="600" fill="#191919">← Its own agent only</text>
+<text x="1280" y="896" font-size="14.5" font-weight="600" text-anchor="end" fill="#191919">Any vendor&#x27;s agents →</text>
+<text x="235" y="842" font-size="0" fill="none"></text>
+<text transform="translate(23,840) rotate(-90)" font-size="14.5" font-weight="600" fill="#191919">← One agent session</text>
+<text transform="translate(23,150) rotate(-90)" font-size="14.5" font-weight="600" text-anchor="end" fill="#191919">A lead agent is the interface →</text>
+<text x="1280" y="942" font-size="12" text-anchor="end" fill="#5f5f5f">As of 2026-12-06</text>
+<ellipse cx="327.8" cy="736.5" rx="62.1" ry="41.4" fill="#257de0" fill-opacity="0.16" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="327.8" cy="736.5" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="327.8" y="758.5" font-size="12" text-anchor="middle" fill="#5f5f5f">×7</text>
+<text x="405.4" y="760.6" font-size="13" text-anchor="start" fill="#191919">Agent CLIs: Claude Code, Codex CLI, Gemini CLI,</text>
+<text x="405.4" y="777.6" font-size="13" text-anchor="start" fill="#191919">OpenCode, Aider, Goose, Cline</text>
+<ellipse cx="327.8" cy="591.6" rx="62.1" ry="44.9" fill="#f2a600" fill-opacity="0.16" stroke="#f2a600" stroke-width="1.5"/>
+<rect x="322.4" y="586.2" width="10.8" height="10.8" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="327.8" y="613.6" font-size="12" text-anchor="middle" fill="#5f5f5f">×6</text>
+<text x="405.4" y="615.8" font-size="13" text-anchor="start" fill="#191919">Vendor parallel agents: Cursor, Codex cloud,</text>
+<text x="405.4" y="632.8" font-size="13" text-anchor="start" fill="#191919">Devin + Devin Desktop, Kiro agent, Jules †</text>
+<ellipse cx="338.1" cy="225.9" rx="72.4" ry="51.8" fill="#ee7fac" fill-opacity="0.16" stroke="#ee7fac" stroke-width="1.5"/>
+<path d="M338.1,217.8 L346.2,225.9 L338.1,234.0 L330.0,225.9 Z" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<text x="338.1" y="247.9" font-size="12" text-anchor="middle" fill="#5f5f5f">×5</text>
+<text x="426.1" y="239.7" font-size="13" text-anchor="start" fill="#191919">Vendor lead agents, own agent only: Claude Code</text>
+<text x="426.1" y="256.7" font-size="13" text-anchor="start" fill="#191919">Projects, Cursor Projects, Devin Bots, dots, Amp</text>
+<line x1="596.9" y1="191.4" x2="1104.1" y2="191.4" stroke="#0e9682" stroke-width="1.6" stroke-dasharray="6 4"/>
+<path d="M1095.9,195.3 L1104.1,191.4 L1095.9,187.5" fill="none" stroke="#0e9682" stroke-width="1.6"/>
+<text x="855.7" y="177.6" font-size="12.5" font-style="italic" text-anchor="middle" fill="#5f5f5f">ACP workers (planned)</text>
+<circle cx="555.5" cy="191.4" r="24" fill="#0e9682" fill-opacity="0.16"/>
+<polygon points="555.5,180.4 558.4,187.4 566.0,188.0 560.2,192.9 562.0,200.3 555.5,196.3 549.0,200.3 550.8,192.9 545.0,188.0 552.6,187.4" fill="#0e9682" stroke="#ffffff" stroke-width="2"/>
+<rect x="332.3" y="420.1" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="818.7" y="475.3" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="756.6" y="544.4" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="332.3" y="364.9" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="1129.2" y="358.0" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<path d="M1010.9,237.8 L1019.7,246.6 L1010.9,255.4 L1002.1,246.6 Z" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<rect x="1232.8" y="420.1" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="1191.3" y="468.4" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="756.6" y="364.9" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="1129.2" y="627.1" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="537.5" y="197.0" font-size="16" font-weight="700" text-anchor="end" fill="#191919">pico</text>
+<text x="351.6" y="430.7" font-size="13.5" text-anchor="start" fill="#191919">Antigravity</text>
+<text x="838.1" y="485.9" font-size="13.5" text-anchor="start" fill="#191919">Conductor</text>
+<text x="776.0" y="554.9" font-size="13.5" text-anchor="start" fill="#191919">Copilot agent + Agent HQ</text>
+<text x="351.6" y="375.5" font-size="13.5" text-anchor="start" fill="#191919">Factory</text>
+<text x="1121.6" y="368.6" font-size="13.5" text-anchor="end" fill="#191919">JetBrains Air</text>
+<text x="997.4" y="251.3" font-size="13.5" text-anchor="end" fill="#191919">OpenClaw</text>
+<text x="1225.1" y="430.7" font-size="13.5" text-anchor="end" fill="#191919">Orca</text>
+<text x="1183.7" y="479.0" font-size="13.5" text-anchor="end" fill="#191919">T3 Code</text>
+<text x="776.0" y="375.5" font-size="13.5" text-anchor="start" fill="#191919">Warp Oz</text>
+<text x="1148.6" y="637.7" font-size="13.5" text-anchor="start" fill="#191919">Zed</text>
+</svg>
