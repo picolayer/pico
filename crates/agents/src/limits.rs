@@ -1,8 +1,9 @@
 //! How much of each Claude account's plan is used: its 5-hour and weekly windows, as Claude Code
-//! last reported them (it sends them with responses, from the API's rate-limit headers). Kept in
-//! memory, per account (its Claude Code folder), for Settings to show; the lead's runs and the
-//! workers' both report here.
+//! last reported them (it sends them with responses, from the API's rate-limit headers). Kept per
+//! account (its Claude Code folder), for Settings and the gear to show; the lead's runs and the
+//! workers' both report here. The daemon keeps them across restarts ([`restore`]).
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -10,7 +11,7 @@ use std::sync::{LazyLock, Mutex, PoisonError};
 use std::time::SystemTime;
 
 /// One window of an account's plan.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Window {
     /// How much of it is used: 0.0 to 1.0 (past 1.0 when usage runs past the cap).
     pub used: f64,
@@ -19,7 +20,7 @@ pub struct Window {
 }
 
 /// An account's plan windows, as last seen.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AccountLimits {
     pub five_hour: Option<Window>,
     pub seven_day: Option<Window>,
@@ -66,6 +67,17 @@ pub fn latest() -> BTreeMap<String, AccountLimits> {
     LATEST.lock().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
+/// What was seen before a restart: kept for each account unless it has been seen since.
+pub fn restore(saved: BTreeMap<String, AccountLimits>) {
+    let mut latest = LATEST.lock().unwrap_or_else(PoisonError::into_inner);
+    for (account, limits) in saved {
+        let newer = latest.get(&account).is_some_and(|now| now.seen_at >= limits.seen_at);
+        if !newer {
+            latest.insert(account, limits);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,5 +104,41 @@ mod tests {
         assert_eq!(a.seven_day.as_ref().map(|w| w.used), Some(0.18));
         assert_eq!(all["test-b"].seven_day, Some(Window { used: 0.9, resets_at: None }), "only the limiting one");
         assert!(!all.contains_key("test-c"), "nothing to keep");
+    }
+
+    #[test]
+    fn what_was_seen_comes_back_after_a_restart_unless_newer_was_seen_since() {
+        observe(
+            "test-restore-new",
+            &serde_json::json!({"rate_limit_info": {"unifiedWindows": {"five_hour": {"utilization": 0.5}}}}),
+        );
+        let saved: BTreeMap<String, AccountLimits> = serde_json::from_str(
+            &serde_json::to_string(&BTreeMap::from([
+                (
+                    "test-restore-old".to_string(),
+                    AccountLimits {
+                        five_hour: Some(Window { used: 0.27, resets_at: Some(1_796_430_000) }),
+                        seven_day: None,
+                        seven_day_overage: None,
+                        seen_at: SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_796_000_000),
+                    },
+                ),
+                (
+                    "test-restore-new".to_string(),
+                    AccountLimits {
+                        five_hour: Some(Window { used: 0.9, resets_at: None }),
+                        seven_day: None,
+                        seven_day_overage: None,
+                        seen_at: SystemTime::UNIX_EPOCH,
+                    },
+                ),
+            ]))
+            .unwrap(),
+        )
+        .unwrap();
+        restore(saved);
+        let now = latest();
+        assert_eq!(now["test-restore-old"].five_hour.as_ref().map(|w| w.used), Some(0.27));
+        assert_eq!(now["test-restore-new"].five_hour.as_ref().map(|w| w.used), Some(0.5), "seen since: kept");
     }
 }

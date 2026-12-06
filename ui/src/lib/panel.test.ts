@@ -1797,6 +1797,11 @@ describe('the prompt', () => {
     expect(left).toHaveAccessibleName('Usage left: 72%')
     expect(left.title).toContain('claude (oleks): 5-hour 28% used')
     expect(left.title).toContain('claude-work: out of usage until')
+    // Not reported yet (Claude Code says with each answer): a dash, not nothing.
+    api.usage = { agents: [{ ...claude('claude', 0, 0), five_hour: null, seven_day: null }] }
+    await pico.loadUsage()
+    await waitFor(() => expect(screen.getByTestId('usage-left')).toHaveTextContent('–'))
+    expect(screen.getByTestId('usage-left')).toHaveAccessibleName('Usage left: not known yet')
     // Running low reads as a warning.
     api.usage = { agents: [claude('claude', 0.95, 0.2)] }
     await pico.loadUsage()

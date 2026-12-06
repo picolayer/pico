@@ -1830,6 +1830,9 @@ pub async fn serve(
     tick: Duration,
     shutdown: impl Future<Output = ()> + Send,
 ) -> anyhow::Result<()> {
+    // What Claude Code last said of each plan: back from before the restart, and kept as it changes.
+    usage::restore_readings(&state.store).await;
+    tokio::spawn(usage::keep_readings(state.store.clone()));
     // Quick answers a restart cut short: the lead takes them.
     match pico_core::quick::release_unfinished(&state.store).await {
         Ok(0) => {}

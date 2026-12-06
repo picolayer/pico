@@ -84,6 +84,34 @@ fn spent(report: &UsageReport, agent: &str) -> Spent {
     })
 }
 
+/// Where what Claude Code last said of each plan is kept (store meta), across restarts.
+const READINGS: &str = "plan_readings";
+
+/// What Claude Code said of each plan before the restart: back, so Settings and the gear show it
+/// before the next answer.
+pub(crate) async fn restore_readings(store: &pico_store::Store) {
+    match store.meta(READINGS).await {
+        Ok(Some(json)) => match serde_json::from_str(&json) {
+            Ok(saved) => limits::restore(saved),
+            Err(e) => tracing::warn!(error = %e, "couldn't read the kept plan readings"),
+        },
+        Ok(None) => {}
+        Err(e) => tracing::warn!(error = %e, "couldn't read the kept plan readings"),
+    }
+}
+
+/// Keeps what Claude Code says of each plan, as it changes (every 30 seconds at most).
+pub(crate) async fn keep_readings(store: pico_store::Store) {
+    let mut kept = String::new();
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+        let Ok(now) = serde_json::to_string(&limits::latest()) else { continue };
+        if now != kept && store.set_meta(READINGS, &now).await.is_ok() {
+            kept = now;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -85,6 +85,9 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- How much usage is left went missing by the gear after a restart: what Claude Code said of each
+  plan was kept only in memory. The daemon keeps it now, so Settings → Usage and the gear show it
+  straight away; before anything's been said, the gear shows a dash, not nothing.
 - The island's "running" counted all work in progress, even work paused between turns (watching
   CI, waiting on usage or on you): it counts only work going on now. The tasks tab still counts
   all open work, blocked included.

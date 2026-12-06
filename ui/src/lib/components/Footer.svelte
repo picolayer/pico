@@ -109,16 +109,17 @@
     </nav>
   {/if}
   {#if part !== 'views'}
-    {#if left !== null || allOut}
+    {#if accounts.length > 0}
+      <!-- Before Claude Code has said how much is used (it does with each answer): a dash. -->
       <button
         type="button"
         class="usage"
         class:low={left !== null && left < 25}
         class:out={allOut || (left !== null && left < 10)}
         data-testid="usage-left"
-        aria-label={allOut ? 'Out of usage' : `Usage left: ${left}%`}
-        title={usageTip}
-        onclick={openUsage}><Gauge size={12} /> {allOut ? 'out' : `${left}%`}</button
+        aria-label={allOut ? 'Out of usage' : left === null ? 'Usage left: not known yet' : `Usage left: ${left}%`}
+        title={left === null && !allOut ? `How much is used shows once Claude Code has answered.\n${usageTip}` : usageTip}
+        onclick={openUsage}><Gauge size={12} /> {allOut ? 'out' : left === null ? '–' : `${left}%`}</button
       >
     {/if}
     {#if theme}
