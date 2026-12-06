@@ -320,3 +320,4 @@ live in `design.md` say so.
 ## 2026-12-05
 ### Name
 - [x] Rename the app everywhere to pico: code, crates, the `pico` command, apps and bundle ids (`com.picolayer.*`), links (`pico://`), docs, and the repository (now `picolayer/pico`; the January placeholder there kept as `picolayer/pico-rules`). monism's folders move over on first run, the old names left as links.
+- [x] Apps capitalized, like other apps: Pico (`Pico.app`, the iPhone's home screen, window and tab titles, notifications, the Slack app, text in the apps and docs); the command, paths, links and code stay lowercase.

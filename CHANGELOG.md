@@ -12,6 +12,9 @@ while it changes fast), and commits follow
 
 ### Changed
 
+- The apps are called Pico, capitalized like other apps: `Pico.app` on the Mac, Pico on the
+  iPhone's home screen, in window and tab titles, notifications, the Slack app, and wherever the
+  apps and docs name it. The command, paths and code stay lowercase (`pico serve`, `pico://`).
 - monism is now Pico, everywhere: the apps, the `pico` command (it comes before macOS's own
   `pico`, an old name for `nano`), the crates, the bundle ids (`com.picolayer.Pico` on the iPhone,
   `com.picolayer.desktop` on the Mac), the `pico://` links, `PICO_HOME`, and the repository
