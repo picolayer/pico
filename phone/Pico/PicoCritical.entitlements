@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Pico.entitlements, plus critical alerts: what rings sounds even on silent and in Do Not
+	     Disturb. Used when PICO_CRITICAL_ALERTS is YES (project.yml), once Apple has granted the
+	     entitlement to com.picolayer.Pico: a profile without it can't sign the app. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<key>com.apple.developer.usernotifications.time-sensitive</key>
+	<true/>
+	<key>com.apple.developer.usernotifications.critical-alerts</key>
+	<true/>
+</dict>
+</plist>

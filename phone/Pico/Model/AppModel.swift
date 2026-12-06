@@ -2,6 +2,7 @@
 // with pico, and everything you can do about them. Follows the Mac's live stream while the app
 // is open, and reconnects on its own.
 
+import AlarmKit
 import Foundation
 import Observation
 import UIKit
@@ -87,9 +88,24 @@ final class AppModel {
     var opening: Route?
     /// Whether notifications are allowed (nil until asked).
     private(set) var notifications: UNAuthorizationStatus?
-    /// This iPhone's address at Apple's push service, and the last one the Mac took.
+    /// This iPhone's address at Apple's push service.
     private var pushToken: String?
-    private var pushTokenSent: String?
+    /// What the Mac last took: that address, and how urgent ones reach this iPhone.
+    private var registrationSent: PushRegistration?
+    /// What rings like an alarm here (Settings → Urgent alerts); the Mac is told when it changes.
+    var ring = RingPrefs.load() {
+        didSet {
+            guard ring != oldValue else { return }
+            ring.save()
+            Task { await sendPushToken() }
+        }
+    }
+    /// Whether alarms are allowed (AlarmKit): what rings rings as an alarm, not only as a
+    /// notification.
+    private(set) var alarms: AlarmManager.AuthorizationState = AlarmManager.shared.authorizationState
+    /// Whether critical alerts are allowed: needs Apple's entitlement in this build
+    /// (`PICO_CRITICAL_ALERTS`), then your yes.
+    private(set) var critical: UNNotificationSetting = .notSupported
 
     private var daemon: Daemon?
     private var following: Task<Void, Never>?
@@ -155,29 +171,77 @@ final class AppModel {
 
     // MARK: Notifications
 
-    /// Linked: ask for notifications once, then get this iPhone's address for them (every
-    /// launch, as Apple asks: it can change).
+    /// What notifications are asked for: critical alerts too, in a build that has Apple's
+    /// entitlement for them.
+    static var asking: UNAuthorizationOptions {
+        #if CRITICAL_ALERTS
+        [.alert, .sound, .criticalAlert]
+        #else
+        [.alert, .sound]
+        #endif
+    }
+
+    /// Linked: ask for notifications once (and for alarms, while urgent ones ring), then get this
+    /// iPhone's address for them (every launch, as Apple asks: it can change).
     func setUpNotifications(asking: Bool = true) async {
         guard link != nil, !sample else { return }
         let center = UNUserNotificationCenter.current()
-        var status = await center.notificationSettings().authorizationStatus
-        if status == .notDetermined, asking {
-            _ = try? await center.requestAuthorization(options: [.alert, .sound])
-            status = await center.notificationSettings().authorizationStatus
+        var settings = await center.notificationSettings()
+        if settings.authorizationStatus == .notDetermined, asking {
+            _ = try? await center.requestAuthorization(options: Self.asking)
+            settings = await center.notificationSettings()
         }
+        #if CRITICAL_ALERTS
+        // Allowed before this build could ask for critical alerts: ask for them once.
+        let askedKey = "pico.asked.critical"
+        if asking, settings.authorizationStatus == .authorized, settings.criticalAlertSetting != .enabled,
+           !UserDefaults.standard.bool(forKey: askedKey) {
+            UserDefaults.standard.set(true, forKey: askedKey)
+            _ = try? await center.requestAuthorization(options: Self.asking)
+            settings = await center.notificationSettings()
+        }
+        #endif
+        let status = settings.authorizationStatus
         notifications = status
+        critical = settings.criticalAlertSetting
+        alarms = AlarmManager.shared.authorizationState
         switch status {
         case .authorized, .provisional, .ephemeral:
+            if asking, ring.on, alarms == .notDetermined {
+                await allowAlarms()
+            }
             UIApplication.shared.registerForRemoteNotifications()
+            await sendPushToken() // what rings may have changed
         case .denied:
             // Turned off in Settings: the Mac stops sending.
-            if pushTokenSent != nil || pushToken != nil {
+            if registrationSent?.token != nil || pushToken != nil {
                 pushToken = nil
                 await sendPushToken()
             }
         default:
             break
         }
+    }
+
+    /// Ask to ring as an alarm (once; after that it's in the Settings app).
+    func allowAlarms() async {
+        if AlarmManager.shared.authorizationState == .notDetermined {
+            _ = try? await AlarmManager.shared.requestAuthorization()
+        }
+        alarms = AlarmManager.shared.authorizationState
+        await sendPushToken()
+    }
+
+    /// Ring now, the way urgent ones do, to hear it (and see that it gets through silent mode).
+    func tryRinging() async -> Bool {
+        await Ring.start(title: String(localized: "This is how urgent ones ring"), about: nil, in: 3)
+    }
+
+    /// What the Mac should know now: this iPhone's address, and how urgent ones reach it.
+    var registration: PushRegistration {
+        PushRegistration(
+            token: pushToken, env: Notes.service,
+            alerts: .init(ring: ring.priorities, critical: critical == .enabled, alarms: alarms == .authorized))
     }
 
     /// Apple gave this iPhone its address for notifications: the Mac sends them there.
@@ -187,15 +251,14 @@ final class AppModel {
     }
 
     private func sendPushToken() async {
-        guard let link, pushToken != pushTokenSent else { return }
-        struct Registration: Encodable {
-            var token: String?
-            var env: String
-        }
+        let now = registration
+        guard let link, !sample, now != registrationSent else { return }
+        // No address yet, and none the Mac has: nothing to say.
+        if now.token == nil, registrationSent?.token == nil { return }
         guard let daemon = await reach() else { return } // sent once the Mac answers (`apply`)
         do {
-            try await daemon.post("v1/devices/\(link.deviceId)/push", Registration(token: pushToken, env: Notes.service))
-            pushTokenSent = pushToken
+            try await daemon.post("v1/devices/\(link.deviceId)/push", now)
+            registrationSent = now
         } catch {
             // Tried again when the Mac next answers.
         }
@@ -217,6 +280,10 @@ final class AppModel {
         struct Ask: Encodable { var question: String }
         struct Say: Encodable { var text: String }
         guard let mac = link?.mac else { return }
+        // Done with it, on it, or later: it stops ringing here at once, Mac or no Mac.
+        if [.ack, .done, .inAnHour, .tomorrow].contains(action) {
+            Ring.stop(about: item.key)
+        }
         guard let daemon = await reach() else {
             await Notes.failed(String(localized: "Can't reach \(mac). Tailscale has to be on, on both."))
             return
@@ -224,6 +291,12 @@ final class AppModel {
         let typed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         do {
             switch (action, item) {
+            case (.ack, _):
+                let path = switch item {
+                case .card(let id): "v1/cards/\(id)/ack"
+                case .decision(let id): "v1/decisions/\(id)/ack"
+                }
+                try await daemon.post(path)
             case (.done, .card(let id)):
                 try await daemon.post("v1/cards/\(id)/dismiss", Dismiss(why: nil))
             case (.inAnHour, _), (.tomorrow, _):
@@ -244,6 +317,13 @@ final class AppModel {
         } catch {
             await Notes.failed(error.localizedDescription)
         }
+    }
+
+    /// "I'm on it", from a ringing alarm (`AcknowledgeIntent`): the app may have been launched in
+    /// the background just for this.
+    static func onIt(_ about: String) async {
+        guard let item = NoteItem(about) else { return }
+        await AppModel().act(.ack, on: item)
     }
 
     /// Stop following (when the app goes to the background).

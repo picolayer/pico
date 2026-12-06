@@ -17,7 +17,7 @@ use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use pico_protocol::Time;
-use pico_protocol::api::{Device, LinkResponse, PushEnv, Tailnet};
+use pico_protocol::api::{Alerts, Device, LinkResponse, PushEnv, Tailnet};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::net::{IpAddr, SocketAddr};
@@ -68,6 +68,10 @@ struct Stored {
 pub struct PushTarget {
     pub token: String,
     pub env: PushEnv,
+    /// How urgent ones reach it, as it said; none from an app older than ringing (urgent ones
+    /// then go as they always did: time-sensitive).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alerts: Option<Alerts>,
 }
 
 impl Stored {
@@ -79,6 +83,7 @@ impl Stored {
             linked_at: self.linked_at,
             last_seen: self.last_seen,
             push: self.push.as_ref().map(|p| p.env),
+            alerts: self.push.as_ref().and_then(|p| p.alerts.clone()),
         }
     }
 }
@@ -628,7 +633,7 @@ mod tests {
         let (a, _) = links.redeem(&code, "A", None, now).unwrap();
         let (code, _) = links.offer(now);
         let (b, _) = links.redeem(&code, "B", None, now).unwrap();
-        let target = |token: &str| PushTarget { token: token.into(), env: PushEnv::Production };
+        let target = |token: &str| PushTarget { token: token.into(), env: PushEnv::Production, alerts: None };
         assert!(!links.set_push("p-nobody", Some(&target("aa"))));
         assert!(links.set_push(&a.id, Some(&target("aa"))));
         assert_eq!(links.devices()[0].push, Some(PushEnv::Production));

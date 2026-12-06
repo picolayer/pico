@@ -22,6 +22,14 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Urgent alerts that ring on the iPhone: production or customers hurting goes out the moment its
+  card appears and rings like an alarm (AlarmKit), through silent mode and Focus, until it's
+  stopped, even with pico closed. It comes back at each reminder until you tap I'm on it, on the
+  alarm or the notification: it stays open until it's done, but stops ringing. The phone's
+  Settings → Urgent alerts turns it off or makes P1 ring too (P0 only, unless changed), allows
+  alarms, and rings once to try it; Settings → Phone on the Mac shows what rings on each phone.
+  Critical alerts (sound even on silent and in Do Not Disturb) are wired, behind
+  `PICO_CRITICAL_ALERTS`, for once Apple grants the entitlement.
 - Notifications on the iPhone: what needs you goes from the Mac straight to Apple's push service
   (a push key made for pico alone, kept on the Mac: `pico push key`), while you're away from
   the Mac (urgent ones always, through Focus). From the lock screen, after Face ID: ask about a

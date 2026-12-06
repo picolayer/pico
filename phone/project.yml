@@ -18,18 +18,32 @@ settings:
     # The team that signs it for your iPhone. Change it to yours to build it on another account.
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: YT4AC6762J
+    # Critical alerts (what rings sounds even on silent and in Do Not Disturb) need an entitlement
+    # Apple grants on request (CONTRIBUTING.md). Once it's granted to com.picolayer.Pico, make
+    # this YES (or pass PICO_CRITICAL_ALERTS=YES to xcodebuild): the app is then signed with it and
+    # asks for critical alerts. A profile without it can't sign the app, so it's off until then.
+    PICO_CRITICAL_ALERTS: "NO"
 targets:
   Pico:
     type: application
     platform: iOS
     sources:
       - path: Pico
+      - path: Shared
+    dependencies:
+      # Rings for urgent notifications as they arrive, even with pico closed.
+      - target: PicoAlerts
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.Pico
         PRODUCT_NAME: pico
-        # Notifications (push, and time-sensitive for urgent ones).
-        CODE_SIGN_ENTITLEMENTS: Pico/Pico.entitlements
+        # Notifications (push, and time-sensitive for urgent ones; critical too, once Apple
+        # grants it: PICO_CRITICAL_ALERTS above).
+        PICO_ENTITLEMENTS_NO: Pico/Pico.entitlements
+        PICO_ENTITLEMENTS_YES: Pico/PicoCritical.entitlements
+        CODE_SIGN_ENTITLEMENTS: $(PICO_ENTITLEMENTS_$(PICO_CRITICAL_ALERTS))
+        PICO_CONDITIONS_YES: CRITICAL_ALERTS
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(PICO_CONDITIONS_$(PICO_CRITICAL_ALERTS))
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
@@ -43,6 +57,23 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+  PicoAlerts:
+    # The notification extension: rings the alarm for urgent notifications before they show.
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PicoAlerts
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.Pico.alerts
+        PRODUCT_NAME: PicoAlerts
+        INFOPLIST_FILE: PicoAlerts/Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) PICO_EXTENSION
   PicoTests:
     type: bundle.unit-test
     platform: iOS

@@ -304,6 +304,11 @@ impl Client {
         self.send(self.http.post(format!("{}/v1/cards/{card}/later", self.base)).json(&body)).await
     }
 
+    /// "I'm on it": it stays open, but isn't brought up again.
+    pub async fn card_ack(&self, card: CardId) -> Result<Brief, ClientError> {
+        self.send(self.http.post(format!("{}/v1/cards/{card}/ack", self.base))).await
+    }
+
     /// What you handled and how, newest first.
     pub async fn history(&self) -> Result<Vec<pico_protocol::HistoryItem>, ClientError> {
         self.send(self.http.get(format!("{}/v1/history", self.base))).await

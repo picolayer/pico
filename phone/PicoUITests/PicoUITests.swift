@@ -82,6 +82,27 @@ final class PicoUITests: XCTestCase {
     }
 
     @MainActor
+    func testUrgentAlertsCanBeTurnedOffOrMadeToRingForMore() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-sample-data"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-cards"].waitForExistence(timeout: 10))
+        app.buttons["Settings"].tap()
+
+        let ring = app.switches["Ring for Urgent Problems"]
+        XCTAssertTrue(ring.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Critical Alerts"].exists)
+        shot(app, "13-urgent-alerts")
+        // On by default; off, there's nothing more to choose.
+        XCTAssertEqual(ring.value as? String, "1")
+        XCTAssertTrue(app.buttons["Rings For"].exists || app.staticTexts["Rings For"].exists)
+        ring.switches.firstMatch.tap()
+        XCTAssertFalse(app.staticTexts["Rings For"].waitForExistence(timeout: 1))
+        ring.switches.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Rings For"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testTheLinkScreen() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-unlinked"]

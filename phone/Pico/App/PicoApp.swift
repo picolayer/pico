@@ -53,12 +53,29 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // The Simulator, or a build without the push entitlement: no notifications, nothing else changes.
     }
 
-    /// In front: shown anyway; it may be about something that isn't on screen.
+    /// An urgent one woke pico in the background: ring, in case its extension couldn't (it's the
+    /// same alarm, so it never rings twice).
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any]
+    ) async -> UIBackgroundFetchResult {
+        guard Ring.wanted(userInfo) else { return .noData }
+        let alert = (userInfo["aps"] as? [String: Any])?["alert"] as? [String: Any]
+        let title = alert?["title"] as? String ?? "pico"
+        return await Ring.start(title: title, about: userInfo["about"] as? String) ? .newData : .failed
+    }
+
+    /// In front: shown anyway; it may be about something that isn't on screen. An urgent one
+    /// rings too.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound]
+        let content = notification.request.content
+        if Ring.wanted(content.userInfo) {
+            await Ring.start(title: content.title, about: content.userInfo["about"] as? String)
+        }
+        return [.banner, .list, .sound]
     }
 
     /// Tapped: open what it's about. A button: do it.

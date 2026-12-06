@@ -39,6 +39,8 @@ enum NoteItem: Equatable, Sendable {
 /// The buttons a notification has on the lock screen. Each one asks for Face ID first: nobody
 /// acts for you on a phone you left on the table.
 enum NoteAction: String, CaseIterable, Sendable {
+    /// Something urgent: you're on it. It stops ringing, and isn't brought up again.
+    case ack
     /// A card: done with it.
     case done
     case inAnHour = "later-hour"
@@ -53,6 +55,9 @@ enum Notes {
     /// Notification categories, as the Mac names them in `aps.category`.
     static let decisionCategory = "decision"
     static let cardCategory = "card"
+    /// The same, when they ring: "I'm on it" first.
+    static let urgentDecisionCategory = "urgent-decision"
+    static let urgentCardCategory = "urgent-card"
 
     static var categories: Set<UNNotificationCategory> {
         let unlocked: UNNotificationActionOptions = [.authenticationRequired]
@@ -75,21 +80,26 @@ enum Notes {
             icon: UNNotificationActionIcon(systemImageName: "text.bubble"),
             textInputButtonTitle: String(localized: "Send"),
             textInputPlaceholder: String(localized: "About this…"))
+        let onIt = UNNotificationAction(
+            identifier: NoteAction.ack.rawValue, title: String(localized: "I'm on it"), options: unlocked,
+            icon: UNNotificationActionIcon(systemImageName: "hand.raised"))
         return [
             UNNotificationCategory(identifier: decisionCategory, actions: [ask, hour, tomorrow], intentIdentifiers: []),
             UNNotificationCategory(identifier: cardCategory, actions: [done, tell, hour, tomorrow], intentIdentifiers: []),
+            UNNotificationCategory(identifier: urgentDecisionCategory, actions: [onIt, ask, hour], intentIdentifiers: []),
+            UNNotificationCategory(identifier: urgentCardCategory, actions: [onIt, done, tell, hour], intentIdentifiers: []),
         ]
     }
 
     /// Which of Apple's push services this build gets notifications from: apps built from Xcode
     /// carry a profile that says `development` (the sandbox); TestFlight and App Store builds
     /// carry none and use production.
-    static var service: String {
+    static let service: String = {
         guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"),
               let data = try? Data(contentsOf: url)
         else { return "production" }
         return service(inProfile: data)
-    }
+    }()
 
     /// The push service a provisioning profile's entitlements name (`aps-environment`).
     static func service(inProfile data: Data) -> String {

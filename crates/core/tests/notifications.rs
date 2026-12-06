@@ -82,6 +82,70 @@ async fn an_active_incident_is_brought_up_again_until_its_handled() {
 }
 
 #[tokio::test]
+async fn production_hurting_goes_out_at_once_and_again_until_youre_on_it() {
+    let mut w = World::new().await; // reminders: P0 every 15 min
+    w.model.will(vec![show_card(
+        "Checkout is down",
+        "5xx on /pay since 09:00\nBetter Stack incident #4521",
+        serde_json::json!({"priority": "P0", "tone": "alert", "keep": true}),
+    )]);
+    w.say("watch checkout").await;
+    let card = w.brief().await.cards.remove(0);
+    let sent = w.notes.sent();
+    assert_eq!(sent.len(), 1, "now, not at the first reminder");
+    assert_eq!((sent[0].priority, sent[0].title.as_str()), (Priority::P0, "Checkout is down"));
+    assert_eq!(sent[0].body, "5xx on /pay since 09:00");
+    assert_eq!(sent[0].about, Some(card.id.to_string()));
+
+    // The lead rewriting it (still urgent) doesn't send it again.
+    w.model.will(vec![show_card(
+        "Checkout is down",
+        "5xx on /pay since 09:00, 40% of requests",
+        serde_json::json!({"priority": "P0", "tone": "alert", "keep": true, "card_id": card.id.get()}),
+    )]);
+    w.say("any news on checkout?").await;
+    assert_eq!(w.notes.sent().len(), 1);
+
+    w.advance_minutes(16).await;
+    assert_eq!(w.notes.sent().len(), 2, "brought up again (and rung again) while nobody's on it");
+    pico_core::ack::acknowledge(&w.store, w.clock.now(), &card.id.to_string()).await.unwrap();
+    w.advance_minutes(60).await;
+    assert_eq!(w.notes.sent().len(), 2, "I'm on it: no more");
+    assert_eq!(w.brief().await.cards.len(), 1, "still open until it's done");
+
+    // Calmer but still open (no longer urgent): still yours, not forgotten.
+    w.model.will(vec![show_card(
+        "Checkout is recovering",
+        "5xx back under 1%",
+        serde_json::json!({"priority": "P2", "card_id": card.id.get()}),
+    )]);
+    w.say("and now?").await;
+    w.advance_minutes(1).await;
+    assert!(pico_core::ack::Acknowledged::load(&w.store).await.unwrap().has(&card.id.to_string()));
+
+    // Once it's done, that's forgotten.
+    w.store.dismiss_card(card.id, w.clock.now()).await.unwrap();
+    w.advance_minutes(1).await;
+    assert!(!pico_core::ack::Acknowledged::load(&w.store).await.unwrap().has(&card.id.to_string()));
+}
+
+#[tokio::test]
+async fn a_card_that_becomes_urgent_goes_out_then() {
+    let mut w = World::new().await;
+    w.model.will(vec![show_card("Error rate up", "2% 5xx on /pay", serde_json::json!({"priority": "P2"}))]);
+    w.say("watch checkout").await;
+    let card = w.brief().await.cards.remove(0);
+    assert!(w.notes.sent().is_empty(), "routine: brief only");
+    w.model.will(vec![show_card(
+        "Checkout is down",
+        "40% 5xx on /pay",
+        serde_json::json!({"priority": "P0", "tone": "alert", "card_id": card.id.get()}),
+    )]);
+    w.say("and now?").await;
+    assert_eq!(w.notes.sent().iter().map(|n| n.title.as_str()).collect::<Vec<_>>(), ["Checkout is down"]);
+}
+
+#[tokio::test]
 async fn a_decision_waiting_on_you_is_brought_up_again_every_hour_until_you_answer() {
     let mut w = World::new().await;
     w.agents.push(

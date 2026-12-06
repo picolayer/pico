@@ -222,11 +222,27 @@ test("each phone says whether its notifications are on, a test says why one didn
   })
   expect(await screen.findByTestId('notifications-p1')).toHaveTextContent('Notifications on')
   expect(screen.getByTestId('notifications-p2')).toHaveTextContent('Notifications off')
+  expect(screen.queryByTestId('alerts-p1')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Send Old iPhone a test notification' })).toBeNull()
   expect(screen.getByTestId('push-key')).toHaveTextContent('pico push key AuthKey_….p8 --team …')
 
   await user.click(screen.getByRole('button', { name: 'Send Test iPhone a test notification' }))
   expect(await screen.findByRole('status')).toHaveTextContent('Not sent: this Mac has no production push key yet')
+})
+
+test('each phone says what rings on it, as it said', async () => {
+  open('phone', (api) => {
+    api.phoneLinks('Test iPhone')
+    api.phoneLinks('Quiet iPhone')
+    api.devicesState.devices[0]!.push = 'production'
+    api.devicesState.devices[0]!.alerts = { ring: ['P0', 'P1'], critical: false, alarms: true }
+    api.devicesState.devices[1]!.push = 'production'
+    api.devicesState.devices[1]!.alerts = { ring: [], critical: false, alarms: false }
+  })
+  const rings = await screen.findByTestId('alerts-p1')
+  expect(rings).toHaveTextContent('Rings for P0, P1')
+  expect(rings).toHaveAttribute('title', expect.stringContaining('as an alarm; critical alerts off'))
+  expect(screen.getByTestId('alerts-p2')).toHaveTextContent("Doesn't ring")
 })
 
 test('a test notification that went says so', async () => {

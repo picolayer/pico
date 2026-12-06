@@ -320,3 +320,12 @@ live in `design.md` say so.
 ## 2026-12-05
 ### Name
 - [x] Rename the app everywhere to pico: code, crates, the `pico` command, apps and bundle ids (`com.picolayer.*`), links (`pico://`), docs, and the repository (now `picolayer/pico`; the January placeholder there kept as `picolayer/pico-rules`). monism's folders move over on first run, the old names left as links.
+
+### Urgent alerts
+- [x] An urgent on-call problem (P0: production or customers hurting, a Better Stack incident or an #on-call message that needs you) goes out the moment its card appears, not 15 minutes later at the first reminder.
+- [x] The Mac marks what each phone chose to ring: time-sensitive through Focus (critical, with a critical sound, where the phone allows it), `ring`, and lock-screen buttons that start with I'm on it.
+- [x] I'm on it (`POST /v1/cards/{id}/ack`, `/v1/decisions/{id}/ack`) stops the reminders, so it stops ringing; it stays open until it's done.
+- [x] A setting on the phone to turn ringing off and choose what rings (P0 only by default, or P0 and P1); Settings → Phone on the Mac shows it.
+- [ ] Ring like a phone call through silent mode and Focus: AlarmKit, from a notification extension (and from the app when woken or open). Built and tested in the Simulator; waiting on a test on the iPhone. Plan in `design.md` (Phone).
+- [ ] Critical alerts: wired behind `PICO_CRITICAL_ALERTS`; waiting on Apple's entitlement (how to ask: `CONTRIBUTING.md`).
+- [ ] A real phone call or SMS when a ringing alert goes unacknowledged (Twilio or similar): designed in `design.md`, not built (paid service).

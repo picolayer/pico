@@ -14,6 +14,14 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Urgent ones (production or customers hurting) ring like an alarm (AlarmKit). -->
+	<key>NSAlarmKitUsageDescription</key>
+	<string>pico rings like an alarm when production or customers are hurting, even on silent and in Focus, until you stop it.</string>
+	<!-- An urgent notification also wakes pico in the background, to ring if its extension couldn't. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<!-- The Mac is reached over Tailscale, which encrypts everything (WireGuard): plain HTTP to its
 	     tailnet address or its *.ts.net name, inside the tunnel. -->
 	<key>NSAppTransportSecurity</key>
