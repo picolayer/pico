@@ -101,6 +101,15 @@
     }
   }
 
+  /** Which Pico this is (the daemon's version, the app's too). */
+  let version = $state<string | null>(null)
+  onMount(() => {
+    void api.version().then(
+      (v) => (version = v),
+      () => {},
+    )
+  })
+
   // Connecting takes a moment after the tokens are in: keep looking while Settings is open.
   onMount(() => void pico.loadLook())
   onMount(() => {
@@ -286,7 +295,15 @@
 </script>
 
 <div class="settings">
-  <h1>Settings</h1>
+  <div class="title">
+    <h1>Settings</h1>
+    <!-- Which Pico this is, and whether there's a newer one (not set up yet: #40). -->
+    <span class="about">
+      {#if version}<span class="version">Pico {version}</span>{/if}
+      <Button variant="quiet" onclick={() => pico.checkForUpdates('mouse')}>Check for Updates…</Button>
+    </span>
+  </div>
+  {#if pico.updates}<p class="updates" role="status">{pico.updates}</p>{/if}
   <!-- Related settings together, a tab each; it opens on the one you were last on. -->
   <Tabs.Root value={tab} onValueChange={(v) => pick(v as Tab)}>
     <Tabs.List class="tabs" aria-label="Settings">
@@ -631,9 +648,30 @@
     padding: 4px 16px 6px;
     color: var(--text);
   }
-  h1 {
+  .title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     margin: 2px 0 10px;
+  }
+  h1 {
+    margin: 0;
     font: 600 15px var(--sans);
+  }
+  .about {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .version {
+    color: var(--dim);
+    font-size: 12px;
+  }
+  .updates {
+    margin: -4px 2px 12px;
+    color: var(--muted);
+    font-size: 12px;
   }
   .settings :global(.tabs) {
     display: flex;

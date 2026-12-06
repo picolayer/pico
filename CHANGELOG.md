@@ -12,6 +12,10 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Pico's menu in the menu bar, like other apps': About Pico, Check for Updates…, Settings… (⌘,),
+  Services, Hide Pico, Hide Others, Show All, Quit Pico; then Edit and Window. Settings shows
+  Pico's version and Check for Updates… too; updates aren't set up yet, and it says so
+  (picolayer/pico#40, and #41 for installing with Homebrew).
 - Settings → Appearance → App icon: Graphite (grey falling to black, the way Zed's reads on a
   dark Dock), Black (as shipped) or Light, each with the ring in your accent. The Dock's icon
   takes it while Pico runs; `ui/scripts/dock-icons.swift` draws them all.
@@ -85,6 +89,8 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- The island opened by the pointer didn't take the keyboard: Pico now comes in front with the
+  prompt ready to type, as when the hotkey opens it (and gives the keyboard back when it closes).
 - How much usage is left went missing by the gear after a restart: what Claude Code said of each
   plan was kept only in memory. The daemon keeps it now, so Settings → Usage and the gear show it
   straight away; before anything's been said, the gear shows a dash, not nothing.

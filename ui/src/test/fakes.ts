@@ -398,6 +398,10 @@ export class FakeApi implements Api {
   /** Phones linked, and Tailscale on this Mac (set `problem` to have it off). */
   devicesState: Devices = { tailnet: { address: '100.101.1.2', name: 'mac.example.ts.net', problem: null }, devices: [], push_keys: [] }
 
+  async version(): Promise<string> {
+    return '0.1.0-alpha.11'
+  }
+
   async devices(): Promise<Devices> {
     return this.devicesState
   }
@@ -570,6 +574,11 @@ export class FakeIsland implements IslandHost {
   release() {
     this.released += 1
   }
+  /** Times it took the keyboard (opened by the pointer). */
+  taken = 0
+  take() {
+    this.taken += 1
+  }
   ready() {
     this.readies += 1
   }
@@ -652,6 +661,17 @@ export class FakeHost implements Host {
   /** The menu bar's Settings…. */
   menuSettings() {
     for (const f of this.settings) f()
+  }
+  private updateChecks: (() => void)[] = []
+  onCheckUpdates(f: () => void) {
+    this.updateChecks.push(f)
+    return () => {
+      this.updateChecks = this.updateChecks.filter((g) => g !== f)
+    }
+  }
+  /** The menu bar's Check for Updates…. */
+  menuCheckUpdates() {
+    for (const f of this.updateChecks) f()
   }
   private hotkeys: (() => void)[] = []
   onHotkey(f: () => void) {

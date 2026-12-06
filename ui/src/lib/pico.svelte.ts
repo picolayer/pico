@@ -587,6 +587,15 @@ export class Pico {
     }
   }
 
+  /** What checking for updates found, to say in Settings (null: not checked). */
+  updates = $state<string | null>(null)
+
+  /** Check for Updates… (Settings, or the menu bar): not set up yet (picolayer/pico#40). */
+  checkForUpdates(via: Via): void {
+    this.updates = "Updates aren't set up yet: Pico can't look for a newer version. They're coming (picolayer/pico#40)."
+    this.track('check_updates', { via })
+  }
+
   /** Each agent's plan and what Pico used of it (Settings → Usage, and how much is left by the
    * gear); null until asked. */
   usage = $state<AgentsUsage | null>(null)

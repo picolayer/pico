@@ -105,6 +105,17 @@ pub fn island_notch(state: tauri::State<'_, State>) -> Option<Notch> {
     state.placed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).map(|(s, _, _)| s.notch)
 }
 
+/// Opened by the pointer (or a click): in front, Pico the active app, the prompt ready to type,
+/// as the hotkey opens it.
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
+pub fn island_take(app: AppHandle) {
+    let Some(window) = app.get_webview_window(ISLAND) else { return };
+    let _ = window.set_ignore_cursor_events(false);
+    let _ = window.set_focus();
+    let _ = window.emit_to(ISLAND, "pico://shown", ());
+}
+
 /// Done with the island (it closed): typing goes back to the app you were in.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]

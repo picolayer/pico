@@ -14,7 +14,7 @@ mod island;
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::image::Image;
-use tauri::menu::{Menu, MenuItem};
+use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -393,6 +393,52 @@ fn reveal(app: &AppHandle) {
 }
 
 /// Settings is a tab in the panel: show the panel (or open the island), on it.
+/// The menu bar's menus while Pico is in front: Pico's own (About, Check for Updates…, Settings…,
+/// Services, Hide, Quit), Edit (the text keys work through it) and Window.
+fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let about = AboutMetadata { name: Some("Pico".into()), ..AboutMetadata::default() };
+    let pico = Submenu::with_items(
+        app,
+        "Pico",
+        true,
+        &[
+            &PredefinedMenuItem::about(app, Some("About Pico"), Some(about))?,
+            &MenuItem::with_id(app, "check-updates", "Check for Updates…", true, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, "app-settings", "Settings…", true, Some("CmdOrCtrl+,"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::services(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, Some("Hide Pico"))?,
+            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::show_all(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::quit(app, Some("Quit Pico"))?,
+        ],
+    )?;
+    let edit = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, None)?,
+            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+    let window = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[&PredefinedMenuItem::minimize(app, None)?, &PredefinedMenuItem::close_window(app, None)?],
+    )?;
+    Menu::with_items(app, &[&pico, &edit, &window])
+}
+
 fn show_settings(app: &AppHandle) {
     if current(app) == Look::Island {
         island::open(app);
@@ -458,6 +504,7 @@ fn main() {
             island::island_hot,
             island::island_notch,
             island::island_release,
+            island::island_take,
             island_ready,
             editors::editors,
             editors::open_in_editor,
@@ -469,6 +516,16 @@ fn main() {
             let open = MenuItem::with_id(app, "open", "Open Pico", true, Some(hotkey.to_string()))?;
             let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+,"))?;
             let quit = MenuItem::with_id(app, "quit", "Quit Pico", true, None::<&str>)?;
+            app.set_menu(app_menu(app.handle())?)?;
+            app.on_menu_event(|app, event| match event.id.as_ref() {
+                "app-settings" => show_settings(app),
+                // Not set up yet (picolayer/pico#40): Settings says so.
+                "check-updates" => {
+                    show_settings(app);
+                    let _ = app.emit("pico://check-updates", ());
+                }
+                _ => {}
+            });
             TrayIconBuilder::with_id(TRAY)
                 .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
                 .icon_as_template(true)

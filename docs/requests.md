@@ -347,3 +347,5 @@ live in `design.md` say so.
 - [x] "3 running" beside "tasks 6": tasks counts all open work (in progress and blocked); running counted in progress, though all three were paused between turns. Running now counts only work going on (a worker at it).
 - [x] An app icon selector, with a Zed-like look (grey falling to black): Graphite, Black (as shipped) and Light, each in every accent, for the Dock while Pico runs. Later: the Pico mascot as one more (t140), and the same choice on the iPhone (alternate app icons).
 - [x] Icons on Settings' tabs (palette, plug, layers, brain, gauge, phone, code), and Slack moved under a Connectors tab, ready for others (GitHub, Linear) beside it.
+- [x] The island opened by moving the pointer onto it now switches to Pico with the prompt ready to type, as the hotkey does.
+- [x] Pico's menu bar menu was Tauri's default (Services drawn broken, no Settings): now About, Check for Updates…, Settings… ⌘,, Services, Hide, Hide Others, Show All, Quit; Check for Updates… in Settings too (not set up yet). Issues: picolayer/pico#40 (auto-updates and updates on request), #41 (install with Homebrew).

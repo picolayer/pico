@@ -83,6 +83,9 @@
     stop('peek')
     peeked = null
     if (mode !== 'open') pico.track('island_opened', { via })
+    // Opened by the pointer or a click: Pico in front, the prompt ready to type (the hotkey's
+    // own way in already does this).
+    if (mode !== 'open' && via !== 'key') island.take?.()
     mode = 'open'
   }
 

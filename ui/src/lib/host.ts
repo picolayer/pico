@@ -48,6 +48,8 @@ export interface IslandHost {
   ready?(): void
   /** Closed: typing goes back to the app you were in. */
   release(): void
+  /** Opened by the pointer: Pico in front, ready to type, as the hotkey opens it. */
+  take?(): void
 }
 
 export interface Host {
@@ -73,6 +75,8 @@ export interface Host {
   fit(height: number): void
   /** Call `f` when Settings is asked for from outside the panel (the menu bar's Settings…). */
   onSettings?(f: () => void): () => void
+  /** The menu bar's Check for Updates…. */
+  onCheckUpdates?(f: () => void): () => void
   /** Call `f` when ⌥Space brought it up (not the menu bar): it can start listening. */
   onHotkey?(f: () => void): () => void
   /** Start dictating into the field you're typing in (macOS dictation). The desktop app only. */

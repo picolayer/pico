@@ -108,6 +108,8 @@ describe('in the notch', () => {
 
     island.point(true)
     await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    // Opened by the pointer: Pico comes in front, ready to type, as the hotkey brings it.
+    expect(island.taken).toBe(1)
     const inside = shell().querySelector<HTMLElement>('.inside')!
     expect(inside).toHaveAttribute('aria-hidden', 'false')
     expect(within(inside).getByText('Merge PR #42?')).toBeInTheDocument()
@@ -178,6 +180,7 @@ describe('in the notch', () => {
     const { island, shell } = await open()
     island.key()
     await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    expect(island.taken, 'the hotkey brings it in front itself').toBe(0)
     island.blur()
     await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
   })

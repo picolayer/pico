@@ -163,6 +163,13 @@ test('Slack is under Connectors, where Settings opens if it was last on Slack', 
   expect(screen.getByTestId('slack-status')).toBeInTheDocument()
 })
 
+test("Settings says which Pico this is, and checking for updates says they're not set up yet", async () => {
+  const { user } = open('appearance')
+  expect(await screen.findByText('Pico 0.1.0-alpha.11')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Check for Updates…' }))
+  expect(screen.getByRole('status')).toHaveTextContent("Updates aren't set up yet")
+})
+
 test('the theme is chosen here too, and remembered', async () => {
   const { user } = open('appearance')
   await user.click(within(screen.getByRole('radiogroup', { name: 'Theme' })).getByRole('radio', { name: 'Light' }))

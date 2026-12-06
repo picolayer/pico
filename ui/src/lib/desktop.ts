@@ -57,6 +57,9 @@ class DesktopIsland implements IslandHost {
   release(): void {
     void invoke('island_release')
   }
+  take(): void {
+    void invoke('island_take')
+  }
   ready(): void {
     void invoke('island_ready')
   }
@@ -116,6 +119,10 @@ export class DesktopHost implements Host {
 
   onSettings(f: () => void): () => void {
     return on('pico://settings', () => f())
+  }
+
+  onCheckUpdates(f: () => void): () => void {
+    return on('pico://check-updates', () => f())
   }
 
   /** Grow or shrink the window to the panel, within the screen. (The island's window stays put:

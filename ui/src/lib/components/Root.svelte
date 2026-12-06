@@ -49,11 +49,17 @@
     const onStorage = (e: StorageEvent) => {
       if (isPromptKey(e.key)) pico?.followDraft(e.oldValue, document.hasFocus())
     }
+    // The menu bar's Check for Updates…: Settings, saying what it found.
+    const offUpdates = host.onCheckUpdates?.(() => {
+      pico?.showView('settings', 'menu')
+      pico?.checkForUpdates('menu')
+    })
     window.addEventListener('error', onError)
     window.addEventListener('unhandledrejection', onRejection)
     document.addEventListener('visibilitychange', onHide)
     window.addEventListener('storage', onStorage)
     return () => {
+      offUpdates?.()
       following?.abort()
       window.removeEventListener('error', onError)
       window.removeEventListener('unhandledrejection', onRejection)

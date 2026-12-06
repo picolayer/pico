@@ -89,6 +89,8 @@ export interface Api {
   /** A test notification to that phone now; why it didn't go, if it didn't. */
   testPush(id: string): Promise<PushTest>
   stop(): Promise<StopResponse>
+  /** The daemon's version (`0.1.0-alpha.11`): the app's too. */
+  version(): Promise<string>
   /** Put a card away; `why`, if given, is what Pico learns from. */
   dismissCard(id: CardId, why?: string): Promise<Card>
   /** Out of sight until `until` (an ISO time), then back with a notification. */
@@ -227,6 +229,10 @@ export class HttpApi implements Api {
 
   testPush(id: string): Promise<PushTest> {
     return this.request('POST', `/v1/devices/${encodeURIComponent(id)}/test`)
+  }
+
+  async version(): Promise<string> {
+    return (await this.request<{ ok: boolean; version: string }>('GET', '/v1/health')).version
   }
 
   stop(): Promise<StopResponse> {
