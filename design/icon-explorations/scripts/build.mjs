@@ -185,16 +185,20 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
   <path d="${arc(rout - 3, 20, 110)}" fill="none" stroke="#b4fff0" stroke-opacity="0.18" stroke-width="4" filter="url(#contact)"/>`);
 }
 
-// 3D refined: the refined mark, larger (76% of the canvas instead of 57%) and its petals pushed out
+// 3D refined: the refined mark, larger (64% of the canvas instead of 57%) and its petals pushed out
 // from the centre (D 340 instead of 317), so the gaps and the star between them open up, then lit
 // the way the 3D circle is: the same near-black face and sheen, the same top-to-bottom teal body,
 // the faint teal light spilling around it and the same two shadows under it. Each petal is shaded
 // as a rounded, raised piece: darker towards its edges and lighter along its middle (the circle's
 // tube shading), a soft highlight on its upper-left slopes (the circle's streak), and a thin rim of
-// reflected light along its lower-right edge.
+// reflected light along its lower-right edge. 64% leaves about 18% of the canvas clear on every
+// side, inside the macOS / iOS icon grid's safe area once the squircle mask is applied.
 {
   const G = { D: 340 };
-  const k3 = (SIZE * 0.76) / markExtent(G);
+  const FILL = 0.64;
+  const k3 = (SIZE * FILL) / markExtent(G);
+  // The shadows and glow were tuned at 76%; they shrink with the mark so the depth reads the same.
+  const z = FILL / 0.76, px = (v) => (v * z).toFixed(1);
   const d3 = markPath({ cx: C, cy: C, s: k3, ...G });
   const half = (markExtent(G) * k3) / 2, top = C - half, bot = C + half;
   // The rim and highlight widths follow the petal's size, so they read the same at any scale.
@@ -215,9 +219,9 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
       <stop offset="0.7" stop-color="${B[400]}"/>
       <stop offset="1" stop-color="${B[700]}"/>
     </linearGradient>
-    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
-    <filter id="contact" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
-    <filter id="cast" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="48"/></filter>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${px(26)}"/></filter>
+    <filter id="contact" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${px(8)}"/></filter>
+    <filter id="cast" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${px(48)}"/></filter>
     <filter id="tube" x="-10%" y="-10%" width="120%" height="120%">
       <feGaussianBlur in="SourceAlpha" stdDeviation="${(w * 0.42).toFixed(1)}" result="b"/>
       <feComposite in="SourceAlpha" in2="b" operator="out" result="edge"/>
@@ -236,22 +240,22 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
         <feDistantLight azimuth="225" elevation="30"/>
       </feSpecularLighting>
       <feComposite in="spec" in2="SourceAlpha" operator="in" result="s"/>
-      <feGaussianBlur in="s" stdDeviation="3"/>
+      <feGaussianBlur in="s" stdDeviation="${px(3)}"/>
       <feComponentTransfer><feFuncA type="linear" slope="0.8"/></feComponentTransfer>
     </filter>
     <filter id="rim" x="-10%" y="-10%" width="120%" height="120%">
-      <feOffset in="SourceAlpha" dx="-4" dy="-4" result="o"/>
+      <feOffset in="SourceAlpha" dx="-${px(4)}" dy="-${px(4)}" result="o"/>
       <feComposite in="SourceAlpha" in2="o" operator="out" result="r"/>
       <feFlood flood-color="#b4fff0" flood-opacity="0.35"/>
       <feComposite in2="r" operator="in"/>
-      <feGaussianBlur stdDeviation="1.5"/>
+      <feGaussianBlur stdDeviation="${px(1.5)}"/>
       <feComposite in2="SourceAlpha" operator="in"/>
     </filter>`,
     `${bg('url(#face)')}
   ${bg('url(#sheen)')}
   <path d="${d3}" fill="${TEAL}" opacity="0.22" filter="url(#cast)"/>
-  <path d="${d3}" fill="#000" opacity="0.65" filter="url(#shadow)" transform="translate(0 34)"/>
-  <path d="${d3}" fill="#000" opacity="0.5" filter="url(#contact)" transform="translate(0 12)"/>
+  <path d="${d3}" fill="#000" opacity="0.65" filter="url(#shadow)" transform="translate(0 ${px(34)})"/>
+  <path d="${d3}" fill="#000" opacity="0.5" filter="url(#contact)" transform="translate(0 ${px(12)})"/>
   <path d="${d3}" fill="url(#body)"/>
   <path d="${d3}" fill="#000" filter="url(#tube)"/>
   <path d="${d3}" fill="#000" filter="url(#streak)"/>
