@@ -1,6 +1,7 @@
 // Pico on the iPhone: what needs you, the work, and a line to the lead, from the Mac Pico
 // runs on, over Tailscale.
 
+import LockedCameraCapture
 import SwiftUI
 import UserNotifications
 
@@ -30,7 +31,8 @@ struct PicoApp: App {
 
 /// The app's start, and its notifications: the address Apple gives this iPhone for them, and
 /// what was tapped or pressed on one. It holds the model, so a button pressed on the lock screen
-/// (which wakes the app in the background, with no window) reaches the same one.
+/// (which wakes the app in the background, with no window) reaches the same one, and so do the
+/// Action button, Camera Control and the controls, which can run before any screen shows.
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     let model = AppModel.launching()
@@ -42,6 +44,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.setNotificationCategories(Notes.categories)
+        Launches.listen { [model] in model.open($0) }
+        Task { [model] in await LockedPhotos.follow { model.took($0) } }
         return true
     }
 
@@ -90,13 +94,17 @@ struct RootView: View {
         }
         .animation(.smooth, value: model.isLinked)
         .onOpenURL { url in
-            // `pico://ask`: open ready to type (a shortcut on the Action button, say).
-            if url.scheme == "pico", url.host() == "ask" {
-                model.askForPrompt()
+            // `pico://ask`: open ready to type; `pico://camera`: on the camera (for a Shortcut).
+            if url.scheme == "pico", let launch = url.host().flatMap(Launch.init(link:)) {
+                model.open(launch)
                 return
             }
             guard let code = LinkCode(url.absoluteString) else { return }
             incoming = code
+        }
+        // Unlocked from the camera on the Lock Screen: its photos follow (`LockedPhotos`).
+        .onContinueUserActivity(NSUserActivityTypeLockedCameraCapture) { _ in
+            model.open(.prompt)
         }
         .sheet(item: relinking) { code in
             RelinkSheet(code: code)
@@ -114,13 +122,29 @@ struct RootView: View {
 
 extension AppModel {
     /// The model the app starts with. For UI tests (debug builds only): `-sample-data` shows made-up
-    /// cards and tasks; `-unlinked` starts from the link screen.
+    /// cards and tasks (with `-sample-photo`, a photo from the Lock Screen waits over the prompt);
+    /// `-unlinked` starts from the link screen.
     static func launching(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppModel {
         #if DEBUG
-        if arguments.contains("-sample-data") { return .preview() }
+        if arguments.contains("-sample-data") {
+            let model = AppModel.preview()
+            if arguments.contains("-sample-photo"), let photo = Photo.sample { model.took([photo]) }
+            return model
+        }
         if arguments.contains("-unlinked") { LinkStore.clear() }
         #endif
         return AppModel()
+    }
+}
+
+extension Launch {
+    /// The `pico://` address for it: `ask`, `camera`.
+    init?(link host: String) {
+        switch host {
+        case "ask": self = .prompt
+        case "camera": self = .camera
+        default: return nil
+        }
     }
 }
 

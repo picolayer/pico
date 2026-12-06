@@ -25,6 +25,12 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Open Pico from the iPhone's buttons: on the Action button, in Control Center or on the Lock
+  Screen, *Ask Pico* opens it ready to type or dictate, and *Pico Camera* opens its camera to show
+  Pico a photo (say what it's about, or send it as it is). Camera Control opens Pico's camera too,
+  even on a locked iPhone: take the photo, unlock, and it's attached to the prompt. Siri and
+  Shortcuts know "Ask Pico" and "Show Pico a photo". The iPhone's Settings say where to set each
+  up.
 - Notifications on the iPhone: what needs you goes from the Mac straight to Apple's push service
   (a push key made for Pico alone, kept on the Mac: `pico push key`), while you're away from
   the Mac (urgent ones always, through Focus). From the lock screen, after Face ID: ask about a

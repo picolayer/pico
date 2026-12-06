@@ -85,7 +85,11 @@ open Pico.xcodeproj         # signs with the team in project.yml (change it for 
 ```
 
 Link it: on the Mac, Settings → Phone → Link an iPhone, and scan the code (in the app, or with
-the Camera app). Unlink it there, or from the phone's Settings. To try it in the Simulator, run
+the Camera app). Unlink it there, or from the phone's Settings. Put Pico on the iPhone's buttons:
+Settings → Action Button → Controls → *Ask Pico* (opens ready to type or dictate) or *Pico Camera*
+(a photo to show Pico); Settings → Camera → Camera Control → Pico (it opens Pico's camera, even on
+a locked iPhone; take one photo in Pico first so it has the camera). The same two controls go in
+Control Center and on the Lock Screen, and Siri knows "Ask Pico". To try it in the Simulator, run
 a daemon with `PICO_TAILNET_ADDRESS=::1` and paste the code's link (Copy link). Tests:
 `xcodebuild test -project phone/Pico.xcodeproj -scheme Pico -destination 'platform=iOS Simulator,name=iPhone 18 Pro'`.
 

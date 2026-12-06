@@ -1,4 +1,5 @@
-// The Mac this iPhone is linked to, its notifications, and unlinking.
+// The Mac this iPhone is linked to, its notifications, unlinking, and how to open Pico from
+// the iPhone's buttons.
 
 import SwiftUI
 import UserNotifications
@@ -54,6 +55,27 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    HowTo(
+                        "Action Button",
+                        steps: "Settings → Action Button → Controls: Ask Pico, or Pico Camera.",
+                        symbol: "button.programmable"
+                    )
+                    HowTo(
+                        "Camera Control",
+                        steps: "Settings → Camera → Camera Control: Pico. It opens Pico's camera, even locked.",
+                        symbol: "camera.shutter.button"
+                    )
+                    HowTo(
+                        "Control Center and Lock Screen",
+                        steps: "Add the Ask Pico or Pico Camera control.",
+                        symbol: "switch.2"
+                    )
+                } header: {
+                    Text("Open Pico Quickly")
+                } footer: {
+                    Text("Or say “Ask Pico” to Siri. Camera Control needs Pico to have the camera: take a photo in Pico once first.")
+                }
+                Section {
                     LabeledContent("Version", value: Bundle.main.version)
                 } footer: {
                     Text("Pico reaches your Mac over Tailscale: both need it on, signed in to the same account.")
@@ -104,6 +126,33 @@ struct SettingsView: View {
         case .offline: .orange
         case .idle: .secondary
         }
+    }
+}
+
+/// One way to open Pico, and where to set it up.
+private struct HowTo: View {
+    let title: LocalizedStringKey
+    let steps: LocalizedStringKey
+    let symbol: String
+
+    init(_ title: LocalizedStringKey, steps: LocalizedStringKey, symbol: String) {
+        self.title = title
+        self.steps = steps
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                Text(steps)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: symbol)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

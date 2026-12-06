@@ -53,7 +53,7 @@ struct ChatView: View {
             out.append((message.createdAt, ChatRow(id: "m-\(message.id)", kind: .lead(message))))
         }
         for item in model.requests where item.pending {
-            out.append((item.at, ChatRow(id: item.id.uuidString, kind: .you(item.text, item))))
+            out.append((item.at, ChatRow(id: item.id.uuidString, kind: .you(item.title, item))))
         }
         // Stable: a reply stays after what it answers.
         return out.enumerated().sorted { ($0.element.at, $0.offset) < ($1.element.at, $1.offset) }.map(\.element.row)
@@ -78,6 +78,9 @@ private struct YouBubble: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
+            if let photos = request?.photos, !photos.isEmpty {
+                PhotoThumbnails(photos: photos, side: 72)
+            }
             Text(text)
                 .foregroundStyle(.ink)
                 .padding(.horizontal, 14)
