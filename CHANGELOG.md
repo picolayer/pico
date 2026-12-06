@@ -10,19 +10,6 @@ while it changes fast), and commits follow
 
 ## [Unreleased]
 
-### Changed
-
-- The apps are called Pico, capitalized like other apps: `Pico.app` on the Mac, Pico on the
-  iPhone's home screen, in window and tab titles, notifications, the Slack app, and wherever the
-  apps and docs name it. The command, paths and code stay lowercase (`pico serve`, `pico://`).
-- monism is now Pico, everywhere: the apps, the `pico` command (it comes before macOS's own
-  `pico`, an old name for `nano`), the crates, the bundle ids (`com.picolayer.Pico` on the iPhone,
-  `com.picolayer.desktop` on the Mac), the `pico://` links, `PICO_HOME`, and the repository
-  (`picolayer/pico`). The first time Pico runs, monism's folders move to Pico's
-  (`~/Library/Application Support/pico`, `pico-attachments`), with `monism.db` and `monism.toml`
-  inside, and the old names are left as links so paths kept before still open. The iPhone app is
-  a new app: link it again. The desktop app's own preferences (theme, accent, editor) start over.
-
 ### Added
 
 - Quick answers: a question about your computer or the world ("how much disk space do I have",
@@ -59,6 +46,21 @@ while it changes fast), and commits follow
   tags: the Mac app signed and notarized, the daemon for macOS and Linux, the app for Linux (.deb,
   AppImage), and the iPhone app on TestFlight.
 
+### Changed
+
+- The apps are called Pico, capitalized like other apps: `Pico.app` on the Mac, Pico on the
+  iPhone's home screen, in window and tab titles, notifications, the Slack app, and wherever the
+  apps and docs name it. The command, paths and code stay lowercase (`pico serve`, `pico://`).
+- monism is now Pico, everywhere: the apps, the `pico` command (it comes before macOS's own
+  `pico`, an old name for `nano`), the crates, the bundle ids (`com.picolayer.Pico` on the iPhone,
+  `com.picolayer.desktop` on the Mac), the `pico://` links, `PICO_HOME`, and the repository
+  (`picolayer/pico`). The first time Pico runs, monism's folders move to Pico's
+  (`~/Library/Application Support/pico`, `pico-attachments`), with `monism.db` and `monism.toml`
+  inside, and the old names are left as links so paths kept before still open. The iPhone app is
+  a new app: link it again. The desktop app's own preferences (theme, accent, editor) start over.
+- The detailed logs (each lead step's whole context, the panel's own events, every change made
+  through the API) are kept only in developer mode; what went wrong is always kept.
+
 ### Fixed
 
 - An agent stayed "out of usage" until its weekly reset after you signed in to another Claude
@@ -74,11 +76,6 @@ while it changes fast), and commits follow
   opens the conversation it goes to.
 - An error stayed up after what caused it was fixed: errors now have a close button, one about a
   card's action has "Try again", and it goes when its card does.
-
-### Changed
-
-- The detailed logs (each lead step's whole context, the panel's own events, every change made
-  through the API) are kept only in developer mode; what went wrong is always kept.
 
 ## [0.1.0-alpha.11] - 2026-12-04
 
