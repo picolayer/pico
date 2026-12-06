@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>picolayer: spark</title>
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#00f0c8" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#00f0c8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="#050c0a"/>
+  <circle cx="512" cy="512" r="340" fill="url(#glow)"/>
+  <path d="M512 138.04C512 378.35 645.65 512 885.96 512C645.65 512 512 645.65 512 885.96C512 645.65 378.35 512 138.04 512C378.35 512 512 378.35 512 138.04Z" fill="#00f0c8" stroke="#00f0c8" stroke-width="8" stroke-linejoin="round"/>
+</svg>

@@ -1,5 +1,5 @@
-// Exports every variant to PNG (1024 and 512) and draws the comparison sheet,
-// with headless Chrome so the result matches what a browser shows.
+// Exports every variant to PNG at app-icon sizes and draws the comparison sheet, with headless
+// Chrome (so the result matches what a browser shows) at 1024, then `sips` for the smaller sizes.
 //   bun scripts/render.mjs
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'fs';
 import { execFileSync } from 'child_process';
@@ -12,6 +12,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const T = JSON.parse(readFileSync(join(ROOT, 'tokens.json')));
 const TMP = join(tmpdir(), 'picolayer-icons');
 mkdirSync(TMP, { recursive: true });
+rmSync(join(ROOT, 'png'), { recursive: true, force: true });
 mkdirSync(join(ROOT, 'png'), { recursive: true });
 
 function shoot(html, out, w, h, transparent = false) {
@@ -26,63 +27,75 @@ function shoot(html, out, w, h, transparent = false) {
 }
 
 export const VARIANTS = [
-  { id: 'a-refined', name: 'Refined', note: 'Same mark, rounded tips, smoother curves' },
-  { id: 'b-soft-depth', name: 'Soft depth', note: 'Lit from above, soft bevel and shadow' },
-  { id: 'c-frosted-glass', name: 'Frosted glass', note: 'Translucent panes over brand light' },
-  { id: 'd-porcelain', name: 'Porcelain', note: 'The light twin, for light pages' },
+  { id: 'a-refined', name: 'Refined', note: 'The mark as is, rounded tips, flat teal' },
+  { id: 'b-layers', name: 'Layers', note: 'Three stacked sheets: pico·layer' },
+  { id: 'c-spark', name: 'Spark', note: 'The star between the petals, lit' },
+  { id: 'd-tile', name: 'Tile', note: 'Solid teal, the mark cut out' },
+  { id: 'e-pixel', name: 'Pixel', note: 'On a 32px grid, rows stepping down' },
 ];
 
-// PNG exports
-for (const v of [...VARIANTS, { id: 'mark-refined', transparent: true }]) {
-  for (const size of [1024, 512]) {
-    const src = `file://${join(ROOT, 'svg', v.id + '.svg')}`;
-    shoot(`<html><body style="margin:0;background:transparent"><img src="${src}" width="${size}" height="${size}" style="display:block"></body></html>`,
-      join(ROOT, 'png', `${v.id}-${size}.png`), size, size, v.transparent);
+// macOS iconset sizes (16–1024) plus 180 for the iPhone home screen.
+const SIZES = [1024, 512, 256, 180, 128, 64, 32, 16];
+for (const v of [...VARIANTS, { id: 'mark-refined', transparent: true }, { id: 'mark-refined-light', transparent: true }]) {
+  const dir = join(ROOT, 'png', v.id);
+  mkdirSync(dir, { recursive: true });
+  const big = join(dir, `${v.id}-1024.png`);
+  const src = `file://${join(ROOT, 'svg', v.id + '.svg')}`;
+  shoot(`<html><body style="margin:0;background:transparent"><img src="${src}" width="1024" height="1024" style="display:block"></body></html>`,
+    big, 1024, 1024, v.transparent);
+  for (const size of SIZES.slice(1)) {
+    execFileSync('sips', ['-z', String(size), String(size), big, '--out', join(dir, `${v.id}-${size}.png`)], { stdio: 'ignore' });
   }
 }
 
-// Comparison sheet, in the design system's type and neutrals.
-const N = T.neutral, B = T.brand;
-const tiles = [
-  { src: join(ROOT, 'originals', 'org-avatar-github.png'), name: 'Original', note: 'GitHub org avatar today' },
-  ...VARIANTS.map((v) => ({ src: join(ROOT, 'svg', v.id + '.svg'), name: v.name, note: v.note })),
-];
-const tile = (t, i) => `
-  <figure>
-    <div class="big"><img src="file://${t.src}"></div>
-    <figcaption><span class="tag">${i === 0 ? 'now' : String.fromCharCode(96 + i)}</span><b>${t.name}</b><span class="note">${t.note}</span></figcaption>
-    <div class="small">
-      <div class="on dark">${[64, 32, 20].map((s) => `<img src="file://${t.src}" width="${s}" height="${s}" style="border-radius:${Math.max(3, s * 0.15)}px">`).join('')}</div>
-      <div class="on light">${[64, 32, 20].map((s) => `<img src="file://${t.src}" width="${s}" height="${s}" style="border-radius:${Math.max(3, s * 0.15)}px">`).join('')}</div>
+// Comparison sheet: every variant large and small, on a dark band and a light band.
+const N = T.neutral;
+const src = (id) => `file://${join(ROOT, 'svg', id + '.svg')}`;
+const radius = (px) => `${(px * 0.2237).toFixed(1)}px`; // the macOS / iOS squircle's corner, roughly
+const smalls = (id) => [64, 32, 16].map((px) => `<img src="${src(id)}" width="${px}" height="${px}" style="border-radius:${radius(px)}">`).join('');
+const band = (theme) => `
+  <section class="${theme}">
+    <div class="label">${theme === 'dark' ? 'Dark' : 'Light'}</div>
+    <div class="row">${VARIANTS.map((v, i) => `
+      <figure>
+        <img class="big" src="${src(v.id)}" style="border-radius:${radius(240)}">
+        <div class="smalls">${smalls(v.id)}</div>
+        ${theme === 'dark' ? `<figcaption><span class="tag">${String.fromCharCode(97 + i)}</span><b>${v.name}</b><span class="note">${v.note}</span></figcaption>` : ''}
+      </figure>`).join('')}
     </div>
-  </figure>`;
-const W = 1880, H = 800;
+  </section>`;
+const W = 1720, H = 976;
 shoot(`<!doctype html><html><head>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
-  body { margin:0; width:${W}px; height:${H}px; background:${N[950]}; color:${N[100]};
+  body { margin:0; width:${W}px; height:${H}px; background:#000; color:${N[100]};
          font-family: Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  header { padding: 56px 64px 0; display:flex; align-items:baseline; gap:16px; }
+  header { padding: 48px 64px 8px; display:flex; align-items:baseline; gap:16px; }
   h1 { margin:0; font-size: 28px; font-weight:${T.typography.headingWeight}; letter-spacing:${T.typography.headingTracking}em; }
   header span { color:${N[400]}; font-size: 16px; }
-  main { display:flex; gap:32px; padding: 40px 64px; }
-  figure { margin:0; width:326px; }
-  .big { width:326px; height:326px; }
-  .big img { width:100%; height:100%; border-radius: 22%; display:block;
-             box-shadow: 0 0 0 1px ${N[800]}; }
-  figcaption { margin-top: 22px; display:flex; flex-direction:column; gap:6px; }
+  header code { font-family: 'JetBrains Mono', ui-monospace, monospace; color:#00f0c8; font-size: 14px; }
+  section { position:relative; padding: 36px 64px 32px; }
+  section.dark { background:#000; }
+  section.light { background:#f4f5f7; color:#1b1e23; }
+  .label { position:absolute; top: 14px; left: 64px; font-family: 'JetBrains Mono', ui-monospace, monospace;
+           font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color:${N[500]}; }
+  .row { display:flex; gap: 72px; }
+  figure { margin:0; width: 240px; }
+  .big { width:240px; height:240px; display:block; }
+  .dark .big { box-shadow: 0 0 0 1px #1f2126; }
+  .light .big { box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 8px 24px -8px rgba(0,0,0,.18); }
+  .smalls { margin-top: 20px; display:flex; align-items:center; gap: 18px; }
+  .dark .smalls img { box-shadow: 0 0 0 1px #1f2126; }
+  figcaption { margin-top: 18px; display:flex; flex-direction:column; gap:6px; }
   figcaption b { font-size: 20px; font-weight:600; letter-spacing:-0.01em; }
-  .note { color:${N[400]}; font-size: 15px; }
-  .tag { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color:${B[400]};
+  .note { color:${N[400]}; font-size: 14px; }
+  .tag { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color:#00f0c8;
          text-transform: uppercase; letter-spacing: 0.08em; }
-  .small { margin-top: 20px; display:flex; flex-direction:column; gap:8px; }
-  .on { display:flex; align-items:center; gap:14px; padding: 12px 14px; border-radius: 12px; }
-  .dark { background:#0d1117; box-shadow: inset 0 0 0 1px ${N[800]}; }
-  .light { background:#ffffff; }
 </style></head><body>
-<header><h1>picolayer icon explorations</h1><span>original vs four variants · small sizes on GitHub dark and light</span></header>
-<main>${tiles.map(tile).join('')}</main>
+<header><h1>picolayer icon</h1><span>refined, and four directions from it · pico teal <code>#00F0C8</code> · 240, 64, 32, 16 px</span></header>
+${band('dark')}
+${band('light')}
 </body></html>`, join(ROOT, 'comparison.png'), W, H);
 
 rmSync(TMP, { recursive: true, force: true });

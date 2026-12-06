@@ -9,16 +9,16 @@ const DS = process.argv[2] ?? join(process.env.HOME!, 'Developer/design-systems'
 const { BASE_CONFIG, deepMerge } = await import(join(DS, 'src/lib/config.ts'));
 const { buildTokens, STEPS } = await import(join(DS, 'src/lib/tokens.ts'));
 
-// The brand colour is the one the org avatar already uses.
+// The brand colour is pico's teal: --accent in ui/src/app.css and the iPhone's AccentColor (dark).
 const cfg = deepMerge(BASE_CONFIG, {
   name: 'picolayer',
-  color: { primary: '#16c484', neutralTint: 'brand', neutralAmount: 0.35 },
+  color: { primary: '#00f0c8', neutralTint: 'brand', neutralAmount: 0.35 },
   elevation: { shadow: 'soft', cardStyle: 'both' },
 });
 const t = buildTokens(cfg);
 const scale = (s: { colors: string[] }) => Object.fromEntries(STEPS.map((k: number, i: number) => [k, s.colors[i]]));
 const out = {
-  source: 'design-systems builder, BASE_CONFIG + primary #16c484, brand-tinted neutrals, soft elevation',
+  source: 'design-systems builder, BASE_CONFIG + primary #00f0c8, brand-tinted neutrals, soft elevation',
   brand: scale(t.scales.brand),
   neutral: scale(t.scales.neutral),
   typography: cfg.typography,

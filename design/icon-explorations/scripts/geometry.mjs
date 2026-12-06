@@ -134,3 +134,50 @@ export const ORIGINAL_D = [
 ].join('');
 export const ORIGINAL_CENTRE = [499.5, 500.5];
 export const ORIGINAL_WIDTH = 791;
+
+// The four petals as polygons (each a list of [x, y]), curves flattened into `steps` segments,
+// for sampling the mark onto a grid.
+export function petalPolygons({ cx = 512, cy = 512, s = 1, steps = 24, ...p } = {}) {
+  const P = { ...DEFAULTS, ...p };
+  const cmds = petalLocal(P);
+  const local = [];
+  let cur = null;
+  for (const [op, ...pts] of cmds) {
+    if (op === 'M' || op === 'L') { cur = pts[0]; local.push(cur); }
+    if (op === 'C') {
+      const b = [cur, ...pts];
+      for (let i = 1; i <= steps; i++) local.push(bez(b, i / steps));
+      cur = pts[2];
+    }
+  }
+  const r = Math.SQRT1_2;
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2, ca = Math.cos(a), sa = Math.sin(a);
+    const rot = (v) => [v[0] * ca - v[1] * sa, v[0] * sa + v[1] * ca];
+    const u = rot([r, -r]), n = rot([r, r]);
+    out.push(local.map(([x, y]) => [cx + s * (x * u[0] + (y - P.D) * n[0]), cy + s * (x * u[1] + (y - P.D) * n[1])]));
+  }
+  return out;
+}
+
+// The four-point star the petals leave between them, on its own: four concave sides, each passing
+// through the top of a petal's inner curve (D − H from the centre), with points on the axes.
+// `reach` places the points, as a fraction of the distance from the centre to the diamond's corner
+// (where the gaps between the petals end).
+export function starPath({ cx = 512, cy = 512, s = 1, reach = 1, ...p } = {}) {
+  const P = { ...DEFAULTS, ...p };
+  const R = P.D * Math.SQRT2 * s * reach;
+  // A symmetric cubic from one point to the next, its handles pulled a fraction `a` of the way to
+  // the centre, crosses the diagonal at R/√2 · (1 − 3a/4): solve that for D − H.
+  const a = (4 / 3) * (1 - ((P.D - P.H) * s * Math.SQRT2) / R);
+  const pts = [[0, -R], [R, 0], [0, R], [-R, 0]].map(([x, y]) => [cx + x, cy + y]);
+  const pull = (q) => [q[0] + (cx - q[0]) * a, q[1] + (cy - q[1]) * a];
+  const pt = (q) => q.map(f).join(' ');
+  let d = 'M' + pt(pts[0]);
+  for (let i = 0; i < 4; i++) {
+    const p1 = pts[i], p2 = pts[(i + 1) % 4];
+    d += 'C' + pt(pull(p1)) + ' ' + pt(pull(p2)) + ' ' + pt(p2);
+  }
+  return d + 'Z';
+}
