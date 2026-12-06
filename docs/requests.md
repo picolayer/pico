@@ -325,3 +325,7 @@ live in `design.md` say so.
 ### Quick answers
 - [x] Immediate answers to quick questions ("what's the weather", "why is my computer slow", "how much disk space do I have"), without waiting behind the lead's work: a fast model with look-only commands about the computer and the web answers over the prompt in seconds (Mac and iPhone, "looking it up" while it does); work, or anything about Pico's own cards, tasks, Slack or code, goes to the lead as before. How, in `design.md` (Quick answers).
 - [ ] Later: show what a quick answer is doing ("Running df -h"), stream it as it's written.
+
+### Usage
+- [x] Usage tracking looked broken: "claude" said "Out of usage until Wed 5:00 PM" while its plan showed 27% and 6%. It ran out on the account it was signed in to then; after `/login` to another account, Pico still kept it out (limits were kept by folder). Now a limit notes its account and ends when the folder is signed in to another one, or when Claude Code says it has usage again; queued work resumes. Settings → Usage shows who each folder is signed in as, the cached share of tokens, and that costs are at API prices.
+- [ ] Later: keep what Pico used by account, not folder (spend from before a sign-in change stays with the folder); keep the plan readings across restarts.

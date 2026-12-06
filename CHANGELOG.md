@@ -61,6 +61,13 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- An agent stayed "out of usage" until its weekly reset after you signed in to another Claude
+  account, though the new one had plenty left (27% and 6%): Pico kept the limit by folder, not by
+  account. A limit now notes the account it was for, and is over as soon as the folder is signed
+  in to another one or Claude Code says it has usage again; work waiting on it resumes, and the
+  lead reads your waiting messages.
+- Settings → Usage says who each folder is signed in to Claude as now (what Pico used is kept by
+  folder), how much of the tokens were read from the cache, and that costs are at API prices.
 - Replying to a card squeezed what you typed between the card's name and the buttons: the card's
   name is on a line of its own now, and your text gets the whole width.
 - A draft of a new Slack message (to Malek, not a reply) had no Slack link: its Slack mark now
