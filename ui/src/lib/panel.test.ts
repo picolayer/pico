@@ -1974,6 +1974,47 @@ describe('where cards come from and which project they are in', () => {
     expect(api.callsOf('dismiss')).toEqual([])
   })
 
+  test('right-click a card for quick actions: done, later, not needed, ask', async () => {
+    const { api, user } = await open()
+    api.brief({ needs_you: [squash], cards: [serde, { ...staging }] })
+    const quick = async (target: HTMLElement, name: string) => {
+      await user.pointer({ keys: '[MouseRight]', target })
+      await user.click(within(screen.getByRole('menu', { name: 'Card' })).getByRole('menuitem', { name }))
+    }
+    // Done.
+    await quick(await screen.findByText('Bump serde'), 'Done')
+    expect(api.callsOf('dismiss')).toEqual([{ op: 'dismiss', id: 5 }])
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+
+    // Ask or reply: the card's reply box opens.
+    const staged = screen.getByText(staging.title)
+    await quick(staged, 'Ask or reply…')
+    expect(await screen.findByTestId('replying')).toHaveTextContent(staging.title)
+    await user.click(screen.getByRole('button', { name: 'Stop replying' }))
+
+    // Later, at one of the usual times.
+    await quick(staged, 'Tomorrow at 9:00')
+    const [later] = api.callsOf('later')
+    expect(later).toMatchObject({ op: 'later', id: staging.id })
+    expect(new Date((later as { until: string }).until).getHours()).toBe(9)
+
+    // Not needed, saying why.
+    await quick(staged, 'Not needed…')
+    await user.type(screen.getByLabelText('Not needed'), 'already done{Enter}')
+    expect(api.callsOf('dismiss').at(-1)).toEqual({ op: 'dismiss', id: staging.id, why: 'already done' })
+    expect(api.callsOf('say')).toEqual([])
+
+    // A decision: later, and its own chat to ask in.
+    const decision = screen.getByText('Squash or merge PR #42?')
+    await quick(decision, 'In 1 hour')
+    expect(api.callsOf('later_decision')).toMatchObject([{ op: 'later_decision', id: 1 }])
+    await user.pointer({ keys: '[MouseRight]', target: decision })
+    const menu = screen.getByRole('menu', { name: 'Card' })
+    expect(within(menu).queryByRole('menuitem', { name: 'Done' })).toBeNull()
+    await user.click(within(menu).getByRole('menuitem', { name: 'Ask about it…' }))
+    expect(api.tracked('read')).toContainEqual(expect.objectContaining({ kind: 'chat', via: 'mouse' }))
+  })
+
   test('right-click a card to move it to another project, or rename its project', async () => {
     const { api, user } = await open()
     api.brief({ cards: [fromSlack, { ...serde, project: 'lenstica' }] })

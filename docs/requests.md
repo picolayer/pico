@@ -329,3 +329,6 @@ live in `design.md` say so.
 ### Usage
 - [x] Usage tracking looked broken: "claude" said "Out of usage until Wed 5:00 PM" while its plan showed 27% and 6%. It ran out on the account it was signed in to then; after `/login` to another account, Pico still kept it out (limits were kept by folder). Now a limit notes its account and ends when the folder is signed in to another one, or when Claude Code says it has usage again; queued work resumes. Settings → Usage shows who each folder is signed in as, the cached share of tokens, and that costs are at API prices.
 - [ ] Later: keep what Pico used by account, not folder (spend from before a sign-in change stays with the folder); keep the plan readings across restarts.
+
+### Cards
+- [x] Quick actions on a card's right-click menu: Done, Ask or reply, Later (the usual times), Not needed (with why); for a decision, Ask about it, Answer in your words, Later (it also gained Later on the Mac). Project moves stay below.

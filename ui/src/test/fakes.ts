@@ -104,6 +104,7 @@ export type Call =
   | { op: 'stop' }
   | { op: 'dismiss'; id: CardId; why?: string }
   | { op: 'later'; id: CardId; until: string }
+  | { op: 'later_decision'; id: DecisionId; until: string }
   | { op: 'cancel_later'; key: string }
   | { op: 'act'; id: CardId; index: number }
   | { op: 'move_card'; id: CardId; project: string }
@@ -439,6 +440,11 @@ export class FakeApi implements Api {
 
   async later(id: CardId, until: string): Promise<Brief> {
     this.calls.push({ op: 'later', id, until })
+    return this.lastBrief ?? brief()
+  }
+
+  async laterDecision(id: DecisionId, until: string): Promise<Brief> {
+    this.calls.push({ op: 'later_decision', id, until })
     return this.lastBrief ?? brief()
   }
 

@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { ArrowRight, ExternalLink, FolderInput, Layers, Pencil } from '@lucide/svelte'
+  import { AlarmClock, ArrowRight, Check, ExternalLink, FolderInput, Layers, MessageSquare, MessageSquareX, Pencil, Reply } from '@lucide/svelte'
   import { tick } from 'svelte'
   import { type Item, type Pico, projectOf, spaceOf } from '../pico.svelte'
+  import { laterTimes } from './DismissChoices.svelte'
 
-  // A card's right-click menu: put it in another project, or rename its project. Pico
-  // remembers both (and where things from the card's source belong).
+  // A card's right-click menu: quick actions first (done, ask, later, not needed), then put it in
+  // another project or rename its project. Pico remembers both (and where things from the card's
+  // source belong).
   let {
     pico,
     item,
@@ -12,6 +14,7 @@
     y,
     onclose,
     onopen,
+    onreply,
   }: {
     pico: Pico
     item: Item
@@ -19,7 +22,11 @@
     y: number
     onclose: () => void
     onopen: (url: string) => void
+    /** Open the card's reply box: ask about it, or answer in your own words. */
+    onreply: (item: Item) => void
   } = $props()
+
+  const times = laterTimes(new Date())
 
   const current = $derived(projectOf(item))
   const space = $derived(spaceOf(item))
@@ -27,7 +34,7 @@
   const others = $derived(pico.projects.filter((p) => p !== current))
 
   let menu: HTMLElement | undefined = $state()
-  let editing = $state<'move' | 'rename' | 'space' | null>(null)
+  let editing = $state<'move' | 'rename' | 'space' | 'why' | null>(null)
   let name = $state('')
   let field: HTMLInputElement | undefined = $state()
   // Kept on screen: moved up or left when it would run off the window.
@@ -43,7 +50,7 @@
     }
   })
 
-  async function edit(what: 'move' | 'rename' | 'space') {
+  async function edit(what: 'move' | 'rename' | 'space' | 'why') {
     editing = what
     name = what === 'rename' ? (current ?? '') : what === 'space' ? (space ?? '') : ''
     await tick()
@@ -52,6 +59,33 @@
   }
 
   // What it's about is read before the menu closes: closing it lets go of them.
+  function done() {
+    const it = item
+    onclose()
+    if (it.kind === 'note') void pico.dismiss(it.note, 'mouse')
+  }
+
+  function later(at: Date) {
+    const it = item
+    onclose()
+    if (it.kind === 'note') void pico.putOff(it.note, at, 'mouse')
+    else void pico.putOffDecision(it.decision, at, 'mouse')
+  }
+
+  function ask() {
+    const it = item
+    onclose()
+    // A decision has its own chat; a card's questions go in its reply box.
+    if (it.kind === 'decision') pico.openChat(it.decision, 'mouse')
+    else onreply(it)
+  }
+
+  function replyTo() {
+    const it = item
+    onclose()
+    onreply(it)
+  }
+
   async function move(project: string) {
     const it = item
     onclose()
@@ -61,9 +95,15 @@
   async function submit(e: SubmitEvent) {
     e.preventDefault()
     const value = name.trim()
+    const [it, from, what] = [item, current, editing]
+    // Not needed: why, if you like (Pico learns from it).
+    if (what === 'why') {
+      onclose()
+      if (it.kind === 'note') await pico.dismiss(it.note, 'mouse', value || undefined)
+      return
+    }
     // An empty space takes the project out of the one you gave it.
     if (!value && editing !== 'space') return
-    const [it, from, what] = [item, current, editing]
     onclose()
     if (what === 'rename' && from) await pico.renameProject(from, value, 'mouse')
     else if (what === 'space' && from) await pico.setSpace(from, value, 'mouse')
@@ -98,15 +138,27 @@
   {#if editing}
     <form onsubmit={submit}>
       <label for="card-menu-name"
-        >{editing === 'rename' ? `Rename ${current}` : editing === 'space' ? `What ${current} is part of` : 'Move to project'}</label
+        >{editing === 'rename'
+          ? `Rename ${current}`
+          : editing === 'space'
+            ? `What ${current} is part of`
+            : editing === 'why'
+              ? 'Not needed'
+              : 'Move to project'}</label
       >
       <input
         id="card-menu-name"
         bind:this={field}
         bind:value={name}
-        list={editing === 'space' ? 'card-menu-spaces' : 'card-menu-projects'}
+        list={editing === 'space' ? 'card-menu-spaces' : editing === 'why' ? undefined : 'card-menu-projects'}
         autocomplete="off"
-        placeholder={editing === 'rename' ? 'New name' : editing === 'space' ? 'Space, like Amplified or Personal' : 'Project'}
+        placeholder={editing === 'rename'
+          ? 'New name'
+          : editing === 'space'
+            ? 'Space, like Amplified or Personal'
+            : editing === 'why'
+              ? 'Why? (optional) Pico learns from it'
+              : 'Project'}
         onkeydown={(e) => {
           if (e.key === 'Escape') {
             e.preventDefault()
@@ -120,11 +172,31 @@
       <datalist id="card-menu-spaces">
         {#each pico.spaces as p (p)}<option value={p}></option>{/each}
       </datalist>
-      <button type="submit" class="go" aria-label={editing === 'rename' ? 'Rename' : editing === 'space' ? 'Set space' : 'Move'}
+      <button
+        type="submit"
+        class="go"
+        aria-label={editing === 'rename' ? 'Rename' : editing === 'space' ? 'Set space' : editing === 'why' ? 'Put away' : 'Move'}
         ><ArrowRight size={13} /></button
       >
     </form>
   {:else}
+    {#if item.kind === 'note'}
+      <button type="button" role="menuitem" onclick={done}><Check size={13} /> Done</button>
+    {/if}
+    <button type="button" role="menuitem" onclick={ask}
+      ><MessageSquare size={13} /> {item.kind === 'decision' ? 'Ask about it…' : 'Ask or reply…'}</button
+    >
+    {#if item.kind === 'decision'}
+      <button type="button" role="menuitem" onclick={replyTo}><Reply size={13} /> Answer in your words…</button>
+    {/if}
+    <div class="label">Later</div>
+    {#each times as t (t.label)}
+      <button type="button" role="menuitem" onclick={() => later(t.at)}><AlarmClock size={13} /> {t.label}</button>
+    {/each}
+    {#if item.kind === 'note'}
+      <button type="button" role="menuitem" onclick={() => void edit('why')}><MessageSquareX size={13} /> Not needed…</button>
+    {/if}
+    <div class="sep"></div>
     {#if others.length > 0}
       <div class="label">Move to</div>
       {#each others.slice(0, 8) as p (p)}

@@ -389,7 +389,7 @@
   <StopDialog {pico} />
   <Reader {pico} onopen={(url) => open(url, { from: 'reader' })} />
   {#if menu}
-    <CardMenu {pico} {...menu} onclose={() => (menu = null)} onopen={(url) => open(url, { from: 'card_menu' })} />
+    <CardMenu {pico} {...menu} onclose={() => (menu = null)} onopen={(url) => open(url, { from: 'card_menu' })} onreply={reply} />
   {/if}
 </main>
 

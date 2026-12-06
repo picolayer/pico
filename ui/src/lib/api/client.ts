@@ -93,6 +93,8 @@ export interface Api {
   dismissCard(id: CardId, why?: string): Promise<Card>
   /** Out of sight until `until` (an ISO time), then back with a notification. */
   later(id: CardId, until: string): Promise<Brief>
+  /** A decision out of sight until `until` (an ISO time), then back with a notification. */
+  laterDecision(id: DecisionId, until: string): Promise<Brief>
   /** Bring back what you put off (`c5`) now, or cancel scheduled work (`s3`). */
   cancelLater(key: string): Promise<Brief>
   /** What you handled and how (cards put away, decisions made), newest first. */
@@ -237,6 +239,10 @@ export class HttpApi implements Api {
 
   later(id: CardId, until: string): Promise<Brief> {
     return this.request('POST', `/v1/cards/${id}/later`, { until })
+  }
+
+  laterDecision(id: DecisionId, until: string): Promise<Brief> {
+    return this.request('POST', `/v1/decisions/${id}/later`, { until })
   }
 
   cancelLater(key: string): Promise<Brief> {

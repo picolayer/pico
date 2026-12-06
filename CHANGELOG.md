@@ -12,6 +12,9 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Right-click a card for quick actions: Done, Ask or reply, Later (in 1 hour, in 3 hours,
+  tomorrow at 9, Monday at 9) and Not needed (saying why, if you like); a decision has Ask about
+  it, Answer in your words, and Later. Moving it to another project is below them, as before.
 - Quick answers: a question about your computer or the world ("how much disk space do I have",
   "why is my computer slow", "what's the weather") is answered over the prompt in seconds, on the
   Mac and the iPhone, beside the lead and never queued behind its work. It only looks (the

@@ -775,6 +775,17 @@ export class Pico {
     await this.putOffUntil(note, until)
   }
 
+  /** Put a decision off until `until`: it folds away and comes back then, with a notification. */
+  async putOffDecision(card: NeedsYouItem, until: Date, via: Via): Promise<void> {
+    this.track('put_off', { ...this.cardDetail(card), via, minutes: Math.round((until.getTime() - Date.now()) / 60000) })
+    this.error = null
+    try {
+      this.apply({ event: 'brief', data: await this.api.laterDecision(card.decision_id, until.toISOString()) })
+    } catch (e) {
+      this.failedUntilBack(`Couldn't put off ${card.question}`, e, () => this.putOffDecision(card, until, via))
+    }
+  }
+
   private async putOffUntil(note: Card, until: Date): Promise<void> {
     this.dismissing = [...this.dismissing, note.id]
     this.error = null
