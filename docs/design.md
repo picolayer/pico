@@ -651,3 +651,27 @@ macOS's accessibility and screen-capture permissions, which the user grants once
   decision, so the panel answers just this once. The daemon, the decision log and the CLI
   (`pico answer d3 2 --scope standing`) still support scopes. Revisit: when it's worth offering,
   and how without crowding the card (after deciding? only when the same question comes back?).
+
+## Quick answers
+
+"What's the weather", "why is my computer slow", "how much disk space do I have": answered in
+seconds, over the prompt, on the Mac and the iPhone. Not through the lead: it handles one signal
+at a time (a step can take minutes), so a quick question would wait behind work.
+
+- **Route.** In `POST /v1/messages`, a message that reads as a question (no attachments, one
+  short line, ends in "?" or starts with what/why/how/when/where/who/is/are/do/can/…) takes the
+  quick path. Its signal is inserted already processed (a new `Store::insert_signal_held`), so
+  the lead loop never races it; the Ack says "Looking…".
+- **Answer.** A new `LeadModel::quick` (beside `discuss`): one headless `claude -p` on the chat
+  model, structured output `{answer, handoff}`. Tools: Bash only for look-only system commands
+  (`df`, `du`, `top -l`, `ps`, `vm_stat`, `sysctl`, `pmset -g`, `uptime`, `sw_vers`, `uname`,
+  `diskutil info|list`, `tmutil status`, `ping -c`, `ls`, `date`; Linux: `free`), WebSearch and
+  WebFetch (weather: wttr.in or Open-Meteo, saying which place it's for). No Read/Glob/Grep, no
+  `head`/`grep`/`awk`/`sort`: with web access, nothing that reads your files. Context: the time,
+  time zone and locale (units).
+- **Then.** An answer becomes a message replying to the signal, so the request over the prompt
+  shows it (no UI change needed). A handoff (it's work, or about Pico's cards, tasks, Slack or
+  code) releases the signal (`processed_at` back to null) for the lead. Usage is recorded as the
+  lead's.
+- **Later.** Its own activity ("Running df -h") without overwriting the lead's single activity
+  slot; streaming the answer as it's written.

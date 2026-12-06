@@ -321,3 +321,6 @@ live in `design.md` say so.
 ### Name
 - [x] Rename the app everywhere to pico: code, crates, the `pico` command, apps and bundle ids (`com.picolayer.*`), links (`pico://`), docs, and the repository (now `picolayer/pico`; the January placeholder there kept as `picolayer/pico-rules`). monism's folders move over on first run, the old names left as links.
 - [x] Apps capitalized, like other apps: Pico (`Pico.app`, the iPhone's home screen, window and tab titles, notifications, the Slack app, text in the apps and docs); the command, paths, links and code stay lowercase.
+
+### Quick answers
+- [ ] Immediate answers to quick questions ("what's the weather", "why is my computer slow", "how much disk space do I have"), without waiting behind the lead's work. Plan in `design.md` (Quick answers); no code yet.
