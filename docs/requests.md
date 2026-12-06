@@ -320,3 +320,6 @@ live in `design.md` say so.
 ## 2026-12-05
 ### Name
 - [x] Rename the app everywhere to pico: code, crates, the `pico` command, apps and bundle ids (`com.picolayer.*`), links (`pico://`), docs, and the repository (now `picolayer/pico`; the January placeholder there kept as `picolayer/pico-rules`). monism's folders move over on first run, the old names left as links.
+
+### Design
+- [ ] pico in the cloud (AWS and GitHub Actions) and how it gets the sign-ins it has on the Mac: what it signs in with today, where it could run, a cloud-native identity for each credential instead of copying the Mac's, security, and a staged path (renewing AWS from the phone first). In [design/cloud-and-auth.md](design/cloud-and-auth.md), in review; nothing built.
