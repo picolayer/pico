@@ -67,8 +67,8 @@ test('mentions of Slack groups you are in come to you once you tick them', async
       { id: 'S0DESIGN', handle: 'design', name: 'Design', mine: false, followed: false },
     ]
   })
-  const infra = await screen.findByRole('checkbox', { name: /@infrastructure-team/ })
-  expect(screen.queryByRole('checkbox', { name: /@design/ }), 'only groups you are in').not.toBeInTheDocument()
+  const infra = await screen.findByRole('switch', { name: /@infrastructure-team/ })
+  expect(screen.queryByRole('switch', { name: /@design/ }), 'only groups you are in').not.toBeInTheDocument()
   await user.click(infra)
   expect(api.callsOf('follow_slack_groups')).toEqual([{ op: 'follow_slack_groups', ids: ['S0INFRA'] }])
   await waitFor(() => expect(infra).toBeChecked())
@@ -113,7 +113,7 @@ test('what Pico learned is listed, yours and your team’s, to change, delete or
 
 test('developer mode shows ids on everything, and is kept by the daemon', async () => {
   const { api, pico, user } = open('developer')
-  const toggle = await screen.findByRole('checkbox', { name: /Developer mode/ })
+  const toggle = await screen.findByRole('switch', { name: /Developer mode/ })
   await waitFor(() => expect(pico.developer).toBe(false))
   expect(toggle).not.toBeChecked()
   await user.click(toggle)
@@ -127,10 +127,10 @@ test('developer mode shows ids on everything, and is kept by the daemon', async 
 
 test('files open in the editor you choose, from the ones installed', async () => {
   const { pico, user } = open('appearance')
-  const files = await screen.findByRole('radiogroup', { name: 'Open files in' })
-  expect(within(files).getAllByRole('radio').map((r) => r.textContent)).toEqual(['Zed', 'VS Code'])
-  expect(within(files).getByRole('radio', { name: 'Zed' })).toHaveAttribute('aria-checked', 'true')
-  await user.click(within(files).getByRole('radio', { name: 'VS Code' }))
+  const files = await screen.findByRole('combobox', { name: 'Open files in' })
+  expect(within(files).getAllByRole('option').map((o) => o.textContent)).toEqual(['Zed', 'VS Code'])
+  expect(files).toHaveDisplayValue('Zed')
+  await user.selectOptions(files, 'VS Code')
   expect(pico.editor).toBe('Visual Studio Code')
 })
 
@@ -146,7 +146,7 @@ test('who is treated as adversarial is listed, and can stop being', async () => 
 
 test('the theme is chosen here too, and remembered', async () => {
   const { user } = open('appearance')
-  await user.click(screen.getByRole('radio', { name: /light/ }))
+  await user.click(screen.getByRole('radio', { name: 'Light' }))
   expect(document.documentElement.dataset.theme).toBe('light')
   expect(localStorage.getItem('pico.theme')).toBe('light')
 })
@@ -284,7 +284,7 @@ test("Usage: each agent's plan, how full it is and when it resets, and what Pico
       ],
     }
   })
-  const claude = await screen.findByRole('listitem', { name: 'claude' })
+  const claude = await screen.findByRole('region', { name: 'claude' })
   const five = within(claude).getByRole('meter', { name: 'claude: 5-hour' })
   expect(five).toHaveAttribute('aria-valuenow', '42')
   expect(five).toHaveClass('low')
@@ -297,7 +297,7 @@ test("Usage: each agent's plan, how full it is and when it resets, and what Pico
   expect(within(claude).getByText('as oleks')).toBeInTheDocument()
   expect(claude).toHaveTextContent(/7 days\s*nothing/)
 
-  const codex = screen.getByRole('listitem', { name: 'codex' })
+  const codex = screen.getByRole('region', { name: 'codex' })
   expect(within(codex).getByRole('status')).toHaveTextContent(/^Out of usage until /)
   expect(within(codex).queryByRole('meter')).toBeNull()
   expect(codex).toHaveTextContent("Its plan isn't read yet.")

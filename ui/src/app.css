@@ -48,6 +48,10 @@
      follow the text colour, so they read on any background, in either theme. */
   --hover: color-mix(in srgb, var(--text) 7%, transparent);
   --tint: color-mix(in srgb, var(--text) 5%, transparent);
+  /* Settings: a group's box, a hair lighter than the panel; the picked part of a segmented
+     control, lighter again. */
+  --group: color-mix(in srgb, var(--text) 3%, var(--panel));
+  --segment-on: color-mix(in srgb, var(--text) 12%, var(--panel));
 }
 
 /* The light theme: the same solid, quiet look on white. Chosen in the footer; "system" follows
@@ -270,4 +274,60 @@ kbd {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* The one button (docs/ui.md), for every button that isn't an icon: a full-round pill with one
+   border, `--pill-h` tall. `primary` is the only filled one (Connect, Save); `quiet` has no border
+   (in rows and menus); `danger` reads red, for what ends something (Unlink, Stop all, Quit). Use
+   the `Button` component, or the class on a bits-ui button (a dialog's actions). */
+.btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--pill-h);
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--text);
+  font: 12px var(--sans);
+  white-space: nowrap;
+}
+.btn:hover:not(:disabled) {
+  border-color: var(--dim);
+  background: var(--hover);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.btn:disabled {
+  opacity: 0.5;
+}
+.btn.primary {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--panel);
+  font-weight: 600;
+}
+.btn.primary:hover:not(:disabled) {
+  border-color: var(--text);
+  background: color-mix(in srgb, var(--text) 82%, var(--panel));
+}
+.btn.quiet {
+  border-color: transparent;
+  color: var(--muted);
+}
+.btn.quiet:hover:not(:disabled) {
+  border-color: transparent;
+  color: var(--text);
+}
+.btn.danger {
+  color: var(--red);
+}
+.btn svg {
+  flex: none;
 }

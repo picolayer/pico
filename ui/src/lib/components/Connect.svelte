@@ -22,7 +22,7 @@
       <label for="token">or paste the token from <code>~/Library/Application Support/pico/token</code></label>
       <div class="row">
         <input id="token" type="password" bind:value={token} autocomplete="off" spellcheck="false" />
-        <Button.Root type="submit" class="connect-button">connect</Button.Root>
+        <Button.Root type="submit" class="btn primary">Connect</Button.Root>
       </div>
     </form>
   {/if}
@@ -75,11 +75,5 @@
   }
   input:focus {
     border-color: var(--cursor);
-  }
-  .row :global(.connect-button) {
-    padding: 6px 14px;
-    border-radius: 6px;
-    border: 1px solid var(--border-strong);
-    background: var(--raised);
   }
 </style>

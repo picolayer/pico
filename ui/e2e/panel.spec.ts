@@ -98,7 +98,7 @@ test('telling Pico to do something starts a worker', async ({ page, daemon }) =>
 test('⌘. stops every worker after you confirm', async ({ page, daemon }) => {
   await signIn(page, daemon)
   await page.keyboard.press('ControlOrMeta+.')
-  await page.getByRole('alertdialog').getByRole('button', { name: 'stop all' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Stop all' }).click()
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await expect
     .poll(async () => ((await (await daemon.api('/v1/brief')).json()) as { in_progress: unknown[] }).in_progress)
@@ -122,7 +122,7 @@ test('without a token it asks you to connect, and a pasted token works', async (
   await page.goto(daemon.url)
   await expect(page.getByText("Pico isn't connected")).toBeVisible()
   await page.getByLabel(/paste the token/).fill(TOKEN)
-  await page.getByRole('button', { name: 'connect' }).click()
+  await page.getByRole('button', { name: 'Connect' }).click()
   await expect(cards(page)).toContainText('Squash or merge PR #42?')
 })
 
@@ -309,7 +309,7 @@ test('Settings is a tab in the panel', async ({ page, daemon }) => {
   // Usage: Claude's plan as it last said, Codex's not read yet.
   await page.getByRole('tab', { name: 'Usage' }).click()
   await expect(page.getByRole('meter', { name: 'claude: 5-hour' })).toHaveAttribute('aria-valuenow', '42')
-  await expect(page.getByRole('listitem', { name: 'codex' })).toContainText("Its plan isn't read yet.")
+  await expect(page.getByRole('region', { name: 'codex' })).toContainText("Its plan isn't read yet.")
   if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/settings-usage.png' })
   await page.keyboard.press('Escape')
   await expect(cards(page)).toBeVisible()

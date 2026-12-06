@@ -80,17 +80,17 @@
         placeholder="Why? (not mine, already done, …) Pico learns from it"
         autocomplete="off"
       />
-      <button type="submit" class="pill strong" disabled={!why.trim()}>Put away</button>
+      <button type="submit" class="btn primary" disabled={!why.trim()}>Put away</button>
     </form>
   {:else}
     <div class="row">
       <span class="label"><AlarmClock size={13} /> Remind me</span>
       {#each times as t (t.label)}
-        <button type="button" class="pill" title={t.at.toLocaleString()} onclick={() => onlater(t.at)}>{t.label}</button>
+        <button type="button" class="btn" title={t.at.toLocaleString()} onclick={() => onlater(t.at)}>{t.label}</button>
       {/each}
       <span class="label"><MessageSquareX size={13} /> Not needed</span>
-      <button type="button" class="pill" onclick={() => ondismiss()}>Put away</button>
-      <button type="button" class="pill" onclick={() => void say()}>Say why…</button>
+      <button type="button" class="btn" onclick={() => ondismiss()}>Put away</button>
+      <button type="button" class="btn" onclick={() => void say()}>Say why…</button>
     </div>
   {/if}
   <button type="button" class="close" aria-label="Keep it" title="Keep it (Esc)" onclick={onclose}><X size={13} /></button>
@@ -123,29 +123,6 @@
     margin-left: 6px;
     color: var(--dim);
     font-size: 12px;
-  }
-  .pill {
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: var(--pill-h);
-    padding: 0 10px;
-    border: 1px solid var(--border-strong);
-    border-radius: 999px;
-    background: none;
-    color: var(--text);
-    font: 12px var(--sans);
-    white-space: nowrap;
-  }
-  .pill:hover:not(:disabled) {
-    background: var(--hover);
-  }
-  .pill.strong {
-    font-weight: 500;
-  }
-  .pill:disabled {
-    opacity: 0.5;
   }
   input {
     flex: 1;

@@ -16,8 +16,8 @@
         {running === 1 ? '1 worker' : `${running} workers`} will stop now. Their tasks stay in the log.
       </AlertDialog.Description>
       <div class="stop-actions">
-        <AlertDialog.Cancel class="stop-button">cancel</AlertDialog.Cancel>
-        <AlertDialog.Action class="stop-button danger" onclick={() => void pico.stopAll()}>stop all</AlertDialog.Action>
+        <AlertDialog.Cancel class="btn">Cancel</AlertDialog.Cancel>
+        <AlertDialog.Action class="btn danger" onclick={() => void pico.stopAll()}>Stop all</AlertDialog.Action>
       </div>
     </AlertDialog.Content>
   </AlertDialog.Portal>
@@ -58,25 +58,5 @@
     justify-content: flex-end;
     gap: 8px;
     margin-top: 14px;
-  }
-  :global(.stop-button) {
-    padding: 4px 12px;
-    border-radius: 6px;
-    border: 1px solid var(--border-strong);
-    background: none;
-    color: var(--muted);
-    font: 12px var(--sans);
-  }
-  :global(.stop-button.danger) {
-    color: var(--text);
-    background: color-mix(in srgb, var(--red) 70%, black);
-    border-color: transparent;
-  }
-  :global(.stop-button:hover) {
-    border-color: var(--dim);
-    background: var(--hover);
-  }
-  :global(.stop-button.danger:hover) {
-    background: color-mix(in srgb, var(--red) 82%, black);
   }
 </style>

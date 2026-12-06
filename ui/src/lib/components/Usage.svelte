@@ -5,6 +5,8 @@
   import type { PlanWindow } from '../api/types/PlanWindow'
   import type { Spent } from '../api/types/Spent'
   import { ago } from '../format'
+  import Group from './ui/Group.svelte'
+  import Row from './ui/Row.svelte'
 
   // Settings → Usage: each agent account's plan (its 5-hour and weekly windows, as the agent last
   // reported them) and what Pico used of it. Looked at again while it's open.
@@ -74,27 +76,23 @@
   are at API prices; a plan covers them.
 </p>
 {#if agents}
-  {#if agents.length === 0}<p class="hint">No agents yet.</p>{/if}
-  <ul class="agents">
-    {#each agents as a (a.name)}
-      <li class="agent" aria-label={a.name}>
-        <div class="head">
-          <span class="who">
-            <span class="name">{a.name}</span>
-            {#if a.account}<span class="account" title="Who this folder is signed in to Claude as now">as {a.account}</span>{/if}
-          </span>
+  {#if agents.length === 0}<p class="lede">No agents yet.</p>{/if}
+  {#each agents as a (a.name)}
+    <Group title={a.name}>
+      {#snippet aside()}
+        <span class="aside">
+          {#if a.account}<span class="account" title="Who this folder is signed in to Claude as now">as {a.account}</span>{/if}
           {#if a.limit}
-            <span class="out" role="status"
-              >Out of usage{#if a.limit.resets_at}&nbsp;until {resets(a.limit.resets_at)}{/if}</span
-            >
+            <span class="out" role="status">Out of usage{#if a.limit.resets_at}&nbsp;until {resets(a.limit.resets_at)}{/if}</span>
           {:else if a.seen_at}
             <span class="seen" title={new Date(a.seen_at).toLocaleString()}>as of {ago(a.seen_at, now)}</span>
           {/if}
-        </div>
-        {#each windows(a) as [label, w] (label)}
-          {@const pct = Math.round(w.used * 100)}
-          <div class="window">
-            <span class="label">{label}</span>
+        </span>
+      {/snippet}
+      {#each windows(a) as [label, w] (label)}
+        {@const pct = Math.round(w.used * 100)}
+        <Row {label}>
+          <span class="window">
             <span
               class="bar {level(w.used)}"
               role="meter"
@@ -106,85 +104,48 @@
             >
             <span class="pct">{pct}%</span>
             <span class="resets">{w.resets_at ? `resets ${resets(w.resets_at)}` : ''}</span>
-          </div>
-        {:else}
-          <p class="hint">
-            {a.kind === 'claude'
-              ? 'Its plan shows once it has worked: Claude Code says how much is used with each answer.'
-              : "Its plan isn't read yet."}
-          </p>
-        {/each}
-        <dl class="spent">
-          <dt>24 hours</dt>
-          <dd>{spent(a.day)}</dd>
-          <dt>7 days</dt>
-          <dd>{spent(a.week)}</dd>
-        </dl>
-      </li>
-    {/each}
-  </ul>
+          </span>
+        </Row>
+      {:else}
+        <Row
+          detail={a.kind === 'claude'
+            ? 'Its plan shows once it has worked: Claude Code says how much is used with each answer.'
+            : "Its plan isn't read yet."}
+        />
+      {/each}
+      <Row label="24 hours"><span class="spent">{spent(a.day)}</span></Row>
+      <Row label="7 days"><span class="spent">{spent(a.week)}</span></Row>
+    </Group>
+  {/each}
 {/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <style>
-  .lede,
-  .hint {
-    margin: 0 0 10px;
+  .lede {
+    margin: 0 2px 14px;
     color: var(--muted);
+    line-height: 1.45;
   }
-  .agents {
-    display: grid;
-    gap: 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .agent {
-    display: grid;
-    gap: 6px;
-    padding: 10px 12px;
-    border: 1px solid var(--border-strong);
-    border-radius: 10px;
-  }
-  .agent .hint {
-    margin: 0;
-  }
-  .head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .who {
+  .aside {
     display: inline-flex;
     align-items: baseline;
-    gap: 8px;
-    min-width: 0;
-  }
-  .name {
-    font: 500 13px var(--mono);
+    gap: 10px;
   }
   .account {
     color: var(--dim);
-    font-size: 12px;
   }
   .seen {
     color: var(--dim);
-    font-size: 11px;
   }
   .out {
     color: var(--red);
-    font-size: 12px;
   }
   .window {
     display: grid;
-    grid-template-columns: 9.5em 1fr 3em 11em;
+    grid-template-columns: minmax(80px, 180px) 3em 9.5em;
     align-items: center;
     gap: 10px;
     font-size: 12px;
-  }
-  .label {
-    color: var(--muted);
   }
   .bar {
     height: 6px;
@@ -215,21 +176,11 @@
     text-overflow: ellipsis;
   }
   .spent {
-    display: grid;
-    grid-template-columns: 9.5em 1fr;
-    gap: 2px 10px;
-    margin: 4px 0 0;
-    font-size: 12px;
-  }
-  .spent dt {
     color: var(--muted);
-  }
-  .spent dd {
-    margin: 0;
-    color: var(--text);
+    font-size: 12.5px;
   }
   .error {
-    margin: 10px 0 0;
+    margin: 10px 2px 0;
     color: var(--red);
   }
 </style>

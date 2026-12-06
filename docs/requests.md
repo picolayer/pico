@@ -332,3 +332,7 @@ live in `design.md` say so.
 
 ### Cards
 - [x] Quick actions on a card's right-click menu: Done, Ask or reply, Later (the usual times), Not needed (with why); for a decision, Ask about it, Answer in your words, Later (it also gained Later on the Mac). Project moves stay below.
+
+### Look
+- [x] Settings looked like a beta: now grouped panels of rows like macOS's (label left, control right, a hint under each group), theme and look as pictures to pick, segmented controls, switches and the system's pop-up; every tab (Appearance, Slack, Contexts, Learned, Usage, Phone, Developer) on the same shared pieces (`components/ui/`: Group, Row, Segmented, Switch, Select, Tiles, Field, Button), described in `docs/ui.md`.
+- [x] Rough spots elsewhere: one button look for the stop dialog, signing in and "Later, or not needed" (they each had their own), and their words in sentence case.

@@ -12,6 +12,11 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Settings looks like a finished app: each tab is grouped panels of rows (what a setting is on
+  the left, its control on the right) with a hint under each group. The theme and the look are
+  pictures to pick from, the app icon and how the island opens are segmented controls, dictation,
+  developer mode and Slack groups are switches, and the editor is the system's pop-up. Usage and
+  Phone use the same panels.
 - Right-click a card for quick actions: Done, Ask or reply, Later (in 1 hour, in 3 hours,
   tomorrow at 9, Monday at 9) and Not needed (saying why, if you like); a decision has Ask about
   it, Answer in your words, and Later. Moving it to another project is below them, as before.
@@ -50,6 +55,9 @@ while it changes fast), and commits follow
   AppImage), and the iPhone app on TestFlight.
 
 ### Changed
+
+- One button look everywhere (Settings, the stop dialog, signing in, "Later, or not needed"),
+  with words in sentence case ("Stop all", "Connect").
 
 - The apps are called Pico, capitalized like other apps: `Pico.app` on the Mac, Pico on the
   iPhone's home screen, in window and tab titles, notifications, the Slack app, and wherever the

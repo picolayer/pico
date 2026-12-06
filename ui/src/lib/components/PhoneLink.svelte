@@ -5,6 +5,9 @@
   import type { Devices } from '../api/types/Devices'
   import type { LinkOffer } from '../api/types/LinkOffer'
   import { ago } from '../format'
+  import Button from './ui/Button.svelte'
+  import Group from './ui/Group.svelte'
+  import Row from './ui/Row.svelte'
 
   // Settings → Phone: link an iPhone by scanning a code. The phone reaches this Mac over
   // Tailscale with a token of its own; unlinking it ends that at once.
@@ -119,78 +122,79 @@
 
 <section aria-labelledby="phone-title">
   <h2 id="phone-title">Phone</h2>
-  <p class="lede">
-    Cards, decisions and your tasks on your iPhone, wherever you are: it reaches this Mac over Tailscale, so both need
-    Tailscale on, signed in to the same account. What needs you is notified there when you're away from this Mac (urgent
-    things always).
-  </p>
-  <p class="status" data-testid="tailnet-status">
-    <span class="dot" class:on={tailnet?.address} class:off={tailnet && !tailnet.address}></span>
-    {#if !tailnet}
-      Checking Tailscale…
-    {:else if tailnet.address}
-      Tailscale is on: phones reach this Mac at {tailnet.name ?? tailnet.address}
+  <Group
+    title="This Mac"
+    hint="Cards, decisions and your tasks on your iPhone, wherever you are: it reaches this Mac over Tailscale, so both need Tailscale on, signed in to the same account. What needs you is notified there when you're away from this Mac (urgent things always)."
+  >
+    <Row label="Tailscale">
+      <span class="status" data-testid="tailnet-status">
+        <span class="dot" class:on={tailnet?.address} class:off={tailnet && !tailnet.address}></span>
+        {#if !tailnet}
+          Checking Tailscale…
+        {:else if tailnet.address}
+          Tailscale is on: phones reach this Mac at {tailnet.name ?? tailnet.address}
+        {:else}
+          {tailnet.problem ?? 'Tailscale isn’t connected on this Mac'}
+        {/if}
+      </span>
+    </Row>
+    {#if offer}
+      <Row stacked>
+        <div class="offer" data-testid="link-offer">
+          <img class="qr" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(offer.qr)}`} alt="Code to scan with your iPhone" />
+          <div class="how">
+            <p>Scan it in Pico on your iPhone, or with the Camera app.</p>
+            <p class="dim">For one phone; good for {left(offer.expires_at)} more.</p>
+            <span class="actions">
+              <Button onclick={() => copy(offer!.url)}>{#if copied}<Check size={13} /> Copied{:else}<Copy size={13} /> Copy link{/if}</Button>
+              <Button variant="quiet" onclick={() => (offer = null)}>Cancel</Button>
+            </span>
+          </div>
+        </div>
+      </Row>
     {:else}
-      {tailnet.problem ?? 'Tailscale isn’t connected on this Mac'}
+      <Row
+        label={devices?.devices.length ? 'Another iPhone' : 'Link an iPhone'}
+        detail={devices?.devices.length
+          ? undefined
+          : 'On the iPhone, install Tailscale and sign in with this Mac’s account; then open Pico, tap Scan code, and point it at the code that shows here.'}
+      >
+        <Button variant="primary" onclick={link} disabled={linking || !tailnet?.address}
+          ><QrCode size={13} /> {linking ? 'Making a code…' : devices?.devices.length ? 'Link another iPhone' : 'Link an iPhone'}</Button
+        >
+      </Row>
     {/if}
-  </p>
-
-  {#if offer}
-    <div class="offer" data-testid="link-offer">
-      <img class="qr" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(offer.qr)}`} alt="Code to scan with your iPhone" />
-      <div class="how">
-        <p>Scan it in Pico on your iPhone, or with the Camera app.</p>
-        <p class="hint">For one phone; good for {left(offer.expires_at)} more.</p>
-        <span class="row">
-          <button type="button" onclick={() => copy(offer!.url)}
-            >{#if copied}<Check size={13} /> Copied{:else}<Copy size={13} /> Copy link{/if}</button
-          >
-          <button type="button" onclick={() => (offer = null)}>Cancel</button>
-        </span>
-      </div>
-    </div>
-  {:else}
     {#if linked}
-      <p class="done" role="status"><Check size={14} /> {linked} is linked.</p>
+      <Row stacked><p class="done" role="status"><Check size={14} /> {linked} is linked.</p></Row>
     {:else if expired}
-      <p class="hint">The code expired before a phone scanned it.</p>
+      <Row detail="The code expired before a phone scanned it." />
     {/if}
-    <button type="button" class="primary" onclick={link} disabled={linking || !tailnet?.address}
-      ><QrCode size={13} /> {linking ? 'Making a code…' : devices?.devices.length ? 'Link another iPhone' : 'Link an iPhone'}</button
-    >
-    {#if !devices?.devices.length}
-      <ol class="steps">
-        <li>On the iPhone, install Tailscale and sign in with the same account as this Mac.</li>
-        <li>Open Pico on it, tap <b>Scan code</b>, and point it at the code that shows here.</li>
-      </ol>
-    {/if}
-  {/if}
+  </Group>
 
   {#if devices?.devices.length}
-    <h3 class="sub">Linked</h3>
-    <ul class="phones">
+    <Group title="Linked">
       {#each devices.devices as p (p.id)}
-        <li>
-          <Smartphone size={14} />
-          <span class="name">{p.name}</span>
-          <span class="seen">{p.last_seen ? `seen ${ago(p.last_seen, now) === 'now' ? 'just now' : `${ago(p.last_seen, now)} ago`}` : 'not seen yet'}</span>
+        <Row
+          label={p.name}
+          detail={p.last_seen ? `Seen ${ago(p.last_seen, now) === 'now' ? 'just now' : `${ago(p.last_seen, now)} ago`}` : 'Not seen yet'}
+        >
           <span class="notes" data-testid="notifications-{p.id}" title={p.push ? `Through Apple's ${p.push} push service` : 'Turned on in Pico on the phone'}
             >{#if p.push}<Bell size={12} /> Notifications on{:else}<BellOff size={12} /> Notifications off{/if}</span
           >
           {#if p.push}
-            <button type="button" onclick={() => test(p.id, p.name)} disabled={testing === p.id} aria-label="Send {p.name} a test notification"
-              >{testing === p.id ? 'Sending…' : 'Send a test'}</button
+            <Button onclick={() => test(p.id, p.name)} disabled={testing === p.id} aria-label="Send {p.name} a test notification"
+              >{testing === p.id ? 'Sending…' : 'Send a test'}</Button
             >
           {/if}
-          <button type="button" onclick={() => unlink(p.id)} aria-label="Unlink {p.name}">Unlink</button>
-        </li>
+          <Button variant="danger" onclick={() => unlink(p.id)} aria-label="Unlink {p.name}">Unlink</Button>
+        </Row>
         {#if tested?.id === p.id}
-          <li class="tested" class:sent={tested.sent} role="status">{tested.text}</li>
+          <Row stacked><p class="tested" class:sent={tested.sent} role="status">{tested.text}</p></Row>
         {/if}
       {/each}
-    </ul>
+    </Group>
     {#if keyless.length}
-      <p class="hint key" data-testid="push-key">
+      <p class="key" data-testid="push-key">
         Notifications need a push key on this Mac: <code>pico push key AuthKey_….p8 --team …</code>{#if keyless.some((p) => p.push === 'sandbox')}
           (with <code>--sandbox</code> for the app built from Xcode){/if}.
       </p>
@@ -200,9 +204,6 @@
 </section>
 
 <style>
-  section {
-    padding: 12px 0;
-  }
   /* The tab names the section; its heading stays for screen readers. */
   h2 {
     position: absolute;
@@ -212,16 +213,13 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .lede,
-  .hint {
-    margin: 0 0 10px;
-    color: var(--muted);
-  }
   .status {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 8px;
-    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 12.5px;
+    text-align: right;
   }
   .dot {
     flex: none;
@@ -243,8 +241,8 @@
     gap: 16px;
   }
   .qr {
-    width: 176px;
-    height: 176px;
+    width: 160px;
+    height: 160px;
     border-radius: 10px;
     /* The code stays dark on light in either theme: cameras read it that way. */
     background: #fff;
@@ -256,48 +254,20 @@
   .how p {
     margin: 0 0 6px;
   }
+  .dim {
+    color: var(--dim);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
   .done {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin: 0 0 10px;
-  }
-  .steps {
-    display: grid;
-    gap: 8px;
-    margin: 12px 0 0;
-    padding-left: 20px;
-    color: var(--muted);
-  }
-  .steps b {
-    color: var(--text);
-    font-weight: 500;
-  }
-  h3.sub {
-    margin: 16px 0 8px;
-    color: var(--muted);
-    font: 500 12px var(--sans);
-  }
-  .phones {
-    display: grid;
-    gap: 6px;
     margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .phones li {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--muted);
-  }
-  .name {
-    color: var(--text);
-  }
-  .seen {
-    flex: 1;
-    color: var(--dim);
-    font-size: 12px;
   }
   .notes {
     display: inline-flex;
@@ -307,57 +277,25 @@
     font-size: 12px;
     white-space: nowrap;
   }
-  .phones li.tested {
-    padding-left: 22px;
+  .tested {
+    margin: 0;
     color: var(--red);
     font-size: 12px;
   }
-  .phones li.tested.sent {
+  .tested.sent {
     color: var(--muted);
   }
   .key {
-    margin-top: 10px;
+    margin: -10px 2px 14px;
+    color: var(--dim);
+    font-size: 12px;
   }
   code {
     font: 11.5px var(--mono);
     color: var(--text);
   }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-    margin-top: 8px;
-  }
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border: 1px solid var(--border-strong);
-    border-radius: 999px;
-    background: none;
-    color: var(--text);
-    font: 12px var(--sans);
-  }
-  button:hover:not(:disabled) {
-    border-color: var(--dim);
-    background: var(--hover);
-  }
-  button:disabled {
-    opacity: 0.5;
-  }
-  button.primary {
-    border-color: var(--text);
-    background: var(--text);
-    color: var(--panel);
-    font-weight: 600;
-  }
-  button.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--text) 82%, var(--panel));
-  }
   .error {
-    margin: 10px 0 0;
+    margin: 10px 2px 0;
     color: var(--red);
   }
 </style>

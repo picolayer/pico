@@ -1,22 +1,20 @@
 <script lang="ts">
-  import {
-    AppWindow,
-    Check,
-    Copy,
-    Dock,
-    ExternalLink,
-    LogOut,
-    Monitor,
-    Moon,
-    PanelTop,
-    Sun,
-    TabletSmartphone,
-  } from '@lucide/svelte'
-  import { Tabs } from 'bits-ui'
+  import { Check, Copy, Dock, ExternalLink, LogOut, PanelTop } from '@lucide/svelte'
+  import { RadioGroup, Tabs } from 'bits-ui'
   import { onMount } from 'svelte'
   import { describe } from '../api/client'
   import PhoneLink from './PhoneLink.svelte'
   import Usage from './Usage.svelte'
+  import Button from './ui/Button.svelte'
+  import Field from './ui/Field.svelte'
+  import Group from './ui/Group.svelte'
+  import LookArt from './ui/LookArt.svelte'
+  import Row from './ui/Row.svelte'
+  import Segmented from './ui/Segmented.svelte'
+  import Select from './ui/Select.svelte'
+  import Switch from './ui/Switch.svelte'
+  import ThemeArt from './ui/ThemeArt.svelte'
+  import Tiles from './ui/Tiles.svelte'
   import type { Learned } from '../api/types/Learned'
   import type { SlackGroup } from '../api/types/SlackGroup'
   import type { SlackStatus } from '../api/types/SlackStatus'
@@ -205,11 +203,16 @@
           ? (slack.error ?? 'Connecting…')
           : 'Not connected',
   )
-  const icons = { dark: Moon, light: Sun, system: Monitor }
+  /** The theme, as you see it. */
+  const THEME_TILES = [
+    { value: 'system', label: 'System', title: 'Light or dark, as macOS is' },
+    { value: 'light', label: 'Light' },
+    { value: 'dark', label: 'Dark' },
+  ] as const
   /** How Pico shows itself on the desktop. */
-  const LOOKS = [
-    { look: 'panel', label: 'Panel', icon: AppWindow, about: 'in the middle of the screen, with the hotkey' },
-    { look: 'island', label: 'Island', icon: TabletSmartphone, about: 'in the notch: point at it to open' },
+  const LOOK_TILES = [
+    { value: 'panel', label: 'Panel', title: 'In the middle of the screen, with the hotkey' },
+    { value: 'island', label: 'Island', title: 'In the notch: point at it to open' },
   ] as const
   /** Settings' tabs: related settings together. */
   const TABS = [
@@ -243,9 +246,14 @@
 
   /** Where Pico's icon shows. */
   const ICONS = [
-    { icon: 'both', label: 'Dock and menu bar', glyph: Dock, about: 'an icon in the Dock and the menu bar' },
-    { icon: 'dock', label: 'Dock only', glyph: Dock, about: 'an icon in the Dock and the app switcher' },
-    { icon: 'menubar', label: 'Menu bar only', glyph: PanelTop, about: 'a menu bar app: no Dock icon' },
+    { value: 'both', label: 'Dock and menu bar', icon: Dock, title: 'An icon in the Dock and the menu bar' },
+    { value: 'dock', label: 'Dock', icon: Dock, title: 'An icon in the Dock and the app switcher' },
+    { value: 'menubar', label: 'Menu bar', icon: PanelTop, title: 'A menu bar app: no Dock icon' },
+  ] as const
+  /** How the island opens. */
+  const OPENS = [
+    { value: 'hover', label: 'Point at it' },
+    { value: 'click', label: 'Click it' },
   ] as const
 </script>
 
@@ -261,253 +269,213 @@
     <Tabs.Content value="appearance">
       <section aria-labelledby="look-title">
         <h2 id="look-title">Appearance</h2>
-        {#if pico.look}
-          <div class="themes looks" role="radiogroup" aria-label="Look">
-            {#each LOOKS as l (l.look)}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={pico.look === l.look}
-                class:on={pico.look === l.look}
-                title={l.about}
-                onclick={() => pico.setLook(l.look, 'mouse')}><l.icon size={13} /> {l.label}</button
-              >
-            {/each}
-          </div>
-        {/if}
-        {#if pico.icon}
-          <!-- With the island, Pico is in the menu bar itself: the choice is the Dock too, or not. -->
-          {@const icon = pico.look === 'island' && pico.icon === 'dock' ? 'both' : pico.icon}
-          <div class="themes looks" role="radiogroup" aria-label="App icon">
-            {#each ICONS.filter((i) => pico.look !== 'island' || i.icon !== 'dock') as i (i.icon)}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={icon === i.icon}
-                class:on={icon === i.icon}
-                title={i.about}
-                onclick={() => pico.setIcon(i.icon, 'mouse')}><i.glyph size={13} /> {i.label}</button
-              >
-            {/each}
-          </div>
-        {/if}
-        <div class="themes" role="radiogroup" aria-label="Theme">
-          {#each THEMES as t (t)}
-            {@const Icon = icons[t]}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={pico.theme === t}
-              class:on={pico.theme === t}
-              onclick={() => pico.setTheme(t, 'mouse')}
-              ><Icon size={13} /> {t}</button
+        <Group title="Appearance">
+          <Row stacked>
+            <div class="pickers">
+              <div class="picker">
+                <span class="picker-label">Theme</span>
+                <Tiles label="Theme" tiles={THEME_TILES} value={pico.theme} onchange={(t) => pico.setTheme(t, 'mouse')}>
+                  {#snippet art(t)}<ThemeArt theme={t} />{/snippet}
+                </Tiles>
+              </div>
+              {#if pico.look}
+                <span class="divider" aria-hidden="true"></span>
+                <div class="picker">
+                  <span class="picker-label">Look</span>
+                  <Tiles label="Look" tiles={LOOK_TILES} value={pico.look} onchange={(l) => pico.setLook(l, 'mouse')}>
+                    {#snippet art(l)}<LookArt look={l} />{/snippet}
+                  </Tiles>
+                </div>
+              {/if}
+            </div>
+          </Row>
+          <Row label="Accent" detail="The caret, what you pick, and the ring of the Dock icon">
+            <RadioGroup.Root
+              class="accents"
+              aria-label="Accent"
+              orientation="horizontal"
+              loop
+              value={pico.accent}
+              onValueChange={(v) => v && pico.setAccent(v as Accent, 'mouse')}
             >
-          {/each}
-        </div>
-        <div class="themes accents" role="radiogroup" aria-label="Accent">
-          {#each Object.entries(ACCENTS) as [name, shade] (name)}
-            <button
-              type="button"
-              role="radio"
-              class="accent"
-              aria-checked={pico.accent === name}
-              aria-label={name}
-              title={name}
-              class:on={pico.accent === name}
-              onclick={() => pico.setAccent(name as Accent, 'mouse')}
-              ><span class="swatch" style:--swatch="light-dark({shade.light}, {shade.dark})"></span></button
-            >
-          {/each}
-        </div>
-        {#if pico.host.dictate || pico.look === 'island'}
-          <h3 class="sub">Opening</h3>
-          {#if pico.look === 'island'}
-            <div class="themes looks" role="radiogroup" aria-label="The island opens">
-              {#each [['hover', 'When you point at it'], ['click', 'When you click it']] as const as [how, label] (how)}
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={pico.islandOpens === how}
-                  class:on={pico.islandOpens === how}
-                  onclick={() => pico.setIslandOpens(how, 'mouse')}>{label}</button
+              {#each Object.entries(ACCENTS) as [name, shade] (name)}
+                <RadioGroup.Item value={name} class="accent" aria-label={name} title={name}
+                  ><span class="swatch" style:--swatch="light-dark({shade.light}, {shade.dark})"></span></RadioGroup.Item
                 >
               {/each}
-            </div>
-          {/if}
-          {#if pico.host.dictate}
-            <div class="themes looks" role="radiogroup" aria-label="⌥Space">
-              {#each [[false, '⌥Space: type'], [true, '⌥Space: dictate']] as const as [on, label] (label)}
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={pico.dictateOnHotkey === on}
-                  class:on={pico.dictateOnHotkey === on}
-                  title={on ? 'Start listening as soon as ⌥Space opens it' : 'Open ready to type'}
-                  onclick={() => pico.setDictateOnHotkey(on, 'mouse')}>{label}</button
-                >
-              {/each}
-            </div>
-          {/if}
+            </RadioGroup.Root>
+          </Row>
+        </Group>
+
+        {#if pico.icon || pico.look === 'island' || pico.host.dictate}
+          <Group title="On your Mac">
+            {#if pico.icon}
+              <!-- With the island, Pico is in the menu bar itself: the choice is the Dock too, or not. -->
+              {@const icon = pico.look === 'island' && pico.icon === 'dock' ? 'both' : pico.icon}
+              <Row label="Show the icon in">
+                <Segmented
+                  label="App icon"
+                  options={ICONS.filter((i) => pico.look !== 'island' || i.value !== 'dock')}
+                  value={icon}
+                  onchange={(i) => pico.setIcon(i, 'mouse')}
+                />
+              </Row>
+            {/if}
+            {#if pico.look === 'island'}
+              <Row label="The island opens">
+                <Segmented label="The island opens" options={OPENS} value={pico.islandOpens} onchange={(h) => pico.setIslandOpens(h, 'mouse')} />
+              </Row>
+            {/if}
+            {#if pico.host.dictate}
+              <Row label="Dictate with ⌥Space" detail="Listens as soon as it opens; off, it opens ready to type">
+                <Switch label="Dictate with ⌥Space" checked={pico.dictateOnHotkey} onchange={(on) => pico.setDictateOnHotkey(on, 'mouse')} />
+              </Row>
+            {/if}
+          </Group>
         {/if}
+
         {#if pico.host.openInEditor && pico.editors.length > 0}
-          <h3 class="sub">Files</h3>
-          <div class="themes looks" role="radiogroup" aria-label="Open files in">
-            {#each pico.editors as app (app)}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={pico.editor === app}
-                class:on={pico.editor === app}
-                onclick={() => pico.setEditor(app, 'mouse')}>{editorName(app)}</button
-              >
-            {/each}
-          </div>
+          <Group title="Files" hint="A file Pico can't show, or one you'd rather edit, opens here.">
+            <Row label="Open files in" for="settings-editor">
+              <Select
+                id="settings-editor"
+                label="Open files in"
+                options={pico.editors.map((app) => ({ value: app, label: editorName(app) }))}
+                value={pico.editor}
+                onchange={(app) => pico.setEditor(app, 'mouse')}
+              />
+            </Row>
+          </Group>
         {/if}
+
         {#if pico.look && !pico.inMenuBar}
           <!-- No menu bar icon to quit from: it's here. -->
-          <p class="quit">
-            <button type="button" class="quit-button" onclick={() => pico.quit('mouse')}
-              ><LogOut size={13} /> Quit Pico</button
-            >
-          </p>
+          <Group label="Quit">
+            <Row label="Quit Pico" detail="There's no menu bar icon to quit from">
+              <Button variant="danger" aria-label="Quit Pico" onclick={() => pico.quit('mouse')}><LogOut size={13} /> Quit</Button>
+            </Row>
+          </Group>
         {/if}
       </section>
     </Tabs.Content>
     <Tabs.Content value="slack">
       <section aria-labelledby="slack-title">
         <h2 id="slack-title">Slack</h2>
-        <p class="lede">
-          Your DMs, @mentions and threads you're in come to Pico; it drafts replies, and sends one only when you say
-          so.
-        </p>
-        <p class="hint">
-          Ask Pico from Slack, only you see it: <b>Ask Pico</b> in a message's ⋯ menu (it knows the thread), in the
-          <code>/</code> menu, or <code>/pico …</code> in a channel. Slack links open in the Slack app when it's installed,
-          else in your browser.
-        </p>
-        <p class="status" data-testid="slack-status">
-          <span class="dot" class:on={slack?.connected} class:off={slack?.configured && !slack?.connected}></span>
-          {status}
-        </p>
-
-        {#if slack && !slack.configured}
-          <ol class="steps">
-            <li>
-              Create Pico's Slack app: open Slack's apps page, choose <b>From a manifest</b>, pick your workspace, and
-              paste the manifest.
-              <span class="row">
-                <button type="button" onclick={copyManifest}
-                  >{#if copied}<Check size={13} /> Copied{:else}<Copy size={13} /> Copy manifest{/if}</button
-                >
-                <a
-                  href={SLACK_APPS}
-                  onclick={(e) => {
-                    e.preventDefault()
-                    onopen(SLACK_APPS)
-                  }}>Open Slack's apps page <ExternalLink size={12} /></a
-                >
-              </span>
-            </li>
-            <li>Install it to your workspace, then copy the <b>User OAuth Token</b> (xoxp-…) from OAuth &amp; Permissions.</li>
-            <li>Under Basic Information → App-Level Tokens, generate one with <b>connections:write</b> (xapp-…).</li>
-            <li>
-              Paste both here. They stay on this Mac.
-              <form class="connect" onsubmit={connect}>
-                <input
-                  type="password"
-                  bind:value={userToken}
-                  placeholder="User OAuth Token (xoxp-…)"
-                  aria-label="User OAuth Token"
-                  autocomplete="off"
-                />
-                <input
-                  type="password"
-                  bind:value={appToken}
-                  placeholder="App-Level Token (xapp-…)"
-                  aria-label="App-Level Token"
-                  autocomplete="off"
-                />
-                <button type="submit" class="primary" disabled={connecting || !userToken.trim() || !appToken.trim()}
-                  >{connecting ? 'Checking…' : 'Connect'}</button
-                >
-              </form>
-            </li>
-          </ol>
-        {:else if slack}
-          <p class="hint">
-            To ask Pico from Slack privately ("Ask Pico" on any message, or <code>/pico</code> in a channel), draft DMs
-            to anyone, and learn how you write, update the app once: copy the manifest, paste it on your app's App Manifest
-            page in Slack, save, and reinstall when Slack asks.
-          </p>
-          <p class="row">
-            <button type="button" onclick={copyManifest}
-              >{#if copied}<Check size={13} /> Copied{:else}<Copy size={13} /> Copy manifest{/if}</button
+        <Group
+          title="Connection"
+          hint="Your DMs, @mentions and threads you're in come to Pico; it drafts replies, and sends one only when you say so."
+        >
+          <Row label="Status">
+            <span class="status" data-testid="slack-status">
+              <span class="dot" class:on={slack?.connected} class:off={slack?.configured && !slack?.connected}></span>
+              {status}
+            </span>
+          </Row>
+          {#if slack && !slack.configured}
+            <Row stacked>
+              <ol class="steps">
+                <li>
+                  Create Pico's Slack app: open Slack's apps page, choose <b>From a manifest</b>, pick your workspace, and
+                  paste the manifest.
+                  <span class="actions">
+                    <Button onclick={copyManifest}>{#if copied}<Check size={13} /> Copied{:else}<Copy size={13} /> Copy manifest{/if}</Button>
+                    <a
+                      href={SLACK_APPS}
+                      onclick={(e) => {
+                        e.preventDefault()
+                        onopen(SLACK_APPS)
+                      }}>Open Slack's apps page <ExternalLink size={12} /></a
+                    >
+                  </span>
+                </li>
+                <li>Install it to your workspace, then copy the <b>User OAuth Token</b> (xoxp-…) from OAuth &amp; Permissions.</li>
+                <li>Under Basic Information → App-Level Tokens, generate one with <b>connections:write</b> (xapp-…).</li>
+                <li>
+                  Paste both here. They stay on this Mac.
+                  <form class="connect" onsubmit={connect}>
+                    <Field type="password" bind:value={userToken} placeholder="User OAuth Token (xoxp-…)" aria-label="User OAuth Token" autocomplete="off" />
+                    <Field type="password" bind:value={appToken} placeholder="App-Level Token (xapp-…)" aria-label="App-Level Token" autocomplete="off" />
+                    <Button type="submit" variant="primary" disabled={connecting || !userToken.trim() || !appToken.trim()}
+                      >{connecting ? 'Checking…' : 'Connect'}</Button
+                    >
+                  </form>
+                </li>
+              </ol>
+            </Row>
+          {:else if slack}
+            <Row
+              label="Pico's Slack app"
+              detail="Update it once to ask Pico from Slack, draft DMs and learn how you write: paste the manifest on your app's App Manifest page, save, and reinstall when Slack asks."
             >
-            <a
-              href="https://api.slack.com/apps"
-              onclick={(e) => {
-                e.preventDefault()
-                onopen('https://api.slack.com/apps')
-              }}>Your Slack apps <ExternalLink size={12} /></a
-            >
-            <button type="button" onclick={disconnect}>Disconnect</button>
-          </p>
-        {/if}
+              <Button onclick={copyManifest}>{#if copied}<Check size={13} /> Copied{:else}<Copy size={13} /> Copy manifest{/if}</Button>
+              <a
+                href="https://api.slack.com/apps"
+                onclick={(e) => {
+                  e.preventDefault()
+                  onopen('https://api.slack.com/apps')
+                }}>Your Slack apps <ExternalLink size={12} /></a
+              >
+            </Row>
+            <Row label="Disconnect" detail="Pico stops watching Slack and forgets its tokens">
+              <Button variant="danger" onclick={disconnect}>Disconnect</Button>
+            </Row>
+          {/if}
+        </Group>
 
         {#if slack?.configured}
-          <div class="style" aria-labelledby="style-title">
-            <h3 id="style-title">How you write</h3>
-            {#if style}
-              <p class="hint">
-                Drafts follow this, learned from {style.messages} of your messages on {new Date(style.learned_at).toLocaleDateString()}.
-              </p>
-              <p class="learned" data-testid="writing-style">{style.text}</p>
-            {:else}
-              <p class="hint">Pico reads your recent messages and writes drafts the way you do.</p>
-            {/if}
-            <button type="button" onclick={learn} disabled={learning}>{learning ? 'Learning…' : style ? 'Learn again' : 'Learn now'}</button>
-          </div>
+          <Group title="How you write">
+            <Row stacked>
+              {#if style}
+                <p class="learned" data-testid="writing-style">{style.text}</p>
+                <span class="actions">
+                  <span class="dim"
+                    >Drafts follow this, learned from {style.messages} of your messages on {new Date(style.learned_at).toLocaleDateString()}.</span
+                  >
+                  <Button onclick={learn} disabled={learning}>{learning ? 'Learning…' : 'Learn again'}</Button>
+                </span>
+              {:else}
+                <span class="actions">
+                  <span class="dim">Pico reads your recent messages and writes drafts the way you do.</span>
+                  <Button onclick={learn} disabled={learning}>{learning ? 'Learning…' : 'Learn now'}</Button>
+                </span>
+              {/if}
+            </Row>
+          </Group>
         {/if}
 
-        <form class="channels" onsubmit={saveChannels}>
-          <label for="channels">Also bring every message from these channels</label>
-          <span class="row">
-            <input id="channels" bind:value={channels} placeholder="#incidents, #alerts" autocomplete="off" />
-            <button type="submit">{channelsSaved ? 'Saved' : 'Save'}</button>
-          </span>
-        </form>
-        {#if slack?.configured}
-          <fieldset class="groups">
-            <legend>And mentions of these groups you're in, as mentions of you</legend>
+        <Group
+          title="What comes to Pico"
+          hint="Ask Pico from Slack, only you see it: Ask Pico in a message's ⋯ menu (it knows the thread), in the / menu, or /pico … in a channel."
+        >
+          <Row stacked label="Also bring every message from these channels" for="channels">
+            <form class="inline" onsubmit={saveChannels}>
+              <Field id="channels" bind:value={channels} placeholder="#incidents, #alerts" autocomplete="off" />
+              <Button type="submit">{channelsSaved ? 'Saved' : 'Save'}</Button>
+            </form>
+          </Row>
+          {#if slack?.configured}
             {#if groupsError}
-              <p class="hint">{groupsError}</p>
+              <Row detail={groupsError} />
             {:else if groups && shownGroups.length === 0}
-              <p class="hint">You're not in any Slack groups.</p>
+              <Row detail="You're not in any Slack groups." />
             {:else}
               {#each shownGroups as g (g.id)}
-                <label class="group">
-                  <input type="checkbox" checked={g.followed} onchange={(e) => follow(g, e.currentTarget.checked)} />
-                  <span>@{g.handle}</span>{#if g.name && g.name !== g.handle}<span class="dim">{g.name}</span>{/if}
-                </label>
+                <Row label="@{g.handle}" detail={g.name && g.name !== g.handle ? `${g.name}: its mentions come to you` : 'Its mentions come to you'}>
+                  <Switch label="@{g.handle}" checked={g.followed} onchange={(on) => follow(g, on)} />
+                </Row>
               {/each}
             {/if}
-          </fieldset>
-        {/if}
+          {/if}
+        </Group>
+
         {#if pico.adversaries.length > 0}
-          <div class="adversaries">
-            <h3 class="sub">Treated as adversarial</h3>
-            <p class="hint">Everything from them goes to quarantine, never read by Pico or acted on.</p>
-            <ul>
-              {#each pico.adversaries as a (`${a.kind}:${a.id}`)}
-                <li>
-                  <span>{a.name}</span>
-                  <button type="button" aria-label="Stop treating {a.name} as adversarial" onclick={() => void pico.stopTreatingAsAdversarial(a, 'mouse')}
-                    >Stop</button
-                  >
-                </li>
-              {/each}
-            </ul>
-          </div>
+          <Group title="Treated as adversarial" hint="Everything from them goes to quarantine, never read by Pico or acted on.">
+            {#each pico.adversaries as a (`${a.kind}:${a.id}`)}
+              <Row label={a.name}>
+                <Button aria-label="Stop treating {a.name} as adversarial" onclick={() => void pico.stopTreatingAsAdversarial(a, 'mouse')}>Stop</Button>
+              </Row>
+            {/each}
+          </Group>
         {/if}
         {#if error}<p class="error" role="alert">{error}</p>{/if}
       </section>
@@ -518,28 +486,32 @@
     <Tabs.Content value="contexts">
       <section aria-labelledby="contexts-title">
         <h2 id="contexts-title">Contexts</h2>
-        <p class="lede">
-          Keep work and personal apart: say what belongs to each, and which tools and accounts it uses ("Notion
-          through the ntn CLI"). Pico puts every ask in one and keeps to its tools.
-        </p>
-        <form class="contexts" onsubmit={saveContexts}>
-          {#each contexts as c, i (i)}
-            <div class="context">
-              <input bind:value={c.name} aria-label="Context name" placeholder="work" autocomplete="off" />
-              <textarea
-                bind:value={c.about}
-                aria-label="What belongs to {c.name || 'it'}"
-                rows="2"
-                placeholder="Notion through the Notion MCP; Slack; the monorepo; the amplified AWS profile"
-              ></textarea>
-              <button type="button" aria-label="Remove {c.name || 'context'}" onclick={() => (contexts = contexts.filter((_, k) => k !== i))}
-                >Remove</button
-              >
-            </div>
-          {/each}
-          <span class="row">
-            <button type="button" onclick={() => (contexts = [...contexts, { name: '', about: '' }])}>Add a context</button>
-            <button type="submit" class="primary">{contextsSaved ? 'Saved' : 'Save contexts'}</button>
+        <form onsubmit={saveContexts}>
+          <Group
+            title="Contexts"
+            hint="Keep work and personal apart: say what belongs to each, and which tools and accounts it uses (“Notion through the ntn CLI”). Pico puts every ask in one and keeps to its tools."
+          >
+            {#each contexts as c, i (i)}
+              <Row stacked>
+                <div class="context">
+                  <Field bind:value={c.name} aria-label="Context name" placeholder="work" autocomplete="off" />
+                  <Field
+                    multiline
+                    bind:value={c.about}
+                    aria-label="What belongs to {c.name || 'it'}"
+                    rows={2}
+                    placeholder="Notion through the Notion MCP; Slack; the monorepo; the amplified AWS profile"
+                  />
+                  <Button variant="quiet" aria-label="Remove {c.name || 'context'}" onclick={() => (contexts = contexts.filter((_, k) => k !== i))}
+                    >Remove</Button
+                  >
+                </div>
+              </Row>
+            {/each}
+          </Group>
+          <span class="actions">
+            <Button onclick={() => (contexts = [...contexts, { name: '', about: '' }])}>Add a context</Button>
+            <Button type="submit" variant="primary">{contextsSaved ? 'Saved' : 'Save contexts'}</Button>
           </span>
         </form>
       </section>
@@ -547,22 +519,14 @@
     <Tabs.Content value="developer">
       <section aria-labelledby="developer-title">
         <h2 id="developer-title">Developer</h2>
-        <p class="lede">For working on Pico itself.</p>
-        <label class="developer">
-          <input
-            type="checkbox"
-            checked={pico.developer === true}
-            onchange={(e) => void pico.setDeveloper(e.currentTarget.checked, 'mouse')}
-          />
-          <span>
-            <span class="name">Developer mode</span>
-            <span class="hint"
-              >Ids on cards, decisions, tasks, requests and history (c95, d12, t58), so a screenshot says which one it is;
-              and the detailed logs: each lead step's whole context, the panel's own events, every change made through the
-              API. Off, Pico logs what it needs and what went wrong.</span
-            >
-          </span>
-        </label>
+        <Group title="Developer" hint="For working on Pico itself. Off, Pico logs what it needs and what went wrong.">
+          <Row
+            label="Developer mode"
+            detail="Ids on cards, decisions, tasks, requests and history (c95, d12, t58), so a screenshot says which one it is; and the detailed logs: each lead step's whole context, the panel's own events, every change made through the API."
+          >
+            <Switch label="Developer mode" checked={pico.developer === true} onchange={(on) => void pico.setDeveloper(on, 'mouse')} />
+          </Row>
+        </Group>
       </section>
     </Tabs.Content>
     <Tabs.Content value="usage">
@@ -579,31 +543,35 @@
           card away saying why), and follows them, and so do its workers. Change, delete or add your own.
         </p>
         {#if rules}
-          <form class="rules" onsubmit={saveRules}>
+          <form onsubmit={saveRules}>
             {#each [false, true] as team (team)}
-              <h3 class="sub">{team ? 'Your team' : 'You'}</h3>
-              {#each rules as r, i (i)}
-                {#if r.team === team}
-                  <div class="rule">
-                    <textarea
-                      bind:value={r.rule}
-                      aria-label={team ? 'A rule of your team' : 'A rule of yours'}
-                      rows="2"
-                      placeholder={team ? 'PR posts in #pull-request-platform name their issue as GH-n' : 'Several things one search finds: a card each'}
-                    ></textarea>
-                    <button type="button" aria-label="Delete “{r.rule}”" onclick={() => (rules = (rules ?? []).filter((_, k) => k !== i))}
-                      >Delete</button
-                    >
-                    {#if r.from}<span class="from">{r.from}</span>{/if}
-                  </div>
-                {/if}
-              {/each}
-              {#if !rules.some((r) => r.team === team)}<p class="hint">Nothing yet.</p>{/if}
+              <Group title={team ? 'Your team' : 'You'}>
+                {#each rules as r, i (i)}
+                  {#if r.team === team}
+                    <Row stacked>
+                      <div class="rule">
+                        <Field
+                          multiline
+                          bind:value={r.rule}
+                          aria-label={team ? 'A rule of your team' : 'A rule of yours'}
+                          rows={2}
+                          placeholder={team ? 'PR posts in #pull-request-platform name their issue as GH-n' : 'Several things one search finds: a card each'}
+                        />
+                        <Button variant="quiet" aria-label="Delete “{r.rule}”" onclick={() => (rules = (rules ?? []).filter((_, k) => k !== i))}
+                          >Delete</Button
+                        >
+                        {#if r.from}<span class="from">{r.from}</span>{/if}
+                      </div>
+                    </Row>
+                  {/if}
+                {/each}
+                {#if !rules.some((r) => r.team === team)}<Row detail="Nothing yet." />{/if}
+              </Group>
             {/each}
-            <span class="row">
-              <button type="button" onclick={() => addRule(false)}>Add a rule for you</button>
-              <button type="button" onclick={() => addRule(true)}>Add a team rule</button>
-              <button type="submit" class="primary">{rulesSaved ? 'Saved' : 'Save rules'}</button>
+            <span class="actions">
+              <Button onclick={() => addRule(false)}>Add a rule for you</Button>
+              <Button onclick={() => addRule(true)}>Add a team rule</Button>
+              <Button type="submit" variant="primary">{rulesSaved ? 'Saved' : 'Save rules'}</Button>
             </span>
           </form>
         {/if}
@@ -624,17 +592,19 @@
   }
   .settings :global(.tabs) {
     display: flex;
+    flex-wrap: wrap;
     gap: 2px;
+    margin-bottom: 16px;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--border);
   }
   .settings :global(.tab) {
-    padding: 3px 9px;
+    padding: 4px 10px;
     border: 0;
     border-radius: 6px;
     background: none;
     color: var(--dim);
-    font: 12px var(--sans);
+    font: 12.5px var(--sans);
   }
   .settings :global(.tab:hover) {
     color: var(--muted);
@@ -642,12 +612,6 @@
   .settings :global(.tab[data-state='active']) {
     background: var(--hover);
     color: var(--text);
-  }
-  section {
-    padding: 12px 0;
-  }
-  section + section {
-    border-top: 1px solid var(--border);
   }
   /* The tab names the section; its heading stays for screen readers. */
   section > h2:first-child {
@@ -658,22 +622,64 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  h2 {
-    margin: 0 0 6px;
-    font: 600 14px var(--sans);
-  }
-  .lede,
-  .hint {
-    margin: 0 0 10px;
+  .lede {
+    margin: 0 2px 14px;
     color: var(--muted);
+    line-height: 1.45;
+  }
+  .pickers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+  }
+  .picker {
+    display: grid;
+    gap: 10px;
+  }
+  .picker-label {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .divider {
+    width: 1px;
+    align-self: stretch;
+    background: var(--border);
+  }
+  .settings :global(.accents) {
+    display: flex;
+    gap: 4px;
+  }
+  .settings :global(.accent) {
+    display: inline-flex;
+    padding: 3px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    outline: 2px solid transparent;
+  }
+  .settings :global(.accent[data-state='checked']) {
+    outline-color: var(--text);
+    outline-offset: -1px;
+  }
+  .settings :global(.accent:focus-visible) {
+    outline-color: var(--dim);
+  }
+  .swatch {
+    display: block;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--swatch);
   }
   .status {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 8px;
-    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 12.5px;
   }
   .dot {
+    flex: none;
     width: 8px;
     height: 8px;
     border-radius: 50%;
@@ -688,234 +694,77 @@
   .steps {
     display: grid;
     gap: 12px;
-    margin: 0 0 14px;
+    margin: 0;
     padding-left: 20px;
     color: var(--muted);
+    line-height: 1.45;
   }
   .steps b {
     color: var(--text);
     font-weight: 500;
   }
-  .row {
+  .actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     margin-top: 8px;
   }
+  .actions .dim {
+    flex: 1;
+    min-width: 160px;
+    color: var(--dim);
+    font-size: 12px;
+  }
+  form > .actions {
+    margin: -6px 2px 0;
+  }
   .connect {
     display: grid;
     gap: 8px;
     margin-top: 8px;
   }
-  .channels {
-    display: grid;
-    gap: 2px;
-    margin-top: 4px;
-  }
-  .channels label {
-    color: var(--muted);
-  }
-  .channels .row input {
-    flex: 1;
-  }
-  .groups {
-    display: grid;
-    gap: 4px;
-    margin: 10px 0 0;
-    padding: 0;
-    border: 0;
-  }
-  .groups legend {
-    margin-bottom: 4px;
-    padding: 0;
-    color: var(--muted);
-  }
-  .group {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .group input {
-    margin: 0;
-    accent-color: var(--accent);
-  }
-  .group .dim {
-    color: var(--dim);
-  }
-  input:not([type='checkbox']) {
-    box-sizing: border-box;
-    min-width: 0;
-    padding: 7px 10px;
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    background: var(--raised);
-    color: var(--text);
-    font: 13px var(--sans);
-    outline: none;
-  }
-  input:focus {
-    border-color: var(--dim);
-  }
-  button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border: 1px solid var(--border-strong);
-    border-radius: 999px;
-    background: none;
-    color: var(--text);
-    font: 12px var(--sans);
-  }
-  button:hover:not(:disabled) {
-    border-color: var(--dim);
-    background: var(--hover);
-  }
-  button.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--text) 82%, var(--panel));
-  }
-  button:disabled {
-    opacity: 0.5;
-  }
-  button.primary {
+  .connect :global(.btn) {
     justify-self: start;
-    border-color: var(--text);
-    background: var(--text);
-    color: var(--panel);
-    font-weight: 600;
+  }
+  .inline {
+    display: flex;
+    gap: 8px;
+    width: 100%;
   }
   a {
     display: inline-flex;
     align-items: center;
     gap: 4px;
+    font-size: 12px;
   }
-  .style {
-    margin: 4px 0 14px;
-  }
-  .contexts,
-  .rules {
-    display: grid;
-    gap: 8px;
-  }
-  .rule {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 2px 8px;
-    align-items: start;
-  }
-  .rule .from {
-    grid-column: 1;
-    color: var(--dim);
-    font: 11px var(--sans);
-  }
-  .rules .hint {
+  .learned {
     margin: 0;
-  }
-  .adversaries ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    display: grid;
-    gap: 4px;
-  }
-  .adversaries li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-  }
-  .developer {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .developer input {
-    margin: 3px 0 0;
-    accent-color: var(--accent);
-  }
-  .developer > span {
-    display: grid;
-    gap: 2px;
-  }
-  .developer .name {
+    white-space: pre-wrap;
     color: var(--text);
-    font-weight: 500;
-  }
-  .developer .hint {
-    margin: 0;
+    line-height: 1.45;
   }
   .context {
     display: grid;
     grid-template-columns: 110px 1fr auto;
     gap: 8px;
     align-items: start;
+    width: 100%;
   }
-  textarea {
-    box-sizing: border-box;
-    min-width: 0;
-    padding: 7px 10px;
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    background: var(--raised);
-    color: var(--text);
-    font: 13px var(--sans);
-    resize: vertical;
-    outline: none;
+  .rule {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+    align-items: start;
+    width: 100%;
   }
-  textarea:focus {
-    border-color: var(--dim);
-  }
-  h3 {
-    margin: 0 0 4px;
-    font: 600 13px var(--sans);
-  }  h3.sub {
-    margin: 14px 0 8px;
-    color: var(--muted);
-    font: 500 12px var(--sans);
-  }
-
-  .learned {
-    margin: 0 0 10px;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    white-space: pre-wrap;
-    color: var(--text);
+  .rule .from {
+    grid-column: 1;
+    color: var(--dim);
+    font: 11px var(--sans);
   }
   .error {
-    margin: 10px 0 0;
+    margin: 10px 2px 0;
     color: var(--red);
-  }
-  .themes {
-    display: flex;
-    gap: 6px;
-  }
-  .looks {
-    margin-bottom: 8px;
-  }
-  .quit {
-    margin: 14px 0 0;
-  }
-  .quit-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .themes button.on {
-    border-color: var(--text);
-  }
-  .accents {
-    margin-top: 8px;
-  }
-  .accent {
-    display: inline-flex;
-    padding: 5px;
-  }
-  .swatch {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--swatch);
   }
 </style>

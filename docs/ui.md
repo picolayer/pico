@@ -27,6 +27,18 @@ Everything round and small is a pill: full radius (999px), one 1px border, one h
 - **Mentions** inside text (`#21989`): text height, tinted background (`--hover`), no border.
 - Primary actions (Send, Connect) are the only filled controls: `--text` background.
 
+## Settings
+Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like macOS's own:
+- **Group**: a heading, its rows in one rounded box (`--group`, a hair lighter than the panel),
+  a hint under it. **Row**: what it is on the left (with a line about it), its control on the
+  right; `stacked` puts the control under it (tiles, text boxes, lists). Rows part with hairlines.
+- **Controls**: `Segmented` for two to four short choices, `Switch` for on or off, `Select` (the
+  system's own pop-up) for a longer list, `Tiles` for choices you can see (theme, look), `Field`
+  for text, `Button` for actions. Picks are the accent: a tile's ring, a switch that's on.
+- One button look everywhere, `.btn` in `app.css` (the `Button` component, or the class on a
+  bits-ui button such as a dialog's actions): `--pill-h` tall, full round, one border; `primary`
+  the only filled one, `quiet` borderless, `danger` red text. Words in sentence case ("Stop all").
+
 ## Interaction
 - The normal arrow cursor everywhere, over text you read and the gaps between controls too; the
   text cursor only where you type; the hand only on links.
