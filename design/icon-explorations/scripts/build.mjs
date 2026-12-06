@@ -81,7 +81,9 @@ function grid(CELL) {
     }
     return runs.map(([a, b]) => `<rect x="${X0 + a * CELL}" y="${X0 + r * CELL}" width="${(b - a + 1) * CELL}" height="${CELL}" fill="${colour(r)}"${extra}/>`);
   });
-  return { X0, GRID, pixelate, rectsOf };
+  // The same cells as one path, their outline as a single shape, for the bevelled variants.
+  const pathOf = (rows) => rows.map(({ r, cells }) => cells.map((c) => `M${X0 + c * CELL} ${X0 + r * CELL}h${CELL}v${CELL}h-${CELL}z`).join('')).join('');
+  return { X0, GRID, CELL, pixelate, rectsOf, pathOf };
 }
 // Teal stepping down row by row over the shape's rows, as in Mistral's gradient rows.
 const RAMP = [TEAL, B[300], B[400], B[500]];
@@ -92,10 +94,11 @@ const rowRamp = (rows) => {
 
 // Pixel: the mark sampled onto a coarse grid, teal stepping down row by row.
 // After Mistral's pixel M and its gradient rows: the 45° edges become clean staircases.
-{
-  const { pixelate, rectsOf } = grid(32);
-  const polys = petalPolygons(at());
-  const rows = pixelate((x, y) => polys.some((poly) => {
+// pixelMark() samples the mark at a given cell size and fill of the canvas.
+function pixelMark(CELL, fill) {
+  const g = grid(CELL);
+  const polys = petalPolygons({ cx: C, cy: C, s: (SIZE * fill) / markExtent() });
+  const rows = g.pixelate((x, y) => polys.some((poly) => {
     let hit = false;
     for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
       const [xi, yi] = poly[i], [xj, yj] = poly[j];
@@ -103,7 +106,23 @@ const rowRamp = (rows) => {
     }
     return hit;
   }));
+  return { ...g, rows };
+}
+{
+  const { rows, rectsOf } = pixelMark(32, 0.57);
   files['pixel.svg'] = svg('picolayer: pixel', '', `${bg(INK)}
+  <g shape-rendering="crispEdges">
+    ${rectsOf(rows, rowRamp(rows)).join('\n    ')}
+  </g>`);
+}
+
+// Pixel, large: the same mark bigger, 68% of the canvas instead of 57%, on 36px cells instead of
+// 32, so it reads as the same design scaled up (about as many cells across, each a little bigger).
+// The bevelled and white pixel variants below use it.
+const PIXEL_LARGE = pixelMark(36, 0.68);
+{
+  const { rows, rectsOf } = PIXEL_LARGE;
+  files['pixel-large.svg'] = svg('picolayer: pixel, large', '', `${bg(INK)}
   <g shape-rendering="crispEdges">
     ${rectsOf(rows, rowRamp(rows)).join('\n    ')}
   </g>`);
@@ -262,11 +281,12 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
   <path d="${d3}" fill="#000" filter="url(#rim)"/>`);
 }
 
+let PIXEL_CIRCLE;
 // Pixel circle: the circle on a grid 1.5× as coarse as the pixel mark's (48px cells, about 21 across),
 // with a dim ring of cells around its outside for its glow. The teal steps down a little on every
 // row, a finer gradient than the pixel mark's.
 {
-  const CELL = 48, { X0, GRID, pixelate, rectsOf } = grid(CELL);
+  const CELL = 48, { X0, GRID, pixelate, rectsOf, pathOf } = grid(CELL);
   // The shipped ring runs from 204 to 318px. On this grid that leaves a notch at each of the hole's
   // four points, so the inner edge is moved in to 190 (and the outer to 310): the ring then comes
   // out three cells thick all round, a round outline with no notches or lone cells. (64px cells were
@@ -291,6 +311,7 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
   const r0 = rows[0].r, r1 = rows[rows.length - 1].r;
   const mix = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   const colour = (row) => mix(TEAL, B[500], Math.max(0, Math.min(1, (row - r0) / (r1 - r0))));
+  PIXEL_CIRCLE = { rows, halo, colour, rectsOf, pathOf };
   files['circle-pixel.svg'] = svg('Pico: the circle, in pixels', '', `${bg(INK)}
   <g shape-rendering="crispEdges">
     ${rectsOf(halo, colour, ' opacity="0.2"').join('\n    ')}
@@ -307,27 +328,38 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
 //
 // raised() draws one mark: its shadows, its body and its bevel. Every length is relative to the
 // width of a petal, so the depth reads the same at any size.
-function raised({ fill, G = {}, body, shadow, bevel, glow }) {
-  const k = (SIZE * fill) / markExtent(G);
-  const d = markPath({ cx: C, cy: C, s: k, ...G });
-  const half = (markExtent(G) * k) / 2, top = C - half, bot = C + half;
-  const w = 500 * k * 0.2; // about the width of a petal at its middle
+//
+// By default it draws the refined mark at `fill` of the canvas. `shape` ({ d, top, bot }) draws any
+// other shape instead (the ring, the pixel cells), with the same depth as the mark at 60%. `paint`
+// replaces the gradient body with markup of its own (the pixel cells in their row colours), and
+// `bevel.soften` below 1 keeps the bevel's light and shade tight, for crisp pixel edges.
+const markW = (fill, G = {}) => 500 * ((SIZE * fill) / markExtent(G)) * 0.2; // about the width of a petal at its middle
+function raised({ fill, G = {}, shape, paint, body, shadow, bevel, glow }) {
+  let d, top, bot, w;
+  if (shape) ({ d, top, bot } = shape, w = markW(0.6));
+  else {
+    const k = (SIZE * fill) / markExtent(G);
+    d = markPath({ cx: C, cy: C, s: k, ...G });
+    const half = (markExtent(G) * k) / 2;
+    top = C - half; bot = C + half; w = markW(fill, G);
+  }
   const u = (v) => (v * w / 100).toFixed(1); // lengths in hundredths of a petal width
+  const soft = bevel.soften ?? 1;
   const defs = [
-    `<linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="${top.toFixed(1)}" x2="0" y2="${bot.toFixed(1)}">
+    body ? `<linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="${top.toFixed(1)}" x2="0" y2="${bot.toFixed(1)}">
       ${body.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('\n      ')}
-    </linearGradient>`,
+    </linearGradient>` : '',
     `<filter id="drop" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${u(shadow.blur)}"/></filter>`,
     `<filter id="contact" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${u(shadow.blur * 0.3)}"/></filter>`,
     `<filter id="bevel" x="-10%" y="-10%" width="120%" height="120%">
       <feOffset in="SourceAlpha" dy="-${u(bevel.size)}" result="up"/>
       <feComposite in="SourceAlpha" in2="up" operator="out" result="low"/>
-      <feGaussianBlur in="low" stdDeviation="${u(bevel.size * 0.7)}" result="lowB"/>
+      <feGaussianBlur in="low" stdDeviation="${u(bevel.size * 0.7 * soft)}" result="lowB"/>
       <feFlood flood-color="${bevel.shade}" flood-opacity="${bevel.shadeOpacity}"/>
       <feComposite in2="lowB" operator="in" result="shade"/>
       <feOffset in="SourceAlpha" dy="${u(bevel.size)}" result="down"/>
       <feComposite in="SourceAlpha" in2="down" operator="out" result="high"/>
-      <feGaussianBlur in="high" stdDeviation="${u(bevel.size * 0.5)}" result="highB"/>
+      <feGaussianBlur in="high" stdDeviation="${u(bevel.size * 0.5 * soft)}" result="highB"/>
       <feFlood flood-color="${bevel.light}" flood-opacity="${bevel.lightOpacity}"/>
       <feComposite in2="highB" operator="in" result="light"/>
       <feMerge><feMergeNode in="shade"/><feMergeNode in="light"/></feMerge>
@@ -339,7 +371,7 @@ function raised({ fill, G = {}, body, shadow, bevel, glow }) {
     glow ? `<path d="${d}" fill="${glow.color}" opacity="${glow.opacity}" filter="url(#glow)"/>` : '',
     `<path d="${d}" fill="${shadow.color}" opacity="${shadow.opacity}" filter="url(#drop)" transform="translate(${u(shadow.dx ?? 0)} ${u(shadow.dy)})"/>`,
     `<path d="${d}" fill="${shadow.color}" opacity="${(shadow.opacity * 0.6).toFixed(2)}" filter="url(#contact)" transform="translate(0 ${u(shadow.dy * 0.25)})"/>`,
-    `<path d="${d}" fill="url(#body)"/>`,
+    paint ?? `<path d="${d}" fill="url(#body)"/>`,
     `<path d="${d}" fill="#000" filter="url(#bevel)"/>`,
   ].filter(Boolean).join('\n  ');
   return { defs, marks };
@@ -351,9 +383,10 @@ const sheen = (opacity) => `<radialGradient id="sheen" cx="0.5" cy="0" r="0.8">
       <stop offset="0" stop-color="#ffffff" stop-opacity="${opacity}"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>`;
-const icon = (file, title, faceDefs, m, withSheen = 0.035) => {
+// `under` is drawn on the face before the mark and its shadows (the pixel circle's glow cells).
+const icon = (file, title, faceDefs, m, withSheen = 0.035, under = '') => {
   files[file] = svg(title, `${faceDefs}\n    ${sheen(withSheen)}\n    ${m.defs}`, `${bg('url(#face)')}
-  ${bg('url(#sheen)')}
+  ${bg('url(#sheen)')}${under ? `\n  ${under}` : ''}
   ${m.marks}`);
 };
 // The near-black face of the refined icon, a touch lifted at the top.
@@ -369,14 +402,88 @@ icon('soft.svg', 'picolayer: soft', DARK, raised({
 }));
 
 // Soft bevel: the same, with a slightly deeper bevel (the light and the shade a little wider and
-// stronger) and a faint teal light around the mark.
-icon('soft-bevel.svg', 'picolayer: soft bevel', DARK, raised({
-  fill: 0.6,
+// stronger) and a faint teal light around the mark. The circle, the pixel marks, the white mark and
+// the black mark below get the same treatment.
+const SOFT_BEVEL = {
   body: [[0, '#4dfadc'], [0.55, TEAL], [1, '#00b898']],
   shadow: { color: '#000', opacity: 0.6, blur: 14, dy: 12 },
   bevel: { size: 8, light: '#ffffff', lightOpacity: 0.5, shade: B[950], shadeOpacity: 0.45 },
   glow: { color: TEAL, opacity: 0.14, blur: 40 },
-}));
+};
+icon('soft-bevel.svg', 'picolayer: soft bevel', DARK, raised({ fill: 0.6, ...SOFT_BEVEL }));
+
+// Soft bevel circle: today's ring, at the size it ships (62% of the canvas across), with the soft
+// bevel: the teal gradient, the light along its upper edges (the top of the ring and the bottom of
+// the hole) and the shade along its lower ones, the soft shadow and the faint teal light.
+{
+  const r = RING.r, ro = r + RING.w / 2, ri = r - RING.w / 2;
+  // The outer circle clockwise, the hole anticlockwise, so the hole stays open.
+  const circ = (rad, sweep) => `M${(C - rad).toFixed(1)} ${C}a${rad.toFixed(1)} ${rad.toFixed(1)} 0 1 ${sweep} ${(2 * rad).toFixed(1)} 0a${rad.toFixed(1)} ${rad.toFixed(1)} 0 1 ${sweep} ${(-2 * rad).toFixed(1)} 0z`;
+  icon('circle-soft-bevel.svg', 'Pico: the circle, soft bevel', DARK, raised({
+    shape: { d: circ(ro, 1) + circ(ri, 0), top: C - ro, bot: C + ro }, ...SOFT_BEVEL,
+  }));
+}
+
+// Soft bevel pixel marks: the pixel designs, each cell in its row's colour as before, and the whole
+// shape raised with the soft bevel: a tight light along the edges that face up (each step of the
+// staircase catches it), a tight shade along the ones that face down, and the soft shadow. The
+// large pixel mark keeps the soft bevel's faint teal light; the pixel circle has its own, the dim
+// ring of cells, so it gets no blurred one.
+{
+  const { rows, rectsOf, pathOf } = PIXEL_LARGE;
+  icon('pixel-soft-bevel.svg', 'picolayer: pixel, soft bevel', DARK, raised({
+    ...SOFT_BEVEL,
+    shape: { d: pathOf(rows), top: 0, bot: SIZE },
+    paint: `<g shape-rendering="crispEdges">${rectsOf(rows, rowRamp(rows)).join('')}</g>`,
+    bevel: { ...SOFT_BEVEL.bevel, soften: 0.35 },
+  }));
+}
+{
+  const { rows, halo, colour, rectsOf, pathOf } = PIXEL_CIRCLE;
+  icon('circle-pixel-soft-bevel.svg', 'Pico: the circle, in pixels, soft bevel', DARK, raised({
+    ...SOFT_BEVEL,
+    glow: undefined,
+    shape: { d: pathOf(rows), top: 0, bot: SIZE },
+    paint: `<g shape-rendering="crispEdges">${rectsOf(rows, colour).join('')}</g>`,
+    bevel: { ...SOFT_BEVEL.bevel, soften: 0.35 },
+  }), 0.035, `<g shape-rendering="crispEdges">${rectsOf(halo, colour, ' opacity="0.2"').join('')}</g>`);
+}
+
+// Black: a plain black face, a touch lifted at the top, for the white marks.
+const BLACK = face([[0, '#0d0d0d'], [0.6, '#040404'], [1, '#000000']]);
+
+// White soft bevel on black: the soft bevel mark in white (cooling a little to a pale grey at the
+// bottom), with a grey shade along its lower edges, the soft shadow and a faint white light around it.
+icon('soft-bevel-white.svg', 'picolayer: soft bevel, white on black', BLACK, raised({
+  fill: 0.6,
+  body: [[0, '#ffffff'], [0.55, '#f2f5f4'], [1, '#d2d9d7']],
+  shadow: { color: '#000', opacity: 0.7, blur: 14, dy: 12 },
+  bevel: { size: 8, light: '#ffffff', lightOpacity: 0.9, shade: '#3c4442', shadeOpacity: 0.4 },
+  glow: { color: '#ffffff', opacity: 0.08, blur: 40 },
+}), 0.03);
+
+// Black soft bevel on the light theme's teal (#0E9682): the soft bevel mark in black, a soft grey
+// light along its upper edges, a deep teal shadow down, on a face that deepens a little towards the
+// bottom.
+icon('soft-bevel-black.svg', 'picolayer: soft bevel, black on the light theme teal', face([[0, '#16a790'], [0.5, TEAL_LIGHT], [1, '#0a8471']]), raised({
+  fill: 0.6,
+  body: [[0, '#252c2a'], [0.5, '#0c100f'], [1, '#000000']],
+  shadow: { color: '#00241d', opacity: 0.55, blur: 14, dy: 12 },
+  bevel: { size: 8, light: '#ffffff', lightOpacity: 0.28, shade: '#000000', shadeOpacity: 0.6 },
+}), 0.08);
+
+// White pixel on black: the large pixel mark in white, stepping down row by row to a pale grey, as
+// the teal one steps down, on black.
+{
+  const { rows, rectsOf } = PIXEL_LARGE;
+  const r0 = rows[0].r, r1 = rows[rows.length - 1].r;
+  const WHITES = ['#ffffff', '#eef1f0', '#dde2e0', '#ccd3d0'];
+  const colour = (r) => WHITES[Math.min(WHITES.length - 1, Math.floor(((r - r0) / (r1 - r0 + 1)) * WHITES.length))];
+  files['pixel-white.svg'] = svg('picolayer: pixel, white on black', '', `${bg('#000')}
+  <g shape-rendering="crispEdges">
+    ${rectsOf(rows, colour).join('\n    ')}
+  </g>`);
+}
 
 // Deep teal: the teal mark on a deep teal face instead of near-black, with a longer, softer shadow
 // down and to the right, as on the Better Stack icon.
@@ -398,16 +505,9 @@ icon('soft-mint.svg', 'picolayer: soft, mint', face([[0, B[600]], [0.5, B[800]],
 
 // White tile: the tile (e) with the mark in white instead of cut out, sitting a little above the
 // teal on a soft shadow, and bigger: 66% of the canvas instead of 57%, about 17% clear on each side.
+// (The flat white one, with no bevel, was dropped.)
 const TILE = face([[0, TEAL], [1, B[300]]]);
-const WHITE = [[0, '#ffffff'], [1, '#ffffff']];
-icon('tile-white.svg', 'picolayer: white tile', TILE, raised({
-  fill: 0.66,
-  body: WHITE,
-  shadow: { color: B[800], opacity: 0.55, blur: 14, dx: 5, dy: 12 },
-  bevel: { size: 4, light: '#ffffff', lightOpacity: 0, shade: B[500], shadeOpacity: 0.18 },
-}), 0.1);
-
-// Raised: the same, with a little more lift: a white that cools slightly towards the bottom and a
+// Raised: a white that cools slightly towards the bottom and a
 // faint teal shade along its lower edges, so each petal reads as a raised piece.
 icon('tile-white-raised.svg', 'picolayer: white tile, raised', TILE, raised({
   fill: 0.66,
