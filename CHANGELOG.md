@@ -12,6 +12,12 @@ while it changes fast), and commits follow
 
 ### Added
 
+- The prompt's four icons are one **+** menu (add files, a screenshot, a recording, dictate),
+  and a shield beside it says what work may do without asking you: ask for approval (as before),
+  accept edits (changes to its own files go ahead), approve for me (Pico allows what shows no sign
+  of harm; the rest still asks), or full access. It applies to work already running too.
+- How much usage is left shows by the gear (the account Pico works on, by its tighter window),
+  yellow when it runs low; hover for every account, click for Settings → Usage.
 - Settings looks like a finished app: each tab is grouped panels of rows (what a setting is on
   the left, its control on the right) with a hint under each group. The theme and the look are
   pictures to pick from, the app icon and how the island opens are segmented controls, dictation,

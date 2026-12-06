@@ -826,7 +826,11 @@ async fn what_you_handled_opens_from_history_in_full_with_what_the_work_did() {
 async fn everything_that_happened_is_in_the_log() {
     let d = daemon().await;
     // Developer mode: the heavy logs too (each step's message and context, every change).
-    let on = d.client().set_settings(pico_protocol::api::Settings { developer: true }).await.unwrap();
+    let on = d
+        .client()
+        .set_settings(pico_protocol::api::Settings { developer: true, access: Default::default() })
+        .await
+        .unwrap();
     assert!(on.developer);
     one_task(&d).await;
 
@@ -885,7 +889,10 @@ async fn what_you_do_in_the_panel_is_logged_against_its_task() {
     assert_eq!(resp.status(), 204);
     let ui = log_of(&d, "?kind=ui").await;
     assert_eq!(ui.iter().map(|e| e.body["event"].as_str().unwrap()).collect::<Vec<_>>(), ["js_error"]);
-    d.client().set_settings(pico_protocol::api::Settings { developer: true }).await.unwrap();
+    d.client()
+        .set_settings(pico_protocol::api::Settings { developer: true, access: Default::default() })
+        .await
+        .unwrap();
     let resp = post(serde_json::json!({"client": "desktop", "events": [
         {"at": "2026-12-02T09:00:00Z", "event": "shown"},
         {"at": "2026-12-02T09:00:02Z", "event": "answered", "detail": {"decision": 1, "task_id": 4, "via": "key"}}

@@ -357,7 +357,9 @@ impl Core {
         let kind = DecisionKind::Permission { request_id: request_id.into(), tool: tool.into(), input: input.clone() };
         let mut card = NewDecision::for_task(&task, kind, question.clone(), PermissionChoice::options());
 
-        let auto = match self.cfg.autonomy.allows(tool, input) {
+        let allowed =
+            self.cfg.autonomy.allows(tool, input).or_else(|| by_access(self.access.get(), tool, input, &task));
+        let auto = match allowed {
             Some(reason) => Some((PermissionChoice::Allow, AnsweredBy::Rule, reason, Scope::Once)),
             None => self
                 .reusable_answer(&question, &task, |k| matches!(k, DecisionKind::Permission { .. }))
@@ -553,4 +555,32 @@ impl Core {
 fn lower_first(s: &str) -> String {
     let mut c = s.chars();
     c.next().map(|f| f.to_lowercase().chain(c).collect()).unwrap_or_default()
+}
+
+/// Tools that change files.
+const EDIT_TOOLS: [&str; 4] = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+
+/// Whether the access you gave work (the shield by the prompt) lets this tool use go ahead
+/// without asking, and why. Edits only to files in the task's own folders; Pico approves what
+/// shows no sign of harm (`risk::signs`) on your behalf; full access, everything.
+fn by_access(access: pico_protocol::api::Access, tool: &str, input: &Value, task: &Task) -> Option<String> {
+    use pico_protocol::api::Access;
+    let own_file = || {
+        let path = input.get("file_path").or_else(|| input.get("notebook_path")).and_then(Value::as_str)?;
+        let path = std::path::Path::new(path);
+        let repo = std::path::Path::new(&task.repo);
+        (path.is_absolute() && path.starts_with(repo)).then_some(())
+    };
+    match access {
+        Access::Full => Some("full access".into()),
+        Access::Edits | Access::Lead if EDIT_TOOLS.contains(&tool) && own_file().is_some() => {
+            Some("edits to its own files are accepted".into())
+        }
+        Access::Lead
+            if !EDIT_TOOLS.contains(&tool) && crate::risk::signs(&describe_tool_use(tool, input)).is_empty() =>
+        {
+            Some("approved for you: no sign of harm".into())
+        }
+        _ => None,
+    }
 }

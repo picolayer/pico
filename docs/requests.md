@@ -338,3 +338,6 @@ live in `design.md` say so.
 - [x] Rough spots elsewhere: one button look for the stop dialog, signing in and "Later, or not needed" (they each had their own), and their words in sentence case.
 - [x] Settings → Slack → How you write showed the whole learned text, with "Learn again" oddly at the bottom right: now a top row says how many messages it learned from and when, with Learn again beside it, and the text shows three lines, the rest behind Show all.
 - [x] A message already sent (a reply to c307) showed up again in the prompt: the other window could miss that it was sent and keep its copy, which came back after a restart. Now a window follows the other's draft whenever it showed the same (focused or not), and what was sent last is never restored as a draft.
+- [x] The prompt's four icons (dictate, screenshot, record, attach) are one + menu, like Discord's, Claude's and Slack's.
+- [x] A shield by the prompt, like Codex's, for what work may do without asking: ask for approval, accept edits, approve for me (Pico allows what shows no sign of harm), full access. Kept by the daemon (`/v1/settings`), applied at every permission request.
+- [x] How much usage is left, by the Settings gear.

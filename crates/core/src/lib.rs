@@ -4,6 +4,7 @@
 //! See `docs/design.md` for the why; the `testkit` feature's `testkit::World` for how behavior
 //! is tested.
 
+pub mod access;
 pub mod activity;
 pub mod adversaries;
 pub mod agents;

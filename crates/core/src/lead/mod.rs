@@ -101,6 +101,8 @@ pub struct Core {
     /// Where `use_mac` acts: this Mac (a recording in tests).
     mac: Arc<dyn crate::mac::Mac>,
     developer: crate::developer::Developer,
+    /// How much work may do without asking you.
+    access: crate::access::AccessMode,
 }
 
 impl Core {
@@ -123,6 +125,7 @@ impl Core {
             activity,
             mac,
             developer,
+            access: crate::access::AccessMode::default(),
         }
     }
 
@@ -145,6 +148,11 @@ impl Core {
     /// Developer mode, shared with the daemon (which turns it on and off).
     pub fn developer(&self) -> crate::developer::Developer {
         self.developer.clone()
+    }
+
+    /// How much work may do without asking, shared with the daemon (which changes it).
+    pub fn access(&self) -> crate::access::AccessMode {
+        self.access.clone()
     }
 
     pub fn pool(&self) -> &WorkerPool {

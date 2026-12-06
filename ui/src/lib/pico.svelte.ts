@@ -3,6 +3,8 @@
 
 import { type Api, ApiError, Unreachable, describe } from './api/client'
 import { forgetRepliesExcept, keepPrompt, keepSent, keptPrompt, parsePrompt } from './drafts'
+import type { Access } from './api/types/Access'
+import type { AgentsUsage } from './api/types/AgentsUsage'
 import type { Brief } from './api/types/Brief'
 import type { ActivityKind } from './api/types/ActivityKind'
 import type { Card } from './api/types/Card'
@@ -542,7 +544,9 @@ export class Pico {
 
   async loadSettings(): Promise<void> {
     try {
-      this.developer = (await this.api.settings()).developer
+      const s = await this.api.settings()
+      this.developer = s.developer
+      this.access = s.access ?? 'ask'
       dev.on = this.developer
     } catch {
       // An older daemon, or not reachable yet: as it was.
@@ -551,11 +555,38 @@ export class Pico {
 
   async setDeveloper(on: boolean, via: Via): Promise<void> {
     try {
-      this.developer = (await this.api.setSettings({ developer: on })).developer
+      this.developer = (await this.api.setSettings({ developer: on, access: this.access })).developer
       dev.on = this.developer
       this.track('developer', { on, via })
     } catch (e) {
       this.error = `Couldn't turn developer mode ${on ? 'on' : 'off'}: ${describe(e)}`
+    }
+  }
+
+  /** How much work may do without asking you (the shield by the prompt); reading is always fine. */
+  access = $state<Access>('ask')
+
+  async setAccess(access: Access, via: Via): Promise<void> {
+    const was = this.access
+    this.access = access
+    try {
+      this.access = (await this.api.setSettings({ developer: this.developer === true, access })).access
+      this.track('access', { access, via })
+    } catch (e) {
+      this.access = was
+      this.error = `Couldn't change what work may do: ${describe(e)}`
+    }
+  }
+
+  /** Each agent's plan and what Pico used of it (Settings → Usage, and how much is left by the
+   * gear); null until asked. */
+  usage = $state<AgentsUsage | null>(null)
+
+  async loadUsage(): Promise<void> {
+    try {
+      this.usage = await this.api.agentsUsage()
+    } catch {
+      // Not reachable right now: as it was.
     }
   }
 

@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { Monitor, Moon, Settings, Sun } from '@lucide/svelte'
+  import { Gauge, Monitor, Moon, Settings, Sun } from '@lucide/svelte'
+  import { onMount } from 'svelte'
+  import type { AgentUsage } from '../api/types/AgentUsage'
   import { MOD } from '../format'
   import { type Pico, type View, VIEWS } from '../pico.svelte'
 
@@ -32,6 +34,46 @@
     history: 'What you handled, and how',
     chat: 'What you said to Pico, and its answers',
     settings: 'Settings',
+  }
+
+  // How much usage is left, beside the gear: looked at now and every minute.
+  onMount(() => {
+    void pico.loadUsage()
+    const t = setInterval(() => void pico.loadUsage(), 60_000)
+    return () => clearInterval(t)
+  })
+  const accounts = $derived((pico.usage?.agents ?? []).filter((a) => a.kind === 'claude'))
+  /** The account Pico works on now: the first with usage and a plan it has reported. */
+  const working = $derived(accounts.find((a) => !a.limit && (a.five_hour || a.seven_day)) ?? null)
+  const used = (a: AgentUsage) => Math.max(a.five_hour?.used ?? 0, a.seven_day?.used ?? 0)
+  const left = $derived(working ? Math.max(0, Math.round((1 - used(working)) * 100)) : null)
+  const allOut = $derived(accounts.length > 0 && accounts.every((a) => a.limit))
+  const clock = (iso: string) => new Date(iso).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+  /** Each account's windows, in a line each. */
+  const usageTip = $derived(
+    accounts
+      .map((a) => {
+        const who = a.account ? `${a.name} (${a.account})` : a.name
+        if (a.limit) return `${who}: out of usage${a.limit.resets_at ? ` until ${clock(a.limit.resets_at)}` : ''}`
+        const w = [
+          ['5-hour', a.five_hour],
+          ['weekly', a.seven_day],
+        ] as const
+        const parts = w.flatMap(([label, x]) =>
+          x ? [`${label} ${Math.round(x.used * 100)}% used${x.resets_at ? `, resets ${clock(x.resets_at)}` : ''}`] : [],
+        )
+        return `${who}: ${parts.length ? parts.join(' · ') : 'not reported yet'}`
+      })
+      .join('\n'),
+  )
+  /** Settings, on Usage. */
+  function openUsage() {
+    try {
+      localStorage.setItem('pico.settings.tab', 'usage')
+    } catch {
+      // No storage: Settings opens where it was.
+    }
+    onsettings()
   }
 
   // The tasks tab bumps when work lands in it.
@@ -67,6 +109,18 @@
     </nav>
   {/if}
   {#if part !== 'views'}
+    {#if left !== null || allOut}
+      <button
+        type="button"
+        class="usage"
+        class:low={left !== null && left < 25}
+        class:out={allOut || (left !== null && left < 10)}
+        data-testid="usage-left"
+        aria-label={allOut ? 'Out of usage' : `Usage left: ${left}%`}
+        title={usageTip}
+        onclick={openUsage}><Gauge size={12} /> {allOut ? 'out' : `${left}%`}</button
+      >
+    {/if}
     {#if theme}
       <button
         type="button"
@@ -162,6 +216,30 @@
   .theme.active {
     color: var(--text);
     background: var(--hover);
+  }
+  /* How much is left: quiet, unless it's running low. */
+  .usage {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: -4px 0;
+    padding: 5px 6px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--dim);
+    font: 11px var(--sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .usage:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+  .usage.low {
+    color: var(--yellow);
+  }
+  .usage.out {
+    color: var(--red);
   }
   .status.live span {
     color: var(--green);

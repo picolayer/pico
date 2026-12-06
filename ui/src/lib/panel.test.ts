@@ -10,7 +10,12 @@ import { Pico } from './pico.svelte'
 
 let following: AbortController | null = null
 
-afterEach(() => following?.abort())
+afterEach(() => {
+  following?.abort()
+  // A menu (modal) stops the page's pointer events while open; one that closed as the test ended
+  // hasn't given them back yet.
+  document.body.style.pointerEvents = ''
+})
 
 /** A panel following a scripted daemon. Finished requests stay in their row for `settle` ms. */
 async function open(reportDelay = 0, settle = 60_000) {
@@ -63,6 +68,18 @@ const staging = note(6, 'Migrate staging: blocked', { tone: 'alert', priority: '
 const cardsRegion = () => screen.getByRole('region', { name: 'Cards' })
 const cards = () => within(cardsRegion()).getAllByTestId('card')
 const prompt = () => screen.getByRole('textbox', { name: 'Message to Pico' })
+/** Pick `item` in the prompt's + menu (files, a screenshot, a recording, dictation). */
+async function add(user: ReturnType<typeof userEvent.setup>, item: string) {
+  // A menu that just closed gives the page its pointer back a moment later.
+  await waitFor(() => expect(document.body.style.pointerEvents).not.toBe('none'))
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  // jsdom can't place a floating menu, so it stays `visibility: hidden` there (and its items have
+  // no accessible name): look past that, by their text.
+  const items = await screen.findAllByRole('menuitem', { hidden: true })
+  const found = items.find((i) => i.textContent?.trim().startsWith(item))
+  if (!found) throw new Error(`no "${item}" in the + menu`)
+  await user.click(found)
+}
 const requests = () => screen.queryByRole('region', { name: 'Requests' })
 const row = (text: string) => within(requests()!).getAllByTestId('request').find((r) => r.textContent?.includes(text))!
 
@@ -330,13 +347,13 @@ describe('the cards view (what you see by default)', () => {
     api.brief({ needs_you: [squash], cards: [{ ...serde, task_id: 3 }], in_progress: [task(4, 'Long job')] })
     await screen.findByText('Bump serde')
     expect(screen.queryAllByTestId('dev-id')).toEqual([])
-    api.settingsState = { developer: true }
+    api.settingsState = { developer: true, access: 'ask' }
     await pico.loadSettings()
     await waitFor(() => expect(screen.queryAllByTestId('dev-id').length).toBeGreaterThan(0))
     const ids = screen.getAllByTestId('dev-id').map((e) => e.textContent)
     expect(ids).toEqual(expect.arrayContaining([`c${serde.id}`, 't3', `d${squash.decision_id}`]))
     // The panel's own events: only in developer mode (what went wrong, always).
-    api.settingsState = { developer: false }
+    api.settingsState = { developer: false, access: 'ask' }
     await pico.loadSettings()
     pico.track('shown')
     pico.track('js_error', { message: 'boom' })
@@ -1706,7 +1723,7 @@ describe('the prompt', () => {
     const files = await screen.findByRole('list', { name: 'Attached files' })
     expect(within(files).getByText(/^pasted-\d{8}-\d{6}\.png$/)).toBeInTheDocument()
 
-    await user.upload(screen.getByLabelText('Attach files').nextElementSibling as HTMLInputElement, new File(['a'], 'notes.md', { type: 'text/markdown' }))
+    await user.upload(screen.getByLabelText('Files to attach'), new File(['a'], 'notes.md', { type: 'text/markdown' }))
     fireEvent.drop(window, { dataTransfer: { files: [new File(['b'], 'trace.log', { type: 'text/plain' })], types: ['Files'] } })
     await waitFor(() => expect(within(files).getAllByRole('listitem')).toHaveLength(3))
     expect(api.callsOf('attach').map((c) => c.name)).toEqual([expect.stringMatching(/^pasted-/), 'notes.md', 'trace.log'])
@@ -1721,7 +1738,7 @@ describe('the prompt', () => {
 
   test('dictation: the microphone starts it, and ⌥Space can too when Settings says so', async () => {
     const { host, user } = await open()
-    await user.click(screen.getByRole('button', { name: 'Dictate' }))
+    await add(user, 'Dictate')
     expect(host.dictations).toBe(1)
     // ⌥Space opens it to type, by default.
     host.hotkey()
@@ -1738,15 +1755,74 @@ describe('the prompt', () => {
     const { api, host, user } = await open()
     api.brief({})
     host.captured = new File(['png'], 'Screenshot 23.10.00.png', { type: 'image/png' })
-    await user.click(screen.getByRole('button', { name: 'Attach a screenshot' }))
+    await add(user, 'Screenshot')
     const files = await screen.findByRole('list', { name: 'Attached files' })
     expect(within(files).getByText('Screenshot 23.10.00.png')).toBeInTheDocument()
     // Cancelled (Escape in the picker): nothing more attached.
     host.captured = null
-    await user.click(screen.getByRole('button', { name: 'Attach a screen recording' }))
+    await add(user, 'Record the screen')
     expect(host.captures).toEqual([false, true])
     expect(within(files).getAllByRole('listitem')).toHaveLength(1)
     expect(api.callsOf('attach').map((c) => c.name)).toEqual(['Screenshot 23.10.00.png'])
+  })
+
+  test('the + menu holds what goes with a message: files, a screenshot, a recording, dictation', async () => {
+    await open()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Add' }))
+    const items = (await screen.findAllByRole('menuitem', { hidden: true })).map((i) => i.textContent?.trim())
+    expect(items).toEqual([expect.stringMatching(/^Add files/), expect.stringMatching(/^Screenshot/), 'Record the screen', 'Dictate'])
+  })
+
+  test('how much usage is left shows by the gear, and opens Settings on Usage', async () => {
+    const soon = new Date(Date.now() + 3 * 3_600_000).toISOString()
+    const none = { steps: 0, tokens: 0, cached_tokens: 0, cost_usd: 0 }
+    const claude = (name: string, five: number, week: number, out = false) => ({
+      name,
+      kind: 'claude',
+      account: name === 'claude' ? 'oleks' : null,
+      five_hour: { used: five, resets_at: soon },
+      seven_day: { used: week, resets_at: null },
+      seven_day_overage: null,
+      seen_at: soon,
+      day: none,
+      week: none,
+      limit: out ? { agent: name, resets_at: soon, since: soon, message: '', queued: [], tried_at: null } : null,
+    })
+    const { api, user, pico } = await open()
+    // The first account is out: what's left is the one Pico works on now, by its tighter window.
+    api.usage = { agents: [claude('claude-work', 1, 1, true), claude('claude', 0.28, 0.06)] }
+    await pico.loadUsage()
+    const left = await screen.findByTestId('usage-left')
+    expect(left).toHaveTextContent('72%')
+    expect(left).toHaveAccessibleName('Usage left: 72%')
+    expect(left.title).toContain('claude (oleks): 5-hour 28% used')
+    expect(left.title).toContain('claude-work: out of usage until')
+    // Running low reads as a warning.
+    api.usage = { agents: [claude('claude', 0.95, 0.2)] }
+    await pico.loadUsage()
+    await waitFor(() => expect(screen.getByTestId('usage-left')).toHaveClass('out'))
+    await user.click(screen.getByTestId('usage-left'))
+    expect(await screen.findByRole('tab', { name: 'Usage', selected: true })).toBeInTheDocument()
+  })
+
+  test('the shield says what work may do without asking, and changes it', async () => {
+    const { api, user, pico } = await open()
+    api.brief({})
+    await user.click(screen.getByRole('button', { name: 'Access: Ask for approval' }))
+    const modes = await screen.findAllByRole('menuitemradio', { hidden: true })
+    expect(modes.map((m) => m.textContent)).toEqual([
+      expect.stringContaining('Ask for approval'),
+      expect.stringContaining('Accept edits'),
+      expect.stringContaining('Approve for me'),
+      expect.stringContaining('Full access'),
+    ])
+    expect(modes[0]).toHaveAttribute('aria-checked', 'true')
+    await user.click(modes[2]!)
+    expect(api.callsOf('set_settings')).toEqual([{ op: 'set_settings', settings: { developer: false, access: 'lead' } }])
+    expect(pico.access).toBe('lead')
+    expect(screen.getByRole('button', { name: 'Access: Approve for me' })).toBeInTheDocument()
+    // Typing goes back to the prompt.
+    await waitFor(() => expect(prompt()).toHaveFocus())
   })
 
   test("sending waits for uploads; a file that couldn't be kept says so and nothing is sent", async () => {

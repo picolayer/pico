@@ -39,6 +39,18 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
   bits-ui button such as a dialog's actions): `--pill-h` tall, full round, one border; `primary`
   the only filled one, `quiet` borderless, `danger` red text. Words in sentence case ("Stop all").
 
+## Menus
+- One menu look (`.menu`, `.menu-item` in `app.css`): on the page itself, at its button or the
+  pointer; rows of an icon and words, a hint on the right, the row under the pointer or keys on
+  `--hover`. bits-ui's `DropdownMenu` for a button's menu (keys, focus); closing one gives typing
+  back to the prompt.
+- The prompt keeps two buttons before Send: **+** (add files, a screenshot, a recording,
+  dictate) and the **shield** (what work may do without asking: ask, accept edits, approve for
+  me, full access; full access in yellow, the one that never asks).
+- How much usage is left sits by the gear: the account Pico works on now, by its tighter window;
+  yellow under a quarter, red under a tenth or when every account is out. The tooltip has every
+  account; a click opens Settings on Usage.
+
 ## Interaction
 - The normal arrow cursor everywhere, over text you read and the gaps between controls too; the
   text cursor only where you type; the hand only on links.

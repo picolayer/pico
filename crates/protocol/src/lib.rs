@@ -1945,6 +1945,36 @@ pub mod api {
         /// Developer mode: ids on everything in the panel (`c95`, `d12`, `t58`), and the heavy
         /// logs (each lead step's whole context, the panel's own events, every API change).
         pub developer: bool,
+        /// How much work may do without asking you (the shield by the prompt).
+        #[serde(default)]
+        pub access: Access,
+    }
+
+    /// How much work may do without asking you. Reading is always fine.
+    #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+    #[serde(rename_all = "snake_case")]
+    #[ts(export)]
+    pub enum Access {
+        /// Everything but reading asks you, on a card.
+        #[default]
+        Ask,
+        /// Edits to its own files go ahead; commands and the rest ask.
+        Edits,
+        /// Pico approves what shows no sign of harm (`risk.rs`); what does asks you.
+        Lead,
+        /// Everything goes ahead.
+        Full,
+    }
+
+    impl Access {
+        pub fn as_str(self) -> &'static str {
+            match self {
+                Access::Ask => "ask",
+                Access::Edits => "edits",
+                Access::Lead => "lead",
+                Access::Full => "full",
+            }
+        }
     }
 
     /// `PUT /v1/slack/groups`: the user groups whose mentions come to you, by id.

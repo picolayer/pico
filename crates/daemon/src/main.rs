@@ -723,7 +723,12 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     std::fs::create_dir_all(&work)?;
     cfg.worker.work_dir = Some(work);
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
+    // How much work may do without asking, as you left it (the shield by the prompt).
+    if let Err(e) = core.access().load(&store).await {
+        tracing::warn!(error = %e, "couldn't read how much access work has");
+    }
     let state = AppState::new(store, pool, clock, activity, token, notifications, developer);
+    let _ = state.access.set(core.access());
     let _ = state.chat.set(chat);
     let _ = state.attachments.set(attachments);
     let _ = state.agents.set(agents);

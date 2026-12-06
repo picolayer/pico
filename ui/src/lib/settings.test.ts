@@ -117,7 +117,7 @@ test('developer mode shows ids on everything, and is kept by the daemon', async 
   await waitFor(() => expect(pico.developer).toBe(false))
   expect(toggle).not.toBeChecked()
   await user.click(toggle)
-  expect(api.callsOf('set_settings')).toEqual([{ op: 'set_settings', settings: { developer: true } }])
+  expect(api.callsOf('set_settings')).toEqual([{ op: 'set_settings', settings: { developer: true, access: 'ask' } }])
   await waitFor(() => expect(toggle).toBeChecked())
   const { dev } = await import('./dev.svelte')
   expect(dev.on).toBe(true)

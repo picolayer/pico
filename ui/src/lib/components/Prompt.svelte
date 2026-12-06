@@ -5,15 +5,22 @@
     CircleAlert,
     CornerDownRight,
     File as FileIcon,
+    FilePen,
     Folder,
     FolderGit2,
+    Hand,
     Hash,
     Mic,
     Paperclip,
+    Plus,
+    ShieldAlert,
+    ShieldCheck,
     User,
     Video,
     X,
   } from '@lucide/svelte'
+  import { DropdownMenu } from 'bits-ui'
+  import type { Access } from '../api/types/Access'
   import type { Suggestion } from '../api/types/Suggestion'
   import type { WorkRef } from '../api/types/WorkRef'
   import {
@@ -58,6 +65,22 @@
   setChipPreviews((url) => pico.preview(url))
 
   let picker: HTMLInputElement | undefined = $state()
+
+  /** What work may do without asking you, each with what it means. */
+  const ACCESS = [
+    { value: 'ask', label: 'Ask for approval', detail: 'Edits and commands ask you; reading never does', icon: Hand },
+    { value: 'edits', label: 'Accept edits', detail: 'Changes to its own files go ahead; commands ask', icon: FilePen },
+    { value: 'lead', label: 'Approve for me', detail: 'Pico allows what shows no sign of harm; the rest asks', icon: ShieldCheck },
+    { value: 'full', label: 'Full access', detail: 'Everything goes ahead, without asking', icon: ShieldAlert },
+  ] as const
+
+  const accessShown = $derived(ACCESS.find((a) => a.value === pico.access) ?? ACCESS[0])
+
+  /** A menu closed: typing goes back to the prompt (not to its button). */
+  function backToPrompt(e: Event) {
+    e.preventDefault()
+    editor?.focus()
+  }
   let dragging = $state(false)
   /** What the prompt said last time it and the draft agreed. */
   let last = ''
@@ -394,39 +417,61 @@
         onblur={() => (offers = [])}
       ></div>
     </div>
-    {#if pico.host.dictate}
-      <button
-        type="button"
-        class="clip"
-        aria-label="Dictate"
-        title="Dictate (Settings can have ⌥Space start it)"
-        onclick={() => {
-          editor?.focus()
-          pico.dictate('mouse')
-        }}><Mic size={14} /></button
+    <!-- What goes with the message (files, a screenshot, a recording, your voice), in a menu. -->
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger class="clip" aria-label="Add" title="Add files, a screenshot, a recording, or dictate"
+        ><Plus size={15} /></DropdownMenu.Trigger
       >
-    {/if}
-    {#if pico.host.capture}
-      <!-- Part of the screen, straight onto the prompt: a screenshot, or a recording. -->
-      <button
-        type="button"
-        class="clip"
-        aria-label="Attach a screenshot"
-        title="Screenshot part of the screen (Space: a window) and attach it"
-        onclick={() => void pico.capture(false, 'mouse')}><Camera size={14} /></button
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content class="menu" side="top" align="end" sideOffset={8} onCloseAutoFocus={backToPrompt}>
+          <DropdownMenu.Item class="menu-item" onSelect={() => picker?.click()}
+            ><Paperclip size={14} /> Add files<span class="menu-hint">or paste, or drop</span></DropdownMenu.Item
+          >
+          {#if pico.host.capture}
+            <!-- Part of the screen, straight onto the prompt: a screenshot, or a recording. -->
+            <DropdownMenu.Item class="menu-item" onSelect={() => void pico.capture(false, 'mouse')}
+              ><Camera size={14} /> Screenshot<span class="menu-hint">Space: a window</span></DropdownMenu.Item
+            >
+            <DropdownMenu.Item class="menu-item" onSelect={() => void pico.capture(true, 'mouse')}
+              ><Video size={14} /> Record the screen</DropdownMenu.Item
+            >
+          {/if}
+          {#if pico.host.dictate}
+            <DropdownMenu.Separator class="menu-sep" />
+            <DropdownMenu.Item
+              class="menu-item"
+              onSelect={() => {
+                editor?.focus()
+                pico.dictate('mouse')
+              }}><Mic size={14} /> Dictate{#if pico.dictateOnHotkey}<span class="menu-hint">⌥Space</span>{/if}</DropdownMenu.Item
+            >
+          {/if}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+    <!-- How much work may do without asking you. -->
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger class="clip access {pico.access}" aria-label="Access: {accessShown.label}" title="What work may do without asking: {accessShown.label}"
+        ><accessShown.icon size={14} /></DropdownMenu.Trigger
       >
-      <button
-        type="button"
-        class="clip"
-        aria-label="Attach a screen recording"
-        title="Record part of the screen and attach it"
-        onclick={() => void pico.capture(true, 'mouse')}><Video size={14} /></button
-      >
-    {/if}
-    <button type="button" class="clip" aria-label="Attach files" title="Attach files (or paste, or drop them here)" onclick={() => picker?.click()}
-      ><Paperclip size={14} /></button
-    >
-    <input bind:this={picker} type="file" multiple hidden onchange={picked} />
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content class="menu wide" side="top" align="end" sideOffset={8} onCloseAutoFocus={backToPrompt}>
+          <div class="menu-label">What work may do without asking</div>
+          <DropdownMenu.RadioGroup value={pico.access} onValueChange={(v) => v && void pico.setAccess(v as Access, 'mouse')}>
+            {#each ACCESS as a (a.value)}
+              <DropdownMenu.RadioItem value={a.value} class="menu-item access-item {a.value}">
+                {#snippet children({ checked })}
+                  <span class="menu-check" aria-hidden="true">{checked ? '●' : ''}</span>
+                  <a.icon size={14} />
+                  <span class="menu-text"><span>{a.label}</span><span class="menu-detail">{a.detail}</span></span>
+                {/snippet}
+              </DropdownMenu.RadioItem>
+            {/each}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+    <input bind:this={picker} type="file" multiple hidden aria-label="Files to attach" onchange={picked} />
     <!-- What Return does, for when you'd rather click. -->
     <button
       type="button"
@@ -591,7 +636,8 @@
   }
   /* Icon buttons: room around the icon, so its hover background isn't tight on it. The line
      keeps its height. */
-  .clip {
+  /* Global: the menus' buttons are bits-ui's, which scoped styles don't reach. */
+  .prompt :global(.clip) {
     flex: none;
     display: inline-flex;
     margin: -4px -1px -2px;
@@ -600,10 +646,17 @@
     border-radius: 8px;
     background: none;
     color: var(--dim);
+    outline: none;
   }
-  .clip:hover {
+  .prompt :global(.clip:hover),
+  .prompt :global(.clip[data-state='open']),
+  .prompt :global(.clip:focus-visible) {
     color: var(--text);
     background: var(--hover);
+  }
+  /* Full access stands out: the one choice that never asks. */
+  .prompt :global(.clip.access.full) {
+    color: var(--yellow);
   }
   .send {
     flex: none;

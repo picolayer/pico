@@ -89,6 +89,8 @@ pub struct AppState {
     pub attachments: std::sync::OnceLock<std::path::PathBuf>,
     /// Developer mode (Settings), shared with the lead: ids in the panel, and the heavy logs.
     pub developer: pico_core::developer::Developer,
+    /// How much work may do without asking (shared with the lead).
+    pub access: std::sync::OnceLock<pico_core::access::AccessMode>,
     /// The projects on this machine, for suggestions (the daemon sets the folders to look in).
     pub projects: std::sync::Mutex<pico_core::projects::Projects>,
     /// Slack's directory, for suggestions.
@@ -154,6 +156,7 @@ impl AppState {
             port: std::sync::OnceLock::new(),
             agents: std::sync::OnceLock::new(),
             push: std::sync::OnceLock::new(),
+            access: std::sync::OnceLock::new(),
         })
     }
 
@@ -1343,9 +1346,17 @@ async fn renew_signin(State(s): Shared, Json(req): Json<RenewRequest>) -> ApiRes
     Ok(Json(serde_json::json!({"started": true})))
 }
 
-/// `GET /v1/settings`: the settings the daemon keeps (developer mode).
+/// The settings the daemon keeps, as they are now.
+fn current_settings(s: &AppState) -> pico_protocol::api::Settings {
+    pico_protocol::api::Settings {
+        developer: s.developer.on(),
+        access: s.access.get().map(pico_core::access::AccessMode::get).unwrap_or_default(),
+    }
+}
+
+/// `GET /v1/settings`: the settings the daemon keeps (developer mode, the access work has).
 async fn settings(State(s): Shared) -> Json<pico_protocol::api::Settings> {
-    Json(pico_protocol::api::Settings { developer: s.developer.on() })
+    Json(current_settings(&s))
 }
 
 /// `PUT /v1/settings`: change them.
@@ -1354,8 +1365,12 @@ async fn set_settings(
     Json(req): Json<pico_protocol::api::Settings>,
 ) -> ApiResult<pico_protocol::api::Settings> {
     s.developer.save(&s.store, req.developer).await?;
-    s.store.append_log(s.clock.now(), "settings", None, &serde_json::json!({"developer": req.developer})).await?;
-    Ok(Json(pico_protocol::api::Settings { developer: s.developer.on() }))
+    if let Some(access) = s.access.get() {
+        access.save(&s.store, req.access).await?;
+    }
+    let entry = serde_json::json!({"developer": req.developer, "access": req.access});
+    s.store.append_log(s.clock.now(), "settings", None, &entry).await?;
+    Ok(Json(current_settings(&s)))
 }
 
 /// `GET /v1/learned`: what Pico learned about how you want things and how your team works.

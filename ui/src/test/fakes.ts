@@ -241,7 +241,7 @@ export class FakeApi implements Api {
   }
 
   /** What `GET /v1/settings` says. */
-  settingsState: Settings = { developer: false }
+  settingsState: Settings = { developer: false, access: 'ask' }
 
   async settings(): Promise<Settings> {
     return this.settingsState
