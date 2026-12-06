@@ -330,18 +330,45 @@ fn toggle(app: &AppHandle, hotkey: bool) {
     }
 }
 
-/// The accent chosen in Settings: the Dock's icon takes its colour (teal is the app's own).
+/// The Dock's icons (`ui/scripts/dock-icons.swift`): each style (Settings → Appearance → App
+/// icon) in each accent. Black and teal is the app's own icon.
+macro_rules! dock_icons {
+    ($(($style:literal, $accent:literal)),* $(,)?) => {
+        fn dock_png(style: &str, accent: &str) -> Option<&'static [u8]> {
+            match (style, accent) {
+                ("black", "teal") => None,
+                $(($style, $accent) => Some(include_bytes!(concat!("../icons/styles/", $style, "-", $accent, ".png"))),)*
+                _ => None,
+            }
+        }
+    };
+}
+
+dock_icons!(
+    ("graphite", "teal"),
+    ("graphite", "blue"),
+    ("graphite", "violet"),
+    ("graphite", "pink"),
+    ("graphite", "orange"),
+    ("graphite", "lime"),
+    ("black", "blue"),
+    ("black", "violet"),
+    ("black", "pink"),
+    ("black", "orange"),
+    ("black", "lime"),
+    ("light", "teal"),
+    ("light", "blue"),
+    ("light", "violet"),
+    ("light", "pink"),
+    ("light", "orange"),
+    ("light", "lime"),
+);
+
+/// The style and accent chosen in Settings: the Dock's icon while Pico runs.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands owned arguments")]
-fn set_accent(app: AppHandle, accent: String) {
-    let png: Option<&'static [u8]> = match accent.as_str() {
-        "blue" => Some(include_bytes!("../icons/accents/blue.png")),
-        "violet" => Some(include_bytes!("../icons/accents/violet.png")),
-        "pink" => Some(include_bytes!("../icons/accents/pink.png")),
-        "orange" => Some(include_bytes!("../icons/accents/orange.png")),
-        "lime" => Some(include_bytes!("../icons/accents/lime.png")),
-        _ => None,
-    };
+fn set_dock_icon(app: AppHandle, style: String, accent: String) {
+    let png = dock_png(&style, &accent);
     let _ = app.run_on_main_thread(move || island::dock_icon(png));
 }
 
@@ -423,7 +450,7 @@ fn main() {
             set_theme,
             capture,
             dictate,
-            set_accent,
+            set_dock_icon,
             read_window,
             icon,
             set_icon,

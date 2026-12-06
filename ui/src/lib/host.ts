@@ -94,8 +94,8 @@ export interface Host {
   editors?(): Promise<string[]>
   /** Open file (or folder) `path` in `editor`, one of `editors()`. */
   openInEditor?(editor: string, path: string): Promise<void>
-  /** The accent colour: the desktop app's Dock icon takes it. */
-  setAccent?(accent: string): void
+  /** The Dock's icon while the desktop app runs: the style and accent chosen in Settings. */
+  setDockIcon?(style: string, accent: string): void
   /** Quit the app (without a menu bar icon, there's nowhere else to). */
   quit?(): void
 }

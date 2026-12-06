@@ -588,6 +588,11 @@ export class FakeIsland implements IslandHost {
 
 export class FakeHost implements Host {
   desktop = true
+  /** The Dock icons set: style and accent. */
+  dockIcons: [string, string][] = []
+  setDockIcon(style: string, accent: string): void {
+    this.dockIcons.push([style, accent])
+  }
   /** The editors "installed", and what was opened in which. */
   installedEditors = ['Zed', 'Visual Studio Code']
   openedIn: [string, string][] = []

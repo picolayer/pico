@@ -180,8 +180,8 @@ export class DesktopHost implements Host {
     }
   }
 
-  setAccent(accent: string): void {
-    void invoke('set_accent', { accent })
+  setDockIcon(style: string, accent: string): void {
+    void invoke('set_dock_icon', { style, accent })
   }
 
   quit(): void {

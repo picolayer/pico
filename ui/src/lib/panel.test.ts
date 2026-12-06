@@ -998,7 +998,7 @@ describe('the cards view (what you see by default)', () => {
     await user.click(screen.getByRole('button', { name: 'Quit Pico' }))
     expect(host.quits).toBe(1)
     // Its icon: in the Dock too, or not. With the island, that's the menu bar already.
-    const icons = screen.getByRole('radiogroup', { name: 'App icon' })
+    const icons = screen.getByRole('radiogroup', { name: 'Show the icon in' })
     expect(within(icons).getByRole('radio', { name: 'Menu bar' })).toHaveAttribute('aria-checked', 'true')
     expect(within(icons).queryByRole('radio', { name: 'Dock' })).toBeNull()
     await user.click(within(icons).getByRole('radio', { name: 'Dock and menu bar' }))

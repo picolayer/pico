@@ -9,6 +9,7 @@
   import Button from './ui/Button.svelte'
   import Field from './ui/Field.svelte'
   import Group from './ui/Group.svelte'
+  import IconArt from './ui/IconArt.svelte'
   import LookArt from './ui/LookArt.svelte'
   import Row from './ui/Row.svelte'
   import Segmented from './ui/Segmented.svelte'
@@ -21,7 +22,7 @@
   import type { SlackStatus } from '../api/types/SlackStatus'
   import type { WritingStyle } from '../api/types/WritingStyle'
   import type { LifeContext } from '../api/types/LifeContext'
-  import { ACCENTS, type Accent, editorName, type Pico, THEMES } from '../pico.svelte'
+  import { ACCENTS, type Accent, editorName, type IconStyle, type Pico } from '../pico.svelte'
 
   // Settings: a tab in the panel (the gear, ⌘, or the menu bar's Settings…). Slack, step by
   // step; how Pico looks.
@@ -214,6 +215,12 @@
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ] as const
+  /** The app icon's looks, as you see them. */
+  const ICON_TILES = [
+    { value: 'graphite', label: 'Graphite', title: 'Grey falling to black: whole on a dark Dock' },
+    { value: 'black', label: 'Black', title: 'Black, like the island (as shipped)' },
+    { value: 'light', label: 'Light', title: 'White, for a light Dock' },
+  ] as const satisfies readonly { value: IconStyle; label: string; title: string }[]
   /** How Pico shows itself on the desktop. */
   const LOOK_TILES = [
     { value: 'panel', label: 'Panel', title: 'In the middle of the screen, with the hotkey' },
@@ -294,6 +301,13 @@
               {/if}
             </div>
           </Row>
+          {#if pico.host.setDockIcon}
+            <Row stacked label="App icon" detail="The Dock's, while Pico runs; its ring takes the accent">
+              <Tiles label="App icon" tiles={ICON_TILES} value={pico.iconStyle} onchange={(s) => pico.setIconStyle(s, 'mouse')}>
+                {#snippet art(s)}<IconArt style={s} accent={pico.accent} />{/snippet}
+              </Tiles>
+            </Row>
+          {/if}
           <Row label="Accent" detail="The caret, what you pick, and the ring of the Dock icon">
             <RadioGroup.Root
               class="accents"
@@ -319,7 +333,7 @@
               {@const icon = pico.look === 'island' && pico.icon === 'dock' ? 'both' : pico.icon}
               <Row label="Show the icon in">
                 <Segmented
-                  label="App icon"
+                  label="Show the icon in"
                   options={ICONS.filter((i) => pico.look !== 'island' || i.value !== 'dock')}
                   value={icon}
                   onchange={(i) => pico.setIcon(i, 'mouse')}

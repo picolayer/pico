@@ -144,9 +144,21 @@ test('who is treated as adversarial is listed, and can stop being', async () => 
   await waitFor(() => expect(screen.queryByText('Treated as adversarial')).not.toBeInTheDocument())
 })
 
+test("the app icon's look is picked here; the Dock's icon follows it and the accent", async () => {
+  const { host, user } = open('appearance')
+  const icons = await screen.findByRole('radiogroup', { name: 'App icon' })
+  expect(within(icons).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['Graphite', 'Black', 'Light'])
+  expect(within(icons).getByRole('radio', { name: 'Black' })).toHaveAttribute('aria-checked', 'true')
+  await user.click(within(icons).getByRole('radio', { name: 'Graphite' }))
+  expect(host.dockIcons.at(-1)).toEqual(['graphite', 'teal'])
+  expect(localStorage.getItem('pico.icon.style')).toBe('graphite')
+  await user.click(within(screen.getByRole('radiogroup', { name: 'Accent' })).getByRole('radio', { name: 'pink' }))
+  expect(host.dockIcons.at(-1)).toEqual(['graphite', 'pink'])
+})
+
 test('the theme is chosen here too, and remembered', async () => {
   const { user } = open('appearance')
-  await user.click(screen.getByRole('radio', { name: 'Light' }))
+  await user.click(within(screen.getByRole('radiogroup', { name: 'Theme' })).getByRole('radio', { name: 'Light' }))
   expect(document.documentElement.dataset.theme).toBe('light')
   expect(localStorage.getItem('pico.theme')).toBe('light')
 })

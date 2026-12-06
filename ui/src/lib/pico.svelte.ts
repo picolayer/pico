@@ -167,6 +167,15 @@ export const ACCENTS = {
 export type Accent = keyof typeof ACCENTS
 const ACCENT_KEY = 'pico.accent'
 
+/** The app icon's looks (Settings → Appearance): grey falling to black, black, or white. */
+export const ICON_STYLES = ['graphite', 'black', 'light'] as const
+export type IconStyle = (typeof ICON_STYLES)[number]
+const ICON_STYLE_KEY = 'pico.icon.style'
+
+export function savedIconStyle(): IconStyle {
+  return savedPref(ICON_STYLE_KEY, ICON_STYLES, 'black')
+}
+
 export function savedAccent(): Accent {
   try {
     const a = localStorage.getItem(ACCENT_KEY)
@@ -1348,10 +1357,24 @@ export class Pico {
   /** The accent colour, kept on this machine. */
   accent = $state<Accent>(savedAccent())
 
+  /** The app icon's look (the Dock's, while the desktop app runs), as shipped: black. */
+  iconStyle = $state<IconStyle>(savedIconStyle())
+
+  setIconStyle(style: IconStyle, via: Via): void {
+    this.iconStyle = style
+    this.host.setDockIcon?.(style, this.accent)
+    this.track('icon_style', { style, via })
+    try {
+      localStorage.setItem(ICON_STYLE_KEY, style)
+    } catch {
+      // Not remembered; it still applies now.
+    }
+  }
+
   setAccent(accent: Accent, via: Via): void {
     this.accent = accent
     applyAccent(accent)
-    this.host.setAccent?.(accent)
+    this.host.setDockIcon?.(this.iconStyle, accent)
     this.track('accent', { accent, via })
     try {
       localStorage.setItem(ACCENT_KEY, accent)

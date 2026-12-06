@@ -71,6 +71,9 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
 - Edges in dark mode are barely there (`--border` #141519, `--border-strong` #1f2126): lines to
   separate things, not to look at.
 - The desktop panel has no border of its own: its edge is macOS's (the window's rim and shadow).
+- The app icon (Settings → Appearance) is one of three looks (Graphite, grey falling to black;
+  Black, as shipped; Light), its ring in the accent; the Dock's icon takes it while Pico runs.
+  `ui/scripts/dock-icons.swift` draws every look in every accent on macOS's 824 grid.
 - The accent (Settings → Appearance) is one of six, with a shade for each theme (`light-dark()`);
   it colours the caret, picks and selections, and the ring of the Dock icon while Pico runs
   (teal is the icon as shipped). Status points keep their own colours.

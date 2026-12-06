@@ -12,6 +12,9 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Settings → Appearance → App icon: Graphite (grey falling to black, the way Zed's reads on a
+  dark Dock), Black (as shipped) or Light, each with the ring in your accent. The Dock's icon
+  takes it while Pico runs; `ui/scripts/dock-icons.swift` draws them all.
 - The prompt's four icons are one **+** menu (add files, a screenshot, a recording, dictate),
   and a shield beside it says what work may do without asking you: ask for approval (as before),
   accept edits (changes to its own files go ahead), approve for me (Pico allows what shows no sign
