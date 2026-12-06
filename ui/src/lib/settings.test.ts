@@ -8,7 +8,7 @@ import Settings from './components/Settings.svelte'
 import { Pico } from './pico.svelte'
 
 /** Settings, on `tab` (it opens on the one you were last on); `before` sets up the API first. */
-function open(tab = 'slack', before: (api: FakeApi) => void = () => {}) {
+function open(tab = 'connectors', before: (api: FakeApi) => void = () => {}) {
   localStorage.setItem('pico.settings.tab', tab)
   const api = new FakeApi()
   before(api)
@@ -60,7 +60,7 @@ test('the app to create opens in Slack, and the channels to watch are kept', asy
 })
 
 test('mentions of Slack groups you are in come to you once you tick them', async () => {
-  const { api, user } = open('slack', (api) => {
+  const { api, user } = open('connectors', (api) => {
     api.slackState = { ...api.slackState, configured: true, connected: true, user: 'Oleks', team: 'Acme' }
     api.groups = [
       { id: 'S0INFRA', handle: 'infrastructure-team', name: 'Infrastructure', mine: true, followed: false },
@@ -77,7 +77,7 @@ test('mentions of Slack groups you are in come to you once you tick them', async
 })
 
 test("without Slack's permission to see groups, it says how to give it", async () => {
-  open('slack', (api) => {
+  open('connectors', (api) => {
     api.slackState = { ...api.slackState, configured: true, connected: true, user: 'Oleks', team: 'Acme' }
     api.groups = 'Slack needs the app updated to see your groups: paste the manifest again and reinstall'
   })
@@ -135,7 +135,7 @@ test('files open in the editor you choose, from the ones installed', async () =>
 })
 
 test('who is treated as adversarial is listed, and can stop being', async () => {
-  const { api, user } = open('slack', (api) => {
+  const { api, user } = open('connectors', (api) => {
     api.slackState = { ...api.slackState, configured: true, connected: true, user: 'Oleks', team: 'Acme' }
     api.adversaryList = [{ kind: 'slack_user', id: 'U0HASSAN', name: 'Hassan', since: '2026-12-04T22:00:00Z' }]
   })
@@ -154,6 +154,13 @@ test("the app icon's look is picked here; the Dock's icon follows it and the acc
   expect(localStorage.getItem('pico.icon.style')).toBe('graphite')
   await user.click(within(screen.getByRole('radiogroup', { name: 'Accent' })).getByRole('radio', { name: 'pink' }))
   expect(host.dockIcons.at(-1)).toEqual(['graphite', 'pink'])
+})
+
+test('Slack is under Connectors, where Settings opens if it was last on Slack', async () => {
+  open('slack')
+  expect(await screen.findByRole('tab', { name: 'Connectors', selected: true })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Slack', level: 3 })).toBeInTheDocument()
+  expect(screen.getByTestId('slack-status')).toBeInTheDocument()
 })
 
 test('the theme is chosen here too, and remembered', async () => {
@@ -201,13 +208,13 @@ test('contexts: what belongs to work and to personal, kept apart', async () => {
 test('related settings are together, a tab each, and it opens on the one you were last on', async () => {
   const { user } = open('appearance')
   const tabs = screen.getByRole('tablist', { name: 'Settings' })
-  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Slack', 'Contexts', 'Learned', 'Usage', 'Phone', 'Developer'])
+  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Connectors', 'Contexts', 'Learned', 'Usage', 'Phone', 'Developer'])
   expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument()
   expect(screen.queryByLabelText('User OAuth Token')).toBeNull()
-  await user.click(within(tabs).getByRole('tab', { name: 'Slack' }))
+  await user.click(within(tabs).getByRole('tab', { name: 'Connectors' }))
   expect(await screen.findByLabelText('User OAuth Token')).toBeInTheDocument()
   expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull()
-  expect(localStorage.getItem('pico.settings.tab')).toBe('slack')
+  expect(localStorage.getItem('pico.settings.tab')).toBe('connectors')
 })
 
 test('a phone links by scanning a code, and unlinking it is one click', async () => {
@@ -257,7 +264,7 @@ test('a test notification that went says so', async () => {
 
 test('how you write shows its first lines, the rest when asked; learning again is up top', async () => {
   const long = Array.from({ length: 8 }, (_, i) => `- habit ${i + 1}: short sentences, no greetings, lowercase most of the time`).join('\n')
-  const { user } = open('slack', (api) => {
+  const { user } = open('connectors', (api) => {
     api.slackState = { ...api.slackState, configured: true, connected: true, user: 'Oleks', team: 'Acme' }
     api.writingStyle = { text: long, messages: 300, learned_at: '2026-12-04T10:00:00Z' }
   })

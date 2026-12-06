@@ -345,3 +345,4 @@ live in `design.md` say so.
 - [x] The island closed while choosing in the + menu: a menu open now keeps it open, and it goes when the menu closes with the pointer away.
 - [x] "3 running" beside "tasks 6": tasks counts all open work (in progress and blocked); running counted in progress, though all three were paused between turns. Running now counts only work going on (a worker at it).
 - [x] An app icon selector, with a Zed-like look (grey falling to black): Graphite, Black (as shipped) and Light, each in every accent, for the Dock while Pico runs. Later: the Pico mascot as one more (t140), and the same choice on the iPhone (alternate app icons).
+- [x] Icons on Settings' tabs (palette, plug, layers, brain, gauge, phone, code), and Slack moved under a Connectors tab, ready for others (GitHub, Linear) beside it.

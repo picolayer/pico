@@ -1,5 +1,19 @@
 <script lang="ts">
-  import { Check, Copy, Dock, ExternalLink, LogOut, PanelTop } from '@lucide/svelte'
+  import {
+    Brain,
+    Check,
+    CodeXml,
+    Copy,
+    Dock,
+    ExternalLink,
+    Gauge,
+    Layers,
+    LogOut,
+    Palette,
+    PanelTop,
+    Plug,
+    Smartphone,
+  } from '@lucide/svelte'
   import { RadioGroup, Tabs } from 'bits-ui'
   import { onMount } from 'svelte'
   import { describe } from '../api/client'
@@ -14,6 +28,7 @@
   import Row from './ui/Row.svelte'
   import Segmented from './ui/Segmented.svelte'
   import Select from './ui/Select.svelte'
+  import SlackMark from './ui/SlackMark.svelte'
   import Switch from './ui/Switch.svelte'
   import ThemeArt from './ui/ThemeArt.svelte'
   import Tiles from './ui/Tiles.svelte'
@@ -228,19 +243,20 @@
   ] as const
   /** Settings' tabs: related settings together. */
   const TABS = [
-    { value: 'appearance', label: 'Appearance' },
-    { value: 'slack', label: 'Slack' },
-    { value: 'contexts', label: 'Contexts' },
-    { value: 'learned', label: 'Learned' },
-    { value: 'usage', label: 'Usage' },
-    { value: 'phone', label: 'Phone' },
-    { value: 'developer', label: 'Developer' },
+    { value: 'appearance', label: 'Appearance', icon: Palette },
+    { value: 'connectors', label: 'Connectors', icon: Plug },
+    { value: 'contexts', label: 'Contexts', icon: Layers },
+    { value: 'learned', label: 'Learned', icon: Brain },
+    { value: 'usage', label: 'Usage', icon: Gauge },
+    { value: 'phone', label: 'Phone', icon: Smartphone },
+    { value: 'developer', label: 'Developer', icon: CodeXml },
   ] as const
   type Tab = (typeof TABS)[number]['value']
   const TAB_KEY = 'pico.settings.tab'
   function savedTab(): Tab {
     try {
-      const t = localStorage.getItem(TAB_KEY)
+      // Slack had a tab of its own; it's under Connectors now.
+      const t = localStorage.getItem(TAB_KEY)?.replace(/^slack$/, 'connectors')
       return TABS.some((x) => x.value === t) ? (t as Tab) : 'appearance'
     } catch {
       return 'appearance'
@@ -275,7 +291,7 @@
   <Tabs.Root value={tab} onValueChange={(v) => pick(v as Tab)}>
     <Tabs.List class="tabs" aria-label="Settings">
       {#each TABS as t (t.value)}
-        <Tabs.Trigger value={t.value} class="tab">{t.label}</Tabs.Trigger>
+        <Tabs.Trigger value={t.value} class="tab"><t.icon size={13} />{t.label}</Tabs.Trigger>
       {/each}
     </Tabs.List>
     <Tabs.Content value="appearance">
@@ -377,9 +393,12 @@
         {/if}
       </section>
     </Tabs.Content>
-    <Tabs.Content value="slack">
-      <section aria-labelledby="slack-title">
-        <h2 id="slack-title">Slack</h2>
+    <Tabs.Content value="connectors">
+      <section aria-labelledby="connectors-title">
+        <h2 id="connectors-title">Connectors</h2>
+        <p class="lede">Where Pico hears from and acts for you. Each keeps its tokens on this Mac.</p>
+        <!-- One connector each, its mark and name over its groups. -->
+        <h3 class="connector"><SlackMark size={14} /> Slack</h3>
         <Group
           title="Connection"
           hint="Your DMs, @mentions and threads you're in come to Pico; it drafts replies, and sends one only when you say so."
@@ -625,6 +644,9 @@
     border-bottom: 1px solid var(--border);
   }
   .settings :global(.tab) {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 4px 10px;
     border: 0;
     border-radius: 6px;
@@ -647,6 +669,14 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+  .connector {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 4px 2px 12px;
+    color: var(--text);
+    font: 600 14px var(--sans);
   }
   .lede {
     margin: 0 2px 14px;

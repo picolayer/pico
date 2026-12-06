@@ -304,7 +304,7 @@ test('Settings is a tab in the panel', async ({ page, daemon }) => {
   await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
   // In tabs: Appearance first, Slack a tab away.
   await expect(page.getByRole('radiogroup', { name: 'Theme' })).toBeVisible()
-  await page.getByRole('tab', { name: 'Slack' }).click()
+  await page.getByRole('tab', { name: 'Connectors' }).click()
   await expect(page.getByTestId('slack-status')).toBeVisible()
   // Usage: Claude's plan as it last said, Codex's not read yet.
   await page.getByRole('tab', { name: 'Usage' }).click()

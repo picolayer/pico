@@ -65,6 +65,8 @@ while it changes fast), and commits follow
 
 ### Changed
 
+- Settings' tabs have icons, and Slack is under a new Connectors tab (its mark and name over its
+  groups), where other connectors will go; Settings left on Slack opens there.
 - One button look everywhere (Settings, the stop dialog, signing in, "Later, or not needed"),
   with words in sentence case ("Stop all", "Connect").
 

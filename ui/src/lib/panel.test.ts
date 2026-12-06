@@ -1021,7 +1021,7 @@ describe('the cards view (what you see by default)', () => {
     expect(gear).toHaveAttribute('aria-pressed', 'true')
 
     // Typing in a field doesn't send anything to Pico, and Tab moves between fields.
-    await user.click(screen.getByRole('tab', { name: 'Slack' }))
+    await user.click(screen.getByRole('tab', { name: 'Connectors' }))
     const channels = screen.getByLabelText('Also bring every message from these channels')
     await user.click(channels)
     await user.type(channels, '#alerts{Enter}')
