@@ -3,6 +3,8 @@
 
 const PROMPT_KEY = 'pico.draft'
 const REPLY_PREFIX = 'pico.reply.'
+/** What was last sent from the prompt: a kept draft that's the same was sent already. */
+const SENT_KEY = 'pico.sent'
 
 /** The prompt as you left it: its text, and the card it's a reply to (by item key), if any. */
 export interface PromptDraft {
@@ -12,15 +14,37 @@ export interface PromptDraft {
 
 export function keptPrompt(): PromptDraft {
   try {
-    const kept: unknown = JSON.parse(localStorage.getItem(PROMPT_KEY) ?? 'null')
+    const kept = parsePrompt(localStorage.getItem(PROMPT_KEY))
+    // A copy of what was sent already (another window kept it, or an old one came back): gone.
+    if (kept.text.trim() && kept.text.trim() === localStorage.getItem(SENT_KEY)) return { text: '', replyTo: null }
+    return kept
+  } catch {
+    // No storage: nothing kept.
+    return { text: '', replyTo: null }
+  }
+}
+
+/** A kept draft as stored (`null`: none). */
+export function parsePrompt(raw: string | null): PromptDraft {
+  try {
+    const kept: unknown = JSON.parse(raw ?? 'null')
     if (kept && typeof kept === 'object' && 'text' in kept && typeof kept.text === 'string') {
       const replyTo = 'replyTo' in kept && typeof kept.replyTo === 'string' ? kept.replyTo : null
       return { text: kept.text, replyTo }
     }
   } catch {
-    // Unreadable, or no storage: nothing kept.
+    // Unreadable: nothing kept.
   }
   return { text: '', replyTo: null }
+}
+
+/** `text` was sent from the prompt: no kept copy of it comes back. */
+export function keepSent(text: string): void {
+  try {
+    localStorage.setItem(SENT_KEY, text.trim())
+  } catch {
+    // No storage: nothing kept to come back either.
+  }
 }
 
 export function keepPrompt(draft: PromptDraft): void {

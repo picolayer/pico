@@ -2,7 +2,7 @@
 // events; the behavior lives here (and is what the tests drive).
 
 import { type Api, ApiError, Unreachable, describe } from './api/client'
-import { forgetRepliesExcept, keepPrompt, keptPrompt } from './drafts'
+import { forgetRepliesExcept, keepPrompt, keepSent, keptPrompt, parsePrompt } from './drafts'
 import type { Brief } from './api/types/Brief'
 import type { ActivityKind } from './api/types/ActivityKind'
 import type { Card } from './api/types/Card'
@@ -461,6 +461,14 @@ export class Pico {
     this.#draft = kept.text
     this.#replyTarget = kept.replyTo === null ? null : (this.items.find((i) => itemKey(i) === kept.replyTo) ?? null)
     this.replyingTo = this.#replyTarget ? null : kept.replyTo
+  }
+
+  /** Another window changed the kept draft (`was`: what was kept before). Follow it when this one
+   * isn't in use, or when it showed the same as was kept (it was following, not being typed in):
+   * a window that missed the prompt being sent would show, and keep, what was sent. */
+  followDraft(was: string | null, focused: boolean): void {
+    if (focused && parsePrompt(was).text !== this.#draft) return
+    this.restoreDraft()
   }
 
   private keepDraft(): void {
@@ -1093,6 +1101,7 @@ export class Pico {
       for (const f of files) if (f.preview) URL.revokeObjectURL(f.preview)
       for (const f of files) this.uploads.delete(f.key)
       this.track('said', { signal: ack.signal_id, chars: text.length, reply: context !== null, files: files.length })
+      keepSent(text)
       said.signalId = ack.signal_id
       said.ack = ack.text
       // The reply may have arrived before the acknowledgement.

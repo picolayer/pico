@@ -74,6 +74,9 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- A message you'd sent came back in the prompt: the other window (panel or island) could miss
+  that it was sent and keep its copy. A window now follows the other whenever it showed the
+  same, and what was sent last never comes back as a draft.
 - An agent stayed "out of usage" until its weekly reset after you signed in to another Claude
   account, though the new one had plenty left (27% and 6%): Pico kept the limit by folder, not by
   account. A limit now notes the account it was for, and is over as soon as the folder is signed

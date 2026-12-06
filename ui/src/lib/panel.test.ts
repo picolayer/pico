@@ -1914,6 +1914,33 @@ describe('what you type survives the app quitting', () => {
     expect(prompt()).toHaveTextContent(/^$/)
   })
 
+  test('a message already sent never comes back, even if the other window kept a copy of it', async () => {
+    let { api, user, pico } = await open()
+    api.brief({ cards: [serde] })
+    await screen.findByText('Bump serde')
+    pico.startReply(pico.items[0]!)
+    await user.click(prompt())
+    await user.keyboard('looks at this website and generate ideas for a mascot{Enter}')
+    await waitFor(() => expect(api.callsOf('say')).toHaveLength(1))
+    // The other window (panel or island) missed that it was sent, and keeps its copy.
+    localStorage.setItem('pico.draft', JSON.stringify({ text: 'looks at this website and generate ideas for a mascot', replyTo: null }))
+    ;({ api, pico } = await restart())
+    api.brief({})
+    expect(prompt()).toHaveTextContent(/^$/)
+    expect(pico.draft).toBe('')
+
+    // Following the other window: when this one shows the same as was kept, it follows even in
+    // focus (it wasn't typed in here); with its own changes, it keeps them.
+    pico.draft = 'one'
+    localStorage.setItem('pico.draft', JSON.stringify({ text: '', replyTo: null }))
+    pico.followDraft(JSON.stringify({ text: 'one', replyTo: null }), true)
+    expect(pico.draft).toBe('')
+    pico.draft = 'mine'
+    localStorage.setItem('pico.draft', JSON.stringify({ text: 'theirs', replyTo: null }))
+    pico.followDraft(JSON.stringify({ text: 'one', replyTo: null }), true)
+    expect(pico.draft).toBe('mine')
+  })
+
   test('a reply to a card keeps where it was going', async () => {
     let { api, user, pico } = await open()
     api.brief({ needs_you: [squash] })

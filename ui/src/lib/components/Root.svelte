@@ -47,7 +47,7 @@
     }
     // Typed in the other window (the panel and the island are two): this one, not in use, follows.
     const onStorage = (e: StorageEvent) => {
-      if (isPromptKey(e.key) && !document.hasFocus()) pico?.restoreDraft()
+      if (isPromptKey(e.key)) pico?.followDraft(e.oldValue, document.hasFocus())
     }
     window.addEventListener('error', onError)
     window.addEventListener('unhandledrejection', onRejection)
