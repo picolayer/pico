@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <title>pico mascot sketch: Pip in the menu bar</title>
+  <title>pico mascot sketch: Pico in the menu bar</title>
   <defs></defs>
   <rect width="1024" height="1024" fill="#050c0a"/>
 
@@ -33,6 +33,6 @@
   <text x="960" y="822" text-anchor="end" font-family="-apple-system, 'SF Pro Text', Inter, sans-serif" font-size="26" font-weight="500" fill="#f2f2f2">Sun 6 Dec  9:41</text>
   <text x="512" y="872" text-anchor="middle" font-family="Inter, -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="20" fill="#99a4a0">at Retina size in a light bar (idle) and a dark bar (needs you)</text>
   
-  <text x="512" y="938" text-anchor="middle" font-family="Inter, -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="34" font-weight="600" fill="#e9faf5" letter-spacing="-0.5">Pip in the menu bar</text>
+  <text x="512" y="938" text-anchor="middle" font-family="Inter, -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="34" font-weight="600" fill="#e9faf5" letter-spacing="-0.5">Pico in the menu bar</text>
   <text x="512" y="980" text-anchor="middle" font-family="Inter, -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif" font-size="22" fill="#99a4a0">one colour, as a template image · macOS paints it to suit the bar</text>
 </svg>

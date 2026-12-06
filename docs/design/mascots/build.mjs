@@ -1,6 +1,6 @@
 // Draws the mascot sketches for docs/design/mascot-ideas.md: one SVG per idea in svg/, rendered to
 // 1024×1024 PNGs in png/ with headless Chrome (so they match what a browser shows), plus an
-// overview sheet of all of them, Pip's menu-bar and Dynamic Island sheets, and Pip's menu-bar
+// overview sheet of all of them, Pico's menu-bar and Dynamic Island sheets, and Pico's menu-bar
 // template images in menubar/ (written pixel for pixel, not through Chrome).
 //   bun docs/design/mascots/build.mjs
 import { writeFileSync, mkdirSync, rmSync } from 'fs';
@@ -37,7 +37,7 @@ const caption = (name, line) => `
   <text x="512" y="980" text-anchor="middle" ${FONT} font-size="22" fill="${C.n400}">${line}</text>`;
 const glow = (id, sd) => `<filter id="${id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${sd}"/></filter>`;
 
-// ── 1 · Pip: today's neon ring with a face, as pixel art, with its six states ──────────────────
+// ── 1 · Pico: today's neon ring with a face, as pixel art, with its six states ──────────────────
 // A 24×24 sprite. The ring is the body (the app icon as it ships); the dark hole is the face.
 const N = 24, MID = 11.5;
 const dist = (x, y) => Math.hypot(x - MID, y - MID);
@@ -50,7 +50,7 @@ const arc = (a, spin) => { const r = (a - spin + 360) % 360; return r > 250 ? 'd
 // Blocked: the ring breaks open at the top right, under the barrier.
 const broken = (a) => a >= 26 && a <= 60;
 
-function pip(pose, spin = 0) {
+function pico(pose, spin = 0) {
   const cells = []; // [x, y, colour, opacity]
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const d = dist(x, y);
@@ -93,8 +93,8 @@ const ascii = (rows, map) => rows.flatMap((r, y) => [...r].map((ch, x) => [x, y,
 const BARRIER = ascii(['MMTTMMTTMM', 'TMMTTMMTTM', '.l......l.', '.l......l.'], { M: [C.mint50, 1], T: [C.t500, 1], l: [C.t400, 1] });
 const cellsSvg = (cells, ox, oy, s) => cells.map(([x, y, col, op]) =>
   `<rect x="${ox + x * s}" y="${oy + y * s}" width="${s}" height="${s}" fill="${col}"${op < 1 ? ` fill-opacity="${op}"` : ''}/>`).join('');
-function pipPose(pose, ox, oy, s) {
-  let out = cellsSvg(pip(pose), ox, oy, s);
+function picoPose(pose, ox, oy, s) {
+  let out = cellsSvg(pico(pose), ox, oy, s);
   if (pose === 'needs') out += cellsSvg(STAR.map(([x, y]) => [x + 20, y - 5, C.teal, 1]), ox, oy, s);
   if (pose === 'asleep') out += cellsSvg(ZED.map(([x, y]) => [x + 21, y - 5, C.t300, 1]), ox, oy, s);
   if (pose === 'working') out += cellsSvg([[24, 4], [26, 3], [28, 2]].map(([x, y]) => [x, y, C.t300, 1]), ox, oy, s);
@@ -103,13 +103,13 @@ function pipPose(pose, ox, oy, s) {
 }
 const POSES = [['idle', 'idle'], ['working', 'working'], ['needs', 'needs you'], ['blocked', 'blocked'], ['done', 'done'], ['asleep', 'asleep']];
 const poseX = (i) => 512 + (i - 2.5) * 160 - 60; // six columns, 160 apart, sprites 120 wide
-const pipSvg = svg('Pip', `
-  <g shape-rendering="crispEdges">${pipPose('idle', 512 - 12 * 22, 70, 22)}</g>
-  <g shape-rendering="crispEdges">${POSES.map(([p], i) => pipPose(p, poseX(i), 672, 5)).join('')}</g>
+const picoSvg = svg('Pico', `
+  <g shape-rendering="crispEdges">${picoPose('idle', 512 - 12 * 22, 70, 22)}</g>
+  <g shape-rendering="crispEdges">${POSES.map(([p], i) => picoPose(p, poseX(i), 672, 5)).join('')}</g>
   ${POSES.map(([, label], i) => `<text x="${poseX(i) + 60}" y="830" text-anchor="middle" ${FONT} font-size="20" fill="${C.n400}">${label}</text>`).join('')}
-  ${caption('Pip', 'today’s neon ring with a face · the ring is a spinner while it works')}`);
+  ${caption('Pico', 'today’s neon ring with a face · the ring is a spinner while it works')}`);
 
-// ── 1b · Pip in the menu bar: a template image, one colour, at 16 and 18 px ───────────────────
+// ── 1b · Pico in the menu bar: a template image, one colour, at 16 and 18 px ───────────────────
 // macOS draws a template image in the menu bar's own colour (black on a light bar, white on a dark
 // one) and reads only its alpha, so every pose has to read by shape alone. Each sprite is drawn
 // on its own grid, pixel for pixel; the @2x files double every pixel.
@@ -220,7 +220,7 @@ function templatePng(size, pose, scale) {
   return png(w, w, rgba);
 }
 
-// The menu-bar sheet: both grids blown up, every pose at both sizes, and Pip in a light and a dark
+// The menu-bar sheet: both grids blown up, every pose at both sizes, and Pico in a light and a dark
 // menu bar at Retina size (1 pt = 2 px).
 function checker(x, y, w, h, s) {
   let out = `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#0d1613"/>`;
@@ -230,15 +230,15 @@ function checker(x, y, w, h, s) {
 function menuBar(y, light, pose) {
   const bg = light ? '#e6e8e8' : '#1e2022', ink = light ? '#1d1d1f' : '#f2f2f2', x0 = 40, w = 944, h = 48;
   const sys = `font-family="-apple-system, 'SF Pro Text', Inter, sans-serif"`;
-  // Right to left: the clock, the battery, Wi-Fi, then Pip.
-  const clockX = x0 + w - 24, battX = clockX - 268, wifiX = battX - 56, pipX = wifiX - 60;
+  // Right to left: the clock, the battery, Wi-Fi, then Pico.
+  const clockX = x0 + w - 24, battX = clockX - 268, wifiX = battX - 56, picoX = wifiX - 60;
   const wifi = [14, 9.5, 5].map((r, i) => `<path d="M${wifiX + 16 - r} ${y + 30 - r * 0.25} A${r} ${r} 0 0 1 ${wifiX + 16 + r} ${y + 30 - r * 0.25}" stroke="${ink}" stroke-width="3.4" fill="none" stroke-linecap="round" transform="rotate(0)"/>`).join('')
     + `<circle cx="${wifiX + 16}" cy="${y + 31}" r="2.6" fill="${ink}"/>`;
   return `
   <rect x="${x0}" y="${y}" width="${w}" height="${h}" rx="10" fill="${bg}"/>
   <text x="${x0 + 28}" y="${y + 32}" ${sys} font-size="26" font-weight="700" fill="${ink}">Finder</text>
   ${['File', 'Edit', 'View'].map((t, i) => `<text x="${x0 + 136 + i * 92}" y="${y + 32}" ${sys} font-size="26" fill="${ink}">${t}</text>`).join('')}
-  <g shape-rendering="crispEdges">${tinySvg(tiny(18, pose), pipX, y + 6, 2, ink)}</g>
+  <g shape-rendering="crispEdges">${tinySvg(tiny(18, pose), picoX, y + 6, 2, ink)}</g>
   ${wifi}
   <rect x="${battX}" y="${y + 13}" width="46" height="22" rx="6" fill="none" stroke="${ink}" stroke-opacity="0.45" stroke-width="2.4"/>
   <rect x="${battX + 4}" y="${y + 17}" width="30" height="14" rx="3" fill="${ink}"/>
@@ -259,7 +259,7 @@ function menuBarSheet() {
     return `${checker(x - 8, y - 8, w + 16, w + 16, 4)}<g shape-rendering="crispEdges">${tinySvg(tiny(size, p), x, y, s, C.n100)}</g>`;
   }).join('');
   const label = (t, x, y, anchor = 'middle', fill = C.n400) => `<text x="${x}" y="${y}" text-anchor="${anchor}" ${FONT} font-size="20" fill="${fill}">${t}</text>`;
-  return svg('Pip in the menu bar', `
+  return svg('Pico in the menu bar', `
   ${grid(16, 212, 76, 16)}${grid(18, 532, 60, 16)}
   ${label('16 × 16', 212 + 128, 388)}${label('18 × 18', 532 + 144, 388)}
   ${row(16, 436, 5)}${row(18, 548, 5)}
@@ -267,21 +267,21 @@ function menuBarSheet() {
   ${MB_POSES.map(([, l], i) => label(l, colX(i), 672)).join('')}
   ${menuBar(716, true, 'idle')}${menuBar(790, false, 'needs')}
   ${label('at Retina size in a light bar (idle) and a dark bar (needs you)', 512, 872)}
-  ${caption('Pip in the menu bar', 'one colour, as a template image · macOS paints it to suit the bar')}`);
+  ${caption('Pico in the menu bar', 'one colour, as a template image · macOS paints it to suit the bar')}`);
 }
 
-// ── 1c · Pip in the Dynamic Island: the spinner pose in the compact view ──────────────────────
+// ── 1c · Pico in the Dynamic Island: the spinner pose in the compact view ──────────────────────
 // iPhone 16 Pro, in points: screen 402 wide, the island 126 × 37 at rest, 11 from the top. In the
-// compact view it widens to hold a leading and a trailing part. Pip's 24-cell grid is 24 pt here,
+// compact view it widens to hold a leading and a trailing part. Pico's 24-cell grid is 24 pt here,
 // one cell per point, so it lands on whole pixels at @3x.
 const IP = { w: 402, islandTop: 11, islandH: 37, rest: 126, compact: 224 };
 function island(cx, top, k, pose, count, spin = 0) {
   const w = IP.compact * k, h = IP.islandH * k, x = cx - w / 2;
-  const pipX = x + 8 * k, pipY = top + (IP.islandH - 24) / 2 * k;
+  const picoX = x + 8 * k, picoY = top + (IP.islandH - 24) / 2 * k;
   const lens = cx + (IP.rest / 2 - 19) * k;
   return `<rect x="${x}" y="${top}" width="${w}" height="${h}" rx="${h / 2}" fill="#000"/>
     <circle cx="${lens}" cy="${top + h / 2}" r="${5.5 * k}" fill="#07090d"/><circle cx="${lens}" cy="${top + h / 2}" r="${2.4 * k}" fill="#0d1220"/>
-    <g>${cellsSvg(pip(pose, spin), pipX, pipY, k)}</g>
+    <g>${cellsSvg(pico(pose, spin), picoX, picoY, k)}</g>
     <text x="${x + w - 15 * k}" y="${top + h / 2 + 6.2 * k}" text-anchor="end" font-family="-apple-system, 'SF Pro Rounded', 'SF Pro Text', Inter, sans-serif" font-size="${17.5 * k}" font-weight="600" fill="${C.teal}">${count}</text>`;
 }
 function minimal(cx, top, k) {
@@ -289,7 +289,7 @@ function minimal(cx, top, k) {
   return `<rect x="${x}" y="${top}" width="${w}" height="${h}" rx="${h / 2}" fill="#000"/>
     <rect x="${x + w * 0.16}" y="${top + h * 0.36}" width="${w * 0.42}" height="${h * 0.28}" rx="${h * 0.14}" fill="${C.n700}" fill-opacity="0.5"/>
     <circle cx="${x + w + gap + h / 2}" cy="${top + h / 2}" r="${h / 2}" fill="#000"/>
-    <g>${cellsSvg(pip('working'), x + w + gap + (h - 24 * k) / 2, top + (h - 24 * k) / 2, k)}</g>`;
+    <g>${cellsSvg(pico('working'), x + w + gap + (h - 24 * k) / 2, top + (h - 24 * k) / 2, k)}</g>`;
 }
 function islandSheet() {
   const k = 2.3, sw = IP.w * k, sx = (1024 - sw) / 2, sy = 46, sh = 300, r = 62 * k;
@@ -317,14 +317,14 @@ function islandSheet() {
   const frames = Array.from({ length: 8 }, (_, i) => {
     const x = 90 + i * 108, y = 404;
     return `<rect x="${x}" y="${y}" width="88" height="88" rx="22" fill="#000"/>
-      <g shape-rendering="crispEdges">${cellsSvg(pip('working', i * 45), x + 8, y + 8, 3)}</g>`;
+      <g shape-rendering="crispEdges">${cellsSvg(pico('working', i * 45), x + 8, y + 8, 3)}</g>`;
   }).join('');
   // The same spot in other states, and the minimal view, two by two.
   const kk = 1.8, TW = 450, TH = 96;
   const tile = (cx, y, body) => `<rect x="${cx - TW / 2}" y="${y}" width="${TW}" height="${TH}" rx="24" fill="url(#wall2)"/>${body}`;
   const ty = (y) => y + (TH - IP.islandH * kk) / 2;
   const label = (t, x, y) => `<text x="${x}" y="${y}" text-anchor="middle" ${FONT} font-size="20" fill="${C.n400}">${t}</text>`;
-  return svg('Pip in the Dynamic Island', `
+  return svg('Pico in the Dynamic Island', `
   ${phone}
   ${frames}
   ${label('the arc moves one step each time the activity updates · iOS doesn’t loop animations here', 512, 540)}
@@ -332,19 +332,19 @@ function islandSheet() {
   ${label('needs you · 2 waiting on you', 272, 698)}${label('blocked · 1 stuck', 752, 698)}
   ${tile(272, 730, island(272, ty(730), kk, 'done', '✓ 4'))}${tile(752, 730, minimal(752, ty(730), kk))}
   ${label('done · 4 finished', 272, 852)}${label('minimal · sharing the island with another app', 752, 852)}
-  ${caption('Pip in the Dynamic Island', 'compact view · Pip at work on the left, how many tasks are running on the right')}`,
+  ${caption('Pico in the Dynamic Island', 'compact view · Pico at work on the left, how many tasks are running on the right')}`,
     `<linearGradient id="wall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${C.t800}"/><stop offset="0.6" stop-color="#0d2a24"/><stop offset="1" stop-color="${C.n900}"/></linearGradient>
      <linearGradient id="wall2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${C.t900}"/><stop offset="1" stop-color="${C.n800}"/></linearGradient>
      <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.bg}" stop-opacity="0"/><stop offset="0.55" stop-color="${C.bg}"/></linearGradient>
      ${glow('blob', 60)}`);
 }
 
-// Pip at work, spinning: an animated SVG to open in a browser (8 frames, 0.1 s each).
+// Pico at work, spinning: an animated SVG to open in a browser (8 frames, 0.1 s each).
 const spinSvg = () => {
   const n = 8, frames = Array.from({ length: n }, (_, i) =>
-    `<g opacity="0"><animate attributeName="opacity" values="${Array.from({ length: n }, (_, j) => +(i === j)).join(';')}" dur="0.8s" calcMode="discrete" repeatCount="indefinite"/>${cellsSvg(pip('working', i * 45), 48, 48, 16)}</g>`).join('');
+    `<g opacity="0"><animate attributeName="opacity" values="${Array.from({ length: n }, (_, j) => +(i === j)).join(';')}" dur="0.8s" calcMode="discrete" repeatCount="indefinite"/>${cellsSvg(pico('working', i * 45), 48, 48, 16)}</g>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
-  <title>Pip at work: the ring spins</title>
+  <title>Pico at work: the ring spins</title>
   <rect width="480" height="480" fill="${C.bg}"/>
   <g shape-rendering="crispEdges">${frames}</g>
 </svg>
@@ -532,14 +532,14 @@ function wink() {
 }
 
 // ── App icons: the three ideas that come out of today's marks, as icons ─────────────────────
-// Pip is the shipped ring with a face; the petal crew is the picolayer mark with a face on the
+// Pico is the shipped ring with a face; the petal crew is the picolayer mark with a face on the
 // star; Moon's bell from above is the ring and the four petals together.
 const iconSvg = (title, body, defs = '') => svg(`${title} as an app icon`, body, defs);
 const face = (cx, cy, k, ink = C.bg) => `
   <ellipse cx="${cx - 26 * k}" cy="${cy}" rx="${10 * k}" ry="${13 * k}" fill="${ink}"/><ellipse cx="${cx + 26 * k}" cy="${cy}" rx="${10 * k}" ry="${13 * k}" fill="${ink}"/>
   <path d="M${cx - 12 * k} ${cy + 24 * k} Q${cx} ${cy + 34 * k} ${cx + 12 * k} ${cy + 24 * k}" stroke="${ink}" stroke-width="${5 * k}" fill="none" stroke-linecap="round"/>`;
 const ICONS = [
-  ['icon-pip', 'Pip', iconSvg('Pip', `<g shape-rendering="crispEdges">${cellsSvg(pip('idle'), 152, 152, 30)}</g>`)],
+  ['icon-pico', 'Pico', iconSvg('Pico', `<g shape-rendering="crispEdges">${cellsSvg(pico('idle'), 152, 152, 30)}</g>`)],
   ['icon-petal-crew', 'The petal crew', iconSvg('The petal crew', `
   ${PETALS.map(([d]) => `<path d="${d}" fill="${C.teal}"/>`).join('')}
   <path d="M512 392 C525 480 544 499 632 512 C544 525 525 544 512 632 C499 544 480 525 392 512 C480 499 499 480 512 392Z" fill="${C.mint50}"/>
@@ -554,7 +554,7 @@ const ICONS = [
 ];
 
 const SKETCHES = [
-  ['1-pip', pipSvg],
+  ['1-pico', picoSvg],
   ['2-petal-crew', petalCrew()],
   ['3-moon', moon()],
   ['4-lume', lume()],
@@ -573,19 +573,19 @@ function shoot(html, out, w, h) {
 }
 
 for (const dir of ['svg', 'png', 'menubar']) { rmSync(join(ROOT, dir), { recursive: true, force: true }); mkdirSync(join(ROOT, dir)); }
-// Pip's two extra sheets render like the sketches but stay out of the overview.
-const PIP_SHEETS = [['8-pip-menu-bar', menuBarSheet()], ['9-pip-dynamic-island', islandSheet()]];
-for (const [id, s] of [...SKETCHES, ...PIP_SHEETS]) {
+// Pico's two extra sheets render like the sketches but stay out of the overview.
+const PICO_SHEETS = [['8-pico-menu-bar', menuBarSheet()], ['9-pico-dynamic-island', islandSheet()]];
+for (const [id, s] of [...SKETCHES, ...PICO_SHEETS]) {
   const file = join(ROOT, 'svg', `${id}.svg`);
   writeFileSync(file, s);
   shoot(`<html><body style="margin:0"><img src="${pathToFileURL(file).href}" width="1024" height="1024" style="display:block"></body></html>`,
     join(ROOT, 'png', `${id}.png`), 1024, 1024);
 }
-writeFileSync(join(ROOT, 'svg', 'pip-working-animated.svg'), spinSvg());
-// Pip's menu-bar template images, every pose at 16 and 18 pt, @1x and @2x. The "Template" suffix
+writeFileSync(join(ROOT, 'svg', 'pico-working-animated.svg'), spinSvg());
+// Pico's menu-bar template images, every pose at 16 and 18 pt, @1x and @2x. The "Template" suffix
 // is what tells AppKit to treat them as template images.
 for (const size of [16, 18]) for (const [pose] of MB_POSES) for (const scale of [1, 2])
-  writeFileSync(join(ROOT, 'menubar', `pip-${pose}-${size}Template${scale > 1 ? '@2x' : ''}.png`), templatePng(size, pose, scale));
+  writeFileSync(join(ROOT, 'menubar', `pico-${pose}-${size}Template${scale > 1 ? '@2x' : ''}.png`), templatePng(size, pose, scale));
 // The three icons under the macOS / iOS squircle, at 240 and at Dock (64) and menu bar (32, 16) sizes.
 for (const [id, , s] of ICONS) writeFileSync(join(ROOT, 'svg', `${id}.svg`), s);
 const radius = (px) => `${(px * 0.2237).toFixed(1)}px`;
@@ -615,4 +615,4 @@ shoot(`<html><head><style>
 const tiles = SKETCHES.map(([id]) => `<img src="${pathToFileURL(join(ROOT, 'svg', id + '.svg')).href}" width="600" height="600">`).join('');
 shoot(`<html><body style="margin:0;background:${C.bg};display:grid;grid-template-columns:repeat(3,600px);gap:0">${tiles}</body></html>`,
   join(ROOT, 'png', '0-overview.png'), 1800, 1200);
-console.log('wrote', SKETCHES.length, 'sketches, the overview, Pip’s', PIP_SHEETS.length, 'sheets and its menu-bar images to', ROOT);
+console.log('wrote', SKETCHES.length, 'sketches, the overview, Pico’s', PICO_SHEETS.length, 'sheets and its menu-bar images to', ROOT);

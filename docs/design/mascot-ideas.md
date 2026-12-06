@@ -41,7 +41,7 @@ It never takes over. The hero is the product screenshot, and the site is near-bl
 4. **States, not decoration.** The poses match what the product is doing (working, done, asleep).
 5. **One colour, from the theme.** It sits in the UI without fighting it.
 6. **Used sparingly,** only where the product talks to you (the Slack bot, a call to action), never on every screen.
-7. **The name is a pet form of the product's name** (Pogon → Pogi).
+7. **The name is a pet form of the product's name** (Pogon → Pogi). pico's mascot simply carries the product's name: Pico.
 
 ## What a pico mascot should carry
 
@@ -64,9 +64,9 @@ Where it could show up in pico:
 
 ## The six sketched ideas
 
-### 1 · Pip, the ring with a face
+### 1 · Pico, the ring with a face
 
-![Pip](mascots/png/1-pip.png)
+![Pico](mascots/png/1-pico.png)
 
 - **What it is:** the neon ring from today's app icon as a small round creature. The ring is its body and the dark hole is its face. Pixel art on a 24×24 grid.
 - **Why it fits:** it is the move pogon made, the logo with a face, so the shipped icon doesn't have to change. It lives where the ring already is, by the prompt. The ring shows state:
@@ -77,11 +77,11 @@ Where it could show up in pico:
   - dim when asleep
 - **Personality:** small, eager and quiet. It speaks only when it has something for you.
 - **Visual style:** the pixel grid of options f, g and o–r in the icon PR, with the teal stepping darker row by row and mint eyes.
-- **Logo and app icon:** keep the ring as the icon, and Pip is the ring waking up in the app. Or Pip's face becomes the icon (see below). It also works in one colour in the menu bar, and its spinner pose fits the Dynamic Island's compact view (both below).
+- **Logo and app icon:** keep the ring as the icon, and Pico is the ring waking up in the app. Or Pico's face becomes the icon (see below). It also works in one colour in the menu bar, and its spinner pose fits the Dynamic Island's compact view (both below).
 
-#### Pip in the menu bar
+#### Pico in the menu bar
 
-![Pip in the menu bar](mascots/png/8-pip-menu-bar.png)
+![Pico in the menu bar](mascots/png/8-pico-menu-bar.png)
 
 - **One colour.** It is a template image: macOS uses only its alpha and paints it black on a light menu bar and white on a dark one. So every pose has to read by its shape alone:
   - working: the arc is faint (22% alpha)
@@ -90,16 +90,16 @@ Where it could show up in pico:
   - done: happy closed eyes (^ ^) and a wide smile
   - asleep: the whole icon at 40%
 - **Two sizes.** Drawn pixel by pixel on its own 16×16 and 18×18 grids, not scaled down from the 24×24 sprite. The @2x files double every pixel, so it stays pixel art on Retina screens. 16 is closer to the size of the system's own icons (Wi-Fi, battery); 18 has room for 2-pixel eyes and reads better at a glance.
-- **Files.** `mascots/menubar/pip-<pose>-<16|18>Template.png` and `…Template@2x.png`, one pair per pose. The `Template` suffix tells AppKit to treat them as template images.
-- **In the app.** Today's menu-bar icon is a plain ring (`ui/src-tauri/icons/tray.png`, already set as a template with `icon_as_template(true)`). Swapping in Pip is a file change. Showing state means setting the tray icon whenever the brief changes, and stepping the working arc through its frames on a timer.
+- **Files.** `mascots/menubar/pico-<pose>-<16|18>Template.png` and `…Template@2x.png`, one pair per pose. The `Template` suffix tells AppKit to treat them as template images.
+- **In the app.** Today's menu-bar icon is a plain ring (`ui/src-tauri/icons/tray.png`, already set as a template with `icon_as_template(true)`). Swapping in Pico is a file change. Showing state means setting the tray icon whenever the brief changes, and stepping the working arc through its frames on a timer.
 
-#### Pip in the Dynamic Island
+#### Pico in the Dynamic Island
 
-![Pip in the Dynamic Island](mascots/png/9-pip-dynamic-island.png)
+![Pico in the Dynamic Island](mascots/png/9-pico-dynamic-island.png)
 
-- **Compact view.** Pip at work is on the leading side, and the trailing side shows how many tasks are running. Pip is 24 pt here, one cell per point, so its pixels land on whole device pixels at @3x. The same spot shows the other states with their own count (2 waiting on you, 1 blocked, ✓ 4 done). When another app's Live Activity shares the island (the minimal view), Pip sits alone in the small circle.
-- **It can't spin there.** iOS redraws a Live Activity only when its content changes (system timers and progress bars aside), so the arc can't loop. It moves one step with each update instead, and the eight frames make one turn. The real spinning is for the Mac. `mascots/svg/pip-working-animated.svg` shows it spinning in a browser.
-- **Fits the pico island idea.** Pip takes the place of the teal point in the compact view of idea 1, "the pico island", in `docs/ideas/dynamic-island.md` (on the `docs/dynamic-island-ideas` branch).
+- **Compact view.** Pico at work is on the leading side, and the trailing side shows how many tasks are running. Pico is 24 pt here, one cell per point, so its pixels land on whole device pixels at @3x. The same spot shows the other states with their own count (2 waiting on you, 1 blocked, ✓ 4 done). When another app's Live Activity shares the island (the minimal view), Pico sits alone in the small circle.
+- **It can't spin there.** iOS redraws a Live Activity only when its content changes (system timers and progress bars aside), so the arc can't loop. It moves one step with each update instead, and the eight frames make one turn. The real spinning is for the Mac. `mascots/svg/pico-working-animated.svg` shows it spinning in a browser.
+- **Fits the pico island idea.** Pico takes the place of the teal point in the compact view of idea 1, "the pico island", in `docs/ideas/dynamic-island.md` (on the `docs/dynamic-island-ideas` branch).
 
 ### 2 · The petal crew, the picolayer mark with faces
 
@@ -183,7 +183,7 @@ The three ideas that grow out of today's marks, as icons: under the macOS and iO
 
 Pick the icon first, and the mascot follows:
 
-- **The icon stays the ring:** **Pip.** It is the pogon move, it needs no change to the brand, its poses match the brief's four sections one to one (needs you, in progress, done, blocked), and pixel art makes new poses cheap. It already works in the menu bar and the Dynamic Island.
+- **The icon stays the ring:** **Pico.** It is the pogon move, it needs no change to the brand, its poses match the brief's four sections one to one (needs you, in progress, done, blocked), and pixel art makes new poses cheap. It already works in the menu bar and the Dynamic Island.
 - **The icon moves to the picolayer mark:** **the petal crew.** It tells the lead-and-workers story best.
 - **One shape that is both:** **Moon.** It is the most ownable of the twelve and the best one to hand to an illustrator next.
 
@@ -191,8 +191,8 @@ The animals (Lume, Wink, Post, Raft, Zip, Bit) and the characters (Cairn, Blink,
 
 ## Files
 
-- `mascots/svg/`: the SVG source of every sketch, of the three icons and of Pip's two extra sheets, plus `pip-working-animated.svg` (Pip spinning, for a browser).
-- `mascots/png/`: every sketch at 1024×1024, the overview sheet, the app icon sheet, and Pip in the menu bar (`8-pip-menu-bar.png`) and in the Dynamic Island (`9-pip-dynamic-island.png`).
-- `mascots/menubar/`: Pip's menu-bar template images, every pose at 16 and 18 pt, @1x and @2x.
+- `mascots/svg/`: the SVG source of every sketch, of the three icons and of Pico's two extra sheets, plus `pico-working-animated.svg` (Pico spinning, for a browser).
+- `mascots/png/`: every sketch at 1024×1024, the overview sheet, the app icon sheet, and Pico in the menu bar (`8-pico-menu-bar.png`) and in the Dynamic Island (`9-pico-dynamic-island.png`).
+- `mascots/menubar/`: Pico's menu-bar template images, every pose at 16 and 18 pt, @1x and @2x.
 - `mascots/reference/`: two crops of pogon's mascot, as references.
 - `mascots/build.mjs`: draws all of them. Rebuild with `bun docs/design/mascots/build.mjs` (needs Google Chrome, which renders the PNGs headless).
