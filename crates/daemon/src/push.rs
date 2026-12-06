@@ -9,6 +9,12 @@
 //! What goes: P0 and P1 (P2 and P3 only ever show in the brief and on the Mac). While you're at the
 //! Mac (input in the last two minutes) only P0 goes to the phone too; `[phone] notify = "always"`
 //! in `pico.toml` sends every one.
+//!
+//! What rings: the priorities each phone chose (Settings → Urgent alerts on the phone; P0 unless
+//! changed). Those go time-sensitive (through Focus), or critical where the phone allows it
+//! (sound on silent and in Do Not Disturb: Apple's entitlement), and say `ring`, which has the
+//! phone ring an alarm (AlarmKit) until it's stopped. Their lock-screen buttons start with "I'm on
+//! it", which stops the reminders ([`pico_core::ack`]).
 
 use crate::AppState;
 use crate::links::PushTarget;
@@ -17,7 +23,7 @@ use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair};
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use pico_core::config::PhoneNotify;
-use pico_protocol::api::PushEnv;
+use pico_protocol::api::{Alerts, PushEnv};
 use pico_protocol::{Notification, Priority};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -34,6 +40,10 @@ pub const TOPIC: &str = "com.picolayer.Pico";
 const TOKEN_FOR: Duration = Duration::from_secs(50 * 60);
 /// Input on the Mac this recently: you're at it, and it notifies you itself.
 const AT_THE_MAC: Duration = Duration::from_secs(120);
+/// How long Apple keeps trying an ordinary one, and one that rings: an alarm hours late is
+/// noise (what's still open is brought up again anyway, every `remind_p0_minutes`).
+const KEEP_TRYING: u64 = 24 * 3600;
+const KEEP_TRYING_RING: u64 = 3600;
 
 /// A push key: Apple's `.p8` file and what names it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -123,25 +133,51 @@ pub enum Outcome {
     Failed(String),
 }
 
-/// What the notification says to the phone. `category` names the actions the lock screen offers
-/// (the app defines them): a decision's, a card's, or none.
-pub fn payload(n: &Notification) -> Value {
-    let category = match n.about.as_deref().and_then(|a| a.chars().next()) {
+/// Whether `n` rings on a phone that said `alerts` (none: an app older than ringing).
+pub fn rings(n: &Notification, alerts: Option<&Alerts>) -> bool {
+    alerts.is_some_and(|a| a.rings(n.priority))
+}
+
+/// What the notification says to a phone that said `alerts` about urgent ones. `category` names
+/// the actions the lock screen offers (the app defines them): a decision's, a card's, their urgent
+/// kinds (which start with "I'm on it"), or none.
+pub fn payload(n: &Notification, alerts: Option<&Alerts>) -> Value {
+    let ring = rings(n, alerts);
+    let critical = ring && alerts.is_some_and(|a| a.critical);
+    let kind = match n.about.as_deref().and_then(|a| a.chars().next()) {
         Some('d') => Some("decision"),
         Some('c') => Some("card"),
         _ => None,
     };
+    let level = if critical {
+        "critical"
+    } else if ring || n.priority == Priority::P0 {
+        // Urgent ones get through Focus.
+        "time-sensitive"
+    } else {
+        "active"
+    };
+    // A critical alert sounds even on silent and in Do Not Disturb, at full volume.
+    let sound = if critical { json!({ "critical": 1, "name": "default", "volume": 1.0 }) } else { json!("default") };
     let mut aps = json!({
         "alert": { "title": n.title, "body": n.body },
-        "sound": "default",
-        // Urgent ones get through Focus.
-        "interruption-level": if n.priority == Priority::P0 { "time-sensitive" } else { "active" },
+        "sound": sound,
+        "interruption-level": level,
         "thread-id": n.about.as_deref().unwrap_or("pico"),
     });
-    if let Some(c) = category {
-        aps["category"] = json!(c);
+    if let Some(k) = kind {
+        aps["category"] = json!(if ring { format!("urgent-{k}") } else { k.to_string() });
     }
-    let mut p = json!({ "aps": aps });
+    if ring {
+        // The phone's notification extension sees it before it shows, and rings the alarm; the
+        // app, woken in the background, does it too if the extension couldn't (the same alarm).
+        aps["mutable-content"] = json!(1);
+        aps["content-available"] = json!(1);
+    }
+    let mut p = json!({ "aps": aps, "priority": n.priority });
+    if ring {
+        p["ring"] = json!(true);
+    }
     if let Some(about) = &n.about {
         p["about"] = json!(about);
     }
@@ -203,7 +239,9 @@ impl Apns {
             PushEnv::Production => "https://api.push.apple.com".into(),
             PushEnv::Sandbox => "https://api.sandbox.push.apple.com".into(),
         });
-        let expires = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) + 24 * 3600;
+        let alerts = to.alerts.as_ref();
+        let keep = if rings(n, alerts) { KEEP_TRYING_RING } else { KEEP_TRYING };
+        let expires = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) + keep;
         let mut req = self
             .http
             .post(format!("{base}/3/device/{}", to.token))
@@ -212,7 +250,7 @@ impl Apns {
             .header("apns-push-type", "alert")
             .header("apns-priority", "10")
             .header("apns-expiration", expires.to_string())
-            .json(&payload(n));
+            .json(&payload(n, alerts));
         // A reminder about the same card replaces the one before it.
         if let Some(about) = &n.about {
             req = req.header("apns-collapse-id", about);
@@ -395,18 +433,65 @@ mod tests {
 
     #[test]
     fn what_the_phone_is_told() {
-        let p = payload(&note(Priority::P1, Some("d12")));
+        let p = payload(&note(Priority::P1, Some("d12")), None);
         assert_eq!(p["aps"]["category"], "decision");
         assert_eq!(p["aps"]["interruption-level"], "active");
         assert_eq!(p["aps"]["alert"]["title"], "d12: Retry the deploy?");
         assert_eq!(p["about"], "d12");
-        let p = payload(&note(Priority::P0, Some("c7")));
+        assert_eq!(p["priority"], "P1");
+        let p = payload(&note(Priority::P0, Some("c7")), None);
         assert_eq!(
             (p["aps"]["category"].as_str(), p["aps"]["interruption-level"].as_str()),
             (Some("card"), Some("time-sensitive"))
         );
-        let p = payload(&note(Priority::P1, None));
+        // An app older than ringing: urgent ones go as they always did.
+        assert!(p.get("ring").is_none() && p["aps"].get("mutable-content").is_none());
+        let p = payload(&note(Priority::P1, None), None);
         assert!(p["aps"].get("category").is_none() && p.get("about").is_none());
+    }
+
+    #[test]
+    fn urgent_ones_ring_where_the_phone_said_so() {
+        let p0 = Alerts::default();
+        let p = payload(&note(Priority::P0, Some("c7")), Some(&p0));
+        assert_eq!(p["ring"], true);
+        assert_eq!(p["aps"]["category"], "urgent-card", "its buttons start with I'm on it");
+        assert_eq!(p["aps"]["interruption-level"], "time-sensitive");
+        assert_eq!(p["aps"]["sound"], "default");
+        assert_eq!((p["aps"]["mutable-content"].as_i64(), p["aps"]["content-available"].as_i64()), (Some(1), Some(1)));
+        // P1 doesn't ring unless the phone asked for it.
+        let p = payload(&note(Priority::P1, Some("d12")), Some(&p0));
+        assert!(p.get("ring").is_none());
+        assert_eq!(
+            (p["aps"]["category"].as_str(), p["aps"]["interruption-level"].as_str()),
+            (Some("decision"), Some("active"))
+        );
+        let both = Alerts { ring: vec![Priority::P0, Priority::P1], ..Alerts::default() };
+        let p = payload(&note(Priority::P1, Some("d12")), Some(&both));
+        assert_eq!((p["ring"].as_bool(), p["aps"]["category"].as_str()), (Some(true), Some("urgent-decision")));
+        assert_eq!(p["aps"]["interruption-level"], "time-sensitive");
+        // Ringing turned off: P0 is still time-sensitive, nothing rings.
+        let off = Alerts { ring: vec![], ..Alerts::default() };
+        let p = payload(&note(Priority::P0, Some("c7")), Some(&off));
+        assert!(p.get("ring").is_none());
+        assert_eq!(
+            (p["aps"]["category"].as_str(), p["aps"]["interruption-level"].as_str()),
+            (Some("card"), Some("time-sensitive"))
+        );
+    }
+
+    #[test]
+    fn critical_alerts_sound_on_silent_where_apple_and_the_phone_allow_them() {
+        let critical = Alerts { critical: true, ..Alerts::default() };
+        let p = payload(&note(Priority::P0, Some("c7")), Some(&critical));
+        assert_eq!(p["aps"]["interruption-level"], "critical");
+        assert_eq!(p["aps"]["sound"], json!({ "critical": 1, "name": "default", "volume": 1.0 }));
+        // Only what rings is critical.
+        let p = payload(&note(Priority::P1, Some("d12")), Some(&critical));
+        assert_eq!(
+            (p["aps"]["interruption-level"].as_str(), p["aps"]["sound"].as_str()),
+            (Some("active"), Some("default"))
+        );
     }
 
     #[test]
@@ -467,7 +552,7 @@ mod tests {
         ])
         .await;
         let apns = Apns::at(keys.clone(), &base);
-        let phone = |token: &str| PushTarget { token: token.into(), env: PushEnv::Production };
+        let phone = |token: &str| PushTarget { token: token.into(), env: PushEnv::Production, alerts: None };
         let n = note(Priority::P1, Some("d12"));
 
         let Outcome::Failed(no_key) = apns.send(&phone("aa"), &n).await else { panic!("sent without a key") };
@@ -481,15 +566,27 @@ mod tests {
         let Outcome::Failed(why) = apns.send(&phone("wrong"), &n).await else { panic!() };
         assert!(why.contains("key id and team"), "{why}");
 
+        {
+            let seen = got.lock().unwrap();
+            let (token, headers, body) = &seen[0];
+            assert_eq!(token, "aa");
+            assert_eq!(headers["apns-topic"], TOPIC);
+            assert_eq!(headers["apns-push-type"], "alert");
+            assert_eq!(headers["apns-collapse-id"], "d12");
+            assert!(headers["authorization"].as_str().unwrap().starts_with("Bearer ey"));
+            assert_eq!(body["about"], "d12");
+            // One provider token, reused.
+            assert_eq!(headers["authorization"], seen[1].1["authorization"]);
+        }
+
+        // A phone that rings for P0: told to ring, and Apple gives up on it sooner.
+        let ringing = PushTarget { alerts: Some(Alerts::default()), ..phone("bb") };
+        assert_eq!(apns.send(&ringing, &note(Priority::P0, Some("c7"))).await, Outcome::Sent);
         let got = got.lock().unwrap();
-        let (token, headers, body) = &got[0];
-        assert_eq!(token, "aa");
-        assert_eq!(headers["apns-topic"], TOPIC);
-        assert_eq!(headers["apns-push-type"], "alert");
-        assert_eq!(headers["apns-collapse-id"], "d12");
-        assert!(headers["authorization"].as_str().unwrap().starts_with("Bearer ey"));
-        assert_eq!(body["about"], "d12");
-        // One provider token, reused.
-        assert_eq!(headers["authorization"], got[1].1["authorization"]);
+        let (_, ordinary, _) = &got[0];
+        let (token, headers, body) = got.last().unwrap();
+        assert_eq!((token.as_str(), &body["ring"]), ("bb", &json!(true)));
+        let expires = |h: &Value| h["apns-expiration"].as_str().unwrap().parse::<u64>().unwrap();
+        assert!(expires(headers) + 3600 < expires(ordinary), "{headers} vs {ordinary}");
     }
 }

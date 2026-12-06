@@ -299,7 +299,7 @@ async fn device_push(
             if !(32..=200).contains(&t.len()) || !t.chars().all(|c| c.is_ascii_hexdigit()) {
                 return Err(ApiError(StatusCode::BAD_REQUEST, "that isn't a device token".into()));
             }
-            Some(links::PushTarget { token: t, env: req.env })
+            Some(links::PushTarget { token: t, env: req.env, alerts: req.alerts.clone() })
         }
         None => None,
     };
@@ -307,7 +307,8 @@ async fn device_push(
     if !s.links.set_push(&id, target.as_ref()) {
         return Err(ApiError(StatusCode::NOT_FOUND, format!("no phone {id}")));
     }
-    tracing::info!(device = %id, on, env = req.env.as_str(), "a phone's notifications");
+    let alerts = req.alerts.as_ref();
+    tracing::info!(device = %id, on, env = req.env.as_str(), ?alerts, "a phone's notifications");
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -794,6 +795,26 @@ async fn decision_later(State(s): Shared, Path(id): Path<String>, Json(req): Jso
         id.parse().map_err(|_| ApiError(StatusCode::BAD_REQUEST, format!("{id:?} is not a decision")))?;
     let d = s.store.decision(id).await?;
     put_off(&s, &format!("d{}", d.id.get()), d.question.lines().next().unwrap_or_default(), req.until).await
+}
+
+/// `POST /v1/cards/{id}/ack` and `POST /v1/decisions/{id}/ack`: "I'm on it". It stays open until
+/// it's done, but isn't brought up again (so it stops ringing). Again is fine.
+async fn card_ack(State(s): Shared, Path(id): Path<String>) -> ApiResult<Brief> {
+    let card = s.store.card(card_id(&id)?).await?;
+    on_it(&s, &format!("c{}", card.id.get())).await
+}
+
+async fn decision_ack(State(s): Shared, Path(id): Path<String>) -> ApiResult<Brief> {
+    let id: DecisionId =
+        id.parse().map_err(|_| ApiError(StatusCode::BAD_REQUEST, format!("{id:?} is not a decision")))?;
+    let d = s.store.decision(id).await?;
+    on_it(&s, &format!("d{}", d.id.get())).await
+}
+
+async fn on_it(s: &AppState, key: &str) -> ApiResult<Brief> {
+    pico_core::ack::acknowledge(&s.store, s.clock.now(), key).await?;
+    s.changed.send_replace(());
+    Ok(Json(pico_core::brief::build(&s.store).await?))
 }
 
 async fn put_off(s: &AppState, key: &str, title: &str, until: pico_protocol::Time) -> ApiResult<Brief> {
@@ -1640,6 +1661,8 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/cards/{id}/dismiss", post(dismiss_card))
         .route("/v1/cards/{id}/later", post(card_later))
         .route("/v1/decisions/{id}/later", post(decision_later))
+        .route("/v1/cards/{id}/ack", post(card_ack))
+        .route("/v1/decisions/{id}/ack", post(decision_ack))
         .route("/v1/later/{key}/cancel", post(cancel_later))
         .route("/v1/history", get(history))
         .route("/v1/history/{key}", get(history_detail))

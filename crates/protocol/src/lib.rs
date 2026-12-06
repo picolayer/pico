@@ -1694,7 +1694,9 @@ pub fn one_line(s: &str, max: usize) -> String {
 // ---------- HTTP API ----------
 
 pub mod api {
-    use super::{Brief, Decision, DecisionId, LeadActivity, LeadMessage, Scope, SignalId, Task, TaskId, Time};
+    use super::{
+        Brief, Decision, DecisionId, LeadActivity, LeadMessage, Priority, Scope, SignalId, Task, TaskId, Time,
+    };
     use serde::{Deserialize, Serialize};
     use serde_json::Value;
     use ts_rs::TS;
@@ -2017,6 +2019,11 @@ pub mod api {
         /// App Store) or `sandbox` (built from Xcode).
         #[serde(default)]
         pub push: Option<PushEnv>,
+        /// How urgent ones reach it (what rings, critical alerts), as the phone said; none from
+        /// an app older than ringing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub alerts: Option<Alerts>,
     }
 
     /// Apple's two push services: apps from TestFlight and the App Store get theirs from
@@ -2045,6 +2052,42 @@ pub mod api {
     pub struct PushRegistration {
         pub token: Option<String>,
         pub env: PushEnv,
+        /// How urgent ones should reach it (Settings on the phone); absent from an app older than
+        /// ringing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub alerts: Option<Alerts>,
+    }
+
+    /// How urgent notifications reach a phone, as it says (its Settings → Urgent alerts).
+    #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct Alerts {
+        /// The priorities that ring like an alarm, through silent mode and Focus, until stopped
+        /// (`["P0"]` unless changed; empty: nothing rings).
+        #[serde(default)]
+        pub ring: Vec<Priority>,
+        /// Critical alerts are allowed: they sound even on silent and in Do Not Disturb. Needs
+        /// Apple's entitlement in the app, and the person's yes.
+        #[serde(default)]
+        pub critical: bool,
+        /// Alarms are allowed (AlarmKit): what rings rings as an alarm, not only as a
+        /// notification.
+        #[serde(default)]
+        pub alarms: bool,
+    }
+
+    impl Default for Alerts {
+        /// Urgent ones (P0: production or customers hurting) ring.
+        fn default() -> Alerts {
+            Alerts { ring: vec![Priority::P0], critical: false, alarms: false }
+        }
+    }
+
+    impl Alerts {
+        pub fn rings(&self, p: Priority) -> bool {
+            self.ring.contains(&p)
+        }
     }
 
     /// `POST /v1/devices/{id}/test`: what Apple said to a test notification.

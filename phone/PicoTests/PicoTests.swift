@@ -35,6 +35,54 @@ struct LinkCodeTests {
     }
 }
 
+struct UrgentAlertTests {
+    @Test func urgentOnesRingUnlessTurnedOff() {
+        var prefs = RingPrefs()
+        #expect(prefs.priorities == ["P0"], "production or customers hurting, out of the box")
+        prefs.upTo = "P1"
+        #expect(prefs.priorities == ["P0", "P1"])
+        prefs.on = false
+        #expect(prefs.priorities.isEmpty)
+    }
+
+    @Test func whatRingsIsKeptOnThePhone() throws {
+        let defaults = try #require(UserDefaults(suiteName: "pico.tests.\(UUID().uuidString)"))
+        #expect(RingPrefs.load(defaults) == RingPrefs())
+        RingPrefs(on: true, upTo: "P1").save(defaults)
+        #expect(RingPrefs.load(defaults).priorities == ["P0", "P1"])
+    }
+
+    @Test func theMacIsToldWhatRingsInItsOwnWords() throws {
+        let said = PushRegistration(
+            token: "ab12", env: "sandbox", alerts: .init(ring: ["P0"], critical: false, alarms: true))
+        let json = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(said)) as? [String: Any])
+        #expect(json["token"] as? String == "ab12")
+        #expect(json["env"] as? String == "sandbox")
+        let alerts = try #require(json["alerts"] as? [String: Any])
+        #expect(alerts["ring"] as? [String] == ["P0"])
+        #expect(alerts["critical"] as? Bool == false)
+        #expect(alerts["alarms"] as? Bool == true)
+    }
+
+    @Test func onlyWhatTheMacMarkedRings() {
+        #expect(Ring.wanted(["ring": true, "about": "c7"]))
+        #expect(!Ring.wanted(["about": "c7"]))
+        #expect(!Ring.wanted(["ring": "yes"]))
+    }
+
+    @Test func oneAlarmPerCardOrDecision() {
+        #expect(Ring.id(for: "c7") == Ring.id(for: "c7"), "the extension and the app ring the same one")
+        #expect(Ring.id(for: "c7") != Ring.id(for: "d7"))
+        let id = Ring.id(for: "c7").uuidString
+        #expect(id[id.index(id.startIndex, offsetBy: 14)] == "5", "a name-based UUID")
+    }
+
+    @Test func imOnItIsAButton() {
+        #expect(NoteAction(rawValue: "ack") == .ack)
+        #expect(AcknowledgeIntent(about: "c7").about == "c7")
+    }
+}
+
 struct StreamTests {
     private func events(_ text: String) -> [String] {
         var parser = SSEParser()
@@ -121,6 +169,9 @@ struct WireTests {
         let byKind = Dictionary(uniqueKeysWithValues: Notes.categories.map { ($0.identifier, $0.actions.map(\.identifier)) })
         #expect(byKind["decision"] == ["ask", "later-hour", "later-tomorrow"])
         #expect(byKind["card"] == ["done", "tell", "later-hour", "later-tomorrow"])
+        // When they ring: I'm on it first.
+        #expect(byKind["urgent-decision"] == ["ack", "ask", "later-hour"])
+        #expect(byKind["urgent-card"] == ["ack", "done", "tell", "later-hour"])
         // Every button: Face ID first.
         #expect(Notes.categories.flatMap(\.actions).allSatisfy { $0.options.contains(.authenticationRequired) })
     }

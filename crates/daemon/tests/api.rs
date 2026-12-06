@@ -685,7 +685,21 @@ async fn a_phone_turns_notifications_on_and_the_mac_can_test_them() {
     let devices: pico_protocol::api::Devices =
         http.get(format!("{}/v1/devices", d.url)).bearer_auth(&d.token).send().await.unwrap().json().await.unwrap();
     assert_eq!(devices.devices[0].push, Some(pico_protocol::api::PushEnv::Production));
+    assert_eq!(devices.devices[0].alerts, None, "an app older than ringing says nothing about it");
     assert!(devices.push_keys.is_empty());
+
+    // What rings on it, as the phone says: the Mac shows it, and sends that way.
+    let alerts = serde_json::json!({"ring": ["P0", "P1"], "critical": false, "alarms": true});
+    assert_eq!(
+        push(&linked.token, serde_json::json!({"token": token, "env": "production", "alerts": alerts})).await,
+        204
+    );
+    let devices: pico_protocol::api::Devices =
+        http.get(format!("{}/v1/devices", d.url)).bearer_auth(&d.token).send().await.unwrap().json().await.unwrap();
+    let said = devices.devices[0].alerts.clone().unwrap();
+    assert_eq!(said.ring, [pico_protocol::Priority::P0, pico_protocol::Priority::P1]);
+    assert!(said.alarms && !said.critical);
+    assert_eq!(d.state.links.push_targets()[0].1.alerts, Some(said));
 
     let test: pico_protocol::api::PushTest = http
         .post(format!("{}/v1/devices/{}/test", d.url, linked.device_id))
@@ -992,6 +1006,14 @@ async fn a_card_can_be_put_off_or_dismissed_with_a_word_pico_learns_from() {
     assert_eq!(brief.cards.len(), 2);
     assert!(brief.later.is_empty());
     assert!(matches!(c.cancel_later("s9").await, Err(ClientError::Api { status: 404, .. })));
+
+    // I'm on it: it stays in front of you, and twice is fine.
+    let brief = c.card_ack(flow.id).await.unwrap();
+    assert_eq!(brief.cards.len(), 2);
+    c.card_ack(flow.id).await.unwrap();
+    let acked = pico_core::ack::Acknowledged::load(&d.store).await.unwrap();
+    assert!(acked.has(&format!("c{}", flow.id.get())));
+    assert!(matches!(c.card_ack(pico_protocol::CardId(999)).await, Err(ClientError::Api { status: 404, .. })));
 
     // Dismissed with a word: the lead sees it from then on.
     c.dismiss_card_because(queue.id, "not mine, Anass owns the queue").await.unwrap();

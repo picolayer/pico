@@ -64,6 +64,7 @@ built and tested only:
 | `MAC_SIGNING_IDENTITY` | Its name: `Developer ID Application: … (YT4AC6762J)` |
 | `IOS_DIST_P12`, `IOS_DIST_PASSWORD` | The Apple Distribution certificate and its key, as a base64 `.p12` |
 | `IOS_PROFILE` | The App Store Connect provisioning profile for `com.picolayer.Pico`, base64 |
+| `IOS_ALERTS_PROFILE` | The same for its notification extension, `com.picolayer.Pico.alerts`, base64 |
 | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "pico CI" (App Manager): notarizing and TestFlight |
 | `KEYCHAIN_PASSWORD` | Any random string, for the run's own keychain |
 
@@ -73,4 +74,22 @@ profile is made (or made again) after they're on. Notifications themselves need 
 each Mac signs its own with a push key (Keys → Apple Push Notifications service, topic-specific
 for `com.picolayer.Pico`; Production for TestFlight builds, Sandbox for builds from Xcode), kept
 with `pico push key AuthKey_<key id>.p8 --team <team id> [--sandbox]`.
+
+Urgent ones ring with AlarmKit, from a notification extension (`com.picolayer.Pico.alerts`): Xcode
+makes its App ID when it first signs it for your iPhone; for TestFlight, make it an App ID and an
+App Store profile of its own (`IOS_ALERTS_PROFILE`). AlarmKit needs no capability.
+
+Critical alerts (sound on silent and in Do Not Disturb) need Apple's approval:
+
+1. Ask for the entitlement for `com.picolayer.Pico` at
+   <https://developer.apple.com/contact/request/notifications-critical-alerts-entitlement/>: an
+   on-call app for engineers, which alerts its user when production or customers are hurting
+   (incidents from monitoring, the team's on-call channel), only for what the user chose, with
+   their consent, as PagerDuty and Opsgenie do. Answers take weeks; ask again if none comes.
+2. Once granted, turn it on in the App ID (Certificates, Identifiers & Profiles → Identifiers →
+   `com.picolayer.Pico` → Additional Capabilities → Critical Alerts) and make the App Store profile
+   again (`IOS_PROFILE`).
+3. Set `PICO_CRITICAL_ALERTS: "YES"` in `phone/project.yml` and run `xcodegen`: the app is signed
+   with `PicoCritical.entitlements` and asks for critical alerts (once, even where notifications
+   were allowed before). Before then, a build with it on can't be signed.
 

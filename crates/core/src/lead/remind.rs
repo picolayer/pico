@@ -1,6 +1,8 @@
 //! Reminders: what still waits on you is notified again until it's handled. An active incident
 //! or another P0 every `remind_p0_minutes`, a P1 (a person waiting on your reply, a decision
-//! blocking work) every `remind_p1_minutes`. P2 and P3 only ever show in the brief.
+//! blocking work) every `remind_p1_minutes`. P2 and P3 only ever show in the brief. What you said
+//! you're on ("I'm on it", [`crate::ack`]) isn't brought up again: on a phone that rings for it,
+//! each reminder rings again until then.
 
 use super::{Core, Result};
 use chrono::TimeDelta;
@@ -64,9 +66,14 @@ impl Core {
             what: if c.reply.is_some() { "reply" } else { "look" },
         }));
 
+        // What you're on is let be; once it's handled, that's forgotten.
+        let mut acked = crate::ack::Acknowledged::load(&self.store).await?;
+        if acked.keep_only(|k| waiting.iter().any(|w| w.key == k)) {
+            acked.save(&self.store).await?;
+        }
         // What you put off isn't brought up until it comes back.
         let later = crate::later::Later::load(&self.store).await?;
-        waiting.retain(|w| !later.hides(&w.key));
+        waiting.retain(|w| !later.hides(&w.key) && !acked.has(&w.key));
         let mut reminded: BTreeMap<String, Time> =
             self.store.meta(KEY).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
         let before = reminded.clone();

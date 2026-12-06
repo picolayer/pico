@@ -585,12 +585,29 @@ impl Core {
                     artifacts: vec![],
                     by: CardBy::Lead,
                 };
+                let was = match a.card_id {
+                    Some(id) => Some(self.store.card(id).await?.priority),
+                    None => None,
+                };
                 let shown = match a.card_id {
                     Some(id) => self.store.update_card(id, &card, now).await?,
                     None => self.store.show_card(&card, now).await?,
                 };
-                if let Some(why) = a.danger.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+                let danger = a.danger.as_deref().map(str::trim).filter(|d| !d.is_empty());
+                if let Some(why) = danger {
                     self.quarantine(shown.id, why).await?;
+                }
+                // Production or customers hurting goes out now (and rings where the phone says
+                // so), not at the first reminder; a rewrite of a card that was urgent already
+                // doesn't go again. What looks like an attack never rings.
+                if shown.priority == Priority::P0 && was != Some(Priority::P0) && danger.is_none() {
+                    let body = shown.body.as_deref().and_then(|b| b.lines().next()).unwrap_or_default();
+                    self.notify_about(
+                        Priority::P0,
+                        Some(shown.id.to_string()),
+                        shown.title.clone(),
+                        one_line(body, 160),
+                    );
                 }
             }
             Action::DismissCard(a) => {

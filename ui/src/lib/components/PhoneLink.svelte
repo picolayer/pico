@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { Bell, BellOff, Check, Copy, QrCode, Smartphone } from '@lucide/svelte'
+  import { AlarmClock, Bell, BellOff, Check, Copy, QrCode, Smartphone } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import { type Api, describe } from '../api/client'
+  import type { Alerts } from '../api/types/Alerts'
   import type { Devices } from '../api/types/Devices'
   import type { LinkOffer } from '../api/types/LinkOffer'
   import { ago } from '../format'
@@ -114,6 +115,17 @@
 
   const tailnet = $derived(devices?.tailnet ?? null)
   /** Phones whose notifications have no key here to be signed with. */
+  /** What rings on a phone (an alarm, through silent mode and Focus), as it said. */
+  function rings(a: Alerts): string {
+    return a.ring.length ? `Rings for ${a.ring.join(', ')}` : "Doesn't ring"
+  }
+
+  function ringsHow(a: Alerts): string {
+    const alarms = a.alarms ? 'as an alarm' : 'as a notification (alarms not allowed on the phone)'
+    const critical = a.critical ? 'critical alerts on: sounds even on silent' : 'critical alerts off'
+    return a.ring.length ? `Until stopped, ${alarms}; ${critical}. Changed in pico's Settings on the phone.` : "Turned off in pico's Settings on the phone"
+  }
+
   const keyless = $derived(devices?.devices.filter((p) => p.push && !devices!.push_keys.includes(p.push)) ?? [])
 </script>
 
@@ -177,6 +189,9 @@
           <span class="notes" data-testid="notifications-{p.id}" title={p.push ? `Through Apple's ${p.push} push service` : 'Turned on in pico on the phone'}
             >{#if p.push}<Bell size={12} /> Notifications on{:else}<BellOff size={12} /> Notifications off{/if}</span
           >
+          {#if p.push && p.alerts}
+            <span class="notes" data-testid="alerts-{p.id}" title={ringsHow(p.alerts)}><AlarmClock size={12} /> {rings(p.alerts)}</span>
+          {/if}
           {#if p.push}
             <button type="button" onclick={() => test(p.id, p.name)} disabled={testing === p.id} aria-label="Send {p.name} a test notification"
               >{testing === p.id ? 'Sending…' : 'Send a test'}</button

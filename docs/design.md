@@ -521,6 +521,41 @@ opening the app (it wakes in the background and reaches the Mac over Tailscale);
 item; settled items leave the notification list. Apple turning a token down (`Unregistered`,
 `BadDeviceToken`) stops sends to it; every send is in the log (`push`).
 
+**Urgent alerts** ring. Production or customers hurting (a P0 card: a Better Stack incident, an
+#on-call message that needs you) goes out the moment the card appears, not at the first reminder,
+and rings on the phone like an alarm, through silent mode and Focus, until it's stopped. Each phone
+chooses what rings (its Settings → Urgent alerts: on by default, P0 or P0 and P1) and tells the Mac
+with its push address; Settings → Phone on the Mac shows it. For those, the Mac sends:
+
+- `interruption-level: time-sensitive` (through Focus), or `critical` with a critical sound where
+  the phone allows critical alerts (sound on silent and in Do Not Disturb). Critical alerts need an
+  entitlement Apple grants on request, so the app asks for them only in a build made with
+  `PICO_CRITICAL_ALERTS = YES` (`phone/project.yml`), which also signs it with
+  `PicoCritical.entitlements`; a profile without the entitlement can't sign that build.
+- `ring: true`, `mutable-content: 1` and `content-available: 1`, with the urgent categories
+  (`urgent-card`, `urgent-decision`), whose first button is **I'm on it**.
+
+The phone rings with **AlarmKit** (iOS 26): an alarm takes the whole lock screen and sounds through
+silent mode and Focus, it's Apple's sanctioned way to do this, and it needs only the person's yes
+(`NSAlarmKitUsageDescription`), no entitlement. Alarms are scheduled on the phone, so a notification
+extension (`PicoAlerts`, `com.picolayer.Pico.alerts`) schedules one for each ringing notification
+before it shows, even with pico closed; the app does the same when woken in the background or open,
+for when the extension couldn't. One alarm per card or decision (a name-based UUID), so they never
+both ring and a reminder rings the same one again. The alarm's second button, I'm on it, stops it
+and tells the Mac (`POST /v1/cards/{id}/ack`, `/v1/decisions/{id}/ack`), as the notification's
+button does: the item stays open until it's done, but isn't brought up again, so it stops ringing.
+Until then, what's open is brought up again every `remind_p0_minutes` (15) and rings each time.
+Without alarms allowed, ringing ones still go time-sensitive (or critical).
+
+Not used: **PushKit + CallKit** (a VoIP push shown as an incoming call). Apple wants every VoIP push
+reported as a call and ends apps that don't; Apple's engineers say CallKit is for "apps that people
+use to call people", not a replacement for ordinary notifications, so an alerts-only use risks App
+Review (guideline 2.5.4: background modes only for their purpose) and CallKit is off in China. Not
+built: a real phone call or SMS through a paid service (Twilio and the like), the last resort when
+the phone is off or out of data. The Mac would call it once a ringing item has gone unacknowledged
+past a deadline (`[phone] call_after_minutes`), with the account's keys kept like the push key and
+the number to call in Settings; it needs an account and money, so it waits for the user's go.
+
 The key on each Mac is fine while pico is ours alone; for other people's Macs a small relay
 that holds the key (and sees only ciphertext) is the next step.
 
