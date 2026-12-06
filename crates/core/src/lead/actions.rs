@@ -611,7 +611,7 @@ impl Core {
                     .await
                     .map_err(|e| CoreError::Invalid(e.to_string()))?
                     .map_err(|e| CoreError::Invalid(format!("couldn't do it: {e}")))?;
-                // Plain that pico touched this Mac: a note now (the island shows it), and the log.
+                // Plain that Pico touched this Mac: a note now (the island shows it), and the log.
                 let said = act.said();
                 self.notifier.send(&pico_protocol::Notification {
                     priority: Priority::P3,
@@ -696,7 +696,7 @@ impl Core {
                 self.notify_about(priority, Some(shown.id.to_string()), title, format!("{} in {}", m.from, m.place));
             }
             Action::CloseDecision(a) => {
-                let outcome = format!("{} (settled outside pico)", one_line(&a.outcome, 200));
+                let outcome = format!("{} (settled outside Pico)", one_line(&a.outcome, 200));
                 crate::intake::answer(&self.store, now, a.decision_id, &outcome, None, None)
                     .await
                     .map_err(|e| CoreError::Invalid(e.to_string()))?;

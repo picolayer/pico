@@ -1,4 +1,4 @@
-//! Sign-ins that expire, AWS first: pico notices before work trips over them, puts up a card,
+//! Sign-ins that expire, AWS first: Pico notices before work trips over them, puts up a card,
 //! and renews with one tap (the sign-in opens in your browser). Work that waited on it then
 //! goes on.
 //!

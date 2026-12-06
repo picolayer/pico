@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 fn request(context: &str) -> LeadRequest {
     LeadRequest {
-        system: "You are the lead of pico. You hand work to workers and keep the user informed.".into(),
+        system: "You are the lead of Pico. You hand work to workers and keep the user informed.".into(),
         context: context.into(),
         tools: all_tools(),
         message: None,
@@ -67,7 +67,7 @@ async fn a_step_is_one_isolated_claude_run_and_its_structured_output_is_the_call
 async fn steps_you_started_may_read_your_files_but_not_your_secrets() {
     let dir = tempfile::tempdir().unwrap();
     let program = stand_in(dir.path(), "claude-lead.jsonl");
-    let data = dir.path().join("pico data");
+    let data = dir.path().join("Pico data");
     let lead = ClaudeCodeLead::new(program, None, dir.path().join("lead"), std::slice::from_ref(&data));
     let mut req = request("NOW");
     req.may_read_files = true;
@@ -84,7 +84,7 @@ async fn steps_you_started_may_read_your_files_but_not_your_secrets() {
     for rule in ["Read(~/.ssh/**)", "Read(~/.aws/**)", "Read(~/.claude/.credentials.json)"] {
         assert!(deny.contains(&rule), "{rule} not in {deny:?}");
     }
-    assert!(deny.contains(&format!("Read(/{}/**)", data.display()).as_str()), "pico's own data: {deny:?}");
+    assert!(deny.contains(&format!("Read(/{}/**)", data.display()).as_str()), "Pico's own data: {deny:?}");
     assert!(after("--system-prompt").unwrap().contains("## Looking at files"));
 }
 

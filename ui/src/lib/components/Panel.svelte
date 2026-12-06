@@ -227,7 +227,7 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <main class="panel" class:reading={pico.reading !== null} class:desktop class:stale={pico.status === 'offline'} onclick={refocus} bind:this={panel}>
   {#if pico.status === 'offline'}
-    <div class="banner" role="status">○ can't reach pico — retrying. Is <code>pico serve</code> running?</div>
+    <div class="banner" role="status">○ can't reach Pico — retrying. Is <code>pico serve</code> running?</div>
   {/if}
   {#if pico.error}
     <div class="banner error" role="alert">

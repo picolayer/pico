@@ -4,7 +4,7 @@
 import type { Connection } from './api/client'
 import type { Notification } from './api/types/Notification'
 
-/** How pico shows itself on the desktop: a panel in the middle of the screen, or an island in the notch. */
+/** How Pico shows itself on the desktop: a panel in the middle of the screen, or an island in the notch. */
 export type Look = 'panel' | 'island'
 /** Where the app's icon shows: the Dock, the menu bar, or both. */
 export type AppIcon = 'both' | 'dock' | 'menubar'
@@ -62,7 +62,7 @@ export interface Host {
   hide(): void
   /** How many cards need you, for the tray (desktop) or the tab title (browser). */
   needsYou(count: number): void
-  /** Post a notification as pico. Only the desktop app can; elsewhere the daemon posts them. */
+  /** Post a notification as Pico. Only the desktop app can; elsewhere the daemon posts them. */
   notify?(n: Notification): void
   /** Match the window itself to the theme (the desktop app: macOS draws its edge to suit). */
   setTheme?(theme: 'dark' | 'light' | 'system'): void
@@ -194,7 +194,7 @@ export class BrowserHost implements Host {
   }
 
   needsYou(count: number): void {
-    this.win.document.title = count > 0 ? `(${count}) pico` : 'pico'
+    this.win.document.title = count > 0 ? `(${count}) Pico` : 'Pico'
   }
 
   openUrl(url: string): void {

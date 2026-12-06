@@ -391,7 +391,7 @@ impl Core {
         Ok(steps)
     }
 
-    /// After a restart: tasks that an older pico marked blocked because usage ran out wait
+    /// After a restart: tasks that an older Pico marked blocked because usage ran out wait
     /// for usage instead, like they would now.
     pub(super) async fn requeue_out_of_usage(&mut self) -> Result<Vec<TaskId>> {
         let mut moved = vec![];

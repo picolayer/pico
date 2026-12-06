@@ -64,7 +64,7 @@ pub async fn build(store: &Store, limit: i64) -> pico_store::Result<Vec<HistoryI
             // Allowed by your rules without asking: not something you handled.
             Some(AnsweredBy::Rule) => continue,
             Some(AnsweredBy::DecisionLog) => format!("Answered as before: “{answer}”"),
-            _ => match answer.strip_suffix(" (settled outside pico)") {
+            _ => match answer.strip_suffix(" (settled outside Pico)") {
                 Some(what) => format!("Settled outside pico: {what}"),
                 None => format!("Chose “{answer}”"),
             },

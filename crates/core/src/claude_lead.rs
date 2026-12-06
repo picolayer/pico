@@ -5,7 +5,7 @@
 //! piles up in Claude Code. It drives the official CLI and never touches its credentials.
 //!
 //! On steps you started, it may also look at your files (Read, Glob, Grep; read-only, anywhere
-//! in your home folder except credentials and pico's own data) to find a project or check
+//! in your home folder except credentials and Pico's own data) to find a project or check
 //! what's there. Steps a worker triggered get no tools: its text could ask for anything.
 
 use crate::model::{
@@ -80,7 +80,7 @@ const OUT_FOR: Duration = Duration::from_secs(15 * 60);
 impl ClaudeCodeLead {
     /// `model` is a Claude Code model name (`opus`, `sonnet`, a full id); `cwd` a directory of
     /// the lead's own (created if missing); `private` folders it must never read besides the
-    /// usual credentials (pico's data folder, say).
+    /// usual credentials (Pico's data folder, say).
     pub fn new(program: PathBuf, model: Option<String>, cwd: PathBuf, private: &[PathBuf]) -> ClaudeCodeLead {
         let home = std::env::home_dir();
         let deny: Vec<String> = PRIVATE

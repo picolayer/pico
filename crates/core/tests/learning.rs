@@ -1,4 +1,4 @@
-//! pico learns how you want things, and how your team works, from your own words, and from then
+//! Pico learns how you want things, and how your team works, from your own words, and from then
 //! on the lead, workers and the chat do things that way. Nobody else can teach it.
 
 use pico_agents::scripted::{Call, Script};

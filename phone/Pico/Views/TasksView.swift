@@ -30,7 +30,7 @@ struct TasksView: View {
                 .picoList()
                 .overlay {
                     if brief.inProgress.isEmpty, brief.blocked.isEmpty, brief.done.isEmpty {
-                        Text("When pico hands something off, it shows here as it goes.")
+                        Text("When Pico hands something off, it shows here as it goes.")
                             .font(.subheadline)
                             .foregroundStyle(.muted)
                             .multilineTextAlignment(.center)

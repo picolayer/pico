@@ -73,7 +73,7 @@ enum Command {
     },
     /// Stop every worker now.
     Stop,
-    /// The event log: everything pico saw and did, oldest first.
+    /// The event log: everything Pico saw and did, oldest first.
     Log {
         /// Keep printing new entries as they happen.
         #[arg(short, long)]
@@ -152,13 +152,13 @@ enum PushAction {
 
 #[derive(Subcommand)]
 enum SlackAction {
-    /// How to create pico's Slack app, and the manifest to create it from.
+    /// How to create Pico's Slack app, and the manifest to create it from.
     Manifest,
     /// Save the app's two tokens (asked for here, never on the command line) and check them.
     Connect,
     /// Whether the daemon is connected to Slack, and as whom.
     Status,
-    /// Forget the tokens: pico stops watching Slack.
+    /// Forget the tokens: Pico stops watching Slack.
     Disconnect,
     /// Read a Slack message and its thread (a link), or a conversation's latest messages.
     Read { link: String },
@@ -201,7 +201,7 @@ async fn slack(action: SlackAction) -> Result<()> {
                  4. Under Basic Information → App-Level Tokens, generate one with connections:write (xapp-…).\n\
                  5. Run `pico slack connect` and paste both.\n"
             );
-            println!("{}", serde_json::to_string_pretty(&pico_slack::manifest("pico"))?);
+            println!("{}", serde_json::to_string_pretty(&pico_slack::manifest("Pico"))?);
             Ok(())
         }
         SlackAction::Connect => {
@@ -282,7 +282,7 @@ async fn slack(action: SlackAction) -> Result<()> {
             } else {
                 text.join(" ")
             };
-            // A worker's draft is its task's result (pico tells workers which task they are).
+            // A worker's draft is its task's result (Pico tells workers which task they are).
             let task = std::env::var("PICO_TASK").ok().and_then(|t| t.parse().ok());
             let card = client()?.slack_draft(&to, &text, title, about, task).await?;
             let reply = card.reply.as_ref();
@@ -321,7 +321,7 @@ fn client() -> Result<Client> {
 #[tokio::main]
 async fn main() -> Result<()> {
     let cli = Cli::parse();
-    // pico was monism: its folders move over the first time (see `pico_home`).
+    // Pico was monism: its folders move over the first time (see `pico_home`).
     paths::move_from_monism();
     match cli.command {
         Command::Serve { port, bind, offline } => serve(port, &bind, offline).await,
@@ -443,7 +443,7 @@ async fn log(follow: bool, task: Option<TaskId>, kinds: &[String], lines: u32, j
         match c.log(last, task, kinds, None).await {
             Ok(entries) => {
                 if away {
-                    eprintln!("(pico is back)");
+                    eprintln!("(Pico is back)");
                     away = false;
                 }
                 for e in entries {
@@ -453,7 +453,7 @@ async fn log(follow: bool, task: Option<TaskId>, kinds: &[String], lines: u32, j
             }
             Err(pico_daemon::client::ClientError::Unreachable { .. }) => {
                 if !away {
-                    eprintln!("(pico isn't running; waiting for it)");
+                    eprintln!("(Pico isn't running; waiting for it)");
                     away = true;
                 }
             }
@@ -657,7 +657,7 @@ fn worker_backends(cfg: &Config) -> Vec<Arc<dyn Backend>> {
     out
 }
 
-/// The agent accounts pico runs on, for Settings' usage: the workers', then the lead's that
+/// The agent accounts Pico runs on, for Settings' usage: the workers', then the lead's that
 /// aren't workers'.
 fn agent_accounts(cfg: &Config) -> Vec<pico_daemon::usage::Agent> {
     let mut out: Vec<pico_daemon::usage::Agent> = cfg
@@ -676,7 +676,7 @@ fn agent_accounts(cfg: &Config) -> Vec<pico_daemon::usage::Agent> {
 async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     std::fs::create_dir_all(paths::home())?;
     let _log_guard = init_logging()?;
-    tracing::info!(version = env!("CARGO_PKG_VERSION"), data = %paths::home().display(), "pico starting");
+    tracing::info!(version = env!("CARGO_PKG_VERSION"), data = %paths::home().display(), "Pico starting");
     let mut cfg: Config = match std::fs::read_to_string(paths::config()) {
         Ok(text) => toml::from_str(&text).with_context(|| format!("reading {}", paths::config().display()))?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Config::default(),
@@ -713,7 +713,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
         Services { clock: clock.clone(), model, notifier, activity: activity.clone(), developer: developer.clone() };
     let slack_channels = cfg.slack.channels.clone();
     let code_dirs = cfg.code_dirs();
-    // Files you attach: kept beside pico's folder, readable by the lead and its workers.
+    // Files you attach: kept beside Pico's folder, readable by the lead and its workers.
     let attachments = paths::attachments();
     std::fs::create_dir_all(&attachments)?;
     pico_daemon::attachments::make_private(&attachments);
@@ -745,6 +745,6 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
 
     let listener =
         tokio::net::TcpListener::bind((bind, port)).await.with_context(|| format!("listening on {bind}:{port}"))?;
-    tracing::info!("pico listening on http://{}  (data: {})", listener.local_addr()?, paths::home().display());
+    tracing::info!("Pico listening on http://{}  (data: {})", listener.local_addr()?, paths::home().display());
     pico_daemon::serve(listener, state, core, Duration::from_secs(30), shutdown_signal()).await
 }

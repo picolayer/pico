@@ -1,5 +1,5 @@
 //! Promises you make in Slack ("will do today", "I'll check the aggregate", "let me look"):
-//! pico keeps track of them, so nothing you said you'd do slips. This only spots what might be
+//! Pico keeps track of them, so nothing you said you'd do slips. This only spots what might be
 //! one, cheaply, so the lead isn't asked about every message you write; the lead decides whether
 //! it is, and when it's due.
 

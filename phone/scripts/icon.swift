@@ -1,5 +1,5 @@
 // Draws the iPhone app's icon from the desktop icon's design (ui/src-tauri/icons/icon.svg): black,
-// with pico's neon ring. iOS masks and lights it, so it's full bleed and square here.
+// with Pico's neon ring. iOS masks and lights it, so it's full bleed and square here.
 // Run: swift scripts/icon.swift Pico/Assets.xcassets/AppIcon.appiconset
 import AppKit
 import CoreImage

@@ -129,7 +129,7 @@ private struct LeadBubble: View {
     }
 }
 
-/// What pico is doing right now, as it does it.
+/// What Pico is doing right now, as it does it.
 private struct ActivityLine: View {
     let words: String
 

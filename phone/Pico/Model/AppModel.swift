@@ -1,5 +1,5 @@
 // The app's state: the link to the Mac, what's in front of you (the brief), the conversation
-// with pico, and everything you can do about them. Follows the Mac's live stream while the app
+// with Pico, and everything you can do about them. Follows the Mac's live stream while the app
 // is open, and reconnects on its own.
 
 import Foundation
@@ -68,9 +68,9 @@ final class AppModel {
     private(set) var connection: Connection = .idle
     /// What's in front of you; nil until the Mac first answers.
     private(set) var brief: Brief?
-    /// What pico said, oldest first.
+    /// What Pico said, oldest first.
     private(set) var messages: [LeadMessage] = []
-    /// What pico is doing right now.
+    /// What Pico is doing right now.
     private(set) var activity: LeadActivity?
     /// What you asked from here, until it settles.
     private(set) var requests: [Request] = []
@@ -274,7 +274,7 @@ final class AppModel {
                         wait = .seconds(1)
                         apply(event)
                     }
-                    // The stream ended: the Mac restarting, or pico quitting.
+                    // The stream ended: the Mac restarting, or Pico quitting.
                     if !Task.isCancelled { connection = .offline(String(localized: "\(link.mac) stopped answering.")) }
                 } catch let error as DaemonError where error.isUnlinked {
                     forget(reason: String(localized: "This iPhone was unlinked on \(link.mac)."))
@@ -360,7 +360,7 @@ final class AppModel {
         }
     }
 
-    /// Tell pico something, or ask it.
+    /// Tell Pico something, or ask it.
     func say(_ text: String) async {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
@@ -430,7 +430,7 @@ final class AppModel {
         requests.removeAll { $0.id == item.id }
     }
 
-    /// What pico is doing about a request right now, if it's on it.
+    /// What Pico is doing about a request right now, if it's on it.
     func activity(for item: Request) -> LeadActivity? {
         guard case .sent(let signal) = item.state, let activity, activity.signalId == signal else { return nil }
         return activity
@@ -460,7 +460,7 @@ final class AppModel {
         await putAway(card, why: nil)
     }
 
-    /// Not needed, and why: pico learns from it.
+    /// Not needed, and why: Pico learns from it.
     func notNeeded(_ card: Card, why: String) async {
         let why = why.trimmingCharacters(in: .whitespacesAndNewlines)
         await putAway(card, why: why.isEmpty ? nil : why)

@@ -1,4 +1,4 @@
-// pico on the iPhone: what needs you, the work, and a line to the lead, from the Mac pico
+// Pico on the iPhone: what needs you, the work, and a line to the lead, from the Mac Pico
 // runs on, over Tailscale.
 
 import SwiftUI
@@ -75,7 +75,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 /// Linked: the app. Not yet: how to link.
 struct RootView: View {
     @Environment(AppModel.self) private var model
-    /// A code the Camera app (or a link) opened pico with.
+    /// A code the Camera app (or a link) opened Pico with.
     @State private var incoming: LinkCode?
 
     var body: some View {

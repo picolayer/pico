@@ -1,4 +1,4 @@
-# pico
+# Pico
 
 **Spotlight for Agentic Development.**
 
@@ -9,7 +9,7 @@ Design and decisions: [docs/design.md](docs/design.md). Demo scenarios: [docs/de
 
 ## Run it
 
-The command is `pico`. macOS has its own `pico` (an old name for `nano`); with pico installed
+The command is `pico`. macOS has its own `pico` (an old name for `nano`); with Pico installed
 ahead of it on your `PATH`, `nano` still opens the editor.
 
 ```sh
@@ -31,10 +31,10 @@ menu bar icon shows how many cards need you. It needs the daemon running.
 ```sh
 cd ui && bun install
 bun run tauri dev        # the desktop app, with hot reload
-bun run tauri build      # pico.app / .dmg (or .msi, .deb, .AppImage)
+bun run tauri build      # Pico.app / .dmg (or .msi, .deb, .AppImage)
 ```
 
-Keys: type and **↵** to tell pico something · **↑↓** pick a card · **⌘1–9** answer it (Ctrl on
+Keys: type and **↵** to tell Pico something · **↑↓** pick a card · **⌘1–9** answer it (Ctrl on
 Linux and Windows) · **⌘↵** answer the lead's own question with what you typed · **⌘.** stop all ·
 **esc** clear, then close.
 
@@ -91,7 +91,7 @@ a daemon with `PICO_TAILNET_ADDRESS=::1` and paste the code's link (Copy link). 
 
 ## Seeing what happened
 
-Everything pico sees and does goes into its **event log**, tagged with the task it's about:
+Everything Pico sees and does goes into its **event log**, tagged with the task it's about:
 your messages and answers (and from which client), every lead step with the full context the model
 saw, its tool calls, timing and tokens, failed model calls, every worker's text, tool calls and
 results (clipped; the worker's own transcript has everything), permission requests, turn reports
@@ -121,7 +121,7 @@ your machine; logs contain prompts and code.
 | `crates/store` | All SQL and the Turso connection: raw log, signals, tasks, decision log; atomic, cancel-safe writes |
 | `crates/agents` | The agent SDK: `Backend`/`Session`/`Events`, the Claude Code backend; with `testkit`, a scripted backend and `fake-claude` |
 | `crates/core` | The lead: intake, triage, queue, handlers, the lead model, brief, notifications; with `testkit`, the `World` harness |
-| `crates/home` | Where pico keeps its files; how clients find the daemon and its token |
+| `crates/home` | Where Pico keeps its files; how clients find the daemon and its token |
 | `crates/daemon` | The HTTP API and live event stream, the lead loop task, the web UI and the `pico` CLI |
 | `ui/` | The panel: Svelte 5, bits-ui, lucide icons; TypeScript types generated from `crates/protocol` |
 | `ui/src-tauri` | The desktop app (Tauri 2): global hotkey, menu bar icon, borderless panel window |
@@ -173,7 +173,7 @@ The layers, from the outside in:
    `fake-claude`, which replays transcripts recorded from the real CLI
    (`crates/agents/tests/fixtures/claude/`) and checks what we send back.
 5. **Protocol contract** (`claude_contract.rs`): every recorded CLI line must parse with the strict
-   `claude-codes` types, and the pinned `TESTED_VERSION` must match them. At runtime pico reads
+   `claude-codes` types, and the pinned `TESTED_VERSION` must match them. At runtime Pico reads
    Claude Code's output typed first and falls back to a tolerant reader only for lines the typed
    model can't read, reporting each as drift. [docs/claude-protocol.md](docs/claude-protocol.md)
    is the update process for a new Claude Code release.

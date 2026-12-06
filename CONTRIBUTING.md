@@ -2,10 +2,10 @@
 
 ## Every change: commit, changelog, push
 
-Each change is its own commit, pushed right away (straight to `main` while pico is in alpha: no
+Each change is its own commit, pushed right away (straight to `main` while Pico is in alpha: no
 branches or PRs), with a line under `## [Unreleased]` in
 [CHANGELOG.md](CHANGELOG.md) (Added, Changed, Fixed, Removed, Security), written for the person
-using pico, not about the code.
+using Pico, not about the code.
 
 ## Commits
 
@@ -52,7 +52,7 @@ requires) and counts builds in `CURRENT_PROJECT_VERSION`.
   (`.deb`, AppImage), and the iPhone app on TestFlight. Mac minutes cost about ten times Linux
   ones, so the Mac and iOS builds run only here.
 
-Signing uses certificates made for pico alone (never another app's), whose keys were made on
+Signing uses certificates made for Pico alone (never another app's), whose keys were made on
 the maintainer's Mac and kept in `~/Library/Application Support/pico-signing/`. The workflow
 reads them from these repository secrets; without them, the same builds run unsigned and iOS is
 built and tested only:
@@ -64,7 +64,7 @@ built and tested only:
 | `MAC_SIGNING_IDENTITY` | Its name: `Developer ID Application: … (YT4AC6762J)` |
 | `IOS_DIST_P12`, `IOS_DIST_PASSWORD` | The Apple Distribution certificate and its key, as a base64 `.p12` |
 | `IOS_PROFILE` | The App Store Connect provisioning profile for `com.picolayer.Pico`, base64 |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "pico CI" (App Manager): notarizing and TestFlight |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "Pico CI" (App Manager): notarizing and TestFlight |
 | `KEYCHAIN_PASSWORD` | Any random string, for the run's own keychain |
 
 The iPhone app has notifications (push, and time-sensitive), so its App ID (`com.picolayer.Pico`)

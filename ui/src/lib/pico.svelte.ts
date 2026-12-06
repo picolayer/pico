@@ -93,7 +93,7 @@ export const EMPTY_BRIEF: Brief = {
 /** What the panel shows: the cards (the default), the task lists, or the whole conversation. */
 /** Settings is a view too, opened from the gear (or ⌘,), not one Tab cycles through. */
 /** Cards: what needs you, or is worth knowing, now. Tasks: the work, running and finished.
- * History: what you handled and how. Chat: what you said to pico and its answers. */
+ * History: what you handled and how. Chat: what you said to Pico and its answers. */
 export type View = 'cards' | 'tasks' | 'history' | 'chat' | 'settings'
 /** How the cards view groups cards: by how soon to look, or by what they're about. */
 export type GroupBy = 'urgency' | 'project'
@@ -289,9 +289,9 @@ export class Pico {
     this.failure = null
   }
 
-  /** What couldn't reach pico (putting a card away or off): done again once it's back. */
+  /** What couldn't reach Pico (putting a card away or off): done again once it's back. */
   private whenBack: (() => Promise<void>)[] = []
-  /** The error shown when it's only that pico couldn't be reached: it goes once it's back. */
+  /** The error shown when it's only that Pico couldn't be reached: it goes once it's back. */
   private unreachableError: string | null = null
   confirmingStop = $state(false)
   /** What's open in the reader, the panel over everything for reading something in full. */
@@ -310,7 +310,7 @@ export class Pico {
   theme = $state<Theme>(savedTheme())
   /** The panel or the island (the desktop app; null until asked, or elsewhere). */
   look = $state<Look | null>(null)
-  /** Where pico's icon shows (the desktop app only). */
+  /** Where Pico's icon shows (the desktop app only). */
   icon = $state<AppIcon | null>(null)
   /** The cards view's groups, most urgent first; in each, decisions (they wait on you) first. */
   groups = $derived(
@@ -748,7 +748,7 @@ export class Pico {
     }
   }
 
-  /** Put a card away; with `why`, pico learns from what you said. */
+  /** Put a card away; with `why`, Pico learns from what you said. */
   async dismiss(note: Card, via: Via, why?: string): Promise<void> {
     const said = why?.trim() || undefined
     this.track('dismissed', { ...this.noteDetail(note), via, why: !!said })
@@ -784,19 +784,19 @@ export class Pico {
     }
   }
 
-  /** `what` failed. When it's only that pico couldn't be reached, it's done again once pico
+  /** `what` failed. When it's only that Pico couldn't be reached, it's done again once Pico
    * is back (and the error goes then). */
   private failedUntilBack(what: string, e: unknown, again: () => Promise<void>): void {
     if (!(e instanceof Unreachable)) {
       this.error = `${what}: ${describe(e)}`
       return
     }
-    this.error = `${what}: ${describe(e)}. It's done once pico is back.`
+    this.error = `${what}: ${describe(e)}. It's done once Pico is back.`
     this.unreachableError = this.error
     this.whenBack.push(again)
   }
 
-  /** pico answers again: what couldn't reach it is done now, and the error about it goes. */
+  /** Pico answers again: what couldn't reach it is done now, and the error about it goes. */
   private back(): void {
     if (this.unreachableError !== null && this.error === this.unreachableError) this.error = null
     this.unreachableError = null
@@ -968,7 +968,7 @@ export class Pico {
     if (n > 0) this.track('attached', { files: n, via })
   }
 
-  /** Put `item` in another project. pico learns where things from its source belong. */
+  /** Put `item` in another project. Pico learns where things from its source belong. */
   async moveToProject(item: Item, project: string, via: Via): Promise<void> {
     const to = project.trim()
     if (!to || to === projectOf(item)) return
@@ -1215,7 +1215,7 @@ export class Pico {
     }
   }
 
-  /** Ask the desktop app whether pico is the panel or the island. */
+  /** Ask the desktop app whether Pico is the panel or the island. */
   async loadLook(): Promise<void> {
     this.look = (await this.host.look?.()) ?? null
     this.icon = (await this.host.icon?.()) ?? null
@@ -1228,14 +1228,14 @@ export class Pico {
     this.track('look', { look, via })
   }
 
-  /** Show pico's icon in the Dock (and the app switcher), the menu bar, or both. */
+  /** Show Pico's icon in the Dock (and the app switcher), the menu bar, or both. */
   setIcon(icon: AppIcon, via: Via): void {
     this.icon = icon
     this.host.setIcon?.(icon)
     this.track('icon', { icon, via })
   }
 
-  /** Whether pico has an icon in the menu bar: never with the island, which is its place there. */
+  /** Whether Pico has an icon in the menu bar: never with the island, which is its place there. */
   get inMenuBar(): boolean {
     return this.look !== 'island' && this.icon !== 'dock'
   }

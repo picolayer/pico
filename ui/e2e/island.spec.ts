@@ -6,8 +6,8 @@ import { expect, test, TOKEN } from './daemon'
 test('the island shows what needs you beside the notch and opens into the panel under the pointer', async ({ page, daemon }) => {
   await page.goto(`${daemon.url}/#island&token=${TOKEN}`)
   const island = page.getByTestId('island')
-  // The first time, it says where pico went.
-  await expect(page.getByRole('status').filter({ hasText: 'pico lives here now' })).toBeVisible()
+  // The first time, it says where Pico went.
+  await expect(page.getByRole('status').filter({ hasText: 'Pico lives here now' })).toBeVisible()
   await expect(page.getByLabel(/waiting on you/)).toBeVisible()
   await expect(page.getByLabel(/running/)).toBeVisible()
 
@@ -18,7 +18,7 @@ test('the island shows what needs you beside the notch and opens into the panel 
   await expect(cards).toContainText('Squash or merge PR #42?')
 
   // Typing in it: it stays open when the pointer goes elsewhere.
-  await page.getByRole('textbox', { name: 'Message to pico' }).fill('why is CI red')
+  await page.getByRole('textbox', { name: 'Message to Pico' }).fill('why is CI red')
   await page.mouse.move(20, 700)
   await page.waitForTimeout(500)
   await expect(island).toHaveAttribute('data-mode', 'open')

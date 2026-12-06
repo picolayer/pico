@@ -45,18 +45,18 @@ struct SettingsView: View {
                             EmptyView()
                         }
                     } footer: {
-                        Text("What needs you, when you're away from \(link.mac); urgent things always. Answer, put off or tell pico from the lock screen.")
+                        Text("What needs you, when you're away from \(link.mac); urgent things always. Answer, put off or tell Pico from the lock screen.")
                     }
                     Section {
                         Button("Unlink This iPhone", role: .destructive) { unlinking = true }
                     } footer: {
-                        Text("It stops reaching \(link.mac) at once. Link it again any time from pico's Settings → Phone on your Mac.")
+                        Text("It stops reaching \(link.mac) at once. Link it again any time from Pico's Settings → Phone on your Mac.")
                     }
                 }
                 Section {
                     LabeledContent("Version", value: Bundle.main.version)
                 } footer: {
-                    Text("pico reaches your Mac over Tailscale: both need it on, signed in to the same account.")
+                    Text("Pico reaches your Mac over Tailscale: both need it on, signed in to the same account.")
                 }
             }
             .navigationTitle("Settings")

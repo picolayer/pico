@@ -304,7 +304,7 @@ impl Running {
     }
 }
 
-/// The next request for pico from Slack.
+/// The next request for Pico from Slack.
 async fn asked(r: &mut mpsc::Receiver<pico_slack::Ask>) -> pico_slack::Ask {
     tokio::time::timeout(TIMEOUT, r.recv()).await.expect("no request in time").expect("channel closed")
 }
@@ -554,7 +554,7 @@ async fn asking_pico_from_slack_is_yours_and_nobody_elses() {
     );
     assert_eq!(got[1].text, "what was decided here this week?");
     assert_eq!(got[1].channel.as_deref(), Some("https://acme.slack.com/archives/C0RANDOM"));
-    // Bob's /pico isn't yours: it never reaches pico.
+    // Bob's /pico isn't yours: it never reaches Pico.
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(running.asks.try_recv().is_err());
     eventually("every envelope acked", || socket.acks.lock().unwrap().len() >= 3).await;

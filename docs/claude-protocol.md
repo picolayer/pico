@@ -1,8 +1,8 @@
 # Keeping up with Claude Code's protocol
 
-pico drives Claude Code over its stream-json protocol (`claude -p --input-format stream-json
+Pico drives Claude Code over its stream-json protocol (`claude -p --input-format stream-json
 --output-format stream-json`). That protocol isn't versioned or documented as stable, and Claude
-Code ships several releases a week. This is how pico stays correct as it changes.
+Code ships several releases a week. This is how Pico stays correct as it changes.
 
 ## How lines are read
 
@@ -11,11 +11,11 @@ Code ships several releases a week. This is how pico stays correct as it changes
 1. Parse it into [`claude-codes`](https://github.com/meawoppl/rust-code-agent-sdks)' `ClaudeOutput`,
    a typed model of the protocol that tracks Claude Code releases and is tested against a specific
    CLI version (`TESTED_VERSION`, currently 2.1.334).
-2. Map the typed message to pico's events: init → `Started`, assistant text and tool use,
+2. Map the typed message to Pico's events: init → `Started`, assistant text and tool use,
    tool results, `result` → `TurnEnded` (with the structured report), `can_use_tool` → a
    permission request.
 3. Only when the typed model can't read a line (a field changed type, a new message appeared),
-   fall back to a **tolerant reader** that picks out the few fields pico needs by name. The turn
+   fall back to a **tolerant reader** that picks out the few fields Pico needs by name. The turn
    still works.
 4. Every fallback is reported as **drift**: `Event::Drift { message_type, reason, agent_version,
    tested_version }`, once per kind of message per session. A CLI newer than `TESTED_VERSION` is
@@ -60,7 +60,7 @@ Drift never reaches your brief: the task carries on, and it's a maintenance job,
    tests replay the new recordings through the real process plumbing.
 5. **If `claude-codes` hasn't caught up yet**, nothing is broken: the tolerant reader keeps the
    daemon working and the drift stays visible. Either wait, or contribute the change upstream.
-6. **If the change touches what pico uses** (a renamed `result` field, a new permission flow),
+6. **If the change touches what Pico uses** (a renamed `result` field, a new permission flow),
    update both paths in `claude.rs`: the typed mapping and the tolerant reader's field names. Add
    a fixture that shows the new shape.
 7. **Run the live test again**; it should pass with no drift.

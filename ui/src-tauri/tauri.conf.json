@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "pico",
+  "productName": "Pico",
   "identifier": "com.picolayer.desktop",
   "build": {
     "beforeDevCommand": "bun run dev",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "panel",
-        "title": "pico",
+        "title": "Pico",
         "width": 780,
         "height": 240,
         "minWidth": 520,
@@ -30,7 +30,7 @@
       },
       {
         "label": "island",
-        "title": "pico island",
+        "title": "Pico island",
         "width": 860,
         "height": 720,
         "decorations": false,

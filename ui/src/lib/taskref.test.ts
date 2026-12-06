@@ -5,7 +5,7 @@ import { taskParts } from './taskref'
 const t24 = { task_id: 24, situation_id: 3, title: 'Diagnose slow internet on OpenVPN', status: 'done' } as TaskLine
 const tasks = { task: (id: number) => (id === 24 ? t24 : undefined), thread: () => [t24] }
 
-test('a task named in text is a pill; ids pico doesn’t know, and look-alikes, stay text', () => {
+test('a task named in text is a pill; ids Pico doesn’t know, and look-alikes, stay text', () => {
   expect(taskParts('Before t24, the VPN sent all DNS to 10.0.0.2. t24 then left a command.', tasks)).toEqual([
     { text: 'Before ' },
     { task: t24 },

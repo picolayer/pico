@@ -3,7 +3,7 @@
   import { tick } from 'svelte'
   import { type Item, type Pico, projectOf, spaceOf } from '../pico.svelte'
 
-  // A card's right-click menu: put it in another project, or rename its project. pico
+  // A card's right-click menu: put it in another project, or rename its project. Pico
   // remembers both (and where things from the card's source belong).
   let {
     pico,

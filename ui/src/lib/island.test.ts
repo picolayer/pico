@@ -177,7 +177,7 @@ describe('in the notch', () => {
     expect(within(shell()).queryByRole('status')).toBeNull()
   })
 
-  test('the first time, it says where pico went', async () => {
+  test('the first time, it says where Pico went', async () => {
     const { shell } = await open()
     expect(shell().dataset.mode).toBe('closed')
     localStorage.clear()
@@ -187,7 +187,7 @@ describe('in the notch', () => {
     const host = new FakeHost()
     host.island = again
     render(Island, { props: { pico: new Pico(new FakeApi(), host, {}), island: again, openUrl: () => {} } })
-    expect(await screen.findByRole('status')).toHaveTextContent('pico lives here now')
+    expect(await screen.findByRole('status')).toHaveTextContent('Pico lives here now')
     expect(localStorage.getItem('pico.island.hinted')).toBe('1')
   })
 })

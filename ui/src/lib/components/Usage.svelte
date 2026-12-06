@@ -7,7 +7,7 @@
   import { ago } from '../format'
 
   // Settings → Usage: each agent account's plan (its 5-hour and weekly windows, as the agent last
-  // reported them) and what pico used of it. Looked at again while it's open.
+  // reported them) and what Pico used of it. Looked at again while it's open.
   let { api }: { api: Api } = $props()
 
   let agents = $state<AgentUsage[] | null>(null)
@@ -68,7 +68,7 @@
 </script>
 
 <p class="lede">
-  Each agent's plan, as the agent last said, and what pico used of it: the lead's steps and the workers' turns.
+  Each agent's plan, as the agent last said, and what Pico used of it: the lead's steps and the workers' turns.
 </p>
 {#if agents}
   {#if agents.length === 0}<p class="hint">No agents yet.</p>{/if}

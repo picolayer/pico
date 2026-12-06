@@ -165,7 +165,7 @@ impl Projects {
     }
 }
 
-/// What you've taught pico about project names: one name for each project ("Amplified/monorepo"
+/// What you've taught Pico about project names: one name for each project ("Amplified/monorepo"
 /// is "monorepo"), where things from elsewhere belong (a Slack channel's messages go to
 /// "monorepo"), and decisions you moved. Kept in the store; the lead sees it too.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]

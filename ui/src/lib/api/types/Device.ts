@@ -2,7 +2,7 @@
 import type { PushEnv } from "./PushEnv";
 
 /**
- * A phone linked to this Mac (Settings → Phone): it reaches pico over Tailscale with a
+ * A phone linked to this Mac (Settings → Phone): it reaches Pico over Tailscale with a
  * token of its own.
  */
 export type Device = { id: string, 

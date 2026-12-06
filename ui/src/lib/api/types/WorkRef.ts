@@ -16,6 +16,6 @@ id: string,
  */
 repo: string | null, url: string | null, 
 /**
- * How it is now, as GitHub last said (pico asks every few minutes); None until asked.
+ * How it is now, as GitHub last said (Pico asks every few minutes); None until asked.
  */
 state?: RefState, };

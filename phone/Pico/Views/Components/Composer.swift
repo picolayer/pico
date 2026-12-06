@@ -1,4 +1,4 @@
-// The prompt: where you tell pico what to do or ask it something. It floats at the bottom, in
+// The prompt: where you tell Pico what to do or ask it something. It floats at the bottom, in
 // reach of your thumb; the send button shows once there's something to send, and Return sends
 // too (as Enter does on the Mac). The screen it's on owns its focus, so a tap elsewhere can put
 // the keyboard away.
@@ -80,7 +80,7 @@ struct Composer: View {
     }
 }
 
-/// What the prompt says when it's empty: something friendly for the time of day (never pico's
+/// What the prompt says when it's empty: something friendly for the time of day (never Pico's
 /// name: you know who you're talking to).
 enum Placeholder {
     static func now(_ date: Date = .now, calendar: Calendar = .current) -> String {

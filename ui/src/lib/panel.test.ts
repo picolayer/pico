@@ -62,7 +62,7 @@ const staging = note(6, 'Migrate staging: blocked', { tone: 'alert', priority: '
 
 const cardsRegion = () => screen.getByRole('region', { name: 'Cards' })
 const cards = () => within(cardsRegion()).getAllByTestId('card')
-const prompt = () => screen.getByRole('textbox', { name: 'Message to pico' })
+const prompt = () => screen.getByRole('textbox', { name: 'Message to Pico' })
 const requests = () => screen.queryByRole('region', { name: 'Requests' })
 const row = (text: string) => within(requests()!).getAllByTestId('request').find((r) => r.textContent?.includes(text))!
 
@@ -292,13 +292,13 @@ describe('the cards view (what you see by default)', () => {
     const { api, user } = await open()
     const report = note(7, 'What am I working on', {
       actions: [
-        { label: 'Back up pico', instructions: 'Push it', taken: { task_id: 7, status: 'done', at: NOW } },
+        { label: 'Back up Pico', instructions: 'Push it', taken: { task_id: 7, status: 'done', at: NOW } },
         { label: 'Pull latest main', instructions: 'git pull' },
       ],
     })
     api.brief({ cards: [report] })
     await user.click(await screen.findByText('What am I working on'))
-    const done = screen.getByRole('button', { name: /^Back up pico/ })
+    const done = screen.getByRole('button', { name: /^Back up Pico/ })
     expect(done).toBeDisabled()
     expect(done.title).toMatch(/^Already done .* ago, after this card went up$/)
     expect(screen.getByRole('button', { name: /^Pull latest main/ })).toBeEnabled()
@@ -584,16 +584,16 @@ describe('the cards view (what you see by default)', () => {
     expect(screen.getByText('Bump serde')).toBeInTheDocument()
   })
 
-  test("a card put away while pico couldn't be reached is put away once it's back, and the error goes", async () => {
+  test("a card put away while Pico couldn't be reached is put away once it's back, and the error goes", async () => {
     const { api, user } = await open()
     api.brief({ cards: [serde] })
     await user.click(await screen.findByText('Bump serde'))
     api.failDismiss = new Unreachable('http://pico.test')
     await user.click(screen.getByRole('button', { name: /^Done/ }))
-    expect(await screen.findByRole('alert')).toHaveTextContent("It's done once pico is back")
+    expect(await screen.findByRole('alert')).toHaveTextContent("It's done once Pico is back")
     expect(api.callsOf('dismiss')).toHaveLength(1)
 
-    // pico comes back: the stream reconnects with what it has.
+    // Pico comes back: the stream reconnects with what it has.
     api.stream.fail(new Unreachable('http://pico.test'))
     await waitFor(() => expect(api.streams).toHaveLength(2))
     api.brief({ cards: [serde] })
@@ -746,7 +746,7 @@ describe('the cards view (what you see by default)', () => {
     const options = within(cards()[0]!).getByRole('list', { name: 'Options' })
     expect(within(options).getByRole('button', { name: /^Send/ })).toHaveTextContent('as you, to Anna in #eng')
 
-    // Typing in the draft stays in the draft: Enter is a new line, not a message to pico.
+    // Typing in the draft stays in the draft: Enter is a new line, not a message to Pico.
     await user.click(box)
     await user.keyboard(' Shipping after lunch.{Enter}Anything else?')
     expect(api.callsOf('say')).toEqual([])
@@ -968,17 +968,17 @@ describe('the cards view (what you see by default)', () => {
     expect(screen.getByRole('button', { name: /^Continue on claude-work/ })).toBeEnabled()
   })
 
-  test('Settings chooses how pico shows itself: the panel or the island in the notch, and where its icon goes', async () => {
+  test('Settings chooses how Pico shows itself: the panel or the island in the notch, and where its icon goes', async () => {
     const { host, user } = await open()
     host.menuSettings()
     const looks = await screen.findByRole('radiogroup', { name: 'Look' })
     expect(within(looks).getByRole('radio', { name: /Panel/ })).toHaveAttribute('aria-checked', 'true')
-    expect(screen.queryByRole('button', { name: 'Quit pico' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Quit Pico' })).toBeNull()
     await user.click(within(looks).getByRole('radio', { name: /Island/ }))
     expect(host.looks).toEqual(['island'])
     expect(within(looks).getByRole('radio', { name: /Island/ })).toHaveAttribute('aria-checked', 'true')
     // The island hides the menu bar icon, and quitting with it: it's here instead.
-    await user.click(screen.getByRole('button', { name: 'Quit pico' }))
+    await user.click(screen.getByRole('button', { name: 'Quit Pico' }))
     expect(host.quits).toBe(1)
     // Its icon: in the Dock too, or not. With the island, that's the menu bar already.
     const icons = screen.getByRole('radiogroup', { name: 'App icon' })
@@ -989,10 +989,10 @@ describe('the cards view (what you see by default)', () => {
 
     // Back to the panel: the menu bar icon is back, so quitting is there again; or the Dock only.
     await user.click(within(looks).getByRole('radio', { name: /Panel/ }))
-    expect(screen.queryByRole('button', { name: 'Quit pico' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Quit Pico' })).toBeNull()
     await user.click(within(icons).getByRole('radio', { name: /Dock only/ }))
     expect(host.icons).toEqual(['both', 'dock'])
-    expect(screen.getByRole('button', { name: 'Quit pico' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quit Pico' })).toBeInTheDocument()
   })
 
   test('Settings is a tab in the panel: the gear, ⌘, or the menu bar open it, and typing there stays there', async () => {
@@ -1003,7 +1003,7 @@ describe('the cards view (what you see by default)', () => {
     expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeInTheDocument()
     expect(gear).toHaveAttribute('aria-pressed', 'true')
 
-    // Typing in a field doesn't send anything to pico, and Tab moves between fields.
+    // Typing in a field doesn't send anything to Pico, and Tab moves between fields.
     await user.click(screen.getByRole('tab', { name: 'Slack' }))
     const channels = screen.getByLabelText('Also bring every message from these channels')
     await user.click(channels)
@@ -1216,7 +1216,7 @@ describe('answering', () => {
     api.failAnswer = new Unreachable('http://pico.test')
 
     await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
-    expect(await screen.findByRole('alert')).toHaveTextContent("can't reach pico")
+    expect(await screen.findByRole('alert')).toHaveTextContent("can't reach Pico")
     expect(screen.getByText('Squash or merge PR #42?')).toBeInTheDocument()
   })
 
@@ -1326,7 +1326,7 @@ describe('your requests', () => {
     api.brief({})
     api.failSay = new Unreachable('http://pico.test')
     await user.keyboard('fix the flaky test{Enter}')
-    expect(await screen.findByText("can't reach pico at http://pico.test")).toBeInTheDocument()
+    expect(await screen.findByText("can't reach Pico at http://pico.test")).toBeInTheDocument()
     expect(prompt()).toHaveTextContent(/^fix the flaky test$/)
   })
 
@@ -1541,7 +1541,7 @@ describe('the connection', () => {
     expect(pico.status).toBe('live')
 
     api.stream.fail(new Unreachable('http://pico.test'))
-    expect(await screen.findByRole('status')).toHaveTextContent("can't reach pico")
+    expect(await screen.findByRole('status')).toHaveTextContent("can't reach Pico")
     await waitFor(() => expect(api.streams).toHaveLength(2))
     expect(api.callsOf('events').map((c) => c.after)).toEqual([null, 7])
 
@@ -1550,7 +1550,7 @@ describe('the connection', () => {
     expect(pico.feed).toHaveLength(1)
   })
 
-  test('the desktop app posts the notifications itself, as pico', async () => {
+  test('the desktop app posts the notifications itself, as Pico', async () => {
     const { api, host } = await open()
     expect(api.callsOf('events').map((c) => c.notify)).toEqual([true])
     const n = { priority: 'P1', title: 't5 blocked: Fix Android bugs', body: 'needs a login' } as const
@@ -1651,7 +1651,7 @@ describe('what gets recorded for debugging', () => {
 describe('the prompt', () => {
   const PR = 'https://github.com/acme/app/pull/21989'
 
-  test('a link to work pasted shows short, and goes to pico whole', async () => {
+  test('a link to work pasted shows short, and goes to Pico whole', async () => {
     const { api, user } = await open()
     api.brief({})
     await user.click(prompt())
@@ -1976,7 +1976,7 @@ describe('where cards come from and which project they are in', () => {
     await user.clear(name)
     await user.type(name, 'ampy{Enter}')
     expect(api.callsOf('rename_project')).toEqual([{ op: 'rename_project', from: 'monorepo', to: 'ampy' }])
-    // Typing there never went to pico.
+    // Typing there never went to Pico.
     expect(api.callsOf('say')).toEqual([])
 
     // Escape closes it without doing anything.
@@ -2121,7 +2121,7 @@ describe('handing work over, putting things off', () => {
     expect(first).toHaveTextContent(/^Done/)
     expect(first).toHaveTextContent('(recommended)')
 
-    // Not needed, and why: pico learns from it.
+    // Not needed, and why: Pico learns from it.
     await user.click(options().getByRole('button', { name: /Later, or not needed…/ }))
     await user.click(menu().getByRole('button', { name: 'Say why…' }))
     await user.type(menu().getByRole('textbox', { name: "Why it's not needed" }), 'already done by hand{Enter}')

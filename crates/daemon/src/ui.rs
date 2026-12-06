@@ -9,7 +9,7 @@ use axum::response::{Html, IntoResponse, Response};
 #[allow_missing = true]
 struct Assets;
 
-const NOT_BUILT: &str = "<!doctype html><meta charset=utf-8><title>pico</title>\
+const NOT_BUILT: &str = "<!doctype html><meta charset=utf-8><title>Pico</title>\
 <body style=\"background:#111318;color:#d6d8de;font:14px ui-monospace,monospace;padding:32px\">\
 <p>The web UI isn't built. Run <code>bun install &amp;&amp; bun run build</code> in <code>ui/</code>.</p>";
 

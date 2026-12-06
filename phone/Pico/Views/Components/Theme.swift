@@ -1,4 +1,4 @@
-// pico's look, as on the Mac (`ui/src/app.css`, `docs/ui.md`): black, white and greys do the
+// Pico's look, as on the Mac (`ui/src/app.css`, `docs/ui.md`): black, white and greys do the
 // work; colour is for meaning only (marks, chips, a status point). Light and dark from the same
 // names, following the phone's appearance.
 
@@ -34,7 +34,7 @@ extension ShapeStyle where Self == Color {
     static var ink: Color { Palette.ink }
     static var muted: Color { Palette.muted }
     static var dim: Color { Palette.dim }
-    /// pico's teal, for marks only (running, suggested, the caret): from the asset catalog, so
+    /// Pico's teal, for marks only (running, suggested, the caret): from the asset catalog, so
     /// the app's tint (black or white, for buttons and links) doesn't turn it grey.
     static var accentMark: Color { Color("AccentColor") }
     static var amber: Color { Palette.amber }
@@ -204,7 +204,7 @@ extension View {
         )
     }
 
-    /// A list in pico's look: plain, on the page, thin lines, no chevrons.
+    /// A list in Pico's look: plain, on the page, thin lines, no chevrons.
     func picoList() -> some View {
         listStyle(.plain)
             .scrollContentBackground(.hidden)

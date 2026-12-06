@@ -1,9 +1,9 @@
-//! The pico desktop app: the Svelte panel (`ui/`) in a borderless window that a global hotkey
+//! The Pico desktop app: the Svelte panel (`ui/`) in a borderless window that a global hotkey
 //! (⌥Space; `PICO_HOTKEY` to change it) shows and hides, plus a menu bar icon showing how many
 //! cards need you. Or, as the island (Settings → Look), the same panel growing out of the notch
 //! when the pointer comes over it (`island.rs`). It talks to the daemon over HTTP like every
 //! other client; this side only tells the panel where the daemon is, and posts the daemon's
-//! notifications as pico (its name and icon) when the panel passes them on.
+//! notifications as Pico (its name and icon) when the panel passes them on.
 
 // No console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -23,7 +23,7 @@ use tauri_plugin_notification::NotificationExt;
 const PANEL: &str = "panel";
 const TRAY: &str = "pico";
 
-/// How pico shows itself: a panel in the middle of the screen, or an island in the notch.
+/// How Pico shows itself: a panel in the middle of the screen, or an island in the notch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Look {
@@ -32,7 +32,7 @@ enum Look {
 }
 
 impl Look {
-    /// The window that's pico now.
+    /// The window that's Pico now.
     fn window(self) -> &'static str {
         match self {
             Look::Panel => PANEL,
@@ -41,7 +41,7 @@ impl Look {
     }
 }
 
-/// The look, kept in a file of its own beside pico's data: `panel` or `island`.
+/// The look, kept in a file of its own beside Pico's data: `panel` or `island`.
 fn look_file() -> std::path::PathBuf {
     pico_home::home().join("look")
 }
@@ -60,14 +60,14 @@ fn current(app: &AppHandle) -> Look {
     *app.state::<Current>().0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// How pico shows itself.
+/// How Pico shows itself.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
 fn look(app: AppHandle) -> Look {
     current(&app)
 }
 
-/// Show pico as the panel or the island from now on (and next time).
+/// Show Pico as the panel or the island from now on (and next time).
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
 fn set_look(app: AppHandle, look: Look) {
@@ -120,7 +120,7 @@ fn set_theme(app: AppHandle, theme: String) {
     apply_theme(&app);
 }
 
-/// Where pico's icon shows: the Dock, the menu bar, or both. The island is pico's own place
+/// Where Pico's icon shows: the Dock, the menu bar, or both. The island is Pico's own place
 /// in the menu bar, so with it there's no menu bar icon whatever this says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -149,7 +149,7 @@ fn icons(app: &AppHandle) -> Icon {
     *app.state::<Icons>().0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// Put pico's icon where it goes: in the Dock (and the app switcher) or not, in the menu bar or
+/// Put Pico's icon where it goes: in the Dock (and the app switcher) or not, in the menu bar or
 /// not (never with the island).
 fn place_icons(app: &AppHandle) {
     let icon = icons(app);
@@ -166,14 +166,14 @@ fn place_icons(app: &AppHandle) {
     }
 }
 
-/// Where pico's icon shows.
+/// Where Pico's icon shows.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
 fn icon(app: AppHandle) -> Icon {
     icons(&app)
 }
 
-/// Show pico's icon there from now on (and next time).
+/// Show Pico's icon there from now on (and next time).
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
 fn set_icon(app: AppHandle, icon: Icon) {
@@ -188,7 +188,7 @@ fn set_icon(app: AppHandle, icon: Icon) {
         eprintln!("couldn't keep where the icon goes: {e}");
     }
     place_icons(&app);
-    // Coming into or leaving the Dock can take the focus away from pico (macOS re-activates the
+    // Coming into or leaving the Dock can take the focus away from Pico (macOS re-activates the
     // app); bring Settings back, where the choice was made.
     if docked != (icon != Icon::MenuBar) {
         show_settings(&app);
@@ -196,7 +196,7 @@ fn set_icon(app: AppHandle, icon: Icon) {
 }
 
 /// Capture part of the screen for the prompt to attach: a screenshot, or (`video`) a recording,
-/// with macOS's own tool (pick an area or a window; Escape cancels, giving nothing). pico stays
+/// with macOS's own tool (pick an area or a window; Escape cancels, giving nothing). Pico stays
 /// put while you pick, and comes back in front when it's done.
 #[tauri::command]
 async fn capture(app: AppHandle, video: bool) -> tauri::ipc::Response {
@@ -298,7 +298,7 @@ fn set_needs_you(app: AppHandle, count: u32) {
     }
 }
 
-/// A notification from the daemon, posted as pico: from the window that's pico now (both
+/// A notification from the daemon, posted as pico: from the window that's Pico now (both
 /// follow the daemon), so it's posted once.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands owned arguments")]
@@ -352,7 +352,7 @@ fn dictate(app: AppHandle) {
     let _ = app.run_on_main_thread(island::dictate);
 }
 
-/// Show pico in front: the panel (centered, on the current space), or the island open.
+/// Show Pico in front: the panel (centered, on the current space), or the island open.
 fn reveal(app: &AppHandle) {
     if current(app) == Look::Island {
         island::open(app);
@@ -394,7 +394,7 @@ fn hotkey() -> Shortcut {
 }
 
 fn main() {
-    // pico was monism: its folders move over the first time (see `pico_home`).
+    // Pico was monism: its folders move over the first time (see `pico_home`).
     pico_home::move_from_monism();
     let hotkey = hotkey();
     tauri::Builder::default()
@@ -439,9 +439,9 @@ fn main() {
             if let Err(e) = app.global_shortcut().register(hotkey) {
                 eprintln!("couldn't register the hotkey {hotkey} ({e}); use the menu bar icon");
             }
-            let open = MenuItem::with_id(app, "open", "Open pico", true, Some(hotkey.to_string()))?;
+            let open = MenuItem::with_id(app, "open", "Open Pico", true, Some(hotkey.to_string()))?;
             let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+,"))?;
-            let quit = MenuItem::with_id(app, "quit", "Quit pico", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit Pico", true, None::<&str>)?;
             TrayIconBuilder::with_id(TRAY)
                 .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
                 .icon_as_template(true)
@@ -492,7 +492,7 @@ fn main() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("pico failed to start")
+        .expect("Pico failed to start")
         .run(|app, event| {
             // Its Dock icon (when it has one) opens it.
             #[cfg(target_os = "macos")]

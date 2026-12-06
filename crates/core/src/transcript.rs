@@ -1,5 +1,5 @@
 //! Claude Code's own transcript of a session (`<config dir>/projects/<project>/<id>.jsonl`), for
-//! what pico didn't keep itself: the agent's last words in its last turn.
+//! what Pico didn't keep itself: the agent's last words in its last turn.
 
 use serde_json::Value;
 use std::path::{Path, PathBuf};

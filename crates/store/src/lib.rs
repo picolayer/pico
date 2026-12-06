@@ -1,4 +1,4 @@
-//! pico's persistent state: the raw log (append-only; old entries are pruned), signals, situations, tasks, the decision
+//! Pico's persistent state: the raw log (append-only; old entries are pruned), signals, situations, tasks, the decision
 //! log and the lead's messages, on [Turso](https://github.com/tursodatabase/turso).
 //!
 //! This crate is the only place that knows the database engine; everything here is portable SQL,

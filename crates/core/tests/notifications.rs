@@ -69,7 +69,7 @@ async fn an_active_incident_is_brought_up_again_until_its_handled() {
     let sent = reminders(&w);
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].title, "Still open: Checkout is down");
-    assert_eq!(sent[0].body, "16 min ago · open pico to look");
+    assert_eq!(sent[0].body, "16 min ago · open Pico to look");
     assert_eq!(sent[0].about, Some(card.id.to_string()));
     w.advance_minutes(10).await;
     assert_eq!(reminders(&w).len(), 1, "not more often than every 15 min");
@@ -162,7 +162,7 @@ async fn the_lead_schedules_work_for_a_time_or_for_a_message_and_does_it_then() 
         "{}",
         req.context
     );
-    assert!(req.tool_names().contains(&tools::START_WORKER), "it's pico's own: trusted");
+    assert!(req.tool_names().contains(&tools::START_WORKER), "it's Pico's own: trusted");
     assert!(
         req.context.contains("SCHEDULED (work you set up for later")
             && req.context.contains("when a Slack message from Anass")

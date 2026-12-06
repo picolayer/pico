@@ -1,5 +1,5 @@
 // The prompt's text as you see it and as it's sent: links to work, people and files show short
-// (chips, like Notion's mentions), while what goes to pico keeps them whole.
+// (chips, like Notion's mentions), while what goes to Pico keeps them whole.
 
 import { mount, unmount } from 'svelte'
 import { linkSpans } from './components/Linked.svelte'

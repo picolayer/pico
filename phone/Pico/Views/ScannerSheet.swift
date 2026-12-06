@@ -9,7 +9,7 @@ import VisionKit
 struct ScannerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    /// Called once, with the first pico code seen.
+    /// Called once, with the first Pico code seen.
     let found: (LinkCode) -> Void
     @State private var access: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .video)
 
@@ -43,7 +43,7 @@ struct ScannerSheet: View {
                             }
                     default:
                         ContentUnavailableView {
-                            Label("Camera Is Off for pico", systemImage: "camera.fill")
+                            Label("Camera Is Off for Pico", systemImage: "camera.fill")
                         } description: {
                             Text("Allow it in Settings to scan the code, or paste the link from your Mac instead.")
                         } actions: {
@@ -66,7 +66,7 @@ struct ScannerSheet: View {
     }
 }
 
-/// The camera, looking for QR codes; reports the first one that's a pico link.
+/// The camera, looking for QR codes; reports the first one that's a Pico link.
 private struct CodeScanner: UIViewControllerRepresentable {
     let found: (LinkCode) -> Void
 

@@ -139,7 +139,7 @@
     <div class="offer" data-testid="link-offer">
       <img class="qr" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(offer.qr)}`} alt="Code to scan with your iPhone" />
       <div class="how">
-        <p>Scan it in pico on your iPhone, or with the Camera app.</p>
+        <p>Scan it in Pico on your iPhone, or with the Camera app.</p>
         <p class="hint">For one phone; good for {left(offer.expires_at)} more.</p>
         <span class="row">
           <button type="button" onclick={() => copy(offer!.url)}
@@ -161,7 +161,7 @@
     {#if !devices?.devices.length}
       <ol class="steps">
         <li>On the iPhone, install Tailscale and sign in with the same account as this Mac.</li>
-        <li>Open pico on it, tap <b>Scan code</b>, and point it at the code that shows here.</li>
+        <li>Open Pico on it, tap <b>Scan code</b>, and point it at the code that shows here.</li>
       </ol>
     {/if}
   {/if}
@@ -174,7 +174,7 @@
           <Smartphone size={14} />
           <span class="name">{p.name}</span>
           <span class="seen">{p.last_seen ? `seen ${ago(p.last_seen, now) === 'now' ? 'just now' : `${ago(p.last_seen, now)} ago`}` : 'not seen yet'}</span>
-          <span class="notes" data-testid="notifications-{p.id}" title={p.push ? `Through Apple's ${p.push} push service` : 'Turned on in pico on the phone'}
+          <span class="notes" data-testid="notifications-{p.id}" title={p.push ? `Through Apple's ${p.push} push service` : 'Turned on in Pico on the phone'}
             >{#if p.push}<Bell size={12} /> Notifications on{:else}<BellOff size={12} /> Notifications off{/if}</span
           >
           {#if p.push}

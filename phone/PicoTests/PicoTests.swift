@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 import UserNotifications
-@testable import pico
+@testable import Pico
 
 struct LinkCodeTests {
     @Test func aCodeFromTheMacSaysWhereToGo() throws {

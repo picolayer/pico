@@ -16,7 +16,7 @@ async function live(page: Page) {
 }
 const card = (page: Page, text: string) => cards(page).getByTestId('card').filter({ hasText: text })
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
-const prompt = (page: Page) => page.getByRole('textbox', { name: 'Message to pico' })
+const prompt = (page: Page) => page.getByRole('textbox', { name: 'Message to Pico' })
 const view = (page: Page, name: 'cards' | 'tasks' | 'history' | 'chat') =>
   page.getByRole('navigation', { name: 'Views' }).getByRole('button', { name: new RegExp(`^${name}`) }).click()
 
@@ -84,7 +84,7 @@ test('answering a question with the mouse', async ({ page, daemon }) => {
   await expect(card(page, 'Merged PR #42').getByRole('button', { name: /GitHub PR #42/ })).toBeVisible()
 })
 
-test('telling pico to do something starts a worker', async ({ page, daemon }) => {
+test('telling Pico to do something starts a worker', async ({ page, daemon }) => {
   await signIn(page, daemon)
   await prompt(page).fill('in /code/web: Add a dark mode toggle')
   await prompt(page).press('Enter')
@@ -120,7 +120,7 @@ test('an answer from somewhere else shows up here', async ({ page, daemon }) => 
 
 test('without a token it asks you to connect, and a pasted token works', async ({ page, daemon }) => {
   await page.goto(daemon.url)
-  await expect(page.getByText("pico isn't connected")).toBeVisible()
+  await expect(page.getByText("Pico isn't connected")).toBeVisible()
   await page.getByLabel(/paste the token/).fill(TOKEN)
   await page.getByRole('button', { name: 'connect' }).click()
   await expect(cards(page)).toContainText('Squash or merge PR #42?')
@@ -128,7 +128,7 @@ test('without a token it asks you to connect, and a pasted token works', async (
 
 test('a wrong token signs you out', async ({ page, daemon }) => {
   await page.goto(`${daemon.url}/#token=wrong`)
-  await expect(page.getByText("pico isn't connected")).toBeVisible()
+  await expect(page.getByText("Pico isn't connected")).toBeVisible()
 })
 
 test('what you do in the panel ends up in the log, with the worker events around it', async ({ page, daemon }) => {

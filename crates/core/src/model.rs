@@ -206,8 +206,8 @@ pub mod tools {
     pub const REMEMBER: &str = "remember";
     pub const FORGET: &str = "forget";
 
-    /// Tools that act on the world, or on how pico is set up. Only steps triggered by you (or
-    /// pico itself) get them.
+    /// Tools that act on the world, or on how Pico is set up. Only steps triggered by you (or
+    /// Pico itself) get them.
     pub const ACTING: &[&str] = &[
         USE_MAC,
         START_WORKER,
@@ -219,7 +219,7 @@ pub mod tools {
         CLOSE_DECISION,
         SCHEDULE,
         CANCEL_SCHEDULED,
-        // What pico learns is only ever from the user's own words.
+        // What Pico learns is only ever from the user's own words.
         REMEMBER,
         FORGET,
     ];
@@ -502,7 +502,7 @@ pub struct SetSpace {
     pub space: String,
 }
 
-/// Put a card or a decision in another project (the user asked). pico learns where things
+/// Put a card or a decision in another project (the user asked). Pico learns where things
 /// from its source (a Slack channel) belong.
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
 pub struct MoveToProject {
@@ -656,7 +656,7 @@ pub fn all_tools() -> Vec<ToolSpec> {
         spec::<Forget>(tools::FORGET, "Stop following a rule you learned, when the user says it no longer holds."),
         spec::<CloseDecision>(
             tools::CLOSE_DECISION,
-            "Settle an open decision the user settled outside pico (they decided, or handed it to someone): \
+            "Settle an open decision the user settled outside Pico (they decided, or handed it to someone): \
              the work behind it hears what happened.",
         ),
         spec::<UpdateSituation>(

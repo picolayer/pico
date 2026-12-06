@@ -1,4 +1,4 @@
-//! The pico daemon: one process that owns the store, runs the lead loop, supervises workers,
+//! The Pico daemon: one process that owns the store, runs the lead loop, supervises workers,
 //! and serves the HTTP API the CLI, desktop app and phone use.
 //!
 //! Request handlers record what you say directly in the store (so replies are instant even while
@@ -101,7 +101,7 @@ pub struct AppState {
     pub links: links::Links,
     /// The port the API is on: phones reach it there on the tailnet too.
     pub port: std::sync::OnceLock<u16>,
-    /// The agent accounts pico runs on (the workers' and the lead's), for their usage.
+    /// The agent accounts Pico runs on (the workers' and the lead's), for their usage.
     pub agents: std::sync::OnceLock<Vec<usage::Agent>>,
     /// Apple's push service, for notifications on the phones.
     pub push: std::sync::OnceLock<Arc<push::Apns>>,
@@ -173,7 +173,7 @@ impl AppState {
                     .answer_asked(
                         id,
                         index,
-                        Err("No one to ask: pico runs without a lead model.".into()),
+                        Err("No one to ask: Pico runs without a lead model.".into()),
                         s.clock.now(),
                     )
                     .await
@@ -322,7 +322,7 @@ async fn device_test(
         return Err(ApiError(StatusCode::NOT_FOUND, format!("no phone {id}")));
     };
     if device.push.is_none() {
-        let problem = "it hasn't turned notifications on: open pico on the phone and allow them".to_string();
+        let problem = "it hasn't turned notifications on: open Pico on the phone and allow them".to_string();
         return Ok(Json(PushTest { sent: false, problem: Some(problem) }));
     }
     let n = Notification {
@@ -337,7 +337,7 @@ async fn device_test(
         Some(push::Outcome::Gone(why)) => PushTest {
             sent: false,
             problem: Some(format!(
-                "Apple says the phone's address is no good ({why}): open pico on it to send it again"
+                "Apple says the phone's address is no good ({why}): open Pico on it to send it again"
             )),
         },
         Some(push::Outcome::Failed(why)) => PushTest { sent: false, problem: Some(why) },
@@ -1133,7 +1133,7 @@ const ARTIFACT_MAX: u64 = 2 * 1024 * 1024;
 const SECRET_DIRS: [&str; 6] = [".ssh", ".aws", ".gnupg", ".config/gh", ".netrc", ".claude/.credentials.json"];
 
 /// A file (or a folder: its text files, one after another) a card's work made for you, as text.
-/// Never from where secrets are kept: your `.ssh` and the like, or pico's own folder (its token,
+/// Never from where secrets are kept: your `.ssh` and the like, or Pico's own folder (its token,
 /// Slack's tokens), except `work`, where tasks keep what they make for you.
 fn read_artifact(path: &std::path::Path, pico: &std::path::Path, work: &std::path::Path) -> Result<String, String> {
     let real = path.canonicalize().map_err(|e| format!("can't open {}: {e}", path.display()))?;
@@ -1205,7 +1205,7 @@ async fn slack_status(State(s): Shared) -> Json<pico_protocol::api::SlackStatus>
 
 /// `GET /v1/slack/manifest`: the app to create in Slack.
 async fn slack_manifest() -> Json<serde_json::Value> {
-    Json(pico_slack::manifest("pico"))
+    Json(pico_slack::manifest("Pico"))
 }
 
 /// `POST /v1/slack/connect`: check the tokens with Slack, keep them, connect.
@@ -1324,7 +1324,7 @@ async fn set_settings(
     Ok(Json(pico_protocol::api::Settings { developer: s.developer.on() }))
 }
 
-/// `GET /v1/learned`: what pico learned about how you want things and how your team works.
+/// `GET /v1/learned`: what Pico learned about how you want things and how your team works.
 async fn learned(State(s): Shared) -> ApiResult<Vec<pico_protocol::Learned>> {
     Ok(Json(pico_core::learned::load(&s.store).await?))
 }
@@ -1812,7 +1812,7 @@ pub async fn serve(
 }
 
 /// Where notifications go out: to the desktop apps following the event stream, which post them
-/// as pico (its name and icon).
+/// as Pico (its name and icon).
 #[derive(Clone)]
 pub struct Notifications(broadcast::Sender<Notification>);
 
@@ -1845,7 +1845,7 @@ impl pico_core::Notifier for DesktopNotifier {
         if !posted {
             let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
             let script =
-                format!("display notification \"{}\" with title \"pico\" subtitle \"{}\"", esc(&n.body), esc(&n.title));
+                format!("display notification \"{}\" with title \"Pico\" subtitle \"{}\"", esc(&n.body), esc(&n.title));
             // tokio reaps the child once it exits, so this never leaves a zombie behind.
             if let Err(e) = tokio::process::Command::new("osascript").args(["-e", &script]).spawn() {
                 tracing::warn!(error = %e, "desktop notification failed");

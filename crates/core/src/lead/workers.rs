@@ -212,13 +212,13 @@ impl Core {
             None => prompt::WORKER_SYSTEM.into(),
         });
         opts.allowed_tools.clone_from(&self.cfg.worker.allowed_tools);
-        // pico's own commands (Slack: read, find people, draft for the user to send).
+        // Pico's own commands (Slack: read, find people, draft for the user to send).
         opts.allowed_tools.extend(crate::agents::PICO_COMMANDS.iter().map(|c| format!("Bash({c}:*)")));
         // A worker asks by ending its turn with a question (a decision card), never with Claude
         // Code's own question tool, which would only show the user raw JSON.
         opts.disallowed_tools.push(ASK_USER_QUESTION.into());
         opts.env.extend(crate::agents::pico_on_path());
-        // Which task it is, for pico's commands (a draft it makes is that task's result).
+        // Which task it is, for Pico's commands (a draft it makes is that task's result).
         opts.env.push(("PICO_TASK".into(), task.id.to_string()));
         // Its own folder, kept, for what it makes for you (never /tmp, which goes away).
         if let Some(dir) = self.task_folder(task).filter(|d| std::fs::create_dir_all(d).is_ok()) {

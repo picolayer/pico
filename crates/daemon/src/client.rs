@@ -9,7 +9,7 @@ use serde::de::DeserializeOwned;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ClientError {
-    #[error("can't reach the pico daemon at {url} (is `pico serve` running?)")]
+    #[error("can't reach the Pico daemon at {url} (is `pico serve` running?)")]
     Unreachable {
         url: String,
         #[source]
@@ -192,7 +192,7 @@ impl Client {
         self.send(self.http.post(format!("{}/v1/cards/{id}/safe", self.base))).await
     }
 
-    /// What pico learned about how you want things and how your team works.
+    /// What Pico learned about how you want things and how your team works.
     pub async fn learned(&self) -> Result<Vec<pico_protocol::Learned>, ClientError> {
         self.send(self.http.get(format!("{}/v1/learned", self.base))).await
     }
@@ -292,7 +292,7 @@ impl Client {
         self.send(self.http.post(format!("{}/v1/cards/{card}/dismiss", self.base))).await
     }
 
-    /// Put card `card` away, saying why: pico learns from it.
+    /// Put card `card` away, saying why: Pico learns from it.
     pub async fn dismiss_card_because(&self, card: CardId, why: &str) -> Result<Card, ClientError> {
         let body = pico_protocol::api::DismissRequest { why: Some(why.into()) };
         self.send(self.http.post(format!("{}/v1/cards/{card}/dismiss", self.base)).json(&body)).await

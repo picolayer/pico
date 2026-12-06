@@ -92,7 +92,7 @@ pub async fn slack(store: &Store, now: Time, message: pico_protocol::SlackMessag
 }
 
 /// Record that work the lead scheduled is due (`because`: the message it waited for, or that
-/// nothing came). The lead set it up, so it's pico's own: trusted; `because` isn't.
+/// nothing came). The lead set it up, so it's Pico's own: trusted; `because` isn't.
 pub async fn scheduled(store: &Store, now: Time, what: &str, because: Option<&str>) -> Result<Signal, IntakeError> {
     let kind = SignalKind::Scheduled { what: what.into(), because: because.map(str::to_string) };
     let new = NewSignal {
@@ -107,8 +107,8 @@ pub async fn scheduled(store: &Store, now: Time, what: &str, because: Option<&st
     Ok(store.insert_signal(&new, now).await?)
 }
 
-/// Record something pico noticed outside that may change a card (a PR merged, you reviewed
-/// it): pico's own words (it asked GitHub), so trusted.
+/// Record something Pico noticed outside that may change a card (a PR merged, you reviewed
+/// it): Pico's own words (it asked GitHub), so trusted.
 pub async fn noticed(store: &Store, now: Time, what: &str) -> Result<Signal, IntakeError> {
     let kind = SignalKind::Noticed { what: what.into() };
     let new = NewSignal {

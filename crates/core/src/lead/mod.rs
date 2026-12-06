@@ -389,7 +389,7 @@ impl Core {
             let list = resumed.iter().map(|t| format!("{t}")).collect::<Vec<_>>().join(", ");
             self.store.insert_message(&format!("Restarted. Resumed {list}."), None, self.now()).await?;
         }
-        // Work that waited for usage while pico was down may be able to go now.
+        // Work that waited for usage while Pico was down may be able to go now.
         self.retry_limits().await?;
         Ok(resumed)
     }

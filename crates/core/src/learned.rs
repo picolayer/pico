@@ -1,4 +1,4 @@
-//! What pico learns about how you want things, and how your team works, so it does them that
+//! What Pico learns about how you want things, and how your team works, so it does them that
 //! way from then on: the rules (you tell the lead, or correct it, and it remembers; you can also
 //! write them in Settings), and how you change drafts before sending them. The lead, workers and
 //! the chat all see them. Only you teach it: a rule comes from your own words, never from a Slack
@@ -95,7 +95,7 @@ fn clip(text: &str, max: usize) -> String {
     if one.chars().count() <= max { one } else { format!("{}…", one.chars().take(max - 1).collect::<String>()) }
 }
 
-/// A draft pico wrote and what you sent instead.
+/// A draft Pico wrote and what you sent instead.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Edit {
     pub at: Time,
@@ -109,7 +109,7 @@ pub async fn edits(store: &Store) -> pico_store::Result<Vec<Edit>> {
     Ok(store.meta(EDITS).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
 }
 
-/// You sent `sent` where pico drafted `draft`: kept when you changed it, so drafts learn.
+/// You sent `sent` where Pico drafted `draft`: kept when you changed it, so drafts learn.
 pub async fn record_edit(store: &Store, now: Time, to: &str, draft: &str, sent: &str) -> pico_store::Result<()> {
     if draft.trim() == sent.trim() {
         return Ok(());

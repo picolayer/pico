@@ -96,7 +96,7 @@ async fn a_worker_we_stopped_is_not_reported_as_crashed() {
     assert!(!kinds.contains(&"worker_exited"), "{kinds:?}");
 }
 
-/// Protocol drift doesn't disturb the task; it lands in the raw log for whoever maintains pico.
+/// Protocol drift doesn't disturb the task; it lands in the raw log for whoever maintains Pico.
 #[tokio::test]
 async fn protocol_drift_is_logged_not_shown() {
     use pico_core::pool::WorkerEvent;

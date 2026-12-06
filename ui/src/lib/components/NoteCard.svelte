@@ -56,7 +56,7 @@
     onselect: () => void
     onact: (index: number) => void
     onreply: () => void
-    /** Put it away; `why` is what pico learns from. */
+    /** Put it away; `why` is what Pico learns from. */
     ondismiss: (why?: string) => void
     /** Put it off: it comes back at `at`. */
     onlater: (at: Date) => void
@@ -236,7 +236,7 @@
       ? [
           {
             label: `Always treat ${note.source.from ?? 'them'} as adversarial`,
-            detail: 'everything from them goes to quarantine, never read by pico',
+            detail: 'everything from them goes to quarantine, never read by Pico',
             onpick: onadversary,
           },
         ]

@@ -1,8 +1,8 @@
 //! Notifications on linked phones, through Apple's push service (APNs).
 //!
 //! They go straight from this Mac to Apple and on to the phone, with no server of ours in between,
-//! signed with a push key made for pico alone (topic-specific: `com.picolayer.Pico`). The key is
-//! kept in pico's folder (`push/`, readable by you alone); `pico push key AuthKey_….p8 --team …`
+//! signed with a push key made for Pico alone (topic-specific: `com.picolayer.Pico`). The key is
+//! kept in Pico's folder (`push/`, readable by you alone); `pico push key AuthKey_….p8 --team …`
 //! puts it there. Each phone says where its notifications go when it turns them on
 //! ([`Links::set_push`](crate::links::Links::set_push)).
 //!

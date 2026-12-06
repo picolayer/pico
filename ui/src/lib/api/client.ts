@@ -47,7 +47,7 @@ export class ApiError extends Error {
 /** The daemon couldn't be reached at all. */
 export class Unreachable extends Error {
   constructor(readonly url: string) {
-    super(`can't reach pico at ${url}`)
+    super(`can't reach Pico at ${url}`)
     this.name = 'Unreachable'
   }
 }
@@ -89,7 +89,7 @@ export interface Api {
   /** A test notification to that phone now; why it didn't go, if it didn't. */
   testPush(id: string): Promise<PushTest>
   stop(): Promise<StopResponse>
-  /** Put a card away; `why`, if given, is what pico learns from. */
+  /** Put a card away; `why`, if given, is what Pico learns from. */
   dismissCard(id: CardId, why?: string): Promise<Card>
   /** Out of sight until `until` (an ISO time), then back with a notification. */
   later(id: CardId, until: string): Promise<Brief>
@@ -100,7 +100,7 @@ export interface Api {
   /** One thing from history (`c5`, `d12`) in full, with what the work behind it did. */
   historyDetail(key: string): Promise<HistoryDetail>
   act(id: CardId, index: number): Promise<Ack>
-  /** Put a card, or a decision, in another project (pico learns where its source belongs). */
+  /** Put a card, or a decision, in another project (Pico learns where its source belongs). */
   moveCard(id: CardId, project: string): Promise<Card>
   moveDecision(id: DecisionId, project: string): Promise<Brief>
   /** Call a project by another name from now on. */
@@ -118,13 +118,13 @@ export interface Api {
   markSafe(id: CardId): Promise<Card>
   /** The sources treated as adversarial, and setting them. */
   adversaries(): Promise<Adversary[]>
-  /** Each agent account's plan windows and what pico used of it. */
+  /** Each agent account's plan windows and what Pico used of it. */
   agentsUsage(): Promise<AgentsUsage>
   setAdversaries(list: Adversary[]): Promise<Adversary[]>
   /** What the daemon keeps of Settings (developer mode). */
   settings(): Promise<Settings>
   setSettings(settings: Settings): Promise<Settings>
-  /** What pico learned about how you want things and how your team works. */
+  /** What Pico learned about how you want things and how your team works. */
   learned(): Promise<Learned[]>
   /** The rules as you left them: changed, added (id 0), or deleted by leaving them out. */
   setLearned(rules: Learned[]): Promise<Learned[]>

@@ -1,4 +1,4 @@
-//! The island: pico in the notch. A see-through window over the top middle of the screen (the
+//! The island: Pico in the notch. A see-through window over the top middle of the screen (the
 //! notch, or where one would be), above the menu bar, on every space and over full-screen apps.
 //! It lets clicks through everywhere but over what it shows (the panel says where, in
 //! `island_hot`); when the pointer comes over that, the panel hears so and opens.

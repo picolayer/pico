@@ -598,7 +598,7 @@ async fn tailnet(d: &Daemon, open: bool) -> String {
     url
 }
 
-/// A phone links with the code it scanned, then reaches pico over the tailnet with its own
+/// A phone links with the code it scanned, then reaches Pico over the tailnet with its own
 /// token, which ends the moment it's unlinked; the Mac's token never works there.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_phone_links_with_a_code_and_unlinking_ends_its_access() {
@@ -1668,7 +1668,7 @@ async fn replying_yourself_in_slack_takes_the_drafted_reply_down() {
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(d.model.requests().len(), asked, "\"yes, go\" promises nothing: the lead isn't asked");
 
-    // A promise ("will do today"): pico keeps track of it, so the lead is asked.
+    // A promise ("will do today"): Pico keeps track of it, so the lead is asked.
     let promise = pico_protocol::SlackMessage { text: "will do today".into(), ts: "1764666200.000200".into(), ..mine };
     pico_daemon::slack::mine(&d.state, promise).await;
     d.state.wake.notify_one();

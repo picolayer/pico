@@ -15,7 +15,7 @@ live in `design.md` say so.
 - [x] Request rows newest first, like cards.
 - [x] A request row stays animated while its tasks work.
 - [ ] Dependencies between issues and PRs shown visually on cards (issue ← PR, stacked PRs), so they're quick to grasp.
-- [x] pico merges cards about the same thing (one issue, topic or reply): the 26050 finding for Adil, its draft and its redraft were three cards, really one.
+- [x] Pico merges cards about the same thing (one issue, topic or reply): the 26050 finding for Adil, its draft and its redraft were three cards, really one.
 
 ### Decisions
 - [x] Decisions arrive complete: the cause (your choice, a bug, an outside change) and how the agent knows.
@@ -81,10 +81,10 @@ live in `design.md` say so.
 - [x] Backspace next to a chip (a person, a file, a channel, a link) keeps the caret beside it (it jumped to the far right), and takes the chip whole.
 - [x] Links to pages show as mentions: the site's icon and name, then the page's title (✳ Claude Platform Docs Terraform provider).
 - [x] Page links pasted or typed in the prompt become chips that show what they are (site, title).
-- [x] Ask pico from Slack privately: "Ask pico" on any message (threads too) opens a box to say what to do; `/pico …` in a channel. Others see nothing. (Needs the Slack app's manifest pasted again and a reinstall.)
-- [x] "Ask pico" in Slack's `/` menu too, threads included (it knows the channel; the ⋯ shortcut knows the thread). Private channels named right (they said "a DM").
+- [x] Ask Pico from Slack privately: "Ask Pico" on any message (threads too) opens a box to say what to do; `/pico …` in a channel. Others see nothing. (Needs the Slack app's manifest pasted again and a reinstall.)
+- [x] "Ask Pico" in Slack's `/` menu too, threads included (it knows the channel; the ⋯ shortcut knows the thread). Private channels named right (they said "a DM").
 - [x] Slack links ("Open in Slack") open in the Slack app when it's installed, not a new browser tab.
-- [x] A note in Settings → Slack: asking pico from Slack, and Slack links opening in the Slack app.
+- [x] A note in Settings → Slack: asking Pico from Slack, and Slack links opening in the Slack app.
 - [x] Quick things on this Mac (open or quit an app, open a file or page) done by the lead at once (~4 s, not a ~18 s worker), and plain when it touched the computer (a note in the island, the log).
 - [x] Guard against prompt injection from outside text (Slack, threads, pages, workers): the lead checks a request with other people's words in it, and holds anything that could do harm for the user, with a safer version (do it without the harmful part, as asked, or not); a tapped step with signs of harm is looked at first; outside text can't pass itself off as the user's. Workers keep their full abilities.
 - [x] Remove the "Open in Slack" option on cards (the Slack icon already opens it).
@@ -100,8 +100,8 @@ live in `design.md` say so.
 - [ ] Later: suggest a whole prompt from what's typed and what's on the clipboard. Plan in `design.md` (step 13).
 
 - [x] Settings in tabs, so related settings are grouped together.
-- [x] Dictation: a microphone by the prompt, and a setting (off by default) to start listening as soon as ⌥Space opens pico.
-- [x] Friendlier prompt placeholders, some by time of day, that don't name pico.
+- [x] Dictation: a microphone by the prompt, and a setting (off by default) to start listening as soon as ⌥Space opens Pico.
+- [x] Friendlier prompt placeholders, some by time of day, that don't name Pico.
 - [x] Icon buttons have room around the icon, so their hover background isn't tight on it.
 - [x] A card you open stays where it is (only one out of sight scrolls into view).
 - [x] A file opens in the reader without its Close button picked.
@@ -121,9 +121,9 @@ live in `design.md` say so.
 - [x] No green outlines on the open card or the prompt.
 - [x] A click on a card opens it, rather than selecting its text (copying from an open card still works).
 ### Onboarding, capture, plugins
-- [ ] Onboarding: pico asks for access to your tools, indexes what it can reach, and puts up first cards (from existing agent sessions, tasks, notes). Plan in `design.md` (step 14).
-- [ ] Capture: send in thoughts, notes, ideas, notifications; pico organises them into the right place (Notion, Apple Reminders, Calendar, …). Plan in `design.md` (step 15).
-- [ ] Plugins: others can personalise pico and add integrations (Rex, Microsoft Teams, Discord, …). Plan in `design.md` (step 16).
+- [ ] Onboarding: Pico asks for access to your tools, indexes what it can reach, and puts up first cards (from existing agent sessions, tasks, notes). Plan in `design.md` (step 14).
+- [ ] Capture: send in thoughts, notes, ideas, notifications; Pico organises them into the right place (Notion, Apple Reminders, Calendar, …). Plan in `design.md` (step 15).
+- [ ] Plugins: others can personalise Pico and add integrations (Rex, Microsoft Teams, Discord, …). Plan in `design.md` (step 16).
 
 ### Slack, more
 - [x] Cards from Slack show a small Slack icon that opens the source message.
@@ -132,10 +132,10 @@ live in `design.md` say so.
 
 ### Projects
 - [x] One project, one name: "Amplified/monorepo" and "monorepo" are the same project; find why they split.
-- [x] Rename a project, or move a card to another project, by asking pico or right-clicking a card; pico learns from it.
+- [x] Rename a project, or move a card to another project, by asking Pico or right-clicking a card; Pico learns from it.
 
 ### Reminders
-- [x] When something needs your response (an active incident, a decision, a reply waiting to be sent), pico keeps reminding you until it's handled.
+- [x] When something needs your response (an active incident, a decision, a reply waiting to be sent), Pico keeps reminding you until it's handled.
 
 ### Prompt and reader, more
 - [x] A Send button on the main prompt and on the card's mini chat, for people who don't press Return.
@@ -147,18 +147,18 @@ live in `design.md` say so.
 - [ ] AWS access that lasts longer than a day, so the CLI doesn't need signing in every day. Your config is already right (`sso_session` with refresh); the 8-hour limit is IAM Identity Center's session duration, an admin setting (up to 90 days).
 
 ### Contexts
-- [x] Contexts (work, personal, …) kept apart: pico knows which tools and accounts belong to each (personal Notion through the `ntn` CLI, work Notion through the MCP) and which context each ask is in.
+- [x] Contexts (work, personal, …) kept apart: Pico knows which tools and accounts belong to each (personal Notion through the `ntn` CLI, work Notion through the MCP) and which context each ask is in.
 - [ ] Later: enforce it, for privacy (each context only reaches its own tools and data).
 
 ### Handled elsewhere
-- [x] A decision you settled outside pico goes away: sending a drafted message that hands it to someone settles it, and your own Slack messages naming its PR or issue let pico settle it. Replying yourself in Slack takes down the drafted reply.
+- [x] A decision you settled outside Pico goes away: sending a drafted message that hands it to someone settles it, and your own Slack messages naming its PR or issue let Pico settle it. Replying yourself in Slack takes down the drafted reply.
 
 ### Consistency
 - [x] One set of UI rules (`docs/ui.md`): pills one height per kind, no fills except primary actions.
 
 ### Sources and spaces
 - [x] Cards from Slack show a small black-and-white Slack mark, not a "slack" pill: Slack is where a card came from, never its project.
-- [x] A card's project is the work it's about (`monorepo`), inside its space (`Amplified`); the space comes from the project's folder, the Slack workspace, or what you tell pico.
+- [x] A card's project is the work it's about (`monorepo`), inside its space (`Amplified`); the space comes from the project's folder, the Slack workspace, or what you tell Pico.
 - [ ] Later: a project can be a sub-component of the system (a part of the monorepo), not only a repo.
 - [x] New cards marked with a bell-dot icon instead of the "new" pill, switchable back in one place.
 - [x] Links in a Slack card's preview show as links, not `[…](…)`.
@@ -167,7 +167,7 @@ live in `design.md` say so.
 - [x] When someone hands you a problem in Slack ("could infra investigate this?"), the draft is a short "on it", and the card offers to start looking into it (find the cause and who to contact) right away.
 - [x] Pick several of a card's steps at once (send the short reply and start the research).
 - [x] Schedule work for later, or to start when a signal arrives (someone replies, a time passes).
-- [x] Dismiss with more choices: dismiss, dismiss and say why (pico learns from it), or bring it back later (in an hour, tomorrow at 9, like Slack's reminders).
+- [x] Dismiss with more choices: dismiss, dismiss and say why (Pico learns from it), or bring it back later (in an hour, tomorrow at 9, like Slack's reminders).
 - [x] "Watch it and remind me when it's merged" waits and comes back then; it never turns into work that reports itself blocked (the incident card that came back).
 - [x] A step says what will be true after it ("`t3` runs T3 Code; Tigris becomes `tigris`"), not just the problem; when there are two ways, two steps.
 - [x] The reader doesn't show a write-up's title twice.
@@ -177,7 +177,7 @@ live in `design.md` say so.
 - [x] A step that can only happen after something else ("Recheck after promotion") watches for that and starts then, instead of starting now and coming back "blocked".
 
 ### Slack to-dos
-- [ ] What you add to your to-dos in Slack (saved for later, reminders) or send to yourself becomes a card; when it's done, pico checks it off in Slack. Plan in `design.md` (step 18).
+- [ ] What you add to your to-dos in Slack (saved for later, reminders) or send to yourself becomes a card; when it's done, Pico checks it off in Slack. Plan in `design.md` (step 18).
 - [x] A failing check says how to fix it ("watchtower doesn't resolve" comes with the fix), and the card offers it.
 - [x] Tables with an empty first header cell render as tables.
 - [ ] Agents can search Slack (`pico slack search`) for messages that help; work started from a Slack card gets the message's link. *(running; search needs the Slack app reinstalled with the new manifest)*
@@ -186,7 +186,7 @@ live in `design.md` say so.
 
 ### Short-lived work
 - [x] A finished task's card recommends Done; its steps are only what's left of that work (delete the local branch), never unrelated moves ("move 130 files onto a fresh branch").
-- [ ] Agents live as short as they can: pico gives each the context it needs, so work is quick to resume or hand to another model, and hallucinates less. Long sessions only where they pay off. Plan in `design.md` (step 17), with benchmarks to decide which tasks get which.
+- [ ] Agents live as short as they can: Pico gives each the context it needs, so work is quick to resume or hand to another model, and hallucinates less. Long sessions only where they pay off. Plan in `design.md` (step 17), with benchmarks to decide which tasks get which.
 - [x] "t24" in what you read is a pill: what the task did and its status, in a pop-up; agents name work by what it did.
 - [ ] Related tasks (one started from another's card) form a thread, shown together. *(the task pill shows its thread; grouping threads in the tasks view is next)*
 - [x] "Done" instead of "Dismiss" where that's what you mean.
@@ -198,7 +198,7 @@ live in `design.md` say so.
 - [x] A `.txt` with a table in it (a database's printout, `a | b` over `---+---`, or boxed in `+---+`) shows as a table, and the file's line breaks are kept.
 
 ### Island
-- [x] An island mode: pico lives in the notch (or a pill where the notch would be), only for pico's own work, not music and the rest. Collapsed, glowing points beside the notch say what's running and what needs you; moving the mouse there opens the list and the prompt. Black, neon accents, smooth animation. Panel or island, chosen in Settings.
+- [x] An island mode: Pico lives in the notch (or a pill where the notch would be), only for Pico's own work, not music and the rest. Collapsed, glowing points beside the notch say what's running and what needs you; moving the mouse there opens the list and the prompt. Black, neon accents, smooth animation. Panel or island, chosen in Settings.
 - [x] Rounder corners on the closed island.
 - [x] No menu bar icon in island mode (Quit moves to Settings).
 - [x] Keep the top flares as they were; the rounder lower corners only when closed, the open island's corners as before.
@@ -224,7 +224,7 @@ live in `design.md` say so.
 - [ ] Next for the island: answer permission requests right in it (Allow or Deny), an island per running task, sensitivity settings, hidden from screen sharing. Plan in `design.md` (The island).
 
 ### Later: reaching into apps
-- [ ] A browser extension: in capture mode, pico tells it, so you can pick a specific element on the page. Plan in `design.md` (Reaching into apps).
+- [ ] A browser extension: in capture mode, Pico tells it, so you can pick a specific element on the page. Plan in `design.md` (Reaching into apps).
 - [ ] Agents can take control of your computer and browser (more later), and it's plain when they do: a glowing border around the whole screen, and a status in the island. Plan in `design.md` (Reaching into apps).
 
 ## 2026-12-04
@@ -235,9 +235,9 @@ live in `design.md` say so.
 - [x] Install it on my iPhone (signed with my team, set in `phone/project.yml`).
 - [x] The desktop app didn't show after a restart: the island waited for a first frame that a never-shown window doesn't draw. It now shows itself shortly after its page is laid out either way.
 - [x] Settings → Phone said "Tailscale has no address for this Mac yet" with Tailscale connected: the daemon read the address under the wrong name (`TailscaleIps`, not `TailscaleIPs`). Fixed, with a test on the command's real output.
-- [x] The phone app looked stock and lacked the fast prompt: now laid out like the desktop, prompt first (always at the bottom, what you asked and its answer over it), in pico's own look (black, plain rows, colour only for marks). `pico://ask` opens it ready to type.
+- [x] The phone app looked stock and lacked the fast prompt: now laid out like the desktop, prompt first (always at the bottom, what you asked and its answer over it), in Pico's own look (black, plain rows, colour only for marks). `pico://ask` opens it ready to type.
 - [x] The phone's keyboard didn't close: a tap anywhere above the prompt puts it away (what you typed stays), and Return sends, like Enter on the Mac.
-- [ ] Ask from anywhere on the phone: an App Shortcut for the Action button and Control Center ("Ask pico"), and a share extension.
+- [ ] Ask from anywhere on the phone: an App Shortcut for the Action button and Control Center ("Ask Pico"), and a share extension.
 
 ### Island
 - [x] A light theme for the island: the island stays black (a thick black frame, the counts and tabs in the black bar on top), with a white panel inside it for the prompt and the cards (or the prompt and the cards each on white, black between them).
@@ -247,8 +247,8 @@ live in `design.md` say so.
 - [x] A message for several people is one draft to all of them: `pico slack draft --to "Adilbek, Ken"` drafts it in their group DM (it couldn't before, so the 26050 update for Adilbek and Ken came as a send to Adil plus "draft a copy in Ken's DM" and "dismiss the other draft" steps). The lead and workers are told: one draft to everyone it's for, never copies, no steps that send, forward or tidy drafts; the lead puts away drafts it replaces itself. A step that only opens the message the card answers isn't shown (the card's Slack mark opens it).
 - [ ] The 26050 card itself: draft the update to Adilbek and Ken together (group DM) and put away the Adil-only drafts, once the new daemon runs.
 - [x] A card per thing: work that finds several separate things that need you (the "Slack items I missed" sweep: 7 people waiting, promises not kept) gives each its own card (a draft per person, a card per other thing, in its project), not one card with a "Draft the owed replies" step. A task drafting to several people makes a card each (a redraft to the same conversation still replaces).
-- [x] pico keeps track of promises by itself: what you write in a DM or thread that may promise something ("will do today") goes to the lead, which schedules a check for when it's due and then shows a card per promise unless it's done.
-- [ ] Later, maybe: a daily sweep of Slack for messages still waiting on you (ones that came while pico wasn't running, or that got no card), each as its own card.
+- [x] Pico keeps track of promises by itself: what you write in a DM or thread that may promise something ("will do today") goes to the lead, which schedules a check for when it's due and then shows a card per promise unless it's done.
+- [ ] Later, maybe: a daily sweep of Slack for messages still waiting on you (ones that came while Pico wasn't running, or that got no card), each as its own card.
 - [x] The Slack mark on a card sits on the middle of the text after it (it sat about 2px high in the app's WebKit, which puts a button's baseline at its bottom).
 
 ### Replies
@@ -259,13 +259,13 @@ live in `design.md` say so.
 - [x] Each PR and issue chip shows where it is, as GitHub last said (asked every 3 min for open cards and decisions): a PR open, draft, merged (purple) or closed (red); an issue open, done (purple) or not planned.
 - [x] What happens to them reaches the lead (a PR merged or closed, an issue done or not planned, you reviewed the PR, after the card went up): it puts the card away with a note ("You approved PR #26630"), shown in history, so you don't spend time on it. A card whose PRs all merged still goes on its own.
 - [ ] Linear tickets in sync too (needs a Linear connection).
-- [x] Files and folders a task made open in the reader (they're kept in pico's `work` folder, which counted as "where secrets are kept"); a folder shows its text files. pico's token and Slack's tokens still never open.
+- [x] Files and folders a task made open in the reader (they're kept in Pico's `work` folder, which counted as "where secrets are kept"); a folder shows its text files. Pico's token and Slack's tokens still never open.
 - [x] Who said it and where on a Slack card open in Slack: the name, a DM with them; the channel, the channel.
 - [ ] The Slack mark sits level with the text (fixed earlier; in the app once it's rebuilt).
 
 ### Reactions and reconnecting
 - [x] Answer a Slack message with a reaction, not just a reply: "React ✅" on a card puts ✅ on their message as you, and the card goes. Reacting in Slack yourself (on the message, or the PR post it's under) answers the card too. Needs the Slack app updated (reactions scopes and the `reaction_added` event).
-- [x] An action that failed because pico couldn't be reached (putting a card away or off) is done once pico is back, and its "can't reach pico" error goes then (it stayed up after pico was back). A reply that didn't send still says so.
+- [x] An action that failed because Pico couldn't be reached (putting a card away or off) is done once Pico is back, and its "can't reach Pico" error goes then (it stayed up after Pico was back). A reply that didn't send still says so.
 
 ### Slack context
 - [x] The lead looks at images shared with a Slack message, or with the messages just before it (Hassan's "^" pointed at his screenshot above, which it never saw): downloaded with your token into a folder per message, and the lead may Read that folder only, even on a Slack step. Work started from it gets their paths. Needs `files:read` (the manifest again, and a reinstall).
@@ -300,7 +300,7 @@ live in `design.md` say so.
 - [x] The changelog written back to the first commit (alpha.1 to alpha.10 are the earlier milestones, alpha.11 today's work), the old commits reworded to Conventional Commits (same code, authors and dates), tagged, and released on GitHub as pre-releases.
 
 ### Learning
-- [x] pico learns preferences and team conventions the way we iterate on them now, for anyone who uses it: the lead keeps rules from what you tell it or correct (`remember`/`forget`; from a card put away with a reason too), yours or your team's; the lead, workers and the chat follow them; only your own words teach it; Settings → Learned shows, edits, deletes and adds them; drafts learn from your edits before sending. Plan for the rest (sharing team rules, learning from team Slack and from what you do, a new person's first days) in `design.md`.
+- [x] Pico learns preferences and team conventions the way we iterate on them now, for anyone who uses it: the lead keeps rules from what you tell it or correct (`remember`/`forget`; from a card put away with a reason too), yours or your team's; the lead, workers and the chat follow them; only your own words teach it; Settings → Learned shows, edits, deletes and adds them; drafts learn from your edits before sending. Plan for the rest (sharing team rules, learning from team Slack and from what you do, a new person's first days) in `design.md`.
 - [ ] Share team rules with teammates (a team file in a shared repo), learn team conventions from Slack, propose rules from what you do. Plan in `design.md`.
 
 ### Slack
@@ -308,14 +308,14 @@ live in `design.md` say so.
 - [x] Follow mentions of Slack groups you're in (`@infrastructure-team`): Settings lists your groups to tick; a mention of one comes to you as a mention of you, and the lead hears it was for the group. Needs the Slack app updated once (new scope `usergroups:read`: paste the manifest again and reinstall).
 
 ### Usage
-- [x] Settings → Usage: each agent account's plan, its 5-hour and weekly windows (how full, when they reset) as Claude Code last reported them with an answer, whether it's out of usage, and what pico used of it in the last 24 hours and 7 days (cost, tokens, steps; the lead's and the workers'). Codex shows what pico used; its plan's windows aren't read yet.
+- [x] Settings → Usage: each agent account's plan, its 5-hour and weekly windows (how full, when they reset) as Claude Code last reported them with an answer, whether it's out of usage, and what Pico used of it in the last 24 hours and 7 days (cost, tokens, steps; the lead's and the workers'). Codex shows what Pico used; its plan's windows aren't read yet.
 - [ ] Later: Codex's plan windows (its rate-limit events), and other agents as they come.
 
 ### Notifications and TestFlight
-- [x] Notifications on the iPhone: what needs you (decisions, cards, reminders, blocked or failed work) goes from the Mac straight to Apple's push service and on to the phone, signed with a push key made for pico alone (`pico push key AuthKey_….p8 --team …`, kept in pico's folder). The phone asks once linked and tells the Mac its address; Settings → Phone on the Mac shows each phone's notifications and sends a test. Only while you're away from the Mac (two minutes without input; urgent ones always, through Focus); `[phone] notify = "always"` sends every one.
-- [x] From the lock screen (Face ID first): a decision's Ask about it (typed), In 1 hour, Tomorrow at 9:00; a card's Done, Tell pico (typed), In 1 hour, Tomorrow. A tap opens it; what's settled leaves the notification list; a reminder replaces the one before it.
+- [x] Notifications on the iPhone: what needs you (decisions, cards, reminders, blocked or failed work) goes from the Mac straight to Apple's push service and on to the phone, signed with a push key made for Pico alone (`pico push key AuthKey_….p8 --team …`, kept in Pico's folder). The phone asks once linked and tells the Mac its address; Settings → Phone on the Mac shows each phone's notifications and sends a test. Only while you're away from the Mac (two minutes without input; urgent ones always, through Focus); `[phone] notify = "always"` sends every one.
+- [x] From the lock screen (Face ID first): a decision's Ask about it (typed), In 1 hour, Tomorrow at 9:00; a card's Done, Tell Pico (typed), In 1 hour, Tomorrow. A tap opens it; what's settled leaves the notification list; a reminder replaces the one before it.
 - [ ] Waiting on you: the Apple setup (the App ID's push capabilities, the push key, the certificates, the App Store profile, the App Store Connect app and its API key), then the first build on TestFlight from a release tag.
-- [ ] Later: a small push relay so other people's Macs don't need pico's push key; answering a decision's options from the lock screen; Live Activities for running work.
+- [ ] Later: a small push relay so other people's Macs don't need Pico's push key; answering a decision's options from the lock screen; Live Activities for running work.
 
 ## 2026-12-05
 ### Name

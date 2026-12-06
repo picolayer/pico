@@ -1,4 +1,4 @@
-//! How you write, learned from your own Slack messages, so the messages pico drafts for you
+//! How you write, learned from your own Slack messages, so the messages Pico drafts for you
 //! sound like you: the lead's replies, the chat's drafts, and workers' (`pico slack style`).
 
 use crate::model::{DiscussRequest, LeadModel};

@@ -166,13 +166,13 @@ async fn record(state: &AppState, m: SlackMessage) {
     }
 }
 
-/// You asked pico from Slack (the "Ask pico" shortcut, or `/pico`): yours, so taken as if
-/// you'd typed it in pico, with where it came from (the message, its thread, the channel).
+/// You asked Pico from Slack (the "Ask Pico" shortcut, or `/pico`): yours, so taken as if
+/// you'd typed it in Pico, with where it came from (the message, its thread, the channel).
 async fn asked(state: &AppState, a: pico_slack::Ask) {
     let text = asked_text(&a);
     match intake::say_with(&state.store, state.clock.now(), &text, &[]).await {
         Ok(_) => state.recorded(),
-        Err(e) => tracing::error!(error = %e, "slack: couldn't take a request for pico"),
+        Err(e) => tracing::error!(error = %e, "slack: couldn't take a request for Pico"),
     }
 }
 
@@ -196,7 +196,7 @@ fn asked_text(a: &pico_slack::Ask) -> String {
 /// Something you wrote in Slack. A reply drafted for that conversation isn't needed any more
 /// (you answered yourself). The lead looks at it when it names the PR or issue of an open
 /// decision (does it settle it: you decided, or handed it to someone?), and when it may promise
-/// someone something ("will do today"): pico keeps track of that, and comes back when it's due.
+/// someone something ("will do today"): Pico keeps track of that, and comes back when it's due.
 pub async fn mine(state: &AppState, m: SlackMessage) {
     let now = state.clock.now();
     let mut changed = false;
@@ -372,7 +372,7 @@ fn status_of(s: &pico_slack::Status, channels: &[String]) -> SlackStatus {
     }
 }
 
-/// Slack's message, as pico records it.
+/// Slack's message, as Pico records it.
 pub fn message(m: pico_slack::Message) -> SlackMessage {
     SlackMessage {
         team: m.team,
@@ -404,7 +404,7 @@ pub fn message(m: pico_slack::Message) -> SlackMessage {
 /// Largest image fetched from Slack.
 const IMAGE_MAX: u64 = 10 * 1024 * 1024;
 
-/// Slack's message, as pico records it, with its images (and those of the messages just before
+/// Slack's message, as Pico records it, with its images (and those of the messages just before
 /// it) kept on this machine, in a folder of its own, so the lead and work can look at them.
 pub async fn with_files(state: &AppState, m: pico_slack::Message) -> SlackMessage {
     let client = state.slack_client.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();

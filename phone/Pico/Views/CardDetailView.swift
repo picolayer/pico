@@ -139,7 +139,7 @@ struct CardDetailView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Say why, if you like: pico learns from it.")
+            Text("Say why, if you like: Pico learns from it.")
         }
     }
 

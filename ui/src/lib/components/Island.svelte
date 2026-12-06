@@ -7,7 +7,7 @@
   import Footer from './Footer.svelte'
   import Panel from './Panel.svelte'
 
-  // pico in the notch. Closed, it's the notch itself, with points of light beside it: work
+  // Pico in the notch. Closed, it's the notch itself, with points of light beside it: work
   // running on the left, what needs you on the right. A notification peeks out for a moment.
   // The pointer over it (or the hotkey) opens the whole panel, grown out of the notch; it closes
   // when the pointer leaves, unless you're typing or reading in it.
@@ -131,7 +131,7 @@
   onMount(() => {
     // Laid out: now it can be shown (never a half-loaded frame). A window that's never been on
     // screen may draw no frames at all, so a timer stands in for the first one: else the island
-    // waits for a frame that never comes, and pico is nowhere to be seen.
+    // waits for a frame that never comes, and Pico is nowhere to be seen.
     let shown = false
     const ready = () => {
       if (shown) return
@@ -158,11 +158,11 @@
       }),
       island.onPeek(peek),
     ]
-    // The first time: show where pico went.
+    // The first time: show where Pico went.
     try {
       if (!localStorage.getItem(HINTED)) {
         localStorage.setItem(HINTED, '1')
-        peek({ priority: 'P3', title: 'pico lives here now', body: 'Move the pointer up here to open it' })
+        peek({ priority: 'P3', title: 'Pico lives here now', body: 'Move the pointer up here to open it' })
       }
     } catch {
       // No storage (a private window): no hint, nothing else lost.
@@ -250,7 +250,7 @@
             >{lights.running}<span class="label" aria-hidden="true">running</span></span
           >
         {:else}
-          <span class="label">pico</span>
+          <span class="label">Pico</span>
         {/if}
         {#if mode === 'open'}
           <span class="bar"><Footer {pico} part="views" onsettings={settings} /></span>

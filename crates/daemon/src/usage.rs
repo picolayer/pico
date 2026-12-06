@@ -1,5 +1,5 @@
 //! `GET /v1/agents/usage`, for Settings: each agent account's plan windows (as the agent last
-//! reported them) and what pico used of it.
+//! reported them) and what Pico used of it.
 
 use crate::{ApiResult, Shared};
 use axum::Json;
@@ -8,7 +8,7 @@ use pico_agents::limits::{self, AccountLimits, Window};
 use pico_protocol::{AgentUsage, AgentsUsage, PlanWindow, Spent, Time, UsageReport};
 use std::path::PathBuf;
 
-/// An agent account pico runs on: the workers' and the lead's.
+/// An agent account Pico runs on: the workers' and the lead's.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Agent {
     /// What cards and tasks call it: `claude`, `claude-work`, `codex`.
@@ -127,7 +127,7 @@ mod tests {
         assert_eq!(u.seven_day, Some(PlanWindow { used: 0.0, resets_at: None }));
         assert_eq!(u.seen_at, Time::from_timestamp(1_799_999_000, 0));
         assert_eq!(u.day, Spent { steps: 5, tokens: 232, cost_usd: 1.5 });
-        // Nothing reported: no windows, only what pico used.
+        // Nothing reported: no windows, only what Pico used.
         let codex = Agent { name: "codex".into(), kind: "codex".into(), home: None };
         let u = usage_of(&codex, None, &report, &report, None, now);
         assert_eq!((u.five_hour, u.seen_at, u.week.steps), (None, None, 9));

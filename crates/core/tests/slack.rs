@@ -228,7 +228,7 @@ async fn what_you_write_in_slack_can_settle_a_decision_for_you() {
     assert!(!req.tool_names().contains(&tools::DRAFT_REPLY), "no reply to yourself");
     assert!(w.brief().await.needs_you.is_empty(), "settled");
     let decided = w.store.decision(d.decision_id).await.unwrap();
-    assert_eq!(decided.answer.as_deref(), Some("Handed to Anass in #on-call (settled outside pico)"));
+    assert_eq!(decided.answer.as_deref(), Some("Handed to Anass in #on-call (settled outside Pico)"));
 }
 
 #[tokio::test]
@@ -369,10 +369,10 @@ async fn a_card_from_slack_is_in_its_project_and_space_and_slack_is_neither() {
     // You say what a project is part of: the lead remembers it.
     w.model.will(vec![ToolCall::new(tools::SET_SPACE, json!({"project": "pico", "space": "Personal"}))]);
     w.say("pico is personal").await;
-    w.model.will(vec![show_card("Back up pico", "Done", json!({"project": "pico"}))]);
-    w.say("back up pico").await;
+    w.model.will(vec![show_card("Back up Pico", "Done", json!({"project": "pico"}))]);
+    w.say("back up Pico").await;
     let brief = w.brief().await;
-    let card = brief.cards.iter().find(|c| c.title == "Back up pico").unwrap();
+    let card = brief.cards.iter().find(|c| c.title == "Back up Pico").unwrap();
     assert_eq!((card.project.as_deref(), card.space.as_deref()), (Some("pico"), Some("Personal")));
 }
 

@@ -249,7 +249,7 @@ impl Error {
 /// The app manifest to create the Slack app from (JSON value). `name` is the app's name.
 ///
 /// The app reads and writes as the user who installs it (user scopes). Its one bot scope,
-/// `commands`, is only so "Ask pico" (a message shortcut) and `/pico` can exist; its bot never
+/// `commands`, is only so "Ask Pico" (a message shortcut) and `/pico` can exist; its bot never
 /// posts. Events and those requests come over Socket Mode, so there is no request URL.
 pub fn manifest(name: &str) -> serde_json::Value {
     // Slack caps the display name at 35 characters.
@@ -257,36 +257,36 @@ pub fn manifest(name: &str) -> serde_json::Value {
     serde_json::json!({
         "display_information": {
             "name": name,
-            "description": "Brings the Slack messages that need you to pico, and replies as you.",
+            "description": "Brings the Slack messages that need you to Pico, and replies as you.",
         },
         "features": {
-            // Ask pico privately: on any message (a thread's replies too), or in a channel.
+            // Ask Pico privately: on any message (a thread's replies too), or in a channel.
             "bot_user": { "display_name": name, "always_online": false },
             "shortcuts": [
                 {
-                    "name": "Ask pico",
+                    "name": "Ask Pico",
                     "type": "message",
                     "callback_id": ask::CALLBACK,
-                    "description": "Ask pico about this message or its thread; only you see it",
+                    "description": "Ask Pico about this message or its thread; only you see it",
                 },
                 {
                     // In the `/` menu, threads included.
-                    "name": "Ask pico",
+                    "name": "Ask Pico",
                     "type": "global",
                     "callback_id": ask::HERE,
-                    "description": "Ask pico about this conversation; only you see it",
+                    "description": "Ask Pico about this conversation; only you see it",
                 },
             ],
             "slash_commands": [{
                 "command": "/pico",
-                "description": "Ask pico, privately",
+                "description": "Ask Pico, privately",
                 "usage_hint": "what to do",
                 "should_escape": false,
             }],
         },
         "oauth_config": {
             "scopes": {
-                // Only so the shortcut and /pico can exist; pico reads and writes as you.
+                // Only so the shortcut and /pico can exist; Pico reads and writes as you.
                 "bot": ["commands"],
                 "user": [
                     "channels:history",
@@ -373,8 +373,8 @@ mod tests {
 
     #[test]
     fn manifest_has_user_scopes_user_events_socket_mode_and_a_private_ask() {
-        let m = manifest("pico");
-        assert_eq!(m["display_information"]["name"], "pico");
+        let m = manifest("Pico");
+        assert_eq!(m["display_information"]["name"], "Pico");
         let scopes: Vec<&str> =
             m["oauth_config"]["scopes"]["user"].as_array().unwrap().iter().map(|s| s.as_str().unwrap()).collect();
         for scope in [
@@ -388,7 +388,7 @@ mod tests {
         ] {
             assert!(scopes.contains(&scope), "{scope}");
         }
-        // The one bot scope only lets the shortcut and /pico exist: pico reads and writes as you.
+        // The one bot scope only lets the shortcut and /pico exist: Pico reads and writes as you.
         assert_eq!(m["oauth_config"]["scopes"]["bot"], serde_json::json!(["commands"]));
         assert_eq!(m["features"]["shortcuts"][0]["callback_id"], "ask_pico");
         assert_eq!(m["features"]["shortcuts"][0]["type"], "message");

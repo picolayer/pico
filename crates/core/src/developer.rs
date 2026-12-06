@@ -1,6 +1,6 @@
 //! Developer mode (Settings → Developer): ids on everything in the panel (`c95`, `d12`, `t58`), so
 //! a screenshot says which card it is, and the heavy logs: each lead step's whole context, the
-//! panel's own events, every change made through the API. Off, pico logs what it needs to work
+//! panel's own events, every change made through the API. Off, Pico logs what it needs to work
 //! and what went wrong.
 
 use pico_store::Store;

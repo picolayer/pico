@@ -97,7 +97,7 @@
   })
 
   /** The file it is, when it's one: to open in your editor (shown or not: too big, not text).
-   * Never one pico keeps secret. */
+   * Never one Pico keeps secret. */
   const filePath = $derived.by(() => {
     if (r?.kind !== 'artifact' || docError?.includes('secrets are kept')) return null
     const card = pico.brief.cards.find((c) => c.id === r.cardId)

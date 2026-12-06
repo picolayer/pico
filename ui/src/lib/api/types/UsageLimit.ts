@@ -27,6 +27,6 @@ message: string,
  */
 queued: Array<TaskId>, 
 /**
- * When pico last tried whether usage is back.
+ * When Pico last tried whether usage is back.
  */
 tried_at: string | null, };

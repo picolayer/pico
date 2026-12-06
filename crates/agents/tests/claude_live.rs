@@ -1,4 +1,4 @@
-//! Runs the real `claude` CLI with pico's real report schema. Costs a little money and needs a
+//! Runs the real `claude` CLI with Pico's real report schema. Costs a little money and needs a
 //! logged-in Claude Code, so it is ignored by default:
 //!
 //!     PICO_LIVE=1 cargo test -p pico-agents --test claude_live -- --ignored

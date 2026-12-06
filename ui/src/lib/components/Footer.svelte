@@ -30,7 +30,7 @@
     cards: 'What needs you, or is worth knowing, now',
     tasks: 'The work: running, waiting and finished',
     history: 'What you handled, and how',
-    chat: 'What you said to pico, and its answers',
+    chat: 'What you said to Pico, and its answers',
     settings: 'Settings',
   }
 

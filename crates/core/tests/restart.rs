@@ -53,7 +53,7 @@ async fn workers_cut_off_mid_turn_are_resumed_and_their_stale_permission_cards_e
     let expired = w.decision(card.id).await;
     assert_eq!(expired.answer.as_deref(), Some("expired"));
     assert_eq!(expired.answered_by, Some(AnsweredBy::Rule));
-    assert!(w.prompts_to(1).await.last().unwrap().contains("pico restarted"));
+    assert!(w.prompts_to(1).await.last().unwrap().contains("Pico restarted"));
     assert_eq!(w.task(1).await.status, TaskStatus::Done);
     assert!(w.messages().await.contains(&"Restarted. Resumed t1.".to_string()));
 }

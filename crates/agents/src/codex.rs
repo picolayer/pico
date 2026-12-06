@@ -11,7 +11,7 @@
 //! session reads like one conversation, as with Claude. [`Event::Exited`] only ends the session:
 //! after [`Session::stop`], or when a turn's process dies without ending its turn.
 //!
-//! Items become pico's events: agent messages [`Event::Text`], commands `Bash` tool uses and
+//! Items become Pico's events: agent messages [`Event::Text`], commands `Bash` tool uses and
 //! results, file changes `Edit`, MCP calls `mcp__<server>__<tool>`, web searches `WebSearch`.
 //! Reasoning, to-do lists and other items pass through as [`Event::Raw`] (the item's JSON), and so
 //! does `turn.completed`, which carries the turn's token usage. Lines are read as plain JSON,
@@ -88,7 +88,7 @@ const KNOWN_ITEMS: &[&str] = &[
 
 #[derive(Debug, Clone)]
 pub struct CodexBackend {
-    /// What pico calls it: `codex`, or the account's own name (`codex-work`).
+    /// What Pico calls it: `codex`, or the account's own name (`codex-work`).
     pub name: String,
     /// The `codex` executable (or a stand-in for tests).
     pub program: PathBuf,
@@ -97,7 +97,7 @@ pub struct CodexBackend {
     pub codex_home: Option<PathBuf>,
     /// `--sandbox` mode. `exec` can't ask for approval, so this is all the agent may do.
     pub sandbox: String,
-    /// Any other arguments (`-c sandbox_workspace_write.network_access=true`), after pico's own
+    /// Any other arguments (`-c sandbox_workspace_write.network_access=true`), after Pico's own
     /// options and before `resume`, so exec-level flags work on every turn.
     pub extra_args: Vec<String>,
 }
@@ -985,7 +985,7 @@ mod tests {
         assert_eq!(strict["$defs"]["Person"]["properties"]["name"]["type"], json!(["string", "null"]));
     }
 
-    /// pico's own report schema, as workers get it: strict, and what comes back (nulls for
+    /// Pico's own report schema, as workers get it: strict, and what comes back (nulls for
     /// everything not said) still reads as a report.
     #[test]
     fn the_report_schema_goes_strict_and_its_answers_still_parse() {

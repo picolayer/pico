@@ -412,7 +412,7 @@ async fn separate_things_work_turns_up_are_a_card_each_not_steps_on_its_card() {
 async fn a_next_step_that_later_work_already_did_shows_as_done() {
     let mut w = World::new().await;
     let mut r = Report::done("Pico has a lot of uncommitted work", Some("git status"));
-    r.next = vec![step("Back up pico", None), step("Pull latest main", None)];
+    r.next = vec![step("Back up Pico", None), step("Pull latest main", None)];
     w.agents.push(Script::new().turn(|t| t.end(report(r))));
     w.model.will(vec![start_worker("What am I working on", "/code/app", "Look")]);
     w.say("what am I working on").await;
@@ -420,7 +420,7 @@ async fn a_next_step_that_later_work_already_did_shows_as_done() {
     w.clock.advance_minutes(5);
     w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Backed up", Some("git push: ok"))))));
     w.model.will(vec![start_worker("Back up Pico.", "/code/pico", "Push it")]);
-    w.say("back up pico").await;
+    w.say("back up Pico").await;
 
     let card = w.brief().await.cards.into_iter().find(|c| c.title == "What am I working on").unwrap();
     let taken = card.actions[0].taken.as_ref().expect("marked as taken");
@@ -553,7 +553,7 @@ async fn a_step_for_after_something_happens_watches_for_it_instead_of_starting_n
     assert_eq!(later.len(), 1);
     assert!(later[0].title.starts_with("Watch for: a promotion PR for GH-21984 merges into main."));
 
-    // Half an hour on, the lead looks, and may start it (it's pico's own step: trusted).
+    // Half an hour on, the lead looks, and may start it (it's Pico's own step: trusted).
     w.model.will(vec![]);
     w.advance_minutes(31).await;
     let req = w.model.last_request().unwrap();

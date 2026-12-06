@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in pico, newest first. Each release's section is its GitHub release's notes.
+What changed in Pico, newest first. Each release's section is its GitHub release's notes.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (`0.y.z` while it's young, `-alpha.N`
@@ -12,10 +12,10 @@ while it changes fast), and commits follow
 
 ### Changed
 
-- monism is now pico, everywhere: the apps, the `pico` command (it comes before macOS's own
+- monism is now Pico, everywhere: the apps, the `pico` command (it comes before macOS's own
   `pico`, an old name for `nano`), the crates, the bundle ids (`com.picolayer.Pico` on the iPhone,
   `com.picolayer.desktop` on the Mac), the `pico://` links, `PICO_HOME`, and the repository
-  (`picolayer/pico`). The first time pico runs, monism's folders move to pico's
+  (`picolayer/pico`). The first time Pico runs, monism's folders move to Pico's
   (`~/Library/Application Support/pico`, `pico-attachments`), with `monism.db` and `monism.toml`
   inside, and the old names are left as links so paths kept before still open. The iPhone app is
   a new app: link it again. The desktop app's own preferences (theme, accent, editor) start over.
@@ -23,12 +23,12 @@ while it changes fast), and commits follow
 ### Added
 
 - Notifications on the iPhone: what needs you goes from the Mac straight to Apple's push service
-  (a push key made for pico alone, kept on the Mac: `pico push key`), while you're away from
+  (a push key made for Pico alone, kept on the Mac: `pico push key`), while you're away from
   the Mac (urgent ones always, through Focus). From the lock screen, after Face ID: ask about a
-  decision, mark a card done, tell pico about it, or put either off; a tap opens it. Settings →
+  decision, mark a card done, tell Pico about it, or put either off; a tap opens it. Settings →
   Phone on the Mac shows each phone's notifications and sends a test.
 - Settings → Usage: each agent account's plan, its 5-hour and weekly windows (how full, when they
-  reset) as Claude Code last said with an answer, whether it's out of usage, and what pico used
+  reset) as Claude Code last said with an answer, whether it's out of usage, and what Pico used
   of it in the last 24 hours and 7 days: cost, tokens and steps, the lead's and the workers'.
 - The lead looks at images shared in Slack (a screenshot), with the message or just before it,
   and sees the messages just before one that isn't in a thread, so a "^" makes sense. Work started
@@ -36,7 +36,7 @@ while it changes fast), and commits follow
 - Quarantine: a message that looks like an attack (someone after keys, access or money through
   pressure, impersonation or hidden instructions) gets a card marked dangerous, with why, in its
   own group, last. "Always treat Hassan as adversarial" sends everything from them there, never
-  to pico's lead; "Not an attack" lets a card out; any card from outside can be called an
+  to Pico's lead; "Not an attack" lets a card out; any card from outside can be called an
   attack. Settings → Slack lists who's treated as adversarial.
 - History entries open in full: the card as it went (its message, details, checks, what it made,
   its PRs and the reply sent), or the decision (its options, what you chose, what you asked),
@@ -71,14 +71,14 @@ while it changes fast), and commits follow
 ### Added
 
 - **The iPhone app** (`phone/`, SwiftUI, Swift 6): cards and decisions, tasks, chat and history,
-  laid out like the desktop with the prompt first, in pico's own look. Link it from Settings →
+  laid out like the desktop with the prompt first, in Pico's own look. Link it from Settings →
   Phone by scanning a code; it reaches the Mac over Tailscale. `pico://ask` opens it ready to
   type.
 - **Learning how you and your team work.** The lead keeps rules from what you tell it or correct
   (`remember`, `forget`; a card put away with a reason too), yours or your team's, and the lead,
   workers and the chat follow them. Only your own words teach it. Settings → Learned shows,
   edits, deletes and adds them. Drafts learn from what you change before sending.
-- **PRs and issues in sync with GitHub.** Every 3 minutes pico asks about the PRs and issues on
+- **PRs and issues in sync with GitHub.** Every 3 minutes Pico asks about the PRs and issues on
   open cards: a bare `#123` that's a PR shows as one, and each chip shows where it is (a PR open,
   draft, merged or closed; an issue open, done or not planned). When one changes after its card
   went up, or you review the PR, the lead hears it and puts the card away with a note, kept in
@@ -88,7 +88,7 @@ while it changes fast), and commits follow
   - Follow mentions of Slack groups you're in (`@infrastructure-team`), from Settings.
   - One draft to several people, in their group DM (`--to "Adilbek, Ken"`).
   - Promises you make ("will do today") are kept track of and come back when they're due.
-  - Ask pico privately from Slack: "Ask pico" on any message, in the `/` menu, or `/pico`.
+  - Ask Pico privately from Slack: "Ask Pico" on any message, in the `/` menu, or `/pico`.
   - Slack links, names and channels open in the Slack app.
   - `#` and a name suggests your channels; a draft to a channel is a new message in it.
 - **Cards:**
@@ -120,7 +120,7 @@ while it changes fast), and commits follow
 
 - The island: opening and closing smoothly and faster, no bounce or shadow, staying with the
   notch across desktops, staying open during a screenshot, showing after a restart.
-- An action that failed because pico couldn't be reached is done once it's back, and the error
+- An action that failed because Pico couldn't be reached is done once it's back, and the error
   goes.
 - The Slack mark sits on the middle of the text after it.
 - Settings → Phone read Tailscale's address under the wrong name.
@@ -131,7 +131,7 @@ while it changes fast), and commits follow
 
 ### Added
 
-- **The island:** pico grows out of the notch when the pointer rests on it (Settings →
+- **The island:** Pico grows out of the notch when the pointer rests on it (Settings →
   Appearance → Look). Closed, points beside the notch show what's running and what needs you;
   notifications peek out of the notch. A pill on screens without a notch.
 - Plain `.txt` files keep their line breaks, and tables in them are drawn as tables.

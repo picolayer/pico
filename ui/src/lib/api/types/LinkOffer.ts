@@ -6,7 +6,7 @@
 export type LinkOffer = { 
 /**
  * What the code says: `pico://link?host=…&port=…&code=…`. The phone's camera opens
- * pico with it, or pico scans it.
+ * Pico with it, or Pico scans it.
  */
 url: string, 
 /**

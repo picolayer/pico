@@ -1,4 +1,4 @@
-//! Cards follow their PRs and issues. Every few minutes pico asks GitHub (through `gh`) about the
+//! Cards follow their PRs and issues. Every few minutes Pico asks GitHub (through `gh`) about the
 //! PRs and issues on open cards and decisions: what each really is (a bare `#123` from a Slack post
 //! may be a PR) and how it is (open, draft, merged, closed; an issue done or canceled), which their
 //! chips show. When one changes after its card went up (a PR merges, its issue is closed, you

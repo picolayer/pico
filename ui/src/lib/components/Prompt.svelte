@@ -38,7 +38,7 @@
   import { MENTION_ICONS } from './Mention.svelte'
   import { placeholder as friendly } from '../placeholder'
 
-  // The prompt: what you tell pico. Links to work you paste show short, people and files are
+  // The prompt: what you tell Pico. Links to work you paste show short, people and files are
   // suggested as you type (Tab takes one), and files come along by pasting, dropping, or the clip.
   let { pico, input = $bindable() }: { pico: Pico; input?: HTMLElement } = $props()
 
@@ -48,13 +48,13 @@
   )
   const tip = $derived(
     pico.currentItem
-      ? `Return sends to pico · ${MOD}Return replies to the open card`
+      ? `Return sends to Pico · ${MOD}Return replies to the open card`
       : 'Return sends · ↓ opens the cards · Tab takes a suggestion',
   )
 
   let editor: HTMLDivElement | undefined = $state()
 
-  // Page chips say what their page is, asking pico (which keeps what it's told).
+  // Page chips say what their page is, asking Pico (which keeps what it's told).
   setChipPreviews((url) => pico.preview(url))
 
   let picker: HTMLInputElement | undefined = $state()
@@ -370,7 +370,7 @@
         class="editor"
         role="textbox"
         tabindex="0"
-        aria-label="Message to pico"
+        aria-label="Message to Pico"
         aria-multiline="true"
         aria-autocomplete="list"
         contenteditable="true"

@@ -1,4 +1,4 @@
-// Linking this iPhone to the Mac pico runs on: turn on Tailscale on both, show the code on the
+// Linking this iPhone to the Mac Pico runs on: turn on Tailscale on both, show the code on the
 // Mac (Settings → Phone), scan it.
 
 import AVFoundation
@@ -7,7 +7,7 @@ import UIKit
 
 struct LinkView: View {
     @Environment(AppModel.self) private var model
-    /// A code the Camera app opened pico with: linked to at once.
+    /// A code the Camera app opened Pico with: linked to at once.
     @Binding var incoming: LinkCode?
     @State private var scanning = false
     @State private var linking: LinkCode?
@@ -23,7 +23,7 @@ struct LinkView: View {
                             .padding(.top, 24)
                         Text("Link your Mac")
                             .font(.largeTitle.bold())
-                        Text("See what needs you, decide, and ask pico anything, wherever you are. pico keeps running on your Mac.")
+                        Text("See what needs you, decide, and ask Pico anything, wherever you are. Pico keeps running on your Mac.")
                             .font(.body)
                             .foregroundStyle(.muted)
                             .multilineTextAlignment(.center)
@@ -39,7 +39,7 @@ struct LinkView: View {
                         Step(number: 1, symbol: "network.badge.shield.half.filled",
                              text: "Turn on Tailscale on this iPhone and on your Mac, signed in to the same account.")
                         Step(number: 2, symbol: "macbook",
-                             text: "On your Mac, open pico's Settings → Phone, and click **Link an iPhone**.")
+                             text: "On your Mac, open Pico's Settings → Phone, and click **Link an iPhone**.")
                         Step(number: 3, symbol: "qrcode.viewfinder",
                              text: "Scan the code it shows: here, or with the Camera app.")
                     }
@@ -93,7 +93,7 @@ struct LinkView: View {
                     let code = strings.lazy.compactMap { LinkCode($0) }.first
                     Task { @MainActor in
                         guard let code else {
-                            failure = String(localized: "That isn't a link from pico. On your Mac, click Copy link under the code.")
+                            failure = String(localized: "That isn't a link from Pico. On your Mac, click Copy link under the code.")
                             return
                         }
                         await link(code)
@@ -147,7 +147,7 @@ private struct Step: View {
     }
 }
 
-/// pico's mark: the neon ring.
+/// Pico's mark: the neon ring.
 struct RingMark: View {
     var body: some View {
         GeometryReader { geo in

@@ -15,7 +15,7 @@ pub async fn build(store: &Store) -> pico_store::Result<Brief> {
     let name = |p: Option<String>| p.map(|p| naming.name(&p, &known));
     // What each project is part of (`Amplified` for `monorepo`).
     let spaces = crate::projects::Spaces::load(store, &naming).await?;
-    // Where work came from outside pico (a Slack message, and its workspace), by the signal
+    // Where work came from outside Pico (a Slack message, and its workspace), by the signal
     // that started it.
     let started: HashMap<TaskId, SignalId> = tasks.iter().filter_map(|t| Some((t.id, t.signal_id?))).collect();
     let mut sources: HashMap<SignalId, Option<(CardSource, String)>> = HashMap::new();
@@ -215,7 +215,7 @@ async fn source_of(store: &Store, id: SignalId) -> Option<(CardSource, String)> 
     }
 }
 
-/// The same words, ignoring case and punctuation: "Back up pico" and "back up Pico.".
+/// The same words, ignoring case and punctuation: "Back up Pico" and "back up Pico.".
 pub fn same_words(a: &str, b: &str) -> bool {
     let words = |s: &str| {
         s.to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")

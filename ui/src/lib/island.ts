@@ -1,4 +1,4 @@
-// The island: pico growing out of the notch. Closed, it's the notch, with points of light
+// The island: Pico growing out of the notch. Closed, it's the notch, with points of light
 // beside it for what's running and what needs you; a notification peeks out for a moment; the
 // pointer over it opens the whole panel. These are its sizes; Island.svelte moves between them.
 

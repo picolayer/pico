@@ -2,7 +2,7 @@
 import type { SourceVia } from "./SourceVia";
 
 /**
- * Where something came from outside pico (a Slack message), shown as that app's small
+ * Where something came from outside Pico (a Slack message), shown as that app's small
  * icon that opens it.
  */
 export type CardSource = { via: SourceVia, 

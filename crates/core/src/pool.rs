@@ -116,7 +116,7 @@ pub struct TurnEnd {
     pub final_text: Option<String>,
 }
 
-/// The SDK's usage, as pico keeps it.
+/// The SDK's usage, as Pico keeps it.
 pub fn step_use(u: pico_agents::TurnUsage) -> pico_protocol::StepUse {
     pico_protocol::StepUse {
         models: u

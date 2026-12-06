@@ -30,7 +30,7 @@ seven_day_overage: PlanWindow | null,
  */
 seen_at: string | null, 
 /**
- * What pico used of it (the lead and the workers) in the last 24 hours.
+ * What Pico used of it (the lead and the workers) in the last 24 hours.
  */
 day: Spent, 
 /**

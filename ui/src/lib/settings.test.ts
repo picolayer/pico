@@ -84,7 +84,7 @@ test("without Slack's permission to see groups, it says how to give it", async (
   expect(await screen.findByText(/Slack needs the app updated to see your groups/)).toBeInTheDocument()
 })
 
-test('what pico learned is listed, yours and your team’s, to change, delete or add to', async () => {
+test('what Pico learned is listed, yours and your team’s, to change, delete or add to', async () => {
   const { api, user } = open('learned', (api) => {
     api.rules = [
       { id: 1, rule: 'A card per thing', team: false, learned_at: '2026-12-04T10:00:00Z', from: 'you said: a card per thing' },
@@ -251,7 +251,7 @@ test('without Tailscale on the Mac, it says what to do and offers no code', asyn
   expect(screen.getByRole('button', { name: 'Link an iPhone' })).toBeDisabled()
 })
 
-test("Usage: each agent's plan, how full it is and when it resets, and what pico used of it", async () => {
+test("Usage: each agent's plan, how full it is and when it resets, and what Pico used of it", async () => {
   const soon = new Date(Date.now() + 3 * 3_600_000).toISOString()
   const none = { steps: 0, tokens: 0, cost_usd: 0 }
   open('usage', (api) => {

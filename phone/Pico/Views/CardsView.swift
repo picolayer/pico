@@ -36,7 +36,7 @@ struct CardsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Say why, if you like: pico learns from it.")
+            Text("Say why, if you like: Pico learns from it.")
         }
     }
 
@@ -268,7 +268,7 @@ private struct UsageRow: View {
             Image(systemName: "hourglass")
                 .foregroundStyle(.amber)
             VStack(alignment: .leading, spacing: 2) {
-                Text(agent == "lead" ? "pico is out of usage" : "\(agent) is out of usage")
+                Text(agent == "lead" ? "Pico is out of usage" : "\(agent) is out of usage")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.ink)
                 Group {

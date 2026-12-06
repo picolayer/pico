@@ -6,7 +6,7 @@
 </script>
 
 <main class="connect">
-  <h1><span aria-hidden="true">❯</span> pico isn't connected</h1>
+  <h1><span aria-hidden="true">❯</span> Pico isn't connected</h1>
   {#if desktop}
     <p>Start the daemon in a terminal, then reopen this window:</p>
     <pre>pico serve</pre>

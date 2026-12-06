@@ -17,7 +17,7 @@ use crate::{Ask, Client, Error, Me, Message, Reacted, Status, Watch, Why};
 pub struct Out {
     /// Each message that needs the user.
     pub messages: mpsc::Sender<Message>,
-    /// The user asking pico from Slack (the shortcut, `/pico`).
+    /// The user asking Pico from Slack (the shortcut, `/pico`).
     pub asks: mpsc::Sender<Ask>,
     /// Each reaction the user adds.
     pub reactions: mpsc::Sender<Reacted>,
@@ -54,7 +54,7 @@ pub async fn watch(
     let Out { messages: tx, asks, reactions } = out;
     let (events, queue) = mpsc::unbounded_channel();
     let worker = tokio::spawn(work(client.clone(), watch, Threads::load(threads), queue, tx, reactions));
-    // What you ask pico from Slack (the shortcut, its box, /pico), handled on the side.
+    // What you ask Pico from Slack (the shortcut, its box, /pico), handled on the side.
     let (requests, asked) = mpsc::unbounded_channel();
     let asker = tokio::spawn(crate::ask::asking(client.clone(), asked, asks));
     let mut backoff = MIN_BACKOFF;
@@ -276,7 +276,7 @@ async fn work(
             {
                 tracing::warn!(error = %e, "can't save slack threads");
             }
-            // What you write may settle something pico is holding for you.
+            // What you write may settle something Pico is holding for you.
             if !ev.text().trim().is_empty() {
                 let message = build(&client, &me, &ev, Why::Mine, None).await;
                 if tx.send(message).await.is_err() {

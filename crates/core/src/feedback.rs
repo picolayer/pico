@@ -1,4 +1,4 @@
-//! What you told pico about its cards when you dismissed them ("not mine, Anass owns the
+//! What you told Pico about its cards when you dismissed them ("not mine, Anass owns the
 //! queue"), kept so the lead learns from it: every step sees the latest.
 
 use pico_protocol::Time;

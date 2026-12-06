@@ -103,7 +103,7 @@ pub fn context(d: &Decision, task: Option<&Task>, steps: &[String], index: usize
     let mut out = String::new();
     let _ = writeln!(out, "DECISION {} (priority {})", d.id, d.priority);
     let who = match (&d.kind, task) {
-        (DecisionKind::LeadQuestion, _) => "the lead (pico's own agent)".to_string(),
+        (DecisionKind::LeadQuestion, _) => "the lead (Pico's own agent)".to_string(),
         (_, Some(t)) => format!("the worker on {} \"{}\", working in {}", t.id, t.title, t.repo),
         (_, None) => "a worker".to_string(),
     };

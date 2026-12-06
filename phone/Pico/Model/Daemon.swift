@@ -1,4 +1,4 @@
-// Talking to pico on the Mac: its HTTP API and its live stream (server-sent events), over
+// Talking to Pico on the Mac: its HTTP API and its live stream (server-sent events), over
 // Tailscale, with this phone's own token.
 
 import Foundation

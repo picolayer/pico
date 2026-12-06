@@ -45,7 +45,7 @@ enum NoteAction: String, CaseIterable, Sendable {
     case tomorrow = "later-tomorrow"
     /// A decision: ask about it (typed).
     case ask
-    /// A card: tell pico something about it (typed).
+    /// A card: tell Pico something about it (typed).
     case tell
 }
 
@@ -71,7 +71,7 @@ enum Notes {
             textInputButtonTitle: String(localized: "Ask"),
             textInputPlaceholder: String(localized: "What do you want to know?"))
         let tell = UNTextInputNotificationAction(
-            identifier: NoteAction.tell.rawValue, title: String(localized: "Tell pico"), options: unlocked,
+            identifier: NoteAction.tell.rawValue, title: String(localized: "Tell Pico"), options: unlocked,
             icon: UNNotificationActionIcon(systemImageName: "text.bubble"),
             textInputButtonTitle: String(localized: "Send"),
             textInputPlaceholder: String(localized: "About this…"))

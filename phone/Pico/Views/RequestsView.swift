@@ -1,4 +1,4 @@
-// What you just asked, right over the prompt: what pico is doing about it, then its answer.
+// What you just asked, right over the prompt: what Pico is doing about it, then its answer.
 // It settles after a while (or when you close it); the whole conversation is in Chat.
 
 import SwiftUI
@@ -106,7 +106,7 @@ private struct RequestRow: View {
     }
 }
 
-/// pico is on it: a point of light, and what it's doing.
+/// Pico is on it: a point of light, and what it's doing.
 private struct WorkingLine: View {
     let words: String
 
@@ -126,7 +126,7 @@ private struct WorkingLine: View {
 }
 
 extension LeadActivity {
-    /// What pico is doing, in words: "Reading: the deploy logs".
+    /// What Pico is doing, in words: "Reading: the deploy logs".
     var words: String {
         let doing: String = switch kind {
         case .thinking: String(localized: "Thinking")

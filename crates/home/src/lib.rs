@@ -1,4 +1,4 @@
-//! Where pico keeps its files: `$PICO_HOME`, or the platform data directory
+//! Where Pico keeps its files: `$PICO_HOME`, or the platform data directory
 //! (`~/Library/Application Support/pico` on macOS).
 //!
 //! - `pico.db`      the store (only the daemon opens it)
@@ -11,7 +11,7 @@
 //!
 //! The daemon and the CLI use it as `pico_daemon::paths`; the desktop app uses it directly.
 //!
-//! pico was called monism before 0.1.0-alpha.12: its folders move over the first time pico
+//! Pico was called monism before 0.1.0-alpha.12: its folders move over the first time Pico
 //! starts ([`move_from_monism`], called first thing by the `pico` command and the desktop app;
 //! never from a library call, so tests can't move your real folders).
 
@@ -27,8 +27,8 @@ pub fn home() -> PathBuf {
     dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("pico")
 }
 
-/// Before anything else in a program that runs pico (the `pico` command, the desktop app): if
-/// monism's folders are still there and pico has none, move them over ([`moved_from_monism`]).
+/// Before anything else in a program that runs Pico (the `pico` command, the desktop app): if
+/// monism's folders are still there and Pico has none, move them over ([`moved_from_monism`]).
 /// Only for the usual folder (not `$PICO_HOME`). Says so on stderr when it can't.
 pub fn move_from_monism() {
     if std::env::var_os("PICO_HOME").is_some() {
@@ -42,17 +42,17 @@ pub fn move_from_monism() {
     }
 }
 
-/// The name pico had before.
+/// The name Pico had before.
 const OLD: &str = "monism";
 
-/// Moves monism's folders to pico's (`home` and its `-attachments` beside it), once: only when
-/// pico has none yet. The files named after it inside go too (`monism.db` and its journal,
+/// Moves monism's folders to Pico's (`home` and its `-attachments` beside it), once: only when
+/// Pico has none yet. The files named after it inside go too (`monism.db` and its journal,
 /// `monism.toml`). The old names stay behind as links to the new folders, so paths kept before
 /// (a task's report, a file you attached) still open. `true` when it moved anything.
 pub fn moved_from_monism(home: &Path) -> std::io::Result<bool> {
     let Some(name) = home.file_name().map(|n| n.to_string_lossy().into_owned()) else { return Ok(false) };
     let old = home.with_file_name(OLD);
-    // A folder of its own (not the link left by an earlier move), and nothing of pico's yet.
+    // A folder of its own (not the link left by an earlier move), and nothing of Pico's yet.
     let is_real_dir = |p: &Path| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_dir());
     if home.exists() || !is_real_dir(&old) {
         return Ok(false);
@@ -117,10 +117,10 @@ pub fn slack_threads() -> PathBuf {
     home().join("slack-threads.json")
 }
 
-/// Files you attach to messages, one folder each. Beside pico's own folder, not in it: the
+/// Files you attach to messages, one folder each. Beside Pico's own folder, not in it: the
 /// lead never reads that one (it holds the token and Slack's tokens), and it has to read these.
 /// Where tasks keep what they make for you (write-ups, reports, data): a folder each, kept, so
-/// you (and pico) can come back to them. Not `/tmp`.
+/// you (and Pico) can come back to them. Not `/tmp`.
 pub fn work() -> PathBuf {
     home().join("work")
 }
@@ -232,7 +232,7 @@ mod moved_tests {
         assert_eq!(std::fs::read_to_string(data.path().join("pico-attachments/a1/shot.png")).unwrap(), "png");
         assert!(std::fs::symlink_metadata(&old).unwrap().file_type().is_symlink());
 
-        // Once: the link isn't moved again, and pico's folder is left alone.
+        // Once: the link isn't moved again, and Pico's folder is left alone.
         assert!(!moved_from_monism(&home).unwrap());
         assert_eq!(std::fs::read_to_string(home.join("pico.db")).unwrap(), "db");
     }
@@ -244,7 +244,7 @@ mod moved_tests {
         assert!(!moved_from_monism(&home).unwrap(), "no monism");
         std::fs::create_dir_all(data.path().join("monism")).unwrap();
         std::fs::create_dir_all(&home).unwrap();
-        assert!(!moved_from_monism(&home).unwrap(), "pico has its own");
+        assert!(!moved_from_monism(&home).unwrap(), "Pico has its own");
         assert!(data.path().join("monism").is_dir());
     }
 }

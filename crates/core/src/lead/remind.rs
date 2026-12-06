@@ -84,7 +84,7 @@ impl Core {
                 (_, "reply") => format!("Still waiting for your reply: {}", w.title),
                 _ => format!("Still waiting on you: {}", w.title),
             };
-            let body = format!("{} ago · open pico to {}", ago(w.since, now), w.what);
+            let body = format!("{} ago · open Pico to {}", ago(w.since, now), w.what);
             self.notify_about(w.priority, Some(w.key.clone()), title, body);
         }
         if reminded != before {

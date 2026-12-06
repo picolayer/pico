@@ -25,7 +25,7 @@
   import { ACCENTS, type Accent, editorName, type Pico, THEMES } from '../pico.svelte'
 
   // Settings: a tab in the panel (the gear, ⌘, or the menu bar's Settings…). Slack, step by
-  // step; how pico looks.
+  // step; how Pico looks.
   let { pico, onopen }: { pico: Pico; onopen: (url: string) => void } = $props()
   const api = $derived(pico.api)
 
@@ -45,7 +45,7 @@
   let style = $state<WritingStyle | null>(null)
   let contexts = $state<LifeContext[]>([])
   let contextsSaved = $state(false)
-  /** What pico learned (null until it's loaded), and whether your changes are saved. */
+  /** What Pico learned (null until it's loaded), and whether your changes are saved. */
   let rules = $state<Learned[] | null>(null)
   let rulesSaved = $state(false)
   let rulesError = $state<string | null>(null)
@@ -206,7 +206,7 @@
           : 'Not connected',
   )
   const icons = { dark: Moon, light: Sun, system: Monitor }
-  /** How pico shows itself on the desktop. */
+  /** How Pico shows itself on the desktop. */
   const LOOKS = [
     { look: 'panel', label: 'Panel', icon: AppWindow, about: 'in the middle of the screen, with the hotkey' },
     { look: 'island', label: 'Island', icon: TabletSmartphone, about: 'in the notch: point at it to open' },
@@ -241,7 +241,7 @@
     }
   }
 
-  /** Where pico's icon shows. */
+  /** Where Pico's icon shows. */
   const ICONS = [
     { icon: 'both', label: 'Dock and menu bar', glyph: Dock, about: 'an icon in the Dock and the menu bar' },
     { icon: 'dock', label: 'Dock only', glyph: Dock, about: 'an icon in the Dock and the app switcher' },
@@ -276,7 +276,7 @@
           </div>
         {/if}
         {#if pico.icon}
-          <!-- With the island, pico is in the menu bar itself: the choice is the Dock too, or not. -->
+          <!-- With the island, Pico is in the menu bar itself: the choice is the Dock too, or not. -->
           {@const icon = pico.look === 'island' && pico.icon === 'dock' ? 'both' : pico.icon}
           <div class="themes looks" role="radiogroup" aria-label="App icon">
             {#each ICONS.filter((i) => pico.look !== 'island' || i.icon !== 'dock') as i (i.icon)}
@@ -367,7 +367,7 @@
           <!-- No menu bar icon to quit from: it's here. -->
           <p class="quit">
             <button type="button" class="quit-button" onclick={() => pico.quit('mouse')}
-              ><LogOut size={13} /> Quit pico</button
+              ><LogOut size={13} /> Quit Pico</button
             >
           </p>
         {/if}
@@ -377,11 +377,11 @@
       <section aria-labelledby="slack-title">
         <h2 id="slack-title">Slack</h2>
         <p class="lede">
-          Your DMs, @mentions and threads you're in come to pico; it drafts replies, and sends one only when you say
+          Your DMs, @mentions and threads you're in come to Pico; it drafts replies, and sends one only when you say
           so.
         </p>
         <p class="hint">
-          Ask pico from Slack, only you see it: <b>Ask pico</b> in a message's ⋯ menu (it knows the thread), in the
+          Ask Pico from Slack, only you see it: <b>Ask Pico</b> in a message's ⋯ menu (it knows the thread), in the
           <code>/</code> menu, or <code>/pico …</code> in a channel. Slack links open in the Slack app when it's installed,
           else in your browser.
         </p>
@@ -393,7 +393,7 @@
         {#if slack && !slack.configured}
           <ol class="steps">
             <li>
-              Create pico's Slack app: open Slack's apps page, choose <b>From a manifest</b>, pick your workspace, and
+              Create Pico's Slack app: open Slack's apps page, choose <b>From a manifest</b>, pick your workspace, and
               paste the manifest.
               <span class="row">
                 <button type="button" onclick={copyManifest}
@@ -435,7 +435,7 @@
           </ol>
         {:else if slack}
           <p class="hint">
-            To ask pico from Slack privately ("Ask pico" on any message, or <code>/pico</code> in a channel), draft DMs
+            To ask Pico from Slack privately ("Ask Pico" on any message, or <code>/pico</code> in a channel), draft DMs
             to anyone, and learn how you write, update the app once: copy the manifest, paste it on your app's App Manifest
             page in Slack, save, and reinstall when Slack asks.
           </p>
@@ -463,7 +463,7 @@
               </p>
               <p class="learned" data-testid="writing-style">{style.text}</p>
             {:else}
-              <p class="hint">pico reads your recent messages and writes drafts the way you do.</p>
+              <p class="hint">Pico reads your recent messages and writes drafts the way you do.</p>
             {/if}
             <button type="button" onclick={learn} disabled={learning}>{learning ? 'Learning…' : style ? 'Learn again' : 'Learn now'}</button>
           </div>
@@ -496,7 +496,7 @@
         {#if pico.adversaries.length > 0}
           <div class="adversaries">
             <h3 class="sub">Treated as adversarial</h3>
-            <p class="hint">Everything from them goes to quarantine, never read by pico or acted on.</p>
+            <p class="hint">Everything from them goes to quarantine, never read by Pico or acted on.</p>
             <ul>
               {#each pico.adversaries as a (`${a.kind}:${a.id}`)}
                 <li>
@@ -520,7 +520,7 @@
         <h2 id="contexts-title">Contexts</h2>
         <p class="lede">
           Keep work and personal apart: say what belongs to each, and which tools and accounts it uses ("Notion
-          through the ntn CLI"). pico puts every ask in one and keeps to its tools.
+          through the ntn CLI"). Pico puts every ask in one and keeps to its tools.
         </p>
         <form class="contexts" onsubmit={saveContexts}>
           {#each contexts as c, i (i)}
@@ -547,7 +547,7 @@
     <Tabs.Content value="developer">
       <section aria-labelledby="developer-title">
         <h2 id="developer-title">Developer</h2>
-        <p class="lede">For working on pico itself.</p>
+        <p class="lede">For working on Pico itself.</p>
         <label class="developer">
           <input
             type="checkbox"
@@ -559,7 +559,7 @@
             <span class="hint"
               >Ids on cards, decisions, tasks, requests and history (c95, d12, t58), so a screenshot says which one it is;
               and the detailed logs: each lead step's whole context, the panel's own events, every change made through the
-              API. Off, pico logs what it needs and what went wrong.</span
+              API. Off, Pico logs what it needs and what went wrong.</span
             >
           </span>
         </label>
@@ -575,7 +575,7 @@
       <section aria-labelledby="learned-title">
         <h2 id="learned-title">Learned</h2>
         <p class="lede">
-          How you want things, and how your team works. pico learns these when you tell it or correct it (or put a
+          How you want things, and how your team works. Pico learns these when you tell it or correct it (or put a
           card away saying why), and follows them, and so do its workers. Change, delete or add your own.
         </p>
         {#if rules}
