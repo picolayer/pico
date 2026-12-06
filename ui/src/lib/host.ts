@@ -48,6 +48,9 @@ export interface IslandHost {
   ready?(): void
   /** Closed: typing goes back to the app you were in. */
   release(): void
+  /** Opened by the pointer or a click: take the keyboard (the window in front), so typing goes
+   * to the prompt. The hotkey's opening already has it. */
+  focus?(): void
 }
 
 export interface Host {

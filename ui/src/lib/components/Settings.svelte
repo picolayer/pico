@@ -319,8 +319,21 @@
             >
           {/each}
         </div>
-        {#if pico.host.dictate || pico.look === 'island'}
+        {#if pico.host.desktop || pico.host.dictate || pico.look === 'island'}
           <h3 class="sub">Opening</h3>
+          {#if pico.host.desktop}
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={pico.focusOnOpen}
+                onchange={(e) => pico.setFocusOnOpen(e.currentTarget.checked, 'mouse')}
+              />
+              <span>
+                <span class="name">Focus prompt when opening</span>
+                <span class="hint">However Pico opens (⌥Space, the menu bar, pointing at the island), you can type at once.</span>
+              </span>
+            </label>
+          {/if}
           {#if pico.look === 'island'}
             <div class="themes looks" role="radiogroup" aria-label="The island opens">
               {#each [['hover', 'When you point at it'], ['click', 'When you click it']] as const as [how, label] (how)}
@@ -825,24 +838,29 @@
     justify-content: space-between;
     gap: 8px;
   }
-  .developer {
+  .developer,
+  .check {
     display: flex;
     align-items: flex-start;
     gap: 10px;
   }
-  .developer input {
+  .developer input,
+  .check input {
     margin: 3px 0 0;
     accent-color: var(--accent);
   }
-  .developer > span {
+  .developer > span,
+  .check > span {
     display: grid;
     gap: 2px;
   }
-  .developer .name {
+  .developer .name,
+  .check .name {
     color: var(--text);
     font-weight: 500;
   }
-  .developer .hint {
+  .developer .hint,
+  .check .hint {
     margin: 0;
   }
   .context {

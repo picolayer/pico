@@ -324,3 +324,6 @@ live in `design.md` say so.
 
 ### Quick answers
 - [ ] Immediate answers to quick questions ("what's the weather", "why is my computer slow", "how much disk space do I have"), without waiting behind the lead's work. Plan in `design.md` (Quick answers); no code yet.
+
+### Opening
+- [x] Opening Pico focuses the prompt, every way it opens (⌥Space, the menu bar, the Dock icon, the pointer or a click on the island, which now takes the keyboard): not over the stop dialog, the reader or a reply being written. A setting, on by default: Settings → Appearance → Focus prompt when opening.

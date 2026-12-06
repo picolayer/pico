@@ -73,13 +73,25 @@
   })
 
   // Returning the unsubscribe removes the listener when the panel goes (and on hot reload).
+  // Opened (the hotkey, the island, the menu bar): the cursor goes to the prompt, if that's on,
+  // once it's there (opening leaves Settings, which has none).
   onMount(() =>
     onShown?.(() => {
       now = Date.now()
-      input?.focus()
       pico.shown()
+      if (!pico.focusesOnOpen() || menu) return
+      void tick().then(() => {
+        if (!typingElsewhere()) input?.focus()
+      })
     }),
   )
+
+  /** Something else in the panel already has the cursor (a reply's draft, a reason): it keeps it. */
+  function typingElsewhere(): boolean {
+    const active = document.activeElement
+    if (!active || active === input || !panel?.contains(active)) return false
+    return active.matches('textarea, input, select, [contenteditable]:not([contenteditable="false"])')
+  }
   onMount(() => onSettings?.(() => pico.showView('settings', 'menu')))
   // A page opened at `#settings` (a browser) starts on Settings.
   onMount(() => {

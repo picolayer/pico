@@ -82,7 +82,13 @@
     stop('close')
     stop('peek')
     peeked = null
-    if (mode !== 'open') pico.track('island_opened', { via })
+    if (mode !== 'open') {
+      pico.track('island_opened', { via })
+      // The pointer or a click opened it: take the keyboard, so typing goes to the prompt (the
+      // hotkey's opening has it already). Not if that's off, or over something you're in the
+      // middle of (it then opens without taking the keyboard from the app you're in).
+      if (via !== 'key' && pico.focusesOnOpen()) island.focus?.()
+    }
     mode = 'open'
   }
 

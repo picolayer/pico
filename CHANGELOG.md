@@ -25,6 +25,11 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Opening Pico puts the cursor in the prompt, so you can type at once, however it opens: ⌥Space,
+  the menu bar, its Dock icon, or the pointer (or a click) on the island, which now takes the
+  keyboard too and gives it back when it closes. Not over the stop dialog, something you're
+  reading, or a reply you're writing. Settings → Appearance → Focus prompt when opening (on) turns
+  it off.
 - Notifications on the iPhone: what needs you goes from the Mac straight to Apple's push service
   (a push key made for Pico alone, kept on the Mac: `pico push key`), while you're away from
   the Mac (urgent ones always, through Focus). From the lock screen, after Face ID: ask about a

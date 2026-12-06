@@ -1582,7 +1582,64 @@ describe('the connection', () => {
     await user.click(await screen.findByText('Squash or merge PR #42?'))
     prompt().blur()
     host.show()
-    expect(prompt()).toHaveFocus()
+    await waitFor(() => expect(prompt()).toHaveFocus())
+  })
+
+  test('opened from Settings, the prompt comes back and has the cursor', async () => {
+    const { api, host, pico } = await open()
+    api.brief({})
+    await screen.findByText('Nothing needs you.')
+    pico.showView('settings', 'mouse')
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Message to Pico' })).toBeNull())
+    host.show()
+    await waitFor(() => expect(prompt()).toHaveFocus())
+  })
+
+  test('with "Focus prompt when opening" off, opening leaves the cursor where it was', async () => {
+    localStorage.setItem('pico.focusOnOpen', 'off')
+    const { api, host } = await open()
+    api.brief({})
+    await screen.findByText('Nothing needs you.')
+    prompt().blur()
+    host.show()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(prompt()).not.toHaveFocus()
+    await waitFor(() => expect(api.tracked('shown')).toHaveLength(1)) // still counted as opened
+  })
+
+  test('opening over the stop dialog leaves the dialog in charge', async () => {
+    const { api, host, pico } = await open()
+    api.brief({ in_progress: [task(1, 'Long job')] })
+    await screen.findByText('Nothing needs you.')
+    pico.askToStop('key')
+    const dialog = await screen.findByRole('alertdialog')
+    prompt().blur()
+    host.show()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(prompt()).not.toHaveFocus()
+    expect(dialog).toBeInTheDocument()
+  })
+
+  test('opening while a reply is being written keeps the cursor in the reply', async () => {
+    const { api, host, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: 'Anna',
+      place: '#eng',
+      said: 'is the deploy safe to ship?',
+      draft: 'Yes, CI is green.',
+      url: 'https://acme.slack.com/archives/C01/p1',
+      channel: 'C01',
+      thread_ts: '1.1',
+      sent_at: null,
+    }
+    api.brief({ cards: [note(8, 'Anna: is the deploy safe to ship?', { priority: 'P1', project: 'slack', reply })] })
+    await user.click(await screen.findByText('Anna: is the deploy safe to ship?'))
+    const box = screen.getByRole('textbox', { name: 'Your reply to Anna' })
+    await user.click(box)
+    host.show()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(box).toHaveFocus()
   })
 })
 
