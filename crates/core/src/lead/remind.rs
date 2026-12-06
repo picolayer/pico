@@ -66,9 +66,13 @@ impl Core {
             what: if c.reply.is_some() { "reply" } else { "look" },
         }));
 
-        // What you're on is let be; once it's handled, that's forgotten.
+        // What you're on is let be; once it's closed (done, answered), that's forgotten.
         let mut acked = crate::ack::Acknowledged::load(&self.store).await?;
-        if acked.keep_only(|k| waiting.iter().any(|w| w.key == k)) {
+        let open = |k: &str| {
+            decisions.iter().any(|d| format!("d{}", d.id.get()) == k)
+                || cards.iter().any(|c| format!("c{}", c.id.get()) == k)
+        };
+        if acked.keep_only(open) {
             acked.save(&self.store).await?;
         }
         // What you put off isn't brought up until it comes back.

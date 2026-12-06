@@ -113,6 +113,16 @@ async fn production_hurting_goes_out_at_once_and_again_until_youre_on_it() {
     assert_eq!(w.notes.sent().len(), 2, "I'm on it: no more");
     assert_eq!(w.brief().await.cards.len(), 1, "still open until it's done");
 
+    // Calmer but still open (no longer urgent): still yours, not forgotten.
+    w.model.will(vec![show_card(
+        "Checkout is recovering",
+        "5xx back under 1%",
+        serde_json::json!({"priority": "P2", "card_id": card.id.get()}),
+    )]);
+    w.say("and now?").await;
+    w.advance_minutes(1).await;
+    assert!(pico_core::ack::Acknowledged::load(&w.store).await.unwrap().has(&card.id.to_string()));
+
     // Once it's done, that's forgotten.
     w.store.dismiss_card(card.id, w.clock.now()).await.unwrap();
     w.advance_minutes(1).await;
