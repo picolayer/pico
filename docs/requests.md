@@ -343,3 +343,4 @@ live in `design.md` say so.
 - [x] How much usage is left, by the Settings gear.
 - [x] "Ask or reply…" on c317 (Develop Pip further), then the message went out as a new one (s561) and the card stayed: the other window, catching up with its cards, rewrote the kept draft without the reply's card, and the window being typed in followed it (a regression from the fix for sent messages coming back). Only what you do keeps the draft now; a test covers it.
 - [x] The island closed while choosing in the + menu: a menu open now keeps it open, and it goes when the menu closes with the pointer away.
+- [x] "3 running" beside "tasks 6": tasks counts all open work (in progress and blocked); running counted in progress, though all three were paused between turns. Running now counts only work going on (a worker at it).

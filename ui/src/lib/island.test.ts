@@ -34,6 +34,16 @@ describe('its shape', () => {
     })
     expect(ears(b, 2)).toEqual({ running: 1, waiting: 2, decisions: 1, urgent: true })
     expect(ears(brief(), 0)).toEqual(QUIET)
+    // Running is work going on now: not work paused between turns, waiting for usage, or on you.
+    const paused = brief({
+      in_progress: [
+        task(1, 'Watch CI', { status: 'idle' }),
+        task(2, 'Ship it', { status: 'queued' }),
+        task(3, 'Asks you', { status: 'awaiting_decision' }),
+        task(4, 'Fix CI'),
+      ],
+    })
+    expect(ears(paused, 0).running).toBe(1)
   })
 })
 

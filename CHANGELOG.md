@@ -80,6 +80,9 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- The island's "running" counted all work in progress, even work paused between turns (watching
+  CI, waiting on usage or on you): it counts only work going on now. The tasks tab still counts
+  all open work, blocked included.
 - A reply to a card went out as a plain message, so the card stayed: the window not in use,
   catching up with its cards, rewrote the kept draft without the reply's card, and the window you
   typed in followed it. Only what you do keeps the draft now.

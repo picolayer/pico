@@ -9,7 +9,7 @@ export type Mode = 'closed' | 'peek' | 'open'
 
 /** What shows beside the notch when it's closed. */
 export interface Ears {
-  /** Work running now. */
+  /** Work going on right now (a worker at it), not work paused between turns or waiting. */
   running: number
   /** Cards and decisions waiting on you. */
   waiting: number
@@ -23,7 +23,8 @@ export function ears(brief: Brief, waiting: number): Ears {
   const urgent =
     brief.needs_you.some((d) => d.priority === 'P0') ||
     brief.cards.some((c) => c.priority === 'P0' || (c.tone === 'alert' && !c.keep))
-  return { running: brief.in_progress.length, waiting, decisions: brief.needs_you.length, urgent }
+  const running = brief.in_progress.filter((t) => t.status === 'running' || t.status === 'starting').length
+  return { running, waiting, decisions: brief.needs_you.length, urgent }
 }
 
 /** Whether there's anything to show beside the notch. */
