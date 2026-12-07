@@ -1,0 +1,12 @@
+# W4: no flattery of the reader or their idea.
+extends: existence
+message: "W4: Cut the flattery '%s'. Judge the idea on its merits, or say nothing."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w4-no-flattery
+level: error
+ignorecase: true
+tokens:
+  - (?:great|good|excellent|fantastic|fascinating|insightful|thoughtful|brilliant|wonderful) (?:question|point|idea|catch|observation|thinking)
+  - you(?:'re| are) (?:absolutely|completely|totally|exactly) (?:right|correct)
+  - you(?:'re| are) right to (?:ask|point|question|wonder)
+  - what a (?:great|good|fantastic|wonderful|brilliant) (?:question|idea)
+  - I love (?:this|that|your) (?:idea|question|approach)

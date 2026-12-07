@@ -1,0 +1,87 @@
+# W9: spell out an acronym the first time, unless every reader uses it daily.
+extends: conditional
+message: "W9: Spell out '%s' the first time you use it, or use the plain words."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w9-spell-out-acronyms
+level: suggestion
+ignorecase: false
+# Link text is often a title or a source name; check only the prose around it.
+scope: ~link
+first: '\b([A-Z]{3,5}s?)\b'
+second: '(?:\b[A-Z][a-z]+ )+\(([A-Z]{3,5})\)'
+exceptions:
+  - AES
+  - API
+  - APIs
+  - ASCII
+  - AWS
+  - CEO
+  - CLI
+  - CPU
+  - CSS
+  - CSV
+  - DNS
+  - FAQ
+  - GPU
+  - HTML
+  - HTTP
+  - HTTPS
+  - IDE
+  - JSON
+  - LLM
+  - LLMs
+  - NASA
+  - MIT
+  - BSD
+  - SMOG
+  - KANT
+  - LMSYS
+  - PDF
+  - RAM
+  - REST
+  - SDK
+  - SQL
+  - SSH
+  - SSO
+  - TLS
+  - TODO
+  - UI
+  - URL
+  - URLs
+  - USB
+  - UTC
+  - UUID
+  - XML
+  - YAML
+  - ISO
+  - PR
+  - PRs
+  - CI
+  - OK
+  - MUST
+  - NOT
+  - SHOULD
+  - MAY
+  - FAQ
+  - ICAO
+  - IMO
+  - NATO
+  - IBM
+  - BLUF
+  - SBAR
+  - SMCP
+  - STE
+  - ACE
+  - CTE
+  - MCP
+  - US
+  - UK
+  - ASD
+  - GOV
+  - GPT
+  - PASS
+  - NASA
+  - MIT
+  - BSD
+  - SMOG
+  - KANT
+  - LMSYS

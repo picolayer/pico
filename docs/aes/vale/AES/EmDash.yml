@@ -1,0 +1,8 @@
+# S7: at most one em dash in a paragraph.
+extends: occurrence
+message: "S7: More than one dash in this paragraph. Use full stops or commas."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#s7-calm-punctuation
+level: warning
+scope: paragraph
+max: 1
+token: '—|\s--?\s'

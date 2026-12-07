@@ -1,0 +1,50 @@
+# W1: use the common word. Pairs from plainlanguage.gov and ASD-STE100 practice.
+extends: substitution
+message: "W1: Use '%s' instead of '%s'."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w1-use-the-common-word
+level: warning
+ignorecase: true
+action:
+  name: replace
+swap:
+  in order to: to
+  due to the fact that: because
+  owing to the fact that: because
+  in light of the fact that: because
+  at this point in time: now
+  at the present time: now
+  in the event that: if
+  in the near future: soon
+  prior to: before
+  subsequent to: after
+  a (?:large|significant) number of: many
+  a majority of: most
+  has the ability to: can
+  (?:is|are) able to: can
+  in an effort to: to
+  for the purpose of: to
+  with regard to: about
+  with respect to: about
+  in regard to: about
+  in relation to: about
+  facilitate: help
+  commence: start
+  terminate: end
+  endeavou?r: try
+  ascertain: find out
+  approximately: about
+  additional: more
+  sufficient: enough
+  numerous: many
+  assist(?:ance)?: help
+  demonstrate: show
+  initiate: start
+  modify: change
+  obtain: get
+  indicate: show
+  methodology: method
+  functionality: feature
+  (?:make|made) a decision: decide
+  (?:conduct|perform|carry out) an? (?:analysis|investigation): investigate
+  (?:take|took) into consideration: consider
+  give consideration to: consider

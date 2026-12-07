@@ -1,0 +1,8 @@
+# S7: calm punctuation.
+extends: existence
+message: "S7: Drop the exclamation mark. Let the facts carry the weight."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#s7-calm-punctuation
+level: warning
+nonword: true
+tokens:
+  - '\w!+(?=\s|$)'

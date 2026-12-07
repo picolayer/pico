@@ -1,0 +1,19 @@
+# W5: no sign-off offers. Stop when the content ends.
+extends: existence
+message: "W5: Cut the sign-off '%s'. Stop when the content ends; ask only a specific question that needs an answer."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w5-stop-when-done
+level: error
+ignorecase: true
+tokens:
+  - (?:I )?hope (?:this|that|it) helps
+  - let me know if (?:you have|there are|there's|you need|you'd like|you want|anything)
+  - feel free to (?:ask|reach out|let me know|contact)
+  - don't hesitate to (?:ask|reach out|let me know|contact)
+  - is there anything else (?:I can|you'd like|you need)
+  - (?:I'm|I am) here (?:to help|if you need)
+  - (?:happy|glad) to (?:help|assist|clarify|elaborate) (?:further|more|with anything)
+  - would you like me to (?:also |further )?(?:elaborate|expand|explain|go into|provide|help)
+  - let me know how you(?:'d like| would like| want) to proceed
+  - just let me know
+  - (?:do you )?want me to (?:also |go ahead and )?(?:\w+)
+  - if you(?:'d)? (?:like|want), I can

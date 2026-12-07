@@ -1,0 +1,8 @@
+# S1: at most 25 words in a sentence (ASD-STE100 descriptive limit).
+extends: occurrence
+message: "S1: This sentence has more than 25 words. Split it."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#s1-keep-sentences-short
+level: warning
+scope: sentence
+max: 25
+token: \b(\w+)\b

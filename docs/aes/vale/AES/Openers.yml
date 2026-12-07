@@ -1,0 +1,16 @@
+# W3: no filler openers.
+extends: existence
+message: "W3: Drop the opener '%s'. Start with the answer."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w3-start-with-content
+level: error
+ignorecase: true
+nonword: true
+scope: sentence
+tokens:
+  - '^(?:certainly|sure|absolutely|of course|great|perfect|excellent|awesome|got it|okay|alright)[!,.]'
+  - '\bI(?:''d| would) be (?:happy|glad|delighted) to\b'
+  - '\b(?:happy|glad) to help\b'
+  - '\bI hope (?:this|you)(?:''re| are)? (?:message )?finds you well\b'
+  - '\blet''s (?:dive|delve|jump) (?:in|into)\b'
+  - '\bhere(?:''s| is) (?:a|an|the) (?:comprehensive|detailed|quick|brief|complete|full) (?:overview|breakdown|summary|rundown|look)\b'
+  - '\bthanks for (?:asking|your question|sharing)\b'

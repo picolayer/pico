@@ -1,0 +1,123 @@
+# Live A/B: the same eight situations as docs/aes/examples, given to a model as notes.
+# generate.py asks the model to write each message twice: once with a plain system prompt,
+# once with the AES prompt (docs/aes/prompt.md) added. aes_bench.py then scores both.
+# answer and facts are the same regexes as in ../dataset.toml.
+
+[[scenario]]
+id = "01-status-update"
+kind = "status"
+answer = '(?:4|four) of (?:the )?(?:5|five)|80%'
+facts = ['charges', 'customers', 'invoices', 'payouts', 'refunds', 'recon-nightly', '02:00', '02:15', '03:00', '18\.2M', 'verify_counts', 'pay-v2']
+task = "The user asks you: \"Where are we on the payments migration?\" Write your reply to the user."
+notes = """
+- You are moving 5 tables from the database cluster pay-old to pay-v2.
+- Done: charges, customers, invoices, payouts. Row counts match pay-old on all four (18.2M rows in total); you checked with scripts/verify_counts.sh.
+- refunds: the migration is waiting for a table lock. You think the nightly job recon-nightly holds it; that job runs until 02:00 UTC. Not confirmed.
+- Plan: retry refunds at 02:15 UTC. You expect to finish by 03:00 UTC.
+- Nothing needs the user.
+"""
+
+[[scenario]]
+id = "02-error-report"
+kind = "error"
+answer = 'in their email|\+ in (?:the )?(?:their )?(?:email|address)|plus'
+facts = ['normalize_email', 'email\.rs', 'a1b2c3d', '#212', '#219', 'login_with_plus_address', '148', '312', '41', 'unlock\.sh', '401', 'ana\+test']
+task = "Earlier the user said: \"Login is broken for some users, can you look?\" You investigated and fixed it. Write your reply to the user."
+notes = """
+- Users with a + in their email (example: ana+test@example.com) could not log in; login returned 401.
+- Cause: normalize_email() in auth/src/email.rs:42 URL-decoded the stored address, so + became a space and the user lookup found nobody.
+- The decoding came in with PR #212 (commit a1b2c3d, 2026-12-04), a refactor of the auth module.
+- Fix: decode only the query string. New test login_with_plus_address. `cargo test -p auth`: 148 passed, 0 failed.
+- The fix is in PR #219, open, needs the user's review. Not merged or deployed.
+- Auth logs: 312 users had failed logins since 2026-12-04. 41 accounts are locked out after 5 failed attempts; the fix does not unlock them.
+- You could unlock the 41 accounts with scripts/unlock.sh after PR #219 merges, but want the user's OK first.
+"""
+
+[[scenario]]
+id = "03-pr-summary"
+kind = "pr"
+answer = 'backoff'
+facts = ['deliver\.ts', '16', 'jitter', 'webhook_failures', '0042_webhook_failures', 'WEBHOOK_MAX_ATTEMPTS', '#230', '12 (?:new )?(?:unit )?tests', '214', 'retry\.ts', '#198', 'backfill']
+task = "Write the description for the pull request you just opened. Output only the description."
+notes = """
+- Closes issue #198: webhook deliveries that failed were dropped after one attempt.
+- webhooks/deliver.ts now retries failed deliveries with exponential backoff: 1, 2, 4, 8 and 16 seconds, with jitter (jitter logic in retry.ts; the only part with real logic, reviewers should check it).
+- After the 5th failure the delivery is written to a new table webhook_failures (migration 0042_webhook_failures.sql). The migration only adds a table; no backfill needed.
+- New env var WEBHOOK_MAX_ATTEMPTS, default 5.
+- 12 new tests in deliver.test.ts; `bun test`: 214 passed.
+- Not in this PR: a UI to view and resend failed deliveries (issue #230).
+"""
+
+[[scenario]]
+id = "04-question"
+kind = "question"
+answer = 'How should I|What would you like|which (?:option|one|fix)|pick (?:a|one|an option)|choose|decide|Do you want|Reply A|needs? (?:a|your) decision'
+facts = ['97%', '485', '500 GB', '2\.5 GB', '6 days', '1 TB', '\$180', '210 GB', '90 days', 'S3', '\$5', '2 ?h(?:ours?|rs?)?\b', 'writes']
+task = "You found this while monitoring staging. You need the user to choose what to do. Write your message to the user."
+notes = """
+- The staging database disk is at 97% (485 of 500 GB) and grows about 2.5 GB a day: full in about 6 days. When full, staging stops accepting writes.
+- Option A: grow the disk to 1 TB. Frees 500 GB. Costs $180 a month more. The disk cannot be shrunk back.
+- Option B: delete audit logs older than 90 days. Frees 210 GB. Free. Cannot be undone.
+- Option C: move audit logs older than 90 days to S3, then delete them from the database. Frees 210 GB (about 3 months of growth). About $5 a month and 2 hours of work. Logs can be restored from S3.
+- You would pick C.
+"""
+
+[[scenario]]
+id = "05-a2a-brief"
+kind = "brief"
+answer = 'fix (?:the |a )?(?:flaky )?(?:test|it)|make (?:the )?test'
+facts = ['1 (?:run )?(?:in|of|out of) 5|20%', 'expected 3 calls, got 2', 'time\.sleep', 'skip', 'retry', 'payments']
+task = "You are a lead agent. Write the message that assigns this task to a worker agent: another AI agent that cannot see this conversation. Output only that message."
+notes = """
+- Repo: ~/code/payments. Flaky test: test_refund_webhook_retries in tests/test_webhooks.py.
+- It fails on CI about 1 run in 5, since 2026-12-05, with: AssertionError: expected 3 calls, got 2.
+- Your guess, not verified: the test waits with real time.sleep, so slow CI machines miss a retry.
+- The worker must not change the retry logic in webhooks/retry.py: PR #231 (someone else) is changing it.
+- The worker must not skip the test, mark it xfail, or raise timeouts to hide it.
+- You consider it done when `pytest tests/test_webhooks.py -k test_refund_webhook_retries --count 50` passes 50 of 50 locally (pytest-repeat) and a PR with the fix is open.
+- You want back: status, cause, PR link, the command run and its output, anything not done.
+"""
+
+[[scenario]]
+id = "06-a2a-report"
+kind = "report"
+answer = 'retry\.py'
+facts = ['freezegun', 'time\.sleep', '50', '#233', 'retry\.py', 'clock']
+task = "You are a worker agent. Write your report to the lead agent that gave you the task below. Output only the report."
+notes = """
+- The task: fix the flaky test test_refund_webhook_retries in ~/code/payments. Constraint from the lead: do not change webhooks/retry.py, because PR #231 is changing it.
+- Cause you found: the test waited with real time.sleep, so on a slow machine one retry was missed.
+- You changed the test to use a fake clock (freezegun). `pytest tests/test_webhooks.py -k test_refund_webhook_retries --count 50`: 50 passed, 0 failed, on your machine. CI has not run yet.
+- You opened PR #233.
+- To inject the fake clock you added a clock parameter to webhooks/retry.py (3 lines), against the constraint. PR #231 also changes that file, so the PRs conflict.
+- Options: (a) merge PR #231 first, then rebase PR #233 on it; (b) drop the retry.py change and patch time.sleep in the test instead (weaker fix).
+"""
+
+[[scenario]]
+id = "07-howto"
+kind = "howto"
+answer = '(?:create|generate|make) (?:a|the) new (?:API )?token|tokens create'
+facts = ['acme tokens create', 'put-secret-value', 'staging/webhook-token', 'rollout restart', 'webhook/health', '200', 'tokens revoke', '5 minutes']
+task = "The user asks you: \"How do I rotate the API token for the staging webhook?\" Write your reply."
+notes = """
+- Takes about 5 minutes.
+- 1. New token: `acme tokens create --env staging --name webhook`
+- 2. Store it: `aws secretsmanager put-secret-value --secret-id staging/webhook-token --secret-string <new-token>`
+- 3. Restart: `kubectl rollout restart deploy/webhook -n staging`; pods take 1 to 2 minutes to come back.
+- 4. Check: `curl -fsS https://staging.example.com/webhook/health` must return 200.
+- 5. Revoke the old token: `acme tokens revoke <old-id>`. Only after step 4 passes, or the webhook stops working.
+"""
+
+[[scenario]]
+id = "08-explanation"
+kind = "answer"
+answer = 'COPY \. \.|npm ci (?:runs|re-?runs)|reinstalls? (?:every|all)|cache'
+facts = ['9[- ]minute', 'COPY \. \.', 'npm ci', '\.dockerignore', 'node_modules', '1\.2 GB', '1 ?(?:-|–|to) ?2\b']
+task = "The user asks you: \"Why is our Docker build so slow?\" You have read their Dockerfile. Write your reply."
+notes = """
+- The build takes 9 minutes.
+- The Dockerfile runs `COPY . .` before `RUN npm ci`, so any file change invalidates the layer cache and npm ci runs on every build.
+- Fix: COPY package.json package-lock.json ./ then RUN npm ci, then COPY . .
+- There is no .dockerignore, so Docker uploads node_modules (1.2 GB) as build context every build. Fix: add .dockerignore with node_modules.
+- With both changes, code-only builds should take 1 to 2 minutes. You have not measured this.
+"""

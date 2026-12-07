@@ -1,0 +1,10 @@
+# S3: active voice; name who does what.
+extends: existence
+message: "S3: '%s' looks passive. Say who did it."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#s3-say-who-acts
+level: suggestion
+ignorecase: true
+raw:
+  - \b(?:am|are|were|being|is|been|was|be|get|gets|got)\b\s+
+  - (?:\w+ly\s+)?
+  - (?:[a-z]+ed|been|begun|broken|brought|built|chosen|done|drawn|driven|eaten|fallen|felt|found|forgotten|given|gone|hidden|held|kept|known|laid|led|left|lost|made|meant|paid|put|read|run|said|seen|sent|set|shown|shut|sold|spent|split|spoken|stolen|struck|taken|taught|thrown|told|thought|understood|woken|won|worn|written)\b
