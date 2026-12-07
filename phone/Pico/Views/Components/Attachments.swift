@@ -1,7 +1,8 @@
-// Files with a message, as on the Mac (its + menu's "Add files"): photos, one taken now, or any
-// file. Each goes to the Mac as soon as it's picked (up to 25 MB), so sending doesn't wait; the
+// Files with a message, as on the Mac (its + menu's "Add files", and a pasted picture): photos,
+// one taken now, a picture you copied, or any file. Each goes to the Mac as soon as it's picked (up to 25 MB), so sending doesn't wait; the
 // strip over the prompt shows them, going, there or failed, each with ✕ to take it off.
 
+import Combine
 import PhotosUI
 import UIKit
 import SwiftUI
@@ -10,9 +11,11 @@ import UniformTypeIdentifiers
 /// The largest file the Mac takes.
 let attachmentLimit = 25 * 1024 * 1024
 
-/// The prompt's +: add photos, take one, or add files.
+/// The prompt's +: add photos, take one, paste a picture you copied, or add files.
 struct AddMenu: View {
     @Environment(AppModel.self) private var model
+    /// There's a picture to paste (asking doesn't read it, so iOS doesn't ask you first).
+    @State private var pasteable = UIPasteboard.general.hasImages
     @State private var photosOpen = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var filesOpen = false
@@ -25,6 +28,10 @@ struct AddMenu: View {
                 Button("Take Photo", systemImage: "camera") { cameraOpen = true }
             }
             Button("Files", systemImage: "folder") { filesOpen = true }
+            if pasteable {
+                Button("Paste", systemImage: "doc.on.clipboard") { paste() }
+                    .accessibilityHint("Attaches the picture you copied")
+            }
         } label: {
             Image(systemName: "plus")
                 .font(.body.weight(.semibold))
@@ -43,12 +50,46 @@ struct AddMenu: View {
         .fileImporter(isPresented: $filesOpen, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { add(urls) }
         }
+        // Something copied here, or in another app while away.
+        .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+            pasteable = UIPasteboard.general.hasImages
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            pasteable = UIPasteboard.general.hasImages
+        }
         .fullScreenCover(isPresented: $cameraOpen) {
             CameraView { image in
                 if let image { add(image, name: Self.name("photo", "jpg")) }
             }
             .ignoresSafeArea()
         }
+    }
+
+    /// Attach the pictures you copied.
+    private func paste() {
+        let pictures = Self.pictures(on: .general)
+        guard !pictures.isEmpty else {
+            model.problem = String(localized: "There's no picture to paste: copy one first.")
+            return
+        }
+        for picture in pictures {
+            guard picture.data.count <= attachmentLimit else {
+                model.problem = String(localized: "That picture is too big to attach: up to 25 MB.")
+                continue
+            }
+            model.attach(picture.data, name: Self.name("pasted", picture.ext), type: picture.type, thumbnail: UIImage(data: picture.data)?.thumbnail())
+        }
+    }
+
+    /// The pictures on `board`, as files: one as it was copied (a screenshot stays a PNG, sharp),
+    /// several as JPEGs.
+    static func pictures(on board: UIPasteboard) -> [(data: Data, type: String, ext: String)] {
+        let images = board.images ?? []
+        if images.count == 1 {
+            if let png = board.data(forPasteboardType: UTType.png.identifier) { return [(png, "image/png", "png")] }
+            if let jpeg = board.data(forPasteboardType: UTType.jpeg.identifier) { return [(jpeg, "image/jpeg", "jpg")] }
+        }
+        return images.compactMap { image in image.jpegData(compressionQuality: 0.85).map { ($0, "image/jpeg", "jpg") } }
     }
 
     private func add(_ picked: [PhotosPickerItem]) async {

@@ -116,12 +116,18 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
   mirrors these tokens); what the Mac does with a pointer or keys, the phone does with a touch:
   the right-click menu is touch and hold (or ⋯ on a card's screen), the reader is a pushed screen
   or a sheet, ⌘G is the first group's menu.
-- The prompt: **+** (Photos, Take Photo, Files) on the left, the shield on the right, then Send;
-  above it, what you asked, the card it replies to ("↳ title", ✕), the files going with it, and
-  suggestions for the word being typed (in the layout, never over what's attached).
+- The prompt: **+** (Photos, Take Photo, Files, and Paste when you've copied a picture) on the
+  left, the shield on the right, then Send; above it, what you asked, the card it replies to
+  ("↳ title", ✕), the links you've typed as chips (the Mac's chips sit in the text; a phone's text
+  field can't hold them), the files going with it, and suggestions for the word being typed (in
+  the layout, never over what's attached).
 - How much usage is left is a ring around the gear, not a number beside it (the tabs need the
   room): quiet while there's plenty, yellow under a quarter, red under a tenth or when every
   account is out; touch and hold the gear for Usage, where the numbers are.
 - Links in text are underlined (the ink is the same as the words'); a task id Pico knows (`t24`)
-  opens the task.
+  shows the task in a sheet over what you're reading, as the Mac's popover does, with its thread.
+- Next steps that can go together have a box to tick (squares, not circles: a step's own mark is
+  a circle), then Do These 2 under them, as on the Mac.
+- A Slack sender's name is in the ink and semibold: it opens a DM with them. Slack links open
+  in the Slack app.
 - Every feature's status on both is in [features.md](features.md).

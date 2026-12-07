@@ -26,7 +26,7 @@ struct CardDetailView: View {
                     QuarantineBanner(card: card, why: danger)
                 }
                 if let body = card.body, !body.isEmpty {
-                    MarkdownView(body)
+                    MarkdownView(body, title: card.title)
                         .foregroundStyle(.ink)
                 }
                 if let origin = card.origin {
@@ -197,24 +197,52 @@ private struct QuarantineBanner: View {
     }
 }
 
-/// Where it came from, opening the message itself (in Slack) when there's a link to it.
+/// Where it came from: who said it, which opens a DM with them, and where, which opens the
+/// message itself (in Slack, when there's a link to it).
 struct SourceLink: View {
+    @Environment(\.openURL) private var openURL
     let source: CardSource
 
     var body: some View {
-        if let url = source.url.flatMap(URL.init(string:)) {
-            Link(destination: url) {
-                HStack(spacing: 4) {
-                    SourceLine(source)
-                    Image(systemName: "arrow.up.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.dim)
+        let message = source.url.flatMap(URL.init(string:))
+        let person = SlackLink.places(source).person
+        HStack(spacing: 6) {
+            SourceLine.Mark(via: source.via)
+            if let from = source.from, !from.isEmpty {
+                if let person {
+                    Button(from) { openURL(person) }
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.ink)
+                        .accessibilityLabel("\(from), on \(source.via.capitalized)")
+                        .accessibilityHint("Opens a DM with them")
+                        .accessibilityIdentifier("source-person")
+                } else {
+                    Text(from)
+                }
+                if !source.place.isEmpty { Text("·").accessibilityHidden(true) }
+            }
+            if !source.place.isEmpty || message != nil {
+                if let message {
+                    Button { openURL(message) } label: {
+                        HStack(spacing: 4) {
+                            Text(source.place.isEmpty ? String(localized: "the message") : source.place)
+                            Image(systemName: "arrow.up.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.dim)
+                        }
+                    }
+                    .accessibilityLabel(source.place.isEmpty ? Text("The message") : Text("In \(source.place)"))
+                    .accessibilityHint("Opens the message in Slack")
+                    .accessibilityIdentifier("source-message")
+                } else {
+                    Text(source.place)
                 }
             }
-            .accessibilityHint("Opens it in Slack")
-        } else {
-            SourceLine(source)
         }
+        .buttonStyle(.plain)
+        .lineLimit(1)
+        .font(.footnote)
+        .foregroundStyle(.muted)
     }
 }
 
@@ -348,11 +376,20 @@ private struct StepsView: View {
     let card: Card
     @State private var started: Set<Int> = []
     @State private var reading: Int?
+    /// Steps ticked to do together.
+    @State private var chosen: Set<Int> = []
+    @State private var doing = false
 
     var body: some View {
+        let several = card.actions.indices.filter(joinable).count >= 2
+        // Only what's still there and can still be done.
+        let picked = chosen.filter(joinable).sorted()
         VStack(spacing: 8) {
             ForEach(Array(card.actions.enumerated()), id: \.offset) { index, step in
                 HStack(spacing: 0) {
+                    if several {
+                        tick(index, step)
+                    }
                     if let url = step.url.flatMap(URL.init(string:)), step.instructions == nil {
                         Link(destination: url) {
                             StepLabel(step: step, symbol: "arrow.up.right.square", state: .open)
@@ -383,12 +420,71 @@ private struct StepsView: View {
                     }
                 }
             }
+            if !picked.isEmpty {
+                HStack(spacing: 12) {
+                    Button {
+                        Task { await doTogether(picked) }
+                    } label: {
+                        Label(picked.count == 1 ? "Do “\(card.actions[picked[0]].label)”" : "Do These \(picked.count)", systemImage: "checklist")
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(doing)
+                    .accessibilityIdentifier("steps-together")
+                    Button("Clear") { chosen = [] }
+                        .buttonStyle(.bordered)
+                    Spacer(minLength: 0)
+                }
+                .controlSize(.small)
+                .padding(.leading, 44)
+                .padding(.top, 2)
+            }
         }
+        .animation(.snappy, value: picked)
         .sheet(item: Binding(get: { reading.map(StepIndex.init) }, set: { reading = $0?.index })) { at in
             StepSheet(card: card, index: at.index, started: state(card.actions[at.index], at.index) != .open) {
                 started.insert(at.index)
             }
         }
+    }
+
+    /// The box to tick a step with, to do it with others; room for one by a step that can't be.
+    @ViewBuilder
+    private func tick(_ index: Int, _ step: NextStep) -> some View {
+        if joinable(index) {
+            let on = chosen.contains(index)
+            Button {
+                if on { chosen.remove(index) } else { chosen.insert(index) }
+            } label: {
+                Image(systemName: on ? "checkmark.square.fill" : "square")
+                    .foregroundStyle(on ? AnyShapeStyle(Color.accentMark) : AnyShapeStyle(.dim))
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Pick “\(step.label)”")
+            .accessibilityValue(on ? Text("Picked") : Text(""))
+            .accessibilityAddTraits(on ? .isSelected : [])
+            .accessibilityHint("To do it with others")
+        } else {
+            Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+        }
+    }
+
+    /// Can be done together with others: a step to start (not a page to open) that isn't done.
+    private func joinable(_ index: Int) -> Bool {
+        let step = card.actions[index]
+        return !(step.url != nil && step.instructions == nil) && state(step, index) == .open
+    }
+
+    /// Start the ticked steps, one after another.
+    private func doTogether(_ steps: [Int]) async {
+        doing = true
+        chosen = []
+        for index in steps {
+            if await model.act(card, step: index) { started.insert(index) }
+        }
+        doing = false
     }
 
     private func state(_ step: NextStep, _ index: Int) -> StepLabel.State {
@@ -551,7 +647,7 @@ struct ArtifactView: View {
                         }
                         Group {
                             if text.path.map({ $0.hasSuffix(".md") || $0.hasSuffix(".txt") }) ?? true {
-                                MarkdownView(text.text)
+                                MarkdownView(text.text, title: text.title)
                             } else {
                                 Text(text.text).font(.callout.monospaced())
                             }

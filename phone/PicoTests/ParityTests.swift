@@ -342,7 +342,7 @@ struct CacheTests {
         BriefCache.save(.sample, to: url)
         let kept = try #require(BriefCache.load(from: url))
         #expect(kept.cards.map(\.id) == Brief.sample.cards.map(\.id))
-        #expect(kept.needsYou.last?.kind.call == "$ aws logs tail /ecs/cart --since 2h")
+        #expect(kept.needsYou.first { $0.decisionId == 13 }?.kind.call == "$ aws logs tail /ecs/cart --since 2h")
         BriefCache.clear(at: url)
         #expect(BriefCache.load(from: url) == nil)
     }

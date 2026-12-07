@@ -240,6 +240,46 @@ final class ParityUITests: XCTestCase {
     }
 
     @MainActor
+    func testALongQuestionStepsTogetherAndATasksThread() throws {
+        let app = launch()
+
+        // A long question: its first sentence as the headline, a point a line under it.
+        app.staticTexts["Which cleanup should I run on the staging database?"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '(1) Delete the test orders'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Staging's disk is 92% full."].exists)
+        shot(app, "t1-long-question")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Two steps, ticked, done in one go.
+        app.staticTexts["Error rate up on checkout"].tap()
+        let rollBack = app.buttons["Pick “Roll back the 14:02 deploy”"]
+        for _ in 0..<4 where !rollBack.isHittable { app.swipeUp() }
+        rollBack.tap()
+        app.buttons["Pick “Scale out the cart service”"].tap()
+        XCTAssertFalse(app.buttons["Pick “Open the dashboard”"].exists, "a page to open isn't done with others")
+        let together = app.buttons["steps-together"]
+        XCTAssertTrue(together.waitForExistence(timeout: 5))
+        XCTAssertEqual(together.label, "Do These 2")
+        shot(app, "t2-steps-picked")
+        together.tap()
+        XCTAssertTrue(together.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Started'")).count, 2)
+        shot(app, "t3-steps-started")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // `t32` in what Pico said: the task over the chat, with its thread.
+        app.buttons["tab-chat"].tap()
+        let link = app.links["t32"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+        XCTAssertTrue(app.staticTexts["Thread"].waitForExistence(timeout: 5))
+        shot(app, "t4-task-peek")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Rotate the staging keys'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Needs access to the staging vault"].waitForExistence(timeout: 5), "the other task in the thread, in full")
+        shot(app, "t5-thread-task")
+    }
+
+    @MainActor
     func testHistoryUsageAndSettings() throws {
         let app = launch()
 
@@ -273,7 +313,9 @@ final class ParityUITests: XCTestCase {
         developer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertEqual(developer.value as? String, "1")
         app.buttons["Done"].tap()
-        app.staticTexts["Bumped serde to 1.0.229"].tap()
+        let serde = app.staticTexts["Bumped serde to 1.0.229"]
+        for _ in 0..<4 where !(serde.exists && serde.isHittable) { app.swipeUp() }
+        serde.tap()
         XCTAssertTrue(app.staticTexts["Id c4"].waitForExistence(timeout: 5))
         shot(app, "s4-developer-ids")
     }

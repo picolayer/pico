@@ -37,7 +37,7 @@ struct DecisionDetailView: View {
                         if decision.priority == .p0 {
                             UrgentMark()
                         }
-                        Text(decision.question)
+                        Text(decision.headline)
                             .font(.title3.weight(.bold))
                             .foregroundStyle(.ink)
                             .fixedSize(horizontal: false, vertical: true)
@@ -67,8 +67,9 @@ struct DecisionDetailView: View {
                         }
                     }
                 }
-                if let context = decision.context, !context.isEmpty {
-                    MarkdownView(context)
+                // A long question's points, then why it needs you.
+                if let why = decision.why {
+                    MarkdownView(why)
                         .foregroundStyle(.ink)
                 }
                 if let task = decision.taskTitle {

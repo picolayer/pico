@@ -328,7 +328,7 @@ struct DecisionRow: View {
                 if decision.priority == .p0 {
                     UrgentMark().font(.subheadline)
                 }
-                Text(decision.question)
+                Text(decision.headline)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.ink)
                     .lineLimit(3)

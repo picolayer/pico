@@ -86,7 +86,7 @@ private struct CardAsItWent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             if let body = card.body, !body.isEmpty {
-                MarkdownView(body).foregroundStyle(.ink)
+                MarkdownView(body, title: card.title).foregroundStyle(.ink)
             }
             if let reply = card.reply {
                 DetailSection(title: reply.sentAt == nil ? "Drafted to \(reply.recipient)" : "Sent to \(reply.recipient)") {
@@ -141,8 +141,10 @@ private struct DecisionAsItWent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            if let context = decision.context, !context.isEmpty {
-                MarkdownView(context).foregroundStyle(.ink)
+            // A long question's points, then why it needed you.
+            let why = [Question.split(decision.question).rest, decision.context].compactMap { $0?.isEmpty == false ? $0 : nil }
+            if !why.isEmpty {
+                MarkdownView(why.joined(separator: "\n\n")).foregroundStyle(.ink)
             }
             DetailSection(title: "Options") {
                 VStack(alignment: .leading, spacing: 10) {

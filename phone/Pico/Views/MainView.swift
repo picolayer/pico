@@ -3,6 +3,7 @@
 // apart at the top.
 
 import SwiftUI
+import UIKit
 
 enum HomeTab: String, CaseIterable, Identifiable {
     case cards, tasks, history, chat
@@ -39,6 +40,8 @@ struct MainView: View {
     @FocusState private var typing: Bool
     @State private var settings: SettingsPage?
     @State private var path: [Route] = []
+    /// A task looked at without leaving what you're reading (`t24`, a request's chip).
+    @State private var peek: PeekedTask?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -59,6 +62,9 @@ struct MainView: View {
                 }
         }
         .sheet(item: $settings) { page in SettingsView(start: page) }
+        .sheet(item: $peek) { task in
+            TaskPeek(id: task.id) { path.append(.task($0)) }
+        }
         .onChange(of: phase) { _, now in
             if now != .active { UserDefaults.standard.set(draft, forKey: Self.draftKey) }
         }
@@ -71,11 +77,14 @@ struct MainView: View {
                 draft = kept
             }
         }
-        // `t24` in what Pico says opens the task.
+        // `t24` in what Pico says shows the task; a Slack link opens in the Slack app.
         .environment(\.openURL, OpenURLAction { url in
-            guard let route = Route(url) else { return .systemAction }
-            settings = nil
-            path.append(route)
+            if let route = Route(url) {
+                open(route)
+                return .handled
+            }
+            guard url.host()?.hasSuffix(".slack.com") == true else { return .systemAction }
+            Task { await openInSlack(url) }
             return .handled
         })
         // How much usage is left, looked at again every minute while connected.
@@ -95,7 +104,17 @@ struct MainView: View {
             path = [route]
             model.opening = nil
         }
+        // A card answering what you just asked: it opens, unless you're doing something else
+        // (reading, typing, in Settings); then it's the request's chip.
+        .onChange(of: model.answering) { _, route in
+            guard let route else { return }
+            model.answering = nil
+            if path.isEmpty, settings == nil, peek == nil, !typing { path = [route] }
+        }
         .alert("Something went wrong", isPresented: problem) {
+            if let again = model.tryAgain {
+                Button("Try Again") { Task { await again() } }
+            }
             Button("OK", role: .cancel) {}
         } message: {
             Text(model.problem ?? "")
@@ -189,6 +208,7 @@ struct MainView: View {
                 if let route = model.replyingTo, let title = title(route) {
                     ReplyPill(title: title) { model.replyingTo = nil }
                 }
+                LinksStrip(text: draft)
                 AttachmentsStrip()
                 Composer(
                     text: $draft,
@@ -206,6 +226,7 @@ struct MainView: View {
         .padding(.bottom, 6)
         .animation(.smooth, value: model.requests)
         .animation(.smooth, value: model.attachments)
+        .animation(.smooth, value: LinksStrip.links(in: draft))
         .animation(.smooth, value: model.replyingTo)
     }
 
@@ -239,18 +260,35 @@ struct MainView: View {
     private func title(_ route: Route) -> String? {
         switch route {
         case .card(let id): model.brief?.cards.first { $0.id == id }?.title
-        case .decision(let id): model.brief?.needsYou.first { $0.decisionId == id }?.question
+        case .decision(let id): model.brief?.needsYou.first { $0.decisionId == id }?.headline
         default: nil
         }
     }
 
+    /// Show `route`: a task over what you're reading, anything else in full.
     private func open(_ route: Route) {
-        path.append(route)
+        settings = nil
+        if case .task(let id) = route {
+            peek = PeekedTask(id: id)
+        } else {
+            path.append(route)
+        }
+    }
+
+    /// A Slack link in the Slack app (a DM, a message), or in the browser without it.
+    private func openInSlack(_ url: URL) async {
+        if let app = await model.slackApp(url), await UIApplication.shared.open(app) { return }
+        await UIApplication.shared.open(url)
     }
 
     private var problem: Binding<Bool> {
         Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })
     }
+}
+
+/// A task shown over what you're reading.
+struct PeekedTask: Identifiable {
+    let id: Int
 }
 
 /// The prompt replies to this: what you type goes to it. ✕ stops replying.

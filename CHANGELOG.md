@@ -33,7 +33,16 @@ while it changes fast), and commits follow
     Black or Light, the ring in your accent); Connectors (Slack: connect, how you write, channels,
     groups, who's treated as adversarial); Contexts; Learned; what work may do; developer mode
     (ids on everything).
-  - Text: tables, rules, nested lists; `t24` opens its task.
+  - Text: tables, rules, nested lists; tables as `psql` or MySQL print them; a first heading
+    that repeats the title isn't shown twice; a long question as its first sentence, then a
+    point a line.
+  - Tasks: `t24`, or a request's chip, shows the task over what you're reading, with the
+    thread it's part of; Open for all of it.
+  - More of a card: tick several next steps and Do These 2; the sender's name opens a DM with
+    them, and Slack links open in the Slack app; a failed action offers Try Again; the card that
+    answers what you asked opens by itself when you're on the home screen.
+  - Links you type show as chips over the prompt, named, or with the page's title; + → Paste
+    attaches a picture you copied.
 - Pictures of every new iPhone screen, in light and dark, checked on each test run (snapshot
   tests), and UI tests that tap through each feature. A test keeps docs/features.md honest: it
   fails when the daemon gains a route the list doesn't name, or an app calls one it doesn't mark.

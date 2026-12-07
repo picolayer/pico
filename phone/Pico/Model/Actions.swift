@@ -64,6 +64,14 @@ extension AppModel {
         if let h = await health { macVersion = h.version }
     }
 
+    /// `url` as the Slack app opens it (a message, a channel, a DM with someone), when it's a
+    /// Slack link: the workspace's id is asked once.
+    func slackApp(_ url: URL) async -> URL? {
+        guard url.host()?.hasSuffix(".slack.com") == true else { return nil }
+        if slackTeam == nil { slackTeam = (try? await slack())?.teamId }
+        return slackTeam.flatMap { SlackLink.app(url, team: $0) }
+    }
+
     // MARK: The shield and developer mode
 
     /// How much work may do without asking you, from now on (work already running too).

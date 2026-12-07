@@ -34,6 +34,15 @@ struct Request: Identifiable, Equatable {
     var pending: Bool {
         if case .answered = state { false } else { true }
     }
+
+    /// Pico's id for it, once it has one.
+    var signal: Int? {
+        switch state {
+        case .sent(let signal): signal
+        case .answered(let message): message.signalId
+        case .sending, .failed: nil
+        }
+    }
 }
 
 /// When "later" can be, like the Mac's menu (and Slack's reminders).
@@ -86,12 +95,21 @@ final class AppModel {
     private(set) var unlinkedReason: String?
     /// Something that went wrong, to show once.
     var problem: String?
+    /// What failed last, and how to do it again (the alert's Try Again).
+    private var failure: (problem: String, again: @MainActor () async -> Void)?
     /// Goes up each time something you did worked (for a haptic).
     var successes = 0
     /// Goes up when something asks for the prompt (`pico://ask`): the home screen focuses it.
     private(set) var wantsPrompt = 0
     /// A card or decision a notification was tapped for: the home screen opens it.
     var opening: Route?
+    /// A card that answers what you just asked: the home screen opens it, unless you're in the
+    /// middle of something.
+    var answering: Route?
+    /// Cards that have been up (since the app started): one answering you opens only once.
+    private var cardsSeen: Set<Int> = []
+    /// The Slack workspace's id, once asked: Slack links open in the Slack app with it.
+    var slackTeam: String?
     /// Whether notifications are allowed (nil until asked).
     private(set) var notifications: UNAuthorizationStatus?
     /// This iPhone's address at Apple's push service, and the last one the Mac took.
@@ -371,6 +389,12 @@ final class AppModel {
         case .brief(let brief):
             self.brief = brief
             noteOpened(in: brief)
+            // A card answering what you just said comes up, ready to read (the Mac selects it).
+            let asked = requests.last?.signal
+            if let asked, let answer = brief.cards.first(where: { $0.signalId == asked && !cardsSeen.contains($0.id) }) {
+                answering = .card(answer.id)
+            }
+            cardsSeen.formUnion(brief.cards.map(\.id))
             replyEdits = replyEdits.filter { id, _ in brief.cards.contains { $0.id == id } }
             if case .card(let id) = replyingTo, !brief.cards.contains(where: { $0.id == id }) { replyingTo = nil }
             if case .decision(let id) = replyingTo, !brief.needsYou.contains(where: { $0.decisionId == id }) { replyingTo = nil }
@@ -414,13 +438,13 @@ final class AppModel {
     /// Run `work` against the Mac; says what went wrong if it fails. With made-up data, `work`
     /// isn't run and it worked.
     @discardableResult
-    func perform(_ what: String, _ work: (Daemon) async throws -> Void) async -> Bool {
+    func perform(_ what: String, _ work: @escaping (Daemon) async throws -> Void) async -> Bool {
         if sample {
             successes += 1
             return true
         }
         guard let daemon, connection == .live || connection == .connecting else {
-            problem = String(localized: "Not connected to your Mac right now.")
+            failed(String(localized: "Not connected to your Mac right now.")) { [weak self] in await self?.perform(what, work) }
             return false
         }
         do {
@@ -431,8 +455,23 @@ final class AppModel {
             forget(reason: String(localized: "This iPhone was unlinked on \(link?.mac ?? "your Mac")."))
             return false
         } catch {
-            problem = "\(what): \(error.localizedDescription)"
+            failed("\(what): \(error.localizedDescription)") { [weak self] in await self?.perform(what, work) }
             return false
+        }
+    }
+
+    /// Say `problem`, with a way to try again what went wrong.
+    func failed(_ problem: String, again: @escaping @MainActor () async -> Void) {
+        self.problem = problem
+        failure = (problem, again)
+    }
+
+    /// How to try again what went wrong, while what's shown is about it.
+    var tryAgain: (@MainActor () async -> Void)? {
+        guard let failure, failure.problem == problem else { return nil }
+        return { [weak self] in
+            self?.failure = nil
+            await failure.again()
         }
     }
 

@@ -37,6 +37,17 @@ extension Brief {
                     options: ["Allow", "Deny"],
                     createdAt: now.addingTimeInterval(-200)
                 ),
+                Decision(
+                    decisionId: 14,
+                    project: "ops",
+                    kind: DecisionKind(type: "worker_question"),
+                    priority: .p2,
+                    question: "Which cleanup should I run on the staging database? (1) Delete the test orders older than 30 days, about 41,000 rows. (2) Archive them to S3 first, then delete them. (3) Leave them, and only vacuum.",
+                    context: "Staging's disk is 92% full.",
+                    options: ["Delete them", "Archive, then delete", "Only vacuum"],
+                    recommendation: "Archive, then delete",
+                    createdAt: now.addingTimeInterval(-3000)
+                ),
             ],
             cards: [
                 Card(
@@ -75,6 +86,11 @@ extension Brief {
                     tone: .alert,
                     priority: .p0,
                     facts: [Fact(label: "5xx rate", value: "2.3%", tone: .bad), Fact(label: "Since", value: "14:02", tone: nil)],
+                    actions: [
+                        NextStep(label: "Roll back the 14:02 deploy", detail: "Back to the build before it", instructions: "Roll the cart service back to the build before 14:02 and watch the 5xx rate for 10 minutes."),
+                        NextStep(label: "Scale out the cart service", detail: "Two more tasks while it's looked into"),
+                        NextStep(label: "Open the dashboard", url: "https://example.betterstack.com/dashboards/42"),
+                    ],
                     project: "production",
                     createdAt: now.addingTimeInterval(-600),
                     updatedAt: now.addingTimeInterval(-300)
@@ -93,13 +109,13 @@ extension Brief {
             ],
             inProgress: [
                 TaskLine(taskId: 31, title: "Fix the flaky checkout test", status: .awaitingDecision, summary: "Found the race in the cart fixture", repo: "/code/storefront", lastActivityAt: now.addingTimeInterval(-120)),
-                TaskLine(taskId: 32, title: "Write up the incident timeline", status: .running, summary: "Reading the deploy log", repo: "/code/ops", lastActivityAt: now.addingTimeInterval(-30), signalId: 40),
+                TaskLine(taskId: 32, title: "Write up the incident timeline", status: .running, summary: "Reading the deploy log", repo: "/code/ops", lastActivityAt: now.addingTimeInterval(-30), signalId: 40, situationId: 5),
             ],
             done: [
                 TaskLine(taskId: 30, title: "Bump serde", status: .done, summary: "Bumped to 1.0.229; tests pass", repo: "/code/pico", lastActivityAt: now.addingTimeInterval(-3600), proof: "https://github.com/example/pico/pull/12"),
             ],
             blocked: [
-                TaskLine(taskId: 29, title: "Rotate the staging keys", status: .blocked, summary: nil, repo: "/code/ops", lastActivityAt: now.addingTimeInterval(-5400), blocker: "Needs access to the staging vault"),
+                TaskLine(taskId: 29, title: "Rotate the staging keys", status: .blocked, summary: nil, repo: "/code/ops", lastActivityAt: now.addingTimeInterval(-5400), blocker: "Needs access to the staging vault", situationId: 5),
             ],
             later: [
                 LaterItem(key: "c2", title: "Review the Q1 roadmap draft", at: now.addingTimeInterval(86400), waitingFor: nil),
@@ -114,7 +130,7 @@ extension LeadMessage {
         let now = Date.now
         return [
             LeadMessage(id: 1, text: "On it: I'm looking at why checkout fails.", createdAt: now.addingTimeInterval(-700), signalId: 40, replyTo: "Why is checkout failing?"),
-            LeadMessage(id: 2, text: "It's the **14:02 deploy**: the new cart service times out under load. I put a card up with the numbers.", createdAt: now.addingTimeInterval(-600), signalId: 40, replyTo: "Why is checkout failing?"),
+            LeadMessage(id: 2, text: "It's the **14:02 deploy**: the new cart service times out under load. I put a card up with the numbers, and t32 is writing up the timeline.", createdAt: now.addingTimeInterval(-600), signalId: 40, replyTo: "Why is checkout failing?"),
         ]
     }
 }

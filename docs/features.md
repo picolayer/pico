@@ -27,9 +27,9 @@ the iPhone calls isn't in the router any more).
 | Reply to a card or decision from the prompt ("↳ title", ✕ to stop) | `POST /v1/messages` | ✓ | ✓ | Goes as `Re c5 "title": …`; a card goes, unless Pico keeps it. |
 | Suggestions while typing: `@` people, `#` channels, projects, files | `GET /v1/suggest` | ✓ | ✓ | Taken as the Mac sends them: `Sam Lee (@sam on Slack)`. |
 | `#123`: PRs and issues on the cards | | ✓ | ✓ | Found on the device, without asking the Mac. |
-| Links as chips while typing (named, with the page's title) | `GET /v1/preview` | ✓ | ◐ | iPhone: links go as typed; they read as named links once Pico says them. |
+| Links as chips while typing (named, with the page's title) | `GET /v1/preview` | ✓ | ✓ | iPhone: over the prompt, once you've typed on past a link. Sent as typed, on both. |
 | Attach files | `POST /v1/attachments` | ✓ | ✓ | Mac: + menu, paste, drop. iPhone: Photos, Take Photo, Files. 25 MB each. |
-| Paste a picture to attach it | `POST /v1/attachments` | ✓ | — | iPhone: through Photos for now. |
+| Paste a picture to attach it | `POST /v1/attachments` | ✓ | ✓ | iPhone: + → Paste, when you've copied one (a text field there can't take a picture). A screenshot stays a PNG. |
 | Drop files from Finder, paste Finder's files as paths | | ✓ | n/a | The Mac's files. |
 | Screenshot, screen recording | `POST /v1/attachments` | ✓ | n/a | iPhone screenshots go through Photos. |
 | Dictate | | ✓ | n/a | Mac: ⌥Space or the + menu. iPhone: the keyboard's microphone. |
@@ -45,7 +45,7 @@ the iPhone calls isn't in the router any more).
 | Queued behind usage, working (N tasks), waiting on you | | ✓ | ✓ | |
 | The tasks and cards a request started, as chips | | ✓ | ✓ | |
 | Files sent with it | | ✓ | ✓ | |
-| A card that answers your message opens by itself | | ✓ | ◐ | iPhone: it's a chip to tap instead of opening over what you're doing. |
+| A card that answers your message opens by itself | | ✓ | ✓ | Mac: it comes up selected. iPhone: it opens when you're on the home screen, not typing; otherwise it's the request's chip. |
 | Chat: everything said, both ways | `GET /v1/events`, `GET /v1/messages` | ✓ | ✓ | Including what you said from elsewhere (`reply_to`). |
 | Stop all work | `POST /v1/stop` | ✓ | ✓ | Mac: ⌘. ; iPhone: Tasks → Stop All. |
 
@@ -58,15 +58,15 @@ the iPhone calls isn't in the router any more).
 | New: never opened | | ✓ | ✓ | What was up before the first run counts as opened. |
 | Urgent (P0) mark, checks tally, something to read | | ✓ | ✓ | |
 | The project chip (`Space › project`), the PR and issue chips with their state | | ✓ | ✓ | Open, draft, merged, closed; done, not planned. |
-| Where it came from (Slack), opening the message | | ✓ | ✓ | |
-| The sender's name opens a DM with them | `GET /v1/slack` (`team_id`) | ✓ | — | |
+| Where it came from (Slack), opening the message | `GET /v1/slack` (`team_id`) | ✓ | ✓ | In the Slack app when it's there. |
+| The sender's name opens a DM with them | `GET /v1/slack` (`team_id`) | ✓ | ✓ | |
 | Facts, a tree, checks with their evidence and fix | | ✓ | ✓ | |
 | Links, named (`#518`, `ENG-12`, a Slack thread), or a page's title and icon | `GET /v1/preview` | ✓ | ✓ | |
 | What the work made to read | `GET /v1/cards/{id}/artifacts/{n}` | ✓ | ✓ | Mac also: its own window, open in your editor. |
 | Next steps, one tap each | `POST /v1/cards/{id}/act` | ✓ | ✓ | |
 | What a step will do, before starting it | | ✓ | ✓ | iPhone: ⓘ by the step. |
 | A step already done or being done by later work | | ✓ | ✓ | |
-| Several steps at once ("Do these 2") | `POST /v1/cards/{id}/act` | ✓ | — | |
+| Several steps at once ("Do these 2") | `POST /v1/cards/{id}/act` | ✓ | ✓ | Tick them, then Do These 2. Not a page to open, nor one done already. |
 | Done | `POST /v1/cards/{id}/dismiss` | ✓ | ✓ | iPhone: swipe, menu, or the card's bar. |
 | Later: in 1 hour, 3 hours, tomorrow at 9:00, Monday at 9:00 | `POST /v1/cards/{id}/later` | ✓ | ✓ | |
 | Not needed, and why | `POST /v1/cards/{id}/dismiss` | ✓ | ✓ | |
@@ -79,7 +79,7 @@ the iPhone calls isn't in the router any more).
 | Swipe a row: done, later | | n/a | ✓ | |
 | Opens on the last brief, never blank | | ✓ | ✓ | |
 | Says when the Mac can't be reached, and tries again | | ✓ | ✓ | |
-| A failed action says why, with Try again | | ✓ | ◐ | iPhone: says why; you try again. |
+| A failed action says why, with Try again | | ✓ | ✓ | iPhone: the alert's Try Again. |
 
 ## Replies drafted for you
 
@@ -103,7 +103,7 @@ the iPhone calls isn't in the router any more).
 | A permission request's command, in one line | | ✓ | ✓ | |
 | Later | `POST /v1/decisions/{id}/later` | ✓ | ✓ | |
 | Move to a project | `POST /v1/decisions/{id}/project` | ✓ | ✓ | |
-| A long question as a headline and points | | ✓ | — | |
+| A long question as a headline and points | | ✓ | ✓ | Its first sentence; then a numbered point a line. |
 
 ## Tasks
 
@@ -112,7 +112,7 @@ the iPhone calls isn't in the router any more).
 | Working, blocked, done, with a mark for each state | `GET /v1/events` | ✓ | ✓ | |
 | The latest line, the blocker, the proof (or that there's none) | | ✓ | ✓ | |
 | `t24` in what Pico says opens the task | | ✓ | ✓ | |
-| A task chip's popover, with the thread of related tasks | | ✓ | ◐ | iPhone: opens the task. |
+| A task chip's popover, with the thread of related tasks | | ✓ | ✓ | iPhone: a sheet over what you're reading (`t24`, a request's chip), Open for all of it; the task's page lists its thread too. |
 
 ## History and Later
 
@@ -164,8 +164,8 @@ the iPhone calls isn't in the router any more).
 |---|---|---|---|---|
 | Markdown: headings, lists (nested), quotes, code, rules, bold, links | | ✓ | ✓ | |
 | Tables | | ✓ | ✓ | |
-| Tables printed by `psql` or MySQL | | ✓ | — | |
-| A first heading that repeats the title is dropped | | ✓ | — | |
+| Tables printed by `psql` or MySQL | | ✓ | ✓ | Numbers right-aligned. |
+| A first heading that repeats the title is dropped | | ✓ | ✓ | |
 | Bare links named for what they are | | ✓ | ✓ | |
 
 ## Only on one

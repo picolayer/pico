@@ -256,6 +256,9 @@ struct TaskLine: Codable, Hashable, Sendable, Identifiable {
     var blocker: String?
     /// The message of yours that started it.
     var signalId: Int?
+    /// The situation it's part of: tasks in the same one are a thread (one started from
+    /// another's card, a follow-up).
+    var situationId: Int? = nil
 
     var id: Int { taskId }
 }

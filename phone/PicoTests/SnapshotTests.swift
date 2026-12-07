@@ -40,6 +40,24 @@ struct SnapshotTests {
         try await Snapshot.check("decision-permission", dark: dark) { NavigationStack { DecisionDetailView(id: 13) } }
     }
 
+    @Test(arguments: [false, true])
+    func aLongQuestion(dark: Bool) async throws {
+        try await Snapshot.check("decision-long-question", dark: dark) { NavigationStack { DecisionDetailView(id: 14) } }
+    }
+
+    @Test func severalStepsAtOnce() async throws {
+        try await Snapshot.check("card-steps-together", dark: false, height: 1000) { NavigationStack { CardDetailView(id: 3) } }
+    }
+
+    @Test(arguments: [false, true])
+    func aTaskAndItsThread(dark: Bool) async throws {
+        try await Snapshot.check("task-peek", dark: dark, height: 520) { TaskPeek(id: 32) { _ in } }
+    }
+
+    @Test func aTaskInFullWithItsThread() async throws {
+        try await Snapshot.check("task-thread", dark: false) { NavigationStack { TaskDetailView(id: 32) } }
+    }
+
     @Test func aDecisionFromHistory() async throws {
         try await Snapshot.check("history-decision", dark: false, height: 1000) { NavigationStack { HistoryDetailView(key: "d9") } }
     }
@@ -84,6 +102,28 @@ struct SnapshotTests {
         #expect(Snapshot.differs(a, b) > 0.002)
     }
 
+    @Test func printedTables() async throws {
+        let text = """
+            Orders by status
+             status    | orders |  share
+            -----------+--------+--------
+             paid      |  4,120 |  91.2%
+             refunded  |    310 |   6.9%
+             disputed  |     86 |   1.9%
+            (3 rows)
+
+            +----+---------+
+            | id | queue   |
+            +----+---------+
+            |  1 | emails  |
+            |  2 | exports |
+            +----+---------+
+            """
+        try await Snapshot.check("markdown-printed", dark: false, height: 420) {
+            ScrollView { MarkdownView(text).padding(20) }.background(.canvas)
+        }
+    }
+
     @Test func markdown() async throws {
         let text = """
             ## Deploy
@@ -115,6 +155,7 @@ private struct PromptPieces: View {
         VStack(spacing: 10) {
             Spacer()
             ReplyPill(title: "Bumped serde to 1.0.229") {}
+            LinksStrip(text: "see https://github.com/example/storefront/pull/518 and https://docs.rs/serde/1.0.229 then")
             AttachmentsStrip()
             Composer(text: $text, placeholder: "What should happen next?", focus: $focused, leading: { AddMenu() }, trailing: { AccessMenu() }) {}
                 .suggestions(for: $text)

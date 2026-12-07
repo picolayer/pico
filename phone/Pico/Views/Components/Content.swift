@@ -2,15 +2,16 @@
 
 import SwiftUI
 
-/// Markdown, block by block: headings, lists (nested), quotes, code, tables, rules, and
-/// paragraphs with inline styles (bold, code, links). Bare links read as what they are (`#518`,
-/// `ENG-12`, a Slack thread, a site), and task ids Pico knows (`t24`) open the task.
+/// Markdown, block by block: headings, lists (nested), quotes, code, tables (also as a database
+/// prints them), rules, and paragraphs with inline styles (bold, code, links). Bare links read as
+/// what they are (`#518`, `ENG-12`, a Slack thread, a site), and task ids Pico knows (`t24`) open
+/// the task. With a `title` (shown over it already), a first heading that only says it again goes.
 struct MarkdownView: View {
     @Environment(AppModel.self) private var model: AppModel?
     let blocks: [MarkdownBlock]
 
-    init(_ text: String) {
-        blocks = MarkdownBlock.parse(text)
+    init(_ text: String, title: String? = nil) {
+        blocks = MarkdownBlock.withoutTitle(MarkdownBlock.parse(text), title)
     }
 
     var body: some View {
@@ -58,7 +59,7 @@ struct MarkdownView: View {
 }
 
 /// A Markdown table: its header, then its rows, each column aligned as written; a wide one
-/// scrolls sideways.
+/// scrolls sideways. One a database printed is values, not prose: its numbers line up.
 private struct TableView: View {
     let table: MarkdownTable
     let tasks: Set<Int>
@@ -83,6 +84,7 @@ private struct TableView: View {
                 }
             }
             .font(.subheadline)
+            .monospacedDigit()
             .fixedSize()
             .padding(12)
         }
@@ -97,6 +99,8 @@ struct MarkdownTable: Equatable, Sendable {
     var header: [String]
     var aligns: [Align]
     var rows: [[String]]
+    /// As a database printed it (`psql`, MySQL), not written in Markdown.
+    var printed = false
 
     func alignment(_ column: Int) -> HorizontalAlignment {
         switch aligns.indices.contains(column) ? aligns[column] : .leading {
@@ -106,12 +110,51 @@ struct MarkdownTable: Equatable, Sendable {
         }
     }
 
-    /// `| a | b |` → ["a", "b"].
-    static func cells(_ line: String) -> [String] {
+    /// `| a | b |` → ["a", "b"]. Without `outer` (psql prints no pipes at the ends), a pipe at
+    /// the start is an empty first cell.
+    static func cells(_ line: String, outer: Bool = true) -> [String] {
         var line = line.trimmingCharacters(in: .whitespaces)
-        if line.hasPrefix("|") { line.removeFirst() }
-        if line.hasSuffix("|") { line.removeLast() }
+        if outer, line.hasPrefix("|") { line.removeFirst() }
+        if outer, line.hasSuffix("|") { line.removeLast() }
         return line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    /// `----+----` (psql) or `+----+----+` (MySQL and others): a table's rule as a database prints it.
+    static func isPrintedRule(_ line: String) -> Bool {
+        line.trimmingCharacters(in: .whitespaces).wholeMatch(of: #/\+?-+(\+-+)+\+?/#) != nil
+    }
+
+    /// A number as a database prints one (right-aligned, so the digits line up).
+    static func isNumber(_ cell: String) -> Bool {
+        cell.wholeMatch(of: #/[-+]?(\d[\d,]*)?\.?\d+([eE][-+]?\d+)?%?/#) != nil
+    }
+
+    /// A table as a database prints it, from `lines[start]`: psql's header over `---+---`, or one
+    /// boxed in `+---+---+`. Its rows run to a blank line or one without a `|`; nil when it
+    /// isn't one. Also the line after it.
+    static func printed(_ lines: [String], at start: Int) -> (table: MarkdownTable, next: Int)? {
+        func at(_ k: Int) -> String { k < lines.count ? lines[k] : "" }
+        let boxed = isPrintedRule(at(start)) && at(start + 1).contains("|") && isPrintedRule(at(start + 2))
+        guard boxed || at(start).contains("|") && isPrintedRule(at(start + 1)) else { return nil }
+        let headerLine = boxed ? start + 1 : start
+        let header = cells(at(headerLine), outer: boxed)
+        var rows: [[String]] = []
+        var i = headerLine + 2
+        while i < lines.count, !at(i).trimmingCharacters(in: .whitespaces).isEmpty {
+            if isPrintedRule(at(i)) {
+                i += 1
+                continue
+            }
+            guard at(i).contains("|") else { break }
+            let row = cells(at(i), outer: boxed)
+            rows.append(header.indices.map { $0 < row.count ? row[$0] : "" })
+            i += 1
+        }
+        let aligns: [Align] = header.indices.map { k in
+            let column = rows.map { $0[k] }.filter { !$0.isEmpty }
+            return !column.isEmpty && column.allSatisfy(isNumber) ? .trailing : .leading
+        }
+        return (MarkdownTable(header: header, aligns: aligns, rows: rows, printed: true), i)
     }
 
     /// `|---|:--:|--:|`: how each column aligns; nil when it isn't a table's second line.
@@ -244,7 +287,11 @@ struct MarkdownBlock: Identifiable, Equatable, Sendable {
                 code?.append(raw)
                 continue
             }
-            if line.isEmpty {
+            if let printed = MarkdownTable.printed(lines, at: i - 1) {
+                flush()
+                add(.table(printed.table), line)
+                i = printed.next
+            } else if line.isEmpty {
                 flush()
             } else if line.contains("|"), i < lines.count, let aligns = MarkdownTable.aligns(lines[i]) {
                 flush()
@@ -279,6 +326,17 @@ struct MarkdownBlock: Identifiable, Equatable, Sendable {
         if let lines = code { add(.code, lines.joined(separator: "\n")) }
         flush()
         return blocks
+    }
+
+    /// `blocks` without their first heading when it only says `title` again (it's shown over
+    /// them already).
+    static func withoutTitle(_ blocks: [MarkdownBlock], _ title: String?) -> [MarkdownBlock] {
+        guard let title, let first = blocks.first, case .heading = first.kind else { return blocks }
+        func plain(_ s: String) -> String {
+            s.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
+        }
+        let heading = String(Inline.text(first.text).characters)
+        return plain(heading) == plain(title) ? Array(blocks.dropFirst()) : blocks
     }
 }
 

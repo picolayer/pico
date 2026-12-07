@@ -24,16 +24,23 @@ struct SourceLine: View {
         [from, place].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
     }
 
-    @ViewBuilder private var mark: some View {
-        if via == "slack" {
-            Image("slack")
-                .resizable()
-                .frame(width: 13, height: 13)
-                .accessibilityHidden(true)
-        } else {
-            Image(systemName: "bubble.left")
-                .imageScale(.small)
-                .accessibilityHidden(true)
+    private var mark: some View { Mark(via: via) }
+
+    /// The app it came from: Slack's mark, or a speech bubble.
+    struct Mark: View {
+        let via: String
+
+        var body: some View {
+            if via == "slack" {
+                Image("slack")
+                    .resizable()
+                    .frame(width: 13, height: 13)
+                    .accessibilityHidden(true)
+            } else {
+                Image(systemName: "bubble.left")
+                    .imageScale(.small)
+                    .accessibilityHidden(true)
+            }
         }
     }
 }

@@ -143,3 +143,82 @@ struct LinkRow: View {
         return meta.hasSuffix(";base64") ? Data(base64Encoded: body) : body.removingPercentEncoding.map { Data($0.utf8) }
     }
 }
+
+/// The links in what you're typing, as chips over the prompt: a link to work by its short name
+/// (`#518`, `ENG-12`), any other page by its title and icon once the Mac has looked it up. As on
+/// the Mac, a link becomes a chip once you've typed on past it; it's sent as you typed it.
+struct LinksStrip: View {
+    let text: String
+
+    var body: some View {
+        let links = Self.links(in: text)
+        if !links.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(links, id: \.self) { LinkChip(url: $0) }
+                }
+                .padding(.horizontal, 2)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Links in your message")
+        }
+    }
+
+    private static let link = try! NSRegularExpression(pattern: #"https?://[^\s<>"'`]+[^\s<>"'`.,;:!?)\]]"#)
+
+    /// The links in `text` you've typed on past (one at the very end may not be whole yet), each once.
+    static func links(in text: String) -> [String] {
+        let ns = text as NSString
+        var out: [String] = []
+        for m in link.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            let end = m.range.location + m.range.length
+            guard end < ns.length else { continue }
+            let url = ns.substring(with: m.range)
+            if !out.contains(url) { out.append(url) }
+        }
+        return out
+    }
+}
+
+/// One link in what you're typing: what it is, in a word or two.
+private struct LinkChip: View {
+    @Environment(AppModel.self) private var model
+    let url: String
+
+    var body: some View {
+        HStack(spacing: 5) {
+            icon.frame(width: 14, height: 14)
+            Text(title)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.ink)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: 240)
+        .glassEffect(in: .capsule)
+        .task { if LinkName.of(url) == nil { await model.preview(url) } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("link-chip")
+    }
+
+    private var preview: LinkPreview? { model.previews[url] ?? nil }
+
+    private var title: String {
+        if let name = LinkName.of(url) { return name.text }
+        return preview?.title ?? LinkName.short(url)
+    }
+
+    @ViewBuilder private var icon: some View {
+        if let name = LinkName.of(url) {
+            Image(systemName: name.symbol).font(.caption2).foregroundStyle(.muted)
+        } else if let data = preview?.icon.flatMap(LinkRow.decode), let image = UIImage(data: data) {
+            Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3))
+        } else {
+            Image(systemName: "globe").font(.caption2).foregroundStyle(.muted)
+        }
+    }
+}

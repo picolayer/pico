@@ -26,6 +26,7 @@
 		3FB4FDAA1EB5A7376CF2A18E /* card-reply.png in Resources */ = {isa = PBXBuildFile; fileRef = E86E5B455FBC0E2B816CD877 /* card-reply.png */; };
 		5D19DEE09D47BB648A923E13 /* PicoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74BD11EB0EDC6791E781DB65 /* PicoTests.swift */; };
 		60DF7C3A27C6B3E0415D1110 /* markdown.png in Resources */ = {isa = PBXBuildFile; fileRef = 35696C3D5C6899E074956B04 /* markdown.png */; };
+		630C43C73EAE8105BBCA4885 /* CatchUpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A24D55CD17D16D92BB4713 /* CatchUpTests.swift */; };
 		649A512EB96A5C7BD0B9309F /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 662D921F72D5183546F0786C /* Notifications.swift */; };
 		66DD27407FE00CE83A5EF28E /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B01EB0679FFB228FAE628A1 /* Composer.swift */; };
 		68022CB776342E6FE928EC62 /* Daemon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D0007B4316ACBC99D45B415 /* Daemon.swift */; };
@@ -44,6 +45,7 @@
 		925F16CCBF6CD246E44597F4 /* CardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B01D2C54C7582E18444A64E /* CardsView.swift */; };
 		97A12F5898786625B2939864 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0DE4322520D9F76BC8C4FB /* AppModel.swift */; };
 		A1216922AAE52DA926638E24 /* LinkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A805981C72B059EE6A3FFF7 /* LinkView.swift */; };
+		A367940C358A18D107B3822B /* Reading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FDC78CE94904AD4826842E5 /* Reading.swift */; };
 		A6860A7B009B3F7057E86D62 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8E062054969A939FF5EE401 /* Theme.swift */; };
 		A6DB66FA0A1E4141A345F2AA /* HistoryDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A8F2BAAED997C759FBCA3C /* HistoryDetailView.swift */; };
 		A7D0B19C6F3C963C39850714 /* Attachments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3E071766309B10A5183CB2 /* Attachments.swift */; };
@@ -111,7 +113,9 @@
 		45FD39DF1D56E2B47BB0A7E6 /* cards-by-project.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "cards-by-project.png"; sourceTree = "<group>"; };
 		4AFBD2911D5C9F70767EE98C /* PicoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoApp.swift; sourceTree = "<group>"; };
 		4B01D2C54C7582E18444A64E /* CardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardsView.swift; sourceTree = "<group>"; };
+		4FDC78CE94904AD4826842E5 /* Reading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reading.swift; sourceTree = "<group>"; };
 		56B82DCD29FD01065340A371 /* LearnedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnedView.swift; sourceTree = "<group>"; };
+		58A24D55CD17D16D92BB4713 /* CatchUpTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatchUpTests.swift; sourceTree = "<group>"; };
 		59CAFE207CD27121E0E7CA4B /* PicoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoUITests.swift; sourceTree = "<group>"; };
 		59CC39F831BD115A35B8BD89 /* prompt-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "prompt-dark.png"; sourceTree = "<group>"; };
 		5A805981C72B059EE6A3FFF7 /* LinkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkView.swift; sourceTree = "<group>"; };
@@ -188,6 +192,7 @@
 		35179F10A5B96B762A2619B6 /* PicoTests */ = {
 			isa = PBXGroup;
 			children = (
+				58A24D55CD17D16D92BB4713 /* CatchUpTests.swift */,
 				7489BE1657846BF0D787E0CB /* ParityTests.swift */,
 				74BD11EB0EDC6791E781DB65 /* PicoTests.swift */,
 				CBA38D7E4387E15175603CD0 /* SnapshotTests.swift */,
@@ -206,6 +211,7 @@
 				7D0007B4316ACBC99D45B415 /* Daemon.swift */,
 				65F08F1E329B5DFE511DDE6B /* Link.swift */,
 				662D921F72D5183546F0786C /* Notifications.swift */,
+				4FDC78CE94904AD4826842E5 /* Reading.swift */,
 				2E68B7D6FF5AD74C3E1193D6 /* Samples.swift */,
 				A0EA9DF28E010978903C0F2B /* Wire.swift */,
 			);
@@ -491,6 +497,7 @@
 				E91875E082B3907F56448DF2 /* Marks.swift in Sources */,
 				649A512EB96A5C7BD0B9309F /* Notifications.swift in Sources */,
 				EA7A4024A24F61890251F04D /* PicoApp.swift in Sources */,
+				A367940C358A18D107B3822B /* Reading.swift in Sources */,
 				17596D1A90DD55FD2F356A1B /* RequestsView.swift in Sources */,
 				DA0C9D9C3EFD67C2674ECAF8 /* Samples.swift in Sources */,
 				7FCDA2985E09A971214CBC3C /* ScannerSheet.swift in Sources */,
@@ -508,6 +515,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				630C43C73EAE8105BBCA4885 /* CatchUpTests.swift in Sources */,
 				EF49D1514CCD5339BCBF26A0 /* ParityTests.swift in Sources */,
 				5D19DEE09D47BB648A923E13 /* PicoTests.swift in Sources */,
 				B0A20542611C65B7FB6A1694 /* SnapshotTests.swift in Sources */,
