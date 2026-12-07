@@ -23,6 +23,7 @@ while it changes fast), and commits follow
   runs; a star when something needs you; the ring broken open when something's blocked; pleased
   when work has finished; dim while the daemon is away). Off in Settings, it's the plain ring.
 - Pico on the panel when nothing needs you, on the Mac and the iPhone.
+- Settings → Usage: the usage beside the gear shows % used (now the default) or % left.
 - The same app icons on the iPhone (Settings → Appearance → App icon), in the accent or a colour
   of their own; a Debug build's own is the blueprint 3D.
 - Pico in the iPhone's Dynamic Island: a Live Activity while work runs or something needs you,

@@ -130,6 +130,7 @@ the iPhone calls isn't in the router any more).
 | How much is left, by the gear | `GET /v1/agents/usage` | ✓ | ✓ | iPhone: a ring around the gear (touch and hold it for Usage). |
 | Each account's plan windows, and what Pico used of it | `GET /v1/agents/usage` | ✓ | ✓ | |
 | Out of usage: when it's back, and what waits | `GET /v1/events` (`usage`) | ✓ | ✓ | |
+| Beside the gear: % used (the default) or % left, chosen in Settings → Usage | | ✓ | — | The iPhone's ring still shows what's left. |
 
 ## Settings
 

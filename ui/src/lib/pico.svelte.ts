@@ -107,6 +107,9 @@ export const URGENCY: Record<Priority, string> = { P0: 'urgent', P1: 'important'
 const GROUP_BY_KEY = 'pico.groupBy'
 const ISLAND_OPENS_KEY = 'pico.island.opens'
 const DICTATE_KEY = 'pico.dictateOnHotkey'
+const USAGE_SHOWS_KEY = 'pico.usage.shows'
+/** What the usage beside the gear says: how much is used, or how much is left. */
+export type UsageShows = 'used' | 'left'
 const EDITOR_KEY = 'pico.editor'
 
 /** An editor as people call it: "Visual Studio Code" is VS Code. */
@@ -633,6 +636,14 @@ export class Pico {
   islandOpens = $state<IslandOpens>(savedPref(ISLAND_OPENS_KEY, ['hover', 'click'], 'hover'))
   /** ⌥Space starts dictating into the prompt (off by default). */
   dictateOnHotkey = $state(savedPref(DICTATE_KEY, ['on', 'off'], 'off') === 'on')
+  /** Beside the gear: how much usage is used (the default), or how much is left. */
+  usageShows = $state<UsageShows>(savedPref(USAGE_SHOWS_KEY, ['used', 'left'], 'used'))
+
+  setUsageShows(shows: UsageShows, via: Via): void {
+    this.usageShows = shows
+    keepPref(USAGE_SHOWS_KEY, shows)
+    this.track('usage_shows', { shows, via })
+  }
 
   setIslandOpens(how: IslandOpens, via: Via): void {
     this.islandOpens = how

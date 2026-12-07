@@ -36,7 +36,7 @@
     settings: 'Settings',
   }
 
-  // How much usage is left, beside the gear: looked at now and every minute.
+  // How much usage is used (or left), beside the gear: looked at now and every minute.
   onMount(() => {
     void pico.loadUsage()
     const t = setInterval(() => void pico.loadUsage(), 60_000)
@@ -48,6 +48,11 @@
   const used = (a: AgentUsage) => Math.max(a.five_hour?.used ?? 0, a.seven_day?.used ?? 0)
   const left = $derived(working ? Math.max(0, Math.round((1 - used(working)) * 100)) : null)
   const allOut = $derived(accounts.length > 0 && accounts.every((a) => a.limit))
+  /** What it says: how much is used (the default), or how much is left (Settings → Usage). */
+  const shown = $derived(left === null ? null : pico.usageShows === 'used' ? 100 - left : left)
+  const usageName = $derived(
+    allOut ? 'Out of usage' : shown === null ? 'Usage: not known yet' : `Usage: ${shown}% ${pico.usageShows}`,
+  )
   const clock = (iso: string) => new Date(iso).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
   /** Each account's windows, in a line each. */
   const usageTip = $derived(
@@ -116,10 +121,10 @@
         class="usage"
         class:low={left !== null && left < 25}
         class:out={allOut || (left !== null && left < 10)}
-        data-testid="usage-left"
-        aria-label={allOut ? 'Out of usage' : left === null ? 'Usage left: not known yet' : `Usage left: ${left}%`}
+        data-testid="usage"
+        aria-label={usageName}
         title={left === null && !allOut ? `How much is used shows once Claude Code has answered.\n${usageTip}` : usageTip}
-        onclick={openUsage}><Gauge size={12} /> {allOut ? 'out' : left === null ? '–' : `${left}%`}</button
+        onclick={openUsage}><Gauge size={12} /> {allOut ? 'out' : shown === null ? '–' : `${shown}%`}</button
       >
     {/if}
     {#if theme}

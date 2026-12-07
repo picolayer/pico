@@ -376,3 +376,7 @@ live in `design.md` say so.
 
 ### One checkout
 - [x] Move all local work to `~/Developer/pico`, on main matching GitHub, with no work lost; remove `~/Developer/monism` and other outdated folders. (Uncommitted work found there: the worktree-per-worker plan and the competitive landscape research, now on main.)
+
+### Usage beside the gear
+- [x] A setting for % used or % left beside the gear, % used by default (Mac).
+- [ ] The same on the iPhone (its ring around the gear).

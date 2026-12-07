@@ -242,6 +242,11 @@
   ] as const
   /** The app icon's styles, as you see them. */
   const ICON_TILES = ICON_STYLE_IDS.map((value) => ({ value, label: ICON_STYLES[value].label, title: ICON_STYLES[value].title }))
+  /** What the usage beside the gear says. */
+  const USAGE_SHOWS = [
+    { value: 'used', label: '% used', title: 'How much of the plan is used' },
+    { value: 'left', label: '% left', title: 'How much of the plan is left' },
+  ] as const
   /** How Pico shows itself on the desktop. */
   const LOOK_TILES = [
     { value: 'panel', label: 'Panel', title: 'In the middle of the screen, with the hotkey' },
@@ -617,6 +622,11 @@
     <Tabs.Content value="usage">
       <section aria-labelledby="usage-title">
         <h2 id="usage-title">Usage</h2>
+        <Group title="Beside the gear">
+          <Row label="Show" detail="How much of the plan is used, or how much is left; it turns red when little is left either way">
+            <Segmented label="Usage shows" options={USAGE_SHOWS} value={pico.usageShows} onchange={(s) => pico.setUsageShows(s, 'mouse')} />
+          </Row>
+        </Group>
         <Usage {api} />
       </section>
     </Tabs.Content>

@@ -1792,21 +1792,25 @@ describe('the prompt', () => {
     // The first account is out: what's left is the one Pico works on now, by its tighter window.
     api.usage = { agents: [claude('claude-work', 1, 1, true), claude('claude', 0.28, 0.06)] }
     await pico.loadUsage()
-    const left = await screen.findByTestId('usage-left')
-    expect(left).toHaveTextContent('72%')
-    expect(left).toHaveAccessibleName('Usage left: 72%')
+    const left = await screen.findByTestId('usage')
+    // How much is used, by default; Settings → Usage can show how much is left instead.
+    expect(left).toHaveTextContent('28%')
+    expect(left).toHaveAccessibleName('Usage: 28% used')
+    pico.setUsageShows('left', 'mouse')
+    await waitFor(() => expect(screen.getByTestId('usage')).toHaveAccessibleName('Usage: 72% left'))
+    expect(localStorage.getItem('pico.usage.shows')).toBe('left')
     expect(left.title).toContain('claude (oleks): 5-hour 28% used')
     expect(left.title).toContain('claude-work: out of usage until')
     // Not reported yet (Claude Code says with each answer): a dash, not nothing.
     api.usage = { agents: [{ ...claude('claude', 0, 0), five_hour: null, seven_day: null }] }
     await pico.loadUsage()
-    await waitFor(() => expect(screen.getByTestId('usage-left')).toHaveTextContent('–'))
-    expect(screen.getByTestId('usage-left')).toHaveAccessibleName('Usage left: not known yet')
+    await waitFor(() => expect(screen.getByTestId('usage')).toHaveTextContent('–'))
+    expect(screen.getByTestId('usage')).toHaveAccessibleName('Usage: not known yet')
     // Running low reads as a warning.
     api.usage = { agents: [claude('claude', 0.95, 0.2)] }
     await pico.loadUsage()
-    await waitFor(() => expect(screen.getByTestId('usage-left')).toHaveClass('out'))
-    await user.click(screen.getByTestId('usage-left'))
+    await waitFor(() => expect(screen.getByTestId('usage')).toHaveClass('out'))
+    await user.click(screen.getByTestId('usage'))
     expect(await screen.findByRole('tab', { name: 'Usage', selected: true })).toBeInTheDocument()
   })
 
