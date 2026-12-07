@@ -148,62 +148,6 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
   ${ring(RING.r, RING.w, `stroke="${TEAL}" opacity="0.55" filter="url(#glow)"`)}
   ${ring(RING.r, RING.w, `stroke="${TEAL}"`)}`);
 
-// 3D circle: the ring as a solid teal torus, the way macOS and iOS icons have looked since Big Sur.
-// Lit from above: a lighter top, a darker underside, rounded shading across the tube, one soft
-// specular streak on the upper left, and a shadow it casts on a near-black face (darker than
-// today's circle at the top, the same black at the bottom), so the teal carries all the light.
-{
-  const r = RING.r, w = RING.w * 1.08, rin = r - w / 2, rout = r + w / 2;
-  const f = (x) => (x / rout).toFixed(3);
-  // An arc of the ring between two angles (degrees, clockwise from 3 o'clock, y down).
-  const arc = (rad, a0, a1) => {
-    const p = (a) => [C + rad * Math.cos((a * Math.PI) / 180), C + rad * Math.sin((a * Math.PI) / 180)].map((v) => v.toFixed(1));
-    const [x0, y0] = p(a0), [x1, y1] = p(a1);
-    return `M${x0} ${y0} A${rad.toFixed(1)} ${rad.toFixed(1)} 0 0 1 ${x1} ${y1}`;
-  };
-  files['circle-3d.svg'] = svg('Pico: the circle, in 3D',
-    `<linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#0a0d0c"/>
-      <stop offset="0.55" stop-color="#030504"/>
-      <stop offset="1" stop-color="#000000"/>
-    </linearGradient>
-    <radialGradient id="sheen" cx="0.5" cy="0" r="0.75">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.04"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="${C - rout}" x2="0" y2="${C + rout}">
-      <stop offset="0" stop-color="#8affea"/>
-      <stop offset="0.3" stop-color="${TEAL}"/>
-      <stop offset="0.7" stop-color="${B[400]}"/>
-      <stop offset="1" stop-color="${B[700]}"/>
-    </linearGradient>
-    <radialGradient id="tube" gradientUnits="userSpaceOnUse" cx="${C}" cy="${C}" r="${rout.toFixed(1)}">
-      <stop offset="${f(rin)}" stop-color="#002a22" stop-opacity="0.55"/>
-      <stop offset="${f(rin + w * 0.22)}" stop-color="#002a22" stop-opacity="0"/>
-      <stop offset="${f(r + w * 0.05)}" stop-color="#ffffff" stop-opacity="0.10"/>
-      <stop offset="${f(rout - w * 0.22)}" stop-color="#002a22" stop-opacity="0"/>
-      <stop offset="1" stop-color="#002a22" stop-opacity="0.6"/>
-    </radialGradient>
-    <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="${C - r}" y1="${C}" x2="${C}" y2="${C - r}">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
-      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.85"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </linearGradient>
-    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
-    <filter id="contact" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
-    <filter id="cast" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="48"/></filter>
-    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>`,
-    `${bg('url(#face)')}
-  ${bg('url(#sheen)')}
-  ${ring(r, w, `stroke="${TEAL}" opacity="0.22" filter="url(#cast)"`)}
-  <g transform="translate(0 34)">${ring(r, w, `stroke="#000" opacity="0.65" filter="url(#shadow)"`)}</g>
-  <g transform="translate(0 12)">${ring(r, w * 0.96, `stroke="#000" opacity="0.5" filter="url(#contact)"`)}</g>
-  ${ring(r, w, `stroke="url(#body)"`)}
-  ${ring(r, w, `stroke="url(#tube)"`)}
-  <path d="${arc(r - w * 0.12, 192, 262)}" fill="none" stroke="url(#streak)" stroke-width="${(w * 0.2).toFixed(1)}" stroke-linecap="round" filter="url(#soft)"/>
-  <path d="${arc(rout - 3, 20, 110)}" fill="none" stroke="#b4fff0" stroke-opacity="0.18" stroke-width="4" filter="url(#contact)"/>`);
-}
-
 // 3D refined: the refined mark, larger (64% of the canvas instead of 57%) and its petals pushed out
 // from the centre (D 340 instead of 317), so the gaps and the star between them open up, then lit
 // the way the 3D circle is: the same near-black face and sheen, the same top-to-bottom teal body,
@@ -281,43 +225,41 @@ files['circle-current.svg'] = svg('Pico: the circle, as it ships today',
   <path d="${d3}" fill="#000" filter="url(#rim)"/>`);
 }
 
-let PIXEL_CIRCLE;
-// Pixel circle: the circle on a grid 1.5× as coarse as the pixel mark's (48px cells, about 21 across),
-// with a dim ring of cells around its outside for its glow. The teal steps down a little on every
-// row, a finer gradient than the pixel mark's.
-{
-  const CELL = 48, { X0, GRID, pixelate, rectsOf, pathOf } = grid(CELL);
-  // The shipped ring runs from 204 to 318px. On this grid that leaves a notch at each of the hole's
-  // four points, so the inner edge is moved in to 190 (and the outer to 310): the ring then comes
-  // out three cells thick all round, a round outline with no notches or lone cells. (64px cells were
-  // tried too: the ring then reads as a rounded square.)
-  const RIN = 190, ROUT = 310;
+// Pixel circle: the circle on a grid of `CELL` px cells, with a dim glow of cells around its outside.
+// The teal steps down a little on every row, a finer gradient than the pixel mark's. `RIN`–`ROUT` is
+// the band the ring is sampled from: the shipped ring runs from 204 to 318px, and each cell size
+// gets the band that comes out a round outline with no notches or lone cells (at 48px, 190–310:
+// three cells thick all round). The glow is the empty cells outside the ring within about 48px of
+// it (one cell at 48px, more at smaller cells, fading out); inside, the hole stays dark.
+function pixelCircle(CELL, RIN, ROUT) {
+  const { X0, GRID, pixelate, rectsOf, pathOf } = grid(CELL);
   const rows = pixelate((x, y) => { const d = Math.hypot(x - C, y - C); return d >= RIN && d <= ROUT; });
   const solid = new Set(rows.flatMap(({ r: row, cells }) => cells.map((c) => `${row},${c}`)));
-  // The glow: every empty cell outside the ring that touches it, sides or corners. Inside, cells
-  // this big would fill most of the hole, so it stays dark.
-  const halo = [];
+  const reach = Math.max(1, Math.round(48 / CELL));
+  const FADE = [0.2, 0.12, 0.06];
+  const halo = []; // one list of rows per step out from the ring
+  for (let step = 1; step <= reach; step++) halo.push([]);
   for (let row = 0; row < GRID; row++) {
-    const cells = [];
+    const byStep = halo.map(() => []);
     for (let c = 0; c < GRID; c++) {
       if (solid.has(`${row},${c}`)) continue;
       if (Math.hypot(X0 + (c + 0.5) * CELL - C, X0 + (row + 0.5) * CELL - C) < (RIN + ROUT) / 2) continue;
-      let near = false;
-      for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1; dc++) if (solid.has(`${row + dr},${c + dc}`)) { near = true; break; }
-      if (near) cells.push(c);
+      // How many cells out from the ring, sides or corners (Chebyshev distance).
+      let step = 0;
+      for (let k = 1; k <= reach && !step; k++) {
+        for (let dr = -k; dr <= k && !step; dr++) for (let dc = -k; dc <= k; dc++) if (solid.has(`${row + dr},${c + dc}`)) { step = k; break; }
+      }
+      if (step) byStep[step - 1].push(c);
     }
-    if (cells.length) halo.push({ r: row, cells });
+    byStep.forEach((cells, i) => { if (cells.length) halo[i].push({ r: row, cells }); });
   }
   const r0 = rows[0].r, r1 = rows[rows.length - 1].r;
-  const mix = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
   const colour = (row) => mix(TEAL, B[500], Math.max(0, Math.min(1, (row - r0) / (r1 - r0))));
-  PIXEL_CIRCLE = { rows, halo, colour, rectsOf, pathOf };
-  files['circle-pixel.svg'] = svg('Pico: the circle, in pixels', '', `${bg(INK)}
-  <g shape-rendering="crispEdges">
-    ${rectsOf(halo, colour, ' opacity="0.2"').join('\n    ')}
-    ${rectsOf(rows, colour).join('\n    ')}
-  </g>`);
+  const glow = halo.map((h, i) => rectsOf(h, colour, ` opacity="${FADE[Math.min(i, FADE.length - 1)]}"`).join('')).join('');
+  return { rows, glow, colour, rectsOf, pathOf, across: Math.round((2 * ROUT) / CELL) };
 }
+const mix = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+const PIXEL_CIRCLE = pixelCircle(48, 190, 310);
 
 // ── Subtle 3D and white tile rows ────────────────────────────────────────────────────────────────
 // Much less depth than the 3D refined mark: a soft gradient on the mark, a gentle bevel (a faint
@@ -439,14 +381,14 @@ icon('soft-bevel.svg', 'picolayer: soft bevel', DARK, raised({ fill: 0.6, ...SOF
   }));
 }
 {
-  const { rows, halo, colour, rectsOf, pathOf } = PIXEL_CIRCLE;
+  const { rows, glow, colour, rectsOf, pathOf } = PIXEL_CIRCLE;
   icon('circle-pixel-soft-bevel.svg', 'Pico: the circle, in pixels, soft bevel', DARK, raised({
     ...SOFT_BEVEL,
     glow: undefined,
     shape: { d: pathOf(rows), top: 0, bot: SIZE },
     paint: `<g shape-rendering="crispEdges">${rectsOf(rows, colour).join('')}</g>`,
     bevel: { ...SOFT_BEVEL.bevel, soften: 0.35 },
-  }), 0.035, `<g shape-rendering="crispEdges">${rectsOf(halo, colour, ' opacity="0.2"').join('')}</g>`);
+  }), 0.035, `<g shape-rendering="crispEdges">${glow}</g>`);
 }
 
 // Black: a plain black face, a touch lifted at the top, for the white marks.
@@ -462,16 +404,6 @@ icon('soft-bevel-white.svg', 'picolayer: soft bevel, white on black', BLACK, rai
   glow: { color: '#ffffff', opacity: 0.08, blur: 40 },
 }), 0.03);
 
-// Black soft bevel on the light theme's teal (#0E9682): the soft bevel mark in black, a soft grey
-// light along its upper edges, a deep teal shadow down, on a face that deepens a little towards the
-// bottom.
-icon('soft-bevel-black.svg', 'picolayer: soft bevel, black on the light theme teal', face([[0, '#16a790'], [0.5, TEAL_LIGHT], [1, '#0a8471']]), raised({
-  fill: 0.6,
-  body: [[0, '#252c2a'], [0.5, '#0c100f'], [1, '#000000']],
-  shadow: { color: '#00241d', opacity: 0.55, blur: 14, dy: 12 },
-  bevel: { size: 8, light: '#ffffff', lightOpacity: 0.28, shade: '#000000', shadeOpacity: 0.6 },
-}), 0.08);
-
 // White pixel on black: the large pixel mark in white, stepping down row by row to a pale grey, as
 // the teal one steps down, on black.
 {
@@ -485,55 +417,192 @@ icon('soft-bevel-black.svg', 'picolayer: soft bevel, black on the light theme te
   </g>`);
 }
 
-// Deep teal: the teal mark on a deep teal face instead of near-black, with a longer, softer shadow
-// down and to the right, as on the Better Stack icon.
-icon('soft-deep.svg', 'picolayer: soft, on deep teal', face([[0, B[800]], [1, '#00231c']]), raised({
-  fill: 0.6,
-  body: [[0, '#45f9da'], [1, '#00d2ae']],
-  shadow: { color: '#001410', opacity: 0.55, blur: 18, dx: 6, dy: 14 },
-  bevel: { size: 5, light: '#ffffff', lightOpacity: 0.4, shade: B[900], shadeOpacity: 0.35 },
-}), 0.05);
 
-// Mint: the Rex treatment, a pale mint mark that turns teal towards the bottom, on a deep teal face
-// that lightens towards the top left, with a soft shadow.
-icon('soft-mint.svg', 'picolayer: soft, mint', face([[0, B[600]], [0.5, B[800]], [1, '#001d17']], 0.6, 1), raised({
-  fill: 0.6,
-  body: [[0, '#f4fffc'], [0.45, '#c4fbef'], [1, '#5eeccf']],
-  shadow: { color: '#00140f', opacity: 0.5, blur: 16, dx: 3, dy: 12 },
-  bevel: { size: 6, light: '#ffffff', lightOpacity: 0.7, shade: B[600], shadeOpacity: 0.35 },
-}), 0.06);
+// ── The circle ───────────────────────────────────────────────────────────────────────────────────
+// Every circle option but today's, the soft bevel one and the soft bevel pixel one, which are above.
+const stops = (list) => list.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a === undefined ? '' : ` stop-opacity="${a}"`}/>`).join('\n      ');
 
-// White tile: the tile (e) with the mark in white instead of cut out, sitting a little above the
-// teal on a soft shadow, and bigger: 66% of the canvas instead of 57%, about 17% clear on each side.
-// (The flat white one, with no bevel, was dropped.)
-const TILE = face([[0, TEAL], [1, B[300]]]);
-// Raised: a white that cools slightly towards the bottom and a
-// faint teal shade along its lower edges, so each petal reads as a raised piece.
-icon('tile-white-raised.svg', 'picolayer: white tile, raised', TILE, raised({
-  fill: 0.66,
-  body: [[0, '#ffffff'], [1, '#e2f8f2']],
-  shadow: { color: B[800], opacity: 0.6, blur: 16, dx: 5, dy: 14 },
-  bevel: { size: 7, light: '#ffffff', lightOpacity: 0.9, shade: B[500], shadeOpacity: 0.35 },
-}), 0.1);
+// torus(): the ring as a solid, lit torus, the way macOS and iOS icons have looked since Big Sur. Lit
+// from above: `body` runs light to dark from top to bottom, `tube` shades across the tube (dark at
+// its inner and outer edges, a little light along its crest), one soft highlight on the upper left,
+// a thin rim of light along the lower right, and the shadows it casts on the face (`shadow` long and
+// soft, `contact` short and tight, `cast` a faint coloured light all round). `faceDefs` defines
+// `#face` (and anything `over` uses); `over` is drawn on the face before the ring (a sheen, colour).
+// The tube's dark and light each fade out in their own colour: fading dark straight into white
+// passes through grey (SVG gradients don't premultiply), which shows as bands on a white ring.
+function torus({ title, faceDefs, over = '', r = RING.r, w = RING.w * 1.08, body, tube, streak = 0.85, rim, cast, shadow, contact }) {
+  const rin = r - w / 2, rout = r + w / 2;
+  const f = (x) => (x / rout).toFixed(3);
+  // An arc of the ring between two angles (degrees, clockwise from 3 o'clock, y down).
+  const arc = (rad, a0, a1) => {
+    const p = (a) => [C + rad * Math.cos((a * Math.PI) / 180), C + rad * Math.sin((a * Math.PI) / 180)].map((v) => v.toFixed(1));
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return `M${x0} ${y0} A${rad.toFixed(1)} ${rad.toFixed(1)} 0 0 1 ${x1} ${y1}`;
+  };
+  return svg(title, `${faceDefs}
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="${(C - rout).toFixed(1)}" x2="0" y2="${(C + rout).toFixed(1)}">
+      ${stops(body)}
+    </linearGradient>
+    <radialGradient id="tube" gradientUnits="userSpaceOnUse" cx="${C}" cy="${C}" r="${rout.toFixed(1)}">
+      <stop offset="${f(rin)}" stop-color="${tube.dark}" stop-opacity="${tube.inner}"/>
+      <stop offset="${f(rin + w * 0.22)}" stop-color="${tube.dark}" stop-opacity="0"/>
+      <stop offset="${f(rin + w * 0.22)}" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="${f(r + w * 0.05)}" stop-color="#ffffff" stop-opacity="${tube.crest}"/>
+      <stop offset="${f(rout - w * 0.22)}" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="${f(rout - w * 0.22)}" stop-color="${tube.dark}" stop-opacity="0"/>
+      <stop offset="1" stop-color="${tube.dark}" stop-opacity="${tube.outer}"/>
+    </radialGradient>
+    <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="${(C - r).toFixed(1)}" y1="${C}" x2="${C}" y2="${(C - r).toFixed(1)}">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="${streak}"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${shadow.blur ?? 26}"/></filter>
+    <filter id="contact" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="cast" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="48"/></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>`,
+  `${bg('url(#face)')}${over ? `\n  ${over}` : ''}${cast ? `\n  ${ring(r, w, `stroke="${cast.color}" opacity="${cast.opacity}" filter="url(#cast)"`)}` : ''}
+  <g transform="translate(${shadow.dx ?? 0} ${shadow.dy})">${ring(r, w, `stroke="${shadow.color}" opacity="${shadow.opacity}" filter="url(#shadow)"`)}</g>
+  <g transform="translate(0 ${contact.dy})">${ring(r, w * 0.96, `stroke="${contact.color}" opacity="${contact.opacity}" filter="url(#contact)"`)}</g>
+  ${ring(r, w, `stroke="url(#body)"`)}
+  ${ring(r, w, `stroke="url(#tube)"`)}${streak ? `
+  <path d="${arc(r - w * 0.12, 192, 262)}" fill="none" stroke="url(#streak)" stroke-width="${(w * 0.2).toFixed(1)}" stroke-linecap="round" filter="url(#soft)"/>` : ''}
+  <path d="${arc(rout - 3, 20, 110)}" fill="none" stroke="${rim.color}" stroke-opacity="${rim.opacity}" stroke-width="4" filter="url(#contact)"/>`);
+}
 
-// Deeper teal: the raised white mark on a teal that deepens towards the bottom, so the white stands
-// out more against it (pico's teal is light, and white on it is low-contrast).
-icon('tile-white-deep.svg', 'picolayer: white tile, deeper teal', face([[0, TEAL], [0.55, B[300]], [1, B[400]]]), raised({
-  fill: 0.66,
-  body: [[0, '#ffffff'], [1, '#e2f8f2']],
-  shadow: { color: B[900], opacity: 0.6, blur: 16, dx: 5, dy: 14 },
-  bevel: { size: 7, light: '#ffffff', lightOpacity: 0.9, shade: B[600], shadeOpacity: 0.35 },
-}), 0.1);
+// 3D circle: today's ring as a solid teal torus on a near-black face (darker than today's circle at
+// the top, the same black at the bottom), so the teal carries all the light.
+files['circle-3d.svg'] = torus({
+  title: 'Pico: the circle, in 3D',
+  faceDefs: `${face([[0, '#0a0d0c'], [0.55, '#030504'], [1, '#000000']])}
+    <radialGradient id="sheen" cx="0.5" cy="0" r="0.75">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>`,
+  over: bg('url(#sheen)'),
+  body: [[0, '#8affea'], [0.3, TEAL], [0.7, B[400]], [1, B[700]]],
+  tube: { dark: '#002a22', inner: 0.55, crest: 0.1, outer: 0.6 },
+  cast: { color: TEAL, opacity: 0.22 },
+  shadow: { color: '#000', opacity: 0.65, dy: 34 },
+  contact: { color: '#000', opacity: 0.5, dy: 12 },
+  rim: { color: '#b4fff0', opacity: 0.18 },
+});
 
-// Large: the raised white mark at 70% of the canvas, 15% clear on each side, about as big as it can
-// go and still sit inside the icon grid's safe area.
-icon('tile-white-large.svg', 'picolayer: white tile, large', TILE, raised({
-  fill: 0.7,
-  body: [[0, '#ffffff'], [1, '#e2f8f2']],
-  shadow: { color: B[800], opacity: 0.6, blur: 16, dx: 5, dy: 14 },
-  bevel: { size: 7, light: '#ffffff', lightOpacity: 0.9, shade: B[500], shadeOpacity: 0.35 },
-}), 0.1);
+// Dark 3D circle on teal: the colours flipped, a glossy near-black torus on pico's teal, its shadow
+// a deep teal on the face, a teal light caught along its lower edge, and a brighter highlight than
+// the teal one (black shows a highlight more). On pico's teal, and on a deeper teal.
+const DARK_TORUS = {
+  body: [[0, '#4b5553'], [0.28, '#1b2120'], [0.7, '#0a0e0d'], [1, '#020403']],
+  tube: { dark: '#000000', inner: 0.5, crest: 0.07, outer: 0.55 },
+  streak: 0.75,
+  rim: { color: '#7dffe6', opacity: 0.45 },
+};
+files['circle-3d-dark-teal.svg'] = torus({
+  title: 'Pico: the circle, dark 3D on teal',
+  faceDefs: `${face([[0, '#4df7da'], [0.5, TEAL], [1, '#00cdaa']])}\n    ${sheen(0.14)}`,
+  over: bg('url(#sheen)'),
+  ...DARK_TORUS,
+  shadow: { color: '#00483b', opacity: 0.55, dy: 30 },
+  contact: { color: '#002a22', opacity: 0.55, dy: 10 },
+});
+files['circle-3d-dark-deep.svg'] = torus({
+  title: 'Pico: the circle, dark 3D on deeper teal',
+  faceDefs: `${face([[0, B[300]], [0.55, B[400]], [1, B[600]]])}\n    ${sheen(0.12)}`,
+  over: bg('url(#sheen)'),
+  ...DARK_TORUS,
+  rim: { color: '#9dffec', opacity: 0.4 },
+  shadow: { color: '#00241d', opacity: 0.6, dy: 30 },
+  contact: { color: '#001a15', opacity: 0.55, dy: 10 },
+});
 
+// Pixel circles at more cell sizes, finest to coarsest. 48px is option g from before.
+// The bands are the ones that come out with no lone cells or notches and the most even thickness all
+// round, closest to the shipped ring (found by a search over RIN and ROUT).
+for (const [CELL, RIN, ROUT] of [[24, 206, 320], [32, 202, 328], [40, 204, 314], [48, 190, 310], [64, 200, 312]]) {
+  const P = CELL === 48 ? PIXEL_CIRCLE : pixelCircle(CELL, RIN, ROUT);
+  files[`circle-pixel-${CELL}.svg`] = svg(`Pico: the circle, in pixels, ${CELL}px cells`, '', `${bg(INK)}
+  <g shape-rendering="crispEdges">
+    ${P.glow}
+    ${P.rectsOf(P.rows, P.colour).join('\n    ')}
+  </g>`);
+}
+
+// Today's circle on other faces: the flat teal ring and its glow, as it ships, on deep teal, midnight
+// navy, graphite and plum, each a touch lighter at the top. On light paper, where pico's bright teal
+// is too pale to read, it is raised with the soft bevel and a soft shadow instead of the glow.
+const flatRing = (file, title, faceStops, glow = 0.55) => {
+  files[file] = svg(title, `${face(faceStops)}
+    ${sheen(0.05)}
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="${(22 * K).toFixed(1)}"/>
+    </filter>`, `${bg('url(#face)')}
+  ${bg('url(#sheen)')}
+  ${ring(RING.r, RING.w, `stroke="${TEAL}" opacity="${glow}" filter="url(#glow)"`)}
+  ${ring(RING.r, RING.w, `stroke="${TEAL}"`)}`);
+};
+flatRing('circle-on-deep-teal.svg', 'Pico: the circle on deep teal', [[0, '#0d4a40'], [0.6, '#06302a'], [1, '#03211c']], 0.45);
+flatRing('circle-on-navy.svg', 'Pico: the circle on midnight navy', [[0, '#1b2747'], [0.6, '#101931'], [1, '#0a1022']]);
+flatRing('circle-on-graphite.svg', 'Pico: the circle on graphite', [[0, '#3b3f46'], [0.6, '#2a2d33'], [1, '#1d1f24']]);
+flatRing('circle-on-plum.svg', 'Pico: the circle on plum', [[0, '#33204a'], [0.6, '#221433'], [1, '#170d24']]);
+{
+  const r = RING.r, ro = r + RING.w / 2, ri = r - RING.w / 2;
+  const circ = (rad, sweep) => `M${(C - rad).toFixed(1)} ${C}a${rad.toFixed(1)} ${rad.toFixed(1)} 0 1 ${sweep} ${(2 * rad).toFixed(1)} 0a${rad.toFixed(1)} ${rad.toFixed(1)} 0 1 ${sweep} ${(-2 * rad).toFixed(1)} 0z`;
+  icon('circle-on-paper.svg', 'Pico: the circle on paper', face([[0, '#fbfaf6'], [1, '#ebe7dc']]), raised({
+    shape: { d: circ(ro, 1) + circ(ri, 0), top: C - ro, bot: C + ro },
+    body: [[0, '#3df5d6'], [0.55, '#00dcb8'], [1, '#00b493']],
+    shadow: { color: '#0b5247', opacity: 0.35, blur: 16, dy: 12 },
+    bevel: { size: 8, light: '#ffffff', lightOpacity: 0.6, shade: B[700], shadeOpacity: 0.4 },
+  }), 0.3);
+}
+
+// White 3D: the torus in white on a coloured tile, lighter at the top and deeper at the bottom,
+// after the Orca app icon (a glossy white mark on a blue tile). The colours are teals and greens away
+// from the bright, saturated greens money apps use (Robinhood, Cash App, Chime): a lagoon that turns
+// blue, a deep petrol, a muted eucalyptus and a deep pine. The white is tinted by its tile in the
+// shade, and the tile's deepest colour is its shadow.
+const whiteTorus = (file, title, [top, mid, low], deep, tint) => {
+  files[file] = torus({
+    title,
+    faceDefs: `${face([[0, top], [0.55, mid], [1, low]], 0.35, 1)}\n    ${sheen(0.16)}`,
+    over: bg('url(#sheen)'),
+    body: [[0, '#ffffff'], [0.45, '#f8fbfa'], [1, tint]],
+    tube: { dark: deep, inner: 0.32, crest: 0.5, outer: 0.38 },
+    streak: 0,
+    rim: { color: '#ffffff', opacity: 0.5 },
+    shadow: { color: deep, opacity: 0.5, dy: 28 },
+    contact: { color: deep, opacity: 0.35, dy: 9 },
+  });
+};
+whiteTorus('circle-white-3d-lagoon.svg', 'Pico: the circle, white 3D on lagoon', ['#2fd6c6', '#13a9b5', '#0b7896'], '#043f52', '#d3ebee');
+whiteTorus('circle-white-3d-petrol.svg', 'Pico: the circle, white 3D on petrol', ['#1f8f93', '#126a72', '#0a4a55'], '#032a31', '#cfe1e3');
+whiteTorus('circle-white-3d-eucalyptus.svg', 'Pico: the circle, white 3D on eucalyptus', ['#86c2ad', '#5b9e89', '#3c7a68'], '#1d4a3d', '#d9e9e2');
+whiteTorus('circle-white-3d-pine.svg', 'Pico: the circle, white 3D on pine', ['#2f7d6a', '#1d5a4c', '#0f3b32'], '#05201a', '#d2e3dd');
+
+// Gradient: the white torus on a tile of colours that run into each other, after a gradient app icon
+// (violet into pink into orange, a pale mark with tinted shading). SVG has no mesh gradient, so a
+// diagonal gradient is layered with two soft patches of colour and a light at the top left. Sunset
+// is the reference's own colours; aurora runs pico's teal into violet; ocean, mint into blue.
+const gradientTorus = (file, title, diagonal, [p1, p2], deep, tint) => {
+  files[file] = torus({
+    title,
+    faceDefs: `<linearGradient id="face" x1="0" y1="0" x2="1" y2="1">
+      ${stops(diagonal)}
+    </linearGradient>
+    <radialGradient id="patch1" cx="0.12" cy="0.2" r="0.6"><stop offset="0" stop-color="${p1}" stop-opacity="0.85"/><stop offset="1" stop-color="${p1}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="patch2" cx="0.92" cy="0.9" r="0.6"><stop offset="0" stop-color="${p2}" stop-opacity="0.85"/><stop offset="1" stop-color="${p2}" stop-opacity="0"/></radialGradient>
+    ${sheen(0.18)}`,
+    over: `${bg('url(#patch1)')}\n  ${bg('url(#patch2)')}\n  ${bg('url(#sheen)')}`,
+    body: [[0, '#ffffff'], [0.5, '#fbf9fc'], [1, tint]],
+    tube: { dark: deep, inner: 0.3, crest: 0.5, outer: 0.34 },
+    streak: 0,
+    rim: { color: '#ffffff', opacity: 0.5 },
+    shadow: { color: deep, opacity: 0.4, dy: 26 },
+    contact: { color: deep, opacity: 0.3, dy: 9 },
+  });
+};
+gradientTorus('circle-gradient-sunset.svg', 'Pico: the circle on a sunset gradient', [[0, '#9b7bff'], [0.5, '#f06fc0'], [1, '#ff9a5c']], ['#8a8cff', '#ffb36b'], '#7a2f6e', '#f3dcea');
+gradientTorus('circle-gradient-aurora.svg', 'Pico: the circle on an aurora gradient', [[0, '#2ff0cf'], [0.5, '#3fa9e8'], [1, '#7b5cf0']], ['#6ff7dc', '#8f63ff'], '#2a2f7a', '#dde3f5');
+gradientTorus('circle-gradient-ocean.svg', 'Pico: the circle on an ocean gradient', [[0, '#7cf2d6'], [0.5, '#27b8c9'], [1, '#2d63e0']], ['#a6ffe8', '#3456e8'], '#123a77', '#d8e8f1');
 
 for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), body);
 console.log(Object.keys(files).join('\n'));

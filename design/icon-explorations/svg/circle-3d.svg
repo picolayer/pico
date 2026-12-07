@@ -10,7 +10,7 @@
       <stop offset="0" stop-color="#ffffff" stop-opacity="0.04"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
     </radialGradient>
-    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="189.29087378640776" x2="0" y2="834.7091262135923">
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="189.3" x2="0" y2="834.7">
       <stop offset="0" stop-color="#8affea"/>
       <stop offset="0.3" stop-color="#00f0c8"/>
       <stop offset="0.7" stop-color="#00bb9b"/>
@@ -19,11 +19,13 @@
     <radialGradient id="tube" gradientUnits="userSpaceOnUse" cx="512" cy="512" r="322.7">
       <stop offset="0.617" stop-color="#002a22" stop-opacity="0.55"/>
       <stop offset="0.702" stop-color="#002a22" stop-opacity="0"/>
-      <stop offset="0.828" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="0.702" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.828" stop-color="#ffffff" stop-opacity="0.1"/>
+      <stop offset="0.916" stop-color="#ffffff" stop-opacity="0"/>
       <stop offset="0.916" stop-color="#002a22" stop-opacity="0"/>
       <stop offset="1" stop-color="#002a22" stop-opacity="0.6"/>
     </radialGradient>
-    <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="251.02912621359224" y1="512" x2="512" y2="251.02912621359224">
+    <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="251.0" y1="512" x2="512" y2="251.0">
       <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
       <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.85"/>
       <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>

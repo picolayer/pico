@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Pico: the circle, in pixels, 40px cells</title>
+  <rect width="1024" height="1024" fill="#050c0a"/>
+  <g shape-rendering="crispEdges">
+    <rect x="332" y="172" width="360" height="40" fill="#00f0c8" opacity="0.2"/><rect x="252" y="212" width="120" height="40" fill="#00f0c8" opacity="0.2"/><rect x="652" y="212" width="120" height="40" fill="#00f0c8" opacity="0.2"/><rect x="212" y="252" width="80" height="40" fill="#00eac3" opacity="0.2"/><rect x="732" y="252" width="80" height="40" fill="#00eac3" opacity="0.2"/><rect x="212" y="292" width="40" height="40" fill="#00e4be" opacity="0.2"/><rect x="772" y="292" width="40" height="40" fill="#00e4be" opacity="0.2"/><rect x="172" y="332" width="80" height="40" fill="#00deb9" opacity="0.2"/><rect x="772" y="332" width="80" height="40" fill="#00deb9" opacity="0.2"/><rect x="172" y="372" width="40" height="40" fill="#00d9b4" opacity="0.2"/><rect x="812" y="372" width="40" height="40" fill="#00d9b4" opacity="0.2"/><rect x="172" y="412" width="40" height="40" fill="#00d3af" opacity="0.2"/><rect x="812" y="412" width="40" height="40" fill="#00d3af" opacity="0.2"/><rect x="172" y="452" width="40" height="40" fill="#00cdaa" opacity="0.2"/><rect x="812" y="452" width="40" height="40" fill="#00cdaa" opacity="0.2"/><rect x="172" y="492" width="40" height="40" fill="#00c7a6" opacity="0.2"/><rect x="812" y="492" width="40" height="40" fill="#00c7a6" opacity="0.2"/><rect x="172" y="532" width="40" height="40" fill="#00c1a1" opacity="0.2"/><rect x="812" y="532" width="40" height="40" fill="#00c1a1" opacity="0.2"/><rect x="172" y="572" width="40" height="40" fill="#00bb9c" opacity="0.2"/><rect x="812" y="572" width="40" height="40" fill="#00bb9c" opacity="0.2"/><rect x="172" y="612" width="40" height="40" fill="#00b597" opacity="0.2"/><rect x="812" y="612" width="40" height="40" fill="#00b597" opacity="0.2"/><rect x="172" y="652" width="80" height="40" fill="#00b092" opacity="0.2"/><rect x="772" y="652" width="80" height="40" fill="#00b092" opacity="0.2"/><rect x="212" y="692" width="40" height="40" fill="#00aa8d" opacity="0.2"/><rect x="772" y="692" width="40" height="40" fill="#00aa8d" opacity="0.2"/><rect x="212" y="732" width="80" height="40" fill="#00a488" opacity="0.2"/><rect x="732" y="732" width="80" height="40" fill="#00a488" opacity="0.2"/><rect x="252" y="772" width="120" height="40" fill="#009e83" opacity="0.2"/><rect x="652" y="772" width="120" height="40" fill="#009e83" opacity="0.2"/><rect x="332" y="812" width="360" height="40" fill="#009e83" opacity="0.2"/>
+    <rect x="372" y="212" width="280" height="40" fill="#00f0c8"/>
+    <rect x="292" y="252" width="440" height="40" fill="#00eac3"/>
+    <rect x="252" y="292" width="520" height="40" fill="#00e4be"/>
+    <rect x="252" y="332" width="120" height="40" fill="#00deb9"/>
+    <rect x="652" y="332" width="120" height="40" fill="#00deb9"/>
+    <rect x="212" y="372" width="120" height="40" fill="#00d9b4"/>
+    <rect x="692" y="372" width="120" height="40" fill="#00d9b4"/>
+    <rect x="212" y="412" width="120" height="40" fill="#00d3af"/>
+    <rect x="692" y="412" width="120" height="40" fill="#00d3af"/>
+    <rect x="212" y="452" width="120" height="40" fill="#00cdaa"/>
+    <rect x="692" y="452" width="120" height="40" fill="#00cdaa"/>
+    <rect x="212" y="492" width="120" height="40" fill="#00c7a6"/>
+    <rect x="692" y="492" width="120" height="40" fill="#00c7a6"/>
+    <rect x="212" y="532" width="120" height="40" fill="#00c1a1"/>
+    <rect x="692" y="532" width="120" height="40" fill="#00c1a1"/>
+    <rect x="212" y="572" width="120" height="40" fill="#00bb9c"/>
+    <rect x="692" y="572" width="120" height="40" fill="#00bb9c"/>
+    <rect x="212" y="612" width="120" height="40" fill="#00b597"/>
+    <rect x="692" y="612" width="120" height="40" fill="#00b597"/>
+    <rect x="252" y="652" width="120" height="40" fill="#00b092"/>
+    <rect x="652" y="652" width="120" height="40" fill="#00b092"/>
+    <rect x="252" y="692" width="520" height="40" fill="#00aa8d"/>
+    <rect x="292" y="732" width="440" height="40" fill="#00a488"/>
+    <rect x="372" y="772" width="280" height="40" fill="#009e83"/>
+  </g>
+</svg>

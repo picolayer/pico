@@ -1,11 +1,12 @@
-// Exports every variant to PNG at app-icon sizes and draws the comparison sheet, with headless
-// Chrome (so the result matches what a browser shows) at 1024, then `sips` for the smaller sizes.
+// Exports every variant to PNG at app-icon sizes and draws the two comparison sheets (circle.png and
+// diamond.png), with headless Chrome (so the result matches what a browser shows) at 1024, then
+// `sips` for the smaller sizes.
 //   bun scripts/render.mjs
 import { readFileSync, mkdirSync, rmSync } from 'fs';
 import { execFileSync } from 'child_process';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { join } from 'path';
-import { GROUPS, ALL } from './variants.mjs';
+import { SHEETS, ALL } from './variants.mjs';
 import { shoot, iconPage, TMP } from './chrome.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -25,14 +26,14 @@ for (const v of [...ALL, { id: 'mark-refined', transparent: true }, { id: 'mark-
   }
 }
 
-// Comparison sheet: every variant large and small (Dock and menu bar sizes), on a dark band and a light band.
+// The comparison sheets: every variant large and small (Dock and menu bar sizes), on a dark band and a light band.
 const N = T.neutral;
 const src = (id) => pathToFileURL(join(ROOT, 'svg', id + '.svg')).href;
 const radius = (px) => `${(px * 0.2237).toFixed(1)}px`; // the macOS / iOS squircle's corner, roughly
 // 64 (Dock), 32 and 16 (menu bar, tabs) under the squircle, then 48 in a circle, as X shows an avatar in the timeline.
 const smalls = (id) => [64, 32, 16].map((px) => `<img src="${src(id)}" width="${px}" height="${px}" style="border-radius:${radius(px)}">`).join('')
   + `<img class="x" src="${src(id)}" width="48" height="48" style="border-radius:50%">`;
-// Each group gets a dark band (with captions) and a light band; the letters run on across groups.
+// Each group gets a dark band (with captions) and a light band; the numbers run on across groups.
 const band = (group, theme) => `
   <section class="${theme}">
     <div class="label">${group.title} · ${theme === 'dark' ? 'Dark' : 'Light'}</div>
@@ -40,21 +41,24 @@ const band = (group, theme) => `
       <figure>
         <img class="big" src="${src(v.id)}" style="border-radius:${radius(240)}">
         <div class="smalls">${smalls(v.id)}</div>
-        ${theme === 'dark' ? `<figcaption><span class="tag">${v.letter}</span><b>${v.name}</b><span class="note">${v.note}</span></figcaption>` : ''}
+        ${theme === 'dark' ? `<figcaption><span class="tag">${v.tag}</span><b>${v.name}</b><span class="note">${v.note}</span></figcaption>` : ''}
       </figure>`).join('')}
     </div>
   </section>`;
-const COLS = Math.max(...GROUPS.map((g) => g.items.length));
-const W = 64 * 2 + COLS * 240 + (COLS - 1) * 56, H = 90 + GROUPS.length * 870;
-const bands = GROUPS.map((g) => band(g, 'dark') + band(g, 'light')).join('');
-shoot(`<!doctype html><html><head>
+// One sheet: its title, then a dark and a light band per group.
+function sheetPage(sheet) {
+  const GROUPS = sheet.groups;
+  const COLS = Math.max(...GROUPS.map((g) => g.items.length));
+  const W = 64 * 2 + COLS * 240 + (COLS - 1) * 56, H = 90 + GROUPS.length * 870;
+  const bands = GROUPS.map((g) => band(g, 'dark') + band(g, 'light')).join('');
+  return { W, H, html: `<!doctype html><html><head>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
   body { margin:0; width:${W}px; height:${H}px; background:#000; color:${N[100]};
          font-family: Inter, ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  header { padding: 48px 64px 8px; display:flex; align-items:baseline; gap:16px; }
-  h1 { margin:0; font-size: 28px; font-weight:${T.typography.headingWeight}; letter-spacing:${T.typography.headingTracking}em; }
+  header { padding: 48px 64px 8px; display:flex; flex-wrap:wrap; align-items:baseline; column-gap:16px; row-gap:8px; }
+  h1 { margin:0; white-space:nowrap; font-size: 28px; font-weight:${T.typography.headingWeight}; letter-spacing:${T.typography.headingTracking}em; }
   header span { color:${N[400]}; font-size: 16px; }
   header code { font-family: 'JetBrains Mono', ui-monospace, monospace; color:#00f0c8; font-size: 14px; }
   section { position:relative; padding: 36px 64px 32px; }
@@ -76,9 +80,15 @@ shoot(`<!doctype html><html><head>
   .tag { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color:#00f0c8;
          text-transform: uppercase; letter-spacing: 0.08em; }
 </style></head><body>
-<header><h1>picolayer icon</h1><span>today's circle, six options, then subtle 3D, pixel and white tile · pico teal <code>#00F0C8</code> · 240 px, then 64 (Dock), 32 and 16 px (menu bar, tabs), and 48 px in a circle (X)</span></header>
+<header><h1>${sheet.title}</h1><span>${sheet.blurb} · pico teal <code>#00F0C8</code> · 240 px, then 64 (Dock), 32 and 16 px (menu bar, tabs), and 48 px in a circle (X)</span></header>
 ${bands}
-</body></html>`, join(ROOT, 'comparison.png'), W, H);
+</body></html>` };
+}
+for (const sheet of SHEETS) {
+  const { html, W, H } = sheetPage(sheet);
+  shoot(html, join(ROOT, `${sheet.id}.png`), W, H);
+}
+
 
 rmSync(TMP, { recursive: true, force: true });
 console.log('done');

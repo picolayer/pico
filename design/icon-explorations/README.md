@@ -1,8 +1,15 @@
 # picolayer icon explorations
 
-Twenty-one icons, in four rows. The first has seven, all in pico's teal: Pico's app icon as it ships today (the neon **circle**), the picolayer mark **refined**, the refined mark bigger and **in 3D**, three directions from the mark and the circle (**tile**, **pixel**, **pixel circle**), and the circle **in 3D**. Under them: seven **subtle 3D** icons, with much less depth than the 3D refined mark (among them the soft bevel on the circle, in white on black and in black on the light theme's teal), four **pixel** icons (a larger pixel mark, the soft bevel on both pixel designs, and the pixel mark in white on black), and three **white tiles**, the tile with the mark raised in white. The picolayer mark has four petals on the sides of a diamond, with a four-point star in the gap between them. Nothing here replaces a live icon yet: the GitHub org avatar and the app icons are unchanged.
+Pico's icon options, on two sheets, one for each logo:
 
-![comparison](comparison.png)
+- **The circle** (`circle.png`, C1–C23): the bold neon ring Pico ships as its app icon today, in 3D, in pixels at five cell sizes, on other faces, in white 3D on teals and greens, and on gradients. Pico, the mascot, is this ring with a face (`docs/design/mascot.md`).
+- **The diamond** (`diamond.png`, D1–D10): the picolayer mark, four petals on the sides of a diamond with a four-point star in the gap between them: flat, in 3D, with a soft bevel and in pixels.
+
+Nothing here replaces a live icon yet: the GitHub org avatar and the app icons are unchanged.
+
+![The circle](circle.png)
+
+![The diamond](diamond.png)
 
 ## Colour
 
@@ -12,71 +19,115 @@ The colour is pico's teal **`#00F0C8`**, exactly as the apps ship it:
 - The dark appearance of `AccentColor` in the iPhone's asset catalog.
 - `phone/scripts/icon.swift`, which draws the iPhone icon.
 
-The light theme's teal, **`#0E9682`**, is used for `mark-refined-light.svg`, the transparent mark for light pages, and as the face of the black soft bevel icon (n). The other icons stay on dark or on the bright teal, the way the Pico app icon does.
+The light theme's teal, **`#0E9682`**, is used only for `mark-refined-light.svg`, the transparent mark for light pages.
 
 `scripts/tokens-from-design-system.ts` builds the ramp and neutrals around `#00F0C8` with the design system builder (`~/Developer/design-systems`). Two notes on how it's used:
 
 - The builder puts `#00F0C8` at step 200, because it is a light colour. So `build.mjs` pins the exact value as a constant and takes only the darker steps from the ramp.
 - Near-black is the teal-tinted neutral 950, `#050C0A`.
 
-## Variants
+The white 3D tiles (C17–C20) and the gradients (C21–C23) bring in colours of their own, listed with them below.
 
-All icons are 1024×1024 full-bleed squares, so they work as the GitHub avatar and under any rounded mask. Each has an SVG source in `svg/` and PNGs in `png/<id>/` at 1024, 512, 256, 180, 128, 64, 32 and 16.
+## Every option
 
-| | Variant | Idea | Fed by |
+All icons are 1024×1024 full-bleed squares, so they work as the GitHub avatar and under any rounded mask. Each has an SVG source in `svg/` and PNGs in `png/<id>/` at 1024, 512, 256, 180, 128, 64, 32 and 16. The list of options, their names and their numbers is `scripts/variants.mjs`; `scripts/build.mjs` draws them.
+
+Each sheet shows every icon at 240px, then at 64 (Dock), 32 and 16px (menu bar, tabs) under the squircle, and at 48px in a circle, the way X shows an avatar in the timeline. Each row has a dark band (pico's black) and a light band.
+
+Dropped in this round: the soft mark on deep teal and the soft mint mark (Rex style), the black soft bevel mark on the light theme's teal, and the three white tiles (the mark raised in white on the bright teal). Dropped before: the flat white tile, and the layers and spark directions.
+
+### The circle
+
+**Today and 3D**
+
+| | Option | Idea | Fed by |
 |---|---|---|---|
-| a | **Circle, today** (`circle-current`) | Pico's app icon as it ships (`ui/src-tauri/icons/icon.svg`): black, with the neon ring by the prompt and its glow. The shipped file draws its own rounded face on macOS's 824 grid; here it is scaled to full bleed, as the iPhone's icon already is (`phone/scripts/icon.swift`), so it sits under the same mask as the rest. Here for comparison, unchanged. | — |
-| b | **Refined** (`refined`) | The picolayer mark: rounded tips, smoother curves, flat teal on near-black. | — |
-| c | **3D refined** (`refined-3d`) | The refined mark, bigger and spaced out, lit like the 3D circle. It fills 64% of the canvas instead of 57%, leaving about 18% clear on every side (inside Apple's icon safe area), and the petals sit further from the centre, so the gaps and the star between them are wider. It uses the 3D circle's lighting: the same near-black face, the same teal body from light at the top to dark at the bottom, the same shadows and faint teal light around it. Each petal is shaded as a raised piece, darker towards its edges, with a soft highlight on its upper-left slopes and a thin rim of light along its lower-right edge. The flat refined icon (b) is unchanged. | b · Refined, d · 3D circle |
-| d | **3D circle** (`circle-3d`) | Today's ring as a solid teal torus, the way macOS and iOS icons have looked since Big Sur. It is lit from above: a lighter top and darker underside, rounded shading across the tube, one soft highlight on the upper left, a shadow cast onto a near-black face (as dark as today's circle), and a faint teal light spilling around it. | macOS / iOS Big Sur+ app icons |
-| e | **Tile** (`tile`) | The colours flipped: a solid teal tile with the mark cut out in near-black. It is easy to spot in a Dock, a tab bar or a list of avatars. | Perplexity's turquoise, ChatGPT's single-colour mark |
-| f | **Pixel** (`pixel`) | The mark sampled onto a 32px grid, so the 45° edges become clean staircases and the teal steps down row by row. The grid is offset half a cell, so the star's narrow rays stay open. | Mistral's pixel M and its gradient rows |
-| g | **Pixel circle** (`circle-pixel`) | Today's ring on a grid 1.5× as coarse as the pixel mark's (48px cells instead of 32), so each pixel still reads at Dock and menu-bar sizes. A dim ring of cells around the outside stands in for the glow; the hole stays dark. The teal steps down a little on every row, a finer gradient than the pixel mark's. The ring's edges are moved to 190–310 (from 204–318) so it comes out three cells thick all round, with no notches or lone cells. 64px cells were tried too, but the ring then reads as a rounded square. | Mistral's gradient rows, f · Pixel |
+| C1 | **Circle, today** (`circle-current`) | Pico's app icon as it ships (`ui/src-tauri/icons/icon.svg`): black, with the neon ring by the prompt and its glow. The shipped file draws its own rounded face on macOS's 824 grid; here it is scaled to full bleed, as the iPhone's icon already is (`phone/scripts/icon.swift`), so it sits under the same mask as the rest. Here for comparison, unchanged. | — |
+| C2 | **3D circle** (`circle-3d`) | Today's ring as a solid teal torus, the way macOS and iOS icons have looked since Big Sur. It is lit from above: a lighter top and darker underside, rounded shading across the tube, one soft highlight on the upper left, a shadow cast onto a near-black face (as dark as today's circle), and a faint teal light spilling around it. | macOS / iOS Big Sur+ app icons |
+| C3 | **Soft bevel circle** (`circle-soft-bevel`) | Today's ring, at the size it ships, with the diamond's soft bevel (D5): the teal gradient, a light along the edges that face up (the top of the ring and the bottom of the hole), a shade along the ones that face down, a soft shadow and a faint teal light. | Rex, Better Stack |
+| C4 | **Dark 3D on teal** (`circle-3d-dark-teal`) | The colours flipped: the 3D torus in glossy near-black on pico's teal. Its shadow is a deep teal on the face, it catches a teal light along its lower edge, and its highlight is brighter than the teal one's, as black shows a highlight more. | C2, Tile (D3) |
+| C5 | **Dark 3D on deeper teal** (`circle-3d-dark-deep`) | C4 on a deeper teal (`#38DDBB` to `#00846D`), for more weight and less glare. | C4 |
 
-### Subtle 3D
+**Pixel**
 
-The refined mark (and in l, the circle) with only a little depth, after the Rex Mac app icon (a pale mark with a soft gradient and a soft shadow on a gradient face) and the [Better Stack iPhone app](https://apps.apple.com/app/better-stack-on-call/id6739978181) icon (flat white shapes on a flat colour, a soft shadow down and to the right, a hint of a bevel). Each has a soft gradient on the mark, a gentle bevel (a faint light along the edges that face up, a faint shade along the edges that face down) and a soft shadow under it: no gloss, no specular streak. The mark fills 60% of the canvas (the flat refined one, 57%). All of them are drawn by `raised()` in `build.mjs`.
+The ring sampled onto a grid of square cells, offset half a cell so the circle comes out symmetric. The teal steps down a little on every row, and a dim glow of cells (one cell deep at 48px, more and fading at smaller cells) stands in for the neon glow; the hole stays dark. Each cell size gets the band of the ring (from about 200 to 320px out from the centre; the shipped ring runs 204–318) that comes out with no lone cells or notches and the most even thickness all round, found by a search over the band's edges.
 
-| | Variant | Idea |
+| | Option | Idea |
 |---|---|---|
-| h | **Soft** (`soft`) | The least depth: teal fading slightly darker towards the bottom, a faint light along the upper edges, a short soft shadow, on the refined icon's near-black. |
-| i | **Soft bevel** (`soft-bevel`) | The same with a slightly wider, stronger bevel and a faint teal light around the mark. |
-| j | **Soft, deep teal** (`soft-deep`) | The teal mark on a deep teal face instead of near-black, with a longer, softer shadow down and to the right, as on the Better Stack icon. |
-| k | **Soft mint** (`soft-mint`) | The Rex treatment: a pale mint mark that turns teal towards the bottom, on a deep teal face that lightens towards the top left. |
-| l | **Soft bevel circle** (`circle-soft-bevel`) | Today's ring, at the size it ships, with i's treatment: the teal gradient, a light along the edges that face up (the top of the ring and the bottom of the hole), a shade along the ones that face down, the soft shadow and the faint teal light. |
-| m | **White soft bevel** (`soft-bevel-white`) | i's mark in white, cooling a little to a pale grey at the bottom, with a grey shade along its lower edges and a faint white light around it, on plain black (not the teal-tinted near-black). |
-| n | **Black soft bevel** (`soft-bevel-black`) | i's mark in black, with a soft grey light along its upper edges and a deep teal shadow, on the light theme's teal (`#0E9682`), deepening a little towards the bottom. |
+| C6 | **Pixel, 24px cells** (`circle-pixel-24`) | The finest grid: about 27 cells across the ring, so it reads as a round ring with a fine staircase edge. |
+| C7 | **Pixel, 32px cells** (`circle-pixel-32`) | About 20 cells across. |
+| C8 | **Pixel, 40px cells** (`circle-pixel-40`) | About 16 cells across. The ring starts to read as an octagon. |
+| C9 | **Pixel, 48px cells** (`circle-pixel-48`) | About 13 cells across, three cells thick all round: the pixel circle from before. |
+| C10 | **Pixel, 64px cells** (`circle-pixel-64`) | The coarsest: about 10 cells across. It reads as a rounded square, very bold at small sizes. |
+| C11 | **Pixel, soft bevel** (`circle-pixel-soft-bevel`) | C9 raised with the soft bevel: each step of the staircase catches the light on top and the shade underneath. Its dim cells stay as the glow. |
 
-### Pixel
+**On other faces**
 
-The pixel mark bigger, and both pixel designs with the soft bevel. All of them are on the grid `grid()` in `build.mjs` lays out, offset half a cell as for f and g.
+Today's ring, flat teal with its glow, as it ships, on faces other than black, each a touch lighter at the top.
 
-| | Variant | Idea |
+| | Option | Face |
 |---|---|---|
-| o | **Pixel, large** (`pixel-large`) | f bigger: the mark at 68% of the canvas instead of 57%, on 36px cells instead of 32, so it reads as the same design scaled up (about as many cells across, each a little bigger). The teal steps down row by row as in f. |
-| p | **Pixel, soft bevel** (`pixel-soft-bevel`) | o raised with i's soft bevel: each cell keeps its row's colour, the whole shape gets a tight light along the edges that face up (each step of the staircase catches it), a tight shade along the ones that face down, the soft shadow and the faint teal light. |
-| q | **Pixel circle, soft bevel** (`circle-pixel-soft-bevel`) | g raised the same way. Its dim ring of cells already stands in for the glow, so it gets no blurred teal light. |
-| r | **White pixel** (`pixel-white`) | o in white on plain black, stepping down row by row to a pale grey the way the teal one steps down. |
+| C12 | **On deep teal** (`circle-on-deep-teal`) | `#0D4A40` to `#03211C`, the glow a little softer. |
+| C13 | **On midnight navy** (`circle-on-navy`) | `#1B2747` to `#0A1022`. |
+| C14 | **On graphite** (`circle-on-graphite`) | `#3B3F46` to `#1D1F24`, a warm dark grey. |
+| C15 | **On plum** (`circle-on-plum`) | `#33204A` to `#170D24`. |
+| C16 | **On paper** (`circle-on-paper`) | A warm off-white, `#FBFAF6` to `#EBE7DC`. pico's bright teal is too pale to read on it, so the ring is raised with the soft bevel and a soft shadow instead of the glow. |
 
-### White tile
+**White 3D**
 
-The tile (e) with the mark in white instead of cut out, sitting a little above the teal on a soft shadow, and bigger: 66% of the canvas instead of 57%, about 17% clear on each side. Pico's teal is light, so white on it is low-contrast; the shadow carries the edge, and t deepens the teal to help.
+The 3D torus in white on a coloured tile, lighter at the top left and deeper at the bottom, after the Orca app icon (a glossy white mark on a blue tile). The colours are teals and greens away from the bright, saturated greens that money apps use (Robinhood, Cash App, Chime). The white is tinted by its tile in the shade, and the tile's deepest colour is its shadow.
 
-| | Variant | Idea |
+| | Option | Tile |
 |---|---|---|
-| s | **White tile, raised** (`tile-white-raised`) | A white that cools slightly towards the bottom and a faint teal shade along the lower edges, so each petal reads as a raised piece. |
-| t | **White tile, deeper** (`tile-white-deep`) | s on a teal that deepens towards the bottom, for more contrast with the white. |
-| u | **White tile, large** (`tile-white-large`) | s at 70% of the canvas, 15% clear on each side, about as big as it can go inside the icon grid's safe area. |
+| C17 | **White 3D, lagoon** (`circle-white-3d-lagoon`) | A bright teal turning to ocean blue, `#2FD6C6` to `#0B7896`. |
+| C18 | **White 3D, petrol** (`circle-white-3d-petrol`) | A deep blue-green teal, `#1F8F93` to `#0A4A55`. |
+| C19 | **White 3D, eucalyptus** (`circle-white-3d-eucalyptus`) | A muted grey-green teal, `#86C2AD` to `#3C7A68`. |
+| C20 | **White 3D, pine** (`circle-white-3d-pine`) | A deep green teal, `#2F7D6A` to `#0F3B32`. |
 
-The flat white tile (flat white on the bright teal, with no bevel) was dropped.
+**Gradient**
 
-The comparison sheet shows every icon at 240px, then at 64 (Dock), 32 and 16px (menu bar, tabs) under the squircle, and at 48px in a circle, the way X shows an avatar in the timeline. Each row has a dark band (pico's black) and a light band: the options so far (a–g), subtle 3D (h–n), pixel (o–r) and white tile (s–u). The list of variants, their names and their letters is `scripts/variants.mjs`.
+The white torus on a tile of colours that run into each other, after a gradient app icon (violet into pink into orange, with a pale mark shaded in the tile's colours). SVG has no mesh gradient, so a diagonal gradient is layered with two soft patches of colour and a light at the top left.
 
-The layers and spark directions from an earlier round were dropped.
+| | Option | Colours |
+|---|---|---|
+| C21 | **Gradient, sunset** (`circle-gradient-sunset`) | The reference's own: violet `#9B7BFF`, pink `#F06FC0`, orange `#FF9A5C`. |
+| C22 | **Gradient, aurora** (`circle-gradient-aurora`) | pico's teal into violet: `#2FF0CF`, `#3FA9E8`, `#7B5CF0`. |
+| C23 | **Gradient, ocean** (`circle-gradient-ocean`) | Mint into blue: `#7CF2D6`, `#27B8C9`, `#2D63E0`. |
+
+### The diamond
+
+**Flat and 3D**
+
+| | Option | Idea | Fed by |
+|---|---|---|---|
+| D1 | **Refined** (`refined`) | The picolayer mark: rounded tips, smoother curves, flat teal on near-black. | — |
+| D2 | **3D refined** (`refined-3d`) | The refined mark, bigger and spaced out, lit like the 3D circle (C2). It fills 64% of the canvas instead of 57%, leaving about 18% clear on every side (inside Apple's icon safe area), and the petals sit further from the centre, so the gaps and the star between them are wider. Each petal is shaded as a raised piece, darker towards its edges, with a soft highlight on its upper-left slopes and a thin rim of light along its lower-right edge. | D1, C2 |
+| D3 | **Tile** (`tile`) | The colours flipped: a solid teal tile with the mark cut out in near-black. It is easy to spot in a Dock, a tab bar or a list of avatars. | Perplexity's turquoise, ChatGPT's single-colour mark |
+
+**Subtle 3D**
+
+The refined mark with only a little depth, after the Rex Mac app icon (a pale mark with a soft gradient and a soft shadow on a gradient face) and the [Better Stack iPhone app](https://apps.apple.com/app/better-stack-on-call/id6739978181) icon (flat white shapes on a flat colour, a soft shadow down and to the right, a hint of a bevel). Each has a soft gradient on the mark, a gentle bevel (a faint light along the edges that face up, a faint shade along the edges that face down) and a soft shadow under it: no gloss, no specular streak. The mark fills 60% of the canvas. All of them are drawn by `raised()` in `build.mjs`.
+
+| | Option | Idea |
+|---|---|---|
+| D4 | **Soft** (`soft`) | The least depth: teal fading slightly darker towards the bottom, a faint light along the upper edges, a short soft shadow, on the refined icon's near-black. |
+| D5 | **Soft bevel** (`soft-bevel`) | The same with a slightly wider, stronger bevel and a faint teal light around the mark. |
+| D6 | **White soft bevel** (`soft-bevel-white`) | D5's mark in white, cooling a little to a pale grey at the bottom, with a grey shade along its lower edges and a faint white light around it, on plain black (not the teal-tinted near-black). |
+
+**Pixel**
+
+The mark sampled onto a grid, offset half a cell so a column and a row run down the centre: the star's narrow rays then fall inside one cell each and stay open. The teal steps down row by row, after Mistral's pixel M and its gradient rows.
+
+| | Option | Idea |
+|---|---|---|
+| D7 | **Pixel** (`pixel`) | The mark at 57% of the canvas on 32px cells. |
+| D8 | **Pixel, large** (`pixel-large`) | D7 bigger: 68% of the canvas, on 36px cells, so it reads as the same design scaled up. |
+| D9 | **Pixel, soft bevel** (`pixel-soft-bevel`) | D8 raised with the soft bevel: each cell keeps its row's colour, and each step of the staircase catches a tight light on top and a tight shade underneath. |
+| D10 | **White pixel** (`pixel-white`) | D8 in white on plain black, stepping down row by row to a pale grey. |
 
 ## As a profile picture on X
 
-`bun scripts/export.mjs ~/Downloads/picolayer-icons` writes every option on the sheet as a PNG named by its letter and what it is (`i-soft-bevel-teal-mark-on-black.png`): 1024×1024 in the folder, 400×400 (X's profile picture size) in `400x400/`, and `x-preview.png`, every option cropped to a circle on X's dark and light backgrounds, at 200, 48 and 32px. X crops avatars to the circle inside the square; every icon here is a full-bleed square with its mark well inside that circle (the biggest marks, u and o–r, reach about 70% of the canvas across, and the corners of the pixel circle's dim glow cells in g and q about 80%), so the files are the icons as they are, with nothing cut off.
+`bun scripts/export.mjs ~/Downloads/picolayer-icons` writes every option as a PNG named by its number and what it is (`D5-soft-bevel-teal-mark-on-black.png`), in a folder per sheet (`circle/`, `diamond/`): 1024×1024 in the folder, 400×400 (X's profile picture size) in `400x400/`, and `x-preview.png`, every option on that sheet cropped to a circle on X's dark and light backgrounds, at 200, 48 and 32px. X crops avatars to the circle inside the square; every icon here is a full-bleed square with its mark well inside that circle (the biggest marks, D8–D10, reach about 70% of the canvas across, the rings about 64%, and the corners of the pixel circles' dim glow cells about 80%), so the files are the icons as they are, with nothing cut off.
 
 ## What other AI brands are doing
 
@@ -84,12 +135,12 @@ The layers and spark directions from an earlier round were dropped.
 |---|---|---|
 | **Claude** (Anthropic) | An uneven spark or asterisk, drawn as if by hand, in warm terracotta. Its trademark filing calls it a "creative spark". It deliberately looks nothing like the cold blue of tech. [DesignRush](https://www.designrush.com/best-designs/logo/claude-logo-design-the-ai-mark-built-to-look-none-of-its-rivals) · [1000logos](https://1000logos.net/claude-logo/) | — (the spark direction was dropped) |
 | **Gemini** (Google) | A four-point "spark" with rounded points. In 2025 it moved to Google's four-colour gradient, so it reads as part of the Google family. [9to5Google](https://9to5google.com/2025/06/30/new-gemini-icon/) · [Creative Bloq](https://www.creativebloq.com/design/logos-icons/googles-new-gemini-logo-finally-feels-part-of-the-family) | — (the spark direction was dropped) |
-| **OpenAI / ChatGPT** | The 2025 refresh kept the blossom but made its strokes even and its centre more open. It is single-colour and used sparingly. The wordmark, the OpenAI Sans typeface and a pulsing "voice" dot carry more of the identity. [Wallpaper](https://wallpaper.com/tech/openai-has-undergone-its-first-ever-rebrand-giving-fresh-life-to-chatgpt-interactions) · [Fast Company](https://www.fastcompany.com/91273217/open-ai-rebrand-chat-gpt-logo) | e · Tile (one colour, no effects) |
-| **Perplexity** | Outlined rectangles that combine a cursor, an asterisk for citations and an open book, by Smith & Diction. It is shown mostly in turquoise on dark, or the reverse. [Smith & Diction](https://medium.com/smith-diction/branding-perplexity-ai-70eb2cb2ef48) · [brand hub](https://www.perplexity.ai/hub/brand) | e · Tile |
-| **Cursor** | A cube with a cursor in it. The refresh, made with Chimera, kept it but softened the corners and opened a gap between the cursor and the walls. The mark comes as 2D by default and 2.5D for large uses. [Cursor brand](https://cursor.com/brand) · [Design Compass](https://designcompass.org/en/2025/11/27/typographically-focused-branding-of-ai-tool-cursors/) | c · 3D refined, d · 3D circle (depth for large uses) |
-| **Raycast** | They tried glass cubes and magnifiers for a 3D icon, then settled on a keycap, for the keyboard. It is tactile and built from flat faces. [Raycast blog](https://raycast.com/blog/a-fresh-look-and-feel) | c · 3D refined, d · 3D circle |
-| **Mistral** | A pixel-built M with gradient rows from yellow to red, by Sylvain Boyer Studio. It suggests modular building and nods to 8-bit games. [Mistral brand](https://mistral.ai/brand) · [Logos-World](https://logos-world.net/mistral-ai-unveils-new-logo-and-brand-identity/) | f · Pixel, g · Pixel circle, o–r |
-| **Linear** | A wordmark first. Its icon is a simple "chip" for small places, and app icon refreshes come with each UI reset. It shows restraint more than ornament. [Linear brand](https://linear.app/brand) · [Linear changelog](https://linear.app/changelog/2024-03-20-new-linear-ui) | b · Refined (restraint), e · Tile (the chip) |
+| **OpenAI / ChatGPT** | The 2025 refresh kept the blossom but made its strokes even and its centre more open. It is single-colour and used sparingly. The wordmark, the OpenAI Sans typeface and a pulsing "voice" dot carry more of the identity. [Wallpaper](https://wallpaper.com/tech/openai-has-undergone-its-first-ever-rebrand-giving-fresh-life-to-chatgpt-interactions) · [Fast Company](https://www.fastcompany.com/91273217/open-ai-rebrand-chat-gpt-logo) | D3 · Tile (one colour, no effects) |
+| **Perplexity** | Outlined rectangles that combine a cursor, an asterisk for citations and an open book, by Smith & Diction. It is shown mostly in turquoise on dark, or the reverse. [Smith & Diction](https://medium.com/smith-diction/branding-perplexity-ai-70eb2cb2ef48) · [brand hub](https://www.perplexity.ai/hub/brand) | D3 · Tile |
+| **Cursor** | A cube with a cursor in it. The refresh, made with Chimera, kept it but softened the corners and opened a gap between the cursor and the walls. The mark comes as 2D by default and 2.5D for large uses. [Cursor brand](https://cursor.com/brand) · [Design Compass](https://designcompass.org/en/2025/11/27/typographically-focused-branding-of-ai-tool-cursors/) | D2 · 3D refined, C2 · 3D circle (depth for large uses) |
+| **Raycast** | They tried glass cubes and magnifiers for a 3D icon, then settled on a keycap, for the keyboard. It is tactile and built from flat faces. [Raycast blog](https://raycast.com/blog/a-fresh-look-and-feel) | D2 · 3D refined, C2 · 3D circle, C4–C5 · dark 3D |
+| **Mistral** | A pixel-built M with gradient rows from yellow to red, by Sylvain Boyer Studio. It suggests modular building and nods to 8-bit games. [Mistral brand](https://mistral.ai/brand) · [Logos-World](https://logos-world.net/mistral-ai-unveils-new-logo-and-brand-identity/) | C6–C11 · Pixel circles, D7–D10 · Pixel marks |
+| **Linear** | A wordmark first. Its icon is a simple "chip" for small places, and app icon refreshes come with each UI reset. It shows restraint more than ornament. [Linear brand](https://linear.app/brand) · [Linear changelog](https://linear.app/changelog/2024-03-20-new-linear-ui) | D1 · Refined (restraint), D3 · Tile (the chip) |
 
 What they share:
 
@@ -99,7 +150,7 @@ What they share:
 
 ## Geometry
 
-`scripts/geometry.mjs` rebuilds the mark from parameters. It keeps the original's straight outer edges, proportions and gaps, rounds the sharp tips, and lets the inner curves flow into them. It also samples the petals as polygons for the pixel grid (`petalPolygons`). The circles are drawn in `build.mjs`. The 3D refined mark uses the same geometry with the petals pushed out (`D` 340 instead of 317.45). `pixelMark()` in `build.mjs` samples the mark onto a grid at a given cell size and fill (f at 32px and 57%, o–r at 36px and 68%). `svg/mark-refined.svg` and `svg/mark-refined-light.svg` are the mark alone, on a transparent background.
+`scripts/geometry.mjs` rebuilds the diamond mark from parameters. It keeps the original's straight outer edges, proportions and gaps, rounds the sharp tips, and lets the inner curves flow into them. It also samples the petals as polygons for the pixel grid (`petalPolygons`). The circles are drawn in `build.mjs`: `torus()` draws every 3D ring (C2, C4–C5, C17–C23) and `pixelCircle()` every pixel ring (C6–C11). The 3D refined mark uses the same geometry with the petals pushed out (`D` 340 instead of 317.45). `pixelMark()` in `build.mjs` samples the mark onto a grid at a given cell size and fill (D7 at 32px and 57%, D8–D10 at 36px and 68%). `svg/mark-refined.svg` and `svg/mark-refined-light.svg` are the mark alone, on a transparent background.
 
 ## Originals
 
@@ -114,6 +165,6 @@ What they share:
 ```sh
 bun scripts/tokens-from-design-system.ts   # only when the design system changes → tokens.json
 bun scripts/build.mjs                      # → svg/
-bun scripts/render.mjs                     # → png/ and comparison.png (headless Chrome + sips)
-bun scripts/export.mjs <folder>            # → <folder>/*.png (1024), <folder>/400x400/, <folder>/x-preview.png
+bun scripts/render.mjs                     # → png/, circle.png and diamond.png (headless Chrome + sips)
+bun scripts/export.mjs <folder>            # → <folder>/circle/ and <folder>/diamond/: *.png (1024), 400x400/, x-preview.png
 ```
