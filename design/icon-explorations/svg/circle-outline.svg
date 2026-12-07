@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Pico: the circle in outline</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15161b"/>
+      <stop offset="0.5" stop-color="#060607"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#face)"/>
+  <g filter="url(#glow)" opacity="0.6"><circle cx="512" cy="512" r="304.1" fill="none" stroke="#00f0c8" stroke-width="28"/>
+  <circle cx="512" cy="512" r="217.8" fill="none" stroke="#00f0c8" stroke-width="28"/></g>
+  <circle cx="512" cy="512" r="304.1" fill="none" stroke="#00f0c8" stroke-width="28"/>
+  <circle cx="512" cy="512" r="217.8" fill="none" stroke="#00f0c8" stroke-width="28"/>
+</svg>

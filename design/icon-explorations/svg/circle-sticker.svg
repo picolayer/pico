@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Pico: the circle as a sticker</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#43474d"/>
+      <stop offset="0.55" stop-color="#33363b"/>
+      <stop offset="1" stop-color="#26282c"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0.5" cy="0" r="0.8">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="vinyl"><path d="M151.9 512a360.1 360.1 0 1 1 720.3 0a360.1 360.1 0 1 1 -720.3 0zM350.2 512a161.8 161.8 0 1 0 323.6 0a161.8 161.8 0 1 0 -323.6 0z" clip-rule="evenodd"/></clipPath>
+    <linearGradient id="gloss" x1="0.1" y1="0.05" x2="0.6" y2="0.55">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.35" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.08"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="edge" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2"/></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#face)"/>
+  <rect width="1024" height="1024" fill="url(#sheen)"/>
+  <path d="M151.9 512a360.1 360.1 0 1 1 720.3 0a360.1 360.1 0 1 1 -720.3 0zM350.2 512a161.8 161.8 0 1 0 323.6 0a161.8 161.8 0 1 0 -323.6 0z" fill="#000" fill-rule="evenodd" opacity="0.5" filter="url(#lift)" transform="translate(0 12)"/>
+  <path d="M151.9 512a360.1 360.1 0 1 1 720.3 0a360.1 360.1 0 1 1 -720.3 0zM350.2 512a161.8 161.8 0 1 0 323.6 0a161.8 161.8 0 1 0 -323.6 0z" fill="#fbfbf9" fill-rule="evenodd"/>
+  <path d="M151.9 512a360.1 360.1 0 1 1 720.3 0a360.1 360.1 0 1 1 -720.3 0zM350.2 512a161.8 161.8 0 1 0 323.6 0a161.8 161.8 0 1 0 -323.6 0z" fill="none" stroke="#c9ccc9" stroke-width="3" filter="url(#edge)"/>
+  <circle cx="512" cy="512" r="261.0" fill="none" stroke-width="114.3" stroke="#00f0c8"/>
+  <g clip-path="url(#vinyl)"><rect width="1024" height="1024" fill="url(#gloss)"/></g>
+</svg>
