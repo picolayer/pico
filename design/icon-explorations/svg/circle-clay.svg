@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Pico: the circle in clay</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#f4fcf9"/>
+      <stop offset="0.55" stop-color="#e3f6ef"/>
+      <stop offset="1" stop-color="#cdeee4"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0.5" cy="0" r="0.8">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.09 0"/>
+    </filter>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="181.3" x2="0" y2="842.7">
+      <stop offset="0" stop-color="#a6f7e7"/>
+      <stop offset="0.45" stop-color="#62e2c8"/>
+      <stop offset="1" stop-color="#2fbea3"/>
+    </linearGradient>
+    <radialGradient id="tube" gradientUnits="userSpaceOnUse" cx="512" cy="512" r="330.7">
+      <stop offset="0.578" stop-color="#0f6b5c" stop-opacity="0.24"/>
+      <stop offset="0.671" stop-color="#0f6b5c" stop-opacity="0"/>
+      <stop offset="0.671" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.810" stop-color="#ffffff" stop-opacity="0.3"/>
+      <stop offset="0.907" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.907" stop-color="#0f6b5c" stop-opacity="0"/>
+      <stop offset="1" stop-color="#0f6b5c" stop-opacity="0.3"/>
+    </radialGradient>
+    <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="251.0" y1="512" x2="512" y2="251.0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+    <filter id="contact" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="cast" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="48"/></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#face)"/>
+  <rect width="1024" height="1024" fill="url(#sheen)"/>
+  <g transform="translate(0 36)"><circle cx="512" cy="512" r="261.0" fill="none" stroke-width="139.5" stroke="#0f6b5c" opacity="0.3" filter="url(#shadow)"/></g>
+  <g transform="translate(0 9)"><circle cx="512" cy="512" r="261.0" fill="none" stroke-width="133.9" stroke="#0f6b5c" opacity="0.22" filter="url(#contact)"/></g>
+  <circle cx="512" cy="512" r="261.0" fill="none" stroke-width="139.5" stroke="url(#body)"/>
+  <circle cx="512" cy="512" r="261.0" fill="none" stroke-width="139.5" stroke="url(#tube)"/>
+  <path d="M819.9 624.1 A327.7 327.7 0 0 1 399.9 819.9" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="4" filter="url(#contact)"/>
+  <rect width="1024" height="1024" filter="url(#grain)"/>
+</svg>

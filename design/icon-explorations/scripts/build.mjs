@@ -561,11 +561,11 @@ flatRing('circle-on-plum.svg', 'Pico: the circle on plum', [[0, '#33204a'], [0.6
 // a soft shadow under it in that same deep colour. First drawn for the white rings (C17–C23), then
 // for the black ring on colours and on white, and the coloured and white rings on black (C24–C34).
 // `edge` is how dark the tube's inner and outer edges get, `crest` how light its middle.
-function softTorus({ title, faceDefs, over, body, diagonal, deep, edge = [0.32, 0.38], crest = 0.5, rim = { color: '#ffffff', opacity: 0.5 }, shadow = {}, contact = {} }) {
+function softTorus({ title, faceDefs, over, w, body, diagonal, deep, edge = [0.32, 0.38], crest = 0.5, rim = { color: '#ffffff', opacity: 0.5 }, shadow = {}, contact = {} }) {
   return torus({
-    title, faceDefs, over, body, diagonal, streak: 0, rim,
+    title, faceDefs, over, ...(w ? { w } : {}), body, diagonal, streak: 0, rim,
     tube: { dark: deep, inner: edge[0], crest, outer: edge[1] },
-    shadow: { color: shadow.color ?? deep, opacity: shadow.opacity ?? 0.5, dy: shadow.dy ?? 28 },
+    shadow: { color: shadow.color ?? deep, opacity: shadow.opacity ?? 0.5, dy: shadow.dy ?? 28, blur: shadow.blur },
     contact: { color: contact.color ?? deep, opacity: contact.opacity ?? 0.35, dy: contact.dy ?? 9 },
   });
 }
@@ -730,6 +730,340 @@ files['circle-blueprint-white-3d.svg'] = softTorus({
   ${ring(RING.r, RING.w, `stroke="${TEAL}"`)}`);
 }
 lineDrawing('circle-blueprint-teal.svg', 'Pico: the circle on a teal blueprint', 'teal');
+
+// ── Experimental ─────────────────────────────────────────────────────────────────────────────────
+// Twelve more styles for the circle, to try out (C39–C50): Liquid Glass, a neon tube, machined
+// metal, clay and a sticker (materials), then a conic gradient, segmented arcs, halftone, paper
+// layers, an outline, a CRT screen and an eclipse (graphic). Each is the shipped ring's size unless
+// its idea needs otherwise.
+const T_RO = RING.r + (RING.w * 1.08) / 2, T_RI = RING.r - (RING.w * 1.08) / 2; // the 3D rings' edges
+// A point on a circle round the centre, by angle in degrees clockwise from 12 o'clock.
+const polar = (r, a) => [C + r * Math.sin((a * Math.PI) / 180), C - r * Math.cos((a * Math.PI) / 180)];
+const pt = ([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+// A slice of the ring between two angles, as a closed shape.
+const sector = (ro, ri, a0, a1) => {
+  const large = a1 - a0 > 180 ? 1 : 0;
+  return `M${pt(polar(ro, a0))}A${ro.toFixed(1)} ${ro.toFixed(1)} 0 ${large} 1 ${pt(polar(ro, a1))}L${pt(polar(ri, a1))}A${ri.toFixed(1)} ${ri.toFixed(1)} 0 ${large} 0 ${pt(polar(ri, a0))}Z`;
+};
+// A colour along several stops, t from 0 to 1.
+const along = (list) => (t) => {
+  const i = Math.min(list.length - 2, Math.floor(t * (list.length - 1)));
+  return mix(list[i], list[i + 1], t * (list.length - 1) - i);
+};
+// A conic (angular) gradient on the ring, which SVG lacks: one thin slice per degree, each a little
+// wider than a degree and outlined in its own colour, so no seams show between them. The ring keeps
+// its edges: the slices are clipped to it.
+let conics = 0;
+const conic = (ro, ri, colourAt, steps = 360) => {
+  const id = `conic${++conics}`;
+  const slices = Array.from({ length: steps }, (_, i) => {
+    const a0 = (i * 360) / steps, a1 = ((i + 1) * 360) / steps + 0.5;
+    const c = colourAt(i / steps);
+    return `<path d="${sector(ro + 2, ri - 2, a0, a1)}" fill="${c}" stroke="${c}" stroke-width="1.5"/>`;
+  }).join('');
+  return `<clipPath id="${id}"><path d="${annulus(ro, ri)}" clip-rule="evenodd"/></clipPath><g clip-path="url(#${id})">${slices}</g>`;
+};
+
+// 1 · Liquid Glass: the ring as a piece of glass over a coloured face, after the Liquid Glass icons
+// of macOS and iOS 26 (made for real in Icon Composer, which also gives the dark, clear and tinted
+// looks). Through it the face is magnified and frosted, a little lighter and teal; light catches its
+// outer edge at the top left and its inner edge at the bottom right, and it casts a soft shadow.
+{
+  const ro = T_RO, ri = T_RI, w = ro - ri;
+  const faceBody = `${bg('url(#face)')}
+    <circle cx="300" cy="260" r="360" fill="url(#blobA)"/>
+    <circle cx="790" cy="800" r="380" fill="url(#blobB)"/>`;
+  files['circle-glass.svg'] = svg('Pico: the circle in Liquid Glass', `${face([[0, '#0f3a37'], [0.55, '#081f1f'], [1, '#05100f']], 0.35, 1)}
+    <radialGradient id="blobA"><stop offset="0" stop-color="${TEAL}" stop-opacity="0.85"/><stop offset="1" stop-color="${TEAL}" stop-opacity="0"/></radialGradient>
+    <radialGradient id="blobB"><stop offset="0" stop-color="#7a63ff" stop-opacity="0.75"/><stop offset="1" stop-color="#6f5cff" stop-opacity="0"/></radialGradient>
+    <clipPath id="glass"><path d="${annulus(ro, ri)}" clip-rule="evenodd"/></clipPath>
+    <filter id="frost" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
+    <radialGradient id="thick" gradientUnits="userSpaceOnUse" cx="${C}" cy="${C}" r="${ro.toFixed(1)}">
+      <stop offset="${(ri / ro).toFixed(3)}" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="${((ri + w * 0.18) / ro).toFixed(3)}" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="${((ro - w * 0.3) / ro).toFixed(3)}" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.45"/>
+    </radialGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+    <linearGradient id="litOut" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="0.4" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="0.7" stop-color="#ffffff" stop-opacity="0.1"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="litIn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.3"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.9"/>
+    </linearGradient>`, `${faceBody}
+  <path d="${annulus(ro, ri)}" fill="#000" fill-rule="evenodd" opacity="0.45" filter="url(#drop)" transform="translate(0 22)"/>
+  <g clip-path="url(#glass)">
+    <g filter="url(#frost)" transform="translate(${C} ${C}) scale(1.18) translate(-${C} -${C})">${faceBody}</g>
+    <path d="${annulus(ro, ri)}" fill="#d8fff7" fill-rule="evenodd" opacity="0.26"/>
+    <path d="${annulus(ro, ri)}" fill="url(#thick)" fill-rule="evenodd"/>
+  </g>
+  <circle cx="${C}" cy="${C}" r="${(ro - 4).toFixed(1)}" fill="none" stroke="url(#litOut)" stroke-width="8"/>
+  <circle cx="${C}" cy="${C}" r="${(ri + 3).toFixed(1)}" fill="none" stroke="url(#litIn)" stroke-width="6"/>
+  <path d="M${pt(polar(ro - 18, 250))}A${(ro - 18).toFixed(1)} ${(ro - 18).toFixed(1)} 0 0 1 ${pt(polar(ro - 18, 335))}" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="12" stroke-linecap="round" filter="url(#soft)"/>`);
+}
+
+// 2 · Neon tube: today's glow made literal, a glass neon tube bent into the ring on a dark brick wall.
+// The tube is teal with a hot, pale core; it lights the wall around it. Its two ends at the bottom
+// are painted out in black where they turn back into the wall.
+{
+  const r = RING.r, tw = 64, gap = [165, 195];
+  const tube = `M${pt(polar(r, gap[1]))}A${r} ${r} 0 1 1 ${pt(polar(r, gap[0]))}`;
+  const blockout = (a0, a1) => `M${pt(polar(r, a0))}A${r} ${r} 0 0 1 ${pt(polar(r, a1))}`;
+  files['circle-neon-tube.svg'] = svg('Pico: the circle as a neon tube', `${face([[0, '#1d2122'], [0.6, '#131617'], [1, '#0b0d0d']], 0.35, 1)}
+    <pattern id="bricks" width="128" height="128" patternUnits="userSpaceOnUse">
+      <rect width="128" height="4" fill="#000" opacity="0.55"/><rect y="64" width="128" height="4" fill="#000" opacity="0.55"/>
+      <rect x="0" width="4" height="64" fill="#000" opacity="0.55"/><rect x="64" y="64" width="4" height="64" fill="#000" opacity="0.55"/>
+      <rect y="4" width="128" height="2" fill="#fff" opacity="0.04"/><rect y="68" width="128" height="2" fill="#fff" opacity="0.04"/>
+    </pattern>
+    <radialGradient id="spill" cx="0.5" cy="0.5" r="0.55"><stop offset="0" stop-color="${TEAL}" stop-opacity="0.38"/><stop offset="0.6" stop-color="${TEAL}" stop-opacity="0.1"/><stop offset="1" stop-color="${TEAL}" stop-opacity="0"/></radialGradient>
+    <filter id="wide" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="70"/></filter>
+    <filter id="near" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="core" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter>`,
+  `${bg('url(#face)')}
+  ${bg('url(#bricks)')}
+  ${bg('url(#spill)')}
+  <path d="${tube}" fill="none" stroke="${TEAL}" stroke-width="${tw * 2}" opacity="0.45" filter="url(#wide)"/>
+  <path d="${tube}" fill="none" stroke="${TEAL}" stroke-width="${tw}" opacity="0.8" filter="url(#near)"/>
+  <path d="${tube}" fill="none" stroke="#000" stroke-width="${tw}" opacity="0.5" filter="url(#near)" transform="translate(0 26)"/>
+  <path d="${tube}" fill="none" stroke="${TEAL}" stroke-width="${tw}"/>
+  <path d="${tube}" fill="none" stroke="#e6fffa" stroke-width="22" filter="url(#core)"/>
+  <path d="${blockout(gap[1], gap[1] + 12)}" fill="none" stroke="#141717" stroke-width="${tw + 2}"/>
+  <path d="${blockout(gap[0] - 12, gap[0])}" fill="none" stroke="#141717" stroke-width="${tw + 2}"/>
+  ${[gap[0], gap[1]].map((a) => { const [x, y] = polar(r, a); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${tw / 2 + 1}" fill="#141717"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="#050606"/>`; }).join('')}`);
+}
+
+// 3 · Metal: the ring as a machined aluminium part on a dark anodised face, the finished part to the
+// blueprint's drawing. Light runs round it the way it does on turned metal (bright at the top right
+// and bottom left, dark between: a conic gradient), fine concentric grooves from the lathe, a lit
+// chamfer on both edges, and a shadow under it.
+{
+  const ro = T_RO, ri = T_RI;
+  const metal = (t) => {
+    const v = 0.5 + 0.5 * Math.cos(4 * Math.PI * (t - 0.125));
+    return mix('#6b7378', '#f3f5f6', Math.pow(v, 1.4));
+  };
+  files['circle-metal.svg'] = svg('Pico: the circle in machined metal', `${face([[0, '#2b3033'], [0.55, '#181b1d'], [1, '#0c0e0f']], 0.35, 1)}
+    ${sheen(0.06)}
+    <clipPath id="part"><path d="${annulus(ro, ri)}" clip-rule="evenodd"/></clipPath>
+    <radialGradient id="grooves" gradientUnits="userSpaceOnUse" cx="${C}" cy="${C}" r="7" spreadMethod="repeat">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.12"/><stop offset="1" stop-color="#000000" stop-opacity="0.08"/>
+    </radialGradient>
+    <linearGradient id="light" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.12"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="chamfer" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.25"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.6"/>
+    </linearGradient>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="20"/></filter>`,
+  `${bg('url(#face)')}
+  ${bg('url(#sheen)')}
+  <path d="${annulus(ro, ri)}" fill="#000" fill-rule="evenodd" opacity="0.7" filter="url(#drop)" transform="translate(0 22)"/>
+  <g clip-path="url(#part)">
+    ${conic(ro, ri, metal)}
+    <rect width="${SIZE}" height="${SIZE}" fill="url(#grooves)"/>
+    <rect width="${SIZE}" height="${SIZE}" fill="url(#light)"/>
+  </g>
+  <circle cx="${C}" cy="${C}" r="${(ro - 4).toFixed(1)}" fill="none" stroke="url(#chamfer)" stroke-width="8"/>
+  <circle cx="${C}" cy="${C}" r="${(ri + 4).toFixed(1)}" fill="none" stroke="url(#chamfer)" stroke-width="8"/>
+  <circle cx="${C}" cy="${C}" r="${(ro - 9).toFixed(1)}" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2"/>
+  <circle cx="${C}" cy="${C}" r="${(ri + 9).toFixed(1)}" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2"/>`);
+}
+
+// 4 · Clay: the soft 3D fill made puffier and more matte, like a ring of modelling clay on a pale
+// mint card: a fatter ring, a broad soft light, a long soft shadow, and a fine grain on everything.
+{
+  const grain = `<filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.09 0"/>
+    </filter>`;
+  const svgText = softTorus({
+    title: 'Pico: the circle in clay',
+    faceDefs: `${face([[0, '#f4fcf9'], [0.55, '#e3f6ef'], [1, '#cdeee4']], 0.35, 1)}\n    ${sheen(0.3)}\n    ${grain}`,
+    over: bg('url(#sheen)'),
+    w: RING.w * 1.22,
+    body: [[0, '#a6f7e7'], [0.45, '#62e2c8'], [1, '#2fbea3']], deep: '#0f6b5c',
+    edge: [0.24, 0.3], crest: 0.3,
+    rim: { color: '#ffffff', opacity: 0.35 },
+    shadow: { opacity: 0.3, dy: 36, blur: 40 }, contact: { opacity: 0.22 },
+  });
+  // The grain goes over the whole icon, ring and card alike.
+  files['circle-clay.svg'] = svgText.replace('</svg>', `  <rect width="${SIZE}" height="${SIZE}" filter="url(#grain)"/>\n</svg>`);
+}
+
+// 5 · Sticker: the ring as a die-cut vinyl sticker on a laptop lid, flat teal with a thick white
+// border, lifted a little off the lid on a soft shadow, with the vinyl's gloss across its top left.
+{
+  const border = 42, ro = RO + border, ri = RI - border;
+  files['circle-sticker.svg'] = svg('Pico: the circle as a sticker', `${face([[0, '#43474d'], [0.55, '#33363b'], [1, '#26282c']], 0.35, 1)}
+    ${sheen(0.1)}
+    <clipPath id="vinyl"><path d="${annulus(ro, ri)}" clip-rule="evenodd"/></clipPath>
+    <linearGradient id="gloss" x1="0.1" y1="0.05" x2="0.6" y2="0.55">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.35" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.08"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="edge" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2"/></filter>`,
+  `${bg('url(#face)')}
+  ${bg('url(#sheen)')}
+  <path d="${annulus(ro, ri)}" fill="#000" fill-rule="evenodd" opacity="0.5" filter="url(#lift)" transform="translate(0 12)"/>
+  <path d="${annulus(ro, ri)}" fill="#fbfbf9" fill-rule="evenodd"/>
+  <path d="${annulus(ro, ri)}" fill="none" stroke="#c9ccc9" stroke-width="3" filter="url(#edge)"/>
+  ${ring(RING.r, RING.w, `stroke="${TEAL}"`)}
+  <g clip-path="url(#vinyl)"><rect width="${SIZE}" height="${SIZE}" fill="url(#gloss)"/></g>`);
+}
+
+// 6 · Conic gradient: the colour runs round the ring, pico's teal at the top through cyan and blue
+// to violet at the bottom and back up the other side, so it meets itself with no seam, with a glow
+// in the same colours. In the app it could turn slowly while work runs.
+{
+  const round = along([TEAL, '#1fd3ee', '#4d8dff', '#8a5cff', '#4d8dff', '#1fd3ee', TEAL]);
+  const body = conic(RO, RI, round);
+  files['circle-conic.svg'] = svg('Pico: the circle in a conic gradient', `${face([[0, '#101314'], [0.55, '#060707'], [1, '#000000']])}
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${(22 * K).toFixed(1)}"/></filter>`,
+  `${bg('url(#face)')}
+  <g filter="url(#glow)" opacity="0.6">${body}</g>
+  ${body}`);
+}
+
+// 7 · Segmented arcs: the ring cut into ten segments, like Pico's spinner while work runs: the
+// segment at the top right is the head, full teal, and each one behind it, anticlockwise, fades. The
+// icon and the mascot then share one picture of "working".
+{
+  const N = 10, step = 360 / N, gap = 7, head = 1;
+  const FADE = [1, 0.86, 0.74, 0.64, 0.56, 0.5, 0.45, 0.41, 0.38, 0.36];
+  const segs = Array.from({ length: N }, (_, k) => {
+    const d = (head - k + N) % N;
+    return `<path d="${sector(RO, RI, k * step + gap / 2, (k + 1) * step - gap / 2)}" fill="${TEAL}" opacity="${FADE[d]}"/>`;
+  }).join('');
+  files['circle-segments.svg'] = svg('Pico: the circle in segments', `${face([[0, '#101314'], [0.55, '#060707'], [1, '#000000']])}
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${(22 * K).toFixed(1)}"/></filter>`,
+  `${bg('url(#face)')}
+  <g filter="url(#glow)" opacity="0.55">${segs}</g>
+  ${segs}`);
+}
+
+// 8 · Halftone: the ring and its glow drawn in dots on a 38px grid, as print does it. Dots in the
+// ring are big enough to touch, so it reads solid with a beaded edge; outside it they shrink as
+// they move away, which is the glow (a shorter glow inside the hole). Pairs with Pico's pixel art.
+{
+  const CELL = 38, X0 = C - CELL / 2 - Math.ceil((C - CELL / 2) / CELL) * CELL, rmax = CELL * 0.6;
+  const dots = [];
+  for (let y = X0 + CELL / 2; y < SIZE; y += CELL) for (let x = X0 + CELL / 2; x < SIZE; x += CELL) {
+    const d = Math.hypot(x - C, y - C), out = Math.max(RI - d, d - RO); // < 0 inside the ring
+    let r;
+    if (out <= -CELL * 0.3) r = rmax;
+    else r = CELL * 0.5 * Math.exp(-(out + CELL * 0.3) / (d < RI ? 34 : 64));
+    if (r >= 1.2) dots.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}"/>`);
+  }
+  files['circle-halftone.svg'] = svg('Pico: the circle in halftone', face([[0, '#101314'], [0.55, '#060707'], [1, '#000000']]),
+  `${bg('url(#face)')}
+  <g fill="${TEAL}">${dots.join('')}</g>`);
+}
+
+// 9 · Paper layers: three rings cut from paper and stacked on a paper card, deep teal at the bottom
+// to pico's teal on top, each a little narrower than the one under it and casting a soft shadow on
+// it: picolayer, literally. A fine grain over everything makes it paper.
+{
+  const LAYERS = [[46, '#0a4a41'], [23, '#0c9a80'], [0, TEAL]];
+  const layers = LAYERS.map(([out, colour]) => `
+  <path d="${annulus(RO + out, RI - out)}" fill="#000" fill-rule="evenodd" opacity="0.35" filter="url(#lift)" transform="translate(0 9)"/>
+  <path d="${annulus(RO + out, RI - out)}" fill="${colour}" fill-rule="evenodd"/>
+  <path d="${annulus(RO + out, RI - out)}" fill="url(#edge)" fill-rule="evenodd"/>`).join('');
+  files['circle-paper.svg'] = svg('Pico: the circle in paper layers', `${face([[0, '#f8f5ee'], [0.55, '#efeadf'], [1, '#e4ddcd']], 0.35, 1)}
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/><stop offset="1" stop-color="#000000" stop-opacity="0.1"/>
+    </linearGradient>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="3" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.1 0"/>
+    </filter>`,
+  `${bg('url(#face)')}${layers}
+  <rect width="${SIZE}" height="${SIZE}" filter="url(#grain)"/>`);
+}
+
+// 10 · Outline: the bold ring's outline, its two edges as thin teal lines (a double ring), with a
+// faint glow. For places that want one colour and a light touch: the menu bar, favicons, docs.
+{
+  const lw = 28;
+  const lines = `<circle cx="${C}" cy="${C}" r="${(RO - lw / 2).toFixed(1)}" fill="none" stroke="${TEAL}" stroke-width="${lw}"/>
+  <circle cx="${C}" cy="${C}" r="${(RI + lw / 2).toFixed(1)}" fill="none" stroke="${TEAL}" stroke-width="${lw}"/>`;
+  files['circle-outline.svg'] = svg('Pico: the circle in outline', `${face([[0, '#15161b'], [0.5, '#060607'], [1, '#000000']])}
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>`,
+  `${bg('url(#face)')}
+  <g filter="url(#glow)" opacity="0.6">${lines}</g>
+  ${lines}`);
+}
+
+// 11 · CRT phosphor: the neon ring glowing on a curved CRT screen set in a dark bezel, the terminal
+// look taken back to its roots: scanlines across it, bloom round the ring, a slight red and blue
+// fringe either side (the beams not quite converging), a vignette and a glare on the glass.
+{
+  const m = 96, sw = SIZE - 2 * m, sr = 150, k = 0.8;
+  const r = RING.r * k, w = RING.w * k;
+  const screen = `<rect x="${m}" y="${m}" width="${sw}" height="${sw}" rx="${sr}"/>`;
+  files['circle-crt.svg'] = svg('Pico: the circle on a CRT', `${face([[0, '#34363a'], [0.55, '#222326'], [1, '#141517']], 0.35, 1)}
+    ${sheen(0.08)}
+    <clipPath id="screen">${screen}</clipPath>
+    <radialGradient id="tube" cx="0.5" cy="0.48" r="0.62"><stop offset="0" stop-color="#0b2722"/><stop offset="0.7" stop-color="#061512"/><stop offset="1" stop-color="#010504"/></radialGradient>
+    <pattern id="scan" width="8" height="8" patternUnits="userSpaceOnUse"><rect y="5" width="8" height="3" fill="#000" opacity="0.42"/></pattern>
+    <linearGradient id="glare" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.13"/><stop offset="0.35" stop-color="#ffffff" stop-opacity="0.03"/><stop offset="0.36" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="bloom" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="30"/></filter>
+    <filter id="near" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="inset" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter>`,
+  `${bg('url(#face)')}
+  ${bg('url(#sheen)')}
+  <rect x="${m - 10}" y="${m - 10}" width="${sw + 20}" height="${sw + 20}" rx="${sr + 10}" fill="#0b0c0d"/>
+  <g clip-path="url(#screen)">
+    <rect width="${SIZE}" height="${SIZE}" fill="url(#tube)"/>
+    ${ring(r, w, `stroke="${TEAL}" opacity="0.7" filter="url(#bloom)"`)}
+    <g style="mix-blend-mode:screen">
+      <g transform="translate(-5 0)">${ring(r, w, `stroke="#ff3b6b" opacity="0.35"`)}</g>
+      <g transform="translate(5 0)">${ring(r, w, `stroke="#3b6bff" opacity="0.35"`)}</g>
+    </g>
+    ${ring(r, w, `stroke="#7dfde6" filter="url(#near)"`)}
+    ${ring(r, w * 0.92, `stroke="${TEAL}"`)}
+    ${ring(r, w * 0.3, `stroke="#e8fffb" opacity="0.6" filter="url(#near)"`)}
+    <rect width="${SIZE}" height="${SIZE}" fill="url(#scan)"/>
+    <rect x="${m}" y="${m}" width="${sw}" height="${sw}" rx="${sr}" fill="none" stroke="#000" stroke-width="40" opacity="0.8" filter="url(#inset)"/>
+    <rect width="${SIZE}" height="${SIZE}" fill="url(#glare)"/>
+  </g>`);
+}
+
+// 12 · Eclipse: the ring as the corona of a total eclipse, a dark moon with pico's teal light pouring
+// round its edge, brightest at the edge and fading out, and the "diamond ring", one bright bead of
+// sunlight at the top right, which could be the icon's notification. A few stars behind.
+{
+  const moon = RI + 46, reach = RO + 60;
+  const STARS = [[180, 170, 2.2], [842, 150, 1.6], [880, 420, 1.4], [140, 520, 1.5], [214, 860, 1.8], [800, 880, 2], [560, 110, 1.2], [470, 930, 1.3]];
+  const [bx, by] = polar(moon, 42);
+  files['circle-eclipse.svg'] = svg('Pico: the circle as an eclipse', `${face([[0, '#0b0f12'], [0.55, '#05080a'], [1, '#000000']], 0.35, 1)}
+    <radialGradient id="corona" gradientUnits="userSpaceOnUse" cx="${C}" cy="${C}" r="${reach}">
+      <stop offset="${(moon / reach - 0.01).toFixed(3)}" stop-color="#ffffff"/>
+      <stop offset="${((moon + 14) / reach).toFixed(3)}" stop-color="#c2fff2"/>
+      <stop offset="${((moon + 46) / reach).toFixed(3)}" stop-color="${TEAL}" stop-opacity="0.9"/>
+      <stop offset="${((RO + 10) / reach).toFixed(3)}" stop-color="${TEAL}" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="${TEAL}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="earthshine" cx="0.42" cy="0.4" r="0.7"><stop offset="0" stop-color="#0a1a17"/><stop offset="1" stop-color="#010303"/></radialGradient>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="46"/></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter>
+    <filter id="bead" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="16"/></filter>`,
+  `${bg('url(#face)')}
+  ${STARS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" opacity="0.7"/>`).join('')}
+  ${ring(RO - 20, 150, `stroke="${TEAL}" opacity="0.45" filter="url(#haze)"`)}
+  <circle cx="${C}" cy="${C}" r="${reach}" fill="url(#corona)"/>
+  <circle cx="${C}" cy="${C}" r="${moon}" fill="url(#earthshine)"/>
+  <circle cx="${C}" cy="${C}" r="${moon}" fill="none" stroke="#eafffa" stroke-width="4" opacity="0.85" filter="url(#soft)"/>
+  <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="44" fill="#ffffff" opacity="0.8" filter="url(#bead)"/>
+  <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="15" fill="#ffffff"/>
+  <path d="M${(bx - 110).toFixed(1)} ${by.toFixed(1)}H${(bx + 110).toFixed(1)}M${bx.toFixed(1)} ${(by - 110).toFixed(1)}V${(by + 110).toFixed(1)}" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.7" filter="url(#soft)"/>`);
+}
 
 for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), body);
 console.log(Object.keys(files).join('\n'));

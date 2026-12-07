@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Pico: the circle in Liquid Glass</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#0f3a37"/>
+      <stop offset="0.55" stop-color="#081f1f"/>
+      <stop offset="1" stop-color="#05100f"/>
+    </linearGradient>
+    <radialGradient id="blobA"><stop offset="0" stop-color="#00f0c8" stop-opacity="0.85"/><stop offset="1" stop-color="#00f0c8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="blobB"><stop offset="0" stop-color="#7a63ff" stop-opacity="0.75"/><stop offset="1" stop-color="#6f5cff" stop-opacity="0"/></radialGradient>
+    <clipPath id="glass"><path d="M189.3 512a322.7 322.7 0 1 1 645.4 0a322.7 322.7 0 1 1 -645.4 0zM312.8 512a199.2 199.2 0 1 0 398.5 0a199.2 199.2 0 1 0 -398.5 0z" clip-rule="evenodd"/></clipPath>
+    <filter id="frost" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22"/></filter>
+    <filter id="drop" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter>
+    <radialGradient id="thick" gradientUnits="userSpaceOnUse" cx="512" cy="512" r="322.7">
+      <stop offset="0.617" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="0.686" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="0.885" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.45"/>
+    </radialGradient>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+    <linearGradient id="litOut" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.95"/><stop offset="0.4" stop-color="#ffffff" stop-opacity="0.12"/>
+      <stop offset="0.7" stop-color="#ffffff" stop-opacity="0.1"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="litIn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.3"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.9"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#face)"/>
+    <circle cx="300" cy="260" r="360" fill="url(#blobA)"/>
+    <circle cx="790" cy="800" r="380" fill="url(#blobB)"/>
+  <path d="M189.3 512a322.7 322.7 0 1 1 645.4 0a322.7 322.7 0 1 1 -645.4 0zM312.8 512a199.2 199.2 0 1 0 398.5 0a199.2 199.2 0 1 0 -398.5 0z" fill="#000" fill-rule="evenodd" opacity="0.45" filter="url(#drop)" transform="translate(0 22)"/>
+  <g clip-path="url(#glass)">
+    <g filter="url(#frost)" transform="translate(512 512) scale(1.18) translate(-512 -512)"><rect width="1024" height="1024" fill="url(#face)"/>
+    <circle cx="300" cy="260" r="360" fill="url(#blobA)"/>
+    <circle cx="790" cy="800" r="380" fill="url(#blobB)"/></g>
+    <path d="M189.3 512a322.7 322.7 0 1 1 645.4 0a322.7 322.7 0 1 1 -645.4 0zM312.8 512a199.2 199.2 0 1 0 398.5 0a199.2 199.2 0 1 0 -398.5 0z" fill="#d8fff7" fill-rule="evenodd" opacity="0.26"/>
+    <path d="M189.3 512a322.7 322.7 0 1 1 645.4 0a322.7 322.7 0 1 1 -645.4 0zM312.8 512a199.2 199.2 0 1 0 398.5 0a199.2 199.2 0 1 0 -398.5 0z" fill="url(#thick)" fill-rule="evenodd"/>
+  </g>
+  <circle cx="512" cy="512" r="318.7" fill="none" stroke="url(#litOut)" stroke-width="8"/>
+  <circle cx="512" cy="512" r="202.2" fill="none" stroke="url(#litIn)" stroke-width="6"/>
+  <path d="M225.7 616.2A304.7 304.7 0 0 1 383.2 235.8" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="12" stroke-linecap="round" filter="url(#soft)"/>
+</svg>

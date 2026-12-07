@@ -2,7 +2,7 @@
 
 Pico's icon options, on two sheets, one for each logo:
 
-- **The circle** (`circle.png`, C1–C38): the bold neon ring Pico ships as its app icon today, in 3D, in pixels at five cell sizes, on other faces, and with a soft 3D fill: in white on teals, greens and gradients, in black on the same and on white, and in colour and in white on black. C35–C38 put it on a blueprint, for developer builds. Pico, the mascot, is this ring with a face (`docs/design/mascot.md`).
+- **The circle** (`circle.png`, C1–C50): the bold neon ring Pico ships as its app icon today, in 3D, in pixels at five cell sizes, on other faces, and with a soft 3D fill: in white on teals, greens and gradients, in black on the same and on white, and in colour and in white on black. C35–C38 put it on a blueprint, for developer builds, and C39–C50 are twelve experimental styles. Pico, the mascot, is this ring with a face (`docs/design/mascot.md`).
 - **The diamond** (`diamond.png`, D1–D10): the picolayer mark, four petals on the sides of a diamond with a four-point star in the gap between them: flat, in 3D, with a soft bevel and in pixels.
 
 Nothing here replaces a live icon yet: the GitHub org avatar and the app icons are unchanged.
@@ -131,6 +131,32 @@ The ring on a blueprint, the way Apple marks its beta apps (Xcode-beta), so a de
 | C38 | **Teal blueprint** (`circle-blueprint-teal`) | C35 on a deep teal sheet, `#136470` to `#06323A`, with mint lines: pico's colours instead of Apple's blue. |
 
 The line drawings (C35, C38) are the most like a real blueprint but the softest at 32 and 16px; the solid rings (C36, C37) hold up best in the menu bar.
+
+**Experimental**
+
+Twelve more styles for the circle, to try out rather than to ship as they are. Each was drawn and checked one at a time, at 240px and at Dock and menu-bar sizes. `conic()` in `build.mjs` draws an angular gradient, which SVG lacks, as one thin slice per degree (C41, C44).
+
+*Materials*
+
+| | Option | Idea |
+|---|---|---|
+| C39 | **Liquid Glass** (`circle-glass`) | The ring as a piece of glass over a coloured face, after the Liquid Glass icons of macOS and iOS 26. Through it the face is magnified and frosted, a little lighter and teal; light catches its outer edge at the top left and its inner edge at the bottom right. Made for real in Icon Composer, which also gives an icon its dark, clear and tinted looks; whichever icon is chosen will need those. |
+| C40 | **Neon tube** (`circle-neon-tube`) | Today's glow made literal: a glass neon tube bent into the ring on a dark brick wall, teal with a hot, pale core, lighting the wall around it. Its two ends at the bottom are painted out in black where they turn back into the wall. |
+| C41 | **Machined metal** (`circle-metal`) | A turned aluminium part on a dark anodised face, the finished part to the blueprint's drawing: light running round it as on turned metal (bright at the top right and bottom left), fine concentric grooves, lit chamfers on both edges. |
+| C42 | **Clay** (`circle-clay`) | The soft 3D fill made puffier and more matte, like modelling clay on a pale mint card: a fatter ring, a long soft shadow, a fine grain on everything. |
+| C43 | **Sticker** (`circle-sticker`) | A die-cut vinyl sticker on a laptop lid: flat teal with a thick white border, lifted on a soft shadow, the vinyl's gloss across its top left. It would double as merch. |
+
+*Graphic*
+
+| | Option | Idea |
+|---|---|---|
+| C44 | **Conic gradient** (`circle-conic`) | The colour runs round the ring: pico's teal at the top, through cyan and blue to violet at the bottom, and back up the other side, with a glow in the same colours. In the app it could turn slowly while work runs. |
+| C45 | **Segmented arcs** (`circle-segments`) | The ring cut into ten segments like Pico's spinner: the head at the top right full teal, each one behind it fading. The icon and the mascot share one picture of "working". |
+| C46 | **Halftone** (`circle-halftone`) | The ring and its glow in dots on a 38px grid: touching in the ring, so it reads solid with a beaded edge, and shrinking away from it for the glow. Pairs with Pico's pixel art. |
+| C47 | **Paper layers** (`circle-paper`) | Three paper rings stacked on a paper card, deep teal to pico's teal, each narrower than the one under it with a soft shadow on it: picolayer, literally. |
+| C48 | **Outline** (`circle-outline`) | The bold ring's two edges as thin teal lines, a double ring, with a faint glow: for the menu bar, favicons and docs. |
+| C49 | **CRT phosphor** (`circle-crt`) | The ring glowing on a curved CRT screen in a dark bezel: scanlines, bloom, a slight red and blue fringe either side, a vignette and a glare. |
+| C50 | **Eclipse** (`circle-eclipse`) | The ring as the corona of a total eclipse round a dark moon, with the "diamond ring", a bright bead of sunlight at the top right, which could be the icon's notification. |
 
 ### The diamond
 

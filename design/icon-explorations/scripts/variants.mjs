@@ -7,7 +7,7 @@ export const SHEETS = [
     id: 'circle',
     prefix: 'C',
     title: 'Pico circle',
-    blurb: 'the bold ring Pico ships today, in 3D, in pixels, on other faces, with a soft 3D fill in white, in black and in colour, and on a blueprint for developer builds',
+    blurb: 'the bold ring Pico ships today, in 3D, in pixels, on other faces, with a soft 3D fill in white, in black and in colour, on a blueprint for developer builds, and twelve experimental styles',
     groups: [
       {
         title: 'Today and 3D',
@@ -88,6 +88,30 @@ export const SHEETS = [
           { id: 'circle-blueprint-white-3d', name: 'Blueprint, white 3D', note: 'The white soft 3D ring', file: 'blueprint-white-3d-ring' },
           { id: 'circle-blueprint-neon', name: 'Blueprint, neon', note: 'Today\'s teal ring and glow', file: 'blueprint-neon-ring' },
           { id: 'circle-blueprint-teal', name: 'Teal blueprint', note: 'The line drawing in pico\'s colours', file: 'teal-blueprint-ring-line-drawing' },
+        ],
+      },
+      {
+        // Experimental: more styles to try, in materials.
+        title: 'Experimental · materials',
+        items: [
+          { id: 'circle-glass', name: 'Liquid Glass', note: 'Glass over colour, as in macOS 26', file: 'experimental-liquid-glass-ring' },
+          { id: 'circle-neon-tube', name: 'Neon tube', note: 'A real neon tube on a brick wall', file: 'experimental-neon-tube-ring' },
+          { id: 'circle-metal', name: 'Machined metal', note: 'Turned aluminium, lit chamfers', file: 'experimental-machined-metal-ring' },
+          { id: 'circle-clay', name: 'Clay', note: 'Puffy, matte, with a fine grain', file: 'experimental-clay-ring' },
+          { id: 'circle-sticker', name: 'Sticker', note: 'Die-cut vinyl on a laptop lid', file: 'experimental-sticker-ring' },
+        ],
+      },
+      {
+        // Experimental: more styles to try, graphic.
+        title: 'Experimental · graphic',
+        items: [
+          { id: 'circle-conic', name: 'Conic gradient', note: 'Teal round to violet and back', file: 'experimental-conic-gradient-ring' },
+          { id: 'circle-segments', name: 'Segmented arcs', note: 'Pico\'s spinner as the icon', file: 'experimental-segmented-ring' },
+          { id: 'circle-halftone', name: 'Halftone', note: 'The ring and its glow in dots', file: 'experimental-halftone-ring' },
+          { id: 'circle-paper', name: 'Paper layers', note: 'Three cut paper rings, stacked', file: 'experimental-paper-layers-ring' },
+          { id: 'circle-outline', name: 'Outline', note: 'The ring\'s two edges as lines', file: 'experimental-outline-ring' },
+          { id: 'circle-crt', name: 'CRT phosphor', note: 'On a curved screen, scanlines', file: 'experimental-crt-ring' },
+          { id: 'circle-eclipse', name: 'Eclipse', note: 'A corona, with a diamond ring', file: 'experimental-eclipse-ring' },
         ],
       },
     ],
