@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Pico: one agent you talk to. It runs the rest.</title>
+    <meta name="description" content="Pico is the lead for your coding agents. Tell it what you want. It hands the work to Claude Code or Codex, watches every run, and shows you a short brief and the decisions it needs from you." />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./assets/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Pico" />
+    <meta property="og:title" content="Pico: one agent you talk to. It runs the rest." />
+    <meta property="og:description" content="The lead for your coding agents: a short brief and the decisions it needs from you, never a transcript." />
+    <meta property="og:image" content="__SITE_URL__/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#join">Skip to the waitlist</a>
+
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href="#" aria-label="Pico, to the top">
+          <img src="./assets/icon.svg" alt="" width="28" height="28" />
+          <span>Pico</span>
+        </a>
+        <nav class="nav" aria-label="Sections">
+          <a href="#how">How it works</a>
+          <a href="#features">Features</a>
+          <a href="#faq">Questions</a>
+        </nav>
+        <a class="btn btn-primary btn-small" href="#join" data-join>Join the waitlist</a>
+      </div>
+    </header>
+
+    <main>
+      <!-- ── Hero ─────────────────────────────────────────────────────────────────────────── -->
+      <section class="hero">
+        <div class="wrap hero-copy">
+          <p class="eyebrow"><span class="breath breath-small" aria-hidden="true"></span>Private alpha · Mac and iPhone</p>
+          <h1>One agent you talk to.<br />It runs the rest.</h1>
+          <p class="lede">
+            Pico is the lead for your coding agents. Tell it what you want, and it hands the work to
+            Claude Code or Codex and watches every run. You get a short brief and the decisions it
+            needs from you, never a transcript.
+          </p>
+          <div class="ctas">
+            <a class="btn btn-primary" href="#join" data-join>Join the waitlist</a>
+            <a class="btn btn-quiet" href="#how">See how it works</a>
+          </div>
+          <p class="hint">Opens with <kbd>⌥</kbd><kbd>Space</kbd>, like Spotlight.</p>
+        </div>
+
+        <!-- The panel, drawn in HTML: what Pico looks like with work going on. -->
+        <div class="wrap">
+          <figure class="panel" role="img" aria-label="Pico's panel: a prompt, then the brief. Two things need you, a decision and a reply. Two tasks are running, one is done with its proof, and one is blocked.">
+            <div class="panel-inner" aria-hidden="true">
+              <div class="prompt">
+                <span class="prompt-text" data-type="in ~/code/ingest: the retry test is flaky, fix it">in ~/code/ingest: the retry test is flaky, fix it</span><span class="caret"></span>
+                <span class="prompt-tools"><span class="tool">+</span><span class="tool shield"></span><span class="send">↵</span></span>
+              </div>
+              <p class="reply"><span class="pt pt-teal"></span>On it. <span class="task-pill"><span class="breath breath-tiny"></span>Fix the flaky retry test</span> started in ingest.</p>
+
+              <div class="group">
+                <p class="group-title">Needs you <span>2</span></p>
+                <div class="card card-open">
+                  <div class="card-head"><span class="pt pt-pink"></span><b>Retry the payment webhook on a timeout, or skip it?</b></div>
+                  <div class="chips"><span class="chip">Acme › billing</span><span class="chip">#518</span></div>
+                  <p class="card-why">The webhook times out on 3% of calls. The handler is idempotent, so a retry can't charge twice.</p>
+                  <ol class="options">
+                    <li class="option option-pick"><kbd>⌘1</kbd><span>Retry with backoff</span><em>Suggested · can be undone</em></li>
+                    <li class="option"><kbd>⌘2</kbd><span>Skip it and log the timeout</span></li>
+                    <li class="option"><kbd>⌘3</kbd><span>Ask Sam first</span></li>
+                  </ol>
+                </div>
+                <div class="card">
+                  <div class="card-head"><span class="pt pt-amber"></span><b>Sam Lee asks if the migration is safe to run today</b></div>
+                  <div class="chips"><span class="chip chip-slack">#eng-platform</span><span class="chip">Draft ready</span></div>
+                </div>
+              </div>
+
+              <div class="group">
+                <p class="group-title">In progress <span>2</span></p>
+                <div class="row"><span class="breath breath-tiny"></span><b>Fix the flaky retry test</b><span class="muted">ingest · 18 of 20 runs pass</span></div>
+                <div class="row row-more"><span class="breath breath-tiny"></span><b>Upgrade the Postgres driver</b><span class="muted">api · PR #522, CI running</span></div>
+              </div>
+
+              <div class="group group-pair">
+                <div>
+                  <p class="group-title">Done</p>
+                  <div class="row"><span class="mark mark-done">✓</span><b>Rate limits on uploads</b><span class="muted">PR #518 merged · CI green</span></div>
+                </div>
+                <div>
+                  <p class="group-title">Blocked</p>
+                  <div class="row"><span class="pt pt-red"></span><b>Deploy the preview</b><span class="muted">needs a staging secret · Alex</span></div>
+                </div>
+              </div>
+
+              <div class="bar">
+                <span><span class="pt pt-pink"></span>1 decision</span>
+                <span><span class="pt pt-amber"></span>1 reply</span>
+                <span><span class="pt pt-teal"></span>2 running</span>
+                <span class="bar-pico"><img src="./assets/pico/needs.svg" alt="" width="20" height="20" /></span>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ── The problem ──────────────────────────────────────────────────────────────────── -->
+      <section class="why">
+        <div class="wrap">
+          <p class="statement">
+            Agent tools put ten agents side by side. You click through each one and read its output to
+            find what's done, what's stuck and what needs you. <span>Pico reads it all and brings you
+            the part that needs you.</span>
+          </p>
+        </div>
+      </section>
+
+      <!-- ── How it works ─────────────────────────────────────────────────────────────────── -->
+      <section class="how" id="how" aria-labelledby="how-title">
+        <div class="wrap">
+          <h2 id="how-title">How it works</h2>
+          <ol class="steps">
+            <li>
+              <span class="step-n">1</span>
+              <h3>Tell Pico what you want</h3>
+              <p>Press <kbd>⌥</kbd><kbd>Space</kbd>, or open Pico on your iPhone, and say it in your own words.</p>
+              <code>in ~/code/ingest: the retry test is flaky, fix it</code>
+            </li>
+            <li>
+              <span class="step-n">2</span>
+              <h3>Pico hands it to an agent</h3>
+              <p>It starts Claude Code or Codex in the right repo, with the limits you set, and watches the run. An agent that goes quiet or crashes raises a card.</p>
+            </li>
+            <li>
+              <span class="step-n">3</span>
+              <h3>You read the brief and decide</h3>
+              <p>What needs you, what's running, what's done with proof, and what's blocked, one line each. One key answers a decision, and the answer goes back to the agent that asked.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- ── Features ─────────────────────────────────────────────────────────────────────── -->
+      <section class="features" id="features" aria-labelledby="features-title">
+        <div class="wrap">
+          <h2 id="features-title">Built so you stop being the bottleneck</h2>
+          <div class="grid">
+            <article class="feature">
+              <span class="pt pt-pink" aria-hidden="true"></span>
+              <h3>Decisions arrive complete</h3>
+              <p>The question, two or three options with their pros and cons, whether each can be undone, and Pico's pick. Answer "always" once, and Pico doesn't ask again.</p>
+            </article>
+            <article class="feature">
+              <span class="pt pt-green" aria-hidden="true"></span>
+              <h3>Done means proof</h3>
+              <p>A finished task comes with its proof: a merged PR, green CI, a test run that passes. Pico flags anything called done without proof.</p>
+            </article>
+            <article class="feature">
+              <span class="pt pt-teal" aria-hidden="true"></span>
+              <h3>Behind a hotkey</h3>
+              <p><kbd>⌥</kbd><kbd>Space</kbd> opens Pico over whatever you're doing. <kbd>↑</kbd><kbd>↓</kbd> picks a card, <kbd>⌘1</kbd> answers it, and <kbd>⌘.</kbd> stops all work at once.</p>
+            </article>
+            <article class="feature">
+              <span class="pt pt-amber" aria-hidden="true"></span>
+              <h3>Replies in your voice</h3>
+              <p>Connect Slack, and Pico brings you the messages that need a reply, with a draft written the way you write. Nothing goes out as you until you send it.</p>
+            </article>
+            <article class="feature">
+              <span class="pt pt-blue" aria-hidden="true"></span>
+              <h3>On your iPhone</h3>
+              <p>The same cards and decisions on your phone, linked to your Mac over Tailscale. Act from a notification, and watch running work in the Dynamic Island.</p>
+            </article>
+            <article class="feature">
+              <span class="pt pt-white" aria-hidden="true"></span>
+              <h3>Your Mac, your logins</h3>
+              <p>Pico runs on your Mac with your own Claude Code and Codex logins, so you need no API key. You choose what agents may do without asking.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── Pico, the mascot ─────────────────────────────────────────────────────────────── -->
+      <section class="mascot" aria-labelledby="mascot-title">
+        <div class="wrap">
+          <h2 id="mascot-title">Pico lives in your menu bar</h2>
+          <p class="section-lede">Its face tells you how things are going before you open anything. On the iPhone, Pico sits in the Dynamic Island.</p>
+          <ul class="poses">
+            <li><img src="./assets/pico/idle.svg" alt="" width="96" height="96" /><span>All clear</span></li>
+            <li><img src="./assets/pico/working.svg" alt="" width="96" height="96" /><span>Working</span></li>
+            <li><img src="./assets/pico/needs.svg" alt="" width="96" height="96" /><span>Needs you</span></li>
+            <li><img src="./assets/pico/blocked.svg" alt="" width="96" height="96" /><span>Blocked</span></li>
+            <li><img src="./assets/pico/done.svg" alt="" width="96" height="96" /><span>Done</span></li>
+            <li><img src="./assets/pico/asleep.svg" alt="" width="96" height="96" /><span>Asleep</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ── Questions ────────────────────────────────────────────────────────────────────── -->
+      <section class="faq" id="faq" aria-labelledby="faq-title">
+        <div class="wrap">
+          <h2 id="faq-title">Questions</h2>
+          <div class="faq-list">
+            <details>
+              <summary>What do I need?</summary>
+              <p>A Mac, with Claude Code or Codex installed and signed in. The iPhone app is optional; it reaches your Mac over Tailscale.</p>
+            </details>
+            <details>
+              <summary>Which agents does Pico run?</summary>
+              <p>Claude Code and Codex, on your own logins. Pico can use more than one Claude account, and it shows how much usage each one has left.</p>
+            </details>
+            <details>
+              <summary>Where does my code go?</summary>
+              <p>Pico runs on your Mac. Your agents send code to their model providers, as they do when you run them yourself. Pico keeps its own data and logs on your Mac.</p>
+            </details>
+            <details>
+              <summary>How is this different from running agents side by side?</summary>
+              <p>Side by side, you read each agent to learn where it stands. Pico reads them for you and shows only what needs you: a decision, a reply or a blocker.</p>
+            </details>
+            <details>
+              <summary>When can I use it?</summary>
+              <p>Pico is in private alpha. Join the waitlist, and we'll email you when there's a place for you.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── The waitlist ─────────────────────────────────────────────────────────────────── -->
+      <section class="join" id="join" aria-labelledby="join-title">
+        <div class="wrap join-grid">
+          <div class="join-copy">
+            <span class="breath breath-big" aria-hidden="true"></span>
+            <h2 id="join-title">Join the waitlist</h2>
+            <p>Pico is in private alpha. Leave your email, and we'll write when there's a place for you.</p>
+          </div>
+
+          <div class="join-box">
+            <!-- Without JavaScript, the form posts and the page comes back here (server/waitlist.ts). -->
+            <div class="nojs-result nojs-joined" id="waitlist-joined" role="status">
+              <img src="./assets/pico/done.svg" alt="" width="64" height="64" />
+              <p><b>You're on the list.</b> We'll email you when there's a place for you.</p>
+            </div>
+            <div class="nojs-result nojs-error" id="waitlist-error" role="alert">
+              <p><b>That didn't go through.</b> Check your email address and try again.</p>
+            </div>
+
+            <form class="form" method="post" action="/api/waitlist" novalidate data-waitlist>
+              <input type="hidden" name="source" value="join" />
+              <div class="field">
+                <label for="email">Email</label>
+                <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required maxlength="254" placeholder="you@company.com" aria-describedby="email-error" />
+                <p class="field-error" id="email-error" hidden></p>
+              </div>
+              <div class="field-pair">
+                <div class="field">
+                  <label for="name">Name <span class="optional">optional</span></label>
+                  <input id="name" name="name" type="text" autocomplete="name" maxlength="100" />
+                </div>
+                <div class="field">
+                  <label for="role">What you do <span class="optional">optional</span></label>
+                  <select id="role" name="role">
+                    <option value="">Choose…</option>
+                    <option value="engineer">Software engineer</option>
+                    <option value="lead">Engineering lead or manager</option>
+                    <option value="founder">Founder</option>
+                    <option value="product">Designer or product manager</option>
+                    <option value="other">Something else</option>
+                  </select>
+                </div>
+              </div>
+              <!-- People never see this field; bots fill it in. -->
+              <div class="hp" aria-hidden="true">
+                <label for="website">Website</label>
+                <input id="website" name="website" type="text" tabindex="-1" autocomplete="off" />
+              </div>
+              <button class="btn btn-primary btn-block" type="submit">Join the waitlist</button>
+              <p class="form-error" role="alert" hidden></p>
+            </form>
+
+            <div class="done" role="status" tabindex="-1" hidden>
+              <img src="./assets/pico/done.svg" alt="" width="72" height="72" />
+              <p class="done-title">You're on the list.</p>
+              <p class="done-text">We'll email <b data-email></b> when there's a place for you.</p>
+            </div>
+
+            <p class="privacy" id="privacy">
+              <strong>Privacy.</strong> We use your email for one thing: to tell you about Pico. We
+              never share or sell it, and this site sets no cookies and runs no tracking. To be taken
+              off the list, reply to any email from us.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <span class="brand brand-small"><img src="./assets/icon.svg" alt="" width="20" height="20" />Pico</span>
+        <nav aria-label="Footer">
+          <a href="#how">How it works</a>
+          <a href="#faq">Questions</a>
+          <a href="#privacy">Privacy</a>
+        </nav>
+        <span class="muted">© 2026 picolayer</span>
+      </div>
+    </footer>
+  </body>
+</html>

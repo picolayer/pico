@@ -66,7 +66,8 @@ requires) and counts builds in `CURRENT_PROJECT_VERSION`.
 
 - `.github/workflows/ci.yml`, on every push to `main` and every PR, on Linux: Rust format,
   clippy and tests; the panel's generated API types; svelte-check and the panel's tests; the
-  desktop app compiling on Linux; end-to-end tests in Chromium and WebKit.
+  desktop app compiling on Linux; end-to-end tests in Chromium and WebKit; the website's types,
+  its waitlist tests, and its end-to-end tests in Chromium and WebKit.
 - `.github/workflows/release.yml`, on a `v*` tag (or run by hand for a pushed tag): the GitHub
   release from this changelog, the macOS app (`.dmg`) and daemon, the Linux daemon and app
   (`.deb`, AppImage), and the iPhone app on TestFlight. Mac minutes cost about ten times Linux

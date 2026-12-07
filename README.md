@@ -126,6 +126,7 @@ your machine; logs contain prompts and code.
 | `ui/` | The panel: Svelte 5, bits-ui, lucide icons; TypeScript types generated from `crates/protocol` |
 | `ui/src-tauri` | The desktop app (Tauri 2): global hotkey, menu bar icon, borderless panel window |
 | `phone/` | The iPhone app (SwiftUI): cards, decisions, tasks, chat and history; linked over Tailscale with a code |
+| `website/` | Pico's website and its waitlist (not live yet): [website/README.md](website/README.md) |
 
 ## Tests
 

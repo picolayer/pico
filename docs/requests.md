@@ -380,3 +380,7 @@ live in `design.md` say so.
 ### Usage beside the gear
 - [x] A setting for % used or % left beside the gear, % used by default (Mac).
 - [ ] The same on the iPhone (its ring around the gear).
+
+### Website
+- [x] A website for Pico with a waitlist (`website/`): what Pico is, how it works, its features, Pico's poses, questions, and a waitlist form (email, and optionally name and role) with a privacy note. Static, built with Bun; the waitlist is one serverless function whose store comes from the environment (Upstash Redis, a webhook, or both). Tests for the endpoint, and end to end in Chromium and the iPhone's WebKit at desktop and phone sizes. PR #52.
+- [ ] Live: hosting, the waitlist store, the domain and a contact address (`website/README.md`, "To go live").
