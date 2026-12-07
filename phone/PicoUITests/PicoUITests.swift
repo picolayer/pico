@@ -135,9 +135,9 @@ final class ParityUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch() -> XCUIApplication {
+    private func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-sample-data"]
+        app.launchArguments = ["-sample-data"] + arguments
         app.launch()
         XCTAssertTrue(app.buttons["tab-cards"].waitForExistence(timeout: 10))
         return app
@@ -318,5 +318,44 @@ final class ParityUITests: XCTestCase {
         serde.tap()
         XCTAssertTrue(app.staticTexts["Id c4"].waitForExistence(timeout: 5))
         shot(app, "s4-developer-ids")
+    }
+
+    @MainActor
+    /// The app icon: a style, then its colour (the accent, or one of its own); a style with its own
+    /// colours has none to pick. And Pico in the Dynamic Island, on or off.
+    func testAppIconsAndTheIsland() throws {
+        // As if never chosen (a run before this one chose one): the build's own.
+        let app = launch(["-appearance.icon", "none"])
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        /// iOS says the icon changed, in an alert of its own.
+        func iconChanged() {
+            if springboard.alerts.buttons["OK"].waitForExistence(timeout: 5) { springboard.alerts.buttons["OK"].tap() }
+        }
+        app.buttons["Settings"].tap()
+        app.buttons["Appearance"].tap()
+        XCTAssertTrue(app.navigationBars["Appearance"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["icon-blueprint-3d"].isSelected, "a Debug build's own")
+
+        app.buttons["icon-neon"].tap()
+        iconChanged()
+        XCTAssertTrue(app.buttons["icon-neon"].isSelected)
+        let colours = app.descendants(matching: .any)["icon-colours"]
+        let pink = colours.buttons["Pink"]
+        XCTAssertTrue(pink.waitForExistence(timeout: 5))
+        pink.tap()
+        iconChanged()
+        XCTAssertTrue(pink.isSelected)
+        shot(app, "s5-app-icon")
+
+        app.buttons["icon-metal"].tap()
+        iconChanged()
+        XCTAssertFalse(colours.exists, "the metal has its own colours")
+
+        let island = app.switches["island"]
+        for _ in 0..<3 where !island.isHittable { app.swipeUp() }
+        XCTAssertEqual(island.value as? String, "1")
+        island.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(island.value as? String, "0")
+        island.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
     }
 }

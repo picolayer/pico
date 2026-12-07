@@ -76,7 +76,40 @@ struct SnapshotTests {
     }
 
     @Test func appearance() async throws {
-        try await Snapshot.check("settings-appearance", dark: false) { NavigationStack { AppearanceView() } }
+        try await Snapshot.check("settings-appearance", dark: false, height: 1500) { NavigationStack { AppearanceView() } }
+    }
+
+    /// Nothing needs you: Pico, content; pleased when work has just finished.
+    @Test(arguments: [false, true])
+    func allClear(dark: Bool) async throws {
+        try await Snapshot.check("all-clear", dark: dark, height: 240) {
+            HStack(spacing: 40) { AllClear(done: false); AllClear(done: true) }.frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.canvas)
+        }
+    }
+
+    /// Pico in the Dynamic Island: the compact view in each state, and the Lock Screen's.
+    @Test func island() async throws {
+        try await Snapshot.check("island", dark: true, height: 420) {
+            VStack(spacing: 14) {
+                ForEach([PicoPose.working, .needs, .blocked, .done], id: \.self) { pose in
+                    let state = PicoActivityAttributes.ContentState(pose: pose, label: "", count: pose == .needs ? 2 : pose == .blocked ? 1 : pose == .done ? 4 : 3, spin: 90, colour: 0x00F0C8)
+                    HStack {
+                        PicoView(pose: pose, colour: state.colour, spin: state.spin).frame(width: 24, height: 24)
+                        Spacer()
+                        IslandCount(state: state)
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(width: 224, height: 37)
+                    .background(.black, in: .capsule)
+                }
+                IslandSummary(state: .init(pose: .working, label: "running", count: 3, spin: 0, colour: 0x00F0C8))
+                    .padding(16)
+                    .background(.black.opacity(0.85), in: .rect(cornerRadius: 22))
+                    .padding(.horizontal, 16)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(hex: 0x1C2E2A))
+        }
     }
 
     @Test func slack() async throws {
@@ -192,7 +225,7 @@ enum Snapshot {
         // What's kept on this simulator (a UI test's choices, yours) doesn't change the picture.
         UserDefaults.standard.set(groupBy.rawValue, forKey: "cards.groupBy")
         let look = Appearance.shared
-        (look.theme, look.accent, look.iconStyle) = (.system, .teal, .black)
+        (look.theme, look.accent, look.icon, look.island) = (.system, .teal, IconChoice(style: .soft3d, colour: nil), true)
         let model = AppModel.preview()
         let image = try await draw(view().environment(model).tint(.ink), size: CGSize(width: width, height: height), dark: dark)
         let png = try #require(image.pngData())

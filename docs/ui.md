@@ -77,8 +77,10 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
   `ui/src/lib/icons/art.ts` draws them all as SVG: the Mac's Dock icon from it while Pico runs, and
   `ui/scripts/app-icons.ts` the Mac's own icon, the iPhone's icon sets and the menu bar's Pico.
   The design and every option tried: PR #27 (`design/icon-explorations`).
-- Pico, the mascot, is the ring with a face, in pixels: in the menu bar (a template image, its pose
-  as the brief goes: `icons/tray.ts`), and on the panel when nothing needs you.
+- Pico, the mascot, is the ring with a face, in pixels: in the Mac's menu bar (a template image, its
+  pose as the brief goes: `icons/tray.ts`), in the iPhone's Dynamic Island (a Live Activity:
+  `phone/Pico/Model/Island.swift`, drawn by `PicoActivity`), and when nothing needs you. The iPhone
+  draws it natively (`phone/Pico/Shared/PicoMascot.swift`), in the accent.
 - The accent (Settings → Appearance) is one of six, with a shade for each theme (`light-dark()`);
   it colours the caret, picks and selections, and the app icon unless that has a colour of its
   own. Status points keep their own colours.

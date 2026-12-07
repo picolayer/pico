@@ -4,6 +4,7 @@
 
 import Foundation
 import Testing
+import UIKit
 @testable import Pico
 
 struct MoreWireTests {
@@ -314,10 +315,33 @@ struct ActionTests {
 }
 
 struct AppearanceTests {
-    @Test func eachLookAndAccentHasItsIcon() {
-        #expect(IconStyle.black.iconName(.teal) == nil, "black and teal is the app's own")
-        #expect(IconStyle.graphite.iconName(.blue) == "AppIcon-graphite-blue")
-        #expect(IconStyle.allCases.count * Accent.allCases.count - 1 == 17)
+    @Test func eachStyleAndColourHasItsIcon() throws {
+        // Every style in every colour it takes (as the Mac's `icons.test.ts`): 89, each with a set.
+        let names = IconStyle.allCases.flatMap { style in style.colours.isEmpty ? [style.name(nil)] : style.colours.map { style.name($0) } }
+        #expect(names.count == 89)
+        let bundle = Bundle(for: AppModel.self)
+        for name in names {
+            #expect(UIImage(named: "Icons/\(name)", in: bundle, with: nil) != nil, "\(name) has a preview")
+        }
+        #expect(IconStyle.soft3d.name(.teal) == "soft-3d-teal")
+        #expect(IconStyle.metal.name(nil) == "metal")
+    }
+
+    @Test func pico_s_ownIconIsSoft3DAndADebugBuild_sIsTheBlueprint() {
+        #expect(IconChoice.alternate("soft-3d-teal", debug: false) == nil, "Pico's own")
+        #expect(IconChoice.alternate("blueprint-3d", debug: false) == "AppIcon-blueprint-3d")
+        #expect(IconChoice.alternate("blueprint-3d", debug: true) == nil, "a Debug build's own")
+        #expect(IconChoice.alternate("soft-3d-teal", debug: true) == "AppIcon")
+        #expect(IconChoice.alternate("neon-pink", debug: true) == "AppIcon-neon-pink")
+        #expect(IconChoice.own.style == .blueprint3d, "the tests run a Debug build")
+    }
+
+    @Test func aColourAStyleCantTakeFallsBackToTheAccent() {
+        #expect(IconStyle.neon.colour(nil, accent: .pink) == .pink)
+        #expect(IconStyle.neon.colour(.aurora, accent: .pink) == .pink)
+        #expect(IconStyle.white3d.colour(.aurora, accent: .pink) == .aurora)
+        #expect(IconStyle.soft3d.colour(.white, accent: .lime) == .white)
+        #expect(IconStyle.metal.colour(.pink, accent: .teal) == nil)
     }
 
     @MainActor
@@ -325,12 +349,48 @@ struct AppearanceTests {
         let defaults = try #require(UserDefaults(suiteName: "pico.tests.appearance"))
         defaults.removePersistentDomain(forName: "pico.tests.appearance")
         let look = Appearance(defaults: defaults)
-        #expect(look.theme == .system && look.accent == .teal && look.iconStyle == .black)
+        #expect(look.theme == .system && look.accent == .teal && look.icon == .own && look.island)
         look.theme = .dark
         look.accent = .violet
-        look.iconStyle = .graphite
+        look.icon = IconChoice(style: .white3d, colour: .sunset)
+        look.island = false
         let again = Appearance(defaults: defaults)
-        #expect(again.theme == .dark && again.accent == .violet && again.iconStyle == .graphite)
+        #expect(again.theme == .dark && again.accent == .violet && again.icon == IconChoice(style: .white3d, colour: .sunset) && !again.island)
+        #expect(again.iconName == "white-3d-sunset")
+        again.icon = IconChoice(style: .neon, colour: nil)
+        #expect(Appearance(defaults: defaults).iconName == "neon-violet", "the accent, followed")
+    }
+}
+
+struct PicoMascotTests {
+    @Test func picoIsARingWithAFaceBrokenOpenWhenBlocked() {
+        func ring(_ pose: PicoPose) -> Int {
+            PicoSprite.cells(pose, colour: 0x00F0C8).filter { let d = hypot(Double($0.x) - 11.5, Double($0.y) - 11.5); return d > 8.4 && d <= 10.7 }.count
+        }
+        #expect(ring(.blocked) < ring(.idle))
+        for pose in PicoPose.allCases { #expect(PicoSprite.cells(pose, colour: 0xFF5CC8).count > 200) }
+        #expect(PicoSprite.mix(0x00F0C8, 0x000000, 0.25) == 0x00B496)
+    }
+
+    @Test func theIslandGoesByTheBriefTheMostPressingFirst() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func task(_ status: TaskStatus, _ ago: TimeInterval = 0) -> TaskLine {
+            TaskLine(taskId: 1, title: "t", status: status, summary: nil, repo: "/r", lastActivityAt: now.addingTimeInterval(-ago), proof: nil, blocker: nil, signalId: nil)
+        }
+        var brief = Brief()
+        #expect(IslandState.from(brief, connected: true, now: now) == nil, "nothing to show")
+        brief.done = [task(.done, 60)]
+        #expect(IslandState.from(brief, connected: true, now: now)?.pose == .done)
+        #expect(IslandState.from(brief, connected: true, now: now.addingTimeInterval(IslandState.doneFor)) == nil)
+        brief.pending = [7]
+        #expect(IslandState.from(brief, connected: true, now: now)?.label == "thinking")
+        brief.inProgress = [task(.running), task(.running), task(.idle)]
+        #expect(IslandState.from(brief, connected: true, now: now) == IslandState(pose: .working, label: "running", count: 2))
+        brief.blocked = [task(.blocked)]
+        #expect(IslandState.from(brief, connected: true, now: now)?.pose == .blocked)
+        brief.needsYou = Brief.sample.needsYou
+        #expect(IslandState.from(brief, connected: true, now: now)?.pose == .needs)
+        #expect(IslandState.from(brief, connected: false, now: now) == nil, "not while the Mac is away")
     }
 }
 

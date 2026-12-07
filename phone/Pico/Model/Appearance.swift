@@ -54,24 +54,105 @@ enum Accent: String, CaseIterable, Identifiable, Sendable {
     var title: String { rawValue.capitalized }
 }
 
-/// The app icon's look, as the Mac's Dock icon: grey falling to black, black, or white.
+/// The app icon's style (Settings → Appearance → App icon), as the Mac's (`ui/src/lib/icons/art.ts`,
+/// which draws them all; `ui/scripts/app-icons.ts` makes this app's icon sets and previews from it).
 enum IconStyle: String, CaseIterable, Identifiable, Sendable {
-    case graphite, black, light
+    case soft3d = "soft-3d", ring, ring3d = "ring-3d", bevel, pixel, white3d = "white-3d", neon, metal, halftone, crt,
+         eclipse, blueprint, blueprint3d = "blueprint-3d", pico, pico3d = "pico-3d", picoTile = "pico-tile"
 
     var id: Self { self }
 
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .graphite: "Graphite"
-        case .black: "Black"
-        case .light: "Light"
+        case .soft3d: "Soft 3D"
+        case .ring: "Classic"
+        case .ring3d: "3D"
+        case .bevel: "Bevel"
+        case .pixel: "Pixel"
+        case .white3d: "White 3D"
+        case .neon: "Neon tube"
+        case .metal: "Metal"
+        case .halftone: "Halftone"
+        case .crt: "CRT"
+        case .eclipse: "Eclipse"
+        case .blueprint: "Blueprint"
+        case .blueprint3d: "Blueprint 3D"
+        case .pico: "Pico"
+        case .pico3d: "Pico 3D"
+        case .picoTile: "Pico tile"
         }
     }
 
-    /// The alternate icon for this look in `accent` (`AppIcon-graphite-blue`); nil for the one
-    /// the app ships with (black and teal).
-    func iconName(_ accent: Accent) -> String? {
-        self == .black && accent == .teal ? nil : "AppIcon-\(rawValue)-\(accent.rawValue)"
+    /// The colours it takes: none for the ones with their own (the metal, the blueprints).
+    var colours: [IconColour] {
+        let accents = Accent.allCases.map(IconColour.init)
+        switch self {
+        case .soft3d: return accents + [.white, .aurora, .sunset, .ocean]
+        case .white3d: return accents + [.sunset, .aurora, .ocean]
+        case .pico3d: return accents + [.white]
+        case .metal, .blueprint, .blueprint3d: return []
+        default: return accents
+        }
+    }
+
+    /// The colour it's drawn in: the one chosen (nil: the accent), or the accent if it can't take
+    /// that, or its first; nil for a style with its own colours (the Mac's `iconColour`).
+    func colour(_ chosen: IconColour?, accent: Accent) -> IconColour? {
+        guard !colours.isEmpty else { return nil }
+        let want = chosen ?? IconColour(accent)
+        return colours.contains(want) ? want : colours.contains(IconColour(accent)) ? IconColour(accent) : colours[0]
+    }
+
+    /// The icon's name, as its icon set and preview are named: `soft-3d-teal`, `metal`.
+    func name(_ colour: IconColour?) -> String {
+        colour.map { "\(rawValue)-\($0.rawValue)" } ?? rawValue
+    }
+}
+
+/// A colour an app icon can take: an accent, white, or a gradient.
+enum IconColour: String, CaseIterable, Identifiable, Sendable {
+    case teal, blue, violet, pink, orange, lime, white, sunset, aurora, ocean
+
+    var id: Self { self }
+
+    init(_ accent: Accent) { self = IconColour(rawValue: accent.rawValue)! }
+
+    /// How it shows in the picker: the accent's bright shade, white, or a gradient's colours.
+    var swatch: [Color] {
+        let hex: [UInt32] = switch self {
+        case .teal, .blue, .violet, .pink, .orange, .lime: [Accent(rawValue: rawValue)!.shades.dark]
+        case .white: [0xFFFFFF]
+        case .sunset: [0x9B7BFF, 0xF06FC0, 0xFF9A5C]
+        case .aurora: [0x2FF0CF, 0x3FA9E8, 0x7B5CF0]
+        case .ocean: [0x7CF2D6, 0x27B8C9, 0x2D63E0]
+        }
+        return hex.map { Color(uiColor: UIColor(hex: $0)) }
+    }
+}
+
+/// The app icon chosen: a style, and its colour (nil follows the accent).
+struct IconChoice: Equatable, Sendable {
+    var style: IconStyle
+    var colour: IconColour?
+
+    /// The icon a build has unless you choose another: Pico's (soft 3D in the accent), or a
+    /// developer build's blueprint (as the Mac's built outside its release).
+    static var own: IconChoice {
+        #if DEBUG
+        IconChoice(style: .blueprint3d, colour: nil)
+        #else
+        IconChoice(style: .soft3d, colour: nil)
+        #endif
+    }
+
+    /// The icon set iOS shows for the icon `name` (nil: the app's own). A Debug build's own is the
+    /// blueprint 3D's set (`project.yml`), and Pico's is then the `AppIcon` set.
+    static func alternate(_ name: String, debug: Bool) -> String? {
+        switch (name, debug) {
+        case ("soft-3d-teal", false), ("blueprint-3d", true): nil
+        case ("soft-3d-teal", true): "AppIcon"
+        default: "AppIcon-\(name)"
+        }
     }
 }
 
@@ -90,26 +171,49 @@ final class Appearance {
         didSet { defaults.set(accent.rawValue, forKey: Keys.accent) }
     }
 
-    var iconStyle: IconStyle {
-        didSet { defaults.set(iconStyle.rawValue, forKey: Keys.icon) }
+    /// The app icon chosen, or the build's own.
+    var icon: IconChoice {
+        didSet {
+            defaults.set(icon.style.rawValue, forKey: Keys.icon)
+            defaults.set(icon.colour?.rawValue ?? "accent", forKey: Keys.iconColour)
+        }
+    }
+
+    /// Pico in the Dynamic Island while work runs or something needs you.
+    var island: Bool {
+        didSet { defaults.set(island, forKey: Keys.island) }
     }
 
     private enum Keys {
         static let theme = "appearance.theme"
         static let accent = "appearance.accent"
         static let icon = "appearance.icon"
+        static let iconColour = "appearance.icon.colour"
+        static let island = "appearance.island"
     }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         theme = defaults.string(forKey: Keys.theme).flatMap(Theme.init) ?? .system
         accent = defaults.string(forKey: Keys.accent).flatMap(Accent.init) ?? .teal
-        iconStyle = defaults.string(forKey: Keys.icon).flatMap(IconStyle.init) ?? .black
+        icon = defaults.string(forKey: Keys.icon).flatMap(IconStyle.init).map {
+            IconChoice(style: $0, colour: defaults.string(forKey: Keys.iconColour).flatMap(IconColour.init))
+        } ?? .own
+        island = defaults.object(forKey: Keys.island) as? Bool ?? true
     }
 
-    /// The home screen's icon in the look and accent chosen. iOS says so in an alert of its own.
+    /// The name of the icon shown: the style chosen, in its colour.
+    var iconName: String {
+        icon.style.name(icon.style.colour(icon.colour, accent: accent))
+    }
+
+    /// The home screen's icon, as chosen. iOS says so in an alert of its own.
     func applyIcon() async {
-        let name = iconStyle.iconName(accent)
+        #if DEBUG
+        let name = IconChoice.alternate(iconName, debug: true)
+        #else
+        let name = IconChoice.alternate(iconName, debug: false)
+        #endif
         let app = UIApplication.shared
         guard app.supportsAlternateIcons, app.alternateIconName != name else { return }
         try? await app.setAlternateIconName(name)

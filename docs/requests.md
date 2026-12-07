@@ -368,5 +368,5 @@ live in `design.md` say so.
 - [x] Ship the chosen icons with the app (C1, C2, C3, C11, C17–C23 as one style whose tile is the accent or a gradient, C31–C34 as one whose ring is the accent, white or a gradient, C35, C36, C40, C41, C46, C49, C50), every one in the accent or a colour of its own; C31 the main logo and the default; drop Graphite and Light; keep every idea in PR #27 as a record. (Mac.)
 - [x] A developer build (not released through GitHub and installed with the installer) has C36 as its own icon. (Mac.)
 - [x] Build the mascot's ideas into the apps, and three app icons with Pico: Pico in the menu bar showing what's going on, Pico on the empty brief (Mac); Pico in pixels, in 3D and on a tile as icons.
-- [ ] The same on the iPhone: the icons (and C36 for Debug builds), Pico in the Dynamic Island, Pico on the empty brief.
+- [x] The same on the iPhone: the icons (and C36 for Debug builds), Pico in the Dynamic Island (a Live Activity), Pico on the empty brief.
 - [ ] The GitHub org's avatar as C31 (it can only be uploaded by hand).

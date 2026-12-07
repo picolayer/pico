@@ -1,10 +1,11 @@
-// Settings → Appearance: the theme, the accent, and the app icon's look, as on the Mac (whose
-// Dock icon takes the same looks). Kept on this iPhone.
+// Settings → Appearance: the theme, the accent, the app icon (the Mac's styles, in the accent or a
+// colour of their own), and Pico in the Dynamic Island. Kept on this iPhone.
 
 import SwiftUI
 
 struct AppearanceView: View {
     @Bindable private var look = Appearance.shared
+    @Environment(AppModel.self) private var model
 
     var body: some View {
         Form {
@@ -43,40 +44,53 @@ struct AppearanceView: View {
             } header: {
                 Text("Accent")
             } footer: {
-                Text("What's running, what's suggested, the caret, and the ring of the app icon.")
+                Text("What's running, what's suggested, the caret, and the app icon (unless it has a colour of its own).")
             }
             Section {
-                HStack(spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 12)], spacing: 14) {
                     ForEach(IconStyle.allCases) { style in
                         Button {
-                            look.iconStyle = style
+                            look.icon = IconChoice(style: style, colour: look.icon.colour)
                             Task { await look.applyIcon() }
                         } label: {
-                            VStack(spacing: 8) {
-                                IconArt(style: style, accent: look.accent)
-                                    .frame(width: 64, height: 64)
+                            VStack(spacing: 6) {
+                                IconArt(name: style.name(style.colour(look.icon.colour, accent: look.accent)))
+                                    .frame(width: 60, height: 60)
                                     .overlay {
-                                        if look.iconStyle == style {
-                                            RoundedRectangle(cornerRadius: 18).strokeBorder(.ink, lineWidth: 2).padding(-4)
+                                        if look.icon.style == style {
+                                            RoundedRectangle(cornerRadius: 17).strokeBorder(.ink, lineWidth: 2).padding(-4)
                                         }
                                     }
                                 Text(style.title)
-                                    .font(.footnote.weight(look.iconStyle == style ? .semibold : .regular))
+                                    .font(.caption.weight(look.icon.style == style ? .semibold : .regular))
                                     .foregroundStyle(.ink)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
                             }
                             .frame(maxWidth: .infinity)
                             .contentShape(.rect)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(look.iconStyle == style ? .isSelected : [])
+                        .accessibilityLabel(style.title)
+                        .accessibilityAddTraits(look.icon.style == style ? .isSelected : [])
                         .accessibilityIdentifier("icon-\(style.rawValue)")
                     }
                 }
                 .padding(.vertical, 8)
+                if !look.icon.style.colours.isEmpty {
+                    IconColours(look: look)
+                }
             } header: {
                 Text("App Icon")
             } footer: {
-                Text("The home screen's; its ring takes the accent.")
+                Text("The home screen's: in the accent, or a colour of its own.")
+            }
+            Section {
+                Toggle("Pico in the Dynamic Island", isOn: $look.island)
+                    .accessibilityIdentifier("island")
+                    .onChange(of: look.island) { model.showIsland() }
+            } footer: {
+                Text("Pico shows what's going on while work runs or something needs you: working, needs you, blocked, done.")
             }
         }
         .navigationTitle("Appearance")
@@ -84,49 +98,61 @@ struct AppearanceView: View {
     }
 }
 
-/// A picture of the app icon in a look: its face and the ring in the accent.
-struct IconArt: View {
-    let style: IconStyle
-    let accent: Accent
+/// The app icon's colour: the accent (followed), or one of the style's own.
+private struct IconColours: View {
+    @Bindable var look: Appearance
 
     var body: some View {
-        GeometryReader { geo in
-            let side = min(geo.size.width, geo.size.height)
-            ZStack {
-                RoundedRectangle(cornerRadius: side * 0.225)
-                    .fill(face)
-                    .overlay(RoundedRectangle(cornerRadius: side * 0.225).strokeBorder(edge, lineWidth: 1))
-                Circle()
-                    .strokeBorder(ring, lineWidth: side * 0.11)
-                    .frame(width: side * 0.62, height: side * 0.62)
-                    .shadow(color: ring.opacity(style == .light ? 0.3 : 0.55), radius: side * 0.05)
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                chip(nil, colours: [look.accent.color], label: "The accent")
+                Divider().frame(height: 22)
+                ForEach(look.icon.style.colours) { colour in
+                    chip(colour, colours: colour.swatch, label: colour.rawValue.capitalized)
+                }
             }
-            .frame(width: side, height: side)
+            .padding(.vertical, 4)
         }
-        .aspectRatio(1, contentMode: .fit)
-        .accessibilityHidden(true)
+        .scrollIndicators(.hidden)
+        .accessibilityIdentifier("icon-colours")
     }
 
-    private var face: LinearGradient {
-        let stops: [Color] = switch style {
-        case .graphite: [Color(uiColor: UIColor(hex: 0x5A5D66)), Color(uiColor: UIColor(hex: 0x24262B)), Color(uiColor: UIColor(hex: 0x050506))]
-        case .black: [Color(uiColor: UIColor(hex: 0x15161B)), Color(uiColor: UIColor(hex: 0x060607)), .black]
-        case .light: [.white, Color(uiColor: UIColor(hex: 0xF1F2F5)), Color(uiColor: UIColor(hex: 0xE3E5EA))]
+    private func chip(_ colour: IconColour?, colours: [Color], label: String) -> some View {
+        let chosen = look.icon.colour == colour
+        return Button {
+            look.icon.colour = colour
+            Task { await look.applyIcon() }
+        } label: {
+            Circle()
+                .fill(LinearGradient(colors: colours, startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(Circle().strokeBorder(.hairlineStrong, lineWidth: 1))
+                .frame(width: 26, height: 26)
+                .overlay {
+                    if chosen { Circle().strokeBorder(.ink, lineWidth: 2).padding(-4) }
+                }
+                .frame(width: 40, height: 40)
+                .contentShape(.rect)
         }
-        return LinearGradient(colors: stops, startPoint: .top, endPoint: .bottom)
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
+}
 
-    private var edge: Color {
-        style == .light ? .black.opacity(0.1) : .white.opacity(0.15)
-    }
+/// A picture of the app icon: its preview (`Assets.xcassets/Icons`, drawn with the icon sets).
+struct IconArt: View {
+    let name: String
 
-    /// The dark theme's shade on a dark face, the light one's on white.
-    private var ring: Color {
-        let (dark, light) = accent.shades
-        return Color(uiColor: UIColor(hex: style == .light ? light : dark))
+    var body: some View {
+        Image("Icons/\(name)")
+            .resizable()
+            .interpolation(.high)
+            .aspectRatio(1, contentMode: .fit)
+            .clipShape(.rect(cornerRadius: 13.5, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 
 #Preview {
-    NavigationStack { AppearanceView() }
+    NavigationStack { AppearanceView() }.environment(AppModel.preview())
 }

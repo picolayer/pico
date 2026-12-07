@@ -81,9 +81,13 @@ final class AppModel {
     }
 
     private(set) var link: MacLink?
-    private(set) var connection: Connection = .idle
+    private(set) var connection: Connection = .idle {
+        didSet { if connection != oldValue { showIsland() } }
+    }
     /// What's in front of you; nil until the Mac first answers.
-    var brief: Brief?
+    var brief: Brief? {
+        didSet { showIsland() }
+    }
     /// What Pico said, oldest first.
     private(set) var messages: [LeadMessage] = []
     /// What Pico is doing right now.
@@ -382,6 +386,18 @@ final class AppModel {
         link.lastHost = host
         self.link = link
         LinkStore.save(link)
+    }
+
+    /// Pico in the Dynamic Island, as the brief and the connection go (`Island`); off in Settings.
+    func showIsland() {
+        guard !sample else { return }
+        let look = Appearance.shared
+        let state: @MainActor @Sendable () -> IslandState? = { [weak self] in
+            guard let self, look.island, case .live = self.connection else { return nil }
+            return IslandState.from(self.brief, connected: true)
+        }
+        let colour = look.accent.shades.dark
+        Task { await Island.shared.show(state(), colour: colour, brief: state) }
     }
 
     func apply(_ event: StreamEvent) {

@@ -152,7 +152,7 @@ struct CardsView: View {
         .picoList()
         .overlay {
             if brief.needsYou.isEmpty, brief.cards.isEmpty, brief.usage.isEmpty, brief.later.isEmpty {
-                AllClear()
+                AllClear(done: !brief.done.isEmpty)
             }
         }
         .refreshable { await model.refresh() }
@@ -220,13 +220,17 @@ struct CardsView: View {
     }
 }
 
-/// Nothing needs you: the ring, and a word.
-private struct AllClear: View {
+/// Nothing needs you: Pico, content (pleased when work has just finished), and a word.
+struct AllClear: View {
+    var done = false
+    private var accent = Appearance.shared.accent
+
+    init(done: Bool = false) { self.done = done }
+
     var body: some View {
         VStack(spacing: 14) {
-            Circle()
-                .strokeBorder(.hairlineStrong, lineWidth: 5)
-                .frame(width: 44, height: 44)
+            PicoView(pose: done ? .done : .idle, colour: accent.shades.dark)
+                .frame(width: 56, height: 56)
             Text("Nothing needs you right now.")
                 .font(.subheadline)
                 .foregroundStyle(.muted)
