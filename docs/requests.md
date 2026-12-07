@@ -362,4 +362,5 @@ live in `design.md` say so.
 - [x] A solid visual language before the rest of the features (PR #27): the icon options split into two sheets, the circle (the bold ring, C1–C23) and the diamond (the picolayer mark, D1–D10). Dropped the soft mark on deep teal, the soft mint mark, the black soft bevel mark on the light theme's teal and the three white tiles.
 - [x] More circle options: a dark 3D ring on teal (two teals), pixel rings at 24, 32, 40 and 64px cells, today's ring on deep teal, navy, graphite, plum and paper, a white 3D ring on non-finance teals and greens (lagoon, petrol, eucalyptus, pine, after the Orca icon), and the white ring on gradients (sunset, aurora, ocean).
 - [x] The mascot work joins PR #27, with only Pico kept (`docs/design/mascot.md`); the petal crew, Moon, Lume, Cairn, Wink and the unsketched ideas are gone.
+- [x] The white 3D rings' soft shadows and fill, replicated for the black ring on colours and on white, and for the coloured and white rings on black (C24–C34).
 - [ ] Pick the icon and how Pico is used, then make them live (app icons, menu bar, org avatar).
