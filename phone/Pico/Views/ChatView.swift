@@ -85,6 +85,12 @@ private struct YouBubble: View {
                 .background(.raised, in: .rect(cornerRadius: 18))
                 .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.hairline, lineWidth: 1))
                 .textSelection(.enabled)
+            if let request, !request.files.isEmpty {
+                Label(request.files.joined(separator: ", "), systemImage: "paperclip")
+                    .font(.caption)
+                    .foregroundStyle(.dim)
+                    .lineLimit(1)
+            }
             if let request {
                 switch request.state {
                 case .sending:

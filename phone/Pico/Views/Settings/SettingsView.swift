@@ -1,16 +1,36 @@
-// The Mac this iPhone is linked to, its notifications, and unlinking.
+// Settings, as on the Mac (its tabs here as pages): the Mac this iPhone is linked to and its
+// Pico, how Pico looks here, how much usage is left, Slack, your contexts, what Pico learned,
+// what work may do without asking, notifications, developer mode, and unlinking.
 
 import SwiftUI
 import UserNotifications
+
+/// Where Settings opens.
+enum SettingsPage: String, Identifiable {
+    case main, usage
+
+    var id: Self { self }
+}
+
+/// A page of Settings.
+enum SettingsRoute: Hashable {
+    case appearance, usage, slack, contexts, learned
+}
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @State private var path: [SettingsRoute]
     @State private var unlinking = false
 
+    /// Opened on `start` (Usage, from the gauge): back from it is Settings itself.
+    init(start: SettingsPage = .main) {
+        _path = State(initialValue: start == .usage ? [.usage] : [])
+    }
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Form {
                 if let link = model.link {
                     Section("Mac") {
@@ -24,8 +44,46 @@ struct SettingsView: View {
                                 Text(statusText)
                             }
                         }
+                        if let version = model.macVersion {
+                            LabeledContent("Pico", value: version)
+                        }
                         if case .offline = model.connection {
                             Button("Try Again") { model.reconnect() }
+                        }
+                    }
+                    Section {
+                        NavigationLink(value: SettingsRoute.appearance) {
+                            Label("Appearance", systemImage: "paintpalette")
+                        }
+                        NavigationLink(value: SettingsRoute.usage) {
+                            LabeledContent {
+                                if let left = model.usage?.percentLeft { Text("\(left)% left") }
+                            } label: {
+                                Label("Usage", systemImage: "gauge.with.dots.needle.33percent")
+                            }
+                        }
+                        NavigationLink(value: SettingsRoute.slack) {
+                            Label("Connectors", systemImage: "powerplug")
+                        }
+                        NavigationLink(value: SettingsRoute.contexts) {
+                            Label("Contexts", systemImage: "square.stack.3d.up")
+                        }
+                        NavigationLink(value: SettingsRoute.learned) {
+                            Label("Learned", systemImage: "brain")
+                        }
+                    }
+                    if let access = model.settings?.access {
+                        Section {
+                            Picker(selection: Binding(get: { access }, set: { new in Task { await model.setAccess(new) } })) {
+                                ForEach(Access.allCases) { a in
+                                    Text(a.title).tag(a)
+                                }
+                            } label: {
+                                Label("Work may", systemImage: access.symbol)
+                            }
+                            .accessibilityIdentifier("settings-access")
+                        } footer: {
+                            Text(access.detail)
                         }
                     }
                     Section {
@@ -47,6 +105,14 @@ struct SettingsView: View {
                     } footer: {
                         Text("What needs you, when you're away from \(link.mac); urgent things always. Answer, put off or tell Pico from the lock screen.")
                     }
+                    if let settings = model.settings {
+                        Section {
+                            Toggle("Developer Mode", isOn: Binding(get: { settings.developer }, set: { on in Task { await model.setDeveloper(on) } }))
+                                .accessibilityIdentifier("developer-mode")
+                        } footer: {
+                            Text("Ids on everything (c95, d12, t58), here and on your Mac, and the heavy logs. For working on Pico itself.")
+                        }
+                    }
                     Section {
                         Button("Unlink This iPhone", role: .destructive) { unlinking = true }
                     } footer: {
@@ -56,11 +122,20 @@ struct SettingsView: View {
                 Section {
                     LabeledContent("Version", value: Bundle.main.version)
                 } footer: {
-                    Text("Pico reaches your Mac over Tailscale: both need it on, signed in to the same account.")
+                    Text("Pico reaches your Mac over Tailscale: both need it on, signed in to the same account. Updates come from TestFlight or the App Store.")
                 }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: SettingsRoute.self) { route in
+                switch route {
+                case .appearance: AppearanceView()
+                case .usage: UsageView()
+                case .slack: SlackView()
+                case .contexts: ContextsView()
+                case .learned: LearnedView()
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", systemImage: "checkmark") { dismiss() }
@@ -68,6 +143,7 @@ struct SettingsView: View {
             }
             // Back from the Settings app: it may have changed.
             .task { await model.setUpNotifications(asking: false) }
+            .task { await model.loadExtras() }
             .confirmationDialog("Unlink this iPhone?", isPresented: $unlinking, titleVisibility: .visible) {
                 Button("Unlink", role: .destructive) {
                     Task {

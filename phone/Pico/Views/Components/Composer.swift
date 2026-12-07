@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-struct Composer: View {
+struct Composer<Leading: View, Trailing: View>: View {
     @Binding var text: String
     let placeholder: String
     /// Whether you're typing in it. Put it in `safeAreaInset`, not `safeAreaBar`: a field in a
@@ -13,7 +13,30 @@ struct Composer: View {
     var focus: FocusState<Bool>.Binding
     var busy = false
     var sendLabel: LocalizedStringKey = "Send"
+    /// Before the field (the + menu) and after it (the shield), each inside the glass.
+    let leading: Leading
+    let trailing: Trailing
     let send: () -> Void
+
+    init(
+        text: Binding<String>,
+        placeholder: String,
+        focus: FocusState<Bool>.Binding,
+        busy: Bool = false,
+        sendLabel: LocalizedStringKey = "Send",
+        @ViewBuilder leading: () -> Leading,
+        @ViewBuilder trailing: () -> Trailing,
+        send: @escaping () -> Void
+    ) {
+        _text = text
+        self.placeholder = placeholder
+        self.focus = focus
+        self.busy = busy
+        self.sendLabel = sendLabel
+        self.leading = leading()
+        self.trailing = trailing()
+        self.send = send
+    }
 
     private var ready: Bool {
         !busy && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -21,6 +44,9 @@ struct Composer: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
+            leading
+                .padding(.leading, 7)
+                .padding(.bottom, 7)
             TextField(placeholder, text: $text, axis: .vertical)
                 .lineLimit(1...6)
                 .focused(focus)
@@ -39,9 +65,12 @@ struct Composer: View {
                     text = kept
                     submit()
                 }
-                .padding(.leading, 18)
+                .padding(.leading, Leading.self == EmptyView.self ? 18 : 0)
                 .padding(.vertical, 13)
                 .accessibilityIdentifier("prompt")
+            trailing
+                .padding(.bottom, 7)
+                .padding(.trailing, ready || busy || Trailing.self == EmptyView.self ? 0 : 7)
             if ready || busy {
                 Button(action: submit) {
                     Group {
@@ -77,6 +106,19 @@ struct Composer: View {
         // Down goes the keyboard, so what happens next is in sight.
         focus.wrappedValue = false
         send()
+    }
+}
+
+extension Composer where Leading == EmptyView, Trailing == EmptyView {
+    init(
+        text: Binding<String>,
+        placeholder: String,
+        focus: FocusState<Bool>.Binding,
+        busy: Bool = false,
+        sendLabel: LocalizedStringKey = "Send",
+        send: @escaping () -> Void
+    ) {
+        self.init(text: text, placeholder: placeholder, focus: focus, busy: busy, sendLabel: sendLabel, leading: { EmptyView() }, trailing: { EmptyView() }, send: send)
     }
 }
 

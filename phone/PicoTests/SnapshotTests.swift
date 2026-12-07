@@ -1,0 +1,233 @@
+// Visual tests: each screen the iPhone gained from the Mac (docs/features.md), drawn with made-up
+// data in light and dark, compared with the pictures kept in `__Snapshots__` (recorded on one
+// simulator, named in `__Snapshots__/DEVICE`; elsewhere they're drawn but not compared). A
+// picture that differs fails the test, and what it drew lands in `__Snapshots__/Failures/`.
+// Record them again with `TEST_RUNNER_PICO_RECORD_SNAPSHOTS=1` (xcodebuild passes it on).
+
+import SwiftUI
+import Testing
+import UIKit
+@testable import Pico
+
+@MainActor
+@Suite(.serialized)
+struct SnapshotTests {
+    @Test(arguments: [false, true])
+    func cards(dark: Bool) async throws {
+        try await Snapshot.check("cards", dark: dark) { NavigationStack { CardsView() } }
+    }
+
+    @Test func cardsByProject() async throws {
+        try await Snapshot.check("cards-by-project", dark: false, groupBy: .project) { NavigationStack { CardsView() } }
+    }
+
+    @Test(arguments: [false, true])
+    func aReplyToSendOrReactTo(dark: Bool) async throws {
+        try await Snapshot.check("card-reply", dark: dark) { NavigationStack { CardDetailView(id: 5) } }
+    }
+
+    @Test(arguments: [false, true])
+    func quarantine(dark: Bool) async throws {
+        try await Snapshot.check("card-quarantine", dark: dark) { NavigationStack { CardDetailView(id: 6) } }
+    }
+
+    @Test func aCardWithChecksStepsAndLinks() async throws {
+        try await Snapshot.check("card-steps", dark: false, height: 1100) { NavigationStack { CardDetailView(id: 4) } }
+    }
+
+    @Test(arguments: [false, true])
+    func aPermissionRequest(dark: Bool) async throws {
+        try await Snapshot.check("decision-permission", dark: dark) { NavigationStack { DecisionDetailView(id: 13) } }
+    }
+
+    @Test func aDecisionFromHistory() async throws {
+        try await Snapshot.check("history-decision", dark: false, height: 1000) { NavigationStack { HistoryDetailView(key: "d9") } }
+    }
+
+    @Test func aCardFromHistory() async throws {
+        try await Snapshot.check("history-card", dark: false) { NavigationStack { HistoryDetailView(key: "c1") } }
+    }
+
+    @Test(arguments: [false, true])
+    func settings(dark: Bool) async throws {
+        try await Snapshot.check("settings", dark: dark, height: 1300) { SettingsView() }
+    }
+
+    @Test func usage() async throws {
+        try await Snapshot.check("settings-usage", dark: false) { NavigationStack { UsageView() } }
+    }
+
+    @Test func appearance() async throws {
+        try await Snapshot.check("settings-appearance", dark: false) { NavigationStack { AppearanceView() } }
+    }
+
+    @Test func slack() async throws {
+        try await Snapshot.check("settings-slack", dark: false, height: 1200) { NavigationStack { SlackView() } }
+    }
+
+    @Test func contextsAndLearned() async throws {
+        try await Snapshot.check("settings-contexts", dark: false) { NavigationStack { ContextsView() } }
+        try await Snapshot.check("settings-learned", dark: false) { NavigationStack { LearnedView() } }
+    }
+
+    @Test(arguments: [false, true])
+    func thePrompt(dark: Bool) async throws {
+        try await Snapshot.check("prompt", dark: dark, height: 320) { PromptPieces() }
+    }
+
+    @Test func theComparisonSeesAChange() async throws {
+        let size = CGSize(width: 200, height: 80)
+        let a = try await Snapshot.draw(Text("Done").padding(), size: size, dark: false)
+        let same = try await Snapshot.draw(Text("Done").padding(), size: size, dark: false)
+        let b = try await Snapshot.draw(Text("Later").padding(), size: size, dark: false)
+        #expect(Snapshot.differs(a, same) == 0)
+        #expect(Snapshot.differs(a, b) > 0.002)
+    }
+
+    @Test func markdown() async throws {
+        let text = """
+            ## Deploy
+            The cart service timed out after https://github.com/example/storefront/pull/518 (see t32).
+
+            | Service | p95 | Errors |
+            |---|--:|--:|
+            | cart | 2.4 s | 2.3% |
+            | search | 180 ms | 0.1% |
+
+            ---
+            - Roll back
+              - or scale out
+            """
+        try await Snapshot.check("markdown", dark: false, height: 520) {
+            ScrollView { MarkdownView(text).padding(20) }.background(.canvas)
+        }
+    }
+}
+
+/// The prompt's pieces, together, as the home screen stacks them (with a fixed placeholder: the
+/// real one changes with the time of day).
+private struct PromptPieces: View {
+    @Environment(AppModel.self) private var model
+    @State private var text = "ask @sa"
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Spacer()
+            ReplyPill(title: "Bumped serde to 1.0.229") {}
+            AttachmentsStrip()
+            Composer(text: $text, placeholder: "What should happen next?", focus: $focused, leading: { AddMenu() }, trailing: { AccessMenu() }) {}
+                .suggestions(for: $text)
+        }
+        .padding(12)
+        .background(.canvas)
+        .task {
+            model.attach(Data(count: 2048), name: "deploy-log.txt", type: "text/plain")
+        }
+    }
+}
+
+@MainActor
+enum Snapshot {
+    /// The device the pictures were recorded on; elsewhere, they're drawn but not compared.
+    static var device: String {
+        "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion), \(Int(UIScreen.main.bounds.width))x\(Int(UIScreen.main.bounds.height))"
+    }
+
+    static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appending(path: "__Snapshots__")
+
+    static var recording: Bool { ProcessInfo.processInfo.environment["PICO_RECORD_SNAPSHOTS"] == "1" }
+
+    /// Draw `view` (with made-up data) and compare it with its picture.
+    static func check(
+        _ name: String,
+        dark: Bool,
+        width: CGFloat = 393,
+        height: CGFloat = 852,
+        groupBy: GroupBy = .urgency,
+        @ViewBuilder _ view: () -> some View
+    ) async throws {
+        let file = "\(name)\(dark ? "-dark" : "").png"
+        // What's kept on this simulator (a UI test's choices, yours) doesn't change the picture.
+        UserDefaults.standard.set(groupBy.rawValue, forKey: "cards.groupBy")
+        let look = Appearance.shared
+        (look.theme, look.accent, look.iconStyle) = (.system, .teal, .black)
+        let model = AppModel.preview()
+        let image = try await draw(view().environment(model).tint(.ink), size: CGSize(width: width, height: height), dark: dark)
+        let png = try #require(image.pngData())
+        let reference = folder.appending(path: file)
+        let fm = FileManager.default
+        if recording {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try png.write(to: reference)
+            try device.write(to: folder.appending(path: "DEVICE"), atomically: true, encoding: .utf8)
+            return
+        }
+        let recordedOn = try? String(contentsOf: folder.appending(path: "DEVICE"), encoding: .utf8)
+        guard recordedOn == device else { return } // drawn (it didn't crash), not compared
+        guard let kept = try? Data(contentsOf: reference), let keptImage = UIImage(data: kept) else {
+            Issue.record("No picture for \(file): record them (TEST_RUNNER_PICO_RECORD_SNAPSHOTS=1)")
+            return
+        }
+        let difference = differs(image, keptImage)
+        if difference > 0.002 {
+            let failures = folder.appending(path: "Failures")
+            try? fm.createDirectory(at: failures, withIntermediateDirectories: true)
+            try? png.write(to: failures.appending(path: file))
+            Issue.record("\(file) looks different: \(String(format: "%.2f", difference * 100))% of it changed (see __Snapshots__/Failures/\(file))")
+        }
+    }
+
+    /// `view` drawn in a window of its own, at `size`, a pixel a point (enough to see a change,
+    /// and light to keep).
+    static func draw(_ view: some View, size: CGSize, dark: Bool) async throws -> UIImage {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.overrideUserInterfaceStyle = dark ? .dark : .light
+        window.windowLevel = .alert + 1
+        let host = UIHostingController(rootView: view)
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        // Its tasks run (what it loads, made up) and it settles.
+        for _ in 0..<6 {
+            try await Task.sleep(for: .milliseconds(100))
+            window.layoutIfNeeded()
+        }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            window.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+        }
+    }
+
+    /// How much of `a` differs from `b` (0 to 1): pixels any channel of which is off by more
+    /// than a little (antialiasing), or everything when their sizes differ.
+    static func differs(_ a: UIImage, _ b: UIImage) -> Double {
+        guard let pa = pixels(a), let pb = pixels(b), pa.width == pb.width, pa.height == pb.height else { return 1 }
+        var off = 0
+        for i in stride(from: 0, to: pa.bytes.count, by: 4) {
+            for c in 0..<3 where abs(Int(pa.bytes[i + c]) - Int(pb.bytes[i + c])) > 12 {
+                off += 1
+                break
+            }
+        }
+        return Double(off) / Double(pa.width * pa.height)
+    }
+
+    private static func pixels(_ image: UIImage) -> (bytes: [UInt8], width: Int, height: Int)? {
+        guard let cg = image.cgImage else { return nil }
+        let (w, h) = (cg.width, cg.height)
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let ctx = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        return drawn ? (bytes, w, h) : nil
+    }
+}

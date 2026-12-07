@@ -1,0 +1,247 @@
+# Features
+
+Every feature you can use, and where it's built: the daemon's API (what the apps call), the Mac app (its
+panel, and the island, which shows the same panel), and the iPhone app. The CLI (`pico`) is listed by
+route at the end.
+
+**Keep it current.** A change that adds or changes a feature updates its row here, in the same commit. A
+feature built on one side and not the other says so, and why. A new daemon route gets a row under
+[Routes](#routes): `ui/src/lib/features.test.ts` fails until it has one (and when a route the Mac or
+the iPhone calls isn't in the router any more).
+
+| Mark | Means |
+|---|---|
+| ✓ | built |
+| ◐ | built in part (the note says what's missing) |
+| — | not built yet |
+| n/a | doesn't apply there (the note says why) |
+
+## The prompt
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| Tell Pico something, or ask it | `POST /v1/messages` | ✓ | ✓ | Return sends on both. |
+| A placeholder for the time of day | | ✓ | ✓ | |
+| The draft is kept across restarts | | ✓ | ✓ | A sent draft never comes back. |
+| The draft follows between windows | | ✓ | n/a | The panel and the island share it; the phone has one window. |
+| Reply to a card or decision from the prompt ("↳ title", ✕ to stop) | `POST /v1/messages` | ✓ | ✓ | Goes as `Re c5 "title": …`; a card goes, unless Pico keeps it. |
+| Suggestions while typing: `@` people, `#` channels, projects, files | `GET /v1/suggest` | ✓ | ✓ | Taken as the Mac sends them: `Sam Lee (@sam on Slack)`. |
+| `#123`: PRs and issues on the cards | | ✓ | ✓ | Found on the device, without asking the Mac. |
+| Links as chips while typing (named, with the page's title) | `GET /v1/preview` | ✓ | ◐ | iPhone: links go as typed; they read as named links once Pico says them. |
+| Attach files | `POST /v1/attachments` | ✓ | ✓ | Mac: + menu, paste, drop. iPhone: Photos, Take Photo, Files. 25 MB each. |
+| Paste a picture to attach it | `POST /v1/attachments` | ✓ | — | iPhone: through Photos for now. |
+| Drop files from Finder, paste Finder's files as paths | | ✓ | n/a | The Mac's files. |
+| Screenshot, screen recording | `POST /v1/attachments` | ✓ | n/a | iPhone screenshots go through Photos. |
+| Dictate | | ✓ | n/a | Mac: ⌥Space or the + menu. iPhone: the keyboard's microphone. |
+| What work may do without asking (the shield: ask, accept edits, approve for me, full access) | `GET`/`PUT /v1/settings` | ✓ | ✓ | Also in iPhone Settings. |
+| Keyboard shortcuts (Tab, ↑↓, ⌘1–9, ⌘⌫, ⌘G, ⌘., Esc) | | ✓ | n/a | |
+
+## What you asked, and Chat
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| What you just asked, over the prompt, with what Pico is doing | `GET /v1/events` | ✓ | ✓ | |
+| Quick answers ("Looking it up…") | `GET /v1/events` (`answering`) | ✓ | ✓ | |
+| Queued behind usage, working (N tasks), waiting on you | | ✓ | ✓ | |
+| The tasks and cards a request started, as chips | | ✓ | ✓ | |
+| Files sent with it | | ✓ | ✓ | |
+| A card that answers your message opens by itself | | ✓ | ◐ | iPhone: it's a chip to tap instead of opening over what you're doing. |
+| Chat: everything said, both ways | `GET /v1/events`, `GET /v1/messages` | ✓ | ✓ | Including what you said from elsewhere (`reply_to`). |
+| Stop all work | `POST /v1/stop` | ✓ | ✓ | Mac: ⌘. ; iPhone: Tasks → Stop All. |
+
+## Cards
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| Decisions first, then cards by urgency (urgent, important, normal, later) or by project | | ✓ | ✓ | Mac: ⌘G; iPhone: the first group's menu. Kept. |
+| Quarantine: what looks like an attack, apart and last | | ✓ | ✓ | |
+| New: never opened | | ✓ | ✓ | What was up before the first run counts as opened. |
+| Urgent (P0) mark, checks tally, something to read | | ✓ | ✓ | |
+| The project chip (`Space › project`), the PR and issue chips with their state | | ✓ | ✓ | Open, draft, merged, closed; done, not planned. |
+| Where it came from (Slack), opening the message | | ✓ | ✓ | |
+| The sender's name opens a DM with them | `GET /v1/slack` (`team_id`) | ✓ | — | |
+| Facts, a tree, checks with their evidence and fix | | ✓ | ✓ | |
+| Links, named (`#518`, `ENG-12`, a Slack thread), or a page's title and icon | `GET /v1/preview` | ✓ | ✓ | |
+| What the work made to read | `GET /v1/cards/{id}/artifacts/{n}` | ✓ | ✓ | Mac also: its own window, open in your editor. |
+| Next steps, one tap each | `POST /v1/cards/{id}/act` | ✓ | ✓ | |
+| What a step will do, before starting it | | ✓ | ✓ | iPhone: ⓘ by the step. |
+| A step already done or being done by later work | | ✓ | ✓ | |
+| Several steps at once ("Do these 2") | `POST /v1/cards/{id}/act` | ✓ | — | |
+| Done | `POST /v1/cards/{id}/dismiss` | ✓ | ✓ | iPhone: swipe, menu, or the card's bar. |
+| Later: in 1 hour, 3 hours, tomorrow at 9:00, Monday at 9:00 | `POST /v1/cards/{id}/later` | ✓ | ✓ | |
+| Not needed, and why | `POST /v1/cards/{id}/dismiss` | ✓ | ✓ | |
+| Ask or reply | `POST /v1/messages` | ✓ | ✓ | iPhone: the menu (in the prompt) or the card's Reply (a sheet). |
+| It's an attack; not an attack | `POST /v1/cards/{id}/danger`, `/safe` | ✓ | ✓ | |
+| Always treat its sender as adversarial | `GET`/`PUT /v1/adversaries` | ✓ | ✓ | |
+| Move to a project, rename a project, say what it's part of | `POST /v1/cards/{id}/project`, `POST /v1/projects/rename`, `PUT /v1/projects/space` | ✓ | ✓ | |
+| Open in Slack | | ✓ | ✓ | |
+| A right-click (touch and hold) menu with all of it | | ✓ | ✓ | |
+| Swipe a row: done, later | | n/a | ✓ | |
+| Opens on the last brief, never blank | | ✓ | ✓ | |
+| Says when the Mac can't be reached, and tries again | | ✓ | ✓ | |
+| A failed action says why, with Try again | | ✓ | ◐ | iPhone: says why; you try again. |
+
+## Replies drafted for you
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| What they said, and the draft in your voice to change | | ✓ | ✓ | Your changes stay while the card's up (iPhone: until the app quits). |
+| `@` people in the reply | `GET /v1/suggest` | ✓ | ✓ | |
+| Send (as you, after you say so) | `POST /v1/cards/{id}/send` | ✓ | ✓ | |
+| Send and start the work it hands you | `POST /v1/cards/{id}/send`, `/act` | ✓ | ✓ | |
+| React ✅ instead of replying | `POST /v1/cards/{id}/react` | ✓ | ✓ | Only an answer to someone's message. |
+
+## Decisions
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| Why, each option with what it does, the suggested one first | | ✓ | ✓ | |
+| Pros and cons, and whether it can be undone; pick from there | | ✓ | ✓ | |
+| Choose | `POST /v1/decisions/{id}/answer` | ✓ | ✓ | One-way choices ask first. |
+| Ask about it first, and the answers | `POST /v1/decisions/{id}/ask` | ✓ | ✓ | |
+| Answer in your words (a question asks instead) | `POST /v1/decisions/{id}/answer`, `/ask` | ✓ | ✓ | |
+| A permission request's command, in one line | | ✓ | ✓ | |
+| Later | `POST /v1/decisions/{id}/later` | ✓ | ✓ | |
+| Move to a project | `POST /v1/decisions/{id}/project` | ✓ | ✓ | |
+| A long question as a headline and points | | ✓ | — | |
+
+## Tasks
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| Working, blocked, done, with a mark for each state | `GET /v1/events` | ✓ | ✓ | |
+| The latest line, the blocker, the proof (or that there's none) | | ✓ | ✓ | |
+| `t24` in what Pico says opens the task | | ✓ | ✓ | |
+| A task chip's popover, with the thread of related tasks | | ✓ | ◐ | iPhone: opens the task. |
+
+## History and Later
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| What you handled, by day, with how | `GET /v1/history` | ✓ | ✓ | |
+| One of them in full: the card or decision as it went, and what the work did | `GET /v1/history/{key}` | ✓ | ✓ | |
+| What comes back later: bring it back now, or call off scheduled work | `POST /v1/later/{key}/cancel` | ✓ | ✓ | |
+
+## Usage
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| How much is left, by the gear | `GET /v1/agents/usage` | ✓ | ✓ | iPhone: a ring around the gear (touch and hold it for Usage). |
+| Each account's plan windows, and what Pico used of it | `GET /v1/agents/usage` | ✓ | ✓ | |
+| Out of usage: when it's back, and what waits | `GET /v1/events` (`usage`) | ✓ | ✓ | |
+
+## Settings
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| Pico's version on the Mac | `GET /v1/health` | ✓ | ✓ | |
+| Check for Updates | | ◐ | n/a | Not set up yet (picolayer/pico#40). The iPhone updates from TestFlight or the App Store. |
+| Theme (system, light, dark) | | ✓ | ✓ | Kept on each device. |
+| Accent | | ✓ | ✓ | Kept on each device. |
+| App icon (Graphite, Black, Light, the ring in the accent) | | ✓ | ✓ | The Dock's; the home screen's. |
+| Look (panel or island), where the icon shows, how the island opens, ⌥Space dictates, open files in, Quit | | ✓ | n/a | The Mac's. |
+| Slack: connected as whom, connect (manifest, tokens), disconnect | `GET /v1/slack`, `GET /v1/slack/manifest`, `POST /v1/slack/connect`, `POST /v1/slack/disconnect` | ✓ | ✓ | |
+| How you write: learned from your messages, learn again | `GET`/`POST /v1/slack/style` | ✓ | ✓ | |
+| What comes to Pico: whole channels, Slack groups | `PUT /v1/slack/channels`, `GET`/`PUT /v1/slack/groups` | ✓ | ✓ | |
+| Who's treated as adversarial | `GET`/`PUT /v1/adversaries` | ✓ | ✓ | |
+| Contexts (work, personal, …) | `GET`/`PUT /v1/contexts` | ✓ | ✓ | |
+| What Pico learned, yours and your team's | `GET`/`PUT /v1/learned` | ✓ | ✓ | |
+| Developer mode: ids on everything | `GET`/`PUT /v1/settings` | ✓ | ✓ | The panel's own events: Mac only (`POST /v1/ui-events`). |
+| Sign in again where it expired | `POST /v1/signin/renew` | ✓ | n/a | It opens the Mac's browser. |
+
+## Phones and notifications
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| Link a phone (a code to scan), see linked phones, unlink | `POST /v1/devices/link`, `GET /v1/devices`, `POST /v1/devices/{id}/unlink` | ✓ | ✓ | The Mac shows the code; the phone scans it (`POST /v1/link`) and can unlink itself. |
+| Send a test notification | `POST /v1/devices/{id}/test` | ✓ | n/a | The Mac sends it, to the phone. |
+| Notifications | `POST /v1/devices/{id}/push` | ✓ | ✓ | Mac: its own, or the island's peek. iPhone: while you're away from the Mac. |
+| Act from the notification (lock screen) | | n/a | ✓ | Ask, later, done, tell Pico. |
+
+## Reading
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| Markdown: headings, lists (nested), quotes, code, rules, bold, links | | ✓ | ✓ | |
+| Tables | | ✓ | ✓ | |
+| Tables printed by `psql` or MySQL | | ✓ | — | |
+| A first heading that repeats the title is dropped | | ✓ | — | |
+| Bare links named for what they are | | ✓ | ✓ | |
+
+## Only on one
+
+| Feature | Where | Why |
+|---|---|---|
+| The island, the hotkey, the menu bar icon, the app menu, the Dock icon, the panel window | Mac | They're the Mac's. |
+| Screen capture, dropping files, opening in your editor, reading in a window of its own | Mac | |
+| Swipe actions, haptics, pull to refresh, the lock screen's buttons, `pico://ask` (the Action button) | iPhone | |
+
+## Routes
+
+Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` reads the router
+(`crates/daemon/src/lib.rs`), the Mac's client (`ui/src/lib/api/client.ts`) and the iPhone's calls
+(`phone/Pico`), and fails when one isn't here.
+
+| Route | Mac | iPhone | CLI |
+|---|---|---|---|
+| `GET /v1/health` | ✓ | ✓ | |
+| `POST /v1/link` | | ✓ | |
+| `GET /v1/brief` | | ✓ | ✓ |
+| `GET /v1/events` | ✓ | ✓ | |
+| `POST /v1/messages` | ✓ | ✓ | ✓ |
+| `GET /v1/messages` | | | ✓ |
+| `GET /v1/decisions/{id}` | | | ✓ |
+| `POST /v1/decisions/{id}/answer` | ✓ | ✓ | ✓ |
+| `POST /v1/decisions/{id}/ask` | ✓ | ✓ | ✓ |
+| `POST /v1/decisions/{id}/later` | ✓ | ✓ | |
+| `POST /v1/decisions/{id}/project` | ✓ | ✓ | ✓ |
+| `POST /v1/stop` | ✓ | ✓ | ✓ |
+| `GET /v1/log` | | | ✓ |
+| `GET /v1/usage` | | | ✓ |
+| `GET /v1/agents/usage` | ✓ | ✓ | |
+| `GET /v1/tasks/{id}/trace` | | | ✓ |
+| `POST /v1/ui-events` | ✓ | | |
+| `POST /v1/cards/{id}/dismiss` | ✓ | ✓ | ✓ |
+| `POST /v1/cards/{id}/later` | ✓ | ✓ | ✓ |
+| `POST /v1/later/{key}/cancel` | ✓ | ✓ | ✓ |
+| `GET /v1/history` | ✓ | ✓ | ✓ |
+| `GET /v1/history/{key}` | ✓ | ✓ | ✓ |
+| `POST /v1/cards/{id}/act` | ✓ | ✓ | ✓ |
+| `POST /v1/cards/{id}/send` | ✓ | ✓ | ✓ |
+| `POST /v1/cards/{id}/react` | ✓ | ✓ | ✓ |
+| `POST /v1/cards/{id}/danger` | ✓ | ✓ | ✓ |
+| `POST /v1/cards/{id}/safe` | ✓ | ✓ | ✓ |
+| `GET /v1/adversaries` | ✓ | ✓ | ✓ |
+| `PUT /v1/adversaries` | ✓ | ✓ | ✓ |
+| `POST /v1/cards/{id}/project` | ✓ | ✓ | ✓ |
+| `POST /v1/projects/rename` | ✓ | ✓ | ✓ |
+| `PUT /v1/projects/space` | ✓ | ✓ | ✓ |
+| `GET /v1/cards/{id}/artifacts/{n}` | ✓ | ✓ | |
+| `GET /v1/slack` | ✓ | ✓ | ✓ |
+| `GET /v1/slack/manifest` | ✓ | ✓ | |
+| `POST /v1/slack/connect` | ✓ | ✓ | |
+| `POST /v1/slack/disconnect` | ✓ | ✓ | |
+| `PUT /v1/slack/channels` | ✓ | ✓ | |
+| `GET /v1/slack/groups` | ✓ | ✓ | ✓ |
+| `PUT /v1/slack/groups` | ✓ | ✓ | ✓ |
+| `GET /v1/slack/read` | | | ✓ |
+| `GET /v1/slack/search` | | | ✓ |
+| `GET /v1/slack/people` | | | ✓ |
+| `POST /v1/slack/drafts` | | | ✓ |
+| `GET /v1/slack/style` | ✓ | ✓ | ✓ |
+| `POST /v1/slack/style` | ✓ | ✓ | ✓ |
+| `POST /v1/signin/renew` | ✓ | | |
+| `GET /v1/contexts` | ✓ | ✓ | |
+| `PUT /v1/contexts` | ✓ | ✓ | |
+| `GET /v1/learned` | ✓ | ✓ | ✓ |
+| `PUT /v1/learned` | ✓ | ✓ | ✓ |
+| `GET /v1/settings` | ✓ | ✓ | ✓ |
+| `PUT /v1/settings` | ✓ | ✓ | ✓ |
+| `POST /v1/attachments` | ✓ | ✓ | ✓ |
+| `GET /v1/suggest` | ✓ | ✓ | ✓ |
+| `GET /v1/preview` | ✓ | ✓ | |
+| `GET /v1/devices` | ✓ | | ✓ |
+| `POST /v1/devices/link` | ✓ | | |
+| `POST /v1/devices/{id}/unlink` | ✓ | ✓ | |
+| `POST /v1/devices/{id}/push` | | ✓ | |
+| `POST /v1/devices/{id}/test` | ✓ | | ✓ |

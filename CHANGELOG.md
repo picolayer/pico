@@ -12,6 +12,31 @@ while it changes fast), and commits follow
 
 ### Added
 
+- The iPhone does what the Mac does (each feature, and where it's built, in
+  [docs/features.md](docs/features.md)):
+  - The prompt: **+** to send photos, one taken now, or files; suggestions as you type (`@`
+    someone in Slack, `#` a channel or a PR on your cards, a project, a file on the Mac); the
+    shield for what work may do without asking; Ask or reply on a card's menu, so the prompt
+    answers it; what you were typing is still there next time.
+  - Cards: by urgency or by project, with Quarantine last (It's an attack, Not an attack,
+    Always treat them as adversarial); what you haven't opened marked new; checks and something
+    to read on each row; React ✅ instead of a reply; Send and start the work it hands you; what a
+    step will do, before you start it; links named for what they are, other pages by their title;
+    Move to another project, Rename it, or say what it's part of; the last cards show at once,
+    while it connects.
+  - Decisions: answer in your words (a question asks instead), a permission request's command
+    in full, and choose from an option's pros and cons.
+  - History: tap one for all of it, as it went, and what the work did.
+  - Usage: a ring around the gear for how much is left (touch and hold it for Usage), and
+    Settings → Usage with each account's windows and what Pico used.
+  - Settings: Pico's version on the Mac; Appearance (theme, accent, and the app icon: Graphite,
+    Black or Light, the ring in your accent); Connectors (Slack: connect, how you write, channels,
+    groups, who's treated as adversarial); Contexts; Learned; what work may do; developer mode
+    (ids on everything).
+  - Text: tables, rules, nested lists; `t24` opens its task.
+- Pictures of every new iPhone screen, in light and dark, checked on each test run (snapshot
+  tests), and UI tests that tap through each feature. A test keeps docs/features.md honest: it
+  fails when the daemon gains a route the list doesn't name, or an app calls one it doesn't mark.
 - Pico's menu in the menu bar, like other apps': About Pico, Check for Updates…, Settings… (⌘,),
   Services, Hide Pico, Hide Others, Show All, Quit Pico; then Edit and Window. Settings shows
   Pico's version and Check for Updates… too; updates aren't set up yet, and it says so

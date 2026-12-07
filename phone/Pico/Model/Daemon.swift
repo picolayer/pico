@@ -166,6 +166,23 @@ final class Daemon: Sendable {
         _ = try await send(request("POST", path, body: data))
     }
 
+    func put<T: Decodable>(_ path: String, _ body: some Encodable, as type: T.Type) async throws -> T {
+        let data = try Wire.encoder.encode(body)
+        return try Wire.decoder.decode(T.self, from: await send(request("PUT", path, body: data)))
+    }
+
+    /// A file, as the body (`POST /v1/attachments?name=`): it's kept on the Mac.
+    func upload(_ data: Data, name: String, type: String) async throws -> Attachment {
+        var components = URLComponents()
+        components.path = "v1/attachments"
+        components.queryItems = [URLQueryItem(name: "name", value: name)]
+        var req = request("POST", components.string ?? "v1/attachments")
+        req.httpBody = data
+        req.setValue(type, forHTTPHeaderField: "Content-Type")
+        req.timeoutInterval = 120
+        return try Wire.decoder.decode(Attachment.self, from: await send(req))
+    }
+
     // MARK: The live stream
 
     /// `GET /v1/events`: the brief now and whenever it changes, new messages (after `after`), and

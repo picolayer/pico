@@ -12,8 +12,10 @@ struct HistoryView: View {
                     ForEach(days(history), id: \.day) { day in
                         Section {
                             ForEach(day.items) { item in
-                                HistoryRow(title: item.title, outcome: item.outcome, project: item.project, at: item.at)
-                                    .picoRow()
+                                NavigationLink(value: Route.history(item.key)) {
+                                    HistoryRow(item: item)
+                                }
+                                .picoRow()
                             }
                         } header: {
                             GroupHeader(text: Text(title(for: day.day)))
@@ -59,32 +61,49 @@ struct HistoryView: View {
 }
 
 private struct HistoryRow: View {
-    let title: String
-    let outcome: String
-    let project: String?
-    let at: Date
+    let item: HistoryItem
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.ink)
-                .lineLimit(2)
-            Text(outcome)
-                .font(.subheadline)
-                .foregroundStyle(.muted)
-                .lineLimit(2)
-            HStack(spacing: 8) {
-                if let project {
-                    ProjectChip(name: project)
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: item.symbol)
+                .foregroundStyle(.dim)
+                .frame(width: 20)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(item.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.ink)
+                    .lineLimit(2)
+                Text(item.outcome)
+                    .font(.subheadline)
+                    .foregroundStyle(.muted)
+                    .lineLimit(2)
+                HStack(spacing: 8) {
+                    if let project = item.project {
+                        ProjectChip(name: project)
+                    }
+                    Spacer(minLength: 0)
+                    DevId(id: item.key)
+                    Text(item.at, format: .relative(presentation: .named))
+                        .font(.caption)
+                        .foregroundStyle(.dim)
                 }
-                Spacer(minLength: 0)
-                Text(at, format: .dateTime.hour().minute())
-                    .font(.caption)
-                    .foregroundStyle(.dim)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+extension HistoryItem {
+    /// How it went, as an icon: a decision, sent, not needed, started, went on its own, done.
+    var symbol: String {
+        let o = outcome.lowercased()
+        if key.hasPrefix("d") { return "arrow.triangle.branch" }
+        if o.hasPrefix("sent") || o.hasPrefix("reacted") { return "paperplane" }
+        if o.hasPrefix("not needed") { return "xmark.bin" }
+        if o.hasPrefix("started") { return "play.circle" }
+        if o.hasPrefix("went on its own") { return "arrow.uturn.right" }
+        return "checkmark.circle"
     }
 }
 

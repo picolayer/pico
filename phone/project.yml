@@ -34,11 +34,13 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The other looks Settings → Appearance → App icon offers (scripts/icon.swift --alternates).
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Pico/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Pico
-        INFOPLIST_KEY_NSCameraUsageDescription: "Pico uses the camera to scan the code your Mac shows when you link them."
+        INFOPLIST_KEY_NSCameraUsageDescription: "Pico uses the camera to scan the code your Mac shows when you link them, and to take photos you send to Pico."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES

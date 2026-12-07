@@ -118,3 +118,163 @@ final class PicoUITests: XCTestCase {
         shot(app, "15-settings-live")
     }
 }
+
+/// What the iPhone gained from the Mac (docs/features.md), tapped through with made-up data;
+/// each step's screenshot is kept in the test results.
+final class ParityUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    private func shot(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    @MainActor
+    private func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-sample-data"]
+        app.launch()
+        XCTAssertTrue(app.buttons["tab-cards"].waitForExistence(timeout: 10))
+        return app
+    }
+
+    @MainActor
+    func testThePromptsShieldSuggestionsAndReplies() throws {
+        let app = launch()
+
+        // The shield: what work may do without asking.
+        app.buttons["access"].tap()
+        // Each choice says what it means under its name.
+        let fullAccess = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Full Access'")).firstMatch
+        XCTAssertTrue(fullAccess.waitForExistence(timeout: 5))
+        shot(app, "p1-access-menu")
+        fullAccess.tap()
+        let full = app.buttons.matching(NSPredicate(format: "identifier == 'access' AND label CONTAINS 'Full Access'")).firstMatch
+        XCTAssertTrue(full.waitForExistence(timeout: 5), "the shield says so")
+
+        // @ and a name: Slack's people, taken as the Mac sends them.
+        let prompt = app.descendants(matching: .any)["prompt"]
+        prompt.tap()
+        prompt.typeText("ask @sa")
+        let sam = app.buttons["suggestion-Sam Lee"]
+        XCTAssertTrue(sam.waitForExistence(timeout: 5))
+        shot(app, "p2-suggestions")
+        sam.tap()
+        XCTAssertEqual(prompt.value as? String, "ask Sam Lee (@sam on Slack) ")
+        prompt.typeText("to check")
+        prompt.typeText("\n")
+        XCTAssertTrue(app.staticTexts["ask Sam Lee (@sam on Slack) to check"].waitForExistence(timeout: 5))
+
+        // Ask or reply on a card's menu: the prompt replies to it.
+        // (One near the top: what you just asked sits over the bottom of the list.)
+        app.staticTexts["Error rate up on checkout"].press(forDuration: 1.0)
+        XCTAssertTrue(app.buttons["Ask or Reply…"].waitForExistence(timeout: 5))
+        app.buttons["Ask or Reply…"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["reply-pill"].waitForExistence(timeout: 5))
+        shot(app, "p3-replying")
+        prompt.tap()
+        prompt.typeText("open the PR too")
+        prompt.typeText("\n")
+        XCTAssertTrue(app.staticTexts["Re: Error rate up on checkout"].waitForExistence(timeout: 5))
+        shot(app, "p4-reply-sent")
+    }
+
+    @MainActor
+    func testCardsQuarantineReactionsAndProjects() throws {
+        let app = launch()
+
+        // Grouped by urgency, with what looks like an attack last.
+        XCTAssertTrue(app.staticTexts["Urgent"].exists)
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Quarantine"].waitForExistence(timeout: 5))
+        shot(app, "c1-quarantine-group")
+
+        // Out of quarantine.
+        app.staticTexts["“IT” asks for the AWS root keys"].tap()
+        XCTAssertTrue(app.buttons["Not an attack"].waitForExistence(timeout: 5))
+        shot(app, "c2-quarantine")
+        app.buttons["Not an attack"].tap()
+        XCTAssertTrue(app.buttons["Not an attack"].waitForNonExistence(timeout: 3))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // ✅ instead of a reply: the card goes.
+        app.swipeDown()
+        app.staticTexts["Reply to Sam about the deploy window"].tap()
+        XCTAssertTrue(app.buttons["React ✅"].waitForExistence(timeout: 5))
+        app.buttons["React ✅"].tap()
+        app.buttons["React ✅ as You"].tap()
+        XCTAssertTrue(app.staticTexts["Reply to Sam about the deploy window"].waitForNonExistence(timeout: 5))
+
+        // Into another project, from the menu.
+        app.staticTexts["Error rate up on checkout"].press(forDuration: 1.0)
+        app.buttons["Move To"].tap()
+        XCTAssertTrue(app.buttons["pico"].waitForExistence(timeout: 5))
+        shot(app, "c3-move-to")
+        app.buttons["pico"].tap()
+
+        // By project instead.
+        app.buttons["group-by"].tap()
+        app.buttons["By Project"].tap()
+        XCTAssertTrue(app.staticTexts["Urgent"].waitForNonExistence(timeout: 3), "no urgency groups")
+        XCTAssertTrue(app.staticTexts["production, 1"].firstMatch.waitForExistence(timeout: 5) || app.staticTexts["pico, 2"].firstMatch.exists)
+        shot(app, "c4-by-project")
+    }
+
+    @MainActor
+    func testADecisionAnsweredInYourWords() throws {
+        let app = launch()
+        app.staticTexts["Let the worker read the cart service's logs?"].tap()
+        XCTAssertTrue(app.staticTexts["$ aws logs tail /ecs/cart --since 2h"].waitForExistence(timeout: 5))
+        shot(app, "d1-permission")
+        let field = app.descendants(matching: .any)["prompt"]
+        field.tap()
+        field.typeText("only the last hour")
+        app.buttons["prompt-send"].tap()
+        // Answered: it's gone, back on the list.
+        XCTAssertTrue(app.staticTexts["Let the worker read the cart service's logs?"].waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testHistoryUsageAndSettings() throws {
+        let app = launch()
+
+        // A thing from history, in full.
+        app.buttons["tab-history"].tap()
+        app.staticTexts["Squash or merge the release PR?"].tap()
+        XCTAssertTrue(app.staticTexts["What the work did"].waitForExistence(timeout: 5))
+        shot(app, "s1-history-detail")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["tab-cards"].tap()
+
+        // How much usage is left: a ring around the gear, and Settings → Usage.
+        XCTAssertTrue((app.buttons["Settings"].value as? String)?.hasSuffix("of usage left") == true)
+        app.buttons["Settings"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Usage'")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["5-hour"].firstMatch.waitForExistence(timeout: 5))
+        shot(app, "s2-usage")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Settings' pages.
+        for page in ["Appearance", "Connectors", "Contexts", "Learned"] {
+            app.buttons[page].tap()
+            XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5))
+            shot(app, "s3-\(page.lowercased())")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+
+        // Developer mode: ids on everything.
+        let developer = app.switches["developer-mode"]
+        for _ in 0..<4 where !developer.isHittable { app.swipeUp() }
+        developer.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertEqual(developer.value as? String, "1")
+        app.buttons["Done"].tap()
+        app.staticTexts["Bumped serde to 1.0.229"].tap()
+        XCTAssertTrue(app.staticTexts["Id c4"].waitForExistence(timeout: 5))
+        shot(app, "s4-developer-ids")
+    }
+}

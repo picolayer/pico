@@ -110,3 +110,18 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
   Settings) is still on black (`.on-black` keeps the dark tokens), and what's inside sits on
   white in a thick black frame (`--frame`, 8px): the prompt, with what you asked under it, on one
   white tile; the cards (or tasks, history, chat, Settings) on another; black between them.
+
+## The iPhone
+- The same words, colours and marks as the Mac (`phone/Pico/Views/Components/Theme.swift`
+  mirrors these tokens); what the Mac does with a pointer or keys, the phone does with a touch:
+  the right-click menu is touch and hold (or ⋯ on a card's screen), the reader is a pushed screen
+  or a sheet, ⌘G is the first group's menu.
+- The prompt: **+** (Photos, Take Photo, Files) on the left, the shield on the right, then Send;
+  above it, what you asked, the card it replies to ("↳ title", ✕), the files going with it, and
+  suggestions for the word being typed (in the layout, never over what's attached).
+- How much usage is left is a ring around the gear, not a number beside it (the tabs need the
+  room): quiet while there's plenty, yellow under a quarter, red under a tenth or when every
+  account is out; touch and hold the gear for Usage, where the numbers are.
+- Links in text are underlined (the ink is the same as the words'); a task id Pico knows (`t24`)
+  opens the task.
+- Every feature's status on both is in [features.md](features.md).

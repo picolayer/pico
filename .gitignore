@@ -9,3 +9,6 @@ node_modules/
 /ui/test-results/
 /ui/playwright-report/
 /ui/src-tauri/gen/
+
+# What a snapshot test drew when it didn't match (phone/PicoTests/__Snapshots__).
+/phone/PicoTests/__Snapshots__/Failures/

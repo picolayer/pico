@@ -6,13 +6,13 @@ struct CardDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let id: Int
-    @State private var laterOpen = false
-    @State private var notNeededOpen = false
-    @State private var why = ""
+    @State private var ask: ItemAsk?
+    @State private var replying = false
 
     var body: some View {
         if let card = model.brief?.cards.first(where: { $0.id == id }) {
             content(card)
+                .onAppear { model.markOpened("c\(id)") }
         } else {
             ContentUnavailableView("Put Away", systemImage: "checkmark.circle", description: Text("This card isn't up any more."))
         }
@@ -22,6 +22,9 @@ struct CardDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 header(card)
+                if let danger = card.danger {
+                    QuarantineBanner(card: card, why: danger)
+                }
                 if let body = card.body, !body.isEmpty {
                     MarkdownView(body)
                         .foregroundStyle(.ink)
@@ -59,18 +62,11 @@ struct CardDetailView: View {
                         }
                     }
                 }
-                if !card.links.isEmpty {
+                let links = card.otherLinks
+                if !links.isEmpty {
                     DetailSection(title: "Links") {
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(card.links, id: \.self) { link in
-                                if let url = URL(string: link) {
-                                    Link(destination: url) {
-                                        Label(url.host() ?? link, systemImage: "link")
-                                            .font(.subheadline)
-                                            .lineLimit(1)
-                                    }
-                                }
-                            }
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(links, id: \.self) { LinkRow(url: $0) }
                         }
                     }
                 }
@@ -95,16 +91,21 @@ struct CardDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
-                    CardMenu(card: card, later: { laterOpen = true }, notNeeded: {
-                        why = ""
-                        notNeededOpen = true
-                    })
+                    CardMenu(card: card, ask: $ask) { replying = true }
                 }
+                .accessibilityIdentifier("card-more")
             }
             ToolbarItem(placement: .bottomBar) {
-                Button { laterOpen = true } label: {
+                Button { ask = .later(.card(card.id)) } label: {
                     Label("Later", systemImage: "clock").labelStyle(.titleAndIcon)
                 }
+            }
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) {
+                Button { replying = true } label: {
+                    Label("Reply", systemImage: "arrowshape.turn.up.left").labelStyle(.titleAndIcon)
+                }
+                .accessibilityLabel("Ask or Reply")
             }
             ToolbarSpacer(.flexible, placement: .bottomBar)
             ToolbarItem(placement: .bottomBar) {
@@ -118,28 +119,9 @@ struct CardDetailView: View {
                 }
             }
         }
-        .confirmationDialog("Bring it back", isPresented: $laterOpen, titleVisibility: .visible) {
-            ForEach(LaterTime.choices()) { time in
-                Button(time.label) {
-                    Task {
-                        await model.later(card, until: time.at)
-                        dismiss()
-                    }
-                }
-            }
-        }
-        .alert("Not needed", isPresented: $notNeededOpen) {
-            TextField("Why? (not mine, already done…)", text: $why)
-            Button("Put Away") {
-                let why = why
-                Task {
-                    await model.notNeeded(card, why: why)
-                    dismiss()
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Say why, if you like: Pico learns from it.")
+        .itemAsks($ask) { dismiss() }
+        .sheet(isPresented: $replying) {
+            ReplySheet(route: .card(card.id), title: card.title) { dismiss() }
         }
     }
 
@@ -149,7 +131,9 @@ struct CardDetailView: View {
                 SourceLink(source: source)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if card.priority == .p0 {
+                if card.danger != nil {
+                    DangerMark()
+                } else if card.priority == .p0 {
                     UrgentMark()
                 }
                 Text(card.title)
@@ -157,8 +141,59 @@ struct CardDetailView: View {
                     .foregroundStyle(.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            ChipsLine(project: card.project, space: card.space, refs: card.refs)
+            HStack(spacing: 8) {
+                ChipsLine(project: card.project, space: card.space, refs: card.refs)
+                Spacer(minLength: 0)
+                DevId(id: "c\(card.id)")
+                if let task = card.taskId { DevId(id: "t\(task)") }
+            }
         }
+    }
+}
+
+extension Card {
+    /// Its links, less those a PR or issue chip already opens.
+    var otherLinks: [URL] {
+        let covered = Set(refs.compactMap(\.url))
+        return links.filter { !covered.contains($0) }.compactMap(URL.init(string:))
+    }
+}
+
+/// It looks like an attack: why, and what to do about it (as the Mac's options).
+private struct QuarantineBanner: View {
+    @Environment(AppModel.self) private var model
+    let card: Card
+    let why: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label {
+                Text("Looks like an attack: \(why)")
+            } icon: {
+                DangerMark()
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.red)
+            Text("It's in quarantine: Pico doesn't read it or act on it.")
+                .font(.footnote)
+                .foregroundStyle(.muted)
+            VStack(alignment: .leading, spacing: 8) {
+                if let source = card.source, source.fromId != nil {
+                    Button("Always treat \(source.from ?? "them") as adversarial") {
+                        Task { await model.treatAsAdversarial(card) }
+                    }
+                    .buttonStyle(OutlineButtonStyle())
+                }
+                Button("Not an attack") { Task { await model.markSafe(card) } }
+                    .buttonStyle(OutlineButtonStyle())
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.red.opacity(0.08), in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.red.opacity(0.3), lineWidth: 1))
     }
 }
 
@@ -183,27 +218,34 @@ struct SourceLink: View {
     }
 }
 
-/// A reply drafted in your voice: change it if you like, then send it. Nothing goes out until
-/// you tap Send.
+/// A reply drafted in your voice: change it if you like (your changes stay while the card's up),
+/// then send it, send it and start the work it hands you, or answer with ✅ instead. Nothing goes
+/// out until you say so.
 private struct ReplySection: View {
     @Environment(AppModel.self) private var model
     let card: Card
     let reply: ReplyDraft
     let sent: () -> Void
-    @State private var text: String?
-    @State private var confirming = false
+    @State private var confirming: Confirm?
     @State private var sending = false
 
+    private enum Confirm: Identifiable {
+        case send, sendAndStart(Int), react
+        var id: String { "\(self)" }
+    }
+
     var body: some View {
-        DetailSection(title: "Reply to \(reply.to) in \(reply.place)") {
+        DetailSection(title: "Reply to \(reply.recipient)") {
             VStack(alignment: .leading, spacing: 12) {
-                Text(reply.said)
-                    .font(.subheadline)
-                    .foregroundStyle(.muted)
-                    .padding(.leading, 12)
-                    .overlay(alignment: .leading) {
-                        Capsule().fill(.hairlineStrong).frame(width: 3)
-                    }
+                if !reply.isChannelPost {
+                    Text(reply.said)
+                        .font(.subheadline)
+                        .foregroundStyle(.muted)
+                        .padding(.leading, 12)
+                        .overlay(alignment: .leading) {
+                            Capsule().fill(.hairlineStrong).frame(width: 3)
+                        }
+                }
                 TextField("Reply", text: draft, axis: .vertical)
                     .lineLimit(3...12)
                     .tint(Color.accentMark)
@@ -211,84 +253,249 @@ private struct ReplySection: View {
                     .padding(14)
                     .background(.raised, in: .rect(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.hairline, lineWidth: 1))
-                Button {
-                    confirming = true
-                } label: {
-                    Text(sending ? "Sending…" : "Send")
+                    .accessibilityIdentifier("reply-draft")
+                    .suggestions(for: draft, edge: .bottom)
+                if let first {
+                    Button {
+                        confirming = .sendAndStart(first.index)
+                    } label: {
+                        Text(sending ? "Sending…" : "Send and \(first.step.label.prefix(1).lowercased() + first.step.label.dropFirst())")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!ready)
                 }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(sending || draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                HStack(spacing: 8) {
+                    Button {
+                        confirming = .send
+                    } label: {
+                        Text(sending && first == nil ? "Sending…" : "Send")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(first == nil ? AnyButtonStyle(PrimaryButtonStyle()) : AnyButtonStyle(OutlineButtonStyle()))
+                    .disabled(!ready)
+                    if reply.reactable {
+                        Button("React ✅") { confirming = .react }
+                            .buttonStyle(OutlineButtonStyle())
+                            .disabled(sending)
+                            .accessibilityHint("Answers \(reply.to)'s message with a reaction instead of a reply")
+                    }
+                }
             }
         }
-        .confirmationDialog("Send this to \(reply.to) in \(reply.place)?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Send from Your Slack") {
-                Task {
-                    sending = true
-                    defer { sending = false }
-                    if await model.send(card, text: draft.wrappedValue) { sent() }
+        .confirmationDialog(question, isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible, presenting: confirming) { what in
+            switch what {
+            case .send:
+                Button("Send from Your Slack") { go { await model.send(card, text: draft.wrappedValue) } }
+            case .sendAndStart(let index):
+                Button("Send, Then Start It") { go { await model.sendAndStart(card, text: draft.wrappedValue, step: index) } }
+            case .react:
+                Button("React ✅ as You") {
+                    go {
+                        await model.react(card)
+                        return true
+                    }
                 }
+            }
+        }
+    }
+
+    private var question: String {
+        switch confirming {
+        case .react: String(localized: "React ✅ to \(reply.to)'s message?")
+        default: String(localized: "Send this to \(reply.recipient)?")
+        }
+    }
+
+    /// With a reply to send and work to start (someone handed you a problem), both in one tap.
+    private var first: (index: Int, step: NextStep)? {
+        card.actions.enumerated().first { $0.element.instructions != nil && $0.element.taken == nil }.map { ($0.offset, $0.element) }
+    }
+
+    private var ready: Bool {
+        !sending && !draft.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func go(_ work: @escaping () async -> Bool) {
+        Task {
+            sending = true
+            defer { sending = false }
+            if await work() {
+                model.replyEdits[card.id] = nil
+                sent()
             }
         }
     }
 
     private var draft: Binding<String> {
-        Binding(get: { text ?? reply.draft }, set: { text = $0 })
+        Binding(get: { model.replyEdits[card.id] ?? reply.draft }, set: { model.replyEdits[card.id] = $0 })
     }
 }
 
-/// The next steps a card suggests: one tap starts each.
+/// A button style chosen at run time.
+struct AnyButtonStyle: ButtonStyle {
+    private let make: (Configuration) -> AnyView
+
+    init(_ style: some ButtonStyle) {
+        make = { AnyView(style.makeBody(configuration: $0)) }
+    }
+
+    func makeBody(configuration: Configuration) -> some View { make(configuration) }
+}
+
+/// The next steps a card suggests: one tap starts each; ⓘ reads what it will do first.
 private struct StepsView: View {
     @Environment(AppModel.self) private var model
     let card: Card
     @State private var started: Set<Int> = []
+    @State private var reading: Int?
 
     var body: some View {
         VStack(spacing: 8) {
             ForEach(Array(card.actions.enumerated()), id: \.offset) { index, step in
-                if let url = step.url.flatMap(URL.init(string:)), step.instructions == nil {
-                    Link(destination: url) {
-                        StepLabel(step: step, symbol: "arrow.up.right.square", done: false)
-                    }
-                    .buttonStyle(BlockButtonStyle())
-                } else {
-                    Button {
-                        Task {
-                            if await model.act(card, step: index) { started.insert(index) }
+                HStack(spacing: 0) {
+                    if let url = step.url.flatMap(URL.init(string:)), step.instructions == nil {
+                        Link(destination: url) {
+                            StepLabel(step: step, symbol: "arrow.up.right.square", state: .open)
                         }
-                    } label: {
-                        StepLabel(step: step, symbol: step.after == nil ? "play.circle.fill" : "clock.badge", done: started.contains(index) || step.taken != nil)
+                        .buttonStyle(BlockButtonStyle())
+                    } else {
+                        Button {
+                            Task {
+                                if await model.act(card, step: index) { started.insert(index) }
+                            }
+                        } label: {
+                            StepLabel(step: step, symbol: step.after == nil ? "play.circle.fill" : "clock.badge", state: state(step, index))
+                        }
+                        .buttonStyle(BlockButtonStyle())
+                        .disabled(state(step, index) != .open)
                     }
-                    .buttonStyle(BlockButtonStyle())
-                    .disabled(started.contains(index) || step.taken != nil)
+                    if step.instructions != nil {
+                        Button {
+                            reading = index
+                        } label: {
+                            Image(systemName: "info.circle")
+                                .foregroundStyle(.muted)
+                                .frame(width: 44, height: 44)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("What “\(step.label)” will do")
+                    }
                 }
             }
         }
+        .sheet(item: Binding(get: { reading.map(StepIndex.init) }, set: { reading = $0?.index })) { at in
+            StepSheet(card: card, index: at.index, started: state(card.actions[at.index], at.index) != .open) {
+                started.insert(at.index)
+            }
+        }
+    }
+
+    private func state(_ step: NextStep, _ index: Int) -> StepLabel.State {
+        if started.contains(index) { return .started }
+        guard let taken = step.taken else { return .open }
+        return taken.status == .done ? .doneAlready(taken.at) : .beingDone
     }
 }
 
+private struct StepIndex: Identifiable {
+    let index: Int
+    var id: Int { index }
+}
+
 private struct StepLabel: View {
+    enum State: Equatable {
+        case open, started, beingDone
+        case doneAlready(Date?)
+    }
+
     let step: NextStep
     let symbol: String
-    let done: Bool
+    let state: State
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: done ? "checkmark.circle.fill" : symbol)
-                .foregroundStyle(done ? AnyShapeStyle(.green) : AnyShapeStyle(Color.accentMark))
+            Image(systemName: state == .open ? symbol : "checkmark.circle.fill")
+                .foregroundStyle(state == .open ? AnyShapeStyle(Color.accentMark) : AnyShapeStyle(.green))
             VStack(alignment: .leading, spacing: 3) {
                 Text(step.label).font(.subheadline.weight(.semibold)).foregroundStyle(.ink)
-                if let detail = step.detail {
-                    Text(detail).font(.footnote).foregroundStyle(.muted)
+                    .strikethrough(state != .open && state != .started, color: .dim)
+                if let detail = step.detail ?? step.instructions?.split(separator: "\n").first.map(String.init) {
+                    Text(detail).font(.footnote).foregroundStyle(.muted).lineLimit(2)
                 }
                 if let after = step.after {
                     Text("Once \(after)").font(.footnote).foregroundStyle(.muted)
                 }
-                if done {
-                    Text("Started").font(.footnote).foregroundStyle(.green)
+                switch state {
+                case .open: EmptyView()
+                case .started: Text("Started").font(.footnote).foregroundStyle(.green)
+                case .beingDone: Text("Already being done").font(.footnote).foregroundStyle(.muted)
+                case .doneAlready(let at):
+                    if let at {
+                        Text("Already done \(at, format: .relative(presentation: .named)), after this card went up").font(.footnote).foregroundStyle(.muted)
+                    } else {
+                        Text("Already done, after this card went up").font(.footnote).foregroundStyle(.muted)
+                    }
                 }
             }
             Spacer(minLength: 0)
         }
+    }
+}
+
+/// What a step will do, whole, before you start it.
+private struct StepSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let card: Card
+    let index: Int
+    let started: Bool
+    let start: () -> Void
+
+    var body: some View {
+        let step = card.actions[index]
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text("From “\(card.title)”")
+                        .font(.footnote)
+                        .foregroundStyle(.muted)
+                    if let detail = step.detail {
+                        Text(detail).foregroundStyle(.ink)
+                    }
+                    if let instructions = step.instructions {
+                        DetailSection(title: "What it will do") {
+                            MarkdownView(instructions).foregroundStyle(.ink)
+                        }
+                    }
+                    if let url = step.url.flatMap(URL.init(string:)) {
+                        LinkRow(url: url)
+                    }
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(.canvas)
+            .navigationTitle(step.label)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(started ? "Started" : "Start") {
+                        Task {
+                            if await model.act(card, step: index) {
+                                start()
+                                dismiss()
+                            }
+                        }
+                    }
+                    .disabled(started)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -334,15 +541,24 @@ struct ArtifactView: View {
         Group {
             if let text {
                 ScrollView {
-                    Group {
-                        if text.path.map({ $0.hasSuffix(".md") || $0.hasSuffix(".txt") }) ?? true {
-                            MarkdownView(text.text)
-                        } else {
-                            Text(text.text).font(.callout.monospaced())
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let path = text.path {
+                            Text(path)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.dim)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
                         }
+                        Group {
+                            if text.path.map({ $0.hasSuffix(".md") || $0.hasSuffix(".txt") }) ?? true {
+                                MarkdownView(text.text)
+                            } else {
+                                Text(text.text).font(.callout.monospaced())
+                            }
+                        }
+                        .textSelection(.enabled)
+                        .foregroundStyle(.ink)
                     }
-                    .textSelection(.enabled)
-                    .foregroundStyle(.ink)
                     .padding(20)
                 }
                 .background(.canvas)

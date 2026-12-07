@@ -88,6 +88,7 @@ private struct TaskRow: View {
                 HStack(spacing: 8) {
                     ProjectChip(name: basename(task.repo))
                     Spacer(minLength: 0)
+                    DevId(id: "t\(task.taskId)")
                     Text(task.lastActivityAt, format: .relative(presentation: .named))
                         .font(.caption)
                         .foregroundStyle(.dim)
@@ -130,6 +131,8 @@ struct TaskDetailView: View {
                         Text(task.lastActivityAt, format: .relative(presentation: .named))
                             .font(.caption)
                             .foregroundStyle(.dim)
+                        Spacer(minLength: 0)
+                        DevId(id: "t\(task.taskId)")
                     }
                 }
                 if let summary = task.summary {
@@ -156,6 +159,10 @@ struct TaskDetailView: View {
                     Label("Said it's done, without proof", systemImage: "exclamationmark.triangle")
                         .font(.subheadline)
                         .foregroundStyle(.amber)
+                } else if task.status == .done {
+                    Label("No proof given", systemImage: "questionmark.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(.muted)
                 }
             }
             .padding(.horizontal, 20)

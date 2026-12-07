@@ -34,9 +34,10 @@ extension ShapeStyle where Self == Color {
     static var ink: Color { Palette.ink }
     static var muted: Color { Palette.muted }
     static var dim: Color { Palette.dim }
-    /// Pico's teal, for marks only (running, suggested, the caret): from the asset catalog, so
-    /// the app's tint (black or white, for buttons and links) doesn't turn it grey.
-    static var accentMark: Color { Color("AccentColor") }
+    /// Pico's accent (teal unless you chose another, Settings → Appearance), for marks only
+    /// (running, suggested, the caret): not the app's tint, which is black or white for buttons
+    /// and links. A view that shows it follows a change at once.
+    @MainActor static var accentMark: Color { Appearance.shared.accent.color }
     static var amber: Color { Palette.amber }
     static var decision: Color { Palette.decision }
 }
@@ -130,14 +131,16 @@ struct ProjectChip: View {
     }
 }
 
-/// A pull request or issue the card is about, as a quiet outlined pill.
+/// A pull request or issue the card is about, as a quiet outlined pill; its icon and colour say
+/// where it is (open, a draft, merged, closed; done, not planned), as GitHub last said.
 struct RefChip: View {
     let text: String
     var symbol: String?
+    var tint: Color?
 
     var body: some View {
         HStack(spacing: 4) {
-            if let symbol { Image(systemName: symbol).imageScale(.small) }
+            if let symbol { Image(systemName: symbol).imageScale(.small).foregroundStyle(tint ?? .muted) }
             Text(text).lineLimit(1)
         }
         .font(.caption.weight(.medium))
@@ -145,6 +148,28 @@ struct RefChip: View {
         .padding(.horizontal, 8)
         .frame(minHeight: 22)
         .overlay(Capsule().strokeBorder(.hairlineStrong, lineWidth: 1))
+    }
+}
+
+extension RefChip {
+    init(_ ref: WorkRef) {
+        self.init(text: ref.id, symbol: ref.symbol, tint: ref.tint)
+    }
+}
+
+/// An id, for working on Pico (developer mode): `c95`, `d12`, `t58`.
+struct DevId: View {
+    @Environment(AppModel.self) private var model
+    let id: String
+
+    var body: some View {
+        if model.developer {
+            Text(id)
+                .font(.caption2.monospaced())
+                .foregroundStyle(.dim)
+                .textSelection(.enabled)
+                .accessibilityLabel("Id \(id)")
+        }
     }
 }
 

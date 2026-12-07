@@ -1,14 +1,89 @@
-// What needs you: decisions first, then cards, then what comes back later. Plain rows, as on the
-// Mac: a title, one line, its project. Swipe a card to put it away or off; touch and hold for more.
+// What needs you: decisions first, then cards (by urgency, or by project), what looks like an
+// attack apart at the end, then what comes back later. Plain rows, as on the Mac: a title, one
+// line, its project. Swipe a card to put it away or off; touch and hold for everything else.
 
 import SwiftUI
 
+/// How the cards are grouped, as on the Mac (⌘G there).
+enum GroupBy: String, CaseIterable, Identifiable {
+    case urgency, project
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .urgency: "By Urgency"
+        case .project: "By Project"
+        }
+    }
+}
+
+/// A group of rows: what it's called, and decisions and cards in it.
+struct CardGroup: Identifiable, Equatable {
+    var key: String
+    var title: String
+    var decisions: [Decision] = []
+    var cards: [Card] = []
+
+    var id: String { key }
+    var count: Int { decisions.count + cards.count }
+
+    /// The Mac's `groupItems`, on the phone: decisions have their own group first when grouped by
+    /// urgency; what looks like an attack is always last, in Quarantine.
+    static func groups(_ brief: Brief, by: GroupBy) -> [CardGroup] {
+        let safe = brief.cards.filter { $0.danger == nil }
+        var out: [CardGroup] = []
+        switch by {
+        case .urgency:
+            for p in [Priority.p0, .p1, .p2, .p3] {
+                let cards = safe.filter { $0.priority == p }
+                if !cards.isEmpty { out.append(CardGroup(key: p.rawValue, title: p.urgency, cards: cards)) }
+            }
+        case .project:
+            var order: [String] = []
+            var groups: [String: CardGroup] = [:]
+            func group(_ project: String?) -> String {
+                let key = project ?? ""
+                if groups[key] == nil {
+                    order.append(key)
+                    groups[key] = CardGroup(key: "p-\(key)", title: project ?? String(localized: "Other"))
+                }
+                return key
+            }
+            for d in brief.needsYou.sorted(by: { $0.priority < $1.priority }) { groups[group(d.project)]!.decisions.append(d) }
+            for c in safe.sorted(by: { $0.priority < $1.priority }) { groups[group(c.project)]!.cards.append(c) }
+            // Most urgent first; what has no project last.
+            out = order.compactMap { groups[$0] }.sorted { a, b in
+                if (a.key == "p-") != (b.key == "p-") { return b.key == "p-" }
+                return a.rank < b.rank
+            }
+        }
+        let quarantined = brief.cards.filter { $0.danger != nil }
+        if !quarantined.isEmpty { out.append(CardGroup(key: "quarantine", title: String(localized: "Quarantine"), cards: quarantined)) }
+        return out
+    }
+
+    private var rank: Priority {
+        (decisions.map(\.priority) + cards.map(\.priority)).min() ?? .p3
+    }
+}
+
+extension Priority {
+    /// The Mac's `URGENCY`, as a group's name.
+    var urgency: String {
+        switch self {
+        case .p0: String(localized: "Urgent")
+        case .p1: String(localized: "Important")
+        case .p2: String(localized: "Normal")
+        case .p3: String(localized: "Later")
+        }
+    }
+}
+
 struct CardsView: View {
     @Environment(AppModel.self) private var model
-    @State private var laterCard: Card?
-    @State private var laterDecision: Decision?
-    @State private var notNeeded: Card?
-    @State private var why = ""
+    @AppStorage("cards.groupBy") private var groupBy = GroupBy.urgency
+    @State private var ask: ItemAsk?
 
     var body: some View {
         Group {
@@ -18,30 +93,12 @@ struct CardsView: View {
                 ConnectingView()
             }
         }
-        .confirmationDialog("Bring it back", isPresented: present($laterCard), titleVisibility: .visible, presenting: laterCard) { card in
-            ForEach(LaterTime.choices()) { time in
-                Button(time.label) { Task { await model.later(card, until: time.at) } }
-            }
-        }
-        .confirmationDialog("Bring it back", isPresented: present($laterDecision), titleVisibility: .visible, presenting: laterDecision) { decision in
-            ForEach(LaterTime.choices()) { time in
-                Button(time.label) { Task { await model.later(decision, until: time.at) } }
-            }
-        }
-        .alert("Not needed", isPresented: present($notNeeded), presenting: notNeeded) { card in
-            TextField("Why? (not mine, already done…)", text: $why)
-            Button("Put Away") {
-                let why = why
-                Task { await model.notNeeded(card, why: why) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("Say why, if you like: Pico learns from it.")
-        }
+        .itemAsks($ask)
     }
 
     private func list(_ brief: Brief) -> some View {
-        List {
+        let groups = CardGroup.groups(brief, by: groupBy)
+        return List {
             if !brief.usage.isEmpty {
                 Section {
                     ForEach(brief.usage, id: \.agent) { limit in
@@ -50,62 +107,41 @@ struct CardsView: View {
                     }
                 }
             }
-            if !brief.needsYou.isEmpty {
+            if groupBy == .urgency, !brief.needsYou.isEmpty {
                 Section {
-                    ForEach(brief.needsYou) { decision in
-                        NavigationLink(value: Route.decision(decision.decisionId)) {
-                            DecisionRow(decision: decision)
-                        }
-                        .picoRow()
-                        .swipeActions(edge: .leading) {
-                            Button("Later", systemImage: "clock") { laterDecision = decision }
-                                .tint(.amber)
-                        }
-                        .contextMenu {
-                            Button("Later…", systemImage: "clock") { laterDecision = decision }
-                        }
-                    }
+                    ForEach(brief.needsYou) { decisionRow($0) }
                 } header: {
-                    GroupHeader(title: "Decide", count: brief.needsYou.count, color: .decision)
+                    header(GroupHeader(title: "Decide", count: brief.needsYou.count, color: .decision), first: true)
                 }
             }
-            if !brief.cards.isEmpty {
+            ForEach(Array(groups.enumerated()), id: \.element.id) { i, group in
                 Section {
-                    ForEach(brief.cards) { card in
-                        NavigationLink(value: Route.card(card.id)) {
-                            CardRow(card: card)
-                        }
-                        .picoRow()
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            Button("Done", systemImage: "checkmark") { Task { await model.done(card) } }
-                                .tint(.green)
-                        }
-                        .swipeActions(edge: .leading) {
-                            Button("Later", systemImage: "clock") { laterCard = card }
-                                .tint(.amber)
-                        }
-                        .contextMenu {
-                            CardMenu(card: card, later: { laterCard = card }, notNeeded: {
-                                why = ""
-                                notNeeded = card
-                            })
-                        }
-                    }
+                    ForEach(group.decisions) { decisionRow($0) }
+                    ForEach(group.cards) { cardRow($0) }
                 } header: {
-                    GroupHeader(title: "Cards", count: brief.cards.count, color: .amber)
+                    header(
+                        GroupHeader(text: Text(group.title), count: group.count, color: group.key == "quarantine" ? .red : .amber),
+                        first: i == 0 && (groupBy == .project || brief.needsYou.isEmpty)
+                    )
                 }
             }
             if !brief.later.isEmpty {
                 Section {
                     ForEach(brief.later) { item in
-                        LaterRow(title: item.title, at: item.at, waitingFor: item.waitingFor)
+                        LaterRow(item: item)
                             .picoRow()
                             .swipeActions(edge: .trailing) {
-                                Button("Now", systemImage: "arrow.uturn.backward") { Task { await model.bringBack(item) } }
-                                    .tint(.accentMark)
+                                Button(item.isScheduled ? "Call Off" : "Now", systemImage: item.isScheduled ? "xmark" : "arrow.uturn.backward") {
+                                    Task { await model.bringBack(item) }
+                                }
+                                .tint(item.isScheduled ? .red : .accentMark)
                             }
                             .contextMenu {
-                                Button("Bring Back Now", systemImage: "arrow.uturn.backward") { Task { await model.bringBack(item) } }
+                                if item.isScheduled {
+                                    Button("Call It Off", systemImage: "xmark", role: .destructive) { Task { await model.bringBack(item) } }
+                                } else {
+                                    Button("Bring Back Now", systemImage: "arrow.uturn.backward") { Task { await model.bringBack(item) } }
+                                }
                             }
                     }
                 } header: {
@@ -122,8 +158,65 @@ struct CardsView: View {
         .refreshable { await model.refresh() }
     }
 
-    private func present<T>(_ item: Binding<T?>) -> Binding<Bool> {
-        Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })
+    /// A group's header; the first has the way they're grouped beside it.
+    private func header(_ title: GroupHeader, first: Bool) -> some View {
+        HStack {
+            title
+            Spacer()
+            if first {
+                Menu {
+                    Picker("Group", selection: $groupBy) {
+                        ForEach(GroupBy.allCases) { Text($0.title).tag($0) }
+                    }
+                } label: {
+                    Image(systemName: "line.3.horizontal.decrease")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.dim)
+                        .frame(width: 30, height: 22)
+                        .contentShape(.rect)
+                }
+                .accessibilityLabel("Group")
+                .accessibilityIdentifier("group-by")
+            }
+        }
+    }
+
+    private func decisionRow(_ decision: Decision) -> some View {
+        NavigationLink(value: Route.decision(decision.decisionId)) {
+            DecisionRow(decision: decision, new: model.isNew("d\(decision.decisionId)"))
+        }
+        .picoRow()
+        .swipeActions(edge: .leading) {
+            Button("Later", systemImage: "clock") { ask = .later(.decision(decision.decisionId)) }
+                .tint(.amber)
+        }
+        .contextMenu {
+            DecisionMenu(decision: decision, ask: $ask) { replyTo(.decision(decision.decisionId)) }
+        }
+    }
+
+    private func cardRow(_ card: Card) -> some View {
+        NavigationLink(value: Route.card(card.id)) {
+            CardRow(card: card, new: model.isNew("c\(card.id)"))
+        }
+        .picoRow()
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            Button("Done", systemImage: "checkmark") { Task { await model.done(card) } }
+                .tint(.green)
+        }
+        .swipeActions(edge: .leading) {
+            Button("Later", systemImage: "clock") { ask = .later(.card(card.id)) }
+                .tint(.amber)
+        }
+        .contextMenu {
+            CardMenu(card: card, ask: $ask) { replyTo(.card(card.id)) }
+        }
+    }
+
+    /// What you type next in the prompt goes to it.
+    private func replyTo(_ route: Route) {
+        model.replyingTo = route
+        model.askForPrompt()
     }
 }
 
@@ -142,22 +235,19 @@ private struct AllClear: View {
     }
 }
 
-/// What you can do with a card, from its row or its screen.
-struct CardMenu: View {
-    @Environment(AppModel.self) private var model
-    let card: Card
-    let later: () -> Void
-    let notNeeded: () -> Void
-
+/// Never opened: a point of the accent, as the Mac's bell.
+struct NewMark: View {
     var body: some View {
-        Button("Done", systemImage: "checkmark") { Task { await model.done(card) } }
-        Button("Later…", systemImage: "clock", action: later)
-        Button("Not Needed…", systemImage: "xmark.bin", action: notNeeded)
+        Circle()
+            .fill(Color.accentMark)
+            .frame(width: 7, height: 7)
+            .accessibilityLabel("New")
     }
 }
 
 struct CardRow: View {
     let card: Card
+    var new = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -165,28 +255,69 @@ struct CardRow: View {
                 SourceLine(source)
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if card.priority == .p0 {
+                if card.danger != nil {
+                    DangerMark().font(.subheadline)
+                } else if card.priority == .p0 {
                     UrgentMark().font(.subheadline)
                 }
                 Text(card.title)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.ink)
                     .lineLimit(2)
+                Spacer(minLength: 0)
+                if new { NewMark() }
             }
-            if let line = card.body.map(plain), !line.isEmpty {
+            if let danger = card.danger {
+                Text("Looks like an attack: \(danger)")
+                    .font(.subheadline)
+                    .foregroundStyle(.red)
+                    .lineLimit(2)
+            } else if let line = card.body.map(plain), !line.isEmpty {
                 Text(line)
                     .font(.subheadline)
                     .foregroundStyle(.muted)
                     .lineLimit(1)
             }
-            RowFooter(project: card.project, space: card.space, at: card.updatedAt)
+            RowFooter(project: card.project, space: card.space, at: card.updatedAt, ids: ["c\(card.id)"] + (card.taskId.map { ["t\($0)"] } ?? [])) {
+                Tally(checks: card.checks, reads: card.artifacts.count)
+            }
         }
         .accessibilityElement(children: .combine)
     }
 }
 
+/// How the checks went (✓ 3, or ✗ 1 failed) and that there's something to read.
+private struct Tally: View {
+    let checks: [Check]
+    let reads: Int
+
+    var body: some View {
+        let failed = checks.filter { $0.status == .fail }.count
+        let passed = checks.filter { $0.status == .pass }.count
+        HStack(spacing: 8) {
+            if failed > 0 {
+                Label("\(failed)", systemImage: "xmark.circle")
+                    .foregroundStyle(.red)
+                    .accessibilityLabel("\(failed) of \(checks.count) checks failed")
+            } else if passed > 0 {
+                Label("\(passed)", systemImage: "checkmark.circle")
+                    .foregroundStyle(.green)
+                    .accessibilityLabel("\(passed) checks passed")
+            }
+            if reads > 0 {
+                Image(systemName: "doc.text")
+                    .foregroundStyle(.dim)
+                    .accessibilityLabel("Something to read")
+            }
+        }
+        .font(.caption)
+        .labelStyle(.titleAndIcon)
+    }
+}
+
 struct DecisionRow: View {
     let decision: Decision
+    var new = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -201,30 +332,48 @@ struct DecisionRow: View {
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.ink)
                     .lineLimit(3)
+                Spacer(minLength: 0)
+                if new { NewMark() }
             }
-            if let recommendation = decision.recommendation {
+            if let call = decision.kind.call {
+                Text(call)
+                    .font(.footnote.monospaced())
+                    .foregroundStyle(.muted)
+                    .lineLimit(1)
+            } else if let recommendation = decision.recommendation {
                 Text("Suggested: \(recommendation)")
                     .font(.subheadline)
                     .foregroundStyle(.muted)
                     .lineLimit(1)
             }
-            RowFooter(project: decision.project, space: decision.space, at: decision.createdAt)
+            RowFooter(project: decision.project, space: decision.space, at: decision.createdAt, ids: ["d\(decision.decisionId)"]) {
+                if !decision.asked.isEmpty {
+                    Label("\(decision.asked.count)", systemImage: "bubble.left.and.bubble.right")
+                        .font(.caption)
+                        .foregroundStyle(.dim)
+                        .accessibilityLabel("You asked \(decision.asked.count) times")
+                }
+            }
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-private struct RowFooter: View {
+private struct RowFooter<Extra: View>: View {
     let project: String?
     let space: String?
     let at: Date
+    var ids: [String] = []
+    @ViewBuilder var extra: Extra
 
     var body: some View {
         HStack(spacing: 8) {
             if project != nil || space != nil {
                 ProjectChip(name: project, space: space)
             }
+            extra
             Spacer(minLength: 0)
+            ForEach(ids, id: \.self) { DevId(id: $0) }
             Text(at, format: .relative(presentation: .named))
                 .font(.caption)
                 .foregroundStyle(.dim)
@@ -233,26 +382,38 @@ private struct RowFooter: View {
     }
 }
 
+extension LaterItem {
+    /// Work scheduled for a time or a message (`s3`), not something you put off.
+    var isScheduled: Bool { key.hasPrefix("s") }
+}
+
 private struct LaterRow: View {
-    let title: String
-    let at: Date?
-    let waitingFor: String?
+    let item: LaterItem
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.ink)
-                .lineLimit(2)
-            Group {
-                if let at {
-                    Text("Back \(at, format: .relative(presentation: .named))")
-                } else if let waitingFor {
-                    Text("When \(waitingFor)")
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: item.isScheduled ? "calendar" : "alarm")
+                .foregroundStyle(.dim)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.title)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.ink)
+                    .lineLimit(2)
+                HStack(spacing: 8) {
+                    Group {
+                        if let at = item.at {
+                            Text(item.isScheduled ? "Starts \(at, format: .relative(presentation: .named))" : "Back \(at, format: .relative(presentation: .named))")
+                        } else if let waitingFor = item.waitingFor {
+                            Text("When \(waitingFor) arrives")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.dim)
+                    Spacer(minLength: 0)
+                    DevId(id: item.key)
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.dim)
         }
         .accessibilityElement(children: .combine)
     }

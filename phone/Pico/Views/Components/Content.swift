@@ -2,9 +2,11 @@
 
 import SwiftUI
 
-/// Markdown, block by block: headings, lists, quotes, code, and paragraphs with inline styles
-/// (bold, code, links).
+/// Markdown, block by block: headings, lists (nested), quotes, code, tables, rules, and
+/// paragraphs with inline styles (bold, code, links). Bare links read as what they are (`#518`,
+/// `ENG-12`, a Slack thread, a site), and task ids Pico knows (`t24`) open the task.
 struct MarkdownView: View {
+    @Environment(AppModel.self) private var model: AppModel?
     let blocks: [MarkdownBlock]
 
     init(_ text: String) {
@@ -12,20 +14,22 @@ struct MarkdownView: View {
     }
 
     var body: some View {
+        let tasks = Set(model?.brief.map { ($0.inProgress + $0.blocked + $0.done).map(\.taskId) } ?? [])
         VStack(alignment: .leading, spacing: 10) {
             ForEach(blocks) { block in
                 switch block.kind {
                 case .heading(let level):
-                    Text(inline(block.text))
+                    Text(Inline.text(block.text, tasks: tasks))
                         .font(level == 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
                         .padding(.top, 4)
                 case .bullet(let marker):
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(marker).foregroundStyle(.muted).monospacedDigit()
-                        Text(inline(block.text))
+                        Text(block.indent > 0 && marker == "•" ? "◦" : marker).foregroundStyle(.muted).monospacedDigit()
+                        Text(Inline.text(block.text, tasks: tasks))
                     }
+                    .padding(.leading, CGFloat(block.indent) * 18)
                 case .quote:
-                    Text(inline(block.text))
+                    Text(Inline.text(block.text, tasks: tasks))
                         .foregroundStyle(.muted)
                         .padding(.leading, 12)
                         .overlay(alignment: .leading) {
@@ -40,17 +44,152 @@ struct MarkdownView: View {
                     }
                     .scrollIndicators(.hidden)
                     .background(.raised, in: .rect(cornerRadius: 12))
+                case .rule:
+                    Rectangle().fill(.hairlineStrong).frame(height: 1).padding(.vertical, 4)
+                case .table(let table):
+                    TableView(table: table, tasks: tasks)
                 case .paragraph:
-                    Text(inline(block.text))
+                    Text(Inline.text(block.text, tasks: tasks))
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
 
-    private func inline(_ text: String) -> AttributedString {
-        (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
-            ?? AttributedString(text)
+/// A Markdown table: its header, then its rows, each column aligned as written; a wide one
+/// scrolls sideways.
+private struct TableView: View {
+    let table: MarkdownTable
+    let tasks: Set<Int>
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 8) {
+                GridRow {
+                    ForEach(Array(table.header.enumerated()), id: \.offset) { i, cell in
+                        Text(Inline.text(cell, tasks: tasks))
+                            .fontWeight(.semibold)
+                            .gridColumnAlignment(table.alignment(i))
+                    }
+                }
+                Rectangle().fill(.hairline).frame(height: 1).gridCellUnsizedAxes(.horizontal)
+                ForEach(Array(table.rows.enumerated()), id: \.offset) { _, row in
+                    GridRow {
+                        ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
+                            Text(Inline.text(cell, tasks: tasks))
+                        }
+                    }
+                }
+            }
+            .font(.subheadline)
+            .fixedSize()
+            .padding(12)
+        }
+        .scrollIndicators(.hidden)
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.hairline, lineWidth: 1))
+    }
+}
+
+struct MarkdownTable: Equatable, Sendable {
+    enum Align: Equatable, Sendable { case leading, center, trailing }
+
+    var header: [String]
+    var aligns: [Align]
+    var rows: [[String]]
+
+    func alignment(_ column: Int) -> HorizontalAlignment {
+        switch aligns.indices.contains(column) ? aligns[column] : .leading {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
+
+    /// `| a | b |` → ["a", "b"].
+    static func cells(_ line: String) -> [String] {
+        var line = line.trimmingCharacters(in: .whitespaces)
+        if line.hasPrefix("|") { line.removeFirst() }
+        if line.hasSuffix("|") { line.removeLast() }
+        return line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    /// `|---|:--:|--:|`: how each column aligns; nil when it isn't a table's second line.
+    static func aligns(_ line: String) -> [Align]? {
+        let cells = cells(line)
+        guard !cells.isEmpty, line.contains("-"), line.contains("|") || cells.count > 1 else { return nil }
+        var out: [Align] = []
+        for cell in cells {
+            guard !cell.isEmpty, cell.allSatisfy({ $0 == "-" || $0 == ":" }), cell.contains("-") else { return nil }
+            out.append(cell.hasPrefix(":") && cell.hasSuffix(":") ? .center : cell.hasSuffix(":") ? .trailing : .leading)
+        }
+        return out
+    }
+}
+
+/// Text in a line: Markdown's inline styles, bare links named, task ids linked.
+enum Inline {
+    static func text(_ text: String, tasks: Set<Int> = []) -> AttributedString {
+        let marked = linkTasks(linkBare(text), known: tasks)
+        guard var out = try? AttributedString(markdown: marked, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else {
+            return AttributedString(text)
+        }
+        // Links in the ink, as everything is, but underlined: they read as links.
+        for run in out.runs where run.link != nil {
+            out[run.range].underlineStyle = .single
+        }
+        return out
+    }
+
+    private static let bare = try! NSRegularExpression(pattern: #"(?<![(<\[])https?://[^\s<>)\]]+"#)
+    private static let task = try! NSRegularExpression(pattern: #"(?<![\w./#@\[-])t(\d{1,6})(?![\w-]|\.\w|/|\])"#)
+
+    /// Bare links as Markdown links, named for what they are (outside `code`, and not ones that
+    /// are already a link's target).
+    static func linkBare(_ text: String) -> String {
+        outsideCode(text) { part in
+            replace(bare, in: part) { match in
+                var url = match[0]
+                var tail = ""
+                while let last = url.last, ".,;:!?'\"".contains(last) {
+                    tail = String(last) + tail
+                    url.removeLast()
+                }
+                return "[\(LinkName.short(url))](\(url))\(tail)"
+            }
+        }
+    }
+
+    /// `t24`, when Pico knows task 24, as a link that opens it.
+    static func linkTasks(_ text: String, known: Set<Int>) -> String {
+        guard !known.isEmpty else { return text }
+        return outsideCode(text) { part in
+            replace(task, in: part) { match in
+                guard let n = Int(match[1]), known.contains(n) else { return match[0] }
+                return "[t\(n)](pico://task/\(n))"
+            }
+        }
+    }
+
+    /// Each match of `regex` in `text` replaced by what `with` makes of its groups.
+    private static func replace(_ regex: NSRegularExpression, in text: String, with: ([String]) -> String) -> String {
+        let ns = text as NSString
+        var out = ""
+        var at = 0
+        for m in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            out += ns.substring(with: NSRange(location: at, length: m.range.location - at))
+            let groups = (0..<m.numberOfRanges).map { m.range(at: $0).location == NSNotFound ? "" : ns.substring(with: m.range(at: $0)) }
+            out += with(groups)
+            at = m.range.location + m.range.length
+        }
+        return out + ns.substring(from: at)
+    }
+
+    /// `change` applied to the parts of `text` outside backticks.
+    private static func outsideCode(_ text: String, _ change: (String) -> String) -> String {
+        let parts = text.split(separator: "`", omittingEmptySubsequences: false)
+        guard parts.count > 1 else { return change(text) }
+        return parts.enumerated().map { i, p in i.isMultiple(of: 2) ? change(String(p)) : String(p) }.joined(separator: "`")
     }
 }
 
@@ -60,19 +199,23 @@ struct MarkdownBlock: Identifiable, Equatable, Sendable {
         case bullet(String)
         case quote
         case code
+        case rule
+        case table(MarkdownTable)
         case paragraph
     }
 
     var id: Int
     var kind: Kind
     var text: String
+    /// How deep a list item is nested.
+    var indent = 0
 
     static func parse(_ text: String) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = []
         var paragraph: [String] = []
         var code: [String]?
-        func add(_ kind: Kind, _ text: String) {
-            blocks.append(MarkdownBlock(id: blocks.count, kind: kind, text: text))
+        func add(_ kind: Kind, _ text: String, indent: Int = 0) {
+            blocks.append(MarkdownBlock(id: blocks.count, kind: kind, text: text, indent: indent))
         }
         func flush() {
             if !paragraph.isEmpty {
@@ -80,8 +223,13 @@ struct MarkdownBlock: Identifiable, Equatable, Sendable {
                 paragraph = []
             }
         }
-        for raw in text.components(separatedBy: "\n") {
+        let lines = text.components(separatedBy: "\n")
+        var i = 0
+        while i < lines.count {
+            let raw = lines[i]
+            i += 1
             let line = raw.trimmingCharacters(in: .whitespaces)
+            let indent = raw.prefix(while: { $0 == " " || $0 == "\t" }).reduce(0) { $0 + ($1 == "\t" ? 4 : 1) } / 2
             if line.hasPrefix("```") {
                 if let lines = code {
                     add(.code, lines.joined(separator: "\n"))
@@ -98,17 +246,29 @@ struct MarkdownBlock: Identifiable, Equatable, Sendable {
             }
             if line.isEmpty {
                 flush()
+            } else if line.contains("|"), i < lines.count, let aligns = MarkdownTable.aligns(lines[i]) {
+                flush()
+                var rows: [[String]] = []
+                i += 1
+                while i < lines.count, lines[i].contains("|"), !lines[i].trimmingCharacters(in: .whitespaces).isEmpty {
+                    rows.append(MarkdownTable.cells(lines[i]))
+                    i += 1
+                }
+                add(.table(MarkdownTable(header: MarkdownTable.cells(line), aligns: aligns, rows: rows)), line)
+            } else if line.count >= 3, Set(line.filter { $0 != " " }).count == 1, let c = line.first, "-*_".contains(c) {
+                flush()
+                add(.rule, "")
             } else if let hashes = line.firstIndex(where: { $0 != "#" }), line.hasPrefix("#"),
                       line[hashes] == " ", line.distance(from: line.startIndex, to: hashes) <= 6 {
                 flush()
                 add(.heading(line.distance(from: line.startIndex, to: hashes)), String(line[hashes...]).trimmingCharacters(in: .whitespaces))
             } else if line.hasPrefix("- ") || line.hasPrefix("* ") || line.hasPrefix("• ") {
                 flush()
-                add(.bullet("•"), String(line.dropFirst(2)))
+                add(.bullet("•"), String(line.dropFirst(2)), indent: indent)
             } else if let dot = line.firstIndex(of: "."), line[..<dot].allSatisfy(\.isNumber), !line[..<dot].isEmpty,
                       line[line.index(after: dot)...].hasPrefix(" ") {
                 flush()
-                add(.bullet(String(line[...dot])), String(line[line.index(dot, offsetBy: 2)...]))
+                add(.bullet(String(line[...dot])), String(line[line.index(dot, offsetBy: 2)...]), indent: indent)
             } else if line.hasPrefix(">") {
                 flush()
                 add(.quote, String(line.dropFirst()).trimmingCharacters(in: .whitespaces))

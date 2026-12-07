@@ -7,6 +7,26 @@ branches or PRs), with a line under `## [Unreleased]` in
 [CHANGELOG.md](CHANGELOG.md) (Added, Changed, Fixed, Removed, Security), written for the person
 using Pico, not about the code.
 
+## Features, on the Mac and the iPhone
+
+[docs/features.md](docs/features.md) lists every feature and where it's built: the daemon's
+route, the Mac app, the iPhone app. A change that adds or changes a feature updates its row in
+the same commit; a feature built on one side only says why the other doesn't have it (or that
+it's still to come). A new daemon route gets a row in its Routes table: the panel's tests
+(`ui/src/lib/features.test.ts`) fail until it has one, and when the Mac or the iPhone calls a
+route the table doesn't mark for it.
+
+The iPhone app's tests (`phone/`, in Xcode or `xcodebuild test -scheme Pico`):
+
+- `PicoTests`: the wire (the daemon's JSON), the model's actions on made-up data, and the
+  pictures: `SnapshotTests` draws each screen in light and dark and compares it with
+  `PicoTests/__Snapshots__` (recorded on the simulator named in `__Snapshots__/DEVICE`; on any
+  other they're drawn but not compared). A picture that changed on purpose is recorded again
+  with `TEST_RUNNER_PICO_RECORD_SNAPSHOTS=1 xcodebuild test …`; look at each one before you
+  commit it.
+- `PicoUITests`: the app on a simulated iPhone with made-up data (`-sample-data`), tapping through
+  every screen; screenshots of each step stay in the test results.
+
 ## Commits
 
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/):

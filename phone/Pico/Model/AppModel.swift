@@ -19,9 +19,16 @@ struct Request: Identifiable, Equatable {
     }
 
     let id = UUID()
+    /// What it says over the prompt and in Chat (what you typed).
     var text: String
     var state: State
     var at = Date()
+    /// What went to Pico when it differs from what you typed (a reply to a card says which).
+    var sent: String?
+    /// The card or decision it replies to, by its title.
+    var about: String?
+    /// The names of the files attached to it.
+    var files: [String] = []
 
     /// Not answered yet (or not sent): Chat shows it in its place until the reply comes.
     var pending: Bool {
@@ -67,7 +74,7 @@ final class AppModel {
     private(set) var link: MacLink?
     private(set) var connection: Connection = .idle
     /// What's in front of you; nil until the Mac first answers.
-    private(set) var brief: Brief?
+    var brief: Brief?
     /// What Pico said, oldest first.
     private(set) var messages: [LeadMessage] = []
     /// What Pico is doing right now.
@@ -80,7 +87,7 @@ final class AppModel {
     /// Something that went wrong, to show once.
     var problem: String?
     /// Goes up each time something you did worked (for a haptic).
-    private(set) var successes = 0
+    var successes = 0
     /// Goes up when something asks for the prompt (`pico://ask`): the home screen focuses it.
     private(set) var wantsPrompt = 0
     /// A card or decision a notification was tapped for: the home screen opens it.
@@ -91,13 +98,36 @@ final class AppModel {
     private var pushToken: String?
     private var pushTokenSent: String?
 
-    private var daemon: Daemon?
+    // What the Mac keeps besides the brief (see `Actions.swift`), each nil until it answers.
+    /// Developer mode and how much work may do without asking (the shield by the prompt).
+    var settings: PicoSettings?
+    /// Each agent account's usage (the gauge by the gear, Settings → Usage).
+    var usage: AgentsUsage?
+    /// The version of Pico on the Mac.
+    var macVersion: String?
+    /// Sources treated as adversarial (Settings → Connectors).
+    var adversaries: [Adversary]?
+    /// Pages' titles and icons, by link, once looked up (nil inside: none to show).
+    var previews: [String: LinkPreview?] = [:]
+    /// Files attached to the next message, on their way to the Mac or there.
+    var attachments: [PendingAttachment] = []
+    /// What the prompt replies to (Ask or reply… on a card's menu): what you type next goes to it.
+    var replyingTo: Route?
+    /// Your changes to cards' drafted replies, by card, until they're sent or the card goes.
+    var replyEdits: [Int: String] = [:]
+    /// Cards and decisions you've opened (`c5`, `d12`): the others are marked new.
+    private(set) var opened: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "cards.opened") ?? [])
+    private var openedKnown = UserDefaults.standard.object(forKey: "cards.opened") != nil
+
+    private(set) var daemon: Daemon?
     private var following: Task<Void, Never>?
     /// Made-up data (previews, UI tests): never reaches for a Mac.
-    private var sample = false
+    private(set) var sample = false
 
     init(link: MacLink? = LinkStore.load()) {
         self.link = link
+        // What the Mac showed last, until it answers: the app never starts blank.
+        if link != nil { brief = BriefCache.load() }
     }
 
     var isLinked: Bool { link != nil }
@@ -105,6 +135,33 @@ final class AppModel {
     /// Open ready to type.
     func askForPrompt() {
         wantsPrompt += 1
+    }
+
+    /// Whether you've opened it (`c5`, `d12`).
+    func isNew(_ key: String) -> Bool { !opened.contains(key) }
+
+    /// You opened it: it's not new any more.
+    func markOpened(_ key: String) {
+        guard !opened.contains(key) else { return }
+        opened.insert(key)
+        saveOpened()
+    }
+
+    /// The first time: what's up already counts as opened. Then only what's still up is kept.
+    private func noteOpened(in brief: Brief) {
+        let keys = Set(brief.cards.map { "c\($0.id)" } + brief.needsYou.map { "d\($0.decisionId)" })
+        if !openedKnown {
+            openedKnown = true
+            opened = keys
+        } else {
+            opened.formIntersection(keys)
+        }
+        saveOpened()
+    }
+
+    private func saveOpened() {
+        guard !sample else { return }
+        UserDefaults.standard.set(Array(opened), forKey: "cards.opened")
     }
 
     /// Open decisions and cards together, for the tab's badge.
@@ -131,6 +188,7 @@ final class AppModel {
     private func forget(reason: String?) {
         stop()
         LinkStore.clear()
+        BriefCache.clear()
         link = nil
         daemon = nil
         brief = nil
@@ -237,7 +295,9 @@ final class AppModel {
             case (.ask, .decision(let id)) where !typed.isEmpty:
                 try await daemon.post("v1/decisions/\(id)/ask", Ask(question: typed))
             case (.tell, .card(let id)) where !typed.isEmpty:
-                try await daemon.post("v1/messages", Say(text: "About c\(id): \(typed)"))
+                // As a reply on the Mac says it: which card, and its title when it's known.
+                let title = (brief ?? BriefCache.load())?.cards.first { $0.id == id }?.title
+                try await daemon.post("v1/messages", Say(text: "Re c\(id)\(title.map { " \"\($0)\"" } ?? ""): \(typed)"))
             default:
                 return
             }
@@ -269,10 +329,16 @@ final class AppModel {
                     remember(base: base)
                 }
                 do {
+                    var connected = false
                     for try await event in daemon!.events(after: messages.last?.id) {
                         connection = .live
                         wait = .seconds(1)
                         apply(event)
+                        // Connected (again): what else the Mac keeps may have changed meanwhile.
+                        if !connected {
+                            connected = true
+                            Task { await loadExtras() }
+                        }
                     }
                     // The stream ended: the Mac restarting, or Pico quitting.
                     if !Task.isCancelled { connection = .offline(String(localized: "\(link.mac) stopped answering.")) }
@@ -300,10 +366,15 @@ final class AppModel {
         LinkStore.save(link)
     }
 
-    private func apply(_ event: StreamEvent) {
+    func apply(_ event: StreamEvent) {
         switch event {
         case .brief(let brief):
             self.brief = brief
+            noteOpened(in: brief)
+            replyEdits = replyEdits.filter { id, _ in brief.cards.contains { $0.id == id } }
+            if case .card(let id) = replyingTo, !brief.cards.contains(where: { $0.id == id }) { replyingTo = nil }
+            if case .decision(let id) = replyingTo, !brief.needsYou.contains(where: { $0.decisionId == id }) { replyingTo = nil }
+            if !sample { BriefCache.save(brief) }
             // Notifications about what's settled go; a token the Mac hasn't taken yet goes to it.
             let open = Set(brief.needsYou.map { "d\($0.decisionId)" } + brief.cards.map { "c\($0.id)" })
             Task {
@@ -340,9 +411,14 @@ final class AppModel {
 
     // MARK: Doing things
 
-    /// Run `work` against the Mac; says what went wrong if it fails.
+    /// Run `work` against the Mac; says what went wrong if it fails. With made-up data, `work`
+    /// isn't run and it worked.
     @discardableResult
-    private func perform(_ what: String, _ work: (Daemon) async throws -> Void) async -> Bool {
+    func perform(_ what: String, _ work: (Daemon) async throws -> Void) async -> Bool {
+        if sample {
+            successes += 1
+            return true
+        }
         guard let daemon, connection == .live || connection == .connecting else {
             problem = String(localized: "Not connected to your Mac right now.")
             return false
@@ -360,26 +436,44 @@ final class AppModel {
         }
     }
 
-    /// Tell Pico something, or ask it.
-    func say(_ text: String) async {
+    /// Tell Pico something, or ask it, with the files attached. `showing` is what you typed, when
+    /// what goes to Pico says more (a reply to a card). False when it didn't go (the request says
+    /// why, with a way to try again).
+    @discardableResult
+    func say(_ text: String, showing: String? = nil, about: String? = nil) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty else { return false }
+        if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) {
+            problem = String(localized: "A file didn't reach your Mac: take it off, or attach it again.")
+            return false
+        }
+        let files = attachments.compactMap(\.uploaded)
+        attachments = []
         // Answered ones make way: what you just asked is what you're watching.
         requests.removeAll { !$0.pending }
-        var item = Request(text: text, state: .sending)
+        var item = Request(text: showing ?? text, state: .sending, sent: showing == nil ? nil : text, about: about, files: files.map(\.name))
         requests.append(item)
         if sample {
             await pretendToAnswer(item)
-            return
+            return true
         }
         guard let daemon else {
             item.state = .failed(String(localized: "Not connected to your Mac."))
             replace(item)
-            return
+            return false
         }
-        struct Say: Encodable { var text: String }
+        return await post(item, files: files.map(\.id), via: daemon)
+    }
+
+    private func post(_ item: Request, files: [String], via daemon: Daemon) async -> Bool {
+        struct Say: Encodable {
+            var text: String
+            var attachments: [String]?
+        }
+        var item = item
         do {
-            let ack = try await daemon.post("v1/messages", Say(text: text), as: Ack.self)
+            let body = Say(text: item.sent ?? item.text, attachments: files.isEmpty ? nil : files)
+            let ack = try await daemon.post("v1/messages", body, as: Ack.self)
             successes += 1
             // The reply can come over the stream before this answer does.
             if let reply = messages.last(where: { $0.signalId == ack.signalId }) {
@@ -388,9 +482,11 @@ final class AppModel {
                 item.state = .sent(signal: ack.signalId)
             }
             replace(item)
+            return true
         } catch {
             item.state = .failed(error.localizedDescription)
             replace(item)
+            return false
         }
     }
 
@@ -422,7 +518,11 @@ final class AppModel {
     /// Try a request that didn't go again.
     func retry(_ item: Request) async {
         requests.removeAll { $0.id == item.id }
-        await say(item.text)
+        if let sent = item.sent {
+            await say(sent, showing: item.text, about: item.about)
+        } else {
+            await say(item.text)
+        }
     }
 
     /// Done looking at a request: it goes (an answered one is in Chat).
@@ -466,7 +566,7 @@ final class AppModel {
         await putAway(card, why: why.isEmpty ? nil : why)
     }
 
-    private func putAway(_ card: Card, why: String?) async {
+    func putAway(_ card: Card, why: String?) async {
         struct Dismiss: Encodable { var why: String? }
         let before = brief
         brief?.cards.removeAll { $0.id == card.id }
@@ -518,8 +618,8 @@ final class AppModel {
     }
 
     func artifact(_ card: Card, _ index: Int) async throws -> ArtifactText {
-        guard let daemon else { throw DaemonError(message: String(localized: "Not connected to your Mac.")) }
-        return try await daemon.get("v1/cards/\(card.id)/artifacts/\(index)", as: ArtifactText.self)
+        let made = ArtifactText(title: card.artifacts[index].title, text: "## What changed\n\n- `Deserialize` for `Box<str>` is faster\n- Fixed a panic on very deep nesting\n\n| Crate | Before | After |\n|---|--:|--:|\n| serde | 1.0.228 | 1.0.229 |", path: card.artifacts[index].path)
+        return try await call(made: made) { try await $0.get("v1/cards/\(card.id)/artifacts/\(index)", as: ArtifactText.self) }
     }
 
     func loadHistory() async {
@@ -558,6 +658,12 @@ extension AppModel {
             model.brief = .sample
             model.messages = LeadMessage.samples
             model.history = HistoryItem.samples
+            // All opened but the newest two, to show what's new looks like.
+            model.opened = Set(Brief.sample.cards.map { "c\($0.id)" } + Brief.sample.needsYou.map { "d\($0.decisionId)" }).subtracting(["c6", "d13"])
+            model.openedKnown = true
+            model.settings = .sample
+            model.usage = .sample
+            model.macVersion = "0.1.0-alpha.11"
             model.connection = .live
         }
         return model

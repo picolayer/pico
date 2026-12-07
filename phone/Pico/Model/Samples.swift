@@ -3,7 +3,7 @@
 import Foundation
 
 extension Brief {
-    static let sample: Brief = {
+    static var sample: Brief {
         let now = Date.now
         return Brief(
             needsYou: [
@@ -26,6 +26,17 @@ extension Brief {
                     recommendationReason: "It passed on the last two runs.",
                     createdAt: now.addingTimeInterval(-900)
                 ),
+                Decision(
+                    decisionId: 13,
+                    taskId: 32,
+                    taskTitle: "Write up the incident timeline",
+                    project: "ops",
+                    kind: DecisionKind(type: "permission", tool: "Bash", input: .object(["command": .string("aws logs tail /ecs/cart --since 2h"), "description": .string("Read the cart service's logs from the deploy")])),
+                    priority: .p2,
+                    question: "Let the worker read the cart service's logs?",
+                    options: ["Allow", "Deny"],
+                    createdAt: now.addingTimeInterval(-200)
+                ),
             ],
             cards: [
                 Card(
@@ -35,8 +46,8 @@ extension Brief {
                     tone: .info,
                     priority: .p2,
                     project: "storefront",
-                    reply: ReplyDraft(via: "slack", to: "Sam", place: "#releases", said: "Does Friday 4pm still work for the deploy?", draft: "Yes, Friday 4pm works. I'll post here when it starts.", url: nil),
-                    source: CardSource(via: "slack", url: "https://example.slack.com/archives/C1/p1", place: "#releases", from: "Sam"),
+                    reply: ReplyDraft(via: "slack", to: "Sam", place: "#releases", said: "Does Friday 4pm still work for the deploy?", draft: "Yes, Friday 4pm works. I'll post here when it starts.", url: "https://example.slack.com/archives/C1/p1"),
+                    source: CardSource(via: "slack", url: "https://example.slack.com/archives/C1/p1", place: "#releases", from: "Sam", fromId: "U0SAM"),
                     createdAt: now.addingTimeInterval(-1800),
                     updatedAt: now.addingTimeInterval(-1800)
                 ),
@@ -47,10 +58,13 @@ extension Brief {
                     tone: .done,
                     taskId: 30,
                     priority: .p3,
+                    links: ["https://github.com/example/pico/pull/12", "https://docs.rs/serde/1.0.229"],
                     checks: [Check(name: "cargo test --workspace", status: .pass, summary: "228 passed, 0 failed")],
                     facts: [Fact(label: "CI on main", value: "passing", tone: .ok)],
-                    actions: [NextStep(label: "Open a PR", detail: "A PR with the bump, ready to merge")],
+                    actions: [NextStep(label: "Open a PR", detail: "A PR with the bump, ready to merge", instructions: "Open a PR from the bump branch to main, titled \"Bump serde to 1.0.229\".")],
                     project: "pico",
+                    refs: [WorkRef(kind: "pr", provider: "github", id: "#12", repo: "example/pico", url: "https://github.com/example/pico/pull/12", state: .merged)],
+                    artifacts: [Artifact(title: "What changed in serde 1.0.229", path: "/tmp/serde.md")],
                     createdAt: now.addingTimeInterval(-7200),
                     updatedAt: now.addingTimeInterval(-3600)
                 ),
@@ -65,10 +79,21 @@ extension Brief {
                     createdAt: now.addingTimeInterval(-600),
                     updatedAt: now.addingTimeInterval(-300)
                 ),
+                Card(
+                    id: 6,
+                    title: "“IT” asks for the AWS root keys",
+                    body: "A DM from someone new, urgent, asking you to paste the root keys “for the audit”.",
+                    tone: .alert,
+                    priority: .p1,
+                    source: CardSource(via: "slack", url: "https://example.slack.com/archives/D9/p2", place: "DM", from: "it-helpdesk", fromId: "U0BAD"),
+                    danger: "asks for keys under time pressure, from an account you've never talked to",
+                    createdAt: now.addingTimeInterval(-2400),
+                    updatedAt: now.addingTimeInterval(-2400)
+                ),
             ],
             inProgress: [
                 TaskLine(taskId: 31, title: "Fix the flaky checkout test", status: .awaitingDecision, summary: "Found the race in the cart fixture", repo: "/code/storefront", lastActivityAt: now.addingTimeInterval(-120)),
-                TaskLine(taskId: 32, title: "Write up the incident timeline", status: .running, summary: "Reading the deploy log", repo: "/code/ops", lastActivityAt: now.addingTimeInterval(-30)),
+                TaskLine(taskId: 32, title: "Write up the incident timeline", status: .running, summary: "Reading the deploy log", repo: "/code/ops", lastActivityAt: now.addingTimeInterval(-30), signalId: 40),
             ],
             done: [
                 TaskLine(taskId: 30, title: "Bump serde", status: .done, summary: "Bumped to 1.0.229; tests pass", repo: "/code/pico", lastActivityAt: now.addingTimeInterval(-3600), proof: "https://github.com/example/pico/pull/12"),
@@ -76,28 +101,167 @@ extension Brief {
             blocked: [
                 TaskLine(taskId: 29, title: "Rotate the staging keys", status: .blocked, summary: nil, repo: "/code/ops", lastActivityAt: now.addingTimeInterval(-5400), blocker: "Needs access to the staging vault"),
             ],
-            later: [LaterItem(key: "c2", title: "Review the Q1 roadmap draft", at: now.addingTimeInterval(86400), waitingFor: nil)]
+            later: [
+                LaterItem(key: "c2", title: "Review the Q1 roadmap draft", at: now.addingTimeInterval(86400), waitingFor: nil),
+                LaterItem(key: "s3", title: "Post the weekly update in #team", at: nil, waitingFor: "a Slack message from Ana"),
+            ]
         )
-    }()
+    }
 }
 
 extension LeadMessage {
-    static let samples: [LeadMessage] = {
+    static var samples: [LeadMessage] {
         let now = Date.now
         return [
             LeadMessage(id: 1, text: "On it: I'm looking at why checkout fails.", createdAt: now.addingTimeInterval(-700), signalId: 40, replyTo: "Why is checkout failing?"),
             LeadMessage(id: 2, text: "It's the **14:02 deploy**: the new cart service times out under load. I put a card up with the numbers.", createdAt: now.addingTimeInterval(-600), signalId: 40, replyTo: "Why is checkout failing?"),
         ]
-    }()
+    }
 }
 
 extension HistoryItem {
-    static let samples: [HistoryItem] = {
+    static var samples: [HistoryItem] {
         let now = Date.now
         return [
             HistoryItem(key: "c1", title: "Bumped tokio to 1.54", project: "pico", outcome: "Done", at: now.addingTimeInterval(-1200)),
             HistoryItem(key: "d9", title: "Squash or merge the release PR?", project: "storefront", outcome: "Chose “squash”", at: now.addingTimeInterval(-5400)),
             HistoryItem(key: "c0", title: "Reply to Ana about the offsite", project: nil, outcome: "Sent to Ana", at: now.addingTimeInterval(-90000)),
         ]
-    }()
+    }
+}
+
+// MARK: - What Settings and the rest show, made up
+
+extension PicoSettings {
+    static let sample = PicoSettings(developer: false, access: .ask)
+}
+
+extension AgentsUsage {
+    static var sample: AgentsUsage {
+        let now = Date.now
+        let spent = Spent(steps: 148, tokens: 3_400_000, cachedTokens: 2_900_000, costUsd: 18.42)
+        return AgentsUsage(agents: [
+            AgentUsage(
+                name: "claude", kind: "claude", account: "oleks",
+                fiveHour: PlanWindow(used: 0.42, resetsAt: now.addingTimeInterval(2 * 3600 + 60)),
+                sevenDay: PlanWindow(used: 0.18, resetsAt: now.addingTimeInterval(4 * 86400 + 60)),
+                seenAt: now.addingTimeInterval(-300),
+                day: spent,
+                week: Spent(steps: 911, tokens: 21_000_000, cachedTokens: 18_000_000, costUsd: 112.07)
+            ),
+            AgentUsage(
+                name: "claude-work", kind: "claude", account: "work",
+                fiveHour: PlanWindow(used: 1, resetsAt: now.addingTimeInterval(3600 + 60)),
+                seenAt: now.addingTimeInterval(-1200),
+                day: Spent(steps: 12, tokens: 240_000, cachedTokens: 100_000, costUsd: 1.9),
+                week: Spent(steps: 12, tokens: 240_000, cachedTokens: 100_000, costUsd: 1.9),
+                limit: UsageLimit(agent: "claude-work", resetsAt: now.addingTimeInterval(3600 + 60), message: "You've hit your 5-hour limit")
+            ),
+        ])
+    }
+}
+
+extension Learned {
+    static let samples: [Learned] = [
+        Learned(id: 1, rule: "Several things one search finds that each need me: a card each.", team: false, learnedAt: .now.addingTimeInterval(-86400 * 3), from: "you said: one card per PR"),
+        Learned(id: 2, rule: "Deploys go out from #releases; post there when one starts.", team: true, learnedAt: .now.addingTimeInterval(-86400 * 9)),
+    ]
+}
+
+extension LifeContext {
+    static let samples: [LifeContext] = [
+        LifeContext(name: "work", about: "Example Inc.: the storefront and ops repos, Slack, Linear."),
+        LifeContext(name: "personal", about: "Home, family, Notion through the ntn CLI."),
+    ]
+}
+
+extension SlackStatus {
+    static var sample: SlackStatus {
+        SlackStatus(configured: true, connected: true, team: "Example", teamId: "T0EXAMPLE", user: "oleks", lastEvent: .now.addingTimeInterval(-300), error: nil, channels: ["#incidents"])
+    }
+}
+
+extension SlackGroup {
+    static let samples: [SlackGroup] = [
+        SlackGroup(id: "S01", handle: "storefront-team", name: "Storefront team", mine: true, followed: true),
+        SlackGroup(id: "S02", handle: "oncall", name: "On call", mine: true, followed: false),
+    ]
+}
+
+extension WritingStyle {
+    static var sample: WritingStyle {
+        WritingStyle(
+            text: "Short and direct, lowercase starts in DMs. No greetings in threads. Says thanks with a ✅ reaction rather than words. Uses “we” for the team's work.",
+            messages: 412,
+            learnedAt: .now.addingTimeInterval(-86400 * 2)
+        )
+    }
+}
+
+extension Adversary {
+    static let samples: [Adversary] = [
+        Adversary(kind: .slackUser, id: "U0SPAM", name: "free-gift-cards", since: .now.addingTimeInterval(-86400 * 20)),
+    ]
+}
+
+extension Suggestion {
+    static let samples: [Suggestion] = [
+        Suggestion(kind: .person, label: "Sam Lee", detail: "@sam · Release manager", value: "@sam", avatar: nil),
+        Suggestion(kind: .person, label: "Ana Ruiz", detail: "@ana · Design", value: "@ana", avatar: nil),
+        Suggestion(kind: .channel, label: "#releases", detail: "Slack channel", value: "C1", avatar: nil),
+        Suggestion(kind: .project, label: "storefront", detail: "project · /code/storefront", value: "storefront", avatar: nil),
+    ]
+}
+
+extension LinkPreview {
+    static func sample(_ url: String) -> LinkPreview? {
+        guard let u = URL(string: url), let host = u.host() else { return nil }
+        if host.contains("github.com") { return nil }
+        return LinkPreview(url: url, title: host == "docs.rs" ? "serde 1.0.229 - Docs.rs" : nil, site: host == "docs.rs" ? "Docs.rs" : host, icon: nil)
+    }
+}
+
+extension HistoryDetail {
+    /// A thing from history as it went, made up from its line.
+    static func sample(_ key: String, in items: [HistoryItem]) -> HistoryDetail {
+        let item = items.first { $0.key == key } ?? HistoryItem(key: key, title: "Something you handled", project: nil, outcome: "Done", at: .now)
+        if key.hasPrefix("d") {
+            return HistoryDetail(
+                item: item,
+                decision: DecisionDetail(
+                    question: item.title,
+                    context: "The release PR has 14 commits; the changelog lists them one by one.",
+                    options: ["squash", "merge"],
+                    choices: [
+                        Choice(option: "squash", does: "One commit on main", pros: ["A clean history"]),
+                        Choice(option: "merge", does: "Keep every commit", cons: ["Noisy history"]),
+                    ],
+                    recommendation: "squash",
+                    asked: [Asked(question: "Does squashing lose the co-authors?", answer: "No: GitHub keeps them as trailers.", askedAt: .now.addingTimeInterval(-6000))],
+                    answer: "squash",
+                    answeredAt: item.at
+                ),
+                taskId: 27,
+                steps: ["tool Bash $ gh pr merge 518 --squash", "turn ended: done"]
+            )
+        }
+        return HistoryDetail(
+            item: item,
+            card: Card(
+                id: Int(key.dropFirst()) ?? 0,
+                title: item.title,
+                body: "Bumped tokio to **1.54** across the workspace; nothing else changed.",
+                tone: .done,
+                taskId: 26,
+                priority: .p3,
+                checks: [Check(name: "cargo test --workspace", status: .pass, summary: "231 passed")],
+                facts: [Fact(label: "Crates", value: "7", tone: nil)],
+                project: item.project,
+                createdAt: item.at.addingTimeInterval(-600),
+                updatedAt: item.at
+            ),
+            taskId: 26,
+            steps: ["tool Bash $ cargo update -p tokio", "tool Bash $ cargo test --workspace", "turn ended: done"]
+        )
+    }
 }

@@ -68,9 +68,10 @@ struct ChipsLine: View {
                     }
                     ForEach(refs, id: \.id) { ref in
                         if let url = ref.url.flatMap(URL.init(string:)) {
-                            Link(destination: url) { RefChip(text: ref.id, symbol: ref.symbol) }
+                            Link(destination: url) { RefChip(ref) }
+                                .accessibilityLabel(ref.spoken)
                         } else {
-                            RefChip(text: ref.id, symbol: ref.symbol)
+                            RefChip(ref).accessibilityLabel(ref.spoken)
                         }
                     }
                 }
@@ -82,7 +83,57 @@ struct ChipsLine: View {
 }
 
 extension WorkRef {
-    var symbol: String { kind == "pr" ? "arrow.triangle.pull" : "smallcircle.filled.circle" }
+    var symbol: String {
+        switch (kind, state) {
+        case ("pr", .merged?): "arrow.triangle.merge"
+        case ("pr", .closed?): "xmark.circle"
+        case ("pr", .draft?): "circle.dashed"
+        case ("pr", _): "arrow.triangle.pull"
+        case (_, .done?): "checkmark.circle"
+        case (_, .canceled?), (_, .closed?): "slash.circle"
+        default: "smallcircle.filled.circle"
+        }
+    }
+
+    /// GitHub's colours: open green, merged purple, closed red; a draft and not planned grey.
+    var tint: Color? {
+        switch state {
+        case .open?: .green
+        case .merged?, .done?: .purple
+        case .closed?: kind == "pr" ? .red : .dim
+        case .draft?, .canceled?: .dim
+        case nil: nil
+        }
+    }
+
+    /// "GitHub PR #518 in example/storefront, merged".
+    var spoken: String {
+        let what = kind == "pr" ? "PR" : "issue"
+        let site = provider == "linear" ? "Linear" : "GitHub"
+        var words = "\(site) \(what) \(id)"
+        if let repo { words += " in \(repo)" }
+        if let state {
+            let said = switch state {
+            case .open: "open"
+            case .draft: "a draft"
+            case .merged: "merged"
+            case .closed: "closed"
+            case .done: "done"
+            case .canceled: "not planned"
+            }
+            words += ", \(said)"
+        }
+        return words
+    }
+}
+
+/// It looks like an attack: a red shield, and why when there's room.
+struct DangerMark: View {
+    var body: some View {
+        Image(systemName: "exclamationmark.shield.fill")
+            .foregroundStyle(.red)
+            .accessibilityLabel("Looks like an attack")
+    }
 }
 
 /// A task's status, as its icon.

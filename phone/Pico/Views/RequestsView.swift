@@ -5,6 +5,8 @@ import SwiftUI
 
 struct RequestsView: View {
     @Environment(AppModel.self) private var model
+    /// Open a task or card it started.
+    var open: (Route) -> Void = { _ in }
     let openChat: () -> Void
 
     var body: some View {
@@ -12,7 +14,7 @@ struct RequestsView: View {
         if !shown.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(shown) { request in
-                    RequestRow(request: request, activity: model.activity(for: request), openChat: openChat)
+                    RequestRow(request: request, activity: model.activity(for: request), open: open, openChat: openChat)
                     if request.id != shown.last?.id {
                         Rectangle().fill(.hairline).frame(height: 1)
                     }
@@ -28,6 +30,7 @@ private struct RequestRow: View {
     @Environment(AppModel.self) private var model
     let request: Request
     let activity: LeadActivity?
+    let open: (Route) -> Void
     let openChat: () -> Void
     /// The answer's height, to scroll it only when it's long.
     @State private var answerHeight: CGFloat = 0
@@ -38,11 +41,26 @@ private struct RequestRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(request.text)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.ink)
-                    .lineLimit(2)
+                VStack(alignment: .leading, spacing: 2) {
+                    if let about = request.about {
+                        Text("Re: \(about)")
+                            .font(.caption)
+                            .foregroundStyle(.dim)
+                            .lineLimit(1)
+                    }
+                    Text(request.text)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.ink)
+                        .lineLimit(2)
+                    if !request.files.isEmpty {
+                        Label(request.files.count == 1 ? request.files[0] : String(localized: "\(request.files.count) files"), systemImage: "paperclip")
+                            .font(.caption)
+                            .foregroundStyle(.dim)
+                            .lineLimit(1)
+                    }
+                }
                 Spacer(minLength: 0)
+                if case .sent(let signal) = request.state { DevId(id: "s\(signal)") }
                 if !request.pending || isFailed {
                     Button {
                         withAnimation(.smooth) { model.settle(request) }
@@ -63,10 +81,12 @@ private struct RequestRow: View {
             case .sent(let signal) where model.brief?.answering.contains(signal) == true:
                 // A quick question: answered beside the lead, not queued behind it.
                 WorkingLine(words: String(localized: "Looking it up…"))
-            case .sent:
-                WorkingLine(words: activity?.words ?? String(localized: "Thinking…"))
+            case .sent(let signal):
+                WorkingLine(words: activity?.words ?? status(signal))
+                StartedChips(signal: signal, open: open)
             case .answered(let message):
                 answer(message.text)
+                if let signal = message.signalId { StartedChips(signal: signal, open: open) }
             case .failed(let why):
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Not sent: \(why)", systemImage: "exclamationmark.circle")
@@ -85,6 +105,22 @@ private struct RequestRow: View {
             try? await Task.sleep(for: Self.settleAfter)
             withAnimation(.smooth) { model.settle(request) }
         }
+    }
+
+    /// What's happening to it when the lead isn't on it this moment: queued behind usage, its
+    /// work going, or waiting on you.
+    private func status(_ signal: Int) -> String {
+        guard let brief = model.brief else { return String(localized: "Thinking…") }
+        let tasks = (brief.inProgress + brief.blocked).filter { $0.signalId == signal }
+        if tasks.contains(where: { $0.status == .awaitingDecision }) { return String(localized: "Waiting on you") }
+        if !tasks.isEmpty { return String(localized: "Working (\(tasks.count) tasks)") }
+        if brief.pending.contains(signal), let out = brief.usage.first(where: { $0.agent == "lead" }) {
+            if let at = out.resetsAt {
+                return String(localized: "Queued: Pico is out of usage until \(at.formatted(date: .omitted, time: .shortened))")
+            }
+            return String(localized: "Queued: Pico is out of usage")
+        }
+        return String(localized: "Thinking…")
     }
 
     private var isFailed: Bool {
@@ -106,6 +142,58 @@ private struct RequestRow: View {
         .contentShape(.rect)
         .onTapGesture(perform: openChat)
         .accessibilityAction(named: "Open in Chat", openChat)
+    }
+}
+
+/// The tasks and cards a request started: a tap opens each.
+private struct StartedChips: View {
+    @Environment(AppModel.self) private var model
+    let signal: Int
+    let open: (Route) -> Void
+
+    var body: some View {
+        let brief = model.brief
+        let tasks = ((brief?.inProgress ?? []) + (brief?.blocked ?? []) + (brief?.done ?? [])).filter { $0.signalId == signal }
+        let cards = (brief?.cards ?? []).filter { $0.signalId == signal }
+        if !tasks.isEmpty || !cards.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(tasks) { task in
+                        Button { open(.task(task.taskId)) } label: {
+                            HStack(spacing: 4) {
+                                StatusMark(status: task.status).font(.caption).frame(width: 14)
+                                Text(task.title).lineLimit(1)
+                            }
+                            .chip()
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    ForEach(cards) { card in
+                        Button { open(.card(card.id)) } label: {
+                            HStack(spacing: 4) {
+                                Circle().fill(.amber).frame(width: 6, height: 6)
+                                Text(card.title).lineLimit(1)
+                            }
+                            .chip()
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+}
+
+extension View {
+    /// A small outlined pill.
+    func chip() -> some View {
+        font(.caption.weight(.medium))
+            .foregroundStyle(.muted)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 24)
+            .overlay(Capsule().strokeBorder(.hairlineStrong, lineWidth: 1))
+            .contentShape(.capsule)
     }
 }
 

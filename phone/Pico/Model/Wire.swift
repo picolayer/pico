@@ -89,13 +89,21 @@ struct NextStep: Codable, Hashable, Sendable {
 struct StepTaken: Codable, Hashable, Sendable {
     var taskId: Int
     var status: TaskStatus
+    var at: Date?
+}
+
+/// Where a PR or issue is, as GitHub or Linear last said.
+enum RefState: String, Codable, Sendable {
+    case open, draft, merged, closed, done, canceled
 }
 
 struct WorkRef: Codable, Hashable, Sendable {
     var kind: String
     var provider: String
     var id: String
+    var repo: String?
     var url: String?
+    var state: RefState?
 }
 
 struct Artifact: Codable, Hashable, Sendable {
@@ -112,6 +120,16 @@ struct ReplyDraft: Codable, Hashable, Sendable {
     var draft: String
     var url: String?
     var sentAt: Date?
+
+    /// A new message in a channel, not an answer to someone's.
+    var isChannelPost: Bool { to == place }
+    /// It answers someone's Slack message: a reaction can answer it instead.
+    var reactable: Bool { !isChannelPost && url != nil && via == "slack" }
+    /// Who it goes to, as said: "Sam in #releases", "Ken" (a DM), "#general" (a new message).
+    var recipient: String {
+        if isChannelPost { return place }
+        return place.hasSuffix("DM") ? to : "\(to) in \(place)"
+    }
 }
 
 struct CardSource: Codable, Hashable, Sendable {
@@ -119,6 +137,10 @@ struct CardSource: Codable, Hashable, Sendable {
     var url: String?
     var place: String
     var from: String?
+    /// Their Slack user id (`U0123`).
+    var fromId: String?
+    /// The conversation's id (`C0123`).
+    var channel: String?
 }
 
 struct MergedCard: Codable, Hashable, Sendable {
@@ -134,6 +156,8 @@ struct Card: Codable, Hashable, Sendable, Identifiable {
     var tone: Tone
     var taskId: Int?
     var priority: Priority
+    /// The message of yours it answers.
+    var signalId: Int?
     @OrEmpty var links: [String] = []
     @OrEmpty var checks: [Check] = []
     @OrEmpty var facts: [Fact] = []
@@ -147,6 +171,10 @@ struct Card: Codable, Hashable, Sendable, Identifiable {
     var source: CardSource?
     var space: String?
     @OrEmpty var merged: [MergedCard] = []
+    /// Stays up after you act on it (the lead keeps it: it's still critical).
+    @OrFalse var keep: Bool = false
+    /// It looks like an attack, in a few words: it's in quarantine.
+    var danger: String?
     var createdAt: Date
     var updatedAt: Date
 }
@@ -169,6 +197,28 @@ struct Asked: Codable, Hashable, Sendable {
 struct DecisionKind: Codable, Hashable, Sendable {
     var type: String
     var tool: String?
+    /// A permission request's input (the command, the file, the page).
+    var input: JSONValue?
+
+    /// What a permission request would do, in one line: `$ cargo test`, `Edit src/main.rs`, a page.
+    var call: String? {
+        guard type == "permission", let tool else { return nil }
+        guard case .object(let fields) = input else { return tool }
+        func text(_ key: String) -> String? {
+            if case .string(let s) = fields[key], !s.isEmpty { s } else { nil }
+        }
+        if tool == "Bash", let command = text("command") { return "$ \(command)" }
+        if let path = text("file_path") ?? text("path") ?? text("notebook_path") { return "\(tool) \(path)" }
+        if let url = text("url") { return "\(tool) \(url)" }
+        if let pattern = text("pattern") { return "\(tool) \(pattern)" }
+        return tool
+    }
+
+    /// What the agent said it's for, when it said.
+    var reason: String? {
+        guard case .object(let fields) = input, case .string(let s) = fields["description"], !s.isEmpty else { return nil }
+        return s
+    }
 }
 
 /// An open decision: something only you can settle.
@@ -204,6 +254,8 @@ struct TaskLine: Codable, Hashable, Sendable, Identifiable {
     var proof: String?
     @OrFalse var unverified: Bool = false
     var blocker: String?
+    /// The message of yours that started it.
+    var signalId: Int?
 
     var id: Int { taskId }
 }
@@ -211,6 +263,7 @@ struct TaskLine: Codable, Hashable, Sendable, Identifiable {
 struct UsageLimit: Codable, Hashable, Sendable {
     var agent: String
     var resetsAt: Date?
+    var since: Date?
     var message: String
     @OrEmpty var queued: [Int] = []
 }
@@ -293,6 +346,188 @@ struct LinkResponse: Codable, Sendable {
 
 struct ErrorBody: Codable, Sendable {
     var error: String
+}
+
+
+// MARK: - Settings, usage and the rest of the API
+
+/// How much work may do without asking you (the shield by the prompt). Reading is always fine.
+enum Access: String, Codable, Sendable, CaseIterable, Identifiable {
+    case ask, edits, lead, full
+
+    var id: Self { self }
+}
+
+/// What the Mac keeps of Settings (`/v1/settings`).
+struct PicoSettings: Codable, Hashable, Sendable {
+    var developer: Bool
+    var access: Access
+}
+
+/// A window of an agent's plan: how much of it is used (0 to 1, past 1 over the cap).
+struct PlanWindow: Codable, Hashable, Sendable {
+    var used: Double
+    var resetsAt: Date?
+}
+
+/// What Pico used of an agent over a period.
+struct Spent: Codable, Hashable, Sendable {
+    var steps: Int
+    var tokens: Int
+    var cachedTokens: Int
+    var costUsd: Double
+}
+
+/// An agent account's usage: its plan's windows, and what Pico used of it.
+struct AgentUsage: Codable, Hashable, Sendable, Identifiable {
+    var name: String
+    var kind: String
+    var account: String?
+    var fiveHour: PlanWindow?
+    var sevenDay: PlanWindow?
+    var sevenDayOverage: PlanWindow?
+    var seenAt: Date?
+    var day: Spent
+    var week: Spent
+    var limit: UsageLimit?
+
+    var id: String { name }
+    /// The tighter of its windows (what's left is what this leaves).
+    var used: Double { max(fiveHour?.used ?? 0, sevenDay?.used ?? 0) }
+}
+
+struct AgentsUsage: Codable, Hashable, Sendable {
+    var agents: [AgentUsage]
+
+    /// The Claude account Pico works on now: the first with usage and a plan it has reported.
+    var working: AgentUsage? {
+        agents.first { $0.kind == "claude" && $0.limit == nil && ($0.fiveHour != nil || $0.sevenDay != nil) }
+    }
+
+    /// How much is left of the account Pico works on, in percent; nil when none has said.
+    var percentLeft: Int? {
+        working.map { max(0, Int((1 - $0.used) * 100 + 0.5)) }
+    }
+
+    /// Every Claude account is out of usage.
+    var allOut: Bool {
+        let claude = agents.filter { $0.kind == "claude" }
+        return !claude.isEmpty && claude.allSatisfy { $0.limit != nil }
+    }
+}
+
+/// A decision as it was decided.
+struct DecisionDetail: Codable, Hashable, Sendable {
+    var question: String
+    var context: String?
+    var options: [String]
+    @OrEmpty var choices: [Choice] = []
+    var recommendation: String?
+    @OrEmpty var asked: [Asked] = []
+    var answer: String?
+    var answeredAt: Date?
+}
+
+/// One thing from history, in full: the card or decision as it went, and what its work did.
+struct HistoryDetail: Codable, Hashable, Sendable {
+    var item: HistoryItem
+    var card: Card?
+    var decision: DecisionDetail?
+    var taskId: Int?
+    @OrEmpty var steps: [String] = []
+}
+
+enum SuggestionKind: String, Codable, Sendable {
+    case person, path, project, channel
+}
+
+/// A completion for what you're typing (`/v1/suggest?q=`).
+struct Suggestion: Codable, Hashable, Sendable, Identifiable {
+    var kind: SuggestionKind
+    var label: String
+    var detail: String?
+    var value: String
+    var avatar: String?
+
+    var id: String { "\(kind.rawValue):\(value)" }
+}
+
+/// What a link is: its page's title, its site's name and icon (a `data:` URL).
+struct LinkPreview: Codable, Hashable, Sendable {
+    var url: String
+    var title: String?
+    var site: String
+    var icon: String?
+}
+
+/// A file you attached, kept on the Mac for the lead and its work to read.
+struct Attachment: Codable, Hashable, Sendable, Identifiable {
+    var id: String
+    var name: String
+    var path: String
+    var mime: String
+    var size: Int
+}
+
+/// Something Pico learned about how you want things, or how your team works.
+struct Learned: Codable, Hashable, Sendable, Identifiable {
+    var id: Int
+    var rule: String
+    var team: Bool
+    var learnedAt: Date
+    var from: String?
+}
+
+/// A part of your life kept apart from the others (work, personal).
+struct LifeContext: Codable, Hashable, Sendable {
+    var name: String
+    var about: String
+}
+
+enum AdversaryKind: String, Codable, Sendable {
+    case slackUser = "slack_user", slackChannel = "slack_channel"
+}
+
+/// A source treated as adversarial: everything from it goes to quarantine.
+struct Adversary: Codable, Hashable, Sendable, Identifiable {
+    var kind: AdversaryKind
+    var id: String
+    var name: String
+    var since: Date
+}
+
+/// Whether Slack is connected, and as whom.
+struct SlackStatus: Codable, Hashable, Sendable {
+    var configured: Bool
+    var connected: Bool
+    var team: String?
+    var teamId: String?
+    var user: String?
+    var lastEvent: Date?
+    var error: String?
+    @OrEmpty var channels: [String] = []
+}
+
+/// A Slack user group (`@infrastructure-team`).
+struct SlackGroup: Codable, Hashable, Sendable, Identifiable {
+    var id: String
+    var handle: String
+    var name: String
+    var mine: Bool
+    var followed: Bool
+}
+
+/// How you write, learned from your own Slack messages: drafts follow it.
+struct WritingStyle: Codable, Hashable, Sendable {
+    var text: String
+    var messages: Int
+    var learnedAt: Date
+}
+
+/// `/v1/health`: whether Pico answers, and its version.
+struct Health: Codable, Sendable {
+    var ok: Bool
+    var version: String
 }
 
 // MARK: - Coding

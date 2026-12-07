@@ -1,0 +1,145 @@
+// Links, read as what they are, as on the Mac (`ui/src/lib/mentions.ts`, `WebLink.svelte`): a
+// PR or issue by its number, a Linear or Jira issue by its id, a Slack thread, a Better Stack
+// incident, an AWS resource by its name; any other page by its site and title, once the Mac has
+// looked it up (it loads nothing from the site on the phone).
+
+import SwiftUI
+import UIKit
+
+/// What a link is, in a word or two.
+struct LinkName: Equatable, Sendable {
+    enum Kind: String, Sendable { case pr, issue, linear, jira, slack, incident, aws }
+
+    var kind: Kind
+    var text: String
+    /// Where it is: `example/storefront`, `Linear, acme`.
+    var place: String
+
+    /// The Mac's `mention`: a link to work, named; nil for any other page.
+    static func of(_ url: String) -> LinkName? {
+        guard let u = URL(string: url), let rawHost = u.host() else { return nil }
+        let host = rawHost.hasPrefix("www.") ? String(rawHost.dropFirst(4)) : rawHost
+        let path = u.path().split(separator: "/").map(String.init)
+        if host == "github.com", path.count >= 4, path[3].allSatisfy(\.isNumber), !path[3].isEmpty {
+            let place = "\(path[0])/\(path[1])"
+            if path[2] == "pull" { return LinkName(kind: .pr, text: "#\(path[3])", place: place) }
+            if path[2] == "issues" { return LinkName(kind: .issue, text: "#\(path[3])", place: place) }
+        }
+        if host == "linear.app", path.count >= 3, path[1] == "issue" {
+            return LinkName(kind: .linear, text: path[2].uppercased(), place: "Linear, \(path[0])")
+        }
+        if host.hasSuffix(".atlassian.net"), path.count >= 2, path[0] == "browse" {
+            return LinkName(kind: .jira, text: path[1].uppercased(), place: "Jira, \(host.split(separator: ".")[0])")
+        }
+        if host.hasSuffix("console.aws.amazon.com"), let name = awsName(u) {
+            let service = host.hasPrefix("s3.") ? "s3" : (path.first ?? "aws")
+            return LinkName(kind: .aws, text: name, place: "AWS \(service.uppercased())")
+        }
+        if host.hasSuffix("betterstack.com") || host.hasSuffix("betteruptime.com"),
+           let at = path.firstIndex(where: { $0 == "incidents" || $0 == "errors" }), at + 1 < path.count {
+            return LinkName(kind: .incident, text: "#\(path[at + 1])", place: path[at] == "errors" ? "Better Stack error" : "Better Stack incident")
+        }
+        if host.hasSuffix(".slack.com"), path.count >= 2, path[0] == "archives" {
+            return LinkName(kind: .slack, text: path.count >= 3 ? "Slack thread" : "Slack channel", place: "Slack, \(host.split(separator: ".")[0])")
+        }
+        return nil
+    }
+
+    private static func awsName(_ u: URL) -> String? {
+        let route = (u.fragment(percentEncoded: false) ?? "").trimmingPrefix("/")
+        let source = route.isEmpty ? u.path() : String(route)
+        let parts = source.split(whereSeparator: { $0 == "/" || $0 == ":" })
+            .map { $0.split(separator: "?").first.map(String.init)?.trimmingCharacters(in: .whitespaces) ?? "" }
+            .filter { !$0.isEmpty }
+        let generic: Set = ["home", "v3", "v2", "dashboard", "buckets", "queues", "functions", "alarm", "alarmsV2"]
+        guard let last = parts.last, !generic.contains(last), !last.contains(".amazonaws.com") else { return nil }
+        return last
+    }
+
+    /// A link in a word or two: what it is, or its site and path, shortened.
+    static func short(_ url: String) -> String {
+        if let name = of(url) { return name.text }
+        guard let u = URL(string: url), let host = u.host() else { return url }
+        let site = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        let path = u.path()
+        guard path.count > 1 else { return site }
+        let shown = site + path
+        return shown.count > 40 ? String(shown.prefix(39)) + "…" : shown
+    }
+
+    var symbol: String {
+        switch kind {
+        case .pr: "arrow.triangle.pull"
+        case .issue, .linear, .jira: "smallcircle.filled.circle"
+        case .slack: "number"
+        case .incident: "exclamationmark.triangle"
+        case .aws: "cloud"
+        }
+    }
+}
+
+/// A link on a card: what it is (named, or the page's title and site), opening it.
+struct LinkRow: View {
+    @Environment(AppModel.self) private var model
+    let url: URL
+
+    var body: some View {
+        Link(destination: url) {
+            HStack(spacing: 10) {
+                icon
+                    .frame(width: 18, height: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.ink)
+                    if let place {
+                        Text(place)
+                            .font(.caption)
+                            .foregroundStyle(.dim)
+                    }
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.dim)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .task { if LinkName.of(url.absoluteString) == nil { await model.preview(url.absoluteString) } }
+    }
+
+    private var name: LinkName? { LinkName.of(url.absoluteString) }
+
+    private var preview: LinkPreview? { model.previews[url.absoluteString] ?? nil }
+
+    private var title: String {
+        if let name { return name.text }
+        return preview?.title ?? LinkName.short(url.absoluteString)
+    }
+
+    private var place: String? {
+        if let name { return name.place }
+        guard let preview else { return nil }
+        return preview.title == nil ? nil : preview.site
+    }
+
+    @ViewBuilder private var icon: some View {
+        if let name {
+            Image(systemName: name.symbol).foregroundStyle(.muted)
+        } else if let data = preview?.icon.flatMap(Self.decode), let image = UIImage(data: data) {
+            Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3))
+        } else {
+            Image(systemName: "globe").foregroundStyle(.muted)
+        }
+    }
+
+    /// A `data:` URL's bytes.
+    static func decode(_ dataURL: String) -> Data? {
+        guard dataURL.hasPrefix("data:"), let comma = dataURL.firstIndex(of: ",") else { return nil }
+        let meta = dataURL[..<comma]
+        let body = String(dataURL[dataURL.index(after: comma)...])
+        return meta.hasSuffix(";base64") ? Data(base64Encoded: body) : body.removingPercentEncoding.map { Data($0.utf8) }
+    }
+}

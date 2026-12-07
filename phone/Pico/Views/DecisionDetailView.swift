@@ -14,11 +14,13 @@ struct DecisionDetailView: View {
     @State private var laterOpen = false
     @State private var weighing: Weighing?
     @State private var answered = 0
+    @State private var ask: ItemAsk?
     @FocusState private var askFocused: Bool
 
     var body: some View {
         if let decision = model.brief?.needsYou.first(where: { $0.decisionId == id }) {
             content(decision)
+                .onAppear { model.markOpened("d\(id)") }
         } else {
             ContentUnavailableView("Decided", systemImage: "checkmark.circle", description: Text("This doesn't need you any more."))
         }
@@ -40,12 +42,30 @@ struct DecisionDetailView: View {
                             .foregroundStyle(.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    ChipsLine(project: decision.project, space: decision.space, refs: decision.refs)
+                    HStack(spacing: 8) {
+                        ChipsLine(project: decision.project, space: decision.space, refs: decision.refs)
+                        Spacer(minLength: 0)
+                        DevId(id: "d\(decision.decisionId)")
+                        if let task = decision.taskId { DevId(id: "t\(task)") }
+                    }
                 }
-                if let tool = decision.kind.tool, decision.kind.type == "permission" {
-                    Label("Wants to use \(tool)", systemImage: "lock.shield")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.amber)
+                if let call = decision.kind.call {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("Wants to run", systemImage: "lock.shield")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.amber)
+                        Text(call)
+                            .font(.callout.monospaced())
+                            .foregroundStyle(.ink)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.raised, in: .rect(cornerRadius: 12))
+                        if let reason = decision.kind.reason {
+                            Text(reason).font(.subheadline).foregroundStyle(.muted)
+                        }
+                    }
                 }
                 if let context = decision.context, !context.isEmpty {
                     MarkdownView(context)
@@ -68,11 +88,7 @@ struct DecisionDetailView: View {
                                 ? { weighing = Weighing(choice: choice, reason: suggested ? decision.recommendationReason : nil) }
                                 : nil
                         ) {
-                            if choice.oneWay {
-                                confirming = choice.option
-                            } else {
-                                Task { await answer(decision, choice.option) }
-                            }
+                            choose(decision, choice.option)
                         }
                     }
                 }
@@ -105,9 +121,18 @@ struct DecisionDetailView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Later", systemImage: "clock") { laterOpen = true }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu("More", systemImage: "ellipsis") {
+                    DecisionMenu(decision: decision, ask: $ask) { askFocused = true }
+                }
+                .accessibilityIdentifier("decision-more")
+            }
         }
+        .itemAsks($ask) { dismiss() }
         .sheet(item: $weighing) { weighing in
-            WeighSheet(weighing: weighing)
+            WeighSheet(weighing: weighing) { option in
+                choose(decision, option)
+            }
         }
         .confirmationDialog("Bring it back", isPresented: $laterOpen, titleVisibility: .visible) {
             ForEach(LaterTime.choices()) { time in
@@ -132,29 +157,51 @@ struct DecisionDetailView: View {
         .sensoryFeedback(.success, trigger: answered)
     }
 
+    /// Ask about it, or answer it in your words: a question goes to its chat (below), anything
+    /// else is the answer.
     private func askBar(_ decision: Decision) -> some View {
-        Composer(
-            text: $question,
-            placeholder: String(localized: "Ask about it before deciding"),
-            focus: $askFocused,
-            busy: asking,
-            sendLabel: "Ask"
-        ) {
-            ask(decision)
+        VStack(spacing: 8) {
+            Composer(
+                text: $question,
+                placeholder: decision.kind.type == "permission"
+                    ? String(localized: "Ask about it, or say what to do instead")
+                    : String(localized: "Ask about it, or answer in your words"),
+                focus: $askFocused,
+                busy: asking,
+                sendLabel: AppModel.isQuestion(question) ? "Ask" : "Answer"
+            ) {
+                respond(decision)
+            }
+            .suggestions(for: $question)
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
     }
 
-    private func ask(_ decision: Decision) {
+    private func respond(_ decision: Decision) {
         let text = question
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         Task {
             asking = true
             defer { asking = false }
-            if await model.ask(decision, text) {
+            switch await model.respond(to: decision, text) {
+            case .asked:
                 question = ""
+            case .answered:
+                question = ""
+                answered += 1
+                dismiss()
+            case .failed:
+                break
             }
+        }
+    }
+
+    private func choose(_ decision: Decision, _ option: String) {
+        if decision.choices.first(where: { $0.option == option })?.oneWay == true {
+            confirming = option
+        } else {
+            Task { await answer(decision, option) }
         }
     }
 
@@ -259,6 +306,8 @@ struct Weighing: Identifiable {
 /// decision.
 private struct WeighSheet: View {
     let weighing: Weighing
+    /// Pick it, from here.
+    let choose: (String) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -292,7 +341,17 @@ private struct WeighSheet: View {
                         Label("Can't easily be undone", systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.amber)
+                    } else {
+                        Label("Can be undone", systemImage: "arrow.uturn.backward")
+                            .font(.subheadline)
+                            .foregroundStyle(.muted)
                     }
+                    Button("Choose “\(weighing.choice.option)”") {
+                        dismiss()
+                        choose(weighing.choice.option)
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .padding(.top, 6)
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)

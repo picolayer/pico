@@ -1,0 +1,355 @@
+// What the iPhone does that the Mac did first (docs/features.md): the rest of the API's JSON,
+// @mentions, links read as what they are, Markdown tables and task links, how cards group, and
+// each action, run on made-up data.
+
+import Foundation
+import Testing
+@testable import Pico
+
+struct MoreWireTests {
+    @Test func settingsUsageAndHistoryDecode() throws {
+        let settings = try Wire.decoder.decode(PicoSettings.self, from: Data(#"{"developer":true,"access":"lead"}"#.utf8))
+        #expect(settings == PicoSettings(developer: true, access: .lead))
+
+        let usage = try Wire.decoder.decode(AgentsUsage.self, from: Data(#"""
+            {"agents":[
+              {"name":"claude-work","kind":"claude","account":"work","five_hour":{"used":1.0,"resets_at":"2026-12-07T15:00:00Z"},"seven_day":null,"seven_day_overage":null,"seen_at":null,
+               "day":{"steps":0,"tokens":0,"cached_tokens":0,"cost_usd":0},"week":{"steps":0,"tokens":0,"cached_tokens":0,"cost_usd":0},
+               "limit":{"agent":"claude-work","resets_at":null,"since":"2026-12-07T10:00:00Z","message":"limit","queued":[],"tried_at":null}},
+              {"name":"claude","kind":"claude","account":"oleks","five_hour":{"used":0.42,"resets_at":null},"seven_day":{"used":0.61,"resets_at":null},"seven_day_overage":null,"seen_at":"2026-12-07T10:00:00.5Z",
+               "day":{"steps":3,"tokens":1000,"cached_tokens":800,"cost_usd":0.5},"week":{"steps":3,"tokens":1000,"cached_tokens":800,"cost_usd":0.5},"limit":null},
+              {"name":"codex","kind":"codex","account":null,"five_hour":null,"seven_day":null,"seven_day_overage":null,"seen_at":null,
+               "day":{"steps":0,"tokens":0,"cached_tokens":0,"cost_usd":0},"week":{"steps":0,"tokens":0,"cached_tokens":0,"cost_usd":0},"limit":null}
+            ]}
+            """#.utf8))
+        #expect(usage.working?.name == "claude", "the first Claude account with usage and a plan")
+        #expect(usage.percentLeft == 39, "what the tighter window leaves")
+        #expect(!usage.allOut)
+
+        let detail = try Wire.decoder.decode(HistoryDetail.self, from: Data(#"""
+            {"item":{"key":"d9","title":"Squash or merge?","project":"storefront","outcome":"Chose “squash”","at":"2026-12-07T10:00:00Z"},
+             "card":null,
+             "decision":{"question":"Squash or merge?","context":null,"options":["squash","merge"],"choices":[],"recommendation":"squash","asked":[],"answer":"squash","answered_at":"2026-12-07T10:00:00Z"},
+             "task_id":27,"steps":["tool Bash $ gh pr merge 518 --squash"]}
+            """#.utf8))
+        #expect(detail.decision?.answer == "squash")
+        #expect(detail.steps.count == 1)
+        #expect(detail.item.symbol == "arrow.triangle.branch")
+    }
+
+    @Test func slackSuggestionsAndTheRestDecode() throws {
+        let slack = try Wire.decoder.decode(SlackStatus.self, from: Data(##"{"configured":true,"connected":true,"team":"Example","team_id":"T1","user":"oleks","last_event":"2026-12-07T10:00:00Z","error":null,"channels":["#incidents"]}"##.utf8))
+        #expect(slack.teamId == "T1" && slack.channels == ["#incidents"])
+        let suggestions = try Wire.decoder.decode([Suggestion].self, from: Data(#"[{"kind":"person","label":"Sam Lee","detail":"@sam","value":"@sam","avatar":null}]"#.utf8))
+        #expect(suggestions.first?.kind == .person)
+        let none = try Wire.decoder.decode(LinkPreview?.self, from: Data("null".utf8))
+        #expect(none == nil)
+        let learned = try Wire.decoder.decode([Learned].self, from: Data(#"[{"id":1,"rule":"A card each","team":false,"learned_at":"2026-12-07T10:00:00Z","from":"you said so"}]"#.utf8))
+        #expect(learned.first?.from == "you said so")
+        let adversaries = try Wire.decoder.decode([Adversary].self, from: Data(#"[{"kind":"slack_user","id":"U1","name":"spam","since":"2026-12-07T10:00:00Z"}]"#.utf8))
+        #expect(adversaries.first?.kind == .slackUser)
+        let attachment = try Wire.decoder.decode(Attachment.self, from: Data(#"{"id":"a1","name":"photo.jpg","path":"/x/photo.jpg","mime":"image/jpeg","size":1234}"#.utf8))
+        #expect(attachment.size == 1234)
+    }
+
+    @Test func aCardSaysItsDangerItsRefsStateAndWhatStartedIt() throws {
+        let json = #"""
+            {"id":6,"title":"t","body":null,"tone":"alert","task_id":null,"priority":"P1","signal_id":40,"keep":true,
+             "refs":[{"kind":"pr","provider":"github","id":"#12","repo":"example/pico","url":"https://github.com/example/pico/pull/12","state":"merged"}],
+             "actions":[{"label":"Open a PR","taken":{"task_id":3,"status":"done","at":"2026-12-07T10:00:00Z"}}],
+             "source":{"via":"slack","url":null,"place":"DM","from":"it","from_id":"U0BAD","channel":"D1"},
+             "danger":"asks for keys","by":"lead","created_at":"2026-12-07T10:00:00Z","updated_at":"2026-12-07T10:00:00Z"}
+            """#
+        let card = try Wire.decoder.decode(Card.self, from: Data(json.utf8))
+        #expect(card.danger == "asks for keys" && card.keep && card.signalId == 40)
+        #expect(card.refs.first?.state == .merged)
+        #expect(card.refs.first?.spoken == "GitHub PR #12 in example/pico, merged")
+        #expect(card.source?.fromId == "U0BAD")
+        #expect(card.actions.first?.taken?.at != nil)
+    }
+
+    @Test func aPermissionRequestSaysWhatItWouldRun() throws {
+        let kind = try Wire.decoder.decode(DecisionKind.self, from: Data(#"{"type":"permission","request_id":"r1","tool":"Bash","input":{"command":"cargo clean","description":"Free disk space"}}"#.utf8))
+        #expect(kind.call == "$ cargo clean")
+        #expect(kind.reason == "Free disk space")
+        let edit = DecisionKind(type: "permission", tool: "Edit", input: .object(["file_path": .string("/code/a.rs")]))
+        #expect(edit.call == "Edit /code/a.rs")
+        #expect(DecisionKind(type: "worker_question").call == nil)
+    }
+
+    @Test func aReplySaysWhoItGoesTo() {
+        let reply = ReplyDraft(via: "slack", to: "Sam", place: "#releases", said: "?", draft: "Yes", url: "https://x.slack.com/archives/C1/p1")
+        #expect(reply.recipient == "Sam in #releases" && reply.reactable)
+        let dm = ReplyDraft(via: "slack", to: "Ken", place: "DM", said: "?", draft: "Yes", url: nil)
+        #expect(dm.recipient == "Ken" && !dm.reactable, "a DM is just who it's to; no link, no reaction")
+        let post = ReplyDraft(via: "slack", to: "#general", place: "#general", said: "", draft: "Hi", url: "https://x")
+        #expect(post.isChannelPost && !post.reactable, "a new message can't be reacted to")
+    }
+}
+
+struct MentionTests {
+    @Test(arguments: [
+        ("hi @sa", "@sa"), ("look at #51", "#51"), ("~/Doc", "~/Doc"), ("in storef", "storef"),
+    ])
+    func theWordBeingTypedIsWorthSuggestingFor(text: String, word: String) {
+        #expect(TypedWord.last(in: text)?.text == word)
+    }
+
+    @Test(arguments: ["hi @sam ", "ok", "a #", "it's 42", "", "@"])
+    func otherWordsAreNot(text: String) {
+        #expect(TypedWord.last(in: text) == nil)
+    }
+
+    @Test func aSuggestionGoesInAsTheMacSendsIt() throws {
+        let person = Suggestion(kind: .person, label: "Sam Lee", detail: nil, value: "@sam", avatar: nil)
+        let word = try #require(TypedWord.last(in: "ask @sa"))
+        #expect(Mentions.take(person, for: word, in: "ask @sa").text == "ask Sam Lee (@sam on Slack) ")
+
+        let channel = Suggestion(kind: .channel, label: "#releases", detail: nil, value: "C1", avatar: nil)
+        let hash = try #require(TypedWord.last(in: "post in #rel"))
+        #expect(Mentions.take(channel, for: hash, in: "post in #rel").text == "post in #releases (Slack channel C1) ")
+
+        let folder = Suggestion(kind: .path, label: "Documents/", detail: nil, value: "/Users/me/Documents/", avatar: nil)
+        let path = try #require(TypedWord.last(in: "read ~/Doc"))
+        let into = Mentions.take(folder, for: path, in: "read ~/Doc")
+        #expect(into.text == "read ~/Documents/" && into.more, "a folder: keep going into it")
+    }
+
+    @Test func prsAndIssuesOnTheCardsAreSuggestedWithoutAsking() throws {
+        let word = try #require(TypedWord.last(in: "about #5"))
+        let found = Mentions.refs(word, in: .sample)
+        #expect(found.map(\.label) == ["#518"])
+        #expect(found.first?.value == "https://github.com/example/storefront/pull/518")
+        #expect(Mentions.fitting([Suggestion(kind: .person, label: "Sam", detail: nil, value: "@sam", avatar: nil)], for: TypedWord.last(in: "sam")!).isEmpty,
+                "people only after @")
+    }
+}
+
+struct LinkTests {
+    @Test(arguments: [
+        ("https://github.com/example/storefront/pull/518", "#518", LinkName.Kind.pr),
+        ("https://github.com/example/storefront/issues/7", "#7", .issue),
+        ("https://linear.app/acme/issue/eng-12/fix-it", "ENG-12", .linear),
+        ("https://acme.atlassian.net/browse/ops-3", "OPS-3", .jira),
+        ("https://acme.slack.com/archives/C1/p123", "Slack thread", .slack),
+        ("https://uptime.betterstack.com/team/1/incidents/987", "#987", .incident),
+        ("https://us-east-1.console.aws.amazon.com/lambda/home#/functions/cart-api", "cart-api", .aws),
+    ])
+    func linksToWorkAreNamed(url: String, text: String, kind: LinkName.Kind) throws {
+        let name = try #require(LinkName.of(url))
+        #expect(name.text == text && name.kind == kind)
+    }
+
+    @Test func anyOtherPageIsItsSiteAndPath() {
+        #expect(LinkName.of("https://docs.rs/serde") == nil)
+        #expect(LinkName.short("https://www.example.com/") == "example.com")
+        #expect(LinkName.short("https://docs.rs/serde/1.0.229") == "docs.rs/serde/1.0.229")
+        #expect(LinkName.short("https://example.com/a/very/long/path/that/goes/on/and/on/forever").hasSuffix("…"))
+        #expect(LinkRow.decode("data:image/png;base64,aGk=") == Data("hi".utf8))
+    }
+
+    @Test func aLinkInWhatPicoSaysOpensItsTaskCardOrDecision() throws {
+        #expect(Route(try #require(URL(string: "pico://task/24"))) == .task(24))
+        #expect(Route(try #require(URL(string: "pico://card/5"))) == .card(5))
+        #expect(Route(try #require(URL(string: "pico://ask"))) == nil)
+        #expect(Route(try #require(URL(string: "https://example.com/task/3"))) == nil)
+    }
+}
+
+struct MarkdownMoreTests {
+    @Test func tablesRulesAndNestedLists() throws {
+        let blocks = MarkdownBlock.parse("| Crate | Before | After |\n|---|:-:|--:|\n| serde | 1 | 2 |\n\n---\n- a\n  - b")
+        guard case .table(let table) = blocks[0].kind else {
+            Issue.record("expected a table, got \(blocks[0].kind)")
+            return
+        }
+        #expect(table.header == ["Crate", "Before", "After"])
+        #expect(table.aligns == [.leading, .center, .trailing])
+        #expect(table.rows == [["serde", "1", "2"]])
+        #expect(blocks[1].kind == .rule)
+        #expect(blocks[2].indent == 0 && blocks[3].indent == 1)
+    }
+
+    @Test func bareLinksAreNamedButNotInCodeOrLinks() {
+        #expect(Inline.linkBare("see https://github.com/a/b/pull/9.") == "see [#9](https://github.com/a/b/pull/9).")
+        #expect(Inline.linkBare("`https://x.dev`") == "`https://x.dev`", "code stays code")
+        #expect(Inline.linkBare("[docs](https://x.dev)") == "[docs](https://x.dev)", "a link stays itself")
+    }
+
+    @Test func taskIdsPicoKnowsAreLinked() {
+        #expect(Inline.linkTasks("t24 and t25 failed", known: [24]) == "[t24](pico://task/24) and t25 failed")
+        #expect(Inline.linkTasks("see `t24`, report.t24, v1/t24", known: [24]) == "see `t24`, report.t24, v1/t24")
+    }
+}
+
+struct GroupingTests {
+    @Test func byUrgencyDecisionsFirstAndQuarantineLast() {
+        let groups = CardGroup.groups(.sample, by: .urgency)
+        #expect(groups.map(\.title) == ["Urgent", "Normal", "Later", "Quarantine"])
+        #expect(groups.last?.cards.map(\.id) == [6])
+        #expect(groups.allSatisfy { $0.decisions.isEmpty }, "decisions have their own group (Decide)")
+    }
+
+    @Test func byProjectMostUrgentFirstAndNoProjectLast() {
+        var brief = Brief.sample
+        brief.cards.append(Card(id: 9, title: "loose", tone: .info, priority: .p0, createdAt: .now, updatedAt: .now))
+        let groups = CardGroup.groups(brief, by: .project)
+        #expect(groups.first?.title == "production")
+        #expect(groups.dropLast().last?.title == "Other")
+        #expect(groups.last?.title == "Quarantine")
+        #expect(groups.first { $0.title == "storefront" }?.decisions.map(\.decisionId) == [12])
+    }
+
+    @Test func laterSaysWhatsScheduled() {
+        #expect(LaterItem(key: "s3", title: "", at: nil, waitingFor: nil).isScheduled)
+        #expect(!LaterItem(key: "c2", title: "", at: nil, waitingFor: nil).isScheduled)
+    }
+}
+
+struct QuestionTests {
+    @Test(arguments: ["why the second?", "What does it break", "explain the risk", "tell me more", "ok?"])
+    func aQuestionAsks(text: String) {
+        #expect(AppModel.isQuestion(text))
+    }
+
+    @Test(arguments: ["do the second one", "Retry it", "is fine, ship"])
+    func anythingElseAnswers(text: String) {
+        #expect(!AppModel.isQuestion(text))
+    }
+}
+
+/// Each action, with made-up data: what it changes here, at once.
+@MainActor
+struct ActionTests {
+    @Test func aReactionPutsTheCardAway() async {
+        let model = AppModel.preview()
+        let card = model.brief!.cards.first { $0.id == 5 }!
+        await model.react(card)
+        #expect(!model.brief!.cards.contains { $0.id == 5 })
+    }
+
+    @Test func quarantineInAndOut() async {
+        let model = AppModel.preview()
+        let card = model.brief!.cards.first { $0.id == 3 }!
+        await model.markDanger(card, why: "  asks for money  ")
+        #expect(model.brief!.cards.first { $0.id == 3 }?.danger == "asks for money")
+        await model.markSafe(model.brief!.cards.first { $0.id == 3 }!)
+        #expect(model.brief!.cards.first { $0.id == 3 }?.danger == nil)
+
+        let attack = model.brief!.cards.first { $0.id == 6 }!
+        model.adversaries = []
+        await model.treatAsAdversarial(attack)
+        #expect(model.adversaries?.map(\.id) == ["U0BAD"])
+        await model.stopTreating(model.adversaries![0])
+        #expect(model.adversaries?.isEmpty == true)
+    }
+
+    @Test func aReplyToACardSaysWhichAndPutsItAway() async {
+        let model = AppModel.preview()
+        let card = model.brief!.cards.first { $0.id == 4 }!
+        #expect(await model.reply(to: card, "  ship it  "))
+        let request = model.requests.first
+        #expect(request?.text == "ship it")
+        #expect(request?.sent == "Re c4 \"Bumped serde to 1.0.229\": ship it")
+        #expect(request?.about == "Bumped serde to 1.0.229", "over the prompt, it says what it replies to")
+        #expect(!model.brief!.cards.contains { $0.id == 4 })
+    }
+
+    @Test func aDecisionAnsweredInYourWordsOrAskedAbout() async {
+        let model = AppModel.preview()
+        let decision = model.brief!.needsYou[0]
+        #expect(await model.respond(to: decision, "why not skip?") == .asked)
+        #expect(model.brief!.needsYou.contains { $0.decisionId == decision.decisionId }, "asking leaves it up")
+        #expect(await model.respond(to: decision, "retry once, then skip") == .answered)
+        #expect(!model.brief!.needsYou.contains { $0.decisionId == decision.decisionId })
+    }
+
+    @Test func projectsMoveRenameAndJoinASpace() async {
+        let model = AppModel.preview()
+        #expect(model.projects == ["ops", "pico", "production", "storefront"])
+        let card = model.brief!.cards.first { $0.id == 4 }!
+        await model.move(card, to: "storefront")
+        #expect(model.brief!.cards.first { $0.id == 4 }?.project == "storefront")
+        await model.renameProject("storefront", to: "shop")
+        #expect(model.brief!.cards.filter { $0.project == "shop" }.count == 2)
+        #expect(model.brief!.needsYou.first?.project == "shop")
+        await model.setSpace("shop", "Example")
+        #expect(model.brief!.cards.first { $0.id == 4 }?.space == "Example")
+        #expect(model.spaces == ["Example"])
+    }
+
+    @Test func theShieldAndDeveloperMode() async {
+        let model = AppModel.preview()
+        await model.setAccess(.full)
+        #expect(model.settings?.access == .full)
+        #expect(!model.developer)
+        await model.setDeveloper(true)
+        #expect(model.developer)
+    }
+
+    @Test func filesGoWithTheNextMessage() async throws {
+        let model = AppModel.preview()
+        model.attach(Data("hello".utf8), name: "note.txt", type: "text/plain")
+        #expect(model.attaching)
+        for _ in 0..<50 where model.attaching { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(model.attachments.first?.uploaded?.name == "note.txt")
+        await model.say("read this")
+        #expect(model.requests.last?.files == ["note.txt"])
+        #expect(model.attachments.isEmpty, "they went with it")
+    }
+
+    @Test func whatYouOpenedIsntNew() {
+        let model = AppModel.preview()
+        #expect(model.isNew("c6") && !model.isNew("c5"))
+        model.markOpened("c6")
+        #expect(!model.isNew("c6"))
+    }
+
+    @Test func historyInFull() async throws {
+        let model = AppModel.preview()
+        let detail = try await model.historyDetail("c1")
+        #expect(detail.card?.title == "Bumped tokio to 1.54")
+        #expect(!detail.steps.isEmpty)
+    }
+}
+
+struct AppearanceTests {
+    @Test func eachLookAndAccentHasItsIcon() {
+        #expect(IconStyle.black.iconName(.teal) == nil, "black and teal is the app's own")
+        #expect(IconStyle.graphite.iconName(.blue) == "AppIcon-graphite-blue")
+        #expect(IconStyle.allCases.count * Accent.allCases.count - 1 == 17)
+    }
+
+    @MainActor
+    @Test func choicesAreKept() throws {
+        let defaults = try #require(UserDefaults(suiteName: "pico.tests.appearance"))
+        defaults.removePersistentDomain(forName: "pico.tests.appearance")
+        let look = Appearance(defaults: defaults)
+        #expect(look.theme == .system && look.accent == .teal && look.iconStyle == .black)
+        look.theme = .dark
+        look.accent = .violet
+        look.iconStyle = .graphite
+        let again = Appearance(defaults: defaults)
+        #expect(again.theme == .dark && again.accent == .violet && again.iconStyle == .graphite)
+    }
+}
+
+@MainActor
+struct CacheTests {
+    @Test func theLastBriefIsKept() throws {
+        let url = URL.temporaryDirectory.appending(path: "pico-tests/brief-\(UUID()).json")
+        #expect(BriefCache.load(from: url) == nil)
+        BriefCache.save(.sample, to: url)
+        let kept = try #require(BriefCache.load(from: url))
+        #expect(kept.cards.map(\.id) == Brief.sample.cards.map(\.id))
+        #expect(kept.needsYou.last?.kind.call == "$ aws logs tail /ecs/cart --since 2h")
+        BriefCache.clear(at: url)
+        #expect(BriefCache.load(from: url) == nil)
+    }
+
+    @Test func spendReadsAsTheMacSaysIt() {
+        #expect(UsageView.spent(Spent(steps: 0, tokens: 0, cachedTokens: 0, costUsd: 0)) == "nothing")
+        #expect(UsageView.count(3_400_000) == "3.4M" && UsageView.count(1234) == "1.2k" && UsageView.count(12) == "12")
+        #expect(AddMenu.name("photo", "jpg", at: Date(timeIntervalSince1970: 0)).hasPrefix("photo-19"))
+    }
+}

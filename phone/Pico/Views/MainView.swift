@@ -24,14 +24,20 @@ enum Route: Hashable {
     case card(Int)
     case decision(Int)
     case task(Int)
+    /// Something from history, by its key (`c5`, `d12`).
+    case history(String)
 }
 
 struct MainView: View {
     @Environment(AppModel.self) private var model
     @SceneStorage("home.tab") private var tab = HomeTab.cards
-    @State private var draft = ""
+    /// What you're typing: kept across launches (the scene's), and when the app is quit (put by
+    /// when it goes to the background, brought back when there's none). A sent one goes.
+    @SceneStorage("home.draft") private var draft = ""
+    @Environment(\.scenePhase) private var phase
+    static let draftKey = "home.draft"
     @FocusState private var typing: Bool
-    @State private var settingsOpen = false
+    @State private var settings: SettingsPage?
     @State private var path: [Route] = []
 
     var body: some View {
@@ -48,17 +54,44 @@ struct MainView: View {
                     case .card(let id): CardDetailView(id: id)
                     case .decision(let id): DecisionDetailView(id: id)
                     case .task(let id): TaskDetailView(id: id)
+                    case .history(let key): HistoryDetailView(key: key)
                     }
                 }
         }
-        .sheet(isPresented: $settingsOpen) { SettingsView() }
+        .sheet(item: $settings) { page in SettingsView(start: page) }
+        .onChange(of: phase) { _, now in
+            if now != .active { UserDefaults.standard.set(draft, forKey: Self.draftKey) }
+        }
+        .onAppear {
+            if model.sample {
+                // Made-up data (UI tests): the same start each time, whatever the last run left.
+                tab = .cards
+                draft = ""
+            } else if draft.isEmpty, let kept = UserDefaults.standard.string(forKey: Self.draftKey) {
+                draft = kept
+            }
+        }
+        // `t24` in what Pico says opens the task.
+        .environment(\.openURL, OpenURLAction { url in
+            guard let route = Route(url) else { return .systemAction }
+            settings = nil
+            path.append(route)
+            return .handled
+        })
+        // How much usage is left, looked at again every minute while connected.
+        .task(id: model.connection == .live) {
+            while model.connection == .live, !Task.isCancelled {
+                await model.loadUsage()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
         .sensoryFeedback(.success, trigger: model.successes)
         // `pico://ask` (a shortcut, the Action button): straight to typing.
         .onChange(of: model.wantsPrompt) { typing = true }
         // A notification tapped: straight to what it's about.
         .onChange(of: model.opening, initial: true) { _, route in
             guard let route else { return }
-            settingsOpen = false
+            settings = nil
             path = [route]
             model.opening = nil
         }
@@ -107,7 +140,7 @@ struct MainView: View {
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             Button {
-                settingsOpen = true
+                settings = .main
             } label: {
                 Image(systemName: "gearshape")
                     .font(.body.weight(.medium))
@@ -115,12 +148,20 @@ struct MainView: View {
             }
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
+            .overlay {
+                UsageRing(usage: model.usage).padding(-3)
+            }
             .overlay(alignment: .topTrailing) {
                 if case .offline = model.connection {
                     Circle().fill(.orange).frame(width: 9, height: 9).offset(x: 1, y: -1)
                 }
             }
+            .contextMenu {
+                Button("Usage", systemImage: "gauge.with.dots.needle.33percent") { settings = .usage }
+            }
             .accessibilityLabel("Settings")
+            .accessibilityValue(UsageRing.spoken(model.usage).map { Text($0) } ?? Text(""))
+            .accessibilityAction(named: "Usage") { settings = .usage }
             .padding(.trailing, 16)
         }
         .padding(.vertical, 4)
@@ -143,24 +184,118 @@ struct MainView: View {
             VStack(spacing: 10) {
                 // Chat shows what you asked in its place already.
                 if tab != .chat {
-                    RequestsView { tab = .chat }
+                    RequestsView(open: open) { tab = .chat }
                 }
-                Composer(text: $draft, placeholder: Placeholder.now(), focus: $typing, send: send)
+                if let route = model.replyingTo, let title = title(route) {
+                    ReplyPill(title: title) { model.replyingTo = nil }
+                }
+                AttachmentsStrip()
+                Composer(
+                    text: $draft,
+                    placeholder: model.replyingTo == nil ? Placeholder.now() : String(localized: "Ask about it, or say what to do instead…"),
+                    focus: $typing,
+                    busy: model.attaching,
+                    leading: { AddMenu() },
+                    trailing: { AccessMenu() },
+                    send: send
+                )
+                .suggestions(for: $draft)
             }
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
         .animation(.smooth, value: model.requests)
+        .animation(.smooth, value: model.attachments)
+        .animation(.smooth, value: model.replyingTo)
     }
 
     private func send() {
         let text = draft
         draft = ""
-        Task { await model.say(text) }
+        let to = model.replyingTo
+        model.replyingTo = nil
+        Task {
+            switch to {
+            case .card(let id):
+                if let card = model.brief?.cards.first(where: { $0.id == id }) {
+                    _ = await model.reply(to: card, text)
+                } else {
+                    await model.say(text)
+                }
+            case .decision(let id):
+                if let decision = model.brief?.needsYou.first(where: { $0.decisionId == id }) {
+                    // A question about it: its chat has the answer.
+                    if await model.respond(to: decision, text) == .asked { path = [.decision(id)] }
+                } else {
+                    await model.say(text)
+                }
+            default:
+                await model.say(text)
+            }
+        }
+    }
+
+    /// What the prompt is replying to, by its title.
+    private func title(_ route: Route) -> String? {
+        switch route {
+        case .card(let id): model.brief?.cards.first { $0.id == id }?.title
+        case .decision(let id): model.brief?.needsYou.first { $0.decisionId == id }?.question
+        default: nil
+        }
+    }
+
+    private func open(_ route: Route) {
+        path.append(route)
     }
 
     private var problem: Binding<Bool> {
         Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })
+    }
+}
+
+/// The prompt replies to this: what you type goes to it. ✕ stops replying.
+struct ReplyPill: View {
+    let title: String
+    let stop: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "arrow.turn.down.right")
+                .foregroundStyle(.dim)
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.ink)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Button(action: stop) {
+                Image(systemName: "xmark")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(.dim)
+                    .frame(width: 24, height: 24)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Stop replying")
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .glassEffect(in: .capsule)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("reply-pill")
+    }
+}
+
+extension Route {
+    /// `pico://task/24`, `pico://card/5`, `pico://decision/12`: a link in what Pico says.
+    init?(_ url: URL) {
+        guard url.scheme == "pico", let id = Int(url.lastPathComponent) else { return nil }
+        switch url.host() {
+        case "task": self = .task(id)
+        case "card": self = .card(id)
+        case "decision": self = .decision(id)
+        default: return nil
+        }
     }
 }
 

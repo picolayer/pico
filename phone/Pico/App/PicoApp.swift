@@ -89,10 +89,17 @@ struct RootView: View {
             }
         }
         .animation(.smooth, value: model.isLinked)
+        // Light, dark, or as the phone is (Settings → Appearance).
+        .preferredColorScheme(Appearance.shared.theme.scheme)
         .onOpenURL { url in
             // `pico://ask`: open ready to type (a shortcut on the Action button, say).
             if url.scheme == "pico", url.host() == "ask" {
                 model.askForPrompt()
+                return
+            }
+            // `pico://task/24`, `pico://card/5`: straight to it.
+            if let route = Route(url) {
+                model.opening = route
                 return
             }
             guard let code = LinkCode(url.absoluteString) else { return }
@@ -117,7 +124,11 @@ extension AppModel {
     /// cards and tasks; `-unlinked` starts from the link screen.
     static func launching(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppModel {
         #if DEBUG
-        if arguments.contains("-sample-data") { return .preview() }
+        if arguments.contains("-sample-data") {
+            // A fresh start each time: what one run typed or chose doesn't carry into the next.
+            for key in ["home.draft", "cards.groupBy"] { UserDefaults.standard.removeObject(forKey: key) }
+            return .preview()
+        }
         if arguments.contains("-unlinked") { LinkStore.clear() }
         #endif
         return AppModel()
