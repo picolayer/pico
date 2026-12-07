@@ -363,4 +363,5 @@ live in `design.md` say so.
 - [x] More circle options: a dark 3D ring on teal (two teals), pixel rings at 24, 32, 40 and 64px cells, today's ring on deep teal, navy, graphite, plum and paper, a white 3D ring on non-finance teals and greens (lagoon, petrol, eucalyptus, pine, after the Orca icon), and the white ring on gradients (sunset, aurora, ocean).
 - [x] The mascot work joins PR #27, with only Pico kept (`docs/design/mascot.md`); the petal crew, Moon, Lume, Cairn, Wink and the unsketched ideas are gone.
 - [x] The white 3D rings' soft shadows and fill, replicated for the black ring on colours and on white, and for the coloured and white rings on black (C24–C34).
+- [x] The circle on a blueprint, for developer builds in the future (C35–C38), and suggestions for more circle styles.
 - [ ] Pick the icon and how Pico is used, then make them live (app icons, menu bar, org avatar).
