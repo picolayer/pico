@@ -369,3 +369,4 @@ live in `design.md` say so.
 
 ### Writing
 - [ ] AES (Agentic English Subset): a standard for how agents write for people and for other agents, from research on controlled languages, complaints about model output, prose linters and agent message standards; a Vale linter, a clarity benchmark, before and after examples, and a live test against a model (PR #50).
+- [x] Check Paul Graham's essay on plain writing against AES: S8 (say something), a hard-topic note in W1, 12 more plain-word swaps, AES 0.2 (PR #50).

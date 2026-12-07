@@ -1,4 +1,4 @@
-# W1: use the common word. Pairs from plainlanguage.gov and ASD-STE100 practice.
+# W1: use the common word, even on a hard topic. Pairs from plainlanguage.gov, ASD-STE100 practice and Graham (2021).
 extends: substitution
 message: "W1: Use '%s' instead of '%s'."
 link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w1-use-the-common-word
@@ -48,3 +48,15 @@ swap:
   (?:conduct|perform|carry out) an? (?:analysis|investigation): investigate
   (?:take|took) into consideration: consider
   give consideration to: consider
+  accomplish(?:ed|es|ing)?: do
+  encounter(?:ed|s|ing)?: find
+  subsequently: later
+  regarding: about
+  pertaining to: about
+  in excess of: more than
+  whilst: while
+  amongst: among
+  elucidate: explain
+  ameliorate: improve
+  myriad: many
+  a plethora of: many

@@ -4,8 +4,12 @@
 """
 
 import importlib.util
+import os
+import shutil
 import sys
 from pathlib import Path
+
+import pytest
 
 spec = importlib.util.spec_from_file_location("aes_bench", Path(__file__).with_name("aes_bench.py"))
 bench = importlib.util.module_from_spec(spec)
@@ -63,3 +67,16 @@ def test_penalties_are_capped_and_clean_text_scores_100():
     assert sum(p.values()) <= 3
     m["aes_alerts"] = {"error": 100, "warning": 0, "suggestion": 0}
     assert bench.penalties(m, "answer", "npm ci")["lint"] == bench.CAPS["lint"]
+
+
+@pytest.mark.skipif(not shutil.which("vale"), reason="needs vale on PATH")
+def test_s8_and_w1_flag_empty_claims_and_hard_words(tmp_path):
+    empty = tmp_path / "empty.md"
+    empty.write_text("This change significantly improves reliability. I encountered a bug regarding the cache.\n")
+    plain = tmp_path / "plain.md"
+    plain.write_text("Retries cut lost webhooks from 40 a day to 0. I found a bug in the cache.\n")
+    alerts = bench.run_vale([str(empty), str(plain)])
+    checks = lambda p: [a["Check"] for a in alerts.get(os.path.abspath(p), [])]
+    assert checks(empty).count("AES.EmptyClaims") == 1
+    assert checks(empty).count("AES.PlainWords") == 2
+    assert checks(plain) == []

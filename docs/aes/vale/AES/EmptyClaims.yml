@@ -1,0 +1,21 @@
+# S8: each sentence says something. Phrases that claim a benefit or a state without saying what it is.
+extends: existence
+message: "S8: '%s' claims something without saying what. Give the fact or the number, or cut the sentence."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#s8-say-something
+level: suggestion
+ignorecase: true
+tokens:
+  - '(?:significantly|greatly|dramatically|vastly|substantially|massively|drastically) (?:improv|enhanc|boost|increas|reduc|simplif)\w*'
+  - '(?:improv|enhanc|boost)(?:e|es|ed|ing) (?:the )?(?:overall )?(?:reliability|robustness|maintainability|readability|scalability|stability|quality|efficiency|user experience|developer experience|workflow)'
+  - '(?:more|less) (?:testable|maintainable|scalable|flexible|extensible|future-proof)(?: and (?:more |less )?\w+)?(?: going forward| in the (?:long run|future))?'
+  - '(?:a |an )?(?:significant|major|big|huge|meaningful|positive|real) (?:impact|difference|improvement|enhancement|step forward)'
+  - '(?:addresses|solves|fixes|tackles) (?:a |the )?(?:key |major |common |real )?pain points?'
+  - '(?:is|are|has been|have been) (?:going|went) (?:really |very |quite )?(?:well|smoothly)'
+  - '(?:everything|things|it all) (?:goes|go|runs|run) smoothly'
+  - '(?:its|their) own (?:pros and cons|advantages and disadvantages|trade-?offs|strengths and weaknesses)'
+  - '(?:a |an )?(?:complex|complicated|tricky|non-trivial) (?:process|topic|issue|problem|area|task)'
+  - '(?:follows?|following|in line with|according to|aligns? with) (?:industry |modern |current |established )?best practices'
+  - '(?:paves?|paving) the way for'
+  - '(?:lays?|laying) the (?:groundwork|foundation) for'
+  - '(?:sets?|setting) the stage for'
+  - 'going forward'

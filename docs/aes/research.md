@@ -27,6 +27,10 @@ Tobias Kuhn's survey covers 100 controlled forms of English and sorts them on fo
 | [Multi-service brevity codes](https://en.wikipedia.org/wiki/Multi-service_tactical_brevity_code) | Military radio | One fixed meaning per code word, with named opposites. | Short messages under stress | None found. |
 | BLUF ([Tongue and Quill](https://www.govinfo.gov/content/pkg/GOVPUB-D301-PURL-gpo67301/pdf/GOVPUB-D301-PURL-gpo67301.pdf)) | Military writing | Main point first, then details. | Busy readers | None found. |
 
+Paul Graham's essay on plain writing makes the same case from the writer's side ([Graham, 2021](https://paulgraham.com/simply.html)). Plain words leave the reader more energy for the ideas, so more readers reach the end. Many readers know a hard topic better than they know English, so a hard topic does not call for hard words. Plain words also show when a sentence says nothing, to the writer as well as the reader.
+
+AES takes the hard-topic note into W1 and the empty-sentence test into S8. The essay has no data. It is one writer's practice, and it matches what the studies above found.
+
 Other subsets point the same way. IBM EasyEnglish, Ericsson English and Bull Global English cap sentence length (Bull at 21 words) and ask for one thought in a sentence. Voice of America (VOA) Learning English uses about 1,500 words and "short sentences in the active voice that contain only one idea". Simple English Wikipedia warns that its pages are often 25 to 50% longer than the English ones. Simple text is not always shorter text.
 
 AES takes the sentence caps (S1), one name for one thing (W2), active voice (S3) and commands for steps (S4) from these languages. It also takes the bottom line first (F1), fixed message types and replies (A1, A9), and readback (A6).
@@ -45,6 +49,7 @@ AES takes the sentence caps (S1), one name for one thing (W2), active voice (S3)
 | Buried answer | The [OpenAI Model Spec](https://model-spec.openai.com/2025-12-18.html) asks for a direct answer, not a list of facts. Anthropic tells agents to "lead with the outcome" ([Opus 5 guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5)). | Medium to high | F1 |
 | Hedging | The Model Spec names hedging and disclaimers as faults. Yet models sound sure when they are wrong ([Zhou and others, 2024](https://arxiv.org/abs/2401.06730)). | Medium to high | W6 |
 | Cryptic shorthand | "Be concise" makes text "shorter but more cryptic" ([claude-code#77136](https://github.com/anthropics/claude-code/issues/77136)). Anthropic's [Fable 5 guide](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5): "If you have to choose between short and clear, choose clear." | Medium, rising | W13 |
+| Empty claims, like `significantly improves reliability` with no number | Preference models favour vague text and jargon in over 60% of cases ([Bharadwaj and others, 2026](https://arxiv.org/abs/2506.05339)). | Medium | S8 |
 | Synonym swapping, restating the prompt, closing recaps | Wikipedia and the Model Spec both list them. | Low to medium | W2, F2, F11 |
 
 The tics change with each model generation. Wikipedia now lists em dashes as a sign of 2022 to 2026 models only, and it keeps a word list for each era. So AES keeps its word lists as versioned files.
@@ -53,7 +58,7 @@ The tics change with each model generation. Wikipedia now lists em dashes as a s
 
 | Tool | What it checks | Use in AES |
 |---|---|---|
-| [Vale](https://github.com/vale-cli/vale) 3.30 | Any rule you write in YAML: word lists, swaps, counts in a scope, undefined acronyms, readability. Knows Markdown and skips code. JSON output. MIT. | The AES linter. 24 rules in [vale/](vale). |
+| [Vale](https://github.com/vale-cli/vale) 3.30 | Any rule you write in YAML: word lists, swaps, counts in a scope, undefined acronyms, readability. Knows Markdown and skips code. JSON output. MIT. | The AES linter. 25 rules in [vale/](vale). |
 | [textstat](https://pypi.org/project/textstat/) 0.7.13 | Flesch, Flesch-Kincaid, Gunning Fog, SMOG, Coleman-Liau, Automated Readability Index (ARI), Dale-Chall. MIT. | Readability metrics in the benchmark. |
 | [proselint](https://github.com/amperser/proselint) 0.16 | Clichés, hedges, redundancy, jargon, typography. JSON output. BSD. | An outside check the AES authors did not write. |
 | [markdown-it-py](https://github.com/executablebooks/markdown-it-py) | Parses Markdown into tokens. | Counts headings, lists, bold and emoji in the benchmark. |

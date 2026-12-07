@@ -1,8 +1,8 @@
 # AES: Agentic English Subset
 
-Version 0.1, 2026-12-07. Status: draft.
+Version 0.2, 2026-12-07. Status: draft.
 
-AES is a set of rules for English that agents write. It covers text for people (replies, status updates, reports, pull request descriptions, questions) and messages between agents (briefs and reports). Each rule says what to do, why, where it comes from, and how a tool checks it.
+AES is a set of rules for English that agents write. It covers text for people (replies, status updates, reports, pull request descriptions, questions) and messages between agents (briefs and reports). The aim is text whose reader takes in the content and barely notices the words ([Graham, 2021](https://paulgraham.com/simply.html)). Each rule says what to do, why, where it comes from, and how a tool checks it.
 
 AES borrows from controlled languages that people trust where mistakes are costly:
 
@@ -33,11 +33,13 @@ The rules apply to what the reader reads. They do not apply to code, command out
 
 Use the short, common word: `use`, `help`, `start`, `about`, `before`, `because`. Do not use `utilize`, `facilitate`, `commence`, `approximately`, `prior to` or `due to the fact that`.
 
-Why: common words are faster to read, and readers with English as a second language know them. STE builds on a dictionary of about 900 approved words. Basic English needs only 850.
+Use common words even when the topic is hard. A hard topic does not call for hard words.
+
+Why: common words are faster to read, and readers with English as a second language know them. Many readers of English are not native speakers. They can know the topic far better than they know English. The less work the words take, the more the reader has left for the content, and the further they read. STE builds on a dictionary of about 900 approved words. Basic English needs only 850.
 
 Check: Vale rule `AES.PlainWords` (warning), which also gives the replacement.
 
-Sources: [Federal Plain Language Guidelines](https://digital.gov/resources/federal-plain-language-guidelines), [ASD-STE100](https://www.asd-ste100.org/).
+Sources: [Federal Plain Language Guidelines](https://digital.gov/resources/federal-plain-language-guidelines), [ASD-STE100](https://www.asd-ste100.org/), [Graham, 2021](https://paulgraham.com/simply.html).
 
 ### W2: Use one name for one thing
 
@@ -230,6 +232,18 @@ Why: exclamation marks add excitement that the facts do not have. Dense dashes a
 Check: Vale rules `AES.Exclamation` and `AES.EmDash` (warnings).
 
 Sources: [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing).
+
+### S8: Say something
+
+Each sentence gives the reader a fact, a reason, a step or a question. Test a sentence by saying it in the plainest words you can. If the plain version says nothing, cut the sentence. Do not dress it up in bigger words.
+
+`This change significantly improves reliability` says nothing yet. Say what failed before and what the change did: "Retries cut lost webhooks from 40 a day to 0."
+
+Why: big words can hide that a sentence has no content, from the reader and from the writer. Plain words make an empty sentence easy to see. Paul Graham makes this point: if you say nothing in plain words, everyone sees it, you included. Preference models reward vague, fluent text, so models write such sentences unless a rule stops them.
+
+Check: Vale rule `AES.EmptyClaims` (suggestion). It flags common claims without content, like `significantly improves` or `going really well`. The rest is review.
+
+Sources: [Graham, 2021](https://paulgraham.com/simply.html), [Bharadwaj and others, 2026, Flattery, Fluff, and Fog](https://arxiv.org/abs/2506.05339).
 
 ## Format and structure
 
@@ -507,6 +521,6 @@ Sources: [IMO SMCP](https://www.imo.org/en/OurWork/Safety/Pages/StandardMarineCo
 
 ## Conformance
 
-Text conforms to AES 0.1 when the AES Vale style reports no errors in it, and every warning left has a reason. For the kinds in F3, the benchmark scores it at 90 or more.
+Text conforms to AES 0.2 when the AES Vale style reports no errors in it, and every warning left has a reason. For the kinds in F3, the benchmark scores it at 90 or more.
 
 The rule lists change as models change. Each change to a word list adds a line to [CHANGELOG.md](CHANGELOG.md) and raises the version.

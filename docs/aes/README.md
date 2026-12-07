@@ -1,9 +1,9 @@
 # AES: Agentic English Subset
 
-AES is a standard for the English that agents write, for people and for other agents. It has 43 rules. A Vale style checks 22 of them, a benchmark checks 8 more, and review covers the other 13. A prompt block teaches the rules to an agent.
+AES is a standard for the English that agents write, for people and for other agents. It has 44 rules. A Vale style checks 23 of them, a benchmark checks 8 more, and review covers the other 13. A prompt block teaches the rules to an agent.
 
 - [spec.md](spec.md): the rules, each with its reason, its source and its check.
-- [prompt.md](prompt.md): the rules in 350 words, to paste into an agent's system prompt.
+- [prompt.md](prompt.md): the rules in about 370 words, to paste into an agent's system prompt.
 - [research.md](research.md): controlled languages, complaints about model output, prose linters, and standards for messages between agents. Working notes are in [notes/](notes).
 - [examples/](examples): 8 messages, each written the default way and the AES way.
 - [vale/](vale) and [.vale.ini](.vale.ini): the AES linter.
@@ -11,16 +11,16 @@ AES is a standard for the English that agents write, for people and for other ag
 
 ## Results
 
-On the 8 hand-written pairs in [examples/](examples), the AES version scores higher in all 8. The mean score goes from 43.7 to 97.9, and both versions keep all 76 facts. Full output: [bench/results.md](bench/results.md).
+On the 8 hand-written pairs in [examples/](examples), the AES version scores higher in all 8. The mean score goes from 43.3 to 97.9, and both versions keep all 76 facts. Full output: [bench/results.md](bench/results.md).
 
-In the live test, Claude Opus 5.5 wrote each of the 8 messages 3 times from the same notes. Once it had a plain system prompt, and once it also had the AES prompt. The AES version scores higher in all 24 pairs. The mean score goes from 76.2 to 96.3. Full output: [bench/live/results.md](bench/live/results.md).
+In the live test, Claude Opus 5.5 wrote each of the 8 messages 3 times from the same notes. Once it had a plain system prompt, and once it also had the AES 0.1 prompt. The AES version scores higher in all 24 pairs. The mean score goes from 76.2 to 96.3. Full output: [bench/live/results.md](bench/live/results.md).
 
 | Metric, mean per message | Examples before | Examples after | Live, plain prompt | Live, AES prompt |
 |---|---|---|---|---|
-| Score (0 to 100) | 43.7 | 97.9 | 76.2 | 96.3 |
+| Score (0 to 100) | 43.3 | 97.9 | 76.2 | 96.3 |
 | Words | 225 | 90 | 129 | 128 |
 | Words before the bottom line | 124 | 8 | 27 | 10 |
-| AES errors and warnings | 13.5 | 0 | 1.2 | 0.3 |
+| AES errors and warnings | 13.8 | 0 | 1.2 | 0.3 |
 | Markup per 100 words | 5.7 | 2.9 | 10.5 | 2.1 |
 | Bold | 3.0 | 0 | 5.5 | 0.2 |
 | Emoji | 2.4 | 0 | 0.6 | 0 |
@@ -105,7 +105,7 @@ docs/aes/
   notes/             working research notes
   CHANGELOG.md       versions of the standard and its word lists
   .vale.ini          Vale config: AES for all text, AESAgent too for messages between agents
-  vale/AES/          22 Vale rules for all text
+  vale/AES/          23 Vale rules for all text
   vale/AESAgent/     2 Vale rules for messages between agents
   examples/          8 before and after pairs
   bench/
