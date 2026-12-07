@@ -2,7 +2,7 @@
 
 Pico's icon options, on two sheets, one for each logo:
 
-- **The circle** (`circle.png`, C1–C23): the bold neon ring Pico ships as its app icon today, in 3D, in pixels at five cell sizes, on other faces, in white 3D on teals and greens, and on gradients. Pico, the mascot, is this ring with a face (`docs/design/mascot.md`).
+- **The circle** (`circle.png`, C1–C34): the bold neon ring Pico ships as its app icon today, in 3D, in pixels at five cell sizes, on other faces, and with a soft 3D fill: in white on teals, greens and gradients, in black on the same and on white, and in colour and in white on black. Pico, the mascot, is this ring with a face (`docs/design/mascot.md`).
 - **The diamond** (`diamond.png`, D1–D10): the picolayer mark, four petals on the sides of a diamond with a four-point star in the gap between them: flat, in 3D, with a soft bevel and in pixels.
 
 Nothing here replaces a live icon yet: the GitHub org avatar and the app icons are unchanged.
@@ -26,7 +26,7 @@ The light theme's teal, **`#0E9682`**, is used only for `mark-refined-light.svg`
 - The builder puts `#00F0C8` at step 200, because it is a light colour. So `build.mjs` pins the exact value as a constant and takes only the darker steps from the ramp.
 - Near-black is the teal-tinted neutral 950, `#050C0A`.
 
-The white 3D tiles (C17–C20) and the gradients (C21–C23) bring in colours of their own, listed with them below.
+The coloured tiles (C17–C20, C24–C26) and the gradients (C21–C23, C27–C29, C32–C33) bring in colours of their own, listed with them below.
 
 ## Every option
 
@@ -75,7 +75,7 @@ Today's ring, flat teal with its glow, as it ships, on faces other than black, e
 
 **White 3D**
 
-The 3D torus in white on a coloured tile, lighter at the top left and deeper at the bottom, after the Orca app icon (a glossy white mark on a blue tile). The colours are teals and greens away from the bright, saturated greens that money apps use (Robinhood, Cash App, Chime). The white is tinted by its tile in the shade, and the tile's deepest colour is its shadow.
+The ring with the **soft 3D fill** (`softTorus()` in `build.mjs`): a torus with no gloss, shaded across its tube in its face's deepest colour, a little light along its crest, a rim of light along its lower right, and a soft shadow under it in that same deep colour. Here in white on a coloured tile, lighter at the top left and deeper at the bottom, after the Orca app icon (a glossy white mark on a blue tile). The colours are teals and greens away from the bright, saturated greens that money apps use (Robinhood, Cash App, Chime). The white is tinted by its tile in the shade.
 
 | | Option | Tile |
 |---|---|---|
@@ -86,13 +86,38 @@ The 3D torus in white on a coloured tile, lighter at the top left and deeper at 
 
 **Gradient**
 
-The white torus on a tile of colours that run into each other, after a gradient app icon (violet into pink into orange, with a pale mark shaded in the tile's colours). SVG has no mesh gradient, so a diagonal gradient is layered with two soft patches of colour and a light at the top left.
+The white soft torus on a tile of colours that run into each other, after a gradient app icon (violet into pink into orange, with a pale mark shaded in the tile's colours). SVG has no mesh gradient, so a diagonal gradient is layered with two soft patches of colour and a light at the top left.
 
 | | Option | Colours |
 |---|---|---|
 | C21 | **Gradient, sunset** (`circle-gradient-sunset`) | The reference's own: violet `#9B7BFF`, pink `#F06FC0`, orange `#FF9A5C`. |
 | C22 | **Gradient, aurora** (`circle-gradient-aurora`) | pico's teal into violet: `#2FF0CF`, `#3FA9E8`, `#7B5CF0`. |
 | C23 | **Gradient, ocean** (`circle-gradient-ocean`) | Mint into blue: `#7CF2D6`, `#27B8C9`, `#2D63E0`. |
+
+**Black 3D**
+
+The soft 3D fill in black, matte. As the white ring is brightest at its top, the black one is lit grey at its top and falls to black; its edges go to pure black, only a faint light runs along its crest (more reads as a grey stripe, like a tyre), and the rim catches the tile's light. Its shadow is the tile's deepest colour, as the white ring's is. On the lighter tiles and the gradients: the deep petrol and pine are too dark for it.
+
+| | Option | Face |
+|---|---|---|
+| C24 | **Black 3D, teal** (`circle-black-3d-teal`) | pico's teal, `#5CF7DD` to `#00B896`. |
+| C25 | **Black 3D, lagoon** (`circle-black-3d-lagoon`) | Lagoon, as C17. |
+| C26 | **Black 3D, eucalyptus** (`circle-black-3d-eucalyptus`) | Eucalyptus, as C19. |
+| C27 | **Black 3D, sunset** (`circle-black-3d-sunset`) | The sunset gradient, as C21. |
+| C28 | **Black 3D, aurora** (`circle-black-3d-aurora`) | The aurora gradient, as C22. |
+| C29 | **Black 3D, ocean** (`circle-black-3d-ocean`) | The ocean gradient, as C23. |
+| C30 | **Black 3D on white** (`circle-black-3d-white`) | White, greying a little towards the bottom right, with a soft grey shadow. |
+
+**Soft 3D on black**
+
+The soft 3D fill in colour and in white on black. The black face is lifted a little towards the top left, as today's icon is, so the shadow under the ring still shows.
+
+| | Option | Ring |
+|---|---|---|
+| C31 | **Teal 3D on black** (`circle-teal-3d-black`) | pico's teal, a pale mint at the top falling to `#00B392`, shaded in a deep teal. |
+| C32 | **Aurora 3D on black** (`circle-aurora-3d-black`) | The ring itself in the aurora gradient, top left to bottom right, shaded in deep indigo. |
+| C33 | **Sunset 3D on black** (`circle-sunset-3d-black`) | The ring in the sunset gradient, shaded in deep plum. |
+| C34 | **White 3D on black** (`circle-white-3d-black`) | White, greying to `#C9CFCE` at the bottom, shaded in a dark grey. |
 
 ### The diamond
 
@@ -150,7 +175,7 @@ What they share:
 
 ## Geometry
 
-`scripts/geometry.mjs` rebuilds the diamond mark from parameters. It keeps the original's straight outer edges, proportions and gaps, rounds the sharp tips, and lets the inner curves flow into them. It also samples the petals as polygons for the pixel grid (`petalPolygons`). The circles are drawn in `build.mjs`: `torus()` draws every 3D ring (C2, C4–C5, C17–C23) and `pixelCircle()` every pixel ring (C6–C11). The 3D refined mark uses the same geometry with the petals pushed out (`D` 340 instead of 317.45). `pixelMark()` in `build.mjs` samples the mark onto a grid at a given cell size and fill (D7 at 32px and 57%, D8–D10 at 36px and 68%). `svg/mark-refined.svg` and `svg/mark-refined-light.svg` are the mark alone, on a transparent background.
+`scripts/geometry.mjs` rebuilds the diamond mark from parameters. It keeps the original's straight outer edges, proportions and gaps, rounds the sharp tips, and lets the inner curves flow into them. It also samples the petals as polygons for the pixel grid (`petalPolygons`). The circles are drawn in `build.mjs`: `torus()` draws every 3D ring (C2, C4–C5, C17–C34), `softTorus()` the soft ones (C17–C34), and `pixelCircle()` every pixel ring (C6–C11). The 3D refined mark uses the same geometry with the petals pushed out (`D` 340 instead of 317.45). `pixelMark()` in `build.mjs` samples the mark onto a grid at a given cell size and fill (D7 at 32px and 57%, D8–D10 at 36px and 68%). `svg/mark-refined.svg` and `svg/mark-refined-light.svg` are the mark alone, on a transparent background.
 
 ## Originals
 

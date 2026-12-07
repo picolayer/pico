@@ -7,7 +7,7 @@ export const SHEETS = [
     id: 'circle',
     prefix: 'C',
     title: 'Pico circle',
-    blurb: 'the bold ring Pico ships today, in 3D, in pixels, on other faces, in white 3D and on gradients',
+    blurb: 'the bold ring Pico ships today, in 3D, in pixels, on other faces, and with a soft 3D fill in white, in black and in colour',
     groups: [
       {
         title: 'Today and 3D',
@@ -55,6 +55,29 @@ export const SHEETS = [
           { id: 'circle-gradient-sunset', name: 'Gradient, sunset', note: 'Violet, pink and orange', file: 'white-3d-ring-on-sunset-gradient' },
           { id: 'circle-gradient-aurora', name: 'Gradient, aurora', note: 'pico\'s teal into violet', file: 'white-3d-ring-on-aurora-gradient' },
           { id: 'circle-gradient-ocean', name: 'Gradient, ocean', note: 'Mint into blue', file: 'white-3d-ring-on-ocean-gradient' },
+        ],
+      },
+      {
+        // The white 3D rings' soft fill, in black.
+        title: 'Black 3D',
+        items: [
+          { id: 'circle-black-3d-teal', name: 'Black 3D, teal', note: 'On pico\'s teal', file: 'black-3d-ring-on-teal' },
+          { id: 'circle-black-3d-lagoon', name: 'Black 3D, lagoon', note: 'Teal turning to ocean blue', file: 'black-3d-ring-on-lagoon' },
+          { id: 'circle-black-3d-eucalyptus', name: 'Black 3D, eucalyptus', note: 'A muted, grey-green teal', file: 'black-3d-ring-on-eucalyptus' },
+          { id: 'circle-black-3d-sunset', name: 'Black 3D, sunset', note: 'Violet, pink and orange', file: 'black-3d-ring-on-sunset-gradient' },
+          { id: 'circle-black-3d-aurora', name: 'Black 3D, aurora', note: 'pico\'s teal into violet', file: 'black-3d-ring-on-aurora-gradient' },
+          { id: 'circle-black-3d-ocean', name: 'Black 3D, ocean', note: 'Mint into blue', file: 'black-3d-ring-on-ocean-gradient' },
+          { id: 'circle-black-3d-white', name: 'Black 3D on white', note: 'A soft grey shadow', file: 'black-3d-ring-on-white' },
+        ],
+      },
+      {
+        // The same soft fill, in colour and in white, on black.
+        title: 'Soft 3D on black',
+        items: [
+          { id: 'circle-teal-3d-black', name: 'Teal 3D on black', note: 'pico\'s teal, matte', file: 'teal-3d-ring-on-black' },
+          { id: 'circle-aurora-3d-black', name: 'Aurora 3D on black', note: 'The ring in teal into violet', file: 'aurora-3d-ring-on-black' },
+          { id: 'circle-sunset-3d-black', name: 'Sunset 3D on black', note: 'The ring in violet, pink, orange', file: 'sunset-3d-ring-on-black' },
+          { id: 'circle-white-3d-black', name: 'White 3D on black', note: 'White, greying at the bottom', file: 'white-3d-ring-on-black' },
         ],
       },
     ],

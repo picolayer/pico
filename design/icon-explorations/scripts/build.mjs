@@ -426,11 +426,12 @@ const stops = (list) => list.map(([o, c, a]) => `<stop offset="${o}" stop-color=
 // from above: `body` runs light to dark from top to bottom, `tube` shades across the tube (dark at
 // its inner and outer edges, a little light along its crest), one soft highlight on the upper left,
 // a thin rim of light along the lower right, and the shadows it casts on the face (`shadow` long and
-// soft, `contact` short and tight, `cast` a faint coloured light all round). `faceDefs` defines
+// soft, `contact` short and tight, `cast` a faint coloured light all round). `diagonal` runs the body
+// from the top left to the bottom right instead (a ring in a gradient). `faceDefs` defines
 // `#face` (and anything `over` uses); `over` is drawn on the face before the ring (a sheen, colour).
 // The tube's dark and light each fade out in their own colour: fading dark straight into white
 // passes through grey (SVG gradients don't premultiply), which shows as bands on a white ring.
-function torus({ title, faceDefs, over = '', r = RING.r, w = RING.w * 1.08, body, tube, streak = 0.85, rim, cast, shadow, contact }) {
+function torus({ title, faceDefs, over = '', r = RING.r, w = RING.w * 1.08, body, diagonal = false, tube, streak = 0.85, rim, cast, shadow, contact }) {
   const rin = r - w / 2, rout = r + w / 2;
   const f = (x) => (x / rout).toFixed(3);
   // An arc of the ring between two angles (degrees, clockwise from 3 o'clock, y down).
@@ -440,7 +441,7 @@ function torus({ title, faceDefs, over = '', r = RING.r, w = RING.w * 1.08, body
     return `M${x0} ${y0} A${rad.toFixed(1)} ${rad.toFixed(1)} 0 0 1 ${x1} ${y1}`;
   };
   return svg(title, `${faceDefs}
-    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="${(C - rout).toFixed(1)}" x2="0" y2="${(C + rout).toFixed(1)}">
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="${diagonal ? (C - rout).toFixed(1) : 0}" y1="${(C - rout).toFixed(1)}" x2="${diagonal ? (C + rout).toFixed(1) : 0}" y2="${(C + rout).toFixed(1)}">
       ${stops(body)}
     </linearGradient>
     <radialGradient id="tube" gradientUnits="userSpaceOnUse" cx="${C}" cy="${C}" r="${rout.toFixed(1)}">
@@ -555,36 +556,47 @@ flatRing('circle-on-plum.svg', 'Pico: the circle on plum', [[0, '#33204a'], [0.6
   }), 0.3);
 }
 
-// White 3D: the torus in white on a coloured tile, lighter at the top and deeper at the bottom,
-// after the Orca app icon (a glossy white mark on a blue tile). The colours are teals and greens away
-// from the bright, saturated greens money apps use (Robinhood, Cash App, Chime): a lagoon that turns
-// blue, a deep petrol, a muted eucalyptus and a deep pine. The white is tinted by its tile in the
-// shade, and the tile's deepest colour is its shadow.
-const whiteTorus = (file, title, [top, mid, low], deep, tint) => {
-  files[file] = torus({
-    title,
-    faceDefs: `${face([[0, top], [0.55, mid], [1, low]], 0.35, 1)}\n    ${sheen(0.16)}`,
-    over: bg('url(#sheen)'),
-    body: [[0, '#ffffff'], [0.45, '#f8fbfa'], [1, tint]],
-    tube: { dark: deep, inner: 0.32, crest: 0.5, outer: 0.38 },
-    streak: 0,
-    rim: { color: '#ffffff', opacity: 0.5 },
-    shadow: { color: deep, opacity: 0.5, dy: 28 },
-    contact: { color: deep, opacity: 0.35, dy: 9 },
+// The soft 3D fill: the torus with no gloss (no highlight streak), shaded across its tube in its
+// face's deepest colour, a little light along its crest, a rim of light along its lower right, and
+// a soft shadow under it in that same deep colour. First drawn for the white rings (C17–C23), then
+// for the black ring on colours and on white, and the coloured and white rings on black (C24–C34).
+// `edge` is how dark the tube's inner and outer edges get, `crest` how light its middle.
+function softTorus({ title, faceDefs, over, body, diagonal, deep, edge = [0.32, 0.38], crest = 0.5, rim = { color: '#ffffff', opacity: 0.5 }, shadow = {}, contact = {} }) {
+  return torus({
+    title, faceDefs, over, body, diagonal, streak: 0, rim,
+    tube: { dark: deep, inner: edge[0], crest, outer: edge[1] },
+    shadow: { color: shadow.color ?? deep, opacity: shadow.opacity ?? 0.5, dy: shadow.dy ?? 28 },
+    contact: { color: contact.color ?? deep, opacity: contact.opacity ?? 0.35, dy: contact.dy ?? 9 },
   });
-};
-whiteTorus('circle-white-3d-lagoon.svg', 'Pico: the circle, white 3D on lagoon', ['#2fd6c6', '#13a9b5', '#0b7896'], '#043f52', '#d3ebee');
-whiteTorus('circle-white-3d-petrol.svg', 'Pico: the circle, white 3D on petrol', ['#1f8f93', '#126a72', '#0a4a55'], '#032a31', '#cfe1e3');
-whiteTorus('circle-white-3d-eucalyptus.svg', 'Pico: the circle, white 3D on eucalyptus', ['#86c2ad', '#5b9e89', '#3c7a68'], '#1d4a3d', '#d9e9e2');
-whiteTorus('circle-white-3d-pine.svg', 'Pico: the circle, white 3D on pine', ['#2f7d6a', '#1d5a4c', '#0f3b32'], '#05201a', '#d2e3dd');
+}
 
-// Gradient: the white torus on a tile of colours that run into each other, after a gradient app icon
-// (violet into pink into orange, a pale mark with tinted shading). SVG has no mesh gradient, so a
-// diagonal gradient is layered with two soft patches of colour and a light at the top left. Sunset
-// is the reference's own colours; aurora runs pico's teal into violet; ocean, mint into blue.
-const gradientTorus = (file, title, diagonal, [p1, p2], deep, tint) => {
-  files[file] = torus({
-    title,
+// The coloured tiles, lighter at the top left and deeper at the bottom: teals and greens away from
+// the bright, saturated greens money apps use (Robinhood, Cash App, Chime), and pico's own teal.
+// `deep` is each one's shade and shadow colour.
+const TILES = {
+  teal: { stops: ['#5cf7dd', '#00e4bd', '#00b896'], deep: '#004236' },
+  lagoon: { stops: ['#2fd6c6', '#13a9b5', '#0b7896'], deep: '#043f52' },
+  petrol: { stops: ['#1f8f93', '#126a72', '#0a4a55'], deep: '#032a31' },
+  eucalyptus: { stops: ['#86c2ad', '#5b9e89', '#3c7a68'], deep: '#1d4a3d' },
+  pine: { stops: ['#2f7d6a', '#1d5a4c', '#0f3b32'], deep: '#05201a' },
+};
+const tileFace = (name) => ({
+  faceDefs: `${face(TILES[name].stops.map((c, i) => [[0, 0.55, 1][i], c]), 0.35, 1)}\n    ${sheen(0.16)}`,
+  over: bg('url(#sheen)'),
+  deep: TILES[name].deep,
+});
+// The gradient tiles, after a gradient app icon (violet into pink into orange, a pale mark shaded in
+// the tile's colours). SVG has no mesh gradient, so a diagonal gradient is layered with two soft
+// patches of colour and a light at the top left. Sunset is the reference's own colours; aurora runs
+// pico's teal into violet; ocean, mint into blue.
+const GRADIENTS = {
+  sunset: { stops: [[0, '#9b7bff'], [0.5, '#f06fc0'], [1, '#ff9a5c']], patches: ['#8a8cff', '#ffb36b'], deep: '#7a2f6e' },
+  aurora: { stops: [[0, '#2ff0cf'], [0.5, '#3fa9e8'], [1, '#7b5cf0']], patches: ['#6ff7dc', '#8f63ff'], deep: '#2a2f7a' },
+  ocean: { stops: [[0, '#7cf2d6'], [0.5, '#27b8c9'], [1, '#2d63e0']], patches: ['#a6ffe8', '#3456e8'], deep: '#123a77' },
+};
+const gradientFace = (name) => {
+  const { stops: diagonal, patches: [p1, p2], deep } = GRADIENTS[name];
+  return {
     faceDefs: `<linearGradient id="face" x1="0" y1="0" x2="1" y2="1">
       ${stops(diagonal)}
     </linearGradient>
@@ -592,17 +604,65 @@ const gradientTorus = (file, title, diagonal, [p1, p2], deep, tint) => {
     <radialGradient id="patch2" cx="0.92" cy="0.9" r="0.6"><stop offset="0" stop-color="${p2}" stop-opacity="0.85"/><stop offset="1" stop-color="${p2}" stop-opacity="0"/></radialGradient>
     ${sheen(0.18)}`,
     over: `${bg('url(#patch1)')}\n  ${bg('url(#patch2)')}\n  ${bg('url(#sheen)')}`,
-    body: [[0, '#ffffff'], [0.5, '#fbf9fc'], [1, tint]],
-    tube: { dark: deep, inner: 0.3, crest: 0.5, outer: 0.34 },
-    streak: 0,
-    rim: { color: '#ffffff', opacity: 0.5 },
-    shadow: { color: deep, opacity: 0.4, dy: 26 },
-    contact: { color: deep, opacity: 0.3, dy: 9 },
-  });
+    deep,
+  };
 };
-gradientTorus('circle-gradient-sunset.svg', 'Pico: the circle on a sunset gradient', [[0, '#9b7bff'], [0.5, '#f06fc0'], [1, '#ff9a5c']], ['#8a8cff', '#ffb36b'], '#7a2f6e', '#f3dcea');
-gradientTorus('circle-gradient-aurora.svg', 'Pico: the circle on an aurora gradient', [[0, '#2ff0cf'], [0.5, '#3fa9e8'], [1, '#7b5cf0']], ['#6ff7dc', '#8f63ff'], '#2a2f7a', '#dde3f5');
-gradientTorus('circle-gradient-ocean.svg', 'Pico: the circle on an ocean gradient', [[0, '#7cf2d6'], [0.5, '#27b8c9'], [1, '#2d63e0']], ['#a6ffe8', '#3456e8'], '#123a77', '#d8e8f1');
+
+// White 3D: the soft torus in white on a coloured tile, after the Orca app icon (a glossy white mark
+// on a blue tile). The white is tinted by its tile in the shade.
+const white = (tint) => [[0, '#ffffff'], [0.45, '#f8fbfa'], [1, tint]];
+for (const [name, tint] of [['lagoon', '#d3ebee'], ['petrol', '#cfe1e3'], ['eucalyptus', '#d9e9e2'], ['pine', '#d2e3dd']]) {
+  files[`circle-white-3d-${name}.svg`] = softTorus({ title: `Pico: the circle, white 3D on ${name}`, ...tileFace(name), body: white(tint) });
+}
+
+// Gradient: the white soft torus on a gradient tile.
+for (const [name, tint] of [['sunset', '#f3dcea'], ['aurora', '#dde3f5'], ['ocean', '#d8e8f1']]) {
+  files[`circle-gradient-${name}.svg`] = softTorus({
+    title: `Pico: the circle on ${name === 'aurora' || name === 'ocean' ? 'an' : 'a'} ${name} gradient`, ...gradientFace(name),
+    body: [[0, '#ffffff'], [0.5, '#fbf9fc'], [1, tint]],
+    edge: [0.3, 0.34], shadow: { opacity: 0.4, dy: 26 }, contact: { opacity: 0.3 },
+  });
+}
+
+// Black 3D: the soft torus in black, matte, on pico's teal, the lighter tiles and the gradients (the
+// deep petrol and pine are too dark for it). As the white ring is brightest at its top, the black
+// one is lit grey at its top and falls to black, its edges go to pure black, and only a faint light
+// runs along its crest (more reads as a grey stripe); the rim catches the tile's light.
+const BLACK_BODY = [[0, '#525a58'], [0.4, '#1f2524'], [1, '#060808']];
+const blackOn = (title, look) => softTorus({
+  title, ...look, body: BLACK_BODY, edge: [0.5, 0.55], crest: 0.08,
+  rim: { color: '#ffffff', opacity: 0.32 },
+  contact: { color: '#000000', opacity: 0.35 },
+});
+for (const name of ['teal', 'lagoon', 'eucalyptus']) files[`circle-black-3d-${name}.svg`] = blackOn(`Pico: the circle, black 3D on ${name}`, tileFace(name));
+for (const name of ['sunset', 'aurora', 'ocean']) files[`circle-black-3d-${name}.svg`] = blackOn(`Pico: the circle, black 3D on a ${name} gradient`, gradientFace(name));
+
+// On white and on black: the soft torus in black on white, and in teal, in a gradient and in white
+// on black. The black faces are lifted a little towards the top, as today's icon is, so the soft
+// shadow under the ring still shows.
+const ON_WHITE = { faceDefs: `${face([[0, '#ffffff'], [0.55, '#f6f7f7'], [1, '#e4e8e7']], 0.35, 1)}\n    ${sheen(0.2)}`, over: bg('url(#sheen)') };
+const ON_BLACK = { faceDefs: `${face([[0, '#1c2120'], [0.55, '#0a0c0c'], [1, '#000000']], 0.35, 1)}\n    ${sheen(0.05)}`, over: bg('url(#sheen)') };
+files['circle-black-3d-white.svg'] = softTorus({
+  title: 'Pico: the circle, black 3D on white', ...ON_WHITE, body: BLACK_BODY, deep: '#000000', edge: [0.5, 0.55], crest: 0.08,
+  rim: { color: '#ffffff', opacity: 0.3 }, shadow: { color: '#1b2321', opacity: 0.35 }, contact: { color: '#000000', opacity: 0.3 },
+});
+files['circle-teal-3d-black.svg'] = softTorus({
+  title: 'Pico: the circle, teal 3D on black', ...ON_BLACK,
+  body: [[0, '#8afbe7'], [0.45, TEAL], [1, '#00b392']], deep: '#00332a', edge: [0.42, 0.48], crest: 0.28,
+  rim: { color: '#c8fff4', opacity: 0.45 }, shadow: { color: '#000000', opacity: 0.75 }, contact: { color: '#000000', opacity: 0.5 },
+});
+for (const [name, deep] of [['aurora', '#241f6a'], ['sunset', '#5c1f5a']]) {
+  files[`circle-${name}-3d-black.svg`] = softTorus({
+    title: `Pico: the circle, ${name} 3D on black`, ...ON_BLACK,
+    body: GRADIENTS[name].stops, diagonal: true, deep, edge: [0.42, 0.48], crest: 0.28,
+    rim: { color: '#ffffff', opacity: 0.4 }, shadow: { color: '#000000', opacity: 0.75 }, contact: { color: '#000000', opacity: 0.5 },
+  });
+}
+files['circle-white-3d-black.svg'] = softTorus({
+  title: 'Pico: the circle, white 3D on black', ...ON_BLACK,
+  body: [[0, '#ffffff'], [0.45, '#f3f5f5'], [1, '#c9cfce']], deep: '#1e2423', edge: [0.4, 0.46],
+  rim: { color: '#ffffff', opacity: 0.45 }, shadow: { color: '#000000', opacity: 0.75 }, contact: { color: '#000000', opacity: 0.5 },
+});
 
 for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), body);
 console.log(Object.keys(files).join('\n'));
