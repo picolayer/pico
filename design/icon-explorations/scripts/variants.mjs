@@ -95,7 +95,7 @@ export const SHEETS = [
         title: 'Experimental · materials',
         items: [
           { id: 'circle-glass', name: 'Liquid Glass', note: 'Glass over colour, as in macOS 26', file: 'experimental-liquid-glass-ring' },
-          { id: 'circle-neon-tube', name: 'Neon tube', note: 'A real neon tube on a brick wall', file: 'experimental-neon-tube-ring' },
+          { id: 'circle-neon-tube', name: 'Neon tube', note: 'A wide neon tube on a brick wall', file: 'experimental-neon-tube-ring' },
           { id: 'circle-metal', name: 'Machined metal', note: 'Turned aluminium, lit chamfers', file: 'experimental-machined-metal-ring' },
           { id: 'circle-clay', name: 'Clay', note: 'Plasticine, pressed by hand', file: 'experimental-clay-ring' },
           { id: 'circle-sticker', name: 'Sticker', note: 'Die-cut vinyl on a laptop lid', file: 'experimental-sticker-ring' },
@@ -111,7 +111,7 @@ export const SHEETS = [
           { id: 'circle-paper', name: 'Paper layers', note: 'Three cut paper rings, stacked', file: 'experimental-paper-layers-ring' },
           { id: 'circle-outline', name: 'Outline', note: 'The ring\'s two edges as lines', file: 'experimental-outline-ring' },
           { id: 'circle-crt', name: 'CRT phosphor', note: 'On a curved screen, scanlines', file: 'experimental-crt-ring' },
-          { id: 'circle-eclipse', name: 'Eclipse', note: 'A corona, with a diamond ring', file: 'experimental-eclipse-ring' },
+          { id: 'circle-eclipse', name: 'Eclipse', note: 'A corona, streaming out unevenly', file: 'experimental-eclipse-ring' },
         ],
       },
     ],

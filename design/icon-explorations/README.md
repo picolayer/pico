@@ -141,7 +141,7 @@ Twelve more styles for the circle, to try out rather than to ship as they are. E
 | | Option | Idea |
 |---|---|---|
 | C39 | **Liquid Glass** (`circle-glass`) | The ring as a piece of glass over a coloured face, after the Liquid Glass icons of macOS and iOS 26. Through it the face is magnified and frosted, a little lighter and teal; light catches its outer edge at the top left and its inner edge at the bottom right. Made for real in Icon Composer, which also gives an icon its dark, clear and tinted looks; whichever icon is chosen will need those. |
-| C40 | **Neon tube** (`circle-neon-tube`) | Today's glow made literal: a glass neon tube bent into the ring on a dark brick wall, teal with a hot, pale core, lighting the wall around it. Its two ends at the bottom are painted out in black where they turn back into the wall. |
+| C40 | **Neon tube** (`circle-neon-tube`) | Today's glow made literal: a wide glass neon tube bent into the ring on a dark brick wall, teal with a hot, pale core, lighting the wall around it. Its two ends at the bottom are painted out in black where they turn back into the wall. |
 | C41 | **Machined metal** (`circle-metal`) | A turned aluminium part on a dark anodised face, the finished part to the blueprint's drawing: light running round it as on turned metal (bright at the top right and bottom left), fine concentric grooves, lit chamfers on both edges. |
 | C42 | **Clay** (`circle-clay`) | The ring modelled in plasticine, after Clay's logo: a thick slab with soft, pillowy edges, its depth showing below it, an outline a little uneven as if pressed by hand, and saturated matte teal on white. The rounding is SVG's own lighting on the shape's blurred outline, as a height map lit from the top left. |
 | C43 | **Sticker** (`circle-sticker`) | A die-cut vinyl sticker on a laptop lid: flat teal with a thick white border, lifted on a soft shadow, the vinyl's gloss across its top left. It would double as merch. |
@@ -156,7 +156,7 @@ Twelve more styles for the circle, to try out rather than to ship as they are. E
 | C47 | **Paper layers** (`circle-paper`) | Three paper rings stacked on a paper card, deep teal to pico's teal, each narrower than the one under it with a soft shadow on it: picolayer, literally. |
 | C48 | **Outline** (`circle-outline`) | The bold ring's two edges as thin teal lines, a double ring, with a faint glow: for the menu bar, favicons and docs. |
 | C49 | **CRT phosphor** (`circle-crt`) | The ring glowing on a curved CRT screen in a dark bezel: scanlines, bloom, a slight red and blue fringe either side, a vignette and a glare. |
-| C50 | **Eclipse** (`circle-eclipse`) | The ring as the corona of a total eclipse round a dark moon, with the "diamond ring", a bright bead of sunlight at the top right, which could be the icon's notification. |
+| C50 | **Eclipse** (`circle-eclipse`) | The ring as the corona of a total eclipse round a dark moon. As in a photograph of one, it is brightest in a thin band hugging the moon's edge and streams out unevenly beyond it: long soft plumes up and to the right and down and to the left, shorter ones to the sides. Drawn as a thin ray every 3 degrees, as long as the corona reaches at its angle, softened together, with finer streaks on top. White at the edge, turning to pico's teal. |
 
 ### The diamond
 

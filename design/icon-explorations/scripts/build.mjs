@@ -809,7 +809,7 @@ const conic = (ro, ri, colourAt, steps = 360) => {
 // The tube is teal with a hot, pale core; it lights the wall around it. Its two ends at the bottom
 // are painted out in black where they turn back into the wall.
 {
-  const r = RING.r, tw = 64, gap = [165, 195];
+  const r = RING.r, tw = 84, gap = [163, 197];
   const tube = `M${pt(polar(r, gap[1]))}A${r} ${r} 0 1 1 ${pt(polar(r, gap[0]))}`;
   const blockout = (a0, a1) => `M${pt(polar(r, a0))}A${r} ${r} 0 0 1 ${pt(polar(r, a1))}`;
   files['circle-neon-tube.svg'] = svg('Pico: the circle as a neon tube', `${face([[0, '#1d2122'], [0.6, '#131617'], [1, '#0b0d0d']], 0.35, 1)}
@@ -829,10 +829,10 @@ const conic = (ro, ri, colourAt, steps = 360) => {
   <path d="${tube}" fill="none" stroke="${TEAL}" stroke-width="${tw}" opacity="0.8" filter="url(#near)"/>
   <path d="${tube}" fill="none" stroke="#000" stroke-width="${tw}" opacity="0.5" filter="url(#near)" transform="translate(0 26)"/>
   <path d="${tube}" fill="none" stroke="${TEAL}" stroke-width="${tw}"/>
-  <path d="${tube}" fill="none" stroke="#e6fffa" stroke-width="22" filter="url(#core)"/>
+  <path d="${tube}" fill="none" stroke="#e6fffa" stroke-width="30" filter="url(#core)"/>
   <path d="${blockout(gap[1], gap[1] + 12)}" fill="none" stroke="#141717" stroke-width="${tw + 2}"/>
   <path d="${blockout(gap[0] - 12, gap[0])}" fill="none" stroke="#141717" stroke-width="${tw + 2}"/>
-  ${[gap[0], gap[1]].map((a) => { const [x, y] = polar(r, a); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${tw / 2 + 1}" fill="#141717"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14" fill="#050606"/>`; }).join('')}`);
+  ${[gap[0], gap[1]].map((a) => { const [x, y] = polar(r, a); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${tw / 2 + 1}" fill="#141717"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="18" fill="#050606"/>`; }).join('')}`);
 }
 
 // 3 · Metal: the ring as a machined aluminium part on a dark anodised face, the finished part to the
@@ -1064,34 +1064,51 @@ const DEPTH = 44; // how thick the clay is
   </g>`);
 }
 
-// 12 · Eclipse: the ring as the corona of a total eclipse, a dark moon with pico's teal light pouring
-// round its edge, brightest at the edge and fading out, and the "diamond ring", one bright bead of
-// sunlight at the top right, which could be the icon's notification. A few stars behind.
+// 12 · Eclipse: the ring as the corona of a total eclipse round a dark moon. As in a photograph of
+// one, the light is brightest in a thin band hugging the moon's edge, and beyond it streams out
+// unevenly: long soft plumes up and to the right, down and to the left and off to the sides, short
+// elsewhere. It is drawn as a thin ray every 3 degrees, each as long as the corona reaches at its
+// angle, softened together, then finer, sparser rays on top for the streaks, and a smooth glow
+// over the band nearest the moon. White at the edge, turning to pico's teal and fading out.
 {
-  const moon = RI + 46, reach = RO + 60;
-  const STARS = [[180, 170, 2.2], [842, 150, 1.6], [880, 420, 1.4], [140, 520, 1.5], [214, 860, 1.8], [800, 880, 2], [560, 110, 1.2], [470, 930, 1.3]];
-  const [bx, by] = polar(moon, 42);
-  files['circle-eclipse.svg'] = svg('Pico: the circle as an eclipse', `${face([[0, '#0b0f12'], [0.55, '#05080a'], [1, '#000000']], 0.35, 1)}
-    <radialGradient id="corona" gradientUnits="userSpaceOnUse" cx="${C}" cy="${C}" r="${reach}">
-      <stop offset="${(moon / reach - 0.01).toFixed(3)}" stop-color="#ffffff"/>
-      <stop offset="${((moon + 14) / reach).toFixed(3)}" stop-color="#c2fff2"/>
-      <stop offset="${((moon + 46) / reach).toFixed(3)}" stop-color="${TEAL}" stop-opacity="0.9"/>
-      <stop offset="${((RO + 10) / reach).toFixed(3)}" stop-color="${TEAL}" stop-opacity="0.35"/>
+  const moon = RI + 40;
+  // How far the corona reaches beyond the moon's edge at each angle (clockwise from 12 o'clock).
+  const lobe = (a, at, width) => { const d = ((a - at + 540) % 360) - 180; return Math.exp(-((d / width) ** 2)); };
+  const reach = (a) => 46 + 170 * lobe(a, 18, 22) + 150 * lobe(a, 205, 28) + 95 * lobe(a, 100, 18) + 80 * lobe(a, 262, 22) + 45 * lobe(a, 318, 14) + 30 * lobe(a, 150, 12);
+  // A fixed, repeatable unevenness from ray to ray.
+  const jitter = (i) => 0.85 + 0.3 * ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+  const ray = (a, len, hw) => `M${pt(polar(moon - 6, a - hw))}L${pt(polar(moon + len, a))}L${pt(polar(moon - 6, a + hw))}Z`;
+  const soft = Array.from({ length: 120 }, (_, i) => ray(i * 3, reach(i * 3) * jitter(i), 8)).join('');
+  const streaks = Array.from({ length: 72 }, (_, i) => { const a = i * 5 + 2; return ray(a, reach(a) * 1.25 * jitter(i + 300), 1.2); }).join('');
+  const far = moon + 300;
+  const STARS = [[150, 160, 1.8], [860, 130, 1.4], [905, 470, 1.2], [118, 560, 1.3], [230, 880, 1.6], [820, 900, 1.6], [540, 92, 1.1]];
+  files['circle-eclipse.svg'] = svg('Pico: the circle as an eclipse', `${face([[0, '#0a0d10'], [0.55, '#040608'], [1, '#000000']], 0.35, 1)}
+    <radialGradient id="corona" gradientUnits="userSpaceOnUse" cx="${C}" cy="${C}" r="${far}">
+      <stop offset="${(moon / far).toFixed(3)}" stop-color="#ffffff"/>
+      <stop offset="${((moon + 34) / far).toFixed(3)}" stop-color="#d8fff6" stop-opacity="0.95"/>
+      <stop offset="${((moon + 110) / far).toFixed(3)}" stop-color="${TEAL}" stop-opacity="0.55"/>
+      <stop offset="${((moon + 210) / far).toFixed(3)}" stop-color="${TEAL}" stop-opacity="0.18"/>
       <stop offset="1" stop-color="${TEAL}" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="earthshine" cx="0.42" cy="0.4" r="0.7"><stop offset="0" stop-color="#0a1a17"/><stop offset="1" stop-color="#010303"/></radialGradient>
-    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="46"/></filter>
-    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter>
-    <filter id="bead" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="16"/></filter>`,
+    <radialGradient id="inner" gradientUnits="userSpaceOnUse" cx="${C}" cy="${C}" r="${moon + 80}">
+      <stop offset="${(moon / (moon + 80)).toFixed(3)}" stop-color="#ffffff"/>
+      <stop offset="${((moon + 30) / (moon + 80)).toFixed(3)}" stop-color="#e2fff9" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="${TEAL}" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="earthshine" cx="0.42" cy="0.4" r="0.7"><stop offset="0" stop-color="#07110f"/><stop offset="1" stop-color="#000101"/></radialGradient>
+    <filter id="plume" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="28"/></filter>
+    <filter id="streak" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="60"/></filter>
+    <filter id="limb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>`,
   `${bg('url(#face)')}
-  ${STARS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" opacity="0.7"/>`).join('')}
-  ${ring(RO - 20, 150, `stroke="${TEAL}" opacity="0.45" filter="url(#haze)"`)}
-  <circle cx="${C}" cy="${C}" r="${reach}" fill="url(#corona)"/>
+  ${STARS.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffffff" opacity="0.55"/>`).join('')}
+  <path d="${soft}" fill="${TEAL}" opacity="0.35" filter="url(#haze)"/>
+  <path d="${soft}" fill="url(#corona)" filter="url(#plume)"/>
+  <path d="${streaks}" fill="url(#corona)" opacity="0.3" filter="url(#streak)"/>
+  <circle cx="${C}" cy="${C}" r="${moon + 80}" fill="url(#inner)"/>
+  <circle cx="${C}" cy="${C}" r="${moon + 8}" fill="none" stroke="#ffffff" stroke-width="30" opacity="0.85" filter="url(#limb)"/>
   <circle cx="${C}" cy="${C}" r="${moon}" fill="url(#earthshine)"/>
-  <circle cx="${C}" cy="${C}" r="${moon}" fill="none" stroke="#eafffa" stroke-width="4" opacity="0.85" filter="url(#soft)"/>
-  <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="44" fill="#ffffff" opacity="0.8" filter="url(#bead)"/>
-  <circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="15" fill="#ffffff"/>
-  <path d="M${(bx - 110).toFixed(1)} ${by.toFixed(1)}H${(bx + 110).toFixed(1)}M${bx.toFixed(1)} ${(by - 110).toFixed(1)}V${(by + 110).toFixed(1)}" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.7" filter="url(#soft)"/>`);
+  <circle cx="${C}" cy="${C}" r="${moon}" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.9"/>`);
 }
 
 for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), body);
