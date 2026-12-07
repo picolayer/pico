@@ -350,6 +350,9 @@ live in `design.md` say so.
 - [x] The island opened by moving the pointer onto it now switches to Pico with the prompt ready to type, as the hotkey does.
 - [x] Pico's menu bar menu was Tauri's default (Services drawn broken, no Settings): now About, Check for Updates…, Settings… ⌘,, Services, Hide, Hide Others, Show All, Quit; Check for Updates… in Settings too (not set up yet). Issues: picolayer/pico#40 (auto-updates and updates on request), #41 (install with Homebrew).
 
+### Worktrees
+- [ ] A worktree per worker, so two tasks in one repo can't collide: when one is made, branch names, follow-ups in the same worktree, landing the work (PR, merge into main, or keep), cleanup, and how cards show it. Plan only, in `design.md` (A worktree per worker); no code yet.
+
 ## 2026-12-07
 
 ### iPhone parity
@@ -370,3 +373,6 @@ live in `design.md` say so.
 - [x] Build the mascot's ideas into the apps, and three app icons with Pico: Pico in the menu bar showing what's going on, Pico on the empty brief (Mac); Pico in pixels, in 3D and on a tile as icons.
 - [x] The same on the iPhone: the icons (and C36 for Debug builds), Pico in the Dynamic Island (a Live Activity), Pico on the empty brief.
 - [ ] The GitHub org's avatar as C31 (it can only be uploaded by hand).
+
+### One checkout
+- [x] Move all local work to `~/Developer/pico`, on main matching GitHub, with no work lost; remove `~/Developer/monism` and other outdated folders. (Uncommitted work found there: the worktree-per-worker plan and the competitive landscape research, now on main.)

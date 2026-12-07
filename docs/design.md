@@ -172,6 +172,7 @@ phone/            the iPhone app (SwiftUI; `project.yml` for XcodeGen)
 16. Plugins (below)
 17. Short-lived work and task threads, with benchmarks (below)
 18. Slack to-dos: saved items, reminders and notes to yourself become cards, checked off when done
+19. A worktree per worker: create, name, land, clean up, shown on cards (below)
 
 ## Slack
 
@@ -470,6 +471,114 @@ a recheck after something happened) is one thread: the same situation, each task
 it came from. The tasks view shows a thread together, oldest first, and a task named in a
 write-up shows as a pill with what it did and how it ended, never as a bare id.
 
+## A worktree per worker
+
+Today a worker runs in the repo folder itself (`StartOptions::new(&task.repo, …)` in
+`crates/core/src/lead/workers.rs`), so two workers in one repo edit the same files and switch each
+other's branches, and either can trip over what you have open. Every agent workbench gives each
+agent its own git worktree; monism should too, and still show you only cards.
+
+**Which work gets one.** Every task in a git repo, unless the lead says otherwise on
+`start_worker` (`checkout`):
+- `own` (the default): a new worktree on a new branch.
+- `yours`: the repo folder itself, for work that needs your uncommitted changes or is about your
+  checkout ("commit what I have", "run my dev server"). Code runs one `yours` task per repo at a
+  time; the next waits, the way work waits for usage.
+
+A project can turn worktrees off (Settings → Projects), for repos too big to check out per task.
+
+**Where, and what it's called.**
+- Path: `~/.monism/worktrees/<repo>/<id>-<slug>` (`t84-plan-worktree-per-worker`, the same name as
+  the task's work folder). Outside the repo, so your editor, file watchers and searches don't see
+  it and nothing needs gitignoring; and without spaces (unlike `~/Library/Application Support`),
+  which some build scripts still break on.
+- Branch: `monism/t84-plan-worktree-per-worker`: unique, says where it came from, and sorts
+  together in `git branch`. A learned team rule for branches wins (`oleks/ENG-123-…`), so a PR's
+  branch looks like the team's, and an issue the task is about goes in the name (Linear links
+  branches by issue id).
+- Base: the default branch, at the newer of `main` and `origin/main` (fetched first, a few
+  seconds at most; offline, the local one). The lead can name another (`base: "feat/notes"`) when
+  the work builds on a branch.
+- Made by code before the worker starts (`git worktree add -b <branch> <path> <base>`); if that
+  fails, the task fails with its card, as when a worker can't start. Then the project's setup, if
+  it has one: untracked files to copy from your checkout (`.env`) and a command (`bun install`). A
+  new worktree has no build outputs, so its first build is cold; shared caches per project
+  (`CARGO_TARGET_DIR`, sccache) are a later setting.
+
+Not Claude Code's own `--worktree`: monism needs the path before the agent starts (resume depends
+on it), the same behaviour for Codex and ACP agents, and its own cleanup.
+
+**What the worker is told.** Its `cwd` is the worktree, `$MONISM_BRANCH` names the branch, and
+its instructions say: you're in your own worktree on `<branch>`, made from `<base>`; the user's
+checkout is `<repo>`, don't touch it; commit your work here as you go; don't merge, rebase onto
+other branches or delete branches (and, for `pr` projects, push this branch and open a PR when
+it's done). Branch housekeeping ("Delete the local branch") stops being a worker's next step:
+monism does it.
+
+**What changes in the code.**
+- `Task` keeps `repo` (the project: its chip, GitHub repo and refs still come from it) and gains
+  `worktree: Option<Worktree { path, branch, base }>`. The worker's `cwd` is the worktree when
+  there is one (`worker_options`, and `discuss.rs`, so a chat about a task sees its changes).
+- `crates/agents` needs nothing: a worktree is just a `cwd`. One catch: committing writes to the
+  repo's git folder (`git rev-parse --git-common-dir`), outside the worktree, so that goes in
+  `add_dirs`; Codex's `workspace-write` sandbox would otherwise refuse `git commit` (to check
+  with a real `codex`, not installed here).
+- Resume: Claude Code looks for a session under the folder it runs in
+  (`~/.claude/projects/<cwd>/`), so a task's worktree path never changes. If the worktree was
+  removed meanwhile, code makes it again at the same path from the branch
+  (`git worktree add <path> <branch>`) before `--resume`.
+- A new `crates/core/src/worktree.rs`: every git call as `git -C <dir> …` with arguments, never
+  through a shell, tested against temporary repos. The scripted backend already records `cwd`, so
+  lead tests can check where each worker started.
+
+**Follow-ups in the same worktree.** A step from a task's card that continues the same change
+("Fix the review comments", "Push the branch") starts with `continue_in: t84` and works in t84's
+worktree and branch. One live worker per worktree: if t84's is still running, the follow-up waits
+for its turn to end. Other follow-ups in the thread get their own.
+
+**Landing the work.** How a finished branch goes back is a rule per project, set in Settings →
+Projects or learned from what you say ("push straight to main while we're in alpha"):
+- `pr` (the default for a repo with a GitHub remote): the worker pushes the branch and opens a PR.
+  The card has the PR as a chip; monism already follows its state, and its merge on GitHub
+  finishes the work.
+- `direct`: the done card offers **Merge into main**, done by code, not the model. First rebase the
+  branch onto its base in the worktree; on a conflict, abort and give the worker a turn to resolve
+  it (or a blocked card naming the files, if its session is gone). Then fast-forward the base:
+  where your checkout has it checked out, `git merge --ff-only` there (git refuses rather than
+  overwrite your uncommitted files; the card says which, and waits); otherwise
+  `git fetch . <branch>:<base>`, which moves the base without touching your files. Then push, if
+  the rule says so.
+- `keep`: the branch stays, for you to merge yourself.
+
+Nothing lands without your tap or your PR's merge: it changes your main branch.
+
+**Cleanup.** By code, and never losing commits or uncommitted work:
+- Landed (PR merged, or merged into the base): the worktree is removed and its local branch
+  deleted (`git branch -d`, which refuses an unmerged branch).
+- Finished without landing (stopped, failed, put away): a clean worktree is removed when its card
+  goes away, and the branch kept, so the work can pick up again. A worktree with uncommitted
+  changes is never removed on its own (`git worktree remove` refuses one anyway): its card says
+  `2 files not committed`, with Commit to the branch, Discard and Keep.
+- Idle: a clean worktree of finished work is removed after 7 days, the branch kept; continuing the
+  task makes it again.
+- Old unmerged `monism/*` branches (30 days) come up together on one housekeeping card (P3), to
+  delete or keep.
+- At startup: `git worktree prune` in each repo with worktrees, and the store checked against the
+  disk (a missing worktree is made again when needed; an unknown folder under the worktrees root
+  goes on the housekeeping card).
+
+**How cards show it.** From git, when the card is built, not from the worker's report (a new
+`Workspace { branch, base, ahead, behind, uncommitted, added, removed, landed }` on the card):
+- In progress: the project chip, a branch chip (`⑂ t84-plan-worktree…`) and the change so far
+  (`+120 −8`).
+- Done: facts `Branch: monism/t84-…, 3 commits ahead of main` (ok), `Not committed: 2 files`
+  (warn), `main moved on: 5 commits` (warn: merging may conflict); the landing action (Merge into
+  main, or the PR chip); Open folder (Finder, the editor, or a Rex or Orca pane: it's a plain git
+  worktree, so those tools list it too); Discard. The changes come as an artifact (the diff, file
+  by file) to review in the reader without another tool.
+- Landed: one line, `Merged into main as a1b2c3d`, and the card is done.
+- A conflict: a blocked card naming the files, recommending "Let the worker resolve it".
+
 ## Phone
 
 The iPhone app (`phone/`, SwiftUI, Swift 6, iOS 26+) is a client like the desktop app: the
@@ -651,6 +760,9 @@ macOS's accessibility and screen-capture permissions, which the user grants once
   decision, so the panel answers just this once. The daemon, the decision log and the CLI
   (`pico answer d3 2 --scope standing`) still support scopes. Revisit: when it's worth offering,
   and how without crowding the card (after deciding? only when the same question comes back?).
+- Worktrees: huge monorepos (sparse checkout, or worktrees off for that project); shared build
+  caches between worktrees; whether read-only work (research, reviews) should skip the worktree to
+  start faster and see your uncommitted changes.
 
 ## Quick answers
 
