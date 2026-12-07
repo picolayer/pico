@@ -872,25 +872,54 @@ const conic = (ro, ri, colourAt, steps = 360) => {
   <circle cx="${C}" cy="${C}" r="${(ri + 9).toFixed(1)}" fill="none" stroke="#000" stroke-opacity="0.25" stroke-width="2"/>`);
 }
 
-// 4 · Clay: the soft 3D fill made puffier and more matte, like a ring of modelling clay on a pale
-// mint card: a fatter ring, a broad soft light, a long soft shadow, and a fine grain on everything.
+const DEPTH = 44; // how thick the clay is
+// 4 · Clay: the ring modelled in plasticine, after Clay's logo (chunky arches of coloured
+// modelling clay): a thick slab with soft, rounded edges, its depth showing below it, an outline a
+// little uneven as if pressed by hand, saturated matte colour and a slightly lumpy surface. The
+// rounding comes from SVG's own lighting: the shape's alpha, blurred, is lit as a height map from
+// the top left, with a broad, dull sheen. The light is blurred a little after: the filters work in
+// 8 bits, and the steps in the height map otherwise show as fine contour lines.
 {
-  const grain = `<filter id="grain" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="n"/>
-      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.09 0"/>
+  // The outline, a little uneven: the radius wanders by a few pixels round the ring.
+  const wobble = (r0, seed) => (a) => r0 + 3.2 * Math.sin(3 * a + seed) + 2 * Math.sin(5 * a + seed * 2.1) + 1.2 * Math.sin(8 * a + seed * 0.7);
+  const blob = (rOf) => {
+    const n = 96, P = Array.from({ length: n }, (_, i) => {
+      const a = (i / n) * 2 * Math.PI, r = rOf(a);
+      return [C + r * Math.cos(a), C - DEPTH / 2 + r * Math.sin(a)];
+    });
+    // A smooth closed curve through the points (Catmull-Rom as cubic Béziers).
+    let d = `M${pt(P[0])}`;
+    for (let i = 0; i < n; i++) {
+      const p0 = P[(i - 1 + n) % n], p1 = P[i], p2 = P[(i + 1) % n], p3 = P[(i + 2) % n];
+      d += `C${pt([p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6])} ${pt([p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6])} ${pt(p2)}`;
+    }
+    return d + 'Z';
+  };
+  const shape = blob(wobble(RO + 8, 1.3)) + blob(wobble(RI - 8, 4.1));
+  const side = Array.from({ length: 12 }, (_, i) => `<path d="${shape}" fill-rule="evenodd" transform="translate(0 ${((DEPTH * (i + 1)) / 12).toFixed(1)})"/>`).join('');
+  const clay = (id, blur, height, k) => `<filter id="${id}" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="${blur}" result="height"/>
+      <feDiffuseLighting in="height" surfaceScale="${height}" diffuseConstant="${k}" lighting-color="#ffffff" result="rawDiffuse">
+        <feDistantLight azimuth="225" elevation="48"/>
+      </feDiffuseLighting>
+      <feGaussianBlur in="rawDiffuse" stdDeviation="3" result="diffuse"/>
+      <feSpecularLighting in="height" surfaceScale="${height}" specularConstant="0.35" specularExponent="9" lighting-color="#ffffff" result="rawSheen">
+        <feDistantLight azimuth="225" elevation="58"/>
+      </feSpecularLighting>
+      <feGaussianBlur in="rawSheen" stdDeviation="3" result="sheen"/>
+      <feComposite in="SourceGraphic" in2="diffuse" operator="arithmetic" k1="1" result="lit"/>
+      <feComposite in="sheen" in2="SourceAlpha" operator="in" result="sheenIn"/>
+      <feComposite in="lit" in2="sheenIn" operator="arithmetic" k2="1" k3="0.45"/>
+      <feComposite in2="SourceAlpha" operator="in"/>
     </filter>`;
-  const svgText = softTorus({
-    title: 'Pico: the circle in clay',
-    faceDefs: `${face([[0, '#f4fcf9'], [0.55, '#e3f6ef'], [1, '#cdeee4']], 0.35, 1)}\n    ${sheen(0.3)}\n    ${grain}`,
-    over: bg('url(#sheen)'),
-    w: RING.w * 1.22,
-    body: [[0, '#a6f7e7'], [0.45, '#62e2c8'], [1, '#2fbea3']], deep: '#0f6b5c',
-    edge: [0.24, 0.3], crest: 0.3,
-    rim: { color: '#ffffff', opacity: 0.35 },
-    shadow: { opacity: 0.3, dy: 36, blur: 40 }, contact: { opacity: 0.22 },
-  });
-  // The grain goes over the whole icon, ring and card alike.
-  files['circle-clay.svg'] = svgText.replace('</svg>', `  <rect width="${SIZE}" height="${SIZE}" filter="url(#grain)"/>\n</svg>`);
+  files['circle-clay.svg'] = svg('Pico: the circle in clay', `${face([[0, '#ffffff'], [0.6, '#f7f8f8'], [1, '#eceeee']], 0.35, 1)}
+    ${clay('front', 32, 24, 1.3)}
+    ${clay('wall', 14, 12, 1.15)}
+    <filter id="contact" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>`,
+  `${bg('url(#face)')}
+  <path d="${shape}" fill-rule="evenodd" fill="#0b3b33" opacity="0.32" filter="url(#contact)" transform="translate(0 ${DEPTH + 18})"/>
+  <g fill="#0b9c84" filter="url(#wall)">${side}<path d="${shape}" fill-rule="evenodd"/></g>
+  <path d="${shape}" fill-rule="evenodd" fill="#12d2b0" filter="url(#front)"/>`);
 }
 
 // 5 · Sticker: the ring as a die-cut vinyl sticker on a laptop lid, flat teal with a thick white

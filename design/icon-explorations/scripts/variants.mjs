@@ -97,7 +97,7 @@ export const SHEETS = [
           { id: 'circle-glass', name: 'Liquid Glass', note: 'Glass over colour, as in macOS 26', file: 'experimental-liquid-glass-ring' },
           { id: 'circle-neon-tube', name: 'Neon tube', note: 'A real neon tube on a brick wall', file: 'experimental-neon-tube-ring' },
           { id: 'circle-metal', name: 'Machined metal', note: 'Turned aluminium, lit chamfers', file: 'experimental-machined-metal-ring' },
-          { id: 'circle-clay', name: 'Clay', note: 'Puffy, matte, with a fine grain', file: 'experimental-clay-ring' },
+          { id: 'circle-clay', name: 'Clay', note: 'Plasticine, pressed by hand', file: 'experimental-clay-ring' },
           { id: 'circle-sticker', name: 'Sticker', note: 'Die-cut vinyl on a laptop lid', file: 'experimental-sticker-ring' },
         ],
       },
