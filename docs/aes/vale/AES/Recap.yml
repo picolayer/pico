@@ -1,0 +1,13 @@
+# F11: no recap of what the reader just read.
+extends: existence
+message: "F11: '%s' starts a recap. Cut it; the reader just read the body."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#f11-no-recap
+level: warning
+ignorecase: true
+tokens:
+  - in (?:summary|conclusion|a nutshell)
+  - in short,
+  - to (?:summarize|sum up|recap|conclude)
+  - (?:overall|all in all|in the end),
+  - tl;?dr
+  - (?:the )?(?:key|main) takeaways?

@@ -1,0 +1,6 @@
+- Task: fix the flaky test `test_refund_webhook_retries` in `~/code/payments`.
+- Goal: CI stops failing on this test. Since 2026-12-05 it fails about 1 run in 5.
+- Done when: `pytest tests/test_webhooks.py -k test_refund_webhook_retries --count 50` passes 50 of 50 on your machine, and a PR with the fix is open. `--count` comes from pytest-repeat.
+- Context: the failure is `AssertionError: expected 3 calls, got 2`. Likely cause, not verified: the test waits with real `time.sleep`, so a slow CI machine misses a retry.
+- Constraints: do not change the retry logic in `webhooks/retry.py`; PR #231 is changing it. Do not skip the test, mark it xfail, or raise its timeouts.
+- Return: a report with Task, Status, Result, Evidence, Not done and Next.

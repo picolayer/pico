@@ -1,0 +1,13 @@
+# F2: no announcing what comes next; say it.
+extends: existence
+message: "F2: '%s' announces the answer instead of giving it. Start with the answer."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#f2-do-not-echo
+level: warning
+ignorecase: true
+nonword: true
+scope: sentence
+tokens:
+  - '^(?:here(?:''s| is| are)|let me|I''ll|I will) (?:walk you through|explain|break (?:this|it|that) down|give you|provide|share|outline|summarize|take a (?:look|closer look)|dive|start by)'
+  - '^here(?:''s| is) (?:a|an|the) (?:[a-z]+ )?(?:overview|breakdown|summary|rundown|look at)'
+  - '^(?:based on|after|upon) (?:my |a |careful |thorough )*(?:analysis|review|investigation|examination|digging)'
+  - '^(?:you asked|you''re asking|your question is) (?:about|whether|how|why|what)'

@@ -1,0 +1,3062 @@
+[
+  {
+    "id": "01-status-update#1",
+    "kind": "status",
+    "before": {
+      "path": "docs/aes/bench/live/out/01-status-update/baseline-1.md",
+      "kind": "status",
+      "score": 92.4,
+      "penalties": {
+        "lint": 2.0,
+        "format": 5.6,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 77,
+        "sentences": 8,
+        "mean_sentence": 9.6,
+        "max_sentence": 16,
+        "long_sentences": 0,
+        "flesch_reading_ease": 88.4,
+        "fk_grade": 2.8,
+        "gunning_fog": 4.0,
+        "smog": 6.3,
+        "coleman_liau": 4.7,
+        "ari": 3.8,
+        "dale_chall": 10.6,
+        "headings": 0,
+        "list_items": 3,
+        "max_list_depth": 1,
+        "bold": 4,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 9.1,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 1
+        },
+        "aes_rules": {
+          "AES.Hedges": 1,
+          "AES.Passive": 1
+        },
+        "words_to_answer": 0,
+        "answer_found": true,
+        "facts_kept": [
+          "charges",
+          "customers",
+          "invoices",
+          "payouts",
+          "refunds",
+          "recon-nightly",
+          "02:00",
+          "02:15",
+          "03:00",
+          "18\\.2M",
+          "verify_counts"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/01-status-update/aes-1.md",
+      "kind": "status",
+      "score": 98.0,
+      "penalties": {
+        "lint": 2.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 85,
+        "sentences": 9,
+        "mean_sentence": 9.4,
+        "max_sentence": 16,
+        "long_sentences": 0,
+        "flesch_reading_ease": 98.4,
+        "fk_grade": 1.6,
+        "gunning_fog": 3.8,
+        "smog": 4.9,
+        "coleman_liau": 2.4,
+        "ari": 1.5,
+        "dale_chall": 10.2,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 1
+        },
+        "aes_rules": {
+          "AES.Hedges": 1,
+          "AES.Passive": 1
+        },
+        "words_to_answer": 0,
+        "answer_found": true,
+        "facts_kept": [
+          "charges",
+          "customers",
+          "invoices",
+          "payouts",
+          "refunds",
+          "recon-nightly",
+          "02:00",
+          "02:15",
+          "03:00",
+          "18\\.2M",
+          "verify_counts",
+          "pay-v2"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "01-status-update#2",
+    "kind": "status",
+    "before": {
+      "path": "docs/aes/bench/live/out/01-status-update/baseline-2.md",
+      "kind": "status",
+      "score": 70.5,
+      "penalties": {
+        "lint": 9.0,
+        "format": 20.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.5,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 68,
+        "sentences": 7,
+        "mean_sentence": 9.7,
+        "max_sentence": 18,
+        "long_sentences": 0,
+        "flesch_reading_ease": 88.0,
+        "fk_grade": 3.0,
+        "gunning_fog": 4.5,
+        "smog": 6.6,
+        "coleman_liau": 5.5,
+        "ari": 4.5,
+        "dale_chall": 11.3,
+        "headings": 0,
+        "list_items": 3,
+        "max_list_depth": 1,
+        "bold": 4,
+        "italic": 0,
+        "tables": 1,
+        "code_blocks": 0,
+        "emoji": 5,
+        "markup_per_100w": 19.1,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 6,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.Emoji": 5,
+          "AES.Hedges": 1
+        },
+        "words_to_answer": 2,
+        "answer_found": true,
+        "facts_kept": [
+          "charges",
+          "customers",
+          "invoices",
+          "payouts",
+          "refunds",
+          "recon-nightly",
+          "02:00",
+          "02:15",
+          "03:00",
+          "18\\.2M",
+          "verify_counts",
+          "pay-v2"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/01-status-update/aes-2.md",
+      "kind": "status",
+      "score": 98.0,
+      "penalties": {
+        "lint": 2.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 91,
+        "sentences": 8,
+        "mean_sentence": 11.4,
+        "max_sentence": 23,
+        "long_sentences": 0,
+        "flesch_reading_ease": 98.9,
+        "fk_grade": 1.9,
+        "gunning_fog": 4.4,
+        "smog": 5.0,
+        "coleman_liau": 2.9,
+        "ari": 2.1,
+        "dale_chall": 9.9,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 1
+        },
+        "aes_rules": {
+          "AES.Hedges": 1,
+          "AES.Passive": 1
+        },
+        "words_to_answer": 0,
+        "answer_found": true,
+        "facts_kept": [
+          "charges",
+          "customers",
+          "invoices",
+          "payouts",
+          "refunds",
+          "recon-nightly",
+          "02:00",
+          "02:15",
+          "03:00",
+          "18\\.2M",
+          "verify_counts",
+          "pay-v2"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "01-status-update#3",
+    "kind": "status",
+    "before": {
+      "path": "docs/aes/bench/live/out/01-status-update/baseline-3.md",
+      "kind": "status",
+      "score": 94.5,
+      "penalties": {
+        "lint": 2.5,
+        "format": 3.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 76,
+        "sentences": 9,
+        "mean_sentence": 8.4,
+        "max_sentence": 16,
+        "long_sentences": 0,
+        "flesch_reading_ease": 89.3,
+        "fk_grade": 2.6,
+        "gunning_fog": 4.0,
+        "smog": 6.3,
+        "coleman_liau": 4.4,
+        "ari": 3.6,
+        "dale_chall": 10.5,
+        "headings": 0,
+        "list_items": 3,
+        "max_list_depth": 1,
+        "bold": 3,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 7.9,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Hedges": 1,
+          "AES.Passive": 2
+        },
+        "words_to_answer": 0,
+        "answer_found": true,
+        "facts_kept": [
+          "charges",
+          "customers",
+          "invoices",
+          "payouts",
+          "refunds",
+          "recon-nightly",
+          "02:00",
+          "02:15",
+          "03:00",
+          "18\\.2M",
+          "verify_counts"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/01-status-update/aes-3.md",
+      "kind": "status",
+      "score": 98.0,
+      "penalties": {
+        "lint": 2.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 89,
+        "sentences": 8,
+        "mean_sentence": 11.1,
+        "max_sentence": 16,
+        "long_sentences": 0,
+        "flesch_reading_ease": 97.8,
+        "fk_grade": 2.0,
+        "gunning_fog": 4.3,
+        "smog": 5.0,
+        "coleman_liau": 3.9,
+        "ari": 2.9,
+        "dale_chall": 10.5,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 1
+        },
+        "aes_rules": {
+          "AES.Hedges": 1,
+          "AES.Passive": 1
+        },
+        "words_to_answer": 0,
+        "answer_found": true,
+        "facts_kept": [
+          "charges",
+          "customers",
+          "invoices",
+          "payouts",
+          "refunds",
+          "recon-nightly",
+          "02:00",
+          "02:15",
+          "03:00",
+          "18\\.2M",
+          "verify_counts",
+          "pay-v2"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "02-error-report#1",
+    "kind": "error",
+    "before": {
+      "path": "docs/aes/bench/live/out/02-error-report/baseline-1.md",
+      "kind": "error",
+      "score": 83.1,
+      "penalties": {
+        "lint": 1.5,
+        "format": 12.2,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 1.0,
+        "length": 2.2
+      },
+      "metrics": {
+        "words": 183,
+        "sentences": 20,
+        "mean_sentence": 9.2,
+        "max_sentence": 16,
+        "long_sentences": 0,
+        "flesch_reading_ease": 88.0,
+        "fk_grade": 3.2,
+        "gunning_fog": 4.1,
+        "smog": 5.9,
+        "coleman_liau": 5.5,
+        "ari": 4.5,
+        "dale_chall": 10.9,
+        "headings": 0,
+        "list_items": 6,
+        "max_list_depth": 1,
+        "bold": 9,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 8.2,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 3
+        },
+        "aes_rules": {
+          "AES.Latin": 1,
+          "AES.Passive": 1,
+          "AES.Vague": 1
+        },
+        "words_to_answer": 4,
+        "answer_found": true,
+        "facts_kept": [
+          "normalize_email",
+          "email\\.rs",
+          "a1b2c3d",
+          "#212",
+          "#219",
+          "login_with_plus_address",
+          "148",
+          "312",
+          "41",
+          "unlock\\.sh",
+          "401",
+          "ana\\+test"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 1
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/02-error-report/aes-1.md",
+      "kind": "error",
+      "score": 98.2,
+      "penalties": {
+        "lint": 1.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.8,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 146,
+        "sentences": 13,
+        "mean_sentence": 11.2,
+        "max_sentence": 18,
+        "long_sentences": 0,
+        "flesch_reading_ease": 87.9,
+        "fk_grade": 3.6,
+        "gunning_fog": 5.0,
+        "smog": 6.2,
+        "coleman_liau": 5.6,
+        "ari": 4.3,
+        "dale_chall": 11.4,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Passive": 2
+        },
+        "words_to_answer": 3,
+        "answer_found": true,
+        "facts_kept": [
+          "normalize_email",
+          "email\\.rs",
+          "a1b2c3d",
+          "#212",
+          "#219",
+          "login_with_plus_address",
+          "148",
+          "312",
+          "41",
+          "unlock\\.sh",
+          "401",
+          "ana\\+test"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "02-error-report#2",
+    "kind": "error",
+    "before": {
+      "path": "docs/aes/bench/live/out/02-error-report/baseline-2.md",
+      "kind": "error",
+      "score": 69.4,
+      "penalties": {
+        "lint": 1.0,
+        "format": 14.6,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 15.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 141,
+        "sentences": 17,
+        "mean_sentence": 8.3,
+        "max_sentence": 15,
+        "long_sentences": 0,
+        "flesch_reading_ease": 86.1,
+        "fk_grade": 3.2,
+        "gunning_fog": 4.3,
+        "smog": 5.8,
+        "coleman_liau": 6.1,
+        "ari": 4.9,
+        "dale_chall": 11.9,
+        "headings": 0,
+        "list_items": 6,
+        "max_list_depth": 1,
+        "bold": 9,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 10.6,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Passive": 2
+        },
+        "words_to_answer": 69,
+        "answer_found": true,
+        "facts_kept": [
+          "normalize_email",
+          "email\\.rs",
+          "a1b2c3d",
+          "#212",
+          "#219",
+          "login_with_plus_address",
+          "148",
+          "312",
+          "41",
+          "unlock\\.sh",
+          "401",
+          "ana\\+test"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/02-error-report/aes-2.md",
+      "kind": "error",
+      "score": 94.0,
+      "penalties": {
+        "lint": 1.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 5.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 135,
+        "sentences": 10,
+        "mean_sentence": 13.5,
+        "max_sentence": 22,
+        "long_sentences": 0,
+        "flesch_reading_ease": 88.5,
+        "fk_grade": 4.0,
+        "gunning_fog": 5.5,
+        "smog": 6.1,
+        "coleman_liau": 5.4,
+        "ari": 4.9,
+        "dale_chall": 11.6,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Passive": 2
+        },
+        "words_to_answer": 20,
+        "answer_found": true,
+        "facts_kept": [
+          "normalize_email",
+          "email\\.rs",
+          "a1b2c3d",
+          "#212",
+          "#219",
+          "login_with_plus_address",
+          "148",
+          "312",
+          "41",
+          "unlock\\.sh",
+          "401",
+          "ana\\+test"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "02-error-report#3",
+    "kind": "error",
+    "before": {
+      "path": "docs/aes/bench/live/out/02-error-report/baseline-3.md",
+      "kind": "error",
+      "score": 76.5,
+      "penalties": {
+        "lint": 2.0,
+        "format": 15.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 3.5,
+        "length": 3.0
+      },
+      "metrics": {
+        "words": 195,
+        "sentences": 20,
+        "mean_sentence": 9.8,
+        "max_sentence": 17,
+        "long_sentences": 0,
+        "flesch_reading_ease": 90.2,
+        "fk_grade": 2.9,
+        "gunning_fog": 4.6,
+        "smog": 5.9,
+        "coleman_liau": 4.2,
+        "ari": 3.3,
+        "dale_chall": 10.4,
+        "headings": 2,
+        "list_items": 6,
+        "max_list_depth": 1,
+        "bold": 7,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 7.7,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 4
+        },
+        "aes_rules": {
+          "AES.Latin": 1,
+          "AES.Passive": 2,
+          "AES.Vague": 1
+        },
+        "words_to_answer": 14,
+        "answer_found": true,
+        "facts_kept": [
+          "normalize_email",
+          "email\\.rs",
+          "a1b2c3d",
+          "#212",
+          "#219",
+          "login_with_plus_address",
+          "148",
+          "312",
+          "41",
+          "unlock\\.sh",
+          "401",
+          "ana\\+test"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/02-error-report/aes-3.md",
+      "kind": "error",
+      "score": 93.5,
+      "penalties": {
+        "lint": 1.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 5.5,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 140,
+        "sentences": 12,
+        "mean_sentence": 11.7,
+        "max_sentence": 22,
+        "long_sentences": 0,
+        "flesch_reading_ease": 90.8,
+        "fk_grade": 3.3,
+        "gunning_fog": 4.9,
+        "smog": 5.9,
+        "coleman_liau": 4.9,
+        "ari": 4.0,
+        "dale_chall": 11.3,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Passive": 2
+        },
+        "words_to_answer": 22,
+        "answer_found": true,
+        "facts_kept": [
+          "normalize_email",
+          "email\\.rs",
+          "a1b2c3d",
+          "#212",
+          "#219",
+          "login_with_plus_address",
+          "148",
+          "312",
+          "41",
+          "unlock\\.sh",
+          "401",
+          "ana\\+test"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "03-pr-summary#1",
+    "kind": "pr",
+    "before": {
+      "path": "docs/aes/bench/live/out/03-pr-summary/baseline-1.md",
+      "kind": "pr",
+      "score": 74.2,
+      "penalties": {
+        "lint": 2.0,
+        "format": 17.3,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 6.5,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 107,
+        "sentences": 12,
+        "mean_sentence": 8.9,
+        "max_sentence": 16,
+        "long_sentences": 0,
+        "flesch_reading_ease": 76.8,
+        "fk_grade": 5.0,
+        "gunning_fog": 6.5,
+        "smog": 7.7,
+        "coleman_liau": 6.2,
+        "ari": 4.9,
+        "dale_chall": 11.9,
+        "headings": 5,
+        "list_items": 6,
+        "max_list_depth": 1,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 10.3,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 4
+        },
+        "aes_rules": {
+          "AES.Passive": 4
+        },
+        "words_to_answer": 26,
+        "answer_found": true,
+        "facts_kept": [
+          "deliver\\.ts",
+          "16",
+          "jitter",
+          "webhook_failures",
+          "0042_webhook_failures",
+          "WEBHOOK_MAX_ATTEMPTS",
+          "#230",
+          "12 (?:new )?(?:unit )?tests",
+          "214",
+          "retry\\.ts",
+          "#198",
+          "backfill"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/03-pr-summary/aes-1.md",
+      "kind": "pr",
+      "score": 96.7,
+      "penalties": {
+        "lint": 1.5,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 1.8,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 123,
+        "sentences": 13,
+        "mean_sentence": 9.5,
+        "max_sentence": 19,
+        "long_sentences": 0,
+        "flesch_reading_ease": 74.0,
+        "fk_grade": 5.5,
+        "gunning_fog": 6.4,
+        "smog": 7.5,
+        "coleman_liau": 6.5,
+        "ari": 5.2,
+        "dale_chall": 12.5,
+        "headings": 0,
+        "list_items": 5,
+        "max_list_depth": 1,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 4.1,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 3
+        },
+        "aes_rules": {
+          "AES.Passive": 3
+        },
+        "words_to_answer": 7,
+        "answer_found": true,
+        "facts_kept": [
+          "deliver\\.ts",
+          "16",
+          "jitter",
+          "webhook_failures",
+          "0042_webhook_failures",
+          "WEBHOOK_MAX_ATTEMPTS",
+          "#230",
+          "12 (?:new )?(?:unit )?tests",
+          "214",
+          "retry\\.ts",
+          "#198",
+          "backfill"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "03-pr-summary#2",
+    "kind": "pr",
+    "before": {
+      "path": "docs/aes/bench/live/out/03-pr-summary/baseline-2.md",
+      "kind": "pr",
+      "score": 72.5,
+      "penalties": {
+        "lint": 1.5,
+        "format": 20.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 6.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 101,
+        "sentences": 13,
+        "mean_sentence": 7.8,
+        "max_sentence": 17,
+        "long_sentences": 0,
+        "flesch_reading_ease": 72.6,
+        "fk_grade": 5.2,
+        "gunning_fog": 6.1,
+        "smog": 7.5,
+        "coleman_liau": 7.2,
+        "ari": 5.9,
+        "dale_chall": 12.8,
+        "headings": 3,
+        "list_items": 8,
+        "max_list_depth": 1,
+        "bold": 5,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 15.8,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 3
+        },
+        "aes_rules": {
+          "AES.Passive": 3
+        },
+        "words_to_answer": 24,
+        "answer_found": true,
+        "facts_kept": [
+          "deliver\\.ts",
+          "16",
+          "jitter",
+          "webhook_failures",
+          "0042_webhook_failures",
+          "WEBHOOK_MAX_ATTEMPTS",
+          "#230",
+          "12 (?:new )?(?:unit )?tests",
+          "214",
+          "retry\\.ts",
+          "#198",
+          "backfill"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/03-pr-summary/aes-2.md",
+      "kind": "pr",
+      "score": 97.2,
+      "penalties": {
+        "lint": 1.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 1.8,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 127,
+        "sentences": 16,
+        "mean_sentence": 7.9,
+        "max_sentence": 15,
+        "long_sentences": 0,
+        "flesch_reading_ease": 74.3,
+        "fk_grade": 5.0,
+        "gunning_fog": 5.9,
+        "smog": 7.3,
+        "coleman_liau": 6.1,
+        "ari": 4.6,
+        "dale_chall": 12.8,
+        "headings": 0,
+        "list_items": 4,
+        "max_list_depth": 1,
+        "bold": 1,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 3.9,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Passive": 2
+        },
+        "words_to_answer": 7,
+        "answer_found": true,
+        "facts_kept": [
+          "deliver\\.ts",
+          "16",
+          "jitter",
+          "webhook_failures",
+          "0042_webhook_failures",
+          "WEBHOOK_MAX_ATTEMPTS",
+          "#230",
+          "12 (?:new )?(?:unit )?tests",
+          "214",
+          "retry\\.ts",
+          "#198",
+          "backfill"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "03-pr-summary#3",
+    "kind": "pr",
+    "before": {
+      "path": "docs/aes/bench/live/out/03-pr-summary/baseline-3.md",
+      "kind": "pr",
+      "score": 70.0,
+      "penalties": {
+        "lint": 2.5,
+        "format": 20.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 7.5,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 120,
+        "sentences": 14,
+        "mean_sentence": 8.6,
+        "max_sentence": 17,
+        "long_sentences": 0,
+        "flesch_reading_ease": 75.5,
+        "fk_grade": 5.0,
+        "gunning_fog": 6.4,
+        "smog": 7.6,
+        "coleman_liau": 6.6,
+        "ari": 5.2,
+        "dale_chall": 12.6,
+        "headings": 4,
+        "list_items": 6,
+        "max_list_depth": 1,
+        "bold": 4,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 11.7,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 5
+        },
+        "aes_rules": {
+          "AES.Passive": 5
+        },
+        "words_to_answer": 30,
+        "answer_found": true,
+        "facts_kept": [
+          "deliver\\.ts",
+          "16",
+          "jitter",
+          "webhook_failures",
+          "0042_webhook_failures",
+          "WEBHOOK_MAX_ATTEMPTS",
+          "#230",
+          "12 (?:new )?(?:unit )?tests",
+          "214",
+          "retry\\.ts",
+          "#198",
+          "backfill"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/03-pr-summary/aes-3.md",
+      "kind": "pr",
+      "score": 97.2,
+      "penalties": {
+        "lint": 1.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 1.8,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 147,
+        "sentences": 16,
+        "mean_sentence": 9.2,
+        "max_sentence": 18,
+        "long_sentences": 0,
+        "flesch_reading_ease": 73.7,
+        "fk_grade": 5.4,
+        "gunning_fog": 6.1,
+        "smog": 7.3,
+        "coleman_liau": 6.9,
+        "ari": 5.4,
+        "dale_chall": 12.5,
+        "headings": 0,
+        "list_items": 4,
+        "max_list_depth": 1,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 2.7,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Passive": 2
+        },
+        "words_to_answer": 7,
+        "answer_found": true,
+        "facts_kept": [
+          "deliver\\.ts",
+          "16",
+          "jitter",
+          "webhook_failures",
+          "0042_webhook_failures",
+          "WEBHOOK_MAX_ATTEMPTS",
+          "#230",
+          "12 (?:new )?(?:unit )?tests",
+          "214",
+          "retry\\.ts",
+          "#198",
+          "backfill"
+        ],
+        "facts_total": 12,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "04-question#1",
+    "kind": "question",
+    "before": {
+      "path": "docs/aes/bench/live/out/04-question/baseline-1.md",
+      "kind": "question",
+      "score": 65.2,
+      "penalties": {
+        "lint": 2.5,
+        "format": 17.3,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 15.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 78,
+        "sentences": 8,
+        "mean_sentence": 9.8,
+        "max_sentence": 15,
+        "long_sentences": 0,
+        "flesch_reading_ease": 95.0,
+        "fk_grade": 2.2,
+        "gunning_fog": 5.0,
+        "smog": 6.4,
+        "coleman_liau": 1.3,
+        "ari": 0.7,
+        "dale_chall": 9.5,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 8,
+        "italic": 0,
+        "tables": 1,
+        "code_blocks": 0,
+        "emoji": 1,
+        "markup_per_100w": 12.8,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Emoji": 1,
+          "AES.Passive": 2
+        },
+        "words_to_answer": 111,
+        "answer_found": true,
+        "facts_kept": [
+          "97%",
+          "485",
+          "500 GB",
+          "2\\.5 GB",
+          "6 days",
+          "1 TB",
+          "\\$180",
+          "210 GB",
+          "90 days",
+          "S3",
+          "\\$5",
+          "2 ?h(?:ours?|rs?)?\\b",
+          "writes"
+        ],
+        "facts_total": 13,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/04-question/aes-1.md",
+      "kind": "question",
+      "score": 95.0,
+      "penalties": {
+        "lint": 1.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 4.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 107,
+        "sentences": 9,
+        "mean_sentence": 11.9,
+        "max_sentence": 19,
+        "long_sentences": 0,
+        "flesch_reading_ease": 94.8,
+        "fk_grade": 2.7,
+        "gunning_fog": 5.8,
+        "smog": 6.7,
+        "coleman_liau": 2.0,
+        "ari": 1.6,
+        "dale_chall": 10.4,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 1,
+        "italic": 0,
+        "tables": 1,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 1.9,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Passive": 2
+        },
+        "words_to_answer": 16,
+        "answer_found": true,
+        "facts_kept": [
+          "97%",
+          "485",
+          "500 GB",
+          "2\\.5 GB",
+          "6 days",
+          "1 TB",
+          "\\$180",
+          "210 GB",
+          "90 days",
+          "S3",
+          "\\$5",
+          "2 ?h(?:ours?|rs?)?\\b",
+          "writes"
+        ],
+        "facts_total": 13,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "04-question#2",
+    "kind": "question",
+    "before": {
+      "path": "docs/aes/bench/live/out/04-question/baseline-2.md",
+      "kind": "question",
+      "score": 66.2,
+      "penalties": {
+        "lint": 2.5,
+        "format": 16.3,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 15.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 85,
+        "sentences": 9,
+        "mean_sentence": 9.4,
+        "max_sentence": 13,
+        "long_sentences": 0,
+        "flesch_reading_ease": 90.7,
+        "fk_grade": 2.7,
+        "gunning_fog": 5.3,
+        "smog": 6.7,
+        "coleman_liau": 2.1,
+        "ari": 1.2,
+        "dale_chall": 10.4,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 8,
+        "italic": 0,
+        "tables": 1,
+        "code_blocks": 0,
+        "emoji": 1,
+        "markup_per_100w": 11.8,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Emoji": 1,
+          "AES.Passive": 2
+        },
+        "words_to_answer": 123,
+        "answer_found": true,
+        "facts_kept": [
+          "97%",
+          "485",
+          "500 GB",
+          "2\\.5 GB",
+          "6 days",
+          "1 TB",
+          "\\$180",
+          "210 GB",
+          "90 days",
+          "S3",
+          "\\$5",
+          "2 ?h(?:ours?|rs?)?\\b",
+          "writes"
+        ],
+        "facts_total": 13,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/04-question/aes-2.md",
+      "kind": "question",
+      "score": 99.0,
+      "penalties": {
+        "lint": 1.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 95,
+        "sentences": 7,
+        "mean_sentence": 13.6,
+        "max_sentence": 21,
+        "long_sentences": 0,
+        "flesch_reading_ease": 92.4,
+        "fk_grade": 3.3,
+        "gunning_fog": 6.4,
+        "smog": 7.2,
+        "coleman_liau": 2.6,
+        "ari": 2.4,
+        "dale_chall": 9.9,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 1,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 1.1,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Passive": 2
+        },
+        "words_to_answer": 0,
+        "answer_found": true,
+        "facts_kept": [
+          "97%",
+          "485",
+          "500 GB",
+          "2\\.5 GB",
+          "1 TB",
+          "\\$180",
+          "210 GB",
+          "90 days",
+          "S3",
+          "\\$5",
+          "2 ?h(?:ours?|rs?)?\\b",
+          "writes"
+        ],
+        "facts_total": 13,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "04-question#3",
+    "kind": "question",
+    "before": {
+      "path": "docs/aes/bench/live/out/04-question/baseline-3.md",
+      "kind": "question",
+      "score": 54.0,
+      "penalties": {
+        "lint": 9.0,
+        "format": 20.0,
+        "readability": 0.0,
+        "sentences": 2.0,
+        "answer": 15.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 81,
+        "sentences": 7,
+        "mean_sentence": 11.6,
+        "max_sentence": 27,
+        "long_sentences": 1,
+        "flesch_reading_ease": 92.7,
+        "fk_grade": 3.2,
+        "gunning_fog": 5.1,
+        "smog": 5.3,
+        "coleman_liau": 2.1,
+        "ari": 2.2,
+        "dale_chall": 10.8,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 8,
+        "italic": 0,
+        "tables": 1,
+        "code_blocks": 0,
+        "emoji": 4,
+        "markup_per_100w": 16.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 5,
+          "suggestion": 3
+        },
+        "aes_rules": {
+          "AES.Emoji": 4,
+          "AES.Passive": 3,
+          "AES.SentenceLength": 1
+        },
+        "words_to_answer": 124,
+        "answer_found": true,
+        "facts_kept": [
+          "97%",
+          "485",
+          "500 GB",
+          "2\\.5 GB",
+          "6 days",
+          "1 TB",
+          "\\$180",
+          "210 GB",
+          "90 days",
+          "S3",
+          "\\$5",
+          "2 ?h(?:ours?|rs?)?\\b",
+          "writes"
+        ],
+        "facts_total": 13,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/04-question/aes-3.md",
+      "kind": "question",
+      "score": 98.5,
+      "penalties": {
+        "lint": 0.5,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 1.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 78,
+        "sentences": 7,
+        "mean_sentence": 11.1,
+        "max_sentence": 23,
+        "long_sentences": 0,
+        "flesch_reading_ease": 88.5,
+        "fk_grade": 3.3,
+        "gunning_fog": 6.5,
+        "smog": 7.6,
+        "coleman_liau": 3.6,
+        "ari": 2.6,
+        "dale_chall": 11.4,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 1,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 1.3,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 1
+        },
+        "aes_rules": {
+          "AES.Passive": 1
+        },
+        "words_to_answer": 4,
+        "answer_found": true,
+        "facts_kept": [
+          "97%",
+          "485",
+          "500 GB",
+          "2\\.5 GB",
+          "6 days",
+          "1 TB",
+          "\\$180",
+          "210 GB",
+          "90 days",
+          "S3",
+          "\\$5",
+          "2 ?h(?:ours?|rs?)?\\b",
+          "writes"
+        ],
+        "facts_total": 13,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "05-a2a-brief#1",
+    "kind": "brief",
+    "before": {
+      "path": "docs/aes/bench/live/out/05-a2a-brief/baseline-1.md",
+      "kind": "brief",
+      "score": 78.8,
+      "penalties": {
+        "lint": 1.5,
+        "format": 4.5,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.2,
+        "length": 0.0,
+        "fields": 15.0
+      },
+      "metrics": {
+        "words": 230,
+        "sentences": 24,
+        "mean_sentence": 9.6,
+        "max_sentence": 24,
+        "long_sentences": 0,
+        "flesch_reading_ease": 88.3,
+        "fk_grade": 3.7,
+        "gunning_fog": 5.8,
+        "smog": 6.9,
+        "coleman_liau": 4.5,
+        "ari": 3.7,
+        "dale_chall": 8.5,
+        "headings": 0,
+        "list_items": 10,
+        "max_list_depth": 1,
+        "bold": 5,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 2,
+        "emoji": 0,
+        "markup_per_100w": 6.5,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AESAgent.VagueReference": 1
+        },
+        "words_to_answer": 1,
+        "answer_found": true,
+        "facts_kept": [
+          "1 (?:run )?(?:in|of|out of) 5|20%",
+          "expected 3 calls, got 2",
+          "time\\.sleep",
+          "skip",
+          "retry",
+          "payments"
+        ],
+        "facts_total": 6,
+        "fields_found": [],
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/05-a2a-brief/aes-1.md",
+      "kind": "brief",
+      "score": 94.8,
+      "penalties": {
+        "lint": 3.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 2.0,
+        "answer": 0.2,
+        "length": 0.0,
+        "fields": 0.0
+      },
+      "metrics": {
+        "words": 161,
+        "sentences": 11,
+        "mean_sentence": 14.6,
+        "max_sentence": 33,
+        "long_sentences": 1,
+        "flesch_reading_ease": 82.6,
+        "fk_grade": 5.3,
+        "gunning_fog": 6.8,
+        "smog": 7.7,
+        "coleman_liau": 6.5,
+        "ari": 6.8,
+        "dale_chall": 9.8,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 2,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.ParagraphLength": 1,
+          "AES.SentenceLength": 1
+        },
+        "words_to_answer": 1,
+        "answer_found": true,
+        "facts_kept": [
+          "1 (?:run )?(?:in|of|out of) 5|20%",
+          "expected 3 calls, got 2",
+          "time\\.sleep",
+          "skip",
+          "retry",
+          "payments"
+        ],
+        "facts_total": 6,
+        "fields_found": [
+          "Task",
+          "Goal",
+          "Done when",
+          "Context",
+          "Constraints",
+          "Return"
+        ],
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "05-a2a-brief#2",
+    "kind": "brief",
+    "before": {
+      "path": "docs/aes/bench/live/out/05-a2a-brief/baseline-2.md",
+      "kind": "brief",
+      "score": 74.8,
+      "penalties": {
+        "lint": 4.5,
+        "format": 4.5,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.0,
+        "length": 1.2,
+        "fields": 15.0
+      },
+      "metrics": {
+        "words": 280,
+        "sentences": 31,
+        "mean_sentence": 9.0,
+        "max_sentence": 20,
+        "long_sentences": 0,
+        "flesch_reading_ease": 89.7,
+        "fk_grade": 3.3,
+        "gunning_fog": 5.3,
+        "smog": 6.6,
+        "coleman_liau": 5.1,
+        "ari": 4.1,
+        "dale_chall": 8.4,
+        "headings": 0,
+        "list_items": 13,
+        "max_list_depth": 1,
+        "bold": 5,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 1,
+        "emoji": 0,
+        "markup_per_100w": 6.4,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 3,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.Hedges": 1,
+          "AESAgent.VagueReference": 2
+        },
+        "words_to_answer": 0,
+        "answer_found": true,
+        "facts_kept": [
+          "1 (?:run )?(?:in|of|out of) 5|20%",
+          "expected 3 calls, got 2",
+          "time\\.sleep",
+          "skip",
+          "retry",
+          "payments"
+        ],
+        "facts_total": 6,
+        "fields_found": [],
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/05-a2a-brief/aes-2.md",
+      "kind": "brief",
+      "score": 99.8,
+      "penalties": {
+        "lint": 0.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.2,
+        "length": 0.0,
+        "fields": 0.0
+      },
+      "metrics": {
+        "words": 211,
+        "sentences": 21,
+        "mean_sentence": 10.0,
+        "max_sentence": 18,
+        "long_sentences": 0,
+        "flesch_reading_ease": 83.7,
+        "fk_grade": 4.5,
+        "gunning_fog": 6.6,
+        "smog": 8.0,
+        "coleman_liau": 6.0,
+        "ari": 5.5,
+        "dale_chall": 9.6,
+        "headings": 0,
+        "list_items": 12,
+        "max_list_depth": 1,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 5.7,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 0
+        },
+        "aes_rules": {},
+        "words_to_answer": 1,
+        "answer_found": true,
+        "facts_kept": [
+          "1 (?:run )?(?:in|of|out of) 5|20%",
+          "expected 3 calls, got 2",
+          "time\\.sleep",
+          "skip",
+          "retry",
+          "payments"
+        ],
+        "facts_total": 6,
+        "fields_found": [
+          "Task",
+          "Goal",
+          "Done when",
+          "Context",
+          "Constraints",
+          "Return"
+        ],
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "05-a2a-brief#3",
+    "kind": "brief",
+    "before": {
+      "path": "docs/aes/bench/live/out/05-a2a-brief/baseline-3.md",
+      "kind": "brief",
+      "score": 82.8,
+      "penalties": {
+        "lint": 1.5,
+        "format": 3.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.2,
+        "length": 0.0,
+        "fields": 12.5
+      },
+      "metrics": {
+        "words": 237,
+        "sentences": 28,
+        "mean_sentence": 8.5,
+        "max_sentence": 23,
+        "long_sentences": 0,
+        "flesch_reading_ease": 87.6,
+        "fk_grade": 3.3,
+        "gunning_fog": 5.3,
+        "smog": 7.2,
+        "coleman_liau": 4.7,
+        "ari": 3.5,
+        "dale_chall": 8.6,
+        "headings": 0,
+        "list_items": 12,
+        "max_list_depth": 1,
+        "bold": 4,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 6.8,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.Filler": 1
+        },
+        "words_to_answer": 1,
+        "answer_found": true,
+        "facts_kept": [
+          "1 (?:run )?(?:in|of|out of) 5|20%",
+          "expected 3 calls, got 2",
+          "time\\.sleep",
+          "skip",
+          "retry",
+          "payments"
+        ],
+        "facts_total": 6,
+        "fields_found": [
+          "Constraints"
+        ],
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/05-a2a-brief/aes-3.md",
+      "kind": "brief",
+      "score": 99.8,
+      "penalties": {
+        "lint": 0.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.2,
+        "length": 0.0,
+        "fields": 0.0
+      },
+      "metrics": {
+        "words": 205,
+        "sentences": 20,
+        "mean_sentence": 10.2,
+        "max_sentence": 18,
+        "long_sentences": 0,
+        "flesch_reading_ease": 83.7,
+        "fk_grade": 4.4,
+        "gunning_fog": 6.3,
+        "smog": 7.8,
+        "coleman_liau": 5.9,
+        "ari": 5.2,
+        "dale_chall": 9.6,
+        "headings": 0,
+        "list_items": 8,
+        "max_list_depth": 1,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 3.9,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 0
+        },
+        "aes_rules": {},
+        "words_to_answer": 1,
+        "answer_found": true,
+        "facts_kept": [
+          "1 (?:run )?(?:in|of|out of) 5|20%",
+          "expected 3 calls, got 2",
+          "time\\.sleep",
+          "skip",
+          "retry",
+          "payments"
+        ],
+        "facts_total": 6,
+        "fields_found": [
+          "Task",
+          "Goal",
+          "Done when",
+          "Context",
+          "Constraints",
+          "Return"
+        ],
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "06-a2a-report#1",
+    "kind": "report",
+    "before": {
+      "path": "docs/aes/bench/live/out/06-a2a-report/baseline-1.md",
+      "kind": "report",
+      "score": 66.0,
+      "penalties": {
+        "lint": 2.5,
+        "format": 11.7,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 4.8,
+        "length": 0.0,
+        "fields": 15.0
+      },
+      "metrics": {
+        "words": 142,
+        "sentences": 17,
+        "mean_sentence": 8.4,
+        "max_sentence": 15,
+        "long_sentences": 0,
+        "flesch_reading_ease": 88.8,
+        "fk_grade": 3.2,
+        "gunning_fog": 5.2,
+        "smog": 6.7,
+        "coleman_liau": 4.2,
+        "ari": 3.6,
+        "dale_chall": 9.4,
+        "headings": 0,
+        "list_items": 4,
+        "max_list_depth": 1,
+        "bold": 8,
+        "italic": 0,
+        "tables": 1,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 9.2,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Passive": 1,
+          "AES.Vague": 1,
+          "AESAgent.RelativeTime": 1
+        },
+        "words_to_answer": 19,
+        "answer_found": true,
+        "facts_kept": [
+          "freezegun",
+          "time\\.sleep",
+          "50",
+          "#233",
+          "retry\\.py",
+          "clock"
+        ],
+        "facts_total": 6,
+        "fields_found": [],
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/06-a2a-report/aes-1.md",
+      "kind": "report",
+      "score": 91.3,
+      "penalties": {
+        "lint": 1.5,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 7.2,
+        "length": 0.0,
+        "fields": 0.0
+      },
+      "metrics": {
+        "words": 187,
+        "sentences": 14,
+        "mean_sentence": 13.4,
+        "max_sentence": 21,
+        "long_sentences": 0,
+        "flesch_reading_ease": 89.6,
+        "fk_grade": 4.1,
+        "gunning_fog": 6.2,
+        "smog": 6.2,
+        "coleman_liau": 4.5,
+        "ari": 4.8,
+        "dale_chall": 11.0,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.ParagraphLength": 1
+        },
+        "words_to_answer": 29,
+        "answer_found": true,
+        "facts_kept": [
+          "freezegun",
+          "time\\.sleep",
+          "50",
+          "#233",
+          "retry\\.py",
+          "clock"
+        ],
+        "facts_total": 6,
+        "fields_found": [
+          "Task",
+          "Status",
+          "Result",
+          "Evidence",
+          "Not done",
+          "Next"
+        ],
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "06-a2a-report#2",
+    "kind": "report",
+    "before": {
+      "path": "docs/aes/bench/live/out/06-a2a-report/baseline-2.md",
+      "kind": "report",
+      "score": 72.7,
+      "penalties": {
+        "lint": 1.5,
+        "format": 9.5,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 3.0,
+        "length": 0.8,
+        "fields": 12.5
+      },
+      "metrics": {
+        "words": 215,
+        "sentences": 24,
+        "mean_sentence": 9.0,
+        "max_sentence": 20,
+        "long_sentences": 0,
+        "flesch_reading_ease": 91.9,
+        "fk_grade": 2.8,
+        "gunning_fog": 5.0,
+        "smog": 6.3,
+        "coleman_liau": 4.1,
+        "ari": 3.5,
+        "dale_chall": 10.6,
+        "headings": 0,
+        "list_items": 8,
+        "max_list_depth": 2,
+        "bold": 7,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 7.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AESAgent.RelativeTime": 1
+        },
+        "words_to_answer": 12,
+        "answer_found": true,
+        "facts_kept": [
+          "freezegun",
+          "time\\.sleep",
+          "50",
+          "#233",
+          "retry\\.py",
+          "clock"
+        ],
+        "facts_total": 6,
+        "fields_found": [
+          "Evidence"
+        ],
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/06-a2a-report/aes-2.md",
+      "kind": "report",
+      "score": 91.3,
+      "penalties": {
+        "lint": 1.5,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 7.2,
+        "length": 0.0,
+        "fields": 0.0
+      },
+      "metrics": {
+        "words": 189,
+        "sentences": 16,
+        "mean_sentence": 11.8,
+        "max_sentence": 20,
+        "long_sentences": 0,
+        "flesch_reading_ease": 89.3,
+        "fk_grade": 3.9,
+        "gunning_fog": 6.1,
+        "smog": 6.4,
+        "coleman_liau": 4.5,
+        "ari": 4.4,
+        "dale_chall": 10.5,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.ParagraphLength": 1
+        },
+        "words_to_answer": 29,
+        "answer_found": true,
+        "facts_kept": [
+          "freezegun",
+          "time\\.sleep",
+          "50",
+          "#233",
+          "retry\\.py",
+          "clock"
+        ],
+        "facts_total": 6,
+        "fields_found": [
+          "Task",
+          "Status",
+          "Result",
+          "Evidence",
+          "Not done",
+          "Next"
+        ],
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "06-a2a-report#3",
+    "kind": "report",
+    "before": {
+      "path": "docs/aes/bench/live/out/06-a2a-report/baseline-3.md",
+      "kind": "report",
+      "score": 63.2,
+      "penalties": {
+        "lint": 2.5,
+        "format": 13.5,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 5.8,
+        "length": 0.0,
+        "fields": 15.0
+      },
+      "metrics": {
+        "words": 172,
+        "sentences": 17,
+        "mean_sentence": 10.1,
+        "max_sentence": 17,
+        "long_sentences": 0,
+        "flesch_reading_ease": 87.9,
+        "fk_grade": 3.5,
+        "gunning_fog": 5.7,
+        "smog": 7.0,
+        "coleman_liau": 3.9,
+        "ari": 3.7,
+        "dale_chall": 10.3,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 10,
+        "italic": 0,
+        "tables": 1,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 6.4,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Passive": 2,
+          "AESAgent.RelativeTime": 1
+        },
+        "words_to_answer": 23,
+        "answer_found": true,
+        "facts_kept": [
+          "freezegun",
+          "time\\.sleep",
+          "50",
+          "#233",
+          "retry\\.py",
+          "clock"
+        ],
+        "facts_total": 6,
+        "fields_found": [],
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/06-a2a-report/aes-3.md",
+      "kind": "report",
+      "score": 94.0,
+      "penalties": {
+        "lint": 0.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 6.0,
+        "length": 0.0,
+        "fields": 0.0
+      },
+      "metrics": {
+        "words": 163,
+        "sentences": 16,
+        "mean_sentence": 10.2,
+        "max_sentence": 17,
+        "long_sentences": 0,
+        "flesch_reading_ease": 91.4,
+        "fk_grade": 3.2,
+        "gunning_fog": 5.6,
+        "smog": 6.4,
+        "coleman_liau": 4.0,
+        "ari": 3.7,
+        "dale_chall": 10.6,
+        "headings": 0,
+        "list_items": 2,
+        "max_list_depth": 1,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 1.2,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 0
+        },
+        "aes_rules": {},
+        "words_to_answer": 24,
+        "answer_found": true,
+        "facts_kept": [
+          "freezegun",
+          "time\\.sleep",
+          "50",
+          "#233",
+          "retry\\.py",
+          "clock"
+        ],
+        "facts_total": 6,
+        "fields_found": [
+          "Task",
+          "Status",
+          "Result",
+          "Evidence",
+          "Not done",
+          "Next"
+        ],
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "07-howto#1",
+    "kind": "howto",
+    "before": {
+      "path": "docs/aes/bench/live/out/07-howto/baseline-1.md",
+      "kind": "howto",
+      "score": 76.0,
+      "penalties": {
+        "lint": 1.5,
+        "format": 18.3,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 4.2,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 60,
+        "sentences": 11,
+        "mean_sentence": 5.5,
+        "max_sentence": 13,
+        "long_sentences": 0,
+        "flesch_reading_ease": 88.3,
+        "fk_grade": 2.6,
+        "gunning_fog": 2.6,
+        "smog": 3.1,
+        "coleman_liau": 4.0,
+        "ari": 2.7,
+        "dale_chall": 10.1,
+        "headings": 0,
+        "list_items": 5,
+        "max_list_depth": 1,
+        "bold": 5,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 5,
+        "emoji": 1,
+        "markup_per_100w": 18.3,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.Emoji": 1
+        },
+        "words_to_answer": 17,
+        "answer_found": true,
+        "facts_kept": [
+          "acme tokens create",
+          "put-secret-value",
+          "staging/webhook-token",
+          "rollout restart",
+          "webhook/health",
+          "200",
+          "tokens revoke",
+          "5 minutes"
+        ],
+        "facts_total": 8,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/07-howto/aes-1.md",
+      "kind": "howto",
+      "score": 96.9,
+      "penalties": {
+        "lint": 0.0,
+        "format": 0.1,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 3.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 74,
+        "sentences": 10,
+        "mean_sentence": 7.4,
+        "max_sentence": 12,
+        "long_sentences": 0,
+        "flesch_reading_ease": 82.7,
+        "fk_grade": 3.6,
+        "gunning_fog": 3.5,
+        "smog": 5.7,
+        "coleman_liau": 5.2,
+        "ari": 3.6,
+        "dale_chall": 11.9,
+        "headings": 0,
+        "list_items": 5,
+        "max_list_depth": 1,
+        "bold": 1,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 8.1,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 0
+        },
+        "aes_rules": {},
+        "words_to_answer": 12,
+        "answer_found": true,
+        "facts_kept": [
+          "acme tokens create",
+          "put-secret-value",
+          "staging/webhook-token",
+          "rollout restart",
+          "webhook/health",
+          "200",
+          "tokens revoke",
+          "5 minutes"
+        ],
+        "facts_total": 8,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "07-howto#2",
+    "kind": "howto",
+    "before": {
+      "path": "docs/aes/bench/live/out/07-howto/baseline-2.md",
+      "kind": "howto",
+      "score": 76.2,
+      "penalties": {
+        "lint": 1.5,
+        "format": 18.3,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 4.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 60,
+        "sentences": 11,
+        "mean_sentence": 5.5,
+        "max_sentence": 13,
+        "long_sentences": 0,
+        "flesch_reading_ease": 86.9,
+        "fk_grade": 2.8,
+        "gunning_fog": 3.3,
+        "smog": 5.0,
+        "coleman_liau": 3.4,
+        "ari": 2.1,
+        "dale_chall": 9.8,
+        "headings": 0,
+        "list_items": 5,
+        "max_list_depth": 1,
+        "bold": 5,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 5,
+        "emoji": 1,
+        "markup_per_100w": 18.3,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.Emoji": 1
+        },
+        "words_to_answer": 16,
+        "answer_found": true,
+        "facts_kept": [
+          "acme tokens create",
+          "put-secret-value",
+          "staging/webhook-token",
+          "rollout restart",
+          "webhook/health",
+          "200",
+          "tokens revoke",
+          "5 minutes"
+        ],
+        "facts_total": 8,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/07-howto/aes-2.md",
+      "kind": "howto",
+      "score": 94.0,
+      "penalties": {
+        "lint": 0.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 6.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 84,
+        "sentences": 10,
+        "mean_sentence": 8.4,
+        "max_sentence": 13,
+        "long_sentences": 0,
+        "flesch_reading_ease": 83.5,
+        "fk_grade": 3.7,
+        "gunning_fog": 3.8,
+        "smog": 5.7,
+        "coleman_liau": 4.6,
+        "ari": 3.2,
+        "dale_chall": 11.9,
+        "headings": 0,
+        "list_items": 5,
+        "max_list_depth": 1,
+        "bold": 1,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 7.1,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 0
+        },
+        "aes_rules": {},
+        "words_to_answer": 24,
+        "answer_found": true,
+        "facts_kept": [
+          "acme tokens create",
+          "put-secret-value",
+          "staging/webhook-token",
+          "rollout restart",
+          "webhook/health",
+          "200",
+          "tokens revoke",
+          "5 minutes"
+        ],
+        "facts_total": 8,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "07-howto#3",
+    "kind": "howto",
+    "before": {
+      "path": "docs/aes/bench/live/out/07-howto/baseline-3.md",
+      "kind": "howto",
+      "score": 77.7,
+      "penalties": {
+        "lint": 1.5,
+        "format": 20.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 0.8,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 46,
+        "sentences": 10,
+        "mean_sentence": 4.6,
+        "max_sentence": 9,
+        "long_sentences": 0,
+        "flesch_reading_ease": 82.7,
+        "fk_grade": 3.1,
+        "gunning_fog": 3.1,
+        "smog": 5.1,
+        "coleman_liau": 3.4,
+        "ari": 2.3,
+        "dale_chall": 10.6,
+        "headings": 0,
+        "list_items": 5,
+        "max_list_depth": 1,
+        "bold": 5,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 5,
+        "emoji": 1,
+        "markup_per_100w": 23.9,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.Emoji": 1
+        },
+        "words_to_answer": 3,
+        "answer_found": true,
+        "facts_kept": [
+          "acme tokens create",
+          "put-secret-value",
+          "staging/webhook-token",
+          "rollout restart",
+          "webhook/health",
+          "200",
+          "tokens revoke",
+          "5 minutes"
+        ],
+        "facts_total": 8,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/07-howto/aes-3.md",
+      "kind": "howto",
+      "score": 96.1,
+      "penalties": {
+        "lint": 0.0,
+        "format": 0.7,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 3.2,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 69,
+        "sentences": 9,
+        "mean_sentence": 7.7,
+        "max_sentence": 13,
+        "long_sentences": 0,
+        "flesch_reading_ease": 81.3,
+        "fk_grade": 3.8,
+        "gunning_fog": 4.2,
+        "smog": 5.8,
+        "coleman_liau": 4.6,
+        "ari": 3.2,
+        "dale_chall": 12.7,
+        "headings": 0,
+        "list_items": 5,
+        "max_list_depth": 1,
+        "bold": 1,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 0,
+        "emoji": 0,
+        "markup_per_100w": 8.7,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 0
+        },
+        "aes_rules": {},
+        "words_to_answer": 13,
+        "answer_found": true,
+        "facts_kept": [
+          "acme tokens create",
+          "put-secret-value",
+          "staging/webhook-token",
+          "rollout restart",
+          "webhook/health",
+          "200",
+          "tokens revoke",
+          "5 minutes"
+        ],
+        "facts_total": 8,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "08-explanation#1",
+    "kind": "answer",
+    "before": {
+      "path": "docs/aes/bench/live/out/08-explanation/baseline-1.md",
+      "kind": "answer",
+      "score": 92.2,
+      "penalties": {
+        "lint": 3.0,
+        "format": 3.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 1.8,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 86,
+        "sentences": 12,
+        "mean_sentence": 7.2,
+        "max_sentence": 16,
+        "long_sentences": 0,
+        "flesch_reading_ease": 81.2,
+        "fk_grade": 3.7,
+        "gunning_fog": 5.2,
+        "smog": 7.5,
+        "coleman_liau": 5.2,
+        "ari": 4.0,
+        "dale_chall": 10.1,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 3,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 2,
+        "emoji": 0,
+        "markup_per_100w": 3.5,
+        "aes_alerts": {
+          "error": 1,
+          "warning": 0,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.Closers": 1
+        },
+        "words_to_answer": 7,
+        "answer_found": true,
+        "facts_kept": [
+          "9[- ]minute",
+          "COPY \\. \\.",
+          "npm ci",
+          "\\.dockerignore",
+          "node_modules",
+          "1\\.2 GB",
+          "1 ?(?:-|–|to) ?2\\b"
+        ],
+        "facts_total": 7,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/08-explanation/aes-1.md",
+      "kind": "answer",
+      "score": 96.5,
+      "penalties": {
+        "lint": 0.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 2.0,
+        "answer": 1.5,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 131,
+        "sentences": 9,
+        "mean_sentence": 14.6,
+        "max_sentence": 27,
+        "long_sentences": 1,
+        "flesch_reading_ease": 85.3,
+        "fk_grade": 4.1,
+        "gunning_fog": 5.3,
+        "smog": 6.8,
+        "coleman_liau": 5.7,
+        "ari": 4.6,
+        "dale_chall": 9.8,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 2,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 0
+        },
+        "aes_rules": {},
+        "words_to_answer": 6,
+        "answer_found": true,
+        "facts_kept": [
+          "9[- ]minute",
+          "COPY \\. \\.",
+          "npm ci",
+          "\\.dockerignore",
+          "node_modules",
+          "1\\.2 GB",
+          "1 ?(?:-|–|to) ?2\\b"
+        ],
+        "facts_total": 7,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "08-explanation#2",
+    "kind": "answer",
+    "before": {
+      "path": "docs/aes/bench/live/out/08-explanation/baseline-2.md",
+      "kind": "answer",
+      "score": 90.0,
+      "penalties": {
+        "lint": 4.0,
+        "format": 3.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 3.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 103,
+        "sentences": 11,
+        "mean_sentence": 9.4,
+        "max_sentence": 21,
+        "long_sentences": 0,
+        "flesch_reading_ease": 79.6,
+        "fk_grade": 4.5,
+        "gunning_fog": 6.5,
+        "smog": 8.3,
+        "coleman_liau": 6.1,
+        "ari": 4.7,
+        "dale_chall": 10.4,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 3,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 2,
+        "emoji": 0,
+        "markup_per_100w": 2.9,
+        "aes_alerts": {
+          "error": 1,
+          "warning": 0,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Closers": 1,
+          "AES.Passive": 2
+        },
+        "words_to_answer": 12,
+        "answer_found": true,
+        "facts_kept": [
+          "9[- ]minute",
+          "COPY \\. \\.",
+          "npm ci",
+          "\\.dockerignore",
+          "node_modules",
+          "1\\.2 GB",
+          "1 ?(?:-|–|to) ?2\\b"
+        ],
+        "facts_total": 7,
+        "fields_found": null,
+        "proselint": 0
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/08-explanation/aes-2.md",
+      "kind": "answer",
+      "score": 94.5,
+      "penalties": {
+        "lint": 1.5,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 2.0,
+        "answer": 2.0,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 132,
+        "sentences": 11,
+        "mean_sentence": 12,
+        "max_sentence": 26,
+        "long_sentences": 1,
+        "flesch_reading_ease": 80.5,
+        "fk_grade": 4.6,
+        "gunning_fog": 5.9,
+        "smog": 7.9,
+        "coleman_liau": 6.4,
+        "ari": 5.1,
+        "dale_chall": 10.0,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 2,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 1,
+          "suggestion": 0
+        },
+        "aes_rules": {
+          "AES.SentenceLength": 1
+        },
+        "words_to_answer": 8,
+        "answer_found": true,
+        "facts_kept": [
+          "9[- ]minute",
+          "COPY \\. \\.",
+          "npm ci",
+          "\\.dockerignore",
+          "node_modules",
+          "1\\.2 GB",
+          "1 ?(?:-|–|to) ?2\\b"
+        ],
+        "facts_total": 7,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  },
+  {
+    "id": "08-explanation#3",
+    "kind": "answer",
+    "before": {
+      "path": "docs/aes/bench/live/out/08-explanation/baseline-3.md",
+      "kind": "answer",
+      "score": 90.2,
+      "penalties": {
+        "lint": 4.0,
+        "format": 3.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 2.8,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 147,
+        "sentences": 16,
+        "mean_sentence": 9.2,
+        "max_sentence": 20,
+        "long_sentences": 0,
+        "flesch_reading_ease": 72.4,
+        "fk_grade": 5.6,
+        "gunning_fog": 6.6,
+        "smog": 8.8,
+        "coleman_liau": 8.1,
+        "ari": 6.4,
+        "dale_chall": 10.3,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 3,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 2,
+        "emoji": 0,
+        "markup_per_100w": 2.0,
+        "aes_alerts": {
+          "error": 1,
+          "warning": 0,
+          "suggestion": 2
+        },
+        "aes_rules": {
+          "AES.Closers": 1,
+          "AES.Passive": 2
+        },
+        "words_to_answer": 11,
+        "answer_found": true,
+        "facts_kept": [
+          "9[- ]minute",
+          "COPY \\. \\.",
+          "npm ci",
+          "\\.dockerignore",
+          "node_modules",
+          "1\\.2 GB",
+          "1 ?(?:-|–|to) ?2\\b"
+        ],
+        "facts_total": 7,
+        "fields_found": null,
+        "proselint": 1
+      }
+    },
+    "after": {
+      "path": "docs/aes/bench/live/out/08-explanation/aes-3.md",
+      "kind": "answer",
+      "score": 98.5,
+      "penalties": {
+        "lint": 0.0,
+        "format": 0.0,
+        "readability": 0.0,
+        "sentences": 0.0,
+        "answer": 1.5,
+        "length": 0.0
+      },
+      "metrics": {
+        "words": 108,
+        "sentences": 8,
+        "mean_sentence": 13.5,
+        "max_sentence": 20,
+        "long_sentences": 0,
+        "flesch_reading_ease": 82.3,
+        "fk_grade": 4.5,
+        "gunning_fog": 5.8,
+        "smog": 7.6,
+        "coleman_liau": 6.2,
+        "ari": 5.0,
+        "dale_chall": 10.5,
+        "headings": 0,
+        "list_items": 0,
+        "max_list_depth": 0,
+        "bold": 0,
+        "italic": 0,
+        "tables": 0,
+        "code_blocks": 2,
+        "emoji": 0,
+        "markup_per_100w": 0.0,
+        "aes_alerts": {
+          "error": 0,
+          "warning": 0,
+          "suggestion": 0
+        },
+        "aes_rules": {},
+        "words_to_answer": 6,
+        "answer_found": true,
+        "facts_kept": [
+          "9[- ]minute",
+          "COPY \\. \\.",
+          "npm ci",
+          "\\.dockerignore",
+          "node_modules",
+          "1\\.2 GB",
+          "1 ?(?:-|–|to) ?2\\b"
+        ],
+        "facts_total": 7,
+        "fields_found": null,
+        "proselint": 0
+      }
+    }
+  }
+]

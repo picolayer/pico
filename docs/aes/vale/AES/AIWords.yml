@@ -1,0 +1,46 @@
+# W8: words that mark text as machine-written without adding meaning.
+extends: existence
+message: "W8: '%s' is a stock AI word. Use the plain, specific word."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w8-no-stock-ai-words
+level: warning
+ignorecase: true
+tokens:
+  - delv(?:e|es|ed|ing)
+  - tapestry
+  - testament
+  - (?:rich|vibrant|bustling|intricate|ever-evolving|ever-changing) (?:tapestry|landscape|ecosystem|world)
+  - landscape
+  - realm
+  - (?:navigate|navigating) (?:the )?(?:complexities|intricacies|challenges|landscape)
+  - (?:seamless|seamlessly)
+  - (?:robust|robustly)
+  - (?:leverage|leverages|leveraged|leveraging)
+  - (?:utilize|utilizes|utilized|utilizing|utilization)
+  - (?:empower|empowers|empowering)
+  - (?:elevate|elevates|elevating)
+  - (?:unlock|unlocks|unlocking) (?:the )?(?:power|potential|full)
+  - (?:foster|fosters|fostering)
+  - (?:pivotal|paramount)
+  - (?:crucial|crucially)
+  - (?:meticulous|meticulously)
+  - (?:comprehensive|holistic)
+  - (?:showcase|showcases|showcasing)
+  - (?:underscore|underscores|underscoring)
+  - (?:embark|embarks|embarking)
+  - game[- ]changer
+  - cutting[- ]edge
+  - (?:synergy|synergies)
+  - (?:multifaceted|nuanced)
+  - (?:streamline|streamlines|streamlined|streamlining)
+  - plays? a (?:key|vital|crucial|pivotal|significant) role
+  - (?:a|the) (?:key|vital|crucial) (?:aspect|component|factor)
+  - in the (?:world|realm) of
+  - deep dive
+  - interplay
+  - (?:garner|garners|garnered)
+  - (?:bolster|bolsters|bolstered)
+  - load-bearing
+  - the unlock
+  - (?:stands|serves) as a (?:testament|reminder)
+  - (?:indelible|groundbreaking|renowned|nestled)
+  - in the heart of

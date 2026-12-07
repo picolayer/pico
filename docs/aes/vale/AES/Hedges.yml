@@ -1,0 +1,22 @@
+# W6: hedge once, with a reason, or not at all.
+extends: existence
+message: "W6: Hedge '%s'. Say what you know and how you know it; if unsure, say what is unverified once."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w6-hedge-once-with-a-reason
+level: warning
+ignorecase: true
+tokens:
+  - I (?:think|believe|feel|suspect|guess)
+  - it (?:seems|appears|looks like)
+  - (?:might|may|could) (?:possibly|potentially|perhaps)
+  - (?:possibly|potentially|perhaps|arguably|presumably|conceivably)
+  - to some (?:extent|degree)
+  - in (?:some|many|most) cases
+  - generally speaking
+  - (?:somewhat|fairly|relatively|rather) (?:likely|unlikely|certain|sure|confident)
+  - may or may not
+  - it (?:is|'s) (?:possible|likely|plausible) that
+  - (?:I'm|I am) not (?:entirely|completely|100%) sure
+  - based on (?:the )?(?:available|provided) (?:information|sources)
+  - as of my last (?:knowledge|training) update
+  - as an AI
+  - (?:there's|there is) no one-size-fits-all

@@ -1,0 +1,10 @@
+# F12: link text says where the link goes.
+extends: existence
+message: "F12: Link text '%s' does not say where it goes. Name the target."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#f12-say-where-links-go
+level: warning
+scope: raw
+ignorecase: true
+nonword: true
+tokens:
+  - '\[(?:here|this|link|click here|this link|read more|more|see here)\]\('

@@ -1,0 +1,11 @@
+# A2: absolute times between agents.
+extends: existence
+message: "A2: '%s' is relative. Give the date and time (2026-12-07 14:05 UTC) or the event it follows."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#a2-absolute-references
+level: warning
+ignorecase: true
+tokens:
+  - (?:yesterday|today|tomorrow|tonight)
+  - (?:earlier|later|recently|a moment ago|just now|this morning|this afternoon|last night)
+  - (?:last|next|this) (?:week|month|time|run|one)
+  - (?:the )?(?:previous|earlier|other|same|usual) (?:one|run|issue|thing|task|approach|error|fix|branch)

@@ -1,0 +1,13 @@
+# W10: exact numbers and names, not vague amounts.
+extends: existence
+message: "W10: '%s' is vague. Give the number or name it."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w10-give-the-number
+level: suggestion
+ignorecase: true
+tokens:
+  - (?:several|various|numerous|a few|a couple of|some|many|multiple) (?:issues|errors|bugs|problems|tests|files|changes|things|items|places|areas|improvements|fixes|updates|steps|cases|users|requests)
+  - (?:a number of|a variety of|a range of|a bunch of)
+  - (?:minor|small|some) (?:tweaks|adjustments|changes|cleanup|refactoring)
+  - (?:recently|soon|shortly|a while ago|at some point)
+  - (?:etc|and so on|and so forth)\b
+  - 'and more(?=\s*[.,;:)]|$)'

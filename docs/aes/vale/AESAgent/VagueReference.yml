@@ -1,0 +1,13 @@
+# A2: name the thing, not "it" or "the thing we discussed".
+extends: existence
+message: "A2: '%s' points at shared context the reader may not have. Name it: id, path, link."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#a2-absolute-references
+level: warning
+ignorecase: true
+tokens:
+  - (?:as|like) (?:we )?(?:discussed|mentioned|agreed|talked about)
+  - (?:the|that) (?:thing|stuff|issue|problem|bug) (?:we|you|I) (?:discussed|mentioned|saw|talked about)
+  - you know (?:the|which)
+  - (?:the|that) (?:usual|same) (?:way|place|thing)
+  - (?:fix|look into|check|handle|sort out) (?:it|that|this|things)\b
+  - make sure (?:it's|it is|everything is) (?:good|fine|ok|okay|right)

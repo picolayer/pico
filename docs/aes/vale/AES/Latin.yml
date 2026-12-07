@@ -1,0 +1,18 @@
+# W11: plain words for Latin abbreviations.
+extends: substitution
+message: "W11: Use '%s' instead of '%s'."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w11-no-latin-abbreviations
+level: suggestion
+ignorecase: true
+nonword: true
+swap:
+  '\be\.g\.': for example
+  '\bi\.e\.': that is
+  '\bviz\.': namely
+  '\bcf\.': compare
+  '\bet al\.': and others
+  '\bvs\.?(?=\s)': or
+  '\bvia\b': through
+  '\bper se\b': itself
+  '\bad hoc\b': one-off
+  '\bvice versa\b': the other way round

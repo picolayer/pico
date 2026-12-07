@@ -1,0 +1,11 @@
+# S6: no made-up contrasts ("it's not X, it's Y").
+extends: existence
+message: "S6: '%s' sets up a contrast nobody claimed. State the point directly."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#s6-no-staged-contrasts
+level: warning
+ignorecase: true
+nonword: true
+tokens:
+  - '\b(?:it|this|that)(?:''s| is) not (?:just |only |merely |simply |about )?[^.;:!?]{1,40}[,;—–-]+\s*(?:it''s|it is|but|this is)\b'
+  - '\bnot (?:just|only|merely) [^.;:!?]{1,40}, but (?:also )?'
+  - '\bisn''t (?:just |only )?(?:a|an|about) [^.;:!?]{1,30}[,;—–-]+\s*it''s\b'

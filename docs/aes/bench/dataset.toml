@@ -1,0 +1,69 @@
+# AES benchmark dataset: each pair is one message written two ways, the same facts in both.
+# before: how agents often write by default. after: the AES rewrite.
+#   kind    sets the length budget (F3) and, for agent messages, the required fields (A3, A4).
+#   answer  is a regex for the bottom line; the benchmark counts the words a reader reads before it (F1).
+#   facts   are regexes for facts both versions must keep, so a shorter rewrite cannot win by dropping them.
+
+[[pair]]
+id = "01-status-update"
+kind = "status"
+before = "../examples/01-status-update/before.md"
+after = "../examples/01-status-update/after.md"
+answer = '4 of 5|80%'
+facts = ['charges', 'customers', 'invoices', 'payouts', 'refunds', 'recon-nightly', '02:00', '02:15', '03:00', '18\.2M', 'verify_counts', 'pay-v2']
+
+[[pair]]
+id = "02-error-report"
+kind = "error"
+before = "../examples/02-error-report/before.md"
+after = "../examples/02-error-report/after.md"
+answer = 'in their email'
+facts = ['normalize_email', 'email\.rs', 'a1b2c3d', '#212', '#219', 'login_with_plus_address', '148', '312', '41', 'unlock\.sh', '401', 'ana\+test']
+
+[[pair]]
+id = "03-pr-summary"
+kind = "pr"
+before = "../examples/03-pr-summary/before.md"
+after = "../examples/03-pr-summary/after.md"
+answer = 'backoff'
+facts = ['deliver\.ts', '16', 'jitter', 'webhook_failures', '0042_webhook_failures', 'WEBHOOK_MAX_ATTEMPTS', '#230', '12 (?:new )?(?:unit )?tests', '214', 'retry\.ts', '#198', 'backfill']
+
+[[pair]]
+id = "04-question"
+kind = "question"
+before = "../examples/04-question/before.md"
+after = "../examples/04-question/after.md"
+answer = 'How should I|What would you like|which (?:option|one|fix)|pick (?:a|one|an option)|choose|decide|Do you want|Reply A|needs? (?:a|your) decision'
+facts = ['97%', '485', '500 GB', '2\.5 GB', '6 days', '1 TB', '\$180', '210 GB', '90 days', 'S3', '\$5', '2 ?h(?:ours?|rs?)?\b', 'accepting writes']
+
+[[pair]]
+id = "05-a2a-brief"
+kind = "brief"
+before = "../examples/05-a2a-brief/before.md"
+after = "../examples/05-a2a-brief/after.md"
+answer = 'fix (?:the |a )?(?:flaky )?(?:test|it)|make (?:the )?test'
+facts = ['1 (?:run )?in 5', 'expected 3 calls, got 2', 'time\.sleep', 'skip', 'retry', 'payments']
+
+[[pair]]
+id = "06-a2a-report"
+kind = "report"
+before = "../examples/06-a2a-report/before.md"
+after = "../examples/06-a2a-report/after.md"
+answer = 'retry\.py'
+facts = ['freezegun', 'time\.sleep', '50', '#233', 'retry\.py', 'clock']
+
+[[pair]]
+id = "07-howto"
+kind = "howto"
+before = "../examples/07-howto/before.md"
+after = "../examples/07-howto/after.md"
+answer = '(?:create|generate|make) (?:a|the) new (?:API )?token|tokens create'
+facts = ['acme tokens create', 'put-secret-value', 'staging/webhook-token', 'rollout restart', 'webhook/health', '200', 'tokens revoke', '5 minutes']
+
+[[pair]]
+id = "08-explanation"
+kind = "answer"
+before = "../examples/08-explanation/before.md"
+after = "../examples/08-explanation/after.md"
+answer = 'COPY \. \.|npm ci (?:runs|re-?runs)|reinstalls? (?:every|all)|cache'
+facts = ['9[- ]minute', 'COPY \. \.', 'npm ci', '\.dockerignore', 'node_modules', '1\.2 GB', '1 ?(?:-|–|to) ?2\b']

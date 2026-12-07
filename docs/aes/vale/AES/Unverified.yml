@@ -1,0 +1,13 @@
+# S5: state what you checked, not what you hope.
+extends: existence
+message: "S5: '%s' is a hope, not a fact. Say what you ran and what it showed, or say it is not verified."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#s5-facts-not-hopes
+level: warning
+ignorecase: true
+tokens:
+  - should (?:now )?(?:work|be (?:working|fixed|resolved|fine|good|ok|okay)|fix (?:it|this|the issue)|resolve (?:it|this|the issue))
+  - (?:this|that|it) (?:will|should) (?:fix|solve|resolve) (?:the|this|your|all)
+  - '(?:everything|all) (?:is|are|should be) (?:working|fixed|good|set|ready)(?: now)?'
+  - (?:fully|completely) (?:fixed|resolved|working|tested|functional)
+  - production[- ]ready
+  - (?:works|working) (?:perfectly|flawlessly|as expected)

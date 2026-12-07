@@ -1,0 +1,18 @@
+# W7: no empty words or throat-clearing.
+extends: existence
+message: "W7: Cut '%s'. It adds words, not meaning."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w7-cut-empty-words
+level: warning
+ignorecase: true
+tokens:
+  - (?:it's|it is) (?:worth|important to) (?:noting|note|mentioning|remembering|highlighting) (?:that)?
+  - (?:please )?(?:note|keep in mind|bear in mind) that
+  - as (?:mentioned|noted|discussed|stated) (?:above|earlier|before|previously)
+  - at the end of the day
+  - when it comes to
+  - in (?:today's|the modern|this) (?:fast-paced|ever-changing|digital|rapidly evolving)[\w -]*
+  - (?:basically|essentially|actually|literally|really|truly|simply|very|extremely|incredibly|super|totally|definitely)
+  - needless to say
+  - (?:first and foremost|last but not least)
+  - the fact that
+  - (?:I want|I'd like|I wanted) to (?:emphasize|highlight|stress|point out|mention|note)

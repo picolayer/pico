@@ -1,0 +1,8 @@
+# W13: full sentences, not arrow chains.
+extends: existence
+message: "W13: '%s' is shorthand. Write it as a sentence."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w13-write-full-sentences
+level: warning
+nonword: true
+tokens:
+  - '[\w`)\]]+ ?(?:->|→|=>) ?[\w`(\[]+ ?(?:->|→|=>)'
