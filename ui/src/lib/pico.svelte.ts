@@ -29,6 +29,8 @@ import { slackAppLink } from './slacklink'
 import { dev } from './dev.svelte'
 import type { Adversary } from './api/types/Adversary'
 import type { AppIcon, Host, Look } from './host'
+import { DEFAULT_ICON, DEVELOPER_ICON, ICON_ACCENTS, ICON_GRADIENTS, ICON_STYLES, iconColour, macIconSvg, type IconChoice, type IconStyle, type Pose } from './icons/art'
+import { trayPose } from './icons/tray'
 
 export type Status = 'connecting' | 'live' | 'offline' | 'unauthorized'
 
@@ -167,14 +169,29 @@ export const ACCENTS = {
 export type Accent = keyof typeof ACCENTS
 const ACCENT_KEY = 'pico.accent'
 
-/** The app icon's looks (Settings → Appearance): grey falling to black, black, or white. */
-export const ICON_STYLES = ['graphite', 'black', 'light'] as const
-export type IconStyle = (typeof ICON_STYLES)[number]
-const ICON_STYLE_KEY = 'pico.icon.style'
+const ICON_KEY = 'pico.icon'
+const ICON_COLOURS: readonly string[] = ['accent', 'white', ...Object.keys(ICON_ACCENTS), ...Object.keys(ICON_GRADIENTS)]
 
-export function savedIconStyle(): IconStyle {
-  return savedPref(ICON_STYLE_KEY, ICON_STYLES, 'black')
+/** The app icon chosen in Settings → Appearance, or null if none was: then it's the build's own. */
+export function savedAppIcon(): IconChoice | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(ICON_KEY) ?? 'null') as { style?: unknown; colour?: unknown } | null
+    if (v && typeof v.style === 'string' && v.style in ICON_STYLES && typeof v.colour === 'string' && ICON_COLOURS.includes(v.colour))
+      return { style: v.style as IconStyle, colour: v.colour as IconChoice['colour'] }
+  } catch {
+    // Nothing kept: the build's own.
+  }
+  return null
 }
+
+/** The icon a build has unless you choose another: Pico's (C31), or a developer build's blueprint (C36). */
+export const ownIcon = (release: boolean): IconChoice => (release ? DEFAULT_ICON : DEVELOPER_ICON)
+
+/** The Dock's icon for `choice` in `accent`, drawn on the Mac's grid. */
+export function dockIcon(choice: IconChoice, accent: Accent): string {
+  return macIconSvg(choice.style, iconColour(choice.style, choice.colour, accent))
+}
+const TRAY_PICO_KEY = 'pico.tray'
 
 export function savedAccent(): Accent {
   try {
@@ -461,6 +478,10 @@ export class Pico {
     this.client = options.client ?? (host.desktop ? 'desktop' : 'browser')
     this.reportDelay = options.reportDelay ?? 2000
     this.restoreDraft()
+    void host.release?.().then((release) => {
+      this.release = release
+    })
+    this.showTray()
   }
 
   /** The card the kept draft replies to, until the daemon says whether it's still up. */
@@ -926,6 +947,7 @@ export class Pico {
     if (this.status === status) return
     this.status = status
     this.track('connection', { status, attempt })
+    this.showTray()
   }
 
   apply(ev: StreamEvent): void {
@@ -972,6 +994,7 @@ export class Pico {
       for (const c of ev.data.cards) this.cardsSeen.add(c.id)
       if (answer) this.selectNote(answer.id, 'text')
       this.host.needsYou(this.items.length)
+      this.showTray()
     } else if (ev.event === 'activity') {
       this.activity = ev.data
     } else if (ev.event === 'notification') {
@@ -1366,24 +1389,55 @@ export class Pico {
   /** The accent colour, kept on this machine. */
   accent = $state<Accent>(savedAccent())
 
-  /** The app icon's look (the Dock's, while the desktop app runs), as shipped: black. */
-  iconStyle = $state<IconStyle>(savedIconStyle())
+  /** Whether this is a release (installed from GitHub): a developer build's own icon is the blueprint. */
+  release = $state(true)
+  /** The app icon chosen, or null: the build's own. */
+  private chosenIcon = $state<IconChoice | null>(savedAppIcon())
 
-  setIconStyle(style: IconStyle, via: Via): void {
-    this.iconStyle = style
-    this.host.setDockIcon?.(style, this.accent)
-    this.track('icon_style', { style, via })
+  /** The app icon (the Dock's, while the desktop app runs): the one chosen, or the build's own. */
+  get appIcon(): IconChoice {
+    return this.chosenIcon ?? ownIcon(this.release)
+  }
+
+  setAppIcon(choice: IconChoice, via: Via): void {
+    this.chosenIcon = choice
+    this.host.setDockIcon?.(dockIcon(choice, this.accent))
+    this.track('app_icon', { style: choice.style, colour: choice.colour, via })
     try {
-      localStorage.setItem(ICON_STYLE_KEY, style)
+      localStorage.setItem(ICON_KEY, JSON.stringify(choice))
     } catch {
       // Not remembered; it still applies now.
     }
   }
 
+  /** Pico in the menu bar, showing what's going on (Settings); off, the plain ring. */
+  trayPico = $state(savedPref(TRAY_PICO_KEY, ['pico', 'ring'], 'pico') === 'pico')
+  private trayShown: Pose | null | undefined = undefined
+  private trayTimer: ReturnType<typeof setTimeout> | null = null
+
+  setTrayPico(on: boolean, via: Via): void {
+    this.trayPico = on
+    keepPref(TRAY_PICO_KEY, on ? 'pico' : 'ring')
+    this.track('tray_pico', { on, via })
+    this.showTray()
+  }
+
+  /** Pico's pose in the menu bar, as the brief and the connection call for (`trayPose`). */
+  showTray(): void {
+    if (!this.host.trayPose) return
+    const { pose, until } = trayPose({ status: this.status, needsYou: this.items.length, ...this.brief })
+    if (this.trayTimer) clearTimeout(this.trayTimer)
+    this.trayTimer = until === null ? null : setTimeout(() => this.showTray(), Math.max(1000, until - Date.now()))
+    const shown = this.trayPico ? pose : null
+    if (shown === this.trayShown) return
+    this.trayShown = shown
+    this.host.trayPose(shown)
+  }
+
   setAccent(accent: Accent, via: Via): void {
     this.accent = accent
     applyAccent(accent)
-    this.host.setDockIcon?.(this.iconStyle, accent)
+    if (this.appIcon.colour === 'accent') this.host.setDockIcon?.(dockIcon(this.appIcon, accent))
     this.track('accent', { accent, via })
     try {
       localStorage.setItem(ACCENT_KEY, accent)

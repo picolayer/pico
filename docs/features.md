@@ -54,6 +54,7 @@ the iPhone calls isn't in the router any more).
 | Feature | API | Mac | iPhone | Notes |
 |---|---|---|---|---|
 | Decisions first, then cards by urgency (urgent, important, normal, later) or by project | | ✓ | ✓ | Mac: ⌘G; iPhone: the first group's menu. Kept. |
+| Nothing needs you: Pico, the mascot, content (pleased when work has finished) | | ✓ | — | |
 | Quarantine: what looks like an attack, apart and last | | ✓ | ✓ | |
 | New: never opened | | ✓ | ✓ | What was up before the first run counts as opened. |
 | Urgent (P0) mark, checks tally, something to read | | ✓ | ✓ | |
@@ -138,7 +139,8 @@ the iPhone calls isn't in the router any more).
 | Check for Updates | | ◐ | n/a | Not set up yet (picolayer/pico#40). The iPhone updates from TestFlight or the App Store. |
 | Theme (system, light, dark) | | ✓ | ✓ | Kept on each device. |
 | Accent | | ✓ | ✓ | Kept on each device. |
-| App icon (Graphite, Black, Light, the ring in the accent) | | ✓ | ✓ | The Dock's; the home screen's. |
+| App icon: sixteen styles (soft 3D, Pico's own; classic, 3D, bevel, pixel, white 3D, neon tube, metal, halftone, CRT, eclipse, blueprint, blueprint 3D, and Pico the mascot in pixels, 3D and on a tile), in the accent or a colour of their own (gradients for some) | | ✓ | ◐ | The Dock's, drawn while Pico runs (`ui/src/lib/icons/art.ts`). A developer build's own is the blueprint 3D. The iPhone still offers the old three looks. |
+| Pico in the menu bar: its pose shows what's going on (working, its ring spinning; needs you; blocked; done; asleep while the daemon is away), or a plain ring | | ✓ | n/a | The Mac's menu bar. The iPhone has Pico in the Dynamic Island instead. |
 | Look (panel or island), where the icon shows, how the island opens, ⌥Space dictates, open files in, Quit | | ✓ | n/a | The Mac's. |
 | Slack: connected as whom, connect (manifest, tokens), disconnect | `GET /v1/slack`, `GET /v1/slack/manifest`, `POST /v1/slack/connect`, `POST /v1/slack/disconnect` | ✓ | ✓ | |
 | How you write: learned from your messages, learn again | `GET`/`POST /v1/slack/style` | ✓ | ✓ | |

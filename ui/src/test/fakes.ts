@@ -37,6 +37,7 @@ import type { TaskLine } from '../lib/api/types/TaskLine'
 import type { UiEvent } from '../lib/api/types/UiEvent'
 import type { UiEvents } from '../lib/api/types/UiEvents'
 import { type AppIcon, type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from '../lib/host'
+import type { Pose } from '../lib/icons/art'
 
 export const NOW = '2026-12-02T09:00:00Z'
 
@@ -597,10 +598,19 @@ export class FakeIsland implements IslandHost {
 
 export class FakeHost implements Host {
   desktop = true
-  /** The Dock icons set: style and accent. */
-  dockIcons: [string, string][] = []
-  setDockIcon(style: string, accent: string): void {
-    this.dockIcons.push([style, accent])
+  /** The Dock icons set, as SVG. */
+  dockIcons: string[] = []
+  setDockIcon(svg: string): void {
+    this.dockIcons.push(svg)
+  }
+  /** Whether it's a release build, and the menu bar's poses shown. */
+  isRelease = true
+  async release(): Promise<boolean> {
+    return this.isRelease
+  }
+  trayPoses: (Pose | null)[] = []
+  trayPose(pose: Pose | null): void {
+    this.trayPoses.push(pose)
   }
   /** The editors "installed", and what was opened in which. */
   installedEditors = ['Zed', 'Visual Studio Code']

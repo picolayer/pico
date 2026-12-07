@@ -21,6 +21,7 @@
   import CardMenu from './CardMenu.svelte'
   import StopDialog from './StopDialog.svelte'
   import TaskRow from './TaskRow.svelte'
+  import PicoSprite from './ui/PicoSprite.svelte'
 
   let {
     pico,
@@ -340,7 +341,7 @@
           </div>
         </section>
       {:else if pico.requests.length === 0 && pico.status !== 'connecting'}
-        <div class="empty">Nothing needs you.</div>
+        <div class="empty calm"><PicoSprite pose={pico.brief.done.length > 0 ? 'done' : 'idle'} accent={pico.accent} size={36} /><span>Nothing needs you.</span></div>
       {/if}
       {#if pico.brief.later.length > 0}
         <LaterList items={pico.brief.later} {now} oncancel={(key) => void pico.cancelLater(key, 'mouse')} />
@@ -541,6 +542,13 @@
   }
   .empty p {
     margin: 0;
+  }
+  /* Nothing needs you: Pico, content, and a word. */
+  .empty.calm {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
   }
   code {
     font: inherit;

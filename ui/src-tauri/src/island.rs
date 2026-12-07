@@ -191,9 +191,9 @@ pub fn dictate() {
     mac::dictate();
 }
 
-/// The Dock's icon in this accent's colour (a PNG), or the app's own (`None`). Call on the main
-/// thread.
-pub fn dock_icon(png: Option<&'static [u8]>) {
+/// The Dock's icon: a PNG (the style and colour chosen, drawn by the panel), or the app's own
+/// (`None`). Call on the main thread.
+pub fn dock_icon(png: Option<Vec<u8>>) {
     mac::dock_icon(png);
 }
 
@@ -453,13 +453,13 @@ mod mac {
 
     /// The Dock's icon: `png`, or the app's own (`None`).
     #[expect(unsafe_code, reason = "AppKit's setter is marked unsafe for its nil case, which restores the app's icon")]
-    pub fn dock_icon(png: Option<&'static [u8]>) {
+    pub fn dock_icon(png: Option<Vec<u8>>) {
         let Some(mtm) = MainThreadMarker::new() else { return };
         use objc2::AllocAnyThread;
         let image = png.and_then(|bytes| {
             objc2_app_kit::NSImage::initWithData(
                 objc2_app_kit::NSImage::alloc(),
-                &objc2_foundation::NSData::with_bytes(bytes),
+                &objc2_foundation::NSData::with_bytes(&bytes),
             )
         });
         // SAFETY: `image` is a live NSImage, or nil, which AppKit documents as restoring the
@@ -500,7 +500,7 @@ mod mac {
     }
     pub fn release(_: &AppHandle) {}
     pub fn dictate() {}
-    pub fn dock_icon(_: Option<&'static [u8]>) {}
+    pub fn dock_icon(_: Option<Vec<u8>>) {}
     pub fn screenshotting() -> bool {
         false
     }

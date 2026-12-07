@@ -20,6 +20,8 @@ permissions:
   contents: write
 
 env:
+  # A release: the desktop app has Pico's own icon (a developer build, any other, has the blueprint).
+  PICO_RELEASE: '1'
   CARGO_TERM_COLOR: always
   TAG: ${{ inputs.tag || github.ref_name }}
 

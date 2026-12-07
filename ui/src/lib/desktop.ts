@@ -9,6 +9,8 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Connection } from './api/client'
 import type { Notification } from './api/types/Notification'
 import { type AppIcon, type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from './host'
+import type { Pose } from './icons/art'
+import { rasterize } from './icons/raster'
 
 /** Listen for `event` sent to this window only (the panel and the island each get their own). */
 function on<T>(event: string, f: EventCallback<T>): () => void {
@@ -187,8 +189,19 @@ export class DesktopHost implements Host {
     }
   }
 
-  setDockIcon(style: string, accent: string): void {
-    void invoke('set_dock_icon', { style, accent })
+  setDockIcon(svg: string): void {
+    // 512 px: as big as the Dock shows it, magnified, on a Retina screen.
+    void rasterize(svg, 512)
+      .then((png) => invoke('set_dock_icon', { png: Array.from(png) }))
+      .catch(() => {})
+  }
+
+  release(): Promise<boolean> {
+    return invoke<boolean>('release')
+  }
+
+  trayPose(pose: Pose | null): void {
+    void invoke('set_tray_pose', { pose })
   }
 
   quit(): void {

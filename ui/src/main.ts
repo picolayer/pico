@@ -3,7 +3,7 @@ import './lib/cards.css'
 import { mount } from 'svelte'
 import Root from './lib/components/Root.svelte'
 import { detectHost, readingFromHash } from './lib/host'
-import { applyAccent, applyTheme, savedAccent, savedIconStyle, savedTheme } from './lib/pico.svelte'
+import { applyAccent, applyTheme, dockIcon, ownIcon, savedAccent, savedAppIcon, savedTheme } from './lib/pico.svelte'
 
 applyTheme(savedTheme()) // before the first paint: no flash of the other theme
 applyAccent(savedAccent())
@@ -17,8 +17,11 @@ window.addEventListener('storage', (e) => {
 const reading = readingFromHash(location.hash)
 const host = await detectHost()
 host.setTheme?.(savedTheme())
-// The Dock's icon as you left it: its style and accent.
-host.setDockIcon?.(savedIconStyle(), savedAccent())
+// The Dock's icon as you left it, or the build's own (a developer build's is the blueprint).
+if (host.setDockIcon) {
+  const release = (await host.release?.()) ?? true
+  host.setDockIcon(dockIcon(savedAppIcon() ?? ownIcon(release), savedAccent()))
+}
 // The panel's window is see-through around its rounded corners (a reading window is plain).
 if (reading) document.documentElement.classList.add('reading')
 else if (host.desktop) {

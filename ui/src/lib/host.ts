@@ -6,6 +6,8 @@ import type { Notification } from './api/types/Notification'
 
 /** How Pico shows itself on the desktop: a panel in the middle of the screen, or an island in the notch. */
 export type Look = 'panel' | 'island'
+import type { Pose } from './icons/art'
+
 /** Where the app's icon shows: the Dock, the menu bar, or both. */
 export type AppIcon = 'both' | 'dock' | 'menubar'
 
@@ -98,8 +100,12 @@ export interface Host {
   editors?(): Promise<string[]>
   /** Open file (or folder) `path` in `editor`, one of `editors()`. */
   openInEditor?(editor: string, path: string): Promise<void>
-  /** The Dock's icon while the desktop app runs: the style and accent chosen in Settings. */
-  setDockIcon?(style: string, accent: string): void
+  /** The Dock's icon while the desktop app runs: the one chosen in Settings, as SVG on the Mac's grid. */
+  setDockIcon?(svg: string): void
+  /** Whether this is a release, installed from GitHub; a developer build's icon is the blueprint. */
+  release?(): Promise<boolean>
+  /** Pico in the menu bar, in a pose (`null`: the plain ring). */
+  trayPose?(pose: Pose | null): void
   /** Quit the app (without a menu bar icon, there's nowhere else to). */
   quit?(): void
 }

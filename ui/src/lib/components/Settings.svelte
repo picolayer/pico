@@ -37,7 +37,8 @@
   import type { SlackStatus } from '../api/types/SlackStatus'
   import type { WritingStyle } from '../api/types/WritingStyle'
   import type { LifeContext } from '../api/types/LifeContext'
-  import { ACCENTS, type Accent, editorName, type IconStyle, type Pico } from '../pico.svelte'
+  import { ACCENTS, type Accent, editorName, type Pico } from '../pico.svelte'
+  import { coloursOf, ICON_STYLE_IDS, ICON_STYLES, iconColour, swatch, type IconChoice } from '../icons/art'
 
   // Settings: a tab in the panel (the gear, ⌘, or the menu bar's Settings…). Slack, step by
   // step; how Pico looks.
@@ -239,12 +240,8 @@
     { value: 'light', label: 'Light' },
     { value: 'dark', label: 'Dark' },
   ] as const
-  /** The app icon's looks, as you see them. */
-  const ICON_TILES = [
-    { value: 'graphite', label: 'Graphite', title: 'Grey falling to black: whole on a dark Dock' },
-    { value: 'black', label: 'Black', title: 'Black, like the island (as shipped)' },
-    { value: 'light', label: 'Light', title: 'White, for a light Dock' },
-  ] as const satisfies readonly { value: IconStyle; label: string; title: string }[]
+  /** The app icon's styles, as you see them. */
+  const ICON_TILES = ICON_STYLE_IDS.map((value) => ({ value, label: ICON_STYLES[value].label, title: ICON_STYLES[value].title }))
   /** How Pico shows itself on the desktop. */
   const LOOK_TILES = [
     { value: 'panel', label: 'Panel', title: 'In the middle of the screen, with the hotkey' },
@@ -335,13 +332,34 @@
             </div>
           </Row>
           {#if pico.host.setDockIcon}
-            <Row stacked label="App icon" detail="The Dock's, while Pico runs; its ring takes the accent">
-              <Tiles label="App icon" tiles={ICON_TILES} value={pico.iconStyle} onchange={(s) => pico.setIconStyle(s, 'mouse')}>
-                {#snippet art(s)}<IconArt style={s} accent={pico.accent} />{/snippet}
+            {@const chosen = pico.appIcon}
+            <Row stacked label="App icon" detail="The Dock's, while Pico runs">
+              <Tiles label="App icon" tiles={ICON_TILES} value={chosen.style} onchange={(style) => pico.setAppIcon({ style, colour: chosen.colour }, 'mouse')}>
+                {#snippet art(s)}<IconArt style={s} colour={iconColour(s, chosen.colour, pico.accent)} />{/snippet}
               </Tiles>
             </Row>
+            {#if coloursOf(chosen.style).length}
+              <Row label="Icon colour" detail="The accent, or a colour of its own">
+                <RadioGroup.Root
+                  class="accents"
+                  aria-label="Icon colour"
+                  orientation="horizontal"
+                  loop
+                  value={chosen.colour}
+                  onValueChange={(v) => v && pico.setAppIcon({ style: chosen.style, colour: v as IconChoice['colour'] }, 'mouse')}
+                >
+                  <RadioGroup.Item value="accent" class="accent follows" aria-label="The accent" title="The accent: follows it"
+                    ><span class="swatch" style:--swatch="light-dark({ACCENTS[pico.accent].light}, {ACCENTS[pico.accent].dark})"></span></RadioGroup.Item
+                  >
+                  <span class="divider" aria-hidden="true"></span>
+                  {#each coloursOf(chosen.style) as c (c)}
+                    <RadioGroup.Item value={c} class="accent" aria-label={c} title={c}><span class="swatch" style:--swatch={swatch(c)}></span></RadioGroup.Item>
+                  {/each}
+                </RadioGroup.Root>
+              </Row>
+            {/if}
           {/if}
-          <Row label="Accent" detail="The caret, what you pick, and the ring of the Dock icon">
+          <Row label="Accent" detail="The caret, what you pick, and the app icon's colour (unless it has its own)">
             <RadioGroup.Root
               class="accents"
               aria-label="Accent"
@@ -359,7 +377,7 @@
           </Row>
         </Group>
 
-        {#if pico.icon || pico.look === 'island' || pico.host.dictate}
+        {#if pico.icon || pico.look === 'island' || pico.host.dictate || pico.host.trayPose}
           <Group title="On your Mac">
             {#if pico.icon}
               <!-- With the island, Pico is in the menu bar itself: the choice is the Dock too, or not. -->
@@ -371,6 +389,11 @@
                   value={icon}
                   onchange={(i) => pico.setIcon(i, 'mouse')}
                 />
+              </Row>
+            {/if}
+            {#if pico.host.trayPose && pico.icon !== 'dock'}
+              <Row label="Pico in the menu bar" detail="Shows what's going on: working, needs you, blocked, done; off, a plain ring">
+                <Switch label="Pico in the menu bar" checked={pico.trayPico} onchange={(on) => pico.setTrayPico(on, 'mouse')} />
               </Row>
             {/if}
             {#if pico.look === 'island'}
@@ -741,6 +764,7 @@
   }
   .settings :global(.accents) {
     display: flex;
+    flex-wrap: wrap;
     gap: 4px;
   }
   .settings :global(.accent) {

@@ -7,12 +7,13 @@ import { FakeApi, FakeHost } from '../test/fakes'
 import Settings from './components/Settings.svelte'
 import { Pico } from './pico.svelte'
 
-/** Settings, on `tab` (it opens on the one you were last on); `before` sets up the API first. */
-function open(tab = 'connectors', before: (api: FakeApi) => void = () => {}) {
+/** Settings, on `tab` (it opens on the one you were last on); `before` sets up the API first, `withHost` the host. */
+function open(tab = 'connectors', before: (api: FakeApi) => void = () => {}, withHost: (host: FakeHost) => void = () => {}) {
   localStorage.setItem('pico.settings.tab', tab)
   const api = new FakeApi()
   before(api)
   const host = new FakeHost()
+  withHost(host)
   const pico = new Pico(api, host)
   render(Settings, { props: { pico, onopen: (url: string) => host.openUrl(url) } })
   return { api, host, pico, user: userEvent.setup() }
@@ -144,16 +145,53 @@ test('who is treated as adversarial is listed, and can stop being', async () => 
   await waitFor(() => expect(screen.queryByText('Treated as adversarial')).not.toBeInTheDocument())
 })
 
-test("the app icon's look is picked here; the Dock's icon follows it and the accent", async () => {
+test("the app icon is picked here, in a colour; the Dock's icon follows it, and the accent", async () => {
   const { host, user } = open('appearance')
   const icons = await screen.findByRole('radiogroup', { name: 'App icon' })
-  expect(within(icons).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['Graphite', 'Black', 'Light'])
-  expect(within(icons).getByRole('radio', { name: 'Black' })).toHaveAttribute('aria-checked', 'true')
-  await user.click(within(icons).getByRole('radio', { name: 'Graphite' }))
-  expect(host.dockIcons.at(-1)).toEqual(['graphite', 'teal'])
-  expect(localStorage.getItem('pico.icon.style')).toBe('graphite')
+  expect(within(icons).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual([
+    'Soft 3D', 'Classic', '3D', 'Bevel', 'Pixel', 'White 3D', 'Neon tube', 'Metal', 'Halftone', 'CRT', 'Eclipse', 'Blueprint', 'Blueprint 3D', 'Pico', 'Pico 3D', 'Pico tile',
+  ])
+  // Pico's own: the ring in soft 3D, in the accent.
+  expect(within(icons).getByRole('radio', { name: 'Soft 3D' })).toHaveAttribute('aria-checked', 'true')
+  await user.click(within(icons).getByRole('radio', { name: 'Neon tube' }))
+  expect(host.dockIcons.at(-1)).toContain('<title>Pico: Neon tube, teal</title>')
+  expect(JSON.parse(localStorage.getItem('pico.icon')!)).toEqual({ style: 'neon', colour: 'accent' })
+  // Its colour: the accent (followed), or one of its own.
+  const colours = screen.getByRole('radiogroup', { name: 'Icon colour' })
+  expect(within(colours).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual(['The accent', 'teal', 'blue', 'violet', 'pink', 'orange', 'lime'])
   await user.click(within(screen.getByRole('radiogroup', { name: 'Accent' })).getByRole('radio', { name: 'pink' }))
-  expect(host.dockIcons.at(-1)).toEqual(['graphite', 'pink'])
+  expect(host.dockIcons.at(-1)).toContain('Neon tube, pink')
+  await user.click(within(colours).getByRole('radio', { name: 'lime' }))
+  expect(host.dockIcons.at(-1)).toContain('Neon tube, lime')
+  const drawn = host.dockIcons.length
+  await user.click(within(screen.getByRole('radiogroup', { name: 'Accent' })).getByRole('radio', { name: 'blue' }))
+  expect(host.dockIcons).toHaveLength(drawn) // a colour of its own: the accent doesn't change it
+  // White 3D takes gradients too; the metal and the blueprints have their own colours.
+  await user.click(within(icons).getByRole('radio', { name: 'White 3D' }))
+  expect(within(screen.getByRole('radiogroup', { name: 'Icon colour' })).getByRole('radio', { name: 'aurora' })).toBeInTheDocument()
+  await user.click(within(icons).getByRole('radio', { name: 'Metal' }))
+  expect(screen.queryByRole('radiogroup', { name: 'Icon colour' })).not.toBeInTheDocument()
+  expect(host.dockIcons.at(-1)).toContain('<title>Pico: Metal</title>')
+})
+
+test("a developer build's own icon is the blueprint, until another is picked", async () => {
+  const { user } = open('appearance', () => {}, (host) => (host.isRelease = false))
+  const icons = await screen.findByRole('radiogroup', { name: 'App icon' })
+  await waitFor(() => expect(within(icons).getByRole('radio', { name: 'Blueprint 3D' })).toHaveAttribute('aria-checked', 'true'))
+  await user.click(within(icons).getByRole('radio', { name: 'Soft 3D' }))
+  expect(within(icons).getByRole('radio', { name: 'Soft 3D' })).toHaveAttribute('aria-checked', 'true')
+})
+
+test('Pico in the menu bar shows what is going on, or a plain ring', async () => {
+  const { host, user } = open('appearance')
+  const pico = await screen.findByRole('switch', { name: 'Pico in the menu bar' })
+  expect(pico).toBeChecked()
+  expect(host.trayPoses.at(-1)).toBe('idle')
+  await user.click(pico)
+  expect(host.trayPoses.at(-1)).toBeNull()
+  expect(localStorage.getItem('pico.tray')).toBe('ring')
+  await user.click(pico)
+  expect(host.trayPoses.at(-1)).toBe('idle')
 })
 
 test('Slack is under Connectors, where Settings opens if it was last on Slack', async () => {

@@ -365,4 +365,8 @@ live in `design.md` say so.
 - [x] The white 3D rings' soft shadows and fill, replicated for the black ring on colours and on white, and for the coloured and white rings on black (C24–C34).
 - [x] The circle on a blueprint, for developer builds in the future (C35–C38), and suggestions for more circle styles.
 - [x] All twelve suggested circle styles, built one by one as experimental options (C39–C50).
-- [ ] Pick the icon and how Pico is used, then make them live (app icons, menu bar, org avatar).
+- [x] Ship the chosen icons with the app (C1, C2, C3, C11, C17–C23 as one style whose tile is the accent or a gradient, C31–C34 as one whose ring is the accent, white or a gradient, C35, C36, C40, C41, C46, C49, C50), every one in the accent or a colour of its own; C31 the main logo and the default; drop Graphite and Light; keep every idea in PR #27 as a record. (Mac.)
+- [x] A developer build (not released through GitHub and installed with the installer) has C36 as its own icon. (Mac.)
+- [x] Build the mascot's ideas into the apps, and three app icons with Pico: Pico in the menu bar showing what's going on, Pico on the empty brief (Mac); Pico in pixels, in 3D and on a tile as icons.
+- [ ] The same on the iPhone: the icons (and C36 for Debug builds), Pico in the Dynamic Island, Pico on the empty brief.
+- [ ] The GitHub org's avatar as C31 (it can only be uploaded by hand).

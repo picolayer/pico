@@ -71,12 +71,17 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
 - Edges in dark mode are barely there (`--border` #141519, `--border-strong` #1f2126): lines to
   separate things, not to look at.
 - The desktop panel has no border of its own: its edge is macOS's (the window's rim and shadow).
-- The app icon (Settings → Appearance) is one of three looks (Graphite, grey falling to black;
-  Black, as shipped; Light), its ring in the accent; the Dock's icon takes it while Pico runs.
-  `ui/scripts/dock-icons.swift` draws every look in every accent on macOS's 824 grid.
+- The app icon (Settings → Appearance) is one of sixteen styles, each in the accent or a colour of
+  its own (gradients for the white 3D ring and the soft 3D one). Pico's own is the ring in soft 3D
+  on black (teal: the main logo); a developer build's is the white ring on a blueprint.
+  `ui/src/lib/icons/art.ts` draws them all as SVG: the Mac's Dock icon from it while Pico runs, and
+  `ui/scripts/app-icons.ts` the Mac's own icon, the iPhone's icon sets and the menu bar's Pico.
+  The design and every option tried: PR #27 (`design/icon-explorations`).
+- Pico, the mascot, is the ring with a face, in pixels: in the menu bar (a template image, its pose
+  as the brief goes: `icons/tray.ts`), and on the panel when nothing needs you.
 - The accent (Settings → Appearance) is one of six, with a shade for each theme (`light-dark()`);
-  it colours the caret, picks and selections, and the ring of the Dock icon while Pico runs
-  (teal is the icon as shipped). Status points keep their own colours.
+  it colours the caret, picks and selections, and the app icon unless that has a colour of its
+  own. Status points keep their own colours.
 - A card's message starts with where it came from: the source's logo, then who sent it.
 - The prompt has no mark before it: the placeholder and its frame say what it is.
 - Chips in the prompt are inline, like text (not boxes): beside a box WebKit drew the caret at the

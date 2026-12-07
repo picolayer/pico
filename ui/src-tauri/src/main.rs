@@ -330,46 +330,82 @@ fn toggle(app: &AppHandle, hotkey: bool) {
     }
 }
 
-/// The Dock's icons (`ui/scripts/dock-icons.swift`): each style (Settings → Appearance → App
-/// icon) in each accent. Black and teal is the app's own icon.
-macro_rules! dock_icons {
-    ($(($style:literal, $accent:literal)),* $(,)?) => {
-        fn dock_png(style: &str, accent: &str) -> Option<&'static [u8]> {
-            match (style, accent) {
-                ("black", "teal") => None,
-                $(($style, $accent) => Some(include_bytes!(concat!("../icons/styles/", $style, "-", $accent, ".png"))),)*
-                _ => None,
-            }
-        }
-    };
-}
-
-dock_icons!(
-    ("graphite", "teal"),
-    ("graphite", "blue"),
-    ("graphite", "violet"),
-    ("graphite", "pink"),
-    ("graphite", "orange"),
-    ("graphite", "lime"),
-    ("black", "blue"),
-    ("black", "violet"),
-    ("black", "pink"),
-    ("black", "orange"),
-    ("black", "lime"),
-    ("light", "teal"),
-    ("light", "blue"),
-    ("light", "violet"),
-    ("light", "pink"),
-    ("light", "orange"),
-    ("light", "lime"),
-);
-
-/// The style and accent chosen in Settings: the Dock's icon while Pico runs.
+/// The Dock's icon while Pico runs: the style and colour chosen in Settings, drawn by the panel
+/// (`ui/src/lib/icons/art.ts`) as a PNG. The bundle's own icon stays icon.icns.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands owned arguments")]
-fn set_dock_icon(app: AppHandle, style: String, accent: String) {
-    let png = dock_png(&style, &accent);
-    let _ = app.run_on_main_thread(move || island::dock_icon(png));
+fn set_dock_icon(app: AppHandle, png: Vec<u8>) {
+    let _ = app.run_on_main_thread(move || island::dock_icon(Some(png)));
+}
+
+/// Whether this is a release, built by `.github/workflows/release.yml` and installed from GitHub:
+/// a developer build (any other) has an icon of its own, the blueprint.
+#[tauri::command]
+fn release() -> bool {
+    option_env!("PICO_RELEASE").is_some()
+}
+
+/// Pico in the menu bar, one template image a pose (`ui/scripts/app-icons.ts`): while it works, its
+/// ring spins through eight frames. `None` is the plain ring.
+const TRAY_POSES: [(&str, &[u8]); 5] = [
+    ("idle", include_bytes!("../icons/tray/idle.png")),
+    ("needs", include_bytes!("../icons/tray/needs.png")),
+    ("blocked", include_bytes!("../icons/tray/blocked.png")),
+    ("done", include_bytes!("../icons/tray/done.png")),
+    ("asleep", include_bytes!("../icons/tray/asleep.png")),
+];
+const TRAY_WORKING: [&[u8]; 8] = [
+    include_bytes!("../icons/tray/working-0.png"),
+    include_bytes!("../icons/tray/working-1.png"),
+    include_bytes!("../icons/tray/working-2.png"),
+    include_bytes!("../icons/tray/working-3.png"),
+    include_bytes!("../icons/tray/working-4.png"),
+    include_bytes!("../icons/tray/working-5.png"),
+    include_bytes!("../icons/tray/working-6.png"),
+    include_bytes!("../icons/tray/working-7.png"),
+];
+const TRAY_RING: &[u8] = include_bytes!("../icons/tray.png");
+/// Whether Pico is working, so the spinner turns (`spin_tray`).
+static TRAY_SPINNING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn tray_image(app: &AppHandle, png: &'static [u8]) {
+    if let (Some(tray), Ok(image)) = (app.tray_by_id(TRAY), Image::from_bytes(png)) {
+        let _ = tray.set_icon(Some(image));
+        let _ = tray.set_icon_as_template(true);
+    }
+}
+
+/// Pico's pose in the menu bar, as the panel works it out from the brief, or the plain ring
+/// (`None`: Settings → Appearance → Pico in the menu bar, off).
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands owned arguments")]
+fn set_tray_pose(app: AppHandle, pose: Option<String>) {
+    let working = pose.as_deref() == Some("working");
+    TRAY_SPINNING.store(working, std::sync::atomic::Ordering::Relaxed);
+    if working {
+        return; // `spin_tray` draws it
+    }
+    let png =
+        pose.and_then(|p| TRAY_POSES.iter().find(|(name, _)| *name == p).map(|(_, png)| *png)).unwrap_or(TRAY_RING);
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || tray_image(&handle, png));
+}
+
+/// Turns Pico's working spinner in the menu bar: a frame every 120 ms while it works.
+fn spin_tray(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut frame = 0;
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            if !TRAY_SPINNING.load(std::sync::atomic::Ordering::Relaxed) {
+                continue;
+            }
+            frame = (frame + 1) % TRAY_WORKING.len();
+            let png = TRAY_WORKING[frame];
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || tray_image(&handle, png));
+        }
+    });
 }
 
 /// Start dictating into the prompt (macOS dictation).
@@ -497,6 +533,8 @@ fn main() {
             capture,
             dictate,
             set_dock_icon,
+            release,
+            set_tray_pose,
             read_window,
             icon,
             set_icon,
@@ -527,7 +565,7 @@ fn main() {
                 _ => {}
             });
             TrayIconBuilder::with_id(TRAY)
-                .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
+                .icon(Image::from_bytes(TRAY_POSES[0].1)?)
                 .icon_as_template(true)
                 .tooltip("pico")
                 .menu(&Menu::with_items(app, &[&open, &settings, &quit])?)
@@ -538,6 +576,8 @@ fn main() {
                     _ => {}
                 })
                 .build(app)?;
+
+            spin_tray(app.handle().clone());
 
             // Nothing pops up at launch: the panel, shown then, was hidden at once (the app wasn't
             // focused), which flickered. ⌥Space and the menu bar bring it; the island shows itself
