@@ -364,4 +364,5 @@ live in `design.md` say so.
 - [x] The mascot work joins PR #27, with only Pico kept (`docs/design/mascot.md`); the petal crew, Moon, Lume, Cairn, Wink and the unsketched ideas are gone.
 - [x] The white 3D rings' soft shadows and fill, replicated for the black ring on colours and on white, and for the coloured and white rings on black (C24–C34).
 - [x] The circle on a blueprint, for developer builds in the future (C35–C38), and suggestions for more circle styles.
+- [x] All twelve suggested circle styles, built one by one as experimental options (C39–C50).
 - [ ] Pick the icon and how Pico is used, then make them live (app icons, menu bar, org avatar).
