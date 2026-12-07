@@ -5,7 +5,28 @@ Pico's icon options, on two sheets, one for each logo:
 - **The circle** (`circle.png`, C1–C50): the bold neon ring Pico ships as its app icon today, in 3D, in pixels at five cell sizes, on other faces, and with a soft 3D fill: in white on teals, greens and gradients, in black on the same and on white, and in colour and in white on black. C35–C38 put it on a blueprint, for developer builds, and C39–C50 are twelve experimental styles. Pico, the mascot, is this ring with a face (`docs/design/mascot.md`).
 - **The diamond** (`diamond.png`, D1–D10): the picolayer mark, four petals on the sides of a diamond with a four-point star in the gap between them: flat, in 3D, with a soft bevel and in pixels.
 
-Nothing here replaces a live icon yet: the GitHub org avatar and the app icons are unchanged.
+## Shipped
+
+These ship with the Mac and iPhone apps (Settings → Appearance → App icon), each in the accent or a colour of its own, drawn by `ui/src/lib/icons/art.ts` on `main`:
+
+| In the app | From | Colours |
+|---|---|---|
+| **Soft 3D**: Pico's own icon and the main logo | C31 (C32–C34) | any accent, white, or the aurora, sunset or ocean gradient |
+| Classic | C1 | any accent |
+| 3D | C2 | any accent |
+| Bevel | C3 | any accent |
+| Pixel | C11 | any accent |
+| White 3D | C17–C23 | its tile in any accent (the light theme's shade, which white reads on), or a gradient |
+| Neon tube | C40 | any accent |
+| Metal | C41 | its own |
+| Halftone | C46 | any accent |
+| CRT | C49 | any accent |
+| Eclipse | C50 | any accent |
+| Blueprint | C35 | its own |
+| **Blueprint 3D**: a developer build's own (not released through GitHub; the iPhone's Debug builds) | C36 | its own |
+| Pico, Pico 3D, Pico tile: the mascot as an icon (`docs/design/mascot.md`) | new | any accent (Pico 3D: white too) |
+
+Everything else here stays as a record of what was tried. The GitHub org's avatar is still the old mark: it can only be changed by hand (upload `png/circle-teal-3d-black/circle-teal-3d-black-1024.png`).
 
 ![The circle](circle.png)
 
