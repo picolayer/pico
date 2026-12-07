@@ -2,7 +2,7 @@
 
 Pico's icon options, on two sheets, one for each logo:
 
-- **The circle** (`circle.png`, C1–C34): the bold neon ring Pico ships as its app icon today, in 3D, in pixels at five cell sizes, on other faces, and with a soft 3D fill: in white on teals, greens and gradients, in black on the same and on white, and in colour and in white on black. Pico, the mascot, is this ring with a face (`docs/design/mascot.md`).
+- **The circle** (`circle.png`, C1–C38): the bold neon ring Pico ships as its app icon today, in 3D, in pixels at five cell sizes, on other faces, and with a soft 3D fill: in white on teals, greens and gradients, in black on the same and on white, and in colour and in white on black. C35–C38 put it on a blueprint, for developer builds. Pico, the mascot, is this ring with a face (`docs/design/mascot.md`).
 - **The diamond** (`diamond.png`, D1–D10): the picolayer mark, four petals on the sides of a diamond with a four-point star in the gap between them: flat, in 3D, with a soft bevel and in pixels.
 
 Nothing here replaces a live icon yet: the GitHub org avatar and the app icons are unchanged.
@@ -118,6 +118,19 @@ The soft 3D fill in colour and in white on black. The black face is lifted a lit
 | C32 | **Aurora 3D on black** (`circle-aurora-3d-black`) | The ring itself in the aurora gradient, top left to bottom right, shaded in deep indigo. |
 | C33 | **Sunset 3D on black** (`circle-sunset-3d-black`) | The ring in the sunset gradient, shaded in deep plum. |
 | C34 | **White 3D on black** (`circle-white-3d-black`) | White, greying to `#C9CFCE` at the bottom, shaded in a dark grey. |
+
+**Blueprint, for developer builds**
+
+The ring on a blueprint, the way Apple marks its beta apps (Xcode-beta), so a developer build of Pico is told apart from the release at a glance in the Dock. A blue sheet with a fine grid (every 32px, stronger every 128px, so lines run through the centre) and the ring's construction drawn on it: dash-dot centre lines, the ring's middle circle dashed, and a dimension line under it with its diameter, `Ø 636`. Drawn by `blueprintFace()` and `lineDrawing()` in `build.mjs`.
+
+| | Option | Idea |
+|---|---|---|
+| C35 | **Blueprint** (`circle-blueprint`) | The ring as a line drawing: its two edges drawn thick and its section hatched and lightly filled, as a section through a part is, so it still reads as a solid ring at Dock and menu-bar sizes. On blueprint blue, `#2A66B3` to `#143B73`. |
+| C36 | **Blueprint, white 3D** (`circle-blueprint-white-3d`) | The white soft 3D ring (as C17–C20) on the blueprint, shaded in a deep navy. |
+| C37 | **Blueprint, neon** (`circle-blueprint-neon`) | Today's flat teal ring and its glow on the blueprint: the release icon, on the drawing board. |
+| C38 | **Teal blueprint** (`circle-blueprint-teal`) | C35 on a deep teal sheet, `#136470` to `#06323A`, with mint lines: pico's colours instead of Apple's blue. |
+
+The line drawings (C35, C38) are the most like a real blueprint but the softest at 32 and 16px; the solid rings (C36, C37) hold up best in the menu bar.
 
 ### The diamond
 

@@ -7,7 +7,7 @@ export const SHEETS = [
     id: 'circle',
     prefix: 'C',
     title: 'Pico circle',
-    blurb: 'the bold ring Pico ships today, in 3D, in pixels, on other faces, and with a soft 3D fill in white, in black and in colour',
+    blurb: 'the bold ring Pico ships today, in 3D, in pixels, on other faces, with a soft 3D fill in white, in black and in colour, and on a blueprint for developer builds',
     groups: [
       {
         title: 'Today and 3D',
@@ -78,6 +78,16 @@ export const SHEETS = [
           { id: 'circle-aurora-3d-black', name: 'Aurora 3D on black', note: 'The ring in teal into violet', file: 'aurora-3d-ring-on-black' },
           { id: 'circle-sunset-3d-black', name: 'Sunset 3D on black', note: 'The ring in violet, pink, orange', file: 'sunset-3d-ring-on-black' },
           { id: 'circle-white-3d-black', name: 'White 3D on black', note: 'White, greying at the bottom', file: 'white-3d-ring-on-black' },
+        ],
+      },
+      {
+        // For developer builds, the way Apple marks its beta apps.
+        title: 'Blueprint, for developer builds',
+        items: [
+          { id: 'circle-blueprint', name: 'Blueprint', note: 'The ring as a hatched line drawing', file: 'blueprint-ring-line-drawing' },
+          { id: 'circle-blueprint-white-3d', name: 'Blueprint, white 3D', note: 'The white soft 3D ring', file: 'blueprint-white-3d-ring' },
+          { id: 'circle-blueprint-neon', name: 'Blueprint, neon', note: 'Today\'s teal ring and glow', file: 'blueprint-neon-ring' },
+          { id: 'circle-blueprint-teal', name: 'Teal blueprint', note: 'The line drawing in pico\'s colours', file: 'teal-blueprint-ring-line-drawing' },
         ],
       },
     ],

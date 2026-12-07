@@ -664,5 +664,72 @@ files['circle-white-3d-black.svg'] = softTorus({
   rim: { color: '#ffffff', opacity: 0.45 }, shadow: { color: '#000000', opacity: 0.75 }, contact: { color: '#000000', opacity: 0.5 },
 });
 
+// ── Blueprint, for developer builds ──────────────────────────────────────────────────────────────
+// The ring on a blueprint, the way Apple marks its beta apps (Xcode-beta): a blue sheet with a fine
+// grid (every 32px, stronger every 128px, so lines run through the centre), and the ring's
+// construction drawn on it: dash-dot centre lines, its middle circle dashed, and a dimension line
+// under it with its diameter. Four ways: the ring as a line drawing (hatched, as a section is), the
+// white soft 3D ring, today's neon ring, and the line drawing on a deep teal sheet in pico's colours.
+const BLUEPRINTS = {
+  blue: { stops: ['#2a66b3', '#1d4f93', '#143b73'], deep: '#0a2346', line: '#d4e6ff' },
+  teal: { stops: ['#136470', '#0c4a54', '#06323a'], deep: '#021c21', line: '#c4fff3' },
+};
+const RO = RING.r + RING.w / 2, RI = RING.r - RING.w / 2; // the shipped ring's edges, 318 and 204
+const annulus = (ro, ri) => {
+  const c = (rad, sweep) => `M${(C - rad).toFixed(1)} ${C}a${rad.toFixed(1)} ${rad.toFixed(1)} 0 1 ${sweep} ${(2 * rad).toFixed(1)} 0a${rad.toFixed(1)} ${rad.toFixed(1)} 0 1 ${sweep} ${(-2 * rad).toFixed(1)} 0z`;
+  return c(ro, 1) + c(ri, 0);
+};
+// The ring's construction, in the sheet's line colour.
+const construction = (line, o = 0.6) => {
+  const y = C + RO + 66, ext = y + 22, a = 18; // the dimension line, its extension lines and arrowheads
+  return `<g fill="none" stroke="${line}" stroke-opacity="${o}" stroke-width="4">
+    <path d="M${C - RO - 52} ${C}H${C + RO + 52}M${C} ${C - RO - 52}V${C + RO + 52}" stroke-dasharray="34 10 6 10"/>
+    <circle cx="${C}" cy="${C}" r="${RING.r.toFixed(1)}" stroke-dasharray="14 12"/>
+    <path d="M${(C - RO).toFixed(1)} ${C + 40}V${ext.toFixed(1)}M${(C + RO).toFixed(1)} ${C + 40}V${ext.toFixed(1)}M${(C - RO).toFixed(1)} ${y.toFixed(1)}H${(C + RO).toFixed(1)}"/>
+  </g>
+  <path d="M${(C - RO).toFixed(1)} ${y.toFixed(1)}l${a} -${a / 2.6}v${(2 * a) / 2.6}zM${(C + RO).toFixed(1)} ${y.toFixed(1)}l-${a} -${a / 2.6}v${(2 * a) / 2.6}z" fill="${line}" fill-opacity="${o}"/>
+  <text x="${C}" y="${(y - 14).toFixed(1)}" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, Menlo, monospace" font-size="34" font-weight="500" fill="${line}" fill-opacity="${o}">Ø ${Math.round(2 * RO)}</text>`;
+};
+const blueprintFace = (name, { marks = true } = {}) => {
+  const { stops: [a, b, c], deep, line } = BLUEPRINTS[name];
+  return {
+    faceDefs: `${face([[0, a], [0.55, b], [1, c]], 0.35, 1)}
+    ${sheen(0.1)}
+    <pattern id="minor" width="32" height="32" patternUnits="userSpaceOnUse"><rect width="32" height="2" fill="${line}" fill-opacity="0.13"/><rect width="2" height="32" fill="${line}" fill-opacity="0.13"/></pattern>
+    <pattern id="major" width="128" height="128" patternUnits="userSpaceOnUse"><rect width="128" height="3" fill="${line}" fill-opacity="0.26"/><rect width="3" height="128" fill="${line}" fill-opacity="0.26"/></pattern>`,
+    over: [bg('url(#minor)'), bg('url(#major)'), bg('url(#sheen)'), marks ? construction(line) : ''].filter(Boolean).join('\n  '),
+    deep, line,
+  };
+};
+// The line drawing: the ring's two edges drawn thick, its section hatched and lightly filled, so it
+// still reads as a solid ring at Dock and menu-bar sizes.
+const lineDrawing = (file, title, name) => {
+  const { faceDefs, over, line } = blueprintFace(name);
+  files[file] = svg(title, `${faceDefs}
+    <pattern id="hatch" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45 ${C} ${C})"><rect width="22" height="6" fill="${line}" fill-opacity="0.55"/></pattern>`,
+  `${bg('url(#face)')}
+  ${over}
+  <path d="${annulus(RO, RI)}" fill="${line}" fill-opacity="0.3"/>
+  <path d="${annulus(RO, RI)}" fill="url(#hatch)"/>
+  <circle cx="${C}" cy="${C}" r="${RO.toFixed(1)}" fill="none" stroke="${line}" stroke-width="12"/>
+  <circle cx="${C}" cy="${C}" r="${RI.toFixed(1)}" fill="none" stroke="${line}" stroke-width="12"/>`);
+};
+lineDrawing('circle-blueprint.svg', 'Pico: the circle on a blueprint', 'blue');
+files['circle-blueprint-white-3d.svg'] = softTorus({
+  title: 'Pico: the circle, white 3D on a blueprint', ...blueprintFace('blue'),
+  body: [[0, '#ffffff'], [0.45, '#f6f9fd'], [1, '#cfdcef']],
+});
+{
+  const { faceDefs, over } = blueprintFace('blue');
+  files['circle-blueprint-neon.svg'] = svg('Pico: the circle, neon on a blueprint', `${faceDefs}
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="${(22 * K).toFixed(1)}"/>
+    </filter>`, `${bg('url(#face)')}
+  ${over}
+  ${ring(RING.r, RING.w, `stroke="${TEAL}" opacity="0.5" filter="url(#glow)"`)}
+  ${ring(RING.r, RING.w, `stroke="${TEAL}"`)}`);
+}
+lineDrawing('circle-blueprint-teal.svg', 'Pico: the circle on a teal blueprint', 'teal');
+
 for (const [name, body] of Object.entries(files)) writeFileSync(new URL(name, OUT), body);
 console.log(Object.keys(files).join('\n'));
