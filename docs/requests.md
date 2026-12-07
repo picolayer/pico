@@ -366,3 +366,6 @@ live in `design.md` say so.
 - [x] The circle on a blueprint, for developer builds in the future (C35–C38), and suggestions for more circle styles.
 - [x] All twelve suggested circle styles, built one by one as experimental options (C39–C50).
 - [ ] Pick the icon and how Pico is used, then make them live (app icons, menu bar, org avatar).
+
+### Writing
+- [ ] AES (Agentic English Subset): a standard for how agents write for people and for other agents, from research on controlled languages, complaints about model output, prose linters and agent message standards; a Vale linter, a clarity benchmark, before and after examples, and a live test against a model (PR #50).
