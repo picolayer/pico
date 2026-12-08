@@ -2249,6 +2249,16 @@ async fn the_time_zone_is_the_mac_s_until_you_choose_one() {
     // What the lead and workers run on: defaults until set; tidied; a change that doesn't say
     // leaves it.
     assert_eq!(now.models, Some(Models::default()));
+    // What they run on now, the defaults worked out (said once the daemon knows its config).
+    assert_eq!(now.models_in_use, None);
+    let mut cfg = pico_core::Config::default();
+    cfg.worker.model = Some("sonnet".into());
+    let _ = d.state.config.set(cfg);
+    *d.state.lead_in_use.write().unwrap() =
+        Some(ModelChoice { harness: Some("claude-code".into()), model: Some("opus".into()), effort: None });
+    let used = c.settings().await.unwrap().models_in_use.unwrap();
+    assert_eq!(used.lead.harness.as_deref(), Some("claude-code"));
+    assert_eq!(used.workers, ModelChoice { harness: Some("claude".into()), model: Some("sonnet".into()), effort: None });
     let models = Models {
         lead: ModelChoice { harness: Some("api".into()), model: Some(" claude-opus-5-5 ".into()), effort: Some(Effort::Max) },
         workers: ModelChoice { harness: Some("codex".into()), model: Some(String::new()), effort: Some(Effort::Low) },
@@ -2258,6 +2268,8 @@ async fn the_time_zone_is_the_mac_s_until_you_choose_one() {
     let m = c.settings().await.unwrap().models.unwrap();
     assert_eq!((m.lead.model.as_deref(), m.lead.effort), (Some("claude-opus-5-5"), Some(Effort::Max)));
     assert_eq!((m.workers.harness.as_deref(), m.workers.model.as_deref(), m.workers.effort), (Some("codex"), None, Some(Effort::Low)));
+    let used = c.settings().await.unwrap().models_in_use.unwrap();
+    assert_eq!((used.workers.harness.as_deref(), used.workers.effort), (Some("claude"), Some(Effort::Low)), "no codex here: the default");
     let wrong = ModelChoice { harness: Some("telepathy".into()), ..ModelChoice::default() };
     c.set_settings(Settings { models: Some(Models { lead: wrong, ..m }), ..Default::default() }).await.unwrap();
     assert_eq!(c.settings().await.unwrap().models.unwrap().lead.harness, None, "not a harness the lead has");

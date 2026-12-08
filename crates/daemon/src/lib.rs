@@ -86,6 +86,10 @@ pub struct AppState {
     pub signin_check: Notify,
     /// What the lead runs on changed (Settings → Agents): build it again.
     pub relead: Notify,
+    /// What the lead runs on now (set by the daemon each time it's built).
+    pub lead_in_use: std::sync::RwLock<Option<pico_protocol::ModelChoice>>,
+    /// The config, for what workers run on. Unset (tests): not said.
+    pub config: std::sync::OnceLock<pico_core::Config>,
     /// Slack's Web API, while connected: reading, finding people, drafting.
     pub slack_client: std::sync::RwLock<Option<pico_slack::Client>>,
     /// Where the files you attach are kept. Unset: attaching isn't available.
@@ -163,6 +167,8 @@ impl AppState {
             slack_reload: Notify::new(),
             signin_check: Notify::new(),
             relead: Notify::new(),
+            lead_in_use: std::sync::RwLock::default(),
+            config: std::sync::OnceLock::new(),
             slack_client: std::sync::RwLock::default(),
             attachments: std::sync::OnceLock::new(),
             developer,
@@ -1632,8 +1638,23 @@ async fn renew_signin(State(s): Shared, Json(req): Json<RenewRequest>) -> ApiRes
     Ok(Json(serde_json::json!({"started": true})))
 }
 
+/// What the lead and workers run on now, the defaults worked out.
+fn in_use(s: &AppState, models: &pico_protocol::Models) -> Option<pico_protocol::Models> {
+    let lead = s.lead_in_use.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()?;
+    let cfg = s.config.get()?;
+    let agent = pico_core::models::default_agent(cfg, models);
+    let (model, effort) = pico_core::models::worker_model(cfg, models, &agent);
+    let workers = pico_protocol::ModelChoice {
+        harness: Some(agent),
+        model,
+        effort: effort.as_deref().and_then(pico_protocol::Effort::named),
+    };
+    Some(pico_protocol::Models { lead, workers })
+}
+
 /// The settings the daemon keeps, as they are now.
 async fn current_settings(s: &AppState) -> Result<pico_protocol::api::Settings, StoreError> {
+    let models = pico_core::models::load(&s.store).await?;
     Ok(pico_protocol::api::Settings {
         developer: s.developer.on(),
         access: s.access.get().map(pico_core::access::AccessMode::get).unwrap_or_default(),
@@ -1643,7 +1664,8 @@ async fn current_settings(s: &AppState) -> Result<pico_protocol::api::Settings, 
         auto_resume: Some(pico_core::usage::auto_resume(&s.store).await?),
         reserve: Some(pico_core::reserve::load(&s.store).await?),
         agent_projects: Some(pico_core::reserve::agent_projects(&s.store).await?),
-        models: Some(pico_core::models::load(&s.store).await?),
+        models: Some(models.clone()),
+        models_in_use: in_use(s, &models),
     })
 }
 

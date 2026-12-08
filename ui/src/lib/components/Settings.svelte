@@ -87,6 +87,10 @@
     return CLAUDE_CODE_MODELS
   }
   const blank = (s: string) => (s.trim() === '' ? undefined : s.trim())
+  const HARNESS_NAMES: Record<string, string> = { 'claude-code': 'Claude Code', api: 'Claude API', offline: 'offline' }
+  /** A default, and what it is now (`now`), when that's known and it's what applies. */
+  const withNow = (label: string, now: string | undefined | null, applies: boolean) => (applies && now ? `${label} (${now})` : label)
+  const effortName = (e: string | undefined) => EFFORTS.find((o) => o.value === e)?.label
   /** Which situations are critical. */
   const CRITICAL = [
     { value: 'P0', label: 'P0' },
@@ -768,21 +772,26 @@
           {@const workers = pico.models.workers}
           {@const agents = pico.usage?.agents ?? []}
           {@const workerKind = agents.find((a) => a.name === workers.harness)?.kind ?? agents[0]?.kind}
+          {@const now = pico.modelsInUse}
+          {@const leadNow = now?.lead.harness}
+          {@const ownEffort = leadNow === 'claude-code' ? "Claude Code's own" : undefined}
           <Group
             title="Models"
-            hint="What the lead thinks with, and what its workers run on. Left on the default, each goes by pico.toml, else the harness's own. More effort is slower and uses more."
+            hint="What the lead thinks with, and what its workers run on. Automatic is the Claude API when an API key is set, else your Claude Code login. Left on the default, each goes by pico.toml, else the harness's own; in brackets, what that is now. More effort is slower and uses more."
           >
             <Row label="Lead" detail="Plans, decides and talks to you">
               <span class="model-choice">
                 <Select
                   label="The lead's harness"
-                  options={LEAD_HARNESSES}
+                  options={LEAD_HARNESSES.map((o) =>
+                    o.value === '' ? { ...o, label: withNow(o.label, leadNow && HARNESS_NAMES[leadNow], !lead.harness) } : o,
+                  )}
                   value={lead.harness ?? ''}
                   onchange={(h) => void pico.setModels('lead', { ...lead, harness: blank(h) }, 'mouse')}
                 />
                 <Field
                   aria-label="The lead's model"
-                  placeholder="Default model"
+                  placeholder={withNow('Default model', now?.lead.model, true)}
                   list="lead-models"
                   value={lead.model ?? ''}
                   onchange={(e: Event & { currentTarget: HTMLInputElement }) => void pico.setModels('lead', { ...lead, model: blank(e.currentTarget.value) }, 'text')}
@@ -792,7 +801,9 @@
                 </datalist>
                 <Select
                   label="The lead's effort"
-                  options={EFFORTS}
+                  options={EFFORTS.map((o) =>
+                    o.value === '' ? { ...o, label: withNow(o.label, effortName(now?.lead.effort) ?? ownEffort, !lead.effort) } : o,
+                  )}
                   value={lead.effort ?? ''}
                   onchange={(v) => void pico.setModels('lead', { ...lead, effort: v === '' ? undefined : v }, 'mouse')}
                 />
@@ -802,13 +813,16 @@
               <span class="model-choice">
                 <Select
                   label="The workers' agent"
-                  options={[{ value: '', label: 'Default agent' }, ...agents.map((a) => ({ value: a.name, label: a.name }))]}
+                  options={[
+                    { value: '', label: withNow('Default agent', now?.workers.harness, !workers.harness) },
+                    ...agents.map((a) => ({ value: a.name, label: a.name })),
+                  ]}
                   value={workers.harness ?? ''}
                   onchange={(h) => void pico.setModels('workers', { ...workers, harness: blank(h) }, 'mouse')}
                 />
                 <Field
                   aria-label="The workers' model"
-                  placeholder="Default model"
+                  placeholder={withNow('Default model', now ? (now.workers.model ?? "the agent's own") : undefined, true)}
                   list="worker-models"
                   value={workers.model ?? ''}
                   onchange={(e: Event & { currentTarget: HTMLInputElement }) => void pico.setModels('workers', { ...workers, model: blank(e.currentTarget.value) }, 'text')}
@@ -818,7 +832,9 @@
                 </datalist>
                 <Select
                   label="The workers' effort"
-                  options={EFFORTS}
+                  options={EFFORTS.map((o) =>
+                    o.value === '' ? { ...o, label: withNow(o.label, now ? (effortName(now.workers.effort) ?? "the agent's own") : undefined, !workers.effort) } : o,
+                  )}
                   value={workers.effort ?? ''}
                   onchange={(v) => void pico.setModels('workers', { ...workers, effort: v === '' ? undefined : v }, 'mouse')}
                 />

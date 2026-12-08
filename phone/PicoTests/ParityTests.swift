@@ -404,6 +404,10 @@ struct ActionTests {
         """#.utf8))
         #expect(m.models == Models(lead: ModelChoice(harness: "api", effort: .xhigh)))
         #expect(a.models == nil, "an older Mac: its config")
+        let u = try Wire.decoder.decode(PicoSettings.self, from: Data(#"""
+        {"developer":false,"access":"ask","models_in_use":{"lead":{"harness":"claude-code","model":"opus"},"workers":{"harness":"claude"}}}
+        """#.utf8))
+        #expect(u.modelsInUse?.lead == ModelChoice(harness: "claude-code", model: "opus"))
         let d = try Wire.decoder.decode(Brief.self, from: Data(#"""
         {"held":[{"decision_id":3,"kind":{"type":"permission"},"priority":"P1","question":"Run it?","options":["allow","deny"],
                   "created_at":"2026-12-08T09:00:00Z","held":{"answer":"allow","at":"2026-12-08T09:00:05Z"}}]}

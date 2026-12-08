@@ -300,6 +300,7 @@ export class FakeApi implements Api {
     reserve: { percent: 0, priority: 'P0', projects: [], contexts: [] },
     agent_projects: [],
     models: { lead: {}, workers: {} },
+    models_in_use: { lead: { harness: 'claude-code', model: 'opus' }, workers: { harness: 'claude' } },
   }
 
   async settings(): Promise<Settings> {
@@ -318,6 +319,7 @@ export class FakeApi implements Api {
       reserve: settings.reserve ?? this.settingsState.reserve,
       agent_projects: settings.agent_projects ?? this.settingsState.agent_projects,
       models: settings.models ?? this.settingsState.models,
+      models_in_use: this.settingsState.models_in_use,
     }
     return this.settingsState
   }

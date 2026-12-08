@@ -1584,6 +1584,11 @@ impl Effort {
             Effort::Max => "max",
         }
     }
+
+    /// `low` … `max`; anything else is None.
+    pub fn named(name: &str) -> Option<Effort> {
+        Effort::ALL.into_iter().find(|e| e.as_str() == name.trim())
+    }
 }
 
 /// What the lead, or its workers, run on: the harness, the model and how hard it thinks. Each
@@ -2421,6 +2426,11 @@ pub mod api {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         pub models: Option<super::Models>,
+        /// What the lead and workers run on now, the defaults worked out: the lead's harness is
+        /// `claude-code`, `api` or `offline`; an effort left out is the harness's own. Only read.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub models_in_use: Option<super::Models>,
     }
 
     /// How much work may do without asking you. Reading is always fine.

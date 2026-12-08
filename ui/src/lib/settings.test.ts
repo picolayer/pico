@@ -566,6 +566,14 @@ test('what the lead and workers run on, under Agents, is kept by the daemon', as
     api.usage = { agents: [agent('claude'), agent('codex')] } satisfies AgentsUsage
   })
   const models = await screen.findByRole('region', { name: 'Models' })
+  // The defaults say what they are now.
+  const option = (name: string) => within(within(models).getByRole('combobox', { name })).getAllByRole('option')[0]
+  expect(option("The lead's harness")).toHaveTextContent('Automatic (Claude Code)')
+  expect(option("The lead's effort")).toHaveTextContent("Default (Claude Code's own)")
+  expect(option("The workers' agent")).toHaveTextContent('Default agent (claude)')
+  expect(option("The workers' effort")).toHaveTextContent("Default (the agent's own)")
+  expect(within(models).getByRole('combobox', { name: "The lead's model" })).toHaveAttribute('placeholder', 'Default model (opus)')
+  expect(within(models).getByRole('combobox', { name: "The workers' model" })).toHaveAttribute('placeholder', "Default model (the agent's own)")
 
   // The lead: on the API, at max effort, with a model typed in.
   await user.selectOptions(within(models).getByRole('combobox', { name: "The lead's harness" }), 'Claude API')

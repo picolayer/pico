@@ -48,4 +48,9 @@ agent_projects?: Array<AgentProjects>,
 /**
  * What the lead and its workers run on. Left out of a change, it stays as it was.
  */
-models?: Models, };
+models?: Models, 
+/**
+ * What the lead and workers run on now, the defaults worked out: the lead's harness is
+ * `claude-code`, `api` or `offline`; an effort left out is the harness's own. Only read.
+ */
+models_in_use?: Models, };

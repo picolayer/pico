@@ -628,6 +628,7 @@ export class Pico {
       this.reserve = s.reserve ?? null
       this.agentProjects = s.agent_projects ?? null
       this.models = s.models ?? null
+      this.modelsInUse = s.models_in_use ?? null
       dev.on = this.developer
     } catch {
       // An older daemon, or not reachable yet: as it was.
@@ -739,6 +740,8 @@ export class Pico {
 
   /** What the lead and its workers run on (harness, model, effort); null: an older daemon. */
   models = $state<Models | null>(null)
+  /** What they run on now, the defaults worked out; null: an older daemon, or not known. */
+  modelsInUse = $state<Models | null>(null)
 
   /** Run the lead or the workers (`who`) on `choice`; anything left out is the default. */
   async setModels(who: 'lead' | 'workers', choice: ModelChoice, via: Via): Promise<void> {
@@ -748,6 +751,7 @@ export class Pico {
     try {
       const s = await this.api.setSettings({ developer: this.developer === true, access: this.access, models })
       this.models = s.models ?? models
+      this.modelsInUse = s.models_in_use ?? this.modelsInUse
       this.track('models', {
         who,
         harness: choice.harness ?? 'default',

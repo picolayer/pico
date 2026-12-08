@@ -445,6 +445,9 @@ struct PicoSettings: Codable, Hashable, Sendable {
     /// What the lead and its workers run on. Left out (nil) of a change, it stays; nil from an
     /// older Mac, which goes by its config.
     var models: Models?
+    /// What they run on now, the defaults worked out (the lead's harness `claude-code`, `api` or
+    /// `offline`; an effort left out is the harness's own). Only read; nil when not known.
+    var modelsInUse: Models?
 }
 
 /// How hard a model thinks: more is slower and uses more.

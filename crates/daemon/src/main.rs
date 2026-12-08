@@ -12,7 +12,7 @@ use pico_core::{
 use pico_daemon::client::Client;
 use pico_daemon::push::{Apns, Everywhere, Keys, PhoneNotifier};
 use pico_daemon::{AppState, DesktopNotifier, Notifications, logview, paths};
-use pico_protocol::{CardId, DecisionId, MessageId, Scope, TaskId};
+use pico_protocol::{CardId, DecisionId, Effort, MessageId, ModelChoice, Scope, TaskId};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -591,7 +591,11 @@ async fn shutdown_signal() {
 }
 
 /// The lead's model, per `[lead] via` (see [`LeadVia`]).
-async fn lead_model(cfg: &LeadConfig, accounts: Vec<(String, Option<std::path::PathBuf>)>) -> Arc<dyn LeadModel> {
+async fn lead_model(
+    cfg: &LeadConfig,
+    accounts: Vec<(String, Option<std::path::PathBuf>)>,
+) -> (Arc<dyn LeadModel>, ModelChoice) {
+    let effort = cfg.effort.as_deref().and_then(Effort::named);
     let claude_code = || {
         let model = cfg.model.clone().or_else(|| Some("opus".into()));
         tracing::info!(
@@ -599,12 +603,13 @@ async fn lead_model(cfg: &LeadConfig, accounts: Vec<(String, Option<std::path::P
             accounts = accounts.len(),
             "lead: your Claude Code login (claude -p)"
         );
+        let used = ModelChoice { harness: Some("claude-code".into()), model: model.clone(), effort };
         let lead =
             ClaudeCodeLead::new(ClaudeBackend::default().program, model, paths::home().join("lead"), &[paths::home()])
                 .with_accounts(accounts.clone())
                 .with_chat_model(cfg.chat_model.clone())
                 .with_effort(cfg.effort.clone());
-        Arc::new(lead) as Arc<dyn LeadModel>
+        (Arc::new(lead) as Arc<dyn LeadModel>, used)
     };
     let api = async || match AnthropicModel::from_env().await {
         Ok(mut m) => {
@@ -615,13 +620,15 @@ async fn lead_model(cfg: &LeadConfig, accounts: Vec<(String, Option<std::path::P
                 m.effort.clone_from(effort);
             }
             tracing::info!(model = %m.model, "lead: the Messages API");
-            Ok(Arc::new(m) as Arc<dyn LeadModel>)
+            let used =
+                ModelChoice { harness: Some("api".into()), model: Some(m.model.clone()), effort: Effort::named(&m.effort) };
+            Ok((Arc::new(m) as Arc<dyn LeadModel>, used))
         }
         Err(e) => Err(e),
     };
     let offline = |why: &str| {
         tracing::warn!("{why}; running offline (the lead only understands `in <path>: <instructions>`)");
-        Arc::new(OfflineModel) as Arc<dyn LeadModel>
+        (Arc::new(OfflineModel) as Arc<dyn LeadModel>, ModelChoice { harness: Some("offline".into()), ..ModelChoice::default() })
     };
     let has_key =
         ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"].iter().any(|k| std::env::var(k).is_ok_and(|v| !v.is_empty()));
@@ -647,7 +654,9 @@ async fn relead(
         match pico_core::models::load(&state.store).await {
             Ok(chosen) => {
                 let lead = pico_core::models::lead_config(&cfg, &chosen);
-                switch.set(lead_model(&lead, accounts.clone()).await);
+                let (model, used) = lead_model(&lead, accounts.clone()).await;
+                switch.set(model);
+                *state.lead_in_use.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(used);
             }
             Err(e) => tracing::warn!(error = %e, "couldn't read what the lead runs on"),
         }
@@ -774,7 +783,12 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     // you change it there.
     let chosen = pico_core::models::load(&store).await.unwrap_or_default();
     let lead = pico_core::models::lead_config(&cfg.lead, &chosen);
-    let switch = if offline { None } else { Some(Arc::new(Switchable::new(lead_model(&lead, cfg.claude_accounts()).await))) };
+    let (switch, lead_used) = if offline {
+        (None, ModelChoice { harness: Some("offline".into()), ..ModelChoice::default() })
+    } else {
+        let (model, used) = lead_model(&lead, cfg.claude_accounts()).await;
+        (Some(Arc::new(Switchable::new(model))), used)
+    };
     let model: Arc<dyn LeadModel> = match &switch {
         Some(s) => s.clone(),
         None => Arc::new(OfflineModel),
@@ -813,6 +827,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     std::fs::create_dir_all(&work)?;
     cfg.worker.work_dir = Some(work);
     let (lead_cfg, accounts) = (cfg.lead.clone(), cfg.claude_accounts());
+    let cfg_seen = cfg.clone();
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
     // How much work may do without asking, as you left it (the shield by the prompt).
     if let Err(e) = core.access().load(&store).await {
@@ -821,6 +836,8 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let state = AppState::new(store, pool, clock, activity, token, notifications, developer);
     let _ = state.access.set(core.access());
     let _ = state.chat.set(chat);
+    let _ = state.config.set(cfg_seen);
+    *state.lead_in_use.write().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(lead_used);
     let _ = state.attachments.set(attachments);
     let _ = state.agents.set(agents);
     *state.projects.lock().unwrap_or_else(std::sync::PoisonError::into_inner) =

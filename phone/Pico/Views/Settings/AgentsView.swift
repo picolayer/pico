@@ -13,8 +13,9 @@ struct AgentsView: View {
     var body: some View {
         Form {
             if let models = model.settings?.models {
-                ModelSection(lead: true, choice: models.lead, agents: model.usage?.agents ?? [])
-                ModelSection(lead: false, choice: models.workers, agents: model.usage?.agents ?? [])
+                let now = model.settings?.modelsInUse
+                ModelSection(lead: true, choice: models.lead, now: now?.lead, agents: model.usage?.agents ?? [])
+                ModelSection(lead: false, choice: models.workers, now: now?.workers, agents: model.usage?.agents ?? [])
             }
             if let on = model.settings?.autoResume {
                 Section {
@@ -79,6 +80,8 @@ private struct ModelSection: View {
     @Environment(AppModel.self) private var model
     let lead: Bool
     let choice: ModelChoice
+    /// What it runs on now, the defaults worked out; nil when not known.
+    let now: ModelChoice?
     let agents: [AgentUsage]
     @State private var typed = ""
 
@@ -86,18 +89,18 @@ private struct ModelSection: View {
         Section {
             Picker(lead ? "Harness" : "Agent", selection: Binding(get: { choice.harness ?? "" }, set: { h in save { $0.harness = h.isEmpty ? nil : h } })) {
                 if lead {
-                    Text("Automatic").tag("")
+                    Text(defaulted(String(localized: "Automatic"), now?.harness.map(harnessName), applies: choice.harness == nil)).tag("")
                     Text("Claude Code").tag("claude-code")
                     Text("Claude API").tag("api")
                 } else {
-                    Text("Default Agent").tag("")
+                    Text(defaulted(String(localized: "Default Agent"), now?.harness, applies: choice.harness == nil)).tag("")
                     ForEach(agents) { a in Text(a.name).tag(a.name) }
                 }
             }
             .accessibilityIdentifier(lead ? "lead-harness" : "workers-agent")
             LabeledContent("Model") {
                 HStack {
-                    TextField("Default", text: $typed)
+                    TextField(defaulted(String(localized: "Default"), now.map { $0.model ?? String(localized: "the agent's own") }, applies: true), text: $typed)
                         .multilineTextAlignment(.trailing)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -113,7 +116,7 @@ private struct ModelSection: View {
             }
             .accessibilityIdentifier(lead ? "lead-model" : "workers-model")
             Picker("Effort", selection: Binding(get: { choice.effort }, set: { e in save { $0.effort = e } })) {
-                Text("Default").tag(Effort?.none)
+                Text(defaulted(String(localized: "Default"), now.map { n in n.effort.map { String(localized: $0.label) } ?? ownEffort }, applies: choice.effort == nil)).tag(Effort?.none)
                 ForEach(Effort.allCases, id: \.self) { e in Text(e.label).tag(Effort?.some(e)) }
             }
             .accessibilityIdentifier(lead ? "lead-effort" : "workers-effort")
@@ -121,13 +124,32 @@ private struct ModelSection: View {
             Text(lead ? "Lead" : "Workers")
         } footer: {
             if lead {
-                Text("What the lead plans, decides and talks to you with. On the default, it goes by the Mac's config, else the harness's own. More effort is slower and uses more.")
+                Text("What the lead plans, decides and talks to you with. Automatic is the Claude API when an API key is set, else your Claude Code login. On the default, it goes by the Mac's config, else the harness's own; in brackets, what that is now. More effort is slower and uses more.")
             } else {
                 Text("New work goes to this agent, with this model and effort; the model goes to agents of the same kind.")
             }
         }
         .onAppear { typed = choice.model ?? "" }
         .onChange(of: choice.model) { _, m in typed = m ?? "" }
+    }
+
+    /// A default, and what it is now, when that's known and it's what applies.
+    private func defaulted(_ label: String, _ now: String?, applies: Bool) -> String {
+        guard applies, let now else { return label }
+        return "\(label) (\(now))"
+    }
+
+    private func harnessName(_ h: String) -> String {
+        switch h {
+        case "claude-code": String(localized: "Claude Code")
+        case "api": String(localized: "Claude API")
+        default: h
+        }
+    }
+
+    /// An effort left out: the harness's own.
+    private var ownEffort: String {
+        lead && now?.harness == "claude-code" ? String(localized: "Claude Code's own") : String(localized: "the agent's own")
     }
 
     /// Model names as the harness knows them.
