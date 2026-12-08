@@ -55,12 +55,34 @@ requires) and counts builds in `CURRENT_PROJECT_VERSION`.
 
 ## Releasing
 
-1. Move what's under `## [Unreleased]` into `## [x.y.z] - YYYY-MM-DD`, and add its compare link
-   at the bottom.
-2. Set the version in `Cargo.toml` (and refresh `Cargo.lock` with `cargo check`).
-3. Commit as `chore(release): x.y.z`, tag it `vx.y.z`, push the commit and the tag.
-4. Make the GitHub release from the tag with that section as its notes (`--prerelease` for an
-   alpha): `gh release create vx.y.z --prerelease --title vx.y.z --notes-file <section>`.
+From an up-to-date, clean `main`, with what's new written under `## [Unreleased]` in
+`CHANGELOG.md`:
+
+```sh
+scripts/release.sh --dry-run   # the version it'll be, and the notes
+scripts/release.sh             # the next alpha (or: scripts/release.sh 0.2.0)
+```
+
+It moves what's under `## [Unreleased]` into `## [x.y.z] - YYYY-MM-DD` with its compare link,
+sets the version in `Cargo.toml` (and `Cargo.lock`), commits `chore(release): x.y.z`, tags
+`vx.y.z` and pushes both. The tag runs `.github/workflows/release.yml`, which makes the GitHub
+release (a pre-release for an alpha) with that section as its notes and attaches:
+
+| File | What it is |
+| --- | --- |
+| `pico-x.y.z-macos-arm64.dmg` | The Mac app, signed with Developer ID and notarized; it carries the daemon and runs it (drag it to Applications) |
+| `pico-x.y.z-macos-arm64.tar.gz` | The daemon and CLI on their own, for a Mac without the app |
+| `pico-x.y.z-linux-x86_64.tar.gz` | The daemon and CLI for Linux (a machine the Mac app connects to with `PICO_URL`) |
+| `pico-x.y.z-linux-amd64.deb`, `…-linux-x86_64.AppImage` | The desktop app for Linux |
+
+and sends the iPhone app to TestFlight. Watch it with `gh run watch`; a job that failed runs again
+with `gh run rerun --failed <run>`, or the whole release with Actions → Release → Run workflow and
+the tag (uploads replace what's there). A wrong release: delete the GitHub release and the tag
+(`gh release delete vx.y.z --cleanup-tag`), fix, and release the next version rather than reusing
+the number.
+
+A build of your own to install on your Mac is signed the same way (see the README), so it takes
+over the daemon from the one before.
 
 ## CI and release builds
 

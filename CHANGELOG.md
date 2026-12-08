@@ -12,6 +12,10 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Releases in one step: `scripts/release.sh` rolls the changelog, sets the version, tags and
+  pushes; the tag's workflow makes the GitHub release with the Mac app as a signed, notarized
+  `.dmg`, the daemon for macOS and Linux, the Linux app, and the iPhone app on TestFlight.
+
 - A new app icon, and thirteen more to choose from (Settings → Appearance → App icon), in the accent
   or a colour of their own: Pico's own is the ring in soft 3D on black. The others are the classic
   neon ring, 3D, bevel, pixel, a white ring on a tile of colour or a gradient, a neon tube, machined
