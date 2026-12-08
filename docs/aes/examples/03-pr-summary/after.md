@@ -4,7 +4,7 @@ Before this PR, the sender dropped a failed delivery after one try. Now `webhook
 
 - `WEBHOOK_MAX_ATTEMPTS` sets the number of tries. The default is 5.
 - Migration `0042_webhook_failures.sql` only adds the table. It needs no backfill.
-- Not in this PR: a page to see and resend failed deliveries (#230).
+- Not in this PR: a page to see and resend failed deliveries ([#230](https://github.com/acme/webhooks/issues/230)).
 
 Tests: 12 new tests in `deliver.test.ts`. `bun test` passes 214 of 214.
 

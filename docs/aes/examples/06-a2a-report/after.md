@@ -1,6 +1,6 @@
 - Task: fix the flaky test `test_refund_webhook_retries`.
-- Status: needs_decision. PR #233 changes `webhooks/retry.py`, which the brief ruled out.
-- Result: the test waited with real `time.sleep`, so a slow machine missed a retry. It now uses a fake clock from `freezegun`. The fix is PR #233.
+- Status: needs_decision. The fix changes `webhooks/retry.py`, which the brief ruled out.
+- Result: [PR #233](https://github.com/acme/payments/pull/233). The test waited with real `time.sleep`, so a slow machine missed a retry. It now uses a fake clock from `freezegun`.
 - Evidence: `pytest tests/test_webhooks.py -k test_refund_webhook_retries --count 50` gave 50 passed, 0 failed, on my machine. CI has not run on PR #233 yet.
-- Not done: the fake clock needs a `clock` parameter in `webhooks/retry.py` (3 lines). PR #231 also changes that file, so the two PRs conflict.
+- Not done: the fake clock needs a `clock` parameter in `webhooks/retry.py` (3 lines). [PR #231](https://github.com/acme/payments/pull/231) also changes that file, so the two PRs conflict.
 - Next: pick one. (a) Merge PR #231 first, then I rebase PR #233 on it. (b) I drop the `retry.py` change and patch `time.sleep` in the test instead, which is a weaker fix.

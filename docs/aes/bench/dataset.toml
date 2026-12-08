@@ -3,6 +3,8 @@
 #   kind    sets the length budget (F3) and, for agent messages, the required fields (A3, A4).
 #   answer  is a regex for the bottom line; the benchmark counts the words a reader reads before it (F1).
 #   facts   are regexes for facts both versions must keep, so a shorter rewrite cannot win by dropping them.
+#   result  is a regex for the link to what the work made, when there is one; the benchmark checks
+#           that it is the first link and sits at the top (F16).
 
 [[pair]]
 id = "01-status-update"
@@ -18,6 +20,7 @@ kind = "error"
 before = "../examples/02-error-report/before.md"
 after = "../examples/02-error-report/after.md"
 answer = 'in their email'
+result = 'pull/219'
 facts = ['normalize_email', 'email\.rs', 'a1b2c3d', '#212', '#219', 'login_with_plus_address', '148', '312', '41', 'unlock\.sh', '401', 'ana\+test']
 
 [[pair]]
@@ -50,6 +53,7 @@ kind = "report"
 before = "../examples/06-a2a-report/before.md"
 after = "../examples/06-a2a-report/after.md"
 answer = 'retry\.py'
+result = 'pull/233'
 facts = ['freezegun', 'time\.sleep', '50', '#233', 'retry\.py', 'clock']
 
 [[pair]]
@@ -67,3 +71,12 @@ before = "../examples/08-explanation/before.md"
 after = "../examples/08-explanation/after.md"
 answer = 'COPY \. \.|npm ci (?:runs|re-?runs)|reinstalls? (?:every|all)|cache'
 facts = ['9[- ]minute', 'COPY \. \.', 'npm ci', '\.dockerignore', 'node_modules', '1\.2 GB', '1 ?(?:-|–|to) ?2\b']
+
+[[pair]]
+id = "09-work-report"
+kind = "status"
+before = "../examples/09-work-report/before.md"
+after = "../examples/09-work-report/after.md"
+answer = 'upgrad\w* the Stripe SDK|Stripe SDK (?:is )?(?:on |to )?v?14'
+result = 'pull/241'
+facts = ['12\.18\.0', '14\.2\.0', 'constructEvent', 'webhooks\.ts', 'client\.ts', '#229', '#236', '#238', '#240', '#241', '8812345', '312']

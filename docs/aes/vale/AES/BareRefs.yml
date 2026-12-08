@@ -1,0 +1,58 @@
+# F15: link what you name. A PR, issue or commit named by number alone is not a link.
+# A script rule, because it must skip text inside links, code spans and code blocks,
+# and flag each reference once, only when no earlier link points at the same number.
+# GitHub closing keywords (Closes #198) are left alone: GitHub needs that form.
+extends: script
+message: "F15: '%s' is not a link. Link it the first time you name it."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#f15-link-what-you-name
+level: warning
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  mask := func(s, pat) {
+    for m in text.re_find(pat, s, -1) {
+      s = s[:m[0].begin] + text.repeat(" ", m[0].end - m[0].begin) + s[m[0].end:]
+    }
+    return s
+  }
+  remember := func(set, label, url) {
+    for n in text.re_find(`#(\d+)`, label, -1) { set[n[1].text] = true }
+    for n in text.re_find(`/(?:pull|issues|merge_requests)/(\d+)`, url, -1) { set[n[1].text] = true }
+    for n in text.re_find(`/commits?/([0-9a-f]{7})`, url, -1) { set[n[1].text] = true }
+  }
+  linked := {}
+  flagged := {}
+  in_fence := false
+  offset := 0
+  for line in text.split(scope, "\n") {
+    t := text.trim_space(line)
+    if text.has_prefix(t, "```") || text.has_prefix(t, "~~~") {
+      in_fence = !in_fence
+    } else if !in_fence {
+      for m in text.re_find(`\[([^\]]*)\]\(([^)]*)\)`, line, -1) { remember(linked, m[1].text, m[2].text) }
+      for m in text.re_find(`<(https?://[^|>]*)\|([^>]*)>`, line, -1) { remember(linked, m[2].text, m[1].text) }
+      for m in text.re_find(`https?://\S+`, line, -1) { remember(linked, "", m[0].text) }
+      nolinks := mask(line, `\[[^\]]*\]\([^)]*\)|\[[^\]]*\]\[[^\]]*\]|<https?://[^>]*>|https?://\S+`)
+      nocode := mask(nolinks, "`[^`]*`")
+      nocode = mask(nocode, `(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+(?:[\w.-]+/[\w.-]+)?#\d+`)
+      found := []
+      for m in text.re_find(`(?:^|[^\w/&#])((?:[\w.-]+/[\w.-]+)?#(\d+))\b`, nocode, -1) {
+        found = append(found, [m[1], m[2].text])
+      }
+      for m in text.re_find(`(?i)\b((?:PR|pull request|MR|merge request|issue|ticket)\s+(\d+))\b`, nocode, -1) {
+        // "Issue 9, 2025" is an edition of a publication, not a ticket.
+        if !text.re_match(`^,?\s*\(?(?:\d{1,2}\s+[A-Z][a-z]+\s+)?(?:19|20)\d\d\b`, nocode[m[0].end:]) { found = append(found, [m[1], m[2].text]) }
+      }
+      for m in text.re_find("(?i)\\bcommit\\s+(`?([0-9a-f]{7,40})`?)", nolinks, -1) {
+        if text.re_match(`\d`, m[2].text) { found = append(found, [m[1], m[2].text[:7]]) }
+      }
+      for f in found {
+        if !linked[f[1]] && !flagged[f[1]] {
+          flagged[f[1]] = true
+          matches = append(matches, {begin: offset + f[0].begin, end: offset + f[0].end})
+        }
+      }
+    }
+    offset += len(line) + 1
+  }

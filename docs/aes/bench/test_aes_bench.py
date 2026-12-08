@@ -17,9 +17,9 @@ sys.modules["aes_bench"] = bench  # dataclasses look the module up by name
 spec.loader.exec_module(bench)
 
 
-def measure(md: str, kind=None, answer=None, facts=()):
+def measure(md: str, kind=None, answer=None, facts=(), result=None):
     doc = bench.parse("x.md", md)
-    return bench.measure(doc, [], kind, answer, list(facts))
+    return bench.measure(doc, [], kind, answer, list(facts), result)
 
 
 def test_sentences_split_on_full_stops_and_enumerators():
@@ -80,3 +80,67 @@ def test_s8_and_w1_flag_empty_claims_and_hard_words(tmp_path):
     assert checks(empty).count("AES.EmptyClaims") == 1
     assert checks(empty).count("AES.PlainWords") == 2
     assert checks(plain) == []
+
+
+RESULT_TOP = (
+    "PR: [acme/shop#241 Upgrade the Stripe SDK](https://github.com/acme/shop/pull/241)\n\n"
+    "The shop now uses Stripe SDK 14.2.0. It closes [issue #229](https://github.com/acme/shop/issues/229).\n"
+)
+RESULT_BURIED = (
+    "The shop now uses Stripe SDK 14.2.0. It closes [issue #229](https://github.com/acme/shop/issues/229).\n\n"
+    "The PR is [#241](https://github.com/acme/shop/pull/241).\n"
+)
+
+
+def test_links_are_read_with_their_text_and_block():
+    doc = bench.parse("x.md", RESULT_BURIED)
+    assert doc.links == [
+        ("https://github.com/acme/shop/issues/229", "issue #229", 0),
+        ("https://github.com/acme/shop/pull/241", "#241", 1),
+    ]
+
+
+def test_f16_result_line_is_not_counted_before_the_bottom_line():
+    m = measure(RESULT_TOP, answer="Stripe SDK 14")
+    assert m["words_to_answer"] == 4
+
+
+def test_f16_result_place_and_penalty():
+    top = measure(RESULT_TOP, kind="status", result="pull/241")
+    buried = measure(RESULT_BURIED, kind="status", result="pull/241")
+    missing = measure("The PR is #241.", kind="status", result="pull/241")
+    assert (top["result_place"], buried["result_place"], missing["result_place"]) == ("top", "linked", "missing")
+    for m in (top, buried, missing):
+        m["aes_alerts"] = {"error": 0, "warning": 0, "suggestion": 0}
+    penalty = lambda m: bench.penalties(m, "status", None)["result"]
+    assert (penalty(top), penalty(buried), penalty(missing)) == (0, bench.RESULT_CAP / 2, bench.RESULT_CAP)
+    assert "result" not in bench.penalties(measure("No result here."), "status", None)
+
+
+def test_f16_result_field_counts_as_the_top_in_a_report():
+    m = measure("- Task: fix the test\n- Status: done\n- Result: [PR #233](https://x/pull/233). It works.\n",
+                kind="report", result="pull/233")
+    assert m["result_place"] == "top"
+
+
+@pytest.mark.skipif(not shutil.which("vale"), reason="needs vale on PATH")
+def test_f15_and_f16_flag_bare_references_and_a_buried_result(tmp_path):
+    bare = tmp_path / "bare.md"
+    bare.write_text(
+        "I read issue #229 and PR 236. Commit `a1b2c3d` broke it. The upgrade is in #241. Closes #198.\n\n"
+        "Again #241. The dashboard shows the errors.\n"
+    )
+    linked = tmp_path / "linked.md"
+    linked.write_text(RESULT_TOP + "\nAgain #241. [The dashboard](https://grafana/d/1) shows the errors.\n\n"
+                      "```sh\ngit log --grep '#77'\n```\n")
+    alerts = bench.run_vale([str(bare), str(linked)])
+    found = lambda p: [(a["Check"], a["Match"]) for a in alerts.get(os.path.abspath(p), [])]
+    assert found(bare) == [
+        ("AES.ResultFirst", found(bare)[0][1]),
+        ("AES.BareRefs", "#229"),
+        ("AES.BareRefs", "PR 236"),
+        ("AES.BareRefs", "`a1b2c3d`"),
+        ("AES.BareRefs", "#241"),
+        ("AES.UnlinkedNames", "dashboard"),
+    ]
+    assert found(linked) == []

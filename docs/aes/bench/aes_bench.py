@@ -9,9 +9,11 @@ Run from anywhere (needs `uv` and `vale` on PATH; `proselint` runs through `uvx`
 
     uv run docs/aes/bench/aes_bench.py                 # the before/after dataset, markdown report
     uv run docs/aes/bench/aes_bench.py reply.md --kind status --answer "80%"
+    uv run docs/aes/bench/aes_bench.py report.md --kind status --result "pull/241"
     uv run docs/aes/bench/aes_bench.py --json out.json  # every metric, every penalty
 
-The score is 100 minus six capped penalties (see PENALTIES and docs/aes/README.md).
+The score is 100 minus six capped penalties (see penalties() and docs/aes/README.md), plus two
+that apply only to some messages: missing fields (briefs and reports) and a buried result (F16).
 """
 
 from __future__ import annotations
@@ -73,6 +75,12 @@ CAPS = {
     "length": 10.0,
 }
 FIELDS_CAP = 15.0  # only for agent-to-agent kinds; the score is clamped at 0
+RESULT_CAP = 10.0  # F16, only when the message has a marked result; half when linked but not first
+
+# F16: a result line at the top, "PR: <link>". In a report between agents, the Result field.
+RESULT_LABELS = r"(?:PR|Pull request|MR|Merge request|Issue|Ticket|Commit|Release|Branch|Doc|Draft|Report|Page|Run|CI run|Deploy)"
+RESULT_LINE = re.compile(rf"^\s*{RESULT_LABELS}\s*:\s", re.IGNORECASE)
+RESULT_FIELD = re.compile(r"^\s*Result\s*:\s", re.IGNORECASE)
 
 FIELD_LINE = re.compile(r"\n(?=[A-Z][A-Za-z ]{0,24}:\s)")
 EMOJI = re.compile(
@@ -91,6 +99,8 @@ class Doc:
     raw: str
     prose_blocks: list[str] = field(default_factory=list)  # paragraphs and list items, plain text
     all_text: str = ""  # every text block in reading order, headings included, inline code kept
+    blocks: list[str] = field(default_factory=list)  # the blocks of all_text, one per line
+    links: list[tuple[str, str, int]] = field(default_factory=list)  # (href, link text, block index)
     headings: int = 0
     list_items: int = 0
     max_list_depth: int = 0
@@ -155,11 +165,19 @@ def parse(path: str, raw: str) -> Doc:
         elif t == "hr":
             doc.rules += 1
         elif t == "inline":
+            link = None  # [href, text] of the link being read
             for child in tok.children or []:
                 if child.type == "strong_open":
                     doc.bold += 1
                 elif child.type == "em_open":
                     doc.italic += 1
+                elif child.type == "link_open":
+                    link = [child.attrGet("href") or "", ""]
+                elif child.type == "link_close" and link:
+                    doc.links.append((link[0], link[1], len(texts)))
+                    link = None
+                elif link and child.type in ("text", "code_inline"):
+                    link[1] += child.content
             text = inline_plain(tok)
             if not text:
                 continue
@@ -167,6 +185,7 @@ def parse(path: str, raw: str) -> Doc:
             texts.append(inline_plain(tok, keep_code=True).replace("\n", " "))
             if not in_heading and not in_table:
                 doc.prose_blocks.append(text)
+    doc.blocks = texts
     doc.all_text = "\n".join(texts)
     return doc
 
@@ -240,7 +259,30 @@ def count_proselint(data) -> int:
     return 0
 
 
-def measure(doc: Doc, alerts: list[dict], kind: str | None, answer: str | None, facts: list[str]) -> dict:
+def result_lines_end(doc: Doc) -> int:
+    """Offset in all_text after the result lines at the top (F16), which F1 does not count."""
+    end = 0
+    for block in doc.blocks:
+        if not RESULT_LINE.match(block):
+            break
+        end += len(block) + 1
+    return end
+
+
+def find_result(doc: Doc, result: str | None) -> dict:
+    """Where the marked result is linked (F16): its rank among the links, and whether it is at the top."""
+    if not result:
+        return {"result_rank": None, "result_at_top": None, "result_place": None}
+    for rank, (href, text, block) in enumerate(doc.links, start=1):
+        if re.search(result, href, re.IGNORECASE) or re.search(result, text, re.IGNORECASE):
+            at_top = block == 0 or bool(RESULT_FIELD.match(doc.blocks[block]))
+            place = "top" if rank == 1 and at_top else "linked"
+            return {"result_rank": rank, "result_at_top": at_top, "result_place": place}
+    return {"result_rank": None, "result_at_top": False, "result_place": "missing"}
+
+
+def measure(doc: Doc, alerts: list[dict], kind: str | None, answer: str | None, facts: list[str],
+            result: str | None = None) -> dict:
     sents = sentences(doc)
     lengths = [len(words(s)) for s in sents]
     prose_words = sum(lengths)
@@ -253,8 +295,9 @@ def measure(doc: Doc, alerts: list[dict], kind: str | None, answer: str | None, 
 
     words_to_answer = None
     if answer:
-        m = re.search(answer, doc.all_text, re.IGNORECASE)
-        words_to_answer = len(words(doc.all_text[: m.start()])) if m else None
+        start = result_lines_end(doc)
+        m = re.search(answer, doc.all_text[start:], re.IGNORECASE)
+        words_to_answer = len(words(doc.all_text[start : start + m.start()])) if m else None
 
     fields_found = None
     if kind in FIELDS:
@@ -278,6 +321,7 @@ def measure(doc: Doc, alerts: list[dict], kind: str | None, answer: str | None, 
         "tables": doc.tables,
         "code_blocks": doc.code_blocks,
         "emoji": doc.emoji,
+        "links": len(doc.links),
         "markup_per_100w": round(100 * markup / prose_words, 1) if prose_words else 0.0,
         "aes_alerts": by_level,
         "aes_rules": dict(sorted(by_rule.items())),
@@ -286,6 +330,7 @@ def measure(doc: Doc, alerts: list[dict], kind: str | None, answer: str | None, 
         "facts_kept": [f for f in facts if re.search(f, doc.raw, re.IGNORECASE)],
         "facts_total": len(facts),
         "fields_found": fields_found,
+        **find_result(doc, result),
     }
 
 
@@ -325,13 +370,16 @@ def penalties(m: dict, kind: str | None, answer: str | None) -> dict:
     if m["fields_found"] is not None:
         missing = len(FIELDS[kind]) - len(m["fields_found"])
         p["fields"] = min(FIELDS_CAP, FIELDS_CAP * missing / len(FIELDS[kind]))
+
+    if m.get("result_place") is not None:
+        p["result"] = {"top": 0.0, "linked": RESULT_CAP / 2}.get(m["result_place"], RESULT_CAP)
     return {k: round(v, 1) for k, v in p.items()}
 
 
-def score_file(path: str, alerts, kind=None, answer=None, facts=(), proselint=None) -> dict:
+def score_file(path: str, alerts, kind=None, answer=None, facts=(), proselint=None, result=None) -> dict:
     raw = Path(path).read_text()
     doc = parse(path, raw)
-    m = measure(doc, alerts, kind, answer, list(facts))
+    m = measure(doc, alerts, kind, answer, list(facts), result)
     m["proselint"] = proselint
     p = penalties(m, kind, answer)
     return {
@@ -350,17 +398,21 @@ def fmt_alerts(a: dict) -> str:
 def report_pairs(rows: list[dict]) -> str:
     out = []
     out.append("### Scores\n")
-    out.append("| Example | Kind | Score before → after | Words | Words to answer | AES alerts E/W/S | proselint | Facts kept |")
-    out.append("|---|---|---|---|---|---|---|---|")
+    out.append(
+        "| Example | Kind | Score before → after | Words | Words to answer | Result first "
+        "| AES alerts E/W/S | proselint | Facts kept |"
+    )
+    out.append("|---|---|---|---|---|---|---|---|---|")
     for r in rows:
         b, a = r["before"], r["after"]
         bm, am = b["metrics"], a["metrics"]
         wta = lambda m: "not found" if m["answer_found"] is False else ("–" if m["words_to_answer"] is None else str(m["words_to_answer"]))
         pl = lambda m: "–" if m["proselint"] is None else str(m["proselint"])
         kept = f"{len(bm['facts_kept'])}/{bm['facts_total']} → {len(am['facts_kept'])}/{am['facts_total']}"
+        res = "–" if bm["result_place"] is None else f"{bm['result_place']} → {am['result_place']}"
         out.append(
             f"| {r['id']} | {r['kind']} | {b['score']} → **{a['score']}** | {bm['words']} → {am['words']} "
-            f"| {wta(bm)} → {wta(am)} | {fmt_alerts(bm['aes_alerts'])} → {fmt_alerts(am['aes_alerts'])} "
+            f"| {wta(bm)} → {wta(am)} | {res} | {fmt_alerts(bm['aes_alerts'])} → {fmt_alerts(am['aes_alerts'])} "
             f"| {pl(bm)} → {pl(am)} | {kept} |"
         )
     bs = [r["before"]["score"] for r in rows]
@@ -368,15 +420,15 @@ def report_pairs(rows: list[dict]) -> str:
     out.append(
         f"| **mean** | | {statistics.mean(bs):.1f} → **{statistics.mean(as_):.1f}** "
         f"| {statistics.mean(r['before']['metrics']['words'] for r in rows):.0f} → "
-        f"{statistics.mean(r['after']['metrics']['words'] for r in rows):.0f} | | | | |"
+        f"{statistics.mean(r['after']['metrics']['words'] for r in rows):.0f} | | | | | |"
     )
 
     out.append("\n### Text and format metrics\n")
     out.append(
         "| Example | Version | FK grade | Fog | Reading ease | Mean / max sentence | Sentences > 25 words "
-        "| Markup per 100 words | Headings | Bold | Emoji | List depth |"
+        "| Markup per 100 words | Headings | Bold | Emoji | List depth | Links |"
     )
-    out.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
+    out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for r in rows:
         for ver in ("before", "after"):
             m = r[ver]["metrics"]
@@ -384,11 +436,11 @@ def report_pairs(rows: list[dict]) -> str:
                 f"| {r['id']} | {ver} | {m.get('fk_grade', '–')} | {m.get('gunning_fog', '–')} "
                 f"| {m.get('flesch_reading_ease', '–')} | {m['mean_sentence']} / {m['max_sentence']} "
                 f"| {m['long_sentences']} | {m['markup_per_100w']} | {m['headings']} | {m['bold']} "
-                f"| {m['emoji']} | {m['max_list_depth']} |"
+                f"| {m['emoji']} | {m['max_list_depth']} | {m['links']} |"
             )
 
     out.append("\n### Penalties (points off 100)\n")
-    keys = ["lint", "format", "readability", "sentences", "answer", "length", "fields"]
+    keys = ["lint", "format", "readability", "sentences", "answer", "length", "fields", "result"]
     out.append("| Example | Version | " + " | ".join(keys) + " |")
     out.append("|---|---|" + "---|" * len(keys))
     for r in rows:
@@ -428,6 +480,7 @@ def main() -> None:
     ap.add_argument("--dataset", default=str(DEFAULT_DATASET), help="dataset manifest (TOML)")
     ap.add_argument("--kind", choices=sorted(BUDGETS), help="kind of message, for the length budget and fields")
     ap.add_argument("--answer", help="regex for the bottom line, for the words-to-answer metric")
+    ap.add_argument("--result", help="regex for the link to the result of the work, for the result penalty (F16)")
     ap.add_argument("--json", help="also write every metric and penalty to this JSON file")
     ap.add_argument("--no-proselint", action="store_true", help="skip proselint")
     args = ap.parse_args()
@@ -437,7 +490,7 @@ def main() -> None:
         vale = run_vale(paths)
         prose = None if args.no_proselint else run_proselint(paths)
         rows = [
-            score_file(p, vale.get(p, []), args.kind, args.answer, (), prose.get(p) if prose else None)
+            score_file(p, vale.get(p, []), args.kind, args.answer, (), prose.get(p) if prose else None, args.result)
             for p in paths
         ]
         print(report_files(rows))
@@ -460,7 +513,7 @@ def main() -> None:
                 p = pair[ver]
                 row[ver] = score_file(
                     p, vale.get(p, []), pair["kind"], pair.get("answer"), pair.get("facts", []),
-                    prose.get(p) if prose else None,
+                    prose.get(p) if prose else None, pair.get("result"),
                 )
             rows.append(row)
         print(report_pairs(rows))

@@ -1,0 +1,45 @@
+# F16: the result first. A message that names 2 or more PRs or issues should say which one
+# is the result of the work: a labelled line at the top ("PR: <link>"), or, in a report
+# between agents, a Result field that starts with the link. A heuristic, so a suggestion.
+# Texts of 400 words or more are documents, not messages, and are skipped.
+extends: script
+message: "F16: This message names 2 or more PRs or issues. If your work made one of them, put it first, on its own line: 'PR: <link>'."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#f16-the-result-first
+level: suggestion
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  label := `(?i)^\s*(?:[-*]\s+)?(?:\*\*)?(?:PR|Pull request|MR|Merge request|Issue|Ticket|Commit|Release|Branch|Doc|Draft|Report|Page|Run|CI run|Deploy)(?:\*\*)?:\s*(?:\*\*)?(?:\[|<?https?://)`
+  result_field := `(?i)^\s*(?:[-*]\s+)?(?:\*\*)?Result(?:\*\*)?:\s*(?:\*\*)?(?:\[|<?https?://)`
+  refs := {}
+  first := undefined
+  top_ok := false
+  result_ok := false
+  in_fence := false
+  words := 0
+  offset := 0
+  for line in text.split(scope, "\n") {
+    t := text.trim_space(line)
+    if text.has_prefix(t, "```") || text.has_prefix(t, "~~~") {
+      in_fence = !in_fence
+    } else if !in_fence && t != "" {
+      if first == undefined && !text.has_prefix(t, "#") {
+        first = {begin: offset + len(line) - len(text.trim_left(line, " ")), end: offset + len(line)}
+        top_ok = text.re_match(label, line)
+      }
+      if text.re_match(result_field, line) { result_ok = true }
+      s := line
+      for m in text.re_find("`[^`]*`|(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s+(?:[\\w.-]+/[\\w.-]+)?#\\d+", s, -1) {
+        s = s[:m[0].begin] + text.repeat(" ", m[0].end - m[0].begin) + s[m[0].end:]
+      }
+      for m in text.re_find(`/(?:pull|issues|merge_requests)/(\d+)`, s, -1) { refs[m[1].text] = true }
+      for m in text.re_find(`(?:^|[^\w/&#])#(\d+)\b`, s, -1) { refs[m[1].text] = true }
+      for m in text.re_find(`(?i)\b(?:PR|pull request|MR|merge request|issue|ticket)\s+(\d+)\b`, s, -1) { refs[m[1].text] = true }
+      words += len(text.re_find(`[A-Za-z]+`, text.re_replace(`https?://\S+`, s, ""), -1) || [])
+    }
+    offset += len(line) + 1
+  }
+  if len(refs) >= 2 && words < 400 && !top_ok && !result_ok && first != undefined {
+    matches = append(matches, first)
+  }

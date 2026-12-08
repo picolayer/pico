@@ -1,0 +1,39 @@
+# F15: link what you name, for things without a number: a CI run, a dashboard, a thread, a doc.
+# Flags the first mention that is not a link, unless a link elsewhere already names the same thing.
+# A heuristic on a short list of nouns, so a suggestion.
+extends: script
+message: "F15: '%s' names something the reader may want to open. Link it the first time you name it."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#f15-link-what-you-name
+level: suggestion
+scope: raw
+script: |
+  text := import("text")
+  matches := []
+  nouns := `(?i)\b(?:the|this|that|your|my|our|a|one) ((?:failed |failing |last |latest |new )?(?:CI run|CI job|CI build|workflow run|build log|deploy log|dashboard|Slack thread|Slack message|design doc|runbook|incident|postmortem|Sentry issue|Linear issue|Jira ticket|Grafana board|Notion page|Google Doc))\b`
+  linked := []
+  for m in text.re_find(`\[([^\]]*)\]\([^)]*\)`, scope, -1) { linked = append(linked, text.to_lower(m[1].text)) }
+  for m in text.re_find(`<https?://[^|>]*\|([^>]*)>`, scope, -1) { linked = append(linked, text.to_lower(m[1].text)) }
+  seen := {}
+  in_fence := false
+  offset := 0
+  for line in text.split(scope, "\n") {
+    t := text.trim_space(line)
+    if text.has_prefix(t, "```") || text.has_prefix(t, "~~~") {
+      in_fence = !in_fence
+    } else if !in_fence {
+      s := line
+      for m in text.re_find("\\[[^\\]]*\\]\\([^)]*\\)|<https?://[^>]*>|`[^`]*`", s, -1) {
+        s = s[:m[0].begin] + text.repeat(" ", m[0].end - m[0].begin) + s[m[0].end:]
+      }
+      for m in text.re_find(nouns, s, -1) {
+        noun := text.to_lower(text.re_replace(`(?i)^(?:failed |failing |last |latest |new )`, m[1].text, ""))
+        ok := seen[noun]
+        for l in linked { if text.contains(l, noun) { ok = true } }
+        if !ok {
+          matches = append(matches, {begin: offset + m[1].begin, end: offset + m[1].end})
+        }
+        seen[noun] = true
+      }
+    }
+    offset += len(line) + 1
+  }

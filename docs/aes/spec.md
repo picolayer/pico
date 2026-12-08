@@ -1,6 +1,6 @@
 # AES: Agentic English Subset
 
-Version 0.2, 2026-12-07. Status: draft.
+Version 0.3, 2026-12-07. Status: draft.
 
 AES is a set of rules for English that agents write. It covers text for people (replies, status updates, reports, pull request descriptions, questions) and messages between agents (briefs and reports). The aim is text whose reader takes in the content and barely notices the words ([Graham, 2021](https://paulgraham.com/simply.html)). Each rule says what to do, why, where it comes from, and how a tool checks it.
 
@@ -11,7 +11,7 @@ AES borrows from controlled languages that people trust where mistakes are costl
 - ICAO radiotelephony phraseology, in aviation.
 - Plain language, in government.
 
-AES then adds rules for the faults people report most in model output. These are padding, flattery, hedging, heavy formatting, buried answers and claims of success without proof. [research.md](research.md) has the sources in full.
+AES then adds rules for the faults people report most in model output. These are padding, flattery, hedging, heavy formatting, buried answers, buried results, references without links and claims of success without proof. [research.md](research.md) has the sources in full.
 
 This spec follows its own rules. The AES Vale style finds no errors or warnings in it.
 
@@ -249,11 +249,11 @@ Sources: [Graham, 2021](https://paulgraham.com/simply.html), [Bharadwaj and othe
 
 ### F1: Answer first
 
-The first sentence carries the bottom line: the answer, the result, the decision needed, or the task. Details come after it. A reader who stops after one sentence should still know the main point.
+The first sentence carries the bottom line: the answer, the result, the decision needed, or the task. Details come after it. A reader who stops after one sentence should still know the main point. If the work made something the reader must open, a result line (F16) comes before that sentence.
 
 Why: this is BLUF, "bottom line up front", from military writing. OpenAI's Model Spec says to answer directly rather than list facts. Anthropic tells its agents to "lead with the outcome".
 
-Check: benchmark metric `words_to_answer`. It counts the words before the bottom line, which the dataset marks for each example.
+Check: benchmark metric `words_to_answer`. It counts the words before the bottom line, which the dataset marks for each example. A result line at the top does not count.
 
 Sources: [US Air Force, The Tongue and Quill](https://www.govinfo.gov/content/pkg/GOVPUB-D301-PURL-gpo67301/pdf/GOVPUB-D301-PURL-gpo67301.pdf), [OpenAI Model Spec](https://model-spec.openai.com/2025-12-18.html), [Anthropic: prompting Claude Opus 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5).
 
@@ -372,7 +372,7 @@ Sources: [Wikipedia: Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedi
 
 ### F12: Say where links go
 
-Make the link text name the target: "the CI run", "PR #219". Do not link the word `here`. Give the direct link, not a path through menus.
+Make the link text name the target: `[the CI run](…)`, `[PR #219](…)`. Do not link the word `here`. Give the direct link, not a path through menus. F15 says what to link.
 
 Why: readers scan links. "Here" tells them nothing, and screen readers list links without the text around them.
 
@@ -400,6 +400,57 @@ Check: review. For agent reports, the benchmark checks the `Not done` field (A4)
 
 Sources: [Cemri and others, 2025, MAST](https://arxiv.org/abs/2503.13657).
 
+### F15: Link what you name
+
+When you name something the reader can open, make it a link. That covers PRs, issues, commits, CI runs, files, docs, dashboards and Slack threads. Link it the first time you name it. Later mentions in the same message can be plain.
+
+Give the full link. Write `[PR #219](https://github.com/acme/auth/pull/219)`, not `PR #219` or `#219`. GitHub links `#219` only inside its own repository. In Slack, in an email or in another agent's context, it links nowhere.
+
+A path is enough in a terminal, in an editor, or in the PR that changes the file. The reader can open it from there. Elsewhere, link to the file in the repository, with the line: `[auth/src/email.rs:42](https://github.com/acme/auth/blob/a1b2c3d/auth/src/email.rs#L42)`.
+
+Leave a GitHub closing keyword as it is, for example `Closes #198`. GitHub needs that form, and it adds the link itself.
+
+Why: a reader who wants to check a claim, review a change or reply in a thread has to find the thing first. A bare number makes them search for it, and another agent has to guess the repository. The link costs the writer almost nothing, because the writer had the address while it did the work.
+
+Check: Vale rule `AES.BareRefs` (warning) flags a PR, issue or commit named by its number without a link. `AES.UnlinkedNames` (suggestion) flags CI runs, dashboards, threads and docs named without a link. Paths are review, because Vale cannot tell where the reader reads.
+
+Sources: [GitHub: autolinked references](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/autolinked-references-and-urls), [GOV.UK: links](https://www.gov.uk/guidance/content-design/links), [Anthropic: How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system).
+
+### F16: The result first
+
+When your work made something the reader must look at, put it first, on its own line, as a label and a link. The label is one of `PR`, `Issue`, `Commit`, `Release`, `Doc`, `Draft`, `Run` or `Deploy`. Give one line for each result, the most important first. The bottom line (F1) follows.
+
+Put everything else in a later paragraph: the issue the PR closes, related PRs, earlier attempts, background. Do not put the result among them.
+
+Not this:
+
+```text
+I read issue #229 and the earlier attempt in #236. Dana's #238 also changes
+payments/client.ts, and Dependabot's #240 can be closed. The upgrade is in #241.
+```
+
+This:
+
+```text
+PR: [acme/shop#241 Upgrade the Stripe SDK to v14](https://github.com/acme/shop/pull/241)
+
+The shop now uses Stripe SDK 14.2.0, and the PR is ready for your review.
+
+Related: it closes [issue #229](https://github.com/acme/shop/issues/229) and replaces
+[PR #240](https://github.com/acme/shop/pull/240). [PR #238](https://github.com/acme/shop/pull/238)
+also changes `payments/client.ts`, so the second one to merge needs a rebase.
+```
+
+In a report to another agent (A4), the `Result` field is this place: start it with the link. A PR description or an issue does not need a result line, because the reader is already on its page.
+
+Why: when a message names five PRs, the reader cannot tell which one is new without reading all of it. Agents often name the PR they opened in the middle or at the end, after the background. A fixed label in a fixed place lets the reader find the result without reading.
+
+A4 gives the result a fixed field for the same reason. SMCP starts a message with a marker such as QUESTION or WARNING, so the receiver knows what follows before it reads it. The A2A protocol keeps the output of a task, its artifacts, apart from the messages about it.
+
+Check: Vale rule `AES.ResultFirst` (suggestion). It flags a message under 400 words that names 2 or more PRs or issues and does not start with a result line. Benchmark penalty `result`: the dataset marks the result of each example that has one. The penalty is 0 when the first link in the message points to the result and sits at the top.
+
+Sources: [IMO SMCP](https://www.imo.org/en/OurWork/Safety/Pages/StandardMarineCommunicationPhrases.aspx), [A2A protocol specification](https://a2a-protocol.org/latest/specification/), [US Air Force, The Tongue and Quill](https://www.govinfo.gov/content/pkg/GOVPUB-D301-PURL-gpo67301/pdf/GOVPUB-D301-PURL-gpo67301.pdf).
+
 ## Messages between agents
 
 These rules apply when an agent writes for another agent: a lead hands work to a worker, or a worker reports back. All the rules above apply too. The reader here is a model that has none of your context. It will act on exactly what you write.
@@ -425,11 +476,11 @@ Sources: [A2A protocol specification](https://a2a-protocol.org/latest/specificat
 
 ### A2: Absolute references
 
-Name every thing by an id, path, link or hash: `PR #233`, `webhooks/retry.py:42`, `a1b2c3d`. Give dates and times in full with a time zone: `2026-12-05 14:00 UTC`. Do not write `yesterday`, `the earlier error`, `as discussed` or `fix it`.
+Name every thing by a link, id, path or hash: `PR #233`, `webhooks/retry.py:42`, `a1b2c3d`. Where the thing has a link, give the link (F15): an id alone does not say which repository it is in. Give dates and times in full with a time zone: `2026-12-05 14:00 UTC`. Do not write `yesterday`, `the earlier error`, `as discussed` or `fix it`.
 
 Why: the receiver does not share your memory. A2A and FIPA both make ids part of every message. Aviation and maritime practice spell out identifiers for the same reason.
 
-Check: Vale rules `AESAgent.RelativeTime` and `AESAgent.VagueReference` (warnings, on agent messages only).
+Check: Vale rules `AESAgent.RelativeTime` and `AESAgent.VagueReference` (warnings, on agent messages only), and `AES.BareRefs` (F15).
 
 Sources: [A2A protocol specification](https://a2a-protocol.org/latest/specification/), [FAA report DOT/FAA/AM-09/2](https://libraryonline.erau.edu/online-full-text/faa-aviation-medicine-reports/AM09-02.pdf).
 
@@ -456,7 +507,7 @@ A report from a worker to a lead has these fields, one to a line:
 
 - `Task`: which task, by id or in one sentence.
 - `Status`: one word from A1, then the bottom line.
-- `Result`: what you found or built, with links.
+- `Result`: what you found or built. If it is a thing the lead can open, start with the link to it (F16).
 - `Evidence`: the commands you ran and what they showed.
 - `Not done`: what remains, what you did not check, and what goes against the brief.
 - `Next`: what should happen now, and who does it.
@@ -521,6 +572,6 @@ Sources: [IMO SMCP](https://www.imo.org/en/OurWork/Safety/Pages/StandardMarineCo
 
 ## Conformance
 
-Text conforms to AES 0.2 when the AES Vale style reports no errors in it, and every warning left has a reason. For the kinds in F3, the benchmark scores it at 90 or more.
+Text conforms to AES 0.3 when the AES Vale style reports no errors in it, and every warning left has a reason. For the kinds in F3, the benchmark scores it at 90 or more.
 
 The rule lists change as models change. Each change to a word list adds a line to [CHANGELOG.md](CHANGELOG.md) and raises the version.
