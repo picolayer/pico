@@ -196,13 +196,22 @@ export function dockIcon(choice: IconChoice, accent: Accent): string {
 }
 const TRAY_PICO_KEY = 'pico.tray'
 
-export function savedAccent(): Accent {
+/** The accent chosen in Settings, or null: the build's own. */
+export function savedAccentChoice(): Accent | null {
   try {
     const a = localStorage.getItem(ACCENT_KEY)
-    return a && a in ACCENTS ? (a as Accent) : 'teal'
+    return a && a in ACCENTS ? (a as Accent) : null
   } catch {
-    return 'teal'
+    return null
   }
+}
+
+/** The build's own accent: Pico's teal, or blue for a developer build (as the iPhone's Pico Dev). */
+export const ownAccent = (release: boolean): Accent => (release ? 'teal' : 'blue')
+
+/** The accent: the one chosen, or the build's own. */
+export function savedAccent(release = true): Accent {
+  return savedAccentChoice() ?? ownAccent(release)
 }
 
 /** Show the panel in `accent` (teal is the theme's own). */
@@ -483,6 +492,8 @@ export class Pico {
     this.restoreDraft()
     void host.release?.().then((release) => {
       this.release = release
+      // A developer build's own accent is blue.
+      if (!this.chosenAccent) applyAccent(this.accent)
     })
     this.showTray()
   }
@@ -1397,8 +1408,13 @@ export class Pico {
     this.setTheme(THEMES[(THEMES.indexOf(this.theme) + 1) % THEMES.length]!, via)
   }
 
-  /** The accent colour, kept on this machine. */
-  accent = $state<Accent>(savedAccent())
+  /** The accent chosen, kept on this machine; null: the build's own (`ownAccent`). */
+  private chosenAccent = $state<Accent | null>(savedAccentChoice())
+
+  /** The accent colour: the one chosen, or the build's own. */
+  get accent(): Accent {
+    return this.chosenAccent ?? ownAccent(this.release)
+  }
 
   /** Whether this is a release (installed from GitHub): a developer build's own icon is the blueprint. */
   release = $state(true)
@@ -1446,7 +1462,7 @@ export class Pico {
   }
 
   setAccent(accent: Accent, via: Via): void {
-    this.accent = accent
+    this.chosenAccent = accent
     applyAccent(accent)
     if (this.appIcon.colour === 'accent') this.host.setDockIcon?.(dockIcon(this.appIcon, accent))
     this.track('accent', { accent, via })

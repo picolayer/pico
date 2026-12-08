@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { FakeApi, FakeHost } from '../test/fakes'
 import Settings from './components/Settings.svelte'
-import { Pico } from './pico.svelte'
+import { ownAccent, Pico, savedAccent } from './pico.svelte'
 
 /** Settings, on `tab` (it opens on the one you were last on); `before` sets up the API first, `withHost` the host. */
 function open(tab = 'connectors', before: (api: FakeApi) => void = () => {}, withHost: (host: FakeHost) => void = () => {}) {
@@ -383,4 +383,14 @@ test("Usage: each agent's plan, how full it is and when it resets, and what Pico
   expect(within(codex).getByRole('status')).toHaveTextContent(/^Out of usage until /)
   expect(within(codex).queryByRole('meter')).toBeNull()
   expect(codex).toHaveTextContent("Its plan isn't read yet.")
+})
+
+test("a developer build's own accent is blue, a release's teal, until one is chosen", () => {
+  localStorage.removeItem('pico.accent')
+  expect(ownAccent(true)).toBe('teal')
+  expect(ownAccent(false)).toBe('blue')
+  expect(savedAccent(false)).toBe('blue')
+  localStorage.setItem('pico.accent', 'violet')
+  expect(savedAccent(false)).toBe('violet')
+  localStorage.removeItem('pico.accent')
 })

@@ -353,7 +353,8 @@ struct AppearanceTests {
         let defaults = try #require(UserDefaults(suiteName: "pico.tests.appearance"))
         defaults.removePersistentDomain(forName: "pico.tests.appearance")
         let look = Appearance(defaults: defaults)
-        #expect(look.theme == .system && look.accent == .teal && look.icon == .own && look.island)
+        #expect(look.theme == .system && look.accent == .own && look.icon == .own && look.island)
+        #expect(Accent.own == .blue, "a Debug build's own, as a developer build's on the Mac")
         look.theme = .dark
         look.accent = .violet
         look.icon = IconChoice(style: .white3d, colour: .sunset)

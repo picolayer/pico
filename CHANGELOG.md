@@ -42,6 +42,8 @@ while it changes fast), and commits follow
   button: Open Pico, Ask Pico, Tell Pico (without opening it), What Needs Me (said back), and Pico
   Camera; and an Ask Pico control. Settings → Buttons and Shortcuts shows how to set up the Action
   button and the Camera Control.
+- A developer build's own accent is blue, on the Mac and the iPhone (a release's is teal), until
+  you choose one.
 - A developer build of the iPhone app is its own app, Pico Dev (`com.picolayer.Pico.dev`, the
   blueprint icon), so it sits beside the one from TestFlight; it links to the Mac as a phone of
   its own, and the Mac addresses its notifications and island to it.

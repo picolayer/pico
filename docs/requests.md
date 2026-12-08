@@ -405,3 +405,6 @@ live in `design.md` say so.
 - [x] The camera looks like Pico's input, not a plain camera: Pico and "what you take goes to Pico", a scanner's corners in your accent (the lock screen's too).
 - [x] What the camera took is attached to the prompt, ready for a note, instead of sent alone; a photo can go with nothing typed.
 - [ ] Camera modes: slide between them (attach and type, describe it, find similar online, and your own with an icon and a quick prompt sent with the photo), added in Settings or by asking Pico.
+
+### Developer builds
+- [x] A developer build's own accent is blue (the iPhone's Pico Dev and the Mac's build outside its release), until one is chosen; a release's is teal.

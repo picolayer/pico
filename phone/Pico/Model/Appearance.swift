@@ -53,6 +53,16 @@ enum Accent: String, CaseIterable, Identifiable, Sendable {
     }
 
     var title: String { rawValue.capitalized }
+
+    /// The build's own, until you choose one: Pico's teal, or blue for a developer build (Pico
+    /// Dev), as the Mac's.
+    static var own: Accent {
+        #if DEBUG
+        .blue
+        #else
+        .teal
+        #endif
+    }
 }
 
 /// The app icon's style (Settings → Appearance → App icon), as the Mac's (`ui/src/lib/icons/art.ts`,
@@ -226,7 +236,7 @@ final class Appearance {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         theme = defaults.string(forKey: Keys.theme).flatMap(Theme.init) ?? .system
-        accent = defaults.string(forKey: Keys.accent).flatMap(Accent.init) ?? .teal
+        accent = defaults.string(forKey: Keys.accent).flatMap(Accent.init) ?? .own
         icon = defaults.string(forKey: Keys.icon).flatMap(IconStyle.init).map {
             IconChoice(style: $0, colour: defaults.string(forKey: Keys.iconColour).flatMap(IconColour.init))
         } ?? .own

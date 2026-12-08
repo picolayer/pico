@@ -7,21 +7,23 @@ import { applyAccent, applyTheme, dockIcon, ownIcon, savedAccent, savedAppIcon, 
 
 applyTheme(savedTheme()) // before the first paint: no flash of the other theme
 applyAccent(savedAccent())
-// The theme and accent chosen in another tab (or window) apply here too.
+// The theme chosen in another tab (or window) applies here too (the accent: below).
 window.addEventListener('storage', (e) => {
   if (e.key === 'pico.theme') applyTheme(savedTheme())
-  if (e.key === 'pico.accent') applyAccent(savedAccent())
 })
 
 // A window of its own for something to read (before the host tidies the address).
 const reading = readingFromHash(location.hash)
 const host = await detectHost()
 host.setTheme?.(savedTheme())
-// The Dock's icon as you left it, or the build's own (a developer build's is the blueprint).
-if (host.setDockIcon) {
-  const release = (await host.release?.()) ?? true
-  host.setDockIcon(dockIcon(savedAppIcon() ?? ownIcon(release), savedAccent()))
-}
+// The accent and the Dock's icon as you left them, or the build's own (a developer build's are
+// blue and the blueprint).
+const release = (await host.release?.()) ?? true
+applyAccent(savedAccent(release))
+window.addEventListener('storage', (e) => {
+  if (e.key === 'pico.accent') applyAccent(savedAccent(release))
+})
+host.setDockIcon?.(dockIcon(savedAppIcon() ?? ownIcon(release), savedAccent(release)))
 // The panel's window is see-through around its rounded corners (a reading window is plain).
 if (reading) document.documentElement.classList.add('reading')
 else if (host.desktop) {
