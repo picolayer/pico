@@ -184,11 +184,29 @@ fn login_env() -> Vec<(&'static str, String)> {
             Some((path.to_string(), lang.to_string()))
         });
     let (path, lang) = asked.filter(|(p, _)| !p.is_empty()).unwrap_or((fallback, String::new()));
-    let mut env = vec![("PATH", path)];
+    let mut env = vec![("PATH", steady(&path))];
     if !lang.is_empty() {
         env.push(("LANG", lang));
     }
     env
+}
+
+/// `PATH` as it'll stay: each folder once, and a version manager's folder for this one shell
+/// (fnm's `fnm_multishells/<id>/bin`, gone with the shell, new in each) as the folder it links
+/// to. Otherwise the agent would change, and the daemon restart, every time the app starts.
+fn steady(path: &str) -> String {
+    let mut seen = Vec::new();
+    for dir in std::env::split_paths(path) {
+        let shell_only = dir.parent().filter(|d| d.parent().is_some_and(|p| p.ends_with("fnm_multishells")));
+        let dir = match (shell_only, dir.file_name()) {
+            (Some(link), Some(name)) => std::fs::read_link(link).map_or(dir.clone(), |to| to.join(name)),
+            _ => dir,
+        };
+        if !seen.contains(&dir) {
+            seen.push(dir);
+        }
+    }
+    std::env::join_paths(seen).map_or_else(|_| path.to_string(), |p| p.to_string_lossy().into_owned())
 }
 
 /// The LaunchAgent: `pico serve` from the app, at login and whenever it stops, with your `PATH`.
@@ -281,6 +299,18 @@ mod tests {
         assert!(p.contains("<string>/Users/me/Library/Application Support/pico/logs/daemon.stderr.log</string>"));
         let escaped = plist(Path::new("/a&b/pico"), &[], Path::new("/l"), "1");
         assert!(escaped.contains("/a&amp;b/pico"));
+    }
+
+    #[test]
+    fn the_path_stays_the_same_from_one_shell_to_the_next() {
+        let tmp = std::env::temp_dir().join(format!("pico-path-{}", std::process::id()));
+        let shells = tmp.join("fnm_multishells");
+        std::fs::create_dir_all(&shells).unwrap();
+        let default = tmp.join("fnm/aliases/default");
+        std::os::unix::fs::symlink(&default, shells.join("123_456")).unwrap();
+        let path = format!("/opt/homebrew/bin:{}/123_456/bin:/usr/bin:/opt/homebrew/bin", shells.display());
+        assert_eq!(steady(&path), format!("/opt/homebrew/bin:{}/bin:/usr/bin", default.display()));
+        std::fs::remove_dir_all(tmp).unwrap();
     }
 
     #[test]
