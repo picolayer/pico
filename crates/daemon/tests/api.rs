@@ -990,11 +990,8 @@ async fn what_you_handled_opens_from_history_in_full_with_what_the_work_did() {
 async fn everything_that_happened_is_in_the_log() {
     let d = daemon().await;
     // Developer mode: the heavy logs too (each step's message and context, every change).
-    let on = d
-        .client()
-        .set_settings(pico_protocol::api::Settings { developer: true, access: Default::default() })
-        .await
-        .unwrap();
+    let on =
+        d.client().set_settings(pico_protocol::api::Settings { developer: true, ..Default::default() }).await.unwrap();
     assert!(on.developer);
     one_task(&d).await;
 
@@ -1053,10 +1050,7 @@ async fn what_you_do_in_the_panel_is_logged_against_its_task() {
     assert_eq!(resp.status(), 204);
     let ui = log_of(&d, "?kind=ui").await;
     assert_eq!(ui.iter().map(|e| e.body["event"].as_str().unwrap()).collect::<Vec<_>>(), ["js_error"]);
-    d.client()
-        .set_settings(pico_protocol::api::Settings { developer: true, access: Default::default() })
-        .await
-        .unwrap();
+    d.client().set_settings(pico_protocol::api::Settings { developer: true, ..Default::default() }).await.unwrap();
     let resp = post(serde_json::json!({"client": "desktop", "events": [
         {"at": "2026-12-02T09:00:00Z", "event": "shown"},
         {"at": "2026-12-02T09:00:02Z", "event": "answered", "detail": {"decision": 1, "task_id": 4, "via": "key"}}
@@ -2110,5 +2104,29 @@ async fn a_number_github_says_is_a_pr_shows_as_one_and_what_happens_to_it_reache
     d.state.wake.notify_one();
     tokio::time::sleep(Duration::from_millis(200)).await;
     assert_eq!(d.model.requests().len(), asked);
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_time_zone_is_the_mac_s_until_you_choose_one() {
+    use pico_protocol::api::Settings;
+    let d = daemon().await;
+    let c = d.client();
+    let now = c.settings().await.unwrap();
+    assert_eq!(now.time_zone.as_deref(), Some(""), "the Mac's");
+    assert!(!now.mac_time_zone.unwrap_or_default().is_empty(), "and which that is");
+
+    let set = |zone: Option<&str>| Settings { time_zone: zone.map(String::from), ..Default::default() };
+    let tokyo = c.set_settings(set(Some(" Asia/Tokyo "))).await.unwrap();
+    assert_eq!(tokyo.time_zone.as_deref(), Some("Asia/Tokyo"));
+    // A change that doesn't say (an older iPhone) leaves it.
+    c.set_settings(set(None)).await.unwrap();
+    assert_eq!(c.settings().await.unwrap().time_zone.as_deref(), Some("Asia/Tokyo"));
+    // Only a real zone.
+    assert!(matches!(c.set_settings(set(Some("Mars/Olympus_Mons"))).await, Err(ClientError::Api { status: 400, .. })));
+    assert_eq!(c.settings().await.unwrap().time_zone.as_deref(), Some("Asia/Tokyo"));
+    // Empty: the Mac's again.
+    c.set_settings(set(Some(""))).await.unwrap();
+    assert_eq!(c.settings().await.unwrap().time_zone.as_deref(), Some(""));
     d.shut_down().await.unwrap();
 }

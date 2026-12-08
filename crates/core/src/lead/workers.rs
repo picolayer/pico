@@ -202,7 +202,13 @@ impl Core {
 
     /// How a task's worker runs. `learned`: how the user wants things and how their team works
     /// (see [`crate::learned`]), which it follows too.
-    pub(super) fn worker_options(&self, task: &Task, prompt: String, learned: Option<&str>) -> StartOptions {
+    pub(super) fn worker_options(
+        &self,
+        task: &Task,
+        prompt: String,
+        learned: Option<&str>,
+        zone: &crate::zone::Zone,
+    ) -> StartOptions {
         let mut opts = StartOptions::new(&task.repo, prompt);
         // The agent's own model, else the workers' default.
         opts.model = self.cfg.agent(&task.backend).and_then(|a| a.model).or_else(|| self.cfg.worker.model.clone());
@@ -218,6 +224,8 @@ impl Core {
         // Code's own question tool, which would only show the user raw JSON.
         opts.disallowed_tools.push(ASK_USER_QUESTION.into());
         opts.env.extend(crate::agents::pico_on_path());
+        // The user's clock (Settings → Time zone), for `date` and the agent's own "today".
+        opts.env.push(("TZ".into(), zone.name().into()));
         // Which task it is, for Pico's commands (a draft it makes is that task's result).
         opts.env.push(("PICO_TASK".into(), task.id.to_string()));
         // Its own folder, kept, for what it makes for you (never /tmp, which goes away).
@@ -257,7 +265,8 @@ impl Core {
                 None => (None, format!("{}\n\n{text}", Self::first_prompt(&task))),
             };
             let learned = crate::learned::for_others(&self.store).await?;
-            let mut opts = self.worker_options(&task, prompt, learned.as_deref());
+            let zone = crate::zone::load(&self.store).await?;
+            let mut opts = self.worker_options(&task, prompt, learned.as_deref(), &zone);
             opts.resume = resume;
             self.pool.start(task.id, &task.backend, opts).await
         };

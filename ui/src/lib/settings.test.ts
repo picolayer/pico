@@ -394,3 +394,24 @@ test("a developer build's own accent is blue, a release's teal, until one is cho
   expect(savedAccent(false)).toBe('violet')
   localStorage.removeItem('pico.accent')
 })
+
+test("the time zone Pico tells times in is the Mac's until another is chosen, and is kept by the daemon", async () => {
+  const { api, pico, user } = open('contexts')
+  const zone = await screen.findByRole('combobox', { name: 'Time zone' })
+  expect(zone).toHaveValue('')
+  expect(within(zone).getByRole('option', { name: "This Mac's (Europe/Kyiv)" })).toBeInTheDocument()
+
+  await user.selectOptions(zone, 'America/Los Angeles')
+  expect(api.callsOf('set_settings')).toEqual([
+    { op: 'set_settings', settings: { developer: false, access: 'ask', time_zone: 'America/Los_Angeles' } },
+  ])
+  await waitFor(() => expect(pico.timeZone).toBe('America/Los_Angeles'))
+  expect(zone).toHaveValue('America/Los_Angeles')
+
+  // Other settings leave it be.
+  await pico.setAccess('edits', 'mouse')
+  expect(api.settingsState.time_zone).toBe('America/Los_Angeles')
+
+  await user.selectOptions(zone, "This Mac's (Europe/Kyiv)")
+  await waitFor(() => expect(api.settingsState.time_zone).toBe(''))
+})

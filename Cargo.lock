@@ -3817,6 +3817,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "insta",
+ "jiff 1.1.0",
  "pico-agents",
  "pico-core",
  "pico-protocol",

@@ -13,4 +13,13 @@ developer: boolean,
 /**
  * How much work may do without asking you (the shield by the prompt).
  */
-access: Access, };
+access: Access, 
+/**
+ * The time zone Pico and its workers give and read times in (`Europe/Kyiv`); empty: this
+ * Mac's, whichever it is. Left out of a change, it stays as it was.
+ */
+time_zone?: string, 
+/**
+ * This Mac's own zone, which an empty `time_zone` follows. Only read.
+ */
+mac_time_zone?: string, };

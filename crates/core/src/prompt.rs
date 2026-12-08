@@ -379,7 +379,9 @@ pub async fn context(
 ) -> pico_store::Result<String> {
     let mut out = String::new();
     // Writing to a String can't fail.
-    let _ = writeln!(out, "NOW {}", now.format("%Y-%m-%d %H:%M UTC"));
+    // The user's clock (Settings → Time zone, or the Mac's): times are given and read in it.
+    let zone = crate::zone::load(store).await?;
+    let _ = writeln!(out, "NOW {} — the user's time; give and read times in it", zone.now(now));
     if let Some(repo) = &cfg.default_repo {
         let _ = writeln!(out, "DEFAULT REPO {repo}");
     }
@@ -411,7 +413,7 @@ pub async fn context(
         out.push('\n');
         out.push_str(&feedback);
     }
-    if let Some(scheduled) = crate::later::for_prompt(&crate::later::Later::load(store).await?) {
+    if let Some(scheduled) = crate::later::for_prompt(&crate::later::Later::load(store).await?, &zone) {
         out.push('\n');
         out.push_str(&scheduled);
     }
@@ -433,8 +435,7 @@ pub async fn context(
         out.push_str("\nAGENTS (workers run on these; the first is the default)\n");
         for a in &agents {
             let out_of = limits.iter().find(|l| l.agent == a.name).map(|l| {
-                let until =
-                    l.resets_at.map(|r| format!(" until {}", r.format("%Y-%m-%d %H:%M UTC"))).unwrap_or_default();
+                let until = l.resets_at.map(|r| format!(" until {}", zone.time(r))).unwrap_or_default();
                 let waiting = l.queued.iter().map(ToString::to_string).collect::<Vec<_>>().join(", ");
                 let waiting = if waiting.is_empty() { String::new() } else { format!("; waiting: {waiting}") };
                 format!(" — out of usage{until}{waiting}")
@@ -590,7 +591,7 @@ pub async fn context(
         }
         Context::Slack(m) if m.why == pico_protocol::SlackWhy::Mine => {
             // The user's own clock, for "today" and "tomorrow".
-            let local = now.with_timezone(&chrono::Local);
+            let local = zone.at(now);
             let _ = writeln!(
                 out,
                 "YOU WROTE IN SLACK, in {}{} (the user's clock: {}). Two things it may do, or neither.\n\

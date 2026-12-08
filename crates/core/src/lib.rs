@@ -39,6 +39,7 @@ pub mod testkit;
 pub mod transcript;
 pub mod triage;
 pub mod usage;
+pub mod zone;
 
 pub use activity::Activity;
 pub use claude_lead::ClaudeCodeLead;

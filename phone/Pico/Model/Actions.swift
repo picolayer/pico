@@ -92,6 +92,12 @@ extension AppModel {
         await change(to: now.with { $0.developer = on }, String(localized: "Couldn't change developer mode"))
     }
 
+    /// The time zone Pico and its workers tell and read times in; empty: the Mac's.
+    func setTimeZone(_ zone: String) async {
+        guard let now = settings, now.timeZone != zone else { return }
+        await change(to: now.with { $0.timeZone = zone }, String(localized: "Couldn't change the time zone"))
+    }
+
     private func change(to next: PicoSettings, _ failed: String) async {
         let before = settings
         settings = next

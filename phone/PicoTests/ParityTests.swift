@@ -11,6 +11,11 @@ struct MoreWireTests {
     @Test func settingsUsageAndHistoryDecode() throws {
         let settings = try Wire.decoder.decode(PicoSettings.self, from: Data(#"{"developer":true,"access":"lead"}"#.utf8))
         #expect(settings == PicoSettings(developer: true, access: .lead))
+        let zoned = try Wire.decoder.decode(PicoSettings.self, from: Data(#"{"developer":false,"access":"ask","time_zone":"Asia/Tokyo","mac_time_zone":"Europe/Kyiv"}"#.utf8))
+        #expect(zoned.timeZone == "Asia/Tokyo" && zoned.macTimeZone == "Europe/Kyiv")
+        // A change that doesn't touch the zone doesn't send one: the Mac keeps it.
+        let sent = String(decoding: try Wire.encoder.encode(PicoSettings(developer: true, access: .ask)), as: UTF8.self)
+        #expect(!sent.contains("time_zone"))
 
         let usage = try Wire.decoder.decode(AgentsUsage.self, from: Data(#"""
             {"agents":[

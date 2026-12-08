@@ -509,13 +509,14 @@ pub struct Schedule {
     /// What to do then, self-contained (you'll read it fresh): "Check whether PR #21989 merged;
     /// if not, card it".
     pub what: String,
-    /// When, as an RFC 3339 time (UTC): "2026-12-04T09:00:00Z".
+    /// When, as an RFC 3339 time with the offset NOW gives (the user's clock):
+    /// "2026-12-04T09:00:00+02:00".
     pub at: Option<String>,
     /// Or in this many minutes from NOW.
     pub in_minutes: Option<u32>,
     /// Or when a Slack message like this arrives.
     pub wait_for: Option<crate::later::Wait>,
-    /// Stop waiting at this time (RFC 3339); you're told nothing came.
+    /// Stop waiting at this time (RFC 3339, with NOW's offset); you're told nothing came.
     pub until: Option<String>,
 }
 

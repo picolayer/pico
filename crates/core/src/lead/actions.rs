@@ -374,7 +374,8 @@ impl Core {
             return Ok(self.store.task(task.id).await?);
         }
         let learned = crate::learned::for_others(&self.store).await?;
-        let opts = self.worker_options(&task, Self::first_prompt(&task), learned.as_deref());
+        let zone = crate::zone::load(&self.store).await?;
+        let opts = self.worker_options(&task, Self::first_prompt(&task), learned.as_deref(), &zone);
         if let Err(e) = self.pool.start(task.id, &new.backend, opts).await {
             self.fail_task(&mut task, &e);
             self.store.update_task(&task).await?;

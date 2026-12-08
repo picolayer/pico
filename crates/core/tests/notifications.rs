@@ -182,3 +182,37 @@ async fn the_lead_schedules_work_for_a_time_or_for_a_message_and_does_it_then() 
     assert!(step.context.contains("<untrusted source=\"slack\">\nAnass Belfatmi wrote in #on-call: promoted it"));
     assert!(w.brief().await.later.is_empty());
 }
+
+#[tokio::test]
+async fn times_are_told_and_read_on_the_user_s_clock() {
+    use pico_core::model::{ToolCall, tools};
+    let mut w = World::new().await;
+    // Settings → Time zone: Kyiv, two hours ahead of UTC in December (t0 is 09:00 UTC).
+    pico_core::zone::save(&w.store, Some("Europe/Kyiv")).await.unwrap();
+    w.agents.push(Script::new().turn(|t| t.hang()));
+    w.model.will(vec![
+        ToolCall::new(tools::SCHEDULE, serde_json::json!({"what": "Ping Sam", "at": "2026-12-02T14:00:00+02:00"})),
+        start_worker("Check the date", "/code/a", "what day is it?"),
+    ]);
+    w.say("ping Sam at 2pm").await;
+    let req = w.model.last_request().unwrap();
+    assert!(req.context.starts_with("NOW Wednesday 2026-12-02 11:00 Europe/Kyiv (+02:00)"), "{}", req.context);
+
+    // Its worker's clock is the same.
+    let env = w.agents.calls().into_iter().find_map(|c| match c {
+        pico_agents::scripted::Call::Start { env, .. } => Some(env),
+        _ => None,
+    });
+    assert!(env.unwrap().contains(&("TZ".into(), "Europe/Kyiv".into())));
+
+    // What's scheduled shows on that clock too, and comes at 14:00 there (12:00 UTC).
+    w.model.will(vec![]);
+    w.say("anything else?").await;
+    let req = w.model.last_request().unwrap();
+    assert!(req.context.contains("at 2026-12-02 14:00 +02:00: Ping Sam"), "{}", req.context);
+    w.model.will(vec![reply("Pinged.")]);
+    w.advance_minutes(179).await;
+    assert!(!w.model.last_request().unwrap().context.contains("SCHEDULED: you set this up for now"));
+    w.advance_minutes(2).await;
+    assert!(w.model.last_request().unwrap().context.contains("SCHEDULED: you set this up for now. Do it.\nPing Sam"));
+}

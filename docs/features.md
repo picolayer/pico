@@ -152,6 +152,7 @@ the iPhone calls isn't in the router any more).
 | What comes to Pico: whole channels, Slack groups | `PUT /v1/slack/channels`, `GET`/`PUT /v1/slack/groups` | ✓ | ✓ | |
 | Who's treated as adversarial | `GET`/`PUT /v1/adversaries` | ✓ | ✓ | |
 | Contexts (work, personal, …) | `GET`/`PUT /v1/contexts` | ✓ | ✓ | |
+| Time zone the lead and workers tell and read times in (the Mac's, or one you choose) | `GET`/`PUT /v1/settings` (`time_zone`) | ✓ | ✓ | Settings → Contexts on both. The lead's NOW, schedules and usage resets are on it; workers get `TZ`. |
 | What Pico learned, yours and your team's | `GET`/`PUT /v1/learned` | ✓ | ✓ | |
 | Developer mode: ids on everything | `GET`/`PUT /v1/settings` | ✓ | ✓ | The panel's own events: Mac only (`POST /v1/ui-events`). |
 | Sign in again where it expired | `POST /v1/signin/renew` | ✓ | n/a | It opens the Mac's browser. |

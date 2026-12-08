@@ -46,6 +46,8 @@ async fn the_brief_reads_well() {
 #[tokio::test]
 async fn what_the_lead_sees_for_a_message() {
     let mut w = busy_world().await;
+    // On the user's clock (Settings → Time zone).
+    pico_core::zone::save(&w.store, Some("Europe/Kyiv")).await.unwrap();
     w.say("what's blocking staging?").await;
     insta::assert_snapshot!(w.model.last_request().unwrap().context);
 }

@@ -243,7 +243,7 @@ export class FakeApi implements Api {
   }
 
   /** What `GET /v1/settings` says. */
-  settingsState: Settings = { developer: false, access: 'ask' }
+  settingsState: Settings = { developer: false, access: 'ask', time_zone: '', mac_time_zone: 'Europe/Kyiv' }
 
   async settings(): Promise<Settings> {
     return this.settingsState
@@ -251,8 +251,9 @@ export class FakeApi implements Api {
 
   async setSettings(settings: Settings): Promise<Settings> {
     this.calls.push({ op: 'set_settings', settings })
-    this.settingsState = settings
-    return settings
+    // As the daemon: a time zone left out stays.
+    this.settingsState = { ...settings, time_zone: settings.time_zone ?? this.settingsState.time_zone, mac_time_zone: this.settingsState.mac_time_zone }
+    return this.settingsState
   }
 
   /** What `GET /v1/learned` says. */

@@ -289,6 +289,19 @@
     { value: 'dock', label: 'Dock', icon: Dock, title: 'An icon in the Dock and the app switcher' },
     { value: 'menubar', label: 'Menu bar', icon: PanelTop, title: 'A menu bar app: no Dock icon' },
   ] as const
+  /** Every time zone this Mac knows, the one chosen among them; '' follows the Mac. */
+  const zones = $derived.by(() => {
+    let all: string[] = []
+    try {
+      all = Intl.supportedValuesOf('timeZone')
+    } catch {
+      // An engine without the list: the Mac's, and whatever was chosen.
+    }
+    const chosen = pico.timeZone
+    if (chosen && !all.includes(chosen)) all = [chosen, ...all]
+    const mac = pico.macTimeZone ? ` (${pico.macTimeZone.replaceAll('_', ' ')})` : ''
+    return [{ value: '', label: `This Mac's${mac}` }, ...all.map((z) => ({ value: z, label: z.replaceAll('_', ' ') }))]
+  })
   /** How the island opens. */
   const OPENS = [
     { value: 'hover', label: 'Point at it' },
@@ -580,6 +593,13 @@
     <Tabs.Content value="contexts">
       <section aria-labelledby="contexts-title">
         <h2 id="contexts-title">Contexts</h2>
+        {#if pico.timeZone !== null}
+          <Group title="Time" hint="Pico and its workers tell and read times on this clock. Following the Mac, it changes as you travel.">
+            <Row label="Time zone" for="settings-time-zone">
+              <Select id="settings-time-zone" label="Time zone" options={zones} value={pico.timeZone} onchange={(z) => void pico.setTimeZone(z, 'mouse')} />
+            </Row>
+          </Group>
+        {/if}
         <form onsubmit={saveContexts}>
           <Group
             title="Contexts"

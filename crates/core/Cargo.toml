@@ -14,6 +14,7 @@ testkit = ["pico-agents/testkit"]
 [dependencies]
 async-trait.workspace = true
 chrono.workspace = true
+jiff.workspace = true
 pico-agents.workspace = true
 pico-protocol.workspace = true
 pico-store.workspace = true

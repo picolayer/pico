@@ -592,6 +592,8 @@ export class Pico {
       const s = await this.api.settings()
       this.developer = s.developer
       this.access = s.access ?? 'ask'
+      this.timeZone = s.time_zone ?? null
+      this.macTimeZone = s.mac_time_zone ?? null
       dev.on = this.developer
     } catch {
       // An older daemon, or not reachable yet: as it was.
@@ -605,6 +607,25 @@ export class Pico {
       this.track('developer', { on, via })
     } catch (e) {
       this.error = `Couldn't turn developer mode ${on ? 'on' : 'off'}: ${describe(e)}`
+    }
+  }
+
+  /** The time zone Pico and its workers tell and read times in: '' follows the Mac; null, an
+   * older daemon that doesn't keep one. */
+  timeZone = $state<string | null>(null)
+  /** The Mac's own zone, which '' follows. */
+  macTimeZone = $state<string | null>(null)
+
+  async setTimeZone(zone: string, via: Via): Promise<void> {
+    const was = this.timeZone
+    this.timeZone = zone
+    try {
+      const s = await this.api.setSettings({ developer: this.developer === true, access: this.access, time_zone: zone })
+      this.timeZone = s.time_zone ?? zone
+      this.track('time_zone', { zone, via })
+    } catch (e) {
+      this.timeZone = was
+      this.error = `Couldn't change the time zone: ${describe(e)}`
     }
   }
 

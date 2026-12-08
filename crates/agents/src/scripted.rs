@@ -172,11 +172,29 @@ impl Script {
 /// What the fake agents were asked to do, for assertions.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Call {
-    Start { native_id: String, prompt: String, resume: Option<String>, cwd: String, system: Option<String> },
-    Prompt { native_id: String, text: String },
-    Permission { native_id: String, tool: String, decision: PermissionDecision },
-    Interrupt { native_id: String },
-    Stop { native_id: String },
+    Start {
+        native_id: String,
+        prompt: String,
+        resume: Option<String>,
+        cwd: String,
+        system: Option<String>,
+        env: Vec<(String, String)>,
+    },
+    Prompt {
+        native_id: String,
+        text: String,
+    },
+    Permission {
+        native_id: String,
+        tool: String,
+        decision: PermissionDecision,
+    },
+    Interrupt {
+        native_id: String,
+    },
+    Stop {
+        native_id: String,
+    },
 }
 
 struct Live {
@@ -361,6 +379,7 @@ impl Backend for ScriptedBackend {
                 resume: opts.resume.clone(),
                 cwd: opts.cwd.display().to_string(),
                 system: opts.append_system_prompt.clone(),
+                env: opts.env.clone(),
             });
             native_id
         };

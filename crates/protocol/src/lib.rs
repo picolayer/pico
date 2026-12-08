@@ -1983,7 +1983,7 @@ pub mod api {
     }
 
     /// `GET` and `PUT /v1/settings`: what the daemon keeps of Settings.
-    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+    #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
     #[ts(export)]
     pub struct Settings {
         /// Developer mode: ids on everything in the panel (`c95`, `d12`, `t58`), and the heavy
@@ -1992,6 +1992,15 @@ pub mod api {
         /// How much work may do without asking you (the shield by the prompt).
         #[serde(default)]
         pub access: Access,
+        /// The time zone Pico and its workers give and read times in (`Europe/Kyiv`); empty: this
+        /// Mac's, whichever it is. Left out of a change, it stays as it was.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub time_zone: Option<String>,
+        /// This Mac's own zone, which an empty `time_zone` follows. Only read.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub mac_time_zone: Option<String>,
     }
 
     /// How much work may do without asking you. Reading is always fine.

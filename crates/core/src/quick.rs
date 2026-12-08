@@ -93,29 +93,18 @@ fn is_item_id(word: &str) -> bool {
     matches!(chars.next(), Some('c' | 'd' | 't')) && word.len() > 1 && chars.all(|c| c.is_ascii_digit())
 }
 
-/// The request for `question`, asked at `now`.
-pub fn request(question: &str, now: Time) -> QuickRequest {
-    let local = now.with_timezone(&chrono::Local);
+/// The request for `question`, asked at `now`, on the user's clock (`zone`).
+pub fn request(question: &str, now: Time, zone: &crate::zone::Zone) -> QuickRequest {
+    let local = zone.at(now);
     let context = format!(
         "The user asks: {}\n\nNow: {} ({})\nTime zone: {}\nRegion: {} (answer in its units)",
         question.trim(),
         local.format("%A %-d %B %Y, %H:%M"),
         local.format("%:z"),
-        time_zone(),
+        zone.name(),
         region(),
     );
     QuickRequest { system: prompt::QUICK.to_string(), context }
-}
-
-/// This computer's time zone (`America/New_York`), from `/etc/localtime`.
-fn time_zone() -> &'static str {
-    static ZONE: OnceLock<String> = OnceLock::new();
-    ZONE.get_or_init(|| {
-        std::fs::read_link("/etc/localtime")
-            .ok()
-            .and_then(|p| p.to_str().and_then(|p| p.split("zoneinfo/").nth(1)).map(String::from))
-            .unwrap_or_else(|| "unknown".into())
-    })
 }
 
 /// Where the user is, for units: the locale (`en_US`).
@@ -155,7 +144,7 @@ pub async fn answer(
     signal: &Signal,
     question: &str,
 ) -> Result<Outcome, StoreError> {
-    let req = request(question, clock.now());
+    let req = request(question, clock.now(), &crate::zone::load(store).await?);
     let asked = model.quick(&req).await;
     let now = clock.now();
     let outcome = match asked {
@@ -280,9 +269,14 @@ mod tests {
     #[test]
     fn the_request_says_when_and_where() {
         let now = Time::from_timestamp(1_800_000_000, 0).unwrap();
-        let r = request("  what's the weather? ", now);
+        let r = request("  what's the weather? ", now, &crate::zone::Zone::named("Asia/Tokyo").unwrap());
         assert!(r.context.starts_with("The user asks: what's the weather?\n"), "{}", r.context);
-        assert!(r.context.contains("Time zone: ") && r.context.contains("Region: "));
+        assert!(
+            r.context.contains("Now: Friday 15 January 2027, 17:00 (+09:00)\nTime zone: Asia/Tokyo\n"),
+            "{}",
+            r.context
+        );
+        assert!(r.context.contains("Region: "));
         assert_eq!(r.system, prompt::QUICK);
     }
 }

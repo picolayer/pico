@@ -1509,30 +1509,41 @@ async fn renew_signin(State(s): Shared, Json(req): Json<RenewRequest>) -> ApiRes
 }
 
 /// The settings the daemon keeps, as they are now.
-fn current_settings(s: &AppState) -> pico_protocol::api::Settings {
-    pico_protocol::api::Settings {
+async fn current_settings(s: &AppState) -> Result<pico_protocol::api::Settings, StoreError> {
+    Ok(pico_protocol::api::Settings {
         developer: s.developer.on(),
         access: s.access.get().map(pico_core::access::AccessMode::get).unwrap_or_default(),
-    }
+        time_zone: Some(pico_core::zone::chosen(&s.store).await?.unwrap_or_default()),
+        mac_time_zone: Some(pico_core::zone::Zone::mac().name().to_string()),
+    })
 }
 
-/// `GET /v1/settings`: the settings the daemon keeps (developer mode, the access work has).
-async fn settings(State(s): Shared) -> Json<pico_protocol::api::Settings> {
-    Json(current_settings(&s))
+/// `GET /v1/settings`: the settings the daemon keeps (developer mode, the access work has, the
+/// time zone).
+async fn settings(State(s): Shared) -> ApiResult<pico_protocol::api::Settings> {
+    Ok(Json(current_settings(&s).await?))
 }
 
-/// `PUT /v1/settings`: change them.
+/// `PUT /v1/settings`: change them. A time zone left out stays; empty follows the Mac; one that
+/// isn't a zone is a 400.
 async fn set_settings(
     State(s): Shared,
     Json(req): Json<pico_protocol::api::Settings>,
 ) -> ApiResult<pico_protocol::api::Settings> {
+    let zone = req.time_zone.as_deref().map(str::trim);
+    if let Some(z) = zone.filter(|z| !z.is_empty() && pico_core::zone::Zone::named(z).is_none()) {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("{z:?} isn't a time zone")));
+    }
     s.developer.save(&s.store, req.developer).await?;
     if let Some(access) = s.access.get() {
         access.save(&s.store, req.access).await?;
     }
-    let entry = serde_json::json!({"developer": req.developer, "access": req.access});
+    if let Some(z) = zone {
+        pico_core::zone::save(&s.store, Some(z).filter(|z| !z.is_empty())).await?;
+    }
+    let entry = serde_json::json!({"developer": req.developer, "access": req.access, "time_zone": zone});
     s.store.append_log(s.clock.now(), "settings", None, &entry).await?;
-    Ok(Json(current_settings(&s)))
+    Ok(Json(current_settings(&s).await?))
 }
 
 /// `GET /v1/learned`: what Pico learned about how you want things and how your team works.

@@ -202,7 +202,7 @@ impl Later {
 }
 
 /// For the lead: what's scheduled, so it doesn't schedule it twice. None when nothing is.
-pub fn for_prompt(later: &Later) -> Option<String> {
+pub fn for_prompt(later: &Later, zone: &crate::zone::Zone) -> Option<String> {
     if later.scheduled.is_empty() {
         return None;
     }
@@ -210,7 +210,7 @@ pub fn for_prompt(later: &Later) -> Option<String> {
     for s in &later.scheduled {
         let when = match (&s.at, &s.wait) {
             (_, Some(w)) => format!("when {} arrives", w.describe()),
-            (Some(at), None) => format!("at {}", at.format("%Y-%m-%d %H:%M UTC")),
+            (Some(at), None) => format!("at {}", zone.time(*at)),
             (None, None) => "now".into(),
         };
         out.push_str(&format!("s{} {when}: {}\n", s.id, s.what.lines().next().unwrap_or_default()));

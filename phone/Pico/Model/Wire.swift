@@ -374,6 +374,11 @@ enum Access: String, Codable, Sendable, CaseIterable, Identifiable {
 struct PicoSettings: Codable, Hashable, Sendable {
     var developer: Bool
     var access: Access
+    /// The time zone Pico and its workers tell and read times in (`Europe/Kyiv`); empty: the
+    /// Mac's. Left out (nil) of a change, it stays; nil from an older Mac that has none.
+    var timeZone: String?
+    /// The Mac's own zone, which an empty `timeZone` follows.
+    var macTimeZone: String?
 }
 
 /// A window of an agent's plan: how much of it is used (0 to 1, past 1 over the cap).

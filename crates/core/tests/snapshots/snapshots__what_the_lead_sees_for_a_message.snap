@@ -2,7 +2,7 @@
 source: crates/core/tests/snapshots.rs
 expression: w.model.last_request().unwrap().context
 ---
-NOW 2026-12-02 09:00 UTC
+NOW Wednesday 2026-12-02 11:00 Europe/Kyiv (+02:00) — the user's time; give and read times in it
 DEFAULT REPO /code
 
 OPEN SITUATIONS

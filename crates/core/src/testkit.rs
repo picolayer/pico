@@ -135,6 +135,8 @@ impl World {
 
     pub async fn with_config(cfg: Config) -> World {
         let store = Store::in_memory().await.expect("store");
+        // UTC, whatever Mac runs the tests (Settings → Time zone).
+        crate::zone::save(&store, Some("UTC")).await.expect("zone");
         let clock = FakeClock::at(t0());
         let agents = ScriptedBackend::new();
         let spare = ScriptedBackend::named("spare");

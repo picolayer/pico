@@ -335,6 +335,28 @@ final class ParityUITests: XCTestCase {
     }
 
     @MainActor
+    /// Settings → Contexts → Time Zone, as on the Mac: the Mac's until you choose one, found by name.
+    func testTheTimeZoneIsTheMacsUntilYouChooseOne() throws {
+        let app = launch()
+        app.buttons["Settings"].tap()
+        app.buttons["Contexts"].tap()
+        let zone = app.buttons["settings-time-zone"]
+        XCTAssertTrue(zone.waitForExistence(timeout: 5))
+        XCTAssertTrue(zone.label.contains("This Mac's"), zone.label)
+        zone.tap()
+        XCTAssertTrue(app.buttons["time-zone-mac"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["time-zone-mac"].label.contains("Europe/Kyiv"))
+        shot(app, "s5-time-zones")
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("Tokyo")
+        app.buttons["time-zone-Asia/Tokyo"].tap()
+        XCTAssertTrue(zone.waitForExistence(timeout: 5), "back on Contexts")
+        XCTAssertTrue(zone.label.contains("Asia/Tokyo"), zone.label)
+        shot(app, "s5-time-zone-chosen")
+    }
+
+    @MainActor
     /// The app icon: a style, then its colour (the accent, or one of its own); a style with its own
     /// colours has none to pick. And Pico in the Dynamic Island, on or off.
     func testAppIconsAndTheIsland() throws {

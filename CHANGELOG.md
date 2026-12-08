@@ -154,6 +154,9 @@ while it changes fast), and commits follow
   prompt says who it's to and how long is left, with Undo (⌘Z on the Mac), on the Mac and the
   iPhone. Undone, the card is back with what you wrote. A reply that didn't go out (Slack said no,
   or Pico stopped before it went) comes back saying why; a restart never sends one late.
+- A time zone for Pico's agents (Settings → Contexts, on the Mac and the iPhone): the Mac's until
+  you choose one. The lead is told the time on it instead of in UTC, schedules on it, and its
+  workers run with `TZ` set to it.
 
 ### Changed
 
