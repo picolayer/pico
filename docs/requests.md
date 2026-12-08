@@ -386,3 +386,6 @@ live in `design.md` say so.
 - [x] The release workflow signs the Live Activity extension too (its own App Store profile); one script uploads to TestFlight from CI or a Mac; one script makes the Apple setup from an App Store Connect API key.
 - [ ] The Apple setup: the API key "Pico CI", the push key, the App Store Connect app (on Apple's websites, by you); then the app ids, certificate, profiles and GitHub secrets (the script).
 - [ ] The first build on TestFlight, installed on the iPhone; notifications and the island checked on it.
+
+### The Mac panel
+- [ ] Something broke in the panel (seen 2026-12-07 8:04 PM, island look): it was drawn from the very top of the screen, over the menu bar, with the prompt ("test") against the screen's top edge and no top corners; the decision's thread ran past the bottom of the panel, cut off mid-line. Not sure how it got there. After the Apple setup.
