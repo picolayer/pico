@@ -110,19 +110,24 @@ pub fn payload(event: Event, island: &Island, colour: u32, spin: f64, now: Time)
 /// What the Mac last did to one phone's island.
 #[derive(Debug, Default, Clone)]
 struct Sent {
-    /// What it shows, and the activity token it went to.
-    shown: Option<(Island, String)>,
+    /// What it shows, the activity token it went to, and the colour it was in.
+    shown: Option<(Island, String, u32)>,
     /// When it last started one, still waiting for its token.
     started: Option<Time>,
 }
 
 /// What to send a phone now, if anything: `(event, token, urgent)`.
 fn next(island: Option<&Island>, target: &IslandTarget, sent: &Sent, now: Time) -> Option<(Event, String, bool)> {
-    let same = |token: &str| sent.shown.as_ref().is_some_and(|(shown, to)| to == token && Some(shown) == island);
+    // The same island, to the same activity, in the same colour (a new accent goes at once).
+    let same = |token: &str| {
+        sent.shown
+            .as_ref()
+            .is_some_and(|(shown, to, colour)| to == token && Some(shown) == island && *colour == target.colour)
+    };
     match (island, &target.activity, &target.start) {
         (Some(i), Some(token), _) if !same(token) => {
             // Something newly needing you breaks through; the rest moves quietly.
-            let was = sent.shown.as_ref().map(|(s, _)| s.pose);
+            let was = sent.shown.as_ref().map(|(s, _, _)| s.pose);
             Some((Event::Update, token.clone(), i.pose == "needs" && was != Some("needs")))
         }
         (Some(_), None, Some(start)) if sent.started.is_none_or(|at| now - at > STARTING_FOR) => {
@@ -168,7 +173,7 @@ pub async fn run(state: Arc<AppState>) {
             let shown = match (&island, &was.shown) {
                 (Some(i), _) => i.clone(),
                 // Ending: the last it showed, or Pico idle.
-                (None, Some((s, _))) => s.clone(),
+                (None, Some((s, _, _))) => s.clone(),
                 (None, None) => Island { pose: "idle", label: "", count: 0, until: None },
             };
             if shown.pose == "working" {
@@ -178,7 +183,7 @@ pub async fn run(state: Arc<AppState>) {
             let outcome = apns.send_island(&target, &token, &body, urgent).await;
             match (&outcome, event) {
                 (Outcome::Sent, Event::Start) => was.started = Some(now),
-                (Outcome::Sent, Event::Update) => was.shown = Some((shown.clone(), token.clone())),
+                (Outcome::Sent, Event::Update) => was.shown = Some((shown.clone(), token.clone(), target.colour)),
                 (Outcome::Sent, Event::End) => {
                     *was = Sent::default();
                     state.links.drop_island_token(&token);
@@ -288,8 +293,10 @@ mod tests {
         // Running: moved when it changes, quietly unless something newly needs you.
         let to = target(Some("s"), Some("a"));
         assert_eq!(next(Some(&running), &to, &none, at(0)), Some((Event::Update, "a".into(), false)));
-        let shown = Sent { shown: Some((running.clone(), "a".into())), started: None };
+        let shown = Sent { shown: Some((running.clone(), "a".into(), 1)), started: None };
         assert_eq!(next(Some(&running), &to, &shown, at(0)), None, "the same again");
+        let recoloured = IslandTarget { colour: 2, ..to.clone() };
+        assert_eq!(next(Some(&running), &recoloured, &shown, at(0)).map(|n| n.0), Some(Event::Update), "a new accent");
         assert_eq!(next(Some(&needs), &to, &shown, at(0)), Some((Event::Update, "a".into(), true)));
         let other = target(Some("s"), Some("b"));
         assert_eq!(next(Some(&running), &other, &shown, at(0)).map(|n| n.1), Some("b".into()), "a new activity");

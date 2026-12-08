@@ -67,6 +67,8 @@ final class Island {
     static let shared = Island()
 
     private var shown: IslandState?
+    /// The colour it was last shown in: a new accent shows at once, not at the next change.
+    private var shownColour: UInt32?
     private var spin: Double = 0
     private var recheck: Task<Void, Never>?
     /// The activities whose tokens are followed (`follow`), by id.
@@ -85,13 +87,15 @@ final class Island {
         }
         guard let state else {
             shown = nil
+            shownColour = nil
             await Self.apply(nil)
             return
         }
         // The working arc moves a step each update.
         if state.pose == .working { spin = (spin + 45).truncatingRemainder(dividingBy: 360) }
-        if state == shown, state.pose != .working { return }
+        if state == shown, colour == shownColour, state.pose != .working { return }
         shown = state
+        shownColour = colour
         await Self.apply(ActivityContent(
             state: PicoActivityAttributes.ContentState(pose: state.pose, label: state.label, count: state.count, spin: spin, colour: colour),
             staleDate: state.until))
@@ -103,6 +107,7 @@ final class Island {
         recheck?.cancel()
         recheck = nil
         shown = nil
+        shownColour = nil
     }
 
     /// Starts, updates or ends (`nil`) Pico's activity: the one running, looked up here, where

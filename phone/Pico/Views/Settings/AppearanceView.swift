@@ -23,6 +23,8 @@ struct AppearanceView: View {
                     ForEach(Accent.allCases) { accent in
                         Button {
                             look.accent = accent
+                            // Pico in the island (and the Mac's) in the new colour now.
+                            model.showIsland()
                             Task { await look.applyIcon() }
                         } label: {
                             Circle()
