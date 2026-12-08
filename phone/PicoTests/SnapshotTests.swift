@@ -147,6 +147,12 @@ struct SnapshotTests {
         try await Snapshot.check("prompt", dark: dark, height: 320) { PromptPieces() }
     }
 
+    /// A reply on its way (with Undo), and one that didn't go out (why, over what you wrote).
+    @Test(arguments: [false, true])
+    func sendingAndUnsent(dark: Bool) async throws {
+        try await Snapshot.check("sending", dark: dark) { SendingPieces() }
+    }
+
     @Test func theComparisonSeesAChange() async throws {
         let size = CGSize(width: 200, height: 80)
         let a = try await Snapshot.draw(Text("Done").padding(), size: size, dark: false)
@@ -219,6 +225,39 @@ private struct PromptPieces: View {
         .task {
             model.attach(Data(count: 2048), name: "deploy-log.txt", type: "text/plain")
         }
+    }
+}
+
+private struct SendingPieces: View {
+    @Environment(AppModel.self) private var model
+    @State private var ready = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if let going = Self.going(model) {
+                SendingPill(card: going) {}
+                    .padding(.horizontal, 12)
+            }
+            if ready { NavigationStack { CardDetailView(id: 5) } }
+        }
+        .padding(.top, 12)
+        .background(.canvas)
+        .task {
+            // Card 5's reply didn't go out: why, over what you wrote.
+            if let i = model.brief?.cards.firstIndex(where: { $0.id == 5 }) {
+                model.brief?.cards[i].reply?.failed = "Slack said no: channel_not_found"
+                model.brief?.cards[i].reply?.edited = "Yes, Friday 4pm works. Posting here when it starts."
+            }
+            ready = true
+        }
+    }
+
+    /// Card 5's reply on its way, due already: the picture never depends on the clock.
+    static func going(_ model: AppModel) -> Card? {
+        guard var card = model.brief?.cards.first(where: { $0.id == 5 }) else { return nil }
+        card.reply?.sendsAt = .distantPast
+        card.reply?.failed = nil
+        return card
     }
 }
 

@@ -510,7 +510,8 @@ pub async fn context(
         let refs: Vec<&str> = c.refs.iter().map(|r| r.id.as_str()).collect();
         let refs = if refs.is_empty() { String::new() } else { format!(" (about {})", refs.join(", ")) };
         let reply = match &c.reply {
-            Some(r) if r.sent_at.is_none() => format!(" (reply to {} in {}, not sent)", r.to, r.place),
+            Some(r) if r.unsent() => format!(" (reply to {} in {}, not sent)", r.to, r.place),
+            Some(r) if r.sent_at.is_none() => format!(" (reply to {} in {}, being sent: leave it)", r.to, r.place),
             _ => String::new(),
         };
         let _ = writeln!(

@@ -22,7 +22,7 @@ struct Waiting {
 
 /// Whether card `c` waits on you: a reply you haven't sent, or a problem that's still critical.
 fn waits(c: &Card) -> bool {
-    let unsent = c.reply.as_ref().is_some_and(|r| r.sent_at.is_none());
+    let unsent = c.reply.as_ref().is_some_and(pico_protocol::ReplyDraft::unsent);
     unsent || (c.tone == CardTone::Alert && (c.keep || c.priority == Priority::P0))
 }
 

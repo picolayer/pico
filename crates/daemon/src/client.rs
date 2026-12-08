@@ -109,16 +109,21 @@ impl Client {
         self.send(self.http.post(format!("{}/v1/decisions/{id}/ask", self.base)).json(&body)).await
     }
 
-    /// Send a card's drafted reply as `text`.
     /// Answer the card's message with a reaction (`white_check_mark`) instead of a reply.
     pub async fn react(&self, id: CardId, emoji: &str) -> Result<Card, ClientError> {
         let body = pico_protocol::api::ReactRequest { emoji: emoji.into() };
         self.send(self.http.post(format!("{}/v1/cards/{id}/react", self.base)).json(&body)).await
     }
 
+    /// Send a card's drafted reply as `text`: it goes out a few seconds later, unless undone.
     pub async fn send_reply(&self, id: CardId, text: &str) -> Result<Card, ClientError> {
         let body = SendRequest { text: text.into() };
         self.send(self.http.post(format!("{}/v1/cards/{id}/send", self.base)).json(&body)).await
+    }
+
+    /// Undo sending a card's reply, before it goes out: it's a draft again.
+    pub async fn unsend_reply(&self, id: CardId) -> Result<Card, ClientError> {
+        self.send(self.http.post(format!("{}/v1/cards/{id}/unsend", self.base))).await
     }
 
     /// A Slack message with its thread, or a conversation's latest messages.

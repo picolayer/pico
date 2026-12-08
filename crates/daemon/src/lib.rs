@@ -108,7 +108,14 @@ pub struct AppState {
     pub agents: std::sync::OnceLock<Vec<usage::Agent>>,
     /// Apple's push service, for notifications on the phones.
     pub push: std::sync::OnceLock<Arc<push::Apns>>,
+    /// How long a reply you send waits before it goes out ([`SEND_DELAY`]; tests make it short).
+    pub send_delay: std::sync::RwLock<Duration>,
+    /// One reply going out, or one undo, at a time: an undo never races its reply out the door.
+    pub sends: tokio::sync::Mutex<()>,
 }
+
+/// How long a reply you send waits before it goes out: Undo stops it until then.
+pub const SEND_DELAY: Duration = Duration::from_secs(5);
 
 /// Sends a reply you approved to where it goes (Slack), as you.
 #[async_trait::async_trait]
@@ -158,6 +165,8 @@ impl AppState {
             agents: std::sync::OnceLock::new(),
             push: std::sync::OnceLock::new(),
             access: std::sync::OnceLock::new(),
+            send_delay: std::sync::RwLock::new(SEND_DELAY),
+            sends: tokio::sync::Mutex::new(()),
         })
     }
 
@@ -1000,13 +1009,15 @@ async fn move_decision(
     Ok(Json(pico_core::brief::build(&s.store).await?))
 }
 
-/// `POST /v1/cards/{id}/send`: send the card's drafted reply as `text` (you may have changed it),
-/// then put the card away. Only ever on your say-so.
+/// `POST /v1/cards/{id}/send`: send the card's drafted reply as `text` (you may have changed it).
+/// Only ever on your say-so, and not at once: it goes out [`SEND_DELAY`] later, and until then
+/// `POST /v1/cards/{id}/unsend` stops it. The card leaves the brief's cards for its `sending`.
 async fn send_reply(State(s): Shared, Path(id): Path<String>, Json(req): Json<SendRequest>) -> ApiResult<Card> {
     let text = req.text.trim();
     if text.is_empty() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "the reply is empty".into()));
     }
+    let _one = s.sends.lock().await;
     let card = s.store.card(card_id(&id)?).await?;
     let Some(reply) = &card.reply else {
         return Err(ApiError(StatusCode::BAD_REQUEST, format!("{} has no reply to send", card.id)));
@@ -1014,15 +1025,96 @@ async fn send_reply(State(s): Shared, Path(id): Path<String>, Json(req): Json<Se
     if reply.sent_at.is_some() {
         return Err(ApiError(StatusCode::CONFLICT, "that reply was already sent".into()));
     }
+    if reply.sends_at.is_some() {
+        return Err(ApiError(StatusCode::CONFLICT, "that reply is already on its way".into()));
+    }
+    // Slack not connected is said now, while you're looking, not in a few seconds.
+    if s.replies.read().unwrap_or_else(std::sync::PoisonError::into_inner).is_none() {
+        return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (`pico slack connect`)".into()));
+    }
+    let delay = *s.send_delay.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let now = s.clock.now();
+    let going = pico_protocol::ReplyDraft {
+        edited: Some(text.to_string()),
+        sends_at: Some(now + chrono::TimeDelta::from_std(delay).unwrap_or_default()),
+        failed: None,
+        ..reply.clone()
+    };
+    let card = s.store.set_reply(card.id, &going, "reply_sending", now).await?;
+    // As stored, so the reply that goes is this one (not one sent again after an undo).
+    if let Some(at) = card.reply.as_ref().and_then(|r| r.sends_at) {
+        let state = s.clone();
+        let id = card.id;
+        tokio::spawn(async move {
+            tokio::time::sleep(delay).await;
+            deliver(&state, id, at).await;
+        });
+    }
+    s.changed.send_replace(());
+    Ok(Json(card))
+}
+
+/// `POST /v1/cards/{id}/unsend`: Undo, before a reply you sent goes out. It's a draft again, as you
+/// had changed it; the card comes back.
+async fn unsend_reply(State(s): Shared, Path(id): Path<String>) -> ApiResult<Card> {
+    let _one = s.sends.lock().await;
+    let card = s.store.card(card_id(&id)?).await?;
+    let Some(reply) = &card.reply else {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("{} has no reply to send", card.id)));
+    };
+    if reply.sent_at.is_some() {
+        return Err(ApiError(StatusCode::CONFLICT, format!("too late: it already went to {}", reply.to)));
+    }
+    if reply.sends_at.is_none() {
+        return Err(ApiError(StatusCode::CONFLICT, "that reply isn't on its way".into()));
+    }
+    let back = pico_protocol::ReplyDraft { sends_at: None, ..reply.clone() };
+    let card = s.store.set_reply(card.id, &back, "reply_unsent", s.clock.now()).await?;
+    s.changed.send_replace(());
+    Ok(Json(card))
+}
+
+/// The reply you sent on card `id` goes out now, unless you undid it (or sent it again) since: it
+/// was due `at`. When it can't go, the card comes back saying why, with what you'd written.
+async fn deliver(s: &Arc<AppState>, id: CardId, at: pico_protocol::Time) {
+    let _one = s.sends.lock().await;
+    let Ok(card) = s.store.card(id).await else { return };
+    let Some(reply) = card.reply.as_ref().filter(|r| r.sent_at.is_none() && r.sends_at == Some(at)) else {
+        return;
+    };
+    if let Err(why) = send_now(s, &card, reply).await {
+        tracing::warn!(card = %id, error = %why, "slack: a reply you sent didn't go out");
+        let back = pico_protocol::ReplyDraft { sends_at: None, failed: Some(why), ..reply.clone() };
+        if let Err(e) = s.store.set_reply(id, &back, "reply_failed", s.clock.now()).await {
+            tracing::error!(card = %id, error = %e, "couldn't bring back a reply that didn't go out");
+        }
+    }
+    s.changed.send_replace(());
+}
+
+/// Send `reply` (on `card`) as you, now; then learn from your changes, put the card away, and
+/// settle the decision it hands over. Err says why it didn't go, in plain words.
+async fn send_now(s: &AppState, card: &Card, reply: &pico_protocol::ReplyDraft) -> Result<(), String> {
+    let text = reply.edited.as_deref().unwrap_or(&reply.draft);
     let sender = s.replies.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
     let Some(sender) = sender else {
-        return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (`pico slack connect`)".into()));
+        return Err("Slack isn't connected (`pico slack connect`)".into());
     };
-    sender.send(reply, text).await.map_err(|e| ApiError(StatusCode::BAD_GATEWAY, format!("Slack said no: {e}")))?;
+    sender.send(reply, text).await.map_err(|e| format!("Slack said no: {e}"))?;
+    // Out: from here on, whatever happens, it's sent.
+    let now = s.clock.now();
     // What you changed in the draft before sending it: drafts learn from it.
     let to = format!("{} in {}", reply.to, reply.place);
-    pico_core::learned::record_edit(&s.store, s.clock.now(), &to, &reply.draft, text).await?;
-    let card = s.store.reply_sent(card.id, text, s.clock.now()).await?;
+    if let Err(e) = pico_core::learned::record_edit(&s.store, now, &to, &reply.draft, text).await {
+        tracing::error!(card = %card.id, error = %e, "couldn't learn from a sent reply");
+    }
+    let card = match s.store.reply_sent(card.id, text, now).await {
+        Ok(card) => card,
+        Err(e) => {
+            tracing::error!(card = %card.id, error = %e, "a reply went out but couldn't be kept as sent");
+            return Ok(());
+        }
+    };
     // It handed a decision over: that decision is settled, and the work behind it hears so.
     if let Some(reply) = &card.reply
         && let Some(id) = reply.about.as_deref().and_then(|a| a.parse::<DecisionId>().ok())
@@ -1032,15 +1124,41 @@ async fn send_reply(State(s): Shared, Path(id): Path<String>, Json(req): Json<Se
             "Handed over to {} on Slack ({}): \"{first}\". Wait for them; don't act on it yourself.",
             reply.to, reply.place
         );
-        match intake::answer(&s.store, s.clock.now(), id, &outcome, None, None).await {
+        match intake::answer(&s.store, now, id, &outcome, None, None).await {
             Ok(_) => s.recorded(),
             Err(e) => {
                 tracing::info!(error = %e, decision = %id, "slack: the decision it handed over is already settled")
             }
         }
     }
-    s.changed.send_replace(());
-    Ok(Json(card))
+    Ok(())
+}
+
+/// Replies you sent that a restart caught before they went out: one still due goes when due; one
+/// overdue doesn't go late, unasked: its card comes back saying so, to send again.
+pub async fn resume_sends(s: &Arc<AppState>) {
+    let Ok(cards) = s.store.open_cards().await else { return };
+    let now = s.clock.now();
+    for card in cards {
+        let Some(at) = card.reply.as_ref().filter(|r| r.sent_at.is_none()).and_then(|r| r.sends_at) else { continue };
+        match (at - now).to_std() {
+            Ok(wait) if !wait.is_zero() => {
+                let state = s.clone();
+                tokio::spawn(async move {
+                    tokio::time::sleep(wait).await;
+                    deliver(&state, card.id, at).await;
+                });
+            }
+            _ => {
+                let reply = card.reply.clone().expect("it has a reply");
+                let why = "Pico stopped before it went out: send it again".to_string();
+                let back = pico_protocol::ReplyDraft { sends_at: None, failed: Some(why), ..reply };
+                if let Err(e) = s.store.set_reply(card.id, &back, "reply_failed", now).await {
+                    tracing::error!(card = %card.id, error = %e, "couldn't bring back a reply a restart caught");
+                }
+            }
+        }
+    }
 }
 
 /// `POST /v1/cards/{id}/react`: answer the message the card is about with a reaction (✅ on a
@@ -1636,6 +1754,9 @@ async fn slack_draft(State(s): Shared, Json(req): Json<pico_protocol::api::Slack
             thread_ts,
             sent_at: None,
             about,
+            edited: None,
+            sends_at: None,
+            failed: None,
         }),
         artifacts: vec![],
         by: pico_protocol::CardBy::Lead,
@@ -1646,7 +1767,7 @@ async fn slack_draft(State(s): Shared, Json(req): Json<pico_protocol::api::Slack
     let reply = card.reply.as_ref().expect("a draft card has its reply");
     let earlier = s.store.open_cards().await?.into_iter().find(|c| {
         c.reply.as_ref().is_some_and(|r| {
-            r.sent_at.is_none()
+            r.unsent()
                 && r.channel == reply.channel
                 && ((req.task.is_some() && c.task_id == req.task)
                     || (r.thread_ts.is_some() && r.thread_ts == reply.thread_ts))
@@ -1756,6 +1877,7 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/history/{key}", get(history_detail))
         .route("/v1/cards/{id}/act", post(act))
         .route("/v1/cards/{id}/send", post(send_reply))
+        .route("/v1/cards/{id}/unsend", post(unsend_reply))
         .route("/v1/cards/{id}/react", post(react))
         .route("/v1/cards/{id}/danger", post(mark_danger))
         .route("/v1/cards/{id}/safe", post(mark_safe))
@@ -1906,6 +2028,7 @@ pub async fn serve(
     if let Err(e) = state.answer_open_questions().await {
         tracing::error!(error = %e, "couldn't pick up unanswered questions");
     }
+    resume_sends(&state).await;
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut lead = tokio::spawn(run_lead(core, state.wake.clone(), state.changed.clone(), tick, stop_rx.clone()));
     let closing = state.closing.clone();

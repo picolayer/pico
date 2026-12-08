@@ -562,8 +562,9 @@ async fn rewrite_card(c: &Connection, id: CardId, card: &NewCard, at: Time) -> R
     let sql = format!(
         "UPDATE cards SET title = ?1, body = ?2, tone = ?3, priority = ?4, links = ?5, checks = ?6, \
          facts = ?7, actions = ?8, visual = ?9, keep = ?10, project = ?11, updated_at = ?12, \
-         refs = ?14, origin = ?15, reply = ?16, artifacts = ?17, task_id = COALESCE(?18, task_id), \
-         dismissed_at = NULL WHERE id = ?13 RETURNING {CARD_COLS}"
+         refs = ?14, origin = ?15, artifacts = ?17, task_id = COALESCE(?18, task_id), dismissed_at = NULL, \
+         reply = CASE WHEN json_extract(reply, '$.sends_at') IS NOT NULL THEN reply ELSE ?16 END \
+         WHERE id = ?13 RETURNING {CARD_COLS}"
     );
     let row = query_one(
         c,
@@ -1177,12 +1178,35 @@ impl Store {
                     };
                     reply.draft = text;
                     reply.sent_at = Some(at);
+                    // Out: no longer on its way, or failing.
+                    reply.edited = None;
+                    reply.sends_at = None;
+                    reply.failed = None;
                     let sql = format!(
                         "UPDATE cards SET reply = ?1, dismissed_at = COALESCE(dismissed_at, ?2) WHERE id = ?3 \
                          RETURNING {CARD_COLS}"
                     );
                     let card = card_from(&query_one(c, &sql, params![json(&reply)?, ts(at), id.get()], "card").await?)?;
                     append_log(c, at, "reply_sent", card.task_id, &json!({"card": card.id, "reply": reply})).await?;
+                    Ok(card)
+                })
+                .await
+            })
+        })
+        .await
+    }
+
+    /// Card `id`'s reply is now `reply` (you sent it and it's on its way, undid that, or it didn't
+    /// go out), logged as `what`. Nothing else about the card changes.
+    pub async fn set_reply(&self, id: CardId, reply: &ReplyDraft, what: &'static str, at: Time) -> Result<Card> {
+        let reply = reply.clone();
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let sql = format!("UPDATE cards SET reply = ?1 WHERE id = ?2 RETURNING {CARD_COLS}");
+                    let card =
+                        card_from(&query_one(c, &sql, params![json(&reply)?, id.get()], &id.to_string()).await?)?;
+                    append_log(c, at, what, card.task_id, &json!({"card": card.id, "reply": reply})).await?;
                     Ok(card)
                 })
                 .await

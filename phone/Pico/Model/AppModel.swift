@@ -661,7 +661,7 @@ final class AppModel {
                 answering = .card(answer.id)
             }
             cardsSeen.formUnion(brief.cards.map(\.id))
-            replyEdits = replyEdits.filter { id, _ in brief.cards.contains { $0.id == id } }
+            replyEdits = replyEdits.filter { id, _ in (brief.cards + brief.sending).contains { $0.id == id } }
             if case .card(let id) = replyingTo, !brief.cards.contains(where: { $0.id == id }) { replyingTo = nil }
             if case .decision(let id) = replyingTo, !brief.needsYou.contains(where: { $0.decisionId == id }) { replyingTo = nil }
             if !sample { BriefCache.save(brief) }
@@ -917,13 +917,49 @@ final class AppModel {
         }
     }
 
-    /// Send a card's drafted reply (as you changed it): it goes out from your Slack.
+    /// How long a reply you send waits on the Mac before it goes out (Undo stops it until then).
+    static let sendDelay: TimeInterval = 5
+
+    /// Send a card's drafted reply (as you changed it): it goes out from your Slack a few seconds
+    /// later, and until then Undo stops it.
     func send(_ card: Card, text: String) async -> Bool {
         struct Send: Encodable { var text: String }
         let ok = await perform(String(localized: "Couldn't send it")) {
-            try await $0.post("v1/cards/\(card.id)/send", Send(text: text))
+            self.onItsWay(try await $0.post("v1/cards/\(card.id)/send", Send(text: text), as: Card.self))
         }
-        if ok { brief?.cards.removeAll { $0.id == card.id } }
+        if ok, sample {
+            // Made-up data: on its way, and out once it's due, unless undone.
+            var going = card
+            going.reply?.edited = text
+            going.reply?.sendsAt = .now.addingTimeInterval(Self.sendDelay)
+            onItsWay(going)
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(Self.sendDelay))
+                self?.brief?.sending.removeAll { $0.id == going.id && $0.reply?.sendsAt == going.reply?.sendsAt }
+            }
+        }
+        return ok
+    }
+
+    /// A reply on its way: out of the cards, and in sending (with Undo) until the Mac says it went.
+    private func onItsWay(_ card: Card) {
+        brief?.cards.removeAll { $0.id == card.id }
+        brief?.sending.removeAll { $0.id == card.id }
+        brief?.sending.append(card)
+    }
+
+    /// Undo a reply you sent, before it goes out: it's a draft again, and its card is back with
+    /// what you wrote. False when it was too late (it went) or the Mac couldn't be reached.
+    @discardableResult
+    func undoSend(_ card: Card) async -> Bool {
+        var back = card
+        back.reply?.sendsAt = nil
+        brief?.sending.removeAll { $0.id == card.id }
+        if brief?.cards.contains(where: { $0.id == card.id }) == false { brief?.cards.insert(back, at: 0) }
+        let ok = await perform(String(localized: "Couldn't undo it")) {
+            _ = try await $0.post("v1/cards/\(card.id)/unsend", as: Card.self)
+        }
+        if !ok { brief?.cards.removeAll { $0.id == card.id } }
         return ok
     }
 

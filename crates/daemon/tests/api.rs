@@ -64,6 +64,8 @@ async fn daemon_with(model: Option<Arc<dyn LeadModel>>) -> Daemon {
         core.developer(),
     );
     let _ = state.chat.set(Arc::new(scripted.clone()));
+    // A reply you send waits before it goes: not as long as for real.
+    *state.send_delay.write().unwrap() = SEND_WAIT;
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let (tx, rx) = oneshot::channel::<()>();
@@ -93,6 +95,9 @@ fn core_with_model(
 async fn daemon() -> Daemon {
     daemon_with(None).await
 }
+
+/// How long a reply you send waits here before it goes out (5 s for real).
+const SEND_WAIT: Duration = Duration::from_millis(300);
 
 async fn eventually<T>(what: &str, mut f: impl AsyncFnMut() -> Option<T>) -> T {
     for _ in 0..100 {
@@ -278,8 +283,17 @@ async fn a_slack_reply_goes_out_only_when_you_send_it_and_then_the_card_goes() {
     let outbox = Arc::new(Outbox::default());
     d.state.set_replies(Some(outbox.clone()));
     assert_eq!(status(c.send_reply(card.id, "  ").await.unwrap_err()), 400);
-    let sent = c.send_reply(card.id, "Yes, CI is green. Deploying at 2.").await.unwrap();
-    assert!(sent.reply.unwrap().sent_at.is_some());
+    let sending = c.send_reply(card.id, "Yes, CI is green. Deploying at 2.").await.unwrap();
+    let reply = sending.reply.unwrap();
+    assert!(reply.sent_at.is_none() && reply.sends_at.is_some(), "on its way, not out yet");
+    assert_eq!(reply.edited.as_deref(), Some("Yes, CI is green. Deploying at 2."));
+    assert!(outbox.0.lock().unwrap().is_empty(), "nothing goes out at once");
+    let brief = c.brief().await.unwrap();
+    assert!(brief.cards.is_empty(), "it waits on no one: out of the cards");
+    assert_eq!(brief.sending.iter().map(|c| c.id).collect::<Vec<_>>(), [card.id], "in sending, for Undo");
+    assert_eq!(status(c.send_reply(card.id, "again").await.unwrap_err()), 409, "already on its way");
+
+    eventually("the reply to go out", async || (!outbox.0.lock().unwrap().is_empty()).then_some(())).await;
     assert_eq!(
         outbox.0.lock().unwrap().clone(),
         vec![(
@@ -288,14 +302,144 @@ async fn a_slack_reply_goes_out_only_when_you_send_it_and_then_the_card_goes() {
             "Yes, CI is green. Deploying at 2.".to_string()
         )]
     );
-    assert!(c.brief().await.unwrap().cards.is_empty(), "sent: the card goes");
+    let brief = eventually("the card to go", async || {
+        let b = c.brief().await.unwrap();
+        b.sending.is_empty().then_some(b)
+    })
+    .await;
+    assert!(brief.cards.is_empty(), "sent: the card goes");
+    let sent = d.store.card(card.id).await.unwrap().reply.unwrap();
+    assert_eq!((sent.draft.as_str(), sent.sends_at), ("Yes, CI is green. Deploying at 2.", None));
+    assert!(sent.sent_at.is_some());
     assert_eq!(status(c.send_reply(card.id, "again").await.unwrap_err()), 409, "never twice");
+    assert_eq!(status(c.unsend_reply(card.id).await.unwrap_err()), 409, "too late to undo");
     // You changed the draft before sending it: drafts learn from that.
     let edits = pico_core::learned::edits(&d.store).await.unwrap();
     assert_eq!(
         edits.iter().map(|e| (e.to.as_str(), e.draft.as_str(), e.sent.as_str())).collect::<Vec<_>>(),
         [("Anna in #eng", "Yes, CI is green.", "Yes, CI is green. Deploying at 2.")]
     );
+    d.shut_down().await.unwrap();
+}
+
+/// Says no to every reply, as Slack does when the channel is gone.
+struct Refusing;
+
+#[async_trait]
+impl pico_daemon::ReplySender for Refusing {
+    async fn send(&self, _: &pico_protocol::ReplyDraft, _: &str) -> Result<(), String> {
+        Err("channel_not_found".into())
+    }
+
+    async fn react(&self, _: &str, _: &str, _: &str) -> Result<(), String> {
+        Err("channel_not_found".into())
+    }
+}
+
+/// A reply the lead drafted for a message from Anna (at `ts`) in #eng: its card.
+async fn drafted(d: &Daemon, ts: &str, draft: &str) -> pico_protocol::Card {
+    d.model.will(vec![pico_core::testkit::draft_reply("Anna: deploy?", draft, serde_json::json!({}))]);
+    let mut m = pico_core::testkit::slack_message("Anna", "#eng", "deploy?", pico_protocol::SlackWhy::Mention);
+    m.ts = ts.into();
+    pico_core::intake::slack(&d.store, SystemClock.now(), m).await.unwrap();
+    d.state.wake.notify_one();
+    let c = d.client();
+    eventually("the reply card", async || {
+        c.brief().await.unwrap().cards.into_iter().find(|c| c.reply.as_ref().is_some_and(|r| r.draft == draft))
+    })
+    .await
+}
+
+/// Undo, in the seconds before a reply you sent goes out: nothing goes, and it's a draft again as
+/// you'd changed it. Sent again, it goes, once; one Slack refuses comes back saying why.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reply_you_send_can_be_undone_before_it_goes_out() {
+    let d = daemon().await;
+    // Long enough to undo in, whatever the machine.
+    *d.state.send_delay.write().unwrap() = Duration::from_secs(2);
+    let c = d.client();
+    let outbox = Arc::new(Outbox::default());
+    d.state.set_replies(Some(outbox.clone()));
+    let status = |e: ClientError| match e {
+        ClientError::Api { status, .. } => status,
+        other => panic!("expected an API error, got {other:?}"),
+    };
+    let card = drafted(&d, "1764666000.000100", "Deploying at 2.").await;
+    assert_eq!(status(c.unsend_reply(card.id).await.unwrap_err()), 409, "nothing on its way to undo");
+
+    c.send_reply(card.id, "Deploying at 3.").await.unwrap();
+    let back = c.unsend_reply(card.id).await.unwrap();
+    let reply = back.reply.unwrap();
+    assert_eq!((reply.sends_at, reply.sent_at), (None, None), "a draft again");
+    assert_eq!(reply.edited.as_deref(), Some("Deploying at 3."), "as you'd changed it");
+    assert_eq!(reply.draft, "Deploying at 2.", "Pico's draft stays, to learn from");
+    let brief = c.brief().await.unwrap();
+    assert!(brief.sending.is_empty());
+    assert_eq!(brief.cards.iter().map(|c| c.id).collect::<Vec<_>>(), [card.id], "the card is back");
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    assert!(outbox.0.lock().unwrap().is_empty(), "undone: nothing went out, then or later");
+
+    // Sent again (changed again): this one goes, once, after its own wait.
+    *d.state.send_delay.write().unwrap() = SEND_WAIT;
+    c.send_reply(card.id, "Deploying at 4.").await.unwrap();
+    eventually("the reply to go out", async || (!outbox.0.lock().unwrap().is_empty()).then_some(())).await;
+    tokio::time::sleep(SEND_WAIT * 2).await;
+    let went: Vec<String> = outbox.0.lock().unwrap().iter().map(|(_, _, text)| text.clone()).collect();
+    assert_eq!(went, ["Deploying at 4."]);
+
+    // Slack says no once it's due: the card comes back, saying why, with what you wrote.
+    let second = drafted(&d, "1764667000.000100", "And the docs.").await;
+    d.state.set_replies(Some(Arc::new(Refusing)));
+    c.send_reply(second.id, "And the docs, at 5.").await.unwrap();
+    let failed = eventually("the card to come back", async || {
+        c.brief()
+            .await
+            .unwrap()
+            .cards
+            .into_iter()
+            .find(|x| x.id == second.id && x.reply.as_ref().is_some_and(|r| r.failed.is_some()))
+    })
+    .await;
+    let reply = failed.reply.unwrap();
+    assert_eq!(reply.failed.as_deref(), Some("Slack said no: channel_not_found"));
+    assert_eq!((reply.edited.as_deref(), reply.sends_at), (Some("And the docs, at 5."), None));
+    // Sent again once Slack's fine: it goes, and the error with it.
+    d.state.set_replies(Some(outbox.clone()));
+    c.send_reply(second.id, "And the docs, at 5.").await.unwrap();
+    eventually("the second reply to go out", async || (outbox.0.lock().unwrap().len() == 2).then_some(())).await;
+    d.shut_down().await.unwrap();
+}
+
+/// Replies a restart caught on their way: one still due goes when due; one overdue doesn't go
+/// late, unasked, but comes back to send again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_restart_never_sends_a_reply_late() {
+    let d = daemon().await;
+    let c = d.client();
+    let outbox = Arc::new(Outbox::default());
+    d.state.set_replies(Some(outbox.clone()));
+    let late = drafted(&d, "1764666000.000100", "Deploying at 2.").await;
+    let due = drafted(&d, "1764667000.000100", "And the docs.").await;
+    let now = SystemClock.now();
+    let on_its_way = |card: &pico_protocol::Card, at: pico_protocol::Time, text: &str| pico_protocol::ReplyDraft {
+        edited: Some(text.into()),
+        sends_at: Some(at),
+        ..card.reply.clone().unwrap()
+    };
+    let overdue = on_its_way(&late, now - chrono::TimeDelta::minutes(10), "Deploying at 3.");
+    d.store.set_reply(late.id, &overdue, "reply_sending", now).await.unwrap();
+    let soon = on_its_way(&due, now + chrono::TimeDelta::milliseconds(300), "And the docs, today.");
+    d.store.set_reply(due.id, &soon, "reply_sending", now).await.unwrap();
+
+    pico_daemon::resume_sends(&d.state).await;
+    let back = d.store.card(late.id).await.unwrap().reply.unwrap();
+    assert_eq!(back.failed.as_deref(), Some("Pico stopped before it went out: send it again"));
+    assert_eq!((back.sends_at, back.edited.as_deref()), (None, Some("Deploying at 3.")));
+    eventually("the one still due to go", async || (!outbox.0.lock().unwrap().is_empty()).then_some(())).await;
+    let went: Vec<String> = outbox.0.lock().unwrap().iter().map(|(_, _, text)| text.clone()).collect();
+    assert_eq!(went, ["And the docs, today."]);
+    let brief = c.brief().await.unwrap();
+    assert_eq!(brief.cards.iter().map(|c| c.id).collect::<Vec<_>>(), [late.id], "only the late one is back");
     d.shut_down().await.unwrap();
 }
 
@@ -1700,6 +1844,7 @@ async fn a_name_in_a_reply_you_send_mentions_them_in_slack() {
 
     let card = c.slack_draft("@anass", "@Anass Belfatmi\n\nTwo questions:", None, None, None).await.unwrap();
     c.send_reply(card.id, "@Anass Belfatmi\n\nTwo questions:").await.unwrap();
+    eventually("the reply to go out", async || (!posted.lock().unwrap().is_empty()).then_some(())).await;
     assert_eq!(posted.lock().unwrap().clone(), ["<@U1>\n\nTwo questions:"]);
 
     // A message that hands a decision over settles it once sent.
@@ -1713,7 +1858,11 @@ async fn a_name_in_a_reply_you_send_mentions_them_in_slack() {
     let about = format!("d{}", decision.decision_id.get());
     let card = c.slack_draft("@anass", "@Anass Belfatmi can you promote it?", None, Some(about), None).await.unwrap();
     c.send_reply(card.id, "@Anass Belfatmi can you promote it?").await.unwrap();
-    let settled = d.store.decision(decision.decision_id).await.unwrap();
+    let settled = eventually("the decision to settle", async || {
+        let d = d.store.decision(decision.decision_id).await.unwrap();
+        d.answer.is_some().then_some(d)
+    })
+    .await;
     assert_eq!(
         settled.answer.as_deref(),
         Some(

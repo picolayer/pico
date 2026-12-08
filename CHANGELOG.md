@@ -150,6 +150,11 @@ while it changes fast), and commits follow
   tags: the Mac app signed and notarized, the daemon for macOS and Linux, the app for Linux (.deb,
   AppImage), and the iPhone app on TestFlight.
 
+- Undo after Send: a Slack reply you send goes out 5 seconds later, and until then a line over the
+  prompt says who it's to and how long is left, with Undo (⌘Z on the Mac), on the Mac and the
+  iPhone. Undone, the card is back with what you wrote. A reply that didn't go out (Slack said no,
+  or Pico stopped before it went) comes back saying why; a restart never sends one late.
+
 ### Changed
 
 - Settings' tabs have icons, and Slack is under a new Connectors tab (its mark and name over its

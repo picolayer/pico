@@ -2,6 +2,7 @@
 
 /**
  * `POST /v1/cards/{id}/send`: send the card's reply, as given (you may have changed the
- * draft).
+ * draft). It goes out a few seconds later (`reply.sends_at`); `POST /v1/cards/{id}/unsend`
+ * stops it until then.
  */
 export type SendRequest = { text: string, };

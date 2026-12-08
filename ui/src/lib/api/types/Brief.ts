@@ -13,7 +13,11 @@ export type Brief = { needs_you: Array<NeedsYouItem>,
 /**
  * Everything else put in front of you, most urgent and newest first.
  */
-cards: Array<Card>, in_progress: Array<TaskLine>, done: Array<TaskLine>, blocked: Array<TaskLine>, 
+cards: Array<Card>, 
+/**
+ * Replies you sent that haven't gone out yet (`reply.sends_at`): Undo stops them.
+ */
+sending: Array<Card>, in_progress: Array<TaskLine>, done: Array<TaskLine>, blocked: Array<TaskLine>, 
 /**
  * Your messages and answers the lead hasn't handled yet (it's "thinking" about these).
  */

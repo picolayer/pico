@@ -88,7 +88,9 @@ the iPhone calls isn't in the router any more).
 |---|---|---|---|---|
 | What they said, and the draft in your voice to change | | ✓ | ✓ | Your changes stay while the card's up (iPhone: until the app quits). What they said shows Slack's bold, italic and struck-through text as such, and a long message its first 8 lines, with Show the whole message (`LongText.svelte`, `SlackMessage`). |
 | `@` people in the reply | `GET /v1/suggest` | ✓ | ✓ | |
-| Send (as you, after you say so) | `POST /v1/cards/{id}/send` | ✓ | ✓ | |
+| Send (as you, after you say so) | `POST /v1/cards/{id}/send` | ✓ | ✓ | It goes out 5 s later, from the daemon (so it still goes if the iPhone app is put away); the card waits in the brief's `sending` until then. |
+| Undo, in the 5 s before it goes out: a draft again, its card back with what you wrote | `POST /v1/cards/{id}/unsend` | ✓ | ✓ | A line over the prompt says who it's to and the seconds left, with Undo (Mac: ⌘Z too, for the last one). Undo from either device. |
+| A reply that didn't go out comes back saying why (Slack said no, or Pico stopped first), with what you wrote | | ✓ | ✓ | A restart never sends one late: it comes back instead. |
 | Send and start the work it hands you | `POST /v1/cards/{id}/send`, `/act` | ✓ | ✓ | |
 | React ✅ instead of replying | `POST /v1/cards/{id}/react` | ✓ | ✓ | Only an answer to someone's message. |
 
@@ -217,6 +219,7 @@ Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` read
 | `GET /v1/history/{key}` | ✓ | ✓ | ✓ |
 | `POST /v1/cards/{id}/act` | ✓ | ✓ | ✓ |
 | `POST /v1/cards/{id}/send` | ✓ | ✓ | ✓ |
+| `POST /v1/cards/{id}/unsend` | ✓ | ✓ | ✓ |
 | `POST /v1/cards/{id}/react` | ✓ | ✓ | ✓ |
 | `POST /v1/cards/{id}/danger` | ✓ | ✓ | ✓ |
 | `POST /v1/cards/{id}/safe` | ✓ | ✓ | ✓ |

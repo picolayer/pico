@@ -234,6 +234,10 @@ struct MainView: View {
     private var prompt: some View {
         GlassEffectContainer(spacing: 10) {
             VStack(spacing: 10) {
+                // A reply you sent waits a few seconds on the Mac before it goes: Undo, until then.
+                ForEach(model.brief?.sending ?? []) { card in
+                    SendingPill(card: card) { Task { await model.undoSend(card) } }
+                }
                 // Chat shows what you asked in its place already.
                 if tab != .chat {
                     RequestsView(open: open) { tab = .chat }
@@ -262,6 +266,7 @@ struct MainView: View {
         .animation(.smooth, value: model.attachments)
         .animation(.smooth, value: LinksStrip.links(in: draft))
         .animation(.smooth, value: model.replyingTo)
+        .animation(.smooth, value: model.brief?.sending)
     }
 
     private func send() {
@@ -323,6 +328,47 @@ struct MainView: View {
 /// A task shown over what you're reading.
 struct PeekedTask: Identifiable {
     let id: Int
+}
+
+/// A reply you sent, on its way: who to, how long until it goes, and Undo.
+struct SendingPill: View {
+    let card: Card
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "paperplane")
+                .foregroundStyle(.dim)
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(Self.line(card, at: context.date))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.ink)
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Button("Undo", action: undo)
+                .font(.footnote.weight(.semibold))
+                .tint(Color.accentMark)
+                .buttonStyle(.borderless)
+                .padding(.horizontal, 8)
+                .frame(minHeight: 24)
+                .accessibilityLabel("Undo sending to \(card.reply?.recipient ?? card.title)")
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .glassEffect(in: .capsule)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sending-pill")
+    }
+
+    /// "Sending to Anna in #eng in 4 s", then "Sending to Anna in #eng…" once it's due.
+    static func line(_ card: Card, at now: Date) -> String {
+        let to = card.reply?.recipient ?? card.title
+        let left = Int((card.reply?.sendsAt?.timeIntervalSince(now) ?? 0).rounded(.up))
+        return left > 0 ? String(localized: "Sending to \(to) in \(left) s") : String(localized: "Sending to \(to)…")
+    }
 }
 
 /// The prompt replies to this: what you type goes to it. ✕ stops replying.

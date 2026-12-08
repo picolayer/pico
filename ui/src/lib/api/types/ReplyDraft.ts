@@ -40,4 +40,17 @@ sent_at: string | null,
 /**
  * The decision it hands over (`d12`): sending it settles that decision as handed to them.
  */
-about?: string, };
+about?: string, 
+/**
+ * What you sent it as (the draft, maybe changed): what goes out, and what's back in the box
+ * when you undo it or it doesn't go.
+ */
+edited?: string, 
+/**
+ * You sent it and it goes out then: until then, Undo stops it.
+ */
+sends_at?: string, 
+/**
+ * Why it didn't go out when you last sent it (Slack said no, or Pico stopped first).
+ */
+failed?: string, };

@@ -990,6 +990,99 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
+  test('a reply you send waits a few seconds with Undo; undone, its card is back with what you wrote', async () => {
+    const { api, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: 'Anna',
+      place: '#eng',
+      said: 'is the deploy safe to ship?',
+      draft: 'Yes, CI is green.',
+      url: 'https://acme.slack.com/archives/C01/p1',
+      channel: 'C01',
+      thread_ts: '1.1',
+      sent_at: null,
+    }
+    const anna = note(8, 'Anna: is the deploy safe to ship?', { priority: 'P1', reply })
+    api.brief({ cards: [anna] })
+    await user.click(await screen.findByText('Anna: is the deploy safe to ship?'))
+    await user.click(screen.getByRole('textbox', { name: 'Your reply to Anna' }))
+    await user.keyboard(' Shipping at 2.')
+    const options = within(cards()[0]!).getByRole('list', { name: 'Options' })
+    await user.click(within(options).getByRole('button', { name: /^Send/ }))
+    expect(api.callsOf('send')).toEqual([{ op: 'send', id: 8, text: 'Yes, CI is green. Shipping at 2.' }])
+
+    // On its way: the card goes, and a line says where to and how long, with Undo.
+    const sending = await screen.findByRole('list', { name: 'Sending' })
+    expect(sending).toHaveTextContent(/Sending to Anna in #eng in [45] s/)
+    await waitFor(() => expect(screen.queryByText('Anna: is the deploy safe to ship?')).not.toBeInTheDocument())
+    // The daemon says the same: still one line.
+    const going = { ...reply, edited: 'Yes, CI is green. Shipping at 2.', sends_at: new Date(Date.now() + 4000).toISOString() }
+    api.brief({ cards: [], sending: [{ ...anna, reply: going }] })
+    await waitFor(() => expect(within(sending).getAllByRole('status')).toHaveLength(1))
+
+    await user.click(within(sending).getByRole('button', { name: 'Undo sending to Anna in #eng' }))
+    expect(api.callsOf('unsend')).toEqual([{ op: 'unsend', id: 8 }])
+    expect(screen.queryByRole('list', { name: 'Sending' })).toBeNull()
+    // Back, open, with what you wrote (not Pico's draft).
+    expect(await screen.findByRole('textbox', { name: 'Your reply to Anna' })).toHaveValue('Yes, CI is green. Shipping at 2.')
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
+  })
+
+  test('⌘Z undoes the reply you just sent; too late, it says it already went', async () => {
+    const { api, pico, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: 'Ken',
+      place: 'DM',
+      said: 'ping',
+      draft: 'pong',
+      url: null,
+      channel: 'D02',
+      thread_ts: null,
+      sent_at: null,
+      edited: 'pong!',
+      sends_at: new Date(Date.now() + 4000).toISOString(),
+    }
+    api.brief({ sending: [note(12, 'Ken: ping', { reply })] })
+    const sending = await screen.findByRole('list', { name: 'Sending' })
+    expect(sending).toHaveTextContent(/Sending to Ken in [345] s/)
+    expect(pico.items).toHaveLength(0)
+    await user.keyboard('{Meta>}z{/Meta}')
+    expect(api.callsOf('unsend')).toEqual([{ op: 'unsend', id: 12 }])
+    expect(await screen.findByRole('textbox', { name: 'Your reply to Ken' })).toHaveValue('pong!')
+
+    // It went before the Undo got there: the card goes again, and it says so.
+    api.brief({ cards: [], sending: [note(12, 'Ken: ping', { reply })] })
+    await screen.findByRole('list', { name: 'Sending' })
+    api.failUnsend = new ApiError(409, 'too late: it already went to Ken')
+    await user.click(screen.getByRole('button', { name: 'Undo sending to Ken' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't undo it")
+    expect(screen.getByRole('alert')).toHaveTextContent('too late: it already went to Ken')
+    await waitFor(() => expect(screen.queryByText('Ken: ping')).not.toBeInTheDocument())
+  })
+
+  test('a reply that didn’t go out comes back saying why, with what you wrote', async () => {
+    const { api, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: 'Bob',
+      place: 'DM',
+      said: 'lunch?',
+      draft: 'Sure, 12:30.',
+      url: null,
+      channel: 'D01',
+      thread_ts: null,
+      sent_at: null,
+      edited: 'Sure, 1:00?',
+      failed: 'Slack said no: channel_not_found',
+    }
+    api.brief({ cards: [note(9, 'Bob: lunch?', { reply })] })
+    await user.click(await screen.findByText('Bob: lunch?'))
+    expect(cards()[0]).toHaveTextContent('Didn’t go out: Slack said no: channel_not_found')
+    expect(screen.getByRole('textbox', { name: 'Your reply to Bob' })).toHaveValue('Sure, 1:00?')
+  })
+
   test('⌘↵ in the draft sends it; a reply that fails to send brings the card back and says why', async () => {
     const { api, user } = await open()
     const reply = {

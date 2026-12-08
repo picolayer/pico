@@ -153,6 +153,7 @@ expression: w.brief().await
       "updated_at": "2026-12-02T09:00:00Z"
     }
   ],
+  "sending": [],
   "in_progress": [
     {
       "task_id": 1,

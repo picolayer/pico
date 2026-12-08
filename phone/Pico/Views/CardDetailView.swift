@@ -268,6 +268,12 @@ private struct ReplySection: View {
                 if !reply.isChannelPost {
                     SlackMessage(text: reply.said)
                 }
+                if let failed = reply.failed {
+                    Label("Didn't go out: \(failed)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .accessibilityIdentifier("reply-failed")
+                }
                 TextField("Reply", text: draft, axis: .vertical)
                     .lineLimit(3...12)
                     .tint(Color.accentMark)
@@ -349,7 +355,8 @@ private struct ReplySection: View {
     }
 
     private var draft: Binding<String> {
-        Binding(get: { model.replyEdits[card.id] ?? reply.draft }, set: { model.replyEdits[card.id] = $0 })
+        // What you sent it as comes back when you undo it, or it didn't go (from either device).
+        Binding(get: { model.replyEdits[card.id] ?? reply.edited ?? reply.draft }, set: { model.replyEdits[card.id] = $0 })
     }
 }
 

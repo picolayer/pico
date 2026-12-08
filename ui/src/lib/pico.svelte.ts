@@ -86,6 +86,7 @@ export const MAX_ATTACHMENT = 100 * 1024 * 1024
 export const EMPTY_BRIEF: Brief = {
   needs_you: [],
   cards: [],
+  sending: [],
   in_progress: [],
   done: [],
   blocked: [],
@@ -762,9 +763,8 @@ export class Pico {
     }
   }
 
-  /** Put a card away. */
-  /** Send card `note`'s reply as `text` (the draft, maybe changed): it goes out as you, and the
-   * card goes. */
+  /** Send card `note`'s reply as `text` (the draft, maybe changed): it goes out as you a few
+   * seconds later (Undo stops it until then), and the card goes. */
   async sendReply(note: Card, text: string, via: Via): Promise<void> {
     const body = text.trim()
     if (!body || !note.reply) return
@@ -772,13 +772,52 @@ export class Pico {
     this.dismissing = [...this.dismissing, note.id]
     this.error = null
     try {
-      await this.api.sendReply(note.id, body)
+      const going = await this.api.sendReply(note.id, body)
+      // On its way: with Undo, until the daemon's next brief says the same.
+      if (going.reply?.sends_at && !this.sending.some((c) => c.id === going.id)) {
+        this.brief = { ...this.brief, sending: [...this.sending, going] }
+      }
     } catch (e) {
       this.dismissing = this.dismissing.filter((d) => d !== note.id)
       this.failedOn(note, `Couldn't send your reply to ${note.reply!.to}: ${describe(e)}`, () =>
         this.sendReply(note, body, 'mouse'),
       )
     }
+  }
+
+  /** Replies you sent that haven't gone out yet, oldest first: Undo stops them. */
+  get sending(): Card[] {
+    return this.brief.sending ?? []
+  }
+
+  /** Undo sending `note`'s reply, before it goes out: the card is back, open, with what you
+   * wrote in its box. */
+  async undoSend(note: Card, via: Via): Promise<void> {
+    if (!note.reply) return
+    this.track('reply_undone', { ...this.noteDetail(note), via })
+    const back: Card = { ...note, reply: { ...note.reply, sends_at: undefined } }
+    this.brief = {
+      ...this.brief,
+      sending: this.sending.filter((c) => c.id !== note.id),
+      cards: [back, ...this.brief.cards.filter((c) => c.id !== note.id)],
+    }
+    this.dismissing = this.dismissing.filter((d) => d !== note.id)
+    this.error = null
+    this.selectNote(note.id)
+    try {
+      await this.api.unsendReply(note.id)
+    } catch (e) {
+      // Too late (it went), or Pico couldn't be reached: the next brief says which.
+      this.dismissing = [...this.dismissing, note.id]
+      this.error = `Couldn't undo it: ${describe(e)}`
+    }
+  }
+
+  /** Undo the reply you sent last, while it's still on its way (⌘Z). */
+  undoLastSend(via: Via): boolean {
+    const last = this.sending.at(-1)
+    if (last) void this.undoSend(last, via)
+    return !!last
   }
 
   /** Sources treated as adversarial (Settings lists them). */
@@ -1009,7 +1048,8 @@ export class Pico {
         this.#replyTarget = this.items.find((i) => itemKey(i) === key) ?? null
       }
       if (this.#replyTarget && !this.items.some((i) => sameItem(i, this.#replyTarget!))) this.#replyTarget = null
-      forgetRepliesExcept(shown)
+      // A reply on its way keeps what you wrote, for Undo.
+      forgetRepliesExcept(new Set([...shown, ...(ev.data.sending ?? []).map((c) => c.id)]))
       // A card answering what you just said comes up selected, ready to read.
       const asked = this.requests.at(-1)?.signalId ?? this.exchanges.at(-1)?.said?.signalId ?? null
       const answer = ev.data.cards.find((c) => c.signal_id !== null && c.signal_id === asked && !this.cardsSeen.has(c.id))
@@ -1634,6 +1674,10 @@ export class Pico {
     if (mod && e.key === '.') {
       this.askToStop('key')
       return true
+    }
+    // ⌘Z, with nothing typed to undo: the reply you just sent doesn't go.
+    if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey && !this.draft && this.sending.length > 0) {
+      return this.undoLastSend('key')
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
       // ⌘↵ replies to the open card; ↵ replies to the card you chose "Reply…" on, else asks.

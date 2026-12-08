@@ -202,8 +202,22 @@ final class ParityUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Not an attack"].waitForNonExistence(timeout: 3))
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
-        // ✅ instead of a reply: the card goes.
+        // Sent, then undone in the seconds before it goes: the card is back with what you wrote.
         app.swipeDown()
+        app.staticTexts["Reply to Sam about the deploy window"].tap()
+        let draft = app.textViews["reply-draft"].exists ? app.textViews["reply-draft"] : app.textFields["reply-draft"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        app.buttons["Send"].firstMatch.tap()
+        app.buttons["Send from Your Slack"].tap()
+        let pill = app.descendants(matching: .any)["sending-pill"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 5), "on its way, with Undo")
+        XCTAssertTrue(app.staticTexts["Reply to Sam about the deploy window"].waitForNonExistence(timeout: 3))
+        shot(app, "c2b-sending")
+        app.buttons["Undo sending to Sam in #releases"].tap()
+        XCTAssertTrue(pill.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Reply to Sam about the deploy window"].waitForExistence(timeout: 5), "the card is back")
+
+        // ✅ instead of a reply: the card goes.
         app.staticTexts["Reply to Sam about the deploy window"].tap()
         XCTAssertTrue(app.buttons["React ✅"].waitForExistence(timeout: 5))
         app.buttons["React ✅"].tap()

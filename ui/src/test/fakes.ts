@@ -95,6 +95,7 @@ export type Call =
   | { op: 'answer'; id: DecisionId; req: AnswerRequest }
   | { op: 'ask'; id: DecisionId; question: string }
   | { op: 'send'; id: CardId; text: string }
+  | { op: 'unsend'; id: CardId }
   | { op: 'slack_connect'; user: string; app: string }
   | { op: 'slack_disconnect' }
   | { op: 'link_phone' }
@@ -338,7 +339,18 @@ export class FakeApi implements Api {
   async sendReply(id: CardId, text: string): Promise<Card> {
     this.calls.push({ op: 'send', id, text })
     if (this.failSend) throw take(this, 'failSend')
-    return note(id, 'sent')
+    const was = (this.lastBrief?.cards ?? []).find((c) => c.id === id) ?? note(id, 'sent')
+    const at = new Date(Date.now() + 5000).toISOString()
+    return { ...was, reply: was.reply ? { ...was.reply, edited: text, sends_at: at } : null }
+  }
+
+  failUnsend: unknown = null
+
+  async unsendReply(id: CardId): Promise<Card> {
+    this.calls.push({ op: 'unsend', id })
+    if (this.failUnsend) throw take(this, 'failUnsend')
+    const was = [...(this.lastBrief?.sending ?? []), ...(this.lastBrief?.cards ?? [])].find((c) => c.id === id) ?? note(id, 'unsent')
+    return { ...was, reply: was.reply ? { ...was.reply, sends_at: undefined } : null }
   }
 
   /** What `GET /v1/slack` says. */
@@ -529,7 +541,10 @@ export class FakeApi implements Api {
   }
 }
 
-function take(api: FakeApi, key: 'failSay' | 'failAnswer' | 'failAsk' | 'failSend' | 'failAttach' | 'failReact'): unknown {
+function take(
+  api: FakeApi,
+  key: 'failSay' | 'failAnswer' | 'failAsk' | 'failSend' | 'failUnsend' | 'failAttach' | 'failReact',
+): unknown {
   const e = api[key]
   api[key] = null
   return e
@@ -744,7 +759,7 @@ export class FakeHost implements Host {
 }
 
 export function brief(b: Partial<Brief> = {}): Brief {
-  return { needs_you: [], cards: [], in_progress: [], done: [], blocked: [], pending: [], answering: [], usage: [], later: [], ...b }
+  return { needs_you: [], cards: [], sending: [], in_progress: [], done: [], blocked: [], pending: [], answering: [], usage: [], later: [], ...b }
 }
 
 /** A card that isn't a decision. */

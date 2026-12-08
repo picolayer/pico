@@ -66,8 +66,11 @@ export interface Api {
   ask(id: DecisionId, question: string): Promise<AskResponse>
   /** What a card's work made for you to read: artifact `index` as text. */
   artifact(id: CardId, index: number): Promise<ArtifactText>
-  /** Send a card's drafted reply (Slack), as given; the card goes. */
+  /** Send a card's drafted reply (Slack), as given: it goes out a few seconds later
+   * (`reply.sends_at`), and the card waits in the brief's `sending` until then. */
   sendReply(id: CardId, text: string): Promise<Card>
+  /** Undo, before a sent reply goes out: it's a draft again, and the card is back. */
+  unsendReply(id: CardId): Promise<Card>
   /** Answer a card's message with a reaction (`white_check_mark`) instead of a reply; the card goes. */
   react(id: CardId, emoji: string): Promise<Card>
   /** Slack: whether it's connected, the app to create, connecting, and the channels to watch. */
@@ -185,6 +188,10 @@ export class HttpApi implements Api {
 
   sendReply(id: CardId, text: string): Promise<Card> {
     return this.request('POST', `/v1/cards/${id}/send`, { text })
+  }
+
+  unsendReply(id: CardId): Promise<Card> {
+    return this.request('POST', `/v1/cards/${id}/unsend`)
   }
 
   slack(): Promise<SlackStatus> {

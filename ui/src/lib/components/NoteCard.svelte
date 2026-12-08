@@ -125,8 +125,9 @@
   let draft = $state(kept ?? '')
   let edited = kept !== null
   $effect(() => {
-    // A fresh draft from the lead replaces this one, unless you've started changing it.
-    const fresh = reply?.draft ?? ''
+    // A fresh draft from the lead replaces this one, unless you've started changing it. What you
+    // sent it as comes back when you undo it, or it didn't go (from either device).
+    const fresh = reply?.edited ?? reply?.draft ?? ''
     if (!edited) draft = fresh
   })
   let box: HTMLTextAreaElement | undefined = $state()
@@ -348,6 +349,9 @@
       </div>
     {/if}
     {#if note.body}<div class="body"><Linked text={note.body} {onopen} /></div>{/if}
+    {#if reply.failed}
+      <p class="unsent" role="status"><TriangleAlert size={12} /> Didn’t go out: {reply.failed}</p>
+    {/if}
     <label class="draft">
       <span class="who">Your reply</span>
       <textarea
@@ -541,6 +545,15 @@
   }
   .draft {
     position: relative;
+  }
+  /* A send that didn't go out: why, over the box with what you wrote. */
+  .unsent {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 8px 0 0;
+    color: var(--red);
+    font-size: 12px;
   }
   /* Who the @name could be: over what's below, like the prompt's suggestions. */
   .people {

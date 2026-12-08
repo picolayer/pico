@@ -17,6 +17,7 @@
   import Prompt from './Prompt.svelte'
   import Requests from './Requests.svelte'
   import Reader from './Reader.svelte'
+  import Sending from './Sending.svelte'
   import Settings from './Settings.svelte'
   import CardMenu from './CardMenu.svelte'
   import StopDialog from './StopDialog.svelte'
@@ -241,6 +242,9 @@
       >
     </div>
   {/if}
+
+  <!-- A reply you sent waits a few seconds before it goes: Undo, until then. -->
+  <Sending cards={pico.sending} onundo={(card) => void pico.undoSend(card, 'mouse')} />
 
   <!-- The prompt stays at the top, like Spotlight: opening a card never moves it. -->
   <!-- Settings is its own place: no prompt while it's open. -->

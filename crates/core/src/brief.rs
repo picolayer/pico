@@ -195,7 +195,9 @@ pub async fn build(store: &Store) -> pico_store::Result<Brief> {
         crate::refs::as_known(&mut c.refs, &known);
     }
     let usage = store.usage_limits().await?;
-    Ok(Brief { needs_you, cards, in_progress, done, blocked, pending, answering, usage, later: later.items() })
+    // A reply you sent that hasn't gone out yet isn't waiting on you: it's its own list, for Undo.
+    let (sending, cards) = cards.into_iter().partition(|c| c.reply.as_ref().is_some_and(|r| r.sends_at.is_some()));
+    Ok(Brief { needs_you, cards, sending, in_progress, done, blocked, pending, answering, usage, later: later.items() })
 }
 
 /// Where signal `id` came from, when that's outside pico: a Slack message, and its workspace.

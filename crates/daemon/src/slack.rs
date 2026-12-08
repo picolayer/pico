@@ -74,7 +74,7 @@ pub async fn reacted(state: &AppState, r: pico_slack::Reacted) {
     let now = state.clock.now();
     let mut changed = false;
     for c in state.store.open_cards().await.unwrap_or_default() {
-        let Some(reply) = c.reply.as_ref().filter(|r| r.sent_at.is_none()) else { continue };
+        let Some(reply) = c.reply.as_ref().filter(|r| r.unsent()) else { continue };
         let on_it = reply.channel == r.channel
             && (answered_ts(reply).as_deref() == Some(r.ts.as_str())
                 || reply.thread_ts.as_deref() == Some(r.ts.as_str()));
@@ -201,10 +201,8 @@ pub async fn mine(state: &AppState, m: SlackMessage) {
     let now = state.clock.now();
     let mut changed = false;
     for c in state.store.open_cards().await.unwrap_or_default() {
-        let answered = c
-            .reply
-            .as_ref()
-            .is_some_and(|r| r.sent_at.is_none() && r.channel == m.channel && r.thread_ts == m.thread_ts);
+        let answered =
+            c.reply.as_ref().is_some_and(|r| r.unsent() && r.channel == m.channel && r.thread_ts == m.thread_ts);
         if answered && state.store.dismiss_card(c.id, now).await.is_ok() {
             tracing::info!(card = %c.id, "slack: you replied yourself; the drafted reply goes");
             changed = true;

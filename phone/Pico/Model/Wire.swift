@@ -120,6 +120,13 @@ struct ReplyDraft: Codable, Hashable, Sendable {
     var draft: String
     var url: String?
     var sentAt: Date?
+    /// What you sent it as (the draft, maybe changed): back in the box when you undo it, or it
+    /// didn't go out.
+    var edited: String?
+    /// You sent it, and it goes out then: until then, Undo stops it.
+    var sendsAt: Date?
+    /// Why it didn't go out when you last sent it (Slack said no, or Pico stopped first).
+    var failed: String?
 
     /// A new message in a channel, not an answer to someone's.
     var isChannelPost: Bool { to == place }
@@ -284,6 +291,8 @@ struct LaterItem: Codable, Hashable, Sendable, Identifiable {
 struct Brief: Codable, Hashable, Sendable {
     @OrEmpty var needsYou: [Decision] = []
     @OrEmpty var cards: [Card] = []
+    /// Replies you sent that haven't gone out yet: Undo stops them.
+    @OrEmpty var sending: [Card] = []
     @OrEmpty var inProgress: [TaskLine] = []
     @OrEmpty var done: [TaskLine] = []
     @OrEmpty var blocked: [TaskLine] = []

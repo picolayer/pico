@@ -466,6 +466,56 @@ async fn the_lead_can_rewrite_its_card() {
     assert_eq!(store.open_cards().await.unwrap().len(), 1, "rewriting shows it again");
 }
 
+/// A reply you sent waits a few seconds before it goes (Undo stops it): while it waits, the lead
+/// rewriting its card leaves the reply alone; once out, it's a sent reply and nothing more.
+#[tokio::test]
+async fn a_reply_on_its_way_is_kept_until_it_goes() {
+    let store = Store::in_memory().await.unwrap();
+    let draft = ReplyDraft {
+        via: "slack".into(),
+        to: "Anna".into(),
+        place: "#eng".into(),
+        said: "deploy?".into(),
+        draft: "Yes.".into(),
+        url: None,
+        channel: "C01".into(),
+        thread_ts: None,
+        sent_at: None,
+        about: None,
+        edited: None,
+        sends_at: None,
+        failed: None,
+    };
+    let mut c = card(None, "Anna: deploy?", Priority::P1);
+    c.reply = Some(draft.clone());
+    let shown = store.show_card(&c, t0()).await.unwrap();
+
+    let going = ReplyDraft {
+        edited: Some("Yes, at 2.".into()),
+        sends_at: Some(t0() + chrono::Duration::seconds(5)),
+        ..draft.clone()
+    };
+    let waiting = store.set_reply(shown.id, &going, "reply_sending", t0()).await.unwrap();
+    assert_eq!(waiting.reply.as_ref(), Some(&going));
+    assert!(!going.unsent(), "on its way: not yours to send");
+    assert_eq!(waiting.title, "Anna: deploy?", "nothing else about the card changes");
+
+    // The lead rewrites the card meanwhile: the reply on its way stays as it is.
+    c.title = "Anna: deploy? (CI green)".into();
+    c.reply = Some(ReplyDraft { draft: "Redrafted".into(), ..draft.clone() });
+    let rewritten = store.update_card(shown.id, &c, t0()).await.unwrap();
+    assert_eq!(rewritten.title, "Anna: deploy? (CI green)");
+    assert_eq!(rewritten.reply.as_ref(), Some(&going));
+
+    // Out: sent as what you sent, and no longer on its way.
+    let sent = store.reply_sent(shown.id, "Yes, at 2.", t0()).await.unwrap();
+    let reply = sent.reply.unwrap();
+    assert_eq!((reply.draft.as_str(), reply.sent_at), ("Yes, at 2.", Some(t0())));
+    assert_eq!((reply.edited, reply.sends_at, reply.failed), (None, None, None));
+    let kinds: Vec<_> = store.log_since(0).await.unwrap().into_iter().map(|e| e.kind).collect();
+    assert!(kinds.contains(&"reply_sending".into()) && kinds.contains(&"reply_sent".into()), "{kinds:?}");
+}
+
 /// A store from before tasks knew what started them (schema 2) keeps its tasks.
 #[tokio::test]
 async fn a_version_2_store_is_migrated_and_keeps_its_tasks() {

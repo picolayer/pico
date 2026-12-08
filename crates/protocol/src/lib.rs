@@ -640,6 +640,26 @@ pub struct ReplyDraft {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub about: Option<String>,
+    /// What you sent it as (the draft, maybe changed): what goes out, and what's back in the box
+    /// when you undo it or it doesn't go.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub edited: Option<String>,
+    /// You sent it and it goes out then: until then, Undo stops it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sends_at: Option<Time>,
+    /// Why it didn't go out when you last sent it (Slack said no, or Pico stopped first).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub failed: Option<String>,
+}
+
+impl ReplyDraft {
+    /// Still yours to send: not sent, and not on its way.
+    pub fn unsent(&self) -> bool {
+        self.sent_at.is_none() && self.sends_at.is_none()
+    }
 }
 
 /// One option of a decision, laid out so you can decide without asking.
@@ -1525,6 +1545,9 @@ pub struct Brief {
     /// Everything else put in front of you, most urgent and newest first.
     #[serde(default)]
     pub cards: Vec<Card>,
+    /// Replies you sent that haven't gone out yet (`reply.sends_at`): Undo stops them.
+    #[serde(default)]
+    pub sending: Vec<Card>,
     pub in_progress: Vec<TaskLine>,
     pub done: Vec<TaskLine>,
     pub blocked: Vec<TaskLine>,
@@ -1641,6 +1664,7 @@ impl Brief {
     pub fn is_empty(&self) -> bool {
         self.needs_you.is_empty()
             && self.cards.is_empty()
+            && self.sending.is_empty()
             && self.in_progress.is_empty()
             && self.done.is_empty()
             && self.blocked.is_empty()
@@ -1681,6 +1705,10 @@ impl fmt::Display for Brief {
                 write!(f, ": {}", one_line(body, 100))?;
             }
             writeln!(f)?;
+        }
+        for card in &self.sending {
+            let to = card.reply.as_ref().map(|r| r.to.as_str()).unwrap_or_default();
+            writeln!(f, "  {} sending to {to}", card.id)?;
         }
         for (title, lines) in [("IN PROGRESS", &self.in_progress), ("DONE", &self.done), ("BLOCKED", &self.blocked)] {
             writeln!(f, "{title}")?;
@@ -2001,7 +2029,8 @@ pub mod api {
     }
 
     /// `POST /v1/cards/{id}/send`: send the card's reply, as given (you may have changed the
-    /// draft).
+    /// draft). It goes out a few seconds later (`reply.sends_at`); `POST /v1/cards/{id}/unsend`
+    /// stops it until then.
     #[derive(Debug, Clone, Serialize, Deserialize, TS)]
     #[ts(export)]
     pub struct SendRequest {

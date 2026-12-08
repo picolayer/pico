@@ -1,7 +1,7 @@
 //! Cards about the same thing, folded into one: a finding, the reply drafted about it and the
 //! redraft are one thing to the user, so they're one card.
 
-use pico_protocol::{Card, CardTone, MergedCard};
+use pico_protocol::{Card, CardTone, MergedCard, ReplyDraft};
 use pico_store::NewCard;
 
 /// Card `into` with everything the cards `from` had: their links, refs, checks, facts, next steps
@@ -63,7 +63,7 @@ pub fn combine(into: &Card, from: &[Card]) -> (NewCard, Vec<MergedCard>) {
     }
     // The reply to send: the newest one still a draft (a redraft replaces the draft before it).
     let mut drafts: Vec<&Card> =
-        std::iter::once(into).chain(from).filter(|c| c.reply.as_ref().is_some_and(|r| r.sent_at.is_none())).collect();
+        std::iter::once(into).chain(from).filter(|c| c.reply.as_ref().is_some_and(ReplyDraft::unsent)).collect();
     drafts.sort_by_key(|c| c.updated_at);
     if let Some(newest) = drafts.last() {
         card.reply.clone_from(&newest.reply);
@@ -84,7 +84,7 @@ fn add_new<T: PartialEq + Clone>(to: &mut Vec<T>, more: &[T]) {
 mod tests {
     use super::*;
     use chrono::{Duration, TimeZone, Utc};
-    use pico_protocol::{CardBy, CardId, Fact, Priority, ReplyDraft};
+    use pico_protocol::{CardBy, CardId, Fact, Priority};
 
     fn card(id: i64, title: &str, minutes: i64) -> Card {
         let at = Utc.with_ymd_and_hms(2026, 12, 3, 18, 0, 0).unwrap() + Duration::minutes(minutes);
@@ -130,6 +130,9 @@ mod tests {
             thread_ts: Some("1.0".into()),
             sent_at: None,
             about: None,
+            edited: None,
+            sends_at: None,
+            failed: None,
         }
     }
 

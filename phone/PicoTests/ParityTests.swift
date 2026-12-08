@@ -73,6 +73,24 @@ struct MoreWireTests {
         #expect(card.actions.first?.taken?.at != nil)
     }
 
+    @Test func aReplyOnItsWayOrThatDidntGoDecodes() throws {
+        let json = #"""
+            {"needs_you":[],"cards":[],"in_progress":[],"done":[],"blocked":[],
+             "sending":[{"id":8,"title":"Anna: deploy?","body":null,"tone":"info","task_id":null,"priority":"P1",
+               "reply":{"via":"slack","to":"Anna","place":"#eng","said":"deploy?","draft":"Yes.","url":null,"channel":"C01","thread_ts":null,"sent_at":null,
+                        "edited":"Yes, at 2.","sends_at":"2026-12-08T10:00:05Z","failed":"Slack said no: channel_not_found"},
+               "by":"lead","created_at":"2026-12-08T10:00:00Z","updated_at":"2026-12-08T10:00:00Z"}]}
+            """#
+        let brief = try Wire.decoder.decode(Brief.self, from: Data(json.utf8))
+        let reply = try #require(brief.sending.first?.reply)
+        #expect(reply.edited == "Yes, at 2.")
+        #expect(reply.sendsAt == ISO8601DateFormatter().date(from: "2026-12-08T10:00:05Z"))
+        #expect(reply.failed == "Slack said no: channel_not_found")
+        // From a Mac that sends at once: nothing on its way.
+        let older = try Wire.decoder.decode(Brief.self, from: Data(#"{"needs_you":[],"cards":[],"in_progress":[],"done":[],"blocked":[]}"#.utf8))
+        #expect(older.sending.isEmpty)
+    }
+
     @Test func aPermissionRequestSaysWhatItWouldRun() throws {
         let kind = try Wire.decoder.decode(DecisionKind.self, from: Data(#"{"type":"permission","request_id":"r1","tool":"Bash","input":{"command":"cargo clean","description":"Free disk space"}}"#.utf8))
         #expect(kind.call == "$ cargo clean")
@@ -231,6 +249,25 @@ struct ActionTests {
         let card = model.brief!.cards.first { $0.id == 5 }!
         await model.react(card)
         #expect(!model.brief!.cards.contains { $0.id == 5 })
+    }
+
+    @Test func aReplyYouSendWaitsWithUndoAndUndoneItsCardIsBack() async {
+        let model = AppModel.preview()
+        let card = model.brief!.cards.first { $0.id == 5 }!
+        #expect(await model.send(card, text: "Yes, 4pm works."))
+        #expect(!model.brief!.cards.contains { $0.id == 5 }, "on its way: out of the cards")
+        let going = try! #require(model.brief!.sending.first { $0.id == 5 })
+        #expect(going.reply?.edited == "Yes, 4pm works.")
+        let due = try! #require(going.reply?.sendsAt)
+        #expect(due > .now && due <= .now.addingTimeInterval(AppModel.sendDelay))
+        #expect(SendingPill.line(going, at: due.addingTimeInterval(-2.5)) == "Sending to Sam in #releases in 3 s")
+        #expect(SendingPill.line(going, at: due) == "Sending to Sam in #releases…")
+
+        #expect(await model.undoSend(going))
+        #expect(model.brief!.sending.isEmpty)
+        let back = try! #require(model.brief!.cards.first { $0.id == 5 })
+        #expect(back.reply?.sendsAt == nil, "a draft again")
+        #expect(back.reply?.edited == "Yes, 4pm works.", "with what you wrote")
     }
 
     @Test func quarantineInAndOut() async {

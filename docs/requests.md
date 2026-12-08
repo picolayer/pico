@@ -421,3 +421,8 @@ live in `design.md` say so.
 - [x] Pico in the iPhone's island took a while to change to a new accent: it redraws at once now (the phone, and the Mac's pushes).
 - [x] Remove the Pico 3D and Pico tile app icons (Mac and iPhone); Pico in pixels stays. A choice of either falls back to the build's own.
 - [x] Pico, the mascot, didn't show up on the Mac: in the island look there's no menu bar icon, and the island didn't have Pico. Now Pico sits beside the notch in its pose while there's something to show (working, needs you, blocked, just done), as in the iPhone's Dynamic Island; Settings → Appearance → Pico in the island turns it off.
+
+## 2026-12-08
+
+### Slack replies
+- [x] Undo after Send: a reply you send waits 5 s before it goes out, with Undo on the Mac (⌘Z too) and the iPhone; held by the daemon (`POST /v1/cards/{id}/send`, `/unsend`), so it goes even if the iPhone app is put away. Undone, the card is back with what you wrote; one that didn't go out comes back saying why. Daemon, store, panel and iPhone tests.
