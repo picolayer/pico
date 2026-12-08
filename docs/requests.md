@@ -431,3 +431,4 @@ live in `design.md` say so.
 
 ### The island
 - [x] The island opened when macOS showed the desktops (Mission Control, its Spaces bar along the top): there it stays shut and lets clicks through to the desktops, until the pointer has left it; open when Mission Control comes up, it closes. Told by Mission Control's own windows (WindowManager's shield and Spaces bar, by level where macOS keeps their names back); the Dock's window can't tell (it's the same full-screen window when the Dock shows). Rust tests from the window lists captured on macOS 27, and an ignored one that reads the real list.
+- [x] ⌥Space with Mission Control open started the island's opening animation and stopped: now it does nothing there at all (nor the menu bar's Open, nor anything else that opens it). Checked on the Mac: ⌥Space in Mission Control, the island stays shut and Mission Control stays up.

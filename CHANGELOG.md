@@ -180,7 +180,9 @@ while it changes fast), and commits follow
 - The Mac's island opened when macOS showed the desktops (Mission Control): with the pointer up
   there to pick a desktop, the panel opened over the Spaces bar. Now the island stays shut while
   Mission Control is up, and clicks go through to the desktops; it opens again once the pointer
-  has left it and come back. Open when Mission Control comes up, it closes (what's typed stays).
+  has left it and come back. ⌥Space (or the menu bar's Open) does nothing there either, instead
+  of starting to open and stopping. Open when Mission Control comes up, it closes (what's typed
+  stays).
 - In the Mac's island, the count beside Pico sat half under the notch: the ears were a fixed width,
   narrower than Pico and a count. They're now as wide as what they show, and nothing beside the
   notch reaches under it, closed or open (open, the left side was also too full: "running" is

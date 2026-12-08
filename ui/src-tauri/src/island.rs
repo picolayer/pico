@@ -226,11 +226,8 @@ pub fn toggle(app: &AppHandle, hotkey: bool) {
     let Some(window) = app.get_webview_window(ISLAND) else { return };
     if window.is_focused().unwrap_or(false) || app.state::<State>().open.load(Ordering::Relaxed) {
         let _ = window.emit_to(ISLAND, "pico://island-close", ());
-    } else {
-        open(app);
-        if hotkey {
-            let _ = window.emit_to(ISLAND, "pico://hotkey", ());
-        }
+    } else if opened(app) && hotkey {
+        let _ = window.emit_to(ISLAND, "pico://hotkey", ());
     }
 }
 
@@ -248,11 +245,27 @@ pub fn dock_icon(png: Option<Vec<u8>>) {
 
 /// Open the island in front, ready to type.
 pub fn open(app: &AppHandle) {
-    let Some(window) = app.get_webview_window(ISLAND) else { return };
+    opened(app);
+}
+
+/// Open the island in front, ready to type, if it may: not while macOS shows the desktops
+/// (Mission Control), where it would start to open and close again (`follow` closes it there).
+fn opened(app: &AppHandle) -> bool {
+    let Some(window) = app.get_webview_window(ISLAND) else { return false };
+    if showing_desktops(app) {
+        return false;
+    }
     let _ = window.set_ignore_cursor_events(false);
     let _ = window.set_focus();
     let _ = window.emit_to(ISLAND, "pico://island-open", ());
     let _ = window.emit_to(ISLAND, "pico://shown", ());
+    true
+}
+
+/// Mission Control is up now, on the island's screen's terms.
+fn showing_desktops(app: &AppHandle) -> bool {
+    let placed = *app.state::<State>().placed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    placed.is_some_and(|(screen, _, _)| mission_control(&mac::windows(), screen.w))
 }
 
 /// Taking a screenshot or recording with the prompt's button: the island stays as it is (it
