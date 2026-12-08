@@ -87,8 +87,8 @@
     border-radius: 4px;
     background: none;
     color: var(--accent);
-    font: 500 inherit;
-    font-family: var(--sans);
+    font: inherit;
+    font-weight: 500;
   }
   .undo:hover {
     background: var(--hover);
