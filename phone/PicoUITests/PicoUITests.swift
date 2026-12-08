@@ -292,7 +292,7 @@ final class ParityUITests: XCTestCase {
         app.buttons["tab-cards"].tap()
 
         // How much usage is left: a ring around the gear, and Settings → Usage.
-        XCTAssertTrue((app.buttons["Settings"].value as? String)?.hasSuffix("of usage left") == true)
+        XCTAssertTrue((app.buttons["Settings"].value as? String)?.hasSuffix("% used") == true, "how much is used, by default")
         app.buttons["Settings"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Usage'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["5-hour"].firstMatch.waitForExistence(timeout: 5))

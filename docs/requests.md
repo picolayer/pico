@@ -379,4 +379,4 @@ live in `design.md` say so.
 
 ### Usage beside the gear
 - [x] A setting for % used or % left beside the gear, % used by default (Mac).
-- [ ] The same on the iPhone (its ring around the gear).
+- [x] The same on the iPhone (its ring around the gear, and the Usage row in Settings).

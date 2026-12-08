@@ -226,6 +226,7 @@ enum Snapshot {
         UserDefaults.standard.set(groupBy.rawValue, forKey: "cards.groupBy")
         let look = Appearance.shared
         (look.theme, look.accent, look.icon, look.island) = (.system, .teal, IconChoice(style: .soft3d, colour: nil), true)
+        look.usageShows = .used
         let model = AppModel.preview()
         let image = try await draw(view().environment(model).tint(.ink), size: CGSize(width: width, height: height), dark: dark)
         let png = try #require(image.pngData())

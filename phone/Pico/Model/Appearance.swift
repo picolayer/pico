@@ -156,6 +156,20 @@ struct IconChoice: Equatable, Sendable {
     }
 }
 
+/// What the usage around the gear says: how much is used (the default), or how much is left.
+enum UsageShows: String, CaseIterable, Identifiable, Sendable {
+    case used, left
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .used: "% used"
+        case .left: "% left"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class Appearance {
@@ -179,6 +193,11 @@ final class Appearance {
         }
     }
 
+    /// The usage around the gear: how much is used, or left (Settings → Usage).
+    var usageShows: UsageShows {
+        didSet { defaults.set(usageShows.rawValue, forKey: Keys.usageShows) }
+    }
+
     /// Pico in the Dynamic Island while work runs or something needs you.
     var island: Bool {
         didSet { defaults.set(island, forKey: Keys.island) }
@@ -190,6 +209,7 @@ final class Appearance {
         static let icon = "appearance.icon"
         static let iconColour = "appearance.icon.colour"
         static let island = "appearance.island"
+        static let usageShows = "usage.shows"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -200,6 +220,7 @@ final class Appearance {
             IconChoice(style: $0, colour: defaults.string(forKey: Keys.iconColour).flatMap(IconColour.init))
         } ?? .own
         island = defaults.object(forKey: Keys.island) as? Bool ?? true
+        usageShows = defaults.string(forKey: Keys.usageShows).flatMap(UsageShows.init) ?? .used
     }
 
     /// The name of the icon shown: the style chosen, in its colour.

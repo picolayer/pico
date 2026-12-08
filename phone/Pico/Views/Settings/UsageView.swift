@@ -6,9 +6,23 @@ import SwiftUI
 
 struct UsageView: View {
     @Environment(AppModel.self) private var model
+    @Bindable private var look = Appearance.shared
 
     var body: some View {
         Form {
+            Section {
+                Picker("Around the gear", selection: $look.usageShows) {
+                    ForEach(UsageShows.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+                .accessibilityIdentifier("usage-shows")
+            } header: {
+                Text("Around the gear")
+            } footer: {
+                Text("How much of the plan is used, or how much is left. It turns yellow, then red, when little is left either way.")
+            }
             if let usage = model.usage {
                 if usage.agents.isEmpty {
                     Text("No agents yet.").foregroundStyle(.muted)

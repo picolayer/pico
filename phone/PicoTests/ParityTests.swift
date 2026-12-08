@@ -25,6 +25,10 @@ struct MoreWireTests {
             """#.utf8))
         #expect(usage.working?.name == "claude", "the first Claude account with usage and a plan")
         #expect(usage.percentLeft == 39, "what the tighter window leaves")
+        // Around the gear: how much is used, by default, or how much is left (Settings → Usage).
+        #expect(UsageRing.short(usage, shows: .used) == "61% used")
+        #expect(UsageRing.short(usage, shows: .left) == "39% left")
+        #expect(UsageRing.spoken(usage) == "Usage: 61% used")
         #expect(!usage.allOut)
 
         let detail = try Wire.decoder.decode(HistoryDetail.self, from: Data(#"""
@@ -357,6 +361,9 @@ struct AppearanceTests {
         let again = Appearance(defaults: defaults)
         #expect(again.theme == .dark && again.accent == .violet && again.icon == IconChoice(style: .white3d, colour: .sunset) && !again.island)
         #expect(again.iconName == "white-3d-sunset")
+        #expect(again.usageShows == .used, "how much is used, by default")
+        again.usageShows = .left
+        #expect(Appearance(defaults: defaults).usageShows == .left)
         again.icon = IconChoice(style: .neon, colour: nil)
         #expect(Appearance(defaults: defaults).iconName == "neon-violet", "the accent, followed")
     }

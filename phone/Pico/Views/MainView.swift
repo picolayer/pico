@@ -168,7 +168,7 @@ struct MainView: View {
             .buttonStyle(.glass)
             .buttonBorderShape(.circle)
             .overlay {
-                UsageRing(usage: model.usage).padding(-3)
+                UsageRing(usage: model.usage, shows: Appearance.shared.usageShows).padding(-3)
             }
             .overlay(alignment: .topTrailing) {
                 if case .offline = model.connection {
@@ -179,7 +179,7 @@ struct MainView: View {
                 Button("Usage", systemImage: "gauge.with.dots.needle.33percent") { settings = .usage }
             }
             .accessibilityLabel("Settings")
-            .accessibilityValue(UsageRing.spoken(model.usage).map { Text($0) } ?? Text(""))
+            .accessibilityValue(UsageRing.spoken(model.usage, shows: Appearance.shared.usageShows).map { Text($0) } ?? Text(""))
             .accessibilityAction(named: "Usage") { settings = .usage }
             .padding(.trailing, 16)
         }

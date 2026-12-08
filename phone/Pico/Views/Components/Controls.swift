@@ -64,12 +64,13 @@ struct AccessMenu: View {
     }
 }
 
-/// How much usage is left, of the account Pico works on (its tighter window), as a ring around
-/// the gear (the phone has no room for the Mac's "58%" beside it): the share left, quiet while
-/// there's plenty, yellow when it runs low, red when it's nearly out or every account is. Settings
-/// → Usage says it in numbers.
+/// How much usage is used (or left: Settings → Usage), of the account Pico works on (its tighter
+/// window), as a ring around the gear (the phone has no room for the Mac's "28%" beside it): quiet
+/// while there's plenty left, yellow when it runs low, red when it's nearly out or every account
+/// is. Settings → Usage says it in numbers.
 struct UsageRing: View {
     let usage: AgentsUsage?
+    var shows: UsageShows = .used
 
     var body: some View {
         if let usage, usage.agents.contains(where: { $0.kind == "claude" }) {
@@ -77,7 +78,7 @@ struct UsageRing: View {
             ZStack {
                 Circle().stroke(.hairline, lineWidth: 2.5)
                 Circle()
-                    .trim(from: 0, to: left)
+                    .trim(from: 0, to: shows == .used ? 1 - left : left)
                     .stroke(Self.color(usage), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
@@ -86,12 +87,18 @@ struct UsageRing: View {
         }
     }
 
-    /// "58% of usage left", for VoiceOver (and the tests).
-    static func spoken(_ usage: AgentsUsage?) -> String? {
+    /// How much is used or left, in a few words: "28% used", "72% left".
+    nonisolated static func short(_ usage: AgentsUsage?, shows: UsageShows) -> String? {
+        guard let left = usage?.percentLeft else { return nil }
+        return shows == .used ? String(localized: "\(100 - left)% used") : String(localized: "\(left)% left")
+    }
+
+    /// "Usage: 28% used", for VoiceOver (and the tests).
+    nonisolated static func spoken(_ usage: AgentsUsage?, shows: UsageShows = .used) -> String? {
         guard let usage, usage.agents.contains(where: { $0.kind == "claude" }) else { return nil }
         if usage.allOut { return String(localized: "Out of usage") }
-        guard let left = usage.percentLeft else { return String(localized: "Usage not reported yet") }
-        return String(localized: "\(left)% of usage left")
+        guard let words = short(usage, shows: shows) else { return String(localized: "Usage not reported yet") }
+        return String(localized: "Usage: \(words)")
     }
 
     static func color(_ usage: AgentsUsage) -> Color {

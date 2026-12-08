@@ -57,7 +57,7 @@ struct SettingsView: View {
                         }
                         NavigationLink(value: SettingsRoute.usage) {
                             LabeledContent {
-                                if let left = model.usage?.percentLeft { Text("\(left)% left") }
+                                if let words = UsageRing.short(model.usage, shows: Appearance.shared.usageShows) { Text(words) }
                             } label: {
                                 Label("Usage", systemImage: "gauge.with.dots.needle.33percent")
                             }
