@@ -186,6 +186,9 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- A pop-up menu in Settings (the time zone, say) no longer keeps its focus ring after you pick from
+  it with the mouse; it still shows when you reach it with the keyboard.
+
 - The Mac's island opened when macOS showed the desktops (Mission Control): with the pointer up
   there to pick a desktop, the panel opened over the Spaces bar. Now nothing of the island
   answers while Mission Control is up: the pointer (however slowly it comes), clicks, ⌥Space, the

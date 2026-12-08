@@ -16,10 +16,24 @@
     onchange: (value: T) => void
     id?: string
   } = $props()
+
+  // WebKit counts a select as focused from the keyboard even when it was clicked, so its ring
+  // stayed after the menu closed: a click hides it until a key is pressed in it.
+  let keyed = $state(true)
 </script>
 
 <span class="select">
-  <select {id} aria-label={label} value={value ?? options[0]?.value ?? ''} onchange={(e) => onchange(e.currentTarget.value as T)}>
+  <select
+    {id}
+    aria-label={label}
+    class:keyed
+    onpointerdown={() => (keyed = false)}
+    onkeydown={() => (keyed = true)}
+    onkeyup={() => (keyed = true)}
+    onblur={() => (keyed = true)}
+    value={value ?? options[0]?.value ?? ''}
+    onchange={(e) => onchange(e.currentTarget.value as T)}
+  >
     {#each options as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
   </select>
   <ChevronsUpDown size={13} />
@@ -45,7 +59,7 @@
   select:hover {
     border-color: var(--dim);
   }
-  select:focus-visible {
+  select.keyed:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
   }
