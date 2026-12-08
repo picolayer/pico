@@ -130,6 +130,16 @@ pub fn work() -> PathBuf {
     home().join("work")
 }
 
+/// Where work gets its own git worktrees (`<repo>/<task>`): `~/.pico/worktrees`, without
+/// spaces (some build scripts still break on `Application Support`) and outside your code, so
+/// editors and searches don't see them; under `$PICO_HOME` when that's set.
+pub fn worktrees() -> PathBuf {
+    if let Some(h) = std::env::var_os("PICO_HOME") {
+        return PathBuf::from(h).join("worktrees");
+    }
+    dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")).join(".pico").join("worktrees")
+}
+
 pub fn attachments() -> PathBuf {
     let home = home();
     let name = home.file_name().map_or_else(|| "pico".into(), |n| n.to_string_lossy().into_owned());

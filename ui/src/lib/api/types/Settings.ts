@@ -3,6 +3,7 @@ import type { Access } from "./Access";
 import type { AgentProjects } from "./AgentProjects";
 import type { Hold } from "./Hold";
 import type { Models } from "./Models";
+import type { ProjectSetup } from "./ProjectSetup";
 import type { Reserve } from "./Reserve";
 
 /**
@@ -53,4 +54,8 @@ models?: Models,
  * What the lead and workers run on now, the defaults worked out: the lead's harness is
  * `claude-code`, `api` or `offline`; an effort left out is the harness's own. Only read.
  */
-models_in_use?: Models, };
+models_in_use?: Models, 
+/**
+ * How each project's worktrees are made. Left out of a change, it stays as it was.
+ */
+project_setups?: Array<ProjectSetup>, };

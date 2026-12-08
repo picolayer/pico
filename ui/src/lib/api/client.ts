@@ -11,6 +11,8 @@ import type { Attachment } from './types/Attachment'
 import type { LinkPreview } from './types/LinkPreview'
 import type { Learned } from './types/Learned'
 import type { Settings } from './types/Settings'
+import type { WorktreeInfo } from './types/WorktreeInfo'
+import type { TaskId } from './types/TaskId'
 import type { Adversary } from './types/Adversary'
 import type { AgentsUsage } from './types/AgentsUsage'
 import type { SlackGroup } from './types/SlackGroup'
@@ -137,6 +139,10 @@ export interface Api {
   /** Time you spent reading a card or writing to Pico, as this app saw it. */
   attention(a: Attention): Promise<void>
   setAdversaries(list: Adversary[]): Promise<Adversary[]>
+  /** The worktrees Pico made for work, as they are on disk. */
+  worktrees(): Promise<WorktreeInfo[]>
+  /** Remove a task's worktree; `force` even with work not committed (which it loses). */
+  removeWorktree(id: TaskId, force: boolean): Promise<WorktreeInfo[]>
   /** What the daemon keeps of Settings (developer mode). */
   settings(): Promise<Settings>
   setSettings(settings: Settings): Promise<Settings>
@@ -350,6 +356,14 @@ export class HttpApi implements Api {
 
   settings(): Promise<Settings> {
     return this.request('GET', '/v1/settings')
+  }
+
+  worktrees(): Promise<WorktreeInfo[]> {
+    return this.request('GET', '/v1/worktrees')
+  }
+
+  removeWorktree(id: TaskId, force: boolean): Promise<WorktreeInfo[]> {
+    return this.request('POST', `/v1/worktrees/${id}/remove`, { force })
   }
 
   setSettings(settings: Settings): Promise<Settings> {

@@ -620,15 +620,21 @@ async fn lead_model(
                 m.effort.clone_from(effort);
             }
             tracing::info!(model = %m.model, "lead: the Messages API");
-            let used =
-                ModelChoice { harness: Some("api".into()), model: Some(m.model.clone()), effort: Effort::named(&m.effort) };
+            let used = ModelChoice {
+                harness: Some("api".into()),
+                model: Some(m.model.clone()),
+                effort: Effort::named(&m.effort),
+            };
             Ok((Arc::new(m) as Arc<dyn LeadModel>, used))
         }
         Err(e) => Err(e),
     };
     let offline = |why: &str| {
         tracing::warn!("{why}; running offline (the lead only understands `in <path>: <instructions>`)");
-        (Arc::new(OfflineModel) as Arc<dyn LeadModel>, ModelChoice { harness: Some("offline".into()), ..ModelChoice::default() })
+        (
+            Arc::new(OfflineModel) as Arc<dyn LeadModel>,
+            ModelChoice { harness: Some("offline".into()), ..ModelChoice::default() },
+        )
     };
     let has_key =
         ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"].iter().any(|k| std::env::var(k).is_ok_and(|v| !v.is_empty()));
@@ -826,6 +832,8 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let work = pico_home::work();
     std::fs::create_dir_all(&work)?;
     cfg.worker.work_dir = Some(work);
+    // Work in a git repo: a worktree of its own each.
+    cfg.worker.worktree_dir = Some(pico_home::worktrees());
     let (lead_cfg, accounts) = (cfg.lead.clone(), cfg.claude_accounts());
     let cfg_seen = cfg.clone();
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);

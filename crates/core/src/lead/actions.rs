@@ -370,7 +370,7 @@ impl Core {
     /// one whose agent is out of usage waits for it.
     /// It goes on the agent it was meant for if that one may take it and has usage for it, else
     /// on another that does (see [`Core::pick_agent`]).
-    pub(super) async fn start_task(&mut self, new: &NewTask) -> Result<pico_protocol::Task> {
+    pub(super) async fn start_task(&mut self, new: &NewTask, checkout: super::Checkout) -> Result<pico_protocol::Task> {
         let work = self.work(new.situation_id, &new.repo, new.context.as_deref()).await?;
         let backend = self.pick_agent(&new.backend, &work).await?;
         if backend != new.backend {
@@ -379,6 +379,7 @@ impl Core {
         }
         let new = NewTask { backend, ..new.clone() };
         let mut task = self.store.insert_task(&new, self.now()).await?;
+        self.give_worktree(&mut task, checkout).await?;
         if self.must_wait(&task).await? {
             self.queue_task(task.clone()).await?;
             return Ok(self.store.task(task.id).await?);
@@ -387,7 +388,7 @@ impl Core {
         let zone = crate::zone::load(&self.store).await?;
         let models = crate::models::load(&self.store).await?;
         let opts = self.worker_options(&task, Self::first_prompt(&task), learned.as_deref(), &zone, &models);
-        if let Err(e) = self.pool.start(task.id, &new.backend, opts).await {
+        if let Err(e) = self.launch(&task, opts).await {
             self.fail_task(&mut task, &e);
             self.store.update_task(&task).await?;
             self.task_card(&task, None).await?;
@@ -424,7 +425,7 @@ impl Core {
                     signal_id: Some(s.id),
                     context: a.context.filter(|c| !c.trim().is_empty()).map(|c| c.trim().to_string()),
                 };
-                self.start_task(&new).await?;
+                self.start_task(&new, super::Checkout::asked(a.checkout.as_deref(), a.base)).await?;
             }
             Action::MessageWorker(a) => {
                 let task = self.store.task(a.task_id).await?;
@@ -716,6 +717,27 @@ impl Core {
                 crate::intake::answer(&self.store, now, a.decision_id, &outcome, None, None)
                     .await
                     .map_err(|e| CoreError::Invalid(e.to_string()))?;
+            }
+            Action::SetProjectSetup(a) => {
+                let all = crate::worktree::setups(&self.store).await?;
+                let names = [a.project.trim().to_string()];
+                let mut setup =
+                    crate::worktree::setup_for(&all, &names).cloned().unwrap_or(pico_protocol::ProjectSetup {
+                        project: names[0].clone(),
+                        worktrees: true,
+                        copy: vec![],
+                        script: String::new(),
+                    });
+                if let Some(script) = a.script {
+                    setup.script = script;
+                }
+                if let Some(copy) = a.copy {
+                    setup.copy = copy;
+                }
+                if let Some(on) = a.worktrees {
+                    setup.worktrees = on;
+                }
+                crate::worktree::set_setup(&self.store, setup).await?;
             }
             Action::RenameProject(a) => {
                 let mut naming = crate::projects::Naming::load(&self.store).await?;

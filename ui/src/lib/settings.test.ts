@@ -254,7 +254,7 @@ test('contexts: what belongs to work and to personal, kept apart', async () => {
 test('related settings are together, a tab each, and it opens on the one you were last on', async () => {
   const { user } = open('appearance')
   const tabs = screen.getByRole('tablist', { name: 'Settings' })
-  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Connectors', 'Contexts', 'Agents', 'Learned', 'Usage', 'Phone', 'Developer'])
+  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Connectors', 'Contexts', 'Agents', 'Projects', 'Learned', 'Usage', 'Phone', 'Developer'])
   expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument()
   expect(screen.queryByLabelText('User OAuth Token')).toBeNull()
   await user.click(within(tabs).getByRole('tab', { name: 'Connectors' }))
@@ -638,4 +638,52 @@ test('the daemon the app runs: whether it answers, restarting it, its logs and t
   host.daemons.call({ managed: false, needs_approval: true, status: 'Allow Pico in Login Items', program: null, logs: '/l' })
   await user.click(await screen.findByRole('button', { name: 'Open Login Items' }))
   expect(host.daemonAsked.at(-1)).toBe('login-items')
+})
+
+test("a project's setup, under Projects, readies each new worktree", async () => {
+  const { api, user } = open('projects')
+  const worktrees = await screen.findByRole('region', { name: 'Worktrees' })
+  await user.type(within(worktrees).getByRole('combobox', { name: 'Project to set up' }), 'app')
+  await user.click(within(worktrees).getByRole('button', { name: 'Set up a project' }))
+  await user.type(within(worktrees).getByRole('textbox', { name: 'Add to Files to copy for app' }), '.env{Enter}')
+  await user.type(within(worktrees).getByRole('textbox', { name: 'Setup script for app' }), 'bun install')
+  await user.click(within(worktrees).getByRole('button', { name: 'Save' }))
+  await waitFor(() =>
+    expect(api.settingsState.project_setups).toEqual([{ project: 'app', worktrees: true, copy: ['.env'], script: 'bun install' }]),
+  )
+  expect(within(worktrees).getByRole('button', { name: 'Saved' })).toBeInTheDocument()
+
+  // Off: its work runs in your checkout, and there's nothing to ready.
+  await user.click(within(worktrees).getByRole('switch', { name: 'Worktrees for app' }))
+  expect(within(worktrees).queryByRole('textbox', { name: 'Setup script for app' })).toBeNull()
+  await user.click(within(worktrees).getByRole('button', { name: 'Saved' }))
+  await waitFor(() => expect(api.settingsState.project_setups?.[0]?.worktrees).toBe(false))
+  await user.click(within(worktrees).getByRole('button', { name: 'Remove' }))
+  await waitFor(() => expect(api.settingsState.project_setups).toEqual([]))
+})
+
+test('worktrees on disk show how far they came, and go only when their work is over', async () => {
+  const wt = (task_id: number, status: 'running' | 'done', uncommitted: number) => ({
+    task_id,
+    title: `Fix ${task_id}`,
+    status,
+    project: 'app',
+    worktree: { repo: '/code/app', path: `/w/app/t${task_id}`, dir: `/w/app/t${task_id}`, branch: `pico/t${task_id}-fix`, base: 'main' },
+    exists: true,
+    uncommitted,
+    ahead: 2,
+  })
+  const { api, user } = open('projects', (api) => {
+    api.worktreeList = [wt(5, 'running', 0), wt(4, 'done', 1)]
+  })
+  const disk = await screen.findByRole('region', { name: 'On disk' })
+  expect(await within(disk).findByText('app · pico/t4-fix · 2 commits ahead of main · 1 file not committed')).toBeInTheDocument()
+  const [going, done] = within(disk).getAllByRole('button', { name: /^Remove/ })
+  expect(going).toBeDisabled()
+  // Work not committed: a second click, which says what's lost.
+  await user.click(done!)
+  expect(api.calls.some((c) => c.op === 'remove_worktree')).toBe(false)
+  await user.click(within(disk).getByRole('button', { name: 'Remove, losing 1 file' }))
+  await waitFor(() => expect(api.calls).toContainEqual({ op: 'remove_worktree', id: 4, force: true }))
+  await waitFor(() => expect(within(disk).queryByText('t4 Fix 4')).toBeNull())
 })

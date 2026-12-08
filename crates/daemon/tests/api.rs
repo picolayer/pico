@@ -2258,20 +2258,93 @@ async fn the_time_zone_is_the_mac_s_until_you_choose_one() {
         Some(ModelChoice { harness: Some("claude-code".into()), model: Some("opus".into()), effort: None });
     let used = c.settings().await.unwrap().models_in_use.unwrap();
     assert_eq!(used.lead.harness.as_deref(), Some("claude-code"));
-    assert_eq!(used.workers, ModelChoice { harness: Some("claude".into()), model: Some("sonnet".into()), effort: None });
+    assert_eq!(
+        used.workers,
+        ModelChoice { harness: Some("claude".into()), model: Some("sonnet".into()), effort: None }
+    );
     let models = Models {
-        lead: ModelChoice { harness: Some("api".into()), model: Some(" claude-opus-5-5 ".into()), effort: Some(Effort::Max) },
+        lead: ModelChoice {
+            harness: Some("api".into()),
+            model: Some(" claude-opus-5-5 ".into()),
+            effort: Some(Effort::Max),
+        },
         workers: ModelChoice { harness: Some("codex".into()), model: Some(String::new()), effort: Some(Effort::Low) },
     };
     c.set_settings(Settings { models: Some(models), ..Default::default() }).await.unwrap();
     c.set_settings(set(None)).await.unwrap();
     let m = c.settings().await.unwrap().models.unwrap();
     assert_eq!((m.lead.model.as_deref(), m.lead.effort), (Some("claude-opus-5-5"), Some(Effort::Max)));
-    assert_eq!((m.workers.harness.as_deref(), m.workers.model.as_deref(), m.workers.effort), (Some("codex"), None, Some(Effort::Low)));
+    assert_eq!(
+        (m.workers.harness.as_deref(), m.workers.model.as_deref(), m.workers.effort),
+        (Some("codex"), None, Some(Effort::Low))
+    );
     let used = c.settings().await.unwrap().models_in_use.unwrap();
-    assert_eq!((used.workers.harness.as_deref(), used.workers.effort), (Some("claude"), Some(Effort::Low)), "no codex here: the default");
+    assert_eq!(
+        (used.workers.harness.as_deref(), used.workers.effort),
+        (Some("claude"), Some(Effort::Low)),
+        "no codex here: the default"
+    );
     let wrong = ModelChoice { harness: Some("telepathy".into()), ..ModelChoice::default() };
     c.set_settings(Settings { models: Some(Models { lead: wrong, ..m }), ..Default::default() }).await.unwrap();
     assert_eq!(c.settings().await.unwrap().models.unwrap().lead.harness, None, "not a harness the lead has");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn projects_setups_are_settings_and_worktrees_can_be_listed_and_removed() {
+    use pico_protocol::api::Settings;
+    use pico_protocol::{ProjectSetup, TaskStatus};
+    let d = daemon().await;
+    let c = d.client();
+
+    // A project's setup: kept tidied; a change that doesn't say leaves it.
+    assert_eq!(c.settings().await.unwrap().project_setups, Some(vec![]));
+    let setup = ProjectSetup {
+        project: " app ".into(),
+        worktrees: true,
+        copy: vec![".env".into()],
+        script: "bun install".into(),
+    };
+    c.set_settings(Settings { project_setups: Some(vec![setup]), ..Default::default() }).await.unwrap();
+    c.set_settings(Settings::default()).await.unwrap();
+    let kept = c.settings().await.unwrap().project_setups.unwrap();
+    assert_eq!((kept[0].project.as_str(), kept[0].script.as_str()), ("app", "bun install"));
+
+    // A task with a worktree on disk, one file not committed.
+    let tmp = tempfile::tempdir().unwrap();
+    let repo = tmp.path().join("app");
+    std::fs::create_dir_all(&repo).unwrap();
+    let git = |args: &[&str]| {
+        assert!(std::process::Command::new("git").arg("-C").arg(&repo).args(args).status().unwrap().success())
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "--allow-empty", "-m", "first"]);
+    let w = pico_core::worktree::plan(&tmp.path().join("worktrees"), &repo, "t1-fix", None).unwrap();
+    pico_core::worktree::create(&w).unwrap();
+    std::fs::write(std::path::Path::new(&w.path).join("wip.txt"), "x").unwrap();
+    let situation = d.store.insert_situation("Fix", Priority::P2, chrono::Utc::now()).await.unwrap();
+    let new = pico_store::NewTask {
+        situation_id: situation.id,
+        title: "Fix".into(),
+        repo: repo.display().to_string(),
+        instructions: "Fix".into(),
+        backend: "scripted".into(),
+        signal_id: None,
+        context: None,
+    };
+    let mut task = d.store.insert_task(&new, chrono::Utc::now()).await.unwrap();
+    task.worktree = Some(w.clone());
+    d.store.update_task(&task).await.unwrap();
+
+    let listed = c.worktrees().await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!((listed[0].project.as_str(), listed[0].exists, listed[0].uncommitted), ("app", true, 1));
+    // Not while its work is going, nor with work not committed unless you say so.
+    assert!(matches!(c.remove_worktree(task.id, false).await, Err(ClientError::Api { status: 409, .. })));
+    task.status = TaskStatus::Done;
+    d.store.update_task(&task).await.unwrap();
+    assert!(matches!(c.remove_worktree(task.id, false).await, Err(ClientError::Api { status: 409, .. })));
+    assert!(c.remove_worktree(task.id, true).await.unwrap().is_empty());
+    assert!(!std::path::Path::new(&w.path).exists());
     d.shut_down().await.unwrap();
 }

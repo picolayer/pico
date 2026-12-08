@@ -60,7 +60,8 @@ pub async fn answer(
             }
             c
         },
-        cwd: task.as_ref().map(|t| t.repo.clone().into()),
+        // Where its work is: its worktree, so a chat about it sees its changes.
+        cwd: task.as_ref().map(|t| t.worktree.as_ref().map_or_else(|| t.repo.clone(), |w| w.dir.clone()).into()),
     };
     let answered = model.discuss(&req).await;
     let now = clock.now();
@@ -142,6 +143,9 @@ pub fn context(d: &Decision, task: Option<&Task>, steps: &[String], index: usize
     if let Some(t) = task {
         let _ = writeln!(out, "\nTASK {} \"{}\" ({})", t.id, t.title, t.status);
         let _ = writeln!(out, "Folder: {}", t.repo);
+        if let Some(w) = &t.worktree {
+            let _ = writeln!(out, "Its worktree: {} (branch {}, from {})", w.path, w.branch, w.base);
+        }
         if let Some(gh) = crate::refs::github_repo(&t.repo) {
             let _ = writeln!(out, "GitHub: https://github.com/{gh}");
         }

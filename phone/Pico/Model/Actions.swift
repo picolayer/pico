@@ -169,11 +169,52 @@ extension AppModel {
         await change(to: now.with { $0.models = models }, String(localized: "Couldn't change what Pico runs on"))
     }
 
-    private func change(to next: PicoSettings, _ failed: String) async {
+    // MARK: Projects: worktrees
+
+    /// Keep `setup` for its project (the others as they were); whether it was kept.
+    @discardableResult
+    func setProjectSetup(_ setup: ProjectSetup) async -> Bool {
+        guard let now = settings else { return false }
+        let key = setup.project.trimmingCharacters(in: .whitespaces).lowercased()
+        let all = (now.projectSetups ?? []).filter { $0.project.trimmingCharacters(in: .whitespaces).lowercased() != key } + [setup]
+        return await change(to: now.with { $0.projectSetups = all }, String(localized: "Couldn't keep \(setup.project)'s setup"))
+    }
+
+    /// Forget a project's setup: its work gets worktrees, with nothing to copy or run.
+    func removeProjectSetup(_ project: String) async {
+        guard let now = settings else { return }
+        let all = (now.projectSetups ?? []).filter { $0.project != project }
+        await change(to: now.with { $0.projectSetups = all }, String(localized: "Couldn't remove \(project)'s setup"))
+    }
+
+    /// The worktrees Pico made for work, as they are on disk (none from an older Mac).
+    func loadWorktrees() async {
+        if sample {
+            if worktrees == nil { worktrees = WorktreeInfo.samples }
+            return
+        }
+        if let list = await quietly("v1/worktrees", as: [WorktreeInfo].self) { worktrees = list }
+    }
+
+    /// Remove `w`'s worktree; `force` even with work not committed (it's lost). The Mac says no
+    /// while its work is going, or to work not committed without `force`.
+    @discardableResult
+    func removeWorktree(_ w: WorktreeInfo, force: Bool) async -> Bool {
+        struct Remove: Encodable { var force: Bool }
+        let ok = await perform(String(localized: "Couldn't remove t\(w.taskId)'s worktree")) {
+            self.worktrees = try await $0.post("v1/worktrees/\(w.taskId)/remove", Remove(force: force), as: [WorktreeInfo].self)
+        }
+        if ok, sample { worktrees?.removeAll { $0.taskId == w.taskId } }
+        return ok
+    }
+
+    @discardableResult
+    private func change(to next: PicoSettings, _ failed: String) async -> Bool {
         let before = settings
         settings = next
         let ok = await perform(failed) { self.settings = try await $0.put("v1/settings", next, as: PicoSettings.self) }
         if !ok { settings = before }
+        return ok
     }
 
     /// Developer mode is on: ids show.

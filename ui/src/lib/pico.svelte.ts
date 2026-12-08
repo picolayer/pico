@@ -11,6 +11,9 @@ import type { AgentProjects } from './api/types/AgentProjects'
 import type { AgentsUsage } from './api/types/AgentsUsage'
 import type { Reserve } from './api/types/Reserve'
 import type { Models } from './api/types/Models'
+import type { ProjectSetup } from './api/types/ProjectSetup'
+import type { WorktreeInfo } from './api/types/WorktreeInfo'
+import type { TaskId } from './api/types/TaskId'
 import type { ModelChoice } from './api/types/ModelChoice'
 import type { Brief } from './api/types/Brief'
 import type { ActivityKind } from './api/types/ActivityKind'
@@ -638,6 +641,7 @@ export class Pico {
       this.agentProjects = s.agent_projects ?? null
       this.models = s.models ?? null
       this.modelsInUse = s.models_in_use ?? null
+      this.projectSetups = s.project_setups ?? null
       dev.on = this.developer
     } catch {
       // An older daemon, or not reachable yet: as it was.
@@ -744,6 +748,72 @@ export class Pico {
     } catch (e) {
       this.agentProjects = was
       this.error = `Couldn't keep ${agent} to those projects: ${describe(e)}`
+    }
+  }
+
+  /** How each project's worktrees are made (setup script, files to copy, or none); null: an
+   * older daemon. */
+  projectSetups = $state<ProjectSetup[] | null>(null)
+
+  /** Keep `setup` for its project (the others as they were). */
+  async setProjectSetup(setup: ProjectSetup, via: Via): Promise<boolean> {
+    const was = this.projectSetups
+    const key = setup.project.trim().toLowerCase()
+    const all = [...(was ?? []).filter((s) => s.project.trim().toLowerCase() !== key), setup]
+    this.projectSetups = all
+    try {
+      const s = await this.api.setSettings({ developer: this.developer === true, access: this.access, project_setups: all })
+      this.projectSetups = s.project_setups ?? all
+      this.track('project_setup', {
+        worktrees: setup.worktrees,
+        copy: setup.copy.length,
+        script: setup.script.trim() !== '',
+        via,
+      })
+      return true
+    } catch (e) {
+      this.projectSetups = was
+      this.error = `Couldn't keep ${setup.project}'s setup: ${describe(e)}`
+      return false
+    }
+  }
+
+  /** Forget a project's setup: its work gets worktrees, with nothing to copy or run. */
+  async removeProjectSetup(project: string, via: Via): Promise<void> {
+    const was = this.projectSetups
+    const all = (was ?? []).filter((s) => s.project !== project)
+    this.projectSetups = all
+    try {
+      const s = await this.api.setSettings({ developer: this.developer === true, access: this.access, project_setups: all })
+      this.projectSetups = s.project_setups ?? all
+      this.track('project_setup_removed', { via })
+    } catch (e) {
+      this.projectSetups = was
+      this.error = `Couldn't remove ${project}'s setup: ${describe(e)}`
+    }
+  }
+
+  /** The worktrees Pico made for work, as they are on disk; null until asked (or an older
+   * daemon). */
+  worktrees = $state<WorktreeInfo[] | null>(null)
+
+  async loadWorktrees(): Promise<void> {
+    try {
+      this.worktrees = await this.api.worktrees()
+    } catch {
+      // An older daemon: none to show.
+    }
+  }
+
+  /** Remove a task's worktree; `force` even with work not committed (it's lost). */
+  async removeWorktree(id: TaskId, force: boolean, via: Via): Promise<boolean> {
+    try {
+      this.worktrees = await this.api.removeWorktree(id, force)
+      this.track('worktree_removed', { force, via })
+      return true
+    } catch (e) {
+      this.error = `Couldn't remove t${id}'s worktree: ${describe(e)}`
+      return false
     }
   }
 

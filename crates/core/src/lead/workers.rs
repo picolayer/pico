@@ -211,14 +211,19 @@ impl Core {
         zone: &crate::zone::Zone,
         models: &pico_protocol::Models,
     ) -> StartOptions {
-        let mut opts = StartOptions::new(&task.repo, prompt);
+        let cwd = task.worktree.as_ref().map_or(task.repo.as_str(), |w| w.dir.as_str());
+        let mut opts = StartOptions::new(cwd, prompt);
         // As chosen in Settings → Agents, else the agent's own model, else the workers' default.
         (opts.model, opts.effort) = crate::models::worker_model(&self.cfg, models, &task.backend);
         opts.output_schema = Some(Report::json_schema());
-        opts.append_system_prompt = Some(match learned {
-            Some(learned) => format!("{}\n\n{learned}", prompt::WORKER_SYSTEM),
-            None => prompt::WORKER_SYSTEM.into(),
-        });
+        let mut system = prompt::WORKER_SYSTEM.to_string();
+        if let Some(w) = &task.worktree {
+            system.push_str(&format!("\n\n{}", crate::worktree::brief(w)));
+        }
+        if let Some(learned) = learned {
+            system.push_str(&format!("\n\n{learned}"));
+        }
+        opts.append_system_prompt = Some(system);
         opts.allowed_tools.clone_from(&self.cfg.worker.allowed_tools);
         // Pico's own commands (Slack: read, find people, draft for the user to send).
         opts.allowed_tools.extend(crate::agents::PICO_COMMANDS.iter().map(|c| format!("Bash({c}:*)")));
@@ -234,6 +239,20 @@ impl Core {
         if let Some(dir) = self.task_folder(task).filter(|d| std::fs::create_dir_all(d).is_ok()) {
             opts.env.push(("PICO_WORK".into(), dir.display().to_string()));
             opts.add_dirs.push(dir);
+        }
+        // Its own worktree: kept out of your checkout, and told where it is. Its commits go to
+        // the repo's git folder, which is outside the worktree (Codex's sandbox needs it named).
+        if let Some(w) = &task.worktree {
+            opts.disallowed_tools.extend(crate::worktree::deny_rules(w));
+            opts.env.extend([
+                ("PICO_WORKTREE".to_string(), w.path.clone()),
+                ("PICO_BRANCH".to_string(), w.branch.clone()),
+                ("PICO_REPO".to_string(), w.repo.clone()),
+            ]);
+            let git_dir = std::path::Path::new(&w.repo).join(".git");
+            if git_dir.is_dir() {
+                opts.add_dirs.push(git_dir);
+            }
         }
         // Files you attached, which the lead names in the instructions.
         opts.add_dirs.extend(self.cfg.worker.read_dirs.iter().filter(|d| d.is_dir()).cloned());
@@ -271,7 +290,7 @@ impl Core {
             let models = crate::models::load(&self.store).await?;
             let mut opts = self.worker_options(&task, prompt, learned.as_deref(), &zone, &models);
             opts.resume = resume;
-            self.pool.start(task.id, &task.backend, opts).await
+            self.launch(&task, opts).await
         };
         self.touch(&mut task);
         match result {
@@ -560,7 +579,7 @@ const WRITEUP_MIN: usize = 600;
 
 /// A name for a file or folder from a title: lowercase words joined by dashes, at most 48
 /// characters.
-fn slug(title: &str) -> String {
+pub(super) fn slug(title: &str) -> String {
     let words: Vec<String> =
         title.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
     let mut out = String::new();

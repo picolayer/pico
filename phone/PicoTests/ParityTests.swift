@@ -416,6 +416,46 @@ struct ActionTests {
         #expect(HoldKind.of(d.held[0].kind) == .permission)
     }
 
+    @Test func projectSetupsAndWorktreesAsTheMacHasThem() async throws {
+        let s = try Wire.decoder.decode(PicoSettings.self, from: Data(#"""
+        {"developer":false,"access":"ask","project_setups":[{"project":"pico","worktrees":false,"copy":[".env"],"script":"bun install"}]}
+        """#.utf8))
+        #expect(s.projectSetups == [ProjectSetup(project: "pico", worktrees: false, copy: [".env"], script: "bun install")])
+        let old = try Wire.decoder.decode(PicoSettings.self, from: Data(#"{"developer":false,"access":"ask"}"#.utf8))
+        #expect(old.projectSetups == nil, "an older Mac: no worktrees")
+        // Left out of a change, it stays: only sent when there's one.
+        let sent = String(decoding: try Wire.encoder.encode(s), as: UTF8.self)
+        #expect(sent.contains(#""project_setups":[{"#))
+        let list = try Wire.decoder.decode([WorktreeInfo].self, from: Data(#"""
+        [{"task_id":84,"title":"Fix the login","status":"awaiting_decision","project":"storefront",
+          "worktree":{"repo":"/r","path":"/w","dir":"/w","branch":"pico/t84-fix","base":"main"},"exists":true,"uncommitted":1,"ahead":2}]
+        """#.utf8))
+        #expect(list.first?.taskId == 84)
+        #expect(list.first?.status == .awaitingDecision)
+        #expect(ProjectsView.progress(list[0]) == "pico/t84-fix · 2 commits ahead of main · 1 file not committed")
+
+        // Setups: saved, replaced by project (whatever its case), removed.
+        let model = AppModel.preview()
+        #expect(await model.setProjectSetup(ProjectSetup(project: "pico", copy: [".env"], script: "bun install")))
+        #expect(await model.setProjectSetup(ProjectSetup(project: "Pico", worktrees: false)))
+        #expect(model.settings?.projectSetups?.filter { $0.project.lowercased() == "pico" } == [ProjectSetup(project: "Pico", worktrees: false)])
+        await model.removeProjectSetup("storefront")
+        #expect(model.settings?.projectSetups?.contains { $0.project == "storefront" } == false)
+
+        // On disk: what each has come to; Remove, and with work not committed, what it loses.
+        await model.loadWorktrees()
+        let worktrees = try #require(model.worktrees)
+        let kept = try #require(worktrees.first { $0.uncommitted > 0 })
+        #expect(ProjectsView.progress(kept) == "pico/t84-fix-the-login · 3 commits ahead of main · 2 files not committed")
+        #expect(ProjectsView.removeLabel(kept, confirming: false) == "Remove")
+        #expect(ProjectsView.removeLabel(kept, confirming: true) == "Remove, losing 2 files")
+        let gone = try #require(worktrees.first { !$0.exists })
+        #expect(ProjectsView.progress(gone) == "pico/t77-release-notes · made again when its work continues")
+        #expect(worktrees.contains { $0.status.isOpen }, "one whose work is going: not removable")
+        #expect(await model.removeWorktree(kept, force: true))
+        #expect(model.worktrees?.contains { $0.taskId == kept.taskId } == false)
+    }
+
     @Test func quarantineInAndOut() async {
         let model = AppModel.preview()
         let card = model.brief!.cards.first { $0.id == 3 }!

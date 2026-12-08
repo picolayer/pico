@@ -473,6 +473,15 @@ write-up shows as a pill with what it did and how it ended, never as a bare id.
 
 ## A worktree per worker
 
+**Built (2026-12-08):** a worktree per task, made as its worker starts (off the lead's loop), at
+`~/.pico/worktrees/<repo>/<id>-<slug>` on `pico/<id>-<slug>` from the default branch or `base`;
+`checkout: yours`; a project's setup (Settings → Projects, `set_project_setup`): worktrees off,
+files to copy, a script; workers kept out of your checkout (refused on the permission path, and
+Claude Code deny rules); follow-ups from a finished task's card in its worktree, from a live one on
+its branch; cleanup of finished work (hourly) and removal from Settings. Not yet: landing (Merge
+into main, `pr` and `keep` rules), the branch and change on cards, `continue_in`, the housekeeping
+card, one `yours` task per repo at a time, fetching before branching. The plan as written:
+
 Today a worker runs in the repo folder itself (`StartOptions::new(&task.repo, …)` in
 `crates/core/src/lead/workers.rs`), so two workers in one repo edit the same files and switch each
 other's branches, and either can trip over what you have open. Every agent workbench gives each

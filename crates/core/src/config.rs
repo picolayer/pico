@@ -333,6 +333,10 @@ pub struct WorkerConfig {
     /// the daemon; unset (tests), workers get none.
     #[serde(skip)]
     pub work_dir: Option<std::path::PathBuf>,
+    /// Where work in a git repo gets a worktree of its own (`<repo>/<id>-<title>`). Set by the
+    /// daemon; unset (tests), workers run in the repo itself.
+    #[serde(skip)]
+    pub worktree_dir: Option<std::path::PathBuf>,
 }
 
 impl Default for WorkerConfig {
@@ -345,6 +349,7 @@ impl Default for WorkerConfig {
             extra_args: vec![],
             read_dirs: vec![],
             work_dir: None,
+            worktree_dir: None,
         }
     }
 }

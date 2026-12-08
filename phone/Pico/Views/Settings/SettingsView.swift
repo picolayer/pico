@@ -1,6 +1,6 @@
 // Settings, as on the Mac (its tabs here as pages): the Mac this iPhone is linked to and its
 // Pico, how Pico looks here, how much usage is left, Slack, your contexts, what Pico learned,
-// what work may do without asking, notifications, developer mode, and unlinking.
+// the projects' worktrees, what work may do without asking, notifications, developer mode, and unlinking.
 
 import SwiftUI
 import UserNotifications
@@ -14,7 +14,7 @@ enum SettingsPage: String, Identifiable {
 
 /// A page of Settings.
 enum SettingsRoute: Hashable {
-    case appearance, usage, slack, contexts, agents, learned, buttons, camera
+    case appearance, usage, slack, contexts, agents, projects, learned, buttons, camera
 }
 
 struct SettingsView: View {
@@ -72,6 +72,10 @@ struct SettingsView: View {
                             Label("Agents", systemImage: "cpu")
                         }
                         .accessibilityIdentifier("settings-agents")
+                        NavigationLink(value: SettingsRoute.projects) {
+                            Label("Projects", systemImage: "folder")
+                        }
+                        .accessibilityIdentifier("settings-projects")
                         NavigationLink(value: SettingsRoute.learned) {
                             Label("Learned", systemImage: "brain")
                         }
@@ -146,6 +150,7 @@ struct SettingsView: View {
                 case .slack: SlackView()
                 case .contexts: ContextsView()
                 case .agents: AgentsView()
+                case .projects: ProjectsView()
                 case .learned: LearnedView()
                 case .buttons: ButtonsView()
                 case .camera: CameraModesView()

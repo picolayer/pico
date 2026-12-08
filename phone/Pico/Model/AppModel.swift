@@ -148,6 +148,9 @@ final class AppModel {
     var macVersion: String?
     /// Sources treated as adversarial (Settings → Connectors).
     var adversaries: [Adversary]?
+    /// The worktrees Pico made for work, as they are on disk (Settings → Projects); nil until
+    /// asked, or from an older Mac.
+    var worktrees: [WorktreeInfo]?
     /// Pages' titles and icons, by link, once looked up (nil inside: none to show).
     var previews: [String: LinkPreview?] = [:]
     /// Files attached to the next message, on their way to the Mac or there.

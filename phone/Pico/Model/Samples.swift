@@ -153,8 +153,35 @@ extension PicoSettings {
         reserve: Reserve(percent: 20, priority: .p0, projects: ["storefront"], contexts: ["work"]),
         agentProjects: [AgentProjects(agent: "claude-work", projects: ["ops"])],
         models: Models(lead: ModelChoice(harness: "claude-code", model: "opus", effort: .high), workers: ModelChoice()),
-        modelsInUse: Models(lead: ModelChoice(harness: "claude-code", model: "opus", effort: .high), workers: ModelChoice(harness: "claude", effort: .medium))
+        modelsInUse: Models(lead: ModelChoice(harness: "claude-code", model: "opus", effort: .high), workers: ModelChoice(harness: "claude", effort: .medium)),
+        projectSetups: [
+            ProjectSetup(project: "storefront", worktrees: true, copy: [".env", ".env.local"], script: "bun install\nbun run db:migrate"),
+            ProjectSetup(project: "monorepo", worktrees: false),
+        ]
     )
+}
+
+extension WorktreeInfo {
+    static let samples: [WorktreeInfo] = [
+        WorktreeInfo(
+            taskId: 84, title: "Fix the login redirect", status: .done, project: "storefront",
+            worktree: Worktree(repo: "/Users/me/Developer/storefront", path: "/Users/me/.pico/worktrees/storefront/t84", dir: "/Users/me/.pico/worktrees/storefront/t84",
+                               branch: "pico/t84-fix-the-login", base: "main"),
+            exists: true, uncommitted: 2, ahead: 3
+        ),
+        WorktreeInfo(
+            taskId: 91, title: "Bump tokio to 1.54", status: .running, project: "pico",
+            worktree: Worktree(repo: "/Users/me/Developer/pico", path: "/Users/me/.pico/worktrees/pico/t91", dir: "/Users/me/.pico/worktrees/pico/t91",
+                               branch: "pico/t91-bump-tokio", base: "main"),
+            exists: true, uncommitted: 0, ahead: 1
+        ),
+        WorktreeInfo(
+            taskId: 77, title: "Draft the release notes", status: .stopped, project: "pico",
+            worktree: Worktree(repo: "/Users/me/Developer/pico", path: "/Users/me/.pico/worktrees/pico/t77", dir: "/Users/me/.pico/worktrees/pico/t77",
+                               branch: "pico/t77-release-notes", base: "main"),
+            exists: false, uncommitted: 0, ahead: 0
+        ),
+    ]
 }
 
 extension AgentsUsage {

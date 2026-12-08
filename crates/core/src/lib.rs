@@ -44,6 +44,7 @@ pub mod testkit;
 pub mod transcript;
 pub mod triage;
 pub mod usage;
+pub mod worktree;
 pub mod zone;
 
 pub use activity::Activity;

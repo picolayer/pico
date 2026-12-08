@@ -119,6 +119,9 @@ the iPhone calls isn't in the router any more).
 | The latest line, the blocker, the proof (or that there's none) | | ✓ | ✓ | |
 | `t24` in what Pico says opens the task | | ✓ | ✓ | |
 | A task chip's popover, with the thread of related tasks | | ✓ | ✓ | iPhone: a sheet over what you're reading (`t24`, a request's chip), Open for all of it; the task's page lists its thread too. |
+| Work in a git repo runs in a worktree of its own (`~/.pico/worktrees/<repo>/<task>`), on its own branch (`pico/t84-…`) from the default branch or one the lead names; your checkout when the lead says the work needs it (`checkout: yours`) | — (the lead) | n/a | n/a | Made as the worker starts, off the lead's loop, shown as the worker's first step (Setup). A follow-up from a finished task's card carries on in its worktree. Workers are told where they are (`$PICO_WORKTREE`, `$PICO_BRANCH`, `$PICO_REPO`). |
+| A worker in a worktree may not change your checkout: edits to it and commands that name it are refused, whatever access work has | — (the lead) | n/a | n/a | Also Claude Code deny rules (`Edit(//<repo>/**)`); Codex's sandbox keeps it to the worktree. Logged as `outside_worktree`. |
+| Finished work's worktrees are tidied: within the hour once nothing is left in them (nothing committed beyond the base: the branch goes too), or after 7 days (the branch stays); never one with work not committed | — (the lead) | n/a | n/a | |
 
 ## History and Later
 
@@ -167,6 +170,8 @@ the iPhone calls isn't in the router any more).
 | Contexts (work, personal, …) | `GET`/`PUT /v1/contexts` | ✓ | ✓ | |
 | Time zone the lead and workers tell and read times in (the Mac's, or one you choose) | `GET`/`PUT /v1/settings` (`time_zone`) | ✓ | ✓ | Settings → Contexts on both. The lead's NOW, schedules and usage resets are on it; workers get `TZ`. |
 | What Pico learned, yours and your team's | `GET`/`PUT /v1/learned` | ✓ | ✓ | |
+| A project's setup for its worktrees: worktrees on or off, files to copy from your checkout (`.env`), a script that readies each new one (`bun install`) | `GET`/`PUT /v1/settings` (`project_setups`) | ✓ | ✓ | Settings → Projects on both. The lead sets it too when you ask (`set_project_setup`). A failed script doesn't stop the work: the worker is told what went wrong. |
+| The worktrees on disk: branch, commits ahead of its base, files not committed; remove one (twice with work not committed, which it loses); open it | `GET /v1/worktrees`, `POST /v1/worktrees/{id}/remove` | ✓ | ✓ | Settings → Projects. Open is the Mac's only (its folder, in your editor). Not while its work is going. |
 | Developer mode: ids on everything | `GET`/`PUT /v1/settings` | ✓ | ✓ | The panel's own events: Mac only (`POST /v1/ui-events`). |
 | The daemon, carried by the Mac app and run as its login item (status, restart, logs, `pico` command) | — (the app) | ✓ | — | Settings → Developer → Daemon. Mac only: the iPhone talks to the Mac's daemon. |
 | Sign in again where it expired | `POST /v1/signin/renew` | ✓ | n/a | It opens the Mac's browser. |
@@ -246,6 +251,8 @@ Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` read
 | `POST /v1/cards/{id}/project` | ✓ | ✓ | ✓ |
 | `POST /v1/projects/rename` | ✓ | ✓ | ✓ |
 | `PUT /v1/projects/space` | ✓ | ✓ | ✓ |
+| `GET /v1/worktrees` | ✓ | ✓ | |
+| `POST /v1/worktrees/{id}/remove` | ✓ | ✓ | |
 | `GET /v1/cards/{id}/artifacts/{n}` | ✓ | ✓ | |
 | `GET /v1/slack` | ✓ | ✓ | ✓ |
 | `GET /v1/slack/manifest` | ✓ | ✓ | |

@@ -48,12 +48,7 @@ pub fn lead_config(cfg: &LeadConfig, models: &Models) -> LeadConfig {
 /// The agent new work goes to: the one chosen in Settings while it's configured, else the
 /// default (`worker.backend`).
 pub fn default_agent(cfg: &Config, models: &Models) -> String {
-    models
-        .workers
-        .harness
-        .as_deref()
-        .and_then(|h| cfg.agent(h))
-        .map_or_else(|| cfg.worker.backend.clone(), |a| a.name)
+    models.workers.harness.as_deref().and_then(|h| cfg.agent(h)).map_or_else(|| cfg.worker.backend.clone(), |a| a.name)
 }
 
 /// The model and effort a worker on `agent` runs with. The model chosen for workers goes to
@@ -121,7 +116,10 @@ mod tests {
             ..Models::default()
         };
         let lead = lead_config(&toml, &m);
-        assert_eq!((lead.via, lead.model.as_deref(), lead.effort.as_deref()), (LeadVia::Api, Some("sonnet"), Some("max")));
+        assert_eq!(
+            (lead.via, lead.model.as_deref(), lead.effort.as_deref()),
+            (LeadVia::Api, Some("sonnet"), Some("max"))
+        );
         assert_eq!(lead_config(&toml, &Models::default()).via, LeadVia::Auto);
     }
 }

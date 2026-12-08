@@ -12,6 +12,9 @@ mod remind;
 mod reserve;
 mod usage;
 mod workers;
+mod worktrees;
+
+pub use worktrees::Checkout;
 
 /// The laid-out options that go with `options`, in their order and spelled as they are: an
 /// agent's choices may skip one, or name an option that isn't there.
@@ -104,6 +107,8 @@ pub struct Core {
     developer: crate::developer::Developer,
     /// How much work may do without asking you.
     access: crate::access::AccessMode,
+    /// When finished work's worktrees were last tidied (at most once an hour).
+    tidied_at: Option<Time>,
 }
 
 impl Core {
@@ -121,6 +126,7 @@ impl Core {
             model,
             notifier,
             batch,
+            tidied_at: None,
             pruned_at: None,
             projects,
             activity,
@@ -348,6 +354,7 @@ impl Core {
         self.later(now).await?;
         self.remind(now).await?;
         self.flush_notifications();
+        self.tidy_worktrees().await?;
         self.prune_log(now).await
     }
 

@@ -352,7 +352,7 @@ live in `design.md` say so.
 - [x] Pico's menu bar menu was Tauri's default (Services drawn broken, no Settings): now About, Check for Updates…, Settings… ⌘,, Services, Hide, Hide Others, Show All, Quit; Check for Updates… in Settings too (not set up yet). Issues: picolayer/pico#40 (auto-updates and updates on request), #41 (install with Homebrew).
 
 ### Worktrees
-- [ ] A worktree per worker, so two tasks in one repo can't collide: when one is made, branch names, follow-ups in the same worktree, landing the work (PR, merge into main, or keep), cleanup, and how cards show it. Plan only, in `design.md` (A worktree per worker); no code yet.
+- [x] A worktree per worker, so two tasks in one repo can't collide: when one is made, branch names, follow-ups in the same worktree, landing the work (PR, merge into main, or keep), cleanup, and how cards show it. Planned in `design.md` (A worktree per worker); built in part on 2026-12-08 (see there).
 
 ## 2026-12-07
 
@@ -447,6 +447,9 @@ live in `design.md` say so.
 
 ### The iPhone's island
 - [x] When the iPhone app can't reach the Mac, a different Pico in the Dynamic Island: asleep (dimmed, eyes shut, "zz"; "can't reach your Mac" expanded and on the Lock Screen), as the Mac's menu bar shows it when the daemon's away. It changes an island already showing and doesn't start one just to say so; reaching the Mac again, or the Mac's next push, wakes it. Parity test and island snapshot.
+
+### Worktrees
+- [x] Create and manage worktrees for agents to work in, keep them to it, and register setup scripts that can be created and updated in Pico: work in a git repo gets its own worktree on its own branch (`crates/core/src/worktree.rs`), made off the lead's loop as the worker starts, with the project's setup (files to copy, a script); a worker there is refused edits to your checkout and commands naming it (and Claude Code deny rules); `checkout: yours` and `base` on `start_worker`; follow-ups carry on in a finished task's worktree; tidied hourly, never with work not committed. Settings → Projects (Mac, iPhone): setups, and the worktrees on disk to open or remove (`GET /v1/worktrees`, `POST /v1/worktrees/{id}/remove`); `set_project_setup` for the lead. Core, lead (real git repos), daemon API, panel and iPhone tests. Not yet (in `design.md`): landing the work (Merge into main), the branch on cards, the housekeeping card.
 
 ### Settings
 - [x] Developer builds use the blue accent by default, Pico the mascot included: a teal kept from before (when picking teal saved it as a choice) is let go on the Mac, picking the build's own accent keeps no choice (Mac and iPhone), and the island's mascot follows an accent picked in the panel. Settings and iPhone tests.

@@ -217,12 +217,27 @@ impl WorkerPool {
 
     /// Start a new session for `task_id`, replacing any old one.
     pub async fn start(&self, task_id: TaskId, backend: &str, opts: StartOptions) -> Result<(), AgentError> {
-        let b = self
+        self.start_in(task_id, backend, opts, None).await
+    }
+
+    /// [`start`](Self::start), in a worktree that's made first if it isn't there (with its
+    /// project's setup, when it's new). That happens on the session, so it doesn't hold you up.
+    pub async fn start_in(
+        &self,
+        task_id: TaskId,
+        backend: &str,
+        opts: StartOptions,
+        prep: Option<crate::worktree::Prep>,
+    ) -> Result<(), AgentError> {
+        let mut b = self
             .inner
             .backends
             .get(backend)
             .cloned()
             .ok_or_else(|| AgentError::Unavailable(format!("no agent backend named {backend:?}")))?;
+        if let Some(prep) = prep {
+            b = Arc::new(crate::worktree::Prepared::new(b, prep));
+        }
         let (session, events) = b.start(opts).await?;
         let generation = self.inner.next_generation.fetch_add(1, Ordering::Relaxed);
         // Registered before its events are forwarded, so an early exit can't race the insert.

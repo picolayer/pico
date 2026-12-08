@@ -891,6 +891,9 @@ pub struct Task {
     /// The context (Settings → Contexts) the lead put it in, if any.
     #[serde(default)]
     pub context: Option<String>,
+    /// Its own git worktree, when it has one: the worker runs there, not in `repo`.
+    #[serde(default)]
+    pub worktree: Option<Worktree>,
 }
 
 /// What one model step used (a lead step, or one turn of a worker), per model.
@@ -1620,6 +1623,63 @@ pub struct Models {
     pub workers: ModelChoice,
 }
 
+/// A task's own git worktree: a checkout of its project on a branch of its own, outside the
+/// project's folder, so work in one repo can't collide with other work or with yours.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Worktree {
+    /// Your checkout it was made from (the repo's top folder).
+    pub repo: String,
+    /// Where the worktree is.
+    pub path: String,
+    /// Where the worker runs: `path`, or the same subfolder of it the task's folder is of `repo`.
+    pub dir: String,
+    /// Its own branch (`pico/t84-fix-the-login`).
+    pub branch: String,
+    /// What the branch was made from (`main`).
+    pub base: String,
+}
+
+/// How work in a project gets its worktree (Settings → Projects): whether it gets one, files to
+/// copy into it from your checkout, and a script that readies it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ProjectSetup {
+    /// The project, by its folder's name or the name you call it.
+    pub project: String,
+    /// Work gets a worktree of its own (on until you turn it off, say for a repo too big to
+    /// check out per task); off, it runs in your checkout.
+    #[serde(default = "yes")]
+    pub worktrees: bool,
+    /// Files git doesn't have, copied from your checkout into each new worktree (`.env`).
+    #[serde(default)]
+    pub copy: Vec<String>,
+    /// A shell script run in each new worktree before its worker starts (`bun install`).
+    #[serde(default)]
+    pub script: String,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// A worktree Pico made for work, as it is on disk now (Settings → Projects).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct WorktreeInfo {
+    pub task_id: TaskId,
+    pub title: String,
+    pub status: TaskStatus,
+    pub project: String,
+    pub worktree: Worktree,
+    /// It's still on disk (one that was tidied away is made again if its work continues).
+    pub exists: bool,
+    /// Files changed and not committed.
+    pub uncommitted: u32,
+    /// Commits on its branch that its base doesn't have.
+    pub ahead: u32,
+}
+
 /// The projects an agent works on, and only those (an agent not listed works on any).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -2248,6 +2308,15 @@ pub mod api {
         pub to: String,
     }
 
+    /// Remove a task's worktree (`POST /v1/worktrees/{task}/remove`). One with work not
+    /// committed only with `force`, which loses that work.
+    #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct WorktreeRemoveRequest {
+        #[serde(default)]
+        pub force: bool,
+    }
+
     /// Put a card away (`POST /v1/cards/{id}/dismiss`), saying why if you like: Pico learns
     /// from it.
     #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
@@ -2431,6 +2500,10 @@ pub mod api {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         pub models_in_use: Option<super::Models>,
+        /// How each project's worktrees are made. Left out of a change, it stays as it was.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub project_setups: Option<Vec<super::ProjectSetup>>,
     }
 
     /// How much work may do without asking you. Reading is always fine.

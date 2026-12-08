@@ -140,7 +140,16 @@ impl ClaudeCodeLead {
         };
         let accounts = vec![("claude".to_string(), None)];
         let chat_model = Some("sonnet".into());
-        ClaudeCodeLead { backend, model, effort: None, chat_model, cwd, readable: home, accounts, out: Mutex::default() }
+        ClaudeCodeLead {
+            backend,
+            model,
+            effort: None,
+            chat_model,
+            cwd,
+            readable: home,
+            accounts,
+            out: Mutex::default(),
+        }
     }
 
     /// Answer questions about decisions with `model` (default `sonnet`).

@@ -125,7 +125,14 @@ impl Core {
             context: task.as_ref().and_then(|t| t.context.clone()),
         };
         self.activity.set(t.signal.id, pico_protocol::ActivityKind::HandingOff, Some(step.label.clone()), self.now());
-        let started = self.start_task(&new).await;
+        // A step from finished work carries on with its change, in its worktree; one from work
+        // that's still going builds on its branch in a worktree of its own.
+        let checkout = match task.as_ref().filter(|t| t.repo == new.repo).and_then(|t| Some((t, t.worktree.clone()?))) {
+            Some((t, w)) if !t.status.is_open() && !self.pool.is_live(t.id) => super::Checkout::Reuse(w),
+            Some((_, w)) => super::Checkout::Own { base: Some(w.branch) },
+            None => super::Checkout::Own { base: None },
+        };
+        let started = self.start_task(&new, checkout).await;
         self.activity.clear();
         started?;
         self.store.insert_message("On it.", Some(t.signal.id), self.now()).await?;
@@ -349,6 +356,16 @@ impl Core {
                            needs_decision, the question, and its options (each with what it means); the \
                            user answers on a card and you get the answer.";
             if self.pool.answer_permission(task.id, request_id, PermissionDecision::Deny { message: message.into() }) {
+                task.status = TaskStatus::Running;
+                self.store.update_task(&task).await?;
+            }
+            return Ok(());
+        }
+        // Work in its own worktree stays there: your checkout is refused, whatever access it has.
+        if let Some(refused) = task.worktree.as_ref().and_then(|w| crate::worktree::outside(w, tool, input)) {
+            let entry = serde_json::json!({"tool": tool, "input": input, "why": refused});
+            self.store.append_log(self.now(), "outside_worktree", Some(task.id), &entry).await?;
+            if self.pool.answer_permission(task.id, request_id, PermissionDecision::Deny { message: refused }) {
                 task.status = TaskStatus::Running;
                 self.store.update_task(&task).await?;
             }

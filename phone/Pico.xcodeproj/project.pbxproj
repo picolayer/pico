@@ -81,6 +81,7 @@
 		A6DB66FA0A1E4141A345F2AA /* HistoryDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A8F2BAAED997C759FBCA3C /* HistoryDetailView.swift */; };
 		A7D0B19C6F3C963C39850714 /* Attachments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3E071766309B10A5183CB2 /* Attachments.swift */; };
 		ABBC9D745422F718487C3AF4 /* CameraModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BCC9E69C66A067EC3B60BE9 /* CameraModeTests.swift */; };
+		AD86282F6564CD1C8814A512 /* ProjectsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3454C8FB4270716F1ED28251 /* ProjectsView.swift */; };
 		ADC068A3F0F25DFEBC85D316 /* task-thread.png in Resources */ = {isa = PBXBuildFile; fileRef = D1677B74F3FF1A6E24F333A7 /* task-thread.png */; };
 		B0A20542611C65B7FB6A1694 /* SnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBA38D7E4387E15175603CD0 /* SnapshotTests.swift */; };
 		B3126F92A314F92B59CAC215 /* settings-usage.png in Resources */ = {isa = PBXBuildFile; fileRef = 0B3C74D78CC7FECD35BE508A /* settings-usage.png */; };
@@ -192,6 +193,7 @@
 		2E68B7D6FF5AD74C3E1193D6 /* Samples.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Samples.swift; sourceTree = "<group>"; };
 		2EE2EBE49C116737FBD5F4A1 /* settings-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "settings-dark.png"; sourceTree = "<group>"; };
 		31DEFF896719633861D66AB7 /* Pico.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Pico.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3454C8FB4270716F1ED28251 /* ProjectsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectsView.swift; sourceTree = "<group>"; };
 		35696C3D5C6899E074956B04 /* markdown.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = markdown.png; sourceTree = "<group>"; };
 		3688A01C6F3336507B02D765 /* decision-long-question.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "decision-long-question.png"; sourceTree = "<group>"; };
 		36914E269DED89FEEFBD83AF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -401,6 +403,7 @@
 				FA0758886E5654712D2EA305 /* CameraModesView.swift */,
 				0E966EDC325500DB023785BF /* ContextsView.swift */,
 				56B82DCD29FD01065340A371 /* LearnedView.swift */,
+				3454C8FB4270716F1ED28251 /* ProjectsView.swift */,
 				86C6F6B902270246693110C1 /* SettingsView.swift */,
 				C939395596816D5D14C94BA1 /* SlackView.swift */,
 				751CD7A426F45CF7543219A2 /* TimeZoneView.swift */,
@@ -776,6 +779,7 @@
 				649A512EB96A5C7BD0B9309F /* Notifications.swift in Sources */,
 				EA7A4024A24F61890251F04D /* PicoApp.swift in Sources */,
 				C38C7839BF299401BAC7041A /* PicoMascot.swift in Sources */,
+				AD86282F6564CD1C8814A512 /* ProjectsView.swift in Sources */,
 				A367940C358A18D107B3822B /* Reading.swift in Sources */,
 				17596D1A90DD55FD2F356A1B /* RequestsView.swift in Sources */,
 				DA0C9D9C3EFD67C2674ECAF8 /* Samples.swift in Sources */,

@@ -1101,6 +1101,76 @@ async fn rename_project(State(s): Shared, Json(req): Json<ProjectRenameRequest>)
     Ok(Json(pico_core::brief::build(&s.store).await?))
 }
 
+/// `GET /v1/worktrees`: the worktrees Pico made for work that are still on disk (or whose work
+/// is still going), newest first, with how far each has come.
+async fn worktrees(State(s): Shared) -> ApiResult<Vec<pico_protocol::WorktreeInfo>> {
+    let naming = pico_core::projects::Naming::load(&s.store).await?;
+    let tasks = s.store.tasks_with_worktrees().await?;
+    let found = tokio::task::spawn_blocking(move || {
+        tasks
+            .into_iter()
+            .rev()
+            .filter_map(|t| {
+                let w = t.worktree.clone()?;
+                let state = pico_core::worktree::state(&w);
+                (state.exists || t.status.is_open()).then_some((t, w, state))
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
+    .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let out = found
+        .into_iter()
+        .map(|(t, w, state)| {
+            let folder = pico_core::projects::repo_name(&w.repo);
+            pico_protocol::WorktreeInfo {
+                task_id: t.id,
+                title: t.title,
+                status: t.status,
+                project: naming.name(&folder, &[]),
+                worktree: w,
+                exists: state.exists,
+                uncommitted: state.uncommitted,
+                ahead: state.ahead,
+            }
+        })
+        .collect();
+    Ok(Json(out))
+}
+
+/// `POST /v1/worktrees/{task}/remove`: remove a task's worktree (its branch too when it has
+/// nothing its base doesn't). Not while its work is going (409), nor with work not committed
+/// unless forced (409).
+async fn remove_worktree(
+    State(s): Shared,
+    Path(id): Path<i64>,
+    body: Option<Json<pico_protocol::api::WorktreeRemoveRequest>>,
+) -> ApiResult<Vec<pico_protocol::WorktreeInfo>> {
+    let force = body.is_some_and(|Json(b)| b.force);
+    let task = s.store.task(TaskId(id)).await?;
+    let Some(w) = task.worktree.clone() else {
+        return Err(ApiError(StatusCode::NOT_FOUND, format!("{} has no worktree", task.id)));
+    };
+    // Its own work, or a follow-up carrying on in it.
+    let going = s
+        .store
+        .tasks_with_worktrees()
+        .await?
+        .into_iter()
+        .find(|t| t.status.is_open() && t.worktree.as_ref().is_some_and(|o| o.path == w.path));
+    if let Some(t) = going {
+        let what = format!("{}'s work is still going in it: stop it first", t.id);
+        return Err(ApiError(StatusCode::CONFLICT, what));
+    }
+    let gone = tokio::task::spawn_blocking(move || pico_core::worktree::remove(&w, force))
+        .await
+        .map_err(|e| ApiError(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    gone.map_err(|e| ApiError(StatusCode::CONFLICT, e))?;
+    let entry = serde_json::json!({"path": task.worktree.as_ref().map(|w| &w.path), "force": force, "by": "you"});
+    s.store.append_log(s.clock.now(), "worktree_removed", Some(task.id), &entry).await?;
+    worktrees(State(s)).await
+}
+
 /// `PUT /v1/projects/space`: put a project in a space (what it's part of); an empty space takes
 /// it out of the one you gave it.
 async fn set_space(State(s): Shared, Json(req): Json<ProjectSpaceRequest>) -> ApiResult<Brief> {
@@ -1666,6 +1736,7 @@ async fn current_settings(s: &AppState) -> Result<pico_protocol::api::Settings, 
         agent_projects: Some(pico_core::reserve::agent_projects(&s.store).await?),
         models: Some(models.clone()),
         models_in_use: in_use(s, &models),
+        project_setups: Some(pico_core::worktree::setups(&s.store).await?),
     })
 }
 
@@ -1718,7 +1789,12 @@ async fn set_settings(
         }
         None => None,
     };
+    let project_setups = match &req.project_setups {
+        Some(p) => Some(pico_core::worktree::save_setups(&s.store, p).await?),
+        None => None,
+    };
     let entry = serde_json::json!({
+        "project_setups": project_setups,
         "developer": req.developer,
         "access": req.access,
         "time_zone": zone,
@@ -2086,6 +2162,8 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/decisions/{id}/project", post(move_decision))
         .route("/v1/projects/rename", post(rename_project))
         .route("/v1/projects/space", axum::routing::put(set_space))
+        .route("/v1/worktrees", get(worktrees))
+        .route("/v1/worktrees/{id}/remove", post(remove_worktree))
         .route("/v1/cards/{id}/artifacts/{n}", get(artifact))
         .route("/v1/slack", get(slack_status))
         .route("/v1/slack/manifest", get(slack_manifest))

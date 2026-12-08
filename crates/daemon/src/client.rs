@@ -185,6 +185,21 @@ impl Client {
         self.send(self.http.put(format!("{}/v1/settings", self.base)).json(&settings)).await
     }
 
+    /// The worktrees Pico made for work, as they are on disk.
+    pub async fn worktrees(&self) -> Result<Vec<pico_protocol::WorktreeInfo>, ClientError> {
+        self.send(self.http.get(format!("{}/v1/worktrees", self.base))).await
+    }
+
+    /// Remove task `id`'s worktree (`force`: even with work not committed, which it loses).
+    pub async fn remove_worktree(
+        &self,
+        id: TaskId,
+        force: bool,
+    ) -> Result<Vec<pico_protocol::WorktreeInfo>, ClientError> {
+        let body = pico_protocol::api::WorktreeRemoveRequest { force };
+        self.send(self.http.post(format!("{}/v1/worktrees/{}/remove", self.base, id.get())).json(&body)).await
+    }
+
     pub async fn adversaries(&self) -> Result<Vec<pico_protocol::Adversary>, ClientError> {
         self.send(self.http.get(format!("{}/v1/adversaries", self.base))).await
     }

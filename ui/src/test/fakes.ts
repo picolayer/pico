@@ -33,6 +33,8 @@ import type { StopResponse } from '../lib/api/types/StopResponse'
 import type { SlackGroup } from '../lib/api/types/SlackGroup'
 import type { Learned } from '../lib/api/types/Learned'
 import type { Settings } from '../lib/api/types/Settings'
+import type { WorktreeInfo } from '../lib/api/types/WorktreeInfo'
+import type { TaskId } from '../lib/api/types/TaskId'
 import type { Adversary } from '../lib/api/types/Adversary'
 import type { StreamEvent } from '../lib/api/types/StreamEvent'
 import type { TaskLine } from '../lib/api/types/TaskLine'
@@ -122,6 +124,7 @@ export type Call =
   | { op: 'set_learned'; rules: Learned[] }
   | { op: 'react'; id: CardId; emoji: string }
   | { op: 'set_settings'; settings: Settings }
+  | { op: 'remove_worktree'; id: TaskId; force: boolean }
   | { op: 'danger'; id: CardId; why?: string }
   | { op: 'safe'; id: CardId }
   | { op: 'set_adversaries'; list: Adversary[] }
@@ -301,6 +304,22 @@ export class FakeApi implements Api {
     agent_projects: [],
     models: { lead: {}, workers: {} },
     models_in_use: { lead: { harness: 'claude-code', model: 'opus' }, workers: { harness: 'claude' } },
+    project_setups: [],
+  }
+
+  /** What `GET /v1/worktrees` says. */
+  worktreeList: WorktreeInfo[] = []
+
+  async worktrees(): Promise<WorktreeInfo[]> {
+    return this.worktreeList
+  }
+
+  async removeWorktree(id: TaskId, force: boolean): Promise<WorktreeInfo[]> {
+    this.calls.push({ op: 'remove_worktree', id, force })
+    const w = this.worktreeList.find((w) => w.task_id === id)
+    if (w && w.uncommitted > 0 && !force) throw new Error(`${w.uncommitted} files not committed`)
+    this.worktreeList = this.worktreeList.filter((w) => w.task_id !== id)
+    return this.worktreeList
   }
 
   async settings(): Promise<Settings> {
@@ -320,6 +339,7 @@ export class FakeApi implements Api {
       agent_projects: settings.agent_projects ?? this.settingsState.agent_projects,
       models: settings.models ?? this.settingsState.models,
       models_in_use: this.settingsState.models_in_use,
+      project_setups: settings.project_setups ?? this.settingsState.project_setups,
     }
     return this.settingsState
   }

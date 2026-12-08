@@ -7,6 +7,7 @@
     Copy,
     Dock,
     ExternalLink,
+    FolderGit2,
     Gauge,
     Layers,
     LogOut,
@@ -20,6 +21,7 @@
   import { describe } from '../api/client'
   import Markdown from './Markdown.svelte'
   import PhoneLink from './PhoneLink.svelte'
+  import ProjectsSettings from './ProjectsSettings.svelte'
   import Usage from './Usage.svelte'
   import WhereItWent from './WhereItWent.svelte'
   import Button from './ui/Button.svelte'
@@ -364,6 +366,7 @@
     { value: 'connectors', label: 'Connectors', icon: Plug },
     { value: 'contexts', label: 'Contexts', icon: Layers },
     { value: 'agents', label: 'Agents', icon: Bot },
+    { value: 'projects', label: 'Projects', icon: FolderGit2 },
     { value: 'learned', label: 'Learned', icon: Brain },
     { value: 'usage', label: 'Usage', icon: Gauge },
     { value: 'phone', label: 'Phone', icon: Smartphone },
@@ -915,6 +918,9 @@
           </Group>
         {/if}
       </section>
+    </Tabs.Content>
+    <Tabs.Content value="projects">
+      <ProjectsSettings {pico} projects={projectOptions} />
     </Tabs.Content>
     <Tabs.Content value="developer">
       <section aria-labelledby="developer-title">

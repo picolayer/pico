@@ -261,6 +261,7 @@ pub mod tools {
     pub const FLAG_RISK: &str = "flag_risk";
     pub const DRAFT_REPLY: &str = "draft_reply";
     pub const RENAME_PROJECT: &str = "rename_project";
+    pub const SET_PROJECT_SETUP: &str = "set_project_setup";
     pub const MOVE_TO_PROJECT: &str = "move_to_project";
     pub const SET_SPACE: &str = "set_space";
     pub const SCHEDULE: &str = "schedule";
@@ -278,6 +279,7 @@ pub mod tools {
         MESSAGE_WORKER,
         STOP_WORKER,
         RENAME_PROJECT,
+        SET_PROJECT_SETUP,
         MOVE_TO_PROJECT,
         SET_SPACE,
         CLOSE_DECISION,
@@ -308,6 +310,16 @@ pub struct StartWorker {
     /// The context (a name from CONTEXTS) the work is in, when there are contexts.
     #[serde(default)]
     pub context: Option<String>,
+    /// Where it works in a git repo: `own` (the default), a worktree of its own on a new branch,
+    /// so it can't collide with other work or the user's; `yours`, the user's checkout itself,
+    /// only for work that needs their uncommitted changes or is about their checkout ("commit
+    /// what I have", "run my dev server").
+    #[serde(default)]
+    pub checkout: Option<String>,
+    /// The branch its own worktree starts from, when the work builds on one (`feat/notes`, or
+    /// an earlier task's `pico/t84-…`). Omit for the repo's default branch.
+    #[serde(default)]
+    pub base: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
@@ -489,6 +501,7 @@ pub enum Action {
     FlagRisk(FlagRisk),
     DraftReply(DraftReply),
     RenameProject(RenameProject),
+    SetProjectSetup(SetProjectSetup),
     MoveToProject(MoveToProject),
     SetSpace(SetSpace),
     CloseDecision(CloseDecision),
@@ -578,6 +591,26 @@ pub struct RenameProject {
     pub from: String,
     /// The name the user wants.
     pub to: String,
+}
+
+/// How work in a project gets its worktree (Settings → Projects): only what the user said
+/// changes; the rest stays as it was.
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct SetProjectSetup {
+    /// The project, by its name in PROJECTS.
+    pub project: String,
+    /// The whole shell script run in each new worktree before its worker starts (`bun install`),
+    /// replacing the one there; "" for none.
+    #[serde(default)]
+    pub script: Option<String>,
+    /// Files git doesn't have to copy from the user's checkout into each new worktree (`.env`),
+    /// replacing the list there.
+    #[serde(default)]
+    pub copy: Option<Vec<String>>,
+    /// false: work in it runs in the user's checkout, without worktrees (a repo too big for one
+    /// per task).
+    #[serde(default)]
+    pub worktrees: Option<bool>,
 }
 
 /// Put a project in a space: what it's part of (`monorepo` in `Amplified`, `pico` in
@@ -716,6 +749,11 @@ pub fn all_tools() -> Vec<ToolSpec> {
             tools::RENAME_PROJECT,
             "Call a project by another name from now on, everywhere (when the user asks to rename or merge \
              projects: \"monorepo and Amplified/monorepo are the same\").",
+        ),
+        spec::<SetProjectSetup>(
+            tools::SET_PROJECT_SETUP,
+            "Set how a project's worktrees are made, when the user asks: the script that readies each new one \
+             (installing dependencies), files to copy into it, or no worktrees for that project.",
         ),
         spec::<MoveToProject>(
             tools::MOVE_TO_PROJECT,
@@ -1228,7 +1266,9 @@ mod tests {
                 instructions: "y".into(),
                 situation_id: None,
                 agent: None,
-                context: None
+                context: None,
+                checkout: None,
+                base: None
             })
         );
         assert!(Action::parse(&ToolCall::new("delete_everything", json!({}))).is_err());

@@ -448,6 +448,52 @@ struct PicoSettings: Codable, Hashable, Sendable {
     /// What they run on now, the defaults worked out (the lead's harness `claude-code`, `api` or
     /// `offline`; an effort left out is the harness's own). Only read; nil when not known.
     var modelsInUse: Models?
+    /// How each project's worktrees are made (Settings → Projects). Left out (nil) of a change,
+    /// it stays; nil from an older Mac, which makes none.
+    var projectSetups: [ProjectSetup]?
+}
+
+/// How work in a project gets its worktree (Settings → Projects): whether it gets one, files to
+/// copy into it from your checkout, and a script that readies it.
+struct ProjectSetup: Codable, Hashable, Sendable {
+    /// The project, by its folder's name or the name you call it.
+    var project: String
+    /// Work gets a worktree of its own; off, it runs in your checkout.
+    var worktrees = true
+    /// Files git doesn't have, copied from your checkout into each new worktree (`.env`).
+    var copy: [String] = []
+    /// A shell script run in each new worktree before its worker starts (`bun install`).
+    var script = ""
+}
+
+/// A task's own git worktree: a checkout of its project on a branch of its own.
+struct Worktree: Codable, Hashable, Sendable {
+    /// Your checkout it was made from.
+    var repo: String
+    var path: String
+    /// Where the worker runs.
+    var dir: String
+    /// Its own branch (`pico/t84-fix-the-login`).
+    var branch: String
+    /// What the branch was made from (`main`).
+    var base: String
+}
+
+/// A worktree Pico made for work, as it is on disk now (`/v1/worktrees`).
+struct WorktreeInfo: Codable, Hashable, Sendable, Identifiable {
+    var taskId: Int
+    var title: String
+    var status: TaskStatus
+    var project: String
+    var worktree: Worktree
+    /// It's still on disk (one tidied away is made again if its work continues).
+    var exists: Bool
+    /// Files changed and not committed.
+    var uncommitted: Int
+    /// Commits on its branch that its base doesn't have.
+    var ahead: Int
+
+    var id: Int { taskId }
 }
 
 /// How hard a model thinks: more is slower and uses more.
