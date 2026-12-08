@@ -20,6 +20,13 @@ const RECHECK: u32 = 80;
 /// A notch for screens without one: a pill where it would be.
 const PILL_WIDTH: f64 = 190.0;
 const MENU_BAR: f64 = 24.0;
+/// How often (in looks) to check Mission Control hasn't come up while the island is open to the
+/// pointer (as it comes over, it's checked every time).
+const DESKTOPS_EVERY: u32 = 8;
+/// Mission Control's own windows, WindowManager's: a shield over the screen and the Spaces bar
+/// along its top (your desktops), at these levels (macOS 27).
+const SHIELD: isize = 19;
+const SPACES_BAR: isize = 14;
 
 /// The notch the island grows out of, in points.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -69,6 +76,48 @@ impl Rect {
 pub fn frame(s: &Screen) -> Rect {
     let h = TALL.min((s.h * 0.85).round());
     Rect { x: s.x + ((s.w - WIDTH) / 2.0).round(), y: s.y, w: WIDTH, h }
+}
+
+/// A window on screen, as macOS's window list tells it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OnScreen {
+    pub owner: String,
+    pub layer: isize,
+    /// macOS keeps other apps' window names back unless Pico may record the screen.
+    pub name: Option<String>,
+    pub width: f64,
+}
+
+/// Mission Control is up (macOS showing your desktops along the top): its shield or its Spaces
+/// bar is on screen. By name where macOS tells it, else by owner, level, and spanning a screen
+/// `screen_w` wide.
+pub fn mission_control(windows: &[OnScreen], screen_w: f64) -> bool {
+    windows.iter().any(|w| {
+        w.owner == "WindowManager"
+            && (matches!(w.name.as_deref(), Some("ExposeShieldWindow" | "Spaces Bar"))
+                || (matches!(w.layer, SHIELD | SPACES_BAR) && w.width >= screen_w - 1.0))
+    })
+}
+
+/// Mission Control keeps the island shut: the pointer up there is picking a desktop, not asking
+/// for Pico. Come over the island while it's up, the pointer doesn't count until it has left
+/// (Mission Control may close under it).
+#[derive(Default)]
+struct Desktops {
+    shut: bool,
+}
+
+impl Desktops {
+    /// Does the pointer over the island (`inside`) count? `up` (is Mission Control up: the
+    /// window list) is asked only when `look`, not every time.
+    fn counts(&mut self, inside: bool, look: bool, up: impl FnOnce() -> bool) -> bool {
+        if !inside {
+            self.shut = false;
+        } else if !self.shut && look && up() {
+            self.shut = true;
+        }
+        inside && !self.shut
+    }
 }
 
 /// What the island knows between calls.
@@ -228,10 +277,12 @@ fn shooting(state: &State) -> bool {
 }
 
 /// Watch the pointer until the app quits: over the island, it takes clicks and the panel hears
-/// it's there; away, clicks go through again.
+/// it's there; away, clicks go through again. Not while macOS shows the desktops (Mission
+/// Control): clicks go through to them.
 pub fn follow(app: AppHandle) {
     std::thread::spawn(move || {
         let mut looks: u32 = 0;
+        let mut desktops = Desktops::default();
         // Holding still for a screenshot, and whether it was open when that started.
         let mut held = false;
         loop {
@@ -246,13 +297,21 @@ pub fn follow(app: AppHandle) {
                 place(&app);
             }
             let Some(window) = app.get_webview_window(ISLAND) else { continue };
-            let Some((_, at, main_h)) = *state.placed.lock().unwrap_or_else(std::sync::PoisonError::into_inner) else {
+            let Some((screen, at, main_h)) = *state.placed.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+            else {
                 continue;
             };
             let (x, y) = mac::pointer(main_h);
             let (x, y) = (x - at.x, y - at.y);
             let inside =
                 state.hot.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|r| r.contains(x, y));
+            // Mission Control: looked at as the pointer comes over, and now and then while the
+            // island is open (the window list, at most once a look).
+            let now_and_then = looks.is_multiple_of(DESKTOPS_EVERY);
+            let mut up = None;
+            let mut mission_control_up = || *up.get_or_insert_with(|| mission_control(&mac::windows(), screen.w));
+            let look = !state.over.load(Ordering::Relaxed) || now_and_then;
+            let inside = desktops.counts(inside, look, &mut mission_control_up);
             // Open, with the pointer gone to take a screenshot: stay until it's done, then come back
             // in front (to paste it, or carry on).
             if !inside && state.open.load(Ordering::Relaxed) && shooting(&state) {
@@ -262,6 +321,11 @@ pub fn follow(app: AppHandle) {
             if std::mem::take(&mut held) && !state.holding.load(Ordering::Relaxed) {
                 stay_open(&app);
                 continue;
+            }
+            // Open (typing in it, say) when Mission Control comes up: it closes, as a menu would,
+            // out of the way of the desktops. What's typed stays in it.
+            if state.open.load(Ordering::Relaxed) && now_and_then && mission_control_up() {
+                let _ = window.emit_to(ISLAND, "pico://island-close", ());
             }
             if state.over.swap(inside, Ordering::Relaxed) != inside {
                 hover(&window, inside);
@@ -291,13 +355,14 @@ pub fn blurred(window: &tauri::Window) {
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use super::{Screen, notch};
+    use super::{OnScreen, Screen, notch};
     use objc2::MainThreadMarker;
     use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
     use objc2_app_kit::{
         NSApplication, NSEvent, NSMainMenuWindowLevel, NSScreen, NSWindow, NSWindowCollectionBehavior, NSWorkspace,
     };
-    use objc2_foundation::{NSArray, NSNumber};
+    use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSString, ns_string};
     use std::ffi::{c_char, c_int, c_void};
     use std::sync::OnceLock;
     use std::sync::atomic::{AtomicIsize, Ordering};
@@ -315,6 +380,47 @@ mod mac {
     unsafe extern "C" {
         fn dlopen(path: *const c_char, mode: c_int) -> *mut c_void;
         fn dlsym(handle: *mut c_void, name: *const c_char) -> *mut c_void;
+    }
+
+    #[expect(unsafe_code, reason = "CoreGraphics' window list is a C call")]
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        /// The window list: a CFArray of CFDictionaries, ours to release.
+        fn CGWindowListCopyWindowInfo(option: u32, relative_to: u32) -> *mut c_void;
+    }
+
+    /// `kCGWindowListOptionOnScreenOnly`.
+    const ON_SCREEN: u32 = 1;
+
+    /// What's on screen, front to back.
+    #[expect(unsafe_code, reason = "the window list's CFArray, read as the NSArray it's bridged to")]
+    pub fn windows() -> Vec<OnScreen> {
+        type Dict = NSDictionary<NSString, AnyObject>;
+        // SAFETY: the call returns a CFArray of CFDictionaries we own (+1), or null. They're
+        // toll-free bridged to NSArray and NSDictionary; Retained releases the array once.
+        let list = unsafe { Retained::<NSArray<Dict>>::from_raw(CGWindowListCopyWindowInfo(ON_SCREEN, 0).cast()) };
+        let Some(list) = list else { return Vec::new() };
+        let text = |d: &Dict, key: &NSString| {
+            d.objectForKey(key).and_then(|v| v.downcast_ref::<NSString>().map(ToString::to_string))
+        };
+        let number = |d: &Dict, key: &NSString| {
+            d.objectForKey(key).and_then(|v| v.downcast_ref::<NSNumber>().map(|n| (n.integerValue(), n.doubleValue())))
+        };
+        list.iter()
+            .map(|w| {
+                // SAFETY: a window's bounds are a CFDictionary of CFNumbers (CGRect's dictionary
+                // form), which is an NSDictionary of NSStrings to NSNumbers.
+                let bounds = w
+                    .objectForKey(ns_string!("kCGWindowBounds"))
+                    .map(|b| unsafe { Retained::cast_unchecked::<Dict>(b) });
+                OnScreen {
+                    owner: text(&w, ns_string!("kCGWindowOwnerName")).unwrap_or_default(),
+                    layer: number(&w, ns_string!("kCGWindowLayer")).map_or(0, |(i, _)| i),
+                    name: text(&w, ns_string!("kCGWindowName")),
+                    width: bounds.and_then(|b| number(&b, ns_string!("Width"))).map_or(0.0, |(_, f)| f),
+                }
+            })
+            .collect()
     }
 
     type Connection = c_int;
@@ -504,6 +610,9 @@ mod mac {
     pub fn screenshotting() -> bool {
         false
     }
+    pub fn windows() -> Vec<super::OnScreen> {
+        Vec::new()
+    }
 }
 
 #[cfg(test)]
@@ -531,5 +640,73 @@ mod tests {
         let collapsed = Rect { x: 288.0, y: 0.0, w: 184.0, h: 32.0 };
         assert!(collapsed.contains(380.0, 0.0), "the top edge, under the notch");
         assert!(!collapsed.contains(380.0, 32.0) && !collapsed.contains(287.0, 10.0), "just outside");
+    }
+
+    fn on(owner: &str, layer: isize, name: Option<&str>, width: f64) -> OnScreen {
+        OnScreen { owner: owner.into(), layer, name: name.map(Into::into), width }
+    }
+
+    /// What a 16" MacBook Pro (1728 points wide) had on screen, macOS 27.
+    fn desktop(dock_showing: bool, mission_control: bool) -> Vec<OnScreen> {
+        let mut windows = vec![
+            on("Pico", 27, Some("Pico island"), 860.0),
+            on("Window Server", 24, Some("Menubar"), 1728.0),
+            on("Rex", 0, Some("pico - pico"), 1688.0),
+            on("Finder", -2_147_483_603, Some(""), 1728.0),
+            on("WindowManager", -2_147_483_624, Some("Wallpaper"), 1728.0),
+        ];
+        if dock_showing || mission_control {
+            // The Dock spans the screen showing either way: it can't tell them apart.
+            windows.push(on("Dock", 20, Some("Dock"), 1728.0));
+        }
+        if mission_control {
+            windows.extend([
+                on("WindowManager", 19, Some("ExposeShieldWindow"), 1728.0),
+                on("WindowManager", 14, Some("Spaces Bar"), 1728.0),
+                on("WindowManager", 2, Some("Window Highlight Overlay"), 158.0),
+            ]);
+        }
+        windows
+    }
+
+    #[test]
+    fn mission_control_is_its_shield_and_spaces_bar_not_the_dock() {
+        assert!(!mission_control(&desktop(false, false), 1728.0));
+        assert!(!mission_control(&desktop(true, false), 1728.0), "the Dock showing isn't Mission Control");
+        assert!(mission_control(&desktop(false, true), 1728.0));
+        // Without screen recording macOS keeps the names back: owner, level and width tell it.
+        let unnamed = |w: Vec<OnScreen>| w.into_iter().map(|w| OnScreen { name: None, ..w }).collect::<Vec<_>>();
+        assert!(mission_control(&unnamed(desktop(false, true)), 1728.0));
+        assert!(!mission_control(&unnamed(desktop(true, false)), 1728.0));
+        // Something of WindowManager's at that level, but not across the screen: not it.
+        assert!(!mission_control(&[on("WindowManager", 14, None, 300.0)], 1728.0));
+    }
+
+    /// The window list as macOS gives it, read: the menu bar's in it, and Mission Control is
+    /// up or not as it is now (`PICO_MISSION_CONTROL=1` says it is).
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "needs a screen: cargo test -- --ignored"]
+    fn the_window_list_is_read() {
+        let windows = mac::windows();
+        let menu_bar = windows.iter().find(|w| w.owner == "Window Server" && w.layer == 24);
+        assert!(menu_bar.is_some_and(|m| m.width > 0.0), "{windows:#?}");
+        let up = std::env::var_os("PICO_MISSION_CONTROL").is_some_and(|v| v == "1");
+        assert_eq!(mission_control(&windows, menu_bar.map_or(0.0, |m| m.width)), up, "{windows:#?}");
+    }
+
+    #[test]
+    fn over_mission_control_the_pointer_opens_nothing_until_it_has_left() {
+        let mut d = Desktops::default();
+        assert!(d.counts(true, true, || false), "no Mission Control: it opens");
+        assert!(d.counts(true, false, || panic!("not asked")), "open, not asked every look");
+        assert!(!d.counts(true, true, || true), "Mission Control came up: it shuts");
+        assert!(!d.counts(true, true, || false), "gone again, the pointer still there: still shut");
+        assert!(!d.counts(false, true, || false));
+        assert!(d.counts(true, true, || false), "left and back: it opens");
+
+        let mut d = Desktops::default();
+        assert!(!d.counts(true, true, || true), "come over in Mission Control: shut");
+        assert!(!d.counts(true, true, || panic!("not asked again")), "shut, nothing to ask");
     }
 }

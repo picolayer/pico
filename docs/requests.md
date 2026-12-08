@@ -428,3 +428,6 @@ live in `design.md` say so.
 
 ### Slack replies
 - [x] Undo after Send: a reply you send waits 5 s before it goes out, with Undo on the Mac (⌘Z too) and the iPhone; held by the daemon (`POST /v1/cards/{id}/send`, `/unsend`), so it goes even if the iPhone app is put away. Undone, the card is back with what you wrote; one that didn't go out comes back saying why. Daemon, store, panel and iPhone tests.
+
+### The island
+- [x] The island opened when macOS showed the desktops (Mission Control, its Spaces bar along the top): there it stays shut and lets clicks through to the desktops, until the pointer has left it; open when Mission Control comes up, it closes. Told by Mission Control's own windows (WindowManager's shield and Spaces bar, by level where macOS keeps their names back); the Dock's window can't tell (it's the same full-screen window when the Dock shows). Rust tests from the window lists captured on macOS 27, and an ignored one that reads the real list.
