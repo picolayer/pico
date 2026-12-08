@@ -393,7 +393,11 @@ live in `design.md` say so.
 - [ ] A Sandbox push key for `com.picolayer.Pico.dev` (by you, on developer.apple.com), so Pico Dev gets notifications and the island from the Mac.
 
 ### The Mac panel
-- [ ] Something broke in the panel (seen 2026-12-07 8:04 PM, island look): it was drawn from the very top of the screen, over the menu bar, with the prompt ("test") against the screen's top edge and no top corners; the decision's thread ran past the bottom of the panel, cut off mid-line. Not sure how it got there. After the Apple setup.
+- [x] Something broke in the panel (seen 2026-12-07 8:04 PM, island look): it was drawn from the very top of the screen, over the menu bar, with the prompt ("test") against the screen's top edge and no top corners; the decision's thread ran past the bottom of the panel, cut off mid-line. Not sure how it got there. After the Apple setup. Seen again (2026-12-08) after scrolling through a long Slack message on a card: bringing a card or its reply into view scrolled the island's frame and the panel too (they hid their overflow, which code can still scroll); they're clipped now, and only the lists scroll.
+
+### Slack messages on cards
+- [x] A long Slack message on a card (what a reply answers) shows only its first lines, with a button to see all of it (Mac and iPhone).
+- [x] Slack's formatting in those messages: `*bold*` showed with its stars; bold, italic (`_…_`) and struck-through (`~…~`) text show as such.
 
 ### Pico Camera, shortcuts and the buttons
 - [x] The iPhone's camera button opens Pico's camera, and the photo or video goes to Pico once taken: a locked camera capture extension (`PicoCamera`) for the Camera Control, the Action button and a Pico Camera control, even on the lock screen (it can't reach the Mac there, so Face ID opens Pico, which sends it; without it, it goes next time); in the app when unlocked. Videos too (up to a minute); attachments up to 100 MB.

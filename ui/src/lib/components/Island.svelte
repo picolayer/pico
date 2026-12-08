@@ -360,11 +360,14 @@
     right: -10px;
     background: radial-gradient(circle at 100% 100%, transparent 9.5px, #000 10px);
   }
+  /* Clipped, never scrolled: with overflow hidden it could still be scrolled from code (a card
+     brought into view, a focused reply), which slid the panel's top out of the island and left it
+     there, over the menu bar. */
   .clip {
     position: relative;
     width: 100%;
     height: 100%;
-    overflow: hidden;
+    overflow: clip;
     border-radius: inherit;
   }
 

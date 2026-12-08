@@ -778,6 +778,56 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(screen.queryByText('Anna: is the deploy safe to ship?')).not.toBeInTheDocument())
   })
 
+  test("a long Slack message shows its first lines, the rest a click away, and Slack's bold as bold", async () => {
+    const { api, user } = await open()
+    const said = ['Fixed:', ...Array.from({ length: 12 }, (_, i) => `• *Fix ${i + 1}:* done with \`core_id\``)].join('\n')
+    const reply = {
+      via: 'slack',
+      to: 'Ben',
+      place: '#pull-request-platform',
+      said,
+      draft: 'Thanks, will look today',
+      url: 'https://acme.slack.com/archives/C02/p2',
+      channel: 'C02',
+      thread_ts: '2.2',
+      sent_at: null,
+    }
+    api.brief({ cards: [note(9, 'Ben: review fixes done', { priority: 'P2', project: 'slack', reply })] })
+    await user.click(await screen.findByText('Ben: review fixes done'))
+    const message = within(cards()[0]!).getByTestId('long-text')
+    expect(message).toHaveClass('clamped')
+    // Slack's *bold* is bold, without its stars; the code in it is still code.
+    const bold = within(message).getByText('Fix 1:')
+    expect(bold.closest('.bold')).not.toBeNull()
+    expect(message).not.toHaveTextContent('*Fix 1:*')
+    expect(within(message).getAllByText('core_id')[0]!.tagName).toBe('CODE')
+    const more = within(cards()[0]!).getByRole('button', { name: 'Show the whole message' })
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    await user.click(more)
+    expect(message).not.toHaveClass('clamped')
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
+    await user.click(within(cards()[0]!).getByRole('button', { name: 'Show less' }))
+    expect(message).toHaveClass('clamped')
+  })
+
+  test("a short Slack message is all there, with nothing to show more of", async () => {
+    const { api, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: 'Anna',
+      place: '#eng',
+      said: 'is the deploy safe to ship?',
+      draft: 'Yes.',
+      url: 'https://acme.slack.com/archives/C01/p1',
+      channel: 'C01',
+      thread_ts: '1.1',
+      sent_at: null,
+    }
+    api.brief({ cards: [note(8, 'Anna: is the deploy safe?', { priority: 'P1', project: 'slack', reply })] })
+    await user.click(await screen.findByText('Anna: is the deploy safe?'))
+    expect(within(cards()[0]!).queryByRole('button', { name: 'Show the whole message' })).toBeNull()
+  })
+
   test('a message for several people is one Send to them all, and no step just reopens the message', async () => {
     const { api, user } = await open()
     const url = 'https://acme.slack.com/archives/D099/p1796332041101169'

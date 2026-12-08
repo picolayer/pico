@@ -187,8 +187,10 @@ body {
   cursor: default;
   -webkit-font-smoothing: antialiased;
   /* The page itself never scrolls or rubber-bands: only the panel's own lists do. On macOS a
-     bounce of the page looks like the whole (transparent-edged) window sliding. */
+     bounce of the page looks like the whole (transparent-edged) window sliding. Clipped, not
+     hidden: a hidden page can still be scrolled from code (something brought into view). */
   overflow: hidden;
+  overflow: clip;
   overscroll-behavior: none;
 }
 

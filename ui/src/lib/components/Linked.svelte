@@ -1,24 +1,76 @@
 <script lang="ts" module>
-  export type Part = { text: string; url?: string; code?: boolean }
+  export type Part = { text: string; url?: string; code?: boolean; bold?: boolean; italic?: boolean; strike?: boolean }
 
-  /** `text` split into plain runs, `code` (shown as code, even if it holds a URL) and links. */
+  /** Emphasis as Slack writes it (`*bold*`, `_italic_`, `~struck~`) and as Markdown does
+   * (`**bold**`, `~~struck~~`). Only around words: a `*`, `_` or `~` inside one (snake_case,
+   * 2*3) stays as it is, and so does one with a space inside the mark (`2 * 3`). */
+  const EMPHASIS =
+    /(?<![\w*])(\*\*|\*)(?=[^\s*])([^\n]*?[^\s*])\1(?![\w*])|(?<![\w_])_(?=[^\s_])([^\n]*?[^\s_])_(?![\w_])|(?<![\w~])(~~|~)(?=[^\s~])([^\n]*?[^\s~])\4(?![\w~])/g
+  const BOLD = 1
+  const ITALIC = 2
+  const STRIKE = 4
+  /** A mark of emphasis, not shown. */
+  const MARK = 8
+
+  /** `text` split into plain runs, `code` (shown as code, even if it holds a URL) and links,
+   * each bold, italic or struck through as it's marked. */
   export function parts(text: string): Part[] {
-    const out: Part[] = []
-    let at = 0
-    for (const m of text.matchAll(/`([^`\n]+)`/g)) {
-      const start = m.index ?? 0
-      if (start > at) out.push(...linkParts(text.slice(at, start)))
-      out.push({ text: m[1]!, code: true })
-      at = start + m[0].length
+    const codes = [...text.matchAll(/`([^`\n]+)`/g)].map((m) => ({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length }))
+    // Where emphasis can be: not inside code or a link (a URL's `_` isn't emphasis), though it
+    // can be around them.
+    let masked = text
+    const mask = (start: number, end: number) => {
+      masked = masked.slice(0, start) + 'x'.repeat(end - start) + masked.slice(end)
     }
-    if (at < text.length) out.push(...linkParts(text.slice(at)))
+    for (const c of codes) mask(c.start + 1, c.end - 1)
+    for (const l of linkSpans(masked)) mask(l.start, l.end)
+    const style = new Array<number>(text.length).fill(0)
+    for (const m of masked.matchAll(EMPHASIS)) {
+      const start = m.index ?? 0
+      const end = start + m[0].length
+      const [bit, mark] = m[1] ? [BOLD, m[1].length] : m[3] !== undefined ? [ITALIC, 1] : [STRIKE, m[4]!.length]
+      for (let i = start; i < end; i++) style[i]! |= i < start + mark || i >= end - mark ? MARK : bit
+    }
+    const styled = (s: number): Pick<Part, 'bold' | 'italic' | 'strike'> => ({
+      ...(s & BOLD ? { bold: true } : {}),
+      ...(s & ITALIC ? { italic: true } : {}),
+      ...(s & STRIKE ? { strike: true } : {}),
+    })
+    const out: Part[] = []
+    /** `text[from..<to]`, outside code: runs of the same emphasis, without their marks. */
+    const runs = (from: number, to: number) => {
+      let run = ''
+      let now = 0
+      const flush = () => {
+        if (run) out.push(...linkParts(run).map((p) => ({ ...p, ...styled(now) })))
+        run = ''
+      }
+      for (let i = from; i < to; i++) {
+        const s = style[i]!
+        if (s & MARK) continue
+        if (s !== now) {
+          flush()
+          now = s
+        }
+        run += text[i]
+      }
+      flush()
+    }
+    let at = 0
+    for (const c of codes) {
+      runs(at, c.start)
+      out.push({ text: text.slice(c.start + 1, c.end - 1), code: true, ...styled(style[c.start + 1]!) })
+      at = c.end
+    }
+    runs(at, text.length)
     return out
   }
 
   /** `[label](url)`, a bare http(s) URL (without the punctuation that ends its sentence), or a
-   * link to GitHub, Linear, Jira, Slack or Better Stack written without its `https://`. */
+   * link to GitHub, Linear, Jira, Slack or Better Stack written without its `https://`. Never
+   * ending in a `*` (Slack's bold around it). */
   const LINK =
-    /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]])|(?<![\w./])((?:www\.)?(?:github\.com|linear\.app|[\w-]+\.atlassian\.net|[\w-]+\.slack\.com|(?:[\w-]+\.)*console\.aws\.amazon\.com|(?:[\w-]+\.)?betterstack\.com|(?:[\w-]+\.)?betteruptime\.com)\/[^\s<>"'`]*[^\s<>"'`.,;:!?)\]])/g
+    /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]*])|(?<![\w./])((?:www\.)?(?:github\.com|linear\.app|[\w-]+\.atlassian\.net|[\w-]+\.slack\.com|(?:[\w-]+\.)*console\.aws\.amazon\.com|(?:[\w-]+\.)?betterstack\.com|(?:[\w-]+\.)?betteruptime\.com)\/[^\s<>"'`]*[^\s<>"'`.,;:!?)\]*])/g
 
   /** `text` split into plain runs and links. */
   export function linkParts(text: string): Part[] {
@@ -62,7 +114,7 @@
   import TaskChip from './TaskChip.svelte'
 
   // Text with its links clickable (whatever an agent can link to, you can go to in one click),
-  // and `code` shown as code.
+  // `code` shown as code, and bold, italic and struck-through text (Slack's `*bold*` too) as such.
   let { text, onopen }: { text: string; onopen: (url: string) => void } = $props()
 
   const pieces = $derived(parts(text))
@@ -74,7 +126,7 @@
         thread={tasks?.thread(t.task) ?? []}
       />{:else}{t.text}{/if}{/each}{/snippet}
 
-{#each pieces as p, i (i)}{@const m = p.url ? mention(p.url) : null}{#if p.code}<code class="inline-code">{p.text}</code
+{#snippet piece(p: Part)}{@const m = p.url ? mention(p.url) : null}{#if p.code}<code class="inline-code">{p.text}</code
     >{:else if p.url && m && (p.text === shownUrl(p.url) || p.text === p.url)}<Mention
       {m}
       url={p.url}
@@ -88,9 +140,22 @@
         e.stopPropagation()
         onopen(p.url ?? '')
       }}>{p.text}</a
-    >{:else}{@render plain(p.text)}{/if}{/each}
+    >{:else}{@render plain(p.text)}{/if}{/snippet}
+
+{#each pieces as p, i (i)}{#if p.bold || p.italic || p.strike}<span class:bold={p.bold} class:italic={p.italic} class:strike={p.strike}
+      >{@render piece(p)}</span
+    >{:else}{@render piece(p)}{/if}{/each}
 
 <style>
+  .bold {
+    font-weight: 600;
+  }
+  .italic {
+    font-style: italic;
+  }
+  .strike {
+    text-decoration: line-through;
+  }
   .inline-code {
     padding: 1px 4px;
     border-radius: 4px;

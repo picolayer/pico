@@ -172,6 +172,12 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- A long Slack message on a card filled the panel: it shows its first 8 lines now, with Show the
+  whole message for the rest (on the Mac and the iPhone). Slack's `*bold*` showed with its stars:
+  bold, italic and struck-through text now show as such.
+- The Mac panel could end up drawn from the top of the screen, over the menu bar, with its top cut
+  off, after opening a card with a long message: bringing the card (or its reply) into view
+  scrolled the island's frame and the panel itself, not only the list. Only the lists scroll now.
 - Pressing the Camera Control in Settings (or on a card, or a task) and taking a photo left you
   where you were, with the photo out of sight: now Settings closes, you're back home, and the
   photo's in the prompt with the keyboard up.

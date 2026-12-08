@@ -137,6 +137,15 @@
   })
 
   /** Decide from the chat: it closes, and the card goes. */
+  /** The nearest list around `el` that scrolls. */
+  function scroller(el: Element): HTMLElement | null {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const y = getComputedStyle(p).overflowY
+      if (y === 'auto' || y === 'scroll') return p
+    }
+    return null
+  }
+
   function choose(option: string, n: number) {
     if (!decision) return
     const card = decision
@@ -148,7 +157,16 @@
   $effect(() => {
     void decision?.asked.map((a) => a.answer ?? a.error)
     void sending
-    void tick().then(() => thread?.lastElementChild?.scrollIntoView?.({ block: 'nearest' }))
+    // Its own list scrolls, nothing that holds it (scrollIntoView moved the island's frame too).
+    void tick().then(() => {
+      const last = thread?.lastElementChild
+      const list = last ? scroller(last) : null
+      if (!last || !list) return
+      const at = last.getBoundingClientRect()
+      const view = list.getBoundingClientRect()
+      if (at.bottom > view.bottom) list.scrollBy({ top: at.bottom - view.bottom })
+      else if (at.top < view.top) list.scrollBy({ top: at.top - view.top })
+    })
   })
 
   function start() {

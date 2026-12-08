@@ -266,13 +266,7 @@ private struct ReplySection: View {
         DetailSection(title: "Reply to \(reply.recipient)") {
             VStack(alignment: .leading, spacing: 12) {
                 if !reply.isChannelPost {
-                    Text(reply.said)
-                        .font(.subheadline)
-                        .foregroundStyle(.muted)
-                        .padding(.leading, 12)
-                        .overlay(alignment: .leading) {
-                            Capsule().fill(.hairlineStrong).frame(width: 3)
-                        }
+                    SlackMessage(text: reply.said)
                 }
                 TextField("Reply", text: draft, axis: .vertical)
                     .lineLimit(3...12)
@@ -686,4 +680,49 @@ struct ArtifactView: View {
         CardDetailView(id: 5)
     }
     .environment(AppModel.preview())
+}
+
+/// What someone wrote in Slack (what a reply answers), with Slack's bold, italic and struck-through
+/// text as such: its first lines, and a button for the rest, so a long one doesn't push the reply
+/// out of sight. As on the Mac (`LongText.svelte`).
+struct SlackMessage: View {
+    let text: String
+    /// The most lines it shows until you ask for all of it.
+    var lines = 8
+    @State private var whole = false
+    /// How tall it is all there, and as shown.
+    @State private var full: CGFloat = 0
+    @State private var shown: CGFloat = 0
+
+    private var styled: AttributedString { Inline.text(Inline.slack(text)) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(styled)
+                .lineLimit(whole ? nil : lines)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shown = $0 }
+                .background(alignment: .topLeading) {
+                    Text(styled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }
+                }
+                .accessibilityIdentifier("slack-message")
+            if whole || full > shown + 1 {
+                Button(whole ? "Show Less" : "Show the Whole Message") {
+                    withAnimation(.snappy) { whole.toggle() }
+                }
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.dim)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("slack-message-more")
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.muted)
+        .padding(.leading, 12)
+        .overlay(alignment: .leading) {
+            Capsule().fill(.hairlineStrong).frame(width: 3)
+        }
+    }
 }

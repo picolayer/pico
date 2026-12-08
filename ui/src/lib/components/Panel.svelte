@@ -134,8 +134,10 @@
       if (!card || !list) return
       const at = card.getBoundingClientRect()
       const view = list.getBoundingClientRect()
-      if (at.top < view.top) card.scrollIntoView?.({ block: 'start' })
-      else if (at.top > view.bottom - 48) card.scrollIntoView?.({ block: 'nearest' })
+      // The list scrolls, nothing else: scrollIntoView moved whatever held the list too (the
+      // island's frame), so the panel's top went out of sight, over the menu bar.
+      if (at.top < view.top) list.scrollBy({ top: at.top - view.top })
+      else if (at.top > view.bottom - 48) list.scrollBy({ top: Math.min(at.bottom - view.bottom, at.top - view.top) })
     }
     void tick().then(() => (desktop && !pico.host.island ? setTimeout(show, 120) : show()))
     return () => {
@@ -402,7 +404,9 @@
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    overflow: hidden;
+    /* Clipped, never scrolled (a focused reply, a card brought into view): its top, the prompt,
+       stays put; only its lists scroll. */
+    overflow: clip;
   }
   /* The reader needs room to read in: the panel grows (and the window with it), so its overlay
      never covers anything but the panel. */

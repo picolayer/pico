@@ -184,6 +184,42 @@ enum Inline {
         return out
     }
 
+    /// A Slack message's emphasis as Markdown: `*bold*` → `**bold**`, `~struck~` → `~~struck~~`
+    /// (`_italic_` is Markdown's too). Only around words (`snake_case` and `2 * 3` stay as they
+    /// are), and never inside `code` or a link, though it can be around them.
+    static func slack(_ text: String) -> String {
+        let ns = text as NSString
+        let all = NSRange(location: 0, length: ns.length)
+        // Where emphasis can't be: code and links, filled in so they match nothing.
+        let masked = NSMutableString(string: text)
+        for m in slackCode.matches(in: text, range: all) {
+            let inner = NSRange(location: m.range.location + 1, length: m.range.length - 2)
+            masked.replaceCharacters(in: inner, with: String(repeating: "x", count: inner.length))
+        }
+        let shown = masked as String
+        for m in slackLink.matches(in: shown, range: all) {
+            masked.replaceCharacters(in: m.range, with: String(repeating: "x", count: m.range.length))
+        }
+        // Each mark, from the end, so the places before it stay put.
+        var marks: [(at: Int, mark: String)] = []
+        for (regex, mark) in [(slackBold, "**"), (slackStrike, "~~")] {
+            for m in regex.matches(in: masked as String, range: all) {
+                marks.append((m.range.location, mark))
+                marks.append((m.range.location + m.range.length - 1, mark))
+            }
+        }
+        let out = NSMutableString(string: text)
+        for (at, mark) in marks.sorted(by: { $0.at > $1.at }) {
+            out.replaceCharacters(in: NSRange(location: at, length: 1), with: mark)
+        }
+        return out as String
+    }
+
+    private static let slackCode = try! NSRegularExpression(pattern: #"`[^`\n]+`"#)
+    private static let slackLink = try! NSRegularExpression(pattern: #"https?://[^\s<>"'`]+[^\s<>"'`.,;:!?)\]*]|<[^>\s]+>"#)
+    private static let slackBold = try! NSRegularExpression(pattern: #"(?<![\w*])\*(?=[^\s*])[^\n]*?[^\s*]\*(?![\w*])"#)
+    private static let slackStrike = try! NSRegularExpression(pattern: #"(?<![\w~])~(?=[^\s~])[^\n]*?[^\s~]~(?![\w~])"#)
+
     private static let bare = try! NSRegularExpression(pattern: #"(?<![(<\[])https?://[^\s<>)\]]+"#)
     private static let task = try! NSRegularExpression(pattern: #"(?<![\w./#@\[-])t(\d{1,6})(?![\w-]|\.\w|/|\])"#)
 

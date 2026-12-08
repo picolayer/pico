@@ -86,7 +86,7 @@ the iPhone calls isn't in the router any more).
 
 | Feature | API | Mac | iPhone | Notes |
 |---|---|---|---|---|
-| What they said, and the draft in your voice to change | | ✓ | ✓ | Your changes stay while the card's up (iPhone: until the app quits). |
+| What they said, and the draft in your voice to change | | ✓ | ✓ | Your changes stay while the card's up (iPhone: until the app quits). What they said shows Slack's bold, italic and struck-through text as such, and a long message its first 8 lines, with Show the whole message (`LongText.svelte`, `SlackMessage`). |
 | `@` people in the reply | `GET /v1/suggest` | ✓ | ✓ | |
 | Send (as you, after you say so) | `POST /v1/cards/{id}/send` | ✓ | ✓ | |
 | Send and start the work it hands you | `POST /v1/cards/{id}/send`, `/act` | ✓ | ✓ | |

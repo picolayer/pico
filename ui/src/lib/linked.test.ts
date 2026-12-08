@@ -12,3 +12,45 @@ test('text shows `code` as code (even a URL in it) and links as links', () => {
   ])
   expect(parts('a lone ` stays')).toEqual([{ text: 'a lone ` stays' }])
 })
+
+test("Slack's *bold*, _italic_ and ~struck~ show as such, and so does Markdown's **bold**", () => {
+  expect(parts('• *Chunk-creation deadlocks:* Legacy tables are fixed.')).toEqual([
+    { text: '• ' },
+    { text: 'Chunk-creation deadlocks:', bold: true },
+    { text: ' Legacy tables are fixed.' },
+  ])
+  expect(parts('_soon_, ~never~, **now**')).toEqual([
+    { text: 'soon', italic: true },
+    { text: ', ' },
+    { text: 'never', strike: true },
+    { text: ', ' },
+    { text: 'now', bold: true },
+  ])
+})
+
+test('emphasis goes around code and links, and never inside them or inside words', () => {
+  // Ben's message: bold around code.
+  expect(parts('• *Relayed `core_id` / `#device-reset` labels:* Relayed')).toEqual([
+    { text: '• ' },
+    { text: 'Relayed ', bold: true },
+    { text: 'core_id', code: true, bold: true },
+    { text: ' / ', bold: true },
+    { text: '#device-reset', code: true, bold: true },
+    { text: ' labels:', bold: true },
+    { text: ' Relayed' },
+  ])
+  expect(parts('• *`errorlogs.transcript`:* Useless table')).toEqual([
+    { text: '• ' },
+    { text: 'errorlogs.transcript', code: true, bold: true },
+    { text: ':', bold: true },
+    { text: ' Useless table' },
+  ])
+  // Not emphasis: snake_case, sums, a `*` in code, a URL's underscores.
+  expect(parts('warning_report.py and device_logs_firehose_enabled')).toEqual([
+    { text: 'warning_report.py and device_logs_firehose_enabled' },
+  ])
+  expect(parts('2 * 3 * 4 and 2*3*4')).toEqual([{ text: '2 * 3 * 4 and 2*3*4' }])
+  expect(parts('`a *b* c`')).toEqual([{ text: 'a *b* c', code: true }])
+  expect(parts('see https://x.io/_a_/b')).toEqual([{ text: 'see ' }, { text: 'x.io/_a_/b', url: 'https://x.io/_a_/b' }])
+  expect(parts('*see https://x.io/a*')).toEqual([{ text: 'see ', bold: true }, { text: 'x.io/a', url: 'https://x.io/a', bold: true }])
+})

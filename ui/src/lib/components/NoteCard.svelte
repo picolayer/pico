@@ -7,6 +7,7 @@
   import { ago, selecting } from '../format'
   import { shownLinks, shownSteps, type Reading } from '../pico.svelte'
   import Linked from './Linked.svelte'
+  import LongText from './LongText.svelte'
   import Options, { type Option } from './Options.svelte'
   import DismissChoices from './DismissChoices.svelte'
   import NewMark from './NewMark.svelte'
@@ -343,7 +344,7 @@
             '',
           )} · {@render link(reply.place, places.place, `Open ${reply.place} in Slack`, '')}
         </div>
-        <div class="text"><Linked text={reply.said} {onopen} /></div>
+        <LongText text={reply.said}><Linked text={reply.said} {onopen} /></LongText>
       </div>
     {/if}
     {#if note.body}<div class="body"><Linked text={note.body} {onopen} /></div>{/if}
@@ -588,10 +589,6 @@
   .said {
     padding: 6px 10px;
     border-left: 2px solid var(--border-strong);
-  }
-  .said .text {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
   .who {
     color: var(--dim);
