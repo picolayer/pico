@@ -322,7 +322,7 @@ struct AppearanceTests {
     @Test func eachStyleAndColourHasItsIcon() throws {
         // Every style in every colour it takes (as the Mac's `icons.test.ts`): 89, each with a set.
         let names = IconStyle.allCases.flatMap { style in style.colours.isEmpty ? [style.name(nil)] : style.colours.map { style.name($0) } }
-        #expect(names.count == 89)
+        #expect(names.count == 76)
         let bundle = Bundle(for: AppModel.self)
         for name in names {
             #expect(UIImage(named: "Icons/\(name)", in: bundle, with: nil) != nil, "\(name) has a preview")

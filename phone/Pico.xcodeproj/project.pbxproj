@@ -49,6 +49,7 @@
 		6CEA1BFAC47D17C149986C93 /* BriefCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8555F52F515CFAC2ADD2BA4A /* BriefCache.swift */; };
 		6E48608BF0E56D2A7B1A51B3 /* CameraSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8BC7E6D669428BBEA970205 /* CameraSheet.swift */; };
 		716D0E2D360DEF377CEBE7B0 /* card-steps.png in Resources */ = {isa = PBXBuildFile; fileRef = CADC050568B9082C6C60D733 /* card-steps.png */; };
+		7B0B0DA9503A287522615CE1 /* camera-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 41F654DD5D83926EFB820C6D /* camera-dark.png */; };
 		7D371F1322AF2F65C7F3AF01 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21DE19E97E1A09825B389CA6 /* ChatView.swift */; };
 		7E53D517D528332EFAE296F6 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ADF7627D4834A0967C49F6 /* HistoryView.swift */; };
 		7FCDA2985E09A971214CBC3C /* ScannerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */; };
@@ -182,6 +183,7 @@
 		3B41A802AB2D2081D531BEC0 /* card-quarantine-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "card-quarantine-dark.png"; sourceTree = "<group>"; };
 		3DF9046906D8DA4A51DAEFF9 /* Island.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Island.swift; sourceTree = "<group>"; };
 		41781DFC7C6916017A43006F /* CaptureCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureCamera.swift; sourceTree = "<group>"; };
+		41F654DD5D83926EFB820C6D /* camera-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "camera-dark.png"; sourceTree = "<group>"; };
 		43E8C481B70699E6675ED8D7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		45FD39DF1D56E2B47BB0A7E6 /* cards-by-project.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "cards-by-project.png"; sourceTree = "<group>"; };
 		4AFBD2911D5C9F70767EE98C /* PicoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoApp.swift; sourceTree = "<group>"; };
@@ -381,6 +383,7 @@
 			children = (
 				93C96CE7158E205FFF729F15 /* all-clear-dark.png */,
 				E697B8502C7EA87969B1FB64 /* all-clear.png */,
+				41F654DD5D83926EFB820C6D /* camera-dark.png */,
 				3B41A802AB2D2081D531BEC0 /* card-quarantine-dark.png */,
 				F91B046E3022483032B6F1EA /* card-quarantine.png */,
 				5C959F91E3F900B5C33C5569 /* card-reply-dark.png */,
@@ -622,6 +625,7 @@
 			files = (
 				9394A1E55B647225565A0398 /* all-clear-dark.png in Resources */,
 				2EB01D1862D0CF7CD1C2EA50 /* all-clear.png in Resources */,
+				7B0B0DA9503A287522615CE1 /* camera-dark.png in Resources */,
 				2853F21336F851B19CAEC55A /* card-quarantine-dark.png in Resources */,
 				FD0733BD46224CD779ED75E5 /* card-quarantine.png in Resources */,
 				3A53663D1358A56854F0697E /* card-reply-dark.png in Resources */,

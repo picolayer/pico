@@ -71,7 +71,7 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
 - Edges in dark mode are barely there (`--border` #141519, `--border-strong` #1f2126): lines to
   separate things, not to look at.
 - The desktop panel has no border of its own: its edge is macOS's (the window's rim and shadow).
-- The app icon (Settings → Appearance) is one of sixteen styles, each in the accent or a colour of
+- The app icon (Settings → Appearance) is one of fourteen styles, each in the accent or a colour of
   its own (gradients for the white 3D ring and the soft 3D one). Pico's own is the ring in soft 3D
   on black (teal: the main logo); a developer build's is the white ring on a blueprint.
   `ui/src/lib/icons/art.ts` draws them all as SVG: the Mac's Dock icon from it while Pico runs, and

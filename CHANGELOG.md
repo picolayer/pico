@@ -12,11 +12,10 @@ while it changes fast), and commits follow
 
 ### Added
 
-- A new app icon, and fifteen more to choose from (Settings → Appearance → App icon), in the accent
+- A new app icon, and thirteen more to choose from (Settings → Appearance → App icon), in the accent
   or a colour of their own: Pico's own is the ring in soft 3D on black. The others are the classic
   neon ring, 3D, bevel, pixel, a white ring on a tile of colour or a gradient, a neon tube, machined
-  metal, halftone, a CRT screen, an eclipse, two blueprints, and Pico the mascot in pixels, in 3D
-  and on a tile. A developer build (not released through GitHub) has the blueprint 3D as its own.
+  metal, halftone, a CRT screen, an eclipse, two blueprints, and Pico the mascot in pixels. A developer build (not released through GitHub) has the blueprint 3D as its own.
   The Dock's icon is drawn while Pico runs, so any of them takes any colour. Graphite and Light are
   gone. The design and every option tried: PR #27.
 - Pico, the mascot, in the menu bar: its pose shows what's going on (its ring spins while work

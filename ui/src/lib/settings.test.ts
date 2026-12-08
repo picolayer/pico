@@ -149,7 +149,7 @@ test("the app icon is picked here, in a colour; the Dock's icon follows it, and 
   const { host, user } = open('appearance')
   const icons = await screen.findByRole('radiogroup', { name: 'App icon' })
   expect(within(icons).getAllByRole('radio').map((r) => r.getAttribute('aria-label'))).toEqual([
-    'Soft 3D', 'Classic', '3D', 'Bevel', 'Pixel', 'White 3D', 'Neon tube', 'Metal', 'Halftone', 'CRT', 'Eclipse', 'Blueprint', 'Blueprint 3D', 'Pico', 'Pico 3D', 'Pico tile',
+    'Soft 3D', 'Classic', '3D', 'Bevel', 'Pixel', 'White 3D', 'Neon tube', 'Metal', 'Halftone', 'CRT', 'Eclipse', 'Blueprint', 'Blueprint 3D', 'Pico',
   ])
   // Pico's own: the ring in soft 3D, in the accent.
   expect(within(icons).getByRole('radio', { name: 'Soft 3D' })).toHaveAttribute('aria-checked', 'true')

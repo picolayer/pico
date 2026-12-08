@@ -9,7 +9,7 @@ import { ACCENTS } from './pico.svelte'
 const every: [IconStyle, IconColour | null][] = ICON_STYLE_IDS.flatMap((s): [IconStyle, IconColour | null][] => (coloursOf(s).length ? coloursOf(s).map((c) => [s, c]) : [[s, null]]))
 
 test('every style draws in every colour it takes, as SVG that parses', () => {
-  expect(every.length).toBe(89)
+  expect(every.length).toBe(76)
   for (const [style, colour] of every) {
     for (const svg of [iconSvg(style, colour), macIconSvg(style, colour)]) {
       const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
@@ -40,7 +40,7 @@ test('a colour a style can’t take falls back to the accent, then its first', (
   expect(iconColour('soft-3d', 'white', 'lime')).toBe('white')
   expect(iconColour('metal', 'pink', 'teal')).toBeNull()
   const all: IconColour[] = ['teal', 'white', 'sunset']
-  for (const c of all) expect(coloursOf('pico-3d').includes(iconColour('pico-3d', c, 'blue')!)).toBe(true)
+  for (const c of all) expect(coloursOf('soft-3d').includes(iconColour('soft-3d', c, 'blue')!)).toBe(true)
 })
 
 test('the Mac draws the icon on its grid; the iPhone full bleed', () => {

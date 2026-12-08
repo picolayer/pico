@@ -69,7 +69,7 @@ enum Accent: String, CaseIterable, Identifiable, Sendable {
 /// which draws them all; `ui/scripts/app-icons.ts` makes this app's icon sets and previews from it).
 enum IconStyle: String, CaseIterable, Identifiable, Sendable {
     case soft3d = "soft-3d", ring, ring3d = "ring-3d", bevel, pixel, white3d = "white-3d", neon, metal, halftone, crt,
-         eclipse, blueprint, blueprint3d = "blueprint-3d", pico, pico3d = "pico-3d", picoTile = "pico-tile"
+         eclipse, blueprint, blueprint3d = "blueprint-3d", pico
 
     var id: Self { self }
 
@@ -89,8 +89,6 @@ enum IconStyle: String, CaseIterable, Identifiable, Sendable {
         case .blueprint: "Blueprint"
         case .blueprint3d: "Blueprint 3D"
         case .pico: "Pico"
-        case .pico3d: "Pico 3D"
-        case .picoTile: "Pico tile"
         }
     }
 
@@ -100,7 +98,6 @@ enum IconStyle: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .soft3d: return accents + [.white, .aurora, .sunset, .ocean]
         case .white3d: return accents + [.sunset, .aurora, .ocean]
-        case .pico3d: return accents + [.white]
         case .metal, .blueprint, .blueprint3d: return []
         default: return accents
         }

@@ -408,3 +408,8 @@ live in `design.md` say so.
 
 ### Developer builds
 - [x] A developer build's own accent is blue (the iPhone's Pico Dev and the Mac's build outside its release), until one is chosen; a release's is teal.
+
+### Icons and the island
+- [x] Pico in the iPhone's island took a while to change to a new accent: it redraws at once now (the phone, and the Mac's pushes).
+- [x] Remove the Pico 3D and Pico tile app icons (Mac and iPhone); Pico in pixels stays. A choice of either falls back to the build's own.
+- [ ] Pico, the mascot, doesn't seem to show up on the Mac.

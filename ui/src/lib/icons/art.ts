@@ -67,8 +67,6 @@ export const ICON_STYLES = {
   blueprint: { label: 'Blueprint', title: 'The ring drawn on a blueprint', design: 'C35', colours: [] },
   'blueprint-3d': { label: 'Blueprint 3D', title: 'A white ring on a blueprint: developer builds’ own', design: 'C36', colours: [] },
   pico: { label: 'Pico', title: 'Pico, the mascot, in pixels', design: 'mascot', colours: ACCENT_NAMES },
-  'pico-3d': { label: 'Pico 3D', title: 'Pico in soft 3D on black', design: 'mascot', colours: [...ACCENT_NAMES, 'white'] },
-  'pico-tile': { label: 'Pico tile', title: 'Pico in white on a tile of colour', design: 'mascot', colours: ACCENT_NAMES },
 } as const satisfies Record<string, { label: string; title: string; design: string; colours: readonly IconColour[] }>
 export type IconStyle = keyof typeof ICON_STYLES
 export const ICON_STYLE_IDS = Object.keys(ICON_STYLES) as IconStyle[]
@@ -468,18 +466,6 @@ export function picoSprite(pose: Pose, colour: string = ICON_ACCENTS.teal, spin 
 export const cellsSvg = (cells: readonly Cell[], ox: number, oy: number, s: number) =>
   cells.map(([x, y, col, op]) => `<rect x="${ox + x * s}" y="${oy + y * s}" width="${s}" height="${s}" fill="${col}"${op < 1 ? ` fill-opacity="${op}"` : ''}/>`).join('')
 
-/** Pico's face, smooth, in the ring's hole: two eyes and a smile in `ink`, and feet and arms in `limb`. */
-function picoFace(ink: string, limb: string) {
-  const eye = (x: number) => `<rect x="${x - 30}" y="${C - 88}" width="60" height="86" rx="30" fill="${ink}"/>`
-  const limbs = `<g fill="${limb}">
-    <rect x="${C - 128}" y="${f1(C + T_RO - 30)}" width="84" height="56" rx="28"/><rect x="${C + 44}" y="${f1(C + T_RO - 30)}" width="84" height="56" rx="28"/>
-    <rect x="${f1(C - T_RO - 58)}" y="${C - 2}" width="90" height="46" rx="23"/><rect x="${f1(C + T_RO - 32)}" y="${C - 2}" width="90" height="46" rx="23"/>
-  </g>`
-  const face = `${eye(C - 74)}${eye(C + 74)}
-  <path d="M${C - 58} ${C + 46}Q${C} ${C + 104} ${C + 58} ${C + 46}" fill="none" stroke="${ink}" stroke-width="24" stroke-linecap="round"/>`
-  return { limbs, face }
-}
-
 // ── Each style ───────────────────────────────────────────────────────────────────────────────────
 
 function draw(style: IconStyle, colour: IconColour | null): Art {
@@ -666,30 +652,6 @@ function draw(style: IconStyle, colour: IconColour | null): Art {
         defs: '',
         body: `${bg('#050c0a')}<g shape-rendering="crispEdges">${cellsSvg(picoSprite('idle', c), 152, 152, 30)}</g>`,
       }
-    case 'pico-3d': {
-      const b = ringBody(colour ?? 'teal')
-      const limbColour = colour === 'white' ? '#c9cfce' : darker(c, 0.2)
-      const { limbs, face: pf } = picoFace(colour === 'white' ? '#ffffff' : lighter(c, 0.9), limbColour)
-      return softTorus({
-        faceDefs: ON_BLACK.faceDefs,
-        over: `${ON_BLACK.over}${limbs}`,
-        body: b.body,
-        diagonal: b.diagonal,
-        deep: b.deep,
-        edge: b.edge,
-        crest: b.crest,
-        rim: { color: b.rim, opacity: 0.45 },
-        shadow: { color: '#000000', opacity: 0.75 },
-        contact: { color: '#000000', opacity: 0.5 },
-        extra: pf,
-      })
-    }
-    case 'pico-tile': {
-      const t = tile(colour ?? 'teal')
-      const { limbs, face: pf } = picoFace('#ffffff', '#eef4f2')
-      const art = softTorus({ faceDefs: t.faceDefs, over: `${t.over}${limbs}`, deep: t.deep, body: WHITE_BODY(t.tint), extra: pf })
-      return art
-    }
   }
 }
 
