@@ -33,8 +33,12 @@ struct ButtonsView: View {
                 Steps([
                     "Open the **Settings** app, then **Camera** → **Camera Control**.",
                     "Under **Launch Camera**, choose **\(name)**.",
-                    "Press the Camera Control: Pico's camera opens, even while your iPhone is locked. Take a photo or a video and tap **Use Photo** or **Use Video**: after Face ID, Pico opens with it attached, ready for a note. Send it.",
+                    "Press the Camera Control: Pico's camera opens, even while your iPhone is locked. Swipe to a mode (or slide on the Camera Control), then press it again for a photo, or hold it for a video. After Face ID, Pico opens with it: in the prompt for a note, or sent with the mode's prompt.",
                 ])
+                NavigationLink(value: SettingsRoute.camera) {
+                    Label("Camera Modes", systemImage: "camera.viewfinder")
+                }
+                .accessibilityIdentifier("buttons-camera-modes")
             } header: {
                 Label("Camera Control", systemImage: "camera.shutter.button")
             } footer: {

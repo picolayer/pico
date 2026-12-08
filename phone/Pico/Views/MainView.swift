@@ -42,6 +42,10 @@ struct MainView: View {
     @State private var path: [Route] = []
     /// A task looked at without leaving what you're reading (`t24`, a request's chip).
     @State private var peek: PeekedTask?
+    /// Focus the prompt once the sheet over it has closed.
+    @State private var typeOnceClosed = false
+    /// Made-up data started from the same place, once.
+    @State private var startedFresh = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -61,8 +65,8 @@ struct MainView: View {
                     }
                 }
         }
-        .sheet(item: $settings) { page in SettingsView(start: page) }
-        .sheet(item: $peek) { task in
+        .sheet(item: $settings, onDismiss: sheetClosed) { page in SettingsView(start: page) }
+        .sheet(item: $peek, onDismiss: sheetClosed) { task in
             TaskPeek(id: task.id) { path.append(.task($0)) }
         }
         .onChange(of: phase) { _, now in
@@ -70,7 +74,10 @@ struct MainView: View {
         }
         .onAppear {
             if model.sample {
-                // Made-up data (UI tests): the same start each time, whatever the last run left.
+                // Made-up data (UI tests): the same start each time, whatever the last run left
+                // (once: it appears again when the camera over it closes).
+                guard !startedFresh else { return }
+                startedFresh = true
                 tab = .cards
                 draft = ""
             } else if draft.isEmpty, let kept = UserDefaults.standard.string(forKey: Self.draftKey) {
@@ -95,8 +102,11 @@ struct MainView: View {
             }
         }
         .sensoryFeedback(.success, trigger: model.successes)
-        // `pico://ask` (a shortcut, the Action button): straight to typing.
-        .onChange(of: model.wantsPrompt) { typing = true }
+        // `pico://ask` (a shortcut, the Action button), what the camera took waiting in the
+        // prompt: back here from wherever you were (Settings, a card), straight to typing.
+        .onChange(of: model.wantsPrompt) { home(typing: true) }
+        // What you asked with the camera: back here, to see it answered.
+        .onChange(of: model.wantsHome) { home(typing: false) }
         // A notification tapped: straight to what it's about.
         .onChange(of: model.opening, initial: true) { _, route in
             guard let route else { return }
@@ -119,6 +129,29 @@ struct MainView: View {
         } message: {
             Text(model.problem ?? "")
         }
+    }
+
+    /// Back to the home screen from wherever you are: Settings and a task you were looking at
+    /// close, a card you'd opened goes back. Then the prompt, focused, if `typing` (once a sheet
+    /// has gone: a field under a closing sheet doesn't take focus).
+    private func home(typing focus: Bool) {
+        let covered = settings != nil || peek != nil
+        settings = nil
+        peek = nil
+        path = []
+        guard focus else { return }
+        if covered {
+            typeOnceClosed = true
+        } else {
+            typing = true
+        }
+    }
+
+    /// A sheet closed: the prompt, if that's what it was closed for.
+    private func sheetClosed() {
+        guard typeOnceClosed else { return }
+        typeOnceClosed = false
+        typing = true
     }
 
     private var page: some View {

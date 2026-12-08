@@ -404,7 +404,11 @@ live in `design.md` say so.
 - [x] Pressing the Camera Control with Settings open showed Settings, not the camera: the camera now comes up over whatever's open.
 - [x] The camera looks like Pico's input, not a plain camera: Pico and "what you take goes to Pico", a scanner's corners in your accent (the lock screen's too).
 - [x] What the camera took is attached to the prompt, ready for a note, instead of sent alone; a photo can go with nothing typed.
-- [ ] Camera modes: slide between them (attach and type, describe it, find similar online, and your own with an icon and a quick prompt sent with the photo), added in Settings or by asking Pico.
+- [x] Camera modes: slide between them (attach and type, describe it, find similar online, and your own with an icon and a quick prompt sent with the photo), added in Settings or by asking Pico.
+- [x] Pressing the Camera Control in Settings, taking a photo and choosing Use: Settings stayed open and the prompt wasn't focused. The photo should land in the prompt, ready to type, from wherever the camera was opened.
+- [x] User stories for the camera button, and behaviour tests that start it from each place (home, typing, Settings, a card, a task, the lock screen locked and unlocked, the app closed) and check it always does what's expected: docs/camera.md, `PicoUITests/CameraTests.swift`, `PicoTests/CameraModeTests.swift`.
+- [x] The "Pico Camera" pill at the top covered the flash button: rethink how the camera says it's Pico's. Pico's own camera has its own controls: close, Pico and the flash along the top, nothing over anything.
+- [x] Pico's own camera instead of Apple's picker (fixes the blink when the button's pressed with the lock screen up but the iPhone unlocked).
 
 ### Developer builds
 - [x] A developer build's own accent is blue (the iPhone's Pico Dev and the Mac's build outside its release), until one is chosen; a release's is teal.

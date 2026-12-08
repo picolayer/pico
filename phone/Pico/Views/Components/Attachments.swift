@@ -19,13 +19,13 @@ struct AddMenu: View {
     @State private var photosOpen = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var filesOpen = false
-    @State private var cameraOpen = false
 
     var body: some View {
         Menu {
             Button("Photos", systemImage: "photo.on.rectangle") { photosOpen = true }
-            if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                Button("Take Photo", systemImage: "camera") { cameraOpen = true }
+            if UIImagePickerController.isSourceTypeAvailable(.camera) || CameraEngine.noCamera {
+                // Pico's camera, with its modes: Ask attaches what you take here.
+                Button("Take Photo", systemImage: "camera") { model.openCamera() }
             }
             Button("Files", systemImage: "folder") { filesOpen = true }
             if pasteable {
@@ -56,12 +56,6 @@ struct AddMenu: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             pasteable = UIPasteboard.general.hasImages
-        }
-        .fullScreenCover(isPresented: $cameraOpen) {
-            CameraView { image in
-                if let image { add(image, name: Self.name("photo", "jpg")) }
-            }
-            .ignoresSafeArea()
         }
     }
 
@@ -200,6 +194,7 @@ struct AttachmentPill: View {
         .padding(.vertical, 5)
         .glassEffect(in: .rect(cornerRadius: 12))
         .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("prompt-attachment")
     }
 
     @ViewBuilder private var thumbnail: some View {
@@ -219,40 +214,6 @@ struct AttachmentPill: View {
         case .uploading: String(localized: "Sending…")
         case .ready: Int64(file.size).formatted(.byteCount(style: .file))
         case .failed: String(localized: "Didn't go")
-        }
-    }
-}
-
-/// The camera, for a photo to send.
-struct CameraView: UIViewControllerRepresentable {
-    let took: (UIImage?) -> Void
-
-    func makeUIViewController(context: Context) -> UIImagePickerController {
-        let picker = UIImagePickerController()
-        picker.sourceType = .camera
-        picker.delegate = context.coordinator
-        return picker
-    }
-
-    func updateUIViewController(_ controller: UIImagePickerController, context: Context) {}
-
-    func makeCoordinator() -> Coordinator { Coordinator(took: took) }
-
-    final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
-        let took: (UIImage?) -> Void
-
-        init(took: @escaping (UIImage?) -> Void) {
-            self.took = took
-        }
-
-        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
-            took(info[.originalImage] as? UIImage)
-            picker.dismiss(animated: true)
-        }
-
-        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
-            took(nil)
-            picker.dismiss(animated: true)
         }
     }
 }

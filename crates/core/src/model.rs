@@ -235,6 +235,7 @@ pub mod tools {
     pub const CLOSE_DECISION: &str = "close_decision";
     pub const REMEMBER: &str = "remember";
     pub const FORGET: &str = "forget";
+    pub const CAMERA_MODE: &str = "camera_mode";
 
     /// Tools that act on the world, or on how Pico is set up. Only steps triggered by you (or
     /// Pico itself) get them.
@@ -252,6 +253,8 @@ pub mod tools {
         // What Pico learns is only ever from the user's own words.
         REMEMBER,
         FORGET,
+        // So is how Pico's camera is set up.
+        CAMERA_MODE,
     ];
 }
 
@@ -457,6 +460,7 @@ pub enum Action {
     CancelScheduled(CancelScheduled),
     Remember(Remember),
     Forget(Forget),
+    CameraMode(CameraModeTool),
 }
 
 /// Keep a rule about how the user wants things, or how their team works, and follow it from now
@@ -479,6 +483,22 @@ pub struct Remember {
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
 pub struct Forget {
     pub id: u32,
+}
+
+/// Add or change one of the modes of Pico's camera on the user's iPhone (found by its name), or
+/// remove one.
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct CameraModeTool {
+    /// Short, as the camera shows it: a word or two ("Menu", "Plant").
+    pub name: String,
+    /// An SF Symbol's name that fits: "translate", "fork.knife", "leaf".
+    pub symbol: Option<String>,
+    /// What's sent with the photo, as an instruction to Pico: "Translate the menu in this photo into
+    /// English". Empty when removing.
+    pub prompt: String,
+    /// Remove the mode called `name` instead.
+    #[serde(default)]
+    pub remove: bool,
 }
 
 /// Do something later: at a time (`at`, or `in_minutes` from NOW), or when a Slack message
@@ -684,6 +704,12 @@ pub fn all_tools() -> Vec<ToolSpec> {
              or correct you and it will apply again: from then on you, workers and the chat follow it.",
         ),
         spec::<Forget>(tools::FORGET, "Stop following a rule you learned, when the user says it no longer holds."),
+        spec::<CameraModeTool>(
+            tools::CAMERA_MODE,
+            "Add or change one of the modes of Pico's camera on the user's iPhone (by its name), or remove one, \
+             when the user asks. A mode sends its prompt with what the camera takes; the user swipes between \
+             modes in the camera.",
+        ),
         spec::<CloseDecision>(
             tools::CLOSE_DECISION,
             "Settle an open decision the user settled outside Pico (they decided, or handed it to someone): \

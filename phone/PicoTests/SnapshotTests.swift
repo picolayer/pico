@@ -79,15 +79,20 @@ struct SnapshotTests {
         try await Snapshot.check("settings-appearance", dark: false, height: 1500) { NavigationStack { AppearanceView() } }
     }
 
-    /// Pico's look over the camera (here over a stand-in for what it sees): Pico and what this is,
-    /// and the scanner's corners, in the accent.
+    /// Pico's camera (here a stand-in for what it sees): Pico at the top between close and the
+    /// flash, the scanner's corners and the shutter in the accent, and the modes under it, the one
+    /// it's on saying what it does.
     @Test func theCameraIsPicos() async throws {
-        try await Snapshot.check("camera", dark: true, height: 852) {
-            ZStack {
-                LinearGradient(colors: [Color(white: 0.45), Color(white: 0.15)], startPoint: .top, endPoint: .bottom)
-                CameraOverlay(look: CameraLook())
-            }
+        let engine = CameraEngine(standIn: true)
+        await engine.start(modes: [], mode: 0, askFirst: false)
+        try await Snapshot.check("camera", dark: true, height: 874) {
+            CaptureView(modes: CameraMode.defaults, took: { _, _ in }, close: {}, engine: engine)
         }
+    }
+
+    /// Settings → Pico Camera: the modes, what each does, and adding one.
+    @Test func cameraModes() async throws {
+        try await Snapshot.check("settings-camera", dark: false) { NavigationStack { CameraModesView() } }
     }
 
     /// How to put Pico on the Action button and the Camera Control, and its shortcuts.

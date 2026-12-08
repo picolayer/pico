@@ -643,11 +643,20 @@ turning the island off sends none. Leaving the app no longer ends the activity; 
 show, turning it off, or unlinking does.
 
 **Pico Camera**: the Camera Control, the Action button or a control (`PicoCaptureIntent`) opens
-Pico's camera even on the lock screen, as a locked camera capture extension (`PicoCamera`). It has
-no network there, so it keeps what you take in its session folder and asks to open Pico (Face ID);
-the app picks the folder up (`LockedCameraCaptureManager`), uploads each photo or video and sends
-them as one message ("A photo from the camera."), then lets the folder go. Unlocked, the same
-camera opens in the app. Pico's shortcuts (Open, Ask, Tell, What Needs Me, Camera) come with the
+Pico's camera even on the lock screen, as a locked camera capture extension (`PicoCamera`). It's
+Pico's own (AVFoundation, `CameraEngine`, under `CaptureView`), the same in the extension and the
+app, with modes you swipe between (`CameraMode`: Ask attaches what you take to the prompt; the
+others send their prompt with it at once). The modes are kept on the Mac (`camera.rs`,
+`/v1/camera/modes`; the lead's `camera_mode` tool changes them when you ask), and the app tells the
+extension them through the capture intent's app context (under 4 KB, so prompts are cut short
+there; the app sends the whole one, by the mode's id). The extension has no network, so it keeps
+what you take in its session folder with the mode beside it (`photo-….jpg.mode`) and asks to open
+Pico (Face ID); the app picks the folder up (`LockedCameraCaptureManager`), sends each photo or
+video as its mode says, then lets the folder go. Unlocked, the camera opens in the app over
+whatever's showing (`CameraSheet`), and closes back to the home screen: Settings, a task or a card
+go, so what it took is in sight. The Camera Control's press only counts once the camera is up, and
+sliding on it zooms or switches modes (`AVCaptureIndexPicker`). docs/camera.md has the stories it
+keeps true and their tests. Pico's shortcuts (Open, Ask, Tell, What Needs Me, Camera) come with the
 app (`AppShortcutsProvider`); Settings → Buttons and Shortcuts says how to put them on the buttons.
 
 A developer build is its own app, Pico Dev (`com.picolayer.Pico.dev`), beside the one from

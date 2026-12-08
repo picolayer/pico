@@ -63,9 +63,11 @@ extension AppModel {
         async let settings = quietly("v1/settings", as: PicoSettings.self)
         async let usage = quietly("v1/agents/usage", as: AgentsUsage.self)
         async let health = quietly("v1/health", as: Health.self)
+        async let modes: Void = loadCameraModes()
         if let s = await settings { self.settings = s }
         if let u = await usage { self.usage = u }
         if let h = await health { macVersion = h.version }
+        await modes
     }
 
     /// `url` as the Slack app opens it (a message, a channel, a DM with someone), when it's a

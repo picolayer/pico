@@ -751,6 +751,16 @@ impl Core {
                 }
                 self.store.append_log(now, "unlearned", s.task_id, &json!({"id": a.id, "signal": s.id})).await?;
             }
+            Action::CameraMode(a) => {
+                let modes = crate::camera::set(&self.store, &a.name, a.symbol.as_deref(), &a.prompt, a.remove)
+                    .await
+                    .map_err(|e| match e {
+                        crate::camera::CameraError::Store(e) => CoreError::Store(e),
+                        crate::camera::CameraError::Invalid(why) => CoreError::Invalid(why),
+                    })?;
+                let entry = json!({"name": a.name, "removed": a.remove, "modes": modes.len(), "signal": s.id});
+                self.store.append_log(now, "camera_mode", s.task_id, &entry).await?;
+            }
             Action::CancelScheduled(a) => {
                 let mut later = crate::later::Later::load(&self.store).await?;
                 let key = format!("s{}", a.id.trim().trim_start_matches('s'));

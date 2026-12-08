@@ -1369,6 +1369,62 @@ async fn what_pico_learned_is_yours_to_see_change_and_delete() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_camera_s_modes_are_kept_on_the_mac_and_changed_from_the_iphone() {
+    let d = daemon().await;
+    let c = d.client();
+    let mode = |id: &str, name: &str, symbol: &str, prompt: &str| pico_protocol::CameraMode {
+        id: id.into(),
+        name: name.into(),
+        symbol: symbol.into(),
+        prompt: prompt.into(),
+    };
+    let shown = |modes: &[pico_protocol::CameraMode]| {
+        modes.iter().map(|m| (m.id.clone(), m.name.clone(), m.symbol.clone())).collect::<Vec<_>>()
+    };
+    let own = c.camera_modes().await.unwrap();
+    assert_eq!(own, pico_core::camera::defaults(), "Pico's own until you change them");
+
+    // Ask left out, a new one, a symbol that isn't one, a name too long, the same name again.
+    let saved = c
+        .set_camera_modes(&[
+            own[1].clone(),
+            mode("", "  Translate   menu ", "translate", "Translate the menu in this photo into English"),
+            mode("", "Plant", "Not A Symbol!", "What plant is this?"),
+            mode("", "translate MENU", "leaf", "the same name again"),
+        ])
+        .await
+        .unwrap();
+    assert_eq!(
+        shown(&saved),
+        [
+            ("ask".into(), "Ask".into(), "text.bubble".into()),
+            ("describe".into(), "Describe".into(), "text.viewfinder".into()),
+            ("m1".into(), "Translate menu".into(), "translate".into()),
+            ("m2".into(), "Plant".into(), "sparkles".into()),
+        ],
+        "Ask stays, first"
+    );
+    assert_eq!(c.camera_modes().await.unwrap(), saved, "kept");
+    let json = serde_json::to_value(&saved[2]).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({"id": "m1", "name": "Translate menu", "symbol": "translate", "prompt": "Translate the menu in this photo into English"})
+    );
+
+    // Ask first again, even when sent last, and it sends nothing.
+    let mut ask = saved[0].clone();
+    ask.prompt = "Something".into();
+    let saved = c.set_camera_modes(&[saved[3].clone(), ask]).await.unwrap();
+    assert_eq!(saved.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["ask", "m2"]);
+    assert_eq!(saved[0].prompt, "");
+
+    let eleven: Vec<_> = (0..11).map(|i| mode("", &format!("Mode {i}"), "leaf", "")).collect();
+    assert!(matches!(c.set_camera_modes(&eleven).await, Err(ClientError::Api { status: 400, .. })));
+    assert_eq!(c.camera_modes().await.unwrap(), saved, "unchanged");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn you_follow_the_mentions_of_slack_groups_you_choose() {
     let d = daemon().await;
     let c = d.client();

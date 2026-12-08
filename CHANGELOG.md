@@ -39,6 +39,15 @@ while it changes fast), and commits follow
   it, it waits for the next open). The camera wears Pico's look (Pico, "what you take goes to
   Pico", a scanner's corners in your accent) and comes up over whatever's open.
   Files you attach can now be up to 100 MB, on the Mac too.
+- Pico's camera has modes: swipe between them under the picture (or slide on the Camera
+  Control). Ask puts what you take in the prompt for a note; Describe and Find similar send it to
+  Pico at once with their prompt; and you can add your own, with a name, an icon and a prompt
+  (Settings → Pico Camera), or ask Pico to ("add a camera mode that translates menus"). They're
+  kept on the Mac, so the lock screen's camera has them too.
+- Pico's own camera, in place of Apple's: close, Pico and the flash along the top (the "Pico
+  Camera" label covered Apple's flash button), the shutter in your accent with the mode's icon on
+  it, the other camera beside it. Tap for a photo, hold for a video. The prompt's + → Take Photo
+  opens it too, and `pico://camera` opens it from a shortcut.
 - Pico's shortcuts, there as soon as it's installed, for Siri, the Shortcuts app and the Action
   button: Open Pico, Ask Pico, Tell Pico (without opening it), What Needs Me (said back), and Pico
   Camera; and an Ask Pico control. Settings → Buttons and Shortcuts shows how to set up the Action
@@ -163,6 +172,11 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- Pressing the Camera Control in Settings (or on a card, or a task) and taking a photo left you
+  where you were, with the photo out of sight: now Settings closes, you're back home, and the
+  photo's in the prompt with the keyboard up.
+- Pressing the Camera Control with the Lock Screen up but the iPhone unlocked blinked as if it
+  took a photo, and didn't: the press that opens the camera no longer counts as one.
 - The island opened by the pointer didn't take the keyboard: Pico now comes in front with the
   prompt ready to type, as when the hotkey opens it (and gives the keyboard back when it closes).
 - How much usage is left went missing by the gear after a restart: what Claude Code said of each

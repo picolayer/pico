@@ -196,11 +196,11 @@ final class Appearance {
         }
     }
 
-    /// The lock screen's camera draws Pico in your accent too: it can't read these settings, so
-    /// it's told (`PicoCaptureContext`).
+    /// The lock screen's camera draws Pico in your accent too, with the camera's modes: it can't
+    /// read the app's settings, so it's told (`PicoCaptureContext`).
     func tellCamera() {
-        let colour = accent.shades.dark
-        Task { try? await PicoCaptureIntent.updateAppContext(PicoCaptureContext(colour: colour)) }
+        let context = PicoCaptureContext(colour: accent.shades.dark, modes: CameraModes.saved().map(\.forLockScreen))
+        Task { try? await PicoCaptureIntent.updateAppContext(context) }
     }
 
     /// The app icon chosen, or the build's own.

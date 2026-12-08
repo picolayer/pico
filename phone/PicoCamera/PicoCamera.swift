@@ -1,8 +1,9 @@
 // Pico's camera on the lock screen: from the Camera Control, the Action button, or the Pico
 // Camera control in Control Center or on the Lock Screen, even while the iPhone is locked
 // (Apple's locked camera capture). It can't reach the Mac from here (no network), so what you take
-// is kept in this session's folder, and Pico opens (Face ID first) with it attached to the prompt,
-// ready for a note (`Pico/Model/Captures.swift`). Without Face ID it waits for the next open.
+// is kept in this session's folder with the mode it was taken in, and Pico opens (Face ID first)
+// and sends it: attached to the prompt, ready for a note, or with the mode's prompt
+// (`Pico/Model/Captures.swift`). Without Face ID it waits for the next open.
 
 import AppIntents
 import ExtensionKit
@@ -22,40 +23,39 @@ struct CaptureScreen: View {
     let session: LockedCameraCaptureSession
     /// What happened to the last one, over the camera.
     @State private var status: String?
-    /// A new camera after each one (the picker stays on what it took otherwise).
-    @State private var shots = 0
-    /// Your accent, as the app last said (`PicoCaptureContext`).
+    /// Your accent and the modes, as the app last said (`PicoCaptureContext`).
     @State private var colour = CameraLook.teal
+    @State private var modes = CameraMode.defaults
+    /// The app's word on them is in (the camera starts with the modes it'll keep).
+    @State private var told = false
 
     var body: some View {
-        ZStack(alignment: .top) {
-            CaptureCamera(colour: colour) { taken in keep(taken) }
-                .id(shots)
-                .ignoresSafeArea()
-            if let status {
-                Text(status)
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(.black.opacity(0.7), in: Capsule())
-                    .padding(.top, 170)
+        Group {
+            if told {
+                CaptureView(modes: modes, colour: colour, inApp: false, status: status) { taken, mode in keep(taken, mode) }
+            } else {
+                Color.black
             }
         }
+        .ignoresSafeArea()
         .task {
-            if let context = try? await PicoCaptureIntent.appContext, let accent = context.colour { colour = accent }
+            if let context = try? await PicoCaptureIntent.appContext {
+                if let accent = context.colour { colour = accent }
+                if let modes = context.modes, !modes.isEmpty { self.modes = modes }
+            }
+            told = true
         }
     }
 
-    private func keep(_ taken: Captured?) {
-        guard let taken else { return }
+    /// Kept in the session's folder with the mode it was taken in; then Pico opens (Face ID
+    /// first, when locked) to send it.
+    private func keep(_ taken: Captured, _ mode: CameraMode) {
         do {
-            try taken.keep(in: session.sessionContentURL)
+            try taken.keep(in: session.sessionContentURL, mode: mode.id)
         } catch {
             status = String(localized: "Couldn't keep it: \(error.localizedDescription)")
             return
         }
-        shots += 1
         status = String(localized: "Opening Pico…")
         let session = session
         Task {

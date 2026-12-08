@@ -9,6 +9,7 @@ pub mod activity;
 pub mod adversaries;
 pub mod agents;
 pub mod brief;
+pub mod camera;
 pub mod cards;
 pub mod claude_lead;
 pub mod clock;

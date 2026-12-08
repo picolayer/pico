@@ -25,7 +25,8 @@ targets:
     sources:
       - path: Pico
       # The camera, the same in the app as on the lock screen.
-      - path: PicoCamera/CaptureCamera.swift
+      - path: PicoCamera/CaptureView.swift
+      - path: PicoCamera/CameraEngine.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.Pico
@@ -90,6 +91,7 @@ targets:
     sources:
       - path: PicoCamera
       - path: Pico/Shared/Intents.swift
+      - path: Pico/Shared/CameraMode.swift
       # Pico itself, over the camera.
       - path: Pico/Shared/PicoMascot.swift
     settings:

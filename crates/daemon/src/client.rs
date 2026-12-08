@@ -205,6 +205,19 @@ impl Client {
         self.send(self.http.put(format!("{}/v1/learned", self.base)).json(rules)).await
     }
 
+    /// The modes of Pico's camera on the iPhone.
+    pub async fn camera_modes(&self) -> Result<Vec<pico_protocol::CameraMode>, ClientError> {
+        self.send(self.http.get(format!("{}/v1/camera/modes", self.base))).await
+    }
+
+    /// The camera's modes as you want them (changed, added with no id, removed by leaving them out).
+    pub async fn set_camera_modes(
+        &self,
+        modes: &[pico_protocol::CameraMode],
+    ) -> Result<Vec<pico_protocol::CameraMode>, ClientError> {
+        self.send(self.http.put(format!("{}/v1/camera/modes", self.base)).json(modes)).await
+    }
+
     /// Slack's user groups, yours first, and which you follow.
     pub async fn slack_groups(&self) -> Result<Vec<pico_protocol::api::SlackGroup>, ClientError> {
         self.send(self.http.get(format!("{}/v1/slack/groups", self.base))).await

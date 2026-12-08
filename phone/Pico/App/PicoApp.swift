@@ -53,6 +53,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // What Pico's camera took on the lock screen is attached as soon as it's here.
         Captures.follow { await model.sendCaptures() }
         Appearance.shared.tellCamera()
+        #if DEBUG
+        TestPresses.listen()
+        #endif
         return true
     }
 
@@ -108,6 +111,11 @@ struct RootView: View {
                 model.askForPrompt()
                 return
             }
+            // `pico://camera`: Pico's camera, as the Camera Control opens it.
+            if url.scheme == "pico", url.host() == "camera" {
+                IntentInbox.ask(.camera)
+                return
+            }
             // `pico://task/24`, `pico://card/5`: straight to it.
             if let route = Route(url) {
                 model.opening = route
@@ -138,11 +146,14 @@ struct RootView: View {
         case .prompt: model.askForPrompt()
         case .camera:
             // Over whatever's showing; a moment first, when it's just launched. Not when Pico was
-            // opened from the lock screen's camera with what it took (iOS asks for the camera then too).
+            // opened from the lock screen's camera with what it took (iOS asks for the camera then
+            // too), and not again while it's up (a second press would bring another once the
+            // first closed).
+            guard !CameraSheet.isShowing else { return }
             Task {
                 try? await Task.sleep(for: .milliseconds(400))
-                guard !Captures.justOpened else { return }
-                if !CameraSheet.present({ taken in model.took(taken) }) {
+                guard !Captures.justOpened, !CameraSheet.isShowing else { return }
+                if !model.openCamera() {
                     model.problem = String(localized: "The camera isn't available right now.")
                 }
             }
@@ -160,9 +171,12 @@ struct RootView: View {
 
 extension AppModel {
     /// The model the app starts with. For UI tests (debug builds only): `-sample-data` shows made-up
-    /// cards and tasks; `-unlinked` starts from the link screen.
+    /// cards and tasks; `-unlinked` starts from the link screen; `-open-camera` starts as the Camera
+    /// Control starts it.
     static func launching(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppModel {
         #if DEBUG
+        // As when the Camera Control launches Pico: the camera's asked for before there's a screen.
+        if arguments.contains("-open-camera") { IntentInbox.ask(.camera) }
         if arguments.contains("-sample-data") {
             // A fresh start each time: what one run typed or chose doesn't carry into the next.
             for key in ["home.draft", "cards.groupBy"] { UserDefaults.standard.removeObject(forKey: key) }
@@ -187,3 +201,22 @@ extension LinkCode: Identifiable {
     RootView()
         .environment(AppModel.preview(linked: false))
 }
+
+#if DEBUG
+/// For the UI tests (debug builds only): the Camera Control pressed with Pico in front, as its
+/// intent asks for the camera (`PicoCaptureIntent`), without leaving the app as opening a link
+/// would. The tests post `com.picolayer.pico.test.camera` (a Darwin notification).
+enum TestPresses {
+    static let camera = "com.picolayer.pico.test.camera"
+
+    static func listen() {
+        CFNotificationCenterAddObserver(
+            CFNotificationCenterGetDarwinNotifyCenter(), nil,
+            { _, _, _, _, _ in
+                Task { @MainActor in IntentInbox.ask(.camera) }
+            },
+            camera as CFString, nil, .deliverImmediately
+        )
+    }
+}
+#endif

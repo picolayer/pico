@@ -14,7 +14,7 @@ enum SettingsPage: String, Identifiable {
 
 /// A page of Settings.
 enum SettingsRoute: Hashable {
-    case appearance, usage, slack, contexts, learned, buttons
+    case appearance, usage, slack, contexts, learned, buttons, camera
 }
 
 struct SettingsView: View {
@@ -71,6 +71,10 @@ struct SettingsView: View {
                         NavigationLink(value: SettingsRoute.learned) {
                             Label("Learned", systemImage: "brain")
                         }
+                        NavigationLink(value: SettingsRoute.camera) {
+                            Label("Pico Camera", systemImage: "camera.viewfinder")
+                        }
+                        .accessibilityIdentifier("settings-camera")
                         NavigationLink(value: SettingsRoute.buttons) {
                             Label("Buttons and Shortcuts", systemImage: "button.programmable")
                         }
@@ -139,6 +143,7 @@ struct SettingsView: View {
                 case .contexts: ContextsView()
                 case .learned: LearnedView()
                 case .buttons: ButtonsView()
+                case .camera: CameraModesView()
                 }
             }
             .toolbar {

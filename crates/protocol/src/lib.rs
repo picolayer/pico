@@ -1316,6 +1316,22 @@ pub struct Learned {
     pub from: Option<String>,
 }
 
+/// One of the modes of Pico's camera on the iPhone: what happens with what you take.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CameraMode {
+    /// "ask", "describe", "similar" for Pico's own; "m1", "m2"… for yours. Empty for a new one (PUT).
+    #[serde(default)]
+    pub id: String,
+    /// As the camera shows it: "Describe".
+    pub name: String,
+    /// An SF Symbol's name: "text.viewfinder".
+    pub symbol: String,
+    /// Sent with the photo or video, at once. Empty: it's attached to the prompt for you to write.
+    #[serde(default)]
+    pub prompt: String,
+}
+
 /// How you write, learned from your own Slack messages: drafts follow it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]

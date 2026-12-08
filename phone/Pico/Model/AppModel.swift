@@ -103,8 +103,14 @@ final class AppModel {
     private var failure: (problem: String, again: @MainActor () async -> Void)?
     /// Goes up each time something you did worked (for a haptic).
     var successes = 0
-    /// Goes up when something asks for the prompt (`pico://ask`): the home screen focuses it.
+    /// Goes up when something asks for the prompt (`pico://ask`, what the camera took waiting in
+    /// it): the home screen closes what's over it and focuses it.
     private(set) var wantsPrompt = 0
+    /// Goes up when what you asked from elsewhere (the camera) should be in sight: the home screen
+    /// closes what's over it.
+    private(set) var wantsHome = 0
+    /// The modes of Pico's camera, as the Mac last said (`CameraMode`).
+    private(set) var cameraModes = CameraModes.saved()
     /// A card or decision a notification was tapped for: the home screen opens it.
     var opening: Route?
     /// A card that answers what you just asked: the home screen opens it, unless you're in the
@@ -163,6 +169,11 @@ final class AppModel {
     /// Open ready to type.
     func askForPrompt() {
         wantsPrompt += 1
+    }
+
+    /// Back to the home screen, to see what you asked.
+    func goHome() {
+        wantsHome += 1
     }
 
     /// Whether you've opened it (`c5`, `d12`).
@@ -400,38 +411,76 @@ final class AppModel {
 
     // MARK: Pico's camera, shortcuts
 
-    /// Attaches what Pico's camera took on the lock screen (`Captures`) to the prompt, ready for
-    /// you to add a note and send, once the Mac answers. A session's folder goes once all of it
-    /// reached the Mac; if any didn't, it's tried again next time (the app coming to the front, the
-    /// Mac answering).
+    /// Pico's camera, over whatever's on screen (the Camera Control, a shortcut, the prompt's +):
+    /// what it takes goes as its mode says (`took`). False when it can't show now.
+    @discardableResult
+    func openCamera() -> Bool {
+        Task { await loadCameraModes() }
+        return CameraSheet.present(modes: cameraModes, colour: Appearance.shared.accent.shades.dark) { [weak self] taken, mode in
+            self?.took(taken, mode: mode)
+        }
+    }
+
+    /// What Pico's camera took on the lock screen (`Captures`), sent once the Mac answers: as its
+    /// mode says, attached to the prompt for a note or sent with the mode's prompt. A session's
+    /// folder goes once all of it reached the Mac; if any didn't, it's tried again next time (the
+    /// app coming to the front, the Mac answering).
     func sendCaptures() async {
         guard link != nil, daemon != nil, !sample, !sendingCaptures, !Captures.waiting.isEmpty else { return }
         sendingCaptures = true
         defer { sendingCaptures = false }
-        var attached = false
-        for folder in Captures.waiting {
-            var reached = true
-            for file in Captured.files(in: folder) {
-                reached = await attach(captured: file) && reached
-                attached = true
-            }
-            if reached { await Captures.sent(folder) }
-        }
-        if attached { askForPrompt() }
+        await send(captures: Captures.waiting) { await Captures.sent($0) }
     }
 
-    /// The camera in the app took something (nil: cancelled): attached to the prompt now (the
-    /// camera lets go of a video's file once this returns), ready for a note.
-    func took(_ taken: Captured?) {
-        guard let taken else { return }
+    /// Sends what's in each of `folders` as its mode says; `done` with each folder all of whose
+    /// files reached the Mac.
+    func send(captures folders: [URL], done: (URL) async -> Void) async {
+        var attached = false
+        var sent = false
+        for folder in folders {
+            var reached = true
+            for file in Captured.files(in: folder) {
+                let mode = Captured.mode(of: file).flatMap { id in cameraModes.first { $0.id == id } }
+                if let mode, mode.sends {
+                    reached = await send(capture: file, prompt: mode.prompt) && reached
+                    sent = true
+                } else {
+                    reached = await attach(captured: file) && reached
+                    attached = true
+                }
+            }
+            if reached { await done(folder) }
+        }
+        if attached {
+            askForPrompt()
+        } else if sent {
+            goHome()
+        }
+    }
+
+    /// The camera in the app took something, in `mode`: attached to the prompt, ready for a note
+    /// (Ask), or sent with the mode's prompt at once. A video is let go of once it's sent.
+    func took(_ taken: Captured, mode: CameraMode) {
         let folder = FileManager.default.temporaryDirectory.appending(path: "captures/\(UUID().uuidString)")
-        guard let file = try? taken.keep(in: folder) else {
+        let file: URL
+        do {
+            file = try taken.keep(in: folder)
+        } catch {
             problem = String(localized: "Couldn't keep what the camera took.")
             return
         }
-        Task {
-            await attach(captured: file)
-            try? FileManager.default.removeItem(at: folder)
+        if case .video(let movie) = taken { try? FileManager.default.removeItem(at: movie) }
+        if mode.sends {
+            goHome()
+            Task {
+                await send(capture: file, prompt: mode.prompt)
+                try? FileManager.default.removeItem(at: folder)
+            }
+        } else {
+            Task {
+                await attach(captured: file)
+                try? FileManager.default.removeItem(at: folder)
+            }
             askForPrompt()
         }
     }
@@ -443,6 +492,66 @@ final class AppModel {
         guard let type = Captured.type(of: file), let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return true }
         let thumbnail = type.hasPrefix("image/") ? UIImage(data: data)?.thumbnail() : await Captured.thumbnail(ofVideo: file)
         return await attach(data, name: file.lastPathComponent, type: type, thumbnail: thumbnail).value
+    }
+
+    /// Sends a photo or video the camera took with `prompt`, on its own (whatever's waiting in the
+    /// prompt stays there): what you asked shows over the prompt, and Pico's answer under it.
+    /// Whether it reached the Mac.
+    @discardableResult
+    func send(capture file: URL, prompt: String) async -> Bool {
+        guard let type = Captured.type(of: file), let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return true }
+        let name = file.lastPathComponent
+        requests.removeAll { !$0.pending }
+        var item = Request(text: prompt, state: .sending, about: nil, files: [name])
+        requests.append(item)
+        if sample {
+            await pretendToAnswer(item)
+            return true
+        }
+        guard let daemon else {
+            item.state = .failed(String(localized: "Not connected to your Mac."))
+            replace(item)
+            return false
+        }
+        do {
+            let kept = try await daemon.upload(data, name: name, type: type)
+            return await post(item, files: [kept.id], via: daemon)
+        } catch {
+            item.state = .failed(String(localized: "\(name) didn't reach your Mac: \(error.localizedDescription)"))
+            replace(item)
+            return false
+        }
+    }
+
+    // MARK: The camera's modes
+
+    /// The modes as the Mac keeps them, looked at again (opening the camera, connecting).
+    func loadCameraModes() async {
+        if sample { return }
+        if let modes = await quietly("v1/camera/modes", as: [CameraMode].self) { keep(cameraModes: modes) }
+    }
+
+    /// The modes as you left them in Settings; the Mac's word on them back.
+    func save(cameraModes modes: [CameraMode]) async throws -> [CameraMode] {
+        let saved = try await call(made: modes.enumerated().map { i, mode in
+            var m = mode
+            if m.id.isEmpty { m.id = "m\(i)" }
+            return m
+        }) {
+            try await $0.put("v1/camera/modes", modes, as: [CameraMode].self)
+        }
+        keep(cameraModes: saved)
+        return saved
+    }
+
+    /// The modes, kept for when the Mac's away, and told to the lock screen's camera.
+    private func keep(cameraModes modes: [CameraMode]) {
+        guard !modes.isEmpty, modes != cameraModes else { return }
+        cameraModes = modes
+        if !sample {
+            CameraModes.keep(modes)
+            Appearance.shared.tellCamera()
+        }
     }
 
     /// Sends `text` to Pico without the app on screen (a shortcut, Siri). Nil when it went;

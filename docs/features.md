@@ -180,9 +180,10 @@ the iPhone calls isn't in the router any more).
 | The island, the hotkey, the menu bar icon, the app menu, the Dock icon, the panel window | Mac | They're the Mac's. |
 | Screen capture, dropping files, opening in your editor, reading in a window of its own | Mac | |
 | Swipe actions, haptics, pull to refresh, the lock screen's buttons, `pico://ask` (the Action button) | iPhone | |
-| Pico Camera: a photo or video attached to the prompt as soon as it's taken (a note, or send it alone), from the Camera Control, the Action button, or a control in Control Center or on the Lock Screen, even while the iPhone is locked (Face ID, then Pico opens with it; without it, it waits for the next open); Pico's look over the camera | iPhone | The Mac has screen capture and the hotkey. `PicoCamera` (a locked camera capture extension), `Model/Captures.swift`. |
+| Pico Camera: Pico's own camera (photos, and videos up to a minute) from the Camera Control, the Action button, a control in Control Center or on the Lock Screen, a shortcut, `pico://camera`, or the prompt's +, over whatever's open, even while the iPhone is locked (Face ID, then Pico opens with it; without it, it waits for the next open); what it takes lands in the prompt, back on the home screen, ready for a note | iPhone | The Mac has screen capture and the hotkey. `PicoCamera` (a locked camera capture extension; `CaptureView`, `CameraEngine`, shared with the app), `Model/Captures.swift`, `CameraSheet`. |
 | Pico's shortcuts, there once it's installed (Shortcuts, Siri, Spotlight, the Action button): Open Pico, Ask Pico, Tell Pico (without opening it), What Needs Me (said back), Pico Camera; controls: Pico Camera, Ask Pico | iPhone | The Mac has the hotkey. `App/Shortcuts.swift`, `Shared/Intents.swift`. |
 | Settings → Buttons and Shortcuts: how to put Pico on the Action button and the Camera Control, in Control Center and on the Lock Screen, and its shortcuts | iPhone | `ButtonsView`. |
+| Pico Camera's modes: swipe between them (or slide on the Camera Control): Ask (in the prompt, for a note), Describe and Find similar (sent at once with their prompt), and your own, with a name, an icon and a prompt; Settings → Pico Camera, or ask Pico (`camera_mode`). Kept on the Mac. | iPhone | The Mac has no camera. `GET/PUT /v1/camera/modes`, `crates/core/src/camera.rs`, `Shared/CameraMode.swift`, `CameraModesView`. Stories and their tests: docs/camera.md. |
 
 ## Routes
 
@@ -243,6 +244,8 @@ Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` read
 | `PUT /v1/contexts` | ✓ | ✓ | |
 | `GET /v1/learned` | ✓ | ✓ | ✓ |
 | `PUT /v1/learned` | ✓ | ✓ | ✓ |
+| `GET /v1/camera/modes` | | ✓ | |
+| `PUT /v1/camera/modes` | | ✓ | |
 | `GET /v1/settings` | ✓ | ✓ | ✓ |
 | `PUT /v1/settings` | ✓ | ✓ | ✓ |
 | `POST /v1/attachments` | ✓ | ✓ | ✓ |

@@ -266,6 +266,15 @@ impl From<IntakeError> for ApiError {
     }
 }
 
+impl From<pico_core::camera::CameraError> for ApiError {
+    fn from(e: pico_core::camera::CameraError) -> Self {
+        match e {
+            pico_core::camera::CameraError::Store(e) => e.into(),
+            pico_core::camera::CameraError::Invalid(why) => ApiError(StatusCode::BAD_REQUEST, why),
+        }
+    }
+}
+
 type ApiResult<T> = Result<Json<T>, ApiError>;
 type Shared = State<Arc<AppState>>;
 
@@ -1427,6 +1436,24 @@ async fn set_learned(
     Ok(Json(saved))
 }
 
+/// `GET /v1/camera/modes`: the modes of Pico's camera on the iPhone (Pico's own until you change
+/// them).
+async fn camera_modes(State(s): Shared) -> ApiResult<Vec<pico_protocol::CameraMode>> {
+    Ok(Json(pico_core::camera::load(&s.store).await?))
+}
+
+/// `PUT /v1/camera/modes`: the modes as you left them (changed, added with no id, removed by
+/// leaving them out). Ask stays, first; more than [`pico_core::camera::MAX`] is a 400.
+async fn set_camera_modes(
+    State(s): Shared,
+    Json(req): Json<Vec<pico_protocol::CameraMode>>,
+) -> ApiResult<Vec<pico_protocol::CameraMode>> {
+    let saved = pico_core::camera::save(&s.store, &req).await?;
+    let entry = serde_json::json!({"modes": saved.iter().map(|m| &m.name).collect::<Vec<_>>()});
+    s.store.append_log(s.clock.now(), "camera_modes_set", None, &entry).await?;
+    Ok(Json(saved))
+}
+
 /// `GET /v1/contexts`: work, personal and so on, as you described them.
 async fn contexts(State(s): Shared) -> ApiResult<Vec<pico_protocol::LifeContext>> {
     Ok(Json(pico_core::contexts::load(&s.store).await?))
@@ -1752,6 +1779,7 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/signin/renew", post(renew_signin))
         .route("/v1/contexts", get(contexts).put(set_contexts))
         .route("/v1/learned", get(learned).put(set_learned))
+        .route("/v1/camera/modes", get(camera_modes).put(set_camera_modes))
         .route("/v1/settings", get(settings).put(set_settings))
         .route("/v1/attachments", post(attach).layer(axum::extract::DefaultBodyLimit::max(attachments::MAX)))
         .route("/v1/suggest", get(suggestions))

@@ -24,10 +24,13 @@ struct PicoCaptureIntent: CameraCaptureIntent {
     }
 }
 
-/// What the app tells the lock screen's camera (it can't read the app's settings): your accent.
+/// What the app tells the lock screen's camera (it can't read the app's settings): your accent,
+/// and the camera's modes (`CameraMode.forLockScreen`). Apple keeps it under 4 KB.
 struct PicoCaptureContext: Codable, Sendable {
     /// The accent's shade Pico is drawn in.
     var colour: UInt32?
+    /// The modes to swipe between; Pico's own when the app hasn't said.
+    var modes: [CameraMode]?
 }
 
 /// Opens Pico.
@@ -95,21 +98,33 @@ enum Captured: Equatable, Sendable {
     case video(URL)
 
     /// Keeps it in `folder` under a name that says what it is and when: `photo-…jpg`,
-    /// `video-…mov`.
+    /// `video-…mov`; and the camera's mode it was taken in, beside it (`mode(of:)`).
     @discardableResult
-    func keep(in folder: URL, at date: Date = .now) throws -> URL {
+    func keep(in folder: URL, at date: Date = .now, mode: String? = nil) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let stamp = Self.stamp(date)
+        let file: URL
         switch self {
         case .photo(let jpeg):
-            let file = folder.appending(path: "photo-\(stamp).jpg")
+            file = folder.appending(path: "photo-\(stamp).jpg")
             try jpeg.write(to: file)
-            return file
         case .video(let movie):
-            let file = folder.appending(path: "video-\(stamp).\(movie.pathExtension.isEmpty ? "mov" : movie.pathExtension.lowercased())")
+            file = folder.appending(path: "video-\(stamp).\(movie.pathExtension.isEmpty ? "mov" : movie.pathExtension.lowercased())")
             try FileManager.default.copyItem(at: movie, to: file)
-            return file
         }
+        if let mode { try Data(mode.utf8).write(to: Self.modeFile(of: file)) }
+        return file
+    }
+
+    /// The mode of Pico's camera `file` was taken in (`describe`), if it says.
+    static func mode(of file: URL) -> String? {
+        guard let data = try? Data(contentsOf: modeFile(of: file)), let mode = String(data: data, encoding: .utf8) else { return nil }
+        let id = mode.trimmingCharacters(in: .whitespacesAndNewlines)
+        return id.isEmpty ? nil : id
+    }
+
+    private static func modeFile(of file: URL) -> URL {
+        file.appendingPathExtension("mode")
     }
 
     /// `2026-12-07-203105`: names that sort by time.
