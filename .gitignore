@@ -9,6 +9,8 @@ node_modules/
 /ui/test-results/
 /ui/playwright-report/
 /ui/src-tauri/gen/
+# The daemon the app carries, built by scripts/bundle-daemon.sh.
+/ui/src-tauri/binaries/
 
 # What a snapshot test drew when it didn't match (phone/PicoTests/__Snapshots__).
 /phone/PicoTests/__Snapshots__/Failures/

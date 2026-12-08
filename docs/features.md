@@ -155,6 +155,7 @@ the iPhone calls isn't in the router any more).
 | Time zone the lead and workers tell and read times in (the Mac's, or one you choose) | `GET`/`PUT /v1/settings` (`time_zone`) | ✓ | ✓ | Settings → Contexts on both. The lead's NOW, schedules and usage resets are on it; workers get `TZ`. |
 | What Pico learned, yours and your team's | `GET`/`PUT /v1/learned` | ✓ | ✓ | |
 | Developer mode: ids on everything | `GET`/`PUT /v1/settings` | ✓ | ✓ | The panel's own events: Mac only (`POST /v1/ui-events`). |
+| The daemon, carried by the Mac app and run by launchd (status, restart, logs, `pico` command) | — (the app) | ✓ | — | Settings → Developer → Daemon. Mac only: the iPhone talks to the Mac's daemon. |
 | Sign in again where it expired | `POST /v1/signin/renew` | ✓ | n/a | It opens the Mac's browser. |
 
 ## Phones and notifications

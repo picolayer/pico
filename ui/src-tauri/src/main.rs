@@ -8,6 +8,7 @@
 // No console window on Windows in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod daemon;
 mod editors;
 mod island;
 
@@ -286,6 +287,46 @@ fn connection() -> Option<Connection> {
     Some(Connection { url: pico_home::url(), token: pico_home::existing_token()? })
 }
 
+/// What the app did about the daemon (see `daemon.rs`): None while it's still at it.
+struct DaemonState(Mutex<Option<daemon::Daemon>>);
+
+#[tauri::command]
+#[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
+fn daemon_status(app: AppHandle) -> Option<daemon::Daemon> {
+    app.state::<DaemonState>().0.lock().ok()?.clone()
+}
+
+/// Stop the daemon and start it again (launchd's, the app's own).
+#[tauri::command]
+fn daemon_restart() -> bool {
+    daemon::restart()
+}
+
+/// The daemon's logs, in Finder.
+#[tauri::command]
+fn daemon_logs() {
+    let logs = pico_home::home().join("logs");
+    let _ = std::process::Command::new("/usr/bin/open").arg(logs).status();
+}
+
+/// `pico` on the command line, linked to the app's.
+#[tauri::command]
+fn install_cli() -> Result<String, String> {
+    daemon::install_cli()
+}
+
+/// Set the daemon up, off the main thread; the panel hears when it's done.
+fn start_daemon(app: AppHandle) {
+    std::thread::spawn(move || {
+        let done = daemon::ensure();
+        eprintln!("pico daemon: {}", done.status);
+        if let Ok(mut state) = app.state::<DaemonState>().0.lock() {
+            *state = Some(done.clone());
+        }
+        let _ = app.emit("pico://daemon", done);
+    });
+}
+
 /// The panel reports how many cards need you; the menu bar shows it.
 #[tauri::command]
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
@@ -523,8 +564,13 @@ fn main() {
         .manage(Theme(Mutex::new("system".into())))
         .manage(Capturing(std::sync::atomic::AtomicBool::new(false)))
         .manage(island::State::default())
+        .manage(DaemonState(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             connection,
+            daemon_status,
+            daemon_restart,
+            daemon_logs,
+            install_cli,
             set_needs_you,
             notify,
             look,
@@ -578,6 +624,8 @@ fn main() {
                 .build(app)?;
 
             spin_tray(app.handle().clone());
+            // The daemon this app carries, run by launchd (daemon.rs).
+            start_daemon(app.handle().clone());
 
             // Nothing pops up at launch: the panel, shown then, was hidden at once (the app wasn't
             // focused), which flickered. ⌥Space and the menu bar bring it; the island shows itself

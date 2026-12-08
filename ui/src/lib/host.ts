@@ -8,6 +8,17 @@ import type { Notification } from './api/types/Notification'
 export type Look = 'panel' | 'island'
 import type { Pose } from './icons/art'
 
+/** What the desktop app did about the daemon it carries (`daemon.rs`). */
+export interface DaemonInfo {
+  /** launchd runs the app's own daemon. */
+  managed: boolean
+  /** In a few words: what was done, or why not. */
+  status: string
+  program: string | null
+  /** Where it logs. */
+  logs: string
+}
+
 /** Where the app's icon shows: the Dock, the menu bar, or both. */
 export type AppIcon = 'both' | 'dock' | 'menubar'
 
@@ -103,6 +114,16 @@ export interface Host {
   editors?(): Promise<string[]>
   /** Open file (or folder) `path` in `editor`, one of `editors()`. */
   openInEditor?(editor: string, path: string): Promise<void>
+  /** How the app runs its daemon (launchd, from the installed app); null while it's setting it up. Desktop only. */
+  daemon?(): Promise<DaemonInfo | null>
+  /** Hear when the app has set the daemon up. */
+  onDaemon?(f: (d: DaemonInfo) => void): () => void
+  /** Stop the daemon and start it again; false when launchd couldn't. */
+  restartDaemon?(): Promise<boolean>
+  /** The daemon's logs, in Finder. */
+  showDaemonLogs?(): void
+  /** Link `pico` on the command line to the app's; says how it went. */
+  installCli?(): Promise<string>
   /** The Dock's icon while the desktop app runs: the one chosen in Settings, as SVG on the Mac's grid. */
   setDockIcon?(svg: string): void
   /** Whether this is a release, installed from GitHub; a developer build's icon is the blueprint. */

@@ -602,9 +602,11 @@ async fn lead_model(cfg: &LeadConfig, accounts: Vec<(String, Option<std::path::P
     }
 }
 
-/// Log to the terminal and, as JSON lines, to `logs/daemon.YYYY-MM-DD.log` (14 days kept).
-/// Panics are logged too. Keep the guard until exit: it flushes the file.
+/// Log as JSON lines to `logs/daemon.YYYY-MM-DD.log` (14 days kept), and to the terminal when
+/// there is one (run by launchd from the app, stderr is a file that would only grow: the day's
+/// logs have it all). Panics are logged too. Keep the guard until exit: it flushes the file.
 fn init_logging() -> Result<tracing_appender::non_blocking::WorkerGuard> {
+    use std::io::IsTerminal as _;
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
 
@@ -618,7 +620,7 @@ fn init_logging() -> Result<tracing_appender::non_blocking::WorkerGuard> {
     let (file, guard) = tracing_appender::non_blocking(files);
     tracing_subscriber::registry()
         .with(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
-        .with(tracing_subscriber::fmt::layer().with_writer(std::io::stderr))
+        .with(std::io::stderr().is_terminal().then(|| tracing_subscriber::fmt::layer().with_writer(std::io::stderr)))
         .with(tracing_subscriber::fmt::layer().json().with_writer(file))
         .init();
     let default_hook = std::panic::take_hook();

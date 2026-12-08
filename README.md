@@ -7,6 +7,28 @@ and shows you a short **brief** plus the **decisions** it needs from you, never 
 
 Design and decisions: [docs/design.md](docs/design.md). Demo scenarios: [docs/demo.md](docs/demo.md).
 
+## Install it (macOS)
+
+One app: **Pico.app** carries the daemon (`Contents/MacOS/pico`) and runs it in the background
+with launchd (a LaunchAgent, `com.picolayer.pico`): it starts at login, comes back if it stops,
+and keeps going when you quit the app. Each time the app starts it checks the agent is its own,
+and restarts the daemon from it when the app is new, so an update or a reinstall (drag the new
+Pico.app over the old) brings the daemon along, with the same data.
+
+- From a release: the `.dmg` on the GitHub release (built and notarized by
+  `.github/workflows/release.yml` on a `v*` tag).
+- From source: `cd ui && bun run tauri build --bundles app` (it builds the daemon into the app,
+  `scripts/bundle-daemon.sh`), then copy `target/release/bundle/macos/Pico.app` to `/Applications`.
+
+Settings → Developer → Daemon shows whether it's running, restarts it, opens its logs, and links
+`pico` on the command line to the app's (`~/.local/bin/pico`). To run a daemon yourself instead
+(`pico serve` in a terminal), start Pico with `PICO_DAEMON=external`, or have yours running
+first: the app leaves a daemon it didn't start alone. To use a daemon on another machine (installed
+on its own from the release's `pico-…-linux-x86_64.tar.gz`), set `PICO_URL` and `PICO_TOKEN`.
+
+To remove the background daemon: `launchctl bootout gui/$(id -u)/com.picolayer.pico` and delete
+`~/Library/LaunchAgents/com.picolayer.pico.plist`.
+
 ## Run it
 
 The command is `pico`. macOS has its own `pico` (an old name for `nano`); with Pico installed
@@ -108,7 +130,9 @@ pico trace t3                     # a task start to finish: decisions, timeline,
 ```
 
 Also on disk, in the data directory: `logs/daemon.YYYY-MM-DD.log` (the daemon's own log as JSON
-lines, kept 14 days; panics included). Workers' full transcripts are Claude Code's own session
+lines, kept 14 days; panics included), and, when the app runs it, `logs/daemon.stderr.log` (what it
+printed before it could log) and launchd's record of it (`launchctl print
+gui/$(id -u)/com.picolayer.pico`: running, its pid, how often it restarted, its last exit). Workers' full transcripts are Claude Code's own session
 files (`~/.claude/projects/*/<session>.jsonl`); `pico trace` prints the path. The HTTP API has the
 same: `GET /v1/log?task=t3&kind=…&after=…&tail=…` and `GET /v1/tasks/t3/trace`. Nothing leaves
 your machine; logs contain prompts and code.

@@ -436,3 +436,8 @@ live in `design.md` say so.
 
 ### Time zone
 - [x] Agents defaulted to UTC (the lead was told `NOW … UTC` and scheduled in UTC): a time zone in Settings → Contexts (Mac and iPhone), the Mac's until you choose one, which then stays put wherever the Mac is. The lead is told the time on it (`NOW Wednesday 2026-12-02 11:00 Europe/Kyiv (+02:00)`), schedules with its offset, sees what's scheduled and usage resets on it; quick answers and "the user's clock" for Slack promises use it; workers run with `TZ` set to it. Kept by the daemon (`/v1/settings` `time_zone`; left out, it stays, so an older iPhone doesn't reset it; a name that isn't a zone is a 400). Rust, daemon API, panel and iPhone tests.
+
+### One app
+- [x] Install everything as a single app, without running the daemon in terminal panes and without losing what can be seen of it: Pico.app carries the daemon (`Contents/MacOS/pico`, `scripts/bundle-daemon.sh`) and runs it as a LaunchAgent (`com.picolayer.pico`, your login shell's `PATH`, restarted when it stops); each start checks the agent is its own and restarts the daemon from a new app (update, reinstall, build). Same logs as ever (`logs/daemon.*.log`, `pico log`), plus its stderr and launchd's record; Settings → Developer → Daemon: status, Restart, Show Logs, Install pico Command. The release workflow's `.dmg` now carries it. Tests: the agent's plist (Rust), the Daemon settings (panel).
+- [x] Keep the daemon installable on its own (a Linux machine) and the app able to use it: the release still has `pico` on its own; with `PICO_URL` set to another machine the app runs no daemon of its own. Not tried yet.
+- [ ] Updates (picolayer/pico#40): the repo is private, so the updater can't fetch from its releases as they are; to decide how.

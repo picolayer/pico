@@ -1,6 +1,7 @@
 # A release, on a version tag (v0.1.0-alpha.12) or by hand for a tag that's already pushed: the
 # GitHub release (its notes from CHANGELOG.md), then the builds attached to it:
-#   macOS  the app (signed with Developer ID and notarized, as a .dmg) and the pico daemon/CLI
+#   macOS  the app (signed with Developer ID and notarized, as a .dmg), which carries the daemon
+#          and runs it (launchd); and the pico daemon/CLI on its own, for a Mac without the app
 #   Linux  the pico daemon/CLI, and the app as a .deb and an AppImage
 #   iOS    the iPhone app, uploaded to TestFlight
 # Signing, notarizing and uploading happen only once their secrets are set (see CONTRIBUTING.md);
@@ -101,7 +102,8 @@ jobs:
           mkdir -p out
           tar -C target/release -czf "out/pico-${TAG#v}-macos-arm64.tar.gz" pico
 
-      # Tauri signs and notarizes the app itself with APPLE_SIGNING_IDENTITY and APPLE_API_*.
+      # Tauri signs and notarizes the app itself with APPLE_SIGNING_IDENTITY and APPLE_API_*; the
+      # daemon in it (Contents/MacOS/pico) is built and signed by scripts/bundle-daemon.sh first.
       - name: The app
         working-directory: ui
         run: bun run tauri build --ci --bundles app,dmg

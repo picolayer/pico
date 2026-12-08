@@ -8,7 +8,7 @@ import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Connection } from './api/client'
 import type { Notification } from './api/types/Notification'
-import { type AppIcon, type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from './host'
+import { type AppIcon, type DaemonInfo, type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from './host'
 import type { Pose } from './icons/art'
 import { rasterize } from './icons/raster'
 
@@ -177,6 +177,26 @@ export class DesktopHost implements Host {
 
   async editors(): Promise<string[]> {
     return invoke<string[]>('editors')
+  }
+
+  async daemon(): Promise<DaemonInfo | null> {
+    return invoke<DaemonInfo | null>('daemon_status')
+  }
+
+  onDaemon(f: (d: DaemonInfo) => void): () => void {
+    return on<DaemonInfo>('pico://daemon', (e) => f(e.payload))
+  }
+
+  async restartDaemon(): Promise<boolean> {
+    return invoke<boolean>('daemon_restart')
+  }
+
+  showDaemonLogs(): void {
+    void invoke('daemon_logs')
+  }
+
+  async installCli(): Promise<string> {
+    return invoke<string>('install_cli')
   }
 
   async openInEditor(editor: string, path: string): Promise<void> {

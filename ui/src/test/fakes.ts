@@ -36,7 +36,7 @@ import type { StreamEvent } from '../lib/api/types/StreamEvent'
 import type { TaskLine } from '../lib/api/types/TaskLine'
 import type { UiEvent } from '../lib/api/types/UiEvent'
 import type { UiEvents } from '../lib/api/types/UiEvents'
-import { type AppIcon, type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from '../lib/host'
+import { type AppIcon, type DaemonInfo, type Host, type IslandHost, Listeners, type Look, type Notch, type Rect } from '../lib/host'
 import type { Pose } from '../lib/icons/art'
 
 export const NOW = '2026-12-02T09:00:00Z'
@@ -635,6 +635,32 @@ export class FakeHost implements Host {
   trayPoses: (Pose | null)[] = []
   trayPose(pose: Pose | null): void {
     this.trayPoses.push(pose)
+  }
+  /** The daemon as the app runs it, and what was asked of it. */
+  daemonInfo: DaemonInfo | null = {
+    managed: true,
+    status: 'Running from this app',
+    program: '/Applications/Pico.app/Contents/MacOS/pico',
+    logs: '/Users/me/Library/Application Support/pico/logs',
+  }
+  readonly daemons = new Listeners<DaemonInfo>()
+  daemonAsked: string[] = []
+  async daemon(): Promise<DaemonInfo | null> {
+    return this.daemonInfo
+  }
+  onDaemon(f: (d: DaemonInfo) => void): () => void {
+    return this.daemons.add(f)
+  }
+  async restartDaemon(): Promise<boolean> {
+    this.daemonAsked.push('restart')
+    return true
+  }
+  showDaemonLogs(): void {
+    this.daemonAsked.push('logs')
+  }
+  async installCli(): Promise<string> {
+    this.daemonAsked.push('cli')
+    return 'Linked /Users/me/.local/bin/pico: pico runs Pico\'s'
   }
   /** The editors "installed", and what was opened in which. */
   installedEditors = ['Zed', 'Visual Studio Code']

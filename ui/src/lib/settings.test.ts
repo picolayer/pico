@@ -415,3 +415,20 @@ test("the time zone Pico tells times in is the Mac's until another is chosen, an
   await user.selectOptions(zone, "This Mac's (Europe/Kyiv)")
   await waitFor(() => expect(api.settingsState.time_zone).toBe(''))
 })
+
+test('the daemon the app runs: whether it answers, restarting it, its logs and the pico command', async () => {
+  const { host, user } = open('developer')
+  expect(await screen.findByTestId('daemon-status')).toHaveTextContent('Running')
+  expect(screen.getByText('Running from this app')).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Restart' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Restarted')
+  await user.click(screen.getByRole('button', { name: 'Show Logs' }))
+  await user.click(screen.getByRole('button', { name: 'Install pico Command' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('Linked /Users/me/.local/bin/pico')
+  expect(host.daemonAsked).toEqual(['restart', 'logs', 'cli'])
+
+  // When the app had to leave it (a daemon started by hand): it says so, and there's nothing to restart.
+  host.daemons.call({ managed: false, status: 'A daemon you started is running', program: null, logs: '/l' })
+  expect(await screen.findByText('A daemon you started is running')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Restart' })).not.toBeInTheDocument()
+})

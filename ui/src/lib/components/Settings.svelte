@@ -37,6 +37,7 @@
   import type { SlackStatus } from '../api/types/SlackStatus'
   import type { WritingStyle } from '../api/types/WritingStyle'
   import type { LifeContext } from '../api/types/LifeContext'
+  import type { DaemonInfo } from '../host'
   import { ACCENTS, type Accent, editorName, type Pico } from '../pico.svelte'
   import { coloursOf, ICON_STYLE_IDS, ICON_STYLES, iconColour, swatch, type IconChoice } from '../icons/art'
 
@@ -72,6 +73,25 @@
   let learning = $state(false)
 
   const SLACK_APPS = 'https://api.slack.com/apps?new_app=1'
+
+  /** How the app runs the daemon (null while it's setting it up, or not the desktop app), the
+   * daemon's version, and what the last button here did. */
+  let daemon = $state<DaemonInfo | null>(null)
+  let daemonVersion = $state<string | null>(null)
+  let daemonSaid = $state<string | null>(null)
+  async function restartDaemon() {
+    daemonSaid = 'Restarting…'
+    const ok = await pico.host.restartDaemon?.()
+    daemonSaid = ok ? 'Restarted' : "launchd couldn't restart it"
+    pico.track('daemon_restarted', { ok: ok === true, via: 'mouse' })
+  }
+  async function installCli() {
+    try {
+      daemonSaid = (await pico.host.installCli?.()) ?? null
+    } catch (e) {
+      daemonSaid = String(e)
+    }
+  }
 
   async function refresh() {
     try {
@@ -124,6 +144,12 @@
       () => {},
     )
     void pico.loadSettings()
+    void pico.host.daemon?.().then((d) => (daemon = d ?? daemon))
+    const stopDaemon = pico.host.onDaemon?.((d) => (daemon = d))
+    void api.version().then(
+      (v) => (daemonVersion = v),
+      () => {},
+    )
     void pico.loadEditors()
     void pico.loadAdversaries()
     void api.learned().then(
@@ -131,7 +157,10 @@
       (e) => (rulesError = describe(e)),
     )
     const t = setInterval(() => void refresh(), 2000)
-    return () => clearInterval(t)
+    return () => {
+      clearInterval(t)
+      stopDaemon?.()
+    }
   })
 
   async function copyManifest() {
@@ -641,6 +670,35 @@
             <Switch label="Developer mode" checked={pico.developer === true} onchange={(on) => void pico.setDeveloper(on, 'mouse')} />
           </Row>
         </Group>
+        {#if pico.host.daemon}
+          <Group
+            title="Daemon"
+            hint="Pico's daemon watches Slack and runs the work. Installed, the app runs its own in the background (launchd): it starts at login, keeps going when you quit Pico, and restarts with each update."
+          >
+            <Row label="Status" detail={daemon?.status ?? 'Setting it up…'}>
+              <span class="status" data-testid="daemon-status">
+                <span class="dot" class:on={daemonVersion !== null} class:off={daemonVersion === null}></span>
+                {daemonVersion ? `Running ${daemonVersion}` : 'Not reachable'}
+              </span>
+            </Row>
+            {#if daemon?.managed}
+              <Row label="Restart" detail="Stops it and starts it again; work in progress carries on">
+                <Button onclick={() => void restartDaemon()}>Restart</Button>
+              </Row>
+            {/if}
+            <Row label="Logs" detail={daemon?.logs ?? 'logs/ in Pico\'s folder'}>
+              <Button onclick={() => pico.host.showDaemonLogs?.()}>Show Logs</Button>
+            </Row>
+            {#if daemon?.program}
+              <Row label="Command line" detail="pico in your terminal: the app's own, linked in ~/.local/bin">
+                <Button onclick={() => void installCli()}>Install pico Command</Button>
+              </Row>
+            {/if}
+            {#if daemonSaid}
+              <Row stacked><span class="said" role="status">{daemonSaid}</span></Row>
+            {/if}
+          </Group>
+        {/if}
       </section>
     </Tabs.Content>
     <Tabs.Content value="usage">
@@ -701,6 +759,10 @@
 </div>
 
 <style>
+  .said {
+    color: var(--dim);
+    font-size: 12px;
+  }
   .settings {
     padding: 4px 16px 6px;
     color: var(--text);
