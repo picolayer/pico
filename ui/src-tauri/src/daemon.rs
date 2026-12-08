@@ -200,6 +200,7 @@ fn build_of(pico: &Path) -> String {
 }
 
 /// The agent in the app, through `SMAppService`.
+#[cfg(target_os = "macos")]
 mod login_item {
     use objc2_foundation::NSString;
     use objc2_service_management::{SMAppService, SMAppServiceStatus};
@@ -237,6 +238,35 @@ mod login_item {
     pub fn open_settings() {
         unsafe { SMAppService::openSystemSettingsLoginItems() }
     }
+}
+
+/// Elsewhere (Linux) there are no login items: an app run there has no daemon in it
+/// ([`bundled`] is a Mac app's), so none of this is reached; it only has to build.
+#[cfg(not(target_os = "macos"))]
+mod login_item {
+    // Only matched on: macOS's says which.
+    #[allow(dead_code)]
+    #[derive(Debug, PartialEq, Eq)]
+    pub enum Status {
+        NotRegistered,
+        Enabled,
+        RequiresApproval,
+        NotFound,
+    }
+
+    pub fn status() -> Status {
+        Status::NotRegistered
+    }
+
+    pub fn register() -> Result<(), String> {
+        Err("login items are macOS's".into())
+    }
+
+    pub fn unregister() -> Result<(), String> {
+        Err("login items are macOS's".into())
+    }
+
+    pub fn open_settings() {}
 }
 
 /// `pico` on the command line: a link in `~/.local/bin` to the app's. Says how it went, and

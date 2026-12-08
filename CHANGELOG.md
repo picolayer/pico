@@ -194,6 +194,9 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- The Linux app didn't build (the Mac's login item code wasn't kept to macOS), and with some
+  fonts the count beside the notch reached a fraction of a pixel under it.
+
 - Installing a new Pico over the last left its daemon stopped: macOS wouldn't start the new
   build's under the agent registered by the old. The app registers it again when it's new, and
   builds you install are signed with Developer ID.

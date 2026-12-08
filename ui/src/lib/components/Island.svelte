@@ -78,8 +78,12 @@
   /** Pico, the mascot, beside the notch: on, and with something to show (idle, the notch alone). */
   const mascot = $derived(pico.trayPico && pico.pose !== 'idle')
   /** How wide what each ear shows is (closed: Pico and the count; the point and the count). */
-  let leftWidth = $state(0)
-  let rightWidth = $state(0)
+  // Measured to the fraction (`offsetWidth` rounds: 31.4 wide was 31, and the count reached 0.4px
+  // toward the notch; `earWidth` rounds up).
+  let leftBox = $state<DOMRectReadOnly>()
+  let rightBox = $state<DOMRectReadOnly>()
+  const leftWidth = $derived(leftBox?.width ?? 0)
+  const rightWidth = $derived(rightBox?.width ?? 0)
   const s = $derived(shape(mode, notch, lights, content + frame, room, mascot, earWidth(leftWidth, rightWidth)))
 
   function stop(which: keyof typeof timers) {
@@ -278,7 +282,7 @@
          the panel has along its bottom. -->
     <header class="strip on-black" style:height="{notch.height}px" aria-label="pico">
       <span class="ear left" data-testid="island-ear">
-        <span class="shows" bind:offsetWidth={leftWidth}>
+        <span class="shows" bind:contentRect={leftBox}>
           {#if mascot}
             <span class="mascot" data-testid="island-pico" data-pose={pico.pose}
               ><PicoSprite pose={pico.pose} accent={pico.accent} size={20} /></span
@@ -301,7 +305,7 @@
         {#if mode === 'open'}
           <span class="bar"><Footer {pico} part="controls" theme={false} onsettings={settings} /></span>
         {/if}
-        <span class="shows" bind:offsetWidth={rightWidth}>
+        <span class="shows" bind:contentRect={rightBox}>
           {#if lights.waiting > 0}
             <span class="count" aria-label="{lights.waiting} waiting on you"
               >{lights.waiting}<span class="label" aria-hidden="true">need you</span></span
