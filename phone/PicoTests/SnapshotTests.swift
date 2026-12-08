@@ -110,9 +110,9 @@ struct SnapshotTests {
 
     /// Pico in the Dynamic Island: the compact view in each state, and the Lock Screen's.
     @Test func island() async throws {
-        try await Snapshot.check("island", dark: true, height: 420) {
+        try await Snapshot.check("island", dark: true, height: 580) {
             VStack(spacing: 14) {
-                ForEach([PicoPose.working, .needs, .blocked, .done], id: \.self) { pose in
+                ForEach([PicoPose.working, .needs, .blocked, .done, .asleep], id: \.self) { pose in
                     let state = PicoActivityAttributes.ContentState(pose: pose, label: "", count: pose == .needs ? 2 : pose == .blocked ? 1 : pose == .done ? 4 : 3, spin: 90, colour: 0x00F0C8)
                     HStack {
                         PicoView(pose: pose, colour: state.colour, spin: state.spin).frame(width: 24, height: 24)
@@ -123,10 +123,12 @@ struct SnapshotTests {
                     .frame(width: 224, height: 37)
                     .background(.black, in: .capsule)
                 }
-                IslandSummary(state: .init(pose: .working, label: "running", count: 3, spin: 0, colour: 0x00F0C8))
-                    .padding(16)
-                    .background(.black.opacity(0.85), in: .rect(cornerRadius: 22))
-                    .padding(.horizontal, 16)
+                ForEach([IslandState(pose: .working, label: "running", count: 3), .offline], id: \.pose) { island in
+                    IslandSummary(state: .init(pose: island.pose, label: island.label, count: island.count, spin: 0, colour: 0x00F0C8))
+                        .padding(16)
+                        .background(.black.opacity(0.85), in: .rect(cornerRadius: 22))
+                        .padding(.horizontal, 16)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(hex: 0x1C2E2A))

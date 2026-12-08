@@ -130,13 +130,20 @@ struct PicoActivityAttributes: ActivityAttributes {
 }
 
 extension PicoActivityAttributes.ContentState {
-    /// The count as the island's right side shows it: "3", or "✓ 4" when done.
-    var shortCount: String { pose == .done ? "✓ \(count)" : "\(count)" }
+    /// The count as the island's right side shows it: "3", "✓ 4" when done, "zz" asleep (the
+    /// Mac can't be reached).
+    var shortCount: String {
+        switch pose {
+        case .done: "✓ \(count)"
+        case .asleep: "zz"
+        default: "\(count)"
+        }
+    }
     /// The whole line: "3 running", "2 need you".
     var line: String { count > 0 ? "\(count) \(label)" : label }
 }
 
-/// The compact view's right side: the count, in the accent.
+/// The compact view's right side: the count, in the accent (dimmed asleep, as Pico is).
 struct IslandCount: View {
     var state: PicoActivityAttributes.ContentState
 
@@ -144,7 +151,7 @@ struct IslandCount: View {
         Text(state.shortCount)
             .font(.system(.body, design: .rounded).weight(.semibold))
             .monospacedDigit()
-            .foregroundStyle(Color(hex: state.colour))
+            .foregroundStyle(Color(hex: state.colour).opacity(state.pose == .asleep ? 0.5 : 1))
     }
 }
 

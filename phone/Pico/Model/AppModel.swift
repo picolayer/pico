@@ -602,13 +602,17 @@ final class AppModel {
     }
 
     /// Pico in the Dynamic Island, as the brief goes (`Island`), while the app follows the Mac;
-    /// the rest of the time the Mac moves it. Off in Settings, or unlinked: ended.
+    /// asleep while it can't reach the Mac; the rest of the time the Mac moves it. Off in Settings, or unlinked: ended.
     func showIsland() {
         guard !sample else { return }
         let look = Appearance.shared
         Task { await sendIsland() }
         guard look.island, link != nil else {
             Task { await Island.shared.show(nil, colour: 0, again: {}) }
+            return
+        }
+        if case .offline = connection {
+            Task { await Island.shared.showOffline(colour: look.accent.shades.dark) }
             return
         }
         guard case .live = connection else {

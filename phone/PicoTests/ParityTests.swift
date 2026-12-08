@@ -441,6 +441,10 @@ struct PicoMascotTests {
         brief.needsYou = Brief.sample.needsYou
         #expect(IslandState.from(brief, connected: true, now: now)?.pose == .needs)
         #expect(IslandState.from(brief, connected: false, now: now) == nil, "not while the Mac is away")
+        #expect(IslandState.offline.pose == .asleep, "asleep instead, as the Mac's menu bar")
+        let asleep = PicoActivityAttributes.ContentState(pose: .asleep, label: IslandState.offline.label, count: 0, spin: 0, colour: 0x5EEAD4)
+        #expect(asleep.shortCount == "zz")
+        #expect(asleep.line == "can't reach your Mac")
     }
 
     /// What the Mac pushes to move the island (`crates/daemon/src/island.rs`, its test

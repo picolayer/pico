@@ -442,3 +442,11 @@ live in `design.md` say so.
 - [x] Keep the daemon installable on its own (a Linux machine) and the app able to use it: the release still has `pico` on its own; with `PICO_URL` set to another machine the app runs no daemon of its own. Not tried yet.
 - [x] Login Items showed the daemon as a bare "pico" (exec icon), Docker's as Docker: the agent is now inside the app (`Contents/Library/LaunchAgents`) and registered with `SMAppService`, so it's Pico's, with Pico's icon, and its switch there turns it off. The plist being fixed, the daemon takes your login shell's `PATH` and sends its output to `logs/` itself (`PICO_LAUNCHD`); the agent the app wrote before is removed. Local builds are signed ad hoc as a whole (macOS wouldn't find the agent in an app sealed only by the linker). Checked on this Mac: registered with Pico as its parent, running with your PATH.
 - [ ] Updates (picolayer/pico#40): the repo is private, so the updater can't fetch from its releases as they are; to decide how.
+- [ ] A new app over the installed one left the daemon stopped (launchd: spawn failed, EX_CONFIG): macOS holds the agent to the first ad hoc build's signature and refuses each new one. Needs a Developer ID certificate (the app signed with a team); the daemon runs from the app on its own meanwhile.
+
+### The iPhone's island
+- [x] When the iPhone app can't reach the Mac, a different Pico in the Dynamic Island: asleep (dimmed, eyes shut, "zz"; "can't reach your Mac" expanded and on the Lock Screen), as the Mac's menu bar shows it when the daemon's away. It changes an island already showing and doesn't start one just to say so; reaching the Mac again, or the Mac's next push, wakes it. Parity test and island snapshot.
+
+### Settings
+- [x] A pop-up menu in Settings (the time zone) kept its green focus ring after picking with the mouse: the ring shows only from the keyboard now.
+

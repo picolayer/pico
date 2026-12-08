@@ -166,6 +166,10 @@ while it changes fast), and commits follow
 
 ### Changed
 
+- Pico in the iPhone's Dynamic Island sleeps while the app can't reach the Mac (dimmed, eyes
+  shut, "zz"; "can't reach your Mac" on the Lock Screen), as the Mac's menu bar shows it when the
+  daemon's away.
+
 - Settings' tabs have icons, and Slack is under a new Connectors tab (its mark and name over its
   groups), where other connectors will go; Settings left on Slack opens there.
 - One button look everywhere (Settings, the stop dialog, signing in, "Later, or not needed"),

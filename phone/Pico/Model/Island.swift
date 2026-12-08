@@ -22,7 +22,7 @@ struct IslandState: Equatable, Sendable {
 
     /// The most pressing first: what needs you, what's blocked, work going on (a worker at it, or
     /// the lead thinking about what you said), and work just finished. Nothing while idle, or while
-    /// the Mac can't be reached (the island isn't the place to say so).
+    /// the Mac can't be reached (Pico then sleeps in an island already showing: `offline`).
     static func from(_ brief: Brief?, connected: Bool, now: Date = .now) -> IslandState? {
         guard connected, let brief else { return nil }
         let needs = brief.needsYou.count + brief.cards.count
@@ -37,6 +37,11 @@ struct IslandState: Equatable, Sendable {
         }
         return nil
     }
+}
+
+extension IslandState {
+    /// The app can't reach the Mac: Pico asleep, as in the Mac's menu bar when the daemon's away.
+    static let offline = IslandState(pose: .asleep, label: String(localized: "can't reach your Mac"), count: 0)
 }
 
 /// `POST /v1/devices/{id}/island`: where the Mac starts Pico's activity and moves it (both none:
@@ -101,6 +106,22 @@ final class Island {
             staleDate: state.until))
     }
 
+    /// The Mac can't be reached: Pico sleeps in the island, if it's showing (one isn't started
+    /// just to say so). The Mac's next push, or the app reaching it again, wakes it.
+    func showOffline(colour: UInt32) async {
+        recheck?.cancel()
+        recheck = nil
+        let state = IslandState.offline
+        guard state != shown || colour != shownColour else { return }
+        shown = state
+        shownColour = colour
+        await Self.apply(
+            ActivityContent(
+                state: PicoActivityAttributes.ContentState(pose: state.pose, label: state.label, count: 0, spin: 0, colour: colour),
+                staleDate: nil),
+            start: false)
+    }
+
     /// Leaves the activity as it is, for the Mac to move (the app went to the background, or
     /// can't reach the Mac).
     func leave() {
@@ -113,7 +134,7 @@ final class Island {
     /// Starts, updates or ends (`nil`) Pico's activity: the one running, looked up here, where
     /// ActivityKit's calls run, rather than kept on the main actor. Only one runs: one the Mac
     /// started while the app started its own is ended.
-    nonisolated private static func apply(_ content: ActivityContent<PicoActivityAttributes.ContentState>?) async {
+    nonisolated private static func apply(_ content: ActivityContent<PicoActivityAttributes.ContentState>?, start: Bool = true) async {
         let running = Activity<PicoActivityAttributes>.activities.filter { $0.activityState == .active }
         guard let content else {
             for activity in Activity<PicoActivityAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
@@ -122,7 +143,7 @@ final class Island {
         if let activity = running.first {
             await activity.update(content)
             for extra in running.dropFirst() { await extra.end(nil, dismissalPolicy: .immediate) }
-        } else if ActivityAuthorizationInfo().areActivitiesEnabled {
+        } else if start, ActivityAuthorizationInfo().areActivitiesEnabled {
             // `.token`: Apple gives it an address the Mac moves it at.
             _ = try? Activity.request(attributes: PicoActivityAttributes(), content: content, pushType: .token)
         }
