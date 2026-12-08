@@ -386,6 +386,7 @@ live in `design.md` say so.
 - [x] The release workflow signs the Live Activity extension too (its own App Store profile); one script uploads to TestFlight from CI or a Mac; one script makes the Apple setup from an App Store Connect API key.
 - [x] The Apple setup: the API key "Pico CI", the push key, the App Store Connect app "Pico by Picolayer" (on Apple's websites, by you); then the app ids, Pico's own distribution certificate, the profiles, the push key on the Mac and the GitHub secrets (the script); an internal TestFlight group, "Pico team", that gets every build.
 - [x] The first build uploaded to TestFlight from the Mac (0.1.0, 202612080129).
+- [x] A new build on TestFlight from the Mac, with Pico's own camera and its modes, the long Slack messages and the panel fix (0.1.0, 202612080624).
 - [ ] Installed from TestFlight on the iPhone; notifications and the island checked on it.
 - [x] The Pico icon (C31) in Downloads for social accounts, 1024 and 400 px.
 - [x] The latest developer build installed on the iPhone.
