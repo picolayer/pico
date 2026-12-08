@@ -118,6 +118,7 @@ fn serde_report() -> Report {
             after: None,
             continue_on: None,
             project: None,
+            run: None,
             taken: None,
         },
         NextStep {
@@ -128,6 +129,7 @@ fn serde_report() -> Report {
             after: None,
             continue_on: None,
             project: None,
+            run: None,
             taken: None,
         },
     ];

@@ -9,7 +9,7 @@
 
 use async_trait::async_trait;
 use pico_agents::{AgentError, Backend, Event, Events, Session, StartOptions};
-use pico_protocol::{ProjectSetup, Task, TaskStatus, Worktree};
+use pico_protocol::{Landing, ProjectSetup, Task, TaskStatus, Worktree};
 use pico_store::Store;
 use serde_json::Value;
 use std::path::{Component, Path, PathBuf};
@@ -33,7 +33,7 @@ pub async fn setups(store: &Store) -> pico_store::Result<Vec<ProjectSetup>> {
 }
 
 /// Keep `all` (names trimmed; a project named twice keeps the last; one left at the defaults,
-/// worktrees on and nothing to copy or run, is dropped).
+/// worktrees on, nothing to copy or run and landing as it comes, is dropped).
 pub async fn save_setups(store: &Store, all: &[ProjectSetup]) -> pico_store::Result<Vec<ProjectSetup>> {
     let mut clean: Vec<ProjectSetup> = vec![];
     for s in all {
@@ -45,12 +45,13 @@ pub async fn save_setups(store: &Store, all: &[ProjectSetup]) -> pico_store::Res
             }
         }
         let script = s.script.trim().to_string();
-        if project.is_empty() || (s.worktrees && copy.is_empty() && script.is_empty()) {
+        let default = s.worktrees && copy.is_empty() && script.is_empty() && s.landing == Landing::Auto;
+        if project.is_empty() || default {
             clean.retain(|c| !c.project.eq_ignore_ascii_case(&project));
             continue;
         }
         clean.retain(|c| !c.project.eq_ignore_ascii_case(&project));
-        clean.push(ProjectSetup { project, worktrees: s.worktrees, copy, script });
+        clean.push(ProjectSetup { project, worktrees: s.worktrees, copy, script, landing: s.landing });
     }
     store.set_meta(SETUPS, &serde_json::to_string(&clean).unwrap_or_else(|_| "[]".into())).await?;
     Ok(clean)
@@ -112,7 +113,12 @@ pub fn default_base(repo: &Path) -> String {
     let named = origin.as_deref().and_then(|o| o.strip_prefix("origin/")).map(str::to_string);
     for b in named.into_iter().chain(["main".to_string(), "master".to_string()]) {
         if has_ref(repo, &format!("refs/heads/{b}")) {
-            return b;
+            // Yours, unless origin's is the same with more on top (you haven't pulled).
+            let theirs = format!("origin/{b}");
+            let behind = has_ref(repo, &format!("refs/remotes/{theirs}"))
+                && git(repo, &["merge-base", "--is-ancestor", &b, &theirs]).is_ok()
+                && git(repo, &["rev-parse", &b]).ok() != git(repo, &["rev-parse", &theirs]).ok();
+            return if behind { theirs } else { b };
         }
         if has_ref(repo, &format!("refs/remotes/origin/{b}")) {
             return format!("origin/{b}");
@@ -122,6 +128,30 @@ pub fn default_base(repo: &Path) -> String {
         Ok(b) if b != "HEAD" && !b.is_empty() => b,
         _ => git(repo, &["rev-parse", "HEAD"]).unwrap_or_else(|_| "HEAD".into()),
     }
+}
+
+/// Bring origin's default branch up to date before new work starts from it: a few seconds at
+/// most, and offline (or without an origin) nothing. Never asks for a password.
+pub async fn fetch_default(dir: &Path) {
+    let Some(top) = top_level(dir) else { return };
+    if git(&top, &["remote", "get-url", "origin"]).is_err() {
+        return;
+    }
+    let origin = git(&top, &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]).ok();
+    let branch = origin.as_deref().and_then(|o| o.strip_prefix("origin/")).unwrap_or("main").to_string();
+    let mut cmd = tokio::process::Command::new("git");
+    cmd.arg("-C")
+        .arg(&top)
+        .args(["fetch", "--quiet", "--no-tags", "origin", &branch])
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    if std::env::var_os("GIT_SSH_COMMAND").is_none() {
+        cmd.env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes -o ConnectTimeout=4");
+    }
+    let _ = tokio::time::timeout(Duration::from_secs(5), cmd.status()).await;
 }
 
 /// Where task `name`'s worktree goes for work in `dir`, and its branch, when `dir` is in a git
@@ -488,17 +518,150 @@ async fn prepare_then_start(
 }
 
 /// What the worker is told about its worktree.
-pub fn brief(w: &Worktree) -> String {
+pub fn brief(w: &Worktree, landing: Landing) -> String {
+    let done = match resolve(landing, w) {
+        Landing::Pr => format!(
+            "When the work is done, push {branch} and open a pull request into {target} (`gh pr create`), and \
+             give its link as your proof.",
+            branch = w.branch,
+            target = target_of(&w.base),
+        ),
+        _ => "Don't push it: the user lands it from your card.".to_string(),
+    };
     format!(
         "You work in your own git worktree, {path}, on the branch {branch}, made from {base}. The user's own \
          checkout is {repo}: don't change anything there (edits to it are refused); read it if you need to. \
          Commit your work on {branch} as you go, with clear messages. Don't switch branches, merge, rebase \
-         onto other branches or delete branches: Pico looks after the branch and the worktree.",
+         onto other branches or delete branches: Pico looks after the branch and the worktree. {done}",
         path = w.path,
         branch = w.branch,
         base = w.base,
         repo = w.repo,
     )
+}
+
+/// `landing` worked out for `w`'s repo: Auto is a pull request on GitHub, else Merge.
+pub fn resolve(landing: Landing, w: &Worktree) -> Landing {
+    match landing {
+        Landing::Auto if crate::refs::github_repo(&w.repo).is_some() => Landing::Pr,
+        Landing::Auto => Landing::Merge,
+        other => other,
+    }
+}
+
+/// The branch work lands in: its base, as your checkout has it (`main` for `origin/main`).
+pub fn target_of(base: &str) -> &str {
+    base.strip_prefix("origin/").unwrap_or(base)
+}
+
+/// Commits on `base` since the branch left it.
+pub fn behind(w: &Worktree) -> u32 {
+    let range = format!("{}..{}", w.branch, w.base);
+    git(Path::new(&w.repo), &["rev-list", "--count", &range]).ok().and_then(|n| n.parse().ok()).unwrap_or(0)
+}
+
+/// How landing a branch went wrong.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotLanded {
+    /// Rebasing onto the target stopped on these files (the rebase was undone).
+    Conflict(Vec<String>),
+    /// Git refused, or there's something in the way, in a line.
+    Refused(String),
+}
+
+/// What landing did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Landed {
+    pub target: String,
+    /// The target's new commit, short.
+    pub commit: String,
+    /// Pushing it failed, with git's words (it's merged locally all the same).
+    pub push_failed: Option<String>,
+}
+
+/// Land the worktree's branch: rebase it onto its target in the worktree (a conflict undoes
+/// the rebase and says where), fast-forward the target (in your checkout when it's checked out
+/// there, which git refuses rather than overwrite your changes; else the branch alone), push
+/// it if `push`, then remove the worktree and the branch. Never with work not committed.
+pub fn land(w: &Worktree, push: bool) -> Result<Landed, NotLanded> {
+    let repo = Path::new(&w.repo);
+    let target = target_of(&w.base).to_string();
+    if !has_ref(repo, &format!("refs/heads/{target}")) {
+        return Err(NotLanded::Refused(format!("{target} isn't a branch in {}", w.repo)));
+    }
+    create(w).map_err(NotLanded::Refused)?;
+    let s = state(w);
+    if s.uncommitted > 0 {
+        return Err(NotLanded::Refused(format!("{} not committed in its worktree", files(s.uncommitted))));
+    }
+    let wt = Path::new(&w.path);
+    if git(wt, &["rebase", &target]).is_err() {
+        let conflicted = git(wt, &["diff", "--name-only", "--diff-filter=U"]).unwrap_or_default();
+        let _ = git(wt, &["rebase", "--abort"]);
+        return Err(NotLanded::Conflict(conflicted.lines().map(str::to_string).collect()));
+    }
+    let checked_out = git(repo, &["symbolic-ref", "--short", "HEAD"]).ok().as_deref() == Some(target.as_str());
+    let moved = if checked_out {
+        git(repo, &["merge", "--ff-only", &w.branch])
+    } else {
+        git(repo, &["fetch", ".", &format!("{}:{target}", w.branch)])
+    };
+    moved.map_err(|e| NotLanded::Refused(format!("{target} couldn't move on: {}", first_line(&e))))?;
+    let commit = git(repo, &["rev-parse", "--short", &target]).unwrap_or_default();
+    let push_failed = push.then(|| git(repo, &["push", "origin", &target]).err().map(|e| first_line(&e))).flatten();
+    let _ = remove(w, false);
+    Ok(Landed { target, commit, push_failed })
+}
+
+fn first_line(s: &str) -> String {
+    s.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or(s).trim().to_string()
+}
+
+/// `1 file`, `3 files`.
+pub fn files(n: u32) -> String {
+    if n == 1 { "1 file".into() } else { format!("{n} files") }
+}
+
+/// A branch of Pico's nobody has touched in a while.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct OldBranch {
+    pub repo: String,
+    pub branch: String,
+    /// Days since its last commit.
+    pub days: i64,
+}
+
+/// `repo`'s `pico/*` branches whose last commit is older than `days`, other than `in_use`.
+pub fn old_branches(repo: &Path, in_use: &[String], now: pico_protocol::Time, days: i64) -> Vec<OldBranch> {
+    let refs = format!("refs/heads/{BRANCH_PREFIX}");
+    let Ok(out) = git(repo, &["for-each-ref", "--format=%(refname:short) %(committerdate:unix)", &refs]) else {
+        return vec![];
+    };
+    out.lines()
+        .filter_map(|l| {
+            let (branch, at) = l.rsplit_once(' ')?;
+            let age = (now.timestamp() - at.parse::<i64>().ok()?) / 86_400;
+            (age >= days && !in_use.iter().any(|b| b == branch)).then(|| OldBranch {
+                repo: repo.display().to_string(),
+                branch: branch.to_string(),
+                days: age,
+            })
+        })
+        .collect()
+}
+
+/// Delete an old branch, and its worktree if it has a clean one (one with work not committed
+/// stays, and so does its branch).
+pub fn delete_branch(b: &OldBranch, worktree: Option<&Worktree>) -> Result<(), String> {
+    let repo = Path::new(&b.repo);
+    if let Some(w) = worktree.filter(|w| exists(w)) {
+        if state(w).uncommitted > 0 {
+            return Err(format!("{}: {} not committed", b.branch, files(state(w).uncommitted)));
+        }
+        git(repo, &["worktree", "remove", &w.path])?;
+    }
+    let _ = git(repo, &["worktree", "prune"]);
+    git(repo, &["branch", "-D", &b.branch]).map(|_| ())
 }
 
 /// Tools that change files.
@@ -672,13 +835,107 @@ mod tests {
             worktrees: true,
             copy: vec![".env".into(), " .env ".into()],
             script: script.into(),
+            landing: Landing::Auto,
         };
         save_setups(&store, &[s(" app ", "bun install"), s("", "x")]).await.unwrap();
         let saved = set_setup(&store, s("lines", "cargo fetch")).await.unwrap();
         assert_eq!(saved.iter().map(|s| s.project.as_str()).collect::<Vec<_>>(), ["app", "lines"]);
         assert_eq!(saved[0].copy, [".env"]);
-        let off = ProjectSetup { project: "app".into(), worktrees: true, copy: vec![], script: String::new() };
+        let off = ProjectSetup {
+            project: "app".into(),
+            worktrees: true,
+            copy: vec![],
+            script: String::new(),
+            landing: Landing::Auto,
+        };
         assert_eq!(set_setup(&store, off).await.unwrap().len(), 1, "back to the defaults: dropped");
         assert_eq!(setup_for(&setups(&store).await.unwrap(), &["Lines".into()]).unwrap().script, "cargo fetch");
+    }
+
+    fn commit(dir: &Path, file: &str, text: &str, msg: &str) {
+        std::fs::write(dir.join(file), text).unwrap();
+        sh(dir, &["add", "."]);
+        sh(dir, &["commit", "-q", "-m", msg]);
+    }
+
+    #[test]
+    fn landing_rebases_onto_main_moves_main_on_and_tidies_up() {
+        let (_tmp, repo, root) = repo();
+        let w = plan(&root, &repo, "t4-x", None).unwrap();
+        create(&w).unwrap();
+        commit(Path::new(&w.path), "new.txt", "x", "add new");
+        // main moved on meanwhile, elsewhere: the branch goes on top of it.
+        commit(&repo, "other.txt", "y", "other");
+        assert_eq!(behind(&w), 1);
+        let landed = land(&w, false).unwrap();
+        assert_eq!((landed.target.as_str(), landed.push_failed), ("main", None));
+        assert!(repo.join("new.txt").exists(), "your checkout is on main: it moved on");
+        assert_eq!(git(&repo, &["log", "-1", "--format=%s"]).unwrap(), "add new");
+        assert!(!exists(&w) && !has_ref(&repo, "refs/heads/pico/t4-x"));
+    }
+
+    #[test]
+    fn a_conflict_undoes_the_rebase_and_says_where() {
+        let (_tmp, repo, root) = repo();
+        let w = plan(&root, &repo, "t4-x", None).unwrap();
+        create(&w).unwrap();
+        commit(Path::new(&w.path), "web/index.html", "theirs", "change");
+        commit(&repo, "web/index.html", "mine", "mine");
+        assert_eq!(land(&w, false), Err(NotLanded::Conflict(vec!["web/index.html".into()])));
+        assert_eq!(git(Path::new(&w.path), &["status", "--porcelain"]).unwrap(), "", "back as it was");
+        assert_eq!(std::fs::read_to_string(repo.join("web/index.html")).unwrap(), "mine");
+    }
+
+    #[test]
+    fn landing_never_overwrites_your_changes() {
+        let (_tmp, repo, root) = repo();
+        let w = plan(&root, &repo, "t4-x", None).unwrap();
+        create(&w).unwrap();
+        commit(Path::new(&w.path), "web/index.html", "theirs", "change");
+        std::fs::write(repo.join("web/index.html"), "my edit, not committed").unwrap();
+        assert!(matches!(land(&w, false), Err(NotLanded::Refused(_))));
+        assert_eq!(std::fs::read_to_string(repo.join("web/index.html")).unwrap(), "my edit, not committed");
+        // Its own work not committed: not landed either.
+        std::fs::write(Path::new(&w.path).join("wip.txt"), "x").unwrap();
+        assert_eq!(land(&w, false), Err(NotLanded::Refused("1 file not committed in its worktree".into())));
+    }
+
+    #[test]
+    fn new_work_starts_from_origins_main_when_yours_is_behind() {
+        let (tmp, origin, _root) = repo();
+        let clone = tmp.path().join("clone");
+        sh(tmp.path(), &["clone", "-q", origin.to_str().unwrap(), clone.to_str().unwrap()]);
+        assert_eq!(default_base(&clone), "main");
+        commit(&origin, "more.txt", "z", "more");
+        sh(&clone, &["fetch", "-q", "origin"]);
+        assert_eq!(default_base(&clone), "origin/main", "yours is behind");
+        assert_eq!(target_of("origin/main"), "main");
+    }
+
+    #[test]
+    fn old_branches_of_picos_come_up() {
+        let (_tmp, repo, root) = repo();
+        let w = plan(&root, &repo, "t4-x", None).unwrap();
+        create(&w).unwrap();
+        let now = chrono::Utc::now() + chrono::TimeDelta::days(40);
+        let old = old_branches(&repo, &[], now, 30);
+        assert_eq!(old.iter().map(|b| (b.branch.as_str(), b.days)).collect::<Vec<_>>(), [("pico/t4-x", 40)]);
+        assert!(old_branches(&repo, &["pico/t4-x".into()], now, 30).is_empty(), "in use");
+        delete_branch(&old[0], Some(&w)).unwrap();
+        assert!(!exists(&w) && !has_ref(&repo, "refs/heads/pico/t4-x"));
+    }
+
+    #[test]
+    fn the_worker_hears_how_its_work_lands() {
+        let w = Worktree {
+            repo: "/nowhere/app".into(),
+            path: "/w/app/t4".into(),
+            dir: "/w/app/t4".into(),
+            branch: "pico/t4".into(),
+            base: "origin/main".into(),
+        };
+        assert_eq!(resolve(Landing::Auto, &w), Landing::Merge, "not on GitHub");
+        assert!(brief(&w, Landing::Auto).ends_with("Don't push it: the user lands it from your card."));
+        assert!(brief(&w, Landing::Pr).contains("push pico/t4 and open a pull request into main"));
     }
 }

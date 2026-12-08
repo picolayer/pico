@@ -395,7 +395,7 @@ private struct StepsView: View {
                     if several {
                         tick(index, step)
                     }
-                    if let url = step.url.flatMap(URL.init(string:)), step.instructions == nil {
+                    if step.isLink, let url = step.url.flatMap(URL.init(string:)) {
                         Link(destination: url) {
                             StepLabel(step: step, symbol: "arrow.up.right.square", state: .open)
                         }
@@ -479,7 +479,7 @@ private struct StepsView: View {
     /// Can be done together with others: a step to start (not a page to open) that isn't done.
     private func joinable(_ index: Int) -> Bool {
         let step = card.actions[index]
-        return !(step.url != nil && step.instructions == nil) && state(step, index) == .open
+        return !step.isLink && state(step, index) == .open
     }
 
     /// Start the ticked steps, one after another.

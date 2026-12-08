@@ -66,6 +66,7 @@ async fn work_runs_in_its_own_worktree_readied_by_the_projects_setup() {
         worktrees: true,
         copy: vec![".env".into()],
         script: "echo \"$PICO_BRANCH\" > ready.txt".into(),
+        landing: Landing::Auto,
     };
     pico_core::worktree::save_setups(&w.store, &[setup]).await.unwrap();
     w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Fixed it", Some("cargo test: ok"))))));
@@ -169,4 +170,133 @@ async fn a_follow_up_carries_on_in_the_finished_tasks_worktree_and_it_stays_whil
     assert_eq!(w.task(2).await.worktree.as_ref(), Some(&first), "the same worktree");
     w.advance_minutes(61).await;
     assert!(Path::new(&first.path).exists(), "kept while the follow-up runs");
+}
+
+/// Work in `app` whose setup commits a file (as a worker would), landing as `landing`.
+async fn committed_work(w: &mut World, repo: &Path, landing: Landing, file: &str) {
+    let setup = ProjectSetup {
+        project: "app".into(),
+        worktrees: true,
+        copy: vec![],
+        script: format!("echo work > {file} && git add {file} && git commit -qm 'add {file}'"),
+        landing,
+    };
+    pico_core::worktree::save_setups(&w.store, &[setup]).await.unwrap();
+    w.model.will(vec![start_worker("Add it", &repo.display().to_string(), "Add it")]);
+    w.say("add it").await;
+    until(w, async |w| w.task(1).await.status == TaskStatus::Done).await;
+}
+
+fn task_card(b: &Brief) -> Card {
+    b.cards.iter().find(|c| c.task_id == Some(TaskId(1))).cloned().expect("the task's card")
+}
+
+#[tokio::test]
+async fn done_work_lands_by_merging_into_main_from_its_card() {
+    let (mut w, _tmp, repo) = world().await;
+    w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Added it", Some("ok"))))));
+    committed_work(&mut w, &repo, Landing::Merge, "new.txt").await;
+    let card = task_card(&w.brief().await);
+    let branch = card.facts.iter().find(|f| f.label == "branch").expect("its branch");
+    assert_eq!(branch.value, "pico/t1-add-it · 1 commit ahead of main");
+    assert_eq!(card.actions[0].label, "Merge into main");
+    // The worker was told not to push.
+    let Some(Call::Start { system, .. }) = w.agents.calls().into_iter().next() else { panic!() };
+    assert!(system.unwrap().contains("Don't push it"));
+
+    pico_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    w.settle().await;
+    let said = w.messages().await.join("\n");
+    assert!(said.contains("Merged t1 into main as "), "{said}");
+    assert!(repo.join("new.txt").exists(), "your checkout is on main");
+    assert!(git(&repo, &["branch", "--list", "pico/*"]).is_empty());
+    assert!(!w.brief().await.cards.iter().any(|c| c.id == card.id), "the card is done");
+}
+
+#[tokio::test]
+async fn a_conflict_goes_back_to_the_worker_to_resolve() {
+    let (mut w, _tmp, repo) = world().await;
+    w.agents.push(
+        Script::new()
+            .turn(|t| t.end(report(Report::done("Changed it", Some("ok")))))
+            .turn(|t| t.end(report(Report::done("Resolved it", Some("ok"))))),
+    );
+    committed_work(&mut w, &repo, Landing::Merge, "README.md").await;
+    // Meanwhile you changed the same file on main.
+    std::fs::write(repo.join("README.md"), "mine").unwrap();
+    git(&repo, &["commit", "-qam", "mine"]);
+    let card = task_card(&w.brief().await);
+    pico_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    until(&mut w, async |w| w.prompts_to(1).await.len() == 2).await;
+    assert!(
+        w.messages()
+            .await
+            .join("\n")
+            .contains("t1's branch conflicts with main in README.md: its worker is resolving it.")
+    );
+    assert!(w.prompts_to(1).await[1].starts_with("Rebase pico/t1-add-it onto main"));
+}
+
+#[tokio::test]
+async fn work_in_your_checkout_goes_one_at_a_time() {
+    let (mut w, _tmp, repo) = world().await;
+    let at = repo.display().to_string();
+    w.agents.push(Script::new().turn(|t| t.text("working")));
+    w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Ran it", Some("ok"))))));
+    let yours = |title: &str| json!({"title": title, "repo": at, "instructions": "Do it", "checkout": "yours"});
+    w.model.will(vec![ToolCall::new(tools::START_WORKER, yours("Commit what I have"))]);
+    w.say("commit what I have").await;
+    w.model.will(vec![ToolCall::new(tools::START_WORKER, yours("Run my dev server"))]);
+    w.say("run my dev server").await;
+    let second = w.task(2).await;
+    assert_eq!(
+        (second.status, second.blocker.as_deref()),
+        (TaskStatus::Queued, Some("waits for t1 to finish in your checkout"))
+    );
+    assert!(
+        !w.brief().await.cards.iter().any(|c| c.title.contains("usage") || c.title.contains("reserve")),
+        "not about usage"
+    );
+
+    // The first is over: the second goes.
+    let mut first = w.task(1).await;
+    w.core.pool().stop(first.id).await;
+    first.status = TaskStatus::Stopped;
+    w.store.update_task(&first).await.unwrap();
+    w.advance_minutes(1).await;
+    until(&mut w, async |w| w.task(2).await.status == TaskStatus::Done).await;
+    assert_eq!(started_in(&w), [at.clone(), at]);
+}
+
+#[tokio::test]
+async fn the_lead_can_carry_on_in_a_finished_tasks_worktree() {
+    let (mut w, _tmp, repo) = world().await;
+    w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Fixed it", Some("ok"))))));
+    w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Pushed it", Some("ok"))))));
+    w.model.will(vec![start_worker("Fix it", &repo.display().to_string(), "Fix it")]);
+    w.say("fix it").await;
+    until(&mut w, async |w| w.task(1).await.status == TaskStatus::Done).await;
+    let again = json!({"title": "Fix the review comments", "instructions": "Fix them", "continue_in": 1});
+    w.model.will(vec![ToolCall::new(tools::START_WORKER, again)]);
+    w.say("fix the review comments on t1").await;
+    until(&mut w, async |w| w.task(2).await.status == TaskStatus::Done).await;
+    assert_eq!(w.task(2).await.worktree, w.task(1).await.worktree);
+    assert_eq!(w.task(2).await.repo, repo.display().to_string());
+}
+
+#[tokio::test]
+async fn old_branches_come_up_on_one_card_to_delete() {
+    let (mut w, _tmp, repo) = world().await;
+    w.agents.push(Script::new().turn(|t| t.end(report(Report::done("Added it", Some("ok"))))));
+    committed_work(&mut w, &repo, Landing::Keep, "new.txt").await;
+    assert!(task_card(&w.brief().await).actions.iter().all(|a| a.run.is_none()), "kept: nothing to merge");
+    // Weeks later: the worktree went after 7 days, the branch stayed; at 30, the card.
+    w.advance_minutes(40 * 24 * 60).await;
+    let card = w.brief().await.cards.into_iter().find(|c| c.title == "1 old branch of Pico's").expect("the card");
+    assert_eq!(card.facts[0].label, "app pico/t1-add-it");
+    assert!(!Path::new(&w.task(1).await.worktree.unwrap().path).exists());
+    pico_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    w.settle().await;
+    assert!(w.messages().await.join("\n").contains("Deleted 1 old branch."));
+    assert!(git(&repo, &["branch", "--list", "pico/*"]).is_empty());
 }

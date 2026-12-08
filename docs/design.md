@@ -478,9 +478,12 @@ write-up shows as a pill with what it did and how it ended, never as a bare id.
 `checkout: yours`; a project's setup (Settings → Projects, `set_project_setup`): worktrees off,
 files to copy, a script; workers kept out of your checkout (refused on the permission path, and
 Claude Code deny rules); follow-ups from a finished task's card in its worktree, from a live one on
-its branch; cleanup of finished work (hourly) and removal from Settings. Not yet: landing (Merge
-into main, `pr` and `keep` rules), the branch and change on cards, `continue_in`, the housekeeping
-card, one `yours` task per repo at a time, fetching before branching. The plan as written:
+its branch; cleanup of finished work (hourly) and removal from Settings; landing per project
+(`Landing`: pr, merge, merge_push, keep, auto), Merge into main by code from the done card with
+conflicts back to the worker; the branch as facts on cards; `continue_in`; the housekeeping card;
+one `yours` task per repo at a time; fetching before branching. Not yet: the branch on a running
+task (cards only show finished work), a PR merged on GitHub finishing the cleanup at once, Discard,
+unknown folders under the worktrees root on the housekeeping card. The plan as written:
 
 Today a worker runs in the repo folder itself (`StartOptions::new(&task.repo, …)` in
 `crates/core/src/lead/workers.rs`), so two workers in one repo edit the same files and switch each

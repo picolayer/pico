@@ -39,6 +39,11 @@ continue_on?: string,
  */
 project?: string, 
 /**
+ * Or something Pico does itself, not a worker (`merge`: merge the task's branch into its
+ * base; `delete_branches`: the old branches a housekeeping card lists). Only rules set it.
+ */
+run?: string, 
+/**
  * Work since the card went up that already does this (set by Pico, not workers).
  */
 taken?: StepTaken, };

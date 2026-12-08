@@ -83,7 +83,13 @@ struct NextStep: Codable, Hashable, Sendable {
     var instructions: String?
     var url: String?
     var after: String?
+    /// Or something Pico does itself, not a worker (`merge`, `delete_branches`): started like
+    /// any other step.
+    var run: String?
     var taken: StepTaken?
+
+    /// A page to open (a PR, a CI run), not something to start.
+    var isLink: Bool { url != nil && instructions == nil && run == nil }
 }
 
 struct StepTaken: Codable, Hashable, Sendable {
@@ -464,6 +470,50 @@ struct ProjectSetup: Codable, Hashable, Sendable {
     var copy: [String] = []
     /// A shell script run in each new worktree before its worker starts (`bun install`).
     var script = ""
+    /// How finished work's branch goes back.
+    var landing = Landing.auto
+}
+
+extension ProjectSetup {
+    /// What an older Mac leaves out is the default.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        project = try c.decode(String.self, forKey: .project)
+        worktrees = try c.decodeIfPresent(Bool.self, forKey: .worktrees) ?? true
+        copy = try c.decodeIfPresent([String].self, forKey: .copy) ?? []
+        script = try c.decodeIfPresent(String.self, forKey: .script) ?? ""
+        landing = (try? c.decodeIfPresent(Landing.self, forKey: .landing)) ?? .auto
+    }
+}
+
+/// How a finished worktree's branch goes back into the project.
+enum Landing: String, Codable, Hashable, Sendable, CaseIterable {
+    case auto, pr, merge, mergePush = "merge_push", keep
+
+    /// One the Mac knows and this iPhone doesn't: Automatic.
+    init(from decoder: any Decoder) throws {
+        self = Landing(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .auto
+    }
+
+    var label: LocalizedStringResource {
+        switch self {
+        case .auto: "Automatic"
+        case .pr: "Pull request"
+        case .merge: "Merge"
+        case .mergePush: "Merge and push"
+        case .keep: "Keep the branch"
+        }
+    }
+
+    var detail: LocalizedStringResource {
+        switch self {
+        case .auto: "A pull request on GitHub, else Merge"
+        case .pr: "The worker pushes its branch and opens one"
+        case .merge: "Its card offers Merge into main"
+        case .mergePush: "Merge into main, then push it"
+        case .keep: "For you to merge yourself"
+        }
+    }
 }
 
 /// A task's own git worktree: a checkout of its project on a branch of its own.

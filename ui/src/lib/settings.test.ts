@@ -647,9 +647,13 @@ test("a project's setup, under Projects, readies each new worktree", async () =>
   await user.click(within(worktrees).getByRole('button', { name: 'Set up a project' }))
   await user.type(within(worktrees).getByRole('textbox', { name: 'Add to Files to copy for app' }), '.env{Enter}')
   await user.type(within(worktrees).getByRole('textbox', { name: 'Setup script for app' }), 'bun install')
+  await user.selectOptions(within(worktrees).getByRole('combobox', { name: 'When work is done in app' }), 'Merge and push')
+  expect(within(worktrees).getByText('Merge into main, then push it')).toBeInTheDocument()
   await user.click(within(worktrees).getByRole('button', { name: 'Save' }))
   await waitFor(() =>
-    expect(api.settingsState.project_setups).toEqual([{ project: 'app', worktrees: true, copy: ['.env'], script: 'bun install' }]),
+    expect(api.settingsState.project_setups).toEqual([
+      { project: 'app', worktrees: true, copy: ['.env'], script: 'bun install', landing: 'merge_push' },
+    ]),
   )
   expect(within(worktrees).getByRole('button', { name: 'Saved' })).toBeInTheDocument()
 

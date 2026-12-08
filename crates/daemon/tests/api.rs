@@ -1306,6 +1306,7 @@ async fn tapping_a_cards_next_step_starts_it() {
             after: None,
             continue_on: None,
             project: None,
+            run: None,
             taken: None,
         },
         pico_protocol::NextStep {
@@ -1316,6 +1317,7 @@ async fn tapping_a_cards_next_step_starts_it() {
             after: None,
             continue_on: None,
             project: None,
+            run: None,
             taken: None,
         },
     ];
@@ -2304,6 +2306,7 @@ async fn projects_setups_are_settings_and_worktrees_can_be_listed_and_removed() 
         worktrees: true,
         copy: vec![".env".into()],
         script: "bun install".into(),
+        landing: pico_protocol::Landing::Merge,
     };
     c.set_settings(Settings { project_setups: Some(vec![setup]), ..Default::default() }).await.unwrap();
     c.set_settings(Settings::default()).await.unwrap();

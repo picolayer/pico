@@ -236,7 +236,10 @@ pub async fn act(store: &Store, now: Time, card_id: CardId, index: u32) -> Resul
         .actions
         .get(index as usize)
         .ok_or_else(|| IntakeError::InvalidAnswer(format!("{card_id} has {} next steps", card.actions.len())))?;
-    if step.continue_on.is_none() && step.instructions.as_deref().is_none_or(|i| i.trim().is_empty()) {
+    if step.continue_on.is_none()
+        && step.run.is_none()
+        && step.instructions.as_deref().is_none_or(|i| i.trim().is_empty())
+    {
         return Err(IntakeError::InvalidAnswer(format!("{:?} is a link to open, not work to start", step.label)));
     }
     let kind = SignalKind::CardAction { card_id, index, label: step.label.clone() };

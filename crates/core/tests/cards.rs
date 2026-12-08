@@ -203,6 +203,7 @@ fn status_report() -> Report {
             after: None,
             continue_on: None,
             project: None,
+            run: None,
             taken: None,
         },
         NextStep {
@@ -213,6 +214,7 @@ fn status_report() -> Report {
             after: None,
             continue_on: None,
             project: None,
+            run: None,
             taken: None,
         },
     ];
@@ -354,6 +356,7 @@ fn step(label: &str, project: Option<&str>) -> NextStep {
         after: None,
         continue_on: None,
         project: project.map(Into::into),
+        run: None,
         taken: None,
     }
 }
@@ -536,6 +539,7 @@ async fn a_step_for_after_something_happens_watches_for_it_instead_of_starting_n
         after: Some("a promotion PR for GH-21984 merges into main".into()),
         continue_on: None,
         project: None,
+        run: None,
         taken: None,
     }];
     w.agents.push(Script::new().turn(move |t| t.end(report(r))));

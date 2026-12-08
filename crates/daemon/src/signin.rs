@@ -138,6 +138,7 @@ fn card(p: &Profile) -> NewCard {
             after: None,
             continue_on: None,
             project: None,
+            run: None,
             taken: None,
         },
         How::Login => NextStep {
@@ -150,6 +151,7 @@ fn card(p: &Profile) -> NewCard {
             after: None,
             continue_on: None,
             project: None,
+            run: None,
             taken: None,
         },
     };
@@ -173,6 +175,7 @@ fn card(p: &Profile) -> NewCard {
                 after: None,
                 continue_on: None,
                 project: None,
+                run: None,
                 taken: None,
             },
             longer,

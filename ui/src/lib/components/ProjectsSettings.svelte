@@ -5,7 +5,9 @@
   import Group from './ui/Group.svelte'
   import Names from './ui/Names.svelte'
   import Row from './ui/Row.svelte'
+  import Select from './ui/Select.svelte'
   import Switch from './ui/Switch.svelte'
+  import type { Landing } from '../api/types/Landing'
   import type { ProjectSetup } from '../api/types/ProjectSetup'
   import type { TaskId } from '../api/types/TaskId'
   import type { WorktreeInfo } from '../api/types/WorktreeInfo'
@@ -24,13 +26,22 @@
   })
   let adding = $state('')
 
+  /** How finished work lands, each with what it means. */
+  const LANDINGS: { value: Landing; label: string; detail: string }[] = [
+    { value: 'auto', label: 'Automatic', detail: 'A pull request on GitHub, else Merge' },
+    { value: 'pr', label: 'Pull request', detail: 'The worker pushes its branch and opens one' },
+    { value: 'merge', label: 'Merge', detail: 'Its card offers Merge into main' },
+    { value: 'merge_push', label: 'Merge and push', detail: 'Merge into main, then push it' },
+    { value: 'keep', label: 'Keep the branch', detail: 'For you to merge yourself' },
+  ]
+
   function add(e: SubmitEvent) {
     e.preventDefault()
     const project = adding.trim()
     if (!project) return
     adding = ''
     if (drafts.some((d) => d.project.toLowerCase() === project.toLowerCase())) return
-    drafts = [...drafts, { project, worktrees: true, copy: [], script: '' }]
+    drafts = [...drafts, { project, worktrees: true, copy: [], script: '', landing: 'auto' }]
   }
 
   async function save(d: ProjectSetup) {
@@ -101,6 +112,16 @@
                 placeholder="bun install"
               />
               <span class="said">Runs in the new worktree with $PICO_REPO (your checkout), $PICO_WORKTREE and $PICO_BRANCH set.</span>
+              <span class="line">
+                <span class="what">When work is done</span>
+                <Select
+                  label="When work is done in {d.project}"
+                  options={LANDINGS}
+                  value={d.landing ?? 'auto'}
+                  onchange={(l) => (d.landing = l)}
+                />
+              </span>
+              <span class="said">{LANDINGS.find((l) => l.value === (d.landing ?? 'auto'))?.detail}</span>
             {/if}
             <span class="actions">
               <Button variant="primary" onclick={() => void save(d)}>{saved === d.project ? 'Saved' : 'Save'}</Button>

@@ -178,6 +178,13 @@ private struct SetupSection: View {
                         .accessibilityLabel(Text("Setup script for \(setup.project)"))
                         .accessibilityIdentifier("script-\(setup.project)")
                 }
+                Picker(selection: $setup.landing) {
+                    ForEach(Landing.allCases, id: \.self) { l in Text(l.label).tag(l) }
+                } label: {
+                    Text("When Work Is Done")
+                    Text(setup.landing.detail)
+                }
+                .accessibilityIdentifier("landing-\(setup.project)")
             }
             HStack {
                 Button(saved ? "Saved" : "Save", action: save)

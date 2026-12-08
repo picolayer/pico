@@ -380,6 +380,11 @@ impl Core {
         let new = NewTask { backend, ..new.clone() };
         let mut task = self.store.insert_task(&new, self.now()).await?;
         self.give_worktree(&mut task, checkout).await?;
+        // In your checkout, one at a time.
+        if let Some(holder) = self.checkout_holder(&task).await? {
+            self.wait_for_checkout(task.clone(), holder).await?;
+            return Ok(self.store.task(task.id).await?);
+        }
         if self.must_wait(&task).await? {
             self.queue_task(task.clone()).await?;
             return Ok(self.store.task(task.id).await?);
@@ -401,9 +406,23 @@ impl Core {
         let now = self.now();
         match action {
             Action::StartWorker(a) => {
+                // Carrying on with a finished task's change: in its worktree, in its repo.
+                let earlier = match a.continue_in {
+                    Some(id) => {
+                        let t = self.store.task(id).await?;
+                        if t.status.is_open() || self.pool.is_live(t.id) {
+                            return Err(CoreError::Invalid(format!(
+                                "{id} is still going: message_worker it instead of continue_in"
+                            )));
+                        }
+                        Some(t)
+                    }
+                    None => None,
+                };
                 let repo = a
                     .repo
                     .filter(|r| !r.trim().is_empty())
+                    .or_else(|| earlier.as_ref().map(|t| t.repo.clone()))
                     .or_else(|| self.cfg.default_repo.clone())
                     .ok_or_else(|| CoreError::Invalid("no repo given and no default_repo configured".into()))?;
                 let situation = match a.situation_id {
@@ -425,7 +444,11 @@ impl Core {
                     signal_id: Some(s.id),
                     context: a.context.filter(|c| !c.trim().is_empty()).map(|c| c.trim().to_string()),
                 };
-                self.start_task(&new, super::Checkout::asked(a.checkout.as_deref(), a.base)).await?;
+                let checkout = match earlier.and_then(|t| t.worktree) {
+                    Some(w) => super::Checkout::Reuse(w),
+                    None => super::Checkout::asked(a.checkout.as_deref(), a.base),
+                };
+                self.start_task(&new, checkout).await?;
             }
             Action::MessageWorker(a) => {
                 let task = self.store.task(a.task_id).await?;
@@ -727,6 +750,7 @@ impl Core {
                         worktrees: true,
                         copy: vec![],
                         script: String::new(),
+                        landing: pico_protocol::Landing::Auto,
                     });
                 if let Some(script) = a.script {
                     setup.script = script;
@@ -736,6 +760,9 @@ impl Core {
                 }
                 if let Some(on) = a.worktrees {
                     setup.worktrees = on;
+                }
+                if let Some(landing) = a.landing {
+                    setup.landing = landing;
                 }
                 crate::worktree::set_setup(&self.store, setup).await?;
             }

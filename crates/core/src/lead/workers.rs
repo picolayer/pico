@@ -216,10 +216,8 @@ impl Core {
         // As chosen in Settings → Agents, else the agent's own model, else the workers' default.
         (opts.model, opts.effort) = crate::models::worker_model(&self.cfg, models, &task.backend);
         opts.output_schema = Some(Report::json_schema());
+        // Where its worktree is and how its work lands are added as it starts (`launch`).
         let mut system = prompt::WORKER_SYSTEM.to_string();
-        if let Some(w) = &task.worktree {
-            system.push_str(&format!("\n\n{}", crate::worktree::brief(w)));
-        }
         if let Some(learned) = learned {
             system.push_str(&format!("\n\n{learned}"));
         }
@@ -390,6 +388,10 @@ impl Core {
             // Carrying on comes first; the worker's own suggestions after.
             actions.splice(0..0, self.continue_steps(task).await?);
         }
+        // Its branch and how far it has come; done, how it lands.
+        let (branch_facts, landing) = self.worktree_card(task).await?;
+        facts.extend(branch_facts);
+        actions.splice(0..0, landing);
         let mut links = vec![];
         let (state, tone, priority, title, body) = match task.status {
             TaskStatus::Done => {

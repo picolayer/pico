@@ -397,6 +397,7 @@ fn card(key: Option<&str>, title: &str, priority: Priority) -> NewCard {
             after: None,
             continue_on: None,
             project: None,
+            run: None,
             taken: None,
         }],
         visual: Some(Visual::Tree {

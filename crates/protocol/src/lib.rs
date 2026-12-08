@@ -735,6 +735,12 @@ pub struct NextStep {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub project: Option<String>,
+    /// Or something Pico does itself, not a worker (`merge`: merge the task's branch into its
+    /// base; `delete_branches`: the old branches a housekeeping card lists). Only rules set it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    #[ts(optional)]
+    pub run: Option<String>,
     /// Work since the card went up that already does this (set by Pico, not workers).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(skip)]
@@ -1657,10 +1663,31 @@ pub struct ProjectSetup {
     /// A shell script run in each new worktree before its worker starts (`bun install`).
     #[serde(default)]
     pub script: String,
+    /// How finished work's branch goes back.
+    #[serde(default)]
+    pub landing: Landing,
 }
 
 fn yes() -> bool {
     true
+}
+
+/// How a finished worktree's branch goes back into the project.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Landing {
+    /// A pull request for a repo on GitHub, else Merge.
+    #[default]
+    Auto,
+    /// The worker pushes its branch and opens a pull request; its merge finishes the work.
+    Pr,
+    /// The done card offers Merge into main: rebased onto it, then main fast-forwarded, by Pico.
+    Merge,
+    /// Merge, then push main.
+    MergePush,
+    /// The branch stays, for you to merge yourself.
+    Keep,
 }
 
 /// A worktree Pico made for work, as it is on disk now (Settings → Projects).

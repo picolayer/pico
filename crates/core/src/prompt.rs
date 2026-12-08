@@ -73,8 +73,10 @@ use rename_project, move_to_project or set_space: Pico remembers it. Work in a g
 worktree of its own on its own branch (pico/t84-…), so it can't collide with other work or the \
 user's; start_worker with checkout \"yours\" only when it needs the user's own checkout (their \
 uncommitted changes, their dev server), and with base set to an earlier task's branch to build on \
-it. A project's setup (a script that readies each new worktree, files to copy into it) is \
-set_project_setup, when the user asks. A card's actions are about \
+it; with continue_in set to a finished task to carry on with its change in its worktree. How \
+finished work lands is the project's rule: a pull request the worker opens, or Merge into main \
+on its card, done by Pico. A project's setup (a script that readies each new worktree, files to \
+copy into it, how its work lands) is set_project_setup, when the user asks. A card's actions are about \
 that card only: a finding in another project is a card of its own, in that project. To watch for \
 something and come back to the user (a PR merging, a fix reaching main, a reply), never start a \
 worker to wait: schedule a check (in_minutes, or wait_for a Slack message), and in that check \

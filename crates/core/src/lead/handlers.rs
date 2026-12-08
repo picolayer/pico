@@ -55,6 +55,9 @@ impl Core {
         if let Some(to) = step.continue_on.as_deref() {
             return self.on_continue(t, &card, to).await;
         }
+        if let Some(run) = step.run.as_deref() {
+            return self.on_run(t, &card, run).await;
+        }
         let Some(instructions) = step.instructions.filter(|i| !i.trim().is_empty()) else { return Ok(()) };
         let task = match card.task_id {
             Some(id) => Some(self.store.task(id).await?),

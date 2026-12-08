@@ -153,7 +153,7 @@ impl Core {
     pub(super) async fn queued_on(&self, agent: &str) -> Result<Vec<Task>> {
         let mut ranked = vec![];
         for t in self.store.tasks_with_status(&[TaskStatus::Queued]).await? {
-            if t.backend != agent {
+            if t.backend != agent || self.waits_for_checkout(t.id).await? {
                 continue;
             }
             let priority = self.store.situation(t.situation_id).await?.priority;
@@ -256,6 +256,7 @@ impl Core {
                     after: None,
                     continue_on: Some(other),
                     project: None,
+                    run: None,
                     taken: None,
                 });
             }
@@ -269,6 +270,7 @@ impl Core {
                 after: None,
                 continue_on: Some(String::new()),
                 project: None,
+                run: None,
                 taken: None,
             });
         } else if limit.is_none() {
@@ -280,6 +282,7 @@ impl Core {
                 after: None,
                 continue_on: Some(String::new()),
                 project: None,
+                run: None,
                 taken: None,
             });
         } else if agent == LEAD || !queued.is_empty() {
@@ -291,6 +294,7 @@ impl Core {
                 after: None,
                 continue_on: Some(String::new()),
                 project: None,
+                run: None,
                 taken: None,
             });
         }
@@ -524,6 +528,7 @@ impl Core {
             after: None,
             continue_on: Some(String::new()),
             project: None,
+            run: None,
             taken: None,
         }];
         for other in self.agents_for(&task.backend, std::slice::from_ref(task)).await? {
@@ -535,6 +540,7 @@ impl Core {
                 after: None,
                 continue_on: Some(other),
                 project: None,
+                run: None,
                 taken: None,
             });
         }

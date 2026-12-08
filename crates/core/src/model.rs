@@ -320,6 +320,11 @@ pub struct StartWorker {
     /// an earlier task's `pico/t84-…`). Omit for the repo's default branch.
     #[serde(default)]
     pub base: Option<String>,
+    /// A finished task (`t84`) whose change this carries on ("fix the review comments", "push
+    /// the branch"): the work runs in its worktree, on its branch. For a task still going,
+    /// message_worker instead.
+    #[serde(default)]
+    pub continue_in: Option<TaskId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
@@ -611,6 +616,11 @@ pub struct SetProjectSetup {
     /// per task).
     #[serde(default)]
     pub worktrees: Option<bool>,
+    /// How finished work's branch goes back: `pr` (the worker opens a pull request), `merge`
+    /// (the user taps Merge into main), `merge_push` (and main is pushed), `keep` (the branch
+    /// stays), `auto` (a pull request on GitHub, else merge).
+    #[serde(default)]
+    pub landing: Option<pico_protocol::Landing>,
 }
 
 /// Put a project in a space: what it's part of (`monorepo` in `Amplified`, `pico` in
@@ -1268,7 +1278,8 @@ mod tests {
                 agent: None,
                 context: None,
                 checkout: None,
-                base: None
+                base: None,
+                continue_in: None
             })
         );
         assert!(Action::parse(&ToolCall::new("delete_everything", json!({}))).is_err());

@@ -354,6 +354,7 @@ impl Core {
         self.later(now).await?;
         self.remind(now).await?;
         self.flush_notifications();
+        self.release_checkouts().await?;
         self.tidy_worktrees().await?;
         self.prune_log(now).await
     }

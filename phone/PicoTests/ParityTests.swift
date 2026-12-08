@@ -456,6 +456,32 @@ struct ActionTests {
         #expect(model.worktrees?.contains { $0.taskId == kept.taskId } == false)
     }
 
+    @Test func howFinishedWorkLandsGoesBothWays() throws {
+        let s = try Wire.decoder.decode(PicoSettings.self, from: Data(#"""
+        {"developer":false,"access":"ask","project_setups":[{"project":"pico","worktrees":true,"copy":[],"script":"","landing":"merge_push"},
+                                                         {"project":"old","worktrees":true,"copy":[],"script":""},
+                                                         {"project":"newer","landing":"squash"}]}
+        """#.utf8))
+        #expect(s.projectSetups?.map(\.landing) == [.mergePush, .auto, .auto], "missing or unknown: Automatic")
+        let sent = String(decoding: try Wire.encoder.encode(s.projectSetups![0]), as: UTF8.self)
+        #expect(sent.contains(#""landing":"merge_push""#))
+        let back = try Wire.decoder.decode(ProjectSetup.self, from: Data(sent.utf8))
+        #expect(back == s.projectSetups![0])
+        #expect(String(localized: Landing.pr.label) == "Pull request")
+        #expect(String(localized: Landing.auto.detail) == "A pull request on GitHub, else Merge")
+    }
+
+    @Test func aStepPicoRunsItselfIsStartedNotOpened() throws {
+        let steps = try Wire.decoder.decode([NextStep].self, from: Data(#"""
+        [{"label":"Merge into main","run":"merge"},
+         {"label":"Delete 3 branches","run":"delete_branches","url":"https://github.com/o/r/branches"},
+         {"label":"Open the PR","url":"https://github.com/o/r/pull/9"}]
+        """#.utf8))
+        #expect(steps[0].run == "merge")
+        #expect(!steps[0].isLink && !steps[1].isLink, "started with POST /v1/cards/{id}/act")
+        #expect(steps[2].isLink)
+    }
+
     @Test func quarantineInAndOut() async {
         let model = AppModel.preview()
         let card = model.brief!.cards.first { $0.id == 3 }!

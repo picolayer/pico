@@ -155,7 +155,7 @@ extension PicoSettings {
         models: Models(lead: ModelChoice(harness: "claude-code", model: "opus", effort: .high), workers: ModelChoice()),
         modelsInUse: Models(lead: ModelChoice(harness: "claude-code", model: "opus", effort: .high), workers: ModelChoice(harness: "claude", effort: .medium)),
         projectSetups: [
-            ProjectSetup(project: "storefront", worktrees: true, copy: [".env", ".env.local"], script: "bun install\nbun run db:migrate"),
+            ProjectSetup(project: "storefront", worktrees: true, copy: [".env", ".env.local"], script: "bun install\nbun run db:migrate", landing: .pr),
             ProjectSetup(project: "monorepo", worktrees: false),
         ]
     )
