@@ -380,3 +380,6 @@ live in `design.md` say so.
 ### Usage beside the gear
 - [x] A setting for % used or % left beside the gear, % used by default (Mac).
 - [x] The same on the iPhone (its ring around the gear, and the Usage row in Settings).
+
+### Vercel
+- [x] Research what Vercel offers that Pico could use: for its own UX and infrastructure, for people who build on Vercel, and to run or build agents; ranked, with effort and sources (`docs/research/vercel-capabilities.md`).
