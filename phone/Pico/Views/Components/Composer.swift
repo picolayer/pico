@@ -12,6 +12,8 @@ struct Composer<Leading: View, Trailing: View>: View {
     /// bar never hears that it should let go of the keyboard.
     var focus: FocusState<Bool>.Binding
     var busy = false
+    /// Sends with nothing typed (a photo attached goes alone).
+    var sendsEmpty = false
     var sendLabel: LocalizedStringKey = "Send"
     /// Before the field (the + menu) and after it (the shield), each inside the glass.
     let leading: Leading
@@ -23,6 +25,7 @@ struct Composer<Leading: View, Trailing: View>: View {
         placeholder: String,
         focus: FocusState<Bool>.Binding,
         busy: Bool = false,
+        sendsEmpty: Bool = false,
         sendLabel: LocalizedStringKey = "Send",
         @ViewBuilder leading: () -> Leading,
         @ViewBuilder trailing: () -> Trailing,
@@ -32,6 +35,7 @@ struct Composer<Leading: View, Trailing: View>: View {
         self.placeholder = placeholder
         self.focus = focus
         self.busy = busy
+        self.sendsEmpty = sendsEmpty
         self.sendLabel = sendLabel
         self.leading = leading()
         self.trailing = trailing()
@@ -39,7 +43,7 @@ struct Composer<Leading: View, Trailing: View>: View {
     }
 
     private var ready: Bool {
-        !busy && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !busy && (sendsEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
     var body: some View {

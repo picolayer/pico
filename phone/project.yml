@@ -90,6 +90,8 @@ targets:
     sources:
       - path: PicoCamera
       - path: Pico/Shared/Intents.swift
+      # Pico itself, over the camera.
+      - path: Pico/Shared/PicoMascot.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.Pico.Camera

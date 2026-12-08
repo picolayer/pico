@@ -50,8 +50,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         Island.follow { token in await model.gotIsland(token) }
         // What the shortcuts work with (`Shortcuts.swift`).
         AppDependencyManager.shared.add(dependency: model)
-        // What Pico's camera took on the lock screen goes to Pico as soon as it's here.
+        // What Pico's camera took on the lock screen is attached as soon as it's here.
         Captures.follow { await model.sendCaptures() }
+        Appearance.shared.tellCamera()
         return true
     }
 
@@ -125,20 +126,6 @@ struct RootView: View {
         .onContinueUserActivity(NSUserActivityTypeLockedCameraCapture) { _ in
             Task { await model.sendCaptures() }
         }
-        .fullScreenCover(isPresented: Binding(get: { model.capturing }, set: { model.capturing = $0 })) {
-            CaptureCamera { taken in
-                model.capturing = false
-                guard let taken else { return }
-                // Kept now: the camera lets go of a video's file once this returns.
-                let folder = FileManager.default.temporaryDirectory.appending(path: "captures/\(UUID().uuidString)")
-                guard let file = try? taken.keep(in: folder) else {
-                    model.problem = String(localized: "Couldn't keep what the camera took.")
-                    return
-                }
-                Task { await model.send(captured: file, from: folder) }
-            }
-            .ignoresSafeArea()
-        }
     }
 
     /// Shows what a shortcut or control asked for, once linked.
@@ -146,7 +133,14 @@ struct RootView: View {
         guard model.isLinked, let ask = IntentInbox.take() else { return }
         switch ask {
         case .prompt: model.askForPrompt()
-        case .camera: model.capturing = true
+        case .camera:
+            // Over whatever's showing; a moment first, when it's just launched.
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                if !CameraSheet.present({ taken in model.took(taken) }) {
+                    model.problem = String(localized: "The camera isn't available right now.")
+                }
+            }
         }
     }
 

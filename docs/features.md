@@ -179,7 +179,7 @@ the iPhone calls isn't in the router any more).
 | The island, the hotkey, the menu bar icon, the app menu, the Dock icon, the panel window | Mac | They're the Mac's. |
 | Screen capture, dropping files, opening in your editor, reading in a window of its own | Mac | |
 | Swipe actions, haptics, pull to refresh, the lock screen's buttons, `pico://ask` (the Action button) | iPhone | |
-| Pico Camera: a photo or video that goes to Pico as soon as it's taken, from the Camera Control, the Action button, or a control in Control Center or on the Lock Screen, even while the iPhone is locked (Face ID, then it's sent; without it, it waits for the next open) | iPhone | The Mac has screen capture and the hotkey. `PicoCamera` (a locked camera capture extension), `Model/Captures.swift`. |
+| Pico Camera: a photo or video attached to the prompt as soon as it's taken (a note, or send it alone), from the Camera Control, the Action button, or a control in Control Center or on the Lock Screen, even while the iPhone is locked (Face ID, then Pico opens with it; without it, it waits for the next open); Pico's look over the camera | iPhone | The Mac has screen capture and the hotkey. `PicoCamera` (a locked camera capture extension), `Model/Captures.swift`. |
 | Pico's shortcuts, there once it's installed (Shortcuts, Siri, Spotlight, the Action button): Open Pico, Ask Pico, Tell Pico (without opening it), What Needs Me (said back), Pico Camera; controls: Pico Camera, Ask Pico | iPhone | The Mac has the hotkey. `App/Shortcuts.swift`, `Shared/Intents.swift`. |
 | Settings → Buttons and Shortcuts: how to put Pico on the Action button and the Camera Control, in Control Center and on the Lock Screen, and its shortcuts | iPhone | `ButtonsView`. |
 

@@ -2,6 +2,7 @@
 // (Pico's colour for marks: what's running, what's suggested, the caret) and the app icon. Kept
 // on the phone; the Mac keeps its own.
 
+import AppIntents
 import Observation
 import SwiftUI
 import UIKit
@@ -182,7 +183,17 @@ final class Appearance {
     }
 
     var accent: Accent {
-        didSet { defaults.set(accent.rawValue, forKey: Keys.accent) }
+        didSet {
+            defaults.set(accent.rawValue, forKey: Keys.accent)
+            tellCamera()
+        }
+    }
+
+    /// The lock screen's camera draws Pico in your accent too: it can't read these settings, so
+    /// it's told (`PicoCaptureContext`).
+    func tellCamera() {
+        let colour = accent.shades.dark
+        Task { try? await PicoCaptureIntent.updateAppContext(PicoCaptureContext(colour: colour)) }
     }
 
     /// The app icon chosen, or the build's own.

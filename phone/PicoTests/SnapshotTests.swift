@@ -79,6 +79,17 @@ struct SnapshotTests {
         try await Snapshot.check("settings-appearance", dark: false, height: 1500) { NavigationStack { AppearanceView() } }
     }
 
+    /// Pico's look over the camera (here over a stand-in for what it sees): Pico and what this is,
+    /// and the scanner's corners, in the accent.
+    @Test func theCameraIsPicos() async throws {
+        try await Snapshot.check("camera", dark: true, height: 852) {
+            ZStack {
+                LinearGradient(colors: [Color(white: 0.45), Color(white: 0.15)], startPoint: .top, endPoint: .bottom)
+                CameraOverlay(look: CameraLook())
+            }
+        }
+    }
+
     /// How to put Pico on the Action button and the Camera Control, and its shortcuts.
     @Test func buttons() async throws {
         try await Snapshot.check("settings-buttons", dark: false, height: 1700) { NavigationStack { ButtonsView() } }

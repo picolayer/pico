@@ -1,9 +1,10 @@
 // Pico's camera on the lock screen: from the Camera Control, the Action button, or the Pico
 // Camera control in Control Center or on the Lock Screen, even while the iPhone is locked
 // (Apple's locked camera capture). It can't reach the Mac from here (no network), so what you take
-// is kept in this session's folder, and Pico opens (Face ID first) and sends it to Pico on the Mac
-// (`Pico/Model/Captures.swift`). Without Face ID it waits, and goes when Pico next opens.
+// is kept in this session's folder, and Pico opens (Face ID first) with it attached to the prompt,
+// ready for a note (`Pico/Model/Captures.swift`). Without Face ID it waits for the next open.
 
+import AppIntents
 import ExtensionKit
 import LockedCameraCapture
 import SwiftUI
@@ -23,10 +24,12 @@ struct CaptureScreen: View {
     @State private var status: String?
     /// A new camera after each one (the picker stays on what it took otherwise).
     @State private var shots = 0
+    /// Your accent, as the app last said (`PicoCaptureContext`).
+    @State private var colour = CameraLook.teal
 
     var body: some View {
         ZStack(alignment: .top) {
-            CaptureCamera { taken in keep(taken) }
+            CaptureCamera(colour: colour) { taken in keep(taken) }
                 .id(shots)
                 .ignoresSafeArea()
             if let status {
@@ -36,8 +39,11 @@ struct CaptureScreen: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(.black.opacity(0.7), in: Capsule())
-                    .padding(.top, 56)
+                    .padding(.top, 170)
             }
+        }
+        .task {
+            if let context = try? await PicoCaptureIntent.appContext, let accent = context.colour { colour = accent }
         }
     }
 
@@ -50,13 +56,13 @@ struct CaptureScreen: View {
             return
         }
         shots += 1
-        status = String(localized: "Opening Pico to send it…")
+        status = String(localized: "Opening Pico…")
         let session = session
         Task {
             do {
                 try await session.openApplication(for: NSUserActivity(activityType: NSUserActivityTypeLockedCameraCapture))
             } catch {
-                status = String(localized: "Kept. It goes to Pico when you open it.")
+                status = String(localized: "Kept. It's in Pico when you next open it.")
             }
         }
     }

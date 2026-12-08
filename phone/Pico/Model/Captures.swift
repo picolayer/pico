@@ -1,9 +1,12 @@
 // What Pico's camera took on the lock screen (`PicoCamera`), waiting in its session folders (the
 // system moves each into the app's container when the camera closes) until it reaches the Mac:
-// `AppModel.sendCaptures` sends each session as one message to Pico, then lets the folder go.
+// `AppModel.sendCaptures` attaches it to the prompt, ready for a note, and lets the folder go once
+// it's uploaded.
 
+import AVFoundation
 import Foundation
 import LockedCameraCapture
+import UIKit
 
 @MainActor
 enum Captures {
@@ -33,5 +36,16 @@ enum Captures {
     static func sent(_ folder: URL) async {
         waiting.removeAll { $0 == folder }
         try? await LockedCameraCaptureManager.shared.invalidateSessionContent(at: folder)
+    }
+}
+
+extension Captured {
+    /// A small picture of a video's first frame, for the prompt.
+    static func thumbnail(ofVideo file: URL) async -> Data? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 360, height: 360)
+        guard let (frame, _) = try? await generator.image(at: .zero) else { return nil }
+        return UIImage(cgImage: frame).thumbnail()
     }
 }

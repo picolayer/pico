@@ -215,6 +215,7 @@ struct MainView: View {
                     placeholder: model.replyingTo == nil ? Placeholder.now() : String(localized: "Ask about it, or say what to do instead…"),
                     focus: $typing,
                     busy: model.attaching,
+                    sendsEmpty: !model.attachments.isEmpty && model.replyingTo == nil,
                     leading: { AddMenu() },
                     trailing: { AccessMenu() },
                     send: send

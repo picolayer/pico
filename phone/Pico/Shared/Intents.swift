@@ -24,8 +24,11 @@ struct PicoCaptureIntent: CameraCaptureIntent {
     }
 }
 
-/// What the camera remembers between launches (nothing yet).
-struct PicoCaptureContext: Codable, Sendable {}
+/// What the app tells the lock screen's camera (it can't read the app's settings): your accent.
+struct PicoCaptureContext: Codable, Sendable {
+    /// The accent's shade Pico is drawn in.
+    var colour: UInt32?
+}
 
 /// Opens Pico.
 struct OpenPicoIntent: AppIntent {
@@ -133,19 +136,5 @@ enum Captured: Equatable, Sendable {
         case "mp4", "m4v": "video/mp4"
         default: nil
         }
-    }
-
-    /// What goes to Pico with them: "A photo from the camera.", "2 videos from the camera.",
-    /// "A photo and a video from the camera."
-    static func describe(_ files: [URL]) -> String {
-        let photos = files.filter { type(of: $0)?.hasPrefix("image/") == true }.count
-        let videos = files.filter { type(of: $0)?.hasPrefix("video/") == true }.count
-        func count(_ n: Int, _ one: String, _ many: String) -> String? {
-            n == 0 ? nil : n == 1 ? "a \(one)" : "\(n) \(many)"
-        }
-        let parts = [count(photos, "photo", "photos"), count(videos, "video", "videos")].compactMap { $0 }
-        guard !parts.isEmpty else { return "From the camera." }
-        let what = parts.joined(separator: " and ")
-        return what.prefix(1).uppercased() + what.dropFirst() + " from the camera."
     }
 }

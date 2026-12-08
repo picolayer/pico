@@ -455,9 +455,6 @@ struct CameraAndShortcutsTests {
         #expect(Captured.files(in: folder) == [photo, video], "photos and videos, oldest first")
         #expect(Captured.type(of: photo) == "image/jpeg")
         #expect(Captured.type(of: video) == "video/quicktime")
-        #expect(Captured.describe([photo]) == "A photo from the camera.")
-        #expect(Captured.describe([photo, video]) == "A photo and a video from the camera.")
-        #expect(Captured.describe([video, video]) == "2 videos from the camera.")
     }
 
     @Test func whatNeedsYouInASentence() {

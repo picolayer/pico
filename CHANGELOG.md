@@ -33,8 +33,10 @@ while it changes fast), and commits follow
   it through Apple's push service, with the same push key as notifications. It stays when you
   leave the app. Off in Settings → Appearance.
 - Pico Camera on the iPhone: press the Camera Control (or the Action button, or the Pico Camera
-  control in Control Center or on the Lock Screen), take a photo or a video, and it goes to Pico,
-  even from the lock screen (after Face ID; without it, it waits and goes when Pico next opens).
+  control in Control Center or on the Lock Screen), take a photo or a video, and Pico opens with it
+  attached, ready for a note (or send it alone), even from the lock screen (after Face ID; without
+  it, it waits for the next open). The camera wears Pico's look (Pico, "what you take goes to
+  Pico", a scanner's corners in your accent) and comes up over whatever's open.
   Files you attach can now be up to 100 MB, on the Mac too.
 - Pico's shortcuts, there as soon as it's installed, for Siri, the Shortcuts app and the Action
   button: Open Pico, Ask Pico, Tell Pico (without opening it), What Needs Me (said back), and Pico

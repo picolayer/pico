@@ -400,3 +400,8 @@ live in `design.md` say so.
 - [x] Default shortcuts, installed with the app: Open Pico (to show how to set up the Action button), Ask Pico, Tell Pico, What Needs Me, Pico Camera; controls Pico Camera and Ask Pico.
 - [x] Settings → Buttons and Shortcuts: how to set up the Action button and the Camera Control (and Control Center, the Lock Screen, Siri). Unit, snapshot and UI tests.
 - [ ] Try it on the iPhone: the Camera Control set to Pico, from the lock screen and unlocked.
+- [x] Pico Dev wasn't offered under Camera Control → Launch Camera: the camera extension now says why it uses the camera (Apple wants it there too), and Settings → Buttons and Shortcuts has Allow the Camera.
+- [x] Pressing the Camera Control with Settings open showed Settings, not the camera: the camera now comes up over whatever's open.
+- [x] The camera looks like Pico's input, not a plain camera: Pico and "what you take goes to Pico", a scanner's corners in your accent (the lock screen's too).
+- [x] What the camera took is attached to the prompt, ready for a note, instead of sent alone; a photo can go with nothing typed.
+- [ ] Camera modes: slide between them (attach and type, describe it, find similar online, and your own with an icon and a quick prompt sent with the photo), added in Settings or by asking Pico.

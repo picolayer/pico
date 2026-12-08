@@ -33,12 +33,12 @@ struct ButtonsView: View {
                 Steps([
                     "Open the **Settings** app, then **Camera** → **Camera Control**.",
                     "Under **Launch Camera**, choose **\(name)**.",
-                    "Press the Camera Control: Pico's camera opens, even while your iPhone is locked. Take a photo or a video and tap **Use Photo** or **Use Video**: after Face ID, it goes to Pico.",
+                    "Press the Camera Control: Pico's camera opens, even while your iPhone is locked. Take a photo or a video and tap **Use Photo** or **Use Video**: after Face ID, Pico opens with it attached, ready for a note. Send it.",
                 ])
             } header: {
                 Label("Camera Control", systemImage: "camera.shutter.button")
             } footer: {
-                Text("On iPhone 16 and later. \(name) needs the camera first, or iOS doesn't offer it there. Without Face ID, what you took waits, and goes when you next open \(name).")
+                Text("On iPhone 16 and later. \(name) needs the camera first, or iOS doesn't offer it there. Without Face ID, what you took waits, and is attached when you next open \(name).")
             }
             .accessibilityIdentifier("buttons-camera")
 
@@ -84,7 +84,7 @@ struct ButtonsView: View {
         ("Ask Pico", "Opens Pico ready to type or dictate.", "text.bubble"),
         ("Tell Pico", "Sends Pico a message without opening it.", "paperplane"),
         ("What Needs Me", "Says what needs you, and what's running.", "exclamationmark.bubble"),
-        ("Pico Camera", "A photo or video, straight to Pico.", "camera"),
+        ("Pico Camera", "A photo or video for Pico, with a note if you like.", "camera"),
     ]
 }
 

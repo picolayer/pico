@@ -11,6 +11,10 @@ struct PendingAttachment: Identifiable, Equatable, Sendable {
         case uploading
         case ready(Attachment)
         case failed(String)
+
+        var isReady: Bool {
+            if case .ready = self { true } else { false }
+        }
     }
 
     let id = UUID()
@@ -138,11 +142,13 @@ extension AppModel {
         previews[url] = (await quietly(c.string ?? "v1/preview", as: LinkPreview?.self)) ?? nil
     }
 
-    /// Attach a file to the next message: it goes to the Mac now, so sending doesn't wait.
-    func attach(_ data: Data, name: String, type: String, thumbnail: Data? = nil) {
+    /// Attach a file to the next message: it goes to the Mac now, so sending doesn't wait. The
+    /// upload, to wait for: whether it reached the Mac.
+    @discardableResult
+    func attach(_ data: Data, name: String, type: String, thumbnail: Data? = nil) -> Task<Bool, Never> {
         let item = PendingAttachment(name: name, type: type, size: data.count, thumbnail: thumbnail)
         attachments.append(item)
-        Task {
+        return Task {
             let state: PendingAttachment.State
             do {
                 let n = attachments.count
@@ -154,6 +160,7 @@ extension AppModel {
                 state = .failed(error.localizedDescription)
             }
             if let i = attachments.firstIndex(where: { $0.id == item.id }) { attachments[i].state = state }
+            return state.isReady
         }
     }
 

@@ -47,6 +47,7 @@
 		68E69371A52BFF6525D79484 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96FB539D8A2F42A8D2620A9A /* MainView.swift */; };
 		6CE6161B1422110A67118657 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = D60261CA86668551C8F10001 /* Controls.swift */; };
 		6CEA1BFAC47D17C149986C93 /* BriefCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8555F52F515CFAC2ADD2BA4A /* BriefCache.swift */; };
+		6E48608BF0E56D2A7B1A51B3 /* CameraSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8BC7E6D669428BBEA970205 /* CameraSheet.swift */; };
 		716D0E2D360DEF377CEBE7B0 /* card-steps.png in Resources */ = {isa = PBXBuildFile; fileRef = CADC050568B9082C6C60D733 /* card-steps.png */; };
 		7D371F1322AF2F65C7F3AF01 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21DE19E97E1A09825B389CA6 /* ChatView.swift */; };
 		7E53D517D528332EFAE296F6 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ADF7627D4834A0967C49F6 /* HistoryView.swift */; };
@@ -79,6 +80,7 @@
 		C162A6C02C066345860A4EFC /* ContextsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E966EDC325500DB023785BF /* ContextsView.swift */; };
 		C2B24E5C44F43E5ABDBB4039 /* decision-permission.png in Resources */ = {isa = PBXBuildFile; fileRef = C2EB208062FD222E50BA5272 /* decision-permission.png */; };
 		C38C7839BF299401BAC7041A /* PicoMascot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD84765A5417B0BF1481340C /* PicoMascot.swift */; };
+		CF9ABBE964294CAB70AFD672 /* PicoMascot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD84765A5417B0BF1481340C /* PicoMascot.swift */; };
 		D58BE669760A8B69F5B331A4 /* SlackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C939395596816D5D14C94BA1 /* SlackView.swift */; };
 		D81089A3933E70BC94D63D31 /* markdown-printed.png in Resources */ = {isa = PBXBuildFile; fileRef = 8EB82CE7374DF54AAEF72B86 /* markdown-printed.png */; };
 		D9F9624DAE4949433E84D473 /* task-peek.png in Resources */ = {isa = PBXBuildFile; fileRef = B5638586758242D381BD715A /* task-peek.png */; };
@@ -225,6 +227,7 @@
 		A818EA1D2BE225F299F05B7B /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerSheet.swift; sourceTree = "<group>"; };
 		A86302C65EFC695B3FF88445 /* task-peek-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "task-peek-dark.png"; sourceTree = "<group>"; };
+		A8BC7E6D669428BBEA970205 /* CameraSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSheet.swift; sourceTree = "<group>"; };
 		B28803597C95A51C9496F625 /* card-steps-together.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "card-steps-together.png"; sourceTree = "<group>"; };
 		B5260D06E3218AF3CD0D8FFE /* Intents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
 		B5638586758242D381BD715A /* task-peek.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "task-peek.png"; sourceTree = "<group>"; };
@@ -267,6 +270,7 @@
 			isa = PBXGroup;
 			children = (
 				0C3E071766309B10A5183CB2 /* Attachments.swift */,
+				A8BC7E6D669428BBEA970205 /* CameraSheet.swift */,
 				2B01EB0679FFB228FAE628A1 /* Composer.swift */,
 				694A07F8E57408BD5AAD93F2 /* Content.swift */,
 				D60261CA86668551C8F10001 /* Controls.swift */,
@@ -670,6 +674,7 @@
 				32F83599F6479806C90BDB9D /* CaptureCamera.swift in Sources */,
 				A28F6F6DDA3CD5BB3B06D489 /* Intents.swift in Sources */,
 				2C02CA6B78E7768D0A454050 /* PicoCamera.swift in Sources */,
+				CF9ABBE964294CAB70AFD672 /* PicoMascot.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -684,6 +689,7 @@
 				A7D0B19C6F3C963C39850714 /* Attachments.swift in Sources */,
 				6CEA1BFAC47D17C149986C93 /* BriefCache.swift in Sources */,
 				0B23FA05018FB7F5DEB591FC /* ButtonsView.swift in Sources */,
+				6E48608BF0E56D2A7B1A51B3 /* CameraSheet.swift in Sources */,
 				FDFF99DBCD3F612888FD065B /* CaptureCamera.swift in Sources */,
 				1435412892E31BEE7F38ABDF /* Captures.swift in Sources */,
 				BD1DBFF8589011A24640808B /* CardDetailView.swift in Sources */,

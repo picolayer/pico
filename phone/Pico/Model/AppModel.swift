@@ -119,8 +119,6 @@ final class AppModel {
     /// This iPhone's address at Apple's push service, and the last one the Mac took.
     private var pushToken: String?
     private var pushTokenSent: String?
-    /// Pico's camera, in the app (a shortcut, or the Camera Control while unlocked).
-    var capturing = false
     /// Sending what the camera took on the lock screen, now.
     private var sendingCaptures = false
     /// Apple's addresses for the island (`Island.follow`), and what the Mac last took.
@@ -402,56 +400,49 @@ final class AppModel {
 
     // MARK: Pico's camera, shortcuts
 
-    /// Sends what Pico's camera took on the lock screen and hasn't gone yet (`Captures`): each
-    /// session's photos and videos as one message to Pico. A session that went is let go; one that
-    /// didn't waits for the next try (the app coming to the front, the Mac answering).
+    /// Attaches what Pico's camera took on the lock screen (`Captures`) to the prompt, ready for
+    /// you to add a note and send, once the Mac answers. A session's folder goes once all of it
+    /// reached the Mac; if any didn't, it's tried again next time (the app coming to the front, the
+    /// Mac answering).
     func sendCaptures() async {
-        guard link != nil, !sample, !sendingCaptures, !Captures.waiting.isEmpty else { return }
+        guard link != nil, daemon != nil, !sample, !sendingCaptures, !Captures.waiting.isEmpty else { return }
         sendingCaptures = true
         defer { sendingCaptures = false }
-        guard let daemon = await reach() else { return }
+        var attached = false
         for folder in Captures.waiting {
-            let files = Captured.files(in: folder)
-            if files.isEmpty {
-                await Captures.sent(folder)
-            } else if await send(captured: files, via: daemon) {
-                await Captures.sent(folder)
+            var reached = true
+            for file in Captured.files(in: folder) {
+                reached = await attach(captured: file) && reached
+                attached = true
             }
+            if reached { await Captures.sent(folder) }
         }
+        if attached { askForPrompt() }
     }
 
-    /// Sends what the camera in the app took (`file`, kept in `folder`, which goes after).
-    func send(captured file: URL, from folder: URL) async {
-        defer { try? FileManager.default.removeItem(at: folder) }
-        guard let daemon = await reach() else {
-            problem = String(localized: "Can't reach your Mac, so the photo didn't go. Check that Tailscale is on, on both.")
+    /// The camera in the app took something (nil: cancelled): attached to the prompt now (the
+    /// camera lets go of a video's file once this returns), ready for a note.
+    func took(_ taken: Captured?) {
+        guard let taken else { return }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "captures/\(UUID().uuidString)")
+        guard let file = try? taken.keep(in: folder) else {
+            problem = String(localized: "Couldn't keep what the camera took.")
             return
         }
-        await send(captured: [file], via: daemon)
+        Task {
+            await attach(captured: file)
+            try? FileManager.default.removeItem(at: folder)
+            askForPrompt()
+        }
     }
 
-    /// Uploads `files` and sends them to Pico as one message, shown over the prompt as if you'd
-    /// typed it ("A photo from the camera."). False when it didn't go.
+    /// Attaches a photo or video the camera took (with a picture of it, for the prompt); whether it
+    /// reached the Mac.
     @discardableResult
-    private func send(captured files: [URL], via daemon: Daemon) async -> Bool {
-        var ids: [String] = []
-        var names: [String] = []
-        for file in files {
-            guard let type = Captured.type(of: file), let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { continue }
-            do {
-                let kept = try await daemon.upload(data, name: file.lastPathComponent, type: type)
-                ids.append(kept.id)
-                names.append(kept.name)
-            } catch {
-                problem = String(localized: "What the camera took didn't reach your Mac: \(error.localizedDescription)")
-                return false
-            }
-        }
-        guard !ids.isEmpty else { return true }
-        requests.removeAll { !$0.pending }
-        let item = Request(text: Captured.describe(files), state: .sending, sent: nil, about: nil, files: names)
-        requests.append(item)
-        return await post(item, files: ids, via: daemon)
+    private func attach(captured file: URL) async -> Bool {
+        guard let type = Captured.type(of: file), let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return true }
+        let thumbnail = type.hasPrefix("image/") ? UIImage(data: data)?.thumbnail() : await Captured.thumbnail(ofVideo: file)
+        return await attach(data, name: file.lastPathComponent, type: type, thumbnail: thumbnail).value
     }
 
     /// Sends `text` to Pico without the app on screen (a shortcut, Siri). Nil when it went;
@@ -649,7 +640,8 @@ final class AppModel {
     @discardableResult
     func say(_ text: String, showing: String? = nil, about: String? = nil) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return false }
+        // A photo alone goes too.
+        guard !text.isEmpty || !attachments.isEmpty else { return false }
         if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) {
             problem = String(localized: "A file didn't reach your Mac: take it off, or attach it again.")
             return false
@@ -659,6 +651,8 @@ final class AppModel {
         // Answered ones make way: what you just asked is what you're watching.
         requests.removeAll { !$0.pending }
         var item = Request(text: showing ?? text, state: .sending, sent: showing == nil ? nil : text, about: about, files: files.map(\.name))
+        if item.text.isEmpty { item.text = files.map(\.name).joined(separator: ", ") }
+        item.sent = item.sent ?? (text.isEmpty ? "" : nil)
         requests.append(item)
         if sample {
             await pretendToAnswer(item)
