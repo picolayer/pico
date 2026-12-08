@@ -136,8 +136,10 @@ const p12Pass = readFileSync(passPath, 'utf8').trim()
 run(['openssl', 'pkcs12', '-export', '-keypbe', 'PBE-SHA1-3DES', '-certpbe', 'PBE-SHA1-3DES', '-macalg', 'sha1', '-inkey', keyFile, '-in', join(SIGNING, 'apple-distribution.pem'),
   '-name', 'Pico Apple Distribution', '-out', p12Path, '-passout', `pass:${p12Pass}`])
 run(['chmod', '600', p12Path])
+// The keychain lists identities by their certificate's SHA-1.
+const sha1 = run(['openssl', 'x509', '-noout', '-fingerprint', '-sha1'], certPem).split('=')[1]!.replaceAll(':', '').trim()
 const identities = run(['security', 'find-identity', '-v', '-p', 'codesigning'])
-if (!identities.includes(cert.attributes.name)) {
+if (!identities.toUpperCase().includes(sha1.toUpperCase())) {
   run(['security', 'import', p12Path, '-P', p12Pass, '-T', '/usr/bin/codesign', '-T', '/usr/bin/security'])
   console.log('Put it in the login keychain.')
 }
