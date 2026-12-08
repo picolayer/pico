@@ -124,6 +124,9 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .picoAsked)) { _ in answerAsk() }
         // Opened from Pico's camera on the lock screen: what it took goes now.
         .onContinueUserActivity(NSUserActivityTypeLockedCameraCapture) { _ in
+            Captures.openedFromCamera = .now
+            if IntentInbox.pending == .camera { _ = IntentInbox.take() }
+            CameraSheet.close()
             Task { await model.sendCaptures() }
         }
     }
@@ -134,9 +137,11 @@ struct RootView: View {
         switch ask {
         case .prompt: model.askForPrompt()
         case .camera:
-            // Over whatever's showing; a moment first, when it's just launched.
+            // Over whatever's showing; a moment first, when it's just launched. Not when Pico was
+            // opened from the lock screen's camera with what it took (iOS asks for the camera then too).
             Task {
-                try? await Task.sleep(for: .milliseconds(300))
+                try? await Task.sleep(for: .milliseconds(400))
+                guard !Captures.justOpened else { return }
                 if !CameraSheet.present({ taken in model.took(taken) }) {
                     model.problem = String(localized: "The camera isn't available right now.")
                 }

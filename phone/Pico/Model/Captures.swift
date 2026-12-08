@@ -12,6 +12,14 @@ import UIKit
 enum Captures {
     /// Session folders not sent yet.
     private(set) static var waiting: [URL] = []
+    /// When Pico was last opened from the lock screen's camera (with what it took). iOS runs the
+    /// camera's intent in the app then too; the app's own camera mustn't come up over it.
+    static var openedFromCamera: Date?
+
+    /// Whether Pico was just opened from the lock screen's camera.
+    static var justOpened: Bool {
+        openedFromCamera.map { Date.now.timeIntervalSince($0) < 5 } ?? false
+    }
     private static var following = false
 
     /// Follows the folders as the camera leaves them, for as long as the app runs; `changed` runs

@@ -27,6 +27,13 @@ enum CameraSheet {
         return true
     }
 
+    /// Closes the camera, if it's showing (Pico was opened from the lock screen's camera, with what
+    /// it took: that's the camera, already).
+    static func close() {
+        showing?.picker.dismiss(animated: false)
+        showing = nil
+    }
+
     /// The screen on top: the key window's, then whatever it presents, all the way up.
     private static func topmost() -> UIViewController? {
         let window = UIApplication.shared.connectedScenes
