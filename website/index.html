@@ -243,15 +243,8 @@
           </div>
 
           <div class="join-box">
-            <!-- Without JavaScript, the form posts and the page comes back here (server/waitlist.ts). -->
-            <div class="nojs-result nojs-joined" id="waitlist-joined" role="status">
-              <img src="./assets/pico/done.svg" alt="" width="64" height="64" />
-              <p><b>You're on the list.</b> We'll email you when there's a place for you.</p>
-            </div>
-            <div class="nojs-result nojs-error" id="waitlist-error" role="alert">
-              <p><b>That didn't go through.</b> Check your email address and try again.</p>
-            </div>
-
+            <!-- The build puts the waitlist's address in action (scripts/build.ts). Without JavaScript, the
+                 form posts there and Google shows a short page that says how it went. -->
             <form class="form" method="post" action="/api/waitlist" novalidate data-waitlist>
               <input type="hidden" name="source" value="join" />
               <div class="field">

@@ -68,6 +68,9 @@ requires) and counts builds in `CURRENT_PROJECT_VERSION`.
   clippy and tests; the panel's generated API types; svelte-check and the panel's tests; the
   desktop app compiling on Linux; end-to-end tests in Chromium and WebKit; the website's types,
   its waitlist tests, and its end-to-end tests in Chromium and WebKit.
+- `.github/workflows/website.yml`, on a push to `main` that changes `website/`: publishes the
+  site to GitHub Pages. It stays off until the repository variable `WAITLIST_URL` is set
+  (`website/README.md`, "To go live").
 - `.github/workflows/release.yml`, on a `v*` tag (or run by hand for a pushed tag): the GitHub
   release from this changelog, the macOS app (`.dmg`) and daemon, the Linux daemon and app
   (`.deb`, AppImage), and the iPhone app on TestFlight. Mac minutes cost about ten times Linux

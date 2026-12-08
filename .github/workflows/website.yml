@@ -1,0 +1,58 @@
+# Publishes website/ to GitHub Pages when a push to main changes it. Off until the waitlist has
+# somewhere to go: the jobs run once the repository variable WAITLIST_URL holds the address of the
+# waitlist's Apps Script web app (website/README.md, "To go live"). CI tests the site on every PR.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', '.github/workflows/website.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One publish at a time; a newer push waits rather than cancelling one halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    if: vars.WAITLIST_URL != ''
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v4
+      - id: pages
+        uses: actions/configure-pages@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - name: Build, with the form posting to the waitlist
+        run: bun run build
+        env:
+          WAITLIST_URL: ${{ vars.WAITLIST_URL }}
+          # The site's address (the custom domain once there is one), for the link preview image.
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/dist
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

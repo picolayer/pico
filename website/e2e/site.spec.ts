@@ -1,15 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { existsSync, readFileSync } from 'node:fs'
-import { WAITLIST_FILE } from '../playwright.config'
+import { WAITLIST_FILE, WAITLIST_URL } from '../playwright.config'
 
 /** A new address each run, so tests don't see each other's signups. */
 const fresh = (tag: string) => `${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`
-const saved = (email: string) =>
-  existsSync(WAITLIST_FILE) &&
-  readFileSync(WAITLIST_FILE, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .some((line) => JSON.parse(line).email === email)
+/** The Sheet's row for an email: Joined, Email, Name, Role, Source. */
+const row = (email: string) => (existsSync(WAITLIST_FILE) ? (JSON.parse(readFileSync(WAITLIST_FILE, 'utf8')) as unknown[][]) : []).find((r) => r[1] === email)
 
 /** The page, failing the test on any error in its console. */
 async function open(page: Page) {
@@ -21,10 +17,12 @@ async function open(page: Page) {
 }
 
 test('the page says what Pico is, with nothing broken', async ({ page }) => {
-  // The headers vercel.json sets; a script or style they'd block shows up as a console error below.
-  const res = await page.request.get('/')
-  expect(res.headers()['content-security-policy']).toContain("script-src 'self'")
   const errors = await open(page)
+  // The policy the build puts in the page, as GitHub Pages can't send headers. Anything it blocks
+  // shows up as a console error below.
+  const policy = page.locator('meta[http-equiv="Content-Security-Policy"]')
+  await expect(policy).toHaveAttribute('content', /script-src 'self';/)
+  await expect(policy).toHaveAttribute('content', /connect-src 'self' http:\/\/127\.0\.0\.1:5192;/)
   await expect(page).toHaveTitle(/^Pico/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/One agent you talk to\.\s*It runs the rest\./)
   await expect(page.getByRole('img', { name: /Pico's panel/ })).toBeVisible()
@@ -74,24 +72,23 @@ test('joining: the email is checked, then the signup is saved', async ({ page })
   await expect(page.locator('.done')).toBeFocused()
   await expect(page.locator('[data-email]')).toHaveText(address)
   await expect(page.locator('form[data-waitlist]')).toBeHidden()
-  await expect.poll(() => saved(address)).toBe(true)
-  const line = readFileSync(WAITLIST_FILE, 'utf8').split('\n').find((l) => l.includes(address))!
-  expect(JSON.parse(line)).toMatchObject({ email: address, name: 'Ada Lovelace', role: 'founder', source: 'join' })
+  await expect.poll(() => row(address)).toEqual([expect.any(String), address, 'Ada Lovelace', 'Founder', 'join'])
 })
 
 test("when the waitlist can't save, the form says so and can be sent again", async ({ page }) => {
   await open(page)
   let calls = 0
-  await page.route('**/api/waitlist', (route) => {
+  // Google answers 200 whatever happened; the body says.
+  await page.route(WAITLIST_URL, (route) => {
     calls++
     return calls === 1
-      ? route.fulfill({ status: 503, json: { ok: false, error: 'not_configured', message: 'The waitlist is not open yet. Try again later.' } })
+      ? route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, json: { ok: false, error: 'store_failed', message: 'Your signup did not save. Try again in a minute.' } })
       : route.abort('failed')
   })
   await page.getByLabel('Email').fill(fresh('down'))
   const join = page.locator('#join').getByRole('button', { name: 'Join the waitlist' })
   await join.click()
-  await expect(page.getByRole('alert').filter({ hasText: 'The waitlist is not open yet. Try again later.' })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'Your signup did not save. Try again in a minute.' })).toBeVisible()
   await expect(join).toBeEnabled()
   await join.click()
   await expect(page.getByRole('alert').filter({ hasText: 'Check your connection and try again.' })).toBeVisible()
@@ -100,13 +97,13 @@ test("when the waitlist can't save, the form says so and can be sent again", asy
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false })
 
-  test('the form still posts, and the page says it worked', async ({ page }) => {
+  test("the form still posts, and the waitlist's page says it worked", async ({ page }) => {
     await page.goto('/')
     const address = fresh('nojs')
     await page.getByLabel('Email').fill(address)
     await page.locator('#join').getByRole('button', { name: 'Join the waitlist' }).click()
-    await expect(page).toHaveURL(/#waitlist-joined$/)
-    await expect(page.locator('#waitlist-joined')).toBeVisible()
-    await expect.poll(() => saved(address)).toBe(true)
+    await expect(page).toHaveURL(WAITLIST_URL)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText("You're on the list.")
+    await expect.poll(() => row(address)?.[1]).toBe(address)
   })
 })

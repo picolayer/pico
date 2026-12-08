@@ -382,5 +382,6 @@ live in `design.md` say so.
 - [ ] The same on the iPhone (its ring around the gear).
 
 ### Website
-- [x] A website for Pico with a waitlist (`website/`): what Pico is, how it works, its features, Pico's poses, questions, and a waitlist form (email, and optionally name and role) with a privacy note. Static, built with Bun; the waitlist is one serverless function whose store comes from the environment (Upstash Redis, a webhook, or both). Tests for the endpoint, and end to end in Chromium and the iPhone's WebKit at desktop and phone sizes. PR #52.
-- [ ] Live: hosting, the waitlist store, the domain and a contact address (`website/README.md`, "To go live").
+- [x] A website for Pico with a waitlist (`website/`): what Pico is, how it works, its features, Pico's poses, questions, and a waitlist form (email, and optionally name and role) with a privacy note. Static, built with Bun. Tests for the waitlist, and end to end in Chromium and the iPhone's WebKit at desktop and phone sizes. PR #52.
+- [x] Hosted on GitHub Pages (2026-12-07 decision): a workflow publishes `website/` from main, and the waitlist moves to a Google Apps Script web app that saves to a Google Sheet, since Pages only serves files. PR #52.
+- [ ] Live: GitHub Pages on for the repo (a private repo needs GitHub Team), the Sheet and its script, the domain and a contact address (`website/README.md`, "To go live").

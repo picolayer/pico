@@ -892,8 +892,7 @@ input[aria-invalid='true'] {
   text-align: center;
   outline: none;
 }
-.done img,
-.nojs-result img {
+.done img {
   image-rendering: pixelated;
   margin-bottom: 10px;
 }
@@ -910,32 +909,6 @@ input[aria-invalid='true'] {
   color: var(--text);
   font-weight: 600;
 }
-/* Without JavaScript: the page comes back at #waitlist-joined or #waitlist-error. */
-.nojs-result {
-  display: none;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 18px;
-  padding: 14px 16px;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  color: var(--muted);
-}
-.nojs-result b {
-  color: var(--text);
-}
-.nojs-result img {
-  width: 40px;
-  height: 40px;
-  margin: 0;
-}
-.nojs-result:target {
-  display: flex;
-}
-.nojs-error {
-  border-color: color-mix(in srgb, var(--red) 50%, transparent);
-}
-
 /* ── Footer ──────────────────────────────────────────────────────────────────────────────── */
 .foot {
   padding: 28px 0 calc(28px + env(safe-area-inset-bottom));

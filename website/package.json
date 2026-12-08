@@ -6,11 +6,11 @@
     "dev": "bun --hot scripts/serve.ts",
     "build": "bun scripts/build.ts",
     "preview": "bun scripts/build.ts && bun scripts/serve.ts --dist",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && bun scripts/apps-script.ts --check",
     "test": "bun test test/",
-    "e2e": "bun scripts/build.ts && playwright test",
+    "e2e": "playwright test",
     "assets": "bun scripts/assets.ts",
-    "export": "bun scripts/export.ts"
+    "apps-script": "bun scripts/apps-script.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

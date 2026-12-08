@@ -1,7 +1,7 @@
 // The page's only script: the waitlist form, sent without leaving the page, and the prompt in the
-// panel typing itself out. Without it, the form still posts (server/waitlist.ts answers a plain
-// form post with a redirect back here).
-import { MESSAGES, parseSignup, type Problem } from '../server/waitlist'
+// panel typing itself out. Without it, the form still posts, and the waitlist's Apps Script answers
+// with a page of its own (apps-script/waitlist.ts).
+import { MESSAGES, parseSignup, type Problem } from './signup'
 
 const NETWORK = 'Your signup did not go through. Check your connection and try again.'
 
@@ -43,20 +43,18 @@ function waitlist(form: HTMLFormElement) {
     button.disabled = true
     button.textContent = 'Joining…'
     try {
-      const res = await fetch(form.action, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify(fields()),
-      })
+      // A plain form body and no headers of our own: a "simple" request, which Google's address
+      // takes from another site without asking first. It answers 200 either way; the body says.
+      const res = await fetch(form.action, { method: 'POST', body: new URLSearchParams({ ...fields(), reply: 'json' }) })
       const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: Problem; message?: string } | null
-      if (res.ok && body?.ok) {
+      if (body?.ok === true) {
         box.querySelector<HTMLElement>('[data-email]')!.textContent = email.value.trim()
         form.hidden = true
         done.hidden = false
         done.focus()
         return
       }
-      const message = body?.message ?? (body?.error ? MESSAGES[body.error] : NETWORK)
+      const message = (body?.error && MESSAGES[body.error]) || body?.message || NETWORK
       if (body?.error === 'invalid_email') {
         fieldProblem(message)
         email.focus()

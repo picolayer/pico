@@ -122,9 +122,9 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
-      - name: Types
+      - name: Types, and the committed Code.gs matches its source
         run: bun run check
-      - name: The waitlist endpoint and its stores
+      - name: The waitlist's Apps Script and the page build
         run: bun run test
       - run: bunx playwright install --with-deps chromium webkit
       - name: The built site in Chromium and WebKit, desktop and phone sizes
