@@ -9,7 +9,7 @@ use pico_core::{Clock, RecordingNotifier, ScriptedModel, SystemClock};
 use pico_daemon::client::{Client, ClientError};
 use pico_daemon::{AppState, DesktopNotifier, Notifications};
 use pico_protocol::api::StreamEvent;
-use pico_protocol::{Brief, DecisionId, Report, TaskId};
+use pico_protocol::{AgentProjects, Brief, DecisionId, Priority, Report, Reserve, TaskId};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::oneshot;
@@ -806,7 +806,7 @@ async fn notifications_go_to_the_desktop_app_when_it_listens() {
     use pico_core::Notifier;
     let d = daemon().await;
     let n = pico_protocol::Notification {
-        priority: pico_protocol::Priority::P1,
+        priority: Priority::P1,
         title: "t5 blocked: Fix Android bugs".into(),
         body: "needs a login".into(),
         about: None,
@@ -1239,7 +1239,7 @@ async fn a_card_can_be_put_off_or_dismissed_with_a_word_pico_learns_from() {
         tone: pico_protocol::CardTone::Info,
         task_id: None,
         situation_id: None,
-        priority: pico_protocol::Priority::P1,
+        priority: Priority::P1,
         links: vec![],
         checks: vec![],
         facts: vec![],
@@ -1391,7 +1391,7 @@ async fn a_cards_write_up_and_files_can_be_read_but_only_as_text() {
         tone: pico_protocol::CardTone::Done,
         task_id: None,
         situation_id: None,
-        priority: pico_protocol::Priority::P2,
+        priority: Priority::P2,
         links: vec![],
         checks: vec![],
         facts: vec![],
@@ -2067,7 +2067,7 @@ async fn a_card_goes_on_its_own_when_its_pr_merges() {
         tone: pico_protocol::CardTone::Info,
         task_id: None,
         situation_id: None,
-        priority: pico_protocol::Priority::P2,
+        priority: Priority::P2,
         links: vec!["https://github.com/acme/app/pull/26442".into()],
         checks: vec![],
         facts: vec![],
@@ -2130,7 +2130,7 @@ async fn a_number_github_says_is_a_pr_shows_as_one_and_what_happens_to_it_reache
         tone: pico_protocol::CardTone::Info,
         task_id: None,
         situation_id: None,
-        priority: pico_protocol::Priority::P1,
+        priority: Priority::P1,
         links: vec![],
         checks: vec![],
         facts: vec![],
@@ -2217,5 +2217,33 @@ async fn the_time_zone_is_the_mac_s_until_you_choose_one() {
     c.set_settings(set(None)).await.unwrap();
     assert_eq!(c.settings().await.unwrap().auto_resume, Some(false));
     assert!(!pico_core::usage::auto_resume(&d.store).await.unwrap());
+
+    // Reserved usage: none until set; kept in bounds and tidied; a change that doesn't say leaves it.
+    assert_eq!(c.settings().await.unwrap().reserve, Some(Reserve::default()));
+    let reserve = Reserve {
+        percent: 90,
+        priority: Priority::P1,
+        projects: vec![" pico ".into(), "Pico".into(), String::new()],
+        contexts: vec!["work".into()],
+    };
+    let kept = vec![
+        AgentProjects { agent: "codex".into(), projects: vec!["monorepo".into()] },
+        AgentProjects { agent: "claude".into(), projects: vec![] },
+    ];
+    c.set_settings(Settings { reserve: Some(reserve), agent_projects: Some(kept), ..Default::default() })
+        .await
+        .unwrap();
+    c.set_settings(set(None)).await.unwrap();
+    let now = c.settings().await.unwrap();
+    let r = now.reserve.unwrap();
+    assert_eq!(
+        (r.percent, r.priority, r.projects, r.contexts),
+        (50, Priority::P1, vec!["pico".into()], vec!["work".into()])
+    );
+    assert_eq!(
+        now.agent_projects,
+        Some(vec![AgentProjects { agent: "codex".into(), projects: vec!["monorepo".into()] }]),
+        "an agent with no projects works on any"
+    );
     d.shut_down().await.unwrap();
 }

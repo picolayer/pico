@@ -436,6 +436,30 @@ struct PicoSettings: Codable, Hashable, Sendable {
     /// to resume it from its card. Left out (nil) of a change, it stays; nil from an older Mac,
     /// which always resumes it.
     var autoResume: Bool?
+    /// Usage kept back for critical work. Left out (nil) of a change, it stays; nil from an
+    /// older Mac, which keeps none.
+    var reserve: Reserve?
+    /// Agents kept to some projects (one not listed takes any). Left out (nil) of a change, it
+    /// stays; nil from an older Mac.
+    var agentProjects: [AgentProjects]?
+}
+
+/// Usage kept back for what matters: once an agent has used all but `percent` of either plan
+/// window, only critical work runs on it: situations at `priority` or more urgent, or work in
+/// one of `projects` or `contexts`.
+struct Reserve: Codable, Hashable, Sendable {
+    var percent: Int
+    var priority: Priority
+    var projects: [String]
+    var contexts: [String]
+
+    static let none = Reserve(percent: 0, priority: .p0, projects: [], contexts: [])
+}
+
+/// The projects an agent works on, and only those.
+struct AgentProjects: Codable, Hashable, Sendable {
+    var agent: String
+    var projects: [String]
 }
 
 /// A window of an agent's plan: how much of it is used (0 to 1, past 1 over the cap).

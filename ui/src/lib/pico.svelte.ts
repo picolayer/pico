@@ -7,7 +7,9 @@ import { forgetRepliesExcept, keepPrompt, keepSent, keptPrompt, parsePrompt } fr
 import type { Access } from './api/types/Access'
 import type { Hold } from './api/types/Hold'
 import type { HoldKind } from './api/types/HoldKind'
+import type { AgentProjects } from './api/types/AgentProjects'
 import type { AgentsUsage } from './api/types/AgentsUsage'
+import type { Reserve } from './api/types/Reserve'
 import type { Brief } from './api/types/Brief'
 import type { ActivityKind } from './api/types/ActivityKind'
 import type { Card } from './api/types/Card'
@@ -621,6 +623,8 @@ export class Pico {
       this.macTimeZone = s.mac_time_zone ?? null
       this.hold = s.hold ?? null
       this.autoResume = s.auto_resume ?? null
+      this.reserve = s.reserve ?? null
+      this.agentProjects = s.agent_projects ?? null
       dev.on = this.developer
     } catch {
       // An older daemon, or not reachable yet: as it was.
@@ -687,6 +691,46 @@ export class Pico {
     } catch (e) {
       this.autoResume = was
       this.error = `Couldn't turn resuming on its own ${on ? 'on' : 'off'}: ${describe(e)}`
+    }
+  }
+
+  /** Usage kept back for critical work; null: an older daemon, which keeps none. */
+  reserve = $state<Reserve | null>(null)
+
+  async setReserve(reserve: Reserve, via: Via): Promise<void> {
+    const was = this.reserve
+    this.reserve = reserve
+    try {
+      const s = await this.api.setSettings({ developer: this.developer === true, access: this.access, reserve })
+      this.reserve = s.reserve ?? reserve
+      this.track('reserve', {
+        percent: reserve.percent,
+        priority: reserve.priority,
+        projects: reserve.projects.length,
+        contexts: reserve.contexts.length,
+        via,
+      })
+    } catch (e) {
+      this.reserve = was
+      this.error = `Couldn't change the reserved usage: ${describe(e)}`
+    }
+  }
+
+  /** The agents kept to some projects (one not listed takes any); null: an older daemon. */
+  agentProjects = $state<AgentProjects[] | null>(null)
+
+  /** Keep `agent` to `projects` (none: any project). */
+  async setAgentProjects(agent: string, projects: string[], via: Via): Promise<void> {
+    const was = this.agentProjects
+    const all = [...(was ?? []).filter((a) => a.agent !== agent), ...(projects.length > 0 ? [{ agent, projects }] : [])]
+    this.agentProjects = all
+    try {
+      const s = await this.api.setSettings({ developer: this.developer === true, access: this.access, agent_projects: all })
+      this.agentProjects = s.agent_projects ?? all
+      this.track('agent_projects', { projects: projects.length, via })
+    } catch (e) {
+      this.agentProjects = was
+      this.error = `Couldn't keep ${agent} to those projects: ${describe(e)}`
     }
   }
 

@@ -370,6 +370,13 @@ struct ActionTests {
         // Under Agents: what waited for usage waits for you when it's back.
         await model.setAutoResume(false)
         #expect(model.settings?.autoResume == false)
+        // Usage kept back for critical work, and agents kept to projects.
+        await model.setReserve(Reserve(percent: 30, priority: .p1, projects: ["ops"], contexts: []))
+        #expect(model.settings?.reserve?.percent == 30)
+        await model.setAgentProjects("claude", ["pico"])
+        #expect(model.settings?.agentProjects?.contains(AgentProjects(agent: "claude", projects: ["pico"])) == true)
+        await model.setAgentProjects("claude", [])
+        #expect(model.settings?.agentProjects?.contains { $0.agent == "claude" } == false, "none: any project")
     }
 
     @Test func holdSettingsDecodeAsTheMacSaysThem() throws {
@@ -380,6 +387,13 @@ struct ActionTests {
         #expect(s.autoResume == nil, "an older Mac: it always resumes")
         let a = try Wire.decoder.decode(PicoSettings.self, from: Data(#"{"developer":false,"access":"ask","auto_resume":false}"#.utf8))
         #expect(a.autoResume == false)
+        let r = try Wire.decoder.decode(PicoSettings.self, from: Data(#"""
+        {"developer":false,"access":"ask","reserve":{"percent":20,"priority":"P1","projects":["pico"],"contexts":["work"]},
+         "agent_projects":[{"agent":"codex","projects":["monorepo"]}]}
+        """#.utf8))
+        #expect(r.reserve == Reserve(percent: 20, priority: .p1, projects: ["pico"], contexts: ["work"]))
+        #expect(r.agentProjects == [AgentProjects(agent: "codex", projects: ["monorepo"])])
+        #expect(a.reserve == nil, "an older Mac: none kept back")
         let d = try Wire.decoder.decode(Brief.self, from: Data(#"""
         {"held":[{"decision_id":3,"kind":{"type":"permission"},"priority":"P1","question":"Run it?","options":["allow","deny"],
                   "created_at":"2026-12-08T09:00:00Z","held":{"answer":"allow","at":"2026-12-08T09:00:05Z"}}]}

@@ -32,7 +32,7 @@ pub async fn for_prompt(store: &Store) -> pico_store::Result<Option<String>> {
     }
     let mut out = String::from(
         "CONTEXTS (the user's, kept apart: put each ask in one; use only its tools and accounts, and say \
-         which in a worker's instructions; never carry what's in one into another; ask when it's unclear)\n",
+         which in a worker's instructions and its `context`; never carry what's in one into another; ask when it's unclear)\n",
     );
     for c in &contexts {
         out.push_str(&format!("{}: {}\n", c.name, c.about));

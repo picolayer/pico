@@ -368,9 +368,18 @@ impl Core {
 
     /// Record a task and start its worker. A worker that can't start fails the task (with its card);
     /// one whose agent is out of usage waits for it.
+    /// It goes on the agent it was meant for if that one may take it and has usage for it, else
+    /// on another that does (see [`Core::pick_agent`]).
     pub(super) async fn start_task(&mut self, new: &NewTask) -> Result<pico_protocol::Task> {
-        let mut task = self.store.insert_task(new, self.now()).await?;
-        if self.is_out(&task.backend).await? {
+        let work = self.work(new.situation_id, &new.repo, new.context.as_deref()).await?;
+        let backend = self.pick_agent(&new.backend, &work).await?;
+        if backend != new.backend {
+            let entry = json!({"title": new.title, "from": new.backend, "to": backend});
+            self.store.append_log(self.now(), "agent_picked", None, &entry).await?;
+        }
+        let new = NewTask { backend, ..new.clone() };
+        let mut task = self.store.insert_task(&new, self.now()).await?;
+        if self.must_wait(&task).await? {
             self.queue_task(task.clone()).await?;
             return Ok(self.store.task(task.id).await?);
         }
@@ -412,6 +421,7 @@ impl Core {
                     instructions: a.instructions,
                     backend,
                     signal_id: Some(s.id),
+                    context: a.context.filter(|c| !c.trim().is_empty()).map(|c| c.trim().to_string()),
                 };
                 self.start_task(&new).await?;
             }

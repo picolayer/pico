@@ -54,12 +54,14 @@ async fn tasks_round_trip_every_field() {
                 instructions: "Make it pass reliably".into(),
                 backend: "scripted".into(),
                 signal_id: Some(SignalId(7)),
+                context: Some("work".into()),
             },
             t0(),
         )
         .await
         .unwrap();
     assert_eq!(task.status, TaskStatus::Starting);
+    assert_eq!(task.context.as_deref(), Some("work"));
 
     task.status = TaskStatus::Done;
     task.native_session_id = Some("abc".into());

@@ -888,6 +888,9 @@ pub struct Task {
     /// What the worker was last asked, until its turn ends: asked again if usage ran out first.
     #[serde(default)]
     pub pending_prompt: Option<String>,
+    /// The context (Settings → Contexts) the lead put it in, if any.
+    #[serde(default)]
+    pub context: Option<String>,
 }
 
 /// What one model step used (a lead step, or one turn of a worker), per model.
@@ -1524,6 +1527,45 @@ impl Default for Hold {
     fn default() -> Hold {
         Hold { secs: 5, kinds: HoldKind::ALL.to_vec() }
     }
+}
+
+/// Usage kept back for what matters: once an agent has used all but `percent` of either of its
+/// plan windows (5-hour, weekly), only critical work starts or carries on on it; the rest waits
+/// for the window to reset, or goes to another agent. Critical: a situation at `priority` or more
+/// urgent, or work in one of `projects` or `contexts`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Reserve {
+    /// How much of each window is kept back, in percent: 0 (none) to [`Reserve::MAX_PERCENT`].
+    pub percent: u8,
+    /// Situations this urgent or more are critical.
+    pub priority: Priority,
+    /// Projects whose work is critical (as cards name them).
+    #[serde(default)]
+    pub projects: Vec<String>,
+    /// Contexts (Settings → Contexts) whose work is critical.
+    #[serde(default)]
+    pub contexts: Vec<String>,
+}
+
+impl Reserve {
+    /// Most you can keep back.
+    pub const MAX_PERCENT: u8 = 50;
+}
+
+impl Default for Reserve {
+    /// None kept back; P0 is critical once it is.
+    fn default() -> Reserve {
+        Reserve { percent: 0, priority: Priority::P0, projects: vec![], contexts: vec![] }
+    }
+}
+
+/// The projects an agent works on, and only those (an agent not listed works on any).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AgentProjects {
+    pub agent: String,
+    pub projects: Vec<String>,
 }
 
 impl Decision {
@@ -2312,6 +2354,14 @@ pub mod api {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         pub auto_resume: Option<bool>,
+        /// Usage kept back for critical work. Left out of a change, it stays as it was.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub reserve: Option<super::Reserve>,
+        /// Agents kept to some projects. Left out of a change, it stays as it was.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub agent_projects: Option<Vec<super::AgentProjects>>,
     }
 
     /// How much work may do without asking you. Reading is always fine.

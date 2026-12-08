@@ -50,7 +50,7 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The schema this build writes; older stores are migrated up to it on open.
-pub const SCHEMA_VERSION: i64 = 24;
+pub const SCHEMA_VERSION: i64 = 25;
 
 /// The current schema, for a new store. An older store is brought up to date by [`MIGRATIONS`].
 const SCHEMA: &str = r"
@@ -104,7 +104,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     signal_id INTEGER,
-    pending_prompt TEXT
+    pending_prompt TEXT,
+    context TEXT
 );
 CREATE TABLE IF NOT EXISTS decisions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -204,7 +205,7 @@ CREATE TABLE IF NOT EXISTS messages (
 /// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2` by adding a column
 /// `(table, column, type)`. [`SCHEMA`] already has every column, so a table it just created
 /// (one the old store didn't have) skips the step.
-const MIGRATIONS: [(&str, &str, &str); 23] = [
+const MIGRATIONS: [(&str, &str, &str); 24] = [
     // 1 → 2: the raw log says which task an entry is about, so a task's trace is one query.
     ("raw_log", "task_id", "INTEGER"),
     // 2 → 3: a task remembers the message that started it, so the panel can show it under it.
@@ -247,6 +248,8 @@ const MIGRATIONS: [(&str, &str, &str); 23] = [
     ("usage", "system1", "INTEGER"),
     // 23 → 24: an answer you gave, held a few seconds so you can take it back.
     ("decisions", "held", "TEXT"),
+    // 24 → 25: a task says which context it's in (critical contexts may use reserved usage).
+    ("tasks", "context", "TEXT"),
 ];
 
 /// Indexes, created after migrations (they may use columns a migration adds).
@@ -408,6 +411,8 @@ pub struct NewTask {
     pub backend: String,
     /// The signal (usually a message of yours) whose handling started it.
     pub signal_id: Option<SignalId>,
+    /// The context (Settings → Contexts) it's in, if the lead said.
+    pub context: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -590,7 +595,7 @@ const SIGNAL_COLS: &str =
 const SITUATION_COLS: &str = "id, title, status, understanding, priority, created_at, updated_at";
 const TASK_COLS: &str = "id, situation_id, title, repo, instructions, backend, status, native_session_id, summary, \
      blocker, proof, unverified, nudged, silent_flagged, last_activity_at, created_at, updated_at, signal_id, \
-     pending_prompt";
+     pending_prompt, context";
 const DECISION_COLS: &str = "id, task_id, situation_id, kind_body, question, options, recommendation, \
      recommendation_reason, context, choices, asked, answer, answered_by, reason, scope, priority, created_at, \
      answered_at, held";
@@ -650,6 +655,7 @@ fn task_from(r: &Record) -> Result<Task> {
         updated_at: r.time("updated_at")?,
         signal_id: r.opt_int("signal_id")?.map(SignalId),
         pending_prompt: r.opt_text("pending_prompt")?,
+        context: r.opt_text("context")?,
     })
 }
 
@@ -1759,8 +1765,8 @@ impl Store {
             Box::pin(async move {
                 let sql = format!(
                     "INSERT INTO tasks (situation_id, title, repo, instructions, backend, status, unverified, nudged, \
-                     silent_flagged, last_activity_at, created_at, updated_at, signal_id) \
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, 0, ?7, ?7, ?7, ?8) RETURNING {TASK_COLS}"
+                     silent_flagged, last_activity_at, created_at, updated_at, signal_id, context) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, 0, 0, ?7, ?7, ?7, ?8, ?9) RETURNING {TASK_COLS}"
                 );
                 let row = query_one(
                     c,
@@ -1773,7 +1779,8 @@ impl Store {
                         t.backend,
                         TaskStatus::Starting.as_str(),
                         ts(at),
-                        t.signal_id.map(SignalId::get)
+                        t.signal_id.map(SignalId::get),
+                        t.context
                     ],
                     "inserted task",
                 )

@@ -1638,6 +1638,8 @@ async fn current_settings(s: &AppState) -> Result<pico_protocol::api::Settings, 
         mac_time_zone: Some(pico_core::zone::Zone::mac().name().to_string()),
         hold: Some(pico_core::hold::load(&s.store).await?),
         auto_resume: Some(pico_core::usage::auto_resume(&s.store).await?),
+        reserve: Some(pico_core::reserve::load(&s.store).await?),
+        agent_projects: Some(pico_core::reserve::agent_projects(&s.store).await?),
     })
 }
 
@@ -1671,7 +1673,23 @@ async fn set_settings(
     if let Some(on) = req.auto_resume {
         pico_core::usage::save_auto_resume(&s.store, on).await?;
     }
-    let entry = serde_json::json!({"developer": req.developer, "access": req.access, "time_zone": zone, "hold": hold, "auto_resume": req.auto_resume});
+    let reserve = match &req.reserve {
+        Some(r) => Some(pico_core::reserve::save(&s.store, r).await?),
+        None => None,
+    };
+    let agent_projects = match &req.agent_projects {
+        Some(a) => Some(pico_core::reserve::save_agent_projects(&s.store, a).await?),
+        None => None,
+    };
+    let entry = serde_json::json!({
+        "developer": req.developer,
+        "access": req.access,
+        "time_zone": zone,
+        "hold": hold,
+        "auto_resume": req.auto_resume,
+        "reserve": reserve,
+        "agent_projects": agent_projects,
+    });
     s.store.append_log(s.clock.now(), "settings", None, &entry).await?;
     Ok(Json(current_settings(&s).await?))
 }

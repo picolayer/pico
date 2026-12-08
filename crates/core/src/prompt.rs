@@ -431,8 +431,11 @@ pub async fn context(
 
     let limits = store.usage_limits().await?;
     let agents = cfg.agents();
-    if agents.len() > 1 || !limits.is_empty() {
+    let kept = crate::reserve::agent_projects(store).await?;
+    let reserve = crate::reserve::load(store).await?;
+    if agents.len() > 1 || !limits.is_empty() || !kept.is_empty() {
         out.push_str("\nAGENTS (workers run on these; the first is the default)\n");
+        let latest = pico_agents::limits::latest();
         for a in &agents {
             let out_of = limits.iter().find(|l| l.agent == a.name).map(|l| {
                 let until = l.resets_at.map(|r| format!(" until {}", zone.time(r))).unwrap_or_default();
@@ -440,8 +443,38 @@ pub async fn context(
                 let waiting = if waiting.is_empty() { String::new() } else { format!("; waiting: {waiting}") };
                 format!(" — out of usage{until}{waiting}")
             });
-            let _ = writeln!(out, "{} ({}){}", a.name, a.kind, out_of.unwrap_or_default());
+            let only = kept
+                .iter()
+                .find(|k| k.agent == a.name)
+                .map(|k| format!(" — only for {}", k.projects.join(", ")))
+                .unwrap_or_default();
+            let account = (a.kind == "claude")
+                .then(|| latest.get(&pico_agents::limits::account_key(a.home_dir().as_deref())))
+                .flatten();
+            let used = account.and_then(|l| crate::reserve::used(l, now));
+            let reserved = if out_of.is_none() && crate::reserve::on_reserve(&reserve, used) {
+                " — down to its reserve: only critical work runs on it, the rest waits".to_string()
+            } else {
+                String::new()
+            };
+            let _ = writeln!(out, "{} ({}){}{only}{reserved}", a.name, a.kind, out_of.unwrap_or_default());
         }
+    }
+    if reserve.percent > 0 {
+        let mut critical = vec![format!("situations at {} or more urgent", reserve.priority)];
+        if !reserve.projects.is_empty() {
+            critical.push(format!("projects {}", reserve.projects.join(", ")));
+        }
+        if !reserve.contexts.is_empty() {
+            critical.push(format!("contexts {}", reserve.contexts.join(", ")));
+        }
+        let _ = writeln!(
+            out,
+            "RESERVE: each agent keeps its last {}% of usage for critical work ({}); give a worker its \
+             `context` so it counts.",
+            reserve.percent,
+            critical.join("; ")
+        );
     }
 
     out.push_str("\nOPEN SITUATIONS\n");

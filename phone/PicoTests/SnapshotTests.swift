@@ -142,7 +142,7 @@ struct SnapshotTests {
     @Test func contextsAndLearned() async throws {
         try await Snapshot.check("settings-contexts", dark: false) { NavigationStack { ContextsView() } }
         try await Snapshot.check("settings-learned", dark: false) { NavigationStack { LearnedView() } }
-        try await Snapshot.check("settings-agents", dark: false, height: 900) { NavigationStack { AgentsView() } }
+        try await Snapshot.check("settings-agents", dark: false, height: 1000) { NavigationStack { AgentsView() } }
     }
 
     @Test(arguments: [false, true])

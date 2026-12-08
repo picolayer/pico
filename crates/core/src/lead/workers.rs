@@ -247,7 +247,7 @@ impl Core {
     /// when usage is back.
     pub(super) async fn prompt_worker(&mut self, mut task: Task, text: &str) -> Result<()> {
         task.pending_prompt = (!text.trim().is_empty()).then(|| text.to_string());
-        if self.is_out(&task.backend).await? {
+        if self.must_wait(&task).await? {
             self.store.update_task(&task).await?;
             return self.queue_task(task).await;
         }

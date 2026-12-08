@@ -122,6 +122,7 @@ impl Core {
             instructions: format!("{instructions}\n\nContext (from the card the user acted on): {context}"),
             backend: self.cfg.worker.backend.clone(),
             signal_id: Some(t.signal.id),
+            context: task.as_ref().and_then(|t| t.context.clone()),
         };
         self.activity.set(t.signal.id, pico_protocol::ActivityKind::HandingOff, Some(step.label.clone()), self.now());
         let started = self.start_task(&new).await;

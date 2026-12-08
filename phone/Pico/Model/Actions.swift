@@ -145,6 +145,21 @@ extension AppModel {
         await change(to: now.with { $0.autoResume = on }, String(localized: "Couldn't change resuming on its own"))
     }
 
+    /// Usage kept back for critical work.
+    func setReserve(_ reserve: Reserve) async {
+        guard let now = settings, now.reserve != reserve else { return }
+        await change(to: now.with { $0.reserve = reserve }, String(localized: "Couldn't change the reserved usage"))
+    }
+
+    /// Keep `agent` to `projects` (none: any project).
+    func setAgentProjects(_ agent: String, _ projects: [String]) async {
+        guard let now = settings else { return }
+        var all = (now.agentProjects ?? []).filter { $0.agent != agent }
+        if !projects.isEmpty { all.append(AgentProjects(agent: agent, projects: projects)) }
+        guard all != now.agentProjects else { return }
+        await change(to: now.with { $0.agentProjects = all }, String(localized: "Couldn't keep \(agent) to those projects"))
+    }
+
     private func change(to next: PicoSettings, _ failed: String) async {
         let before = settings
         settings = next

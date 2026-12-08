@@ -1,5 +1,6 @@
 // Settings: connecting Slack step by step, the channels to watch, and the theme.
 
+import type { AgentsUsage } from './api/types/AgentsUsage'
 import { render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
@@ -515,6 +516,47 @@ test('whether work that waited for usage resumes on its own, under Agents, is ke
   // Other settings leave it be.
   await pico.setAccess('edits', 'mouse')
   expect(api.settingsState.auto_resume).toBe(false)
+})
+
+test('usage kept back for critical work, under Agents, is kept by the daemon', async () => {
+  const { api, pico, user } = open('agents')
+  const reserved = await screen.findByRole('region', { name: 'Reserved usage' })
+  expect(within(reserved).getByRole('radio', { name: 'None' })).toBeChecked()
+  expect(within(reserved).queryByRole('group', { name: 'Critical projects' })).toBeNull()
+
+  await user.click(within(reserved).getByRole('radio', { name: '20%' }))
+  await waitFor(() => expect(api.settingsState.reserve?.percent).toBe(20))
+  await user.click(within(reserved).getByRole('radio', { name: 'P0 and P1' }))
+  await waitFor(() => expect(api.settingsState.reserve?.priority).toBe('P1'))
+  // A project: typed, and taken with Return.
+  await user.type(within(reserved).getByRole('textbox', { name: 'Add to Critical projects' }), 'monorepo{Enter}')
+  await waitFor(() => expect(api.settingsState.reserve?.projects).toEqual(['monorepo']))
+  expect(api.callsOf('set_settings').at(-1)).toEqual({
+    op: 'set_settings',
+    settings: { developer: false, access: 'ask', reserve: { percent: 20, priority: 'P1', projects: ['monorepo'], contexts: [] } },
+  })
+  // A context: the first that starts so shows ahead, and Tab takes it.
+  await user.type(within(reserved).getByRole('textbox', { name: 'Add to Critical contexts' }), 'pers')
+  await user.tab()
+  await waitFor(() => expect(api.settingsState.reserve?.contexts).toEqual(['personal']))
+  await user.click(within(reserved).getByRole('button', { name: 'Remove monorepo' }))
+  await waitFor(() => expect(pico.reserve?.projects).toEqual([]))
+})
+
+test('an agent kept to some projects, under Agents, is kept by the daemon', async () => {
+  const none = { steps: 0, tokens: 0, cached_tokens: 0, cost_usd: 0 }
+  const agent = (name: string) => ({ name, kind: name, account: null, five_hour: null, seven_day: null, seven_day_overage: null, seen_at: null, limit: null, day: none, week: none })
+  const { api, user } = open('agents', (api) => {
+    api.usage = { agents: [agent('claude'), agent('codex')] } satisfies AgentsUsage
+  })
+  const projects = await screen.findByRole('region', { name: 'Projects' })
+  const codex = within(projects).getByRole('textbox', { name: 'Add to Projects for codex' })
+  expect(codex).toHaveAttribute('placeholder', 'Any project')
+
+  await user.type(codex, 'monorepo{Enter}')
+  await waitFor(() => expect(api.settingsState.agent_projects).toEqual([{ agent: 'codex', projects: ['monorepo'] }]))
+  await user.click(within(projects).getByRole('button', { name: 'Remove monorepo' }))
+  await waitFor(() => expect(api.settingsState.agent_projects).toEqual([]))
 })
 
 test('the daemon the app runs: whether it answers, restarting it, its logs and the pico command', async () => {

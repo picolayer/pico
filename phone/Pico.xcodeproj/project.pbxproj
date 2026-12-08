@@ -61,6 +61,7 @@
 		7D371F1322AF2F65C7F3AF01 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21DE19E97E1A09825B389CA6 /* ChatView.swift */; };
 		7E53D517D528332EFAE296F6 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ADF7627D4834A0967C49F6 /* HistoryView.swift */; };
 		7FCDA2985E09A971214CBC3C /* ScannerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */; };
+		80F2DD0716497BD3E671493E /* settings-agents.png in Resources */ = {isa = PBXBuildFile; fileRef = CF7BA0C543CA67AA6DB7B068 /* settings-agents.png */; };
 		8271845D03606B56A8A3E22F /* DecisionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380B0E3EC681A60ABE4F4F69 /* DecisionDetailView.swift */; };
 		84057AF10DE53CE5A8430476 /* Attention.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B97CA7F8000583078448A15 /* Attention.swift */; };
 		87BFBAEF11A605A708E352E5 /* island-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 17663FC22687209686B056F8 /* island-dark.png */; };
@@ -270,6 +271,7 @@
 		CBA38D7E4387E15175603CD0 /* SnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotTests.swift; sourceTree = "<group>"; };
 		CCB82A56395A7FA32DEA1707 /* CameraMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMode.swift; sourceTree = "<group>"; };
 		CD84765A5417B0BF1481340C /* PicoMascot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoMascot.swift; sourceTree = "<group>"; };
+		CF7BA0C543CA67AA6DB7B068 /* settings-agents.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "settings-agents.png"; sourceTree = "<group>"; };
 		D12C9716C73CC6A92B168DED /* cards-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "cards-dark.png"; sourceTree = "<group>"; };
 		D1677B74F3FF1A6E24F333A7 /* task-thread.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "task-thread.png"; sourceTree = "<group>"; };
 		D1CE9D85D523DFC60C4F690E /* settings-learned.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "settings-learned.png"; sourceTree = "<group>"; };
@@ -445,6 +447,7 @@
 				8BB04F5A289D8CF0BFC15843 /* prompt.png */,
 				7CD04E66A533D1D1653DE373 /* sending-dark.png */,
 				720BE058E6D4B030236D9B94 /* sending.png */,
+				CF7BA0C543CA67AA6DB7B068 /* settings-agents.png */,
 				B58A13ABE5018C93CFF41D73 /* settings-appearance.png */,
 				6F66B3D370257B98E44BF8CB /* settings-buttons.png */,
 				B5CCB6ED4D061A1E8E19B2CC /* settings-camera.png */,
@@ -690,6 +693,7 @@
 				8919855FE56E6402B2FE15C4 /* prompt.png in Resources */,
 				04117F6F4399A5CC7B567591 /* sending-dark.png in Resources */,
 				39C0DB4C512BEBD9E74D45BE /* sending.png in Resources */,
+				80F2DD0716497BD3E671493E /* settings-agents.png in Resources */,
 				0F869419A0D5B21D0282ECD2 /* settings-appearance.png in Resources */,
 				1843F37CB7A1EB6BFF9D525B /* settings-buttons.png in Resources */,
 				EABAFB502446527CFCAB0EC4 /* settings-camera.png in Resources */,

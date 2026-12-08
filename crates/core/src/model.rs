@@ -272,6 +272,9 @@ pub struct StartWorker {
     /// default.
     #[serde(default)]
     pub agent: Option<String>,
+    /// The context (a name from CONTEXTS) the work is in, when there are contexts.
+    #[serde(default)]
+    pub context: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
@@ -1191,7 +1194,8 @@ mod tests {
                 repo: None,
                 instructions: "y".into(),
                 situation_id: None,
-                agent: None
+                agent: None,
+                context: None
             })
         );
         assert!(Action::parse(&ToolCall::new("delete_everything", json!({}))).is_err());

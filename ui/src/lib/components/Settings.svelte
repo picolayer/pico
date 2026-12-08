@@ -25,6 +25,7 @@
   import Button from './ui/Button.svelte'
   import Field from './ui/Field.svelte'
   import Group from './ui/Group.svelte'
+  import Names from './ui/Names.svelte'
   import IconArt from './ui/IconArt.svelte'
   import LookArt from './ui/LookArt.svelte'
   import Row from './ui/Row.svelte'
@@ -52,6 +53,19 @@
     { value: '5', label: '5 s' },
     { value: '10', label: '10 s' },
     { value: '30', label: '30 s' },
+  ] as const
+  /** How much of each agent's plan is kept back for critical work. */
+  const RESERVES = [
+    { value: '0', label: 'None' },
+    { value: '10', label: '10%' },
+    { value: '20', label: '20%' },
+    { value: '30', label: '30%' },
+    { value: '50', label: '50%' },
+  ] as const
+  /** Which situations are critical. */
+  const CRITICAL = [
+    { value: 'P0', label: 'P0' },
+    { value: 'P1', label: 'P0 and P1' },
   ] as const
   /** What waits, to take back. */
   const HOLD_KINDS: { kind: HoldKind; label: string; detail: string }[] = [
@@ -87,6 +101,18 @@
   const long = (text: string) => text.length > 260 || text.split('\n').length > 3
   let contexts = $state<LifeContext[]>([])
   let contextsSaved = $state(false)
+  /** The contexts to pick critical ones from. */
+  const contextOptions = $derived([...new Set(contexts.map((c) => c.name.trim()).filter(Boolean))])
+  /** The projects to pick from: those on what's showing, and those already picked. */
+  const projectOptions = $derived(
+    [
+      ...new Set([
+        ...pico.projects,
+        ...(pico.reserve?.projects ?? []),
+        ...(pico.agentProjects ?? []).flatMap((a) => a.projects),
+      ]),
+    ].sort((a, b) => a.localeCompare(b)),
+  )
   /** What Pico learned (null until it's loaded), and whether your changes are saved. */
   let rules = $state<Learned[] | null>(null)
   let rulesSaved = $state(false)
@@ -165,6 +191,7 @@
       () => {},
     )
     void pico.loadSettings()
+    if (!pico.usage) void pico.loadUsage()
     void pico.host.daemon?.().then((d) => (daemon = d ?? daemon))
     const stopDaemon = pico.host.onDaemon?.((d) => (daemon = d))
     void api.version().then(
@@ -722,6 +749,66 @@
           </Group>
         {:else}
           <p class="said">This daemon always resumes work when usage is back; update it to choose.</p>
+        {/if}
+        {#if pico.reserve}
+          {@const r = pico.reserve}
+          <Group
+            title="Reserved usage"
+            hint="Keep the last of each agent's plan for critical work. Once an agent is down to it, other work goes to an agent with more, or waits until its window resets."
+          >
+            <Row label="Keep back" detail="Of each window, 5-hour and weekly">
+              <Segmented
+                label="Usage kept back"
+                options={RESERVES}
+                value={String(r.percent)}
+                onchange={(v) => void pico.setReserve({ ...r, percent: Number(v) }, 'mouse')}
+              />
+            </Row>
+            {#if r.percent > 0}
+              <Row label="Critical situations" detail="Work on situations this urgent may use the reserve">
+                <Segmented
+                  label="Critical situations"
+                  options={CRITICAL}
+                  value={r.priority === 'P0' ? 'P0' : 'P1'}
+                  onchange={(v) => void pico.setReserve({ ...r, priority: v }, 'mouse')}
+                />
+              </Row>
+              <Row label="Critical projects" detail="Any work in these may use it" stacked>
+                <Names
+                  label="Critical projects"
+                  names={r.projects}
+                  options={projectOptions}
+                  placeholder="monorepo"
+                  onchange={(projects) => void pico.setReserve({ ...r, projects }, 'mouse')}
+                />
+              </Row>
+              <Row label="Critical contexts" detail="Any work in these may use it" stacked>
+                <Names
+                  label="Critical contexts"
+                  names={r.contexts}
+                  options={contextOptions}
+                  placeholder="work"
+                  onchange={(contexts) => void pico.setReserve({ ...r, contexts }, 'mouse')}
+                />
+              </Row>
+            {/if}
+          </Group>
+        {/if}
+        {#if pico.agentProjects && pico.usage && pico.usage.agents.length > 0}
+          {@const kept = pico.agentProjects}
+          <Group title="Projects" hint="Keep an agent to some projects: it takes no other work, and Pico gives that to another agent. With none, it takes any.">
+            {#each pico.usage.agents as a (a.name)}
+              <Row label={a.name} stacked>
+                <Names
+                  label="Projects for {a.name}"
+                  names={kept.find((k) => k.agent === a.name)?.projects ?? []}
+                  options={projectOptions}
+                  placeholder="Any project"
+                  onchange={(projects) => void pico.setAgentProjects(a.name, projects, 'mouse')}
+                />
+              </Row>
+            {/each}
+          </Group>
         {/if}
       </section>
     </Tabs.Content>

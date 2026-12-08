@@ -297,6 +297,8 @@ export class FakeApi implements Api {
     mac_time_zone: 'Europe/Kyiv',
     hold: { secs: 5, kinds: ['slack_reply', 'permission', 'worker_question', 'lead_question', 'silent_worker'] },
     auto_resume: true,
+    reserve: { percent: 0, priority: 'P0', projects: [], contexts: [] },
+    agent_projects: [],
   }
 
   async settings(): Promise<Settings> {
@@ -312,6 +314,8 @@ export class FakeApi implements Api {
       mac_time_zone: this.settingsState.mac_time_zone,
       hold: settings.hold ?? this.settingsState.hold,
       auto_resume: settings.auto_resume ?? this.settingsState.auto_resume,
+      reserve: settings.reserve ?? this.settingsState.reserve,
+      agent_projects: settings.agent_projects ?? this.settingsState.agent_projects,
     }
     return this.settingsState
   }
