@@ -119,6 +119,10 @@ final class AppModel {
     /// This iPhone's address at Apple's push service, and the last one the Mac took.
     private var pushToken: String?
     private var pushTokenSent: String?
+    /// Pico's camera, in the app (a shortcut, or the Camera Control while unlocked).
+    var capturing = false
+    /// Sending what the camera took on the lock screen, now.
+    private var sendingCaptures = false
     /// Apple's addresses for the island (`Island.follow`), and what the Mac last took.
     private var islandStart: String?
     private var islandActivity: (id: String, token: String)?
@@ -236,6 +240,7 @@ final class AppModel {
             await self?.follow()
         }
         Task { await setUpNotifications() }
+        Task { await sendCaptures() }
     }
 
     // MARK: Notifications
@@ -395,6 +400,107 @@ final class AppModel {
         LinkStore.save(link)
     }
 
+    // MARK: Pico's camera, shortcuts
+
+    /// Sends what Pico's camera took on the lock screen and hasn't gone yet (`Captures`): each
+    /// session's photos and videos as one message to Pico. A session that went is let go; one that
+    /// didn't waits for the next try (the app coming to the front, the Mac answering).
+    func sendCaptures() async {
+        guard link != nil, !sample, !sendingCaptures, !Captures.waiting.isEmpty else { return }
+        sendingCaptures = true
+        defer { sendingCaptures = false }
+        guard let daemon = await reach() else { return }
+        for folder in Captures.waiting {
+            let files = Captured.files(in: folder)
+            if files.isEmpty {
+                await Captures.sent(folder)
+            } else if await send(captured: files, via: daemon) {
+                await Captures.sent(folder)
+            }
+        }
+    }
+
+    /// Sends what the camera in the app took (`file`, kept in `folder`, which goes after).
+    func send(captured file: URL, from folder: URL) async {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        guard let daemon = await reach() else {
+            problem = String(localized: "Can't reach your Mac, so the photo didn't go. Check that Tailscale is on, on both.")
+            return
+        }
+        await send(captured: [file], via: daemon)
+    }
+
+    /// Uploads `files` and sends them to Pico as one message, shown over the prompt as if you'd
+    /// typed it ("A photo from the camera."). False when it didn't go.
+    @discardableResult
+    private func send(captured files: [URL], via daemon: Daemon) async -> Bool {
+        var ids: [String] = []
+        var names: [String] = []
+        for file in files {
+            guard let type = Captured.type(of: file), let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { continue }
+            do {
+                let kept = try await daemon.upload(data, name: file.lastPathComponent, type: type)
+                ids.append(kept.id)
+                names.append(kept.name)
+            } catch {
+                problem = String(localized: "What the camera took didn't reach your Mac: \(error.localizedDescription)")
+                return false
+            }
+        }
+        guard !ids.isEmpty else { return true }
+        requests.removeAll { !$0.pending }
+        let item = Request(text: Captured.describe(files), state: .sending, sent: nil, about: nil, files: names)
+        requests.append(item)
+        return await post(item, files: ids, via: daemon)
+    }
+
+    /// Sends `text` to Pico without the app on screen (a shortcut, Siri). Nil when it went;
+    /// otherwise why not, in a sentence.
+    func tell(_ text: String) async -> String? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return String(localized: "There was nothing to send.") }
+        guard link != nil else { return String(localized: "This iPhone isn't linked to a Mac yet. Open Pico to link it.") }
+        guard let daemon = await reach() else {
+            return String(localized: "Can't reach your Mac. Check that Tailscale is on, on both.")
+        }
+        struct Say: Encodable { var text: String }
+        do {
+            _ = try await daemon.post("v1/messages", Say(text: text), as: Ack.self)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// What needs you, in a sentence or two, from the brief as it is now (a shortcut, Siri).
+    func whatNeedsYou() async -> String {
+        guard link != nil else { return String(localized: "This iPhone isn't linked to a Mac yet. Open Pico to link it.") }
+        guard let daemon = await reach(), let brief = try? await daemon.get("v1/brief", as: Brief.self) else {
+            return String(localized: "Can't reach your Mac. Check that Tailscale is on, on both.")
+        }
+        return Self.summary(of: brief)
+    }
+
+    /// "2 things need you: Retry the deploy?; Review PR #50. 3 running." Nothing: "Nothing needs
+    /// you."
+    nonisolated static func summary(of brief: Brief) -> String {
+        let needs = brief.needsYou.map(\.question) + brief.cards.map(\.title)
+        var parts: [String] = []
+        if needs.isEmpty {
+            parts.append(String(localized: "Nothing needs you."))
+        } else {
+            let shown = needs.prefix(3).joined(separator: "; ")
+            let more = needs.count > 3 ? String(localized: ", and \(needs.count - 3) more") : ""
+            parts.append(needs.count == 1
+                ? String(localized: "1 thing needs you: \(shown).")
+                : String(localized: "\(needs.count) things need you: \(shown)\(more)."))
+        }
+        if !brief.blocked.isEmpty { parts.append(String(localized: "\(brief.blocked.count) blocked.")) }
+        let running = brief.inProgress.filter { $0.status == .running || $0.status == .starting }.count
+        if running > 0 { parts.append(String(localized: "\(running) running.")) }
+        return parts.joined(separator: " ")
+    }
+
     /// Pico in the Dynamic Island, as the brief goes (`Island`), while the app follows the Mac;
     /// the rest of the time the Mac moves it. Off in Settings, or unlinked: ended.
     func showIsland() {
@@ -465,6 +571,7 @@ final class AppModel {
                 await Notes.clear(keeping: open)
                 await sendPushToken()
                 await sendIsland()
+                await sendCaptures()
             }
         case .message(let message):
             guard !messages.contains(where: { $0.id == message.id }) else { return }

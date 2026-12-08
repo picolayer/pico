@@ -14,7 +14,7 @@ enum SettingsPage: String, Identifiable {
 
 /// A page of Settings.
 enum SettingsRoute: Hashable {
-    case appearance, usage, slack, contexts, learned
+    case appearance, usage, slack, contexts, learned, buttons
 }
 
 struct SettingsView: View {
@@ -71,6 +71,10 @@ struct SettingsView: View {
                         NavigationLink(value: SettingsRoute.learned) {
                             Label("Learned", systemImage: "brain")
                         }
+                        NavigationLink(value: SettingsRoute.buttons) {
+                            Label("Buttons and Shortcuts", systemImage: "button.programmable")
+                        }
+                        .accessibilityIdentifier("settings-buttons")
                     }
                     if let access = model.settings?.access {
                         Section {
@@ -134,6 +138,7 @@ struct SettingsView: View {
                 case .slack: SlackView()
                 case .contexts: ContextsView()
                 case .learned: LearnedView()
+                case .buttons: ButtonsView()
                 }
             }
             .toolbar {

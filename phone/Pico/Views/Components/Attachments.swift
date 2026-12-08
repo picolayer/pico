@@ -1,5 +1,5 @@
 // Files with a message, as on the Mac (its + menu's "Add files", and a pasted picture): photos,
-// one taken now, a picture you copied, or any file. Each goes to the Mac as soon as it's picked (up to 25 MB), so sending doesn't wait; the
+// one taken now, a picture you copied, or any file. Each goes to the Mac as soon as it's picked (up to 100 MB), so sending doesn't wait; the
 // strip over the prompt shows them, going, there or failed, each with ✕ to take it off.
 
 import Combine
@@ -9,7 +9,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The largest file the Mac takes.
-let attachmentLimit = 25 * 1024 * 1024
+let attachmentLimit = 100 * 1024 * 1024
 
 /// The prompt's +: add photos, take one, paste a picture you copied, or add files.
 struct AddMenu: View {
@@ -74,7 +74,7 @@ struct AddMenu: View {
         }
         for picture in pictures {
             guard picture.data.count <= attachmentLimit else {
-                model.problem = String(localized: "That picture is too big to attach: up to 25 MB.")
+                model.problem = String(localized: "That picture is too big to attach: up to 100 MB.")
                 continue
             }
             model.attach(picture.data, name: Self.name("pasted", picture.ext), type: picture.type, thumbnail: UIImage(data: picture.data)?.thumbnail())
@@ -105,7 +105,7 @@ struct AddMenu: View {
     private func add(_ image: UIImage, name: String) {
         guard let data = image.jpegData(compressionQuality: 0.85) else { return }
         guard data.count <= attachmentLimit else {
-            model.problem = String(localized: "That photo is too big to attach: up to 25 MB.")
+            model.problem = String(localized: "That photo is too big to attach: up to 100 MB.")
             return
         }
         model.attach(data, name: name, type: "image/jpeg", thumbnail: image.thumbnail())
@@ -120,7 +120,7 @@ struct AddMenu: View {
                 continue
             }
             guard data.count <= attachmentLimit else {
-                model.problem = String(localized: "\(url.lastPathComponent) is too big to attach: up to 25 MB.")
+                model.problem = String(localized: "\(url.lastPathComponent) is too big to attach: up to 100 MB.")
                 continue
             }
             let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"

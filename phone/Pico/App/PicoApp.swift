@@ -1,6 +1,8 @@
 // Pico on the iPhone: what needs you, the work, and a line to the lead, from the Mac Pico
 // runs on, over Tailscale.
 
+import AppIntents
+import LockedCameraCapture
 import SwiftUI
 import UserNotifications
 
@@ -46,6 +48,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         // activity the Mac started).
         let model = model
         Island.follow { token in await model.gotIsland(token) }
+        // What the shortcuts work with (`Shortcuts.swift`).
+        AppDependencyManager.shared.add(dependency: model)
+        // What Pico's camera took on the lock screen goes to Pico as soon as it's here.
+        Captures.follow { await model.sendCaptures() }
         return true
     }
 
@@ -111,6 +117,36 @@ struct RootView: View {
         }
         .sheet(item: relinking) { code in
             RelinkSheet(code: code)
+        }
+        // A shortcut or control asked for the prompt or the camera (`IntentInbox`).
+        .onAppear(perform: answerAsk)
+        .onReceive(NotificationCenter.default.publisher(for: .picoAsked)) { _ in answerAsk() }
+        // Opened from Pico's camera on the lock screen: what it took goes now.
+        .onContinueUserActivity(NSUserActivityTypeLockedCameraCapture) { _ in
+            Task { await model.sendCaptures() }
+        }
+        .fullScreenCover(isPresented: Binding(get: { model.capturing }, set: { model.capturing = $0 })) {
+            CaptureCamera { taken in
+                model.capturing = false
+                guard let taken else { return }
+                // Kept now: the camera lets go of a video's file once this returns.
+                let folder = FileManager.default.temporaryDirectory.appending(path: "captures/\(UUID().uuidString)")
+                guard let file = try? taken.keep(in: folder) else {
+                    model.problem = String(localized: "Couldn't keep what the camera took.")
+                    return
+                }
+                Task { await model.send(captured: file, from: folder) }
+            }
+            .ignoresSafeArea()
+        }
+    }
+
+    /// Shows what a shortcut or control asked for, once linked.
+    private func answerAsk() {
+        guard model.isLinked, let ask = IntentInbox.take() else { return }
+        switch ask {
+        case .prompt: model.askForPrompt()
+        case .camera: model.capturing = true
         }
     }
 

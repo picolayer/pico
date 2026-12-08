@@ -81,7 +81,7 @@ export type Attached = {
 }
 
 /** The most a file can be (the daemon's limit too). */
-export const MAX_ATTACHMENT = 25 * 1024 * 1024
+export const MAX_ATTACHMENT = 100 * 1024 * 1024
 
 export const EMPTY_BRIEF: Brief = {
   needs_you: [],

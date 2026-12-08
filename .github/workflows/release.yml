@@ -158,7 +158,7 @@ jobs:
     needs: release
     runs-on: macos-26
     env:
-      SIGNED: ${{ secrets.IOS_DIST_P12 != '' && secrets.IOS_PROFILE != '' && secrets.IOS_ACTIVITY_PROFILE != '' && secrets.ASC_KEY_P8 != '' }}
+      SIGNED: ${{ secrets.IOS_DIST_P12 != '' && secrets.IOS_PROFILE != '' && secrets.IOS_ACTIVITY_PROFILE != '' && secrets.IOS_CAMERA_PROFILE != '' && secrets.ASC_KEY_P8 != '' }}
     defaults:
       run:
         working-directory: phone
@@ -187,6 +187,7 @@ jobs:
           IOS_DIST_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
           IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
           IOS_ACTIVITY_PROFILE: ${{ secrets.IOS_ACTIVITY_PROFILE }}
+          IOS_CAMERA_PROFILE: ${{ secrets.IOS_CAMERA_PROFILE }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
         run: |
@@ -201,7 +202,8 @@ jobs:
           # shellcheck disable=SC2046
           security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/distribution.p12"
-          # The app's profile and its Live Activity's: each kept under its id, its name for the build.
+          # The app's profile, its Live Activity's and its camera's: each kept under its id, its
+          # name for the build.
           profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           mkdir -p "$profiles"
           keep() {
@@ -212,6 +214,7 @@ jobs:
           }
           echo "APP_PROFILE=$(keep app "$IOS_PROFILE")" >> "$GITHUB_ENV"
           echo "ACTIVITY_PROFILE=$(keep activity "$IOS_ACTIVITY_PROFILE")" >> "$GITHUB_ENV"
+          echo "CAMERA_PROFILE=$(keep camera "$IOS_CAMERA_PROFILE")" >> "$GITHUB_ENV"
           printf '%s' "$ASC_KEY_P8" | base64 --decode > "$RUNNER_TEMP/asc.p8"
 
       - name: Archive and upload to TestFlight

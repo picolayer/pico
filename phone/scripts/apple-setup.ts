@@ -7,10 +7,12 @@
 // The API key is "Pico CI" (Admin), its .p8 file in ~/Library/Application Support/pico-signing/
 // with the keys made there for Pico's certificates. It:
 //   1. registers the app ids, com.picolayer.Pico (Push Notifications, Time Sensitive
-//      Notifications) and com.picolayer.Pico.Activity (its Live Activity);
+//      Notifications), com.picolayer.Pico.Activity (its Live Activity and controls) and
+//      com.picolayer.Pico.Camera (its camera on the lock screen);
 //   2. makes the Apple Distribution certificate from pico-signing's own key (apple-distribution.csr)
 //      and puts it, with its key, in the login keychain;
-//   3. makes the App Store profiles, "Pico App Store" and "Pico Activity App Store", and installs them;
+//   3. makes the App Store profiles ("Pico App Store", "Pico Activity App Store", "Pico Camera
+//      App Store") and installs them;
 //   4. says whether the App Store Connect app is there (it can only be made on the website);
 //   5. with --github, sets the release workflow's secrets (CONTRIBUTING.md).
 import { createPrivateKey, randomBytes, sign } from 'node:crypto'
@@ -21,7 +23,12 @@ import { join } from 'node:path'
 const TEAM = 'YT4AC6762J'
 const APP = 'com.picolayer.Pico'
 const ACTIVITY = 'com.picolayer.Pico.Activity'
-const PROFILES = { [APP]: 'Pico App Store', [ACTIVITY]: 'Pico Activity App Store' } as const
+const CAMERA = 'com.picolayer.Pico.Camera'
+const PROFILES = {
+  [APP]: 'Pico App Store',
+  [ACTIVITY]: 'Pico Activity App Store',
+  [CAMERA]: 'Pico Camera App Store',
+} as const
 const SIGNING = join(homedir(), 'Library/Application Support/pico-signing')
 const INSTALLED = join(homedir(), 'Library/Developer/Xcode/UserData/Provisioning Profiles')
 
@@ -103,9 +110,10 @@ async function capability(bundle: Resource, type: string) {
 }
 const app = await bundleId(APP, 'Pico')
 const activity = await bundleId(ACTIVITY, 'Pico Activity')
+const camera = await bundleId(CAMERA, 'Pico Camera')
 await capability(app, 'PUSH_NOTIFICATIONS')
 await capability(app, 'USERNOTIFICATIONS_TIMESENSITIVE')
-console.log(`App ids: ${APP}, ${ACTIVITY}`)
+console.log(`App ids: ${APP}, ${ACTIVITY}, ${CAMERA}`)
 
 // 2. The Apple Distribution certificate, for pico-signing's own key.
 const keyFile = join(SIGNING, 'apple-distribution.key')
@@ -147,7 +155,11 @@ if (!identities.toUpperCase().includes(sha1.toUpperCase())) {
 // 3. The App Store profiles, made with this certificate and installed.
 mkdirSync(INSTALLED, { recursive: true })
 const profileFiles: Record<string, string> = {}
-for (const [bundle, name] of [[app, PROFILES[APP]], [activity, PROFILES[ACTIVITY]]] as const) {
+for (const [bundle, name] of [
+  [app, PROFILES[APP]],
+  [activity, PROFILES[ACTIVITY]],
+  [camera, PROFILES[CAMERA]],
+] as const) {
   const found: Resource[] = (await api('GET', `/v1/profiles?filter[name]=${encodeURIComponent(name)}&include=certificates&limit=50`)).data
   let profile = found.find(
     (p) =>
@@ -202,6 +214,7 @@ if (args.includes('--github')) {
   secret('IOS_DIST_PASSWORD', p12Pass)
   secret('IOS_PROFILE', b64(profileFiles[APP]))
   secret('IOS_ACTIVITY_PROFILE', b64(profileFiles[ACTIVITY]))
+  secret('IOS_CAMERA_PROFILE', b64(profileFiles[CAMERA]))
   secret('ASC_KEY_ID', keyId)
   secret('ASC_ISSUER_ID', issuer)
   secret('ASC_KEY_P8', b64(keyPath))

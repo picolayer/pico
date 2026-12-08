@@ -315,7 +315,7 @@ What you type to Pico, made fast to write.
   Stack incident or AWS resource, pasted or typed, shows as a chip with its icon (`#21989`); what
   goes to Pico keeps the whole link.
 - [x] **Files come along.** Paste an image or a file, drop files anywhere on the panel, or pick
-  them with the clip. Each uploads to the daemon at once (kept under Pico's folder, 25 MB at
+  them with the clip. Each uploads to the daemon at once (kept under Pico's folder, 100 MB at
   most); the message lists their paths, and the lead passes them to the tasks that need them.
 - [x] **Links say what they are.** A link to a page, in a card, a reply or a write-up, shows as
   what it is once known: its site's icon and name, then the page's title (`✳ Claude Platform
@@ -641,6 +641,14 @@ when there's nothing to show. The phone sends the Mac those addresses as they co
 (`POST /v1/devices/{id}/island`: the push-to-start token, the running activity's, the accent);
 turning the island off sends none. Leaving the app no longer ends the activity; only nothing to
 show, turning it off, or unlinking does.
+
+**Pico Camera**: the Camera Control, the Action button or a control (`PicoCaptureIntent`) opens
+Pico's camera even on the lock screen, as a locked camera capture extension (`PicoCamera`). It has
+no network there, so it keeps what you take in its session folder and asks to open Pico (Face ID);
+the app picks the folder up (`LockedCameraCaptureManager`), uploads each photo or video and sends
+them as one message ("A photo from the camera."), then lets the folder go. Unlocked, the same
+camera opens in the app. Pico's shortcuts (Open, Ask, Tell, What Needs Me, Camera) come with the
+app (`AppShortcutsProvider`); Settings → Buttons and Shortcuts says how to put them on the buttons.
 
 A developer build is its own app, Pico Dev (`com.picolayer.Pico.dev`), beside the one from
 TestFlight: each registration says its bundle id (`topic`), and the daemon addresses that

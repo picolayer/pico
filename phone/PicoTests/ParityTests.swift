@@ -436,3 +436,39 @@ struct CacheTests {
         #expect(AddMenu.name("photo", "jpg", at: Date(timeIntervalSince1970: 0)).hasPrefix("photo-19"))
     }
 }
+
+/// Pico's camera and shortcuts: what the camera keeps and how it's named, and what Siri says
+/// when asked what needs you.
+struct CameraAndShortcutsTests {
+    @Test func whatTheCameraTookIsKeptNamedAndDescribed() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "captures-test-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let at = Date(timeIntervalSince1970: 1_800_000_000)
+        let photo = try Captured.photo(Data([0xFF, 0xD8, 0xFF])).keep(in: folder, at: at)
+        #expect(photo.lastPathComponent == "photo-\(Captured.stamp(at)).jpg")
+        let movie = FileManager.default.temporaryDirectory.appending(path: "picked-\(UUID().uuidString).MOV")
+        try Data([0, 0, 0]).write(to: movie)
+        defer { try? FileManager.default.removeItem(at: movie) }
+        let video = try Captured.video(movie).keep(in: folder, at: at.addingTimeInterval(1))
+        #expect(video.pathExtension == "mov")
+        try Data().write(to: folder.appending(path: "notes.txt"))
+        #expect(Captured.files(in: folder) == [photo, video], "photos and videos, oldest first")
+        #expect(Captured.type(of: photo) == "image/jpeg")
+        #expect(Captured.type(of: video) == "video/quicktime")
+        #expect(Captured.describe([photo]) == "A photo from the camera.")
+        #expect(Captured.describe([photo, video]) == "A photo and a video from the camera.")
+        #expect(Captured.describe([video, video]) == "2 videos from the camera.")
+    }
+
+    @Test func whatNeedsYouInASentence() {
+        var brief = Brief()
+        #expect(AppModel.summary(of: brief) == "Nothing needs you.")
+        brief.needsYou = Array(Brief.sample.needsYou.prefix(1))
+        let first = brief.needsYou[0].question
+        #expect(AppModel.summary(of: brief) == "1 thing needs you: \(first).")
+        brief.cards = Array(repeating: Brief.sample.cards[0], count: 3)
+        let all = AppModel.summary(of: brief)
+        #expect(all.hasPrefix("4 things need you: \(first);"))
+        #expect(all.contains(", and 1 more."))
+    }
+}

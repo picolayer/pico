@@ -358,4 +358,20 @@ final class ParityUITests: XCTestCase {
         XCTAssertEqual(island.value as? String, "0")
         island.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
     }
+
+    /// Settings says how to put Pico on the Action button and the Camera Control, and lists its
+    /// shortcuts.
+    @MainActor
+    func testButtonsAndShortcutsSayHowToSetThemUp() throws {
+        let app = launch()
+        app.buttons["Settings"].tap()
+        app.buttons["settings-buttons"].tap()
+        XCTAssertTrue(app.navigationBars["Buttons and Shortcuts"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Action button"].exists)
+        XCTAssertTrue(app.staticTexts["Camera Control"].exists)
+        for _ in 0..<4 where !app.staticTexts["Tell Pico"].isHittable { app.swipeUp() }
+        XCTAssertTrue(app.staticTexts["Tell Pico"].exists)
+        XCTAssertTrue(app.staticTexts["What Needs Me"].exists)
+        shot(app, "s6-buttons")
+    }
 }

@@ -7,7 +7,7 @@ use pico_protocol::api::Attachment;
 use std::path::Path;
 
 /// The largest file you can attach.
-pub const MAX: usize = 25 * 1024 * 1024;
+pub const MAX: usize = 100 * 1024 * 1024;
 
 /// Longest file name kept.
 const NAME_MAX: usize = 120;

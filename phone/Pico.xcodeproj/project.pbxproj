@@ -8,9 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		0538EF1CB7D1FCBB20E77623 /* PicoActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8E9398D36963782BF266131D /* PicoActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		0B23FA05018FB7F5DEB591FC /* ButtonsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B7956C5C0B53379634DE3A /* ButtonsView.swift */; };
 		0E24CD7F8BD591CAE0830E10 /* history-card.png in Resources */ = {isa = PBXBuildFile; fileRef = EAFD813775B0894836370834 /* history-card.png */; };
 		0F869419A0D5B21D0282ECD2 /* settings-appearance.png in Resources */ = {isa = PBXBuildFile; fileRef = B58A13ABE5018C93CFF41D73 /* settings-appearance.png */; };
+		10C150FCD81F17DD510A5228 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5260D06E3218AF3CD0D8FFE /* Intents.swift */; };
 		12C7DD5B2B946D4D64755787 /* LearnedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56B82DCD29FD01065340A371 /* LearnedView.swift */; };
+		1435412892E31BEE7F38ABDF /* Captures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 514C73D267E5E7E79734096B /* Captures.swift */; };
 		164471830BC2358C367C125E /* Island.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DF9046906D8DA4A51DAEFF9 /* Island.swift */; };
 		17596D1A90DD55FD2F356A1B /* RequestsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1C4D229359AAFE1D127FEA /* RequestsView.swift */; };
 		18D71CCDB4576C2F7A5385CC /* history-decision.png in Resources */ = {isa = PBXBuildFile; fileRef = A54023E64F31BC566A44FB6F /* history-decision.png */; };
@@ -22,8 +25,11 @@
 		2462FE889BAD1441850C5A55 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A818EA1D2BE225F299F05B7B /* TasksView.swift */; };
 		2853F21336F851B19CAEC55A /* card-quarantine-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 3B41A802AB2D2081D531BEC0 /* card-quarantine-dark.png */; };
 		28F1B1E8A326044B395D6B1B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 36914E269DED89FEEFBD83AF /* Assets.xcassets */; };
+		2904E19F9A88921E87BB42CF /* PicoCamera.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = 55F6304C73E95DDD490D4864 /* PicoCamera.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2AE22458BD0D83CAE4E54743 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65F08F1E329B5DFE511DDE6B /* Link.swift */; };
+		2C02CA6B78E7768D0A454050 /* PicoCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC5FCCA4564F32235D7C4EE /* PicoCamera.swift */; };
 		2EB01D1862D0CF7CD1C2EA50 /* all-clear.png in Resources */ = {isa = PBXBuildFile; fileRef = E697B8502C7EA87969B1FB64 /* all-clear.png */; };
+		32F83599F6479806C90BDB9D /* CaptureCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41781DFC7C6916017A43006F /* CaptureCamera.swift */; };
 		331284823ADF008A70691E79 /* Links.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F72205EB8D018BD2EF3EC7 /* Links.swift */; };
 		37C4BC74112F29F2B105FA9C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C6F6B902270246693110C1 /* SettingsView.swift */; };
 		3A53663D1358A56854F0697E /* card-reply-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 5C959F91E3F900B5C33C5569 /* card-reply-dark.png */; };
@@ -55,7 +61,9 @@
 		9394A1E55B647225565A0398 /* all-clear-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 93C96CE7158E205FFF729F15 /* all-clear-dark.png */; };
 		97A12F5898786625B2939864 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0DE4322520D9F76BC8C4FB /* AppModel.swift */; };
 		A1216922AAE52DA926638E24 /* LinkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A805981C72B059EE6A3FFF7 /* LinkView.swift */; };
+		A28F6F6DDA3CD5BB3B06D489 /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5260D06E3218AF3CD0D8FFE /* Intents.swift */; };
 		A367940C358A18D107B3822B /* Reading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FDC78CE94904AD4826842E5 /* Reading.swift */; };
+		A387BF04BAEAE6043433BF0F /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5260D06E3218AF3CD0D8FFE /* Intents.swift */; };
 		A6860A7B009B3F7057E86D62 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8E062054969A939FF5EE401 /* Theme.swift */; };
 		A6DB66FA0A1E4141A345F2AA /* HistoryDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A8F2BAAED997C759FBCA3C /* HistoryDetailView.swift */; };
 		A7D0B19C6F3C963C39850714 /* Attachments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3E071766309B10A5183CB2 /* Attachments.swift */; };
@@ -84,9 +92,11 @@
 		ED58A7F5124C8708176BF688 /* ItemActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89A44D94E3DB540037C13C7E /* ItemActions.swift */; };
 		EF49D1514CCD5339BCBF26A0 /* ParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7489BE1657846BF0D787E0CB /* ParityTests.swift */; };
 		F866B9D632C929477AA3466D /* PicoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59CAFE207CD27121E0E7CA4B /* PicoUITests.swift */; };
+		F99EB64BDBDA1F7F729973B2 /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 158909E9571F0C5D990D0CCC /* Shortcuts.swift */; };
 		FA070EE74BC8B3D79E772AC8 /* Suggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3258B512BB01B3FF62CA636 /* Suggestions.swift */; };
 		FA3715554DBB7F58FA6B9386 /* prompt-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 59CC39F831BD115A35B8BD89 /* prompt-dark.png */; };
 		FD0733BD46224CD779ED75E5 /* card-quarantine.png in Resources */ = {isa = PBXBuildFile; fileRef = F91B046E3022483032B6F1EA /* card-quarantine.png */; };
+		FDFF99DBCD3F612888FD065B /* CaptureCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41781DFC7C6916017A43006F /* CaptureCamera.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -104,6 +114,13 @@
 			remoteGlobalIDString = 7EFCFDBD23F520BA04365D5A;
 			remoteInfo = Pico;
 		};
+		A6B6872C9FC0EC6025636747 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 531AD374734BFB524E5C551B /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A479E8363D5B6F5CCC232E74;
+			remoteInfo = PicoCamera;
+		};
 		C0B912AC81D526A986B05A3C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 531AD374734BFB524E5C551B /* Project object */;
@@ -114,6 +131,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		5664880B7438314BB7466F07 /* Embed ExtensionKit Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				2904E19F9A88921E87BB42CF /* PicoCamera.appex in Embed ExtensionKit Extensions */,
+			);
+			name = "Embed ExtensionKit Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F823FDE72D83C1B41D5EC24E /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -131,6 +159,7 @@
 		0B3C74D78CC7FECD35BE508A /* settings-usage.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "settings-usage.png"; sourceTree = "<group>"; };
 		0C3E071766309B10A5183CB2 /* Attachments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attachments.swift; sourceTree = "<group>"; };
 		0E966EDC325500DB023785BF /* ContextsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContextsView.swift; sourceTree = "<group>"; };
+		158909E9571F0C5D990D0CCC /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
 		17580C5248A953C6423F414E /* PicoUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PicoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		17663FC22687209686B056F8 /* island-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "island-dark.png"; sourceTree = "<group>"; };
 		18ADF7627D4834A0967C49F6 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
@@ -149,11 +178,14 @@
 		39F72205EB8D018BD2EF3EC7 /* Links.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Links.swift; sourceTree = "<group>"; };
 		3B41A802AB2D2081D531BEC0 /* card-quarantine-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "card-quarantine-dark.png"; sourceTree = "<group>"; };
 		3DF9046906D8DA4A51DAEFF9 /* Island.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Island.swift; sourceTree = "<group>"; };
+		41781DFC7C6916017A43006F /* CaptureCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureCamera.swift; sourceTree = "<group>"; };
 		43E8C481B70699E6675ED8D7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		45FD39DF1D56E2B47BB0A7E6 /* cards-by-project.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "cards-by-project.png"; sourceTree = "<group>"; };
 		4AFBD2911D5C9F70767EE98C /* PicoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoApp.swift; sourceTree = "<group>"; };
 		4B01D2C54C7582E18444A64E /* CardsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardsView.swift; sourceTree = "<group>"; };
 		4FDC78CE94904AD4826842E5 /* Reading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reading.swift; sourceTree = "<group>"; };
+		514C73D267E5E7E79734096B /* Captures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Captures.swift; sourceTree = "<group>"; };
+		55F6304C73E95DDD490D4864 /* PicoCamera.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = PicoCamera.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		56B82DCD29FD01065340A371 /* LearnedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearnedView.swift; sourceTree = "<group>"; };
 		58A24D55CD17D16D92BB4713 /* CatchUpTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatchUpTests.swift; sourceTree = "<group>"; };
 		59CAFE207CD27121E0E7CA4B /* PicoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoUITests.swift; sourceTree = "<group>"; };
@@ -192,6 +224,7 @@
 		A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerSheet.swift; sourceTree = "<group>"; };
 		A86302C65EFC695B3FF88445 /* task-peek-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "task-peek-dark.png"; sourceTree = "<group>"; };
 		B28803597C95A51C9496F625 /* card-steps-together.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "card-steps-together.png"; sourceTree = "<group>"; };
+		B5260D06E3218AF3CD0D8FFE /* Intents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
 		B5638586758242D381BD715A /* task-peek.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "task-peek.png"; sourceTree = "<group>"; };
 		B58A13ABE5018C93CFF41D73 /* settings-appearance.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "settings-appearance.png"; sourceTree = "<group>"; };
 		B8E062054969A939FF5EE401 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
@@ -206,12 +239,15 @@
 		D12C9716C73CC6A92B168DED /* cards-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "cards-dark.png"; sourceTree = "<group>"; };
 		D1677B74F3FF1A6E24F333A7 /* task-thread.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "task-thread.png"; sourceTree = "<group>"; };
 		D1CE9D85D523DFC60C4F690E /* settings-learned.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "settings-learned.png"; sourceTree = "<group>"; };
+		D59171B85692D8268529CF4B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		D60261CA86668551C8F10001 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		D9E119B5117F968AB2425BA8 /* cards.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = cards.png; sourceTree = "<group>"; };
 		DD1C4D229359AAFE1D127FEA /* RequestsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequestsView.swift; sourceTree = "<group>"; };
+		E4B7956C5C0B53379634DE3A /* ButtonsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ButtonsView.swift; sourceTree = "<group>"; };
 		E697B8502C7EA87969B1FB64 /* all-clear.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "all-clear.png"; sourceTree = "<group>"; };
 		E86E5B455FBC0E2B816CD877 /* card-reply.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "card-reply.png"; sourceTree = "<group>"; };
 		EAFD813775B0894836370834 /* history-card.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "history-card.png"; sourceTree = "<group>"; };
+		EFC5FCCA4564F32235D7C4EE /* PicoCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoCamera.swift; sourceTree = "<group>"; };
 		F91B046E3022483032B6F1EA /* card-quarantine.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "card-quarantine.png"; sourceTree = "<group>"; };
 		FA23C2BDD198C00AAD03074F /* settings-contexts.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "settings-contexts.png"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -240,6 +276,16 @@
 			path = Components;
 			sourceTree = "<group>";
 		};
+		22DDD5F890B6DA983CA716CC /* PicoCamera */ = {
+			isa = PBXGroup;
+			children = (
+				41781DFC7C6916017A43006F /* CaptureCamera.swift */,
+				D59171B85692D8268529CF4B /* Info.plist */,
+				EFC5FCCA4564F32235D7C4EE /* PicoCamera.swift */,
+			);
+			path = PicoCamera;
+			sourceTree = "<group>";
+		};
 		35179F10A5B96B762A2619B6 /* PicoTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -255,6 +301,7 @@
 		4790795AED9C07712B26B464 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				B5260D06E3218AF3CD0D8FFE /* Intents.swift */,
 				CD84765A5417B0BF1481340C /* PicoMascot.swift */,
 			);
 			path = Shared;
@@ -267,6 +314,7 @@
 				8BA09D00971DCC10B39F51D4 /* Appearance.swift */,
 				6C0DE4322520D9F76BC8C4FB /* AppModel.swift */,
 				8555F52F515CFAC2ADD2BA4A /* BriefCache.swift */,
+				514C73D267E5E7E79734096B /* Captures.swift */,
 				7D0007B4316ACBC99D45B415 /* Daemon.swift */,
 				3DF9046906D8DA4A51DAEFF9 /* Island.swift */,
 				65F08F1E329B5DFE511DDE6B /* Link.swift */,
@@ -303,6 +351,7 @@
 			isa = PBXGroup;
 			children = (
 				1E5003725CC6F9882F67D2C5 /* AppearanceView.swift */,
+				E4B7956C5C0B53379634DE3A /* ButtonsView.swift */,
 				0E966EDC325500DB023785BF /* ContextsView.swift */,
 				56B82DCD29FD01065340A371 /* LearnedView.swift */,
 				86C6F6B902270246693110C1 /* SettingsView.swift */,
@@ -316,6 +365,7 @@
 			isa = PBXGroup;
 			children = (
 				4AFBD2911D5C9F70767EE98C /* PicoApp.swift */,
+				158909E9571F0C5D990D0CCC /* Shortcuts.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -388,6 +438,7 @@
 			children = (
 				BFDC7BFD394047094CFCD000 /* Pico */,
 				D55AAE5CA61D7C6FFA649209 /* PicoActivity */,
+				22DDD5F890B6DA983CA716CC /* PicoCamera */,
 				35179F10A5B96B762A2619B6 /* PicoTests */,
 				0F4D63BD50CA9815A18624A8 /* PicoUITests */,
 				EF785806F2F122A3555A164A /* Products */,
@@ -399,6 +450,7 @@
 			children = (
 				31DEFF896719633861D66AB7 /* Pico.app */,
 				8E9398D36963782BF266131D /* PicoActivity.appex */,
+				55F6304C73E95DDD490D4864 /* PicoCamera.appex */,
 				C95C0BD6E369F6FC6C9F2BA2 /* PicoTests.xctest */,
 				17580C5248A953C6423F414E /* PicoUITests.xctest */,
 			);
@@ -432,11 +484,13 @@
 				C46E12D56D2CA1AF71A171BB /* Sources */,
 				FCF8FC9B5AEC0C77A43D1372 /* Resources */,
 				F823FDE72D83C1B41D5EC24E /* Embed Foundation Extensions */,
+				5664880B7438314BB7466F07 /* Embed ExtensionKit Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				89B8AC7D6F82A48381B3CB3B /* PBXTargetDependency */,
+				C576F2484533553D7F5FDB5F /* PBXTargetDependency */,
 			);
 			name = Pico;
 			packageProductDependencies = (
@@ -444,6 +498,23 @@
 			productName = Pico;
 			productReference = 31DEFF896719633861D66AB7 /* Pico.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A479E8363D5B6F5CCC232E74 /* PicoCamera */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9678F8E83305FCC1CCD53475 /* Build configuration list for PBXNativeTarget "PicoCamera" */;
+			buildPhases = (
+				A36CC50D4FF238118F529A47 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PicoCamera;
+			packageProductDependencies = (
+			);
+			productName = PicoCamera;
+			productReference = 55F6304C73E95DDD490D4864 /* PicoCamera.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
 		};
 		A801947BABF0B6E2663C4330 /* PicoUITests */ = {
 			isa = PBXNativeTarget;
@@ -499,6 +570,10 @@
 						DevelopmentTeam = YT4AC6762J;
 						ProvisioningStyle = Automatic;
 					};
+					A479E8363D5B6F5CCC232E74 = {
+						DevelopmentTeam = YT4AC6762J;
+						ProvisioningStyle = Automatic;
+					};
 					A801947BABF0B6E2663C4330 = {
 						DevelopmentTeam = YT4AC6762J;
 						ProvisioningStyle = Automatic;
@@ -526,6 +601,7 @@
 			targets = (
 				7EFCFDBD23F520BA04365D5A /* Pico */,
 				1A08ADFF65A8A4293CCF48D9 /* PicoActivity */,
+				A479E8363D5B6F5CCC232E74 /* PicoCamera */,
 				B1D047762D8C6572E7E92B37 /* PicoTests */,
 				A801947BABF0B6E2663C4330 /* PicoUITests */,
 			);
@@ -583,6 +659,16 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		A36CC50D4FF238118F529A47 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				32F83599F6479806C90BDB9D /* CaptureCamera.swift in Sources */,
+				A28F6F6DDA3CD5BB3B06D489 /* Intents.swift in Sources */,
+				2C02CA6B78E7768D0A454050 /* PicoCamera.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C46E12D56D2CA1AF71A171BB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -593,6 +679,9 @@
 				E366A4C6607E08F6800D5EAA /* AppearanceView.swift in Sources */,
 				A7D0B19C6F3C963C39850714 /* Attachments.swift in Sources */,
 				6CEA1BFAC47D17C149986C93 /* BriefCache.swift in Sources */,
+				0B23FA05018FB7F5DEB591FC /* ButtonsView.swift in Sources */,
+				FDFF99DBCD3F612888FD065B /* CaptureCamera.swift in Sources */,
+				1435412892E31BEE7F38ABDF /* Captures.swift in Sources */,
 				BD1DBFF8589011A24640808B /* CardDetailView.swift in Sources */,
 				925F16CCBF6CD246E44597F4 /* CardsView.swift in Sources */,
 				7D371F1322AF2F65C7F3AF01 /* ChatView.swift in Sources */,
@@ -604,6 +693,7 @@
 				8271845D03606B56A8A3E22F /* DecisionDetailView.swift in Sources */,
 				A6DB66FA0A1E4141A345F2AA /* HistoryDetailView.swift in Sources */,
 				7E53D517D528332EFAE296F6 /* HistoryView.swift in Sources */,
+				10C150FCD81F17DD510A5228 /* Intents.swift in Sources */,
 				164471830BC2358C367C125E /* Island.swift in Sources */,
 				ED58A7F5124C8708176BF688 /* ItemActions.swift in Sources */,
 				12C7DD5B2B946D4D64755787 /* LearnedView.swift in Sources */,
@@ -620,6 +710,7 @@
 				DA0C9D9C3EFD67C2674ECAF8 /* Samples.swift in Sources */,
 				7FCDA2985E09A971214CBC3C /* ScannerSheet.swift in Sources */,
 				37C4BC74112F29F2B105FA9C /* SettingsView.swift in Sources */,
+				F99EB64BDBDA1F7F729973B2 /* Shortcuts.swift in Sources */,
 				D58BE669760A8B69F5B331A4 /* SlackView.swift in Sources */,
 				FA070EE74BC8B3D79E772AC8 /* Suggestions.swift in Sources */,
 				2462FE889BAD1441850C5A55 /* TasksView.swift in Sources */,
@@ -652,6 +743,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A387BF04BAEAE6043433BF0F /* Intents.swift in Sources */,
 				1FF1873FD4CEED3A76C820B0 /* PicoActivity.swift in Sources */,
 				215F1ECED7BD65017B8CB8A6 /* PicoMascot.swift in Sources */,
 			);
@@ -674,6 +766,11 @@
 			isa = PBXTargetDependency;
 			target = 1A08ADFF65A8A4293CCF48D9 /* PicoActivity */;
 			targetProxy = 08E0B6EF11689FC9EF4468D5 /* PBXContainerItemProxy */;
+		};
+		C576F2484533553D7F5FDB5F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A479E8363D5B6F5CCC232E74 /* PicoCamera */;
+			targetProxy = A6B6872C9FC0EC6025636747 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -896,7 +993,8 @@
 				INFOPLIST_FILE = Pico/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Pico;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Pico uses the camera to scan the code your Mac shows when you link them, and to take photos you send to Pico.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Pico uses the camera to scan the code your Mac shows when you link them, and to take photos and videos you send to Pico.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pico records sound with the videos you send to Pico.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -926,7 +1024,8 @@
 				INFOPLIST_FILE = Pico/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Pico Dev";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Pico uses the camera to scan the code your Mac shows when you link them, and to take photos you send to Pico.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Pico uses the camera to scan the code your Mac shows when you link them, and to take photos and videos you send to Pico.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pico records sound with the videos you send to Pico.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -939,6 +1038,26 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.Pico.dev;
 				PRODUCT_NAME = Pico;
 				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		7BA2CA70E07A6ED1CAA244D5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PicoCamera/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Pico Camera";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.Pico.dev.Camera;
+				PRODUCT_NAME = PicoCamera;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
@@ -963,6 +1082,26 @@
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
+		};
+		8356157C58155186AEBCA982 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PicoCamera/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Pico Camera";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.Pico.Camera;
+				PRODUCT_NAME = PicoCamera;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
 		};
 		DC45FEDCD83E1033C2625095 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1025,6 +1164,15 @@
 			buildConfigurations = (
 				7EA6CC4F5AF4EDD9C13559A5 /* Debug */,
 				1B5E349E5A1E735D4C155BD6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9678F8E83305FCC1CCD53475 /* Build configuration list for PBXNativeTarget "PicoCamera" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7BA2CA70E07A6ED1CAA244D5 /* Debug */,
+				8356157C58155186AEBCA982 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

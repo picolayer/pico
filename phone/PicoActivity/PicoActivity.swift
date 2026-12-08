@@ -1,8 +1,11 @@
 // Pico's Live Activity, in the Dynamic Island and on the Lock Screen (the app starts and updates it:
 // `Pico/Model/Island.swift`). Compact: Pico in its pose on the left, a count on the right. Minimal
 // (sharing the island with another app): Pico alone. Expanded and on the Lock Screen: Pico and a line.
+// And Pico's controls, for Control Center, the Lock Screen and the Action button: Pico's camera
+// and Ask Pico (`Pico/Shared/Intents.swift`).
 
 import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -10,6 +13,34 @@ import WidgetKit
 struct PicoActivityBundle: WidgetBundle {
     var body: some Widget {
         PicoActivityWidget()
+        PicoCameraControl()
+        AskPicoControl()
+    }
+}
+
+/// Pico's camera: a photo or video that goes to Pico, even from the lock screen.
+struct PicoCameraControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.picolayer.Pico.camera") {
+            ControlWidgetButton(action: PicoCaptureIntent()) {
+                Label("Pico Camera", systemImage: "camera")
+            }
+        }
+        .displayName("Pico Camera")
+        .description("Take a photo or video and send it to Pico.")
+    }
+}
+
+/// Pico, ready to ask.
+struct AskPicoControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "com.picolayer.Pico.ask") {
+            ControlWidgetButton(action: AskPicoIntent()) {
+                Label("Ask Pico", systemImage: "text.bubble")
+            }
+        }
+        .displayName("Ask Pico")
+        .description("Open Pico ready to ask or tell it something.")
     }
 }
 

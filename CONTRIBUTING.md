@@ -84,7 +84,8 @@ built and tested only:
 | `MAC_SIGNING_IDENTITY` | Its name: `Developer ID Application: … (YT4AC6762J)` |
 | `IOS_DIST_P12`, `IOS_DIST_PASSWORD` | The Apple Distribution certificate and its key, as a base64 `.p12` |
 | `IOS_PROFILE` | The App Store profile for `com.picolayer.Pico` ("Pico App Store"), base64 |
-| `IOS_ACTIVITY_PROFILE` | The one for its Live Activity, `com.picolayer.Pico.Activity` ("Pico Activity App Store"), base64 |
+| `IOS_ACTIVITY_PROFILE` | The one for its Live Activity and controls, `com.picolayer.Pico.Activity` ("Pico Activity App Store"), base64 |
+| `IOS_CAMERA_PROFILE` | The one for its camera on the lock screen, `com.picolayer.Pico.Camera` ("Pico Camera App Store"), base64 |
 | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "Pico CI" (Admin): notarizing and TestFlight |
 | `KEYCHAIN_PASSWORD` | Any random string, for the run's own keychain |
 
@@ -99,7 +100,8 @@ website (Apps → + → New App, bundle id `com.picolayer.Pico`, SKU `pico`).
 
 A build goes to TestFlight from the release workflow on a tag, or from a Mac with the same script:
 `cd phone && TEAM_ID=YT4AC6762J APP_PROFILE="Pico App Store" ACTIVITY_PROFILE="Pico Activity App
-Store" ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=… VERSION=0.1.0 sh scripts/testflight.sh`. Build
+Store" CAMERA_PROFILE="Pico Camera App Store" ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=…
+VERSION=0.1.0 sh scripts/testflight.sh`. Build
 numbers are the time (UTC), so either way the next one is bigger.
 
 Notifications and the Dynamic Island need no secret in CI: each Mac signs its own pushes with a

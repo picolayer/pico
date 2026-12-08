@@ -28,7 +28,7 @@ the iPhone calls isn't in the router any more).
 | Suggestions while typing: `@` people, `#` channels, projects, files | `GET /v1/suggest` | ✓ | ✓ | Taken as the Mac sends them: `Sam Lee (@sam on Slack)`. |
 | `#123`: PRs and issues on the cards | | ✓ | ✓ | Found on the device, without asking the Mac. |
 | Links as chips while typing (named, with the page's title) | `GET /v1/preview` | ✓ | ✓ | iPhone: over the prompt, once you've typed on past a link. Sent as typed, on both. |
-| Attach files | `POST /v1/attachments` | ✓ | ✓ | Mac: + menu, paste, drop. iPhone: Photos, Take Photo, Files. 25 MB each. |
+| Attach files | `POST /v1/attachments` | ✓ | ✓ | Mac: + menu, paste, drop. iPhone: Photos, Take Photo, Files; Pico Camera (photos and videos). 100 MB each. |
 | Paste a picture to attach it | `POST /v1/attachments` | ✓ | ✓ | iPhone: + → Paste, when you've copied one (a text field there can't take a picture). A screenshot stays a PNG. |
 | Drop files from Finder, paste Finder's files as paths | | ✓ | n/a | The Mac's files. |
 | Screenshot, screen recording | `POST /v1/attachments` | ✓ | n/a | iPhone screenshots go through Photos. |
@@ -179,6 +179,9 @@ the iPhone calls isn't in the router any more).
 | The island, the hotkey, the menu bar icon, the app menu, the Dock icon, the panel window | Mac | They're the Mac's. |
 | Screen capture, dropping files, opening in your editor, reading in a window of its own | Mac | |
 | Swipe actions, haptics, pull to refresh, the lock screen's buttons, `pico://ask` (the Action button) | iPhone | |
+| Pico Camera: a photo or video that goes to Pico as soon as it's taken, from the Camera Control, the Action button, or a control in Control Center or on the Lock Screen, even while the iPhone is locked (Face ID, then it's sent; without it, it waits for the next open) | iPhone | The Mac has screen capture and the hotkey. `PicoCamera` (a locked camera capture extension), `Model/Captures.swift`. |
+| Pico's shortcuts, there once it's installed (Shortcuts, Siri, Spotlight, the Action button): Open Pico, Ask Pico, Tell Pico (without opening it), What Needs Me (said back), Pico Camera; controls: Pico Camera, Ask Pico | iPhone | The Mac has the hotkey. `App/Shortcuts.swift`, `Shared/Intents.swift`. |
+| Settings → Buttons and Shortcuts: how to put Pico on the Action button and the Camera Control, in Control Center and on the Lock Screen, and its shortcuts | iPhone | `ButtonsView`. |
 
 ## Routes
 

@@ -394,3 +394,9 @@ live in `design.md` say so.
 
 ### The Mac panel
 - [ ] Something broke in the panel (seen 2026-12-07 8:04 PM, island look): it was drawn from the very top of the screen, over the menu bar, with the prompt ("test") against the screen's top edge and no top corners; the decision's thread ran past the bottom of the panel, cut off mid-line. Not sure how it got there. After the Apple setup.
+
+### Pico Camera, shortcuts and the buttons
+- [x] The iPhone's camera button opens Pico's camera, and the photo or video goes to Pico once taken: a locked camera capture extension (`PicoCamera`) for the Camera Control, the Action button and a Pico Camera control, even on the lock screen (it can't reach the Mac there, so Face ID opens Pico, which sends it; without it, it goes next time); in the app when unlocked. Videos too (up to a minute); attachments up to 100 MB.
+- [x] Default shortcuts, installed with the app: Open Pico (to show how to set up the Action button), Ask Pico, Tell Pico, What Needs Me, Pico Camera; controls Pico Camera and Ask Pico.
+- [x] Settings → Buttons and Shortcuts: how to set up the Action button and the Camera Control (and Control Center, the Lock Screen, Siri). Unit, snapshot and UI tests.
+- [ ] Try it on the iPhone: the Camera Control set to Pico, from the lock screen and unlocked.

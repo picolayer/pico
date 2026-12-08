@@ -79,6 +79,11 @@ struct SnapshotTests {
         try await Snapshot.check("settings-appearance", dark: false, height: 1500) { NavigationStack { AppearanceView() } }
     }
 
+    /// How to put Pico on the Action button and the Camera Control, and its shortcuts.
+    @Test func buttons() async throws {
+        try await Snapshot.check("settings-buttons", dark: false, height: 1700) { NavigationStack { ButtonsView() } }
+    }
+
     /// Nothing needs you: Pico, content; pleased when work has just finished.
     @Test(arguments: [false, true])
     func allClear(dark: Bool) async throws {
