@@ -299,6 +299,7 @@ export class FakeApi implements Api {
     auto_resume: true,
     reserve: { percent: 0, priority: 'P0', projects: [], contexts: [] },
     agent_projects: [],
+    models: { lead: {}, workers: {} },
   }
 
   async settings(): Promise<Settings> {
@@ -316,6 +317,7 @@ export class FakeApi implements Api {
       auto_resume: settings.auto_resume ?? this.settingsState.auto_resume,
       reserve: settings.reserve ?? this.settingsState.reserve,
       agent_projects: settings.agent_projects ?? this.settingsState.agent_projects,
+      models: settings.models ?? this.settingsState.models,
     }
     return this.settingsState
   }

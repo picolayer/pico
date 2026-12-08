@@ -120,7 +120,7 @@ impl Core {
             title: step.label.clone(),
             repo,
             instructions: format!("{instructions}\n\nContext (from the card the user acted on): {context}"),
-            backend: self.cfg.worker.backend.clone(),
+            backend: crate::models::default_agent(&self.cfg, &crate::models::load(&self.store).await?),
             signal_id: Some(t.signal.id),
             context: task.as_ref().and_then(|t| t.context.clone()),
         };

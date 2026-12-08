@@ -5,6 +5,7 @@ use clap::{Parser, Subcommand};
 use pico_agents::Backend;
 use pico_agents::claude::ClaudeBackend;
 use pico_core::config::{LeadConfig, LeadVia};
+use pico_core::model::Switchable;
 use pico_core::{
     AnthropicModel, ClaudeCodeLead, Config, Core, LeadModel, OfflineModel, Services, SystemClock, WorkerPool,
 };
@@ -601,13 +602,17 @@ async fn lead_model(cfg: &LeadConfig, accounts: Vec<(String, Option<std::path::P
         let lead =
             ClaudeCodeLead::new(ClaudeBackend::default().program, model, paths::home().join("lead"), &[paths::home()])
                 .with_accounts(accounts.clone())
-                .with_chat_model(cfg.chat_model.clone());
+                .with_chat_model(cfg.chat_model.clone())
+                .with_effort(cfg.effort.clone());
         Arc::new(lead) as Arc<dyn LeadModel>
     };
     let api = async || match AnthropicModel::from_env().await {
         Ok(mut m) => {
             if let Some(model) = &cfg.model {
                 m.model.clone_from(model);
+            }
+            if let Some(effort) = &cfg.effort {
+                m.effort.clone_from(effort);
             }
             tracing::info!(model = %m.model, "lead: the Messages API");
             Ok(Arc::new(m) as Arc<dyn LeadModel>)
@@ -627,6 +632,25 @@ async fn lead_model(cfg: &LeadConfig, accounts: Vec<(String, Option<std::path::P
         LeadVia::Auto if has_key => api().await.unwrap_or_else(|e| offline(&e.to_string())),
         LeadVia::Auto if ClaudeCodeLead::available(&ClaudeBackend::default().program).await => claude_code(),
         LeadVia::Auto => api().await.unwrap_or_else(|e| offline(&format!("no `claude` on PATH, and {e}"))),
+    }
+}
+
+/// Build the lead again each time what it runs on changes in Settings → Agents.
+async fn relead(
+    state: Arc<AppState>,
+    switch: Arc<Switchable>,
+    cfg: LeadConfig,
+    accounts: Vec<(String, Option<std::path::PathBuf>)>,
+) {
+    loop {
+        state.relead.notified().await;
+        match pico_core::models::load(&state.store).await {
+            Ok(chosen) => {
+                let lead = pico_core::models::lead_config(&cfg, &chosen);
+                switch.set(lead_model(&lead, accounts.clone()).await);
+            }
+            Err(e) => tracing::warn!(error = %e, "couldn't read what the lead runs on"),
+        }
     }
 }
 
@@ -746,7 +770,15 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     if let Some(home) = std::env::home_dir() {
         cfg.discover_agents(&home, on_path);
     }
-    let model = if offline { Arc::new(OfflineModel) } else { lead_model(&cfg.lead, cfg.claude_accounts()).await };
+    // As `pico.toml` says, with what you chose in Settings → Agents over it; built again when
+    // you change it there.
+    let chosen = pico_core::models::load(&store).await.unwrap_or_default();
+    let lead = pico_core::models::lead_config(&cfg.lead, &chosen);
+    let switch = if offline { None } else { Some(Arc::new(Switchable::new(lead_model(&lead, cfg.claude_accounts()).await))) };
+    let model: Arc<dyn LeadModel> = match &switch {
+        Some(s) => s.clone(),
+        None => Arc::new(OfflineModel),
+    };
     let chat = model.clone();
     let backends = worker_backends(&cfg);
     let agents = agent_accounts(&cfg);
@@ -780,6 +812,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     let work = pico_home::work();
     std::fs::create_dir_all(&work)?;
     cfg.worker.work_dir = Some(work);
+    let (lead_cfg, accounts) = (cfg.lead.clone(), cfg.claude_accounts());
     let core = Core::new(store.clone(), (pool.clone(), events), services, cfg);
     // How much work may do without asking, as you left it (the shield by the prompt).
     if let Err(e) = core.access().load(&store).await {
@@ -796,6 +829,9 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
         .slack_files
         .set(pico_daemon::slack::SlackFiles { tokens: paths::slack_tokens(), threads: paths::slack_threads() });
     let _ = state.slack_default_channels.set(slack_channels);
+    if let Some(switch) = switch {
+        tokio::spawn(relead(state.clone(), switch, lead_cfg, accounts));
+    }
     tokio::spawn(pico_daemon::slack::run(state.clone()));
     tokio::spawn(pico_daemon::signin::run(state.clone()));
     tokio::spawn(pico_daemon::prs::run(state.clone()));

@@ -151,7 +151,8 @@ extension HistoryItem {
 extension PicoSettings {
     static let sample = PicoSettings(developer: false, access: .ask, timeZone: "", macTimeZone: "Europe/Kyiv", hold: .standard, autoResume: true,
         reserve: Reserve(percent: 20, priority: .p0, projects: ["storefront"], contexts: ["work"]),
-        agentProjects: [AgentProjects(agent: "claude-work", projects: ["ops"])]
+        agentProjects: [AgentProjects(agent: "claude-work", projects: ["ops"])],
+        models: Models(lead: ModelChoice(harness: "claude-code", model: "opus", effort: .high), workers: ModelChoice(effort: .medium))
     )
 }
 

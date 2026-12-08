@@ -62,6 +62,31 @@
     { value: '30', label: '30%' },
     { value: '50', label: '50%' },
   ] as const
+  /** How hard a model thinks. */
+  const EFFORTS = [
+    { value: '', label: 'Default' },
+    { value: 'low', label: 'Low' },
+    { value: 'medium', label: 'Medium' },
+    { value: 'high', label: 'High' },
+    { value: 'xhigh', label: 'Extra high' },
+    { value: 'max', label: 'Max' },
+  ] as const
+  /** What the lead thinks through. */
+  const LEAD_HARNESSES = [
+    { value: '', label: 'Automatic' },
+    { value: 'claude-code', label: 'Claude Code' },
+    { value: 'api', label: 'Claude API' },
+  ] as const
+  /** Models each harness knows by these names. */
+  const CLAUDE_CODE_MODELS = ['fable', 'opus', 'sonnet', 'haiku']
+  const API_MODELS = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']
+  const CODEX_MODELS = ['gpt-5-codex']
+  function modelsFor(harness: string | undefined, kind?: string): string[] {
+    if (harness === 'api') return API_MODELS
+    if (kind === 'codex') return CODEX_MODELS
+    return CLAUDE_CODE_MODELS
+  }
+  const blank = (s: string) => (s.trim() === '' ? undefined : s.trim())
   /** Which situations are critical. */
   const CRITICAL = [
     { value: 'P0', label: 'P0' },
@@ -738,6 +763,69 @@
     <Tabs.Content value="agents">
       <section aria-labelledby="agents-title">
         <h2 id="agents-title">Agents</h2>
+        {#if pico.models}
+          {@const lead = pico.models.lead}
+          {@const workers = pico.models.workers}
+          {@const agents = pico.usage?.agents ?? []}
+          {@const workerKind = agents.find((a) => a.name === workers.harness)?.kind ?? agents[0]?.kind}
+          <Group
+            title="Models"
+            hint="What the lead thinks with, and what its workers run on. Left on the default, each goes by pico.toml, else the harness's own. More effort is slower and uses more."
+          >
+            <Row label="Lead" detail="Plans, decides and talks to you">
+              <span class="model-choice">
+                <Select
+                  label="The lead's harness"
+                  options={LEAD_HARNESSES}
+                  value={lead.harness ?? ''}
+                  onchange={(h) => void pico.setModels('lead', { ...lead, harness: blank(h) }, 'mouse')}
+                />
+                <Field
+                  aria-label="The lead's model"
+                  placeholder="Default model"
+                  list="lead-models"
+                  value={lead.model ?? ''}
+                  onchange={(e: Event & { currentTarget: HTMLInputElement }) => void pico.setModels('lead', { ...lead, model: blank(e.currentTarget.value) }, 'text')}
+                />
+                <datalist id="lead-models">
+                  {#each modelsFor(lead.harness ?? 'claude-code') as m (m)}<option value={m}></option>{/each}
+                </datalist>
+                <Select
+                  label="The lead's effort"
+                  options={EFFORTS}
+                  value={lead.effort ?? ''}
+                  onchange={(v) => void pico.setModels('lead', { ...lead, effort: v === '' ? undefined : v }, 'mouse')}
+                />
+              </span>
+            </Row>
+            <Row label="Workers" detail="Do the work: new work goes to this agent">
+              <span class="model-choice">
+                <Select
+                  label="The workers' agent"
+                  options={[{ value: '', label: 'Default agent' }, ...agents.map((a) => ({ value: a.name, label: a.name }))]}
+                  value={workers.harness ?? ''}
+                  onchange={(h) => void pico.setModels('workers', { ...workers, harness: blank(h) }, 'mouse')}
+                />
+                <Field
+                  aria-label="The workers' model"
+                  placeholder="Default model"
+                  list="worker-models"
+                  value={workers.model ?? ''}
+                  onchange={(e: Event & { currentTarget: HTMLInputElement }) => void pico.setModels('workers', { ...workers, model: blank(e.currentTarget.value) }, 'text')}
+                />
+                <datalist id="worker-models">
+                  {#each modelsFor(undefined, workerKind) as m (m)}<option value={m}></option>{/each}
+                </datalist>
+                <Select
+                  label="The workers' effort"
+                  options={EFFORTS}
+                  value={workers.effort ?? ''}
+                  onchange={(v) => void pico.setModels('workers', { ...workers, effort: v === '' ? undefined : v }, 'mouse')}
+                />
+              </span>
+            </Row>
+          </Group>
+        {/if}
         {#if pico.autoResume !== null}
           <Group title="When usage runs out" hint="Work on an agent that's out of usage waits instead of failing.">
             <Row
@@ -1149,5 +1237,11 @@
   .error {
     margin: 10px 2px 0;
     color: var(--red);
+  }
+  .model-choice {
+    display: grid;
+    grid-template-columns: auto minmax(110px, 1fr) auto;
+    gap: 6px;
+    align-items: center;
   }
 </style>

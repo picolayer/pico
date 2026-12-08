@@ -84,6 +84,8 @@ pub struct AppState {
     pub slack_reload: Notify,
     /// Look at the sign-ins (AWS) again now.
     pub signin_check: Notify,
+    /// What the lead runs on changed (Settings → Agents): build it again.
+    pub relead: Notify,
     /// Slack's Web API, while connected: reading, finding people, drafting.
     pub slack_client: std::sync::RwLock<Option<pico_slack::Client>>,
     /// Where the files you attach are kept. Unset: attaching isn't available.
@@ -160,6 +162,7 @@ impl AppState {
             slack_default_channels: std::sync::OnceLock::new(),
             slack_reload: Notify::new(),
             signin_check: Notify::new(),
+            relead: Notify::new(),
             slack_client: std::sync::RwLock::default(),
             attachments: std::sync::OnceLock::new(),
             developer,
@@ -1640,6 +1643,7 @@ async fn current_settings(s: &AppState) -> Result<pico_protocol::api::Settings, 
         auto_resume: Some(pico_core::usage::auto_resume(&s.store).await?),
         reserve: Some(pico_core::reserve::load(&s.store).await?),
         agent_projects: Some(pico_core::reserve::agent_projects(&s.store).await?),
+        models: Some(pico_core::models::load(&s.store).await?),
     })
 }
 
@@ -1681,6 +1685,17 @@ async fn set_settings(
         Some(a) => Some(pico_core::reserve::save_agent_projects(&s.store, a).await?),
         None => None,
     };
+    let models = match &req.models {
+        Some(m) => {
+            let before = pico_core::models::load(&s.store).await?;
+            let saved = pico_core::models::save(&s.store, m).await?;
+            if saved.lead != before.lead {
+                s.relead.notify_one();
+            }
+            Some(saved)
+        }
+        None => None,
+    };
     let entry = serde_json::json!({
         "developer": req.developer,
         "access": req.access,
@@ -1689,6 +1704,7 @@ async fn set_settings(
         "auto_resume": req.auto_resume,
         "reserve": reserve,
         "agent_projects": agent_projects,
+        "models": models,
     });
     s.store.append_log(s.clock.now(), "settings", None, &entry).await?;
     Ok(Json(current_settings(&s).await?))

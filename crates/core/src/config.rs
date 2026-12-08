@@ -308,6 +308,9 @@ pub struct LeadConfig {
     /// The model that answers your questions about a decision, through Claude Code: fast, so
     /// it feels like a chat. Unset: `sonnet`. (Through the API, the lead's model answers.)
     pub chat_model: Option<String>,
+    /// How hard it thinks (`low`, `medium`, `high`, `xhigh`, `max`). Unset: Claude Code's own
+    /// default, `medium` through the API.
+    pub effort: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -66,6 +66,9 @@ pub struct StartOptions {
     /// The agent's own session id, to continue an earlier session.
     pub resume: Option<String>,
     pub model: Option<String>,
+    /// How hard the model thinks: `low`, `medium`, `high`, `xhigh` or `max` (each agent takes
+    /// what it has; unset: its own default).
+    pub effort: Option<String>,
     /// JSON Schema the final output of every turn must match.
     pub output_schema: Option<Value>,
     /// Extra system-prompt text, appended to the agent's own.

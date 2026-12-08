@@ -9,7 +9,7 @@ use pico_core::{Clock, RecordingNotifier, ScriptedModel, SystemClock};
 use pico_daemon::client::{Client, ClientError};
 use pico_daemon::{AppState, DesktopNotifier, Notifications};
 use pico_protocol::api::StreamEvent;
-use pico_protocol::{AgentProjects, Brief, DecisionId, Priority, Report, Reserve, TaskId};
+use pico_protocol::{AgentProjects, Brief, DecisionId, Effort, ModelChoice, Models, Priority, Report, Reserve, TaskId};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::oneshot;
@@ -2245,5 +2245,21 @@ async fn the_time_zone_is_the_mac_s_until_you_choose_one() {
         Some(vec![AgentProjects { agent: "codex".into(), projects: vec!["monorepo".into()] }]),
         "an agent with no projects works on any"
     );
+
+    // What the lead and workers run on: defaults until set; tidied; a change that doesn't say
+    // leaves it.
+    assert_eq!(now.models, Some(Models::default()));
+    let models = Models {
+        lead: ModelChoice { harness: Some("api".into()), model: Some(" claude-opus-5-5 ".into()), effort: Some(Effort::Max) },
+        workers: ModelChoice { harness: Some("codex".into()), model: Some(String::new()), effort: Some(Effort::Low) },
+    };
+    c.set_settings(Settings { models: Some(models), ..Default::default() }).await.unwrap();
+    c.set_settings(set(None)).await.unwrap();
+    let m = c.settings().await.unwrap().models.unwrap();
+    assert_eq!((m.lead.model.as_deref(), m.lead.effort), (Some("claude-opus-5-5"), Some(Effort::Max)));
+    assert_eq!((m.workers.harness.as_deref(), m.workers.model.as_deref(), m.workers.effort), (Some("codex"), None, Some(Effort::Low)));
+    let wrong = ModelChoice { harness: Some("telepathy".into()), ..ModelChoice::default() };
+    c.set_settings(Settings { models: Some(Models { lead: wrong, ..m }), ..Default::default() }).await.unwrap();
+    assert_eq!(c.settings().await.unwrap().models.unwrap().lead.harness, None, "not a harness the lead has");
     d.shut_down().await.unwrap();
 }

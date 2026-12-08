@@ -377,6 +377,11 @@ struct ActionTests {
         #expect(model.settings?.agentProjects?.contains(AgentProjects(agent: "claude", projects: ["pico"])) == true)
         await model.setAgentProjects("claude", [])
         #expect(model.settings?.agentProjects?.contains { $0.agent == "claude" } == false, "none: any project")
+        // What the lead and its workers run on.
+        await model.setModels(lead: true, ModelChoice(harness: "api", model: "claude-opus-5-5", effort: .max))
+        await model.setModels(lead: false, ModelChoice(harness: "codex", effort: .low))
+        #expect(model.settings?.models?.lead == ModelChoice(harness: "api", model: "claude-opus-5-5", effort: .max))
+        #expect(model.settings?.models?.workers.effort == .low)
     }
 
     @Test func holdSettingsDecodeAsTheMacSaysThem() throws {
@@ -394,6 +399,11 @@ struct ActionTests {
         #expect(r.reserve == Reserve(percent: 20, priority: .p1, projects: ["pico"], contexts: ["work"]))
         #expect(r.agentProjects == [AgentProjects(agent: "codex", projects: ["monorepo"])])
         #expect(a.reserve == nil, "an older Mac: none kept back")
+        let m = try Wire.decoder.decode(PicoSettings.self, from: Data(#"""
+        {"developer":false,"access":"ask","models":{"lead":{"harness":"api","effort":"xhigh"},"workers":{}}}
+        """#.utf8))
+        #expect(m.models == Models(lead: ModelChoice(harness: "api", effort: .xhigh)))
+        #expect(a.models == nil, "an older Mac: its config")
         let d = try Wire.decoder.decode(Brief.self, from: Data(#"""
         {"held":[{"decision_id":3,"kind":{"type":"permission"},"priority":"P1","question":"Run it?","options":["allow","deny"],
                   "created_at":"2026-12-08T09:00:00Z","held":{"answer":"allow","at":"2026-12-08T09:00:05Z"}}]}

@@ -179,6 +179,8 @@ pub enum Call {
         cwd: String,
         system: Option<String>,
         env: Vec<(String, String)>,
+        model: Option<String>,
+        effort: Option<String>,
     },
     Prompt {
         native_id: String,
@@ -380,6 +382,8 @@ impl Backend for ScriptedBackend {
                 cwd: opts.cwd.display().to_string(),
                 system: opts.append_system_prompt.clone(),
                 env: opts.env.clone(),
+                model: opts.model.clone(),
+                effort: opts.effort.clone(),
             });
             native_id
         };

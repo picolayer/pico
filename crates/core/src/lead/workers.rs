@@ -209,10 +209,11 @@ impl Core {
         prompt: String,
         learned: Option<&str>,
         zone: &crate::zone::Zone,
+        models: &pico_protocol::Models,
     ) -> StartOptions {
         let mut opts = StartOptions::new(&task.repo, prompt);
-        // The agent's own model, else the workers' default.
-        opts.model = self.cfg.agent(&task.backend).and_then(|a| a.model).or_else(|| self.cfg.worker.model.clone());
+        // As chosen in Settings → Agents, else the agent's own model, else the workers' default.
+        (opts.model, opts.effort) = crate::models::worker_model(&self.cfg, models, &task.backend);
         opts.output_schema = Some(Report::json_schema());
         opts.append_system_prompt = Some(match learned {
             Some(learned) => format!("{}\n\n{learned}", prompt::WORKER_SYSTEM),
@@ -267,7 +268,8 @@ impl Core {
             };
             let learned = crate::learned::for_others(&self.store).await?;
             let zone = crate::zone::load(&self.store).await?;
-            let mut opts = self.worker_options(&task, prompt, learned.as_deref(), &zone);
+            let models = crate::models::load(&self.store).await?;
+            let mut opts = self.worker_options(&task, prompt, learned.as_deref(), &zone, &models);
             opts.resume = resume;
             self.pool.start(task.id, &task.backend, opts).await
         };

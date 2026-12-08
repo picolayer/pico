@@ -95,6 +95,8 @@ const PRIVATE: [&str; 6] = [".ssh", ".aws", ".gnupg", ".config/gh", ".netrc", ".
 pub struct ClaudeCodeLead {
     backend: ClaudeBackend,
     model: Option<String>,
+    /// How hard it thinks on steps (`--effort`); unset: Claude Code's default.
+    effort: Option<String>,
     /// The model that answers questions about decisions: fast, so the chat feels like one.
     chat_model: Option<String>,
     cwd: PathBuf,
@@ -138,7 +140,7 @@ impl ClaudeCodeLead {
         };
         let accounts = vec![("claude".to_string(), None)];
         let chat_model = Some("sonnet".into());
-        ClaudeCodeLead { backend, model, chat_model, cwd, readable: home, accounts, out: Mutex::default() }
+        ClaudeCodeLead { backend, model, effort: None, chat_model, cwd, readable: home, accounts, out: Mutex::default() }
     }
 
     /// Answer questions about decisions with `model` (default `sonnet`).
@@ -147,6 +149,13 @@ impl ClaudeCodeLead {
         if model.is_some() {
             self.chat_model = model;
         }
+        self
+    }
+
+    /// Think this hard on steps.
+    #[must_use]
+    pub fn with_effort(mut self, effort: Option<String>) -> ClaudeCodeLead {
+        self.effort = effort;
         self
     }
 
@@ -407,6 +416,7 @@ impl ClaudeCodeLead {
         }
         opts.ephemeral = true;
         opts.model = self.model.clone();
+        opts.effort = self.effort.clone();
         let (outcome, model) =
             self.run(opts, account, &req.progress, "the lead may only read files in your home folder").await?;
         let structured = outcome.structured.ok_or_else(|| {

@@ -26,6 +26,7 @@ pub mod lead;
 pub mod learned;
 pub mod mac;
 pub mod model;
+pub mod models;
 pub mod notify;
 pub mod pool;
 pub mod projects;

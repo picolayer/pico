@@ -104,3 +104,28 @@ async fn work_goes_to_an_agent_with_more_than_its_reserve() {
     let t = w.task(1).await;
     assert_eq!((t.backend.as_str(), t.status), ("spare", TaskStatus::Done));
 }
+
+#[tokio::test]
+async fn work_runs_on_the_agent_model_and_effort_chosen_in_settings() {
+    let mut w = World::with_config(with_spare_agent()).await;
+    let chosen = Models {
+        workers: ModelChoice { harness: Some("spare".into()), model: Some("opus".into()), effort: Some(Effort::High) },
+        ..Models::default()
+    };
+    pico_core::models::save(&w.store, &chosen).await.unwrap();
+    w.spare.push(done("Tidied on the spare"));
+
+    w.model.will(vec![start_worker("Tidy the app", "/code/app", "Tidy it")]);
+    w.say("tidy the app").await;
+    let t = w.task(1).await;
+    assert_eq!((t.backend.as_str(), t.status), ("spare", TaskStatus::Done));
+    let started = w.spare.calls().into_iter().find_map(|c| match c {
+        pico_agents::scripted::Call::Start { model, effort, .. } => Some((model, effort)),
+        _ => None,
+    });
+    assert_eq!(started, Some((Some("opus".into()), Some("high".into()))));
+    // The lead knows where work goes.
+    let prompt = w.model.last_request().unwrap().context;
+    let agents = prompt.split("AGENTS").nth(1).unwrap();
+    assert!(agents.trim_start().lines().nth(1).unwrap().starts_with("spare"), "{agents}");
+}

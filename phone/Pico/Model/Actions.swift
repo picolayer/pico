@@ -160,6 +160,15 @@ extension AppModel {
         await change(to: now.with { $0.agentProjects = all }, String(localized: "Couldn't keep \(agent) to those projects"))
     }
 
+    /// Run the lead (`lead`) or the workers on `choice`; anything unset is the default.
+    func setModels(lead: Bool, _ choice: ModelChoice) async {
+        guard let now = settings else { return }
+        var models = now.models ?? Models()
+        if lead { models.lead = choice } else { models.workers = choice }
+        guard models != now.models else { return }
+        await change(to: now.with { $0.models = models }, String(localized: "Couldn't change what Pico runs on"))
+    }
+
     private func change(to next: PicoSettings, _ failed: String) async {
         let before = settings
         settings = next

@@ -166,6 +166,39 @@ pub trait LeadModel: Send + Sync {
     }
 }
 
+/// A lead model that can be changed while Pico runs (Settings → Agents): each call goes to
+/// the one set last.
+pub struct Switchable(std::sync::RwLock<Arc<dyn LeadModel>>);
+
+impl Switchable {
+    pub fn new(model: Arc<dyn LeadModel>) -> Switchable {
+        Switchable(std::sync::RwLock::new(model))
+    }
+
+    pub fn set(&self, model: Arc<dyn LeadModel>) {
+        *self.0.write().unwrap_or_else(std::sync::PoisonError::into_inner) = model;
+    }
+
+    fn current(&self) -> Arc<dyn LeadModel> {
+        self.0.read().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    }
+}
+
+#[async_trait]
+impl LeadModel for Switchable {
+    async fn step(&self, req: &LeadRequest) -> Result<LeadResponse, ModelError> {
+        self.current().step(req).await
+    }
+
+    async fn discuss(&self, req: &DiscussRequest) -> Result<DiscussResponse, ModelError> {
+        self.current().discuss(req).await
+    }
+
+    async fn quick(&self, req: &QuickRequest) -> Result<QuickResponse, ModelError> {
+        self.current().quick(req).await
+    }
+}
+
 /// A quick question, with what answering it needs (see `crate::quick`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct QuickRequest {

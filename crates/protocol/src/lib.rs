@@ -1560,6 +1560,61 @@ impl Default for Reserve {
     }
 }
 
+/// How hard a model thinks: more is slower and costs more.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub enum Effort {
+    Low,
+    Medium,
+    High,
+    Xhigh,
+    Max,
+}
+
+impl Effort {
+    pub const ALL: [Effort; 5] = [Effort::Low, Effort::Medium, Effort::High, Effort::Xhigh, Effort::Max];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Effort::Low => "low",
+            Effort::Medium => "medium",
+            Effort::High => "high",
+            Effort::Xhigh => "xhigh",
+            Effort::Max => "max",
+        }
+    }
+}
+
+/// What the lead, or its workers, run on: the harness, the model and how hard it thinks. Each
+/// left unset is the default (`pico.toml`, else the harness's own).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ModelChoice {
+    /// For the lead, `claude-code` (your Claude Code login) or `api` (the Messages API); for
+    /// workers, the agent new work goes to (`claude`, `claude-work`, `codex`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub harness: Option<String>,
+    /// The model, as the harness names it (`opus`, `sonnet`, `claude-opus-5-5`, `gpt-5-codex`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub effort: Option<Effort>,
+}
+
+/// What the lead and its workers run on (Settings → Agents).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Models {
+    #[serde(default)]
+    pub lead: ModelChoice,
+    #[serde(default)]
+    pub workers: ModelChoice,
+}
+
 /// The projects an agent works on, and only those (an agent not listed works on any).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -2362,6 +2417,10 @@ pub mod api {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         pub agent_projects: Option<Vec<super::AgentProjects>>,
+        /// What the lead and its workers run on. Left out of a change, it stays as it was.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub models: Option<super::Models>,
     }
 
     /// How much work may do without asking you. Reading is always fine.

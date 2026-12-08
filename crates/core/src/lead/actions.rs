@@ -385,7 +385,8 @@ impl Core {
         }
         let learned = crate::learned::for_others(&self.store).await?;
         let zone = crate::zone::load(&self.store).await?;
-        let opts = self.worker_options(&task, Self::first_prompt(&task), learned.as_deref(), &zone);
+        let models = crate::models::load(&self.store).await?;
+        let opts = self.worker_options(&task, Self::first_prompt(&task), learned.as_deref(), &zone, &models);
         if let Err(e) = self.pool.start(task.id, &new.backend, opts).await {
             self.fail_task(&mut task, &e);
             self.store.update_task(&task).await?;
@@ -412,7 +413,7 @@ impl Core {
                     Some(name) => {
                         self.cfg.agent(&name).ok_or_else(|| CoreError::Invalid(format!("no agent named {name}")))?.name
                     }
-                    None => self.cfg.worker.backend.clone(),
+                    None => crate::models::default_agent(&self.cfg, &crate::models::load(&self.store).await?),
                 };
                 let new = NewTask {
                     situation_id: situation.id,

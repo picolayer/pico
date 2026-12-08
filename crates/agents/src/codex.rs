@@ -126,6 +126,11 @@ impl CodexBackend {
         if let Some(model) = &opts.model {
             a.extend(["-m".into(), model.clone()]);
         }
+        if let Some(effort) = opts.effort.as_deref() {
+            // Codex goes up to `xhigh`.
+            let effort = if effort == "max" { "xhigh" } else { effort };
+            a.extend(["-c".into(), format!("model_reasoning_effort=\"{effort}\"")]);
+        }
         if let Some(path) = output_schema {
             a.extend(["--output-schema".into(), path.display().to_string()]);
         }
@@ -922,6 +927,17 @@ mod tests {
             Value::Array(items) => items.iter().enumerate().for_each(|(i, v)| assert_strict(v, &format!("{at}/{i}"))),
             _ => {}
         }
+    }
+
+    #[test]
+    fn effort_is_the_reasoning_effort_up_to_xhigh() {
+        let mut opts = StartOptions::new("/", "hi");
+        opts.effort = Some("max".into());
+        let args = CodexBackend::default().args(&opts, None, None);
+        let at = args.iter().position(|a| a == "-c").expect("a -c override");
+        assert_eq!(args[at + 1], "model_reasoning_effort=\"xhigh\"");
+        opts.effort = Some("low".into());
+        assert!(CodexBackend::default().args(&opts, None, None).contains(&"model_reasoning_effort=\"low\"".into()));
     }
 
     #[test]

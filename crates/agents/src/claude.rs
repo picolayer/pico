@@ -142,6 +142,7 @@ impl ClaudeBackend {
             }
         };
         flag("--model", opts.model.clone());
+        flag("--effort", opts.effort.clone());
         flag("--resume", opts.resume.clone());
         flag("--json-schema", opts.output_schema.as_ref().map(Value::to_string));
         flag("--append-system-prompt", opts.append_system_prompt.clone());
@@ -877,6 +878,18 @@ mod tests {
         for flag in ["--system-prompt", "--tools", "--no-session-persistence", "--disallowedTools"] {
             assert!(!defaults.iter().any(|a| a == flag), "{flag} only when asked for");
         }
+    }
+
+    #[test]
+    fn the_model_and_effort_go_on_the_command_line() {
+        let mut opts = StartOptions::new("/", "hi");
+        opts.model = Some("sonnet".into());
+        opts.effort = Some("xhigh".into());
+        let args = ClaudeBackend::default().args(&opts);
+        let after = |flag: &str| args.iter().position(|a| a == flag).map(|i| args[i + 1].as_str());
+        assert_eq!((after("--model"), after("--effort")), (Some("sonnet"), Some("xhigh")));
+        let defaults = ClaudeBackend::default().args(&StartOptions::new("/", "hi"));
+        assert!(!defaults.iter().any(|a| a == "--effort"), "its own default unless set");
     }
 
     #[test]

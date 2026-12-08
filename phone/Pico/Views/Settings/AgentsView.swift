@@ -1,4 +1,5 @@
-// Settings → Agents, as on the Mac: what happens to work when an agent runs out of usage (it
+// Settings → Agents, as on the Mac: what the lead and its workers run on (harness, model,
+// effort); what happens to work when an agent runs out of usage (it
 // waits instead of failing; when usage is back it resumes on its own, most important first, or,
 // with that off, waits for you to resume it from its card); the usage kept back for critical
 // work; and the projects each agent is kept to.
@@ -11,6 +12,10 @@ struct AgentsView: View {
 
     var body: some View {
         Form {
+            if let models = model.settings?.models {
+                ModelSection(lead: true, choice: models.lead, agents: model.usage?.agents ?? [])
+                ModelSection(lead: false, choice: models.workers, agents: model.usage?.agents ?? [])
+            }
             if let on = model.settings?.autoResume {
                 Section {
                     Toggle("Resume on Its Own", isOn: Binding(get: { on }, set: { new in Task { await model.setAutoResume(new) } }))
@@ -66,6 +71,82 @@ struct AgentsView: View {
 /// "monorepo, pico", or `none`.
 private func listed(_ names: [String], none: String) -> String {
     names.isEmpty ? none : names.formatted(.list(type: .and, width: .narrow))
+}
+
+/// What the lead, or the workers, run on: the harness (for workers, the agent new work goes to),
+/// the model and the effort.
+private struct ModelSection: View {
+    @Environment(AppModel.self) private var model
+    let lead: Bool
+    let choice: ModelChoice
+    let agents: [AgentUsage]
+    @State private var typed = ""
+
+    var body: some View {
+        Section {
+            Picker(lead ? "Harness" : "Agent", selection: Binding(get: { choice.harness ?? "" }, set: { h in save { $0.harness = h.isEmpty ? nil : h } })) {
+                if lead {
+                    Text("Automatic").tag("")
+                    Text("Claude Code").tag("claude-code")
+                    Text("Claude API").tag("api")
+                } else {
+                    Text("Default Agent").tag("")
+                    ForEach(agents) { a in Text(a.name).tag(a.name) }
+                }
+            }
+            .accessibilityIdentifier(lead ? "lead-harness" : "workers-agent")
+            LabeledContent("Model") {
+                HStack {
+                    TextField("Default", text: $typed)
+                        .multilineTextAlignment(.trailing)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .onSubmit { saveModel() }
+                    Menu {
+                        ForEach(suggestions, id: \.self) { m in Button(m) { typed = m; saveModel() } }
+                    } label: {
+                        Image(systemName: "chevron.up.chevron.down")
+                    }
+                    .accessibilityLabel(Text("Models"))
+                }
+            }
+            .accessibilityIdentifier(lead ? "lead-model" : "workers-model")
+            Picker("Effort", selection: Binding(get: { choice.effort }, set: { e in save { $0.effort = e } })) {
+                Text("Default").tag(Effort?.none)
+                ForEach(Effort.allCases, id: \.self) { e in Text(e.label).tag(Effort?.some(e)) }
+            }
+            .accessibilityIdentifier(lead ? "lead-effort" : "workers-effort")
+        } header: {
+            Text(lead ? "Lead" : "Workers")
+        } footer: {
+            if lead {
+                Text("What the lead plans, decides and talks to you with. On the default, it goes by the Mac's config, else the harness's own. More effort is slower and uses more.")
+            } else {
+                Text("New work goes to this agent, with this model and effort; the model goes to agents of the same kind.")
+            }
+        }
+        .onAppear { typed = choice.model ?? "" }
+        .onChange(of: choice.model) { _, m in typed = m ?? "" }
+    }
+
+    /// Model names as the harness knows them.
+    private var suggestions: [String] {
+        if lead && choice.harness == "api" { return ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"] }
+        let kind = lead ? "claude" : (agents.first { $0.name == choice.harness } ?? agents.first)?.kind
+        return kind == "codex" ? ["gpt-5-codex"] : ["fable", "opus", "sonnet", "haiku"]
+    }
+
+    private func saveModel() {
+        let m = typed.trimmingCharacters(in: .whitespaces)
+        save { $0.model = m.isEmpty ? nil : m }
+    }
+
+    private func save(_ change: (inout ModelChoice) -> Void) {
+        var next = choice
+        change(&next)
+        Task { await model.setModels(lead: lead, next) }
+    }
 }
 
 /// The usage kept back for critical work, and what's critical.

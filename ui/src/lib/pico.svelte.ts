@@ -10,6 +10,8 @@ import type { HoldKind } from './api/types/HoldKind'
 import type { AgentProjects } from './api/types/AgentProjects'
 import type { AgentsUsage } from './api/types/AgentsUsage'
 import type { Reserve } from './api/types/Reserve'
+import type { Models } from './api/types/Models'
+import type { ModelChoice } from './api/types/ModelChoice'
 import type { Brief } from './api/types/Brief'
 import type { ActivityKind } from './api/types/ActivityKind'
 import type { Card } from './api/types/Card'
@@ -625,6 +627,7 @@ export class Pico {
       this.autoResume = s.auto_resume ?? null
       this.reserve = s.reserve ?? null
       this.agentProjects = s.agent_projects ?? null
+      this.models = s.models ?? null
       dev.on = this.developer
     } catch {
       // An older daemon, or not reachable yet: as it was.
@@ -731,6 +734,30 @@ export class Pico {
     } catch (e) {
       this.agentProjects = was
       this.error = `Couldn't keep ${agent} to those projects: ${describe(e)}`
+    }
+  }
+
+  /** What the lead and its workers run on (harness, model, effort); null: an older daemon. */
+  models = $state<Models | null>(null)
+
+  /** Run the lead or the workers (`who`) on `choice`; anything left out is the default. */
+  async setModels(who: 'lead' | 'workers', choice: ModelChoice, via: Via): Promise<void> {
+    const was = this.models
+    const models: Models = { lead: was?.lead ?? {}, workers: was?.workers ?? {}, [who]: choice }
+    this.models = models
+    try {
+      const s = await this.api.setSettings({ developer: this.developer === true, access: this.access, models })
+      this.models = s.models ?? models
+      this.track('models', {
+        who,
+        harness: choice.harness ?? 'default',
+        model: choice.model ? 'set' : 'default',
+        effort: choice.effort ?? 'default',
+        via,
+      })
+    } catch (e) {
+      this.models = was
+      this.error = `Couldn't change what the ${who === 'lead' ? 'lead runs' : 'workers run'} on: ${describe(e)}`
     }
   }
 

@@ -442,6 +442,39 @@ struct PicoSettings: Codable, Hashable, Sendable {
     /// Agents kept to some projects (one not listed takes any). Left out (nil) of a change, it
     /// stays; nil from an older Mac.
     var agentProjects: [AgentProjects]?
+    /// What the lead and its workers run on. Left out (nil) of a change, it stays; nil from an
+    /// older Mac, which goes by its config.
+    var models: Models?
+}
+
+/// How hard a model thinks: more is slower and uses more.
+enum Effort: String, Codable, Hashable, Sendable, CaseIterable {
+    case low, medium, high, xhigh, max
+
+    var label: LocalizedStringResource {
+        switch self {
+        case .low: "Low"
+        case .medium: "Medium"
+        case .high: "High"
+        case .xhigh: "Extra High"
+        case .max: "Max"
+        }
+    }
+}
+
+/// What the lead, or its workers, run on; each unset is the default (the Mac's config, else the
+/// harness's own). For the lead, the harness is `claude-code` or `api`; for workers, the agent
+/// new work goes to.
+struct ModelChoice: Codable, Hashable, Sendable {
+    var harness: String?
+    var model: String?
+    var effort: Effort?
+}
+
+/// What the lead and its workers run on (Settings → Agents).
+struct Models: Codable, Hashable, Sendable {
+    var lead = ModelChoice()
+    var workers = ModelChoice()
 }
 
 /// Usage kept back for what matters: once an agent has used all but `percent` of either plan

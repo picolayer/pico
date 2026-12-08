@@ -2,6 +2,7 @@
 import type { Access } from "./Access";
 import type { AgentProjects } from "./AgentProjects";
 import type { Hold } from "./Hold";
+import type { Models } from "./Models";
 import type { Reserve } from "./Reserve";
 
 /**
@@ -43,4 +44,8 @@ reserve?: Reserve,
 /**
  * Agents kept to some projects. Left out of a change, it stays as it was.
  */
-agent_projects?: Array<AgentProjects>, };
+agent_projects?: Array<AgentProjects>, 
+/**
+ * What the lead and its workers run on. Left out of a change, it stays as it was.
+ */
+models?: Models, };

@@ -430,7 +430,10 @@ pub async fn context(
     }
 
     let limits = store.usage_limits().await?;
-    let agents = cfg.agents();
+    let mut agents = cfg.agents();
+    // The one new work goes to (Settings → Agents) first.
+    let default = crate::models::default_agent(cfg, &crate::models::load(store).await?);
+    agents.sort_by_key(|a| a.name != default);
     let kept = crate::reserve::agent_projects(store).await?;
     let reserve = crate::reserve::load(store).await?;
     if agents.len() > 1 || !limits.is_empty() || !kept.is_empty() {

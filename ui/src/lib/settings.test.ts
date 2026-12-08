@@ -559,6 +559,38 @@ test('an agent kept to some projects, under Agents, is kept by the daemon', asyn
   await waitFor(() => expect(api.settingsState.agent_projects).toEqual([]))
 })
 
+test('what the lead and workers run on, under Agents, is kept by the daemon', async () => {
+  const none = { steps: 0, tokens: 0, cached_tokens: 0, cost_usd: 0 }
+  const agent = (name: string) => ({ name, kind: name, account: null, five_hour: null, seven_day: null, seven_day_overage: null, seen_at: null, limit: null, day: none, week: none })
+  const { api, pico, user } = open('agents', (api) => {
+    api.usage = { agents: [agent('claude'), agent('codex')] } satisfies AgentsUsage
+  })
+  const models = await screen.findByRole('region', { name: 'Models' })
+
+  // The lead: on the API, at max effort, with a model typed in.
+  await user.selectOptions(within(models).getByRole('combobox', { name: "The lead's harness" }), 'Claude API')
+  await waitFor(() => expect(api.settingsState.models?.lead.harness).toBe('api'))
+  await user.selectOptions(within(models).getByRole('combobox', { name: "The lead's effort" }), 'Max')
+  await waitFor(() => expect(api.settingsState.models?.lead.effort).toBe('max'))
+  const leadModel = within(models).getByRole('combobox', { name: "The lead's model" })
+  expect(leadModel).toHaveAttribute('list', 'lead-models')
+  expect([...document.querySelectorAll('#lead-models option')].map((o) => o.getAttribute('value'))).toContain('claude-opus-5-5')
+  await user.type(leadModel, 'claude-sonnet-5-5{Enter}')
+  await user.tab()
+  await waitFor(() => expect(api.settingsState.models?.lead).toEqual({ harness: 'api', effort: 'max', model: 'claude-sonnet-5-5' }))
+
+  // Workers: new work goes to Codex, low effort; the workers' choice leaves the lead's be.
+  await user.selectOptions(within(models).getByRole('combobox', { name: "The workers' agent" }), 'codex')
+  await user.selectOptions(within(models).getByRole('combobox', { name: "The workers' effort" }), 'Low')
+  await waitFor(() => expect(api.settingsState.models?.workers).toEqual({ harness: 'codex', effort: 'low' }))
+  expect(api.settingsState.models?.lead.harness).toBe('api')
+  expect([...document.querySelectorAll('#worker-models option')].map((o) => o.getAttribute('value'))).toEqual(['gpt-5-codex'])
+
+  // Back to the default.
+  await user.selectOptions(within(models).getByRole('combobox', { name: "The lead's harness" }), 'Automatic')
+  await waitFor(() => expect(pico.models?.lead.harness).toBeUndefined())
+})
+
 test('the daemon the app runs: whether it answers, restarting it, its logs and the pico command', async () => {
   const { host, user } = open('developer')
   expect(await screen.findByTestId('daemon-status')).toHaveTextContent('Running')
