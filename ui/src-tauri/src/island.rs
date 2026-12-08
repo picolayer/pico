@@ -20,8 +20,8 @@ const RECHECK: u32 = 80;
 /// A notch for screens without one: a pill where it would be.
 const PILL_WIDTH: f64 = 190.0;
 const MENU_BAR: f64 = 24.0;
-/// How often (in looks) to check Mission Control hasn't come up while the island is open to the
-/// pointer (as it comes over, it's checked every time).
+/// How often (in looks) to check for Mission Control while the pointer is in the island's window,
+/// the island is open, or Mission Control was up (as the pointer comes over, every time).
 const DESKTOPS_EVERY: u32 = 8;
 /// Mission Control's own windows, WindowManager's: a shield over the screen and the Spaces bar
 /// along its top (your desktops), at these levels (macOS 27).
@@ -108,12 +108,11 @@ struct Desktops {
 }
 
 impl Desktops {
-    /// Does the pointer over the island (`inside`) count? `up` (is Mission Control up: the
-    /// window list) is asked only when `look`, not every time.
-    fn counts(&mut self, inside: bool, look: bool, up: impl FnOnce() -> bool) -> bool {
+    /// Does the pointer over the island (`inside`) count, with Mission Control `up` or not?
+    fn counts(&mut self, inside: bool, up: bool) -> bool {
         if !inside {
             self.shut = false;
-        } else if !self.shut && look && up() {
+        } else if up {
             self.shut = true;
         }
         inside && !self.shut
@@ -131,6 +130,8 @@ pub struct State {
     over: AtomicBool,
     /// The island is open (it says so with its hot rectangles).
     open: AtomicBool,
+    /// Mission Control is up, as last seen: nothing of the island answers.
+    desktops: AtomicBool,
     /// A screenshot or recording is being taken (by the prompt's button, or yours with ⌘⇧4): it
     /// stays as it is until it's done.
     holding: AtomicBool,
@@ -160,6 +161,11 @@ pub fn island_notch(state: tauri::State<'_, State>) -> Option<Notch> {
 #[expect(clippy::needless_pass_by_value, reason = "Tauri hands commands an owned AppHandle")]
 pub fn island_take(app: AppHandle) {
     let Some(window) = app.get_webview_window(ISLAND) else { return };
+    // Opened somehow over Mission Control: it doesn't take the keyboard, it closes.
+    if showing_desktops(&app) {
+        let _ = window.emit_to(ISLAND, "pico://island-close", ());
+        return;
+    }
     let _ = window.set_ignore_cursor_events(false);
     let _ = window.set_focus();
     let _ = window.emit_to(ISLAND, "pico://shown", ());
@@ -265,7 +271,22 @@ fn opened(app: &AppHandle) -> bool {
 /// Mission Control is up now, on the island's screen's terms.
 fn showing_desktops(app: &AppHandle) -> bool {
     let placed = *app.state::<State>().placed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    placed.is_some_and(|(screen, _, _)| mission_control(&mac::windows(), screen.w))
+    let Some(window) = app.get_webview_window(ISLAND) else { return false };
+    placed.is_some_and(|(screen, _, _)| look_for_desktops(app, &window, screen.w))
+}
+
+/// Look whether Mission Control is up, and tell the panel when that changes. While it is,
+/// nothing of the island answers: its window lets the pointer through to the desktops (even
+/// with Pico in front), and the panel doesn't open, peek, or take the keyboard.
+fn look_for_desktops(app: &AppHandle, window: &WebviewWindow, screen_w: f64) -> bool {
+    let up = mission_control(&mac::windows(), screen_w);
+    if app.state::<State>().desktops.swap(up, Ordering::Relaxed) != up {
+        let _ = window.emit_to(ISLAND, "pico://island-desktops", up);
+    }
+    if up {
+        let _ = window.set_ignore_cursor_events(true);
+    }
+    up
 }
 
 /// Taking a screenshot or recording with the prompt's button: the island stays as it is (it
@@ -318,13 +339,19 @@ pub fn follow(app: AppHandle) {
             let (x, y) = (x - at.x, y - at.y);
             let inside =
                 state.hot.lock().unwrap_or_else(std::sync::PoisonError::into_inner).iter().any(|r| r.contains(x, y));
-            // Mission Control: looked at as the pointer comes over, and now and then while the
-            // island is open (the window list, at most once a look).
+            // Mission Control: looked at as the pointer comes over, and now and then while it's
+            // in the island's window, the island is open, or Mission Control was up (to see it go).
             let now_and_then = looks.is_multiple_of(DESKTOPS_EVERY);
-            let mut up = None;
-            let mut mission_control_up = || *up.get_or_insert_with(|| mission_control(&mac::windows(), screen.w));
-            let look = !state.over.load(Ordering::Relaxed) || now_and_then;
-            let inside = desktops.counts(inside, look, &mut mission_control_up);
+            let open = state.open.load(Ordering::Relaxed);
+            let in_window = (0.0..at.w).contains(&x) && (0.0..at.h).contains(&y);
+            let coming_over = inside && !state.over.load(Ordering::Relaxed) && !desktops.shut;
+            let was_up = state.desktops.load(Ordering::Relaxed);
+            let up = if coming_over || (now_and_then && (in_window || open || was_up)) {
+                look_for_desktops(&app, &window, screen.w)
+            } else {
+                was_up
+            };
+            let inside = desktops.counts(inside, up);
             // Open, with the pointer gone to take a screenshot: stay until it's done, then come back
             // in front (to paste it, or carry on).
             if !inside && state.open.load(Ordering::Relaxed) && shooting(&state) {
@@ -337,7 +364,7 @@ pub fn follow(app: AppHandle) {
             }
             // Open (typing in it, say) when Mission Control comes up: it closes, as a menu would,
             // out of the way of the desktops. What's typed stays in it.
-            if state.open.load(Ordering::Relaxed) && now_and_then && mission_control_up() {
+            if up && open && now_and_then {
                 let _ = window.emit_to(ISLAND, "pico://island-close", ());
             }
             if state.over.swap(inside, Ordering::Relaxed) != inside {
@@ -711,15 +738,14 @@ mod tests {
     #[test]
     fn over_mission_control_the_pointer_opens_nothing_until_it_has_left() {
         let mut d = Desktops::default();
-        assert!(d.counts(true, true, || false), "no Mission Control: it opens");
-        assert!(d.counts(true, false, || panic!("not asked")), "open, not asked every look");
-        assert!(!d.counts(true, true, || true), "Mission Control came up: it shuts");
-        assert!(!d.counts(true, true, || false), "gone again, the pointer still there: still shut");
-        assert!(!d.counts(false, true, || false));
-        assert!(d.counts(true, true, || false), "left and back: it opens");
+        assert!(d.counts(true, false), "no Mission Control: it opens");
+        assert!(!d.counts(true, true), "Mission Control came up: it shuts");
+        assert!(!d.counts(true, false), "gone again, the pointer still there: still shut");
+        assert!(!d.counts(false, false));
+        assert!(d.counts(true, false), "left and back: it opens");
 
         let mut d = Desktops::default();
-        assert!(!d.counts(true, true, || true), "come over in Mission Control: shut");
-        assert!(!d.counts(true, true, || panic!("not asked again")), "shut, nothing to ask");
+        assert!(!d.counts(true, true), "come over in Mission Control: shut");
+        assert!(!d.counts(false, true) && !d.counts(true, true), "away and back, still up: shut");
     }
 }

@@ -43,6 +43,9 @@ export interface IslandHost {
   onBlur(f: () => void): () => void
   /** A notification: the island shows it for a moment instead of a banner. */
   onPeek(f: (n: Notification) => void): () => void
+  /** macOS started showing the desktops (Mission Control, `true`) or stopped: while it does,
+   * nothing of the island answers. */
+  onDesktops?(f: (up: boolean) => void): () => void
   /** Where the island is now: clicks there are its own, and the pointer there opens it. */
   /** Where its clicks are its own, and whether it's open (the hotkey then closes it). */
   hot(rects: Rect[], open: boolean): void

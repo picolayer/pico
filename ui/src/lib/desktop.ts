@@ -50,6 +50,9 @@ class DesktopIsland implements IslandHost {
   onPeek(f: (n: Notification) => void): () => void {
     return this.peeks.add(f)
   }
+  onDesktops(f: (up: boolean) => void): () => void {
+    return on<boolean>('pico://island-desktops', (e) => f(e.payload))
+  }
   hot(rects: Rect[], open: boolean): void {
     const key = JSON.stringify([rects, open])
     if (key === this.last) return

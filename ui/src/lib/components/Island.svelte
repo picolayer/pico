@@ -47,6 +47,8 @@
   let room = $state(window.innerHeight)
   /** The pointer is over the island. */
   let over = false
+  /** macOS is showing the desktops (Mission Control): nothing of the island answers. */
+  let desktops = false
   let timers: { open?: number; close?: number; peek?: number } = {}
   /** Open for a moment (done growing): it follows its contents quickly. */
   let settled = $state(false)
@@ -86,6 +88,7 @@
   }
 
   function open(via: string) {
+    if (desktops) return
     stop('open')
     stop('close')
     stop('peek')
@@ -130,9 +133,10 @@
   }
 
   function hover(inside: boolean) {
-    over = inside
+    over = inside && !desktops
     stop('open')
     stop('close')
+    if (desktops) return
     if (inside) {
       if (mode !== 'open' && pico.islandOpens === 'hover') timers.open = window.setTimeout(() => open('hover'), OPEN_MS)
     } else if (mode === 'open' && !busy()) {
@@ -141,7 +145,7 @@
   }
 
   function peek(n: Notification) {
-    if (mode === 'open') return
+    if (mode === 'open' || desktops) return
     peeked = n
     mode = 'peek'
     stop('peek')
@@ -179,6 +183,11 @@
         if (!over) close(false)
       }),
       island.onPeek(peek),
+      island.onDesktops?.((up) => {
+        desktops = up
+        // Out of the way of the desktops (what's typed stays in it).
+        if (up) close(mode === 'open')
+      }) ?? (() => {}),
     ]
     // The first time: show where Pico went.
     try {

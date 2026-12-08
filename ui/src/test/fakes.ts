@@ -558,6 +558,7 @@ export class FakeIsland implements IslandHost {
   private readonly opens = new Listeners<void>()
   private readonly blurs = new Listeners<void>()
   private readonly notches = new Listeners<Notch>()
+  private readonly desktops = new Listeners<boolean>()
   rects: Rect[][] = []
   released = 0
   /** Times the page said it's laid out and can be shown. */
@@ -584,6 +585,9 @@ export class FakeIsland implements IslandHost {
   onPeek(f: (n: Notification) => void) {
     return this.peeks.add(f)
   }
+  onDesktops(f: (up: boolean) => void) {
+    return this.desktops.add(f)
+  }
   hot(rects: Rect[]) {
     this.rects.push(rects)
   }
@@ -608,6 +612,10 @@ export class FakeIsland implements IslandHost {
   }
   blur() {
     this.blurs.call()
+  }
+  /** macOS shows the desktops (Mission Control), or stops. */
+  missionControl(up: boolean) {
+    this.desktops.call(up)
   }
 }
 

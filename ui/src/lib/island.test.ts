@@ -233,6 +233,36 @@ describe('in the notch', () => {
     expect(within(shell()).queryByRole('status')).toBeNull()
   })
 
+  test('while macOS shows the desktops (Mission Control), nothing of it answers', async () => {
+    const { api, island, shell, user } = await open()
+    island.key()
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+    island.missionControl(true)
+    await waitFor(() => expect(shell().dataset.mode).toBe('closed'))
+
+    // Resting on it, clicking it, the hotkey, a notification: nothing opens or peeks, not even
+    // for a moment.
+    const modes: string[] = []
+    const watch = new MutationObserver(() => modes.push(shell().dataset.mode ?? ''))
+    watch.observe(shell(), { attributes: true, attributeFilter: ['data-mode'] })
+    island.point(true)
+    await new Promise((r) => setTimeout(r, 150))
+    await user.click(shell())
+    island.key()
+    api.stream.push({ event: 'notification', data: { priority: 'P1', title: 'Anna: is the deploy safe?', body: 'In DM' } })
+    await new Promise((r) => setTimeout(r, 150))
+    watch.disconnect()
+    expect(modes.filter((m) => m !== 'closed')).toEqual([])
+    expect(shell().dataset.mode).toBe('closed')
+    expect(island.taken).toBe(0)
+
+    // Gone, the pointer opens it again.
+    island.missionControl(false)
+    island.point(false)
+    island.point(true)
+    await waitFor(() => expect(shell().dataset.mode).toBe('open'))
+  })
+
   test('the first time, it says where Pico went', async () => {
     const { shell } = await open()
     expect(shell().dataset.mode).toBe('closed')
