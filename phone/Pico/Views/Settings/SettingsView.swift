@@ -14,7 +14,7 @@ enum SettingsPage: String, Identifiable {
 
 /// A page of Settings.
 enum SettingsRoute: Hashable {
-    case appearance, usage, slack, contexts, learned, buttons, camera
+    case appearance, usage, slack, contexts, agents, learned, buttons, camera
 }
 
 struct SettingsView: View {
@@ -68,6 +68,10 @@ struct SettingsView: View {
                         NavigationLink(value: SettingsRoute.contexts) {
                             Label("Contexts", systemImage: "square.stack.3d.up")
                         }
+                        NavigationLink(value: SettingsRoute.agents) {
+                            Label("Agents", systemImage: "cpu")
+                        }
+                        .accessibilityIdentifier("settings-agents")
                         NavigationLink(value: SettingsRoute.learned) {
                             Label("Learned", systemImage: "brain")
                         }
@@ -141,6 +145,7 @@ struct SettingsView: View {
                 case .usage: UsageView()
                 case .slack: SlackView()
                 case .contexts: ContextsView()
+                case .agents: AgentsView()
                 case .learned: LearnedView()
                 case .buttons: ButtonsView()
                 case .camera: CameraModesView()

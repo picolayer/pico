@@ -2307,6 +2307,11 @@ pub mod api {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         pub hold: Option<super::Hold>,
+        /// Work that waited for usage resumes on its own when usage is back (on until you turn
+        /// it off); off, it waits for you to resume it. Left out of a change, it stays as it was.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub auto_resume: Option<bool>,
     }
 
     /// How much work may do without asking you. Reading is always fine.

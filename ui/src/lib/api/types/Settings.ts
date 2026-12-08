@@ -28,4 +28,9 @@ mac_time_zone?: string,
  * How long what you send or decide waits, to take back, and for what. Left out of a
  * change, it stays as it was.
  */
-hold?: Hold, };
+hold?: Hold, 
+/**
+ * Work that waited for usage resumes on its own when usage is back (on until you turn
+ * it off); off, it waits for you to resume it. Left out of a change, it stays as it was.
+ */
+auto_resume?: boolean, };

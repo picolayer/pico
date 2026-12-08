@@ -149,7 +149,7 @@ extension HistoryItem {
 // MARK: - What Settings and the rest show, made up
 
 extension PicoSettings {
-    static let sample = PicoSettings(developer: false, access: .ask, timeZone: "", macTimeZone: "Europe/Kyiv", hold: .standard)
+    static let sample = PicoSettings(developer: false, access: .ask, timeZone: "", macTimeZone: "Europe/Kyiv", hold: .standard, autoResume: true)
 }
 
 extension AgentsUsage {

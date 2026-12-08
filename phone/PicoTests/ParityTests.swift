@@ -367,6 +367,9 @@ struct ActionTests {
         #expect(model.holdFor(HoldKind.of(decision.kind)) == nil)
         #expect(await model.answer(decision, with: option))
         #expect(model.brief!.held.isEmpty)
+        // Under Agents: what waited for usage waits for you when it's back.
+        await model.setAutoResume(false)
+        #expect(model.settings?.autoResume == false)
     }
 
     @Test func holdSettingsDecodeAsTheMacSaysThem() throws {
@@ -374,6 +377,9 @@ struct ActionTests {
         {"developer":false,"access":"ask","time_zone":"","hold":{"secs":10,"kinds":["slack_reply","lead_question"]}}
         """#.utf8))
         #expect(s.hold == Hold(secs: 10, kinds: [.slackReply, .leadQuestion]))
+        #expect(s.autoResume == nil, "an older Mac: it always resumes")
+        let a = try Wire.decoder.decode(PicoSettings.self, from: Data(#"{"developer":false,"access":"ask","auto_resume":false}"#.utf8))
+        #expect(a.autoResume == false)
         let d = try Wire.decoder.decode(Brief.self, from: Data(#"""
         {"held":[{"decision_id":3,"kind":{"type":"permission"},"priority":"P1","question":"Run it?","options":["allow","deny"],
                   "created_at":"2026-12-08T09:00:00Z","held":{"answer":"allow","at":"2026-12-08T09:00:05Z"}}]}

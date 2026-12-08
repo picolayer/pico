@@ -253,7 +253,7 @@ test('contexts: what belongs to work and to personal, kept apart', async () => {
 test('related settings are together, a tab each, and it opens on the one you were last on', async () => {
   const { user } = open('appearance')
   const tabs = screen.getByRole('tablist', { name: 'Settings' })
-  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Connectors', 'Contexts', 'Learned', 'Usage', 'Phone', 'Developer'])
+  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Appearance', 'Connectors', 'Contexts', 'Agents', 'Learned', 'Usage', 'Phone', 'Developer'])
   expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument()
   expect(screen.queryByLabelText('User OAuth Token')).toBeNull()
   await user.click(within(tabs).getByRole('tab', { name: 'Connectors' }))
@@ -499,6 +499,22 @@ test('what waits to be taken back, and how long, is kept by the daemon', async (
   await user.click(within(take).getByRole('radio', { name: 'Off' }))
   await waitFor(() => expect(api.settingsState.hold?.secs).toBe(0))
   expect(within(take).getByRole('switch', { name: 'Wait to take back: Slack replies' })).toBeDisabled()
+})
+
+test('whether work that waited for usage resumes on its own, under Agents, is kept by the daemon', async () => {
+  const { api, pico, user } = open('agents')
+  const out = await screen.findByRole('region', { name: 'When usage runs out' })
+  const resume = within(out).getByRole('switch', { name: 'Resume on its own' })
+  expect(resume).toBeChecked()
+
+  await user.click(resume)
+  await waitFor(() => expect(api.settingsState.auto_resume).toBe(false))
+  expect(pico.autoResume).toBe(false)
+  expect(api.callsOf('set_settings').at(-1)).toEqual({ op: 'set_settings', settings: { developer: false, access: 'ask', auto_resume: false } })
+  expect(resume).not.toBeChecked()
+  // Other settings leave it be.
+  await pico.setAccess('edits', 'mouse')
+  expect(api.settingsState.auto_resume).toBe(false)
 })
 
 test('the daemon the app runs: whether it answers, restarting it, its logs and the pico command', async () => {

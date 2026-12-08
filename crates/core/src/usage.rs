@@ -87,6 +87,19 @@ pub fn next_try(limit: &UsageLimit) -> Time {
     }
 }
 
+/// Whether work that waited for usage resumes on its own when usage is back (Settings → Agents).
+/// Off, it waits for you: its card says usage is back and offers to resume it.
+pub const AUTO_RESUME: &str = "auto_resume";
+
+/// As you set it; on until you turn it off.
+pub async fn auto_resume(store: &pico_store::Store) -> pico_store::Result<bool> {
+    Ok(store.meta(AUTO_RESUME).await?.as_deref() != Some("off"))
+}
+
+pub async fn save_auto_resume(store: &pico_store::Store, on: bool) -> pico_store::Result<()> {
+    store.set_meta(AUTO_RESUME, if on { "on" } else { "off" }).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

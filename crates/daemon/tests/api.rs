@@ -2210,5 +2210,12 @@ async fn the_time_zone_is_the_mac_s_until_you_choose_one() {
     // Empty: the Mac's again.
     c.set_settings(set(Some(""))).await.unwrap();
     assert_eq!(c.settings().await.unwrap().time_zone.as_deref(), Some(""));
+
+    // Auto-resume after usage runs out: on until turned off, and a change that doesn't say leaves it.
+    assert_eq!(c.settings().await.unwrap().auto_resume, Some(true));
+    c.set_settings(Settings { auto_resume: Some(false), ..Default::default() }).await.unwrap();
+    c.set_settings(set(None)).await.unwrap();
+    assert_eq!(c.settings().await.unwrap().auto_resume, Some(false));
+    assert!(!pico_core::usage::auto_resume(&d.store).await.unwrap());
     d.shut_down().await.unwrap();
 }

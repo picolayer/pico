@@ -69,6 +69,40 @@ async fn work_waits_for_usage_then_resumes_on_its_own_most_important_first() {
 }
 
 #[tokio::test]
+async fn with_auto_resume_off_waiting_work_waits_for_you_when_usage_is_back() {
+    let mut w = World::new().await;
+    pico_core::usage::save_auto_resume(&w.store, false).await.unwrap();
+    w.agents.push(
+        Script::new()
+            .turn(|t| t.out_of_usage(Some(in_hours(1))))
+            .turn(|t| t.end(report(Report::done("Fixed", Some("cargo test: ok"))))),
+    );
+    w.model.will(vec![start_worker("Fix flaky test", "/code/app", "Fix it")]);
+    w.say("fix the flaky test").await;
+    let card = usage_card(&w.brief().await).expect("a card says so").clone();
+    let body = card.body.as_deref().unwrap();
+    assert!(body.starts_with("t1 wait; usage is back at ") && body.ends_with(", then you resume them."), "{body}");
+
+    w.advance_minutes(2 * 60).await;
+    let b = w.brief().await;
+    assert_eq!(w.task(1).await.status, TaskStatus::Queued, "not resumed on its own");
+    assert!(b.usage.is_empty(), "new work on it goes");
+    let card = b.cards.iter().find(|c| c.title == "scripted has usage again").expect("a card offers to resume");
+    assert_eq!(card.body.as_deref(), Some("t1 wait for you to resume them."));
+    assert_eq!(card.actions.iter().map(|a| a.label.as_str()).collect::<Vec<_>>(), ["Resume"]);
+    let card = card.clone();
+    w.advance_minutes(3).await;
+    assert_eq!(w.task(1).await.status, TaskStatus::Queued, "still waiting");
+    let said = |n: &Notification| format!("{}\n{}", n.title, n.body);
+    assert!(w.notes.sent().iter().any(|n| said(n).contains("scripted has usage again")), "{:?}", w.notes.sent());
+
+    pico_core::intake::act(&w.store, t0(), card.id, 0).await.unwrap();
+    w.settle().await;
+    assert_eq!(w.task(1).await.status, TaskStatus::Done);
+    assert!(w.brief().await.cards.iter().all(|c| c.title != "scripted has usage again"));
+}
+
+#[tokio::test]
 async fn your_messages_wait_while_the_lead_is_out_of_usage() {
     let mut w = World::new().await;
     w.model.will_run_out(Some(in_hours(2)));

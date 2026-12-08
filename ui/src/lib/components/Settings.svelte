@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    Bot,
     Brain,
     Check,
     CodeXml,
@@ -306,6 +307,7 @@
     { value: 'appearance', label: 'Appearance', icon: Palette },
     { value: 'connectors', label: 'Connectors', icon: Plug },
     { value: 'contexts', label: 'Contexts', icon: Layers },
+    { value: 'agents', label: 'Agents', icon: Bot },
     { value: 'learned', label: 'Learned', icon: Brain },
     { value: 'usage', label: 'Usage', icon: Gauge },
     { value: 'phone', label: 'Phone', icon: Smartphone },
@@ -704,6 +706,23 @@
             <Button type="submit" variant="primary">{contextsSaved ? 'Saved' : 'Save contexts'}</Button>
           </span>
         </form>
+      </section>
+    </Tabs.Content>
+    <Tabs.Content value="agents">
+      <section aria-labelledby="agents-title">
+        <h2 id="agents-title">Agents</h2>
+        {#if pico.autoResume !== null}
+          <Group title="When usage runs out" hint="Work on an agent that's out of usage waits instead of failing.">
+            <Row
+              label="Resume on its own"
+              detail="When usage is back, what waited carries on by itself, most important first. Off, it waits for you to resume it, from its card."
+            >
+              <Switch label="Resume on its own" checked={pico.autoResume} onchange={(on) => void pico.setAutoResume(on, 'mouse')} />
+            </Row>
+          </Group>
+        {:else}
+          <p class="said">This daemon always resumes work when usage is back; update it to choose.</p>
+        {/if}
       </section>
     </Tabs.Content>
     <Tabs.Content value="developer">

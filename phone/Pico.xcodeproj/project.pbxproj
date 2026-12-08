@@ -31,6 +31,7 @@
 		2904E19F9A88921E87BB42CF /* PicoCamera.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = 55F6304C73E95DDD490D4864 /* PicoCamera.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		2AE22458BD0D83CAE4E54743 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65F08F1E329B5DFE511DDE6B /* Link.swift */; };
 		2C02CA6B78E7768D0A454050 /* PicoCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFC5FCCA4564F32235D7C4EE /* PicoCamera.swift */; };
+		2C569E21ED15729F1788C136 /* AgentsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99F42E7093EF2150E561B16A /* AgentsView.swift */; };
 		2EB01D1862D0CF7CD1C2EA50 /* all-clear.png in Resources */ = {isa = PBXBuildFile; fileRef = E697B8502C7EA87969B1FB64 /* all-clear.png */; };
 		331284823ADF008A70691E79 /* Links.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F72205EB8D018BD2EF3EC7 /* Links.swift */; };
 		36D3BC77B8F7D95A3041A03C /* CaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 561AB601FDE57FDE376CB702 /* CaptureView.swift */; };
@@ -247,6 +248,7 @@
 		93C96CE7158E205FFF729F15 /* all-clear-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "all-clear-dark.png"; sourceTree = "<group>"; };
 		941A1A59272727A8DCA51CBC /* Actions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Actions.swift; sourceTree = "<group>"; };
 		96FB539D8A2F42A8D2620A9A /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
+		99F42E7093EF2150E561B16A /* AgentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentsView.swift; sourceTree = "<group>"; };
 		A0EA9DF28E010978903C0F2B /* Wire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wire.swift; sourceTree = "<group>"; };
 		A54023E64F31BC566A44FB6F /* history-decision.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "history-decision.png"; sourceTree = "<group>"; };
 		A818EA1D2BE225F299F05B7B /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
@@ -391,6 +393,7 @@
 		9F702A097421AD41C04A5F96 /* Settings */ = {
 			isa = PBXGroup;
 			children = (
+				99F42E7093EF2150E561B16A /* AgentsView.swift */,
 				1E5003725CC6F9882F67D2C5 /* AppearanceView.swift */,
 				E4B7956C5C0B53379634DE3A /* ButtonsView.swift */,
 				FA0758886E5654712D2EA305 /* CameraModesView.swift */,
@@ -732,6 +735,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1902E427175F15994BDC1A8F /* Actions.swift in Sources */,
+				2C569E21ED15729F1788C136 /* AgentsView.swift in Sources */,
 				97A12F5898786625B2939864 /* AppModel.swift in Sources */,
 				E00F61A8CB71EFFBE1C2CD37 /* Appearance.swift in Sources */,
 				E366A4C6607E08F6800D5EAA /* AppearanceView.swift in Sources */,

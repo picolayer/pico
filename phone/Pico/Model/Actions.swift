@@ -139,6 +139,12 @@ extension AppModel {
         await change(to: now.with { $0.hold = hold }, String(localized: "Couldn't change what waits to be taken back"))
     }
 
+    /// Whether work that waited for usage resumes on its own when usage is back.
+    func setAutoResume(_ on: Bool) async {
+        guard let now = settings, now.autoResume != on else { return }
+        await change(to: now.with { $0.autoResume = on }, String(localized: "Couldn't change resuming on its own"))
+    }
+
     private func change(to next: PicoSettings, _ failed: String) async {
         let before = settings
         settings = next

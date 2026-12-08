@@ -620,6 +620,7 @@ export class Pico {
       this.timeZone = s.time_zone ?? null
       this.macTimeZone = s.mac_time_zone ?? null
       this.hold = s.hold ?? null
+      this.autoResume = s.auto_resume ?? null
       dev.on = this.developer
     } catch {
       // An older daemon, or not reachable yet: as it was.
@@ -669,6 +670,23 @@ export class Pico {
     } catch (e) {
       this.hold = was
       this.error = `Couldn't change what waits to be taken back: ${describe(e)}`
+    }
+  }
+
+  /** Whether work that waited for usage resumes on its own when usage is back; null: an older
+   * daemon, which always resumes it. */
+  autoResume = $state<boolean | null>(null)
+
+  async setAutoResume(on: boolean, via: Via): Promise<void> {
+    const was = this.autoResume
+    this.autoResume = on
+    try {
+      const s = await this.api.setSettings({ developer: this.developer === true, access: this.access, auto_resume: on })
+      this.autoResume = s.auto_resume ?? on
+      this.track('auto_resume', { on, via })
+    } catch (e) {
+      this.autoResume = was
+      this.error = `Couldn't turn resuming on its own ${on ? 'on' : 'off'}: ${describe(e)}`
     }
   }
 

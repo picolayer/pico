@@ -11,6 +11,7 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- Settings → Agents (Mac and iPhone): turn off resuming work on its own after usage ran out. Off, what waited stays put when usage is back; its card says so and offers Resume.
 - When usage is all used, Pico says how long until it resets ("2h 10m") instead of "100%": beside the gear on the Mac, in the iPhone's Settings, and on each full window in Settings → Usage.
 - A long paste in the prompt (more than 20 lines or 2,000 characters) goes along as an attached text file, not into the message, on the Mac and the iPhone.
 

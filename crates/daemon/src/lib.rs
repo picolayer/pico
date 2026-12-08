@@ -1637,6 +1637,7 @@ async fn current_settings(s: &AppState) -> Result<pico_protocol::api::Settings, 
         time_zone: Some(pico_core::zone::chosen(&s.store).await?.unwrap_or_default()),
         mac_time_zone: Some(pico_core::zone::Zone::mac().name().to_string()),
         hold: Some(pico_core::hold::load(&s.store).await?),
+        auto_resume: Some(pico_core::usage::auto_resume(&s.store).await?),
     })
 }
 
@@ -1667,7 +1668,10 @@ async fn set_settings(
         Some(h) => Some(pico_core::hold::save(&s.store, h).await?),
         None => None,
     };
-    let entry = serde_json::json!({"developer": req.developer, "access": req.access, "time_zone": zone, "hold": hold});
+    if let Some(on) = req.auto_resume {
+        pico_core::usage::save_auto_resume(&s.store, on).await?;
+    }
+    let entry = serde_json::json!({"developer": req.developer, "access": req.access, "time_zone": zone, "hold": hold, "auto_resume": req.auto_resume});
     s.store.append_log(s.clock.now(), "settings", None, &entry).await?;
     Ok(Json(current_settings(&s).await?))
 }

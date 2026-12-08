@@ -432,6 +432,10 @@ struct PicoSettings: Codable, Hashable, Sendable {
     /// How long what you send or decide waits, to take back, and for what. Left out (nil) of a
     /// change, it stays; nil from an older Mac.
     var hold: Hold?
+    /// Work that waited for usage resumes on its own when usage is back; off, it waits for you
+    /// to resume it from its card. Left out (nil) of a change, it stays; nil from an older Mac,
+    /// which always resumes it.
+    var autoResume: Bool?
 }
 
 /// A window of an agent's plan: how much of it is used (0 to 1, past 1 over the cap).

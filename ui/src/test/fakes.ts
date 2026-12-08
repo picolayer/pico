@@ -296,6 +296,7 @@ export class FakeApi implements Api {
     time_zone: '',
     mac_time_zone: 'Europe/Kyiv',
     hold: { secs: 5, kinds: ['slack_reply', 'permission', 'worker_question', 'lead_question', 'silent_worker'] },
+    auto_resume: true,
   }
 
   async settings(): Promise<Settings> {
@@ -310,6 +311,7 @@ export class FakeApi implements Api {
       time_zone: settings.time_zone ?? this.settingsState.time_zone,
       mac_time_zone: this.settingsState.mac_time_zone,
       hold: settings.hold ?? this.settingsState.hold,
+      auto_resume: settings.auto_resume ?? this.settingsState.auto_resume,
     }
     return this.settingsState
   }

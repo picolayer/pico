@@ -2,6 +2,8 @@
 //! when its limit resets, the most important waiting task goes first, and once it's running the
 //! rest follow in order. The lead itself can run out too: then your messages wait. A card says
 //! so, and offers to move the waiting work to another agent (another Claude account, Codex).
+//! With auto-resume off (Settings → Agents), waiting work stays put when usage is back: its card
+//! says so and offers to resume it.
 
 use super::{Core, Result};
 use crate::agents;
@@ -28,6 +30,11 @@ fn when(at: Time, now: Time) -> String {
 }
 
 impl Core {
+    /// Whether waiting work resumes on its own when usage is back (Settings → Agents).
+    async fn auto_resume(&self) -> Result<bool> {
+        Ok(crate::usage::auto_resume(&self.store).await?)
+    }
+
     pub(super) async fn limit_of(&self, agent: &str) -> Result<Option<UsageLimit>> {
         Ok(self.store.usage_limits().await?.into_iter().find(|l| l.agent == agent))
     }
@@ -106,8 +113,10 @@ impl Core {
                 };
                 let body = if agent == LEAD {
                     "Your messages wait; it reads them when usage is back.".to_string()
-                } else {
+                } else if self.auto_resume().await? {
                     "Work on it waits, then resumes, most important first.".to_string()
+                } else {
+                    "Work on it waits for you to resume it.".to_string()
                 };
                 self.notify(Priority::P1, title, body);
                 UsageLimit {
@@ -178,34 +187,51 @@ impl Core {
 
     /// The card for an agent that's out: when it's back, what waits, and where else the work could
     /// go. Keeps the limit's queue in resume order.
+    /// With auto-resume off, an agent with usage again whose work still waits keeps a card too,
+    /// saying so and offering to resume it.
     pub(super) async fn usage_card(&mut self, agent: &str) -> Result<()> {
-        let Some(mut limit) = self.limit_of(agent).await? else {
-            return Ok(self.store.dismiss_card_key(&card_key(agent), self.now()).await.map(|_| ())?);
-        };
         let now = self.now();
+        let auto = self.auto_resume().await?;
         let queued = if agent == LEAD { vec![] } else { self.queued_on(agent).await? };
-        limit.queued = queued.iter().map(|t| t.id).collect();
-        self.save_limit(limit.clone()).await?;
+        let limit = match self.limit_of(agent).await? {
+            Some(mut limit) => {
+                limit.queued = queued.iter().map(|t| t.id).collect();
+                self.save_limit(limit.clone()).await?;
+                Some(limit)
+            }
+            // Usage is back, and the work waits for you.
+            None if !auto && agent != LEAD && !queued.is_empty() => None,
+            None => return Ok(self.store.dismiss_card_key(&card_key(agent), now).await.map(|_| ())?),
+        };
         if agent != LEAD && queued.is_empty() {
             // Nothing waits on it: nothing to show (new work on it still waits; see AGENTS).
             return Ok(self.store.dismiss_card_key(&card_key(agent), now).await.map(|_| ())?);
         }
 
-        let back = limit.resets_at.map_or_else(|| "when usage is back".to_string(), |r| format!("at {}", when(r, now)));
-        let (title, body) = if agent == LEAD {
-            ("The lead is out of usage".to_string(), format!("It reads your messages {back}."))
-        } else {
-            (
+        let back = limit
+            .as_ref()
+            .and_then(|l| l.resets_at)
+            .map_or_else(|| "when usage is back".to_string(), |r| format!("at {}", when(r, now)));
+        let (title, body) = match &limit {
+            _ if agent == LEAD => ("The lead is out of usage".to_string(), format!("It reads your messages {back}.")),
+            None => (format!("{agent} has usage again"), format!("{} wait for you to resume them.", ids(&queued))),
+            Some(_) if auto => (
                 format!("{agent} is out of usage"),
                 format!("{} wait; they resume {back}, most important first.", ids(&queued)),
-            )
+            ),
+            Some(_) => (
+                format!("{agent} is out of usage"),
+                format!("{} wait; usage is back {back}, then you resume them.", ids(&queued)),
+            ),
         };
         let mut facts: Vec<Fact> = queued
             .iter()
             .enumerate()
             .map(|(i, t)| Fact { label: format!("{}. {}", i + 1, t.id), value: one_line(&t.title, 60), tone: None })
             .collect();
-        facts.push(Fact { label: "said".into(), value: one_line(&limit.message, 100), tone: Some(FactTone::Warn) });
+        if let Some(limit) = &limit {
+            facts.push(Fact { label: "said".into(), value: one_line(&limit.message, 100), tone: Some(FactTone::Warn) });
+        }
 
         let mut actions = vec![];
         if !queued.is_empty() {
@@ -222,7 +248,18 @@ impl Core {
                 });
             }
         }
-        if agent == LEAD || !queued.is_empty() {
+        if limit.is_none() {
+            actions.push(NextStep {
+                label: "Resume".into(),
+                detail: Some("carries on where it stopped, most important first".into()),
+                instructions: None,
+                url: None,
+                after: None,
+                continue_on: Some(String::new()),
+                project: None,
+                taken: None,
+            });
+        } else if agent == LEAD || !queued.is_empty() {
             actions.push(NextStep {
                 label: "Try now".into(),
                 detail: Some(format!("in case usage is back early; otherwise it waits until {back}")),
@@ -282,6 +319,11 @@ impl Core {
                 self.clear_limit(&limit.agent).await?;
                 continue;
             };
+            if !self.auto_resume().await? {
+                // Should be back: new work goes; what waits, waits for you.
+                self.back_for_you(&limit.agent).await?;
+                continue;
+            }
             let entry = json!({"agent": limit.agent, "task": first.id});
             self.store.append_log(now, "usage_try", Some(first.id), &entry).await?;
             self.save_limit(UsageLimit { tried_at: Some(now), ..limit }).await?;
@@ -292,6 +334,9 @@ impl Core {
 
     /// `agent`'s limit is over before its time (`why`): clear it, and resume what waits on it.
     async fn limit_over(&mut self, agent: &str, why: &str) -> Result<()> {
+        if !self.auto_resume().await? {
+            return self.back_for_you(agent).await;
+        }
         self.clear_limit(agent).await?;
         let queued = self.queued_on(agent).await?;
         if queued.is_empty() {
@@ -312,6 +357,9 @@ impl Core {
         if !self.limit_of(agent).await?.is_some_and(|l| l.tried_at.is_some() || now >= next_try(&l)) {
             return Ok(());
         }
+        if !self.auto_resume().await? {
+            return self.back_for_you(agent).await;
+        }
         self.clear_limit(agent).await?;
         let queued = self.queued_on(agent).await?;
         if queued.is_empty() {
@@ -323,6 +371,22 @@ impl Core {
         }
         self.store.insert_message(&text, None, self.now()).await?;
         Ok(())
+    }
+
+    /// `agent` has usage again but auto-resume is off: clear its limit, so new work goes, and
+    /// leave what waits on it to you, on its card.
+    async fn back_for_you(&mut self, agent: &str) -> Result<()> {
+        self.clear_limit(agent).await?;
+        let queued = self.queued_on(agent).await?;
+        if queued.is_empty() {
+            return Ok(());
+        }
+        self.notify(
+            Priority::P1,
+            format!("{agent} has usage again"),
+            format!("{} wait for you to resume them.", ids(&queued)),
+        );
+        self.usage_card(agent).await
     }
 
     /// Ask a waiting task's worker to carry on, now: what it was asked before usage ran out, or
