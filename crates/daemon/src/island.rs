@@ -175,7 +175,7 @@ pub async fn run(state: Arc<AppState>) {
                 spin = (spin + 45.0) % 360.0;
             }
             let body = payload(event, &shown, target.colour, spin, now);
-            let outcome = apns.send_island(target.env, &token, &body, urgent).await;
+            let outcome = apns.send_island(&target, &token, &body, urgent).await;
             match (&outcome, event) {
                 (Outcome::Sent, Event::Start) => was.started = Some(now),
                 (Outcome::Sent, Event::Update) => was.shown = Some((shown.clone(), token.clone())),
@@ -270,6 +270,7 @@ mod tests {
             activity: activity.map(String::from),
             env: PushEnv::Production,
             colour: 1,
+            topic: None,
         };
         let running = Island { pose: "working", label: "running", count: 1, until: None };
         let needs = Island { pose: "needs", label: "needs you", count: 1, until: None };

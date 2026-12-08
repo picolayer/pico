@@ -11,7 +11,7 @@
 //! in `pico.toml` sends every one.
 
 use crate::AppState;
-use crate::links::PushTarget;
+use crate::links::{IslandTarget, PushTarget};
 use aws_lc_rs::rand::SystemRandom;
 use aws_lc_rs::signature::{ECDSA_P256_SHA256_FIXED_SIGNING, EcdsaKeyPair};
 use base64::Engine as _;
@@ -27,8 +27,21 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::mpsc;
 
-/// The iPhone app's bundle id: what its notifications are addressed to.
+/// The iPhone app's bundle id: what its notifications are addressed to. A developer build is
+/// `com.picolayer.Pico.dev` (so it sits beside the one from TestFlight), and says so.
 pub const TOPIC: &str = "com.picolayer.Pico";
+
+/// The bundle id a phone says it is, if it's one of Pico's (`TOPIC` or under it); `None` for
+/// none said. `Err` for another app's.
+pub fn topic(said: Option<String>) -> Result<Option<String>, String> {
+    let Some(t) = said else { return Ok(None) };
+    let ok = t == TOPIC
+        || t.strip_prefix(TOPIC).and_then(|rest| rest.strip_prefix('.')).is_some_and(|rest| {
+            !rest.is_empty()
+                && rest.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+        });
+    if ok { Ok(Some(t)) } else { Err(format!("{t:?} isn't Pico's")) }
+}
 /// Apple takes a provider token for up to an hour, and wants a new one no more often than every
 /// 20 minutes.
 const TOKEN_FOR: Duration = Duration::from_secs(50 * 60);
@@ -189,8 +202,9 @@ impl Apns {
 
     pub async fn send(&self, to: &PushTarget, n: &Notification) -> Outcome {
         let expires = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) + 24 * 3600;
+        let topic = to.topic.as_deref().unwrap_or(TOPIC);
         let mut headers = vec![
-            ("apns-topic", TOPIC.to_string()),
+            ("apns-topic", topic.to_string()),
             ("apns-push-type", "alert".into()),
             ("apns-priority", "10".into()),
             ("apns-expiration", expires.to_string()),
@@ -199,22 +213,30 @@ impl Apns {
         if let Some(about) = &n.about {
             headers.push(("apns-collapse-id", about.clone()));
         }
-        self.post(to.env, &to.token, headers, &payload(n)).await
+        self.post(to.env, &to.token, topic, headers, &payload(n)).await
     }
 
     /// Starts, moves or ends Pico's Live Activity on a phone (`body` from
     /// [`island::payload`](crate::island::payload)); `urgent` ones count against the phone's
     /// budget for them, the rest don't.
-    pub async fn send_island(&self, env: PushEnv, token: &str, body: &Value, urgent: bool) -> Outcome {
+    pub async fn send_island(&self, to: &IslandTarget, token: &str, body: &Value, urgent: bool) -> Outcome {
+        let topic = to.topic.as_deref().unwrap_or(TOPIC);
         let headers = vec![
-            ("apns-topic", format!("{TOPIC}.push-type.liveactivity")),
+            ("apns-topic", format!("{topic}.push-type.liveactivity")),
             ("apns-push-type", "liveactivity".into()),
             ("apns-priority", if urgent { "10" } else { "5" }.into()),
         ];
-        self.post(env, token, headers, body).await
+        self.post(to.env, token, topic, headers, body).await
     }
 
-    async fn post(&self, env: PushEnv, device: &str, headers: Vec<(&'static str, String)>, body: &Value) -> Outcome {
+    async fn post(
+        &self,
+        env: PushEnv,
+        device: &str,
+        topic: &str,
+        headers: Vec<(&'static str, String)>,
+        body: &Value,
+    ) -> Outcome {
         let Some(key) = self.keys.load(env) else {
             return Outcome::Failed(format!(
                 "this Mac has no {} push key yet: pico push key AuthKey_….p8 --team …{}",
@@ -253,20 +275,20 @@ impl Apns {
         }
         match reason.as_str() {
             "Unregistered" | "BadDeviceToken" | "DeviceTokenNotForTopic" => Outcome::Gone(reason),
-            _ => Outcome::Failed(said(&reason, env)),
+            _ => Outcome::Failed(said(&reason, env, topic)),
         }
     }
 }
 
 /// Apple's reason, in plain words.
-fn said(reason: &str, env: PushEnv) -> String {
+fn said(reason: &str, env: PushEnv, topic: &str) -> String {
     let env = env.as_str();
     match reason {
         "InvalidProviderToken" | "MissingProviderToken" => {
             format!("Apple didn't take the {env} push key: check its key id and team (pico push key)")
         }
         "BadEnvironmentKeyInToken" => format!("the push key isn't for {env}: make one for {env}, or one for both"),
-        "TopicDisallowed" | "BadTopic" => format!("the push key isn't for {TOPIC}"),
+        "TopicDisallowed" | "BadTopic" => format!("the {env} push key isn't for {topic}"),
         "TooManyProviderTokenUpdates" | "TooManyRequests" => "Apple says too many, too fast; it'll go later".into(),
         "PayloadTooLarge" => "the notification was too long".into(),
         other => format!("Apple's push service said {other}"),
@@ -478,13 +500,13 @@ mod tests {
     async fn it_goes_to_apple_signed_and_addressed_to_pico() {
         let dir = tempfile::tempdir().unwrap();
         let keys = Keys::new(dir.path().join("push"));
-        let (base, got) = fake_apple(vec![
+        let (base, received) = fake_apple(vec![
             ("gone", 410, json!({ "reason": "Unregistered" })),
             ("wrong", 403, json!({ "reason": "InvalidProviderToken" })),
         ])
         .await;
         let apns = Apns::at(keys.clone(), &base);
-        let phone = |token: &str| PushTarget { token: token.into(), env: PushEnv::Production };
+        let phone = |token: &str| PushTarget { token: token.into(), env: PushEnv::Production, topic: None };
         let n = note(Priority::P1, Some("d12"));
 
         let Outcome::Failed(no_key) = apns.send(&phone("aa"), &n).await else { panic!("sent without a key") };
@@ -498,15 +520,50 @@ mod tests {
         let Outcome::Failed(why) = apns.send(&phone("wrong"), &n).await else { panic!() };
         assert!(why.contains("key id and team"), "{why}");
 
-        let got = got.lock().unwrap();
-        let (token, headers, body) = &got[0];
-        assert_eq!(token, "aa");
-        assert_eq!(headers["apns-topic"], TOPIC);
-        assert_eq!(headers["apns-push-type"], "alert");
-        assert_eq!(headers["apns-collapse-id"], "d12");
-        assert!(headers["authorization"].as_str().unwrap().starts_with("Bearer ey"));
-        assert_eq!(body["about"], "d12");
-        // One provider token, reused.
-        assert_eq!(headers["authorization"], got[1].1["authorization"]);
+        {
+            let got = received.lock().unwrap();
+            let (token, headers, body) = &got[0];
+            assert_eq!(token, "aa");
+            assert_eq!(headers["apns-topic"], TOPIC);
+            assert_eq!(headers["apns-push-type"], "alert");
+            assert_eq!(headers["apns-collapse-id"], "d12");
+            assert!(headers["authorization"].as_str().unwrap().starts_with("Bearer ey"));
+            assert_eq!(body["about"], "d12");
+            // One provider token, reused.
+            assert_eq!(headers["authorization"], got[1].1["authorization"]);
+        }
+
+        // A developer build's go to its own bundle id, and its island's to that one's.
+        let dev = PushTarget { topic: Some("com.picolayer.Pico.dev".into()), ..phone("dev") };
+        assert_eq!(apns.send(&dev, &n).await, Outcome::Sent);
+        let island = IslandTarget {
+            start: None,
+            activity: Some("act".into()),
+            env: PushEnv::Production,
+            colour: 0,
+            topic: Some("com.picolayer.Pico.dev".into()),
+        };
+        assert_eq!(apns.send_island(&island, "act", &json!({ "aps": {} }), false).await, Outcome::Sent);
+        let got = received.lock().unwrap();
+        let topics: Vec<&Value> = got[got.len() - 2..].iter().map(|(_, h, _)| &h["apns-topic"]).collect();
+        assert_eq!(topics, ["com.picolayer.Pico.dev", "com.picolayer.Pico.dev.push-type.liveactivity"]);
+        assert_eq!(got.last().unwrap().1["apns-push-type"], "liveactivity");
+        assert_eq!(got.last().unwrap().1["apns-priority"], "5");
+    }
+
+    #[test]
+    fn only_picos_own_bundle_ids_are_topics() {
+        assert_eq!(topic(None), Ok(None));
+        assert_eq!(topic(Some(TOPIC.into())), Ok(Some(TOPIC.into())));
+        assert_eq!(topic(Some("com.picolayer.Pico.dev".into())), Ok(Some("com.picolayer.Pico.dev".into())));
+        for other in [
+            "com.overtio.lines",
+            "com.picolayer.Pico.",
+            "com.picolayer.PicoX",
+            "com.picolayer.Pico..dev",
+            "com.picolayer.Pico.a/b",
+        ] {
+            assert!(topic(Some(other.into())).is_err(), "{other}");
+        }
     }
 }

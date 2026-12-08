@@ -5,4 +5,9 @@ import type { PushEnv } from "./PushEnv";
  * `POST /v1/devices/{id}/push`, from the phone itself: where to send its notifications (its
  * APNs device token, hex), or none to stop.
  */
-export type PushRegistration = { token: string | null, env: PushEnv, };
+export type PushRegistration = { token: string | null, env: PushEnv, 
+/**
+ * The app's bundle id, what its notifications are addressed to: `com.picolayer.Pico`
+ * (TestFlight, the App Store; the default), `com.picolayer.Pico.dev` (a developer build).
+ */
+topic: string | null, };

@@ -71,6 +71,9 @@ struct Stored {
 pub struct PushTarget {
     pub token: String,
     pub env: PushEnv,
+    /// The app's bundle id, when it isn't Pico's own (a developer build: `com.picolayer.Pico.dev`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topic: Option<String>,
 }
 
 /// Apple's addresses for a phone's Live Activity (hex tokens): the one that starts it, and the
@@ -82,6 +85,9 @@ pub struct IslandTarget {
     pub env: PushEnv,
     /// The accent's shade Pico is drawn in.
     pub colour: u32,
+    /// The app's bundle id, as in [`PushTarget`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topic: Option<String>,
 }
 
 impl Stored {
@@ -677,7 +683,7 @@ mod tests {
         let (a, _) = links.redeem(&code, "A", None, now).unwrap();
         let (code, _) = links.offer(now);
         let (b, _) = links.redeem(&code, "B", None, now).unwrap();
-        let target = |token: &str| PushTarget { token: token.into(), env: PushEnv::Production };
+        let target = |token: &str| PushTarget { token: token.into(), env: PushEnv::Production, topic: None };
         assert!(!links.set_push("p-nobody", Some(&target("aa"))));
         assert!(links.set_push(&a.id, Some(&target("aa"))));
         assert_eq!(links.devices()[0].push, Some(PushEnv::Production));

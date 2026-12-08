@@ -18,4 +18,8 @@ activity: string | null, env: PushEnv,
 /**
  * The accent's shade Pico is drawn in (`0xRRGGBB`).
  */
-colour: number, };
+colour: number, 
+/**
+ * The app's bundle id, as in [`PushRegistration`].
+ */
+topic: string | null, };

@@ -103,7 +103,13 @@ Store" ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=… VERSION=0.1.0 sh script
 numbers are the time (UTC), so either way the next one is bigger.
 
 Notifications and the Dynamic Island need no secret in CI: each Mac signs its own pushes with a
-push key (Keys → Apple Push Notifications service, topic-specific for `com.picolayer.Pico`;
-Production for TestFlight builds, Sandbox for builds from Xcode), kept with
-`pico push key AuthKey_<key id>.p8 --team <team id> [--sandbox]`.
+push key (Keys → Apple Push Notifications service, topic-specific), kept with
+`pico push key AuthKey_<key id>.p8 --team <team id> [--sandbox]`: a Production one for
+`com.picolayer.Pico` (TestFlight, the App Store), a Sandbox one for `com.picolayer.Pico.dev`.
+
+A developer build (Debug, from Xcode) is its own app, **Pico Dev** (`com.picolayer.Pico.dev`, its
+Live Activity `com.picolayer.Pico.dev.Activity`, the blueprint icon), so it sits beside the one
+from TestFlight. It links to the Mac as a phone of its own ("iPhone (Pico Dev)") and tells the Mac
+its bundle id, which its notifications and island are addressed to. Both answer `pico://` links;
+scan the Mac's code from inside the app you mean.
 

@@ -388,6 +388,9 @@ live in `design.md` say so.
 - [x] The first build uploaded to TestFlight from the Mac (0.1.0, 202612080129).
 - [ ] Installed from TestFlight on the iPhone; notifications and the island checked on it.
 - [x] The Pico icon (C31) in Downloads for social accounts, 1024 and 400 px.
+- [x] The latest developer build installed on the iPhone.
+- [x] Both the developer build and the one from TestFlight on the iPhone: a developer build is its own app, Pico Dev (`com.picolayer.Pico.dev`, the blueprint icon), linked as a phone of its own; the Mac addresses each one's notifications and island to its bundle id.
+- [ ] A Sandbox push key for `com.picolayer.Pico.dev` (by you, on developer.apple.com), so Pico Dev gets notifications and the island from the Mac.
 
 ### The Mac panel
 - [ ] Something broke in the panel (seen 2026-12-07 8:04 PM, island look): it was drawn from the very top of the screen, over the menu bar, with the prompt ("test") against the screen's top edge and no top corners; the decision's thread ran past the bottom of the panel, cut off mid-line. Not sure how it got there. After the Apple setup.

@@ -109,6 +109,10 @@ final class Daemon: Sendable {
         var req = URLRequest(url: base.appending(path: "v1/link"))
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        // Pico Dev links as a phone of its own: its name says which.
+        #if DEBUG
+        let name = "\(name) (Pico Dev)"
+        #endif
         req.httpBody = try Wire.encoder.encode(Body(code: code.code, name: name, model: model))
         let (data, resp) = try await URLSession.shared.data(for: req)
         try Daemon.check(data, resp)

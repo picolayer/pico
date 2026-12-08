@@ -32,6 +32,9 @@ while it changes fast), and commits follow
   Screen. While Pico is open the app moves it; the rest of the time the Mac starts, moves and ends
   it through Apple's push service, with the same push key as notifications. It stays when you
   leave the app. Off in Settings → Appearance.
+- A developer build of the iPhone app is its own app, Pico Dev (`com.picolayer.Pico.dev`, the
+  blueprint icon), so it sits beside the one from TestFlight; it links to the Mac as a phone of
+  its own, and the Mac addresses its notifications and island to it.
 - The iPhone app on TestFlight: the release workflow signs its Live Activity too (a second App
   Store profile), `phone/scripts/testflight.sh` uploads a build the same way from a Mac, and
   `phone/scripts/apple-setup.ts` makes the Apple setup (app ids and their capabilities, Pico's own

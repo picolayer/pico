@@ -408,9 +408,10 @@ struct PicoMascotTests {
         let state = try JSONDecoder().decode(PicoActivityAttributes.ContentState.self, from: Data(fromTheMac.utf8))
         #expect(state == PicoActivityAttributes.ContentState(pose: .needs, label: "need you", count: 2, spin: 0, colour: 0x2FD4BF))
         #expect(state.line == "2 need you")
-        let on = IslandRegistration(start: "ab", activity: nil, env: "production", colour: 0x2FD4BF)
+        let on = IslandRegistration(start: "ab", activity: nil, env: "production", colour: 0x2FD4BF, topic: "com.picolayer.Pico.dev")
         let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(on)) as? [String: Any])
-        #expect(Set(json.keys) == ["start", "env", "colour"])
+        #expect(Set(json.keys) == ["start", "env", "colour", "topic"])
+        #expect(json["topic"] as? String == "com.picolayer.Pico.dev")
         #expect(json["colour"] as? Int == 0x2FD4BF)
         #expect(Data([0x0A, 0xFF]).hex == "0aff")
     }

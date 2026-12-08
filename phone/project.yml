@@ -48,8 +48,12 @@ targets:
         # Pico in the Dynamic Island (PicoActivity).
         INFOPLIST_KEY_NSSupportsLiveActivities: YES
       configs:
-        # A developer build's own icon is the blueprint (as the Mac's, built outside its release).
+        # A developer build is its own app, Pico Dev, beside the one from TestFlight: its own
+        # bundle id (the Mac sends its notifications there), name and icon (the blueprint, as the
+        # Mac's built outside its release).
         Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.Pico.dev
+          INFOPLIST_KEY_CFBundleDisplayName: Pico Dev
           ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-blueprint-3d
     dependencies:
       - target: PicoActivity
@@ -71,6 +75,10 @@ targets:
         INFOPLIST_FILE: PicoActivity/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Pico
         SKIP_INSTALL: YES
+      configs:
+        # Inside Pico Dev (a developer build).
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: com.picolayer.Pico.dev.Activity
   PicoTests:
     type: bundle.unit-test
     platform: iOS

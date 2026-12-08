@@ -2090,6 +2090,10 @@ pub mod api {
     pub struct PushRegistration {
         pub token: Option<String>,
         pub env: PushEnv,
+        /// The app's bundle id, what its notifications are addressed to: `com.picolayer.Pico`
+        /// (TestFlight, the App Store; the default), `com.picolayer.Pico.dev` (a developer build).
+        #[serde(default)]
+        pub topic: Option<String>,
     }
 
     /// `POST /v1/devices/{id}/island`, from the phone itself: Apple's addresses for Pico in its
@@ -2105,6 +2109,9 @@ pub mod api {
         pub env: PushEnv,
         /// The accent's shade Pico is drawn in (`0xRRGGBB`).
         pub colour: u32,
+        /// The app's bundle id, as in [`PushRegistration`].
+        #[serde(default)]
+        pub topic: Option<String>,
     }
 
     /// `POST /v1/devices/{id}/test`: what Apple said to a test notification.

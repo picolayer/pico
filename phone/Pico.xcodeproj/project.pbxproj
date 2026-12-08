@@ -924,7 +924,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Pico/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Pico;
+				INFOPLIST_KEY_CFBundleDisplayName = "Pico Dev";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Pico uses the camera to scan the code your Mac shows when you link them, and to take photos you send to Pico.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -936,7 +936,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.Pico;
+				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.Pico.dev;
 				PRODUCT_NAME = Pico;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -956,7 +956,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.Pico.Activity;
+				PRODUCT_BUNDLE_IDENTIFIER = com.picolayer.Pico.dev.Activity;
 				PRODUCT_NAME = PicoActivity;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;

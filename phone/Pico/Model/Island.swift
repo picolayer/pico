@@ -48,6 +48,8 @@ struct IslandRegistration: Encodable, Equatable {
     var env: String
     /// The accent's shade Pico is drawn in.
     var colour: UInt32
+    /// Which app: Pico, or Pico Dev (a developer build).
+    var topic = Bundle.main.bundleIdentifier
 }
 
 /// Apple's addresses for Pico's activity, as they come: the one that starts it (push-to-start),

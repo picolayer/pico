@@ -276,6 +276,8 @@ final class AppModel {
         struct Registration: Encodable {
             var token: String?
             var env: String
+            /// Which app: Pico, or Pico Dev (a developer build).
+            var topic = Bundle.main.bundleIdentifier
         }
         guard let daemon = await reach() else { return } // sent once the Mac answers (`apply`)
         do {

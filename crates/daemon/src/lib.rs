@@ -327,7 +327,8 @@ async fn device_push(
             if !(32..=200).contains(&t.len()) || !t.chars().all(|c| c.is_ascii_hexdigit()) {
                 return Err(ApiError(StatusCode::BAD_REQUEST, "that isn't a device token".into()));
             }
-            Some(links::PushTarget { token: t, env: req.env })
+            let topic = push::topic(req.topic).map_err(|e| ApiError(StatusCode::BAD_REQUEST, e))?;
+            Some(links::PushTarget { token: t, env: req.env, topic })
         }
         None => None,
     };
@@ -360,7 +361,9 @@ async fn device_island(
     };
     let (start, activity) = (token(req.start)?, token(req.activity)?);
     let on = start.is_some() || activity.is_some();
-    let target = on.then_some(links::IslandTarget { start, activity, env: req.env, colour: req.colour & 0xff_ff_ff });
+    let topic = push::topic(req.topic).map_err(|e| ApiError(StatusCode::BAD_REQUEST, e))?;
+    let target =
+        on.then_some(links::IslandTarget { start, activity, env: req.env, colour: req.colour & 0xff_ff_ff, topic });
     if !s.links.set_island(&id, target) {
         return Err(ApiError(StatusCode::NOT_FOUND, format!("no phone {id}")));
     }

@@ -642,6 +642,10 @@ when there's nothing to show. The phone sends the Mac those addresses as they co
 turning the island off sends none. Leaving the app no longer ends the activity; only nothing to
 show, turning it off, or unlinking does.
 
+A developer build is its own app, Pico Dev (`com.picolayer.Pico.dev`), beside the one from
+TestFlight: each registration says its bundle id (`topic`), and the daemon addresses that
+phone's notifications and island to it (Apple's sandbox service, with the Sandbox push key).
+
 The key on each Mac is fine while Pico is ours alone; for other people's Macs a small relay
 that holds the key (and sees only ciphertext) is the next step.
 
