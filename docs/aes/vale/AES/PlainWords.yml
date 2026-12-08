@@ -44,10 +44,6 @@ swap:
   indicate: show
   methodology: method
   functionality: feature
-  (?:make|made) a decision: decide
-  (?:conduct|perform|carry out) an? (?:analysis|investigation): investigate
-  (?:take|took) into consideration: consider
-  give consideration to: consider
   accomplish(?:ed|es|ing)?: do
   encounter(?:ed|s|ing)?: find
   subsequently: later

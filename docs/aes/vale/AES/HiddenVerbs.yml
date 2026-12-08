@@ -1,0 +1,39 @@
+# W15: use the verb, not a noun made from it. Pairs from the Federal Plain Language Guidelines
+# ("Use the simplest form of a verb"; "Don't turn verbs into nouns"). Basic English does the opposite.
+extends: substitution
+message: "W15: Use '%s' instead of '%s'."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w15-use-the-verb
+level: warning
+ignorecase: true
+action:
+  name: replace
+swap:
+  make (?:a|the) decision: decide
+  made (?:a|the) decision: decided
+  reach(?:ed)? a decision: decide
+  reach(?:ed)? a conclusion: conclude
+  (?:perform(?:s|ed|ing)?|conduct(?:s|ed|ing)?|carr(?:y|ies|ied|ying) out|do|does|did|doing) an analysis of: analyse
+  (?:conduct(?:s|ed|ing)?|carr(?:y|ies|ied|ying) out|do|does|did|doing) an investigation (?:into|of): investigate
+  (?:perform(?:s|ed|ing)?|conduct(?:s|ed|ing)?|carr(?:y|ies|ied|ying) out|do|does|did|doing) a review of: review
+  (?:perform(?:s|ed|ing)?|conduct(?:s|ed|ing)?|carr(?:y|ies|ied|ying) out|do|does|did|doing) an assessment of: assess
+  (?:perform(?:s|ed|ing)?|conduct(?:s|ed|ing)?|carr(?:y|ies|ied|ying) out|do|does|did|doing) an evaluation of: evaluate
+  (?:perform(?:s|ed|ing)?|do|does|did|doing) a migration of: migrate
+  provide assistance (?:to|with): help
+  give consideration to: consider
+  (?:take|took) into consideration: consider
+  make an assumption: assume
+  make a recommendation: recommend
+  make an adjustment to: adjust
+  make (?:a change|changes|a modification|modifications) to: change
+  make an attempt to: try to
+  make use of: use
+  make reference to: refer to
+  make a request for: ask for
+  make a determination: determine
+  have a discussion (?:about|of|on): discuss
+  (?:is|are) in compliance with: complies with
+  (?:is|are) dependent (?:on|upon): depends on
+  have a tendency to: tend to
+  provide an explanation of: explain
+  provide a description of: describe
+  give an indication of: show

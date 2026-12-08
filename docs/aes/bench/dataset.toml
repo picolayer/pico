@@ -80,3 +80,11 @@ after = "../examples/09-work-report/after.md"
 answer = 'upgrad\w* the Stripe SDK|Stripe SDK (?:is )?(?:on |to )?v?14'
 result = 'pull/241'
 facts = ['12\.18\.0', '14\.2\.0', 'constructEvent', 'webhooks\.ts', 'client\.ts', '#229', '#236', '#238', '#240', '#241', '8812345', '312']
+
+[[pair]]
+id = "10-correction"
+kind = "status"
+before = "../examples/10-correction/before.md"
+after = "../examples/10-correction/after.md"
+answer = 'not finished|not all rows|missing'
+facts = ['refunds', 'pay-v2', 'pay-old', '26,536', '2,104,880', '2,131,416', 'verify_counts', 'during the copy', '16:00']

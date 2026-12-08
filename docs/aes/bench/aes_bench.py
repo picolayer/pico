@@ -11,6 +11,7 @@ Run from anywhere (needs `uv` and `vale` on PATH; `proselint` runs through `uvx`
     uv run docs/aes/bench/aes_bench.py reply.md --kind status --answer "80%"
     uv run docs/aes/bench/aes_bench.py report.md --kind status --result "pull/241"
     uv run docs/aes/bench/aes_bench.py --json out.json  # every metric, every penalty
+    uv run docs/aes/bench/aes_bench.py --matrix docs/aes/bench/live/matrix.toml  # models x styles
 
 The score is 100 minus six capped penalties (see penalties() and docs/aes/README.md), plus two
 that apply only to some messages: missing fields (briefs and reports) and a buried result (F16).
@@ -27,6 +28,7 @@ import statistics
 import subprocess
 import sys
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -81,6 +83,15 @@ RESULT_CAP = 10.0  # F16, only when the message has a marked result; half when l
 RESULT_LABELS = r"(?:PR|Pull request|MR|Merge request|Issue|Ticket|Commit|Release|Branch|Doc|Draft|Report|Page|Run|CI run|Deploy)"
 RESULT_LINE = re.compile(rf"^\s*{RESULT_LABELS}\s*:\s", re.IGNORECASE)
 RESULT_FIELD = re.compile(r"^\s*Result\s*:\s", re.IGNORECASE)
+
+# E-Prime check: forms of "to be", contractions included.
+BE_FORMS = re.compile(
+    r"\b(?:am|is|are|was|were|be|been|being|isn't|aren't|wasn't|weren't|ain't"
+    r"|(?:I|you|we|they|he|she|it|that|there|here|what|who)['’](?:m|re|s))\b",
+    re.IGNORECASE,
+)
+# Penalties that only AES asks for: its own Vale style, and its brief and report fields.
+AES_ONLY = ("lint", "fields")
 
 FIELD_LINE = re.compile(r"\n(?=[A-Z][A-Za-z ]{0,24}:\s)")
 EMOJI = re.compile(
@@ -237,15 +248,18 @@ def run_proselint(paths: list[str]) -> dict[str, int] | None:
     cmd = ["proselint"] if shutil.which("proselint") else ["uvx", "proselint"] if shutil.which("uvx") else None
     if not cmd:
         return None
-    counts = {}
-    for p in paths:
+    def one(p: str) -> int | None:
         proc = subprocess.run([*cmd, "check", "-o", "json", p], capture_output=True, text=True)
         try:
-            data = json.loads(proc.stdout)
+            return count_proselint(json.loads(proc.stdout))
         except json.JSONDecodeError:
             return None
-        counts[os.path.abspath(p)] = count_proselint(data)
-    return counts
+
+    with ThreadPoolExecutor(8) as pool:
+        found = list(pool.map(one, paths))
+    if any(n is None for n in found):
+        return None
+    return {os.path.abspath(p): n for p, n in zip(paths, found)}
 
 
 def count_proselint(data) -> int:
@@ -306,9 +320,13 @@ def measure(doc: Doc, alerts: list[dict], kind: str | None, answer: str | None, 
             if re.search(rf"(?mi)^\s*(?:[-*]\s+)?(?:\*\*)?{re.escape(f)}(?:\*\*)?\s*:", doc.raw)
         ]
 
+    prose = " ".join(sents)
+    hard = textstat.difficult_words(prose) if prose else 0
     return {
         "words": prose_words,
         "sentences": len(sents),
+        "hard_words_per_100w": round(100 * hard / prose_words, 1) if prose_words else 0.0,
+        "be_forms": len(BE_FORMS.findall(prose)),
         "mean_sentence": round(statistics.mean(lengths), 1) if lengths else 0.0,
         "max_sentence": max(lengths, default=0),
         "long_sentences": sum(1 for n in lengths if n > MAX_SENTENCE),
@@ -386,6 +404,8 @@ def score_file(path: str, alerts, kind=None, answer=None, facts=(), proselint=No
         "path": os.path.relpath(path, REPO_ROOT),
         "kind": kind,
         "score": round(max(0.0, 100 - sum(p.values())), 1),
+        # The score without the penalties only AES asks for, to compare styles more fairly.
+        "core_score": round(max(0.0, 100 - sum(v for k, v in p.items() if k not in AES_ONLY)), 1),
         "penalties": p,
         "metrics": m,
     }
@@ -474,6 +494,128 @@ def report_files(rows: list[dict]) -> str:
     return "\n".join(out) + "\n"
 
 
+def mean(xs) -> float | None:
+    xs = [x for x in xs if x is not None]
+    return statistics.mean(xs) if xs else None
+
+
+def f1(x) -> str:
+    return "–" if x is None else f"{x:.1f}"
+
+
+def pct(kept: int, total: int) -> str:
+    return "–" if not total else f"{100 * kept / total:.1f}%"
+
+
+def load_matrix(path: str) -> tuple[dict, list[dict]]:
+    """Read a matrix manifest (bench/live/matrix.toml) and score every run in it."""
+    manifest_path = Path(path).resolve()
+    manifest = tomllib.loads(manifest_path.read_text())
+    runs = manifest.get("run", [])
+    for r in runs:
+        r["path"] = str((manifest_path.parent / r["path"]).resolve())
+    return manifest, runs
+
+
+def score_matrix(manifest: dict, runs: list[dict], use_proselint: bool) -> list[dict]:
+    paths = [r["path"] for r in runs]
+    vale = run_vale(paths)
+    prose = run_proselint(paths) if use_proselint else None
+    scenarios = {s["id"]: s for s in manifest["scenario"]}
+    rows = []
+    for r in runs:
+        s = scenarios[r["scenario"]]
+        scored = score_file(r["path"], vale.get(r["path"], []), s["kind"], s.get("answer"), s.get("facts", []),
+                            prose.get(r["path"]) if prose else None, s.get("result"))
+        lost = [f for f in s.get("facts", []) if f not in scored["metrics"]["facts_kept"]]
+        rows.append({"model": r["model"], "style": r["style"], "scenario": r["scenario"], **scored, "facts_lost": lost})
+    return rows
+
+
+def report_matrix(manifest: dict, rows: list[dict]) -> str:
+    styles = [(s["id"], s["name"]) for s in manifest["style"]]
+    models = [m["name"] for m in manifest["model"]]
+    by = lambda **kw: [r for r in rows if all(r[k] == v for k, v in kw.items())]
+    facts = lambda rs: (sum(len(r["metrics"]["facts_kept"]) for r in rs), sum(r["metrics"]["facts_total"] for r in rs))
+    out = []
+
+    out.append("### Score by model and style\n")
+    out.append("Mean AES score (0 to 100) of every message each model wrote in each style. In brackets: the share of facts kept.\n")
+    out.append("| Style | " + " | ".join(models) + " | All models |")
+    out.append("|---|" + "---|" * (len(models) + 1))
+    for sid, name in styles:
+        cells = []
+        for m in [*models, None]:
+            rs = by(style=sid, model=m) if m else by(style=sid)
+            cells.append("–" if not rs else f"{f1(mean(r['score'] for r in rs))} ({pct(*facts(rs))})")
+        out.append(f"| {name} | " + " | ".join(cells) + " |")
+
+    out.append("\n### What each style does, all models\n")
+    out.append(
+        "| Style | Messages | Score | Core score | Facts kept | Words | Words to answer | Answer found "
+        "| FK grade | Hard words per 100 | \"To be\" per 100 words | Markup per 100 words | AES errors and warnings | proselint |"
+    )
+    out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+    for sid, name in styles:
+        rs = by(style=sid)
+        if not rs:
+            continue
+        ms = [r["metrics"] for r in rs]
+        kept, total = facts(rs)
+        found = [m["answer_found"] for m in ms if m["answer_found"] is not None]
+        be = mean(100 * m["be_forms"] / m["words"] for m in ms if m["words"])
+        lint = mean(m["aes_alerts"]["error"] + m["aes_alerts"]["warning"] for m in ms)
+        out.append(
+            f"| {name} | {len(rs)} | {f1(mean(r['score'] for r in rs))} | {f1(mean(r['core_score'] for r in rs))} "
+            f"| {kept} of {total} | {mean(m['words'] for m in ms):.0f} | {f1(mean(m['words_to_answer'] for m in ms))} "
+            f"| {pct(sum(found), len(found))} | {f1(mean(m.get('fk_grade') for m in ms))} "
+            f"| {f1(mean(m['hard_words_per_100w'] for m in ms))} | {f1(be)} | {f1(mean(m['markup_per_100w'] for m in ms))} "
+            f"| {f1(lint)} | {f1(mean(m['proselint'] for m in ms))} |"
+        )
+
+    out.append("\n### Facts lost\n")
+    out.append("The facts each style dropped most often, all models, with the scenario number and the count. "
+               "A fact is a pattern from the scenario notes in scenarios.toml; ¦ stands for the pattern's |.\n")
+    out.append("| Style | Facts lost | Lost most often |")
+    out.append("|---|---|---|")
+    for sid, name in styles:
+        rs = by(style=sid)
+        if not rs:
+            continue
+        counts: dict[tuple[str, str], int] = {}
+        for r in rs:
+            for f in r["facts_lost"]:
+                counts[(r["scenario"], f)] = counts.get((r["scenario"], f), 0) + 1
+        top = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
+        kept, total = facts(rs)
+        lost = ", ".join(f"`{f.replace('|', '¦')}` in {sc.split('-', 1)[0]} ({n})" for (sc, f), n in top) or "none"
+        out.append(f"| {name} | {total - kept} | {lost} |")
+
+    out.append("\n### Score by scenario and style, all models\n")
+    scen_ids = list(dict.fromkeys(r["scenario"] for r in rows))
+    out.append("| Scenario | " + " | ".join(name for _, name in styles) + " |")
+    out.append("|---|" + "---|" * len(styles))
+    for sc in scen_ids:
+        out.append(f"| {sc} | " + " | ".join(f1(mean(r["score"] for r in by(style=sid, scenario=sc))) for sid, _ in styles) + " |")
+
+    out.append("\n### AES rules hit, by style, all models\n")
+    out.append("Alerts per message, for the rules that fired most.\n")
+    totals: dict[str, int] = {}
+    for r in rows:
+        for rule, n in r["metrics"]["aes_rules"].items():
+            totals[rule] = totals.get(rule, 0) + n
+    top_rules = [k for k, _ in sorted(totals.items(), key=lambda kv: -kv[1])[:12]]
+    out.append("| Rule | " + " | ".join(name for _, name in styles) + " |")
+    out.append("|---|" + "---|" * len(styles))
+    for rule in top_rules:
+        cells = []
+        for sid, _ in styles:
+            rs = by(style=sid)
+            cells.append(f"{sum(r['metrics']['aes_rules'].get(rule, 0) for r in rs) / len(rs):.2f}" if rs else "–")
+        out.append(f"| {rule} | " + " | ".join(cells) + " |")
+    return "\n".join(out) + "\n"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*", help="markdown files to score; none runs the dataset")
@@ -483,9 +625,14 @@ def main() -> None:
     ap.add_argument("--result", help="regex for the link to the result of the work, for the result penalty (F16)")
     ap.add_argument("--json", help="also write every metric and penalty to this JSON file")
     ap.add_argument("--no-proselint", action="store_true", help="skip proselint")
+    ap.add_argument("--matrix", help="score a live-test manifest (models x styles), such as bench/live/matrix.toml")
     args = ap.parse_args()
 
-    if args.files:
+    if args.matrix:
+        manifest, runs = load_matrix(args.matrix)
+        result = score_matrix(manifest, runs, not args.no_proselint)
+        print(report_matrix(manifest, result))
+    elif args.files:
         paths = [os.path.abspath(f) for f in args.files]
         vale = run_vale(paths)
         prose = None if args.no_proselint else run_proselint(paths)

@@ -1,0 +1,19 @@
+# S10: simplify the words, never the facts. Call a failure a failure. Soft words hide how bad it was,
+# as Newspeak's "joycamp" hid a labour camp.
+extends: existence
+message: "S10: '%s' softens what happened. Say what failed, and how much."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#s10-simplify-the-words-never-the-facts
+level: suggestion
+ignorecase: true
+tokens:
+  - hiccups?
+  - glitch(?:es)?
+  - blips?
+  - bumps? in the road
+  - (?:some|a few|several|minor) (?:challenges|headwinds)
+  - less than ideal
+  - not ideal
+  - suboptimal
+  - turbulence
+  - (?:minor|slight|small) (?:setback|snag)s?
+  - learning (?:experience|opportunity)

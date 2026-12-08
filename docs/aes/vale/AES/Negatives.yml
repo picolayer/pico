@@ -1,0 +1,15 @@
+# S9: say it in the positive. A negative question ("Shouldn't we wait?") makes a yes or no answer
+# ambiguous, and a double negative makes the reader undo two negations. From plain language and Globish.
+extends: existence
+message: "S9: '%s' is a negative question or a double negative. Say it in the positive."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#s9-say-it-in-the-positive
+level: warning
+ignorecase: true
+nonword: true
+tokens:
+  - "\\b(?:don't|doesn't|didn't|isn't|aren't|wasn't|weren't|won't|wouldn't|shouldn't|can't|couldn't|haven't|hasn't)\\s+(?:you|we|I|it|they|he|she|this|that|there)\\b[^.!?\\n]{0,80}\\?"
+  - "\\bnot un(?:common|likely|usual|reasonable|important|related|known|true|clear|helpful|necessary|safe|expected|like)\\b"
+  - "\\bnot (?:infrequent|insignificant|inconsiderable|impossible|irrelevant|incorrect|invalid|insubstantial)\\b"
+  - "\\bnot without\\b"
+  - "\\bno (?:fewer|less) than\\b"
+  - "\\b(?:can't|cannot|couldn't) not\\b"

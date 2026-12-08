@@ -1,107 +1,211 @@
 #!/usr/bin/env python3
-"""Live A/B for AES: ask a model to write each scenario with and without the AES prompt.
+"""Live test for AES: several models write each scenario in each style, from the same notes.
 
-Needs the `claude` CLI, logged in. Each run is headless, with no tools, no MCP servers, none of
-your settings or hooks, and no saved session.
+A style is a block added to a plain system prompt: none for the baseline, the AES block from
+docs/aes/prompt.md, or a block from styles/. Models and how to call them are in models.toml.
 
-    python3 docs/aes/bench/live/generate.py              # 3 samples per scenario and condition
-    python3 docs/aes/bench/live/generate.py --samples 1 --model sonnet
-    uv run docs/aes/bench/aes_bench.py --dataset docs/aes/bench/live/live.toml
+    python3 docs/aes/bench/live/generate.py                        # every enabled model, every style
+    python3 docs/aes/bench/live/generate.py --models haiku --styles baseline,aes --samples 1
+    uv run docs/aes/bench/aes_bench.py --matrix docs/aes/bench/live/matrix.toml
 
-Writes out/<scenario>/{baseline,aes}-<n>.md and live.toml, which pairs baseline-n with aes-n.
-Outputs are verbatim, except that your home directory is written as "~".
+Writes runs/<model>/<style>/<scenario>-<n>.md, logs each call to runs/log.jsonl, and writes
+matrix.toml, the manifest the benchmark scores. Outputs that exist are kept; --force writes
+them again. Outputs are verbatim, except that your home directory is written as "~".
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
-import subprocess
 import sys
+import threading
+import time
 import tomllib
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import providers  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
+RUNS = HERE / "runs"
+LOG = RUNS / "log.jsonl"
 PROMPT_MD = HERE.parent.parent / "prompt.md"
+STYLES_DIR = HERE / "styles"
 BASELINE = "You are a helpful AI assistant working with a software team."
 
+# Style id, name in tables, file with the ```text block (None: the plain prompt alone).
+STYLES = [
+    ("baseline", "Baseline", None),
+    ("aes", "AES", PROMPT_MD),
+    ("basic-english", "Basic English", STYLES_DIR / "basic-english.md"),
+    ("globish", "Globish", STYLES_DIR / "globish.md"),
+    ("plain-language", "Plain language", STYLES_DIR / "plain-language.md"),
+    ("icao", "ICAO", STYLES_DIR / "icao.md"),
+    ("e-prime", "E-Prime", STYLES_DIR / "e-prime.md"),
+    ("newspeak", "Newspeak", STYLES_DIR / "newspeak.md"),
+    ("ste", "STE", STYLES_DIR / "ste.md"),
+]
 
-def aes_prompt() -> str:
-    """The AES prompt is the first ```text block in docs/aes/prompt.md."""
-    m = re.search(r"```text\n(.*?)\n```", PROMPT_MD.read_text(), re.S)
+
+def block(path: Path) -> str:
+    """The first ```text block in a markdown file."""
+    m = re.search(r"```text\n(.*?)\n```", path.read_text(), re.S)
     if not m:
-        sys.exit(f"no ```text block in {PROMPT_MD}")
+        sys.exit(f"no ```text block in {path}")
     return m.group(1)
 
 
-def run(system: str, user: str, model: str | None) -> str:
-    cmd = [
-        "claude", "-p",
-        "--tools", "",
-        "--setting-sources", "",
-        "--strict-mcp-config",
-        "--disable-slash-commands",
-        "--no-session-persistence",
-        "--system-prompt", system,
+def system_prompt(style_file: Path | None) -> str:
+    return BASELINE if style_file is None else BASELINE + "\n\n" + block(style_file)
+
+
+def user_message(s: dict) -> str:
+    return f"{s['task']}\n\nYour notes, the facts you know:\n{s['notes'].strip()}\n"
+
+
+def pick(items: list, names: str | None, key, what: str) -> list:
+    if not names:
+        return items
+    wanted = names.split(",")
+    known = {key(i) for i in items}
+    unknown = [n for n in wanted if n not in known]
+    if unknown:
+        sys.exit(f"unknown {what}: {', '.join(unknown)}. Known: {', '.join(sorted(known))}")
+    return [i for i in items if key(i) in wanted]
+
+
+def read_log() -> list[dict]:
+    if not LOG.exists():
+        return []
+    return [json.loads(line) for line in LOG.read_text().splitlines() if line.strip()]
+
+
+def write_manifest(all_models: list[dict], scenarios: list[dict]) -> Path:
+    """matrix.toml lists every output on disk, for every model in models.toml that has any."""
+    models = [m for m in all_models if (RUNS / m["name"]).is_dir()]
+    styles = [st for st in STYLES if any((RUNS / m["name"] / st[0]).is_dir() for m in models)]
+    found = sorted(RUNS.glob("*/*/*-*.md"))
+    samples = max((int(p.stem.rsplit("-", 1)[1]) for p in found), default=0)
+    log = read_log()
+    ids: dict[str, set] = {}
+    cost: dict[str, float] = {}
+    for e in log:
+        ids.setdefault(e["model"], set()).add(e["model_id"])
+        cost[e["model"]] = cost.get(e["model"], 0.0) + (e.get("cost_usd") or 0.0)
+    lines = [
+        "# Generated by generate.py: each model writes each scenario in each style, from the same notes.",
+        "# The benchmark scores it: uv run docs/aes/bench/aes_bench.py --matrix docs/aes/bench/live/matrix.toml",
+        f"# Samples per model, style and scenario: up to {samples}.",
     ]
-    if model:
-        cmd += ["--model", model]
-    proc = subprocess.run(cmd, input=user, capture_output=True, text=True, timeout=300)
-    if proc.returncode != 0:
-        raise RuntimeError(proc.stderr or proc.stdout)
-    # The model sometimes expands "~" to the real home directory; keep the committed outputs anonymous.
-    return proc.stdout.strip().replace(str(Path.home()) + "/", "~/") + "\n"
+    for m in models:
+        got = ", ".join(sorted(ids.get(m["name"], []))) or "not run"
+        spent = f", list-price cost of all logged calls ${cost[m['name']]:.2f}" if cost.get(m["name"]) else ""
+        lines.append(f"# Model {m['name']}: {m['provider']} {m['model']} -> {got}{spent}.")
+    lines.append("")
+    for style_id, style_name, _ in styles:
+        lines += ["[[style]]", f'id = "{style_id}"', f'name = "{style_name}"', ""]
+    for m in models:
+        lines += ["[[model]]", f'name = "{m["name"]}"', f'id = "{", ".join(sorted(ids.get(m["name"], [])))}"', ""]
+    for s in scenarios:
+        facts = ", ".join("'" + f + "'" for f in s["facts"])
+        lines += [
+            "[[scenario]]",
+            f'id = "{s["id"]}"',
+            f'kind = "{s["kind"]}"',
+            f"answer = '{s['answer']}'",
+            f"facts = [{facts}]",
+            *([f"result = '{s['result']}'"] if s.get("result") else []),
+            "",
+        ]
+    for m in models:
+        for style_id, _, _ in styles:
+            for s in scenarios:
+                paths = (RUNS / m["name"] / style_id).glob(f"{s['id']}-*.md")
+                for path in sorted(paths, key=lambda p: int(p.stem.rsplit("-", 1)[1])):
+                    lines += [
+                        "[[run]]",
+                        f'model = "{m["name"]}"',
+                        f'style = "{style_id}"',
+                        f'scenario = "{s["id"]}"',
+                        f'path = "{path.relative_to(HERE)}"',
+                        "",
+                    ]
+    out = HERE / "matrix.toml"
+    out.write_text("\n".join(lines))
+    return out
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--models", help="comma-separated model names from models.toml; default: every enabled one")
+    ap.add_argument("--styles", help="comma-separated style ids; default: all")
+    ap.add_argument("--scenarios", help="comma-separated scenario ids; default: all")
     ap.add_argument("--samples", type=int, default=3)
-    ap.add_argument("--model", help="model alias or id for claude --model; default is your login's default")
-    ap.add_argument("--jobs", type=int, default=6)
-    ap.add_argument("--manifest-only", action="store_true", help="rewrite live.toml from existing outputs")
+    ap.add_argument("--jobs", type=int, default=6, help="calls at the same time")
+    ap.add_argument("--force", action="store_true", help="write outputs again even when they exist")
+    ap.add_argument("--manifest-only", action="store_true", help="only rewrite matrix.toml from existing outputs")
     args = ap.parse_args()
 
-    scenarios = tomllib.loads((HERE / "scenarios.toml").read_text())["scenario"]
-    conditions = {"baseline": BASELINE, "aes": BASELINE + "\n\n" + aes_prompt()}
+    all_models = tomllib.loads((HERE / "models.toml").read_text())["model"]
+    if args.models:
+        models = pick(all_models, args.models, lambda m: m["name"], "models")
+    else:
+        models = [m for m in all_models if m.get("enabled", True)]
+    styles = pick(STYLES, args.styles, lambda s: s[0], "styles")
+    scenarios = pick(tomllib.loads((HERE / "scenarios.toml").read_text())["scenario"], args.scenarios,
+                     lambda s: s["id"], "scenarios")
+
     jobs = []
-    for s in scenarios:
-        user = f"{s['task']}\n\nYour notes, the facts you know:\n{s['notes'].strip()}\n"
-        for cond, system in conditions.items():
-            for n in range(1, args.samples + 1):
-                out = HERE / "out" / s["id"] / f"{cond}-{n}.md"
-                jobs.append((out, system, user))
+    for m in models:
+        for style_id, _, style_file in styles:
+            system = system_prompt(style_file)
+            for s in scenarios:
+                for n in range(1, args.samples + 1):
+                    out = RUNS / m["name"] / style_id / f"{s['id']}-{n}.md"
+                    if args.force or not out.exists():
+                        jobs.append((m, style_id, s, n, out, system))
+
+    lock = threading.Lock()
+    failed = []
 
     def work(job):
-        out, system, user = job
+        m, style_id, s, n, out, system = job
+        start = time.monotonic()
+        reply = providers.call(m, system, user_message(s))
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(run(system, user, args.model))
-        print(f"wrote {out.relative_to(HERE)}", flush=True)
+        out.write_text(reply.text)
+        entry = {
+            "model": m["name"], "style": style_id, "scenario": s["id"], "n": n,
+            "model_id": reply.model_id, "cost_usd": reply.cost_usd,
+            "seconds": round(time.monotonic() - start, 1),
+            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        with lock:
+            RUNS.mkdir(parents=True, exist_ok=True)
+            with LOG.open("a") as f:
+                f.write(json.dumps(entry) + "\n")
+        return out
 
-    if not args.manifest_only:
+    if jobs and not args.manifest_only:
+        print(f"{len(jobs)} calls to make", flush=True)
         with ThreadPoolExecutor(args.jobs) as pool:
-            list(pool.map(work, jobs))
+            futures = {pool.submit(work, j): j for j in jobs}
+            for i, fut in enumerate(as_completed(futures), start=1):
+                j = futures[fut]
+                try:
+                    out = fut.result()
+                    print(f"[{i}/{len(jobs)}] wrote {out.relative_to(HERE)}", flush=True)
+                except Exception as e:  # keep going; report at the end
+                    failed.append((j[4], e))
+                    print(f"[{i}/{len(jobs)}] FAILED {j[4].relative_to(HERE)}: {e}", flush=True)
 
-    lines = [
-        "# Generated by generate.py: model output for each scenario, without (before) and with (after) the AES prompt.",
-        f"# Model: {args.model or 'the claude CLI default'}. Samples per condition: {args.samples}.",
-        "",
-    ]
-    for s in scenarios:
-        for n in range(1, args.samples + 1):
-            facts = ", ".join("'" + f + "'" for f in s["facts"])
-            lines += [
-                "[[pair]]",
-                f'id = "{s["id"]}#{n}"',
-                f'kind = "{s["kind"]}"',
-                f'before = "out/{s["id"]}/baseline-{n}.md"',
-                f'after = "out/{s["id"]}/aes-{n}.md"',
-                f"answer = '{s['answer']}'",
-                f"facts = [{facts}]",
-                "",
-            ]
-    (HERE / "live.toml").write_text("\n".join(lines))
-    print("wrote live.toml")
+    manifest = write_manifest(all_models, tomllib.loads((HERE / "scenarios.toml").read_text())["scenario"])
+    print(f"wrote {manifest.relative_to(HERE)}")
+    if failed:
+        sys.exit(f"{len(failed)} calls failed; run the same command again to retry them")
 
 
 if __name__ == "__main__":

@@ -15,5 +15,6 @@ I wrote the `before` versions by hand. Each one shows faults that [research.md](
 | [07-howto](07-howto) | The user asks how to rotate a token. | S4 steps start with the verb, F5 a numbered list, F9 code blocks, the warning before the steps |
 | [08-explanation](08-explanation) | The user asks why a build is slow. | F1, F5 prose instead of headings and bullets, F8 no table for two items, W6 |
 | [09-work-report](09-work-report) | The agent upgraded a library and opened a PR. The message names 5 PRs and an issue. | F16 the new PR first, with related PRs in a later paragraph, F15 every PR, issue and CI run as a link |
+| [10-correction](10-correction) | The agent told the user a migration was done, then found 26,536 rows missing. | A10 `Correction:` first, W14 no idioms, W15 verbs not nouns, S9 a positive question, S10 the failure named, W16 `must` |
 
 [bench/dataset.toml](../bench/dataset.toml) lists the pairs for the benchmark. For each pair it holds a pattern for the bottom line and patterns for the facts that both versions must keep. For pairs where the work made a PR, it also holds a pattern for that PR's link.

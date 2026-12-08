@@ -1,0 +1,11 @@
+# W16: must for a rule. "Shall" can state a duty or a forecast; the Federal Plain Language
+# Guidelines and GOV.UK use "must" for requirements.
+extends: substitution
+message: "W16: Use '%s' instead of '%s'. Write 'must' or 'must not' for a rule, and 'should' only for advice."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w16-must-for-a-rule
+level: warning
+ignorecase: true
+swap:
+  shall not: must not
+  shan't: must not
+  shall: must

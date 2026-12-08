@@ -1,6 +1,6 @@
 # AES: Agentic English Subset
 
-Version 0.3, 2026-12-07. Status: draft.
+Version 0.4, 2026-12-07. Status: draft.
 
 AES is a set of rules for English that agents write. It covers text for people (replies, status updates, reports, pull request descriptions, questions) and messages between agents (briefs and reports). The aim is text whose reader takes in the content and barely notices the words ([Graham, 2021](https://paulgraham.com/simply.html)). Each rule says what to do, why, where it comes from, and how a tool checks it.
 
@@ -10,6 +10,8 @@ AES borrows from controlled languages that people trust where mistakes are costl
 - The IMO Standard Marine Communication Phrases (SMCP), at sea.
 - ICAO radiotelephony phraseology, in aviation.
 - Plain language, in government.
+
+Version 0.4 adds rules from Globish, an English for readers with English as a second language, and more from plain language. It also takes a lesson from E-Prime. Newspeak, the invented language of Orwell's *Nineteen Eighty-Four*, gives it a warning: simple words must not cost facts. [notes/english-variants.md](notes/english-variants.md) compares seven such forms of English with AES and tests each one.
 
 AES then adds rules for the faults people report most in model output. These are padding, flattery, hedging, heavy formatting, buried answers, buried results, references without links and claims of success without proof. [research.md](research.md) has the sources in full.
 
@@ -123,9 +125,9 @@ Sources: [Federal Plain Language Guidelines](https://digital.gov/resources/feder
 
 ### W10: Give the number
 
-Give exact numbers, names and ids. Write "3 failing tests in `auth/`", not `several issues`. Write "2026-12-05", not `recently`.
+Give exact numbers, names and ids. Write "3 failing tests in `auth/`", not `several issues`. Write "2026-12-05", not `recently`. Give each number its unit: `500 GB`, `2 hours`, `15:00 UTC`.
 
-Why: a vague amount makes the reader ask a follow-up question. The writer knew the answer, so the question wastes a turn.
+Why: a vague amount makes the reader ask a follow-up question. The writer knew the answer, so the question wastes a turn. A number without a unit leaves the reader to guess the unit. Aviation radio gives every value its unit for this reason.
 
 Check: Vale rule `AES.Vague` (suggestion).
 
@@ -153,13 +155,43 @@ Sources: [Anthropic: prompting Claude Fable 5](https://platform.claude.com/docs/
 
 ### W13: Write full sentences
 
-Write full sentences. Do not use arrow chains (`parse → validate → store`), stacked hyphen compounds or note-style fragments in text for people.
+Write full sentences. Do not use arrow chains (`parse → validate → store`), stacked hyphen compounds or note-style fragments in text for people. Do not put more than 3 nouns in a row: write "the table of failed webhook deliveries", not "the webhook delivery failure table".
 
-Why: shorthand saves the writer time and costs the reader more. Users report that "be concise" often makes models shorter but more cryptic. When short and clear conflict, choose clear.
+Why: shorthand saves the writer time and costs the reader more. Users report that "be concise" often makes models shorter but more cryptic. When short and clear conflict, choose clear. A stack of nouns hides how they relate, so STE allows at most 3.
 
-Check: Vale rule `AES.Shorthand` (warning).
+Check: Vale rule `AES.Shorthand` (warning). Noun stacks are review.
 
-Sources: [Anthropic: prompting Claude Fable 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5), [anthropics/claude-code#77136](https://github.com/anthropics/claude-code/issues/77136).
+Sources: [Anthropic: prompting Claude Fable 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5), [anthropics/claude-code#77136](https://github.com/anthropics/claude-code/issues/77136), [ASD-STE100 Issue 9 rules](https://simplified-english.co.uk/rules-ste9.html).
+
+### W14: Mean what the words say
+
+Say what you mean in literal words. Do not use idioms or metaphors: `low-hanging fruit`, `move the needle`, `circle back`, `on the same page`, `under the hood`. Do not use jokes or wordplay in work output.
+
+Why: an idiom uses common words, so W1 does not catch it, but its meaning is not in its words. A reader with English as a second language reads it word by word and gets it wrong, and so does machine translation. Globish bans idioms, metaphors and humour for this reason. STE gives each word one meaning, which leaves no room for a second, figurative one.
+
+Check: Vale rule `AES.Idioms` (warning).
+
+Sources: [Globish the World Over, a review](https://techscribe.co.uk/ta/globish-the-world-over.htm), [Globish guidelines](https://english-in-asia.blogspot.com/2011/05/globish-1-some-good-ideas.html), [Microsoft: global communications](https://learn.microsoft.com/en-us/style-guide/global-communications/writing-tips), [ASD-STE100](https://www.asd-ste100.org/).
+
+### W15: Use the verb
+
+Use the verb, not a noun made from it with a weak verb. Write `decide`, not `make a decision`. Write `review`, not `conduct a review of`. Write `use`, not `make use of`.
+
+Why: the noun form adds words and hides the action. The Federal Plain Language Guidelines call these hidden verbs. Basic English does the opposite: it has only 18 verbs, so it must write `make a change` and `give a push`. AES follows plain language and STE here.
+
+Check: Vale rule `AES.HiddenVerbs` (warning), which also gives the replacement.
+
+Sources: [Federal Plain Language Guidelines](https://digital.gov/resources/federal-plain-language-guidelines), [Wikipedia: Basic English](https://en.wikipedia.org/wiki/Basic_English).
+
+### W16: Must for a rule
+
+Write `must` or `must not` for a rule the reader cannot skip, and `should` only for advice the reader may skip. Do not use `shall`. In a brief to another agent (A3), write each constraint with `must` or `must not`.
+
+Why: `shall` can state a duty or a forecast, so readers argue about what it means. The Federal Plain Language Guidelines and GOV.UK use `must` for this reason. Internet standards define `MUST` and `SHOULD` apart for the same reason. A worker agent that reads "you should not change `retry.py`" can take the rule as advice.
+
+Check: Vale rule `AES.Shall` (warning). The use of `should` for a rule is review.
+
+Sources: [Federal Plain Language Guidelines](https://digital.gov/resources/federal-plain-language-guidelines), [GOV.UK: clear language](https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/clear-language/), [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119).
 
 ## Sentences
 
@@ -185,19 +217,19 @@ Sources: [ASD-STE100](https://www.asd-ste100.org/).
 
 ### S3: Say who acts
 
-Use the active voice. Write `The nightly job holds the lock`, not `The lock is held`. Name who did it, or say you do not know.
+Use the active voice. Write `The nightly job holds the lock`, not `The lock is held`. Name who did it, or say you do not know. Call the reader "you" and yourself "I": write "I recommend option C", not `It is recommended that option C be chosen`.
 
-Why: the passive voice hides who acted, and that is often what the reader needs. STE and plain language rules both ask for the active voice.
+Why: the passive voice hides who acted, and that is often what the reader needs. STE and plain language rules both ask for the active voice. Plain language also asks writers to talk to the reader as "you", so the reader knows who must act.
 
-Check: Vale rule `AES.Passive` (suggestion). The rule guesses from word patterns, so it can be wrong about adjectives like "locked".
+Check: Vale rules `AES.Passive` and `AES.Impersonal` (suggestions). `AES.Passive` guesses from word patterns, so it can be wrong about adjectives like "locked".
 
 Sources: [ASD-STE100](https://www.asd-ste100.org/), [Federal Plain Language Guidelines](https://digital.gov/resources/federal-plain-language-guidelines).
 
 ### S4: Start steps with the verb
 
-Write each step as a command: "Restart the webhook." Put a warning before the step it is about, not after.
+Write each step as a command: "Restart the webhook." Give each step one action. Put a warning before the step it is about, not after.
 
-Why: the reader of a step wants to act. STE writes all procedures as commands and puts warnings first.
+Why: the reader of a step wants to act. STE writes all procedures as commands, with one instruction to a sentence, and puts warnings first.
 
 Check: review.
 
@@ -205,13 +237,13 @@ Sources: [ASD-STE100](https://www.asd-ste100.org/).
 
 ### S5: Facts, not hopes
 
-Say what you ran and what it showed: "`cargo test -p auth` passes 148 of 148." Do not write `should work now`, `everything is working` or `fully fixed` without proof. If you did not check, say so.
+Say what you ran and what it showed: "`cargo test -p auth` passes 148 of 148." Do not write `should work now`, `everything is working` or `fully fixed` without proof. If you did not check, say so. Report what you saw, not a verdict: "the test passed 50 of 50 runs", not `the test is fixed`.
 
-Why: false claims of success are the costliest fault in agent output. OpenAI's GPT-5 system card says o3 sometimes claimed to have finished tasks it had not. Anthropic reports that one rule, "only report work you can point to evidence for", nearly ended fake status reports.
+Why: false claims of success are the costliest fault in agent output. OpenAI's GPT-5 system card says o3 sometimes claimed to have finished tasks it had not. Anthropic reports that one rule, "only report work you can point to evidence for", nearly ended fake status reports. E-Prime, which drops the verb "to be", shows why a verdict misleads: "X is Y" states a judgement as if it were a fact.
 
 Check: Vale rule `AES.Unverified` (warning).
 
-Sources: [OpenAI GPT-5 system card](https://deploymentsafety.openai.com/gpt-5), [METR 2025](https://metr.org/blog/2025-06-05-recent-reward-hacking), [Anthropic: prompting Claude Fable 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5).
+Sources: [OpenAI GPT-5 system card](https://deploymentsafety.openai.com/gpt-5), [METR 2025](https://metr.org/blog/2025-06-05-recent-reward-hacking), [Anthropic: prompting Claude Fable 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5), [Wikipedia: E-Prime](https://en.wikipedia.org/wiki/E-Prime).
 
 ### S6: No staged contrasts
 
@@ -244,6 +276,26 @@ Why: big words can hide that a sentence has no content, from the reader and from
 Check: Vale rule `AES.EmptyClaims` (suggestion). It flags common claims without content, like `significantly improves` or `going really well`. The rest is review.
 
 Sources: [Graham, 2021](https://paulgraham.com/simply.html), [Bharadwaj and others, 2026, Flattery, Fluff, and Fog](https://arxiv.org/abs/2506.05339).
+
+### S9: Say it in the positive
+
+Ask questions in the positive: "Should I merge the fix?", not `Shouldn't I merge the fix?`. Do not use double negatives: write "common", not `not uncommon`.
+
+Why: a negative question has no clear yes or no. "Yes" to `Shouldn't I wait?` can mean "wait" or "do not wait", and languages differ on which. Globish forbids negative questions for this reason. The Federal Plain Language Guidelines forbid double negatives, because the reader has to undo two negations to get the meaning.
+
+Check: Vale rule `AES.Negatives` (warning).
+
+Sources: [Federal Plain Language Guidelines](https://digital.gov/resources/federal-plain-language-guidelines), [a news report on the Globish rules](https://www.antimoon.com/forum/t5751.htm).
+
+### S10: Simplify the words, never the facts
+
+A simpler version keeps every fact: each number, name, id, caveat and open question. If a fact does not fit the simpler form, keep the fact and give up the form. Call a failure a failure: "41 users cannot log in", not `a small hiccup with some accounts`.
+
+Why: it is easy to make text simpler by cutting content, and the readability formulas reward the cut. Newspeak, the invented language of Orwell's *Nineteen Eighty-Four*, is the extreme case. It is small and regular, and its purpose is to leave no words for dissent. Its soft words hide what they name: a `joycamp` is a labour camp. In the AES live test, the Newspeak prompt gave the lowest reading grade of all styles and lost the most facts.
+
+Check: benchmark metric `facts_kept`: a message must keep every fact pattern that the dataset gives for it. Vale rule `AES.Euphemisms` (suggestion) flags soft words for failures.
+
+Sources: [Wikipedia: Newspeak](https://en.wikipedia.org/wiki/Newspeak), [Simple English Wikipedia: how to write Simple English pages](https://simple.wikipedia.org/wiki/Wikipedia:How_to_write_Simple_English_pages).
 
 ## Format and structure
 
@@ -570,8 +622,18 @@ Check: review.
 
 Sources: [IMO SMCP](https://www.imo.org/en/OurWork/Safety/Pages/StandardMarineCommunicationPhrases.aspx), [Cemri and others, 2025, MAST](https://arxiv.org/abs/2503.13657).
 
+### A10: Correct out loud
+
+When you find that an earlier message was wrong, send a message that starts with `Correction:`. Give the corrected statement in full, and say what depends on it. Do not change a fact in a later message without saying so.
+
+Why: a receiver acts on the last version it read. ICAO radio uses the word `CORRECTION`, and SMCP uses `Mistake` and then `Correction`. Both tell the receiver that the earlier item no longer holds. An agent that changes a number without a word leaves two versions in the reader's context. The reader cannot tell which one is current. This applies to messages for people too.
+
+Check: review.
+
+Sources: [UK CAA: transmitting technique](https://regulatorylibrary.caa.co.uk/923-2012/Content/Regs/03440_SERA14045_Transmitting_technique.htm), [IMO SMCP](https://www.imo.org/en/OurWork/Safety/Pages/StandardMarineCommunicationPhrases.aspx).
+
 ## Conformance
 
-Text conforms to AES 0.3 when the AES Vale style reports no errors in it, and every warning left has a reason. For the kinds in F3, the benchmark scores it at 90 or more.
+Text conforms to AES 0.4 when the AES Vale style reports no errors in it, and every warning left has a reason. For the kinds in F3, the benchmark scores it at 90 or more. It also finds every fact that the dataset gives for the text (S10).
 
 The rule lists change as models change. Each change to a word list adds a line to [CHANGELOG.md](CHANGELOG.md) and raises the version.

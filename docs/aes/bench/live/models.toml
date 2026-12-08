@@ -1,0 +1,57 @@
+# Models for the live test. generate.py runs every entry that is not disabled.
+#
+#   name      short name for folders and tables
+#   provider  how to call the model, one of the adapters in providers.py:
+#               claude-cli         the `claude` command, logged in (bills the login)
+#               anthropic          the Anthropic Python SDK (bills the API key)
+#               openai-compatible  any /chat/completions endpoint: OpenAI, Gemini, OpenRouter, Ollama, vLLM
+#               command            any command-line tool
+#   model     what the provider calls the model
+#   enabled   false to keep an entry without running it
+#
+# To add a model, add an entry. To add a provider, add one function to providers.py.
+
+[[model]]
+name = "opus"
+provider = "claude-cli"
+model = "opus"
+
+[[model]]
+name = "sonnet"
+provider = "claude-cli"
+model = "sonnet"
+
+[[model]]
+name = "haiku"
+provider = "claude-cli"
+model = "haiku"
+
+# Examples. Fill in a model id and set enabled = true, or pass --models name.
+
+[[model]]
+name = "opus-api"
+provider = "anthropic"
+model = "claude-opus-5-5"
+enabled = false
+
+[[model]]
+name = "openai"
+provider = "openai-compatible"
+base_url = "https://api.openai.com/v1"
+api_key_env = "OPENAI_API_KEY"
+model = "<an OpenAI model id>"
+enabled = false
+
+[[model]]
+name = "local"
+provider = "openai-compatible"
+base_url = "http://localhost:11434/v1"  # Ollama
+model = "<a model you pulled, from `ollama list`>"
+enabled = false
+
+[[model]]
+name = "cli-tool"
+provider = "command"
+model = "<a model id>"
+command = ["llm", "-m", "{model}", "-s", "{system}"]  # the user message goes to standard input
+enabled = false

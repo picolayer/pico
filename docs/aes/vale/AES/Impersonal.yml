@@ -1,0 +1,13 @@
+# S3: say who acts. Impersonal phrases hide who recommends or who must act.
+# Plain language: talk to the reader as "you", and to yourself as "I".
+extends: existence
+message: "S3: '%s' hides who acts. Say who: 'I recommend', 'you need to'."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#s3-say-who-acts
+level: suggestion
+ignorecase: true
+tokens:
+  - it is (?:recommended|suggested|advised|advisable|requested|expected) that
+  - 'it should be noted(?: that)?'
+  - it (?:must|should) be (?:noted|mentioned|stressed|emphasi[sz]ed)
+  - it is (?:to be )?noted that
+  - one (?:should|must|needs to|may wish to)

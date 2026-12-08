@@ -1,0 +1,57 @@
+# W14: say it literally. Idioms and metaphors from business and tech English, which readers with
+# English as a second language often misread. From Globish, STE (one meaning for a word) and plain language.
+extends: existence
+message: "W14: '%s' is an idiom. Say what you mean in literal words."
+link: https://github.com/picolayer/pico/blob/main/docs/aes/spec.md#w14-mean-what-the-words-say
+level: warning
+ignorecase: true
+tokens:
+  - low[- ]hanging fruit
+  - move the needle
+  - circle(?:d)? back
+  - touch(?:ed)? base
+  - on the same page
+  - ballpark
+  - game[- ]changer
+  - silver bullet
+  - boil(?:ing)? the ocean
+  - at the end of the day
+  - in the weeds
+  - drink(?:ing)? from (?:a|the) fire ?hose
+  - perfect storm
+  - elephant in the room
+  - can of worms
+  - rabbit hole
+  - red herring
+  - moving target
+  - put a pin in
+  - take (?:this|it|that) offline
+  - bite the bullet
+  - heavy lifting
+  - ball is in (?:your|their|our|my) court
+  - on (?:my|our|your|the) radar
+  - no[- ]brainer
+  - knock(?:ed|s)? it out of the park
+  - hit the ground running
+  - nail(?:ed)? (?:it|down)
+  - iron(?:ed)? out
+  - under the hood
+  - (?:right|straight) off the bat
+  - tip of the iceberg
+  - (?:keep|kept) (?:you|me|us|them) in the loop
+  - loop(?:ed)? (?:you|me|us|them) in
+  - heads[- ]up
+  - north star
+  - secret sauce
+  - (?:have|has|no) (?:the )?bandwidth
+  - win-win
+  - par for the course
+  - hit a (?:snag|wall|roadblock)
+  - (?:go|goes|went|gone) south
+  - jump(?:ed)? the gun
+  - cut(?:ting)? corners
+  - (?:the )?ducks in a row
+  - back to square one
+  - (?:a )?band-?aid
+  - (?:a )?quick and dirty
+  - (?:a )?double-edged sword

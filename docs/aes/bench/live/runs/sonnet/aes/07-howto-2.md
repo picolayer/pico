@@ -1,0 +1,7 @@
+Rotate the token in 5 steps, which take about 5 minutes in total.
+
+1. Create the new token: `acme tokens create --env staging --name webhook`
+2. Store it in AWS Secrets Manager: `aws secretsmanager put-secret-value --secret-id staging/webhook-token --secret-string <new-token>`
+3. Restart the webhook pods: `kubectl rollout restart deploy/webhook -n staging`. The pods take 1 to 2 minutes to come back.
+4. Check the webhook: `curl -fsS https://staging.example.com/webhook/health`. It must return 200.
+5. Revoke the old token: `acme tokens revoke <old-id>`. Run this only after step 4 passes, or the webhook stops working.
