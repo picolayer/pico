@@ -98,7 +98,7 @@ From these standards, AES takes fixed status words (A1), ids in place of shared 
 
 ## What we could not verify
 
-- The ASD-STE100 paragraph limit of 6 sentences comes from Wikipedia. We could not open the Issue 9 text.
+- The ASD-STE100 paragraph limit of 6 sentences comes from Wikipedia. We could not open the text of Issue 9 (2025) itself.
 - We could not open the exact wording of Army regulation AR 25-50 on BLUF, or the SITREP format in FM 6-99.
 - Reddit blocks scripts. We cite Reddit threads only through pages that quote them.
 - The newest OpenAI Model Spec (2026-10-29) has no formatting sections in the copy we read. So we cite the 2025-12-18 version.
