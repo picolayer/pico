@@ -15,6 +15,11 @@
 //! starts ([`move_from_monism`], called first thing by the `pico` command and the desktop app;
 //! never from a library call, so tests can't move your real folders).
 
+#[cfg(unix)]
+mod login;
+#[cfg(unix)]
+pub use login::{login_env, steady};
+
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 

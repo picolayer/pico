@@ -157,8 +157,9 @@ while it changes fast), and commits follow
 - A time zone for Pico's agents (Settings → Contexts, on the Mac and the iPhone): the Mac's until
   you choose one. The lead is told the time on it instead of in UTC, schedules on it, and its
   workers run with `TZ` set to it.
-- One app to install: Pico.app carries the daemon and runs it in the background (launchd), from
-  login on and after you quit the app; an update or a reinstall restarts it from the new app with
+- One app to install: Pico.app carries the daemon and runs it in the background as its own login
+  item (Pico, with its icon, in System Settings → Login Items), from login on and after you quit
+  the app; an update or a reinstall restarts it from the new app with
   the same data. Settings → Developer → Daemon shows it running, restarts it, opens its logs, and
   links `pico` on the command line to the app's. A daemon on another machine still works
   (`PICO_URL`), and so does one you run yourself.

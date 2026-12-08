@@ -324,7 +324,10 @@ async fn main() -> Result<()> {
     // Pico was monism: its folders move over the first time (see `pico_home`).
     paths::move_from_monism();
     match cli.command {
-        Command::Serve { port, bind, offline } => serve(port, &bind, offline).await,
+        Command::Serve { port, bind, offline } => {
+            from_launchd()?;
+            serve(port, &bind, offline).await
+        }
         Command::Say { text, wait } => say(&text.join(" "), wait).await,
         Command::Brief { json } => {
             let b = client()?.brief().await?;
@@ -600,6 +603,34 @@ async fn lead_model(cfg: &LeadConfig, accounts: Vec<(String, Option<std::path::P
         LeadVia::Auto if ClaudeCodeLead::available(&ClaudeBackend::default().program).await => claude_code(),
         LeadVia::Auto => api().await.unwrap_or_else(|e| offline(&format!("no `claude` on PATH, and {e}"))),
     }
+}
+
+/// Started by launchd from the app (its agent, in the app, says `PICO_LAUNCHD=1`): launchd gives
+/// a bare environment and no terminal. Take your login shell's `PATH` and `LANG`, send what's
+/// printed to `logs/daemon.stdout.log` and `logs/daemon.stderr.log`, and run again with them, as
+/// the same process (launchd keeps watching it).
+#[cfg(unix)]
+fn from_launchd() -> Result<()> {
+    use std::os::unix::process::CommandExt as _;
+    if std::env::var("PICO_LAUNCHD").as_deref() != Ok("1") {
+        return Ok(());
+    }
+    let logs = paths::logs();
+    std::fs::create_dir_all(&logs).with_context(|| format!("creating {}", logs.display()))?;
+    let open = |name: &str| std::fs::OpenOptions::new().create(true).append(true).open(logs.join(name));
+    let err = std::process::Command::new(std::env::current_exe()?)
+        .args(std::env::args_os().skip(1))
+        .envs(pico_home::login_env())
+        .env("PICO_LAUNCHD", "ready")
+        .stdout(open("daemon.stdout.log")?)
+        .stderr(open("daemon.stderr.log")?)
+        .exec();
+    Err(err).context("running again with your login shell's PATH")
+}
+
+#[cfg(not(unix))]
+fn from_launchd() -> Result<()> {
+    Ok(())
 }
 
 /// Log as JSON lines to `logs/daemon.YYYY-MM-DD.log` (14 days kept), and to the terminal when

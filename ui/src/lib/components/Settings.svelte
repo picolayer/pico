@@ -673,7 +673,7 @@
         {#if pico.host.daemon}
           <Group
             title="Daemon"
-            hint="Pico's daemon watches Slack and runs the work. Installed, the app runs its own in the background (launchd): it starts at login, keeps going when you quit Pico, and restarts with each update."
+            hint="Pico's daemon watches Slack and runs the work. Installed, the app runs its own in the background (a login item: System Settings → General → Login Items): it starts at login, keeps going when you quit Pico, and restarts with each update."
           >
             <Row label="Status" detail={daemon?.status ?? 'Setting it up…'}>
               <span class="status" data-testid="daemon-status">
@@ -681,6 +681,11 @@
                 {daemonVersion ? `Running ${daemonVersion}` : 'Not reachable'}
               </span>
             </Row>
+            {#if daemon?.needs_approval}
+              <Row label="Allow it" detail="macOS asks before Pico runs in the background">
+                <Button variant="primary" onclick={() => pico.host.openLoginItems?.()}>Open Login Items</Button>
+              </Row>
+            {/if}
             {#if daemon?.managed}
               <Row label="Restart" detail="Stops it and starts it again; work in progress carries on">
                 <Button onclick={() => void restartDaemon()}>Restart</Button>

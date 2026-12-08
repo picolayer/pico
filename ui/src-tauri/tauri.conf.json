@@ -63,8 +63,10 @@
       "icons/icon.ico"
     ],
     "macOS": {
+      "signingIdentity": "-",
       "files": {
-        "MacOS/pico": "binaries/pico"
+        "MacOS/pico": "binaries/pico",
+        "Library/LaunchAgents/com.picolayer.pico.plist": "launchd/com.picolayer.pico.plist"
       }
     }
   }

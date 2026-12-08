@@ -10,8 +10,10 @@ Design and decisions: [docs/design.md](docs/design.md). Demo scenarios: [docs/de
 ## Install it (macOS)
 
 One app: **Pico.app** carries the daemon (`Contents/MacOS/pico`) and runs it in the background
-with launchd (a LaunchAgent, `com.picolayer.pico`): it starts at login, comes back if it stops,
-and keeps going when you quit the app. Each time the app starts it checks the agent is its own,
+as its own login item (its LaunchAgent, `com.picolayer.pico`, is inside the app and registered
+with `SMAppService`; System Settings → General → Login Items shows it as Pico, and turns it off):
+it starts at login, comes back if it stops, and keeps going when you quit the app. The daemon takes
+your login shell's `PATH` itself (launchd's has none of `claude`, `gh` or Homebrew). Each time the app starts it checks the agent is its own,
 and restarts the daemon from it when the app is new, so an update or a reinstall (drag the new
 Pico.app over the old) brings the daemon along, with the same data.
 
@@ -26,8 +28,9 @@ Settings → Developer → Daemon shows whether it's running, restarts it, opens
 first: the app leaves a daemon it didn't start alone. To use a daemon on another machine (installed
 on its own from the release's `pico-…-linux-x86_64.tar.gz`), set `PICO_URL` and `PICO_TOKEN`.
 
-To remove the background daemon: `launchctl bootout gui/$(id -u)/com.picolayer.pico` and delete
-`~/Library/LaunchAgents/com.picolayer.pico.plist`.
+To stop the background daemon: turn Pico off in System Settings → General → Login Items (or
+delete the app). Local builds are signed ad hoc (`signingIdentity: "-"`), which macOS needs to run
+the app's login item; releases are signed with Developer ID.
 
 ## Run it
 

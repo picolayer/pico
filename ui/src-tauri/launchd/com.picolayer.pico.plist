@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Pico's daemon, as a login item of the Pico app: the app registers it (SMAppService, daemon.rs),
+     and System Settings → General → Login Items shows it as Pico's. launchd runs `pico serve` from
+     the app at login and whenever it stops; the daemon takes your login shell's PATH and sends what
+     it prints to its logs itself (PICO_LAUNCHD). -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.picolayer.pico</string>
+    <key>BundleProgram</key>
+    <string>Contents/MacOS/pico</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>Contents/MacOS/pico</string>
+        <string>serve</string>
+    </array>
+    <key>AssociatedBundleIdentifiers</key>
+    <array>
+        <string>com.picolayer.desktop</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PICO_LAUNCHD</key>
+        <string>1</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>

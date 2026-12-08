@@ -309,6 +309,12 @@ fn daemon_logs() {
     let _ = std::process::Command::new("/usr/bin/open").arg(logs).status();
 }
 
+/// System Settings → Login Items, where the daemon is allowed.
+#[tauri::command]
+fn open_login_items() {
+    daemon::open_login_items();
+}
+
 /// `pico` on the command line, linked to the app's.
 #[tauri::command]
 fn install_cli() -> Result<String, String> {
@@ -571,6 +577,7 @@ fn main() {
             daemon_restart,
             daemon_logs,
             install_cli,
+            open_login_items,
             set_needs_you,
             notify,
             look,

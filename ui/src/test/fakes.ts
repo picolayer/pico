@@ -639,6 +639,7 @@ export class FakeHost implements Host {
   /** The daemon as the app runs it, and what was asked of it. */
   daemonInfo: DaemonInfo | null = {
     managed: true,
+    needs_approval: false,
     status: 'Running from this app',
     program: '/Applications/Pico.app/Contents/MacOS/pico',
     logs: '/Users/me/Library/Application Support/pico/logs',
@@ -657,6 +658,9 @@ export class FakeHost implements Host {
   }
   showDaemonLogs(): void {
     this.daemonAsked.push('logs')
+  }
+  openLoginItems(): void {
+    this.daemonAsked.push('login-items')
   }
   async installCli(): Promise<string> {
     this.daemonAsked.push('cli')

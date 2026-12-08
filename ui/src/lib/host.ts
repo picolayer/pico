@@ -12,6 +12,8 @@ import type { Pose } from './icons/art'
 export interface DaemonInfo {
   /** launchd runs the app's own daemon. */
   managed: boolean
+  /** macOS asks you to allow it first (Login Items). */
+  needs_approval: boolean
   /** In a few words: what was done, or why not. */
   status: string
   program: string | null
@@ -122,6 +124,8 @@ export interface Host {
   restartDaemon?(): Promise<boolean>
   /** The daemon's logs, in Finder. */
   showDaemonLogs?(): void
+  /** System Settings → Login Items, where the daemon is allowed. */
+  openLoginItems?(): void
   /** Link `pico` on the command line to the app's; says how it went. */
   installCli?(): Promise<string>
   /** The Dock's icon while the desktop app runs: the one chosen in Settings, as SVG on the Mac's grid. */

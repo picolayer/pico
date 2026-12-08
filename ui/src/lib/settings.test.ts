@@ -428,7 +428,12 @@ test('the daemon the app runs: whether it answers, restarting it, its logs and t
   expect(host.daemonAsked).toEqual(['restart', 'logs', 'cli'])
 
   // When the app had to leave it (a daemon started by hand): it says so, and there's nothing to restart.
-  host.daemons.call({ managed: false, status: 'A daemon you started is running', program: null, logs: '/l' })
+  host.daemons.call({ managed: false, needs_approval: false, status: 'A daemon you started is running', program: null, logs: '/l' })
   expect(await screen.findByText('A daemon you started is running')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Restart' })).not.toBeInTheDocument()
+
+  // macOS wants it allowed first: a button to where that's done.
+  host.daemons.call({ managed: false, needs_approval: true, status: 'Allow Pico in Login Items', program: null, logs: '/l' })
+  await user.click(await screen.findByRole('button', { name: 'Open Login Items' }))
+  expect(host.daemonAsked.at(-1)).toBe('login-items')
 })

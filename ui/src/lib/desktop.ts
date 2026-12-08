@@ -195,6 +195,10 @@ export class DesktopHost implements Host {
     void invoke('daemon_logs')
   }
 
+  openLoginItems(): void {
+    void invoke('open_login_items')
+  }
+
   async installCli(): Promise<string> {
     return invoke<string>('install_cli')
   }
