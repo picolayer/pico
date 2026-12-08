@@ -29,8 +29,17 @@ first: the app leaves a daemon it didn't start alone. To use a daemon on another
 on its own from the release's `pico-…-linux-x86_64.tar.gz`), set `PICO_URL` and `PICO_TOKEN`.
 
 To stop the background daemon: turn Pico off in System Settings → General → Login Items (or
-delete the app). Local builds are signed ad hoc (`signingIdentity: "-"`), which macOS needs to run
-the app's login item; releases are signed with Developer ID.
+delete the app). Sign a build you install with Developer ID: launchd holds the login item to the
+team that signed the app, so a new build takes over from the last one. Signed ad hoc (the default,
+`signingIdentity: "-"`) the first install runs, but macOS refuses each build after it. With the
+certificate in your keychain:
+
+```sh
+cd ui && APPLE_SIGNING_IDENTITY="Developer ID Application: …" bun run tauri build --bundles app
+```
+
+(add `APPLE_API_KEY`, `APPLE_API_ISSUER` and `APPLE_API_KEY_PATH` to notarize it). Releases are
+signed and notarized the same way.
 
 ## Run it
 

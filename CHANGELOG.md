@@ -190,6 +190,10 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- Installing a new Pico over the last left its daemon stopped: macOS wouldn't start the new
+  build's under the agent registered by the old. The app registers it again when it's new, and
+  builds you install are signed with Developer ID.
+
 - A pop-up menu in Settings (the time zone, say) no longer keeps its focus ring after you pick from
   it with the mouse; it still shows when you reach it with the keyboard.
 

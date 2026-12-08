@@ -4,8 +4,8 @@
 //! ServiceManagement's `SMAppService`, so System Settings → General → Login Items shows it as Pico,
 //! with Pico's icon, and its switch there turns it off and on. It starts at login, comes back if it
 //! stops, and keeps running when the app quits (it's what watches Slack and runs the work). Each
-//! time the app starts it checks the agent is registered, and when the app is new (an update, a
-//! reinstall, a build) restarts the daemon from it.
+//! time the app starts it checks the agent is registered and running, and when the app is new (an
+//! update, a reinstall, a build) registers it again, which restarts the daemon from it.
 //!
 //! The agent's plist is fixed (it's signed with the app), so the daemon sets itself up: your login
 //! shell's `PATH`, and what it prints in `logs/` (`PICO_LAUNCHD`, `pico serve`). Watching it is as
@@ -118,13 +118,15 @@ pub fn ensure() -> Daemon {
     let build = build_of(&pico);
     let was = std::fs::read_to_string(started_build()).unwrap_or_default();
     let done = match login_item::status() {
-        login_item::Status::Enabled if was == build => report(true, "Running from this app", Some(&pico)),
-        login_item::Status::Enabled => {
-            // The app is new: the daemon in it takes over (launchd stops the old one with SIGTERM:
-            // work in flight is kept for the next).
-            restart();
-            report(true, "Restarted from this app (new build)", Some(&pico))
-        }
+        login_item::Status::Enabled if was == build && loaded() => report(true, "Running from this app", Some(&pico)),
+        // The app is new (or launchd let the agent go): the daemon in it takes over, registered
+        // again (unregistering stops the old one with SIGTERM: work in flight is kept for the
+        // next). A restart isn't enough: launchd holds the agent to the app it was registered from,
+        // and won't start another's (the kernel: "Constraint not matched").
+        login_item::Status::Enabled => match renew() {
+            Ok(()) => report(true, "Restarted from this app (new build)", Some(&pico)),
+            Err(e) => report(false, &format!("macOS wouldn't run the new build: {e}"), Some(&pico)),
+        },
         login_item::Status::RequiresApproval => Daemon {
             needs_approval: true,
             ..report(false, "Allow Pico in System Settings → General → Login Items", Some(&pico))
@@ -161,6 +163,20 @@ fn forget_own_agent() {
             std::thread::sleep(Duration::from_millis(250));
         }
     }
+}
+
+/// Register the agent again, for a new build: unregistering stops the old daemon, and launchd
+/// takes the new app's signature when it's registered.
+fn renew() -> Result<(), String> {
+    // Not registered any more is fine: it's registered below.
+    let _ = login_item::unregister();
+    for _ in 0..40 {
+        if !loaded() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    login_item::register()
 }
 
 /// Stop and start it again (Settings → Developer).
@@ -212,6 +228,10 @@ mod login_item {
 
     pub fn register() -> Result<(), String> {
         unsafe { service().registerAndReturnError() }.map_err(|e| e.localizedDescription().to_string())
+    }
+
+    pub fn unregister() -> Result<(), String> {
+        unsafe { service().unregisterAndReturnError() }.map_err(|e| e.localizedDescription().to_string())
     }
 
     pub fn open_settings() {
