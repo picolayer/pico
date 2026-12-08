@@ -56,3 +56,41 @@ test('in the light theme the island stays black, with what is in it on white', a
   await expect(island).not.toHaveClass(/framed/)
   expect(await background('.panel > .view')).toBe('rgba(0, 0, 0, 0)')
 })
+
+// What's beside the notch is never under it: Pico and a count were wider than the ear made for
+// them, and the count sat half under the notch. (In a tab the notch is a pill, 190 wide, centred.)
+test('nothing beside the notch is under it, closed or open', async ({ page, daemon }) => {
+  await page.addInitScript(() => localStorage.setItem('pico.island.hinted', '1'))
+  await page.goto(`${daemon.url}/#island&token=${TOKEN}`)
+  const island = page.getByTestId('island')
+  await expect(page.getByLabel(/running/)).toBeVisible()
+  await expect(page.getByLabel(/waiting on you/)).toBeVisible()
+  await expect(page.getByTestId('island-pico')).toBeVisible()
+
+  const NOTCH = 190
+  const CLEAR = 6
+  /** What's showing in the ears that reaches under the notch (and where). */
+  const under = () =>
+    page.getByTestId('island-ear').evaluateAll(
+      (ears, { notch, clear }) => {
+        const middle = window.innerWidth / 2
+        const from = middle - notch / 2 - clear
+        const to = middle + notch / 2 + clear
+        return ears
+          .flatMap((ear) => [...ear.querySelectorAll('*')])
+          .map((el) => ({ el, r: el.getBoundingClientRect() }))
+          .filter(({ r }) => r.width > 0 && r.right > from && r.left < to)
+          .map(({ el, r }) => `${el.getAttribute('class') ?? el.tagName} ${Math.round(r.left)}–${Math.round(r.right)}`)
+      },
+      { notch: NOTCH, clear: CLEAR },
+    )
+  // Closed: settled at its size (it grows out of the notch).
+  await expect.poll(async () => (await island.boundingBox())?.width).toBeGreaterThan(NOTCH)
+  await page.waitForTimeout(400)
+  expect(await under()).toEqual([])
+
+  await island.hover()
+  await expect(island).toHaveAttribute('data-mode', 'open')
+  await page.waitForTimeout(400)
+  expect(await under()).toEqual([])
+})

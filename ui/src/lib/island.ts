@@ -32,8 +32,20 @@ export function lit(e: Ears): boolean {
   return e.running > 0 || e.waiting > 0
 }
 
-/** How wide each ear is, beside the notch. */
+/** How wide each ear is at least, beside the notch. */
 export const EAR = 40
+/** What's beside the notch keeps this far from its edge (its corners curve in). */
+export const CLEAR = 6
+/** The island's own edge: room between it and what's in its ears. */
+export const EDGE = 12
+
+/** How wide each ear is, for what's in them (`left` and `right`: the widths of what each shows):
+ * the island is centred on the notch, so both are as wide as the wider needs, with room at the
+ * island's edge and clear of the notch. Pico and a count didn't fit in `EAR`, and the count sat
+ * half under the notch. */
+export function earWidth(left: number, right: number): number {
+  return Math.max(EAR, Math.ceil(Math.max(left, right)) + EDGE + CLEAR)
+}
 /** The open island: as wide as the panel. */
 export const OPEN_WIDTH = 780
 /** A peek: wide enough for a title. */
@@ -49,9 +61,10 @@ export interface Shape {
 
 /** The island's shape in `mode`: `content` is the open panel's natural height, `room` the
  * window's height (it never grows past it). `pico`: Pico, the mascot, is beside the notch (it has
- * something to show), so the ears are out even with nothing counted. */
-export function shape(mode: Mode, notch: Notch, e: Ears, content: number, room: number, pico = false): Shape {
-  const closed = notch.width + (lit(e) || pico ? EAR * 2 : 0)
+ * something to show), so the ears are out even with nothing counted. `ear`: each ear's width
+ * (`earWidth`). */
+export function shape(mode: Mode, notch: Notch, e: Ears, content: number, room: number, pico = false, ear = EAR): Shape {
+  const closed = notch.width + (lit(e) || pico ? ear * 2 : 0)
   // Round below: half its height, like the Dynamic Island.
   if (mode === 'closed') return { w: closed, h: notch.height, r: Math.round(notch.height / 2) }
   if (mode === 'peek') return { w: Math.max(closed, PEEK_WIDTH), h: notch.height + PEEK_HEIGHT, r: 20 }

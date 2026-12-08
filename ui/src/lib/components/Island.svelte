@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import type { Notification } from '../api/types/Notification'
   import type { IslandHost, Notch, Rect } from '../host'
-  import { type Mode, OPEN_WIDTH, ears, hotArea, shape } from '../island'
+  import { type Mode, OPEN_WIDTH, earWidth, ears, hotArea, shape } from '../island'
   import type { Pico } from '../pico.svelte'
   import Footer from './Footer.svelte'
   import Panel from './Panel.svelte'
@@ -75,7 +75,10 @@
   const lights = $derived(ears(pico.brief, pico.items.length))
   /** Pico, the mascot, beside the notch: on, and with something to show (idle, the notch alone). */
   const mascot = $derived(pico.trayPico && pico.pose !== 'idle')
-  const s = $derived(shape(mode, notch, lights, content + frame, room, mascot))
+  /** How wide what each ear shows is (closed: Pico and the count; the point and the count). */
+  let leftWidth = $state(0)
+  let rightWidth = $state(0)
+  const s = $derived(shape(mode, notch, lights, content + frame, room, mascot, earWidth(leftWidth, rightWidth)))
 
   function stop(which: keyof typeof timers) {
     clearTimeout(timers[which])
@@ -265,36 +268,40 @@
     <!-- Open, the top bar beside the notch also has the views (left) and Settings (right): what
          the panel has along its bottom. -->
     <header class="strip on-black" style:height="{notch.height}px" aria-label="pico">
-      <span class="ear left">
-        {#if mascot}
-          <span class="mascot" data-testid="island-pico" data-pose={pico.pose}
-            ><PicoSprite pose={pico.pose} accent={pico.accent} size={20} /></span
-          >
-        {/if}
-        {#if lights.running > 0}
-          {#if !mascot}<span class="point running" aria-hidden="true"></span>{/if}
-          <span class="count" aria-label="{lights.running} running"
-            >{lights.running}<span class="label" aria-hidden="true">running</span></span
-          >
-        {:else}
-          <span class="label">Pico</span>
-        {/if}
+      <span class="ear left" data-testid="island-ear">
+        <span class="shows" bind:offsetWidth={leftWidth}>
+          {#if mascot}
+            <span class="mascot" data-testid="island-pico" data-pose={pico.pose}
+              ><PicoSprite pose={pico.pose} accent={pico.accent} size={20} /></span
+            >
+          {/if}
+          {#if lights.running > 0}
+            {#if !mascot}<span class="point running" aria-hidden="true"></span>{/if}
+            <span class="count" aria-label="{lights.running} running" title="{lights.running} running"
+              >{lights.running}<span class="label" aria-hidden="true">running</span></span
+            >
+          {:else}
+            <span class="label">Pico</span>
+          {/if}
+        </span>
         {#if mode === 'open'}
           <span class="bar"><Footer {pico} part="views" onsettings={settings} /></span>
         {/if}
       </span>
-      <span class="ear right">
+      <span class="ear right" data-testid="island-ear">
         {#if mode === 'open'}
           <span class="bar"><Footer {pico} part="controls" theme={false} onsettings={settings} /></span>
         {/if}
-        {#if lights.waiting > 0}
-          <span class="count" aria-label="{lights.waiting} waiting on you"
-            >{lights.waiting}<span class="label" aria-hidden="true">need you</span></span
-          >
-          <span class="point {ahead}" aria-hidden="true"></span>
-        {:else}
-          <span class="point quiet" aria-hidden="true"></span>
-        {/if}
+        <span class="shows" bind:offsetWidth={rightWidth}>
+          {#if lights.waiting > 0}
+            <span class="count" aria-label="{lights.waiting} waiting on you"
+              >{lights.waiting}<span class="label" aria-hidden="true">need you</span></span
+            >
+            <span class="point {ahead}" aria-hidden="true"></span>
+          {:else}
+            <span class="point quiet" aria-hidden="true"></span>
+          {/if}
+        </span>
       </span>
     </header>
 
@@ -371,22 +378,38 @@
     border-radius: inherit;
   }
 
-  /* The top line: the ears beside the notch, closed; pico and its counts, open. */
+  /* The top line: the ears beside the notch, closed; pico and its counts, open. Three columns,
+     the notch in the middle, so nothing in the ears is ever under it (the island is centred on
+     it); the gap keeps them clear of its curved corners (CLEAR in island.ts, the padding EDGE). */
   .strip {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--notch-w) minmax(0, 1fr);
+    column-gap: 6px;
     align-items: center;
-    justify-content: space-between;
     padding: 0 12px;
     color: #f4f4f6;
     font: 600 12px/1 var(--sans);
     font-variant-numeric: tabular-nums;
   }
-  .ear {
-    display: inline-flex;
+  .ear,
+  .shows {
+    display: flex;
     align-items: center;
     gap: 6px;
     min-width: 0;
     white-space: nowrap;
+  }
+  .ear.left {
+    grid-column: 1;
+  }
+  .ear.right {
+    grid-column: 3;
+    justify-content: flex-end;
+  }
+  /* What the ear shows closed, as wide as it is: the island's ears are made that wide. */
+  .shows {
+    display: inline-flex;
+    flex: none;
   }
   .mascot {
     display: inline-flex;
@@ -423,6 +446,9 @@
   }
   .closed .label,
   .peek .label,
+  /* Open, the views follow Pico and the count: "running" too and the last of them was under the
+     notch (the views say how many tasks there are). */
+  .open .ear.left .count .label,
   .closed .point.quiet,
   .peek .point.quiet {
     display: none;

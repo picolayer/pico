@@ -177,6 +177,10 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- In the Mac's island, the count beside Pico sat half under the notch: the ears were a fixed width,
+  narrower than Pico and a count. They're now as wide as what they show, and nothing beside the
+  notch reaches under it, closed or open (open, the left side was also too full: "running" is
+  left to the count's tooltip there, so the last view isn't under the notch).
 - A long Slack message on a card filled the panel: it shows its first 8 lines now, with Show the
   whole message for the rest (on the Mac and the iPhone). Slack's `*bold*` showed with its stars:
   bold, italic and struck-through text now show as such.

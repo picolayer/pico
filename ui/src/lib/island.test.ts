@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { FakeApi, FakeHost, FakeIsland, brief, card, note, task } from '../test/fakes'
 import Island from './components/Island.svelte'
-import { EAR, OPEN_WIDTH, ears, hotArea, shape } from './island'
+import { CLEAR, EAR, EDGE, OPEN_WIDTH, earWidth, ears, hotArea, shape } from './island'
 import { Pico } from './pico.svelte'
 
 const NOTCH = { width: 184, height: 32, real: true }
@@ -22,6 +22,16 @@ describe('its shape', () => {
     expect(shape('closed', { width: 190, height: 24, real: false }, QUIET, 0, 720)).toEqual({ w: 190, h: 24, r: 12 })
     // Pico beside the notch with something to show (just done, say): the ears are out.
     expect(shape('closed', NOTCH, QUIET, 0, 720, true).w).toBe(184 + EAR * 2)
+  })
+
+  test('its ears are as wide as the wider one needs, clear of the notch', () => {
+    // Pico and a count (31.2 wide) and a count and its point (20): both ears fit Pico's.
+    const ear = earWidth(31.2, 20)
+    expect(ear).toBe(32 + EDGE + CLEAR)
+    expect(shape('closed', NOTCH, { ...QUIET, running: 1 }, 0, 720, true, ear).w).toBe(184 + ear * 2)
+    // Never narrower than they were; nothing measured (no layout), the same.
+    expect(earWidth(4, 0)).toBe(EAR)
+    expect(earWidth(0, 0)).toBe(EAR)
   })
 
   test('the pointer opens it over the island, a little generously, centred in the window', () => {
