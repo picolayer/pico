@@ -1449,12 +1449,17 @@ export class Pico {
     this.showTray()
   }
 
-  /** Pico's pose in the menu bar, as the brief and the connection call for (`trayPose`). */
+  /** Pico's pose, as the brief and the connection call for (`trayPose`): in the menu bar, and in
+   * the island. */
+  pose = $state<Pose>('idle')
+
+  /** Pico's pose in the menu bar and the island, as the brief and the connection call for. */
   showTray(): void {
-    if (!this.host.trayPose) return
     const { pose, until } = trayPose({ status: this.status, needsYou: this.items.length, ...this.brief })
+    this.pose = pose
     if (this.trayTimer) clearTimeout(this.trayTimer)
     this.trayTimer = until === null ? null : setTimeout(() => this.showTray(), Math.max(1000, until - Date.now()))
+    if (!this.host.trayPose) return
     const shown = this.trayPico ? pose : null
     if (shown === this.trayShown) return
     this.trayShown = shown

@@ -48,9 +48,10 @@ export interface Shape {
 }
 
 /** The island's shape in `mode`: `content` is the open panel's natural height, `room` the
- * window's height (it never grows past it). */
-export function shape(mode: Mode, notch: Notch, e: Ears, content: number, room: number): Shape {
-  const closed = notch.width + (lit(e) ? EAR * 2 : 0)
+ * window's height (it never grows past it). `pico`: Pico, the mascot, is beside the notch (it has
+ * something to show), so the ears are out even with nothing counted. */
+export function shape(mode: Mode, notch: Notch, e: Ears, content: number, room: number, pico = false): Shape {
+  const closed = notch.width + (lit(e) || pico ? EAR * 2 : 0)
   // Round below: half its height, like the Dynamic Island.
   if (mode === 'closed') return { w: closed, h: notch.height, r: Math.round(notch.height / 2) }
   if (mode === 'peek') return { w: Math.max(closed, PEEK_WIDTH), h: notch.height + PEEK_HEIGHT, r: 20 }

@@ -6,9 +6,12 @@
   import type { Pico } from '../pico.svelte'
   import Footer from './Footer.svelte'
   import Panel from './Panel.svelte'
+  import PicoSprite from './ui/PicoSprite.svelte'
 
   // Pico in the notch. Closed, it's the notch itself, with points of light beside it: work
-  // running on the left, what needs you on the right. A notification peeks out for a moment.
+  // running on the left, what needs you on the right. With Pico, the mascot, on (Settings), Pico
+  // sits on the left in its pose (working, needs you, blocked, just done), as in the iPhone's
+  // Dynamic Island. A notification peeks out for a moment.
   // The pointer over it (or the hotkey) opens the whole panel, grown out of the notch; it closes
   // when the pointer leaves, unless you're typing or reading in it.
   let {
@@ -70,7 +73,9 @@
   })
 
   const lights = $derived(ears(pico.brief, pico.items.length))
-  const s = $derived(shape(mode, notch, lights, content + frame, room))
+  /** Pico, the mascot, beside the notch: on, and with something to show (idle, the notch alone). */
+  const mascot = $derived(pico.trayPico && pico.pose !== 'idle')
+  const s = $derived(shape(mode, notch, lights, content + frame, room, mascot))
 
   function stop(which: keyof typeof timers) {
     clearTimeout(timers[which])
@@ -261,8 +266,13 @@
          the panel has along its bottom. -->
     <header class="strip on-black" style:height="{notch.height}px" aria-label="pico">
       <span class="ear left">
+        {#if mascot}
+          <span class="mascot" data-testid="island-pico" data-pose={pico.pose}
+            ><PicoSprite pose={pico.pose} accent={pico.accent} size={20} /></span
+          >
+        {/if}
         {#if lights.running > 0}
-          <span class="point running" aria-hidden="true"></span>
+          {#if !mascot}<span class="point running" aria-hidden="true"></span>{/if}
           <span class="count" aria-label="{lights.running} running"
             >{lights.running}<span class="label" aria-hidden="true">running</span></span
           >
@@ -374,6 +384,10 @@
     gap: 6px;
     min-width: 0;
     white-space: nowrap;
+  }
+  .mascot {
+    display: inline-flex;
+    margin-left: -2px;
   }
   .label {
     color: var(--muted);

@@ -20,6 +20,8 @@ describe('its shape', () => {
     expect(shape('open', NOTCH, busy, 2000, 720).h).toBe(708)
     // A pill where there's no notch.
     expect(shape('closed', { width: 190, height: 24, real: false }, QUIET, 0, 720)).toEqual({ w: 190, h: 24, r: 12 })
+    // Pico beside the notch with something to show (just done, say): the ears are out.
+    expect(shape('closed', NOTCH, QUIET, 0, 720, true).w).toBe(184 + EAR * 2)
   })
 
   test('the pointer opens it over the island, a little generously, centred in the window', () => {
@@ -99,6 +101,21 @@ describe('in the notch', () => {
     // The panel inside can't be reached while it's closed.
     expect(shell().querySelector('.inside')).toHaveAttribute('aria-hidden', 'true')
     expect(within(shell()).queryByRole('textbox')).toBeNull()
+  })
+
+  test('Pico, the mascot, sits beside the notch in its pose, while there is something to show', async () => {
+    const { api, pico } = await open()
+    api.brief({ in_progress: [task(1, 'Fix CI')] })
+    expect(await screen.findByTestId('island-pico')).toHaveAttribute('data-pose', 'working')
+    api.brief({ in_progress: [task(1, 'Fix CI')], needs_you: [card(3, 'Merge PR #42?', ['yes', 'no'])] })
+    await waitFor(() => expect(screen.getByTestId('island-pico')).toHaveAttribute('data-pose', 'needs'))
+    // Nothing going on: the notch alone. Off in Settings: never.
+    api.brief({})
+    await waitFor(() => expect(screen.queryByTestId('island-pico')).toBeNull())
+    pico.setTrayPico(false, 'mouse')
+    api.brief({ in_progress: [task(1, 'Fix CI')] })
+    expect(await screen.findByLabelText('1 running')).toBeInTheDocument()
+    expect(screen.queryByTestId('island-pico')).toBeNull()
   })
 
   test('the pointer over it opens the list and the prompt; away, it closes again', async () => {

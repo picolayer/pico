@@ -22,6 +22,8 @@ while it changes fast), and commits follow
   runs; a star when something needs you; the ring broken open when something's blocked; pleased
   when work has finished; dim while the daemon is away). Off in Settings, it's the plain ring.
 - Pico on the panel when nothing needs you, on the Mac and the iPhone.
+- Pico in the Mac's island (the island look has no menu bar icon): beside the notch, in its pose,
+  while there's something to show.
 - Settings → Usage: the usage beside the gear shows % used (now the default) or % left, on the Mac
   and on the iPhone (its ring around the gear fills with what's used, or what's left).
 - The same app icons on the iPhone (Settings → Appearance → App icon), in the accent or a colour

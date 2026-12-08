@@ -412,4 +412,4 @@ live in `design.md` say so.
 ### Icons and the island
 - [x] Pico in the iPhone's island took a while to change to a new accent: it redraws at once now (the phone, and the Mac's pushes).
 - [x] Remove the Pico 3D and Pico tile app icons (Mac and iPhone); Pico in pixels stays. A choice of either falls back to the build's own.
-- [ ] Pico, the mascot, doesn't seem to show up on the Mac.
+- [x] Pico, the mascot, didn't show up on the Mac: in the island look there's no menu bar icon, and the island didn't have Pico. Now Pico sits beside the notch in its pose while there's something to show (working, needs you, blocked, just done), as in the iPhone's Dynamic Island; Settings → Appearance → Pico in the island turns it off.

@@ -396,7 +396,11 @@
                 />
               </Row>
             {/if}
-            {#if pico.host.trayPose && pico.icon !== 'dock'}
+            {#if pico.look === 'island'}
+              <Row label="Pico in the island" detail="Beside the notch, showing what's going on: working, needs you, blocked, done">
+                <Switch label="Pico in the island" checked={pico.trayPico} onchange={(on) => pico.setTrayPico(on, 'mouse')} />
+              </Row>
+            {:else if pico.host.trayPose && pico.icon !== 'dock'}
               <Row label="Pico in the menu bar" detail="Shows what's going on: working, needs you, blocked, done; off, a plain ring">
                 <Switch label="Pico in the menu bar" checked={pico.trayPico} onchange={(on) => pico.setTrayPico(on, 'mouse')} />
               </Row>
