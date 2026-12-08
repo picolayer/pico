@@ -142,7 +142,7 @@ the iPhone calls isn't in the router any more).
 | Accent | | ✓ | ✓ | Kept on each device. |
 | App icon: sixteen styles (soft 3D, Pico's own; classic, 3D, bevel, pixel, white 3D, neon tube, metal, halftone, CRT, eclipse, blueprint, blueprint 3D, and Pico the mascot in pixels, 3D and on a tile), in the accent or a colour of their own (gradients for some) | | ✓ | ✓ | The Dock's, drawn while Pico runs (`ui/src/lib/icons/art.ts`); the home screen's, from icon sets drawn by `ui/scripts/app-icons.ts`. A developer build's own is the blueprint 3D (the iPhone's Debug builds). |
 | Pico in the menu bar: its pose shows what's going on (working, its ring spinning; needs you; blocked; done; asleep while the daemon is away), or a plain ring | | ✓ | n/a | The Mac's menu bar. The iPhone has Pico in the Dynamic Island instead. |
-| Pico in the Dynamic Island: a Live Activity while work runs or something needs you, Pico's pose and a count (3 running, 2 need you, 1 blocked, ✓ 4 done); on the Lock Screen too | | n/a | ◐ | The iPhone's. It moves while Pico is open or connected: pushing it from the Mac needs the APNs key. Off in Settings → Appearance. |
+| Pico in the Dynamic Island: a Live Activity while work runs or something needs you, Pico's pose and a count (3 running, 2 need you, 1 blocked, ✓ 4 done); on the Lock Screen too | `POST /v1/devices/{id}/island` | n/a | ✓ | The iPhone's. While Pico is open it moves it itself; the rest of the time the daemon starts, moves and ends it by push (the push key, `pico push key`). Off in Settings → Appearance. |
 | Look (panel or island), where the icon shows, how the island opens, ⌥Space dictates, open files in, Quit | | ✓ | n/a | The Mac's. |
 | Slack: connected as whom, connect (manifest, tokens), disconnect | `GET /v1/slack`, `GET /v1/slack/manifest`, `POST /v1/slack/connect`, `POST /v1/slack/disconnect` | ✓ | ✓ | |
 | How you write: learned from your messages, learn again | `GET`/`POST /v1/slack/style` | ✓ | ✓ | |
@@ -248,4 +248,5 @@ Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` read
 | `POST /v1/devices/link` | ✓ | | |
 | `POST /v1/devices/{id}/unlink` | ✓ | ✓ | |
 | `POST /v1/devices/{id}/push` | | ✓ | |
+| `POST /v1/devices/{id}/island` | | ✓ | |
 | `POST /v1/devices/{id}/test` | ✓ | | ✓ |

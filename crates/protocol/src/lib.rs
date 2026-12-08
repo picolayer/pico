@@ -2092,6 +2092,21 @@ pub mod api {
         pub env: PushEnv,
     }
 
+    /// `POST /v1/devices/{id}/island`, from the phone itself: Apple's addresses for Pico in its
+    /// Dynamic Island, so the Mac can start it (`start`, push-to-start) and move it (`activity`,
+    /// the one running) while the app isn't open. Both none: the island is off, stop.
+    #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+    #[ts(export)]
+    pub struct IslandRegistration {
+        /// The push-to-start token (hex).
+        pub start: Option<String>,
+        /// The running activity's push token (hex), if one runs.
+        pub activity: Option<String>,
+        pub env: PushEnv,
+        /// The accent's shade Pico is drawn in (`0xRRGGBB`).
+        pub colour: u32,
+    }
+
     /// `POST /v1/devices/{id}/test`: what Apple said to a test notification.
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
     #[ts(export)]

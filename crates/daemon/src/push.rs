@@ -188,34 +188,51 @@ impl Apns {
     }
 
     pub async fn send(&self, to: &PushTarget, n: &Notification) -> Outcome {
-        let Some(key) = self.keys.load(to.env) else {
+        let expires = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) + 24 * 3600;
+        let mut headers = vec![
+            ("apns-topic", TOPIC.to_string()),
+            ("apns-push-type", "alert".into()),
+            ("apns-priority", "10".into()),
+            ("apns-expiration", expires.to_string()),
+        ];
+        // A reminder about the same card replaces the one before it.
+        if let Some(about) = &n.about {
+            headers.push(("apns-collapse-id", about.clone()));
+        }
+        self.post(to.env, &to.token, headers, &payload(n)).await
+    }
+
+    /// Starts, moves or ends Pico's Live Activity on a phone (`body` from
+    /// [`island::payload`](crate::island::payload)); `urgent` ones count against the phone's
+    /// budget for them, the rest don't.
+    pub async fn send_island(&self, env: PushEnv, token: &str, body: &Value, urgent: bool) -> Outcome {
+        let headers = vec![
+            ("apns-topic", format!("{TOPIC}.push-type.liveactivity")),
+            ("apns-push-type", "liveactivity".into()),
+            ("apns-priority", if urgent { "10" } else { "5" }.into()),
+        ];
+        self.post(env, token, headers, body).await
+    }
+
+    async fn post(&self, env: PushEnv, device: &str, headers: Vec<(&'static str, String)>, body: &Value) -> Outcome {
+        let Some(key) = self.keys.load(env) else {
             return Outcome::Failed(format!(
                 "this Mac has no {} push key yet: pico push key AuthKey_….p8 --team …{}",
-                to.env.as_str(),
-                if to.env == PushEnv::Sandbox { " --sandbox" } else { "" }
+                env.as_str(),
+                if env == PushEnv::Sandbox { " --sandbox" } else { "" }
             ));
         };
-        let token = match self.token(to.env, &key) {
+        let token = match self.token(env, &key) {
             Ok(t) => t,
             Err(e) => return Outcome::Failed(e),
         };
-        let base = self.base.clone().unwrap_or_else(|| match to.env {
+        let base = self.base.clone().unwrap_or_else(|| match env {
             PushEnv::Production => "https://api.push.apple.com".into(),
             PushEnv::Sandbox => "https://api.sandbox.push.apple.com".into(),
         });
-        let expires = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) + 24 * 3600;
-        let mut req = self
-            .http
-            .post(format!("{base}/3/device/{}", to.token))
-            .bearer_auth(&token)
-            .header("apns-topic", TOPIC)
-            .header("apns-push-type", "alert")
-            .header("apns-priority", "10")
-            .header("apns-expiration", expires.to_string())
-            .json(&payload(n));
-        // A reminder about the same card replaces the one before it.
-        if let Some(about) = &n.about {
-            req = req.header("apns-collapse-id", about);
+        let mut req = self.http.post(format!("{base}/3/device/{device}")).bearer_auth(&token).json(body);
+        for (name, value) in headers {
+            req = req.header(name, value);
         }
         let resp = match req.send().await {
             Ok(r) => r,
@@ -232,11 +249,11 @@ impl Apns {
             .and_then(|v| v.get("reason").and_then(Value::as_str).map(String::from))
             .unwrap_or_else(|| format!("HTTP {status}"));
         if status == 403 && reason == "ExpiredProviderToken" {
-            self.tokens.lock().unwrap_or_else(PoisonError::into_inner).remove(&to.env);
+            self.tokens.lock().unwrap_or_else(PoisonError::into_inner).remove(&env);
         }
         match reason.as_str() {
             "Unregistered" | "BadDeviceToken" | "DeviceTokenNotForTopic" => Outcome::Gone(reason),
-            _ => Outcome::Failed(said(&reason, to.env)),
+            _ => Outcome::Failed(said(&reason, env)),
         }
     }
 }

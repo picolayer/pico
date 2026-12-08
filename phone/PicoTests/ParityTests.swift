@@ -399,6 +399,21 @@ struct PicoMascotTests {
         #expect(IslandState.from(brief, connected: true, now: now)?.pose == .needs)
         #expect(IslandState.from(brief, connected: false, now: now) == nil, "not while the Mac is away")
     }
+
+    /// What the Mac pushes to move the island (`crates/daemon/src/island.rs`, its test
+    /// `the_push_is_what_the_phones_activity_decodes`) is what the activity decodes, with Apple's
+    /// default decoding; and what the phone registers is what the Mac reads.
+    @Test func theMacsIslandPushDecodesAndTheRegistrationIsTheMacs() throws {
+        let fromTheMac = #"{"pose":"needs","label":"need you","count":2,"spin":0.0,"colour":3134655}"#
+        let state = try JSONDecoder().decode(PicoActivityAttributes.ContentState.self, from: Data(fromTheMac.utf8))
+        #expect(state == PicoActivityAttributes.ContentState(pose: .needs, label: "need you", count: 2, spin: 0, colour: 0x2FD4BF))
+        #expect(state.line == "2 need you")
+        let on = IslandRegistration(start: "ab", activity: nil, env: "production", colour: 0x2FD4BF)
+        let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(on)) as? [String: Any])
+        #expect(Set(json.keys) == ["start", "env", "colour"])
+        #expect(json["colour"] as? Int == 0x2FD4BF)
+        #expect(Data([0x0A, 0xFF]).hex == "0aff")
+    }
 }
 
 @MainActor

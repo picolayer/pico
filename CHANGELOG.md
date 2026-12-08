@@ -29,7 +29,13 @@ while it changes fast), and commits follow
   of their own; a Debug build's own is the blueprint 3D.
 - Pico in the iPhone's Dynamic Island: a Live Activity while work runs or something needs you,
   Pico in its pose and a count (3 running, 2 need you, 1 blocked, ✓ 4 done), and on the Lock
-  Screen. It moves while Pico is open or connected. Off in Settings → Appearance.
+  Screen. While Pico is open the app moves it; the rest of the time the Mac starts, moves and ends
+  it through Apple's push service, with the same push key as notifications. It stays when you
+  leave the app. Off in Settings → Appearance.
+- The iPhone app on TestFlight: the release workflow signs its Live Activity too (a second App
+  Store profile), `phone/scripts/testflight.sh` uploads a build the same way from a Mac, and
+  `phone/scripts/apple-setup.ts` makes the Apple setup (app ids and their capabilities, Pico's own
+  distribution certificate, the profiles, the workflow's secrets) from an App Store Connect API key.
 - The iPhone does what the Mac does (each feature, and where it's built, in
   [docs/features.md](docs/features.md)):
   - The prompt: **+** to send photos, one taken now, or files; suggestions as you type (`@`

@@ -11,6 +11,7 @@
 
 pub mod attachments;
 pub mod client;
+pub mod island;
 pub mod links;
 pub mod logview;
 pub mod preview;
@@ -37,9 +38,9 @@ use pico_core::intake::{self, IntakeError};
 use pico_core::{Clock, Core, WorkerPool};
 use pico_protocol::api::{
     Ack, ActRequest, AnswerRequest, AnswerResponse, AskRequest, AskResponse, Attachment, Devices, DismissRequest,
-    ErrorBody, LaterRequest, LinkOffer, LinkRequest, LinkResponse, LogPage, Messages, ProjectMoveRequest,
-    ProjectRenameRequest, ProjectSpaceRequest, PushEnv, PushRegistration, PushTest, SayRequest, SendRequest,
-    StopResponse, StreamEvent, Suggestion, Tailnet, TaskTrace, UiEvents,
+    ErrorBody, IslandRegistration, LaterRequest, LinkOffer, LinkRequest, LinkResponse, LogPage, Messages,
+    ProjectMoveRequest, ProjectRenameRequest, ProjectSpaceRequest, PushEnv, PushRegistration, PushTest, SayRequest,
+    SendRequest, StopResponse, StreamEvent, Suggestion, Tailnet, TaskTrace, UiEvents,
 };
 use pico_protocol::{Brief, Card, CardId, Decision, DecisionId, MessageId, Notification, SignalKind, TaskId};
 use pico_store::{LogQuery, Store, StoreError};
@@ -335,6 +336,37 @@ async fn device_push(
         return Err(ApiError(StatusCode::NOT_FOUND, format!("no phone {id}")));
     }
     tracing::info!(device = %id, on, env = req.env.as_str(), "a phone's notifications");
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `POST /v1/devices/{id}/island`, from the phone itself: where Pico in its Dynamic Island is
+/// started and moved from here (`island`), or neither (the island is off).
+async fn device_island(
+    State(s): Shared,
+    Extension(caller): Extension<links::Caller>,
+    Path(id): Path<String>,
+    Json(req): Json<IslandRegistration>,
+) -> Result<StatusCode, ApiError> {
+    if caller != links::Caller::Phone(id.clone()) {
+        return Err(ApiError(StatusCode::FORBIDDEN, "only the phone itself says where its island goes".into()));
+    }
+    let token = |t: Option<String>| -> Result<Option<String>, ApiError> {
+        let Some(t) = t else { return Ok(None) };
+        let t = t.trim().to_ascii_lowercase();
+        if !(32..=400).contains(&t.len()) || !t.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(ApiError(StatusCode::BAD_REQUEST, "that isn't a push token".into()));
+        }
+        Ok(Some(t))
+    };
+    let (start, activity) = (token(req.start)?, token(req.activity)?);
+    let on = start.is_some() || activity.is_some();
+    let target = on.then_some(links::IslandTarget { start, activity, env: req.env, colour: req.colour & 0xff_ff_ff });
+    if !s.links.set_island(&id, target) {
+        return Err(ApiError(StatusCode::NOT_FOUND, format!("no phone {id}")));
+    }
+    tracing::info!(device = %id, on, env = req.env.as_str(), "a phone's island");
+    // Start or move it now, if there's something to show.
+    s.changed.send_replace(());
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -1725,6 +1757,7 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/devices/link", post(link_offer))
         .route("/v1/devices/{id}/unlink", post(unlink_device))
         .route("/v1/devices/{id}/push", post(device_push))
+        .route("/v1/devices/{id}/island", post(device_island))
         .route("/v1/devices/{id}/test", post(device_test))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_token))
 }

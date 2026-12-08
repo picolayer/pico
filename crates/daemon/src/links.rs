@@ -61,6 +61,9 @@ struct Stored {
     /// Where its notifications go (`POST /v1/devices/{id}/push`), once it turned them on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     push: Option<PushTarget>,
+    /// Where Pico in its Dynamic Island is started and moved (`POST /v1/devices/{id}/island`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    island: Option<IslandTarget>,
 }
 
 /// A phone's address at Apple's push service: its device token (hex) and which service.
@@ -68,6 +71,17 @@ struct Stored {
 pub struct PushTarget {
     pub token: String,
     pub env: PushEnv,
+}
+
+/// Apple's addresses for a phone's Live Activity (hex tokens): the one that starts it, and the
+/// running one's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IslandTarget {
+    pub start: Option<String>,
+    pub activity: Option<String>,
+    pub env: PushEnv,
+    /// The accent's shade Pico is drawn in.
+    pub colour: u32,
 }
 
 impl Stored {
@@ -223,6 +237,7 @@ impl Links {
             linked_at: now,
             last_seen: Some(now),
             push: None,
+            island: None,
         };
         let device = stored.device();
         inner.devices.push(stored);
@@ -296,6 +311,40 @@ impl Links {
             if d.push.as_ref().is_some_and(|p| p.token == token) {
                 d.push = None;
                 changed = true;
+            }
+        }
+        if changed {
+            Links::save(&inner);
+        }
+    }
+
+    /// Start and move `id`'s Live Activity at `target` from now on (`None`: the island is off).
+    /// `false`: no such phone.
+    pub fn set_island(&self, id: &str, target: Option<IslandTarget>) -> bool {
+        let mut inner = self.lock();
+        let Some(d) = inner.devices.iter_mut().find(|d| d.id == id) else { return false };
+        d.island = target;
+        Links::save(&inner);
+        true
+    }
+
+    /// Where each phone's Live Activity goes, for those with the island on: `(phone, target)`.
+    pub fn island_targets(&self) -> Vec<(String, IslandTarget)> {
+        self.lock().devices.iter().filter_map(|d| Some((d.id.clone(), d.island.clone()?))).collect()
+    }
+
+    /// Apple said `token` (a start or an activity token) is no good any more, or the activity it
+    /// moved has ended: let go of it.
+    pub fn drop_island_token(&self, token: &str) {
+        let mut inner = self.lock();
+        let mut changed = false;
+        for d in &mut inner.devices {
+            let Some(island) = &mut d.island else { continue };
+            for t in [&mut island.start, &mut island.activity] {
+                if t.as_deref() == Some(token) {
+                    *t = None;
+                    changed = true;
+                }
             }
         }
         if changed {

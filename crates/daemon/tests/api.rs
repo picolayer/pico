@@ -729,6 +729,26 @@ async fn a_phone_turns_notifications_on_and_the_mac_can_test_them() {
     assert!(!test.sent);
     assert!(test.problem.unwrap().contains("pico push key"));
 
+    // Its Dynamic Island: where the Mac starts and moves it (only the phone says), and off.
+    let island = async |token: &str, body: serde_json::Value| {
+        http.post(format!("{phone_side}/v1/devices/{}/island", linked.device_id))
+            .bearer_auth(token)
+            .json(&body)
+            .send()
+            .await
+            .unwrap()
+            .status()
+            .as_u16()
+    };
+    let with = |start: Option<String>| serde_json::json!({"start": start, "activity": null, "env": "production", "colour": 0x2fd4bf});
+    assert_eq!(island(&linked.token, with(Some("zz".into()))).await, 400);
+    assert_eq!(island(&linked.token, with(Some("b".repeat(160)))).await, 204);
+    let targets = d.state.links.island_targets();
+    assert_eq!(targets.len(), 1);
+    assert_eq!((targets[0].1.start.clone(), targets[0].1.colour), (Some("b".repeat(160)), 0x2fd4bf));
+    assert_eq!(island(&linked.token, with(None)).await, 204);
+    assert!(d.state.links.island_targets().is_empty());
+
     // Off again.
     assert_eq!(push(&linked.token, serde_json::json!({"token": null, "env": "production"})).await, 204);
     assert!(d.state.links.push_targets().is_empty());

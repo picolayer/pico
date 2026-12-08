@@ -1,8 +1,10 @@
 // Pico in the Dynamic Island (docs/design/mascot.md): a Live Activity while work runs or something
 // needs you. Its compact view is Pico in its pose on the left and a count on the right (3 running,
-// 2 need you, 1 blocked, ✓ 4 done); the minimal view, Pico alone. The app updates it as the brief
-// changes, so it moves while Pico is open or connected (Live Activity pushes from the Mac need the
-// APNs key, not set up yet). As the Mac's menu bar Pico (`ui/src/lib/icons/tray.ts`).
+// 2 need you, 1 blocked, ✓ 4 done); the minimal view, Pico alone. While the app is open it moves
+// it itself, as the brief changes; the rest of the time the Mac does, through Apple's push service
+// (`crates/daemon/src/island.rs`, the same rules): it starts one when there's none, moves it, and
+// ends it. The app tells the Mac Apple's addresses for that (`IslandToken`). As the Mac's menu bar
+// Pico (`ui/src/lib/icons/tray.ts`).
 
 import ActivityKit
 import Foundation
@@ -37,6 +39,25 @@ struct IslandState: Equatable, Sendable {
     }
 }
 
+/// `POST /v1/devices/{id}/island`: where the Mac starts Pico's activity and moves it (both none:
+/// the island is off). As `IslandRegistration` on the Mac.
+struct IslandRegistration: Encodable, Equatable {
+    var start: String?
+    var activity: String?
+    /// Which push service (`Notes.service`).
+    var env: String
+    /// The accent's shade Pico is drawn in.
+    var colour: UInt32
+}
+
+/// Apple's addresses for Pico's activity, as they come: the one that starts it (push-to-start),
+/// each running one's, and that one ending.
+enum IslandToken: Equatable, Sendable {
+    case start(String)
+    case activity(id: String, token: String)
+    case ended(id: String)
+}
+
 /// The Live Activity: started when there's something to show, updated as it changes, ended when
 /// there's nothing.
 @MainActor
@@ -46,15 +67,18 @@ final class Island {
     private var shown: IslandState?
     private var spin: Double = 0
     private var recheck: Task<Void, Never>?
+    /// The activities whose tokens are followed (`follow`), by id.
+    private static var followed: Set<String> = []
 
-    /// Shows `state` in the accent's colour, or ends the activity (`nil`).
-    func show(_ state: IslandState?, colour: UInt32, brief: @escaping @MainActor @Sendable () -> IslandState?) async {
+    /// Shows `state` in the accent's colour, or ends the activity (`nil`). `again` runs when it
+    /// changes on its own (work done stops showing).
+    func show(_ state: IslandState?, colour: UInt32, again: @escaping @MainActor @Sendable () -> Void) async {
         recheck?.cancel()
         if let until = state?.until {
-            recheck = Task { [weak self] in
+            recheck = Task {
                 try? await Task.sleep(for: .seconds(max(1, until.timeIntervalSinceNow)))
                 guard !Task.isCancelled else { return }
-                await self?.show(brief(), colour: colour, brief: brief)
+                again()
             }
         }
         guard let state else {
@@ -71,18 +95,68 @@ final class Island {
             staleDate: state.until))
     }
 
+    /// Leaves the activity as it is, for the Mac to move (the app went to the background, or
+    /// can't reach the Mac).
+    func leave() {
+        recheck?.cancel()
+        recheck = nil
+        shown = nil
+    }
+
     /// Starts, updates or ends (`nil`) Pico's activity: the one running, looked up here, where
-    /// ActivityKit's calls run, rather than kept on the main actor.
+    /// ActivityKit's calls run, rather than kept on the main actor. Only one runs: one the Mac
+    /// started while the app started its own is ended.
     nonisolated private static func apply(_ content: ActivityContent<PicoActivityAttributes.ContentState>?) async {
-        let running = Activity<PicoActivityAttributes>.activities
+        let running = Activity<PicoActivityAttributes>.activities.filter { $0.activityState == .active }
         guard let content else {
-            for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
+            for activity in Activity<PicoActivityAttributes>.activities { await activity.end(nil, dismissalPolicy: .immediate) }
             return
         }
-        if let activity = running.first(where: { $0.activityState == .active }) {
+        if let activity = running.first {
             await activity.update(content)
+            for extra in running.dropFirst() { await extra.end(nil, dismissalPolicy: .immediate) }
         } else if ActivityAuthorizationInfo().areActivitiesEnabled {
-            _ = try? Activity.request(attributes: PicoActivityAttributes(), content: content)
+            // `.token`: Apple gives it an address the Mac moves it at.
+            _ = try? Activity.request(attributes: PicoActivityAttributes(), content: content, pushType: .token)
         }
     }
+
+    /// Follows Apple's addresses for Pico's activity for as long as the app runs (`got` each as it
+    /// comes): the push-to-start token, and each activity's own (the app's, or one the Mac
+    /// started, for which Apple wakes the app).
+    nonisolated static func follow(_ got: @escaping @Sendable (IslandToken) async -> Void) {
+        Task.detached {
+            for await data in Activity<PicoActivityAttributes>.pushToStartTokenUpdates {
+                await got(.start(data.hex))
+            }
+        }
+        Task.detached {
+            for activity in Activity<PicoActivityAttributes>.activities { await followActivity(activity.id, got) }
+            for await activity in Activity<PicoActivityAttributes>.activityUpdates {
+                await followActivity(activity.id, got)
+            }
+        }
+    }
+
+    /// One activity's token as it comes and changes, and its end.
+    nonisolated private static func followActivity(_ id: String, _ got: @escaping @Sendable (IslandToken) async -> Void) async {
+        guard await MainActor.run(body: { followed.insert(id).inserted }) else { return }
+        Task.detached {
+            guard let activity = Activity<PicoActivityAttributes>.activities.first(where: { $0.id == id }) else { return }
+            for await data in activity.pushTokenUpdates { await got(.activity(id: id, token: data.hex)) }
+        }
+        Task.detached {
+            guard let activity = Activity<PicoActivityAttributes>.activities.first(where: { $0.id == id }) else { return }
+            for await state in activity.activityStateUpdates where state == .ended || state == .dismissed {
+                await got(.ended(id: id))
+                _ = await MainActor.run { followed.remove(id) }
+                return
+            }
+        }
+    }
+}
+
+extension Data {
+    /// As Apple's tokens are written: lowercase hex.
+    var hex: String { map { String(format: "%02x", $0) }.joined() }
 }

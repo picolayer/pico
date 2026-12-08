@@ -42,6 +42,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         center.setNotificationCategories(Notes.categories)
+        // Apple's addresses for the island, for the Mac (it wakes the app with one for an
+        // activity the Mac started).
+        let model = model
+        Island.follow { token in await model.gotIsland(token) }
         return true
     }
 

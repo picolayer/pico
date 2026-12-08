@@ -315,7 +315,7 @@ live in `design.md` say so.
 - [x] Notifications on the iPhone: what needs you (decisions, cards, reminders, blocked or failed work) goes from the Mac straight to Apple's push service and on to the phone, signed with a push key made for Pico alone (`pico push key AuthKey_….p8 --team …`, kept in Pico's folder). The phone asks once linked and tells the Mac its address; Settings → Phone on the Mac shows each phone's notifications and sends a test. Only while you're away from the Mac (two minutes without input; urgent ones always, through Focus); `[phone] notify = "always"` sends every one.
 - [x] From the lock screen (Face ID first): a decision's Ask about it (typed), In 1 hour, Tomorrow at 9:00; a card's Done, Tell Pico (typed), In 1 hour, Tomorrow. A tap opens it; what's settled leaves the notification list; a reminder replaces the one before it.
 - [ ] Waiting on you: the Apple setup (the App ID's push capabilities, the push key, the certificates, the App Store profile, the App Store Connect app and its API key), then the first build on TestFlight from a release tag.
-- [ ] Later: a small push relay so other people's Macs don't need Pico's push key; answering a decision's options from the lock screen; Live Activities for running work.
+- [ ] Later: a small push relay so other people's Macs don't need Pico's push key; answering a decision's options from the lock screen. (Live Activities: done, below, 2026-12-07.)
 
 ## 2026-12-05
 ### Name
@@ -380,3 +380,9 @@ live in `design.md` say so.
 ### Usage beside the gear
 - [x] A setting for % used or % left beside the gear, % used by default (Mac).
 - [x] The same on the iPhone (its ring around the gear, and the Usage row in Settings).
+
+### TestFlight, notifications and the Dynamic Island
+- [x] The Mac moves Pico in the Dynamic Island while the app isn't open: the phone tells it Apple's addresses for the activity (push-to-start, and the running one's), and the daemon starts, updates and ends it by push as the brief changes. Leaving the app no longer ends the island. Tests on both sides, one checking that what the Mac sends is what the phone decodes.
+- [x] The release workflow signs the Live Activity extension too (its own App Store profile); one script uploads to TestFlight from CI or a Mac; one script makes the Apple setup from an App Store Connect API key.
+- [ ] The Apple setup: the API key "Pico CI", the push key, the App Store Connect app (on Apple's websites, by you); then the app ids, certificate, profiles and GitHub secrets (the script).
+- [ ] The first build on TestFlight, installed on the iPhone; notifications and the island checked on it.

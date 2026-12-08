@@ -745,6 +745,8 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
     state.links.open(paths::devices()).context("reading the linked phones")?;
     let _ = state.push.set(Arc::new(Apns::new(Keys::new(paths::push_keys()))));
     tokio::spawn(pico_daemon::push::run(state.clone(), phone_notes, phone_notify));
+    // Pico in the phones' Dynamic Island, moved from here while their app isn't open.
+    tokio::spawn(pico_daemon::island::run(state.clone()));
     let _ = state.port.set(port);
     tokio::spawn(pico_daemon::links::run(state.clone(), port));
 

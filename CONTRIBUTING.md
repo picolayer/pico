@@ -83,14 +83,27 @@ built and tested only:
 | `MAC_CERT_P12`, `MAC_CERT_PASSWORD` | The Developer ID Application certificate and its key, as a base64 `.p12` |
 | `MAC_SIGNING_IDENTITY` | Its name: `Developer ID Application: … (YT4AC6762J)` |
 | `IOS_DIST_P12`, `IOS_DIST_PASSWORD` | The Apple Distribution certificate and its key, as a base64 `.p12` |
-| `IOS_PROFILE` | The App Store Connect provisioning profile for `com.picolayer.Pico`, base64 |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "Pico CI" (App Manager): notarizing and TestFlight |
+| `IOS_PROFILE` | The App Store profile for `com.picolayer.Pico` ("Pico App Store"), base64 |
+| `IOS_ACTIVITY_PROFILE` | The one for its Live Activity, `com.picolayer.Pico.Activity` ("Pico Activity App Store"), base64 |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | The App Store Connect API key "Pico CI" (Admin): notarizing and TestFlight |
 | `KEYCHAIN_PASSWORD` | Any random string, for the run's own keychain |
 
 The iPhone app has notifications (push, and time-sensitive), so its App ID (`com.picolayer.Pico`)
 has the Push Notifications and Time Sensitive Notifications capabilities, and the App Store
-profile is made (or made again) after they're on. Notifications themselves need no secret in CI:
-each Mac signs its own with a push key (Keys → Apple Push Notifications service, topic-specific
-for `com.picolayer.Pico`; Production for TestFlight builds, Sandbox for builds from Xcode), kept
-with `pico push key AuthKey_<key id>.p8 --team <team id> [--sandbox]`.
+profiles are made (or made again) after they're on. `bun phone/scripts/apple-setup.ts --key-id
+<id> --issuer <issuer id> [--github]` does all of it with the "Pico CI" key (its `.p8` in
+`pico-signing/`): the app ids, the Apple Distribution certificate from `pico-signing`'s own key
+(into the login keychain too), both profiles, and with `--github` the secrets above. Run it again
+any time; it makes only what's missing. The App Store Connect app itself can only be made on the
+website (Apps → + → New App, bundle id `com.picolayer.Pico`, SKU `pico`).
+
+A build goes to TestFlight from the release workflow on a tag, or from a Mac with the same script:
+`cd phone && TEAM_ID=YT4AC6762J APP_PROFILE="Pico App Store" ACTIVITY_PROFILE="Pico Activity App
+Store" ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_PATH=… VERSION=0.1.0 sh scripts/testflight.sh`. Build
+numbers are the time (UTC), so either way the next one is bigger.
+
+Notifications and the Dynamic Island need no secret in CI: each Mac signs its own pushes with a
+push key (Keys → Apple Push Notifications service, topic-specific for `com.picolayer.Pico`;
+Production for TestFlight builds, Sandbox for builds from Xcode), kept with
+`pico push key AuthKey_<key id>.p8 --team <team id> [--sandbox]`.
 

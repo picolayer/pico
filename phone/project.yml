@@ -76,6 +76,9 @@ targets:
     platform: iOS
     sources:
       - path: PicoTests
+        # What a failing snapshot test leaves to look at, not part of the tests.
+        excludes:
+          - "__Snapshots__/Failures/**"
     dependencies:
       - target: Pico
     settings:

@@ -630,11 +630,23 @@ opening the app (it wakes in the background and reaches the Mac over Tailscale);
 item; settled items leave the notification list. Apple turning a token down (`Unregistered`,
 `BadDeviceToken`) stops sends to it; every send is in the log (`push`).
 
+**Pico in the Dynamic Island** is a Live Activity (`PicoActivity`): Pico's pose and a count, by the
+same rules as the menu bar's Pico (needs you, blocked, running, thinking, done for ten minutes).
+While the app is open it moves it itself. The rest of the time the daemon does
+(`crates/daemon/src/island.rs`), with the same push key, as `liveactivity` pushes to
+`com.picolayer.Pico.push-type.liveactivity`: when the brief changes it updates the running
+activity (priority 5, quiet; 10 when something newly needs you), starts one by push-to-start when
+none runs (`input-push-token`, so Apple wakes the app with the new activity's token), and ends it
+when there's nothing to show. The phone sends the Mac those addresses as they come and change
+(`POST /v1/devices/{id}/island`: the push-to-start token, the running activity's, the accent);
+turning the island off sends none. Leaving the app no longer ends the activity; only nothing to
+show, turning it off, or unlinking does.
+
 The key on each Mac is fine while Pico is ours alone; for other people's Macs a small relay
 that holds the key (and sees only ciphertext) is the next step.
 
-**Next**: answering a decision's options from the lock screen, Live Activities for running work,
-a share extension for capture, iPad layout.
+**Next**: answering a decision's options from the lock screen, a share extension for capture,
+iPad layout.
 
 ## The island
 

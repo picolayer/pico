@@ -23,6 +23,7 @@
 		2853F21336F851B19CAEC55A /* card-quarantine-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 3B41A802AB2D2081D531BEC0 /* card-quarantine-dark.png */; };
 		28F1B1E8A326044B395D6B1B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 36914E269DED89FEEFBD83AF /* Assets.xcassets */; };
 		2AE22458BD0D83CAE4E54743 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65F08F1E329B5DFE511DDE6B /* Link.swift */; };
+		2EB01D1862D0CF7CD1C2EA50 /* all-clear.png in Resources */ = {isa = PBXBuildFile; fileRef = E697B8502C7EA87969B1FB64 /* all-clear.png */; };
 		331284823ADF008A70691E79 /* Links.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F72205EB8D018BD2EF3EC7 /* Links.swift */; };
 		37C4BC74112F29F2B105FA9C /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C6F6B902270246693110C1 /* SettingsView.swift */; };
 		3A53663D1358A56854F0697E /* card-reply-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 5C959F91E3F900B5C33C5569 /* card-reply-dark.png */; };
@@ -44,12 +45,14 @@
 		7E53D517D528332EFAE296F6 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ADF7627D4834A0967C49F6 /* HistoryView.swift */; };
 		7FCDA2985E09A971214CBC3C /* ScannerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */; };
 		8271845D03606B56A8A3E22F /* DecisionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380B0E3EC681A60ABE4F4F69 /* DecisionDetailView.swift */; };
+		87BFBAEF11A605A708E352E5 /* island-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 17663FC22687209686B056F8 /* island-dark.png */; };
 		87C9EF472BF482D84D15876F /* Wire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0EA9DF28E010978903C0F2B /* Wire.swift */; };
 		8919855FE56E6402B2FE15C4 /* prompt.png in Resources */ = {isa = PBXBuildFile; fileRef = 8BB04F5A289D8CF0BFC15843 /* prompt.png */; };
 		8988D8E64E93AB0F8848F87B /* card-steps-together.png in Resources */ = {isa = PBXBuildFile; fileRef = B28803597C95A51C9496F625 /* card-steps-together.png */; };
 		89D9421093A9F92E6AFE6B54 /* cards-by-project.png in Resources */ = {isa = PBXBuildFile; fileRef = 45FD39DF1D56E2B47BB0A7E6 /* cards-by-project.png */; };
 		90D80456FFE30FB856FCA376 /* settings-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 2EE2EBE49C116737FBD5F4A1 /* settings-dark.png */; };
 		925F16CCBF6CD246E44597F4 /* CardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B01D2C54C7582E18444A64E /* CardsView.swift */; };
+		9394A1E55B647225565A0398 /* all-clear-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 93C96CE7158E205FFF729F15 /* all-clear-dark.png */; };
 		97A12F5898786625B2939864 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0DE4322520D9F76BC8C4FB /* AppModel.swift */; };
 		A1216922AAE52DA926638E24 /* LinkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A805981C72B059EE6A3FFF7 /* LinkView.swift */; };
 		A367940C358A18D107B3822B /* Reading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FDC78CE94904AD4826842E5 /* Reading.swift */; };
@@ -129,6 +132,7 @@
 		0C3E071766309B10A5183CB2 /* Attachments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attachments.swift; sourceTree = "<group>"; };
 		0E966EDC325500DB023785BF /* ContextsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContextsView.swift; sourceTree = "<group>"; };
 		17580C5248A953C6423F414E /* PicoUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PicoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		17663FC22687209686B056F8 /* island-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "island-dark.png"; sourceTree = "<group>"; };
 		18ADF7627D4834A0967C49F6 /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		1E5003725CC6F9882F67D2C5 /* AppearanceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceView.swift; sourceTree = "<group>"; };
 		21DE19E97E1A09825B389CA6 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
@@ -179,6 +183,7 @@
 		8E9398D36963782BF266131D /* PicoActivity.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PicoActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		8EB82CE7374DF54AAEF72B86 /* markdown-printed.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "markdown-printed.png"; sourceTree = "<group>"; };
 		91AF6BF54D3ED434A00CEEAF /* decision-long-question-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "decision-long-question-dark.png"; sourceTree = "<group>"; };
+		93C96CE7158E205FFF729F15 /* all-clear-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "all-clear-dark.png"; sourceTree = "<group>"; };
 		941A1A59272727A8DCA51CBC /* Actions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Actions.swift; sourceTree = "<group>"; };
 		96FB539D8A2F42A8D2620A9A /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
 		A0EA9DF28E010978903C0F2B /* Wire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wire.swift; sourceTree = "<group>"; };
@@ -204,6 +209,7 @@
 		D60261CA86668551C8F10001 /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
 		D9E119B5117F968AB2425BA8 /* cards.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = cards.png; sourceTree = "<group>"; };
 		DD1C4D229359AAFE1D127FEA /* RequestsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RequestsView.swift; sourceTree = "<group>"; };
+		E697B8502C7EA87969B1FB64 /* all-clear.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "all-clear.png"; sourceTree = "<group>"; };
 		E86E5B455FBC0E2B816CD877 /* card-reply.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "card-reply.png"; sourceTree = "<group>"; };
 		EAFD813775B0894836370834 /* history-card.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "history-card.png"; sourceTree = "<group>"; };
 		F91B046E3022483032B6F1EA /* card-quarantine.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "card-quarantine.png"; sourceTree = "<group>"; };
@@ -317,6 +323,8 @@
 		B3BBB3C6846817DCD3BC0CFE /* __Snapshots__ */ = {
 			isa = PBXGroup;
 			children = (
+				93C96CE7158E205FFF729F15 /* all-clear-dark.png */,
+				E697B8502C7EA87969B1FB64 /* all-clear.png */,
 				3B41A802AB2D2081D531BEC0 /* card-quarantine-dark.png */,
 				F91B046E3022483032B6F1EA /* card-quarantine.png */,
 				5C959F91E3F900B5C33C5569 /* card-reply-dark.png */,
@@ -333,6 +341,7 @@
 				81D6E12BA6419C342397D90D /* DEVICE */,
 				EAFD813775B0894836370834 /* history-card.png */,
 				A54023E64F31BC566A44FB6F /* history-decision.png */,
+				17663FC22687209686B056F8 /* island-dark.png */,
 				8EB82CE7374DF54AAEF72B86 /* markdown-printed.png */,
 				35696C3D5C6899E074956B04 /* markdown.png */,
 				59CC39F831BD115A35B8BD89 /* prompt-dark.png */,
@@ -528,6 +537,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9394A1E55B647225565A0398 /* all-clear-dark.png in Resources */,
+				2EB01D1862D0CF7CD1C2EA50 /* all-clear.png in Resources */,
 				2853F21336F851B19CAEC55A /* card-quarantine-dark.png in Resources */,
 				FD0733BD46224CD779ED75E5 /* card-quarantine.png in Resources */,
 				3A53663D1358A56854F0697E /* card-reply-dark.png in Resources */,
@@ -543,6 +554,7 @@
 				C2B24E5C44F43E5ABDBB4039 /* decision-permission.png in Resources */,
 				0E24CD7F8BD591CAE0830E10 /* history-card.png in Resources */,
 				18D71CCDB4576C2F7A5385CC /* history-decision.png in Resources */,
+				87BFBAEF11A605A708E352E5 /* island-dark.png in Resources */,
 				D81089A3933E70BC94D63D31 /* markdown-printed.png in Resources */,
 				60DF7C3A27C6B3E0415D1110 /* markdown.png in Resources */,
 				FA3715554DBB7F58FA6B9386 /* prompt-dark.png in Resources */,

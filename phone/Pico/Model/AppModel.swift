@@ -119,6 +119,10 @@ final class AppModel {
     /// This iPhone's address at Apple's push service, and the last one the Mac took.
     private var pushToken: String?
     private var pushTokenSent: String?
+    /// Apple's addresses for the island (`Island.follow`), and what the Mac last took.
+    private var islandStart: String?
+    private var islandActivity: (id: String, token: String)?
+    private var islandSent: IslandRegistration?
 
     // What the Mac keeps besides the brief (see `Actions.swift`), each nil until it answers.
     /// Developer mode and how much work may do without asking (the shield by the prompt).
@@ -219,6 +223,7 @@ final class AppModel {
         history = nil
         activity = nil
         connection = .idle
+        islandSent = nil
         unlinkedReason = reason
     }
 
@@ -388,16 +393,53 @@ final class AppModel {
         LinkStore.save(link)
     }
 
-    /// Pico in the Dynamic Island, as the brief and the connection go (`Island`); off in Settings.
+    /// Pico in the Dynamic Island, as the brief goes (`Island`), while the app follows the Mac;
+    /// the rest of the time the Mac moves it. Off in Settings, or unlinked: ended.
     func showIsland() {
         guard !sample else { return }
         let look = Appearance.shared
-        let state: @MainActor @Sendable () -> IslandState? = { [weak self] in
-            guard let self, look.island, case .live = self.connection else { return nil }
-            return IslandState.from(self.brief, connected: true)
+        Task { await sendIsland() }
+        guard look.island, link != nil else {
+            Task { await Island.shared.show(nil, colour: 0, again: {}) }
+            return
         }
-        let colour = look.accent.shades.dark
-        Task { await Island.shared.show(state(), colour: colour, brief: state) }
+        guard case .live = connection else {
+            Island.shared.leave()
+            return
+        }
+        let state = IslandState.from(brief, connected: true)
+        Task { await Island.shared.show(state, colour: look.accent.shades.dark, again: { [weak self] in self?.showIsland() }) }
+    }
+
+    /// Apple's addresses for the island came or changed: the Mac starts and moves it with them.
+    func gotIsland(_ token: IslandToken) async {
+        switch token {
+        case .start(let token): islandStart = token
+        case .activity(let id, let token): islandActivity = (id, token)
+        case .ended(let id):
+            guard islandActivity?.id == id else { return }
+            islandActivity = nil
+        }
+        await sendIsland()
+    }
+
+    /// Tells the Mac where the island is started and moved (none: it's off), when that changed.
+    private func sendIsland() async {
+        guard let link, !sample else { return }
+        let look = Appearance.shared
+        let on = look.island
+        let registration = IslandRegistration(
+            start: on ? islandStart : nil, activity: on ? islandActivity?.token : nil,
+            env: Notes.service, colour: look.accent.shades.dark)
+        guard registration != islandSent, registration.start != nil || registration.activity != nil || islandSent != nil
+        else { return }
+        guard let daemon = await reach() else { return } // sent once the Mac answers (`apply`)
+        do {
+            try await daemon.post("v1/devices/\(link.deviceId)/island", registration)
+            islandSent = registration
+        } catch {
+            // Tried again when the Mac next answers.
+        }
     }
 
     func apply(_ event: StreamEvent) {
@@ -420,6 +462,7 @@ final class AppModel {
             Task {
                 await Notes.clear(keeping: open)
                 await sendPushToken()
+                await sendIsland()
             }
         case .message(let message):
             guard !messages.contains(where: { $0.id == message.id }) else { return }
