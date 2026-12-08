@@ -16,6 +16,7 @@
 		1435412892E31BEE7F38ABDF /* Captures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 514C73D267E5E7E79734096B /* Captures.swift */; };
 		164471830BC2358C367C125E /* Island.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DF9046906D8DA4A51DAEFF9 /* Island.swift */; };
 		17596D1A90DD55FD2F356A1B /* RequestsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1C4D229359AAFE1D127FEA /* RequestsView.swift */; };
+		1843F37CB7A1EB6BFF9D525B /* settings-buttons.png in Resources */ = {isa = PBXBuildFile; fileRef = 6F66B3D370257B98E44BF8CB /* settings-buttons.png */; };
 		18D71CCDB4576C2F7A5385CC /* history-decision.png in Resources */ = {isa = PBXBuildFile; fileRef = A54023E64F31BC566A44FB6F /* history-decision.png */; };
 		18DBA296BFDC3CCBDDEEBB59 /* settings.png in Resources */ = {isa = PBXBuildFile; fileRef = 7ED9992A1B50500A30C7CD55 /* settings.png */; };
 		1902E427175F15994BDC1A8F /* Actions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 941A1A59272727A8DCA51CBC /* Actions.swift */; };
@@ -198,6 +199,7 @@
 		662D921F72D5183546F0786C /* Notifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifications.swift; sourceTree = "<group>"; };
 		694A07F8E57408BD5AAD93F2 /* Content.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Content.swift; sourceTree = "<group>"; };
 		6C0DE4322520D9F76BC8C4FB /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		6F66B3D370257B98E44BF8CB /* settings-buttons.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "settings-buttons.png"; sourceTree = "<group>"; };
 		71153CC3008A6787504E9202 /* Pico.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Pico.entitlements; sourceTree = "<group>"; };
 		7489BE1657846BF0D787E0CB /* ParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParityTests.swift; sourceTree = "<group>"; };
 		74BD11EB0EDC6791E781DB65 /* PicoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoTests.swift; sourceTree = "<group>"; };
@@ -397,6 +399,7 @@
 				59CC39F831BD115A35B8BD89 /* prompt-dark.png */,
 				8BB04F5A289D8CF0BFC15843 /* prompt.png */,
 				B58A13ABE5018C93CFF41D73 /* settings-appearance.png */,
+				6F66B3D370257B98E44BF8CB /* settings-buttons.png */,
 				FA23C2BDD198C00AAD03074F /* settings-contexts.png */,
 				2EE2EBE49C116737FBD5F4A1 /* settings-dark.png */,
 				D1CE9D85D523DFC60C4F690E /* settings-learned.png */,
@@ -636,6 +639,7 @@
 				FA3715554DBB7F58FA6B9386 /* prompt-dark.png in Resources */,
 				8919855FE56E6402B2FE15C4 /* prompt.png in Resources */,
 				0F869419A0D5B21D0282ECD2 /* settings-appearance.png in Resources */,
+				1843F37CB7A1EB6BFF9D525B /* settings-buttons.png in Resources */,
 				1EF975B5361BF29DEA9D8671 /* settings-contexts.png in Resources */,
 				90D80456FFE30FB856FCA376 /* settings-dark.png in Resources */,
 				BCC77DA5CD6B2A8731DA3EBE /* settings-learned.png in Resources */,
@@ -1049,6 +1053,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PicoCamera/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Pico Camera";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Pico uses the camera to take photos and videos you send to Pico.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pico records sound with the videos you send to Pico.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1090,6 +1097,9 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PicoCamera/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Pico Camera";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Pico uses the camera to take photos and videos you send to Pico.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pico records sound with the videos you send to Pico.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

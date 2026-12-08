@@ -100,6 +100,10 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: PicoCamera/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Pico Camera
+        # Apple wants these here as well as in the app, or iOS doesn't offer the camera.
+        INFOPLIST_KEY_NSCameraUsageDescription: "Pico uses the camera to take photos and videos you send to Pico."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Pico records sound with the videos you send to Pico."
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         SKIP_INSTALL: YES
       configs:
         # Inside Pico Dev (a developer build).

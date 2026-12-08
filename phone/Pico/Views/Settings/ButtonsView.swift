@@ -4,6 +4,7 @@
 // pages from here, so each says where to go, step by step.
 
 import AppIntents
+import AVFoundation
 import SwiftUI
 
 struct ButtonsView: View {
@@ -28,6 +29,7 @@ struct ButtonsView: View {
             .accessibilityIdentifier("buttons-action")
 
             Section {
+                CameraAccess()
                 Steps([
                     "Open the **Settings** app, then **Camera** → **Camera Control**.",
                     "Under **Launch Camera**, choose **\(name)**.",
@@ -36,7 +38,7 @@ struct ButtonsView: View {
             } header: {
                 Label("Camera Control", systemImage: "camera.shutter.button")
             } footer: {
-                Text("On iPhone 16 and later. Without Face ID, what you took waits, and goes when you next open \(name).")
+                Text("On iPhone 16 and later. \(name) needs the camera first, or iOS doesn't offer it there. Without Face ID, what you took waits, and goes when you next open \(name).")
             }
             .accessibilityIdentifier("buttons-camera")
 
@@ -84,6 +86,34 @@ struct ButtonsView: View {
         ("What Needs Me", "Says what needs you, and what's running.", "exclamationmark.bubble"),
         ("Pico Camera", "A photo or video, straight to Pico.", "camera"),
     ]
+}
+
+/// Whether Pico may use the camera (and the microphone, for videos). The lock screen's camera
+/// needs it given here first: until then iOS doesn't list Pico for the Camera Control, and opens
+/// the app instead of the camera.
+private struct CameraAccess: View {
+    @Environment(\.openURL) private var openURL
+    @State private var camera = AVCaptureDevice.authorizationStatus(for: .video)
+
+    var body: some View {
+        switch camera {
+        case .authorized:
+            LabeledContent("Camera", value: String(localized: "Allowed"))
+        case .notDetermined:
+            Button("Allow the Camera", systemImage: "camera") {
+                Task {
+                    _ = await AVCaptureDevice.requestAccess(for: .video)
+                    _ = await AVCaptureDevice.requestAccess(for: .audio)
+                    camera = AVCaptureDevice.authorizationStatus(for: .video)
+                }
+            }
+            .accessibilityIdentifier("allow-camera")
+        default:
+            Button("Allow the Camera in Settings", systemImage: "camera") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+        }
+    }
 }
 
 /// Numbered steps, one row each.
