@@ -30,6 +30,7 @@ the iPhone calls isn't in the router any more).
 | Links as chips while typing (named, with the page's title) | `GET /v1/preview` | ✓ | ✓ | iPhone: over the prompt, once you've typed on past a link. Sent as typed, on both. |
 | Attach files | `POST /v1/attachments` | ✓ | ✓ | Mac: + menu, paste, drop. iPhone: Photos, Take Photo, Files; Pico Camera (photos and videos). 100 MB each. |
 | Paste a picture to attach it | `POST /v1/attachments` | ✓ | ✓ | iPhone: + → Paste, when you've copied one (a text field there can't take a picture). A screenshot stays a PNG. |
+| Paste long text as a file | `POST /v1/attachments` | ✓ | ✓ | More than 20 lines or 2,000 characters goes along as `pasted-….txt` ("Pasted text, 84 lines"), and the lead reads it there. A shorter paste is just text. |
 | Drop files from Finder, paste Finder's files as paths | | ✓ | n/a | The Mac's files. |
 | Screenshot, screen recording | `POST /v1/attachments` | ✓ | n/a | iPhone screenshots go through Photos. |
 | Dictate | | ✓ | n/a | Mac: ⌥Space or the + menu. iPhone: the keyboard's microphone. |

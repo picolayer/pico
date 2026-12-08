@@ -81,10 +81,21 @@ export type Attached = {
   state: 'uploading' | 'ready' | 'failed'
   id: string | null
   error: string | null
+  /** What the prompt calls it, when not its name ("Pasted text, 84 lines"). */
+  label?: string
 }
 
 /** The most a file can be (the daemon's limit too). */
 export const MAX_ATTACHMENT = 100 * 1024 * 1024
+/** Text pasted that's longer than this (lines, or characters) is attached as a file instead. */
+export const LONG_PASTE = { lines: 20, chars: 2000 }
+
+/** Whether pasting `text` attaches it as a file rather than putting it in the message. */
+export function longPaste(text: string): boolean {
+  return text.length > LONG_PASTE.chars || lineCount(text) > LONG_PASTE.lines
+}
+
+const lineCount = (text: string) => text.replace(/\n+$/, '').split('\n').length
 
 export const EMPTY_BRIEF: Brief = {
   needs_you: [],
@@ -1219,6 +1230,14 @@ export class Pico {
     if (n > 0) this.track('attached', { files: n, via })
   }
 
+  /** Attach long pasted `text` as a text file, so the message stays short and the lead reads it there. */
+  attachPasted(text: string): void {
+    const file = new File([text], `pasted-${stamp()}.txt`, { type: 'text/plain' })
+    this.attach([file], 'paste')
+    const a = this.attachments[this.attachments.length - 1]
+    if (a) a.label = `Pasted text, ${lineCount(text)} ${lineCount(text) === 1 ? 'line' : 'lines'}`
+  }
+
   /** Put `item` in another project. Pico learns where things from its source belong. */
   async moveToProject(item: Item, project: string, via: Via): Promise<void> {
     const to = project.trim()
@@ -2010,11 +2029,13 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 /** A pasted image arrives as `image.png`: name it for when it was pasted. */
+/** Now, for a file's name: 20261208-101500. */
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
+
 function named(file: File): File {
   if (file.name && !/^image\.\w+$/.test(file.name)) return file
   const ext = file.type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'
-  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
-  return new File([file], `pasted-${stamp}.${ext}`, { type: file.type, lastModified: file.lastModified })
+  return new File([file], `pasted-${stamp()}.${ext}`, { type: file.type, lastModified: file.lastModified })
 }
 
 /** A file size, as people say it. */

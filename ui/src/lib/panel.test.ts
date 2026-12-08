@@ -1926,6 +1926,25 @@ describe('the prompt', () => {
     expect(screen.queryByRole('list', { name: 'Attached files' })).not.toBeInTheDocument()
   })
 
+  test('a long paste goes along as a text file, not into the message; a short one is just text', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    const log = Array.from({ length: 84 }, (_, i) => `line ${i + 1}: something happened`).join('\n')
+    await user.click(prompt())
+    await user.keyboard('why does this fail? ')
+    await user.paste(log)
+    const files = await screen.findByRole('list', { name: 'Attached files' })
+    expect(within(files).getByText('Pasted text, 84 lines')).toBeInTheDocument()
+    expect(prompt()).not.toHaveTextContent('something happened')
+    const [up] = api.callsOf('attach')
+    expect(up?.name).toMatch(/^pasted-\d{8}-\d{6}\.txt$/)
+
+    await user.paste('just this')
+    expect(prompt()).toHaveTextContent('why does this fail? just this')
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(api.callsOf('say')).toEqual([{ op: 'say', text: 'why does this fail? just this', attachments: ['a1'] }]))
+  })
+
   test('dictation: the microphone starts it, and ⌥Space can too when Settings says so', async () => {
     const { host, user } = await open()
     await add(user, 'Dictate')

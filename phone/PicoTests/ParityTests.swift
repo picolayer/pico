@@ -437,6 +437,21 @@ struct ActionTests {
         #expect(model.attachments.isEmpty, "they went with it")
     }
 
+    @Test func aLongPasteGoesAsATextFile() async throws {
+        let log = (1...84).map { "line \($0): something happened" }.joined(separator: "\n")
+        let before = "why does this fail? "
+        let split = try #require(LongPaste.split(old: before, new: before + log))
+        #expect(split.kept == before && split.pasted == log)
+        #expect(LongPaste.split(old: before, new: before + "just this") == nil, "a short paste is just text")
+        #expect(LongPaste.split(old: "ab", new: "a" + log + "b")?.kept == "ab", "anywhere in the prompt")
+        #expect(LongPaste.split(old: before, new: log) == nil, "not when it replaced what was there")
+
+        let model = AppModel.preview()
+        model.attachPasted(log)
+        #expect(model.attachments.first?.title == "Pasted text, 84 lines")
+        #expect(model.attachments.first?.name.hasPrefix("pasted-") == true && model.attachments.first?.type == "text/plain")
+    }
+
     @Test func whatYouOpenedIsntNew() {
         let model = AppModel.preview()
         #expect(model.isNew("c6") && !model.isNew("c5"))

@@ -41,7 +41,7 @@
   } from '../composer'
   import { MOD } from '../format'
   import { mention } from '../mentions'
-  import { type Item, type Pico, size } from '../pico.svelte'
+  import { type Item, type Pico, longPaste, size } from '../pico.svelte'
   import { MENTION_ICONS } from './Mention.svelte'
   import { placeholder as friendly } from '../placeholder'
 
@@ -176,6 +176,11 @@
     }
     const text = data.getData('text/plain')
     if (!text) return
+    // A long paste (a log, a document) goes along as a file the lead reads, not into the message.
+    if (longPaste(text)) {
+      pico.attachPasted(text)
+      return
+    }
     insert(editor, nodes(pieces(text)))
     sync()
     if (pieces(text).some((p) => 'chip' in p)) pico.track('pasted_link', { chips: pieces(text).filter((p) => 'chip' in p).length })
@@ -492,10 +497,10 @@
       {#each pico.attachments as a (a.key)}
         <span class="file {a.state}" role="listitem" title={a.error ? `${a.name}: ${a.error}` : `${a.name}, ${size(a.size)}`}>
           {#if a.preview}<img src={a.preview} alt="" />{:else}<span class="kind"><FileIcon size={13} /></span>{/if}
-          <span class="name">{a.name}</span>
+          <span class="name">{a.label ?? a.name}</span>
           {#if a.state === 'uploading'}<span class="busy" role="status" aria-label="uploading"></span>{/if}
           {#if a.state === 'failed'}<span class="bad"><CircleAlert size={12} /></span>{/if}
-          <button type="button" aria-label="Remove {a.name}" onclick={() => pico.unattach(a.key)}><X size={11} /></button>
+          <button type="button" aria-label="Remove {a.label ?? a.name}" onclick={() => pico.unattach(a.key)}><X size={11} /></button>
         </span>
       {/each}
     </div>

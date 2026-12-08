@@ -255,6 +255,12 @@ struct MainView: View {
                 )
                 .suggestions(for: $draft)
                 .onChange(of: draft) { old, new in
+                    // A long paste goes along as a file, not into the message.
+                    if let (kept, pasted) = LongPaste.split(old: old, new: new) {
+                        draft = kept
+                        model.attachPasted(pasted)
+                        return
+                    }
                     if !new.isEmpty, new != old { model.attention.typed() }
                 }
             }

@@ -273,6 +273,7 @@ live in `design.md` say so.
 
 ### Prompt
 - [x] Replying to a card, the text took a narrow column between the card's chip and the buttons: the chip is on its own line above, and the text has the whole width.
+- [x] A long paste goes along as a temporary file the message names, not into the prompt: more than 20 lines or 2,000 characters becomes `pasted-….txt` (shown as "Pasted text, 84 lines", ✕ to take it off), on the Mac and the iPhone. Panel and iPhone tests.
 - [ ] Later: scripted demo videos of the features (a made-up dataset played through the panel and island by Playwright, a video per feature, attached to releases). The scripts: [demo.md](demo.md).
 
 ### Attacks

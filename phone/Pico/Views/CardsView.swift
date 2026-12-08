@@ -98,81 +98,89 @@ struct CardsView: View {
 
     private func list(_ brief: Brief) -> some View {
         let groups = CardGroup.groups(brief, by: groupBy)
-        return List {
-            // What you sent or decided waits a few seconds before it counts: on top, hazed, to
-            // take back.
-            if !model.going.isEmpty {
-                Section {
-                    ForEach(model.going) { item in
-                        GoingRow(item: item) {
-                            Task {
-                                switch item {
-                                case .reply(let card): await model.undoSend(card)
-                                case .answer(let decision): await model.takeBack(decision)
+        return ScrollViewReader { scroll in
+            List {
+                // What you sent or decided waits a few seconds before it counts: on top, hazed, to
+                // take back.
+                if !model.going.isEmpty {
+                    Section {
+                        ForEach(model.going) { item in
+                            GoingRow(item: item) {
+                                Task {
+                                    switch item {
+                                    case .reply(let card): await model.undoSend(card)
+                                    case .answer(let decision): await model.takeBack(decision)
+                                    }
                                 }
                             }
+                            .picoRow()
+                            .id(item.id)
                         }
-                        .picoRow()
                     }
                 }
-            }
-            if !brief.usage.isEmpty {
-                Section {
-                    ForEach(brief.usage, id: \.agent) { limit in
-                        UsageRow(agent: limit.agent, resetsAt: limit.resetsAt, waiting: limit.queued.count)
-                            .picoRow()
+                if !brief.usage.isEmpty {
+                    Section {
+                        ForEach(brief.usage, id: \.agent) { limit in
+                            UsageRow(agent: limit.agent, resetsAt: limit.resetsAt, waiting: limit.queued.count)
+                                .picoRow()
+                        }
                     }
                 }
-            }
-            if groupBy == .urgency, !brief.needsYou.isEmpty {
-                Section {
-                    ForEach(brief.needsYou) { decisionRow($0) }
-                } header: {
-                    header(GroupHeader(title: "Decide", count: brief.needsYou.count, color: .decision), first: true)
+                if groupBy == .urgency, !brief.needsYou.isEmpty {
+                    Section {
+                        ForEach(brief.needsYou) { decisionRow($0) }
+                    } header: {
+                        header(GroupHeader(title: "Decide", count: brief.needsYou.count, color: .decision), first: true)
+                    }
                 }
-            }
-            ForEach(Array(groups.enumerated()), id: \.element.id) { i, group in
-                Section {
-                    ForEach(group.decisions) { decisionRow($0) }
-                    ForEach(group.cards) { cardRow($0) }
-                } header: {
-                    header(
-                        GroupHeader(text: Text(group.title), count: group.count, color: group.key == "quarantine" ? .red : .amber),
-                        first: i == 0 && (groupBy == .project || brief.needsYou.isEmpty)
-                    )
+                ForEach(Array(groups.enumerated()), id: \.element.id) { i, group in
+                    Section {
+                        ForEach(group.decisions) { decisionRow($0) }
+                        ForEach(group.cards) { cardRow($0) }
+                    } header: {
+                        header(
+                            GroupHeader(text: Text(group.title), count: group.count, color: group.key == "quarantine" ? .red : .amber),
+                            first: i == 0 && (groupBy == .project || brief.needsYou.isEmpty)
+                        )
+                    }
                 }
-            }
-            if !brief.later.isEmpty {
-                Section {
-                    ForEach(brief.later) { item in
-                        LaterRow(item: item)
-                            .picoRow()
-                            .swipeActions(edge: .trailing) {
-                                Button(item.isScheduled ? "Call Off" : "Now", systemImage: item.isScheduled ? "xmark" : "arrow.uturn.backward") {
-                                    Task { await model.bringBack(item) }
+                if !brief.later.isEmpty {
+                    Section {
+                        ForEach(brief.later) { item in
+                            LaterRow(item: item)
+                                .picoRow()
+                                .swipeActions(edge: .trailing) {
+                                    Button(item.isScheduled ? "Call Off" : "Now", systemImage: item.isScheduled ? "xmark" : "arrow.uturn.backward") {
+                                        Task { await model.bringBack(item) }
+                                    }
+                                    .tint(item.isScheduled ? .red : .accentMark)
                                 }
-                                .tint(item.isScheduled ? .red : .accentMark)
-                            }
-                            .contextMenu {
-                                if item.isScheduled {
-                                    Button("Call It Off", systemImage: "xmark", role: .destructive) { Task { await model.bringBack(item) } }
-                                } else {
-                                    Button("Bring Back Now", systemImage: "arrow.uturn.backward") { Task { await model.bringBack(item) } }
+                                .contextMenu {
+                                    if item.isScheduled {
+                                        Button("Call It Off", systemImage: "xmark", role: .destructive) { Task { await model.bringBack(item) } }
+                                    } else {
+                                        Button("Bring Back Now", systemImage: "arrow.uturn.backward") { Task { await model.bringBack(item) } }
+                                    }
                                 }
-                            }
+                        }
+                    } header: {
+                        GroupHeader(title: "Later", count: brief.later.count)
                     }
-                } header: {
-                    GroupHeader(title: "Later", count: brief.later.count)
                 }
+            }
+            .picoList()
+            .overlay {
+                if brief.needsYou.isEmpty, brief.cards.isEmpty, brief.usage.isEmpty, brief.later.isEmpty, model.going.isEmpty {
+                    AllClear(done: !brief.done.isEmpty)
+                }
+            }
+            .refreshable { await model.refresh() }
+            // Something just sent or decided: up to where it waits, so you see it and can take it back.
+            .onChange(of: model.going.map(\.id)) { old, new in
+                guard let added = new.first(where: { !old.contains($0) }) else { return }
+                withAnimation(.smooth) { scroll.scrollTo(added, anchor: .top) }
             }
         }
-        .picoList()
-        .overlay {
-            if brief.needsYou.isEmpty, brief.cards.isEmpty, brief.usage.isEmpty, brief.later.isEmpty, model.going.isEmpty {
-                AllClear(done: !brief.done.isEmpty)
-            }
-        }
-        .refreshable { await model.refresh() }
     }
 
     /// A group's header; the first has the way they're grouped beside it.

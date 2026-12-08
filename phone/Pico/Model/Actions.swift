@@ -23,13 +23,48 @@ struct PendingAttachment: Identifiable, Equatable, Sendable {
     var size: Int
     /// A small picture of it (a photo's), JPEG.
     var thumbnail: Data?
+    /// What the prompt calls it, when not its name ("Pasted text, 84 lines").
+    var label: String?
     var state: State = .uploading
+
+    /// What the prompt shows for it.
+    var title: String { label ?? name }
 
     var uploaded: Attachment? {
         if case .ready(let a) = state { a } else { nil }
     }
 
     var isImage: Bool { type.hasPrefix("image/") }
+}
+
+/// Text pasted into the prompt that's long (a log, a document) goes with the message as a file
+/// the lead reads instead (as on the Mac: `longPaste` in `ui/src/lib/pico.svelte.ts`).
+enum LongPaste {
+    static let maxLines = 20
+    static let maxChars = 2000
+
+    static func lines(_ text: String) -> Int {
+        var t = Substring(text)
+        while t.hasSuffix("\n") { t = t.dropLast() }
+        return t.split(separator: "\n", omittingEmptySubsequences: false).count
+    }
+
+    static func isLong(_ text: String) -> Bool { text.count > maxChars || lines(text) > maxLines }
+
+    /// When the prompt went from `old` to `new` by one long insertion (a paste: typing adds a
+    /// little at a time): the prompt without it, and what was pasted.
+    static func split(old: String, new: String) -> (kept: String, pasted: String)? {
+        guard new.count > old.count else { return nil }
+        let a = Array(old), b = Array(new)
+        var start = 0
+        while start < a.count, a[start] == b[start] { start += 1 }
+        var end = 0
+        while end < a.count - start, a[a.count - 1 - end] == b[b.count - 1 - end] { end += 1 }
+        // Only an insertion: everything that was there still is, around it.
+        guard start + end == a.count else { return nil }
+        let pasted = String(b[start..<(b.count - end)])
+        return isLong(pasted) ? (old, pasted) : nil
+    }
 }
 
 /// How an answer in your words went.
@@ -168,8 +203,8 @@ extension AppModel {
     /// Attach a file to the next message: it goes to the Mac now, so sending doesn't wait. The
     /// upload, to wait for: whether it reached the Mac.
     @discardableResult
-    func attach(_ data: Data, name: String, type: String, thumbnail: Data? = nil) -> Task<Bool, Never> {
-        let item = PendingAttachment(name: name, type: type, size: data.count, thumbnail: thumbnail)
+    func attach(_ data: Data, name: String, type: String, thumbnail: Data? = nil, label: String? = nil) -> Task<Bool, Never> {
+        let item = PendingAttachment(name: name, type: type, size: data.count, thumbnail: thumbnail, label: label)
         attachments.append(item)
         return Task {
             let state: PendingAttachment.State
@@ -185,6 +220,15 @@ extension AppModel {
             if let i = attachments.firstIndex(where: { $0.id == item.id }) { attachments[i].state = state }
             return state.isReady
         }
+    }
+
+    /// Attach long pasted `text` as a text file, so the message stays short and the lead reads it
+    /// there (as on the Mac).
+    @discardableResult
+    func attachPasted(_ text: String) -> Task<Bool, Never> {
+        let lines = LongPaste.lines(text)
+        let label = lines == 1 ? String(localized: "Pasted text, 1 line") : String(localized: "Pasted text, \(lines) lines")
+        return attach(Data(text.utf8), name: AddMenu.name("pasted", "txt"), type: "text/plain", label: label)
     }
 
     /// Take a file off the next message.

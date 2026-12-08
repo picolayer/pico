@@ -164,7 +164,7 @@ struct AttachmentPill: View {
                 .frame(width: 28, height: 28)
                 .clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 1) {
-                Text(file.name)
+                Text(file.title)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.ink)
                     .lineLimit(1)
@@ -187,7 +187,7 @@ struct AttachmentPill: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Take off \(file.name)")
+            .accessibilityLabel("Take off \(file.title)")
         }
         .padding(.leading, 6)
         .padding(.trailing, 4)

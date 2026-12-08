@@ -11,6 +11,7 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- A long paste in the prompt (more than 20 lines or 2,000 characters) goes along as an attached text file, not into the message, on the Mac and the iPhone.
 
 - Take back an answer: what you decide waits a few seconds before it counts, like a Slack reply
   you send. The card stays on top, hazed, with the answer and the seconds left under it and a
