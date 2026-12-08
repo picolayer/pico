@@ -449,6 +449,7 @@ live in `design.md` say so.
 - [x] When the iPhone app can't reach the Mac, a different Pico in the Dynamic Island: asleep (dimmed, eyes shut, "zz"; "can't reach your Mac" expanded and on the Lock Screen), as the Mac's menu bar shows it when the daemon's away. It changes an island already showing and doesn't start one just to say so; reaching the Mac again, or the Mac's next push, wakes it. Parity test and island snapshot.
 
 ### Settings
+- [x] Developer builds use the blue accent by default, Pico the mascot included: a teal kept from before (when picking teal saved it as a choice) is let go on the Mac, picking the build's own accent keeps no choice (Mac and iPhone), and the island's mascot follows an accent picked in the panel. Settings and iPhone tests.
 - [x] A pop-up menu in Settings (the time zone) kept its green focus ring after picking with the mouse: the ring shows only from the keyboard now.
 
 ### Where it went

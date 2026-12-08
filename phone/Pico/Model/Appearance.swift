@@ -191,7 +191,8 @@ final class Appearance {
 
     var accent: Accent {
         didSet {
-            defaults.set(accent.rawValue, forKey: Keys.accent)
+            // The build's own isn't kept as a choice: it stays the build's own.
+            if accent == .own { defaults.removeObject(forKey: Keys.accent) } else { defaults.set(accent.rawValue, forKey: Keys.accent) }
             tellCamera()
         }
     }

@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { FakeApi, FakeHost } from '../test/fakes'
 import Settings from './components/Settings.svelte'
-import { ownAccent, Pico, savedAccent } from './pico.svelte'
+import { ACCENT_KEY, ownAccent, Pico, savedAccent } from './pico.svelte'
 
 /** Settings, on `tab` (it opens on the one you were last on); `before` sets up the API first, `withHost` the host. */
 function open(tab = 'connectors', before: (api: FakeApi) => void = () => {}, withHost: (host: FakeHost) => void = () => {}) {
@@ -222,7 +222,7 @@ test('an accent colour is chosen here too, and remembered', async () => {
   expect(within(accents).getByRole('radio', { name: 'teal' })).toHaveAttribute('aria-checked', 'true')
   await user.click(within(accents).getByRole('radio', { name: 'violet' }))
   expect(document.documentElement.dataset.accent).toBe('violet')
-  expect(localStorage.getItem('pico.accent')).toBe('violet')
+  expect(localStorage.getItem(ACCENT_KEY)).toBe('violet')
   // Teal is the theme's own: no override.
   await user.click(within(accents).getByRole('radio', { name: 'teal' }))
   expect(document.documentElement.dataset.accent).toBeUndefined()
@@ -450,13 +450,32 @@ test('Usage: where the tokens and the time went, by project, PR, task or card, a
 })
 
 test("a developer build's own accent is blue, a release's teal, until one is chosen", () => {
-  localStorage.removeItem('pico.accent')
+  localStorage.removeItem(ACCENT_KEY)
   expect(ownAccent(true)).toBe('teal')
   expect(ownAccent(false)).toBe('blue')
   expect(savedAccent(false)).toBe('blue')
-  localStorage.setItem('pico.accent', 'violet')
+  localStorage.setItem(ACCENT_KEY, 'violet')
   expect(savedAccent(false)).toBe('violet')
-  localStorage.removeItem('pico.accent')
+  localStorage.removeItem(ACCENT_KEY)
+  // Kept before a developer build's own was blue: teal was only the default, others were chosen.
+  localStorage.setItem('pico.accent', 'teal')
+  expect(savedAccent(false)).toBe('blue')
+  expect(localStorage.getItem('pico.accent')).toBeNull()
+  localStorage.setItem('pico.accent', 'pink')
+  expect(savedAccent(false)).toBe('pink')
+  localStorage.removeItem(ACCENT_KEY)
+})
+
+test("picking the build's own accent keeps no choice, so it stays the build's own", () => {
+  const { pico } = open('appearance')
+  pico.release = false
+  pico.setAccent('violet', 'mouse')
+  expect(localStorage.getItem(ACCENT_KEY)).toBe('violet')
+  pico.setAccent('blue', 'mouse')
+  expect(localStorage.getItem(ACCENT_KEY)).toBeNull()
+  expect(pico.accent).toBe('blue')
+  pico.release = true
+  expect(pico.accent).toBe('teal') // a release build: its own
 })
 
 test("the time zone Pico tells times in is the Mac's until another is chosen, and is kept by the daemon", async () => {

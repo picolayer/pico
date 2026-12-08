@@ -565,6 +565,9 @@ struct AppearanceTests {
         #expect(Appearance(defaults: defaults).usageShows == .left)
         again.icon = IconChoice(style: .neon, colour: nil)
         #expect(Appearance(defaults: defaults).iconName == "neon-violet", "the accent, followed")
+        // Picking the build's own keeps no choice: it stays the build's own.
+        again.accent = .own
+        #expect(defaults.string(forKey: "appearance.accent") == nil)
     }
 }
 

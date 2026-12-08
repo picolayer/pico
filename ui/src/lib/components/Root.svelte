@@ -2,7 +2,7 @@
   import { HttpApi } from '../api/client'
   import type { Host } from '../host'
   import { isPromptKey } from '../drafts'
-  import { Pico } from '../pico.svelte'
+  import { ACCENT_KEY, Pico } from '../pico.svelte'
   import Connect from './Connect.svelte'
   import Island from './Island.svelte'
   import Panel from './Panel.svelte'
@@ -61,6 +61,7 @@
     // Typed in the other window (the panel and the island are two): this one, not in use, follows.
     const onStorage = (e: StorageEvent) => {
       if (isPromptKey(e.key)) pico?.followDraft(e.oldValue, document.hasFocus())
+      if (e.key === ACCENT_KEY) pico?.followAccent()
     }
     // The menu bar's Check for Updates…: Settings, saying what it found.
     const offUpdates = host.onCheckUpdates?.(() => {

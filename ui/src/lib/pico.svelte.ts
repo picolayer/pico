@@ -190,7 +190,10 @@ export const ACCENTS = {
   lime: { light: '#4d7c0f', dark: '#b8f548' },
 } as const
 export type Accent = keyof typeof ACCENTS
-const ACCENT_KEY = 'pico.accent'
+/** Where the accent you chose is kept. None: the build's own. */
+export const ACCENT_KEY = 'pico.accent.chosen'
+/** Where it was kept before a developer build's own was blue: teal there was only ever the default. */
+const OLD_ACCENT_KEY = 'pico.accent'
 
 const ICON_KEY = 'pico.icon'
 const ICON_COLOURS: readonly string[] = ['accent', 'white', ...Object.keys(ICON_ACCENTS), ...Object.keys(ICON_GRADIENTS)]
@@ -219,6 +222,12 @@ const TRAY_PICO_KEY = 'pico.tray'
 /** The accent chosen in Settings, or null: the build's own. */
 export function savedAccentChoice(): Accent | null {
   try {
+    const old = localStorage.getItem(OLD_ACCENT_KEY)
+    if (old !== null) {
+      // Teal then was the only default, picked or not: it isn't a choice. Any other colour was.
+      if (old !== 'teal' && old in ACCENTS && localStorage.getItem(ACCENT_KEY) === null) localStorage.setItem(ACCENT_KEY, old)
+      localStorage.removeItem(OLD_ACCENT_KEY)
+    }
     const a = localStorage.getItem(ACCENT_KEY)
     return a && a in ACCENTS ? (a as Accent) : null
   } catch {
@@ -1725,16 +1734,24 @@ export class Pico {
     this.host.trayPose(shown)
   }
 
+  /** Pick `accent`. The build's own isn't kept as a choice: it stays the build's own. */
   setAccent(accent: Accent, via: Via): void {
-    this.chosenAccent = accent
+    const own = accent === ownAccent(this.release)
+    this.chosenAccent = own ? null : accent
     applyAccent(accent)
     if (this.appIcon.colour === 'accent') this.host.setDockIcon?.(dockIcon(this.appIcon, accent))
     this.track('accent', { accent, via })
     try {
-      localStorage.setItem(ACCENT_KEY, accent)
+      if (own) localStorage.removeItem(ACCENT_KEY)
+      else localStorage.setItem(ACCENT_KEY, accent)
     } catch {
       // Not remembered; it still applies now.
     }
+  }
+
+  /** The accent was picked in the other window (the panel and the island are two): follow it. */
+  followAccent(): void {
+    this.chosenAccent = savedAccentChoice()
   }
 
   setTheme(theme: Theme, via: Via): void {

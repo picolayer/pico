@@ -3,7 +3,7 @@ import './lib/cards.css'
 import { mount } from 'svelte'
 import Root from './lib/components/Root.svelte'
 import { detectHost, readingFromHash } from './lib/host'
-import { applyAccent, applyTheme, dockIcon, ownIcon, savedAccent, savedAppIcon, savedTheme } from './lib/pico.svelte'
+import { ACCENT_KEY, applyAccent, applyTheme, dockIcon, ownIcon, savedAccent, savedAppIcon, savedTheme } from './lib/pico.svelte'
 
 applyTheme(savedTheme()) // before the first paint: no flash of the other theme
 applyAccent(savedAccent())
@@ -21,7 +21,7 @@ host.setTheme?.(savedTheme())
 const release = (await host.release?.()) ?? true
 applyAccent(savedAccent(release))
 window.addEventListener('storage', (e) => {
-  if (e.key === 'pico.accent') applyAccent(savedAccent(release))
+  if (e.key === ACCENT_KEY) applyAccent(savedAccent(release))
 })
 host.setDockIcon?.(dockIcon(savedAppIcon() ?? ownIcon(release), savedAccent(release)))
 // The panel's window is see-through around its rounded corners (a reading window is plain).

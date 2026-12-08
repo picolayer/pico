@@ -219,6 +219,7 @@ while it changes fast), and commits follow
 
 ### Fixed
 
+- A developer build is blue by default again, Pico the mascot too: picking the build's own accent no longer keeps it as a choice (Mac and iPhone), and a teal kept on the Mac from before developer builds were blue is let go.
 - The Linux app didn't build (the Mac's login item code wasn't kept to macOS), and with some
   fonts the count beside the notch reached a fraction of a pixel under it.
 
