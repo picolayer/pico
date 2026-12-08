@@ -2,4 +2,12 @@
 import type { DecisionId } from "./DecisionId";
 import type { SignalId } from "./SignalId";
 
-export type AnswerResponse = { decision_id: DecisionId, answer: string, signal_id: SignalId, };
+export type AnswerResponse = { decision_id: DecisionId, answer: string, 
+/**
+ * The signal for the lead, once the answer counts (not while it's held).
+ */
+signal_id?: SignalId, 
+/**
+ * Held until then, to take back (`POST /v1/decisions/{id}/unanswer`).
+ */
+held_until?: string, };

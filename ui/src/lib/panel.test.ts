@@ -790,7 +790,10 @@ describe('the cards view (what you see by default)', () => {
     expect(api.callsOf('send')).toEqual([
       { op: 'send', id: 8, text: 'Yes, CI is green. Shipping after lunch.\nAnything else?' },
     ])
-    await waitFor(() => expect(screen.queryByText('Anna: is the deploy safe to ship?')).not.toBeInTheDocument())
+    // It leaves the cards for the top, hazed, until it goes.
+    const going = await screen.findByRole('list', { name: 'On its way' })
+    expect(within(going).getByText('Anna: is the deploy safe to ship?')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Cards' })).toBeNull())
   })
 
   test("a long Slack message shows its first lines, the rest a click away, and Slack's bold as bold", async () => {
@@ -1027,18 +1030,19 @@ describe('the cards view (what you see by default)', () => {
     await user.click(within(options).getByRole('button', { name: /^Send/ }))
     expect(api.callsOf('send')).toEqual([{ op: 'send', id: 8, text: 'Yes, CI is green. Shipping at 2.' }])
 
-    // On its way: the card goes, and a line says where to and how long, with Undo.
-    const sending = await screen.findByRole('list', { name: 'Sending' })
-    expect(sending).toHaveTextContent(/Sending to Anna in #eng in [45] s/)
-    await waitFor(() => expect(screen.queryByText('Anna: is the deploy safe to ship?')).not.toBeInTheDocument())
-    // The daemon says the same: still one line.
+    // On its way: the card goes on top, hazed, with where to and how long under it, to take back.
+    const sending = await screen.findByRole('list', { name: 'On its way' })
+    expect(within(sending).getByText('Anna: is the deploy safe to ship?')).toBeInTheDocument()
+    expect(within(sending).getByRole('status')).toHaveTextContent(/Sending to Anna in #eng in [45] s/)
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Cards' })).toBeNull())
+    // The daemon says the same: still one.
     const going = { ...reply, edited: 'Yes, CI is green. Shipping at 2.', sends_at: new Date(Date.now() + 4000).toISOString() }
     api.brief({ cards: [], sending: [{ ...anna, reply: going }] })
     await waitFor(() => expect(within(sending).getAllByRole('status')).toHaveLength(1))
 
-    await user.click(within(sending).getByRole('button', { name: 'Undo sending to Anna in #eng' }))
+    await user.click(within(sending).getByRole('button', { name: 'Take back: sending to Anna in #eng' }))
     expect(api.callsOf('unsend')).toEqual([{ op: 'unsend', id: 8 }])
-    expect(screen.queryByRole('list', { name: 'Sending' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'On its way' })).toBeNull()
     // Back, open, with what you wrote (not Pico's draft).
     expect(await screen.findByRole('textbox', { name: 'Your reply to Anna' })).toHaveValue('Yes, CI is green. Shipping at 2.')
     expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
@@ -1060,7 +1064,7 @@ describe('the cards view (what you see by default)', () => {
       sends_at: new Date(Date.now() + 4000).toISOString(),
     }
     api.brief({ sending: [note(12, 'Ken: ping', { reply })] })
-    const sending = await screen.findByRole('list', { name: 'Sending' })
+    const sending = await screen.findByRole('list', { name: 'On its way' })
     expect(sending).toHaveTextContent(/Sending to Ken in [345] s/)
     expect(pico.items).toHaveLength(0)
     await user.keyboard('{Meta>}z{/Meta}')
@@ -1069,12 +1073,40 @@ describe('the cards view (what you see by default)', () => {
 
     // It went before the Undo got there: the card goes again, and it says so.
     api.brief({ cards: [], sending: [note(12, 'Ken: ping', { reply })] })
-    await screen.findByRole('list', { name: 'Sending' })
+    await screen.findByRole('list', { name: 'On its way' })
     api.failUnsend = new ApiError(409, 'too late: it already went to Ken')
-    await user.click(screen.getByRole('button', { name: 'Undo sending to Ken' }))
+    await user.click(screen.getByRole('button', { name: 'Take back: sending to Ken' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't undo it")
     expect(screen.getByRole('alert')).toHaveTextContent('too late: it already went to Ken')
     await waitFor(() => expect(screen.queryByText('Ken: ping')).not.toBeInTheDocument())
+  })
+
+  test('an answer waits a few seconds on top, hazed, to take back; ⌘Z takes back the last', async () => {
+    const { api, user } = await open()
+    api.holdMs = 5000
+    const deploy = card(21, 'Deploy to prod?', ['yes', 'no'])
+    api.brief({ needs_you: [deploy] })
+    await user.click(await screen.findByText('Deploy to prod?'))
+    const options = within(cards()[0]!).getByRole('list', { name: 'Options' })
+    await user.click(within(options).getByRole('button', { name: /^yes/ }))
+    expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 21, req: { answer: 'yes' } }])
+
+    const going = await screen.findByRole('list', { name: 'On its way' })
+    expect(within(going).getByText('Deploy to prod?')).toBeInTheDocument()
+    expect(within(going).getByRole('status')).toHaveTextContent(/Answering “yes” in [45] s/)
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Cards' })).toBeNull())
+
+    await user.click(within(going).getByRole('button', { name: 'Take back: answering “yes”' }))
+    expect(api.callsOf('unanswer')).toEqual([{ op: 'unanswer', id: 21 }])
+    expect(screen.queryByRole('list', { name: 'On its way' })).toBeNull()
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
+    expect(cards()[0]).toHaveTextContent('Deploy to prod?')
+
+    // As the daemon says it, and ⌘Z.
+    api.brief({ needs_you: [], held: [{ ...deploy, held: { answer: 'no', at: new Date(Date.now() + 3000).toISOString() } }] })
+    await screen.findByRole('list', { name: 'On its way' })
+    await user.keyboard('{Meta>}z{/Meta}')
+    expect(api.callsOf('unanswer')).toHaveLength(2)
   })
 
   test('a reply that didn’t go out comes back saying why, with what you wrote', async () => {

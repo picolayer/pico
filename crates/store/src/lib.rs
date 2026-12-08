@@ -13,9 +13,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use pico_protocol::api::LogEntry;
 use pico_protocol::{
     AnsweredBy, Artifact, Asked, Attention, AttentionKind, Card, CardBy, CardId, CardTone, Check, Choice, Decision,
-    DecisionId, DecisionKind, Fact, LeadMessage, MergedCard, MessageId, NewSignal, NextStep, Priority, ReplyDraft,
-    Scope, Signal, SignalId, Situation, SituationId, SituationStatus, StepUse, Task, TaskId, TaskStatus, TaskUse, Time,
-    UsageLimit, UsageReport, UsageTotal, Visual, WorkRef, question_key,
+    DecisionId, DecisionKind, Fact, HeldAnswer, LeadMessage, MergedCard, MessageId, NewSignal, NextStep, Priority,
+    ReplyDraft, Scope, Signal, SignalId, Situation, SituationId, SituationStatus, StepUse, Task, TaskId, TaskStatus,
+    TaskUse, Time, UsageLimit, UsageReport, UsageTotal, Visual, WorkRef, question_key,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -50,7 +50,7 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The schema this build writes; older stores are migrated up to it on open.
-pub const SCHEMA_VERSION: i64 = 23;
+pub const SCHEMA_VERSION: i64 = 24;
 
 /// The current schema, for a new store. An older store is brought up to date by [`MIGRATIONS`].
 const SCHEMA: &str = r"
@@ -126,7 +126,8 @@ CREATE TABLE IF NOT EXISTS decisions (
     scope TEXT NOT NULL,
     priority TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    answered_at TEXT
+    answered_at TEXT,
+    held TEXT
 );
 CREATE INDEX IF NOT EXISTS decisions_key ON decisions (question_key);
 CREATE TABLE IF NOT EXISTS cards (
@@ -203,7 +204,7 @@ CREATE TABLE IF NOT EXISTS messages (
 /// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2` by adding a column
 /// `(table, column, type)`. [`SCHEMA`] already has every column, so a table it just created
 /// (one the old store didn't have) skips the step.
-const MIGRATIONS: [(&str, &str, &str); 22] = [
+const MIGRATIONS: [(&str, &str, &str); 23] = [
     // 1 → 2: the raw log says which task an entry is about, so a task's trace is one query.
     ("raw_log", "task_id", "INTEGER"),
     // 2 → 3: a task remembers the message that started it, so the panel can show it under it.
@@ -244,6 +245,8 @@ const MIGRATIONS: [(&str, &str, &str); 22] = [
     ("cards", "danger", "TEXT"),
     // 22 → 23: a step says whether it only picked or sorted (a System-1 model could do it).
     ("usage", "system1", "INTEGER"),
+    // 23 → 24: an answer you gave, held a few seconds so you can take it back.
+    ("decisions", "held", "TEXT"),
 ];
 
 /// Indexes, created after migrations (they may use columns a migration adds).
@@ -314,6 +317,28 @@ pub struct SpendData {
     pub cards: Vec<SpendCard>,
     /// Every decision: whose it is, and how long it waited on you.
     pub decisions: Vec<SpendDecision>,
+    /// The signals behind the steps: what started them.
+    pub signals: Vec<SpendSignal>,
+}
+
+/// What started a step: a signal's kind (`slack_message`), and its place for a Slack message.
+#[derive(Debug, Clone)]
+pub struct SpendSignal {
+    pub id: SignalId,
+    pub kind: String,
+    pub place: Option<String>,
+}
+
+/// One tool call a worker made, or its result (see [`Store::worker_tools`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorkerTool {
+    pub task_id: TaskId,
+    /// `Read`, `Bash`, `Agent`... (None for a result).
+    pub name: Option<String>,
+    /// What it was called on: the file, the command, the pattern, the URL or the query.
+    pub target: Option<String>,
+    /// A result that says the call failed.
+    pub failed: bool,
 }
 
 /// One step, its models' rows added up.
@@ -568,7 +593,7 @@ const TASK_COLS: &str = "id, situation_id, title, repo, instructions, backend, s
      pending_prompt";
 const DECISION_COLS: &str = "id, task_id, situation_id, kind_body, question, options, recommendation, \
      recommendation_reason, context, choices, asked, answer, answered_by, reason, scope, priority, created_at, \
-     answered_at";
+     answered_at, held";
 const CARD_COLS: &str = "id, title, body, tone, task_id, situation_id, priority, links, checks, facts, actions, visual, \
      signal_id, keep, project, refs, origin, reply, artifacts, merged, danger, made_by, created_at, updated_at";
 
@@ -717,6 +742,7 @@ fn decision_from(r: &Record) -> Result<Decision> {
         priority: r.parsed("priority")?,
         created_at: r.time("created_at")?,
         answered_at: r.opt_time("answered_at")?,
+        held: r.opt_text("held")?.map(|h| serde_json::from_str(&h)).transpose()?,
     })
 }
 
@@ -798,8 +824,8 @@ async fn insert_decision_in(c: &Connection, d: &NewDecision, at: Time) -> Result
 async fn answer_decision_in(c: &Connection, id: DecisionId, a: &DecisionAnswer, at: Time) -> Result<Decision> {
     let changed = c
         .execute(
-            "UPDATE decisions SET answer = ?1, answered_by = ?2, reason = ?3, scope = ?4, answered_at = ?5 \
-             WHERE id = ?6 AND answer IS NULL",
+            "UPDATE decisions SET answer = ?1, answered_by = ?2, reason = ?3, scope = ?4, answered_at = ?5, \
+             held = NULL WHERE id = ?6 AND answer IS NULL",
             params![a.answer.as_str(), a.answered_by.as_str(), a.reason.clone(), a.scope.as_str(), ts(at), id.get()],
         )
         .await?;
@@ -1203,7 +1229,54 @@ impl Store {
                         answered_at: r.opt_time("answered_at")?,
                     })
                 })?;
-                Ok(SpendData { steps, attention, tasks, cards, decisions })
+                let rows = query(
+                    c,
+                    "SELECT id, kind, json_extract(body, '$.message.place') AS place FROM signals \
+                     WHERE id IN (SELECT signal_id FROM usage WHERE at >= ?1)",
+                    params![ts(since)],
+                )
+                .await?;
+                let signals = all(&rows, |r| {
+                    Ok(SpendSignal { id: SignalId(r.int("id")?), kind: r.text("kind")?, place: r.opt_text("place")? })
+                })?;
+                Ok(SpendData { steps, attention, tasks, cards, decisions, signals })
+            })
+        })
+        .await
+    }
+
+    /// The tool calls `tasks`' workers made since `since`, and the results that failed, in order:
+    /// to see why a task cost what it did.
+    pub async fn worker_tools(&self, since: Time, tasks: &[TaskId]) -> Result<Vec<WorkerTool>> {
+        if tasks.is_empty() {
+            return Ok(vec![]);
+        }
+        let ids = tasks.iter().map(|t| t.get().to_string()).collect::<Vec<_>>().join(",");
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!(
+                    "SELECT task_id, json_extract(body, '$.event.kind') AS k, json_extract(body, '$.event.name') AS name, \
+                     COALESCE(json_extract(body, '$.event.input.file_path'), json_extract(body, '$.event.input.command'), \
+                     json_extract(body, '$.event.input.pattern'), json_extract(body, '$.event.input.url'), \
+                     json_extract(body, '$.event.input.query'), json_extract(body, '$.event.input.description')) AS target, \
+                     COALESCE(json_extract(body, '$.event.is_error'), 0) AS failed \
+                     FROM raw_log WHERE kind = 'worker_event' AND task_id IN ({ids}) AND at >= ?1 \
+                     AND json_extract(body, '$.event.type') = 'activity' \
+                     AND json_extract(body, '$.event.kind') IN ('tool_use', 'tool_result') ORDER BY seq"
+                );
+                let rows = query(c, &sql, params![ts(since)]).await?;
+                let mut out = all(&rows, |r| {
+                    let k = r.text("k")?;
+                    Ok(WorkerTool {
+                        task_id: TaskId(r.int("task_id")?),
+                        name: if k == "tool_use" { r.opt_text("name")? } else { None },
+                        target: r.opt_text("target")?,
+                        failed: k == "tool_result" && r.int("failed")? != 0,
+                    })
+                })?;
+                // A result that went fine says nothing more.
+                out.retain(|t| t.name.is_some() || t.failed);
+                Ok(out)
             })
         })
         .await
@@ -1830,6 +1903,34 @@ impl Store {
         let a = a.clone();
         self.with(move |c| {
             Box::pin(async move { transaction(c, async |c| answer_decision_in(c, id, &a, at).await).await })
+        })
+        .await
+    }
+
+    /// Hold your answer to open decision `id` until `held.at`, or take it back (None).
+    /// [`StoreError::AlreadyAnswered`] once it's decided.
+    pub async fn hold_answer(&self, id: DecisionId, held: Option<&HeldAnswer>, at: Time) -> Result<Decision> {
+        let held = held.map(json).transpose()?;
+        self.with(move |c| {
+            Box::pin(async move {
+                transaction(c, async |c| {
+                    let changed = c
+                        .execute(
+                            "UPDATE decisions SET held = ?1 WHERE id = ?2 AND answer IS NULL",
+                            params![held.clone(), id.get()],
+                        )
+                        .await?;
+                    if changed == 0 {
+                        return Err(StoreError::AlreadyAnswered(id));
+                    }
+                    let sql = format!("SELECT {DECISION_COLS} FROM decisions WHERE id = ?1");
+                    let d = decision_from(&query_one(c, &sql, params![id.get()], &id.to_string()).await?)?;
+                    let what = if held.is_some() { "answer_held" } else { "answer_taken_back" };
+                    append_log(c, at, what, d.task_id, &json!({"decision": id, "held": d.held})).await?;
+                    Ok(d)
+                })
+                .await
+            })
         })
         .await
     }

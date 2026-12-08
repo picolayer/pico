@@ -879,11 +879,57 @@ final class AppModel {
 
     func answer(_ decision: Decision, with option: String) async -> Bool {
         struct Answer: Encodable { var answer: String }
+        var heldUntil: Date?
         let ok = await perform(String(localized: "Couldn't answer")) {
-            try await $0.post("v1/decisions/\(decision.decisionId)/answer", Answer(answer: option))
+            heldUntil = try await $0.post("v1/decisions/\(decision.decisionId)/answer", Answer(answer: option), as: AnswerResponse.self).heldUntil
         }
-        if ok { brief?.needsYou.removeAll { $0.decisionId == decision.decisionId } }
+        guard ok else { return false }
+        brief?.needsYou.removeAll { $0.decisionId == decision.decisionId }
+        if sample, let wait = holdFor(HoldKind.of(decision.kind)) {
+            // Made-up data: held, and counted once it's due, unless taken back.
+            heldUntil = .now.addingTimeInterval(wait)
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                self?.brief?.held.removeAll { $0.decisionId == decision.decisionId && $0.held?.at == heldUntil }
+            }
+        }
+        if let heldUntil {
+            // On its way: on top, hazed, to take back until the Mac says it counted.
+            var going = decision
+            going.held = HeldAnswer(answer: option, at: heldUntil)
+            brief?.held.removeAll { $0.decisionId == decision.decisionId }
+            brief?.held.append(going)
+        }
+        return true
+    }
+
+    /// How long something of `kind` waits before it counts, as Settings says; nil: at once.
+    func holdFor(_ kind: HoldKind) -> TimeInterval? {
+        let hold = settings?.hold ?? .standard
+        return hold.secs > 0 && hold.kinds.contains(kind) ? TimeInterval(hold.secs) : nil
+    }
+
+    /// Take back your answer to `decision` before it counts: it's back, open. False when it was
+    /// too late (it counted) or the Mac couldn't be reached.
+    @discardableResult
+    func takeBack(_ decision: Decision) async -> Bool {
+        var back = decision
+        back.held = nil
+        brief?.held.removeAll { $0.decisionId == decision.decisionId }
+        if brief?.needsYou.contains(where: { $0.decisionId == decision.decisionId }) == false { brief?.needsYou.insert(back, at: 0) }
+        let ok = await perform(String(localized: "Couldn't take it back")) {
+            try await $0.post("v1/decisions/\(decision.decisionId)/unanswer")
+        }
+        if !ok { brief?.needsYou.removeAll { $0.decisionId == decision.decisionId } }
         return ok
+    }
+
+    /// What's on its way, to take back: replies you sent and answers you gave, in the order
+    /// they go.
+    var going: [Going] {
+        let replies = (brief?.sending ?? []).map { Going.reply($0) }
+        let answers = (brief?.held ?? []).map { Going.answer($0) }
+        return (replies + answers).sorted { $0.at < $1.at }
     }
 
     /// Ask about a decision before deciding; the answer comes with it.
@@ -948,7 +994,8 @@ final class AppModel {
         }
     }
 
-    /// How long a reply you send waits on the Mac before it goes out (Undo stops it until then).
+    /// How long a reply you send waits on the Mac before it goes out, unless Settings says
+    /// otherwise (Undo stops it until then).
     static let sendDelay: TimeInterval = 5
 
     /// Send a card's drafted reply (as you changed it): it goes out from your Slack a few seconds

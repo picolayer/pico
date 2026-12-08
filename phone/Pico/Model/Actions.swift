@@ -98,6 +98,12 @@ extension AppModel {
         await change(to: now.with { $0.timeZone = zone }, String(localized: "Couldn't change the time zone"))
     }
 
+    /// How long what you send or decide waits before it counts, and for what.
+    func setHold(_ hold: Hold) async {
+        guard let now = settings, now.hold != hold else { return }
+        await change(to: now.with { $0.hold = hold }, String(localized: "Couldn't change what waits to be taken back"))
+    }
+
     private func change(to next: PicoSettings, _ failed: String) async {
         let before = settings
         settings = next

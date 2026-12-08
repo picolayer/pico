@@ -154,6 +154,7 @@ expression: w.brief().await
     }
   ],
   "sending": [],
+  "held": [],
   "in_progress": [
     {
       "task_id": 1,

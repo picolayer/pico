@@ -2,6 +2,7 @@
 import type { CardId } from "./CardId";
 import type { Spend } from "./Spend";
 import type { SpendKind } from "./SpendKind";
+import type { SpendWhy } from "./SpendWhy";
 import type { TaskId } from "./TaskId";
 
 /**
@@ -11,4 +12,8 @@ export type SpendItem = { kind: SpendKind,
 /**
  * `lenstica`, `picolayer/pico#518`, `t12`, `c40`.
  */
-id: string, title: string, url?: string, task_id?: TaskId, card_id?: CardId, spend: Spend, };
+id: string, title: string, url?: string, task_id?: TaskId, card_id?: CardId, spend: Spend, 
+/**
+ * For a task: why it cost what it did, from what its agents did.
+ */
+why?: SpendWhy, };

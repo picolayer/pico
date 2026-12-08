@@ -73,6 +73,8 @@ export interface Api {
   sendReply(id: CardId, text: string): Promise<Card>
   /** Undo, before a sent reply goes out: it's a draft again, and the card is back. */
   unsendReply(id: CardId): Promise<Card>
+  /** Take back an answer while it's held, before it counts: the decision is back, open. */
+  unanswer(id: DecisionId): Promise<unknown>
   /** Answer a card's message with a reaction (`white_check_mark`) instead of a reply; the card goes. */
   react(id: CardId, emoji: string): Promise<Card>
   /** Slack: whether it's connected, the app to create, connecting, and the channels to watch. */
@@ -199,6 +201,10 @@ export class HttpApi implements Api {
 
   unsendReply(id: CardId): Promise<Card> {
     return this.request('POST', `/v1/cards/${id}/unsend`)
+  }
+
+  unanswer(id: DecisionId): Promise<unknown> {
+    return this.request('POST', `/v1/decisions/${id}/unanswer`)
   }
 
   slack(): Promise<SlackStatus> {

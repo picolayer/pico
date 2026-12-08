@@ -72,7 +72,7 @@ struct SnapshotTests {
     }
 
     @Test func usage() async throws {
-        try await Snapshot.check("settings-usage", dark: false, height: 1900) { NavigationStack { UsageView() } }
+        try await Snapshot.check("settings-usage", dark: false, height: 2150) { NavigationStack { UsageView() } }
     }
 
     @Test func appearance() async throws {
@@ -237,7 +237,7 @@ private struct SendingPieces: View {
     var body: some View {
         VStack(spacing: 10) {
             if let going = Self.going(model) {
-                SendingPill(card: going) {}
+                GoingRow(item: .reply(going)) {}
                     .padding(.horizontal, 12)
             }
             if ready { NavigationStack { CardDetailView(id: 5) } }

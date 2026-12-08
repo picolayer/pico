@@ -370,7 +370,11 @@ async fn main() -> Result<()> {
         }
         Command::Answer { decision, answer, scope, reason } => {
             let r = client()?.answer(decision, &answer.join(" "), scope, reason).await?;
-            println!("{}: {}", r.decision_id, r.answer);
+            match r.held_until {
+                // Held (Settings → Take back): it counts then, unless taken back in the app.
+                Some(at) => println!("{}: {} (counts at {})", r.decision_id, r.answer, at.format("%H:%M:%S UTC")),
+                None => println!("{}: {}", r.decision_id, r.answer),
+            }
             Ok(())
         }
         Command::Dismiss { card } => {

@@ -182,7 +182,12 @@ private struct WhereItWent: View {
             if let r = model.spend {
                 let items = by.items(r)
                 ForEach(items) { item in
-                    SpendRow(title: item.title.isEmpty ? item.id : item.title, id: item.kind == "project" ? nil : item.id, spend: item.spend)
+                    SpendRow(
+                        title: item.title.isEmpty ? item.id : item.title,
+                        id: item.kind == "project" ? nil : item.id,
+                        spend: item.spend,
+                        signs: item.why?.signs ?? []
+                    )
                 }
                 if items.isEmpty {
                     Text("Nothing yet in this time.").font(.footnote).foregroundStyle(.muted)
@@ -190,6 +195,17 @@ private struct WhereItWent: View {
             }
         } footer: {
             Text("Projects and tasks add up to the whole; a card or a PR counts all the work behind it, so they overlap.")
+        }
+        if by == .projects, let unowned = model.spend?.unowned, !unowned.isEmpty {
+            Section {
+                ForEach(unowned) { item in
+                    SpendRow(title: item.title, id: SpendRow.each(item.spend), spend: item.spend)
+                }
+            } header: {
+                Text("With no project")
+            } footer: {
+                Text("Work that started no task and put up no card in a project, by what started it: the steps it took, and their size. A big step is a big context.")
+            }
         }
     }
 }
@@ -199,6 +215,8 @@ struct SpendRow: View {
     let title: String
     var id: String?
     let spend: Spend
+    /// Why it cost what it did, for a task: "started 3 subagents".
+    var signs: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
@@ -212,6 +230,11 @@ struct SpendRow: View {
             Text(Self.times(spend, id: id))
                 .font(.caption)
                 .foregroundStyle(.dim)
+            if !signs.isEmpty {
+                Text(signs.joined(separator: " · "))
+                    .font(.caption)
+                    .foregroundStyle(.muted)
+            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -225,6 +248,15 @@ struct SpendRow: View {
         if s.waitedMs > 0 { parts.append(String(localized: "waited on you \(duration(s.waitedMs))")) }
         if s.system1Tokens > 0 { parts.append(String(localized: "\(s.system1Percent)% System-1")) }
         return parts.joined(separator: " · ")
+    }
+
+    /// "4 steps, 100.0k tokens each": how many steps, and how big, as on the Mac.
+    static func each(_ s: Spend) -> String {
+        guard s.steps > 0 else { return "" }
+        let size = UsageView.count(Int((Double(s.tokens) / Double(s.steps)).rounded()))
+        return s.steps == 1
+            ? String(localized: "1 step, \(size) tokens each")
+            : String(localized: "\(s.steps) steps, \(size) tokens each")
     }
 
     /// "1h 05m", "4m", "12s", as on the Mac.

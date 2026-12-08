@@ -14,7 +14,10 @@ struct SpendTests {
          "total":{"tokens":2000000,"cost_usd":12.4,"steps":40,"agent_ms":1500000,"user_ms":240000,"waited_ms":3900000,"system1_tokens":500000,"system1_cost_usd":0.5},
          "projects":[{"kind":"project","id":"pico","title":"pico","spend":{"tokens":1500000,"cost_usd":9.1,"steps":30,"agent_ms":1500000,"user_ms":240000,"waited_ms":0,"system1_tokens":100000,"system1_cost_usd":0.1}}],
          "refs":[{"kind":"pr","id":"picolayer/pico#518","title":"#518","url":"https://github.com/picolayer/pico/pull/518","spend":{"tokens":1,"cost_usd":0,"steps":1,"agent_ms":0,"user_ms":0,"waited_ms":0,"system1_tokens":0,"system1_cost_usd":0}}],
-         "tasks":[],"cards":[{"kind":"card","id":"c40","title":"PR ready","task_id":12,"card_id":40,"spend":{"tokens":1,"cost_usd":0,"steps":1,"agent_ms":0,"user_ms":0,"waited_ms":0,"system1_tokens":0,"system1_cost_usd":0}}]}
+         "tasks":[{"kind":"task","id":"t151","title":"AES benchmark","task_id":151,"spend":{"tokens":900000,"cost_usd":5,"steps":7,"agent_ms":0,"user_ms":0,"waited_ms":0,"system1_tokens":0,"system1_cost_usd":0},
+                   "why":{"turns":7,"tool_calls":80,"subagents":3,"searches":4,"web":0,"reads":30,"rereads":12,"reruns":0,"edits":5,"errors":0,"signs":["started 3 subagents","sent back 6 times"]}}],
+         "unowned":[{"kind":"source","id":"slack:#eng","title":"Slack #eng","spend":{"tokens":400000,"cost_usd":2,"steps":4,"agent_ms":0,"user_ms":0,"waited_ms":0,"system1_tokens":200000,"system1_cost_usd":1}}],
+         "cards":[{"kind":"card","id":"c40","title":"PR ready","task_id":12,"card_id":40,"spend":{"tokens":1,"cost_usd":0,"steps":1,"agent_ms":0,"user_ms":0,"waited_ms":0,"system1_tokens":0,"system1_cost_usd":0}}]}
         """#.utf8))
         #expect(r.total.system1Percent == 25)
         #expect(r.total.waitedMs == 3_900_000)
@@ -24,6 +27,11 @@ struct SpendTests {
         #expect(SpendRow.times(r.total) == "agents 25m · you 4m · waited on you 1h 05m · 25% System-1")
         #expect(SpendRow.times(r.projects[0].spend, id: nil) == "agents 25m · you 4m · 7% System-1")
         #expect(SpendRow.duration(12_000) == "12s")
+        #expect(r.tasks.first?.why?.subagents == 3)
+        #expect(r.tasks.first?.why?.signs == ["started 3 subagents", "sent back 6 times"])
+        // What had no project, by what started it, as the Mac says it.
+        #expect(r.unowned?.first?.title == "Slack #eng")
+        #expect(SpendRow.each(r.unowned![0].spend) == "4 steps, 100.0k tokens each")
     }
 
     @MainActor @Test func yourTimeIsReadingAnOpenCardAndWritingBetweenKeystrokes() throws {
@@ -310,14 +318,53 @@ struct ActionTests {
         #expect(going.reply?.edited == "Yes, 4pm works.")
         let due = try! #require(going.reply?.sendsAt)
         #expect(due > .now && due <= .now.addingTimeInterval(AppModel.sendDelay))
-        #expect(SendingPill.line(going, at: due.addingTimeInterval(-2.5)) == "Sending to Sam in #releases in 3 s")
-        #expect(SendingPill.line(going, at: due) == "Sending to Sam in #releases…")
+        #expect(Going.reply(going).line(at: due.addingTimeInterval(-2.5)) == "Sending to Sam in #releases in 3 s")
+        #expect(Going.reply(going).line(at: due) == "Sending to Sam in #releases…")
+        #expect(GoingRow.takeBackLabel(.reply(going)) == "Take back: sending to Sam in #releases")
+        #expect(model.going.map(\.id) == ["c5"], "on top, to take back")
 
         #expect(await model.undoSend(going))
         #expect(model.brief!.sending.isEmpty)
         let back = try! #require(model.brief!.cards.first { $0.id == 5 })
         #expect(back.reply?.sendsAt == nil, "a draft again")
         #expect(back.reply?.edited == "Yes, 4pm works.", "with what you wrote")
+    }
+
+    @Test func anAnswerWaitsOnTopToTakeBackAndTakenBackItsDecisionIsBack() async throws {
+        let model = AppModel.preview()
+        let decision = try #require(model.brief!.needsYou.first)
+        let option = decision.options[0]
+        #expect(await model.answer(decision, with: option))
+        #expect(!model.brief!.needsYou.contains { $0.decisionId == decision.decisionId }, "out of the decisions")
+        let held = try #require(model.brief!.held.first)
+        let due = try #require(held.held?.at)
+        #expect(due > .now && due <= .now.addingTimeInterval(5))
+        #expect(Going.answer(held).line(at: due.addingTimeInterval(-2.5)) == "Answering “\(option)” in 3 s")
+        #expect(GoingRow.takeBackLabel(.answer(held)) == "Take back: answering “\(option)”")
+
+        #expect(await model.takeBack(held))
+        #expect(model.brief!.held.isEmpty)
+        #expect(model.brief!.needsYou.first?.decisionId == decision.decisionId, "back, on top")
+        #expect(model.brief!.needsYou.first?.held == nil)
+
+        // Settings: what isn't held counts at once.
+        await model.setHold(Hold(secs: 5, kinds: [.slackReply]))
+        #expect(model.holdFor(HoldKind.of(decision.kind)) == nil)
+        #expect(await model.answer(decision, with: option))
+        #expect(model.brief!.held.isEmpty)
+    }
+
+    @Test func holdSettingsDecodeAsTheMacSaysThem() throws {
+        let s = try Wire.decoder.decode(PicoSettings.self, from: Data(#"""
+        {"developer":false,"access":"ask","time_zone":"","hold":{"secs":10,"kinds":["slack_reply","lead_question"]}}
+        """#.utf8))
+        #expect(s.hold == Hold(secs: 10, kinds: [.slackReply, .leadQuestion]))
+        let d = try Wire.decoder.decode(Brief.self, from: Data(#"""
+        {"held":[{"decision_id":3,"kind":{"type":"permission"},"priority":"P1","question":"Run it?","options":["allow","deny"],
+                  "created_at":"2026-12-08T09:00:00Z","held":{"answer":"allow","at":"2026-12-08T09:00:05Z"}}]}
+        """#.utf8))
+        #expect(d.held.first?.held?.answer == "allow")
+        #expect(HoldKind.of(d.held[0].kind) == .permission)
     }
 
     @Test func quarantineInAndOut() async {

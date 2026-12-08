@@ -4,6 +4,7 @@ import type { CardSource } from "./CardSource";
 import type { Choice } from "./Choice";
 import type { DecisionId } from "./DecisionId";
 import type { DecisionKind } from "./DecisionKind";
+import type { HeldAnswer } from "./HeldAnswer";
 import type { Priority } from "./Priority";
 import type { TaskId } from "./TaskId";
 import type { WorkRef } from "./WorkRef";
@@ -43,4 +44,8 @@ source?: CardSource,
 /**
  * The space its project is part of (see `Card::space`).
  */
-space?: string, created_at: string, };
+space?: string, created_at: string, 
+/**
+ * Your answer, on its way: it counts at `held.at` unless you take it back.
+ */
+held?: HeldAnswer, };

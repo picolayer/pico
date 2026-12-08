@@ -99,6 +99,23 @@ struct CardsView: View {
     private func list(_ brief: Brief) -> some View {
         let groups = CardGroup.groups(brief, by: groupBy)
         return List {
+            // What you sent or decided waits a few seconds before it counts: on top, hazed, to
+            // take back.
+            if !model.going.isEmpty {
+                Section {
+                    ForEach(model.going) { item in
+                        GoingRow(item: item) {
+                            Task {
+                                switch item {
+                                case .reply(let card): await model.undoSend(card)
+                                case .answer(let decision): await model.takeBack(decision)
+                                }
+                            }
+                        }
+                        .picoRow()
+                    }
+                }
+            }
             if !brief.usage.isEmpty {
                 Section {
                     ForEach(brief.usage, id: \.agent) { limit in
@@ -151,7 +168,7 @@ struct CardsView: View {
         }
         .picoList()
         .overlay {
-            if brief.needsYou.isEmpty, brief.cards.isEmpty, brief.usage.isEmpty, brief.later.isEmpty {
+            if brief.needsYou.isEmpty, brief.cards.isEmpty, brief.usage.isEmpty, brief.later.isEmpty, model.going.isEmpty {
                 AllClear(done: !brief.done.isEmpty)
             }
         }
@@ -246,6 +263,59 @@ struct NewMark: View {
             .fill(Color.accentMark)
             .frame(width: 7, height: 7)
             .accessibilityLabel("New")
+    }
+}
+
+/// Something on its way: its row as it was, hazed (nothing on it works until it's taken back),
+/// and under it how long until it counts, with a button to take it back.
+struct GoingRow: View {
+    let item: Going
+    let takeBack: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Group {
+                switch item {
+                case .reply(let card): CardRow(card: card, new: false)
+                case .answer(let decision): DecisionRow(decision: decision, new: false)
+                }
+            }
+            .opacity(0.45)
+            .saturation(0.3)
+            .blur(radius: 0.4)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            HStack(spacing: 8) {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(item.line(at: context.date))
+                        .font(.footnote)
+                        .foregroundStyle(.muted)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Button(action: takeBack) {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.footnote.weight(.semibold))
+                        .frame(width: 32, height: 28)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .tint(Color.accentMark)
+                .accessibilityLabel(Self.takeBackLabel(item))
+                .accessibilityIdentifier("take-back")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("going")
+    }
+
+    /// "Take back: sending to Anna in #eng", "Take back: answering “Allow”", as on the Mac.
+    static func takeBackLabel(_ item: Going) -> String {
+        switch item {
+        case .reply(let card): String(localized: "Take back: sending to \(card.reply?.recipient ?? card.title)")
+        case .answer(let d): String(localized: "Take back: answering “\(d.held?.answer ?? "")”")
+        }
     }
 }
 

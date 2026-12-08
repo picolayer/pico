@@ -25,6 +25,9 @@ struct ContextsView: View {
                     Text("Pico and its workers tell and read times on this clock. Following the Mac, it changes as you travel.")
                 }
             }
+            if let hold = model.settings?.hold {
+                TakeBackSection(hold: hold)
+            }
             if saved != nil {
                 ForEach(contexts.indices, id: \.self) { i in
                     Section {
@@ -87,4 +90,41 @@ struct ContextsView: View {
 #Preview {
     NavigationStack { ContextsView() }
         .environment(AppModel.preview())
+}
+
+/// How long what you send or decide waits on top before it counts, to take back, and for what:
+/// as on the Mac.
+private struct TakeBackSection: View {
+    @Environment(AppModel.self) private var model
+    let hold: Hold
+
+    var body: some View {
+        Section {
+            Picker("Wait", selection: Binding(get: { hold.secs }, set: { secs in change { $0.secs = secs } })) {
+                Text("Off").tag(0)
+                Text("3 s").tag(3)
+                Text("5 s").tag(5)
+                Text("10 s").tag(10)
+                Text("30 s").tag(30)
+            }
+            .accessibilityIdentifier("hold-secs")
+            ForEach(HoldKind.allCases) { kind in
+                Toggle(kind.title, isOn: Binding(
+                    get: { hold.kinds.contains(kind) },
+                    set: { on in change { $0.kinds = on ? $0.kinds + [kind] : $0.kinds.filter { $0 != kind } } }
+                ))
+                .disabled(hold.secs == 0)
+            }
+        } header: {
+            Text("Take back")
+        } footer: {
+            Text("What you send or decide waits on top, hazed, before it counts, so you can take it back.")
+        }
+    }
+
+    private func change(_ edit: (inout Hold) -> Void) {
+        var next = hold
+        edit(&next)
+        Task { await model.setHold(next) }
+    }
 }

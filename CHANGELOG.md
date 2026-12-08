@@ -12,6 +12,17 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Take back an answer: what you decide waits a few seconds before it counts, like a Slack reply
+  you send. The card stays on top, hazed, with the answer and the seconds left under it and a
+  button to take it back (⌘Z on the Mac); taken back, the decision is open again
+  (`POST /v1/decisions/{id}/unanswer`). Settings → Contexts → Take back says how long (off, 3, 5,
+  10 or 30 s) and for what: Slack replies, letting work use a tool, questions from work, Pico's
+  questions, work gone quiet.
+- Where it went says why: what had no project, by what started it (a Slack channel, your
+  messages, scheduled checks…) with how many steps and how big; and for each task, the subagents
+  it started, how widely it searched, files it read again, commands it ran again, failed tool
+  calls and how often it was sent back.
+
 - Where it went (Settings → Usage on the Mac and the iPhone, `pico spend`, `GET /v1/spend`): tokens,
   cost, the agents' time, yours and how long work waited on you, per project, PR or issue, task and
   card, over 24 hours, 7 or 30 days, to judge later what was worth it. It also says how much went

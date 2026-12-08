@@ -41,6 +41,25 @@
   import type { DaemonInfo } from '../host'
   import { ACCENTS, type Accent, editorName, type Pico } from '../pico.svelte'
   import { coloursOf, ICON_STYLE_IDS, ICON_STYLES, iconColour, swatch, type IconChoice } from '../icons/art'
+  import type { HoldKind } from '../api/types/HoldKind'
+  import { MOD } from '../format'
+
+  /** How long what you send or decide waits before it counts. */
+  const WAITS = [
+    { value: '0', label: 'Off' },
+    { value: '3', label: '3 s' },
+    { value: '5', label: '5 s' },
+    { value: '10', label: '10 s' },
+    { value: '30', label: '30 s' },
+  ] as const
+  /** What waits, to take back. */
+  const HOLD_KINDS: { kind: HoldKind; label: string; detail: string }[] = [
+    { kind: 'slack_reply', label: 'Slack replies', detail: 'What you send on Slack, as you' },
+    { kind: 'permission', label: 'Letting work use a tool', detail: 'Allow or deny' },
+    { kind: 'worker_question', label: 'Questions from work', detail: 'A worker asked you to choose' },
+    { kind: 'lead_question', label: 'Pico’s questions', detail: 'The lead asked you to choose' },
+    { kind: 'silent_worker', label: 'Work gone quiet', detail: 'Keep waiting or stop it' },
+  ]
 
   // Settings: a tab in the panel (the gear, ⌘, or the menu bar's Settings…). Slack, step by
   // step; how Pico looks.
@@ -628,6 +647,33 @@
             <Row label="Time zone" for="settings-time-zone">
               <Select id="settings-time-zone" label="Time zone" options={zones} value={pico.timeZone} onchange={(z) => void pico.setTimeZone(z, 'mouse')} />
             </Row>
+          </Group>
+        {/if}
+        {#if pico.hold}
+          {@const hold = pico.hold}
+          <Group
+            title="Take back"
+            hint="What you send or decide waits on top, hazed, before it counts, so you can take it back ({MOD}Z takes back the last)."
+          >
+            <Row label="Wait">
+              <Segmented
+                label="Wait before it counts"
+                options={WAITS}
+                value={String(hold.secs)}
+                onchange={(v) => void pico.setHold({ ...hold, secs: Number(v) }, 'mouse')}
+              />
+            </Row>
+            {#each HOLD_KINDS as k (k.kind)}
+              <Row label={k.label} detail={k.detail}>
+                <Switch
+                  label="Wait to take back: {k.label}"
+                  checked={hold.kinds.includes(k.kind)}
+                  disabled={hold.secs === 0}
+                  onchange={(on) =>
+                    void pico.setHold({ ...hold, kinds: on ? [...hold.kinds, k.kind] : hold.kinds.filter((x) => x !== k.kind) }, 'mouse')}
+                />
+              </Row>
+            {/each}
           </Group>
         {/if}
         <form onsubmit={saveContexts}>

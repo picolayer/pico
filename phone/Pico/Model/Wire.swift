@@ -247,8 +247,56 @@ struct Decision: Codable, Hashable, Sendable, Identifiable {
     var source: CardSource?
     var space: String?
     var createdAt: Date
+    /// Your answer, on its way: it counts at `held.at` unless you take it back.
+    var held: HeldAnswer?
 
     var id: Int { decisionId }
+}
+
+/// An answer you gave that counts only at `at`: until then, you can take it back.
+struct HeldAnswer: Codable, Hashable, Sendable {
+    var answer: String
+    var scope: String?
+    var reason: String?
+    var at: Date
+}
+
+/// What answering a decision did: counted (`signalId`), or held until `heldUntil`.
+struct AnswerResponse: Decodable, Sendable {
+    var decisionId: Int
+    var answer: String
+    var signalId: Int?
+    var heldUntil: Date?
+}
+
+/// What can be held a few seconds before it counts, so you can take it back.
+enum HoldKind: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
+    case slackReply = "slack_reply"
+    case permission
+    case workerQuestion = "worker_question"
+    case leadQuestion = "lead_question"
+    case silentWorker = "silent_worker"
+
+    var id: Self { self }
+
+    /// As Settings says it, as on the Mac.
+    var title: String {
+        switch self {
+        case .slackReply: String(localized: "Slack replies")
+        case .permission: String(localized: "Letting work use a tool")
+        case .workerQuestion: String(localized: "Questions from work")
+        case .leadQuestion: String(localized: "Pico’s questions")
+        case .silentWorker: String(localized: "Work gone quiet")
+        }
+    }
+}
+
+/// How long what you send or decide waits before it counts (`secs`, 0: never), and for what.
+struct Hold: Codable, Hashable, Sendable {
+    var secs: Int
+    var kinds: [HoldKind]
+
+    static let standard = Hold(secs: 5, kinds: HoldKind.allCases)
 }
 
 struct TaskLine: Codable, Hashable, Sendable, Identifiable {
@@ -293,6 +341,8 @@ struct Brief: Codable, Hashable, Sendable {
     @OrEmpty var cards: [Card] = []
     /// Replies you sent that haven't gone out yet: Undo stops them.
     @OrEmpty var sending: [Card] = []
+    /// Decisions you answered whose answer is held: taking it back brings them back.
+    @OrEmpty var held: [Decision] = []
     @OrEmpty var inProgress: [TaskLine] = []
     @OrEmpty var done: [TaskLine] = []
     @OrEmpty var blocked: [TaskLine] = []
@@ -379,6 +429,9 @@ struct PicoSettings: Codable, Hashable, Sendable {
     var timeZone: String?
     /// The Mac's own zone, which an empty `timeZone` follows.
     var macTimeZone: String?
+    /// How long what you send or decide waits, to take back, and for what. Left out (nil) of a
+    /// change, it stays; nil from an older Mac.
+    var hold: Hold?
 }
 
 /// A window of an agent's plan: how much of it is used (0 to 1, past 1 over the cap).
@@ -442,6 +495,8 @@ struct SpendReport: Codable, Hashable, Sendable {
     var refs: [SpendItem]
     var tasks: [SpendItem]
     var cards: [SpendItem]
+    /// What went under "(no project)", by what started it (a Slack channel, your messages...).
+    var unowned: [SpendItem]?
 }
 
 /// What something cost: tokens and money, the agents' time and yours.
@@ -471,6 +526,24 @@ struct SpendItem: Codable, Hashable, Sendable, Identifiable {
     var taskId: Int?
     var cardId: Int?
     var spend: Spend
+    /// For a task: why it cost what it did.
+    var why: SpendWhy?
+}
+
+/// What a task's agents did, to see why it cost what it did.
+struct SpendWhy: Codable, Hashable, Sendable {
+    var turns: Int
+    var toolCalls: Int
+    var subagents: Int
+    var searches: Int
+    var web: Int
+    var reads: Int
+    var rereads: Int
+    var reruns: Int
+    var edits: Int
+    var errors: Int
+    /// The above in a few words, the likeliest reasons first.
+    var signs: [String]
 }
 
 /// A decision as it was decided.
@@ -671,5 +744,45 @@ enum Wire {
         }
         guard let date = try? Date(base, strategy: .iso8601) else { return nil }
         return date.addingTimeInterval(fraction)
+    }
+}
+
+extension HoldKind {
+    /// The kind of hold an answer to a decision of `kind` takes.
+    static func of(_ kind: DecisionKind) -> HoldKind {
+        HoldKind(rawValue: kind.type) ?? .leadQuestion
+    }
+}
+
+/// Something you sent or decided, on its way: it counts at `at` unless you take it back.
+enum Going: Hashable, Sendable, Identifiable {
+    case reply(Card)
+    case answer(Decision)
+
+    var id: String {
+        switch self {
+        case .reply(let c): "c\(c.id)"
+        case .answer(let d): "d\(d.decisionId)"
+        }
+    }
+
+    var at: Date {
+        switch self {
+        case .reply(let c): c.reply?.sendsAt ?? .distantPast
+        case .answer(let d): d.held?.at ?? .distantPast
+        }
+    }
+
+    /// "Sending to Anna in #eng in 4 s", "Answering “Allow” in 4 s"; then "…" once it's due.
+    func line(at now: Date) -> String {
+        let left = Int(at.timeIntervalSince(now).rounded(.up))
+        switch self {
+        case .reply(let card):
+            let to = card.reply?.recipient ?? card.title
+            return left > 0 ? String(localized: "Sending to \(to) in \(left) s") : String(localized: "Sending to \(to)…")
+        case .answer(let d):
+            let answer = d.held?.answer ?? ""
+            return left > 0 ? String(localized: "Answering “\(answer)” in \(left) s") : String(localized: "Answering “\(answer)”…")
+        }
     }
 }

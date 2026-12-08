@@ -14,4 +14,9 @@ export type SpendReport = { since: string, total: Spend, projects: Array<SpendIt
 /**
  * PRs and issues, by the cards that are about them.
  */
-refs: Array<SpendItem>, tasks: Array<SpendItem>, cards: Array<SpendItem>, };
+refs: Array<SpendItem>, tasks: Array<SpendItem>, cards: Array<SpendItem>, 
+/**
+ * What went under "(no project)", by what started it: a Slack channel, your messages,
+ * scheduled checks, quick answers... (`kind: source`).
+ */
+unowned: Array<SpendItem>, };

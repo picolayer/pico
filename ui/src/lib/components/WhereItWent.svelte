@@ -77,6 +77,11 @@
   }
 
   const items = $derived<SpendItem[]>(report ? report[by] : [])
+
+  /** A source's steps, and how big each was on average: big steps are a big context. */
+  function each(s: Spend): string {
+    return s.steps === 0 ? times(s) : `${s.steps} ${s.steps === 1 ? 'step' : 'steps'}, ${count(Math.round(s.tokens / s.steps))} tokens each · ${times(s)}`
+  }
 </script>
 
 <Group title="Where it went" hint="Projects and tasks add up to the whole; a card or a PR counts all the work behind it, so they overlap. Your time is reading cards and writing to Pico, on this Mac and the iPhone.">
@@ -103,7 +108,7 @@
     <Segmented label="Where it went, by" options={BY} value={by} onchange={(b) => (by = b)} />
   {/snippet}
   {#each items as i (i.kind + i.id)}
-    <Row label={i.title || i.id} detail="{i.kind === 'project' ? '' : `${i.id} · `}{times(i.spend)}">
+    <Row label={i.title || i.id} detail="{i.kind === 'project' ? '' : `${i.id} · `}{times(i.spend)}{i.why?.signs.length ? `\n${i.why.signs.join(' · ')}` : ''}">
       <span class="spent">
         {cost(i.spend)}{#if i.spend.system1_tokens > 0}<span class="s1" title="What a System-1 model could have done"
             >{` · ${share(i.spend)}% System-1`}</span
@@ -114,6 +119,20 @@
     <Row detail={report ? 'Nothing yet in this time.' : 'Looking…'} />
   {/each}
 </Group>
+{#if by === 'projects' && report && report.unowned.length > 0}
+  <Group
+    title="With no project"
+    hint="Work that started no task and put up no card in a project, by what started it: the steps it took, and their size. A big step is a big context."
+  >
+    {#each report.unowned as i (i.id)}
+      <Row label={i.title} detail={each(i.spend)}>
+        <span class="spent">
+          {cost(i.spend)}{#if i.spend.system1_tokens > 0}<span class="s1">{` · ${share(i.spend)}% System-1`}</span>{/if}
+        </span>
+      </Row>
+    {/each}
+  </Group>
+{/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <style>

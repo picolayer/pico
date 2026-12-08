@@ -17,7 +17,7 @@
   import Prompt from './Prompt.svelte'
   import Requests from './Requests.svelte'
   import Reader from './Reader.svelte'
-  import Sending from './Sending.svelte'
+  import Going from './Going.svelte'
   import Settings from './Settings.svelte'
   import CardMenu from './CardMenu.svelte'
   import StopDialog from './StopDialog.svelte'
@@ -243,9 +243,6 @@
     </div>
   {/if}
 
-  <!-- A reply you sent waits a few seconds before it goes: Undo, until then. -->
-  <Sending cards={pico.sending} onundo={(card) => void pico.undoSend(card, 'mouse')} />
-
   <!-- The prompt stays at the top, like Spotlight: opening a card never moves it. -->
   <!-- Settings is its own place: no prompt while it's open. -->
   {#if pico.view !== 'settings'}<Prompt {pico} bind:input />{/if}
@@ -253,6 +250,11 @@
 
   {#if pico.view === 'cards'}
     <div class="view">
+      <!-- What you sent or decided waits a few seconds before it counts: on top, to take back. -->
+      <Going
+        items={pico.going}
+        ontakeback={(i) => void (i.kind === 'reply' ? pico.undoSend(i.card, 'mouse') : pico.takeBack(i.card, 'mouse'))}
+      />
       {#if pico.items.length > 0}
         <section aria-label="Cards">
           <div role="listbox" aria-label="Cards" class="cards">
@@ -346,7 +348,7 @@
             {/each}
           </div>
         </section>
-      {:else if pico.requests.length === 0 && pico.status !== 'connecting'}
+      {:else if pico.requests.length === 0 && pico.going.length === 0 && pico.status !== 'connecting'}
         <div class="empty calm"><PicoSprite pose={pico.brief.done.length > 0 ? 'done' : 'idle'} accent={pico.accent} size={36} /><span>Nothing needs you.</span></div>
       {/if}
       {#if pico.brief.later.length > 0}

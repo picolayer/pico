@@ -88,8 +88,8 @@ the iPhone calls isn't in the router any more).
 |---|---|---|---|---|
 | What they said, and the draft in your voice to change | | ✓ | ✓ | Your changes stay while the card's up (iPhone: until the app quits). What they said shows Slack's bold, italic and struck-through text as such, and a long message its first 8 lines, with Show the whole message (`LongText.svelte`, `SlackMessage`). |
 | `@` people in the reply | `GET /v1/suggest` | ✓ | ✓ | |
-| Send (as you, after you say so) | `POST /v1/cards/{id}/send` | ✓ | ✓ | It goes out 5 s later, from the daemon (so it still goes if the iPhone app is put away); the card waits in the brief's `sending` until then. |
-| Undo, in the 5 s before it goes out: a draft again, its card back with what you wrote | `POST /v1/cards/{id}/unsend` | ✓ | ✓ | A line over the prompt says who it's to and the seconds left, with Undo (Mac: ⌘Z too, for the last one). Undo from either device. |
+| Send (as you, after you say so) | `POST /v1/cards/{id}/send` | ✓ | ✓ | It goes out when its wait is over (Settings → Take back; 5 s unless changed), from the daemon (so it still goes if the iPhone app is put away); the card waits in the brief's `sending` until then. |
+| Take it back, before it goes out: a draft again, its card back with what you wrote | `POST /v1/cards/{id}/unsend` | ✓ | ✓ | The card stays on top of the cards, hazed, with who it's to and the seconds left under it and a take-back button (Mac: ⌘Z too, for the last one). From either device. |
 | A reply that didn't go out comes back saying why (Slack said no, or Pico stopped first), with what you wrote | | ✓ | ✓ | A restart never sends one late: it comes back instead. |
 | Send and start the work it hands you | `POST /v1/cards/{id}/send`, `/act` | ✓ | ✓ | |
 | React ✅ instead of replying | `POST /v1/cards/{id}/react` | ✓ | ✓ | Only an answer to someone's message. |
@@ -103,6 +103,8 @@ the iPhone calls isn't in the router any more).
 | Choose | `POST /v1/decisions/{id}/answer` | ✓ | ✓ | One-way choices ask first. |
 | Ask about it first, and the answers | `POST /v1/decisions/{id}/ask` | ✓ | ✓ | |
 | Answer in your words (a question asks instead) | `POST /v1/decisions/{id}/answer`, `/ask` | ✓ | ✓ | |
+| Take an answer back before it counts: the decision on top, hazed, with the answer and the seconds left under it and a take-back button; taken back, it's open again | `POST /v1/decisions/{id}/unanswer` | ✓ | ✓ | Held in the daemon (`decisions.held`, the brief's `held`), so it counts even if the app is put away; a restart never counts one late. Mac: ⌘Z takes back the last. Asking about it waits until it's taken back. |
+| What waits to be taken back, and how long: off, 3, 5, 10 or 30 s; Slack replies, letting work use a tool, questions from work, Pico's questions, work gone quiet | `GET`/`PUT /v1/settings` (`hold`) | ✓ | ✓ | Settings → Contexts → Take back on both. 5 s for everything unless changed. |
 | A permission request's command, in one line | | ✓ | ✓ | |
 | Later | `POST /v1/decisions/{id}/later` | ✓ | ✓ | |
 | Move to a project | `POST /v1/decisions/{id}/project` | ✓ | ✓ | |
@@ -134,6 +136,8 @@ the iPhone calls isn't in the router any more).
 | Out of usage: when it's back, and what waits | `GET /v1/events` (`usage`) | ✓ | ✓ | |
 | Beside the gear: % used (the default) or % left, chosen in Settings → Usage | | ✓ | ✓ | The iPhone's is a ring around the gear: it fills with what's used, or what's left. |
 | Where it went: tokens, cost, the agents' time, yours and how long work waited on you, per project, PR or issue, task and card, over 24 hours, 7 or 30 days | `GET /v1/spend` | ✓ | ✓ | Settings → Usage → Where it went. CLI: `pico spend`. Projects and tasks add up to the whole; a card or a PR counts all the work behind it. |
+| What had no project, by what started it: a Slack channel, your messages, scheduled checks, quick answers…, with how many steps and how big each was | `GET /v1/spend` (`unowned`) | ✓ | ✓ | Settings → Usage → Where it went → Projects. Projects you merged count as one (`monism` → `pico`). |
+| Why a task cost what it did: subagents started, how widely it searched (files and the web), files read again, the same commands run again, failed tool calls, how often it was sent back | `GET /v1/spend` (`why`) | ✓ | ✓ | From its workers' tool calls in the log. Settings → Usage → Where it went → Tasks; `pico spend`. |
 | What a System-1 model (a fast classifier, like Jev) could have done: the tokens of lead steps that only picked or sorted | `GET /v1/spend` | ✓ | ✓ | Nothing to do, dismiss, merge, recommend, close a decision, flag a risk, move or set a space, camera mode, cancel something scheduled. Anything written (a reply, a card, a worker's instructions) isn't. |
 | Your time: a card open while the app is in front of you (at most 10 minutes a look), and the time between keystrokes writing a message, an answer, a question or a reply | `POST /v1/attention` | ✓ | ✓ | A pause of more than 30 seconds isn't writing. The iPhone counts a card while its detail is open. |
 
@@ -209,6 +213,7 @@ Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` read
 | `GET /v1/decisions/{id}` | | | ✓ |
 | `POST /v1/decisions/{id}/answer` | ✓ | ✓ | ✓ |
 | `POST /v1/decisions/{id}/ask` | ✓ | ✓ | ✓ |
+| `POST /v1/decisions/{id}/unanswer` | ✓ | ✓ | |
 | `POST /v1/decisions/{id}/later` | ✓ | ✓ | |
 | `POST /v1/decisions/{id}/project` | ✓ | ✓ | ✓ |
 | `POST /v1/stop` | ✓ | ✓ | ✓ |

@@ -5,6 +5,8 @@ import { AttentionClock, type Target } from './attention'
 import { type Api, ApiError, Unreachable, describe } from './api/client'
 import { forgetRepliesExcept, keepPrompt, keepSent, keptPrompt, parsePrompt } from './drafts'
 import type { Access } from './api/types/Access'
+import type { Hold } from './api/types/Hold'
+import type { HoldKind } from './api/types/HoldKind'
 import type { AgentsUsage } from './api/types/AgentsUsage'
 import type { Brief } from './api/types/Brief'
 import type { ActivityKind } from './api/types/ActivityKind'
@@ -88,6 +90,7 @@ export const EMPTY_BRIEF: Brief = {
   needs_you: [],
   cards: [],
   sending: [],
+  held: [],
   in_progress: [],
   done: [],
   blocked: [],
@@ -605,6 +608,7 @@ export class Pico {
       this.access = s.access ?? 'ask'
       this.timeZone = s.time_zone ?? null
       this.macTimeZone = s.mac_time_zone ?? null
+      this.hold = s.hold ?? null
       dev.on = this.developer
     } catch {
       // An older daemon, or not reachable yet: as it was.
@@ -637,6 +641,23 @@ export class Pico {
     } catch (e) {
       this.timeZone = was
       this.error = `Couldn't change the time zone: ${describe(e)}`
+    }
+  }
+
+  /** How long what you send or decide waits on top before it counts, to take back, and for what;
+   * null: an older daemon that doesn't hold anything but replies. */
+  hold = $state<Hold | null>(null)
+
+  async setHold(hold: Hold, via: Via): Promise<void> {
+    const was = this.hold
+    this.hold = hold
+    try {
+      const s = await this.api.setSettings({ developer: this.developer === true, access: this.access, hold })
+      this.hold = s.hold ?? hold
+      this.track('hold', { secs: hold.secs, kinds: hold.kinds.join(','), via })
+    } catch (e) {
+      this.hold = was
+      this.error = `Couldn't change what waits to be taken back: ${describe(e)}`
     }
   }
 
@@ -846,10 +867,48 @@ export class Pico {
     }
   }
 
-  /** Undo the reply you sent last, while it's still on its way (⌘Z). */
+  /** Decisions you answered whose answer is held, oldest first: taking it back brings them back. */
+  get held(): NeedsYouItem[] {
+    return this.brief.held ?? []
+  }
+
+  /** Take back your answer to `card` before it counts: the decision is back, open. */
+  async takeBack(card: NeedsYouItem, via: Via): Promise<void> {
+    const id = card.decision_id
+    this.track('answer_taken_back', { ...this.cardDetail(card), via })
+    const back: NeedsYouItem = { ...card, held: undefined }
+    this.brief = {
+      ...this.brief,
+      held: this.held.filter((d) => d.decision_id !== id),
+      needs_you: [back, ...this.brief.needs_you.filter((d) => d.decision_id !== id)],
+    }
+    this.answering = this.answering.filter((a) => a !== id)
+    this.error = null
+    this.selectCard(id)
+    try {
+      await this.api.unanswer(id)
+    } catch (e) {
+      // Too late (it counted), or Pico couldn't be reached: the next brief says which.
+      this.answering = [...this.answering, id]
+      this.error = `Couldn't take it back: ${describe(e)}`
+    }
+  }
+
+  /** What's on its way, to take back: replies you sent and answers you gave, each with when it
+   * goes, in the order you sent them. */
+  get going(): ({ kind: 'reply'; card: Card; at: number } | { kind: 'answer'; card: NeedsYouItem; at: number })[] {
+    const at = (t: string | null | undefined) => Date.parse(t ?? '') || 0
+    return [
+      ...this.sending.map((card) => ({ kind: 'reply' as const, card, at: at(card.reply?.sends_at) })),
+      ...this.held.map((card) => ({ kind: 'answer' as const, card, at: at(card.held?.at) })),
+    ].sort((a, b) => a.at - b.at)
+  }
+
+  /** Take back what you sent or decided last, while it's still on its way (⌘Z). */
   undoLastSend(via: Via): boolean {
-    const last = this.sending.at(-1)
-    if (last) void this.undoSend(last, via)
+    const last = this.going.at(-1)
+    if (last?.kind === 'reply') void this.undoSend(last.card, via)
+    else if (last?.kind === 'answer') void this.takeBack(last.card, via)
     return !!last
   }
 
@@ -1382,7 +1441,11 @@ export class Pico {
     this.answering = [...this.answering, id]
     this.error = null
     try {
-      await this.api.answer(id, { answer })
+      const r = await this.api.answer(id, { answer })
+      // Held, to take back: on its way, at the top, until the daemon's next brief says the same.
+      if (r.held_until && !this.held.some((d) => d.decision_id === id)) {
+        this.brief = { ...this.brief, held: [...this.held, { ...card, held: { answer: r.answer, at: r.held_until } }] }
+      }
     } catch (e) {
       // Already answered elsewhere (the CLI, the phone): it's gone either way.
       if (e instanceof ApiError && e.status === 409) return
@@ -1732,8 +1795,9 @@ export class Pico {
       this.askToStop('key')
       return true
     }
-    // ⌘Z, with nothing typed to undo: the reply you just sent doesn't go.
-    if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey && !this.draft && this.sending.length > 0) {
+    // ⌘Z, with nothing typed to undo: the reply you just sent doesn't go, the answer you just
+    // gave doesn't count.
+    if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey && !this.draft && this.going.length > 0) {
       return this.undoLastSend('key')
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {

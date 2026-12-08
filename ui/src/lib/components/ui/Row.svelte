@@ -64,6 +64,8 @@
     color: var(--dim);
     font-size: 12px;
     line-height: 1.4;
+    /* A detail of more than one line keeps its lines. */
+    white-space: pre-line;
   }
   .control {
     display: flex;

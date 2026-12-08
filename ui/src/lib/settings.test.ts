@@ -410,8 +410,18 @@ test('Usage: where the tokens and the time went, by project, PR, task or card, a
           spend: spend(800_000, 4.2),
         },
       ],
-      tasks: [],
+      tasks: [
+        {
+          kind: 'task',
+          id: 't151',
+          title: 'AES benchmark',
+          task_id: 151,
+          spend: spend(900_000, 5),
+          why: { turns: 7, tool_calls: 80, subagents: 3, searches: 4, web: 0, reads: 30, rereads: 12, reruns: 0, edits: 5, errors: 0, signs: ['started 3 subagents', 'sent back 6 times'] },
+        },
+      ],
       cards: [],
+      unowned: [{ kind: 'source', id: 'slack:#eng', title: 'Slack #eng', spend: { ...spend(400_000, 2, 200_000), steps: 4 } }],
     }
   })
   const went = await screen.findByRole('region', { name: 'Where it went' })
@@ -419,9 +429,14 @@ test('Usage: where the tokens and the time went, by project, PR, task or card, a
   expect(within(went).getByTestId('system1')).toHaveTextContent('25% · $0.50 · 500.0k tokens')
   const by = screen.getByRole('region', { name: 'By' })
   expect(by).toHaveTextContent(/pico\s*agents 25m · you 4m\s*\$9\.10 · 1\.5M tokens · 7% System-1/)
+  const none = screen.getByRole('region', { name: 'With no project' })
+  expect(none).toHaveTextContent(/Slack #eng\s*4 steps, 100\.0k tokens each · agents 25m · you 4m\s*\$2\.00 · 400\.0k tokens · 50% System-1/)
   await user.click(within(by).getByRole('radio', { name: 'PRs & issues' }))
+  expect(screen.queryByRole('region', { name: 'With no project' })).toBeNull()
   expect(by).toHaveTextContent(/#518\s*picolayer\/pico#518 · agents 25m/)
   await user.click(within(by).getByRole('radio', { name: 'Tasks' }))
+  expect(by).toHaveTextContent(/AES benchmark\s*t151 · agents 25m · you 4m\s*started 3 subagents · sent back 6 times/)
+  await user.click(within(by).getByRole('radio', { name: 'Cards' }))
   expect(by).toHaveTextContent('Nothing yet in this time.')
   await user.click(within(went).getByRole('radio', { name: '30 days' }))
   await waitFor(() => expect(api.spendDays.at(-1)).toBe(30))
@@ -457,6 +472,28 @@ test("the time zone Pico tells times in is the Mac's until another is chosen, an
 
   await user.selectOptions(zone, "This Mac's (Europe/Kyiv)")
   await waitFor(() => expect(api.settingsState.time_zone).toBe(''))
+})
+
+test('what waits to be taken back, and how long, is kept by the daemon', async () => {
+  const { api, pico, user } = open('contexts')
+  const take = await screen.findByRole('region', { name: 'Take back' })
+  expect(within(take).getByRole('radio', { name: '5 s' })).toBeChecked()
+  const permission = within(take).getByRole('switch', { name: 'Wait to take back: Letting work use a tool' })
+  expect(permission).toBeChecked()
+
+  await user.click(permission)
+  await waitFor(() => expect(pico.hold?.kinds).not.toContain('permission'))
+  expect(api.callsOf('set_settings').at(-1)).toEqual({
+    op: 'set_settings',
+    settings: {
+      developer: false,
+      access: 'ask',
+      hold: { secs: 5, kinds: ['slack_reply', 'worker_question', 'lead_question', 'silent_worker'] },
+    },
+  })
+  await user.click(within(take).getByRole('radio', { name: 'Off' }))
+  await waitFor(() => expect(api.settingsState.hold?.secs).toBe(0))
+  expect(within(take).getByRole('switch', { name: 'Wait to take back: Slack replies' })).toBeDisabled()
 })
 
 test('the daemon the app runs: whether it answers, restarting it, its logs and the pico command', async () => {

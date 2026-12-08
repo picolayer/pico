@@ -94,6 +94,7 @@ pub async fn build(store: &Store) -> pico_store::Result<Brief> {
             recommendation_reason: d.recommendation_reason,
             asked: d.asked,
             created_at: d.created_at,
+            held: d.held,
         })
         .collect();
 
@@ -197,7 +198,21 @@ pub async fn build(store: &Store) -> pico_store::Result<Brief> {
     let usage = store.usage_limits().await?;
     // A reply you sent that hasn't gone out yet isn't waiting on you: it's its own list, for Undo.
     let (sending, cards) = cards.into_iter().partition(|c| c.reply.as_ref().is_some_and(|r| r.sends_at.is_some()));
-    Ok(Brief { needs_you, cards, sending, in_progress, done, blocked, pending, answering, usage, later: later.items() })
+    // So is a decision you answered whose answer is held: it's on its way, for Undo.
+    let (held, needs_you) = needs_you.into_iter().partition(|d| d.held.is_some());
+    Ok(Brief {
+        needs_you,
+        cards,
+        sending,
+        held,
+        in_progress,
+        done,
+        blocked,
+        pending,
+        answering,
+        usage,
+        later: later.items(),
+    })
 }
 
 /// Where signal `id` came from, when that's outside pico: a Slack message, and its workspace.

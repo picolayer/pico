@@ -1034,6 +1034,10 @@ pub struct SpendReport {
     pub refs: Vec<SpendItem>,
     pub tasks: Vec<SpendItem>,
     pub cards: Vec<SpendItem>,
+    /// What went under "(no project)", by what started it: a Slack channel, your messages,
+    /// scheduled checks, quick answers... (`kind: source`).
+    #[serde(default)]
+    pub unowned: Vec<SpendItem>,
 }
 
 /// What something cost: tokens and money, the agents' time and yours.
@@ -1067,6 +1071,8 @@ pub enum SpendKind {
     Issue,
     Task,
     Card,
+    /// What started some work: a Slack channel, your messages, scheduled checks.
+    Source,
 }
 
 /// One project, PR, issue, task or card, and what it cost.
@@ -1087,6 +1093,37 @@ pub struct SpendItem {
     #[ts(optional)]
     pub card_id: Option<CardId>,
     pub spend: Spend,
+    /// For a task: why it cost what it did, from what its agents did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub why: Option<SpendWhy>,
+}
+
+/// What a task's agents did in the period, to see why it cost what it did: how often it was sent
+/// back, how widely it looked, what it did again.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SpendWhy {
+    /// Worker turns: the first, and each time it was sent back.
+    pub turns: u64,
+    pub tool_calls: u64,
+    /// Subagents it started (Claude Code's Agent tool).
+    pub subagents: u64,
+    /// Searches in files (grep, glob).
+    pub searches: u64,
+    /// Web searches and pages fetched.
+    pub web: u64,
+    pub reads: u64,
+    /// Reads of a file it had already read.
+    pub rereads: u64,
+    /// Shell commands it had already run, the same again.
+    pub reruns: u64,
+    pub edits: u64,
+    /// Tool calls that failed.
+    pub errors: u64,
+    /// The above in a few words, the likeliest reasons first: "started 4 subagents", "read files
+    /// it had already read 38 times".
+    pub signs: Vec<String>,
 }
 
 /// Time you spent on something (`POST /v1/attention`), as the app saw it: reading a card while
@@ -1160,6 +1197,7 @@ impl fmt::Display for SpendReport {
             ("PRS AND ISSUES", &self.refs),
             ("TASKS", &self.tasks),
             ("CARDS", &self.cards),
+            ("(NO PROJECT), BY WHAT STARTED IT", &self.unowned),
         ] {
             if items.is_empty() {
                 continue;
@@ -1184,6 +1222,9 @@ impl fmt::Display for SpendReport {
                     short(s.system1_tokens),
                     one_line(&i.title, 60)
                 )?;
+                if let Some(w) = i.why.as_ref().filter(|w| !w.signs.is_empty()) {
+                    writeln!(f, "  {:<24} {}", "", w.signs.join(" · "))?;
+                }
             }
         }
         Ok(())
@@ -1402,6 +1443,87 @@ pub struct Decision {
     pub priority: Priority,
     pub created_at: Time,
     pub answered_at: Option<Time>,
+    /// Your answer, held before it counts so you can take it back (Settings → Undo).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held: Option<HeldAnswer>,
+}
+
+/// An answer you gave that counts only at `at`: until then, you can take it back.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct HeldAnswer {
+    /// The option you chose, or what you wrote.
+    pub answer: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub scope: Option<Scope>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reason: Option<String>,
+    pub at: Time,
+}
+
+/// What can be held a few seconds before it counts, so you can take it back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Display, EnumString, IntoStaticStr, TS)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+#[ts(export)]
+pub enum HoldKind {
+    /// A reply you send on Slack, as you.
+    SlackReply,
+    /// Letting a worker use a tool, or not.
+    Permission,
+    /// Answering a worker's question.
+    WorkerQuestion,
+    /// Answering the lead's question.
+    LeadQuestion,
+    /// What to do about a worker gone quiet.
+    SilentWorker,
+}
+
+impl HoldKind {
+    pub const ALL: [HoldKind; 5] = [
+        HoldKind::SlackReply,
+        HoldKind::Permission,
+        HoldKind::WorkerQuestion,
+        HoldKind::LeadQuestion,
+        HoldKind::SilentWorker,
+    ];
+
+    /// The kind of hold an answer to a decision of `kind` takes.
+    pub fn of(kind: &DecisionKind) -> HoldKind {
+        match kind {
+            DecisionKind::WorkerQuestion => HoldKind::WorkerQuestion,
+            DecisionKind::Permission { .. } => HoldKind::Permission,
+            DecisionKind::LeadQuestion => HoldKind::LeadQuestion,
+            DecisionKind::SilentWorker => HoldKind::SilentWorker,
+        }
+    }
+}
+
+/// How long what you send or decide waits before it counts (`secs`, 0: never), and for what.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Hold {
+    pub secs: u32,
+    pub kinds: Vec<HoldKind>,
+}
+
+impl Hold {
+    /// Longest wait you can set.
+    pub const MAX_SECS: u32 = 60;
+
+    /// How long something of `kind` waits, if it does.
+    pub fn of(&self, kind: HoldKind) -> Option<std::time::Duration> {
+        (self.secs > 0 && self.kinds.contains(&kind)).then(|| std::time::Duration::from_secs(self.secs.into()))
+    }
+}
+
+impl Default for Hold {
+    /// Five seconds, for everything.
+    fn default() -> Hold {
+        Hold { secs: 5, kinds: HoldKind::ALL.to_vec() }
+    }
 }
 
 impl Decision {
@@ -1683,6 +1805,10 @@ pub struct NeedsYouItem {
     #[ts(optional)]
     pub space: Option<String>,
     pub created_at: Time,
+    /// Your answer, on its way: it counts at `held.at` unless you take it back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub held: Option<HeldAnswer>,
 }
 
 /// A task in one of the brief's task sections.
@@ -1720,6 +1846,9 @@ pub struct Brief {
     /// Replies you sent that haven't gone out yet (`reply.sends_at`): Undo stops them.
     #[serde(default)]
     pub sending: Vec<Card>,
+    /// Decisions you answered whose answer is held (`held`): taking it back brings them back.
+    #[serde(default)]
+    pub held: Vec<NeedsYouItem>,
     pub in_progress: Vec<TaskLine>,
     pub done: Vec<TaskLine>,
     pub blocked: Vec<TaskLine>,
@@ -2173,6 +2302,11 @@ pub mod api {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         pub mac_time_zone: Option<String>,
+        /// How long what you send or decide waits, to take back, and for what. Left out of a
+        /// change, it stays as it was.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub hold: Option<super::Hold>,
     }
 
     /// How much work may do without asking you. Reading is always fine.
@@ -2256,7 +2390,14 @@ pub mod api {
     pub struct AnswerResponse {
         pub decision_id: DecisionId,
         pub answer: String,
-        pub signal_id: SignalId,
+        /// The signal for the lead, once the answer counts (not while it's held).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub signal_id: Option<SignalId>,
+        /// Held until then, to take back (`POST /v1/decisions/{id}/unanswer`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub held_until: Option<Time>,
     }
 
     #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

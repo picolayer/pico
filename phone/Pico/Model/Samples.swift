@@ -149,7 +149,7 @@ extension HistoryItem {
 // MARK: - What Settings and the rest show, made up
 
 extension PicoSettings {
-    static let sample = PicoSettings(developer: false, access: .ask, timeZone: "", macTimeZone: "Europe/Kyiv")
+    static let sample = PicoSettings(developer: false, access: .ask, timeZone: "", macTimeZone: "Europe/Kyiv", hold: .standard)
 }
 
 extension AgentsUsage {
@@ -197,10 +197,22 @@ extension SpendReport {
                 SpendItem(kind: "pr", id: "picolayer/pico#518", title: "#518", url: "https://github.com/picolayer/pico/pull/518", spend: spend(3_900_000, 21.6, agents: 95, you: 14, waited: 40)),
             ],
             tasks: [
-                SpendItem(kind: "task", id: "t58", title: "Fix flaky ingest test", taskId: 58, spend: spend(2_400_000, 13.1, agents: 64, you: 6, waited: 40)),
+                SpendItem(
+                    kind: "task", id: "t58", title: "Fix flaky ingest test", taskId: 58,
+                    spend: spend(2_400_000, 13.1, agents: 64, you: 6, waited: 40),
+                    why: SpendWhy(
+                        turns: 7, toolCalls: 210, subagents: 3, searches: 22, web: 4, reads: 80, rereads: 31,
+                        reruns: 9, edits: 12, errors: 2,
+                        signs: ["started 3 subagents", "read files it had already read 31 times", "ran the same commands again 9 times", "sent back 6 times"]
+                    )
+                ),
             ],
             cards: [
                 SpendItem(kind: "card", id: "c95", title: "PR #518 is ready", taskId: 58, cardId: 95, spend: spend(2_500_000, 13.6, agents: 66, you: 9, waited: 40)),
+            ],
+            unowned: [
+                SpendItem(kind: "source", id: "slack:#eng", title: "Slack #eng", spend: spend(1_100_000, 4.1, agents: 25, you: 0, system1: 600_000)),
+                SpendItem(kind: "source", id: "message", title: "Your messages", spend: spend(600_000, 2.27, agents: 15, you: 12, system1: 200_000)),
             ]
         )
     }

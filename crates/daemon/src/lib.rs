@@ -108,14 +108,21 @@ pub struct AppState {
     pub agents: std::sync::OnceLock<Vec<usage::Agent>>,
     /// Apple's push service, for notifications on the phones.
     pub push: std::sync::OnceLock<Arc<push::Apns>>,
-    /// How long a reply you send waits before it goes out ([`SEND_DELAY`]; tests make it short).
-    pub send_delay: std::sync::RwLock<Duration>,
+    /// How long anything held waits, instead of Settings' seconds (tests make it short).
+    pub send_delay: std::sync::RwLock<Option<Duration>>,
     /// One reply going out, or one undo, at a time: an undo never races its reply out the door.
     pub sends: tokio::sync::Mutex<()>,
 }
 
-/// How long a reply you send waits before it goes out: Undo stops it until then.
-pub const SEND_DELAY: Duration = Duration::from_secs(5);
+impl AppState {
+    /// How long something of `kind` you send or decide waits before it counts, so you can take
+    /// it back (Settings → Undo); None: it counts at once.
+    pub async fn held_for(&self, kind: pico_protocol::HoldKind) -> Result<Option<Duration>, StoreError> {
+        let wait = pico_core::hold::load(&self.store).await?.of(kind);
+        let instead = *self.send_delay.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+        Ok(wait.map(|w| instead.unwrap_or(w)))
+    }
+}
 
 /// Sends a reply you approved to where it goes (Slack), as you.
 #[async_trait::async_trait]
@@ -165,7 +172,7 @@ impl AppState {
             agents: std::sync::OnceLock::new(),
             push: std::sync::OnceLock::new(),
             access: std::sync::OnceLock::new(),
-            send_delay: std::sync::RwLock::new(SEND_DELAY),
+            send_delay: std::sync::RwLock::new(None),
             sends: tokio::sync::Mutex::new(()),
         })
     }
@@ -734,9 +741,96 @@ async fn decision(State(s): Shared, Path(id): Path<String>) -> ApiResult<Decisio
 }
 
 async fn answer(State(s): Shared, Path(id): Path<String>, Json(req): Json<AnswerRequest>) -> ApiResult<AnswerResponse> {
-    let r = intake::answer(&s.store, s.clock.now(), decision_id(&id)?, &req.answer, req.scope, req.reason).await?;
-    s.recorded();
-    Ok(Json(r))
+    let id = decision_id(&id)?;
+    let decision = s.store.decision(id).await?;
+    if !decision.is_open() {
+        return Err(ApiError(StatusCode::CONFLICT, format!("{id} is already answered")));
+    }
+    if decision.held.is_some() {
+        return Err(ApiError(StatusCode::CONFLICT, format!("your answer to {id} is already on its way")));
+    }
+    let Some(wait) = s.held_for(pico_protocol::HoldKind::of(&decision.kind)).await? else {
+        let r = intake::answer(&s.store, s.clock.now(), id, &req.answer, req.scope, req.reason).await?;
+        s.recorded();
+        return Ok(Json(r));
+    };
+    // Held, to take back until it counts: as it will count (an option's number is the option).
+    let intake::Resolved { answer, reason } = intake::resolve_answer(&decision, &req.answer)?;
+    let now = s.clock.now();
+    let held = pico_protocol::HeldAnswer {
+        answer: answer.clone(),
+        scope: req.scope,
+        reason: reason.or(req.reason),
+        at: now + chrono::TimeDelta::from_std(wait).unwrap_or_default(),
+    };
+    let _one = s.sends.lock().await;
+    let decision = s.store.hold_answer(id, Some(&held), now).await?;
+    if let Some(at) = decision.held.as_ref().map(|h| h.at) {
+        let state = s.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(wait).await;
+            count_answer(&state, id, at).await;
+        });
+    }
+    s.changed.send_replace(());
+    Ok(Json(AnswerResponse { decision_id: id, answer, signal_id: None, held_until: Some(held.at) }))
+}
+
+/// `POST /v1/decisions/{id}/unanswer`: take back an answer you gave, before it counts. The
+/// decision is back, open.
+async fn unanswer(State(s): Shared, Path(id): Path<String>) -> ApiResult<Decision> {
+    let id = decision_id(&id)?;
+    let _one = s.sends.lock().await;
+    let decision = s.store.decision(id).await?;
+    if !decision.is_open() {
+        return Err(ApiError(StatusCode::CONFLICT, format!("too late: your answer to {id} already counts")));
+    }
+    if decision.held.is_none() {
+        return Err(ApiError(StatusCode::CONFLICT, format!("no answer to {id} is on its way")));
+    }
+    let decision = s.store.hold_answer(id, None, s.clock.now()).await?;
+    s.changed.send_replace(());
+    Ok(Json(decision))
+}
+
+/// Your held answer to decision `id` counts now, unless you took it back (or answered again)
+/// since: it was due `at`.
+async fn count_answer(s: &Arc<AppState>, id: DecisionId, at: pico_protocol::Time) {
+    let _one = s.sends.lock().await;
+    let Ok(d) = s.store.decision(id).await else { return };
+    let Some(held) = d.held.filter(|h| h.at == at && d.answer.is_none()) else { return };
+    match intake::answer(&s.store, s.clock.now(), id, &held.answer, held.scope, held.reason).await {
+        Ok(_) => s.recorded(),
+        Err(e) => {
+            tracing::warn!(decision = %id, error = %e, "a held answer couldn't count");
+            let _ = s.store.hold_answer(id, None, s.clock.now()).await;
+            s.changed.send_replace(());
+        }
+    }
+}
+
+/// Answers a restart caught while held: one still due counts when due; one overdue doesn't count
+/// late, unasked: the decision is back, to answer again.
+pub async fn resume_held_answers(s: &Arc<AppState>) {
+    let Ok(open) = s.store.open_decisions().await else { return };
+    let now = s.clock.now();
+    for d in open {
+        let Some(at) = d.held.as_ref().map(|h| h.at) else { continue };
+        match (at - now).to_std() {
+            Ok(wait) if !wait.is_zero() => {
+                let state = s.clone();
+                tokio::spawn(async move {
+                    tokio::time::sleep(wait).await;
+                    count_answer(&state, d.id, at).await;
+                });
+            }
+            _ => {
+                if let Err(e) = s.store.hold_answer(d.id, None, now).await {
+                    tracing::error!(decision = %d.id, error = %e, "couldn't bring back an answer a restart caught");
+                }
+            }
+        }
+    }
 }
 
 /// `POST /v1/decisions/{id}/ask`: a question about an open decision. It's kept with the
@@ -746,7 +840,11 @@ async fn ask(State(s): Shared, Path(id): Path<String>, Json(req): Json<AskReques
     if question.is_empty() {
         return Err(ApiError(StatusCode::BAD_REQUEST, "the question is empty".into()));
     }
-    let (d, index) = s.store.ask_about(decision_id(&id)?, question, s.clock.now()).await?;
+    let id = decision_id(&id)?;
+    if s.store.decision(id).await?.held.is_some() {
+        return Err(ApiError(StatusCode::CONFLICT, format!("your answer to {id} is on its way: take it back to ask")));
+    }
+    let (d, index) = s.store.ask_about(id, question, s.clock.now()).await?;
     s.changed.send_replace(());
     s.answer_question(d.id, index);
     Ok(Json(AskResponse { decision_id: d.id, index: u32::try_from(index).unwrap_or(u32::MAX) }))
@@ -1032,7 +1130,7 @@ async fn move_decision(
 }
 
 /// `POST /v1/cards/{id}/send`: send the card's drafted reply as `text` (you may have changed it).
-/// Only ever on your say-so, and not at once: it goes out [`SEND_DELAY`] later, and until then
+/// Only ever on your say-so, and not at once: it's held (Settings → Undo), and until then
 /// `POST /v1/cards/{id}/unsend` stops it. The card leaves the brief's cards for its `sending`.
 async fn send_reply(State(s): Shared, Path(id): Path<String>, Json(req): Json<SendRequest>) -> ApiResult<Card> {
     let text = req.text.trim();
@@ -1054,7 +1152,8 @@ async fn send_reply(State(s): Shared, Path(id): Path<String>, Json(req): Json<Se
     if s.replies.read().unwrap_or_else(std::sync::PoisonError::into_inner).is_none() {
         return Err(ApiError(StatusCode::SERVICE_UNAVAILABLE, "Slack isn't connected (`pico slack connect`)".into()));
     }
-    let delay = *s.send_delay.read().unwrap_or_else(std::sync::PoisonError::into_inner);
+    // Held, to undo, unless you'd rather it went at once (Settings → Undo).
+    let delay = s.held_for(pico_protocol::HoldKind::SlackReply).await?.unwrap_or_default();
     let now = s.clock.now();
     let going = pico_protocol::ReplyDraft {
         edited: Some(text.to_string()),
@@ -1537,6 +1636,7 @@ async fn current_settings(s: &AppState) -> Result<pico_protocol::api::Settings, 
         access: s.access.get().map(pico_core::access::AccessMode::get).unwrap_or_default(),
         time_zone: Some(pico_core::zone::chosen(&s.store).await?.unwrap_or_default()),
         mac_time_zone: Some(pico_core::zone::Zone::mac().name().to_string()),
+        hold: Some(pico_core::hold::load(&s.store).await?),
     })
 }
 
@@ -1563,7 +1663,11 @@ async fn set_settings(
     if let Some(z) = zone {
         pico_core::zone::save(&s.store, Some(z).filter(|z| !z.is_empty())).await?;
     }
-    let entry = serde_json::json!({"developer": req.developer, "access": req.access, "time_zone": zone});
+    let hold = match &req.hold {
+        Some(h) => Some(pico_core::hold::save(&s.store, h).await?),
+        None => None,
+    };
+    let entry = serde_json::json!({"developer": req.developer, "access": req.access, "time_zone": zone, "hold": hold});
     s.store.append_log(s.clock.now(), "settings", None, &entry).await?;
     Ok(Json(current_settings(&s).await?))
 }
@@ -1895,6 +1999,7 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/messages", post(say).get(messages))
         .route("/v1/decisions/{id}", get(decision))
         .route("/v1/decisions/{id}/answer", post(answer))
+        .route("/v1/decisions/{id}/unanswer", post(unanswer))
         .route("/v1/decisions/{id}/ask", post(ask))
         .route("/v1/stop", post(stop))
         .route("/v1/log", get(log))
@@ -2064,6 +2169,7 @@ pub async fn serve(
         tracing::error!(error = %e, "couldn't pick up unanswered questions");
     }
     resume_sends(&state).await;
+    resume_held_answers(&state).await;
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut lead = tokio::spawn(run_lead(core, state.wake.clone(), state.changed.clone(), tick, stop_rx.clone()));
     let closing = state.closing.clone();

@@ -17,7 +17,11 @@ cards: Array<Card>,
 /**
  * Replies you sent that haven't gone out yet (`reply.sends_at`): Undo stops them.
  */
-sending: Array<Card>, in_progress: Array<TaskLine>, done: Array<TaskLine>, blocked: Array<TaskLine>, 
+sending: Array<Card>, 
+/**
+ * Decisions you answered whose answer is held (`held`): taking it back brings them back.
+ */
+held: Array<NeedsYouItem>, in_progress: Array<TaskLine>, done: Array<TaskLine>, blocked: Array<TaskLine>, 
 /**
  * Your messages and answers the lead hasn't handled yet (it's "thinking" about these).
  */

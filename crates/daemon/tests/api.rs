@@ -65,7 +65,7 @@ async fn daemon_with(model: Option<Arc<dyn LeadModel>>) -> Daemon {
     );
     let _ = state.chat.set(Arc::new(scripted.clone()));
     // A reply you send waits before it goes: not as long as for real.
-    *state.send_delay.write().unwrap() = SEND_WAIT;
+    *state.send_delay.write().unwrap() = Some(SEND_WAIT);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
     let (tx, rx) = oneshot::channel::<()>();
@@ -356,7 +356,7 @@ async fn drafted(d: &Daemon, ts: &str, draft: &str) -> pico_protocol::Card {
 async fn a_reply_you_send_can_be_undone_before_it_goes_out() {
     let d = daemon().await;
     // Long enough to undo in, whatever the machine.
-    *d.state.send_delay.write().unwrap() = Duration::from_secs(2);
+    *d.state.send_delay.write().unwrap() = Some(Duration::from_secs(2));
     let c = d.client();
     let outbox = Arc::new(Outbox::default());
     d.state.set_replies(Some(outbox.clone()));
@@ -380,7 +380,7 @@ async fn a_reply_you_send_can_be_undone_before_it_goes_out() {
     assert!(outbox.0.lock().unwrap().is_empty(), "undone: nothing went out, then or later");
 
     // Sent again (changed again): this one goes, once, after its own wait.
-    *d.state.send_delay.write().unwrap() = SEND_WAIT;
+    *d.state.send_delay.write().unwrap() = Some(SEND_WAIT);
     c.send_reply(card.id, "Deploying at 4.").await.unwrap();
     eventually("the reply to go out", async || (!outbox.0.lock().unwrap().is_empty()).then_some(())).await;
     tokio::time::sleep(SEND_WAIT * 2).await;
@@ -480,6 +480,58 @@ async fn slack_is_set_up_from_settings_without_the_tokens_ever_coming_back() {
     assert_eq!(r.status(), 200);
     assert!(!tokens.exists());
     assert!(!r.text().await.unwrap().contains("xoxp-"), "tokens never come back");
+    d.shut_down().await.unwrap();
+}
+
+/// An answer is held before it counts (Settings → Undo): taken back, the decision is back as it
+/// was; given again, it counts once its wait is over. What isn't held counts at once.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_answer_can_be_taken_back_before_it_counts() {
+    let d = daemon().await;
+    // Long enough to take back in, whatever the machine.
+    *d.state.send_delay.write().unwrap() = Some(Duration::from_secs(2));
+    d.agents.push(Script::new().turn(|t| t.end(report(Report::needs_decision("A or B?", &["a", "b"], None)))));
+    d.model.will(vec![start_worker("Job", "/code/app", "Do it")]);
+    let c = d.client();
+    c.say("do it").await.unwrap();
+    let card = eventually("a card", async || c.brief().await.unwrap().needs_you.into_iter().next()).await;
+    let status = |e: ClientError| match e {
+        ClientError::Api { status, .. } => status,
+        other => panic!("not an API error: {other}"),
+    };
+    assert_eq!(status(c.unanswer(card.decision_id).await.unwrap_err()), 409, "nothing on its way");
+
+    let r = c.answer(card.decision_id, "2", None, None).await.unwrap();
+    assert_eq!((r.answer.as_str(), r.signal_id), ("b", None), "held: no signal for the lead yet");
+    assert!(r.held_until.is_some());
+    let brief = c.brief().await.unwrap();
+    assert!(brief.needs_you.is_empty(), "it doesn't need you now");
+    assert_eq!(brief.held[0].held.as_ref().unwrap().answer, "b");
+    assert_eq!(status(c.answer(card.decision_id, "a", None, None).await.unwrap_err()), 409, "already on its way");
+
+    let back = c.unanswer(card.decision_id).await.unwrap();
+    assert!(back.held.is_none() && back.is_open());
+    let brief = c.brief().await.unwrap();
+    assert!(brief.held.is_empty());
+    assert_eq!(brief.needs_you[0].decision_id, card.decision_id, "back, open");
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    assert!(d.store.decision(card.decision_id).await.unwrap().is_open(), "taken back: it never counted");
+
+    // Given again: it counts once its wait is over.
+    *d.state.send_delay.write().unwrap() = Some(SEND_WAIT);
+    c.answer(card.decision_id, "a", None, None).await.unwrap();
+    let answered =
+        eventually("the answer to count", async || d.store.decision(card.decision_id).await.unwrap().answer).await;
+    assert_eq!(answered, "a");
+    assert_eq!(status(c.unanswer(card.decision_id).await.unwrap_err()), 409, "too late");
+
+    // Settings: what isn't held counts at once.
+    let mut settings = c.settings().await.unwrap();
+    assert_eq!(settings.hold, Some(pico_protocol::Hold::default()), "5 s for everything");
+    settings.hold = Some(pico_protocol::Hold { secs: 10, kinds: vec![pico_protocol::HoldKind::SlackReply] });
+    let kept = c.set_settings(settings).await.unwrap();
+    assert_eq!(kept.hold.unwrap().kinds, [pico_protocol::HoldKind::SlackReply]);
+    assert!(!pico_core::hold::load(&d.store).await.unwrap().kinds.contains(&pico_protocol::HoldKind::WorkerQuestion));
     d.shut_down().await.unwrap();
 }
 
@@ -741,6 +793,8 @@ async fn spend_says_where_the_tokens_and_your_time_went() {
     let t = r.tasks.iter().find(|i| i.task_id == Some(task)).expect("the task");
     assert_eq!(t.title, "Fix flaky test");
     assert_eq!(t.spend.user_ms, 45000);
+    let why = t.why.as_ref().expect("why it cost what it did");
+    assert_eq!(why.turns, 2, "{why:?}");
     assert_eq!(r.projects[0].id, "ingest", "by the task's repo");
     assert!(r.to_string().contains("PROJECTS"), "{r}");
     d.shut_down().await.unwrap();

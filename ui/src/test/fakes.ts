@@ -98,6 +98,7 @@ export type Call =
   | { op: 'ask'; id: DecisionId; question: string }
   | { op: 'send'; id: CardId; text: string }
   | { op: 'unsend'; id: CardId }
+  | { op: 'unanswer'; id: DecisionId }
   | { op: 'slack_connect'; user: string; app: string }
   | { op: 'slack_disconnect' }
   | { op: 'link_phone' }
@@ -158,10 +159,21 @@ export class FakeApi implements Api {
     return { signal_id: ++this.nextSignal, text: this.sayAck }
   }
 
+  /** Answers are held this long before they count, as the daemon does (Settings → Undo); 0: not. */
+  holdMs = 0
+
   async answer(id: DecisionId, req: AnswerRequest): Promise<AnswerResponse> {
     this.calls.push({ op: 'answer', id, req })
     if (this.failAnswer) throw take(this, 'failAnswer')
+    if (this.holdMs > 0) {
+      return { decision_id: id, answer: req.answer, held_until: new Date(Date.now() + this.holdMs).toISOString() }
+    }
     return { decision_id: id, answer: req.answer, signal_id: ++this.nextSignal }
+  }
+
+  async unanswer(id: DecisionId): Promise<unknown> {
+    this.calls.push({ op: 'unanswer', id })
+    return { id }
   }
 
   /** Uploads hold until released (`releaseUploads`), when set; fail with this when it's set. */
@@ -255,6 +267,7 @@ export class FakeApi implements Api {
     refs: [],
     tasks: [],
     cards: [],
+    unowned: [],
   }
   spendDays: number[] = []
 
@@ -277,7 +290,13 @@ export class FakeApi implements Api {
   }
 
   /** What `GET /v1/settings` says. */
-  settingsState: Settings = { developer: false, access: 'ask', time_zone: '', mac_time_zone: 'Europe/Kyiv' }
+  settingsState: Settings = {
+    developer: false,
+    access: 'ask',
+    time_zone: '',
+    mac_time_zone: 'Europe/Kyiv',
+    hold: { secs: 5, kinds: ['slack_reply', 'permission', 'worker_question', 'lead_question', 'silent_worker'] },
+  }
 
   async settings(): Promise<Settings> {
     return this.settingsState
@@ -286,7 +305,12 @@ export class FakeApi implements Api {
   async setSettings(settings: Settings): Promise<Settings> {
     this.calls.push({ op: 'set_settings', settings })
     // As the daemon: a time zone left out stays.
-    this.settingsState = { ...settings, time_zone: settings.time_zone ?? this.settingsState.time_zone, mac_time_zone: this.settingsState.mac_time_zone }
+    this.settingsState = {
+      ...settings,
+      time_zone: settings.time_zone ?? this.settingsState.time_zone,
+      mac_time_zone: this.settingsState.mac_time_zone,
+      hold: settings.hold ?? this.settingsState.hold,
+    }
     return this.settingsState
   }
 
@@ -832,7 +856,7 @@ export class FakeHost implements Host {
 }
 
 export function brief(b: Partial<Brief> = {}): Brief {
-  return { needs_you: [], cards: [], sending: [], in_progress: [], done: [], blocked: [], pending: [], answering: [], usage: [], later: [], ...b }
+  return { needs_you: [], cards: [], sending: [], held: [], in_progress: [], done: [], blocked: [], pending: [], answering: [], usage: [], later: [], ...b }
 }
 
 /** A card that isn't a decision. */

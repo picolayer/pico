@@ -333,5 +333,5 @@ pub async fn answer(
             }
         }
     }
-    Ok(AnswerResponse { decision_id, answer, signal_id: signal.id })
+    Ok(AnswerResponse { decision_id, answer, signal_id: Some(signal.id), held_until: None })
 }

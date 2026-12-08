@@ -126,6 +126,11 @@ impl Client {
     }
 
     /// Undo sending a card's reply, before it goes out: it's a draft again.
+    /// Take back your answer to decision `id` while it's held, before it counts.
+    pub async fn unanswer(&self, id: DecisionId) -> Result<Decision, ClientError> {
+        self.send(self.http.post(format!("{}/v1/decisions/{id}/unanswer", self.base))).await
+    }
+
     pub async fn unsend_reply(&self, id: CardId) -> Result<Card, ClientError> {
         self.send(self.http.post(format!("{}/v1/cards/{id}/unsend", self.base))).await
     }

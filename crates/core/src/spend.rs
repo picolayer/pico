@@ -16,9 +16,9 @@
 use crate::model::tools;
 use crate::projects::project_name;
 use pico_protocol::{
-    CardId, RefKind, RefProvider, SignalId, Spend, SpendItem, SpendKind, SpendReport, TaskId, Time, WorkRef,
+    CardId, RefKind, RefProvider, SignalId, Spend, SpendItem, SpendKind, SpendReport, SpendWhy, TaskId, Time, WorkRef,
 };
-use pico_store::{SpendData, Store};
+use pico_store::{SpendData, SpendSignal, Store, WorkerTool};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Tools that only pick or sort: what a classifier does.
@@ -43,7 +43,22 @@ pub fn system1<'a>(calls: impl IntoIterator<Item = &'a str>) -> bool {
 
 /// Where the tokens and the time went since `since`; `top` of each kind, the costliest first.
 pub async fn report(store: &Store, since: Time, now: Time, top: usize) -> pico_store::Result<SpendReport> {
-    Ok(add_up(&store.spend_data(since).await?, since, now, top))
+    // One name per project, as the brief has it: one you renamed or merged (`monism` → `pico`)
+    // counts as the one it's called now.
+    let known: Vec<String> =
+        store.meta("project_names").await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default();
+    let naming = crate::projects::Naming::load(store).await?;
+    let d = store.spend_data(since).await?;
+    let mut r = add_up(&d, since, now, top, &|p| naming.name(p, &known));
+    let ids: Vec<TaskId> = r.tasks.iter().filter_map(|t| t.task_id).collect();
+    let tools = store.worker_tools(since, &ids).await?;
+    for t in &mut r.tasks {
+        if let Some(id) = t.task_id {
+            let turns = d.steps.iter().filter(|s| s.who == "worker" && s.task_id == Some(id)).count() as u64;
+            t.why = Some(why(turns, tools.iter().filter(|w| w.task_id == id)));
+        }
+    }
+    Ok(r)
 }
 
 /// The name a step goes under when nothing says what it was for.
@@ -112,7 +127,7 @@ struct Owners {
 }
 
 #[expect(clippy::cast_precision_loss, reason = "token counts and ms, added up for a report")]
-fn add_up(d: &SpendData, since: Time, now: Time, top: usize) -> SpendReport {
+fn add_up(d: &SpendData, since: Time, now: Time, top: usize, name: &dyn Fn(&str) -> String) -> SpendReport {
     let tasks: HashMap<TaskId, &pico_store::SpendTask> = d.tasks.iter().map(|t| (t.id, t)).collect();
     let cards: HashMap<CardId, &pico_store::SpendCard> = d.cards.iter().map(|c| (c.id, c)).collect();
     let mut started: HashMap<SignalId, Vec<TaskId>> = HashMap::new();
@@ -143,21 +158,30 @@ fn add_up(d: &SpendData, since: Time, now: Time, top: usize) -> SpendReport {
         cs.extend(signal.and_then(|s| signal_cards.get(&s)).into_iter().flatten().copied());
         cs.sort_unstable();
         cs.dedup();
-        let project =
-            if ts.is_empty() { cs.iter().find_map(|c| cards.get(c).and_then(|c| c.project.clone())) } else { None };
+        let project = if ts.is_empty() {
+            cs.iter().find_map(|c| cards.get(c).and_then(|c| c.project.as_deref().map(name)))
+        } else {
+            None
+        };
         Owners { tasks: ts, cards: cs, project }
     };
-    let project_of = |t: &TaskId| tasks.get(t).and_then(|t| project_name(&t.repo)).unwrap_or_else(|| NO_PROJECT.into());
+    let project_of =
+        |t: &TaskId| tasks.get(t).and_then(|t| project_name(&t.repo)).map_or_else(|| NO_PROJECT.into(), |p| name(&p));
 
     let mut total = Part::default();
     let mut by_project: BTreeMap<String, Part> = BTreeMap::new();
     let mut by_task: HashMap<TaskId, Part> = HashMap::new();
     let mut by_card: HashMap<CardId, Part> = HashMap::new();
     let mut by_ref: HashMap<String, (WorkRef, Part)> = HashMap::new();
+    let mut unowned: HashMap<String, (String, Part)> = HashMap::new();
+    let signals: HashMap<SignalId, &SpendSignal> = d.signals.iter().map(|s| (s.id, s)).collect();
 
-    let mut charge = |o: &Owners, p: Part, direct_card: Option<CardId>| {
+    let mut charge = |o: &Owners, p: Part, direct_card: Option<CardId>, source: (String, String)| {
         total.add(p);
         if o.tasks.is_empty() {
+            if o.project.is_none() {
+                unowned.entry(source.0).or_insert_with(|| (source.1, Part::default())).1.add(p);
+            }
             by_project.entry(o.project.clone().unwrap_or_else(|| NO_PROJECT.into())).or_default().add(p);
         } else {
             let share = p.scaled(1.0 / o.tasks.len() as f64);
@@ -195,7 +219,7 @@ fn add_up(d: &SpendData, since: Time, now: Time, top: usize) -> SpendReport {
             s1_cost: if s.system1 { s.cost_usd } else { 0.0 },
             ..Part::default()
         };
-        charge(&o, part, None);
+        charge(&o, part, None, source(&s.step, s.signal_id.and_then(|x| signals.get(&x).copied())));
     }
     for a in &d.attention {
         let card = a.card_id.and_then(|c| cards.get(&c));
@@ -206,10 +230,11 @@ fn add_up(d: &SpendData, since: Time, now: Time, top: usize) -> SpendReport {
         let signal = a.signal_id.or(card.and_then(|c| c.signal_id));
         let mut o = owners(task, signal);
         if o.tasks.is_empty() && o.project.is_none() {
-            o.project = card.and_then(|c| c.project.clone());
+            o.project = card.and_then(|c| c.project.as_deref().map(name));
         }
         let part = Part { user_ms: a.ms as f64, ..Part::default() };
-        charge(&o, part, a.card_id.filter(|c| cards.contains_key(c)));
+        let you = ("you".to_string(), "Your time on cards with no project".to_string());
+        charge(&o, part, a.card_id.filter(|c| cards.contains_key(c)), you);
     }
     for x in &d.decisions {
         let end = x.answered_at.unwrap_or(now);
@@ -219,7 +244,8 @@ fn add_up(d: &SpendData, since: Time, now: Time, top: usize) -> SpendReport {
         }
         let ms = (end - start).num_milliseconds() as f64;
         let o = owners(x.task_id, None);
-        charge(&o, Part { waited_ms: ms, ..Part::default() }, None);
+        let waiting = ("decisions".to_string(), "Decisions with no project".to_string());
+        charge(&o, Part { waited_ms: ms, ..Part::default() }, None, waiting);
     }
 
     let rank = |mut items: Vec<SpendItem>| {
@@ -243,6 +269,7 @@ fn add_up(d: &SpendData, since: Time, now: Time, top: usize) -> SpendReport {
             task_id: None,
             card_id: None,
             spend: p.spend(),
+            why: None,
         })
         .collect();
     let task_items = by_task
@@ -255,6 +282,7 @@ fn add_up(d: &SpendData, since: Time, now: Time, top: usize) -> SpendReport {
             task_id: Some(id),
             card_id: None,
             spend: p.spend(),
+            why: None,
         })
         .collect();
     let card_items = by_card
@@ -269,6 +297,7 @@ fn add_up(d: &SpendData, since: Time, now: Time, top: usize) -> SpendReport {
                 task_id: c.and_then(|c| c.task_id),
                 card_id: Some(id),
                 spend: p.spend(),
+                why: None,
             }
         })
         .collect();
@@ -282,6 +311,20 @@ fn add_up(d: &SpendData, since: Time, now: Time, top: usize) -> SpendReport {
             task_id: None,
             card_id: None,
             spend: p.spend(),
+            why: None,
+        })
+        .collect();
+    let unowned_items = unowned
+        .into_iter()
+        .map(|(id, (title, p))| SpendItem {
+            kind: SpendKind::Source,
+            id,
+            title,
+            url: None,
+            task_id: None,
+            card_id: None,
+            spend: p.spend(),
+            why: None,
         })
         .collect();
     SpendReport {
@@ -291,7 +334,91 @@ fn add_up(d: &SpendData, since: Time, now: Time, top: usize) -> SpendReport {
         refs: rank(ref_items),
         tasks: rank(task_items),
         cards: rank(card_items),
+        unowned: rank(unowned_items),
     }
+}
+
+/// What started a step that has no project, by its step's name (see `prompt::Context::name`)
+/// and its signal: `("slack:#eng", "Slack #eng")`.
+fn source(step: &str, signal: Option<&SpendSignal>) -> (String, String) {
+    let (id, title) = match step {
+        "slack" => match signal.and_then(|s| s.place.as_deref()) {
+            Some(place) => return (format!("slack:{place}"), format!("Slack {place}")),
+            None => ("slack", "Slack"),
+        },
+        "message" => ("message", "Your messages"),
+        "answer" => ("answer", "Your answers to decisions"),
+        "recommend" => ("recommend", "Recommending answers to decisions"),
+        "scheduled" => ("scheduled", "Scheduled checks"),
+        "noticed" => ("noticed", "Noticed outside (PRs, issues)"),
+        "renewed" => ("renewed", "Sign-ins renewed"),
+        "quick" => ("quick", "Quick answers"),
+        "discuss" => ("discuss", "Questions about decisions"),
+        "turn" => ("turn", "Workers whose task is gone"),
+        other => return (other.to_string(), other.to_string()),
+    };
+    (id.to_string(), title.to_string())
+}
+
+/// Why a task cost what it did: its `turns` and what its workers did (`tools`, in order).
+pub fn why<'a>(turns: u64, tools: impl IntoIterator<Item = &'a WorkerTool>) -> SpendWhy {
+    let mut w = SpendWhy { turns, ..SpendWhy::default() };
+    let mut read: HashSet<&str> = HashSet::new();
+    let mut ran: HashSet<&str> = HashSet::new();
+    for t in tools {
+        let Some(name) = t.name.as_deref() else {
+            w.errors += u64::from(t.failed);
+            continue;
+        };
+        w.tool_calls += 1;
+        let target = t.target.as_deref().map(str::trim).unwrap_or_default();
+        match name {
+            "Agent" | "Task" | "spawn_agent" => w.subagents += 1,
+            "Grep" | "Glob" | "LS" => w.searches += 1,
+            "WebSearch" | "WebFetch" | "web_search" | "web_fetch" => w.web += 1,
+            "Read" | "NotebookRead" | "read_file" => {
+                w.reads += 1;
+                if !target.is_empty() && !read.insert(target) {
+                    w.rereads += 1;
+                }
+            }
+            "Edit" | "MultiEdit" | "Write" | "NotebookEdit" | "apply_patch" => w.edits += 1,
+            "Bash" | "shell" | "exec_command" => {
+                let first = target.split_whitespace().next().unwrap_or_default();
+                if matches!(first, "rg" | "grep" | "find" | "fd" | "ag") {
+                    w.searches += 1;
+                }
+                if !target.is_empty() && !ran.insert(target) {
+                    w.reruns += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut signs = vec![];
+    if w.subagents > 0 {
+        signs.push(format!("started {} {}", w.subagents, if w.subagents == 1 { "subagent" } else { "subagents" }));
+    }
+    if w.searches + w.web >= 40 || w.web >= 10 {
+        signs.push(format!("looked widely: {} searches, {} on the web", w.searches, w.web));
+    }
+    if w.rereads >= 10 {
+        signs.push(format!("read files it had already read {} times", w.rereads));
+    }
+    if w.reruns >= 5 {
+        signs.push(format!("ran the same commands again {} times", w.reruns));
+    }
+    if w.errors >= 10 {
+        signs.push(format!("{} tool calls failed", w.errors));
+    }
+    if w.turns >= 6 {
+        signs.push(format!("sent back {} times", w.turns - 1));
+    }
+    if w.tool_calls >= 300 {
+        signs.push(format!("{} tool calls", w.tool_calls));
+    }
+    w.signs = signs;
+    w
 }
 
 /// `picolayer/pico#518`, `ENG-123`: one PR or issue, however a card wrote it.
@@ -361,7 +488,7 @@ mod tests {
                 step(Some(1), Some(1), 4000, 4.0, false),
                 step(Some(2), Some(1), 2000, 2.0, false),
                 // A Slack message nobody needed to see: dismissed.
-                step(None, Some(2), 300, 0.3, true),
+                SpentStep { step: "slack".into(), ..step(None, Some(2), 300, 0.3, true) },
             ],
             attention: vec![Attention {
                 kind: AttentionKind::Read,
@@ -372,7 +499,11 @@ mod tests {
                 decision_id: None,
                 device: Some("mac".into()),
             }],
-            tasks: vec![task(1, "/Users/me/Developer/pico", Some(1)), task(2, "/Users/me/Developer/lenstica", Some(1))],
+            // Task 1 ran in the project's old name, merged into pico since.
+            tasks: vec![
+                task(1, "/Users/me/Developer/monism", Some(1)),
+                task(2, "/Users/me/Developer/lenstica", Some(1)),
+            ],
             cards: vec![SpendCard {
                 id: CardId(10),
                 title: "PR ready".into(),
@@ -387,8 +518,9 @@ mod tests {
                 created_at: at(10),
                 answered_at: Some(at(40)),
             }],
+            signals: vec![SpendSignal { id: SignalId(2), kind: "slack_message".into(), place: Some("#random".into()) }],
         };
-        let r = add_up(&d, at(-60), at(120), 10);
+        let r = add_up(&d, at(-60), at(120), 10, &|p| if p == "monism" { "pico".into() } else { p.to_string() });
         assert_eq!(r.total.tokens, 7300);
         assert_eq!(r.total.steps, 4);
         assert_eq!(r.total.system1_tokens, 300);
@@ -414,6 +546,43 @@ mod tests {
         assert_eq!((pr.kind, pr.id.as_str()), (SpendKind::Pr, "picolayer/pico#518"));
         assert_eq!(pr.spend.tokens, 5000);
         assert_eq!(r.tasks.iter().find(|i| i.task_id == Some(TaskId(1))).unwrap().spend.tokens, 4500);
+
+        // What had no project, by what started it.
+        let u = &r.unowned[0];
+        assert_eq!((u.kind, u.id.as_str(), u.title.as_str()), (SpendKind::Source, "slack:#random", "Slack #random"));
+        assert_eq!((u.spend.tokens, u.spend.system1_tokens), (300, 300));
+    }
+
+    #[test]
+    fn why_a_task_cost_what_it_did() {
+        let call = |name: &str, target: &str| WorkerTool {
+            task_id: TaskId(1),
+            name: Some(name.into()),
+            target: Some(target.into()),
+            failed: false,
+        };
+        let mut tools = vec![call("Agent", "look around"), call("Agent", "look elsewhere")];
+        for i in 0..12 {
+            tools.push(call("Read", "src/lib.rs"));
+            tools.push(call("Read", &format!("src/{i}.rs")));
+            tools.push(call("Bash", "cargo test"));
+        }
+        tools.push(call("Bash", "rg spend"));
+        tools.push(call("WebFetch", "https://example.com"));
+        tools.push(WorkerTool { task_id: TaskId(1), name: None, target: None, failed: true });
+        let w = why(7, &tools);
+        assert_eq!((w.subagents, w.reads, w.rereads, w.reruns, w.searches, w.web, w.errors), (2, 24, 11, 11, 1, 1, 1));
+        assert_eq!(w.tool_calls, 40);
+        assert_eq!(
+            w.signs,
+            [
+                "started 2 subagents",
+                "read files it had already read 11 times",
+                "ran the same commands again 11 times",
+                "sent back 6 times"
+            ]
+        );
+        assert!(why(1, &[]).signs.is_empty(), "nothing unusual");
     }
 
     #[test]
@@ -427,7 +596,7 @@ mod tests {
             }],
             ..SpendData::default()
         };
-        let r = add_up(&d, at(-60), at(0), 10);
+        let r = add_up(&d, at(-60), at(0), 10, &|p| p.to_string());
         assert_eq!(r.total.waited_ms, 60 * 60_000);
     }
 }
