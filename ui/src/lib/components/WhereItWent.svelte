@@ -122,7 +122,7 @@
 {#if by === 'projects' && report && report.unowned.length > 0}
   <Group
     title="With no project"
-    hint="Work that started no task and put up no card in a project, by what started it: the steps it took, and their size. A big step is a big context."
+    hint="Work that ran in a whole code folder rather than one project, by folder; and steps that started no work, by what started them. With how many steps, and how big: a big step is a big context."
   >
     {#each report.unowned as i (i.id)}
       <Row label={i.title} detail={each(i.spend)}>

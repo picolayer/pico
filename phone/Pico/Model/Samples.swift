@@ -211,6 +211,7 @@ extension SpendReport {
                 SpendItem(kind: "card", id: "c95", title: "PR #518 is ready", taskId: 58, cardId: 95, spend: spend(2_500_000, 13.6, agents: 66, you: 9, waited: 40)),
             ],
             unowned: [
+                SpendItem(kind: "source", id: "folder:~/Developer", title: "Work in ~/Developer", spend: spend(900_000, 3.2, agents: 30, you: 0)),
                 SpendItem(kind: "source", id: "slack:#eng", title: "Slack #eng", spend: spend(1_100_000, 4.1, agents: 25, you: 0, system1: 600_000)),
                 SpendItem(kind: "source", id: "message", title: "Your messages", spend: spend(600_000, 2.27, agents: 15, you: 12, system1: 200_000)),
             ]

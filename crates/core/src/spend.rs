@@ -186,7 +186,19 @@ fn add_up(d: &SpendData, since: Time, now: Time, top: usize, name: &dyn Fn(&str)
         } else {
             let share = p.scaled(1.0 / o.tasks.len() as f64);
             for t in &o.tasks {
-                by_project.entry(project_of(t)).or_default().add(share);
+                let project = project_of(t);
+                if project == NO_PROJECT {
+                    // Work in a whole code folder (`~/Developer`) or your home folder: by folder.
+                    let repo = tasks.get(t).map(|t| t.repo.as_str()).unwrap_or_default();
+                    let home = std::env::home_dir().map(|h| h.display().to_string()).unwrap_or_default();
+                    let at = match repo.strip_prefix(home.trim_end_matches('/')) {
+                        Some(rest) if !home.is_empty() => format!("~{rest}"),
+                        _ => repo.to_string(),
+                    };
+                    let title = format!("Work in {}", if at.is_empty() { "no folder" } else { &at });
+                    unowned.entry(format!("folder:{at}")).or_insert_with(|| (title, Part::default())).1.add(share);
+                }
+                by_project.entry(project).or_default().add(share);
                 by_task.entry(*t).or_default().add(share);
             }
         }
@@ -548,9 +560,25 @@ mod tests {
         assert_eq!(r.tasks.iter().find(|i| i.task_id == Some(TaskId(1))).unwrap().spend.tokens, 4500);
 
         // What had no project, by what started it.
-        let u = &r.unowned[0];
+        let u = r.unowned.iter().find(|u| u.id == "slack:#random").unwrap();
         assert_eq!((u.kind, u.id.as_str(), u.title.as_str()), (SpendKind::Source, "slack:#random", "Slack #random"));
         assert_eq!((u.spend.tokens, u.spend.system1_tokens), (300, 300));
+        let sum: u64 = r.unowned.iter().map(|i| i.spend.tokens).sum();
+        assert_eq!(sum, p(NO_PROJECT).tokens, "what had no project, all of it");
+    }
+
+    #[test]
+    fn work_in_a_whole_code_folder_has_no_project_and_says_where_it_ran() {
+        let d = SpendData {
+            steps: vec![step(Some(1), None, 9000, 9.0, false)],
+            tasks: vec![task(1, "/Users/me/Developer", None)],
+            ..SpendData::default()
+        };
+        let r = add_up(&d, at(-60), at(0), 10, &|p| p.to_string());
+        assert_eq!(r.projects[0].id, NO_PROJECT);
+        let u = &r.unowned[0];
+        assert!(u.title.starts_with("Work in ") && u.title.ends_with("/Users/me/Developer"), "{}", u.title);
+        assert_eq!(u.spend.tokens, 9000);
     }
 
     #[test]

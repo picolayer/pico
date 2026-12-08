@@ -204,7 +204,7 @@ private struct WhereItWent: View {
             } header: {
                 Text("With no project")
             } footer: {
-                Text("Work that started no task and put up no card in a project, by what started it: the steps it took, and their size. A big step is a big context.")
+                Text("Work that ran in a whole code folder rather than one project, by folder; and steps that started no work, by what started them. With how many steps, and how big: a big step is a big context.")
             }
         }
     }

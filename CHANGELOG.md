@@ -18,8 +18,8 @@ while it changes fast), and commits follow
   (`POST /v1/decisions/{id}/unanswer`). Settings → Contexts → Take back says how long (off, 3, 5,
   10 or 30 s) and for what: Slack replies, letting work use a tool, questions from work, Pico's
   questions, work gone quiet.
-- Where it went says why: what had no project, by what started it (a Slack channel, your
-  messages, scheduled checks…) with how many steps and how big; and for each task, the subagents
+- Where it went says why: what had no project (work in a whole code folder, by folder; steps that started
+  no work, by what started them: a Slack channel, your messages, scheduled checks…) with how many steps and how big; and for each task, the subagents
   it started, how widely it searched, files it read again, commands it ran again, failed tool
   calls and how often it was sent back.
 

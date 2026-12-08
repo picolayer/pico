@@ -646,7 +646,8 @@ async fn the_cli_talks_to_the_daemon() {
     let r = run.clone();
     let answered =
         tokio::task::spawn_blocking(move || r(vec!["answer", "d1", "2", "--scope", "standing"])).await.unwrap();
-    assert_eq!(answered.trim(), "d1: spaces");
+    // Held a moment, to take back in the app: it says when it counts.
+    assert!(answered.trim().starts_with("d1: spaces (counts at "), "{answered}");
     d.shut_down().await.unwrap();
 }
 
