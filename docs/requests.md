@@ -384,8 +384,10 @@ live in `design.md` say so.
 ### TestFlight, notifications and the Dynamic Island
 - [x] The Mac moves Pico in the Dynamic Island while the app isn't open: the phone tells it Apple's addresses for the activity (push-to-start, and the running one's), and the daemon starts, updates and ends it by push as the brief changes. Leaving the app no longer ends the island. Tests on both sides, one checking that what the Mac sends is what the phone decodes.
 - [x] The release workflow signs the Live Activity extension too (its own App Store profile); one script uploads to TestFlight from CI or a Mac; one script makes the Apple setup from an App Store Connect API key.
-- [ ] The Apple setup: the API key "Pico CI", the push key, the App Store Connect app (on Apple's websites, by you); then the app ids, certificate, profiles and GitHub secrets (the script).
-- [ ] The first build on TestFlight, installed on the iPhone; notifications and the island checked on it.
+- [x] The Apple setup: the API key "Pico CI", the push key, the App Store Connect app "Pico by Picolayer" (on Apple's websites, by you); then the app ids, Pico's own distribution certificate, the profiles, the push key on the Mac and the GitHub secrets (the script); an internal TestFlight group, "Pico team", that gets every build.
+- [x] The first build uploaded to TestFlight from the Mac (0.1.0, 202612080129).
+- [ ] Installed from TestFlight on the iPhone; notifications and the island checked on it.
+- [x] The Pico icon (C31) in Downloads for social accounts, 1024 and 400 px.
 
 ### The Mac panel
 - [ ] Something broke in the panel (seen 2026-12-07 8:04 PM, island look): it was drawn from the very top of the screen, over the menu bar, with the prompt ("test") against the screen's top edge and no top corners; the decision's thread ran past the bottom of the panel, cut off mid-line. Not sure how it got there. After the Apple setup.
