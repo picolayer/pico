@@ -88,6 +88,21 @@ struct MoreWireTests {
         #expect(UsageRing.short(usage, shows: .left) == "39% left")
         #expect(UsageRing.spoken(usage) == "Usage: 61% used")
         #expect(!usage.allOut)
+        #expect(usage.backAt == nil, "usage left")
+
+        // All used: how long until it's back, not "100%".
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var full = usage
+        full.agents[1].fiveHour = PlanWindow(used: 1, resetsAt: now.addingTimeInterval(2 * 3600 + 10 * 60))
+        #expect(full.backAt == now.addingTimeInterval(2 * 3600 + 10 * 60))
+        #expect(UsageRing.short(full, shows: .used, now: now) == "Back in 2h 10m")
+        #expect(UsageRing.spoken(full, now: now) == "Usage: all used, back in 2h 10m")
+        // Every account out: when the first is back.
+        full.agents[0].limit?.resetsAt = now.addingTimeInterval(45 * 60)
+        full.agents[1].limit = UsageLimit(agent: "claude", resetsAt: now.addingTimeInterval(3 * 86400), message: "limit")
+        #expect(UsageRing.spoken(full, now: now) == "Out of usage, back in 45m")
+        #expect(AgentsUsage.until(now.addingTimeInterval(3 * 86400 + 3600), now: now) == "3d 1h")
+        #expect(AgentsUsage.until(now.addingTimeInterval(5), now: now) == "1m")
 
         let detail = try Wire.decoder.decode(HistoryDetail.self, from: Data(#"""
             {"item":{"key":"d9","title":"Squash or merge?","project":"storefront","outcome":"Chose “squash”","at":"2026-12-07T10:00:00Z"},

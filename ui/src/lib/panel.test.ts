@@ -2019,6 +2019,15 @@ describe('the prompt', () => {
     api.usage = { agents: [claude('claude', 0.95, 0.2)] }
     await pico.loadUsage()
     await waitFor(() => expect(screen.getByTestId('usage')).toHaveClass('out'))
+    // All used: how long until it's back, not "100%".
+    api.usage = { agents: [claude('claude', 1, 0.2)] }
+    await pico.loadUsage()
+    await waitFor(() => expect(screen.getByTestId('usage')).toHaveTextContent('3h 00m'))
+    expect(screen.getByTestId('usage')).toHaveAccessibleName('Usage: all used, back in 3h 00m')
+    // Every account out: when the first is back.
+    api.usage = { agents: [claude('claude-work', 1, 1, true), claude('claude', 1, 0.2, true)] }
+    await pico.loadUsage()
+    await waitFor(() => expect(screen.getByTestId('usage')).toHaveAccessibleName('Out of usage, back in 3h 00m'))
     await user.click(screen.getByTestId('usage'))
     expect(await screen.findByRole('tab', { name: 'Usage', selected: true })).toBeInTheDocument()
   })

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { Gauge, Monitor, Moon, Settings, Sun } from '@lucide/svelte'
+  import { Gauge, Hourglass, Monitor, Moon, Settings, Sun } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import type { AgentUsage } from '../api/types/AgentUsage'
-  import { MOD } from '../format'
+  import { MOD, until } from '../format'
   import { type Pico, type View, VIEWS } from '../pico.svelte'
 
   let {
@@ -50,8 +50,36 @@
   const allOut = $derived(accounts.length > 0 && accounts.every((a) => a.limit))
   /** What it says: how much is used (the default), or how much is left (Settings → Usage). */
   const shown = $derived(left === null ? null : pico.usageShows === 'used' ? 100 - left : left)
+  // A clock for the countdown once it's all used.
+  let now = $state(Date.now())
+  $effect(() => {
+    const t = setInterval(() => (now = Date.now()), 20_000)
+    return () => clearInterval(t)
+  })
+  /** When it's all used, when it's back: the first account out to come back, or, when the one
+   *  Pico works on is full, its full windows' last reset. Null while there's usage left. */
+  const backAt = $derived.by(() => {
+    if (allOut) {
+      const at = accounts.flatMap((a) => (a.limit?.resets_at ? [a.limit.resets_at] : [])).sort()
+      return at[0] ?? null
+    }
+    if (!working || left !== 0) return null
+    const full = [working.five_hour, working.seven_day].filter((w) => w && w.used >= 0.995 && w.resets_at)
+    return full.map((w) => w!.resets_at!).sort().at(-1) ?? null
+  })
+  const full = $derived(allOut || left === 0)
   const usageName = $derived(
-    allOut ? 'Out of usage' : shown === null ? 'Usage: not known yet' : `Usage: ${shown}% ${pico.usageShows}`,
+    full && backAt
+      ? `${allOut ? 'Out of usage' : 'Usage: all used'}, back in ${until(backAt, now)}`
+      : allOut
+        ? 'Out of usage'
+        : shown === null
+          ? 'Usage: not known yet'
+          : `Usage: ${shown}% ${pico.usageShows}`,
+  )
+  /** Beside the gear: the share, or, once it's all used, how long until it's back. */
+  const usageShort = $derived(
+    full && backAt ? until(backAt, now) : allOut ? 'out' : shown === null ? '–' : `${shown}%`,
   )
   const clock = (iso: string) => new Date(iso).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
   /** Each account's windows, in a line each. */
@@ -120,11 +148,12 @@
         type="button"
         class="usage"
         class:low={left !== null && left < 25}
-        class:out={allOut || (left !== null && left < 10)}
+        class:out={full || (left !== null && left < 10)}
         data-testid="usage"
         aria-label={usageName}
         title={left === null && !allOut ? `How much is used shows once Claude Code has answered.\n${usageTip}` : usageTip}
-        onclick={openUsage}><Gauge size={12} /> {allOut ? 'out' : shown === null ? '–' : `${shown}%`}</button
+        onclick={openUsage}
+        >{#if full && backAt}<Hourglass size={12} />{:else}<Gauge size={12} />{/if} {usageShort}</button
       >
     {/if}
     {#if theme}

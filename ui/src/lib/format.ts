@@ -13,6 +13,15 @@ export function ago(iso: string, now: number): string {
   return `${Math.round(hours / 24)}d`
 }
 
+/** How long until `iso`: "2d 3h", "2h 10m", "45m", "1m" (never "0m": it's about to). */
+export function until(iso: string, now: number): string {
+  const minutes = Math.max(1, Math.ceil((Date.parse(iso) - now) / 60_000))
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ${String(minutes % 60).padStart(2, '0')}m`
+  return `${Math.floor(hours / 24)}d ${hours % 24}h`
+}
+
 /** The last path segment: `/code/app` → `app`. */
 export function basename(path: string): string {
   return path.replace(/\/+$/, '').split('/').pop() || path

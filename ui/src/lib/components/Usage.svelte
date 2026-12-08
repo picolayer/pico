@@ -4,7 +4,7 @@
   import type { AgentUsage } from '../api/types/AgentUsage'
   import type { PlanWindow } from '../api/types/PlanWindow'
   import type { Spent } from '../api/types/Spent'
-  import { ago } from '../format'
+  import { ago, until } from '../format'
   import Group from './ui/Group.svelte'
   import Row from './ui/Row.svelte'
 
@@ -100,9 +100,12 @@
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={pct}
-              aria-valuetext="{pct}% used"><span style:width="{Math.min(100, pct)}%"></span></span
+              aria-valuetext={pct >= 100 && w.resets_at ? `all used, back in ${until(w.resets_at, now)}` : `${pct}% used`}><span style:width="{Math.min(100, pct)}%"></span></span
             >
-            <span class="pct">{pct}%</span>
+            <!-- All used: how long until it's back, not "100%". -->
+            <span class="pct" class:back={pct >= 100 && w.resets_at}
+              >{pct >= 100 && w.resets_at ? until(w.resets_at, now) : `${pct}%`}</span
+            >
             <span class="resets">{w.resets_at ? `resets ${resets(w.resets_at)}` : ''}</span>
           </span>
         </Row>
@@ -142,7 +145,7 @@
   }
   .window {
     display: grid;
-    grid-template-columns: minmax(80px, 180px) 3em 9.5em;
+    grid-template-columns: minmax(80px, 180px) minmax(3em, auto) 9.5em;
     align-items: center;
     gap: 10px;
     font-size: 12px;
@@ -168,6 +171,9 @@
   .pct {
     text-align: right;
     font: 12px var(--mono);
+  }
+  .pct.back {
+    color: var(--red);
   }
   .resets {
     overflow: hidden;

@@ -345,7 +345,7 @@ test("Usage: each agent's plan, how full it is and when it resets, and what Pico
           account: 'oleks',
           five_hour: { used: 0.42, resets_at: soon },
           seven_day: { used: 0.93, resets_at: null },
-          seven_day_overage: null,
+          seven_day_overage: { used: 1, resets_at: soon },
           seen_at: new Date().toISOString(),
           day: { steps: 85, tokens: 1_234_000, cached_tokens: 1_110_600, cost_usd: 4.12 },
           week: none,
@@ -370,7 +370,12 @@ test("Usage: each agent's plan, how full it is and when it resets, and what Pico
   const five = within(claude).getByRole('meter', { name: 'claude: 5-hour' })
   expect(five).toHaveAttribute('aria-valuenow', '42')
   expect(five).toHaveClass('low')
-  expect(within(claude).getByText(/^resets /)).toBeInTheDocument()
+  expect(within(claude).getAllByText(/^resets /)).toHaveLength(2)
+  // All used: how long until it's back, not "100%".
+  const over = within(claude).getByRole('meter', { name: 'claude: Weekly, past the plan' })
+  expect(over).toHaveAttribute('aria-valuetext', 'all used, back in 3h 00m')
+  expect(within(claude).getByText('3h 00m')).toHaveClass('back')
+  expect(claude).not.toHaveTextContent('100%')
   // Nearly out shows as such.
   expect(within(claude).getByRole('meter', { name: 'claude: Weekly' })).toHaveClass('high')
   expect(claude).toHaveTextContent('as of now')

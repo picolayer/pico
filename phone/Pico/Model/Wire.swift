@@ -484,6 +484,23 @@ struct AgentsUsage: Codable, Hashable, Sendable {
         let claude = agents.filter { $0.kind == "claude" }
         return !claude.isEmpty && claude.allSatisfy { $0.limit != nil }
     }
+
+    /// When it's all used, when it's back: the first account out to come back, or, when the one
+    /// Pico works on is full, its full windows' last reset. Nil while there's usage left.
+    var backAt: Date? {
+        if allOut { return agents.compactMap { $0.kind == "claude" ? $0.limit?.resetsAt : nil }.min() }
+        guard let working, percentLeft == 0 else { return nil }
+        return [working.fiveHour, working.sevenDay].compactMap { w in w.flatMap { $0.used >= 0.995 ? $0.resetsAt : nil } }.max()
+    }
+
+    /// How long until `at`: "2d 3h", "2h 10m", "45m", "1m" (never "0m": it's about to), as on the Mac.
+    nonisolated static func until(_ at: Date, now: Date = .now) -> String {
+        let minutes = max(1, Int((at.timeIntervalSince(now) / 60).rounded(.up)))
+        if minutes < 60 { return "\(minutes)m" }
+        let hours = minutes / 60
+        if hours < 24 { return "\(hours)h \(String(format: "%02d", minutes % 60))m" }
+        return "\(hours / 24)d \(hours % 24)h"
+    }
 }
 
 /// Where the tokens and the time went over a period (`GET /v1/spend`): per project, PR or issue,

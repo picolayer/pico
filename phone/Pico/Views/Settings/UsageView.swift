@@ -275,11 +275,17 @@ private struct WindowRow: View {
 
     var body: some View {
         let pct = Int((window.used * 100).rounded())
+        // All used: how long until it's back, not "100%".
+        let back = pct >= 100 ? window.resetsAt.map { AgentsUsage.until($0) } : nil
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(label)
                 Spacer()
-                Text("\(pct)%").monospacedDigit().foregroundStyle(.muted)
+                if let back {
+                    Text(back).monospacedDigit().foregroundStyle(.red)
+                } else {
+                    Text("\(pct)%").monospacedDigit().foregroundStyle(.muted)
+                }
             }
             ProgressView(value: min(window.used, 1))
                 .tint(window.used >= 0.9 ? .red : window.used >= 0.7 ? .amber : .accentMark)
@@ -290,7 +296,7 @@ private struct WindowRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue("\(pct)% used")
+        .accessibilityValue(back.map { "all used, back in \($0)" } ?? "\(pct)% used")
     }
 }
 

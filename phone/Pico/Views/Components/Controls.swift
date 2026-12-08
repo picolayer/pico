@@ -87,15 +87,21 @@ struct UsageRing: View {
         }
     }
 
-    /// How much is used or left, in a few words: "28% used", "72% left".
-    nonisolated static func short(_ usage: AgentsUsage?, shows: UsageShows) -> String? {
+    /// How much is used or left, in a few words: "28% used", "72% left"; once it's all used, how
+    /// long until it's back: "Back in 2h 10m".
+    nonisolated static func short(_ usage: AgentsUsage?, shows: UsageShows, now: Date = .now) -> String? {
+        if let at = usage?.backAt { return String(localized: "Back in \(AgentsUsage.until(at, now: now))") }
         guard let left = usage?.percentLeft else { return nil }
         return shows == .used ? String(localized: "\(100 - left)% used") : String(localized: "\(left)% left")
     }
 
     /// "Usage: 28% used", for VoiceOver (and the tests).
-    nonisolated static func spoken(_ usage: AgentsUsage?, shows: UsageShows = .used) -> String? {
+    nonisolated static func spoken(_ usage: AgentsUsage?, shows: UsageShows = .used, now: Date = .now) -> String? {
         guard let usage, usage.agents.contains(where: { $0.kind == "claude" }) else { return nil }
+        if let at = usage.backAt {
+            let back = AgentsUsage.until(at, now: now)
+            return usage.allOut ? String(localized: "Out of usage, back in \(back)") : String(localized: "Usage: all used, back in \(back)")
+        }
         if usage.allOut { return String(localized: "Out of usage") }
         guard let words = short(usage, shows: shows) else { return String(localized: "Usage not reported yet") }
         return String(localized: "Usage: \(words)")

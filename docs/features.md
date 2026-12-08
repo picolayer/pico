@@ -135,6 +135,7 @@ the iPhone calls isn't in the router any more).
 | How much is left, by the gear | `GET /v1/agents/usage` | ✓ | ✓ | iPhone: a ring around the gear (touch and hold it for Usage). |
 | Each account's plan windows, and what Pico used of it | `GET /v1/agents/usage` | ✓ | ✓ | |
 | Out of usage: when it's back, and what waits | `GET /v1/events` (`usage`) | ✓ | ✓ | |
+| All used: how long until it resets, in place of 100% | `GET /v1/agents/usage` | ✓ | ✓ | Beside the gear (Mac) or by Usage in Settings (iPhone), and on each full window in Settings → Usage. With every account out, when the first is back. |
 | Beside the gear: % used (the default) or % left, chosen in Settings → Usage | | ✓ | ✓ | The iPhone's is a ring around the gear: it fills with what's used, or what's left. |
 | Where it went: tokens, cost, the agents' time, yours and how long work waited on you, per project, PR or issue, task and card, over 24 hours, 7 or 30 days | `GET /v1/spend` | ✓ | ✓ | Settings → Usage → Where it went. CLI: `pico spend`. Projects and tasks add up to the whole; a card or a PR counts all the work behind it. |
 | What had no project: work in a whole code folder (`~/Developer`), by folder, and steps that started no work, by what started them (a Slack channel, your messages, scheduled checks, quick answers…), with how many steps and how big each was | `GET /v1/spend` (`unowned`) | ✓ | ✓ | Settings → Usage → Where it went → Projects. Projects you merged count as one (`monism` → `pico`). |
