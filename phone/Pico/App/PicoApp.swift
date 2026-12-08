@@ -26,6 +26,8 @@ struct PicoApp: App {
             case .background: delegate.model.stop()
             default: break
             }
+            // Your reading time counts while the app is in front.
+            delegate.model.setInFront(phase == .active)
         }
     }
 }

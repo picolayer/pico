@@ -450,6 +450,10 @@ live in `design.md` say so.
 ### Settings
 - [x] A pop-up menu in Settings (the time zone) kept its green focus ring after picking with the mouse: the ring shows only from the keyboard now.
 
+### Where it went
+- [x] Track how many tokens each task, project, PR, issue and card used, so you can judge later, and how much agent and user time went on each: Settings → Usage → Where it went (Mac and iPhone), `pico spend`, `GET /v1/spend`. A step is its task's; a lead step without one is the work it started's (shared evenly), or its cards' project's; a card or a PR counts all the work behind it. Agent time is each step's duration; your time is a card open while the app is in front (at most 10 minutes a look) and the time between keystrokes writing a message, answer, question or reply (`POST /v1/attention`); and how long work waited on your decisions. Store, core, daemon API, panel and iPhone tests, and the iPhone's Usage snapshot.
+- [x] Track how many tokens went on what a System-1 model like Jev could replace: each lead step is marked when it only picked or sorted (no calls, or only dismiss, merge, recommend, close a decision, flag a risk, move or set a space, camera mode, cancel something scheduled); workers, quick answers and decision chats aren't. Shown as a share of the tokens and cost, overall and per item. Steps from before aren't marked.
+
 ### Releases
 - [x] The Mac app as a `.dmg` on GitHub releases, signed with Pico's Developer ID and notarized: the release workflow's Mac secrets are set (`MAC_CERT_P12`, `MAC_CERT_PASSWORD`, `MAC_SIGNING_IDENTITY`).
 - [x] A process for releases: `scripts/release.sh` (the next alpha by default; `--dry-run`) rolls the changelog, sets the version, commits, tags and pushes; the tag's workflow makes the GitHub release and attaches the builds. Written up in CONTRIBUTING.md → Releasing.

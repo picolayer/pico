@@ -385,6 +385,49 @@ test("Usage: each agent's plan, how full it is and when it resets, and what Pico
   expect(codex).toHaveTextContent("Its plan isn't read yet.")
 })
 
+test('Usage: where the tokens and the time went, by project, PR, task or card, and what System-1 could do', async () => {
+  const spend = (tokens: number, cost: number, s1 = 0) => ({
+    tokens,
+    cost_usd: cost,
+    steps: 3,
+    agent_ms: 25 * 60_000,
+    user_ms: 4 * 60_000,
+    waited_ms: 0,
+    system1_tokens: s1,
+    system1_cost_usd: s1 ? 0.5 : 0,
+  })
+  const { user, api } = open('usage', (api) => {
+    api.spent = {
+      since: '2026-12-01T09:00:00Z',
+      total: { ...spend(2_000_000, 12.4, 500_000), waited_ms: 3_900_000 },
+      projects: [{ kind: 'project', id: 'pico', title: 'pico', spend: spend(1_500_000, 9.1, 100_000) }],
+      refs: [
+        {
+          kind: 'pr',
+          id: 'picolayer/pico#518',
+          title: '#518',
+          url: 'https://github.com/picolayer/pico/pull/518',
+          spend: spend(800_000, 4.2),
+        },
+      ],
+      tasks: [],
+      cards: [],
+    }
+  })
+  const went = await screen.findByRole('region', { name: 'Where it went' })
+  await waitFor(() => expect(went).toHaveTextContent(/All of it\s*agents 25m · you 4m · waited on you 1h 05m\s*\$12\.40 · 2\.0M tokens/))
+  expect(within(went).getByTestId('system1')).toHaveTextContent('25% · $0.50 · 500.0k tokens')
+  const by = screen.getByRole('region', { name: 'By' })
+  expect(by).toHaveTextContent(/pico\s*agents 25m · you 4m\s*\$9\.10 · 1\.5M tokens · 7% System-1/)
+  await user.click(within(by).getByRole('radio', { name: 'PRs & issues' }))
+  expect(by).toHaveTextContent(/#518\s*picolayer\/pico#518 · agents 25m/)
+  await user.click(within(by).getByRole('radio', { name: 'Tasks' }))
+  expect(by).toHaveTextContent('Nothing yet in this time.')
+  await user.click(within(went).getByRole('radio', { name: '30 days' }))
+  await waitFor(() => expect(api.spendDays.at(-1)).toBe(30))
+  expect(api.spendDays[0]).toBe(7)
+})
+
 test("a developer build's own accent is blue, a release's teal, until one is chosen", () => {
   localStorage.removeItem('pico.accent')
   expect(ownAccent(true)).toBe('teal')

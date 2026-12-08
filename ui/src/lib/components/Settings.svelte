@@ -20,6 +20,7 @@
   import Markdown from './Markdown.svelte'
   import PhoneLink from './PhoneLink.svelte'
   import Usage from './Usage.svelte'
+  import WhereItWent from './WhereItWent.svelte'
   import Button from './ui/Button.svelte'
   import Field from './ui/Field.svelte'
   import Group from './ui/Group.svelte'
@@ -715,6 +716,7 @@
           </Row>
         </Group>
         <Usage {api} />
+        <WhereItWent {api} />
       </section>
     </Tabs.Content>
     <Tabs.Content value="learned">

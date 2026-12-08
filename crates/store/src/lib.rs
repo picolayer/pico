@@ -12,10 +12,10 @@
 use chrono::{DateTime, SecondsFormat, Utc};
 use pico_protocol::api::LogEntry;
 use pico_protocol::{
-    AnsweredBy, Artifact, Asked, Card, CardBy, CardId, CardTone, Check, Choice, Decision, DecisionId, DecisionKind,
-    Fact, LeadMessage, MergedCard, MessageId, NewSignal, NextStep, Priority, ReplyDraft, Scope, Signal, SignalId,
-    Situation, SituationId, SituationStatus, StepUse, Task, TaskId, TaskStatus, TaskUse, Time, UsageLimit, UsageReport,
-    UsageTotal, Visual, WorkRef, question_key,
+    AnsweredBy, Artifact, Asked, Attention, AttentionKind, Card, CardBy, CardId, CardTone, Check, Choice, Decision,
+    DecisionId, DecisionKind, Fact, LeadMessage, MergedCard, MessageId, NewSignal, NextStep, Priority, ReplyDraft,
+    Scope, Signal, SignalId, Situation, SituationId, SituationStatus, StepUse, Task, TaskId, TaskStatus, TaskUse, Time,
+    UsageLimit, UsageReport, UsageTotal, Visual, WorkRef, question_key,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -50,7 +50,7 @@ pub type Result<T> = std::result::Result<T, StoreError>;
 type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The schema this build writes; older stores are migrated up to it on open.
-pub const SCHEMA_VERSION: i64 = 22;
+pub const SCHEMA_VERSION: i64 = 23;
 
 /// The current schema, for a new store. An older store is brought up to date by [`MIGRATIONS`].
 const SCHEMA: &str = r"
@@ -175,9 +175,22 @@ CREATE TABLE IF NOT EXISTS usage (
     cost_usd REAL,
     duration_ms INTEGER,
     api_ms INTEGER,
-    context_chars INTEGER
+    context_chars INTEGER,
+    system1 INTEGER
 );
 CREATE INDEX IF NOT EXISTS usage_at ON usage (at);
+CREATE TABLE IF NOT EXISTS attention (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    ms INTEGER NOT NULL,
+    card_id INTEGER,
+    task_id INTEGER,
+    signal_id INTEGER,
+    decision_id INTEGER,
+    device TEXT
+);
+CREATE INDEX IF NOT EXISTS attention_at ON attention (at);
 CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     text TEXT NOT NULL,
@@ -190,7 +203,7 @@ CREATE TABLE IF NOT EXISTS messages (
 /// `MIGRATIONS[n]` takes a store from schema version `n + 1` to `n + 2` by adding a column
 /// `(table, column, type)`. [`SCHEMA`] already has every column, so a table it just created
 /// (one the old store didn't have) skips the step.
-const MIGRATIONS: [(&str, &str, &str); 21] = [
+const MIGRATIONS: [(&str, &str, &str); 22] = [
     // 1 → 2: the raw log says which task an entry is about, so a task's trace is one query.
     ("raw_log", "task_id", "INTEGER"),
     // 2 → 3: a task remembers the message that started it, so the panel can show it under it.
@@ -229,6 +242,8 @@ const MIGRATIONS: [(&str, &str, &str); 21] = [
     ("cards", "merged_into", "INTEGER"),
     // 21 → 22: a card that looks like an attack says why (it's in quarantine).
     ("cards", "danger", "TEXT"),
+    // 22 → 23: a step says whether it only picked or sorted (a System-1 model could do it).
+    ("usage", "system1", "INTEGER"),
 ];
 
 /// Indexes, created after migrations (they may use columns a migration adds).
@@ -288,6 +303,59 @@ pub struct NewCard {
     pub by: CardBy,
 }
 
+/// Everything the spend report adds up (see [`Store::spend_data`]).
+#[derive(Debug, Clone, Default)]
+pub struct SpendData {
+    pub steps: Vec<SpentStep>,
+    pub attention: Vec<Attention>,
+    /// Every task, to find a step's project and title.
+    pub tasks: Vec<SpendTask>,
+    /// Every card that's about a task or a message (folded ones left out).
+    pub cards: Vec<SpendCard>,
+    /// Every decision: whose it is, and how long it waited on you.
+    pub decisions: Vec<SpendDecision>,
+}
+
+/// One step, its models' rows added up.
+#[derive(Debug, Clone)]
+pub struct SpentStep {
+    pub at: Time,
+    pub who: String,
+    pub task_id: Option<TaskId>,
+    pub signal_id: Option<SignalId>,
+    pub step: String,
+    pub tokens: u64,
+    pub cost_usd: f64,
+    pub duration_ms: u64,
+    pub system1: bool,
+}
+
+#[derive(Debug, Clone)]
+pub struct SpendTask {
+    pub id: TaskId,
+    pub title: String,
+    pub repo: String,
+    pub signal_id: Option<SignalId>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SpendCard {
+    pub id: CardId,
+    pub title: String,
+    pub task_id: Option<TaskId>,
+    pub signal_id: Option<SignalId>,
+    pub project: Option<String>,
+    pub refs: Vec<WorkRef>,
+}
+
+#[derive(Debug, Clone)]
+pub struct SpendDecision {
+    pub id: DecisionId,
+    pub task_id: Option<TaskId>,
+    pub created_at: Time,
+    pub answered_at: Option<Time>,
+}
+
 /// Who used a step's tokens, and for what: see [`Store::record_usage`].
 #[derive(Debug, Clone)]
 pub struct UsageOf {
@@ -301,6 +369,9 @@ pub struct UsageOf {
     pub step: String,
     /// For the lead: how big the context it was given was, in characters.
     pub context_chars: Option<u64>,
+    /// It only picked or sorted, so a fast classifier (a System-1 model) could have done it; None
+    /// when that wasn't judged.
+    pub system1: Option<bool>,
 }
 
 #[derive(Debug, Clone)]
@@ -938,8 +1009,8 @@ impl Store {
                     c.execute(
                         "INSERT INTO usage (at, who, agent, task_id, signal_id, step, model, input_tokens, \
                          output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, cost_usd, \
-                         duration_ms, api_ms, context_chars) \
-                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
+                         duration_ms, api_ms, context_chars, system1) \
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
                         params![
                             ts(at),
                             of.who.as_str(),
@@ -956,7 +1027,8 @@ impl Store {
                             m.cost_usd,
                             used.duration_ms.map(n),
                             used.api_ms.map(n),
-                            of.context_chars.map(n)
+                            of.context_chars.map(n),
+                            of.system1.map(i64::from)
                         ],
                     )
                     .await?;
@@ -1018,6 +1090,120 @@ impl Store {
                     })
                 })?;
                 Ok(UsageReport { since, totals, tasks })
+            })
+        })
+        .await
+    }
+
+    /// Time you spent on something, as the app saw it.
+    pub async fn record_attention(&self, a: &Attention, at: Time) -> Result<()> {
+        let a = a.clone();
+        self.with(move |c| {
+            Box::pin(async move {
+                c.execute(
+                    "INSERT INTO attention (at, kind, ms, card_id, task_id, signal_id, decision_id, device) \
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        ts(at),
+                        a.kind.to_string(),
+                        i64::try_from(a.ms).unwrap_or(i64::MAX),
+                        a.card_id.map(CardId::get),
+                        a.task_id.map(TaskId::get),
+                        a.signal_id.map(SignalId::get),
+                        a.decision_id.map(DecisionId::get),
+                        a.device
+                    ],
+                )
+                .await?;
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    /// The steps and the time you spent since `since`, and the tasks, cards and decisions to
+    /// tell what they were for.
+    pub async fn spend_data(&self, since: Time) -> Result<SpendData> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let u = |v: i64| u64::try_from(v).unwrap_or(0);
+                let rows = query(
+                    c,
+                    "SELECT at, who, task_id, signal_id, step, \
+                     SUM(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens) AS tokens, \
+                     SUM(COALESCE(cost_usd, 0)) AS cost, MAX(COALESCE(duration_ms, 0)) AS ms, \
+                     MAX(COALESCE(system1, 0)) AS system1 \
+                     FROM usage WHERE at >= ?1 GROUP BY at, who, task_id, signal_id, step ORDER BY at",
+                    params![ts(since)],
+                )
+                .await?;
+                let steps = all(&rows, |r| {
+                    Ok(SpentStep {
+                        at: r.time("at")?,
+                        who: r.text("who")?,
+                        task_id: r.opt_int("task_id")?.map(TaskId),
+                        signal_id: r.opt_int("signal_id")?.map(SignalId),
+                        step: r.text("step")?,
+                        tokens: u(r.int("tokens")?),
+                        cost_usd: r.real("cost")?,
+                        duration_ms: u(r.int("ms")?),
+                        system1: r.bool("system1")?,
+                    })
+                })?;
+                let rows = query(
+                    c,
+                    "SELECT kind, ms, card_id, task_id, signal_id, decision_id, device FROM attention \
+                     WHERE at >= ?1 ORDER BY at",
+                    params![ts(since)],
+                )
+                .await?;
+                let attention = all(&rows, |r| {
+                    Ok(Attention {
+                        kind: r.parsed::<AttentionKind>("kind")?,
+                        ms: u(r.int("ms")?),
+                        card_id: r.opt_int("card_id")?.map(CardId),
+                        task_id: r.opt_int("task_id")?.map(TaskId),
+                        signal_id: r.opt_int("signal_id")?.map(SignalId),
+                        decision_id: r.opt_int("decision_id")?.map(DecisionId),
+                        device: r.opt_text("device")?,
+                    })
+                })?;
+                let rows = query(c, "SELECT id, title, repo, signal_id FROM tasks", ()).await?;
+                let tasks = all(&rows, |r| {
+                    Ok(SpendTask {
+                        id: TaskId(r.int("id")?),
+                        title: r.text("title")?,
+                        repo: r.text("repo")?,
+                        signal_id: r.opt_int("signal_id")?.map(SignalId),
+                    })
+                })?;
+                let rows = query(
+                    c,
+                    "SELECT id, title, task_id, signal_id, project, refs FROM cards \
+                     WHERE merged_into IS NULL AND (task_id IS NOT NULL OR signal_id IS NOT NULL)",
+                    (),
+                )
+                .await?;
+                let cards = all(&rows, |r| {
+                    Ok(SpendCard {
+                        id: CardId(r.int("id")?),
+                        title: r.text("title")?,
+                        task_id: r.opt_int("task_id")?.map(TaskId),
+                        signal_id: r.opt_int("signal_id")?.map(SignalId),
+                        project: r.opt_text("project")?,
+                        refs: r.json("refs")?,
+                    })
+                })?;
+                let rows = query(c, "SELECT id, task_id, created_at, answered_at FROM decisions", ()).await?;
+                let decisions = all(&rows, |r| {
+                    Ok(SpendDecision {
+                        id: DecisionId(r.int("id")?),
+                        task_id: r.opt_int("task_id")?.map(TaskId),
+                        created_at: r.time("created_at")?,
+                        answered_at: r.opt_time("answered_at")?,
+                    })
+                })?;
+                Ok(SpendData { steps, attention, tasks, cards, decisions })
             })
         })
         .await

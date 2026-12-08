@@ -720,6 +720,33 @@ async fn usage_says_what_the_lead_and_workers_used() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn spend_says_where_the_tokens_and_your_time_went() {
+    let d = daemon().await;
+    one_task(&d).await;
+    let c = d.client();
+    let task = c.brief().await.unwrap().done[0].task_id;
+    let post = |body: serde_json::Value| {
+        reqwest::Client::new().post(format!("{}/v1/attention", d.url)).bearer_auth(&d.token).json(&body).send()
+    };
+    let resp =
+        post(serde_json::json!({"kind": "write", "ms": 45000, "task_id": task.get(), "device": "mac"})).await.unwrap();
+    assert_eq!(resp.status(), 204);
+    assert_eq!(post(serde_json::json!({"kind": "read", "ms": 0})).await.unwrap().status(), 400, "nothing");
+    assert_eq!(post(serde_json::json!({"kind": "read", "ms": 7_200_000})).await.unwrap().status(), 400, "left open");
+
+    let r = c.spend(7, 10).await.unwrap();
+    assert!(r.total.steps >= 3, "the lead's step and the worker's two turns: {:?}", r.total);
+    assert_eq!(r.total.user_ms, 45000);
+    assert!(r.total.waited_ms > 0, "the question waited on you");
+    let t = r.tasks.iter().find(|i| i.task_id == Some(task)).expect("the task");
+    assert_eq!(t.title, "Fix flaky test");
+    assert_eq!(t.spend.user_ms, 45000);
+    assert_eq!(r.projects[0].id, "ingest", "by the task's repo");
+    assert!(r.to_string().contains("PROJECTS"), "{r}");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn notifications_go_to_the_desktop_app_when_it_listens() {
     use pico_core::Notifier;
     let d = daemon().await;

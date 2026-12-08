@@ -1018,6 +1018,178 @@ pub struct TaskUse {
     pub cost_usd: f64,
 }
 
+/// Where the tokens and the time went over a period (`GET /v1/spend`, `pico spend`): per project,
+/// PR or issue, task and card, to judge later what was worth it.
+///
+/// A step's tokens are its task's; a lead step that has no task is the work it started's (shared
+/// evenly), or its cards' project's. Projects and tasks add up to the total; a card or a PR counts
+/// everything behind it, so two cards of one task both count that task.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SpendReport {
+    pub since: Time,
+    pub total: Spend,
+    pub projects: Vec<SpendItem>,
+    /// PRs and issues, by the cards that are about them.
+    pub refs: Vec<SpendItem>,
+    pub tasks: Vec<SpendItem>,
+    pub cards: Vec<SpendItem>,
+}
+
+/// What something cost: tokens and money, the agents' time and yours.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Spend {
+    /// Input, output and cache tokens.
+    pub tokens: u64,
+    /// At API prices, for the steps the agent priced.
+    pub cost_usd: f64,
+    /// Lead steps and worker turns.
+    pub steps: u64,
+    /// How long the agents worked on it, in ms.
+    pub agent_ms: u64,
+    /// How long you spent on it: reading its cards and writing to it, in ms.
+    pub user_ms: u64,
+    /// How long it waited on your decisions, in ms.
+    pub waited_ms: u64,
+    /// Of `tokens`, what went on steps that only picked or sorted (nothing to do, dismiss, merge,
+    /// recommend, move): work a fast classifier, a System-1 model, could do instead.
+    pub system1_tokens: u64,
+    pub system1_cost_usd: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SpendKind {
+    Project,
+    Pr,
+    Issue,
+    Task,
+    Card,
+}
+
+/// One project, PR, issue, task or card, and what it cost.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SpendItem {
+    pub kind: SpendKind,
+    /// `lenstica`, `picolayer/pico#518`, `t12`, `c40`.
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub task_id: Option<TaskId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub card_id: Option<CardId>,
+    pub spend: Spend,
+}
+
+/// Time you spent on something (`POST /v1/attention`), as the app saw it: reading a card while
+/// it's in front of you, or writing a message or an answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Attention {
+    pub kind: AttentionKind,
+    pub ms: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub card_id: Option<CardId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub task_id: Option<TaskId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub signal_id: Option<SignalId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub decision_id: Option<DecisionId>,
+    /// `mac`, `iphone`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub device: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Display, EnumString, IntoStaticStr, TS)]
+#[serde(rename_all = "snake_case")]
+#[strum(serialize_all = "snake_case")]
+#[ts(export)]
+pub enum AttentionKind {
+    Read,
+    Write,
+}
+
+/// "1h 05m", "4m", "12s".
+pub fn short_ms(ms: u64) -> String {
+    let s = ms / 1000;
+    match s {
+        0..60 => format!("{s}s"),
+        60..3600 => format!("{}m", s / 60),
+        _ => format!("{}h {:02}m", s / 3600, (s % 3600) / 60),
+    }
+}
+
+impl fmt::Display for SpendReport {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        writeln!(f, "SPEND since {}", self.since.format("%Y-%m-%d %H:%M UTC"))?;
+        let t = &self.total;
+        writeln!(
+            f,
+            "  {} tokens  ${:.2}  {} steps  agents {}  you {}  waited on you {}",
+            short(t.tokens),
+            t.cost_usd,
+            t.steps,
+            short_ms(t.agent_ms),
+            short_ms(t.user_ms),
+            short_ms(t.waited_ms)
+        )?;
+        #[expect(clippy::cast_precision_loss, reason = "a share to show")]
+        let share = if t.tokens == 0 { 0.0 } else { t.system1_tokens as f64 / t.tokens as f64 * 100.0 };
+        writeln!(
+            f,
+            "  System-1 could do {} tokens ({share:.0}%), ${:.2}: steps that only picked or sorted",
+            short(t.system1_tokens),
+            t.system1_cost_usd
+        )?;
+        for (name, items) in [
+            ("PROJECTS", &self.projects),
+            ("PRS AND ISSUES", &self.refs),
+            ("TASKS", &self.tasks),
+            ("CARDS", &self.cards),
+        ] {
+            if items.is_empty() {
+                continue;
+            }
+            writeln!(f, "{name}")?;
+            writeln!(
+                f,
+                "  {:<24} {:>8} {:>8} {:>8} {:>8} {:>8} {:>9}",
+                "", "tokens", "cost", "agents", "you", "waited", "System-1"
+            )?;
+            for i in items {
+                let s = &i.spend;
+                writeln!(
+                    f,
+                    "  {:<24} {:>8} {:>8} {:>8} {:>8} {:>8} {:>9}  {}",
+                    one_line(&i.id, 24),
+                    short(s.tokens),
+                    format!("${:.2}", s.cost_usd),
+                    short_ms(s.agent_ms),
+                    short_ms(s.user_ms),
+                    short_ms(s.waited_ms),
+                    short(s.system1_tokens),
+                    one_line(&i.title, 60)
+                )?;
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Each agent account's usage, for Settings: its plan's windows as the agent last reported them,
 /// and what Pico used of it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

@@ -157,6 +157,7 @@ pub async fn answer(
                     signal_id: Some(signal.id),
                     step: "quick".into(),
                     context_chars: Some(req.context.chars().count() as u64),
+                    system1: Some(false),
                 };
                 store.record_usage(&of, spent, now).await?;
             }

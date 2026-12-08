@@ -219,6 +219,7 @@ impl Core {
                 signal_id: Some(s.id),
                 step: context.name().into(),
                 context_chars: Some(u64::try_from(req.context.len() + req.system.len()).unwrap_or(u64::MAX)),
+                system1: Some(crate::spend::system1(response.calls.iter().map(|c| c.name.as_str()))),
             };
             let spent = pico_protocol::StepUse { duration_ms: spent.duration_ms.or(Some(ms)), ..spent.clone() };
             self.store.record_usage(&of, &spent, self.now()).await?;

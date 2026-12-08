@@ -114,6 +114,15 @@ extension AppModel {
         if let usage = await quietly("v1/agents/usage", as: AgentsUsage.self) { self.usage = usage }
     }
 
+    /// Where the tokens and the time went over the last `days` days.
+    func loadSpend(days: Int) async {
+        if sample {
+            spend = .sample
+            return
+        }
+        if let spend = await quietly("v1/spend?days=\(days)&top=20", as: SpendReport.self) { self.spend = spend }
+    }
+
     // MARK: History
 
     /// One thing from history, in full.

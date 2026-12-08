@@ -7,6 +7,8 @@ import SwiftUI
 struct UsageView: View {
     @Environment(AppModel.self) private var model
     @Bindable private var look = Appearance.shared
+    @State private var days = 7
+    @State private var by = SpendBy.projects
 
     var body: some View {
         Form {
@@ -68,14 +70,24 @@ struct UsageView: View {
             Section {} footer: {
                 Text("Each agent's plan, as the agent last said, and what Pico used of it. Costs are at API prices; a plan covers them.")
             }
+            WhereItWent(days: $days, by: $by)
         }
         .navigationTitle("Usage")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await model.loadUsage() }
+        .refreshable {
+            await model.loadUsage()
+            await model.loadSpend(days: days)
+        }
         .task {
             while !Task.isCancelled {
                 await model.loadUsage()
                 try? await Task.sleep(for: .seconds(30))
+            }
+        }
+        .task(id: days) {
+            while !Task.isCancelled {
+                await model.loadSpend(days: days)
+                try? await Task.sleep(for: .seconds(60))
             }
         }
     }
@@ -101,6 +113,126 @@ struct UsageView: View {
         if n < 1000 { return "\(n)" }
         if n < 1_000_000 { return String(format: "%.1fk", Double(n) / 1000) }
         return String(format: "%.1fM", Double(n) / 1_000_000)
+    }
+}
+
+enum SpendBy: String, CaseIterable, Identifiable {
+    case projects, refs, tasks, cards
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .projects: String(localized: "Projects")
+        case .refs: String(localized: "PRs")
+        case .tasks: String(localized: "Tasks")
+        case .cards: String(localized: "Cards")
+        }
+    }
+
+    func items(_ r: SpendReport) -> [SpendItem] {
+        switch self {
+        case .projects: r.projects
+        case .refs: r.refs
+        case .tasks: r.tasks
+        case .cards: r.cards
+        }
+    }
+}
+
+/// Where the tokens and the time went, as on the Mac: per project, PR or issue, task and card,
+/// and what a System-1 model (a fast classifier) could have done instead.
+private struct WhereItWent: View {
+    @Environment(AppModel.self) private var model
+    @Binding var days: Int
+    @Binding var by: SpendBy
+
+    var body: some View {
+        Section {
+            Picker("Over the last", selection: $days) {
+                Text("24 hours").tag(1)
+                Text("7 days").tag(7)
+                Text("30 days").tag(30)
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .accessibilityIdentifier("spend-days")
+            if let r = model.spend {
+                SpendRow(title: String(localized: "All of it"), spend: r.total)
+                LabeledContent("A System-1 model could do") {
+                    Text("\(r.total.system1Percent)% · \(r.total.system1CostUsd.formatted(.currency(code: "USD"))) · \(UsageView.count(r.total.system1Tokens)) tokens")
+                }
+                .accessibilityIdentifier("spend-system1")
+            } else {
+                ProgressView()
+            }
+        } header: {
+            Text("Where it went")
+        } footer: {
+            Text("A System-1 model could do the steps that only picked or sorted: nothing to do, put away, merged, recommended, moved. Your time is reading cards and writing to Pico, here and on the Mac.")
+        }
+        Section {
+            Picker("By", selection: $by) {
+                ForEach(SpendBy.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+            .accessibilityIdentifier("spend-by")
+            if let r = model.spend {
+                let items = by.items(r)
+                ForEach(items) { item in
+                    SpendRow(title: item.title.isEmpty ? item.id : item.title, id: item.kind == "project" ? nil : item.id, spend: item.spend)
+                }
+                if items.isEmpty {
+                    Text("Nothing yet in this time.").font(.footnote).foregroundStyle(.muted)
+                }
+            }
+        } footer: {
+            Text("Projects and tasks add up to the whole; a card or a PR counts all the work behind it, so they overlap.")
+        }
+    }
+}
+
+/// One thing and what it cost: money and tokens, then whose time it took.
+struct SpendRow: View {
+    let title: String
+    var id: String?
+    let spend: Spend
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).lineLimit(1)
+                Spacer()
+                Text("\(spend.costUsd.formatted(.currency(code: "USD"))) · \(UsageView.count(spend.tokens))")
+                    .monospacedDigit()
+                    .foregroundStyle(.muted)
+            }
+            Text(Self.times(spend, id: id))
+                .font(.caption)
+                .foregroundStyle(.dim)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "t58 · agents 1h 04m · you 6m · waited on you 40m · 6% System-1".
+    static func times(_ s: Spend, id: String? = nil) -> String {
+        var parts = [String]()
+        if let id { parts.append(id) }
+        parts.append(String(localized: "agents \(duration(s.agentMs))"))
+        parts.append(String(localized: "you \(duration(s.userMs))"))
+        if s.waitedMs > 0 { parts.append(String(localized: "waited on you \(duration(s.waitedMs))")) }
+        if s.system1Tokens > 0 { parts.append(String(localized: "\(s.system1Percent)% System-1")) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// "1h 05m", "4m", "12s", as on the Mac.
+    static func duration(_ ms: Int) -> String {
+        let s = ms / 1000
+        if s < 60 { return "\(s)s" }
+        if s < 3600 { return "\(s / 60)m" }
+        return "\(s / 3600)h \(String(format: "%02d", (s % 3600) / 60))m"
     }
 }
 

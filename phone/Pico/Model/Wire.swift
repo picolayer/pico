@@ -433,6 +433,46 @@ struct AgentsUsage: Codable, Hashable, Sendable {
     }
 }
 
+/// Where the tokens and the time went over a period (`GET /v1/spend`): per project, PR or issue,
+/// task and card.
+struct SpendReport: Codable, Hashable, Sendable {
+    var since: Date
+    var total: Spend
+    var projects: [SpendItem]
+    var refs: [SpendItem]
+    var tasks: [SpendItem]
+    var cards: [SpendItem]
+}
+
+/// What something cost: tokens and money, the agents' time and yours.
+struct Spend: Codable, Hashable, Sendable {
+    var tokens: Int
+    var costUsd: Double
+    var steps: Int
+    var agentMs: Int
+    var userMs: Int
+    var waitedMs: Int
+    /// What a System-1 model (a fast classifier) could have done: steps that only picked or sorted.
+    var system1Tokens: Int
+    var system1CostUsd: Double
+
+    /// Of the tokens, what a System-1 model could have done, in percent.
+    var system1Percent: Int {
+        tokens == 0 ? 0 : Int((Double(system1Tokens) / Double(tokens) * 100).rounded())
+    }
+}
+
+/// One project, PR, issue, task or card, and what it cost.
+struct SpendItem: Codable, Hashable, Sendable, Identifiable {
+    var kind: String
+    var id: String
+    var title: String
+    var url: String?
+    var taskId: Int?
+    var cardId: Int?
+    var spend: Spend
+}
+
 /// A decision as it was decided.
 struct DecisionDetail: Codable, Hashable, Sendable {
     var question: String

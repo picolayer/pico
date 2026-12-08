@@ -137,6 +137,13 @@ final class AppModel {
     var settings: PicoSettings?
     /// Each agent account's usage (the gauge by the gear, Settings → Usage).
     var usage: AgentsUsage?
+    /// Where the tokens and the time went (Settings → Usage → Where it went).
+    var spend: SpendReport?
+    /// Your time: reading cards and writing to Pico (`Attention.swift`).
+    @ObservationIgnored private(set) lazy var attention = AttentionClock { [weak self] in self?.tell($0) }
+    /// The card whose detail is open, and whether the app is in front: reading.
+    @ObservationIgnored private var lookingAt: AttentionTarget?
+    @ObservationIgnored private var inFront = true
     /// The version of Pico on the Mac.
     var macVersion: String?
     /// Sources treated as adversarial (Settings → Connectors).
@@ -350,6 +357,25 @@ final class AppModel {
     }
 
     /// Stop following (when the app goes to the background).
+    /// The detail of `target` is open now (nil: none): your reading time goes to it while the
+    /// app is in front.
+    func looking(at target: AttentionTarget?) {
+        lookingAt = target
+        attention.look(inFront ? target : nil)
+    }
+
+    /// The app came to the front, or went away.
+    func setInFront(_ on: Bool) {
+        inFront = on
+        attention.look(on ? lookingAt : nil)
+    }
+
+    /// Tell the Mac about some of your time; nothing said if it can't be reached.
+    private func tell(_ a: Attention) {
+        guard !sample, let daemon else { return }
+        Task { try? await daemon.post("v1/attention", a) }
+    }
+
     func stop() {
         following?.cancel()
         following = nil
@@ -789,6 +815,7 @@ final class AppModel {
             let body = Say(text: item.sent ?? item.text, attachments: files.isEmpty ? nil : files)
             let ack = try await daemon.post("v1/messages", body, as: Ack.self)
             successes += 1
+            attention.wrote(AttentionTarget(signalId: ack.signalId))
             // The reply can come over the stream before this answer does.
             if let reply = messages.last(where: { $0.signalId == ack.signalId }) {
                 item.state = .answered(reply)
@@ -1013,6 +1040,7 @@ extension AppModel {
             model.openedKnown = true
             model.settings = .sample
             model.usage = .sample
+            model.spend = .sample
             model.macVersion = "0.1.0-alpha.11"
             model.connection = .live
         }

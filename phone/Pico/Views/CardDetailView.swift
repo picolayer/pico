@@ -12,7 +12,11 @@ struct CardDetailView: View {
     var body: some View {
         if let card = model.brief?.cards.first(where: { $0.id == id }) {
             content(card)
-                .onAppear { model.markOpened("c\(id)") }
+                .onAppear {
+                    model.markOpened("c\(id)")
+                    model.looking(at: AttentionTarget(cardId: id, taskId: card.taskId))
+                }
+                .onDisappear { model.looking(at: nil) }
         } else {
             ContentUnavailableView("Put Away", systemImage: "checkmark.circle", description: Text("This card isn't up any more."))
         }

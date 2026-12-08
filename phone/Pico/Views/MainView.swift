@@ -258,6 +258,9 @@ struct MainView: View {
                     send: send
                 )
                 .suggestions(for: $draft)
+                .onChange(of: draft) { old, new in
+                    if !new.isEmpty, new != old { model.attention.typed() }
+                }
             }
         }
         .padding(.horizontal, 12)
@@ -274,6 +277,14 @@ struct MainView: View {
         draft = ""
         let to = model.replyingTo
         model.replyingTo = nil
+        // Your writing time: to the card or decision it replies to (a message: once it's sent).
+        switch to {
+        case .card(let id): model.attention.wrote(AttentionTarget(cardId: id))
+        case .decision(let id):
+            let taskId = model.brief?.needsYou.first { $0.decisionId == id }?.taskId
+            model.attention.wrote(AttentionTarget(taskId: taskId, decisionId: id))
+        default: break
+        }
         Task {
             switch to {
             case .card(let id):

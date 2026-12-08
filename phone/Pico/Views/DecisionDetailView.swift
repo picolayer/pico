@@ -20,7 +20,11 @@ struct DecisionDetailView: View {
     var body: some View {
         if let decision = model.brief?.needsYou.first(where: { $0.decisionId == id }) {
             content(decision)
-                .onAppear { model.markOpened("d\(id)") }
+                .onAppear {
+                    model.markOpened("d\(id)")
+                    model.looking(at: AttentionTarget(taskId: decision.taskId, decisionId: id))
+                }
+                .onDisappear { model.looking(at: nil) }
         } else {
             ContentUnavailableView("Decided", systemImage: "checkmark.circle", description: Text("This doesn't need you any more."))
         }
@@ -174,6 +178,9 @@ struct DecisionDetailView: View {
                 respond(decision)
             }
             .suggestions(for: $question)
+            .onChange(of: question) { old, new in
+                if !new.isEmpty, new != old { model.attention.typed() }
+            }
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
@@ -182,6 +189,7 @@ struct DecisionDetailView: View {
     private func respond(_ decision: Decision) {
         let text = question
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        model.attention.wrote(AttentionTarget(taskId: decision.taskId, decisionId: decision.decisionId))
         Task {
             asking = true
             defer { asking = false }

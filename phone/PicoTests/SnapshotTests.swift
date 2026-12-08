@@ -72,7 +72,7 @@ struct SnapshotTests {
     }
 
     @Test func usage() async throws {
-        try await Snapshot.check("settings-usage", dark: false) { NavigationStack { UsageView() } }
+        try await Snapshot.check("settings-usage", dark: false, height: 1900) { NavigationStack { UsageView() } }
     }
 
     @Test func appearance() async throws {

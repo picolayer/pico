@@ -12,6 +12,14 @@ while it changes fast), and commits follow
 
 ### Added
 
+- Where it went (Settings → Usage on the Mac and the iPhone, `pico spend`, `GET /v1/spend`): tokens,
+  cost, the agents' time, yours and how long work waited on you, per project, PR or issue, task and
+  card, over 24 hours, 7 or 30 days, to judge later what was worth it. It also says how much went
+  on lead steps that only picked or sorted (nothing to do, dismiss, merge, recommend, move): work a
+  System-1 model, a fast classifier like Jev, could take over. Your time is what the apps see:
+  a card open while the app is in front, and the time between keystrokes writing to Pico
+  (`POST /v1/attention`). Steps from before this count, but aren't judged for System-1.
+
 - Releases in one step: `scripts/release.sh` rolls the changelog, sets the version, tags and
   pushes; the tag's workflow makes the GitHub release with the Mac app as a signed, notarized
   `.dmg`, the daemon for macOS and Linux, the Linux app, and the iPhone app on TestFlight.

@@ -1,6 +1,8 @@
 // The daemon's HTTP API. Types come from the Rust protocol crate (`./types`, generated).
 
 import type { Ack } from './types/Ack'
+import type { Attention } from './types/Attention'
+import type { SpendReport } from './types/SpendReport'
 import type { AnswerRequest } from './types/AnswerRequest'
 import type { AnswerResponse } from './types/AnswerResponse'
 import type { AskResponse } from './types/AskResponse'
@@ -127,6 +129,11 @@ export interface Api {
   adversaries(): Promise<Adversary[]>
   /** Each agent account's plan windows and what Pico used of it. */
   agentsUsage(): Promise<AgentsUsage>
+  /** Where the tokens and the time went over the last `days` days: per project, PR or issue,
+   * task and card. */
+  spend(days: number, top?: number): Promise<SpendReport>
+  /** Time you spent reading a card or writing to Pico, as this app saw it. */
+  attention(a: Attention): Promise<void>
   setAdversaries(list: Adversary[]): Promise<Adversary[]>
   /** What the daemon keeps of Settings (developer mode). */
   settings(): Promise<Settings>
@@ -320,6 +327,15 @@ export class HttpApi implements Api {
 
   agentsUsage(): Promise<AgentsUsage> {
     return this.request('GET', '/v1/agents/usage')
+  }
+
+  spend(days: number, top = 20): Promise<SpendReport> {
+    return this.request('GET', `/v1/spend?days=${days}&top=${top}`)
+  }
+
+  async attention(a: Attention): Promise<void> {
+    // keepalive: still delivered if the page is closing.
+    await this.send('POST', '/v1/attention', a, undefined, true)
   }
 
   setAdversaries(list: Adversary[]): Promise<Adversary[]> {

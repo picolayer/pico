@@ -104,6 +104,18 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Where the tokens and the time went: per project, PR or issue, task and card, the agents'
+    /// time and yours, and how much a System-1 model (a fast classifier) could have done.
+    Spend {
+        /// Over the last this many days.
+        #[arg(long, default_value_t = 7)]
+        days: u32,
+        /// How many of each to list, the costliest first.
+        #[arg(long, default_value_t = 10)]
+        top: u32,
+        #[arg(long)]
+        json: bool,
+    },
     /// One task from start to finish: its decisions, every event, and the worker's transcript.
     Trace {
         task: TaskId,
@@ -340,6 +352,15 @@ async fn main() -> Result<()> {
         }
         Command::Usage { days, top, json } => {
             let r = client()?.usage(days, top).await?;
+            if json {
+                println!("{}", serde_json::to_string_pretty(&r)?);
+            } else {
+                print!("{r}");
+            }
+            Ok(())
+        }
+        Command::Spend { days, top, json } => {
+            let r = client()?.spend(days, top).await?;
             if json {
                 println!("{}", serde_json::to_string_pretty(&r)?);
             } else {

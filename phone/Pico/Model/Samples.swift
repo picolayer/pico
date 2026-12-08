@@ -177,6 +177,35 @@ extension AgentsUsage {
     }
 }
 
+extension SpendReport {
+    static var sample: SpendReport {
+        func spend(_ tokens: Int, _ cost: Double, agents: Int, you: Int, waited: Int = 0, system1: Int = 0) -> Spend {
+            Spend(
+                tokens: tokens, costUsd: cost, steps: tokens / 25_000, agentMs: agents * 60_000, userMs: you * 60_000,
+                waitedMs: waited * 60_000, system1Tokens: system1, system1CostUsd: Double(system1) / 1_000_000 * 1.5
+            )
+        }
+        return SpendReport(
+            since: Date.now.addingTimeInterval(-7 * 86400),
+            total: spend(21_000_000, 112.07, agents: 610, you: 95, waited: 300, system1: 2_100_000),
+            projects: [
+                SpendItem(kind: "project", id: "pico", title: "pico", spend: spend(14_200_000, 78.4, agents: 420, you: 61, waited: 180, system1: 900_000)),
+                SpendItem(kind: "project", id: "lenstica", title: "lenstica", spend: spend(5_100_000, 27.3, agents: 150, you: 22, waited: 120, system1: 400_000)),
+                SpendItem(kind: "project", id: "(no project)", title: "(no project)", spend: spend(1_700_000, 6.37, agents: 40, you: 12, system1: 800_000)),
+            ],
+            refs: [
+                SpendItem(kind: "pr", id: "picolayer/pico#518", title: "#518", url: "https://github.com/picolayer/pico/pull/518", spend: spend(3_900_000, 21.6, agents: 95, you: 14, waited: 40)),
+            ],
+            tasks: [
+                SpendItem(kind: "task", id: "t58", title: "Fix flaky ingest test", taskId: 58, spend: spend(2_400_000, 13.1, agents: 64, you: 6, waited: 40)),
+            ],
+            cards: [
+                SpendItem(kind: "card", id: "c95", title: "PR #518 is ready", taskId: 58, cardId: 95, spend: spend(2_500_000, 13.6, agents: 66, you: 9, waited: 40)),
+            ]
+        )
+    }
+}
+
 extension Learned {
     static let samples: [Learned] = [
         Learned(id: 1, rule: "Several things one search finds that each need me: a card each.", team: false, learnedAt: .now.addingTimeInterval(-86400 * 3), from: "you said: one card per PR"),

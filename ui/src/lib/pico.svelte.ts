@@ -1,6 +1,7 @@
 // The panel's state and everything you can do in it. Components only render this and forward
 // events; the behavior lives here (and is what the tests drive).
 
+import { AttentionClock, type Target } from './attention'
 import { type Api, ApiError, Unreachable, describe } from './api/client'
 import { forgetRepliesExcept, keepPrompt, keepSent, keptPrompt, parsePrompt } from './drafts'
 import type { Access } from './api/types/Access'
@@ -252,6 +253,8 @@ export type Options = {
   reportDelay?: number
   /** Override how long finished requests stay in their row (tests). */
   settle?: Partial<typeof SETTLE>
+  /** The clock your reading and writing time is measured on (tests). */
+  now?: () => number
 }
 
 /** How you did something: a key, the mouse, or by typing. */
@@ -271,9 +274,12 @@ export class Pico {
     return this.#draft
   }
   set draft(text: string) {
+    if (text && text !== this.#draft) this.attention.typed()
     this.#draft = text
     this.keepDraft()
   }
+  /** Your time: reading cards and writing to Pico (`attention.ts`). */
+  readonly attention: AttentionClock
   /** Files going with the next message. */
   attachments = $state<Attached[]>([])
   private uploads = new Map<number, Promise<void>>()
@@ -490,6 +496,11 @@ export class Pico {
     this.settleAfter = { ...SETTLE, ...options.settle }
     this.client = options.client ?? (host.desktop ? 'desktop' : 'browser')
     this.reportDelay = options.reportDelay ?? 2000
+    this.attention = new AttentionClock(
+      (a) => void this.api.attention(a).catch(() => {}),
+      host.desktop ? 'mac' : 'browser',
+      options.now,
+    )
     this.restoreDraft()
     void host.release?.().then((release) => {
       this.release = release
@@ -790,6 +801,7 @@ export class Pico {
     const body = text.trim()
     if (!body || !note.reply) return
     this.track('reply_sent', { ...this.noteDetail(note), via, edited: body !== note.reply.draft.trim() })
+    this.attention.wrote({ card_id: note.id })
     this.dismissing = [...this.dismissing, note.id]
     this.error = null
     try {
@@ -1237,7 +1249,13 @@ export class Pico {
 
   /** Send `message` to the lead, shown as `text` (about the card titled `context`, if any),
    * with `files`. */
-  private async send(message: string, text: string, context: string | null, files: Attached[] = []): Promise<boolean> {
+  private async send(
+    message: string,
+    text: string,
+    context: string | null,
+    files: Attached[] = [],
+    about: Target = {},
+  ): Promise<boolean> {
     const said = this.push({
       kind: 'said',
       id: this.nextId++,
@@ -1259,6 +1277,7 @@ export class Pico {
       for (const f of files) if (f.preview) URL.revokeObjectURL(f.preview)
       for (const f of files) this.uploads.delete(f.key)
       this.track('said', { signal: ack.signal_id, chars: text.length, reply: context !== null, files: files.length })
+      this.attention.wrote({ signal_id: ack.signal_id, ...about })
       keepSent(text)
       said.signalId = ack.signal_id
       said.ack = ack.text
@@ -1321,7 +1340,9 @@ export class Pico {
       return
     }
     this.attachments = []
-    const sent = await this.send(`Re ${ref} "${title}": ${text}`, text, title, files)
+    const about: Target =
+      item.kind === 'note' ? { card_id: item.note.id } : { decision_id: item.decision.decision_id, task_id: item.decision.task_id ?? undefined }
+    const sent = await this.send(`Re ${ref} "${title}": ${text}`, text, title, files, about)
     // Replying is acting on it: the card goes, unless the lead keeps it up.
     if (sent && item.kind === 'note' && !item.note.keep) await this.dismiss(item.note, 'text')
   }
@@ -1332,6 +1353,7 @@ export class Pico {
     const text = question.trim()
     if (!text) return false
     this.track('asked', { ...this.cardDetail(card), via, asked: card.asked.length + 1 })
+    this.attention.wrote(this.about(card))
     this.error = null
     try {
       await this.api.ask(card.decision_id, text)
@@ -1356,6 +1378,7 @@ export class Pico {
   async answer(card: NeedsYouItem, answer: string, via: Via, option?: number): Promise<void> {
     const id = card.decision_id
     this.track('answered', { ...this.cardDetail(card), via, option })
+    if (via === 'text') this.attention.wrote(this.about(card))
     this.answering = [...this.answering, id]
     this.error = null
     try {
@@ -1549,6 +1572,19 @@ export class Pico {
     } catch {
       // Not remembered; it still applies now.
     }
+  }
+
+  /** What a decision's time goes to. */
+  private about(card: NeedsYouItem): Target {
+    return { decision_id: card.decision_id, task_id: card.task_id ?? undefined }
+  }
+
+  /** The card open now, as your reading time goes to it. */
+  get lookingAt(): Target | null {
+    const item = this.currentItem
+    if (item?.kind === 'decision') return this.about(item.decision)
+    if (item?.kind === 'note') return { card_id: item.note.id }
+    return null
   }
 
   /** Back to the prompt: no card open. */

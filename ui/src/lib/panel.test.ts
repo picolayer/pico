@@ -18,13 +18,14 @@ afterEach(() => {
 })
 
 /** A panel following a scripted daemon. Finished requests stay in their row for `settle` ms. */
-async function open(reportDelay = 0, settle = 60_000) {
+async function open(reportDelay = 0, settle = 60_000, now?: () => number) {
   const api = new FakeApi()
   const host = new FakeHost()
   const pico = new Pico(api, host, {
     retryDelays: [0],
     reportDelay,
     settle: { tasks: settle, card: settle, reply: settle, done: settle },
+    now,
   })
   following = new AbortController()
   void pico.follow(following.signal)
@@ -538,6 +539,20 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(api.callsOf('dismiss')).toEqual([{ op: 'dismiss', id: 5 }]))
     expect(screen.queryByTestId('replying')).not.toBeInTheDocument()
     expect(requests()).toHaveTextContent('re: Bump serde · why not 1.0.230?')
+  })
+
+  test('the time you spend writing a reply goes to its card, with the message it sent', async () => {
+    let t = 0
+    const { api, user } = await open(0, 60_000, () => (t += 600))
+    api.brief({ cards: [serde] })
+    await user.click(await screen.findByText('Bump serde'))
+    await user.click(screen.getByRole('button', { name: /Ask or reply/ }))
+    await user.keyboard('why not 1.0.230?{Enter}')
+    await waitFor(() => expect(api.attended.filter((a) => a.kind === 'write')).toHaveLength(1))
+    const [wrote] = api.attended.filter((a) => a.kind === 'write')
+    expect(wrote).toMatchObject({ card_id: 5, device: 'mac' })
+    expect(wrote!.signal_id).toBeGreaterThan(0)
+    expect(wrote!.ms).toBe(15 * 600)
   })
 
   test('clicking into the prompt closes the open card', async () => {

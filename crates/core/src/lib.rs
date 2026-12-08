@@ -33,6 +33,7 @@ pub mod prompt;
 pub mod quick;
 pub mod refs;
 pub mod risk;
+pub mod spend;
 pub mod style;
 #[cfg(feature = "testkit")]
 pub mod testkit;

@@ -133,6 +133,9 @@ the iPhone calls isn't in the router any more).
 | Each account's plan windows, and what Pico used of it | `GET /v1/agents/usage` | ✓ | ✓ | |
 | Out of usage: when it's back, and what waits | `GET /v1/events` (`usage`) | ✓ | ✓ | |
 | Beside the gear: % used (the default) or % left, chosen in Settings → Usage | | ✓ | ✓ | The iPhone's is a ring around the gear: it fills with what's used, or what's left. |
+| Where it went: tokens, cost, the agents' time, yours and how long work waited on you, per project, PR or issue, task and card, over 24 hours, 7 or 30 days | `GET /v1/spend` | ✓ | ✓ | Settings → Usage → Where it went. CLI: `pico spend`. Projects and tasks add up to the whole; a card or a PR counts all the work behind it. |
+| What a System-1 model (a fast classifier, like Jev) could have done: the tokens of lead steps that only picked or sorted | `GET /v1/spend` | ✓ | ✓ | Nothing to do, dismiss, merge, recommend, close a decision, flag a risk, move or set a space, camera mode, cancel something scheduled. Anything written (a reply, a card, a worker's instructions) isn't. |
+| Your time: a card open while the app is in front of you (at most 10 minutes a look), and the time between keystrokes writing a message, an answer, a question or a reply | `POST /v1/attention` | ✓ | ✓ | A pause of more than 30 seconds isn't writing. The iPhone counts a card while its detail is open. |
 
 ## Settings
 
@@ -212,6 +215,8 @@ Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` read
 | `GET /v1/log` | | | ✓ |
 | `GET /v1/usage` | | | ✓ |
 | `GET /v1/agents/usage` | ✓ | ✓ | |
+| `GET /v1/spend` | ✓ | ✓ | ✓ |
+| `POST /v1/attention` | ✓ | ✓ | |
 | `GET /v1/tasks/{id}/trace` | | | ✓ |
 | `POST /v1/ui-events` | ✓ | | |
 | `POST /v1/cards/{id}/dismiss` | ✓ | ✓ | ✓ |

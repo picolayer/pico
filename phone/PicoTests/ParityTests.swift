@@ -7,6 +7,51 @@ import Testing
 import UIKit
 @testable import Pico
 
+struct SpendTests {
+    @Test func whereItWentDecodesAsTheMacSaysIt() throws {
+        let r = try Wire.decoder.decode(SpendReport.self, from: Data(#"""
+        {"since":"2026-12-01T09:00:00.000Z",
+         "total":{"tokens":2000000,"cost_usd":12.4,"steps":40,"agent_ms":1500000,"user_ms":240000,"waited_ms":3900000,"system1_tokens":500000,"system1_cost_usd":0.5},
+         "projects":[{"kind":"project","id":"pico","title":"pico","spend":{"tokens":1500000,"cost_usd":9.1,"steps":30,"agent_ms":1500000,"user_ms":240000,"waited_ms":0,"system1_tokens":100000,"system1_cost_usd":0.1}}],
+         "refs":[{"kind":"pr","id":"picolayer/pico#518","title":"#518","url":"https://github.com/picolayer/pico/pull/518","spend":{"tokens":1,"cost_usd":0,"steps":1,"agent_ms":0,"user_ms":0,"waited_ms":0,"system1_tokens":0,"system1_cost_usd":0}}],
+         "tasks":[],"cards":[{"kind":"card","id":"c40","title":"PR ready","task_id":12,"card_id":40,"spend":{"tokens":1,"cost_usd":0,"steps":1,"agent_ms":0,"user_ms":0,"waited_ms":0,"system1_tokens":0,"system1_cost_usd":0}}]}
+        """#.utf8))
+        #expect(r.total.system1Percent == 25)
+        #expect(r.total.waitedMs == 3_900_000)
+        #expect(r.cards.first?.cardId == 40 && r.cards.first?.taskId == 12)
+        #expect(SpendBy.refs.items(r).first?.url == "https://github.com/picolayer/pico/pull/518")
+        // As the Mac says it.
+        #expect(SpendRow.times(r.total) == "agents 25m · you 4m · waited on you 1h 05m · 25% System-1")
+        #expect(SpendRow.times(r.projects[0].spend, id: nil) == "agents 25m · you 4m · 7% System-1")
+        #expect(SpendRow.duration(12_000) == "12s")
+    }
+
+    @MainActor @Test func yourTimeIsReadingAnOpenCardAndWritingBetweenKeystrokes() throws {
+        var t = Date(timeIntervalSince1970: 1_000_000)
+        var said: [Attention] = []
+        let clock = AttentionClock(now: { t }) { said.append($0) }
+        clock.look(AttentionTarget(cardId: 4))
+        t += 30
+        clock.look(AttentionTarget(cardId: 4))
+        t += 3 * AttentionClock.readMax
+        clock.look(nil)
+        for _ in 0..<10 {
+            clock.typed()
+            t += 0.5
+        }
+        t += 4 * AttentionClock.typingGap
+        clock.typed()
+        clock.wrote(AttentionTarget(signalId: 7))
+        clock.wrote(AttentionTarget(signalId: 8))
+        #expect(said == [
+            Attention(kind: .read, ms: 600_000, cardId: 4, device: "iphone"),
+            Attention(kind: .write, ms: 4_500, signalId: 7, device: "iphone"),
+        ])
+        let sent = String(decoding: try Wire.encoder.encode(said[1]), as: UTF8.self)
+        #expect(sent.contains(#""signal_id":7"#) && sent.contains(#""kind":"write""#) && !sent.contains("card_id"))
+    }
+}
+
 struct MoreWireTests {
     @Test func settingsUsageAndHistoryDecode() throws {
         let settings = try Wire.decoder.decode(PicoSettings.self, from: Data(#"{"developer":true,"access":"lead"}"#.utf8))

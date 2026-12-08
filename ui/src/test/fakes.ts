@@ -4,6 +4,8 @@
 import { type Api, ApiError } from '../lib/api/client'
 import type { Ack } from '../lib/api/types/Ack'
 import type { AgentsUsage } from '../lib/api/types/AgentsUsage'
+import type { Attention } from '../lib/api/types/Attention'
+import type { SpendReport } from '../lib/api/types/SpendReport'
 import type { AnswerRequest } from '../lib/api/types/AnswerRequest'
 import type { AnswerResponse } from '../lib/api/types/AnswerResponse'
 import type { AskResponse } from '../lib/api/types/AskResponse'
@@ -234,6 +236,38 @@ export class FakeApi implements Api {
 
   async agentsUsage(): Promise<AgentsUsage> {
     return this.usage
+  }
+
+  /** What `GET /v1/spend` says. */
+  spent: SpendReport = {
+    since: '2026-12-01T09:00:00Z',
+    total: {
+      tokens: 0,
+      cost_usd: 0,
+      steps: 0,
+      agent_ms: 0,
+      user_ms: 0,
+      waited_ms: 0,
+      system1_tokens: 0,
+      system1_cost_usd: 0,
+    },
+    projects: [],
+    refs: [],
+    tasks: [],
+    cards: [],
+  }
+  spendDays: number[] = []
+
+  async spend(days: number): Promise<SpendReport> {
+    this.spendDays.push(days)
+    return this.spent
+  }
+
+  /** Your time, as the panel reported it. */
+  attended: Attention[] = []
+
+  async attention(a: Attention): Promise<void> {
+    this.attended.push(a)
   }
 
   async setAdversaries(list: Adversary[]): Promise<Adversary[]> {

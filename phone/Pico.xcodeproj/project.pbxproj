@@ -61,6 +61,7 @@
 		7E53D517D528332EFAE296F6 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18ADF7627D4834A0967C49F6 /* HistoryView.swift */; };
 		7FCDA2985E09A971214CBC3C /* ScannerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */; };
 		8271845D03606B56A8A3E22F /* DecisionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 380B0E3EC681A60ABE4F4F69 /* DecisionDetailView.swift */; };
+		84057AF10DE53CE5A8430476 /* Attention.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B97CA7F8000583078448A15 /* Attention.swift */; };
 		87BFBAEF11A605A708E352E5 /* island-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 17663FC22687209686B056F8 /* island-dark.png */; };
 		87C9EF472BF482D84D15876F /* Wire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0EA9DF28E010978903C0F2B /* Wire.swift */; };
 		8919855FE56E6402B2FE15C4 /* prompt.png in Resources */ = {isa = PBXBuildFile; fileRef = 8BB04F5A289D8CF0BFC15843 /* prompt.png */; };
@@ -237,6 +238,7 @@
 		86C6F6B902270246693110C1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		8930672CC350F3EAABB8968D /* Marks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Marks.swift; sourceTree = "<group>"; };
 		89A44D94E3DB540037C13C7E /* ItemActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ItemActions.swift; sourceTree = "<group>"; };
+		8B97CA7F8000583078448A15 /* Attention.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Attention.swift; sourceTree = "<group>"; };
 		8BA09D00971DCC10B39F51D4 /* Appearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Appearance.swift; sourceTree = "<group>"; };
 		8BB04F5A289D8CF0BFC15843 /* prompt.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = prompt.png; sourceTree = "<group>"; };
 		8E9398D36963782BF266131D /* PicoActivity.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PicoActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -351,6 +353,7 @@
 				941A1A59272727A8DCA51CBC /* Actions.swift */,
 				8BA09D00971DCC10B39F51D4 /* Appearance.swift */,
 				6C0DE4322520D9F76BC8C4FB /* AppModel.swift */,
+				8B97CA7F8000583078448A15 /* Attention.swift */,
 				8555F52F515CFAC2ADD2BA4A /* BriefCache.swift */,
 				514C73D267E5E7E79734096B /* Captures.swift */,
 				7D0007B4316ACBC99D45B415 /* Daemon.swift */,
@@ -733,6 +736,7 @@
 				E00F61A8CB71EFFBE1C2CD37 /* Appearance.swift in Sources */,
 				E366A4C6607E08F6800D5EAA /* AppearanceView.swift in Sources */,
 				A7D0B19C6F3C963C39850714 /* Attachments.swift in Sources */,
+				84057AF10DE53CE5A8430476 /* Attention.swift in Sources */,
 				6CEA1BFAC47D17C149986C93 /* BriefCache.swift in Sources */,
 				0B23FA05018FB7F5DEB591FC /* ButtonsView.swift in Sources */,
 				09E4E8240399A0C066D36593 /* CameraEngine.swift in Sources */,

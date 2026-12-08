@@ -799,6 +799,28 @@ async fn usage(State(s): Shared, Query(p): Query<UsageParams>) -> ApiResult<pico
     Ok(Json(s.store.usage_report(since, p.top.unwrap_or(10).min(100)).await?))
 }
 
+/// `GET /v1/spend?days=7&top=20`: where the tokens and the time went, per project, PR or issue,
+/// task and card, and how much a System-1 model could have done.
+async fn spend(State(s): Shared, Query(p): Query<UsageParams>) -> ApiResult<pico_protocol::SpendReport> {
+    let now = s.clock.now();
+    let since = now - chrono::TimeDelta::days(i64::from(p.days.unwrap_or(7).clamp(1, 3650)));
+    let top = usize::try_from(p.top.unwrap_or(20).min(200)).unwrap_or(20);
+    Ok(Json(pico_core::spend::report(&s.store, since, now, top).await?))
+}
+
+/// Longest stretch of your time one report may carry: anything longer was the app left open.
+const ATTENTION_MAX_MS: u64 = 30 * 60 * 1000;
+
+/// `POST /v1/attention`: time you spent reading a card or writing to Pico, as the app saw it.
+async fn attention(State(s): Shared, Json(a): Json<pico_protocol::Attention>) -> Result<StatusCode, ApiError> {
+    if a.ms == 0 || a.ms > ATTENTION_MAX_MS {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("ms must be 1 to {ATTENTION_MAX_MS}")));
+    }
+    let device = a.device.as_deref().map(|d| d.chars().take(20).collect());
+    s.store.record_attention(&pico_protocol::Attention { device, ..a }, s.clock.now()).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// `GET /v1/tasks/{id}/trace`.
 async fn trace(State(s): Shared, Path(id): Path<String>) -> ApiResult<TaskTrace> {
     let id = task_id(&id)?;
@@ -1877,6 +1899,8 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/stop", post(stop))
         .route("/v1/log", get(log))
         .route("/v1/usage", get(usage))
+        .route("/v1/spend", get(spend))
+        .route("/v1/attention", post(attention))
         .route("/v1/agents/usage", get(usage::agents_usage))
         .route("/v1/tasks/{id}/trace", get(trace))
         .route("/v1/ui-events", post(ui_events))

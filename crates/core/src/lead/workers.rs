@@ -115,6 +115,7 @@ impl Core {
                             signal_id: task.signal_id,
                             step: "turn".into(),
                             context_chars: None,
+                            system1: Some(false),
                         };
                         self.store.record_usage(&of, used, self.now()).await?;
                     }

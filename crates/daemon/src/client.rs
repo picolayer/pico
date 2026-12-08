@@ -59,6 +59,10 @@ impl Client {
         self.send(self.http.get(format!("{}/v1/usage?days={days}&top={top}", self.base))).await
     }
 
+    pub async fn spend(&self, days: u32, top: u32) -> Result<pico_protocol::SpendReport, ClientError> {
+        self.send(self.http.get(format!("{}/v1/spend?days={days}&top={top}", self.base))).await
+    }
+
     pub async fn say(&self, text: &str) -> Result<Ack, ClientError> {
         self.say_with(text, &[]).await
     }
