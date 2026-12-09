@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import type { AgentUsage } from '../api/types/AgentUsage'
   import { MOD, until } from '../format'
+  import { filtered as filteredBy } from '../inbox'
   import { type Pico, type View, VIEWS } from '../pico.svelte'
 
   let {
@@ -21,12 +22,14 @@
 
   const label = $derived({ connecting: 'connecting', live: 'live', offline: 'offline', unauthorized: 'signed out' }[pico.status])
   const count = $derived<Record<View, number | null>>({
-    cards: pico.allItems.length,
+    cards: pico.tally.total,
     tasks: pico.brief.in_progress.length + pico.brief.blocked.length,
     history: null,
     chat: null,
     settings: null,
   })
+  /** The inbox's count is of what the filters let through. */
+  const filtered = $derived(pico.display.unreadOnly || filteredBy(pico.filters))
   /** What each view is called, and its icon. The cards are the inbox. */
   const named: Record<Exclude<View, 'settings'>, { name: string; icon: typeof Inbox }> = {
     cards: { name: 'inbox', icon: Inbox },
@@ -145,8 +148,14 @@
           onclick={() => pico.showView(view, 'mouse')}
         >
           <!-- In the island's bar, beside the notch, there's room for the icons only. -->
-          <v.icon size={12} />{#if part === 'views'}<span class="sr">{v.name}</span>{:else}{v.name}{/if}{#if count[view]}<span
-              class="count">{count[view]}</span
+          <v.icon size={12} />{#if part === 'views'}<span class="sr">{v.name}</span>{:else}{v.name}{/if}{#if view === 'cards' && pico.tally.fresh > 0}<span
+              class="count"
+              aria-label="{pico.tally.fresh} new of {pico.tally.total}"
+              title="{pico.tally.fresh} new of {pico.tally.total}{filtered ? ', as filtered' : ''}"
+              ><span class="fresh">{pico.tally.fresh}</span><span class="of">/{pico.tally.total}</span></span
+            >{:else if count[view]}<span
+              class="count"
+              title={view === 'cards' && filtered ? `${count[view]}, as filtered` : undefined}>{count[view]}</span
             >{/if}
         </button>
       {/each}
@@ -251,6 +260,14 @@
   .count {
     margin-left: 0;
     color: var(--muted);
+  }
+  /* What you haven't opened, in the accent (as the unread dot); of how many, quietly. */
+  .fresh {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .of {
+    color: var(--dim);
   }
   .theme {
     display: inline-flex;

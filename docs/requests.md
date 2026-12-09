@@ -506,3 +506,4 @@ live in `design.md` say so.
 - [x] A colour and an icon for each project (Settings → Projects, on both; kept by the daemon, so the same everywhere).
 - [x] An "Involved" people filter: who sent it, who else is in its group DM, who it mentions (from Slack), or whom the card names.
 - [x] Bug: opening the display options put a focus ring on Group by.
+- [x] The inbox tab says how many are new and how many in all, as the inbox's filters have it (Mac and iPhone).

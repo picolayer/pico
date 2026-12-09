@@ -59,6 +59,7 @@ the iPhone calls isn't in the router any more).
 | A colour and an icon per project | ✓ | ✓ | ✓ | Settings → Projects → Colour and icon. Kept by the daemon (`project_looks` in settings), so the same on every device; shown on project chips, in the project groups and the filter menu. |
 | Priority marks: bars, red for urgent; 2–4 levels, each one's icon | | ✓ | ✓ | Settings → Appearance → Priorities. Kept per device. |
 | Unread: an accent dot at a card's left edge | | ✓ | ✓ | |
+| The inbox tab's count: new of all ("3/12"), as the filters and unread only have it | | ✓ | ✓ | New in the accent. Not what's typed in Find. |
 | Find in the inbox (every word typed) | | ✓ | ✓ | Mac: ⌘F or the magnifier; iPhone: the magnifier (⌘F with a keyboard). |
 | Preview a file before sending it | | ✓ | ✓ | Mac: select it and Space, double-click, or right click → Preview (the reader); iPhone: tap, or touch and hold → Preview (Quick Look). |
 | The next card is ready after you act: deciding, sending, Done or Later opens the one that takes its place | | ✓ | ✓ | Mac: a second click or key within 450 ms is for the card that went, and a click on the one that just opened keeps it open. iPhone: the next card's screen, with what's on its way hazed on top to take back (back to the list when it was the last). |

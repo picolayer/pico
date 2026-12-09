@@ -341,9 +341,9 @@ final class InboxSettings {
     func toggle(level: Int) { filters.priority.toggle(level) }
 
     /// Whether `item` passes the filters: in each field with any picked, it's one of them.
-    func passes(_ item: InboxItem, unread: Bool, known: [String] = []) -> Bool {
+    func passes(_ item: InboxItem, unread: Bool, known: [String] = [], finding: Bool = true) -> Bool {
         if display.unreadOnly, !unread { return false }
-        if !item.matches(query) { return false }
+        if finding, !item.matches(query) { return false }
         let f = filters
         if !f.kind.isEmpty, !f.kind.contains(item.kind) { return false }
         if !f.from.isEmpty, !f.from.contains(item.from ?? "") { return false }
@@ -351,6 +351,15 @@ final class InboxSettings {
         if !f.project.isEmpty, !f.project.contains(item.project ?? "") { return false }
         if !f.priority.isEmpty, !f.priority.contains(priorities.level(item.priority)) { return false }
         return true
+    }
+
+    /// The inbox's count, as its filters and unread only have it (not what's typed in Find): how
+    /// many you haven't opened, of how many. The Mac's `tally`.
+    func tally(_ brief: Brief, isNew: (String) -> Bool) -> (fresh: Int, total: Int) {
+        let all: [InboxItem] = brief.needsYou.map(InboxItem.decision) + brief.cards.map(InboxItem.card)
+        let known = filters.involved.isEmpty ? [] : InboxItem.everyone(all)
+        let shown = all.filter { passes($0, unread: isNew($0.key), known: known, finding: false) }
+        return (shown.filter { isNew($0.key) }.count, shown.count)
     }
 
     /// The Mac's `arrange`: the rows in groups, in order. Quarantine is kept apart, last, unless

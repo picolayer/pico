@@ -280,7 +280,7 @@ struct MainView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 18) {
                     ForEach(HomeTab.allCases) { item in
-                        TabButton(title: item.title, symbol: item.symbol, count: count(item), selected: tab == item) {
+                        TabButton(title: item.title, symbol: item.symbol, count: count(item), fresh: fresh(item), selected: tab == item) {
                             tab = item
                         }
                         .accessibilityIdentifier("tab-\(item.rawValue)")
@@ -321,10 +321,17 @@ struct MainView: View {
     private func count(_ item: HomeTab) -> Int? {
         guard let brief = model.brief else { return nil }
         let n = switch item {
-        case .cards: brief.needsYou.count + brief.cards.count
+        case .cards: InboxSettings.shared.tally(brief, isNew: model.isNew).total
         case .tasks: brief.inProgress.count + brief.blocked.count
         case .history, .chat: 0
         }
+        return n > 0 ? n : nil
+    }
+
+    /// Of the inbox's count, how many you haven't opened.
+    private func fresh(_ item: HomeTab) -> Int? {
+        guard item == .cards, let brief = model.brief else { return nil }
+        let n = InboxSettings.shared.tally(brief, isNew: model.isNew).fresh
         return n > 0 ? n : nil
     }
 
@@ -492,6 +499,8 @@ private struct TabButton: View {
     let title: LocalizedStringKey
     let symbol: String
     let count: Int?
+    /// Of `count`, how many are new: in the accent, before it ("3/12").
+    var fresh: Int? = nil
     let selected: Bool
     let action: () -> Void
 
@@ -506,9 +515,16 @@ private struct TabButton: View {
                     .font(.headline)
                     .foregroundStyle(selected ? .ink : .dim)
                 if let count {
-                    Text(count, format: .number)
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(selected ? .muted : .dim)
+                    HStack(spacing: 0) {
+                        if let fresh {
+                            Text(fresh, format: .number).foregroundStyle(Color.accentMark)
+                            Text(verbatim: "/").foregroundStyle(.dim)
+                        }
+                        Text(count, format: .number).foregroundStyle(selected ? .muted : .dim)
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(fresh.map { Text("\($0) new of \(count)") } ?? Text(count, format: .number))
                 }
             }
             .padding(.vertical, 10)

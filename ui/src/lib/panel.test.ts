@@ -1446,6 +1446,27 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(screen.queryByRole('menu', { hidden: true })).not.toBeInTheDocument())
   })
 
+  test("the inbox's tab says how many are new, of how many, as the filters have it", async () => {
+    const { api, pico, user } = await open()
+    api.brief({ cards: [serde] }) // up before the panel first ran: not new
+    await screen.findByText('Bump serde')
+    api.brief({
+      cards: [
+        serde,
+        note(7, 'Prod is down', { tone: 'alert', priority: 'P0', project: 'prod' }),
+        note(8, 'Toy deployed', { tone: 'done', priority: 'P3', project: 'toy' }),
+      ],
+    })
+    await screen.findByText('Prod is down')
+    const tab = () => screen.getByRole('navigation', { name: 'Views' }).querySelector('[data-view="cards"] .count')!
+    await waitFor(() => expect(tab()).toHaveAccessibleName('2 new of 3'))
+    pico.toggleFilter('project', 'prod', 'mouse')
+    await waitFor(() => expect(tab()).toHaveAccessibleName('1 new of 1'))
+    pico.clearFilters('mouse')
+    await user.click(cards().find((c) => c.textContent?.includes('Prod is down'))!)
+    await waitFor(() => expect(tab()).toHaveAccessibleName('1 new of 3'))
+  })
+
   test('filters are checklists: several people at once; Involved finds cards someone is in, not only sent', async () => {
     const { api, pico, user } = await open()
     const slack = (from: string, people: string[] = []) => ({ via: 'slack' as const, url: null, place: 'group DM', from, people })

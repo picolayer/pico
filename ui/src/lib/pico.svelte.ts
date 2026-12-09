@@ -464,6 +464,12 @@ export class Pico {
   /** Of those, what you haven't opened on any device: only these light up (the island's colour,
    * Pico's pose); what you've seen still counts, quietly. */
   unseen = $derived(this.allItems.filter((i) => (i.kind === 'decision' || i.note.tone !== 'done') && this.isNew(i)).length)
+  /** The inbox's count, as its filters and unread only have it (not what's typed in Find): how
+   * many you haven't opened, of how many. */
+  tally = $derived.by(() => {
+    const shown = this.allItems.filter((i) => passes(this.facts(i), this.filters, this.priorities.count, this.display.unreadOnly))
+    return { fresh: shown.filter((i) => this.isNew(i)).length, total: shown.length }
+  })
   /** Index of the selected entry in `items`; -1 when the prompt is (no card open). */
   selected = $derived(this.selectedKey === null ? -1 : this.items.findIndex((i) => itemKey(i) === this.selectedKey))
   currentItem = $derived<Item | null>(this.selected < 0 ? null : (this.items[this.selected] ?? null))

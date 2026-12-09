@@ -11,6 +11,7 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- The inbox tab says how many cards are new and how many there are ("3/12", new in the accent), counting only what the inbox's filters let through. On the iPhone too.
 - The inbox's filters are checklists: a box beside each choice, ticked in the accent, as many as you like (type, people, projects, priorities).
 - An **Involved** filter: cards someone is in, not only those they sent. Who else is in the Slack group DM and who the message mentions come with each Slack message (`source.people`), and a card that names someone counts too. On the iPhone as well.
 - Each project can have a colour and an icon (Settings → Projects → Colour and icon), shown on its chips, its group in the inbox and the filter menu. The daemon keeps them (`project_looks` in `/v1/settings`), so the Mac and the iPhone show the same.

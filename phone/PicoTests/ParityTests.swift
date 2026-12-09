@@ -381,6 +381,19 @@ struct GroupingTests {
         #expect(InboxItem.card(cards[2]).people(known: ["Bo", "Bob"]) == ["Bob"], "a whole name, not part of one")
     }
 
+    @MainActor @Test func theInboxCountsWhatsNewOfWhatTheFiltersLetThrough() {
+        let inbox = InboxSettings(defaults: UserDefaults(suiteName: "inbox-test-\(UUID())")!)
+        let brief = Brief.sample
+        let all = brief.needsYou.count + brief.cards.count
+        let t = inbox.tally(brief, isNew: { $0 == "c3" })
+        #expect(t.fresh == 1 && t.total == all)
+        inbox.toggle(kind: .decision)
+        #expect(inbox.tally(brief, isNew: { $0 == "c3" }) == (0, brief.needsYou.count))
+        inbox.finding = true
+        inbox.query = "zzz-nothing"
+        #expect(inbox.tally(brief, isNew: { _ in true }).total == brief.needsYou.count, "not what's typed in Find")
+    }
+
     @MainActor @Test func aProjectsLookIsKeptByNameAndDroppedWhenBackToItsOwn() {
         let looks = ProjectLooks()
         looks.all = looks.changed("pico", color: "blue")
