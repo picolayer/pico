@@ -210,3 +210,24 @@ test('a link inside bold text is still a link', () => {
     { kind: 'link', text: 'the run', url: 'https://ci.example/1' },
   ])
 })
+
+import { mentionTitled, shortLink } from './mentions'
+
+test('Claude artifact links become a mention, named by their title when one is known', () => {
+  const url = 'https://claude.ai/artifact/GPqjdsM37UhpWLopQ3h9abc'
+  expect(mention(url)).toEqual({ kind: 'artifact', text: 'Claude artifact', where: 'Claude artifact' })
+  expect(mention('https://claude.ai/public/artifacts/0b1c-2d3e')).toMatchObject({ kind: 'artifact' })
+  expect(mention('https://claude.site/artifacts/0b1c-2d3e')).toMatchObject({ kind: 'artifact' })
+  expect(mention('https://claude.ai/artifact')).toBeNull()
+  expect(mention('https://claude.ai/chat/123')).toBeNull()
+  expect(shortLink(url)).toBe('Claude artifact')
+  // A title of its own names it; its address, or the page's generic title, doesn't.
+  expect(mentionTitled(url, 'DLQ growth report')).toMatchObject({ kind: 'artifact', text: 'DLQ growth report' })
+  expect(mentionTitled(url, 'Claude Artifact')?.text).toBe('Claude artifact')
+  expect(mentionTitled(url, 'claude.ai/artifact/GPqjdsM37UhpWLopQ3h9…')?.text).toBe('Claude artifact')
+  expect(mentionTitled(url, url)?.text).toBe('Claude artifact')
+  expect(mentionTitled(url, '  ')?.text).toBe('Claude artifact')
+  // Other mentions keep their short names.
+  expect(mentionTitled('https://github.com/a/b/pull/7', 'Fix it')?.text).toBe('#7')
+  expect(mentionTitled('https://example.com', 'Example')).toBeNull()
+})

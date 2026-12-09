@@ -140,7 +140,7 @@
       />{:else}{t.text}{/if}{/each}{/snippet}
 
 {#snippet piece(p: Part)}{@const m = p.url ? mention(p.url) : null}{#if p.code}<code class="inline-code">{p.text}</code
-    >{:else if p.url?.startsWith('tel:')}<PhoneNumber text={p.text} url={p.url} {onopen} />{:else if p.url && m && (p.text === shownUrl(p.url) || p.text === p.url)}<Mention
+    >{:else if p.url?.startsWith('tel:')}<PhoneNumber text={p.text} url={p.url} {onopen} />{:else if p.url && m?.kind === 'artifact'}<Mention {m} url={p.url} title={p.text} {onopen} />{:else if p.url && m && (p.text === shownUrl(p.url) || p.text === p.url)}<Mention
       {m}
       url={p.url}
       {onopen}

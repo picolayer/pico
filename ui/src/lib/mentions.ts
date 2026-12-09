@@ -1,7 +1,8 @@
 // Links to work shown as short mentions, like Notion's: a PR as `#21989`, a Linear or Jira
-// issue as `ENG-123`, a Slack message as `Slack thread`, each with its icon.
+// issue as `ENG-123`, a Slack message as `Slack thread`, a Claude artifact by its title, each
+// with its icon.
 
-export type MentionKind = 'pr' | 'issue' | 'linear' | 'jira' | 'slack' | 'incident' | 'aws'
+export type MentionKind = 'pr' | 'issue' | 'linear' | 'jira' | 'slack' | 'incident' | 'aws' | 'artifact'
 export type Mention = { kind: MentionKind; text: string; /** Where it is, for the tooltip. */ where: string }
 
 export function mention(url: string): Mention | null {
@@ -36,10 +37,33 @@ export function mention(url: string): Mention | null {
     const id = at >= 0 ? path[at + 1] : undefined
     if (id) return { kind: 'incident', text: `#${id}`, where: path[at] === 'errors' ? 'Better Stack error' : 'Better Stack incident' }
   }
+  if (isArtifact(host, path)) return { kind: 'artifact', text: ARTIFACT, where: ARTIFACT }
   if (host.endsWith('.slack.com') && path[0] === 'archives' && path[1]) {
     return { kind: 'slack', text: path[2] ? 'Slack thread' : 'Slack channel', where: `Slack, ${host.split('.')[0]}` }
   }
   return null
+}
+
+/** What a Claude artifact is called when nothing better is known. */
+export const ARTIFACT = 'Claude artifact'
+
+/** A Claude artifact: `claude.ai/artifact/<id>`, `claude.ai/public/artifacts/<id>`,
+ * `claude.site/artifacts/<id>`. */
+function isArtifact(host: string, path: string[]): boolean {
+  if (host === 'claude.ai') return (path[0] === 'artifact' && !!path[1]) || (path[0] === 'public' && path[1] === 'artifacts' && !!path[2])
+  if (host === 'claude.site' || host.endsWith('.claude.site')) return path[0] === 'artifacts' && !!path[1]
+  return false
+}
+
+/** A link's mention, named by `title` when it's a Claude artifact and `title` says more than
+ * its address or a generic "Claude Artifact" (a link's own words, the title it was given, or its
+ * page's title). Other mentions keep their short names. */
+export function mentionTitled(url: string, title?: string | null): Mention | null {
+  const m = mention(url)
+  if (!m || m.kind !== 'artifact') return m
+  const t = title?.trim()
+  if (!t || /^(claude\s+)?artifacts?$/i.test(t) || /^(https?:\/\/)?(www\.)?claude\.(ai|site)\//i.test(t) || url.includes(t)) return m
+  return { ...m, text: t }
 }
 
 /** A link, short: its mention's text, or its site and path cut at 40 characters. */

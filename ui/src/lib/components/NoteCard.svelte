@@ -1,7 +1,7 @@
 <script lang="ts">
   import PersonPill from './PersonPill.svelte'
   import { tick, untrack } from 'svelte'
-  import { CircleCheck, CircleX, ExternalLink, FileText, ShieldAlert, TriangleAlert } from '@lucide/svelte'
+  import { Asterisk, CircleCheck, CircleX, ExternalLink, FileText, ShieldAlert, TriangleAlert } from '@lucide/svelte'
   import type { Card } from '../api/types/Card'
   import type { Suggestion } from '../api/types/Suggestion'
   import { mentionAt, withMention } from '../atmention'
@@ -449,7 +449,9 @@
               if (a.url && !a.text && !a.path) onopen(a.url)
               else onread({ kind: 'artifact', cardId: note.id, index: i, title: a.title })
             }}
-            >{#if a.url && !a.text && !a.path}<ExternalLink size={13} />{:else}<FileText size={13} />{/if}
+            >{#if a.url && !a.text && !a.path && mention(a.url)?.kind === 'artifact'}<span class="claude-mark"
+                ><Asterisk size={13} /></span
+              >{:else if a.url && !a.text && !a.path}<ExternalLink size={13} />{:else}<FileText size={13} />{/if}
             {a.title}</button
           >
         {/each}
@@ -491,7 +493,7 @@
         {#each links as url (url)}
           {@const m = mention(url)}
           {#if m}
-            <Mention {m} {url} {onopen} />
+            <Mention {m} {url} {onopen} title={note.artifacts.find((a) => a.url === url)?.title} />
           {:else}
             <a
               href={url}
@@ -563,6 +565,12 @@
   }
   .read-button.first :global(svg) {
     color: var(--blue);
+  }
+  .read-button .claude-mark {
+    display: inline-flex;
+  }
+  .read-button .claude-mark :global(svg) {
+    color: var(--claude);
   }
   .tally.reads {
     color: var(--dim);

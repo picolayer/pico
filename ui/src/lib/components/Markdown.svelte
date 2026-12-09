@@ -36,7 +36,12 @@
 
 {#snippet line(parts: Inline[])}{#each parts as p, i (i)}{#if p.kind === 'bold'}<strong>{p.text}</strong
       >{:else if p.kind === 'italic'}<em>{p.text}</em>{:else if p.kind === 'code'}<code>{p.text}</code
-      >{:else if p.kind === 'link' && p.url.startsWith('tel:')}<PhoneNumber text={p.text} url={p.url} {onopen} />{:else if p.kind === 'link' && mention(p.url) && (p.text === p.url || p.url.includes(p.text))}<Mention
+      >{:else if p.kind === 'link' && p.url.startsWith('tel:')}<PhoneNumber text={p.text} url={p.url} {onopen} />{:else if p.kind === 'link' && mention(p.url)?.kind === 'artifact'}<Mention
+        m={mention(p.url)!}
+        url={p.url}
+        title={p.text}
+        {onopen}
+      />{:else if p.kind === 'link' && mention(p.url) && (p.text === p.url || p.url.includes(p.text))}<Mention
         m={mention(p.url)!}
         url={p.url}
         {onopen}

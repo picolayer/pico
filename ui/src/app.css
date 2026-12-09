@@ -40,6 +40,8 @@
   --shadow: rgb(0 0 0 / 0.7);
   --selection: #0b4f46;
   --linear: #8b93f8;
+  /* Claude's own orange, for a Claude artifact's icon. */
+  --claude: #d97757;
   /* A merged PR, a completed issue: GitHub's purple. */
   --merged: #b083ff;
   /* How much of a project's colour its chip text keeps (the rest is darkened, in light). */
@@ -78,6 +80,7 @@
   --shadow: rgb(20 24 31 / 0.18);
   --selection: #cfe0ff;
   --linear: #5b62d6;
+  --claude: #c15f3c;
   /* A merged PR, a completed issue: GitHub's purple. */
   --merged: #8250df;
   --chip-ink: 62%;
@@ -109,6 +112,7 @@
     --shadow: rgb(20 24 31 / 0.18);
     --selection: #cfe0ff;
     --linear: #5b62d6;
+    --claude: #c15f3c;
     /* A merged PR, a completed issue: GitHub's purple. */
     --merged: #8250df;
     --chip-ink: 62%;
