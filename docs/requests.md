@@ -494,3 +494,8 @@ live in `design.md` say so.
 - [x] Audit item 13: say when a source is down (Slack), so an empty list means nothing's waiting.
 - [x] Card links read short: a Slack thread as "Slack thread", not its whole URL.
 - [ ] An accent dot for unread cards; Cards renamed Inbox, icons on the views; Linear-style inbox filters and display options; priority icons, with settings for how many levels and each one's icon (Mac done; iPhone next).
+
+### Website
+- [x] A website for Pico with a waitlist: what Pico is, how it works, its features, Pico's poses, questions, and a waitlist form with a privacy note. Static, built with Bun; the waitlist saves to a Google Sheet through an Apps Script web app. Tests and end to end in Chromium and the iPhone's WebKit (PR #52, closed in favour of the move below).
+- [x] Hosted on GitHub Pages from its own public repo, picolayer/website (2026-12-09 decision: a free org publishes Pages only from public repos).
+- [ ] Live: Pages on in picolayer/website, the Sheet and its script, `WAITLIST_URL`, the domain and a contact address (picolayer/website README, "To go live").
