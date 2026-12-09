@@ -32,6 +32,9 @@ struct CardsView: View {
                     }
                 }
             }
+            // A new wait for the same card (taken back, then sent or decided again): a new line,
+            // its fuse from the start.
+            .id("\(item.id)@\(item.at.timeIntervalSince1970)")
             .picoRow()
             .id(item.id)
         }

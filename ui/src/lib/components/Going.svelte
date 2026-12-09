@@ -1,6 +1,7 @@
 <script lang="ts" module>
   // When each was first seen, for how much of its wait is left: kept across lines, since a line
-  // moves when the card it sat before goes too.
+  // moves when the card it sat before goes too. By the card and when its wait ends: taken back
+  // and sent again, it's a new wait, from the start.
   const seen = new Map<string, number>()
 </script>
 
@@ -34,8 +35,9 @@
   })
 
   function left(i: Going): number {
-    const k = goingKey(i)
+    const k = `${goingKey(i)}@${i.at}`
     const start = seen.get(k) ?? (seen.set(k, Date.now()), Date.now())
+    for (const old of seen.keys()) if (old !== k && old.startsWith(`${goingKey(i)}@`)) seen.delete(old)
     const whole = Math.max(1, i.at - start)
     return Math.min(1, Math.max(0, (i.at - now) / whole))
   }
