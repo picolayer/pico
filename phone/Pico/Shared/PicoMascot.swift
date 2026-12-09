@@ -154,6 +154,18 @@ extension PicoActivityAttributes.ContentState {
         default: "\(count)"
         }
     }
+    /// As shown: what the Mac last sent, or Pico asleep, "Mac disconnected", once it's stale (the
+    /// Mac stopped sending: Pico quit there, or the Mac slept or lost its network).
+    func shown(stale: Bool) -> Self {
+        guard stale else { return self }
+        var s = self
+        s.pose = .asleep
+        s.label = String(localized: "Mac disconnected")
+        s.count = 0
+        s.ahead = nil
+        return s
+    }
+
     /// The whole line: "3 running", "2 need you".
     var line: String { count > 0 ? "\(count) \(label)" : label }
 }

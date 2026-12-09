@@ -51,7 +51,11 @@ struct IslandState: Equatable, Sendable {
 
 extension IslandState {
     /// The app can't reach the Mac: Pico asleep, as in the Mac's menu bar when the daemon's away.
-    static let offline = IslandState(pose: .asleep, label: String(localized: "can't reach your Mac"), count: 0)
+    static let offline = IslandState(pose: .asleep, label: String(localized: "Mac disconnected"), count: 0)
+
+    /// How long what's shown holds without a word from the Mac or the app: past it, the
+    /// activity is stale and shows Pico asleep, "Mac disconnected" (as the Mac's `ALIVE_FOR`).
+    static let aliveFor: TimeInterval = 15 * 60
 }
 
 /// `POST /v1/devices/{id}/island`: where the Mac starts Pico's activity and moves it (both none:
@@ -85,6 +89,8 @@ final class Island {
     /// The colour it was last shown in: a new accent shows at once, not at the next change.
     private var shownColour: UInt32?
     private var spin: Double = 0
+    /// When it was last shown: shown again, unchanged, before it goes stale.
+    private var shownAt: Date?
     private var recheck: Task<Void, Never>?
     /// The activities whose tokens are followed (`follow`), by id.
     private static var followed: Set<String> = []
@@ -108,12 +114,14 @@ final class Island {
         }
         // The working arc moves a step each update.
         if state.pose == .working { spin = (spin + 45).truncatingRemainder(dividingBy: 360) }
-        if state == shown, colour == shownColour, state.pose != .working { return }
+        let fresh = shownAt.map { Date.now.timeIntervalSince($0) < IslandState.aliveFor / 2 } ?? false
+        if state == shown, colour == shownColour, state.pose != .working, fresh { return }
         shown = state
         shownColour = colour
+        shownAt = .now
         await Self.apply(ActivityContent(
             state: PicoActivityAttributes.ContentState(pose: state.pose, label: state.label, count: state.count, spin: spin, colour: colour, ahead: state.ahead),
-            staleDate: state.until))
+            staleDate: .now.addingTimeInterval(IslandState.aliveFor)))
     }
 
     /// The Mac can't be reached: Pico sleeps in the island, if it's showing (one isn't started

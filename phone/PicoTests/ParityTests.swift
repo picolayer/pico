@@ -959,7 +959,17 @@ struct PicoMascotTests {
         #expect(IslandState.offline.pose == .asleep, "asleep instead, as the Mac's menu bar")
         let asleep = PicoActivityAttributes.ContentState(pose: .asleep, label: IslandState.offline.label, count: 0, spin: 0, colour: 0x5EEAD4)
         #expect(asleep.shortCount == "zz")
-        #expect(asleep.line == "can't reach your Mac")
+        #expect(asleep.line == "Mac disconnected")
+        // Without a word from the Mac for a while (Pico quit there, or it slept): stale, and the
+        // lock screen and island say so, whatever the Mac last sent.
+        let needs = PicoActivityAttributes.ContentState(pose: .needs, label: "need you", count: 3, spin: 0, colour: 0x5EEAD4, ahead: "urgent")
+        #expect(needs.shown(stale: false) == needs)
+        let gone = needs.shown(stale: true)
+        #expect((gone.pose, gone.line, gone.shortCount, gone.ahead) == (.asleep, "Mac disconnected", "zz", nil))
+        #expect(IslandState.aliveFor == 15 * 60, "as the Mac's ALIVE_FOR")
+        let fromTheMac = #"{"pose":"asleep","label":"Mac disconnected","count":0,"spin":0.0,"colour":3134655}"#
+        let said = try? JSONDecoder().decode(PicoActivityAttributes.ContentState.self, from: Data(fromTheMac.utf8))
+        #expect(said?.line == "Mac disconnected", "what the Mac sends as it stops decodes")
     }
 
     /// What the Mac pushes to move the island (`crates/daemon/src/island.rs`, its test

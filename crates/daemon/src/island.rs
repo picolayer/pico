@@ -20,6 +20,14 @@ use std::sync::Arc;
 pub const DONE_FOR: Duration = Duration::minutes(10);
 /// A start that hasn't come back with its activity's token yet isn't tried again for this long.
 const STARTING_FOR: Duration = Duration::minutes(2);
+/// How long the phone trusts what the Mac last sent: past it (the Mac stopped, slept or lost its
+/// network), the activity is stale and Pico sleeps there, "Mac disconnected" (the phone's
+/// `ContentState.shown(stale:)`).
+pub const ALIVE_FOR: Duration = Duration::minutes(15);
+/// What it shows is sent again, unchanged, this often, so it doesn't go stale while the Mac's here.
+const REFRESH: Duration = Duration::minutes(10);
+/// What the island says when the Mac's Pico stops.
+pub const DISCONNECTED: &str = "Mac disconnected";
 /// The brief is looked at again at least this often, without changes (work done expiring).
 const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_secs(60);
 
@@ -108,9 +116,7 @@ pub fn payload(event: Event, island: &Island, colour: u32, spin: f64, now: Time)
             "colour": colour,
         },
     });
-    if let Some(until) = island.until {
-        aps["stale-date"] = json!(until.timestamp());
-    }
+    aps["stale-date"] = json!((now + ALIVE_FOR).timestamp());
     if let Some(ahead) = island.ahead {
         aps["content-state"]["ahead"] = json!(ahead);
     }
@@ -135,15 +141,19 @@ struct Sent {
     shown: Option<(Island, String, u32)>,
     /// When it last started one, still waiting for its token.
     started: Option<Time>,
+    /// When it last sent what it shows.
+    at: Option<Time>,
 }
 
 /// What to send a phone now, if anything: `(event, token, urgent)`.
 fn next(island: Option<&Island>, target: &IslandTarget, sent: &Sent, now: Time) -> Option<(Event, String, bool)> {
     // The same island, to the same activity, in the same colour (a new accent goes at once).
+    // Sent a while ago, it's sent again before the phone takes the Mac for gone.
     let same = |token: &str| {
         sent.shown
             .as_ref()
             .is_some_and(|(shown, to, colour)| to == token && Some(shown) == island && *colour == target.colour)
+            && sent.at.is_some_and(|at| now - at < REFRESH)
     };
     match (island, &target.activity, &target.start) {
         (Some(i), Some(token), _) if !same(token) => {
@@ -204,7 +214,10 @@ pub async fn run(state: Arc<AppState>) {
             let outcome = apns.send_island(&target, &token, &body, urgent).await;
             match (&outcome, event) {
                 (Outcome::Sent, Event::Start) => was.started = Some(now),
-                (Outcome::Sent, Event::Update) => was.shown = Some((shown.clone(), token.clone(), target.colour)),
+                (Outcome::Sent, Event::Update) => {
+                    was.shown = Some((shown.clone(), token.clone(), target.colour));
+                    was.at = Some(now);
+                }
                 (Outcome::Sent, Event::End) => {
                     *was = Sent::default();
                     state.links.drop_island_token(&token);
@@ -224,6 +237,19 @@ pub async fn run(state: Arc<AppState>) {
                 tracing::warn!(error = %e, "couldn't log an island push");
             }
         }
+    }
+}
+
+/// The Mac's Pico is stopping: each phone's island says so at once (Pico asleep, "Mac
+/// disconnected"), rather than when what it last sent goes stale.
+pub async fn goodbye(state: &AppState) {
+    let Some(apns) = state.push.get() else { return };
+    let now = state.clock.now();
+    let gone = Island { pose: "asleep", label: DISCONNECTED, count: 0, until: None, ahead: None };
+    for (phone, target) in state.links.island_targets() {
+        let Some(token) = &target.activity else { continue };
+        let outcome = apns.send_island(&target, token, &payload(Event::Update, &gone, target.colour, 0.0, now), false).await;
+        tracing::info!(%phone, sent = outcome == Outcome::Sent, "island: Mac disconnected");
     }
 }
 
@@ -306,7 +332,7 @@ mod tests {
         assert_eq!(p["aps"]["alert"]["body"], "2 need you");
         let done = Island { pose: "done", label: "done", count: 1, until: Some(at(10)), ahead: None };
         let p = payload(Event::Update, &done, 1, 0.0, at(0));
-        assert_eq!(p["aps"]["stale-date"], at(10).timestamp());
+        assert_eq!(p["aps"]["stale-date"], at(15).timestamp(), "the phone takes the Mac for gone without a word for 15 minutes");
         assert!(p["aps"].get("alert").is_none() && p["aps"].get("attributes").is_none());
         let p = payload(Event::End, &done, 1, 0.0, at(0));
         assert_eq!(p["aps"]["dismissal-date"], at(0).timestamp());
@@ -337,8 +363,14 @@ mod tests {
         // Running: moved when it changes, quietly unless something newly needs you.
         let to = target(Some("s"), Some("a"));
         assert_eq!(next(Some(&running), &to, &none, at(0)), Some((Event::Update, "a".into(), false)));
-        let shown = Sent { shown: Some((running.clone(), "a".into(), 1)), started: None };
+        let shown = Sent { shown: Some((running.clone(), "a".into(), 1)), started: None, at: Some(at(0)) };
         assert_eq!(next(Some(&running), &to, &shown, at(0)), None, "the same again");
+        assert_eq!(next(Some(&running), &to, &shown, at(9)), None);
+        assert_eq!(
+            next(Some(&running), &to, &shown, at(10)),
+            Some((Event::Update, "a".into(), false)),
+            "the same, quietly, before it goes stale"
+        );
         let recoloured = IslandTarget { colour: 2, ..to.clone() };
         assert_eq!(next(Some(&running), &recoloured, &shown, at(0)).map(|n| n.0), Some(Event::Update), "a new accent");
         assert_eq!(next(Some(&needs), &to, &shown, at(0)), Some((Event::Update, "a".into(), true)));

@@ -2447,6 +2447,7 @@ pub async fn serve(
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut lead = tokio::spawn(run_lead(core, state.wake.clone(), state.changed.clone(), tick, stop_rx.clone()));
     let closing = state.closing.clone();
+    let leaving = state.clone();
     let mut server_stop = stop_rx;
     let server = axum::serve(listener, router(state)).with_graceful_shutdown(async move {
         let _ = server_stop.changed().await;
@@ -2468,6 +2469,8 @@ pub async fn serve(
     if !server.is_finished() {
         let _ = tokio::time::timeout(Duration::from_secs(5), &mut server).await;
     }
+    // The phones' islands say the Mac's gone now, not when what they show goes stale.
+    let _ = tokio::time::timeout(Duration::from_secs(3), island::goodbye(&leaving)).await;
     outcome
 }
 

@@ -47,12 +47,12 @@ struct AskPicoControl: ControlWidget {
 struct PicoActivityWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PicoActivityAttributes.self) { context in
-            IslandSummary(state: context.state)
+            IslandSummary(state: context.state.shown(stale: context.isStale))
                 .padding(16)
                 .activityBackgroundTint(.black.opacity(0.85))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
-            let state = context.state
+            let state = context.state.shown(stale: context.isStale)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     PicoView(pose: state.pose, colour: state.colour, spin: state.spin)

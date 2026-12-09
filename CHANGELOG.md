@@ -253,6 +253,7 @@ while it changes fast), and commits follow
   through the API) are kept only in developer mode; what went wrong is always kept.
 
 ### Fixed
+- The iPhone's Live Activity (Lock Screen and Dynamic Island) kept its face and count when the Mac's Pico stopped. Now Pico falls asleep there and it says "Mac disconnected": at once when Pico quits on the Mac, and after 15 minutes without a word when the Mac sleeps or loses its network (the Mac refreshes it every 10 minutes while it's there).
 - A Slack code block (```…```) shows as one, on its own lines in a box, instead of as inline code with stray backticks; nothing in it is styled (Mac).
 - When Claude Code said an account had usage but every account was still out, the lead tried again and again (12 times a second, ~120,000 tries in two nights), re-showing its usage card each time: that's why card ids jumped to 120,000. A limit said to be over early is now tried at most every 15 minutes.
 - With unread first, opening an unread card no longer moves it out from under you: it keeps its place until it closes or another card opens. On the iPhone too.
