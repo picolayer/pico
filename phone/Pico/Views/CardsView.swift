@@ -356,7 +356,7 @@ struct CardRow: View {
                     .foregroundStyle(.muted)
                     .lineLimit(1)
             }
-            RowFooter(project: card.project, space: card.space, at: card.updatedAt, ids: ["c\(card.id)"] + (card.taskId.map { ["t\($0)"] } ?? [])) {
+            RowFooter(project: card.project, space: card.space, at: card.updatedAt, ids: ["c\(card.id)"] + (card.taskId.map { ["t\($0)"] } ?? []), refs: card.refs) {
                 Tally(checks: card.checks, reads: card.artifacts.count)
             }
         }
@@ -424,7 +424,7 @@ struct DecisionRow: View {
                     .foregroundStyle(.muted)
                     .lineLimit(1)
             }
-            RowFooter(project: decision.project, space: decision.space, at: decision.createdAt, ids: ["d\(decision.decisionId)"]) {
+            RowFooter(project: decision.project, space: decision.space, at: decision.createdAt, ids: ["d\(decision.decisionId)"], refs: decision.refs) {
                 if !decision.asked.isEmpty {
                     Label("\(decision.asked.count)", systemImage: "bubble.left.and.bubble.right")
                         .font(.caption)
@@ -442,12 +442,21 @@ private struct RowFooter<Extra: View>: View {
     let space: String?
     let at: Date
     var ids: [String] = []
+    /// The PRs and issues it's about, beside the project, as on the Mac's closed cards.
+    var refs: [WorkRef] = []
     @ViewBuilder var extra: Extra
 
     var body: some View {
         HStack(spacing: 8) {
             if project != nil || space != nil {
                 ProjectChip(name: project, space: space)
+                    .layoutPriority(1)
+            }
+            // As many as fit; the rest are on the card.
+            ViewThatFits(in: .horizontal) {
+                ForEach((0...min(refs.count, 3)).reversed(), id: \.self) { n in
+                    HStack(spacing: 6) { ForEach(refs.prefix(n), id: \.self) { RefChip($0) } }
+                }
             }
             extra
             Spacer(minLength: 0)

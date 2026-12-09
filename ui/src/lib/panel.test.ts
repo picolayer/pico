@@ -2737,3 +2737,24 @@ describe('one card after another', () => {
     expect(within(options).getAllByRole('button')[0]).toHaveTextContent('the fix is one line and tested')
   })
 })
+
+describe('task chips', () => {
+  test('each state has its own mark: paused is not running, blocked is not failed', async () => {
+    const { default: TaskChips } = await import('./components/TaskChips.svelte')
+    const statuses = ['running', 'idle', 'queued', 'awaiting_decision', 'blocked', 'failed', 'done', 'stopped'] as const
+    render(TaskChips, { props: { tasks: statuses.map((status, i) => task(i + 1, status, { status })), onopen: () => {} } })
+    const cls = (title: string) => screen.getByText(title).closest('button')!.className.split(' ').find((c) => c !== 'chip' && !c.startsWith('svelte'))
+    expect(statuses.map(cls)).toEqual(['working', 'paused', 'paused', 'asking', 'blocked', 'failed', 'done', 'stopped'])
+  })
+})
+
+describe('a task row', () => {
+  test('says where it works (the repo, its branch) and, at work, for how long', async () => {
+    const { default: TaskRow } = await import('./components/TaskRow.svelte')
+    const started = new Date(Date.parse(NOW) - 25 * 60_000).toISOString()
+    render(TaskRow, {
+      props: { task: task(84, 'Fix the login', { started_at: started, branch: 'pico/t84-fix-the-login' }), now: Date.parse(NOW), onopen: () => {} },
+    })
+    expect(screen.getByTestId('task')).toHaveTextContent('app · pico/t84-fix-the-login · for 25m')
+  })
+})

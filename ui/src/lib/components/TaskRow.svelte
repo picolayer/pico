@@ -5,6 +5,13 @@
   import DevId from './DevId.svelte'
 
   let { task, now, onopen }: { task: TaskLine; now: number; onopen: (url: string) => void } = $props()
+  // At work: how long it has been at it. Otherwise: when it last did something.
+  const atWork = $derived(task.status === 'running' || task.status === 'starting')
+  const when = $derived(
+    atWork && task.started_at
+      ? `for ${ago(task.started_at, now).replace('now', 'a moment')}`
+      : ago(task.last_activity_at, now),
+  )
 
   const tone = $derived(
     {
@@ -41,7 +48,7 @@
     <span class="dot {tone}" aria-hidden="true">●</span>
     <span class="title">{task.title}</span>
     <DevId id="t{task.task_id}" />
-    <span class="meta">{basename(task.repo)} · {ago(task.last_activity_at, now)}</span>
+    <span class="meta" title={task.branch ?? undefined}>{[basename(task.repo), task.branch, when].filter(Boolean).join(' · ')}</span>
   </div>
   <div class="sub">
     <span aria-hidden="true">⎿</span>
@@ -88,7 +95,12 @@
     white-space: nowrap;
   }
   .meta {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--dim);
     font: 12px var(--sans);
   }

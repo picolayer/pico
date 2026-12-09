@@ -100,8 +100,10 @@ private struct RequestRow: View {
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .padding(.vertical, 12)
-        .task(id: request.pending) {
-            guard !request.pending else { return }
+        .task(id: Settle(pending: request.pending, going: model.going(for: request))) {
+            // While the work it started is at it (or needs you), it stays, so nothing looks
+            // dropped; as on the Mac.
+            guard !request.pending, !model.going(for: request) else { return }
             try? await Task.sleep(for: Self.settleAfter)
             withAnimation(.smooth) { model.settle(request) }
         }
@@ -146,6 +148,12 @@ private struct RequestRow: View {
 }
 
 /// The tasks and cards a request started: a tap opens each.
+/// When a request's row may settle: once it's answered and the work it started has ended.
+private struct Settle: Hashable {
+    var pending: Bool
+    var going: Bool
+}
+
 private struct StartedChips: View {
     @Environment(AppModel.self) private var model
     let signal: Int

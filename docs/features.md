@@ -62,7 +62,7 @@ the iPhone calls isn't in the router any more).
 | Quarantine: what looks like an attack, apart and last | | ✓ | ✓ | |
 | New: never opened | | ✓ | ✓ | What was up before the first run counts as opened. |
 | Urgent (P0) mark, checks tally, something to read | | ✓ | ✓ | |
-| The project chip (`Space › project`), the PR and issue chips with their state | | ✓ | ✓ | Open, draft, merged, closed; done, not planned. |
+| The project chip (`Space › project`), the PR and issue chips with their state | | ✓ | ✓ | Open, draft, merged, closed; done, not planned. On the closed card on both (iPhone: as many as fit on the row). |
 | Where it came from (Slack), opening the message | `GET /v1/slack` (`team_id`) | ✓ | ✓ | In the Slack app when it's there. |
 | The sender's name opens a DM with them | `GET /v1/slack` (`team_id`) | ✓ | ✓ | |
 | Facts, a tree, checks with their evidence and fix | | ✓ | ✓ | |
@@ -118,9 +118,11 @@ the iPhone calls isn't in the router any more).
 
 | Feature | API | Mac | iPhone | Notes |
 |---|---|---|---|---|
-| Working, blocked, done, with a mark for each state | `GET /v1/events` | ✓ | ✓ | |
+| Working, blocked, done, with a mark for each state | `GET /v1/events` | ✓ | ✓ | Each state its own mark, a request's chips too: only work going on moves; paused or queued, waiting on you, blocked, failed and stopped each look different. |
+| Where a task works and for how long: the repo, its branch, and at work "for 25m" (else when it last did something) | `GET /v1/events` (`started_at`, `branch`) | ✓ | ✓ | |
 | The latest line, the blocker, the proof (or that there's none) | | ✓ | ✓ | |
 | `t24` in what Pico says opens the task | | ✓ | ✓ | |
+| What you asked stays over the prompt while the work it started is at it (or waits on you), then settles into Chat | | ✓ | ✓ | |
 | A task chip's popover, with the thread of related tasks | | ✓ | ✓ | iPhone: a sheet over what you're reading (`t24`, a request's chip), Open for all of it; the task's page lists its thread too. |
 | Work in a git repo runs in a worktree of its own (`~/.pico/worktrees/<repo>/<task>`), on its own branch (`pico/t84-…`) from the default branch or one the lead names; your checkout when the lead says the work needs it (`checkout: yours`) | — (the lead) | n/a | n/a | Made as the worker starts, off the lead's loop, shown as the worker's first step (Setup). A follow-up from a finished task's card carries on in its worktree. Workers are told where they are (`$PICO_WORKTREE`, `$PICO_BRANCH`, `$PICO_REPO`). |
 | A worker in a worktree may not change your checkout: edits to it and commands that name it are refused, whatever access work has | — (the lead) | n/a | n/a | Also Claude Code deny rules (`Edit(//<repo>/**)`); Codex's sandbox keeps it to the worktree. Logged as `outside_worktree`. |

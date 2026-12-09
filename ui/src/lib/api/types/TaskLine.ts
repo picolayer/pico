@@ -19,4 +19,12 @@ signal_id: SignalId | null,
 /**
  * The whole line as the CLI prints it.
  */
-line: string, proof?: string | null, unverified: boolean, blocker?: string | null, };
+line: string, proof?: string | null, unverified: boolean, blocker?: string | null, 
+/**
+ * When it started, for how long it's been at it.
+ */
+started_at?: string, 
+/**
+ * Its own branch, when it works in a worktree (`pico/t84-fix-the-login`).
+ */
+branch?: string, };

@@ -895,6 +895,15 @@ final class AppModel {
         requests.removeAll { $0.id == item.id }
     }
 
+    /// The work a request started is still at it, queued, or waiting on you (the Mac's
+    /// `Request.svelte` rule): its row stays over the prompt until then.
+    func going(for item: Request) -> Bool {
+        guard let signal = item.signal else { return false }
+        return (brief?.inProgress ?? []).contains {
+            $0.signalId == signal && [.starting, .running, .queued, .awaitingDecision].contains($0.status)
+        }
+    }
+
     /// What Pico is doing about a request right now, if it's on it.
     func activity(for item: Request) -> LeadActivity? {
         guard case .sent(let signal) = item.state, let activity, activity.signalId == signal else { return nil }

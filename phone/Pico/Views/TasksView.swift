@@ -87,11 +87,25 @@ private struct TaskRow: View {
                 }
                 HStack(spacing: 8) {
                     ProjectChip(name: basename(task.repo))
+                    if let branch = task.branch {
+                        Text(branch)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.dim)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
                     Spacer(minLength: 0)
                     DevId(id: "t\(task.taskId)")
-                    Text(task.lastActivityAt, format: .relative(presentation: .named))
-                        .font(.caption)
-                        .foregroundStyle(.dim)
+                    // At work: how long it's been at it. Otherwise: when it last did something.
+                    if let started = task.startedAt, task.status == .running || task.status == .starting {
+                        Text("for \(Duration.seconds(max(60, Date.now.timeIntervalSince(started))).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))")
+                            .font(.caption)
+                            .foregroundStyle(.dim)
+                    } else {
+                        Text(task.lastActivityAt, format: .relative(presentation: .named))
+                            .font(.caption)
+                            .foregroundStyle(.dim)
+                    }
                 }
             }
         }

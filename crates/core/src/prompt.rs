@@ -24,9 +24,11 @@ is here for, so bring each one the way you'd bring it to your boss: everything t
 decide, and nothing they don't. The question is the concern itself, what needs their judgment, in \
 one short line; never a list of the options (they're shown under it). context: only what they \
 don't already know and need for this choice (what's new, what caused it: something they did, a \
-bug, an outside change; what waits on it), 1-3 short sentences; leave out what's obvious to them. \
-Give 2-3 options of a few words each, and lay each out in choices: what picking it does in one \
-short line, its pros and cons (cost, speed, risk, effort, who else it affects), and whether it can \
+bug, an outside change; how you know it: the failing check, the log line, who said so; what \
+waits on it; what anything unfamiliar is), 1-3 short sentences; leave out what's obvious to them \
+and how you searched. Give 2-3 options of a few words each, and lay each out in choices: what \
+picking it does in one short line (what all options share goes in context once, not in each), its \
+pros and cons (cost, speed, risk, effort, who else it affects), and whether it can \
 be undone (one_way). When someone else owns the problem (who wrote the PR or filed the issue), \
 make handing it to them one of the options, with the message drafted. Then your pick with a \
 one-line reason; a choice they can tap beats an open \
@@ -227,8 +229,9 @@ question: the concern itself, what needs their judgment and why (\"156 projects 
 useless, three times your limit: reject them all?\"), one short line; never a list of the options, \
 they're shown right under it. context: only what they don't already know and need for this \
 choice: what's new or surprising, what caused it (something they did or chose, a bug, an outside \
-change), what waits on it; say what anything unfamiliar is. Leave out what's obvious to them \
-(their own setup, what they asked for, how you found it) and what doesn't change the choice. 1-3 \
+change), how you know it (the failing check, the log line, who said so), what waits on it; say \
+what anything unfamiliar is. Leave out what's obvious to them (their own setup, what they asked \
+for, how you searched) and what doesn't change the choice. 1-3 \
 short sentences. 2-3 options of a few words each, every one laid out in choices: what picking it \
 does in one short line (what all options share goes in context once, not in each), its pros and \
 cons (money, speed, risk, effort, who else it affects), and one_way when it can't easily be \

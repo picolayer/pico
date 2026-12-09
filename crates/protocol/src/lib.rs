@@ -2031,6 +2031,14 @@ pub struct TaskLine {
     pub unverified: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blocker: Option<String>,
+    /// When it started, for how long it's been at it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub started_at: Option<Time>,
+    /// Its own branch, when it works in a worktree (`pico/t84-fix-the-login`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub branch: Option<String>,
 }
 
 /// The four-section brief. Built by a query over the store; never calls the model.

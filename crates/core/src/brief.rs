@@ -255,5 +255,7 @@ fn task_line(t: &Task, line: String) -> TaskLine {
         proof: None,
         unverified: false,
         blocker: None,
+        started_at: Some(t.created_at),
+        branch: t.worktree.as_ref().map(|w| w.branch.clone()),
     }
 }

@@ -292,6 +292,21 @@ struct GroupingTests {
         #expect(groups.last?.cards.map(\.id) == [6])
     }
 
+    @MainActor @Test func aRequestStaysWhileTheWorkItStartedIsAtIt() {
+        let model = AppModel.preview()
+        let now = Date()
+        func task(_ status: TaskStatus) -> TaskLine {
+            TaskLine(taskId: 70, title: "Fix CI", status: status, summary: nil, repo: "/r", lastActivityAt: now, proof: nil, blocker: nil, signalId: 42)
+        }
+        let answered = Request(text: "fix CI", state: .answered(LeadMessage(id: 1, text: "On it.", createdAt: now, signalId: 42)))
+        model.brief?.inProgress = [task(.running)]
+        #expect(model.going(for: answered), "answered, but its work runs: it stays")
+        model.brief?.inProgress = [task(.awaitingDecision)]
+        #expect(model.going(for: answered), "waiting on you: it stays")
+        model.brief?.inProgress = []
+        #expect(!model.going(for: answered), "its work ended: it settles")
+    }
+
     @MainActor @Test func theNextCardIsTheOneAfterElseTheOneBefore() {
         let model = AppModel.preview()
         let order = model.order(by: .urgency)

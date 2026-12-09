@@ -320,6 +320,10 @@ struct TaskLine: Codable, Hashable, Sendable, Identifiable {
     /// The situation it's part of: tasks in the same one are a thread (one started from
     /// another's card, a follow-up).
     var situationId: Int? = nil
+    /// When it started, for how long it's been at it.
+    var startedAt: Date? = nil
+    /// Its own branch, when it works in a worktree.
+    var branch: String? = nil
 
     var id: Int { taskId }
 }

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleCheck, CornerDownRight, SquareStack, TriangleAlert } from '@lucide/svelte'
+  import { CircleCheck, CircleHelp, CircleMinus, CirclePause, CircleX, CornerDownRight, SquareStack, TriangleAlert } from '@lucide/svelte'
   import type { Card } from '../api/types/Card'
   import type { TaskLine } from '../api/types/TaskLine'
   import Mark from './Mark.svelte'
@@ -11,16 +11,18 @@
     onopencard = () => {},
   }: { tasks: TaskLine[]; cards?: Card[]; onopen: () => void; onopencard?: (card: Card) => void } = $props()
 
+  // Each state its own mark, as the t24 pill and the iPhone have them: only work going on moves;
+  // paused isn't running, blocked isn't failed, waiting on you isn't waiting its turn.
   const state = (t: TaskLine) =>
     ({
       starting: 'working',
       running: 'working',
-      idle: 'working',
-      awaiting_decision: 'waiting',
-      queued: 'waiting',
+      idle: 'paused',
+      awaiting_decision: 'asking',
+      queued: 'paused',
       done: 'done',
       blocked: 'blocked',
-      failed: 'blocked',
+      failed: 'failed',
       stopped: 'stopped',
     })[t.status]
 </script>
@@ -58,7 +60,11 @@
       <span class="state" aria-label={t.status.replace('_', ' ')}>
         {#if state(t) === 'done'}<CircleCheck size={13} />
         {:else if state(t) === 'blocked'}<TriangleAlert size={13} />
-        {:else}<Mark motion={state(t) === 'working' ? 'orbit' : 'still'} />{/if}
+        {:else if state(t) === 'failed'}<CircleX size={13} />
+        {:else if state(t) === 'asking'}<CircleHelp size={13} />
+        {:else if state(t) === 'paused'}<CirclePause size={13} />
+        {:else if state(t) === 'stopped'}<CircleMinus size={13} />
+        {:else}<Mark motion="orbit" />{/if}
       </span>
       <span class="title">{t.title}</span>
     </button>
@@ -105,8 +111,13 @@
   .card.alert .state {
     color: var(--red);
   }
-  .blocked .state {
+  .blocked .state,
+  .failed .state {
     color: var(--red);
+  }
+  .paused .state,
+  .stopped .state {
+    color: var(--muted);
   }
   .title {
     overflow: hidden;

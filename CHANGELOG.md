@@ -11,6 +11,7 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- A task says where it works and for how long: its repo, its branch, and at work "for 25m" (Mac and iPhone). The iPhone's card rows show their PR and issue chips, as the Mac's do.
 - Decide from the iPhone's lock screen: a decision's notification says its suggestion and offers Take the Suggestion (after Face ID). Notifications say the concern with no internal ids ("Blocked: Fix CI", not "t5 blocked: …"), and several together open the first of them.
 - One card after another: deciding, sending, Done or Later opens the card that takes its place (Mac), or shows it (iPhone, with what's on its way hazed on top to take back), instead of going back to the list each time. On the Mac a second click or key right after is for the card that went, never the new one.
 - ↵ with nothing typed takes an open decision's suggestion; ⌘↵ with nothing typed sends an open card's drafted reply (Mac).
@@ -202,6 +203,7 @@ while it changes fast), and commits follow
   (`PICO_URL`), and so does one you run yourself.
 
 ### Changed
+- A request's task chips on the Mac have a mark for each state (paused isn't running, blocked isn't failed, waiting on you isn't waiting its turn). On the iPhone, what you asked stays over the prompt while its work runs, as on the Mac. Decisions say how Pico knows (the failing check, the log line), what all the options share once, and what unfamiliar terms are.
 - Work finished no longer counts as needing you at a glance (the island, the menu bar, the Dock, the iPhone's Live Activity and its badge): it's good news, worth knowing, waiting on nothing. The iPhone's Live Activity shows its count in the colour of what needs you most (red urgent, pink a decision, amber a card), as the Mac's island does.
 - The iPhone orders cards as the Mac does: by urgency, decisions first in each level (no "Decide" section above even urgent cards).
 - Sending a reply on the iPhone no longer asks "are you sure": it waits a few seconds and can be taken back.
