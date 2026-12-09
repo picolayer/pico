@@ -248,6 +248,146 @@
   .slack { width: 16px; height: 16px; border-radius: 4px; background: #611f69; color: #fff; font: 700 9px/16px var(--sans); text-align: center; display: inline-block; }
   .qr { width: 64px; height: 64px; flex: none; background: conic-gradient(var(--text) 25%, transparent 0 50%, var(--text) 0 75%, transparent 0) 0 0 / 12px 12px, var(--panel); border: 4px solid var(--panel); outline: 1px solid var(--border); border-radius: 4px; }
   .idtag { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--dim); margin-left: auto; margin-right: 8px; }
+
+  /* ---------- Plays: the drawings answer the pointer, play what really happens, then reset ----------
+     data-play="name" on a part picks its play from the registry in the first script; plain widgets
+     (switches, segments, tabs, menus, checkboxes) just change, as in the app. */
+  [hidden] { display: none !important; }
+  @property --p { syntax: '<percentage>'; inherits: true; initial-value: 100%; }
+  :is(.stage, #win-body) :is(.btn, .chip, .pp, .pill24, .send, .fchip, .seg i, .sw, .box, .tile, .sw8, .w-foot .v, .w-bar .t, .tabs > span, [data-tabs] > *, [data-go], [data-undo], [data-toggle], [data-flash], [data-say], [data-x], [data-cycle], .menu .mi:not(.hdr), [data-radio] > *, [data-slide]) { cursor: pointer; }
+  :is(.stage, #win-body) :is(.btn, .chip, .pp, .pill24, .send, .fchip, .seg i, .sw, .sw::after, .box, .mi, .v, .t, .card, .tile, .sw8, .tb) { transition: background-color .12s, border-color .12s, color .12s, transform .1s, box-shadow .12s, left .15s, opacity .15s; }
+  :is(.stage, #win-body) .btn:hover { border-color: var(--dim); }
+  :is(.stage, #win-body) .btn.primary:hover { filter: brightness(1.1); }
+  :is(.stage, #win-body) .btn.quiet:hover { background: var(--hover); color: var(--text); border-color: transparent; }
+  :is(.stage, #win-body) :is(.chip, .pp, .fchip, .pill24):hover { border-color: var(--dim); color: var(--text); }
+  :is(.stage, #win-body) :is(.btn, .chip, .pp, .pill24, .send, [data-go], [data-undo]):active { transform: scale(.96); }
+  :is(.stage, #win-body) .menu .mi:not(.hdr):hover { background: var(--hover); }
+  :is(.stage, #win-body) :is(.w-bar .t, .w-foot .v):hover { background: var(--hover); color: var(--text); }
+  :is(.stage, #win-body) .seg i:not(.on):hover { color: var(--text); }
+  :is(.stage, #win-body) .card:hover { border-color: var(--border-strong); }
+  :is(.stage, #win-body) .w-part .card:hover, :is(.stage, #win-body) .card.w-open:hover { border-color: var(--accent); }
+  .w-over .w-part { pointer-events: auto; }
+  .tb { color: var(--muted); font-weight: 500; } .tb.on { color: var(--text); font-weight: 700; }
+  [data-tabs] > svg.on { color: var(--accent); }
+  .try { font-size: 11px; color: var(--dim); }
+  .try::before { content: "▸ "; color: var(--accent); }
+  .pop { animation: popin .2s ease-out both; }
+  @keyframes popin { from { opacity: 0; transform: translateY(3px); } }
+  .back { animation: backin 1s ease-out; }
+  @keyframes backin { from { box-shadow: 0 0 0 2px var(--accent); } to { box-shadow: 0 0 0 2px transparent; } }
+  [data-play="fold"] { transition: height .24s cubic-bezier(.32, .72, 0, 1), opacity .2s; }
+  [data-play="fold"].is-fold { border-color: transparent !important; background: none !important; padding: 0 !important; box-shadow: none !important; overflow: hidden; }
+  .fold .u { border: 0; background: none; font: inherit; color: var(--text); font-weight: 600; cursor: pointer; padding: 0; }
+  [data-fuse] { width: var(--p) !important; transform: none !important; animation: none !important; transition: --p 1s linear; }
+  [data-cone] { transition: --p 1s linear; }
+  .card.dc { cursor: pointer; }
+  .card.dc .more { display: none; } .card.dc.open .more { display: flex; }
+  .wave i { animation: wave .8s ease-in-out infinite alternate paused; transform-origin: center; }
+  .wave i:nth-child(2n) { animation-delay: -.3s; } .wave i:nth-child(3n) { animation-delay: -.55s; }
+  :is(.stage, #win-body) :hover > .wave i, :is(.stage, #win-body) .field:hover .wave i { animation-play-state: running; }
+  @keyframes wave { to { transform: scaleY(.35); } }
+  .hovwrap { position: relative; display: inline-grid; gap: 6px; }
+  .hovwrap .hovcard { display: none; } .hovwrap:hover .hovcard, .hovwrap:focus-within .hovcard { display: grid; }
+  .swipe { position: relative; overflow: hidden; border-radius: 12px; border: 1px solid var(--border); }
+  .swipe > .card { position: relative; z-index: 1; border: 0; border-radius: 0; transition: transform .25s cubic-bezier(.32, .72, 0, 1); }
+  .swipe > .acts { position: absolute; inset: 0; display: flex; }
+  .swipe > .acts > span { display: grid; place-items: center; padding: 0 12px; color: #fff; font-size: 11px; }
+  .swipe:hover > .card { transform: translateX(var(--sx, -112px)); }
+  .scan .s2 { display: none; } .scan:hover .s1 { display: none; } .scan:hover .s2 { display: inline; } .scan:hover .qr { outline-color: #3dffa0 !important; }
+  .picof .p2 { display: none; } .picof:hover .p1 { display: none; } .picof:hover .p2 { display: inline-flex; }
+  @media (prefers-reduced-motion: reduce) {
+    :is(.stage, #win-body) *, [data-play], [data-fuse], [data-cone] { transition: none !important; animation: none !important; }
+  }
+
+  /* ---------- The island (Mac) and the Live Activity (iPhone), drawn from data-isl ----------
+     As ui/src/lib/components/Island.svelte and phone/PicoActivity: black, round below, Pico in its
+     pose, counts, points of light in neon (pink a decision, red urgent, amber a card). */
+  :root { --wall: linear-gradient(160deg, #6d8fd6, #a98ad8 55%, #4fb8a8); --glide: cubic-bezier(.32, .72, 0, 1); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --wall: linear-gradient(160deg, #142340, #2c1f4a 55%, #0c302f); } }
+  :root[data-theme="dark"] { --wall: linear-gradient(160deg, #142340, #2c1f4a 55%, #0c302f); }
+  .islc { display: grid; gap: 8px; justify-items: center; width: 100%; }
+  .islc .seg { flex-wrap: wrap; justify-content: center; }
+  .icap { text-align: center; max-width: 52ch; min-height: 2.9em; }
+  .mslice { position: relative; width: 100%; height: 138px; }
+  .mslice .mb { height: 22px; border: 1px solid var(--border); border-top: 0; border-radius: 0 0 6px 6px; background: var(--raised); display: flex; align-items: center; justify-content: space-between; padding: 0 8px; font-size: 10px; color: var(--muted); }
+  .misl { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 2; --nw: 96px; --nh: 22px; --ep: 8px; outline: none; }
+  .misl.big { --nw: 150px; --nh: 30px; --ep: 12px; }
+  .mshape { position: relative; width: var(--w, var(--nw)); height: var(--nh); border-radius: 0 0 calc(var(--nh) / 2) calc(var(--nh) / 2); background: #000; color: #f4f4f6; cursor: pointer;
+    transition: width .2s var(--glide), height .2s var(--glide), border-radius .2s var(--glide); }
+  .mshape::before, .mshape::after { content: ""; position: absolute; top: 0; width: 8px; height: 8px; pointer-events: none; }
+  .mshape::before { left: -8px; background: radial-gradient(circle at 0 100%, transparent 7.5px, #000 8px); }
+  .mshape::after { right: -8px; background: radial-gradient(circle at 100% 100%, transparent 7.5px, #000 8px); }
+  .mclip { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: inherit; }
+  .mstrip { height: var(--nh); display: grid; grid-template-columns: minmax(0, 1fr) var(--nw) minmax(0, 1fr); column-gap: 6px; align-items: center; padding: 0 var(--ep); font: 600 11px/1 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .misl.big .mstrip { font-size: 12px; }
+  .mstrip .ear { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+  .mstrip .ear.r { justify-content: flex-end; }
+  .mstrip .shows { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+  .mstrip .lab { display: none; color: #9b9ca6; font-weight: 500; white-space: pre; }
+  .mstrip .ob { display: none; color: #9b9ca6; gap: 7px; align-items: center; }
+  .mstrip .fr { color: #00f0c8; } .mstrip .of { opacity: .6; }
+  .pt { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; display: inline-block; box-shadow: 0 0 4px var(--c), 0 0 10px color-mix(in srgb, var(--c) 70%, transparent); }
+  .pt.running { --c: #00f0c8; animation: breathe 1.8s ease-in-out infinite; }
+  .pt.decision { --c: #ff3df0; } .pt.card { --c: #ffb224; } .pt.urgent { --c: #ff3b5c; animation: breathe .9s ease-in-out infinite; }
+  .pt.quiet { --c: color-mix(in srgb, #00f0c8 55%, transparent); box-shadow: none; }
+  @keyframes breathe { 50% { opacity: .45; box-shadow: 0 0 2px var(--c); } }
+  .mpeek { position: absolute; left: 0; right: 0; top: var(--nh); padding: 4px 14px 8px; display: none; gap: 5px; text-align: left; font: 500 11px/1.3 var(--sans); }
+  .minside { position: absolute; left: 6px; right: 6px; top: var(--nh); bottom: 6px; border-radius: 12px; background: var(--panel); color: var(--text); padding: 8px; display: grid; align-content: start; gap: 6px; opacity: 0; transition: opacity .15s; overflow: hidden; text-align: left; font: 13px/1.4 var(--sans); }
+  .misl.words .lab { display: inline; }
+  .misl.peek .mshape { width: var(--pw); height: calc(var(--nh) + var(--ph)); border-radius: 0 0 16px 16px; }
+  .misl.peek .mpeek { display: grid; }
+  .misl:is(:hover, :focus-visible, .pin) .mshape { width: var(--ow); height: var(--oh); border-radius: 0 0 18px 18px; transition-delay: .07s; }
+  .misl:is(:hover, :focus-visible, .pin) .mpeek { display: none; }
+  .misl:is(:hover, :focus-visible, .pin) .minside { opacity: 1; transition-delay: .14s; }
+  .misl:is(:hover, :focus-visible, .pin) .lab { display: inline; }
+  .misl:is(:hover, :focus-visible, .pin) .ob { display: inline-flex; }
+  .misl.big:is(:hover, :focus-visible, .pin):not(.words) .lab.run { display: none; }
+  .misl.measure .lab, .misl.measure .ob { display: none !important; }
+  .misl.measure.words .lab { display: inline !important; }
+  .desk { position: relative; width: 760px; height: 400px; border-radius: 12px; overflow: hidden; background: var(--wall); }
+  .desk .mb { position: absolute; inset: 0 0 auto; height: 30px; background: rgb(0 0 0 / .28); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font: 500 12px/1 var(--sans); }
+  .desk .mb b { font-weight: 700; }
+  .desk .misl { top: 0; }
+  .desk .win2 { position: absolute; left: 40px; width: 300px; bottom: 30px; height: 70px; border-radius: 10px; background: rgb(255 255 255 / .12); border: 1px solid rgb(255 255 255 / .16); }
+  /* The iPhone: the Dynamic Island (compact, minimal, expanded) and the lock screen's Live Activity. */
+  .phc { width: 100%; box-sizing: border-box; border-radius: 12px; background: var(--wall); padding: 12px 10px; display: grid; gap: 10px; justify-items: center; color: #fff; }
+  .dirow { display: flex; gap: 14px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+  .dicol { display: grid; gap: 5px; justify-items: center; font: 500 10px/1 var(--sans); color: rgb(255 255 255 / .75); }
+  .diw { position: relative; display: flex; gap: 6px; align-items: flex-start; justify-content: center; outline: none; cursor: pointer; }
+  .di { position: relative; background: #000; color: #fff; border-radius: 19px; height: 37px; width: var(--dw, 126px); display: flex; align-items: center; justify-content: space-between; padding: 0 12px 0 7px; box-sizing: border-box; overflow: hidden; font: 600 15px/1 var(--sans); font-variant-numeric: tabular-nums;
+    transition: width .3s var(--glide), height .3s var(--glide), border-radius .3s var(--glide); }
+  .di.lit { --dw: 200px; }
+  .di .x { display: none; }
+  .di .tmr { color: #ff9f0a; font-size: 13px; padding-left: 6px; }
+  .bub { width: 37px; height: 37px; border-radius: 50%; background: #000; display: grid; place-items: center; flex: none; }
+  .diw:is(:hover, :focus-visible) .di.lit.ours { width: var(--xw, 340px); height: 132px; border-radius: 36px; display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto 1fr; align-items: start; padding: 14px 18px; }
+  .diw:is(:hover, :focus-visible) .di.lit.ours .c { display: none; }
+  .diw:is(:hover, :focus-visible) .di.lit.ours .x { display: flex; }
+  .di .x.ln { grid-column: 1 / -1; align-self: end; font: 600 17px/1.2 var(--sans); }
+  .di .x.ct { justify-self: end; font: 600 24px/1 var(--sans); }
+  .lockb { width: 100%; max-width: 358px; box-sizing: border-box; background: rgb(0 0 0 / .85); color: #fff; border-radius: 22px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; text-align: left; cursor: pointer; }
+  .lockb .k { font: 600 12px/1.2 var(--sans); opacity: .6; } .lockb .ln { font: 600 17px/1.2 var(--sans); } .lockb .sub { font: 12px/1.3 var(--sans); opacity: .6; }
+  .lock { width: 390px; height: 844px; border: 10px solid #1a1a1c; border-radius: 54px; overflow: hidden; position: relative; background: var(--wall); box-sizing: content-box; color: #fff; text-align: center; }
+  .lock .diw { position: absolute; top: 11px; left: 0; right: 0; z-index: 2; }
+  .lock .lsb { position: absolute; top: 20px; left: 34px; right: 30px; display: flex; justify-content: space-between; font: 600 15px/1 var(--sans); }
+  .lock .ldate { position: absolute; top: 112px; left: 0; right: 0; font: 600 19px/1 var(--sans); opacity: .9; }
+  .lock .ltime { position: absolute; top: 134px; left: 0; right: 0; font: 700 92px/1 var(--sans); letter-spacing: -2px; }
+  .lock .lockb { position: absolute; left: 16px; right: 16px; bottom: 132px; width: auto; max-width: none; }
+  .lock .lbtn { position: absolute; bottom: 46px; width: 50px; height: 50px; border-radius: 50%; background: rgb(0 0 0 / .35); display: grid; place-items: center; }
+  .lock .lbtn.lf { left: 46px; } .lock .lbtn.rt { right: 46px; }
+  .lock .home { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: #fff; }
+  svg.pico { display: block; flex: none; image-rendering: pixelated; }
+  [data-play="fold"].is-fold { display: block !important; }
+  .card.dc.open[data-read] .ud { opacity: 0; }
+  .mrow { border-radius: 6px; } :is(.stage, #win-body) .mrow:hover { background: var(--hover); }
+  .mk-spin { animation: orbit 1s linear infinite; }
+  .seg3 > span { flex: 1; text-align: center; padding: 3px 0; border-radius: 6px; color: var(--muted); } .seg3 > .on { background: var(--panel); color: var(--text); }
+  .side > span { padding: 3px 6px; border-radius: 5px; color: var(--muted); } .side > .on { background: var(--hover); color: var(--text); }
+  .ptabs > span { color: var(--dim); } .ptabs > .on { color: var(--text); }
+  .cmodes > span { padding: 4px 10px; border-radius: 999px; background: rgb(255 255 255 / .12); } .cmodes > .on { background: #00f0c8; color: #000; }
+  .week > .on { font-weight: 700; color: var(--text); } .week > span { color: var(--muted); }
+  .shutter.flashed { box-shadow: 0 0 0 4px #000, 0 0 0 6px #fff, 0 0 40px 10px #fff !important; }
+  .flashed:not(.shutter) { color: var(--green) !important; }
 </style>
 </head>
 <body>
@@ -316,33 +456,37 @@
       <p class="now">Where you tell Pico things: chips for links, people and files, the shield for how much work may do alone, + for attachments.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="prompt-a"><div class="name"><h3><span class="k">A</span>Field with tools<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="field"><svg class="i l mu"><use href="#i-plus"/></svg><span class="ph">Good afternoon. What's next?</span><svg class="i l mu"><use href="#i-shield"/></svg></div></div>
+        <div class="stage"><div class="field"><svg class="i l mu" data-toggle=".m-plus" aria-label="Add"><use href="#i-plus"/></svg><span class="ph">Good afternoon. What's next?</span><svg class="i l mu" data-toggle=".m-shield" aria-label="What work may do"><use href="#i-shield"/></svg></div>
+          <div class="menu m-plus" data-pop hidden><div class="mi"><svg class="i mu"><use href="#i-paperclip"/></svg>Add files<span class="r2 xs d">or paste, or drop</span></div><div class="mi"><svg class="i mu"><use href="#i-camera"/></svg>Screenshot</div><div class="mi"><svg class="i mu"><use href="#i-mic"/></svg>Dictate<span class="r2 kbd">⌥Space</span></div></div>
+          <div class="menu m-shield" data-pop hidden><div class="mi"><span class="rd d">○</span>Ask for approval</div><div class="mi"><span class="rd d">○</span>Accept edits</div><div class="mi sel"><span class="rd a">●</span>Approve for me</div><div class="mi"><span class="rd d">○</span><span class="y">Full access</span></div></div>
+          <span class="try">Click + or the shield</span></div>
         <p>One rounded field; + and the shield sit inside it.</p></article>
 
       <article class="idea" data-idea="prompt-b"><div class="name"><h3><span class="k">B</span>Context strip</h3></div>
         <div class="stage">
-          <div class="row xs mu" style="gap:6px"><svg class="i a"><use href="#i-reply"/></svg><span class="ell">Re: Fix flaky ingest test</span><span class="kbd">esc</span></div>
+          <div class="row xs mu re-strip" style="gap:6px"><svg class="i a"><use href="#i-reply"/></svg><span class="ell">Re: Fix flaky ingest test</span><span class="kbd" data-x>esc</span></div>
           <div class="field"><svg class="i l mu"><use href="#i-plus"/></svg><span class="tx">use the retry from <span class="chip"><svg class="i g"><use href="#i-pr"/></svg>#518</span></span><svg class="i l mu"><use href="#i-shield"/></svg></div>
-          <div class="row"><span class="chip">What's blocked?</span><span class="chip">Summarize today</span><span class="chip">Stop all</span></div>
+          <div class="row"><span class="chip" data-say="What's blocked?" data-say-to=".tx">What's blocked?</span><span class="chip" data-say="Summarize today" data-say-to=".tx">Summarize today</span><span class="chip" data-say="Stop all" data-say-to=".tx">Stop all</span></div>
         </div>
         <p>What you're replying to sits above the field; a few one-tap asks sit under it, picked for the moment.</p></article>
 
       <article class="idea" data-idea="prompt-c"><div class="name"><h3><span class="k">C</span>Slash commands</h3></div>
-        <div class="stage">
-          <div class="menu">
+        <div class="stage"><div class="col" data-play="type" data-hover>
+          <div class="menu" data-reveal data-walk="1,2,1,0">
             <div class="mi sel"><svg class="i mu"><use href="#i-clock"/></svg>/later<span class="r2 xs d">put the open card off</span></div>
             <div class="mi"><svg class="i mu"><use href="#i-layers"/></svg>/project<span class="r2 xs d">move it to a project</span></div>
             <div class="mi"><svg class="i r"><use href="#i-x"/></svg>/stop<span class="r2 xs d">stop all work</span></div>
           </div>
-          <div class="field"><span class="tx">/</span><span class="kbd">↵</span></div>
-        </div>
+          <div class="field" data-before><span class="tx" data-typed="/">/</span><span class="kbd">↵</span></div>
+          <div class="field" data-then hidden><span class="chip a" style="border-color:var(--accent)"><svg class="i"><use href="#i-clock"/></svg>Later: tomorrow 9:00</span><span class="ph">What's next?</span></div>
+        </div></div>
         <p>Typing / lists what you can do without words, so the shortcuts are findable.</p></article>
 
       <article class="idea" data-idea="prompt-d"><div class="name"><h3><span class="k">D</span>Listening pill</h3></div>
         <div class="stage" style="justify-items:center">
           <div class="field" style="border-radius:999px;border-color:var(--accent);padding:8px 14px;width:min(100%,300px)">
             <svg class="i l a"><use href="#i-mic"/></svg>
-            <span class="row" style="gap:2px;flex:1" aria-hidden="true">
+            <span class="row wave" style="gap:2px;flex:1" aria-hidden="true">
               <i style="width:3px;height:6px;background:var(--accent);border-radius:2px"></i><i style="width:3px;height:12px;background:var(--accent);border-radius:2px"></i><i style="width:3px;height:9px;background:var(--accent);border-radius:2px"></i><i style="width:3px;height:14px;background:var(--accent);border-radius:2px"></i><i style="width:3px;height:7px;background:var(--accent);border-radius:2px"></i><i style="width:3px;height:11px;background:var(--accent);border-radius:2px"></i>
             </span>
             <span class="xs mu">"ask Sam about the…"</span></div>
@@ -359,7 +503,7 @@
       <article class="idea" data-idea="chips-a"><div class="name"><h3><span class="k">A</span>Inline chips, file pills<span class="today">Today</span></h3></div>
         <div class="stage"><div class="field" style="flex-wrap:wrap;align-items:flex-start"><span class="tx sm" style="line-height:1.9">ask <span class="pc"><span class="av">SL</span>Sam Lee</span> if <span class="pc"><svg class="i g"><use href="#i-pr"/></svg>#518</span> fixes <span class="pc"><svg class="i"><use href="#i-hash"/></svg>deploys</span></span>
           <span class="row" style="gap:8px;margin-left:auto"><svg class="i l mu"><use href="#i-plus"/></svg><svg class="i l mu"><use href="#i-shield"/></svg><span class="send"><svg class="i"><use href="#i-up"/></svg></span></span>
-          <span class="row" style="width:100%"><span class="fpill"><span class="th"></span>screenshot.png<svg class="i d"><use href="#i-x"/></svg></span><span class="fpill"><span class="spin"></span>notes.md<svg class="i d"><use href="#i-x"/></svg></span><span class="fpill bad"><svg class="i"><use href="#i-alert"/></svg>big.mov<svg class="i d"><use href="#i-x"/></svg></span></span></div></div>
+          <span class="row" style="width:100%"><span class="fpill"><span class="th"></span>screenshot.png<svg class="i d" data-x><use href="#i-x"/></svg></span><span class="fpill"><span class="spin mk-spin"></span>notes.md<svg class="i d" data-x><use href="#i-x"/></svg></span><span class="fpill bad"><svg class="i"><use href="#i-alert"/></svg>big.mov<svg class="i d" data-x><use href="#i-x"/></svg></span></span></div></div>
         <p>Chips read like words; files show their state (sending, failed) and come off with ×. Right-click: Preview (Space), Remove.</p></article>
     </div>
   </section>
@@ -387,10 +531,10 @@
     <div class="ideas">
       <article class="idea" data-idea="access-a"><div class="name"><h3><span class="k">A</span>Four levels<span class="today">Today</span></h3></div>
         <div class="stage"><div class="menu" style="max-width:320px;justify-self:end"><div class="mi hdr" style="padding:6px 8px">What work may do without asking</div>
-          <div class="mi"><span class="d">○</span><span class="col" style="gap:0">Ask for approval<span class="xs d">Edits and commands ask you; reading never does</span></span></div>
-          <div class="mi"><span class="d">○</span><span class="col" style="gap:0">Accept edits<span class="xs d">Changes to its own files go ahead; commands ask</span></span></div>
-          <div class="mi sel"><span class="a">●</span><span class="col" style="gap:0">Approve for me<span class="xs d">Pico allows what shows no sign of harm; the rest asks</span></span></div>
-          <div class="mi"><span class="d">○</span><span class="col" style="gap:0"><span class="y">Full access</span><span class="xs d">Everything goes ahead, without asking</span></span></div></div></div>
+          <div class="mi"><span class="rd d">○</span><span class="col" style="gap:0">Ask for approval<span class="xs d">Edits and commands ask you; reading never does</span></span></div>
+          <div class="mi"><span class="rd d">○</span><span class="col" style="gap:0">Accept edits<span class="xs d">Changes to its own files go ahead; commands ask</span></span></div>
+          <div class="mi sel"><span class="rd a">●</span><span class="col" style="gap:0">Approve for me<span class="xs d">Pico allows what shows no sign of harm; the rest asks</span></span></div>
+          <div class="mi"><span class="rd d">○</span><span class="col" style="gap:0"><span class="y">Full access</span><span class="xs d">Everything goes ahead, without asking</span></span></div></div></div>
         <p>A radio list, each level with what it means in one line.</p></article>
     </div>
   </section>
@@ -401,9 +545,10 @@
       <p class="now">@ for people, # for channels and PRs, paths for files: a list to pick from with ↑↓ and Tab. The picker that was praised; reuse it for other picks.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="suggest-a"><div class="name"><h3><span class="k">A</span>Inline picker<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col">
-          <div class="field"><span class="tx sm">ask @sa</span></div>
-          <div class="menu"><div class="mi sel"><span class="av">SL</span>Sam Lee<span class="r2 xs d">Platform · @sam</span><span class="kbd">tab</span></div><div class="mi"><span class="av">SK</span>Sasha Kim<span class="r2 xs d">Design</span></div><div class="mi"><svg class="i g"><use href="#i-pr"/></svg>#531 sam/retry-ingest<span class="r2 xs d">PR</span></div></div></div></div>
+        <div class="stage"><div class="col" data-play="type" data-hover>
+          <div class="field" data-before><span class="tx sm" data-typed="ask @sa">ask @sa</span></div>
+          <div class="field" data-then hidden><span class="tx sm">ask <span class="pc"><span class="av">SL</span>Sam Lee</span></span></div>
+          <div class="menu" data-reveal><div class="mi sel"><span class="av">SL</span>Sam Lee<span class="r2 xs d">Platform · @sam</span><span class="kbd">tab</span></div><div class="mi"><span class="av">SK</span>Sasha Kim<span class="r2 xs d">Design</span></div><div class="mi"><svg class="i g"><use href="#i-pr"/></svg>#531 sam/retry-ingest<span class="r2 xs d">PR</span></div></div></div></div>
         <p>Suggest and Tab: two keys to a chip. On the iPhone it's a strip of glass capsules over the composer.</p></article>
     </div>
   </section>
@@ -414,36 +559,36 @@
       <p class="now">Your last message stays above the prompt while Pico works on it, with what it's doing and the tasks and cards it started.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="request-a"><div class="name"><h3><span class="k">A</span>Message and status<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-play="seq" data-hover>
           <div class="sm">Find my EventBridge Scheduler PRs and issues</div>
-          <div class="row xs mu"><span class="mk spin"></span>Looking through GitHub…</div>
-          <div class="row"><span class="chip"><span class="mk" style="width:6px;height:6px;border-width:1.5px"></span>t84 Find PRs</span></div>
+          <div class="row xs mu" data-step="700"><span class="mk spin"></span>Looking through GitHub…</div>
+          <div class="row" data-step><span class="chip"><span class="mk" style="width:6px;height:6px;border-width:1.5px"></span>t84 Find PRs</span></div>
         </div></div>
         <p>The words, a moving mark with a few words, and chips.</p></article>
 
       <article class="idea" data-idea="request-b"><div class="name"><h3><span class="k">B</span>Step trail</h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-play="seq" data-hover>
           <div class="sm">Find my EventBridge Scheduler PRs and issues</div>
           <div class="row xs" style="gap:4px">
-            <span class="g row" style="gap:3px"><svg class="i"><use href="#i-check"/></svg>Read the ask</span><span class="d">—</span>
-            <span class="g row" style="gap:3px"><svg class="i"><use href="#i-check"/></svg>Started t84</span><span class="d">—</span>
-            <span class="a row" style="gap:3px"><span class="mk spin" style="width:6px;height:6px;border-width:1.5px"></span>Searching GitHub</span><span class="d">—</span>
-            <span class="d">Card</span>
+            <span data-step style="display:contents"><span class="g row" style="gap:3px"><svg class="i"><use href="#i-check"/></svg>Read the ask</span><span class="d">—</span></span>
+            <span data-step style="display:contents"><span class="g row" style="gap:3px"><svg class="i"><use href="#i-check"/></svg>Started t84</span><span class="d">—</span></span>
+            <span data-step style="display:contents"><span class="a row" style="gap:3px"><span class="mk spin" style="width:6px;height:6px;border-width:1.5px"></span>Searching GitHub</span><span class="d">—</span></span>
+            <span class="d" data-step>Card</span>
           </div>
         </div></div>
         <p>Each step joins a short trail, so you see how far it got and what's next.</p></article>
 
       <article class="idea" data-idea="request-c"><div class="name"><h3><span class="k">C</span>Bubble thread</h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-play="seq" data-hover>
           <div style="justify-self:end;background:var(--accent);color:var(--accent-text);border-radius:12px 12px 3px 12px;padding:6px 10px;font-size:12px;max-width:85%">Find my EventBridge Scheduler PRs and issues</div>
-          <div style="justify-self:start;background:var(--panel);border:1px solid var(--border);border-radius:12px 12px 12px 3px;padding:6px 10px;font-size:12px" class="row"><span class="mk spin"></span>On it: t84 is looking</div>
+          <div data-step style="justify-self:start;background:var(--panel);border:1px solid var(--border);border-radius:12px 12px 12px 3px;padding:6px 10px;font-size:12px" class="row"><span class="mk spin"></span>On it: t84 is looking</div>
         </div></div>
         <p>Like a chat: you on the right, Pico on the left. Familiar, and leads into Chat.</p></article>
 
       <article class="idea" data-idea="request-d"><div class="name"><h3><span class="k">D</span>One-line ticker</h3></div>
         <div class="stage">
           <div class="row sm" style="background:var(--panel);border:1px solid var(--border);border-radius:999px;padding:5px 10px;gap:8px">
-            <span class="mk spin"></span><span class="ell" style="flex:1">Searching GitHub for your Scheduler PRs</span><span class="chip">t84</span><span class="meta">0:12</span></div>
+            <span class="mk spin"></span><span class="ell" style="flex:1">Searching GitHub for your Scheduler PRs</span><span class="chip">t84</span><span class="meta" data-clock="12">0:12</span></div>
         </div>
         <p>Your words fold away; one line says what's happening and for how long.</p></article>
     </div>
@@ -455,10 +600,10 @@
       <p class="now">A moving mark and a few words: sending, thinking, reading, searching, handing off, putting up a card, asking you, waiting on you. Paths are cut to their last part.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="status-a"><div class="name"><h3><span class="k">A</span>Mark and words<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col">
-          <div class="row xs mu"><span class="mk spin"></span>reading<span class="d">…/ui/src/lib/components/Prompt.svelte</span></div>
-          <div class="row xs mu"><span class="mk"></span>queued<span class="d">out of usage; it starts when usage is back</span></div>
-          <div class="row xs r"><svg class="i"><use href="#i-x"/></svg>Not sent: the daemon didn't answer</div></div></div>
+        <div class="stage"><div class="col" data-play="seq" data-hover>
+          <div class="row xs mu" data-step><span class="mk spin"></span>reading<span class="d">…/ui/src/lib/components/Prompt.svelte</span></div>
+          <div class="row xs mu" data-step><span class="mk"></span>queued<span class="d">out of usage; it starts when usage is back</span></div>
+          <div class="row xs r" data-step><svg class="i"><use href="#i-x"/></svg>Not sent: the daemon didn't answer</div></div></div>
         <p>The mark moves in a few ways (orbit, scan, launch, pulse), so it feels alive without a spinner.</p></article>
     </div>
   </section>
@@ -469,7 +614,10 @@
       <p class="now">One key stops every worker; it asks once first.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="stop-a"><div class="name"><h3><span class="k">A</span>Alert<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="card" style="padding:14px;gap:8px;max-width:300px;justify-self:center"><b>Stop every worker?</b><span class="said">3 workers will stop now. Their tasks stay in the log.</span><div class="row" style="justify-content:flex-end"><span class="btn">Cancel</span><span class="btn" style="background:var(--red);color:#fff;border-color:var(--red)">Stop all</span></div></div></div>
+        <div class="stage"><div class="col" data-play="cd" data-hold="2" style="justify-items:center">
+          <div class="card" data-st="idle" style="padding:14px;gap:8px;max-width:300px;justify-self:center"><b>Stop every worker?</b><span class="said">3 workers will stop now. Their tasks stay in the log.</span><div class="row" style="justify-content:flex-end"><span class="btn">Cancel</span><span class="btn" data-go style="background:var(--red);color:#fff;border-color:var(--red)">Stop all</span></div></div>
+          <div class="row sm mu" data-st="hold" hidden><span class="mk spin"></span>Stopping 3 workers… <span class="num" data-n>2 s</span></div>
+          <div class="row sm" data-st="gone" hidden><svg class="i g"><use href="#i-check"/></svg>Stopped. Their tasks stay in the log.</div></div></div>
         <p>A plain alert; on the iPhone, "Stop all work now?" from Tasks' Stop All.</p></article>
     </div>
   </section>
@@ -480,7 +628,7 @@
       <p class="now">Filter chips on the left; four tools on the right: find (⌘F), unread only, filter, display options. Like Linear's inbox.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="inbox-a"><div class="name"><h3><span class="k">A</span>Chips and four tools<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="w-bar"><span class="fchip"><svg class="i"><use href="#i-issue"/></svg>Type: Decision<svg class="i"><use href="#i-x"/></svg></span><span class="xs d">3 hidden</span><span class="sp"></span><span class="t"><svg class="i l"><use href="#i-search"/></svg></span><span class="t on"><svg class="i l"><use href="#i-inbox"/></svg></span><span class="t on"><svg class="i l"><use href="#i-filter"/></svg></span><span class="t"><svg class="i l"><use href="#i-sliders"/></svg></span></div></div>
+        <div class="stage"><div class="w-bar"><span class="fchip"><svg class="i"><use href="#i-issue"/></svg>Type: Decision<svg class="i" data-x><use href="#i-x"/></svg></span><span class="xs d">3 hidden</span><span class="sp"></span><span class="t"><svg class="i l"><use href="#i-search"/></svg></span><span class="t on"><svg class="i l"><use href="#i-inbox"/></svg></span><span class="t on"><svg class="i l"><use href="#i-filter"/></svg></span><span class="t"><svg class="i l"><use href="#i-sliders"/></svg></span></div></div>
         <p>Quiet until used: a tool lights up when it's on; what's hidden is counted.</p></article>
       <article class="idea" data-idea="inbox-b"><div class="name"><h3><span class="k">B</span>Filters as checklists<span class="today">Today</span></h3></div>
         <div class="stage"><div class="row" style="align-items:flex-start;flex-wrap:nowrap;gap:4px">
@@ -489,15 +637,15 @@
         <p>Fields open into checklists; type in "Add filter…" to find any value at once.</p></article>
       <article class="idea" data-idea="inbox-c"><div class="name"><h3><span class="k">C</span>Display options<span class="today">Today</span></h3></div>
         <div class="stage"><div class="menu" style="max-width:260px;justify-self:end;padding:8px;gap:6px">
-          <div class="row sm" style="justify-content:space-between">Group by<span class="chip">No grouping<svg class="i"><use href="#i-down"/></svg></span></div>
-          <div class="row sm" style="justify-content:space-between">Ordering<span class="chip">Priority<svg class="i"><use href="#i-down"/></svg></span></div>
+          <div class="row sm" style="justify-content:space-between">Group by<span class="chip" data-cycle="No grouping|Priority|Project|Type">No grouping<svg class="i"><use href="#i-down"/></svg></span></div>
+          <div class="row sm" style="justify-content:space-between">Ordering<span class="chip" data-cycle="Priority|Newest|Oldest">Priority<svg class="i"><use href="#i-down"/></svg></span></div>
           <div style="height:1px;background:var(--border)"></div>
           <div class="row sm" style="justify-content:space-between">Show unread first<span class="sw on"></span></div>
           <div class="row sm" style="justify-content:space-between">Show what's put off<span class="sw"></span></div></div></div>
         <p>Grouping (⌘G cycles it), order, unread first, and the put-off list, in one popover.</p></article>
       <article class="idea" data-idea="inbox-d"><div class="name"><h3><span class="k">D</span>Find in inbox<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col"><div class="field" style="border-radius:8px;padding:6px 8px;border-color:var(--accent)"><svg class="i mu"><use href="#i-search"/></svg><span class="tx sm">deploy</span><svg class="i d"><use href="#i-x"/></svg></div>
-          <div class="w-bar"><span class="xs d">4 hidden</span><span class="sp"></span><span class="t on"><svg class="i l"><use href="#i-search"/></svg></span><span class="t"><svg class="i l"><use href="#i-inbox"/></svg></span><span class="t"><svg class="i l"><use href="#i-filter"/></svg></span><span class="t"><svg class="i l"><use href="#i-sliders"/></svg></span></div></div></div>
+        <div class="stage"><div class="col" data-play="type" data-hover><div class="field" style="border-radius:8px;padding:6px 8px;border-color:var(--accent)"><svg class="i mu"><use href="#i-search"/></svg><span class="tx sm" data-typed="deploy">deploy</span><svg class="i d"><use href="#i-x"/></svg></div>
+          <div class="w-bar"><span class="xs d" data-reveal>4 hidden</span><span class="sp"></span><span class="t on"><svg class="i l"><use href="#i-search"/></svg></span><span class="t"><svg class="i l"><use href="#i-inbox"/></svg></span><span class="t"><svg class="i l"><use href="#i-filter"/></svg></span><span class="t"><svg class="i l"><use href="#i-sliders"/></svg></span></div></div></div>
         <p>⌘F opens a line over the bar; Esc closes it. Nothing found: "No card has “deploy”." and Show everything.</p></article>
     </div>
   </section>
@@ -518,10 +666,10 @@
 
       <article class="idea" data-idea="list-b"><div class="name"><h3><span class="k">B</span>Three tabs</h3></div>
         <div class="stage"><div class="col">
-          <div class="row" style="background:var(--raised);border-radius:8px;padding:2px;gap:2px">
-            <span class="sm" style="flex:1;text-align:center;background:var(--panel);border-radius:6px;padding:3px 0">Needs you <b>5</b></span>
-            <span class="sm mu" style="flex:1;text-align:center;padding:3px 0">Working 3</span>
-            <span class="sm mu" style="flex:1;text-align:center;padding:3px 0">Done today 6</span></div>
+          <div class="row seg3" data-tabs style="background:var(--raised);border-radius:8px;padding:2px;gap:2px">
+            <span class="sm on">Needs you <b>5</b></span>
+            <span class="sm">Working 3</span>
+            <span class="sm">Done today 6</span></div>
           <div class="card"><div class="top"><span class="title">Let t84 run migrations?</span><span class="meta">2m</span></div></div>
         </div></div>
         <p>Split by what it asks of you, not by urgency; urgency becomes a mark on the card.</p></article>
@@ -536,9 +684,11 @@
 
       <article class="idea" data-idea="list-d"><div class="name"><h3><span class="k">D</span>Project folders</h3></div>
         <div class="stage"><div class="col">
-          <div class="row sm"><svg class="i mu"><use href="#i-down"/></svg><span class="dot" style="background:var(--p1)"></span><b>monorepo</b><span class="meta">3</span></div>
-          <div class="card" style="margin-left:18px"><div class="top"><span class="title">Find Scheduler PRs</span><span class="meta">4d</span></div></div>
-          <div class="row sm"><svg class="i mu"><use href="#i-chev"/></svg><span class="dot" style="background:var(--p2)"></span><b>pico</b><span class="meta">2</span><span class="xs d">· 1 decision</span></div>
+          <div class="row sm" data-toggle=".f1"><svg class="i mu"><use href="#i-down"/></svg><span class="dot" style="background:var(--p1)"></span><b>monorepo</b><span class="meta">3</span></div>
+          <div class="card f1" style="margin-left:18px"><div class="top"><span class="title">Find Scheduler PRs</span><span class="meta">4d</span></div></div>
+          <div class="row sm" data-toggle=".f2"><svg class="i mu"><use href="#i-chev"/></svg><span class="dot" style="background:var(--p2)"></span><b>pico</b><span class="meta">2</span><span class="xs d">· 1 decision</span></div>
+          <div class="card f2" hidden style="margin-left:18px"><div class="top"><span class="title">Let t84 run migrations?</span><span class="meta">2m</span></div></div>
+          <span class="try">Click a project to fold it</span>
         </div></div>
         <p>By project, each folding away; a closed one still says if a decision waits in it.</p></article>
       <article class="idea" data-idea="list-e"><div class="name"><h3><span class="k">E</span>Linear's inbox<span class="today">Today</span></h3></div>
@@ -570,8 +720,8 @@
     <div class="ideas">
       <article class="idea" data-idea="putoff-a"><div class="name"><h3><span class="k">A</span>Later list<span class="today">Today</span></h3></div>
         <div class="stage"><div class="col sm"><span class="hdr">Later 2</span>
-          <div class="row"><svg class="i d"><use href="#i-clock"/></svg><span class="ell" style="flex:1">Review t83's notes</span><span class="meta">tomorrow at 09:00</span><span class="xs a">Bring back</span></div>
-          <div class="row"><svg class="i d"><use href="#i-clock"/></svg><span class="ell" style="flex:1">Rotate the staging keys</span><span class="meta">when #531 merges</span><svg class="i d"><use href="#i-x"/></svg></div></div></div>
+          <div class="row" data-play="fold"><svg class="i d"><use href="#i-clock"/></svg><span class="ell" style="flex:1">Review t83's notes</span><span class="meta">tomorrow at 09:00</span><span class="xs a" data-go="Back in the inbox: t83's notes">Bring back</span></div>
+          <div class="row" data-play="fold"><svg class="i d"><use href="#i-clock"/></svg><span class="ell" style="flex:1">Rotate the staging keys</span><span class="meta">when #531 merges</span><svg class="i d" data-go="Called off: staging keys" aria-label="Call off"><use href="#i-x"/></svg></div></div></div>
         <p>A short list, quiet; on the iPhone swipe for Now or Call Off.</p></article>
     </div>
   </section>
@@ -582,16 +732,16 @@
       <p class="now">Pico, the mascot, content (pleased when work has just finished).</p></header>
     <div class="ideas">
       <article class="idea" data-idea="empty-a"><div class="name"><h3><span class="k">A</span>Pico, content<span class="today">Today</span></h3></div>
-        <div class="stage" style="justify-items:center;text-align:center"><span style="width:28px;height:28px;border-radius:8px;background:var(--accent);display:inline-block" aria-hidden="true"></span><span class="sm mu">Nothing needs you.</span></div>
+        <div class="stage" style="justify-items:center;text-align:center"><span class="picof"><span class="p1" data-pico="idle" data-size="36"></span><span class="p2" data-pico="done" data-size="36"></span></span><span class="sm mu">Nothing needs you.</span></div>
         <p>Calm and friendly.</p></article>
       <article class="idea" data-idea="empty-b"><div class="name"><h3><span class="k">B</span>Today in numbers</h3></div>
-        <div class="stage"><div class="row" style="justify-content:space-around;text-align:center">
-          <span class="col" style="gap:0"><b style="font-size:20px" class="num">14</b><span class="xs d">handled</span></span>
-          <span class="col" style="gap:0"><b style="font-size:20px" class="num">3</b><span class="xs d">running</span></span>
-          <span class="col" style="gap:0"><b style="font-size:20px" class="num">1h 10m</b><span class="xs d">saved</span></span></div></div>
+        <div class="stage"><div class="row" data-play="seq" data-hover style="justify-content:space-around;text-align:center">
+          <span class="col" data-step style="gap:0"><b style="font-size:20px" class="num">14</b><span class="xs d">handled</span></span>
+          <span class="col" data-step style="gap:0"><b style="font-size:20px" class="num">3</b><span class="xs d">running</span></span>
+          <span class="col" data-step style="gap:0"><b style="font-size:20px" class="num">1h 10m</b><span class="xs d">saved</span></span></div></div>
         <p>A small wrap-up of the day in place of the empty list.</p></article>
       <article class="idea" data-idea="empty-c"><div class="name"><h3><span class="k">C</span>While it's quiet</h3></div>
-        <div class="stage"><div class="col"><span class="sm mu">Nothing needs you. While it's quiet:</span><div class="row"><span class="chip">Tidy 7 old branches</span><span class="chip">Review t83's notes</span></div></div></div>
+        <div class="stage"><div class="col" data-play="fold"><span class="sm mu">Nothing needs you. While it's quiet:</span><div class="row"><span class="chip" data-go="Tidying 7 old branches">Tidy 7 old branches</span><span class="chip" data-go="Reviewing t83's notes">Review t83's notes</span></div></div></div>
         <p>Low-priority things Pico could do, offered only when nothing's urgent.</p></article>
     </div>
   </section>
@@ -602,25 +752,26 @@
       <p class="now">Title and age, then the project and PR chips, then a line of what Pico found.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="card-a"><div class="name"><h3><span class="k">A</span>Three lines<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="card">
+        <div class="stage"><div class="card dc" data-play="fold">
           <div class="top"><span class="title">Find my EventBridge Scheduler PRs</span><span class="meta">4d</span></div>
           <div class="row"><span class="project"><span class="sp">Amplified ›</span>monorepo</span><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25604</span><span class="chip"><svg class="i d"><use href="#i-draft"/></svg>#25610</span></div>
           <div class="said">You opened 4 draft PRs and 5 issues, unchanged since Nov 30.</div>
-        </div></div>
+          <div class="more row"><span class="btn" data-go="Done: Scheduler PRs"><svg class="i"><use href="#i-check"/></svg>Done</span><span class="btn quiet" data-go="Later: back tomorrow 9:00"><svg class="i"><use href="#i-clock"/></svg>Later</span></div>
+        </div><span class="try">Click the card to open it</span></div>
         <p>Everything shown, nothing to open for the gist.</p></article>
 
       <article class="idea" data-idea="card-b"><div class="name"><h3><span class="k">B</span>Mail-style row</h3></div>
         <div class="stage"><div class="col" style="gap:0">
-          <div class="row sm" style="padding:6px 4px;border-bottom:1px solid var(--border);flex-wrap:nowrap"><span class="dot" style="background:var(--accent)"></span><b class="ell" style="flex:none;max-width:45%">Scheduler PRs</b><span class="ell mu" style="flex:1">4 drafts, 5 issues, unchanged</span><span class="meta">4d</span></div>
-          <div class="row sm" style="padding:6px 4px;border-bottom:1px solid var(--border);flex-wrap:nowrap"><span class="dot" style="background:transparent"></span><b class="ell" style="flex:none;max-width:45%">Sam: deploy?</b><span class="ell mu" style="flex:1">Draft ready in your voice</span><span class="meta">1h</span></div>
+          <div class="row sm mrow" style="padding:6px 4px;border-bottom:1px solid var(--border);flex-wrap:nowrap"><span class="dot" style="background:var(--accent)"></span><b class="ell" style="flex:none;max-width:45%">Scheduler PRs</b><span class="ell mu" style="flex:1">4 drafts, 5 issues, unchanged</span><span class="meta">4d</span></div>
+          <div class="row sm mrow" style="padding:6px 4px;border-bottom:1px solid var(--border);flex-wrap:nowrap"><span class="dot" style="background:transparent"></span><b class="ell" style="flex:none;max-width:45%">Sam: deploy?</b><span class="ell mu" style="flex:1">Draft ready in your voice</span><span class="meta">1h</span></div>
         </div></div>
         <p>One line each, like an inbox: twice as many fit; open one for the rest.</p></article>
 
       <article class="idea" data-idea="card-c"><div class="name"><h3><span class="k">C</span>Next step on the card</h3></div>
-        <div class="stage"><div class="card">
+        <div class="stage"><div class="card" data-play="fold">
           <div class="top"><span class="title">Old Pico branches</span><span class="meta">2d</span></div>
           <div class="said">7 branches untouched for 30 days.</div>
-          <div class="row"><span class="btn primary">Delete all 7</span><span class="btn quiet">Later</span><span class="btn quiet">Done</span></div>
+          <div class="row"><span class="btn primary" data-go="Deleting 7 branches">Delete all 7</span><span class="btn quiet" data-go="Later: back tomorrow 9:00">Later</span><span class="btn quiet" data-go="Done: old branches">Done</span></div>
         </div></div>
         <p>The recommended step is a button right on the closed card, so most cards take one click.</p></article>
 
@@ -631,7 +782,7 @@
         </div></div>
         <p>A square on the left says what kind of card it is: a reply, a decision, finished work, a check.</p></article>
       <article class="idea" data-idea="card-e"><div class="name"><h3><span class="k">E</span>Unread dot<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="card"><span class="ud"></span><div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><span class="pri"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="title">Sam Lee: is the deploy done?</span></span><span class="meta">1h</span></div><div class="row"><span class="project"><span class="sp">Amplified ›</span>monorepo</span><span class="pp"><span class="av">SL</span>Sam Lee</span></div><div class="said">Reply drafted in your voice.</div></div></div>
+        <div class="stage"><div class="card dc" data-play="fold" data-read><span class="ud"></span><div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><span class="pri"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="title">Sam Lee: is the deploy done?</span></span><span class="meta">1h</span></div><div class="row"><span class="project"><span class="sp">Amplified ›</span>monorepo</span><span class="pp"><span class="av">SL</span>Sam Lee</span></div><div class="said">Reply drafted in your voice.</div><div class="more row"><span class="btn primary" data-go="Sent to Sam"><svg class="i"><use href="#i-send"/></svg>Send</span><span class="btn quiet" data-go="Later: back at 15:00">Later</span></div></div><span class="try">Click it: the dot goes once it's read</span></div>
         <p>An accent dot at the card's left edge, like Mail's, until you open it.</p></article>
     </div>
   </section>
@@ -642,7 +793,7 @@
       <p class="now">Opens in place: where it came up, the message it answers, what Pico found, your reply, things to read, checks and facts, and the steps as a list of options.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="open-a"><div class="name"><h3><span class="k">A</span>Opens in place<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-play="fold">
           <div class="top row" style="justify-content:space-between"><span class="row sm" style="gap:6px"><span class="pri"><i class="on"></i><i class="on"></i><i class="on"></i></span><b>Sam Lee: is the deploy done?</b></span><span class="meta">1h</span></div>
           <div class="row"><span class="slack">S</span><span class="project"><span class="sp">Amplified ›</span>monorepo</span><span class="pp"><span class="av">SL</span>Sam Lee</span></div>
           <div class="xs d">came up in “Friday deploys”</div>
@@ -650,21 +801,21 @@
           <div class="field" style="border-radius:8px;background:var(--tint)"><span class="tx sm">Yes, went out at 3, all green.</span></div>
           <div class="row"><span class="chip"><svg class="i b"><use href="#i-file"/></svg>Deploy notes</span><span class="chip"><svg class="i g"><use href="#i-check"/></svg>Checks ✓6</span><span class="chip">Details · 4 facts</span></div>
           <div class="col" style="gap:2px;border-top:1px solid var(--border);padding-top:6px">
-            <div class="row sm"><span class="a">★</span><b>Send and close the thread</b><span class="xs d">recommended</span></div>
-            <div class="row sm"><span style="width:12px"></span>Send<span class="xs d">as you, to Sam · ⌘⏎</span></div>
-            <div class="row sm"><span style="width:12px"></span>React ✅</div>
-            <div class="row sm mu"><span style="width:12px"></span>Later, or not needed…</div></div>
+            <div class="row sm mrow" data-go="Sent to Sam, thread closed"><span class="a">★</span><b>Send and close the thread</b><span class="xs d">recommended</span></div>
+            <div class="row sm mrow" data-go="Sent to Sam"><span style="width:12px"></span>Send<span class="xs d">as you, to Sam · ⌘⏎</span></div>
+            <div class="row sm mrow" data-go="Reacted ✅ to Sam"><span style="width:12px"></span>React ✅</div>
+            <div class="row sm mu mrow" data-go="Later: back at 15:00"><span style="width:12px"></span>Later, or not needed…</div></div>
         </div></div>
         <p>Everything for one card on one surface; the steps are the buttons.</p></article>
       <article class="idea" data-idea="open-b" data-on="phone" data-slot="screen" data-screen="Inbox"><div class="name"><h3><span class="k">B</span>iPhone: detail screen<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-play="fold">
           <div class="row xs mu"><span class="slack">S</span><b class="sm" style="color:var(--text)">Sam Lee</b> · #deploys ↗</div>
           <div class="row" style="gap:6px"><span class="pri"><i class="on"></i><i class="on"></i><i class="on"></i></span><b style="font-size:17px">Is the deploy done?</b></div>
           <div class="row"><span class="project"><span class="sp">Amplified ›</span>monorepo</span><span class="pp"><span class="av">SL</span>Sam Lee</span></div>
           <div class="hdr">Reply to Sam</div>
           <div class="field" style="border-radius:14px;background:var(--raised)"><span class="tx sm">Yes, went out at 3, all green.</span></div>
-          <span class="btn primary" style="justify-content:center;border-radius:999px;padding:12px">Send and close the thread</span>
-          <div class="row" style="justify-content:space-around;border-top:1px solid var(--border);padding-top:8px" class="sm"><span class="col xs mu" style="justify-items:center;gap:2px"><svg class="i l"><use href="#i-clock"/></svg>Later</span><span class="col xs mu" style="justify-items:center;gap:2px"><svg class="i l"><use href="#i-reply"/></svg>Reply</span><span class="col xs mu" style="justify-items:center;gap:2px"><svg class="i l"><use href="#i-check"/></svg>Done</span></div>
+          <span class="btn primary" data-go="Sent to Sam, thread closed" style="justify-content:center;border-radius:999px;padding:12px">Send and close the thread</span>
+          <div class="row" style="justify-content:space-around;border-top:1px solid var(--border);padding-top:8px" class="sm"><span class="col xs mu" data-go="Later: back at 15:00" style="justify-items:center;gap:2px"><svg class="i l"><use href="#i-clock"/></svg>Later</span><span class="col xs mu" style="justify-items:center;gap:2px"><svg class="i l"><use href="#i-reply"/></svg>Reply</span><span class="col xs mu" data-go="Done: Sam's deploy" style="justify-items:center;gap:2px"><svg class="i l"><use href="#i-check"/></svg>Done</span></div>
         </div></div>
         <p>Pushed like Mail; Later, Reply, Done in the bottom toolbar.</p></article>
     </div>
@@ -676,7 +827,7 @@
       <p class="now">A flat row of chips, one per PR or issue, with GitHub's icon for its state. The earlier page has seven versions; these are the four strongest. More ways in <a href="refs.html">refs.html</a>.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="refs-a"><div class="name"><h3><span class="k">A</span>Flat chips<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="row"><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25604</span><span class="chip"><svg class="i d"><use href="#i-draft"/></svg>#25610</span><span class="chip"><svg class="i d"><use href="#i-draft"/></svg>#25617</span><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25606</span><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25607</span><span class="chip d">+4</span></div></div>
+        <div class="stage"><div class="row"><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25604</span><span class="chip"><svg class="i d"><use href="#i-draft"/></svg>#25610</span><span class="chip"><svg class="i d"><use href="#i-draft"/></svg>#25617</span><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25606</span><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25607</span><span class="more4" hidden style="display:contents"><span class="chip"><svg class="i d"><use href="#i-draft"/></svg>#25617</span><span class="chip"><svg class="i m"><use href="#i-merged"/></svg>#25599</span><span class="chip"><svg class="i m"><use href="#i-merged"/></svg>#25601</span><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25611</span></span><span class="chip d" data-toggle=".more4">+4</span></div></div>
         <p>Simple, but nothing says which goes with which.</p></article>
 
       <article class="idea" data-idea="refs-b"><div class="name"><h3><span class="k">B</span>Fused pairs</h3></div>
@@ -694,8 +845,8 @@
 
       <article class="idea" data-idea="refs-d"><div class="name"><h3><span class="k">D</span>Tree when open</h3></div>
         <div class="stage"><div class="col xs">
-          <div class="row"><svg class="i g"><use href="#i-issue"/></svg><span class="mu num">#25604</span><b class="ell">Move cron jobs to Scheduler</b></div>
-          <div style="border-left:1px solid var(--border-strong);margin-left:5px;padding-left:10px" class="col">
+          <div class="row" data-toggle=".kids"><svg class="i g"><use href="#i-issue"/></svg><span class="mu num">#25604</span><b class="ell">Move cron jobs to Scheduler</b></div>
+          <div style="border-left:1px solid var(--border-strong);margin-left:5px;padding-left:10px" class="col kids">
             <div class="row"><svg class="i g"><use href="#i-issue"/></svg><span class="mu num">#25606</span><span class="ell" style="flex:1">Shared construct</span><span class="d">┄ </span><svg class="i d"><use href="#i-draft"/></svg><span class="num">#25610</span></div>
             <div class="row"><svg class="i g"><use href="#i-issue"/></svg><span class="mu num">#25607</span><span class="ell" style="flex:1">Move alert jobs</span><span class="d">┄ </span><svg class="i d"><use href="#i-draft"/></svg><span class="num">#25617</span></div>
           </div>
@@ -710,7 +861,9 @@
       <p class="now">One line until opened, <code>Checks ✓ 6 ✗ 1 ›</code>; facts as a small tree.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="checks-a"><div class="name"><h3><span class="k">A</span>Folded line<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="row sm"><span>Checks</span><span class="g">✓ 6</span><span class="r">✗ 1</span><svg class="i d"><use href="#i-chev"/></svg></div></div>
+        <div class="stage"><div class="col"><div class="row sm" data-toggle=".chk"><span>Checks</span><span class="g">✓ 6</span><span class="r">✗ 1</span><svg class="i d"><use href="#i-chev"/></svg></div>
+          <div class="col xs chk" hidden style="gap:3px;padding-left:4px"><span class="g">✓ <span class="mu">unit tests</span></span><span class="g">✓ <span class="mu">lint</span></span><span class="g">✓ <span class="mu">types</span></span><span class="r">✗ migrations apply cleanly</span><span class="d">+ 3 more passed</span></div>
+          <span class="try">Click the line</span></div></div>
         <p>Takes one line; the reader shows them in full.</p></article>
       <article class="idea" data-idea="checks-b"><div class="name"><h3><span class="k">B</span>Tally bar</h3></div>
         <div class="stage"><div class="col"><div class="row" style="gap:2px;flex-wrap:nowrap"><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--red)"></i></div><span class="xs mu">1 of 7 failed: <span class="r">migrations apply cleanly</span></span></div></div>
@@ -736,30 +889,30 @@
       <p class="now">What they said, then the draft in your voice in a field you can change, then Send (and React ✅ when it's an answer).</p></header>
     <div class="ideas">
       <article class="idea" data-idea="reply-a"><div class="name"><h3><span class="k">A</span>Quote and field<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-play="fold">
           <div class="xs mu" style="border-left:2px solid var(--border-strong);padding-left:8px"><b>Sam Lee</b> is the deploy done?</div>
           <div class="field" style="border-radius:8px"><span class="tx sm">Yes, went out at 3, all green.</span></div>
-          <div class="row"><span class="btn primary"><svg class="i"><use href="#i-send"/></svg>Send</span><span class="btn">✅</span></div>
+          <div class="row"><span class="btn primary" data-go="Sent to Sam"><svg class="i"><use href="#i-send"/></svg>Send</span><span class="btn" data-go="Reacted ✅ to Sam">✅</span></div>
         </div></div>
         <p>Clear who said what; the draft is plainly editable.</p></article>
       <article class="idea" data-idea="reply-b"><div class="name"><h3><span class="k">B</span>Chat bubbles</h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-play="fold">
           <div style="justify-self:start;background:var(--panel);border:1px solid var(--border);border-radius:12px 12px 12px 3px;padding:6px 10px;font-size:12px"><b>Sam</b> is the deploy done?</div>
           <div style="justify-self:end;border:1.5px dashed var(--accent);border-radius:12px 12px 3px 12px;padding:6px 10px;font-size:12px">Yes, went out at 3, all green.</div>
-          <div class="row" style="justify-content:flex-end"><span class="xs d">draft · tap to change</span><span class="btn primary">Send</span></div>
+          <div class="row" style="justify-content:flex-end"><span class="xs d">draft · tap to change</span><span class="btn primary" data-go="Sent to Sam">Send</span></div>
         </div></div>
         <p>It looks like the conversation will; the dashed bubble is the draft.</p></article>
       <article class="idea" data-idea="reply-c"><div class="name"><h3><span class="k">C</span>Tone knobs</h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-play="fold">
           <div class="field" style="border-radius:8px"><span class="tx sm">Yes, went out at 3, all green.</span></div>
-          <div class="row"><span class="chip">Shorter</span><span class="chip">Warmer</span><span class="chip">More detail</span><span class="chip">Add t83's notes</span></div>
-          <div class="row"><span class="btn primary">Send</span></div>
+          <div class="row"><span class="chip" data-say="Yes, at 3. All green." data-say-to=".tx">Shorter</span><span class="chip" data-say="Yes! It went out at 3 and everything's green. Thanks for checking." data-say-to=".tx">Warmer</span><span class="chip" data-say="Yes, it went out at 3:00; all 6 checks green, no alerts since." data-say-to=".tx">More detail</span><span class="chip" data-say="Yes, went out at 3, all green. t83's notes: 2 migrations, no downtime." data-say-to=".tx">Add t83's notes</span></div>
+          <div class="row"><span class="btn primary" data-go="Sent to Sam">Send</span></div>
         </div></div>
         <p>One-tap rewrites under the draft, instead of typing what to change.</p></article>
       <article class="idea" data-idea="reply-d"><div class="name"><h3><span class="k">D</span>Quick answers</h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-play="fold">
           <div class="xs mu"><b>Sam Lee</b> is the deploy done?</div>
-          <div class="row"><span class="btn">✅</span><span class="btn">👀</span><span class="btn primary">"Yes, at 3, all green"</span><span class="btn quiet">Write…</span></div>
+          <div class="row"><span class="btn" data-go="Reacted ✅ to Sam">✅</span><span class="btn" data-go="Reacted 👀 to Sam">👀</span><span class="btn primary" data-go="Sent to Sam">"Yes, at 3, all green"</span><span class="btn quiet">Write…</span></div>
         </div></div>
         <p>For short asks: a reaction or the draft as one button; the field only if you want it.</p></article>
     </div>
@@ -777,7 +930,8 @@
           <ul style="margin:0;padding-left:18px"><li>retry with backoff, 3 tries</li><li><span class="chip"><span class="mk" style="width:6px;height:6px;border-width:1.5px"></span>t84</span> runs the migrations</li></ul>
           <pre style="margin:0;font:11px var(--mono);background:var(--raised);border-radius:6px;padding:6px 8px">bun test ingest</pre>
           <div><svg class="i d"><use href="#i-file"/></svg> <span class="mu">docs.rs</span> <u>tokio::time::sleep</u></div>
-          <div class="xs a">Show the whole message</div></div></div>
+          <div class="col mdmore" hidden style="gap:4px"><div>Staging ran it twice with no errors; prod goes out with Friday's deploy.</div><div class="mu">Ask Sam if the window moves.</div></div>
+          <div class="xs a" data-toggle=".mdmore">Show the whole message</div></div></div>
         <p>Links carry what they point to (state, kind) so you rarely need to open them.</p></article>
     </div>
   </section>
@@ -788,10 +942,10 @@
       <p class="now">Everything else you can do with a card, without opening it.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="cardmenu-a"><div class="name"><h3><span class="k">A</span>Context menu<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="menu" style="max-width:240px;justify-self:center">
-          <div class="mi"><svg class="i mu"><use href="#i-check"/></svg>Done</div><div class="mi"><svg class="i mu"><use href="#i-chat"/></svg>Ask or reply…</div>
-          <div class="mi hdr" style="padding:6px 8px 2px">Later</div><div class="mi"><svg class="i mu"><use href="#i-clock"/></svg>In 1 hour</div><div class="mi"><svg class="i mu"><use href="#i-clock"/></svg>Tomorrow at 9:00</div>
-          <div class="mi"><svg class="i mu"><use href="#i-x"/></svg>Not needed…</div><div style="height:1px;background:var(--border);margin:3px 0"></div>
+        <div class="stage"><div class="menu" data-play="fold" style="max-width:240px;justify-self:center">
+          <div class="mi" data-go="Done: Sam's deploy"><svg class="i mu"><use href="#i-check"/></svg>Done</div><div class="mi"><svg class="i mu"><use href="#i-chat"/></svg>Ask or reply…</div>
+          <div class="mi hdr" style="padding:6px 8px 2px">Later</div><div class="mi" data-go="Later: back at 15:02"><svg class="i mu"><use href="#i-clock"/></svg>In 1 hour</div><div class="mi" data-go="Later: back tomorrow 9:00"><svg class="i mu"><use href="#i-clock"/></svg>Tomorrow at 9:00</div>
+          <div class="mi" data-go="Not needed: Sam's deploy"><svg class="i mu"><use href="#i-x"/></svg>Not needed…</div><div style="height:1px;background:var(--border);margin:3px 0"></div>
           <div class="mi"><svg class="i mu"><use href="#i-layers"/></svg>Move to<svg class="i r2 d"><use href="#i-chev"/></svg></div><div class="mi"><svg class="i mu"><use href="#i-layers"/></svg>What “monorepo” is part of…</div>
           <div style="height:1px;background:var(--border);margin:3px 0"></div><div class="mi"><svg class="i mu"><use href="#i-ext"/></svg>Open in Slack</div></div></div>
         <p>Grouped by what it does; an item that needs words turns the menu into a field.</p></article>
@@ -804,23 +958,23 @@
       <p class="now">Done on the card; "Later, or not needed" opens a small list: 1 hour, 3 hours, tomorrow at 9, Monday at 9, or not needed with a reason.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="later-a"><div class="name"><h3><span class="k">A</span>Popover list<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="menu" style="max-width:220px"><div class="mi">In 1 hour</div><div class="mi sel">In 3 hours</div><div class="mi">Tomorrow 9:00</div><div class="mi">Monday 9:00</div><div class="mi d">Not needed…</div></div></div>
+        <div class="stage"><div class="menu" data-play="fold" style="max-width:220px"><div class="mi" data-go="Later: back at 15:02">In 1 hour</div><div class="mi sel" data-go="Later: back at 17:02">In 3 hours</div><div class="mi" data-go="Later: back tomorrow 9:00">Tomorrow 9:00</div><div class="mi" data-go="Later: back Monday 9:00">Monday 9:00</div><div class="mi d" data-go="Not needed">Not needed…</div></div></div>
         <p>All choices, one click away.</p></article>
       <article class="idea" data-idea="later-b"><div class="name"><h3><span class="k">B</span>Inline chips</h3></div>
-        <div class="stage"><div class="row"><svg class="i mu"><use href="#i-clock"/></svg><span class="chip">1h</span><span class="chip">3h</span><span class="chip">Tomorrow</span><span class="chip">Mon</span><span class="xs d">·</span><span class="chip">Not needed</span><span class="btn primary" style="margin-left:auto">Done</span></div></div>
+        <div class="stage"><div class="row" data-play="fold"><svg class="i mu"><use href="#i-clock"/></svg><span class="chip" data-go="Later: back at 15:02">1h</span><span class="chip" data-go="Later: back at 17:02">3h</span><span class="chip" data-go="Later: back tomorrow 9:00">Tomorrow</span><span class="chip" data-go="Later: back Monday 9:00">Mon</span><span class="xs d">·</span><span class="chip" data-go="Not needed">Not needed</span><span class="btn primary" style="margin-left:auto" data-go="Done: Sam's deploy">Done</span></div></div>
         <p>Every choice on the card's bottom row; nothing to open.</p></article>
       <article class="idea" data-idea="later-c"><div class="name"><h3><span class="k">C</span>Slide to snooze</h3></div>
         <div class="stage"><div class="col">
           <div class="row xs mu" style="justify-content:space-between"><span>1h</span><span>3h</span><span>tonight</span><span>tomorrow</span><span>Monday</span></div>
-          <div style="position:relative;height:6px;border-radius:3px;background:var(--border-strong)"><i style="position:absolute;left:0;width:58%;height:100%;border-radius:3px;background:var(--accent)"></i><i style="position:absolute;left:calc(58% - 7px);top:-4px;width:14px;height:14px;border-radius:50%;background:var(--panel);border:2px solid var(--accent)"></i></div>
-          <div class="sm">Back <b>tomorrow at 9:00</b></div>
+          <div data-slide="in an hour|in 3 hours|tonight at 19:00|tomorrow at 9:00|Monday at 9:00" style="position:relative;height:6px;border-radius:3px;background:var(--border-strong);margin:6px 0"><i class="sl-f" style="position:absolute;left:0;width:58%;height:100%;border-radius:3px;background:var(--accent);transition:width .15s"></i><i class="sl-k" style="position:absolute;left:calc(58% - 7px);top:-4px;width:14px;height:14px;border-radius:50%;background:var(--panel);border:2px solid var(--accent);box-sizing:border-box;transition:left .15s"></i></div>
+          <div class="sm">Back <b class="sl-t">tomorrow at 9:00</b></div><span class="try">Click along the line</span>
         </div></div>
         <p>A slider through the day and week, saying exactly when it'll be back.</p></article>
       <article class="idea" data-idea="later-d"><div class="name"><h3><span class="k">D</span>Swipe row</h3></div>
-        <div class="stage"><div style="display:flex;border-radius:12px;overflow:hidden;border:1px solid var(--border)">
-          <div class="card" style="flex:1;border:0;border-radius:0;transform:translateX(0)"><div class="top"><span class="title">Sam: is the deploy done?</span></div></div>
-          <span style="background:var(--yellow);color:#fff;display:grid;place-items:center;padding:0 12px" class="xs"><svg class="i"><use href="#i-clock"/></svg>Later</span>
-          <span style="background:var(--green);color:#fff;display:grid;place-items:center;padding:0 12px" class="xs"><svg class="i"><use href="#i-check"/></svg>Done</span></div></div>
+        <div class="stage"><div class="swipe" data-play="fold" style="--sx:-128px">
+          <div class="acts" style="justify-content:flex-end"><span style="background:var(--yellow)" data-go="Later: back at 15:00"><svg class="i"><use href="#i-clock"/></svg>Later</span><span style="background:var(--green)" data-go="Done: Sam's deploy"><svg class="i"><use href="#i-check"/></svg>Done</span></div>
+          <div class="card"><div class="top"><span class="title">Sam: is the deploy done?</span><span class="meta">1h</span></div><div class="said">Reply drafted in your voice.</div></div></div>
+          <span class="try">Point at the card, then pick</span></div>
         <p>The iPhone's swipe, on the Mac with a trackpad swipe too.</p></article>
     </div>
   </section>
@@ -831,10 +985,10 @@
       <p class="now">Say what's off about a card; it stays up, and Settings lists them until dealt with.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="feedback-a"><div class="name"><h3><span class="k">A</span>Box under a dashed line<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col" style="border-top:1px dashed var(--border-strong);padding-top:8px">
+        <div class="stage"><div class="col" data-play="fold" style="border-top:1px dashed var(--border-strong);padding-top:8px">
           <div class="xs mu" style="border-left:2px solid var(--accent);padding-left:8px">The title should say who's waiting.</div>
           <div class="field" style="border-radius:8px;min-height:44px;align-items:flex-start"><span class="ph" style="white-space:normal">What's off about this card, or what you'd want instead. It stays up.</span></div>
-          <div class="row"><span class="btn primary">Keep</span><span class="btn quiet">Cancel</span></div></div></div>
+          <div class="row"><span class="btn primary" data-go="Kept: it's in Settings until dealt with">Keep</span><span class="btn quiet">Cancel</span></div></div></div>
         <p>Plain, out of the way, only for developers.</p></article>
     </div>
   </section>
@@ -845,7 +999,7 @@
       <p class="now">Short ids (c95 card, d12 decision, t58 task, s3 request) to point at things when talking to Claude.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="devid-a"><div class="name"><h3><span class="k">A</span>Dim mono tag<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="card"><div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><span class="pri"><i class="on"></i><i class="on"></i><i></i></span><span class="title">Find my EventBridge Scheduler PRs</span><code class="xs d">c95</code></span><span class="meta">4d</span></div><div class="said">You opened 4 draft PRs and 5 issues.</div></div></div>
+        <div class="stage"><div class="card"><div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><span class="pri"><i class="on"></i><i class="on"></i><i></i></span><span class="title">Find my EventBridge Scheduler PRs</span><code class="xs d" data-flash="copied" title="Copy">c95</code></span><span class="meta">4d</span></div><div class="said">You opened 4 draft PRs and 5 issues.</div></div></div>
         <p>Only in developer mode; never in the way.</p></article>
     </div>
   </section>
@@ -856,34 +1010,34 @@
       <p class="now">One option per line, the suggested one first; pros, cons and whether it can be undone open from each.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="decision-a"><div class="name"><h3><span class="k">A</span>Option lines<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-radio>
           <div class="sm"><b>Let t84 run the migrations on staging?</b></div>
-          <div class="card" style="padding:7px 10px"><div class="row sm"><span class="a">●</span>Run them now<span class="xs d" style="margin-left:auto">suggested</span></div></div>
-          <div class="card" style="padding:7px 10px"><div class="row sm"><span class="d">○</span>Dry run first</div></div>
-          <div class="card" style="padding:7px 10px"><div class="row sm"><span class="d">○</span>Not now</div></div>
+          <div class="card" style="padding:7px 10px"><div class="row sm"><span class="rd a">●</span>Run them now<span class="xs d" style="margin-left:auto">suggested</span></div></div>
+          <div class="card" style="padding:7px 10px"><div class="row sm"><span class="rd d">○</span>Dry run first</div></div>
+          <div class="card" style="padding:7px 10px"><div class="row sm"><span class="rd d">○</span>Not now</div></div>
         </div></div>
         <p>Reads top to bottom; details open per option.</p></article>
 
       <article class="idea" data-idea="decision-b"><div class="name"><h3><span class="k">B</span>Side by side</h3></div>
-        <div class="stage" style="overflow-x:auto"><div style="display:grid;grid-template-columns:repeat(3,minmax(92px,1fr));gap:6px;font-size:11px">
-          <div class="card" style="border-color:var(--accent);padding:8px"><b class="sm">Run now</b><span class="g">+ 2 min</span><span class="r">− locks table</span><span class="d">undo: rollback</span><span class="btn primary" style="justify-content:center">Choose</span></div>
-          <div class="card" style="padding:8px"><b class="sm">Dry run</b><span class="g">+ safe</span><span class="r">− 10 min</span><span class="d">undo: n/a</span><span class="btn" style="justify-content:center">Choose</span></div>
-          <div class="card" style="padding:8px"><b class="sm">Not now</b><span class="g">+ no risk</span><span class="r">− blocks t84</span><span class="d">undo: yes</span><span class="btn" style="justify-content:center">Choose</span></div>
+        <div class="stage" style="overflow-x:auto"><div data-play="fold" style="display:grid;grid-template-columns:repeat(3,minmax(92px,1fr));gap:6px;font-size:11px">
+          <div class="card" style="border-color:var(--accent);padding:8px"><b class="sm">Run now</b><span class="g">+ 2 min</span><span class="r">− locks table</span><span class="d">undo: rollback</span><span class="btn primary" data-go="Chose Run now" style="justify-content:center">Choose</span></div>
+          <div class="card" style="padding:8px"><b class="sm">Dry run</b><span class="g">+ safe</span><span class="r">− 10 min</span><span class="d">undo: n/a</span><span class="btn" data-go="Chose Dry run" style="justify-content:center">Choose</span></div>
+          <div class="card" style="padding:8px"><b class="sm">Not now</b><span class="g">+ no risk</span><span class="r">− blocks t84</span><span class="d">undo: yes</span><span class="btn" data-go="Chose Not now" style="justify-content:center">Choose</span></div>
         </div></div>
         <p>Columns you compare across: the same rows (gain, cost, undo) under each.</p></article>
 
       <article class="idea" data-idea="decision-c"><div class="name"><h3><span class="k">C</span>One big yes</h3></div>
-        <div class="stage"><div class="col">
+        <div class="stage"><div class="col" data-play="fold">
           <div class="sm"><b>Let t84 run the migrations on staging?</b></div>
           <div class="xs mu">Suggested: 2 min, locks one table, rolls back.</div>
-          <div class="row"><span class="btn primary">Run them now</span><span class="btn quiet">Dry run first</span><span class="btn quiet">Not now</span><span class="btn quiet">Ask…</span></div>
+          <div class="row"><span class="btn primary" data-go="Chose Run them now">Run them now</span><span class="btn quiet" data-go="Chose Dry run first">Dry run first</span><span class="btn quiet" data-go="Chose Not now">Not now</span><span class="btn quiet">Ask…</span></div>
         </div></div>
         <p>The suggestion is the one button; the rest are quiet, for when you disagree.</p></article>
 
       <article class="idea" data-idea="decision-d"><div class="name"><h3><span class="k">D</span>Risk scale</h3></div>
         <div class="stage"><div class="col">
           <div class="sm"><b>Let t84 run the migrations on staging?</b></div>
-          <div style="display:grid;grid-template-columns:auto 1fr auto;gap:6px 8px;align-items:center" class="xs">
+          <div style="display:grid;grid-template-columns:auto 1fr auto;gap:6px 8px;align-items:center" class="xs risk">
             <span>Not now</span><div class="track"><i style="width:10%;background:var(--green)"></i></div><span class="d">safe</span>
             <span>Dry run</span><div class="track"><i style="width:30%;background:var(--green)"></i></div><span class="d">safe</span>
             <span><b>Run now</b></span><div class="track"><i style="width:60%;background:var(--yellow)"></i></div><span class="a">suggested</span>
@@ -899,14 +1053,14 @@
       <p class="now">One option in full: what it does, why it's suggested, pros, cons, and whether it can be undone, with its button at the bottom.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="weigh-a"><div class="name"><h3><span class="k">A</span>Reader page<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="card" style="gap:6px;padding:12px">
+        <div class="stage"><div class="card" data-play="fold" style="gap:6px;padding:12px">
           <div class="row"><b class="sm">Run them now</b><svg class="i d" style="margin-left:auto"><use href="#i-x"/></svg></div>
           <div class="xs d">for “Let t84 run the migrations on staging?”</div>
           <div class="xs"><span class="a">★</span> Recommended: staging is idle and they roll back.</div>
           <div class="xs"><b>Pros</b><br><span class="g">+</span> done in 2 minutes<br><span class="g">+</span> t84 carries on</div>
           <div class="xs"><b>Cons</b><br><span class="y">−</span> locks the events table for a minute</div>
           <div class="xs mu"><svg class="i"><use href="#i-undo"/></svg> Can be undone.</div>
-          <div class="row" style="justify-content:flex-end"><span class="btn">close</span><span class="btn primary">Run them now</span></div></div></div>
+          <div class="row" style="justify-content:flex-end"><span class="btn">close</span><span class="btn primary" data-go="Chose Run them now">Run them now</span></div></div></div>
         <p>Everything for one option, read before you commit.</p></article>
     </div>
   </section>
@@ -914,34 +1068,44 @@
   <!-- ============ TAKE BACK ============ -->
   <section class="area" id="undo" data-title="Undo" data-group="Decisions">
     <header><div class="h"><h2>Undo</h2><span class="where">After Send, a choice, or a message to Pico</span></div>
-      <p class="now">Nothing leaves at once: for a few seconds anything you send can be taken back (⌘Z). Two places it happens: a card you answer, and the prompt.</p></header>
+      <p class="now">Nothing leaves at once: for a few seconds anything you send can be taken back (⌘Z). Two places it happens: a card you answer, and the prompt. Try each: press Send, then Undo (or ⌘Z), or let it go.</p></header>
 
     <div class="sub" id="undo-cards" data-title="Card decisions" data-slot="card">
       <header><h3 class="subh">Card decisions</h3><p class="now">You send a card's reply or answer a decision; the card waits a few seconds before it goes.</p></header>
       <div class="ideas">
       <article class="idea" data-idea="undo-a"><div class="name"><h3><span class="k">A</span>Hazed card<span class="today was">Former</span></h3></div>
-        <div class="stage"><div class="card" style="opacity:.55"><div class="top"><span class="title">Sam: is the deploy done?</span></div></div><div class="row xs mu">To Sam in 4 s<span class="btn quiet" style="margin-left:auto"><svg class="i"><use href="#i-undo"/></svg>Take back ⌘Z</span></div></div>
+        <div class="stage"><div class="col" data-play="cd">
+          <div class="col" data-st="idle" style="gap:8px"><div class="card"><div class="top"><span class="title">Sam: is the deploy done?</span><span class="meta">1h</span></div><div class="row" style="flex-wrap:nowrap"><span class="said ell" style="flex:1">Yes, went out at 3, all green.</span><span class="btn primary" data-go><svg class="i"><use href="#i-send"/></svg>Send</span></div></div><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div>
+          <div class="col" data-st="hold" hidden style="gap:6px"><div class="card" style="opacity:.55"><div class="top"><span class="title">Sam: is the deploy done?</span></div></div><div class="row xs mu">To Sam in <span class="num" data-n>5 s</span><span class="btn quiet" style="margin-left:auto" data-undo><svg class="i"><use href="#i-undo"/></svg>Take back ⌘Z</span></div><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div>
+          <div class="col" data-st="gone" hidden style="gap:8px"><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div></div></div>
         <p>Stays where the card was, hazed. Replaced by D.</p></article>
-      <article class="idea" data-idea="undo-b" data-slot="toast"><div class="name"><h3><span class="k">B</span>Toast with a fuse</h3></div>
-        <div class="stage"><div class="col" style="background:var(--text);color:var(--bg);border-radius:10px;padding:8px 10px;gap:6px">
-          <div class="row sm">Sending to Sam<span style="margin-left:auto;font-weight:600">Undo ⌘Z</span></div>
-          <div style="height:3px;border-radius:2px;background:color-mix(in srgb,var(--bg) 30%,transparent)"><i style="display:block;height:100%;width:65%;background:var(--accent);border-radius:2px"></i></div>
-        </div></div>
+      <article class="idea" data-idea="undo-b" data-slot="list"><div class="name"><h3><span class="k">B</span>Toast with a fuse</h3></div>
+        <div class="stage"><div class="col" data-play="cd">
+          <div class="col" data-st="idle" style="gap:8px"><div class="card"><div class="top"><span class="title">Sam: is the deploy done?</span><span class="meta">1h</span></div><div class="row" style="flex-wrap:nowrap"><span class="said ell" style="flex:1">Yes, went out at 3, all green.</span><span class="btn primary" data-go><svg class="i"><use href="#i-send"/></svg>Send</span></div></div><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div>
+          <div class="col" data-st="hold" hidden style="gap:8px"><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div><div class="col" style="background:var(--text);color:var(--bg);border-radius:10px;padding:8px 10px;gap:6px;margin-top:10px">
+            <div class="row sm">Sending to Sam · <span class="num" data-n>5 s</span><span style="margin-left:auto;font-weight:600" data-undo>Undo ⌘Z</span></div>
+            <div style="height:3px;border-radius:2px;background:color-mix(in srgb,var(--bg) 30%,transparent)"><i data-fuse style="display:block;height:100%;background:var(--accent);border-radius:2px"></i></div></div></div>
+          <div class="col" data-st="gone" hidden style="gap:8px"><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div></div></div>
         <p>The card leaves at once; a toast at the bottom burns down, like Gmail's.</p></article>
       <article class="idea" data-idea="undo-c"><div class="name"><h3><span class="k">C</span>Draining border</h3></div>
-        <div class="stage"><div class="card" style="border:2px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,conic-gradient(var(--accent) 0 65%,var(--border) 0) border-box"><div class="top"><span class="title">Sam: is the deploy done?</span><span class="xs a">Undo</span></div><div class="said">Sending in 4 s</div></div></div>
+        <div class="stage"><div class="col" data-play="cd">
+          <div class="col" data-st="idle" style="gap:8px"><div class="card"><div class="top"><span class="title">Sam: is the deploy done?</span><span class="meta">1h</span></div><div class="row" style="flex-wrap:nowrap"><span class="said ell" style="flex:1">Yes, went out at 3, all green.</span><span class="btn primary" data-go><svg class="i"><use href="#i-send"/></svg>Send</span></div></div><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div>
+          <div class="col" data-st="hold" hidden style="gap:8px"><div class="card" data-cone style="border:2px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,conic-gradient(var(--accent) 0 var(--p),var(--border) 0) border-box"><div class="top"><span class="title">Sam: is the deploy done?</span><span class="xs a" data-undo>Undo ⌘Z</span></div><div class="said">Sending in <span class="num" data-n>5 s</span></div></div><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div>
+          <div class="col" data-st="gone" hidden style="gap:8px"><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div></div></div>
         <p>The card's own border drains as the seconds pass.</p></article>
       <article class="idea" data-idea="undo-d"><div class="name"><h3><span class="k">D</span>One line where it was<span class="today">Today</span></h3></div>
         <div class="stage"><div class="col" style="gap:8px">
-          <div class="fold"><span class="a">↩</span><span class="ell">Sent to Sam</span><span class="xs d num">· 4 s ·</span><span class="u">Undo <span class="kbd">⌘Z</span></span><i class="fuse anim"></i></div>
-          <div class="fold"><span class="a">↩</span><span class="ell">Chose Retry it</span><span class="xs d num">· 2 s ·</span><span class="u">Undo <span class="kbd">⌘Z</span></span><i class="fuse anim" style="animation-delay:-3s"></i></div>
-          <div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div>
+          <div class="card" data-play="fold"><div class="top"><span class="title">Sam: is the deploy done?</span><span class="meta">1h</span></div><div class="row" style="flex-wrap:nowrap"><span class="said ell" style="flex:1">Yes, went out at 3, all green.</span><span class="btn primary" data-go="Sent to Sam in #deploys"><svg class="i"><use href="#i-send"/></svg>Send</span></div></div>
+          <div class="card" data-play="fold"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="row" style="flex-wrap:nowrap"><span class="said ell" style="flex:1">migrations apply cleanly failed.</span><span class="btn" data-go="Chose Retry it">Retry it</span><span class="btn quiet" data-go="Chose Skip it">Skip</span></div></div>
+          <div class="card"><div class="top"><span class="title">Old Pico branches</span><span class="meta">2d</span></div><div class="said">7 branches untouched for 30 days.</div></div>
+          <span class="try">Press Send or Retry it, then Undo, or wait</span>
         </div></div>
         <p>The card folds into one quiet line where it was, a thin fuse draining under it; the next card is right below, ready.</p></article>
-      <article class="idea" data-idea="undo-e" data-slot="inbox"><div class="name"><h3><span class="k">E</span>Pill in the inbox bar</h3></div>
-        <div class="stage"><div class="col" style="gap:8px">
-          <div class="row sm" style="gap:6px"><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--text)"><span style="width:14px;height:14px;border-radius:50%;background:conic-gradient(var(--accent) 0 65%,transparent 0)"></span>Sent to Sam · Undo ⌘Z</span><span style="margin-left:auto" class="mu xs">filter · display</span></div>
-        </div></div>
+      <article class="idea" data-idea="undo-e" data-slot="list"><div class="name"><h3><span class="k">E</span>Pill in the inbox bar</h3></div>
+        <div class="stage"><div class="col" data-play="cd">
+          <div class="col" data-st="idle" style="gap:8px"><div class="row xs mu" style="gap:6px;height:22px"><span class="d">5 cards</span><span style="margin-left:auto">filter · display</span></div><div class="card"><div class="top"><span class="title">Sam: is the deploy done?</span><span class="meta">1h</span></div><div class="row" style="flex-wrap:nowrap"><span class="said ell" style="flex:1">Yes, went out at 3, all green.</span><span class="btn primary" data-go><svg class="i"><use href="#i-send"/></svg>Send</span></div></div><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div>
+          <div class="col" data-st="hold" hidden style="gap:8px"><div class="row xs" style="gap:6px;height:22px"><span data-undo style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--text)"><span data-cone style="width:14px;height:14px;border-radius:50%;background:conic-gradient(var(--accent) 0 var(--p),transparent 0)"></span>Sent to Sam · Undo ⌘Z</span><span style="margin-left:auto" class="mu">filter · display</span></div><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div>
+          <div class="col" data-st="gone" hidden style="gap:8px"><div class="row xs mu" style="gap:6px;height:22px"><span class="d">4 cards</span><span style="margin-left:auto">filter · display</span></div><div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div></div></div></div>
         <p>Nothing in the list: one accent pill over the inbox, a small ring for the seconds. Several at once: "2 sending".</p></article>
       </div>
     </div>
@@ -950,20 +1114,28 @@
       <header><h3 class="subh">Sending from the prompt</h3><p class="now">You send something to Pico from the prompt; it waits a few seconds before Pico acts on it.</p></header>
       <div class="ideas">
       <article class="idea" data-idea="undo-f"><div class="name"><h3><span class="k">F</span>Chip in the prompt<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="field"><span class="chip a" style="border-color:var(--accent);gap:3px">↩ Sent · <span class="num">4 s</span></span><span class="ph">Good afternoon. What's next?</span><svg class="i l mu"><use href="#i-shield"/></svg></div>
-          <div class="xs d">Click the chip or ⌘Z: "ask Sam if the deploy is done" comes back into the prompt.</div></div>
+        <div class="stage"><div class="col" data-play="cd">
+          <div class="field" data-st="idle"><svg class="i l mu"><use href="#i-plus"/></svg><span class="tx">ask Sam if the deploy is done</span><svg class="i l mu"><use href="#i-shield"/></svg><span class="send" data-go aria-label="Send"><svg class="i"><use href="#i-up"/></svg></span></div>
+          <div class="field" data-st="hold" hidden><span class="chip a" data-undo style="border-color:var(--accent);gap:3px">↩ Sent · <span class="num" data-n>5 s</span></span><span class="ph">Good afternoon. What's next?</span><svg class="i l mu"><use href="#i-shield"/></svg></div>
+          <div class="col" data-st="gone" hidden><div class="field"><svg class="i l mu"><use href="#i-plus"/></svg><span class="ph">Good afternoon. What's next?</span><svg class="i l mu"><use href="#i-shield"/></svg></div><div class="row xs mu"><span class="mk spin" style="width:6px;height:6px;border-width:1.5px"></span>Pico is on it: ask Sam if the deploy is done</div></div>
+          <div class="xs d">Press ↑, then the chip or ⌘Z: the text comes back into the prompt.</div></div></div>
         <p>Where you just acted: a chip at the start of the prompt counts down; clicking it or ⌘Z brings the text back. Nothing else moves.</p></article>
-      <article class="idea" data-idea="undo-g" data-slot="request"><div class="name"><h3><span class="k">G</span>Waits in "What you asked"</h3></div>
-        <div class="stage"><div class="col">
-          <div class="sm" style="opacity:.6">ask Sam if the deploy is done</div>
-          <div class="row xs mu"><svg class="i a"><use href="#i-clock"/></svg>Sending in <span class="num">4 s</span><span class="btn quiet" style="margin-left:auto;padding:3px 6px"><svg class="i"><use href="#i-undo"/></svg>Undo ⌘Z</span></div>
-          <div class="track" style="height:2px"><i class="fuse-w anim"></i></div>
-        </div></div>
+      <article class="idea" data-idea="undo-g"><div class="name"><h3><span class="k">G</span>Waits in "What you asked"</h3></div>
+        <div class="stage"><div class="col" data-play="cd">
+          <div class="field" data-st="idle"><svg class="i l mu"><use href="#i-plus"/></svg><span class="tx">ask Sam if the deploy is done</span><svg class="i l mu"><use href="#i-shield"/></svg><span class="send" data-go aria-label="Send"><svg class="i"><use href="#i-up"/></svg></span></div>
+          <div class="col" data-st="hold" hidden><div class="field"><svg class="i l mu"><use href="#i-plus"/></svg><span class="ph">Good afternoon. What's next?</span><svg class="i l mu"><use href="#i-shield"/></svg></div>
+            <div class="sm" style="opacity:.6">ask Sam if the deploy is done</div>
+            <div class="row xs mu"><svg class="i a"><use href="#i-clock"/></svg>Sending in <span class="num" data-n>5 s</span><span class="btn quiet" style="margin-left:auto;padding:3px 6px" data-undo><svg class="i"><use href="#i-undo"/></svg>Undo ⌘Z</span></div>
+            <div class="track" style="height:2px"><i data-fuse></i></div></div>
+          <div class="col" data-st="gone" hidden><div class="field"><svg class="i l mu"><use href="#i-plus"/></svg><span class="ph">Good afternoon. What's next?</span><svg class="i l mu"><use href="#i-shield"/></svg></div><div class="sm">ask Sam if the deploy is done</div><div class="row xs mu"><span class="mk spin" style="width:6px;height:6px;border-width:1.5px"></span>Pico is on it: ask Sam if the deploy is done</div></div></div></div>
         <p>Your words show where they'll stay once sent, faded until they go; the prompt is free at once.</p></article>
       <article class="idea" data-idea="undo-h"><div class="name"><h3><span class="k">H</span>Held in the field</h3></div>
-        <div class="stage"><div class="field" style="border-color:var(--accent)"><svg class="i l mu"><use href="#i-plus"/></svg><span class="tx" style="opacity:.55">ask Sam if the deploy is done</span>
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-label="4 s left"><circle cx="12" cy="12" r="10" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="12" cy="12" r="10" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="42 63" transform="rotate(-90 12 12)" stroke-linecap="round"/><path d="M9 9l6 6M15 9l-6 6" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"/></svg></div>
-          <div class="xs d">The text stays, dimmed; the send button is a ring counting down. Click it or ⌘Z to edit again.</div></div>
+        <div class="stage"><div class="col" data-play="cd">
+          <div class="field" data-st="idle"><svg class="i l mu"><use href="#i-plus"/></svg><span class="tx">ask Sam if the deploy is done</span><svg class="i l mu"><use href="#i-shield"/></svg><span class="send" data-go aria-label="Send"><svg class="i"><use href="#i-up"/></svg></span></div>
+          <div class="field" data-st="hold" hidden style="border-color:var(--accent)"><svg class="i l mu"><use href="#i-plus"/></svg><span class="tx" style="opacity:.55">ask Sam if the deploy is done</span>
+            <svg viewBox="0 0 24 24" width="22" height="22" data-undo aria-label="Undo"><circle cx="12" cy="12" r="10" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle data-ring cx="12" cy="12" r="10" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="62.8 63" transform="rotate(-90 12 12)" stroke-linecap="round"/><path d="M9 9l6 6M15 9l-6 6" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="col" data-st="gone" hidden><div class="field"><svg class="i l mu"><use href="#i-plus"/></svg><span class="ph">Good afternoon. What's next?</span><svg class="i l mu"><use href="#i-shield"/></svg></div><div class="row xs mu"><span class="mk spin" style="width:6px;height:6px;border-width:1.5px"></span>Pico is on it: ask Sam if the deploy is done</div></div>
+          <div class="xs d">The text stays, dimmed; the send button is a ring counting down. Click it or ⌘Z to edit again.</div></div></div>
         <p>Nothing moves until it's really gone; but you can't type the next thing for those seconds.</p></article>
       </div>
     </div>
@@ -975,9 +1147,9 @@
       <p class="now">A pill with a small avatar and the name; hovering shows who they are and what they're after, and a link to more.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="person-a"><div class="name"><h3><span class="k">A</span>Pill and hover card<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col"><div class="row"><span class="pp"><span class="av">SL</span>Sam Lee</span><span class="pp"><span class="av">MO</span>Mia Ortiz</span><span class="xs d">+2</span></div>
-          <div class="menu" style="max-width:260px;padding:10px;gap:6px"><div class="row"><span class="av" style="width:32px;height:32px;font-size:12px">SL</span><span class="col" style="gap:0"><b class="sm">Sam Lee</b><span class="xs d">Platform lead</span></span></div>
-            <div class="xs mu">Slack @sam · GitHub samlee<br>Now: the Friday deploy</div><div class="xs a">More about Sam ›</div></div></div></div>
+        <div class="stage"><div class="col"><div class="row" style="align-items:flex-start"><span class="hovwrap" tabindex="0"><span class="pp"><span class="av">SL</span>Sam Lee</span>
+          <div class="menu hovcard" style="max-width:260px;padding:10px;gap:6px"><div class="row"><span class="av" style="width:32px;height:32px;font-size:12px">SL</span><span class="col" style="gap:0"><b class="sm">Sam Lee</b><span class="xs d">Platform lead</span></span></div>
+            <div class="xs mu">Slack @sam · GitHub samlee<br>Now: the Friday deploy</div><div class="xs a">More about Sam ›</div></div></span><span class="pp"><span class="av">MO</span>Mia Ortiz</span><span class="xs d">+2</span></div><span class="try">Point at Sam Lee</span></div></div>
         <p>Who it is, without leaving the card.</p></article>
     </div>
   </section>
@@ -989,7 +1161,7 @@
     <div class="ideas">
       <article class="idea" data-idea="personpage-a"><div class="name"><h3><span class="k">A</span>Known fields<span class="today">Today</span></h3></div>
         <div class="stage"><div class="card" style="padding:12px;gap:8px">
-          <div class="row"><span class="av" style="width:44px;height:44px;font-size:16px">SL</span><span class="col" style="gap:2px"><b>Sam Lee</b><span class="xs mu">Slack @sam · GitHub samlee</span></span><span class="btn" style="margin-left:auto">Edit</span></div>
+          <div class="row"><span class="av" style="width:44px;height:44px;font-size:16px">SL</span><span class="col" style="gap:2px"><b>Sam Lee</b><span class="xs mu">Slack @sam · GitHub samlee</span></span><span class="btn" style="margin-left:auto" data-flash="Editing…">Edit</span></div>
           <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 10px" class="xs"><span class="d">Position</span><span>Platform lead</span><span class="d">Their goal</span><span>Ship deploys without a freeze</span><span class="d">How you write to them</span><span>Short, no greeting</span><span class="d">What they may do</span><span>AWS prod: read only</span></div>
           <div class="xs d">Not known yet: what they know. Pico learns as it goes; tell it, or Edit.</div></div></div>
         <p>A plain list; the gaps are said out loud.</p></article>
@@ -1026,10 +1198,10 @@
       <p class="now">Linear's picker: ten colours and a grid of icons; "Back to its own" undoes it.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="look-a"><div class="name"><h3><span class="k">A</span>Swatches and icons<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col"><div class="row sm"><span class="project">monorepo</span><span class="chip"><svg class="i g"><use href="#i-layers"/></svg><svg class="i"><use href="#i-down"/></svg></span></div>
+        <div class="stage"><div class="col" data-tint><div class="row sm"><span class="project">monorepo</span><span class="chip"><svg class="i g"><use href="#i-layers"/></svg><svg class="i"><use href="#i-down"/></svg></span></div>
           <div class="menu" style="max-width:250px;padding:10px;gap:8px"><span class="hdr">Colour</span>
-            <div class="row" style="gap:5px"><i class="sw8" style="background:#95a2b3"></i><i class="sw8" style="background:#eb5757"></i><i class="sw8" style="background:#f2994a"></i><i class="sw8" style="background:#e2b93b"></i><i class="sw8 on" style="background:#4cb782"></i><i class="sw8" style="background:#26b5ce"></i><i class="sw8" style="background:#4ea7fc"></i><i class="sw8" style="background:#7c83ea"></i><i class="sw8" style="background:#b07ae6"></i><i class="sw8" style="background:#e255a1"></i></div>
-            <span class="hdr">Icon</span><div class="row mu" style="gap:9px"><svg class="i l a"><use href="#i-layers"/></svg><svg class="i l"><use href="#i-hash"/></svg><svg class="i l"><use href="#i-file"/></svg><svg class="i l"><use href="#i-alert"/></svg><svg class="i l"><use href="#i-shield"/></svg><svg class="i l"><use href="#i-camera"/></svg><svg class="i l"><use href="#i-send"/></svg></div>
+            <div class="row" style="gap:5px" data-tabs><i class="sw8" style="background:#95a2b3"></i><i class="sw8" style="background:#eb5757"></i><i class="sw8" style="background:#f2994a"></i><i class="sw8" style="background:#e2b93b"></i><i class="sw8 on" style="background:#4cb782"></i><i class="sw8" style="background:#26b5ce"></i><i class="sw8" style="background:#4ea7fc"></i><i class="sw8" style="background:#7c83ea"></i><i class="sw8" style="background:#b07ae6"></i><i class="sw8" style="background:#e255a1"></i></div>
+            <span class="hdr">Icon</span><div class="row mu" style="gap:9px" data-tabs><svg class="i l on"><use href="#i-layers"/></svg><svg class="i l"><use href="#i-hash"/></svg><svg class="i l"><use href="#i-file"/></svg><svg class="i l"><use href="#i-alert"/></svg><svg class="i l"><use href="#i-shield"/></svg><svg class="i l"><use href="#i-camera"/></svg><svg class="i l"><use href="#i-send"/></svg></div>
             <span class="xs a">Back to its own</span></div></div></div>
         <p>A popover from the project's row; the chip changes as you pick.</p></article>
     </div>
@@ -1041,7 +1213,7 @@
       <p class="now">Eight digits or more become a link to call, with a small copy button.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="tel-a"><div class="name"><h3><span class="k">A</span>Link and copy<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="sm">The courier will call from <u class="a">+44 20 7946 0958</u> <svg class="i d"><use href="#i-copy"/></svg> before noon.</div>
+        <div class="stage"><div class="sm">The courier will call from <u class="a">+44 20 7946 0958</u> <svg class="i d" data-flash="copied" aria-label="Copy"><use href="#i-copy"/></svg> before noon.</div>
           <div class="xs d">iPhone: tapping opens “+44 20 7946 0958” with Call and Copy.</div></div>
         <p>One click to call or copy; it reads like the rest of the text.</p></article>
     </div>
@@ -1060,8 +1232,8 @@
         <p>Name and state in a pill.</p></article>
       <article class="idea" data-idea="tasks-b"><div class="name"><h3><span class="k">B</span>Live line</h3></div>
         <div class="stage"><div class="col">
-          <div class="row sm"><span class="mk spin"></span><b>t84</b><span class="ell mu" style="flex:1">Find PRs</span><span class="meta">3:12</span></div>
-          <div class="xs ell" style="font-family:var(--mono);color:var(--dim);padding-left:18px">› gh search prs --author @me scheduler</div>
+          <div class="row sm"><span class="mk spin"></span><b>t84</b><span class="ell mu" style="flex:1">Find PRs</span><span class="meta" data-clock="192">3:12</span></div>
+          <div class="xs ell" data-lines="› gh search prs --author @me scheduler|› gh pr view 25610 --json state|› reading 4 drafts, 5 issues|› writing the card" style="font-family:var(--mono);color:var(--dim);padding-left:18px">› gh search prs --author @me scheduler</div>
         </div></div>
         <p>What it's running right now, in a line under its name; you see it isn't stuck.</p></article>
       <article class="idea" data-idea="tasks-c"><div class="name"><h3><span class="k">C</span>Ring and time</h3></div>
@@ -1087,12 +1259,12 @@
       <p class="now">Working, blocked and done, each task a line with its repo, branch and time, then its latest line, proof or blocker.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="taskrow-a"><div class="name"><h3><span class="k">A</span>Rows with ⎿ lines<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col sm"><span class="hdr">Working 2</span>
-          <div class="col" style="gap:1px"><div class="row"><span class="mu">●</span>Find PRs<span class="meta" style="margin-left:auto">monorepo · t84-find-prs · 5m</span></div><div class="xs mu" style="padding-left:14px">⎿ searching GitHub for your Scheduler PRs</div></div>
+        <div class="stage"><div class="col sm" data-play="seq" data-hover><span class="hdr">Working 2</span>
+          <div class="col" style="gap:1px"><div class="row"><span class="mu">●</span>Find PRs<span class="meta" style="margin-left:auto">monorepo · t84-find-prs · 5m</span></div><div class="xs mu" data-step style="padding-left:14px">⎿ searching GitHub for your Scheduler PRs</div></div>
           <span class="hdr">Blocked 1</span>
-          <div class="col" style="gap:1px"><div class="row"><span class="a">●</span>Fix flaky test<span class="meta" style="margin-left:auto">pico · t85 · 1h</span></div><div class="xs r" style="padding-left:14px">⎿ needs a staging token</div></div>
+          <div class="col" style="gap:1px"><div class="row"><span class="a">●</span>Fix flaky test<span class="meta" style="margin-left:auto">pico · t85 · 1h</span></div><div class="xs r" data-step style="padding-left:14px">⎿ needs a staging token</div></div>
           <span class="hdr">Done</span>
-          <div class="col" style="gap:1px"><div class="row"><span class="g">●</span>Deploy notes<span class="meta" style="margin-left:auto">2h</span></div><div class="xs" style="padding-left:14px">⎿ <u>PR #531</u> <svg class="i d"><use href="#i-ext"/></svg></div></div></div></div>
+          <div class="col" style="gap:1px"><div class="row"><span class="g">●</span>Deploy notes<span class="meta" style="margin-left:auto">2h</span></div><div class="xs" data-step style="padding-left:14px">⎿ <u>PR #531</u> <svg class="i d"><use href="#i-ext"/></svg></div></div></div></div>
         <p>Text-first, like a log; the iPhone uses status icons and a red Stop All.</p></article>
     </div>
   </section>
@@ -1103,7 +1275,7 @@
       <p class="now">Cards put away and decisions made, newest first, under each day.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="history-a"><div class="name"><h3><span class="k">A</span>By day<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col sm"><span class="hdr">Today</span><div class="row"><svg class="i g"><use href="#i-check"/></svg><span class="ell" style="flex:1">Replied to Sam</span><span class="meta">14:02</span></div><div class="row"><svg class="i a"><use href="#i-help"/></svg><span class="ell" style="flex:1">Ran migrations</span><span class="meta">11:30</span></div></div></div>
+        <div class="stage"><div class="col sm" data-play="seq" data-hover><span class="hdr">Today</span><div class="row" data-step><svg class="i g"><use href="#i-check"/></svg><span class="ell" style="flex:1">Replied to Sam</span><span class="meta">14:02</span></div><div class="row" data-step><svg class="i a"><use href="#i-help"/></svg><span class="ell" style="flex:1">Ran migrations</span><span class="meta">11:30</span></div></div></div>
         <p>A list, with a heading per day.</p></article>
       <article class="idea" data-idea="history-b"><div class="name"><h3><span class="k">B</span>Timeline</h3></div>
         <div class="stage"><div style="display:grid;grid-template-columns:40px 12px 1fr;gap:6px 6px;align-items:center" class="sm">
@@ -1114,13 +1286,13 @@
         <p>A time column and a dot per kind; the day reads like a log.</p></article>
       <article class="idea" data-idea="history-c"><div class="name"><h3><span class="k">C</span>Week strip</h3></div>
         <div class="stage"><div class="col">
-          <div class="row" style="gap:4px;flex-wrap:nowrap" aria-hidden="true">
-            <span class="col xs" style="justify-items:center;gap:2px"><i style="width:22px;height:8px;border-radius:2px;background:color-mix(in srgb,var(--accent) 25%,transparent)"></i>M</span>
-            <span class="col xs" style="justify-items:center;gap:2px"><i style="width:22px;height:18px;border-radius:2px;background:color-mix(in srgb,var(--accent) 60%,transparent)"></i>T</span>
-            <span class="col xs" style="justify-items:center;gap:2px"><i style="width:22px;height:12px;border-radius:2px;background:color-mix(in srgb,var(--accent) 40%,transparent)"></i>W</span>
-            <span class="col xs" style="justify-items:center;gap:2px"><i style="width:22px;height:22px;border-radius:2px;background:var(--accent)"></i><b>T</b></span>
+          <div class="row week" data-tabs style="gap:4px;flex-wrap:nowrap;align-items:flex-end">
+            <span class="col xs" data-say="Monday: 3 handled, 1 decision" data-say-to=".wk-t" style="justify-items:center;gap:2px"><i style="width:22px;height:8px;border-radius:2px;background:color-mix(in srgb,var(--accent) 25%,transparent)"></i>M</span>
+            <span class="col xs" data-say="Tuesday: 11 handled, 4 decisions" data-say-to=".wk-t" style="justify-items:center;gap:2px"><i style="width:22px;height:18px;border-radius:2px;background:color-mix(in srgb,var(--accent) 60%,transparent)"></i>T</span>
+            <span class="col xs" data-say="Wednesday: 6 handled, 2 decisions" data-say-to=".wk-t" style="justify-items:center;gap:2px"><i style="width:22px;height:12px;border-radius:2px;background:color-mix(in srgb,var(--accent) 40%,transparent)"></i>W</span>
+            <span class="col xs on" data-say="Thursday: 14 handled, 3 decisions" data-say-to=".wk-t" style="justify-items:center;gap:2px"><i style="width:22px;height:22px;border-radius:2px;background:var(--accent)"></i>T</span>
           </div>
-          <div class="xs mu">Thursday: 14 handled, 3 decisions</div></div></div>
+          <div class="xs mu wk-t">Thursday: 14 handled, 3 decisions</div></div></div>
         <p>How much you handled each day; pick a day for its list.</p></article>
     </div>
   </section>
@@ -1131,10 +1303,10 @@
       <p class="now">What you said to Pico and its answers, newest at the top on the Mac (at the bottom on the iPhone, in bubbles).</p></header>
     <div class="ideas">
       <article class="idea" data-idea="chat-a"><div class="name"><h3><span class="k">A</span>Bands and dots<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col sm">
+        <div class="stage"><div class="col sm" data-play="seq" data-hover>
           <div class="row" style="background:var(--tint);border-radius:6px;padding:4px 8px"><span class="mu">❯</span>what's blocking t85?</div>
-          <div class="row" style="align-items:flex-start;flex-wrap:nowrap"><span>●</span><span style="flex:1">It needs a staging token; I asked Sam in #deploys.</span><span class="meta">14:02</span></div>
-          <div class="row"><span class="chip"><svg class="i y"><use href="#i-alert"/></svg>t85 Fix test</span></div></div></div>
+          <div class="row" data-step="700" style="align-items:flex-start;flex-wrap:nowrap"><span>●</span><span style="flex:1">It needs a staging token; I asked Sam in #deploys.</span><span class="meta">14:02</span></div>
+          <div class="row" data-step><span class="chip"><svg class="i y"><use href="#i-alert"/></svg>t85 Fix test</span></div></div></div>
         <p>A log more than a chat: your line, Pico's answer, the work it touches.</p></article>
     </div>
   </section>
@@ -1146,24 +1318,24 @@
     <div class="ideas">
       <article class="idea" data-idea="settings-a"><div class="name"><h3><span class="k">A</span>Tabs and rows<span class="today">Today</span></h3></div>
         <div class="stage"><div class="col">
-          <div class="row xs" style="gap:12px"><b>Appearance</b><span class="mu">Slack</span><span class="mu">Agents</span><span class="mu">Projects</span><span class="d">…</span></div>
-          <div class="card" style="padding:0;gap:0"><div class="row sm" style="padding:7px 10px;justify-content:space-between;border-bottom:1px solid var(--border)">Theme<span class="mu">System</span></div><div class="row sm" style="padding:7px 10px;justify-content:space-between">Accent<span class="dot" style="background:var(--accent);width:12px;height:12px"></span></div></div>
+          <div class="row xs" data-tabs style="gap:12px"><span class="tb on">Appearance</span><span class="tb">Slack</span><span class="tb">Agents</span><span class="tb">Projects</span></div>
+          <div class="card" style="padding:0;gap:0"><div class="row sm" style="padding:7px 10px;justify-content:space-between;border-bottom:1px solid var(--border)">Theme<span class="mu" data-cycle="System|Light|Dark">System</span></div><div class="row sm" style="padding:7px 10px;justify-content:space-between">Accent<span class="dot" style="background:var(--accent);width:12px;height:12px"></span></div></div>
         </div></div>
         <p>Familiar; the tab row gets long.</p></article>
       <article class="idea" data-idea="settings-b"><div class="name"><h3><span class="k">B</span>Sidebar</h3></div>
         <div class="stage"><div style="display:grid;grid-template-columns:90px 1fr;gap:10px" class="sm">
-          <div class="col xs" style="gap:2px"><span style="background:var(--hover);border-radius:5px;padding:3px 6px">Appearance</span><span style="padding:3px 6px" class="mu">Slack</span><span style="padding:3px 6px" class="mu">Agents</span><span style="padding:3px 6px" class="mu">Projects</span><span style="padding:3px 6px" class="mu">Usage</span></div>
+          <div class="col xs side" data-tabs style="gap:2px"><span class="on">Appearance</span><span>Slack</span><span>Agents</span><span>Projects</span><span>Usage</span></div>
           <div class="col"><div class="row" style="justify-content:space-between">Theme<span class="mu">System</span></div><div class="row" style="justify-content:space-between">Accent<span class="dot" style="background:var(--accent);width:12px;height:12px"></span></div></div>
         </div></div>
         <p>Like macOS System Settings: room for every section, in a wider window.</p></article>
       <article class="idea" data-idea="settings-c"><div class="name"><h3><span class="k">C</span>Search first</h3></div>
-        <div class="stage"><div class="col">
-          <div class="field" style="border-radius:8px;padding:6px 8px"><svg class="i mu"><use href="#i-search"/></svg><span class="tx sm">undo</span></div>
-          <div class="col sm"><div class="row"><span class="mu xs" style="width:70px">Contexts</span>Take back: 5 s</div><div class="row"><span class="mu xs" style="width:70px">Shortcuts</span>⌘Z takes back the last</div></div>
+        <div class="stage"><div class="col" data-play="type" data-hover>
+          <div class="field" style="border-radius:8px;padding:6px 8px"><svg class="i mu"><use href="#i-search"/></svg><span class="tx sm" data-typed="undo">undo</span></div>
+          <div class="col sm" data-reveal><div class="row"><span class="mu xs" style="width:70px">Contexts</span>Take back: 5 s</div><div class="row"><span class="mu xs" style="width:70px">Shortcuts</span>⌘Z takes back the last</div></div>
         </div></div>
         <p>A search field over every setting; you type what you want to change.</p></article>
       <article class="idea" data-idea="settings-d"><div class="name"><h3><span class="k">D</span>Ask Pico</h3></div>
-        <div class="stage"><div class="col"><div class="field" style="border-radius:8px"><span class="tx sm">make replies wait 10 seconds</span></div><div class="row xs mu"><svg class="i g"><use href="#i-check"/></svg>Take back for Slack replies: 5 s → 10 s<span class="a" style="margin-left:auto">Undo</span></div></div></div>
+        <div class="stage"><div class="col" data-play="type" data-hover><div class="field" style="border-radius:8px"><span class="tx sm" data-typed="make replies wait 10 seconds">make replies wait 10 seconds</span></div><div class="row xs mu" data-reveal><svg class="i g"><use href="#i-check"/></svg>Take back for Slack replies: 5 s → 10 s<span class="a" style="margin-left:auto">Undo</span></div></div></div>
         <p>Change settings from the prompt; Settings stays as the list to look through.</p></article>
     </div>
   </section>
@@ -1175,10 +1347,10 @@
     <div class="ideas">
       <article class="idea" data-idea="rows-a"><div class="name"><h3><span class="k">A</span>Groups and rows<span class="today">Today</span></h3></div>
         <div class="stage"><div class="col">
-          <div class="row xs" style="gap:10px"><b>Appearance</b><span class="mu">Connectors</span><span class="mu">Contexts</span><span class="mu">Agents</span><span class="d">…</span></div>
+          <div class="row xs" data-tabs style="gap:10px"><span class="tb on">Appearance</span><span class="tb">Connectors</span><span class="tb">Contexts</span><span class="tb">Agents</span></div>
           <b class="sm">Appearance</b>
-          <div class="sgroup"><div class="srow"><span>Theme</span><span class="row" style="gap:6px"><span class="tile"></span><span class="tile on"></span><span class="tile dark"></span></span></div>
-            <div class="srow"><span>Accent</span><span class="row" style="gap:5px"><i class="sw8 on" style="background:var(--accent)"></i><i class="sw8" style="background:#4db8ff"></i><i class="sw8" style="background:#a78bfa"></i><i class="sw8" style="background:#ff5cc8"></i><i class="sw8" style="background:#ffa84d"></i><i class="sw8" style="background:#b8f548"></i></span></div></div>
+          <div class="sgroup"><div class="srow"><span>Theme</span><span class="row" style="gap:6px" data-tabs><span class="tile" title="System"></span><span class="tile on" title="Light"></span><span class="tile dark" title="Dark"></span></span></div>
+            <div class="srow"><span>Accent</span><span class="row" style="gap:5px" data-tabs><i class="sw8 on" style="background:var(--accent)"></i><i class="sw8" style="background:#4db8ff"></i><i class="sw8" style="background:#a78bfa"></i><i class="sw8" style="background:#ff5cc8"></i><i class="sw8" style="background:#ffa84d"></i><i class="sw8" style="background:#b8f548"></i></span></div></div>
           <b class="sm">Take back</b>
           <div class="sgroup"><div class="srow"><span>Wait</span><span class="seg"><i>Off</i><i>3 s</i><i class="on">5 s</i><i>10 s</i></span></div><div class="srow"><span class="col" style="gap:0">Slack replies<span class="xs d">wait before they go</span></span><span class="sw on"></span></div></div></div></div>
         <p>macOS-like rows; one look for every setting.</p></article>
@@ -1237,8 +1409,8 @@
       <article class="idea" data-idea="pairing-a" data-on="mac"><div class="name"><h3><span class="k">A</span>Mac: a code to scan<span class="today">Today</span></h3></div>
         <div class="stage"><div class="col sm"><b>This Mac</b>
           <div class="sgroup"><div class="srow"><span class="col" style="gap:0">Tailscale<span class="xs d">Tailscale is on: phones reach this Mac at studio.tail1234.ts.net</span></span><span class="dot" style="background:var(--green)"></span></div>
-            <div class="srow" style="align-items:center"><span class="qr" aria-hidden="true"></span><span class="col xs mu" style="gap:4px;flex:1">Scan it in Pico on your iPhone, or with the Camera app.<span class="d">For one phone; good for 9 more minutes.</span><span class="row"><span class="btn">Copy link</span><span class="btn quiet">Cancel</span></span></span></div></div>
-          <b>Linked</b><div class="sgroup"><div class="srow"><span class="col" style="gap:0">iPhone 16<span class="xs d">Seen 5m ago · Notifications on</span></span><span class="row"><span class="btn">Send a test</span><span class="btn r">Unlink</span></span></div></div></div></div>
+            <div class="srow" style="align-items:center"><span class="qr" aria-hidden="true"></span><span class="col xs mu" style="gap:4px;flex:1">Scan it in Pico on your iPhone, or with the Camera app.<span class="d">For one phone; good for 9 more minutes.</span><span class="row"><span class="btn" data-flash="Copied">Copy link</span><span class="btn quiet">Cancel</span></span></span></div></div>
+          <b>Linked</b><div class="sgroup"><div class="srow"><span class="col" style="gap:0">iPhone 16<span class="xs d">Seen 5m ago · Notifications on</span></span><span class="row"><span class="btn" data-flash="Sent">Send a test</span><span class="btn r">Unlink</span></span></div></div></div></div>
         <p>The steps are on the screen; nothing to type.</p></article>
       <article class="idea" data-idea="pairing-b" data-on="phone" data-slot="full"><div class="name"><h3><span class="k">B</span>iPhone: Link your Mac<span class="today">Today</span></h3></div>
         <div class="stage"><div class="col" style="justify-items:center;text-align:center;gap:10px;padding:8px 0">
@@ -1256,7 +1428,7 @@
       <p class="now">The panel says how to start the daemon; a banner says what can't be reached.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="connect-a"><div class="name"><h3><span class="k">A</span>Start the daemon<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col sm"><b><span class="a">❯</span> Pico isn't connected</b><span class="mu">Start the daemon in a terminal, then reopen this window:</span><code style="background:var(--raised);border-radius:6px;padding:6px 8px">pico serve</code></div></div>
+        <div class="stage"><div class="col sm"><b><span class="a">❯</span> Pico isn't connected</b><span class="mu">Start the daemon in a terminal, then reopen this window:</span><code style="background:var(--raised);border-radius:6px;padding:6px 8px" data-flash="copied" title="Copy">pico serve</code></div></div>
         <p>The one thing to do, as a command to copy.</p></article>
       <article class="idea" data-idea="connect-b" data-slot="banner"><div class="name"><h3><span class="k">B</span>Banner over the prompt<span class="today">Today</span></h3></div>
         <div class="stage"><div class="row xs mu" style="border:1px solid var(--border);border-radius:8px;padding:6px 10px;flex-wrap:nowrap"><span class="d">○</span><span class="ell" style="flex:1">Slack can't be reached: token expired</span><span class="btn" style="padding:3px 8px">Settings</span></div></div>
@@ -1278,20 +1450,20 @@
   <!-- ============ ISLAND ============ -->
   <section class="area" id="island" data-title="Island" data-group="Island" data-slot="island" data-on="mac">
     <header><div class="h"><h2>The island</h2><span class="where">Beside the Mac's notch</span></div>
-      <p class="now">Closed, it's the notch, with points of light beside it: work running on the left, what needs you on the right; Pico sits on the left if the mascot is on.</p></header>
+      <p class="now">Closed, it's the notch, with points of light beside it: work running on the left, what needs you on the right (pink a decision, red urgent, amber a card), with their counts; Pico sits on the left if the mascot is on. Point at it and it grows into the panel. Each drawing below is live: point at the island to open it, click it (or a state) to step through connected, working, needs you, done and disconnected.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="island-a"><div class="name"><h3><span class="k">A</span>Points of light<span class="today">Today</span></h3></div>
-        <div class="stage" style="justify-items:center"><div class="row" style="background:#000;border-radius:0 0 14px 14px;padding:6px 12px;gap:60px"><span class="row" style="gap:3px"><span class="dot" style="background:#00f0c8"></span><span class="dot" style="background:#00f0c8;opacity:.5"></span></span><span class="row" style="gap:3px"><span class="dot" style="background:#ffd23f"></span></span></div></div>
-        <p>Barely there, glanceable.</p></article>
+        <div class="stage"><div data-isl="mac" data-look="points" data-s="needs"></div></div>
+        <p>Barely there, glanceable: a point and a count each side. The mascot off.</p></article>
       <article class="idea" data-idea="island-b"><div class="name"><h3><span class="k">B</span>Counts</h3></div>
-        <div class="stage" style="justify-items:center"><div class="row" style="background:#000;color:#f4f4f6;border-radius:0 0 14px 14px;padding:5px 12px;gap:50px;font:600 11px/1 var(--sans)"><span class="row" style="gap:4px"><span class="mk spin" style="width:6px;height:6px;border-width:1.5px;border-color:#00f0c8"></span>3</span><span class="row" style="gap:4px;color:#ffd23f">2 need you</span></div></div>
-        <p>Numbers in place of dots.</p></article>
+        <div class="stage"><div data-isl="mac" data-look="words" data-s="needs"></div></div>
+        <p>Words in place of points: "3 running", "17 need you"; wider, but nothing to decode.</p></article>
       <article class="idea" data-idea="island-c"><div class="name"><h3><span class="k">C</span>Peek on arrival</h3></div>
-        <div class="stage" style="justify-items:center"><div class="col" style="background:#000;color:#f4f4f6;border-radius:0 0 16px 16px;padding:8px 14px;width:min(100%,280px);gap:4px">
-          <div class="row xs" style="color:#9b9ca6"><span class="dot" style="background:#ffd23f"></span>Decision · pico</div>
-          <div style="font-size:12px;font-weight:600">Let t84 run migrations?</div>
-          <div class="row"><span class="btn primary" style="padding:4px 8px">Run now</span><span class="btn quiet" style="color:#9b9ca6;padding:4px 8px">Later</span></div></div></div>
-        <p>When something new needs you, the island drops down for a few seconds with its main button.</p></article>
+        <div class="stage"><div data-isl="mac" data-look="peek" data-s="working"></div></div>
+        <p>When something new needs you, the island drops down for a few seconds with its main button. Step to Needs you to see it.</p></article>
+      <article class="idea" data-idea="island-d"><div class="name"><h3><span class="k">D</span>Pico beside the notch<span class="today">Today</span></h3></div>
+        <div class="stage"><div data-isl="mac" data-look="pico" data-s="needs"></div></div>
+        <p>The mascot on: Pico in its pose on the left (at work, wide-eyed when you're needed, pleased when done, asleep when Pico isn't running).</p></article>
     </div>
   </section>
 
@@ -1301,8 +1473,22 @@
       <p class="now">The island grows into the panel; its top bar beside the notch carries the view icons and "N running" on the left, usage, the gear and "N/M in inbox" on the right.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="islandopen-a"><div class="name"><h3><span class="k">A</span>Bar beside the notch<span class="today">Today</span></h3></div>
-        <div class="stage" style="justify-items:center"><div class="row" style="background:#000;color:#9b9ca6;border-radius:0 0 18px 18px;padding:6px 12px;gap:10px;font:500 11px/1 var(--sans);flex-wrap:nowrap;width:min(100%,400px);box-sizing:border-box"><svg class="i" style="color:#f4f4f6"><use href="#i-inbox"/></svg><svg class="i"><use href="#i-list"/></svg><svg class="i"><use href="#i-history"/></svg><span>3 running</span><span style="flex:1;min-width:60px;height:14px;background:#000"></span><svg class="i"><use href="#i-gauge"/></svg>42%<svg class="i"><use href="#i-gear"/></svg><span><b style="color:#00f0c8">2</b>/5</span></div></div>
+        <div class="stage"><div data-isl="mac" data-look="pico" data-s="needs" data-pin></div></div>
         <p>The footer moves up beside the notch, icons only.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ ISLAND: IPHONE ============ -->
+  <section class="area" id="live" data-title="iPhone island" data-group="Island" data-slot="live" data-on="phone">
+    <header><div class="h"><h2>Pico on the iPhone's lock screen</h2><span class="where">Live Activity · Dynamic Island</span></div>
+      <p class="now">While work runs or something needs you, Pico is a Live Activity. In the Dynamic Island: Pico on the left and a count on the right (compact), Pico alone when another app shares it (minimal), Pico and a line when you hold it (expanded). On the lock screen: Pico and the line, "17 need you". The count takes the colour of what's most pressing. The Mac moves it while the app is closed.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="live-a"><div class="name"><h3><span class="k">A</span>Compact, minimal, lock screen<span class="today">Today</span></h3></div>
+        <div class="stage"><div data-isl="phone" data-look="today" data-s="needs"></div></div>
+        <p>Nothing shows while nothing's going on. When the Mac's Pico stops, or nothing comes from the Mac for 15 minutes, Pico sleeps: "zz" and "Mac disconnected".</p></article>
+      <article class="idea" data-idea="live-b"><div class="name"><h3><span class="k">B</span>Stays while linked</h3></div>
+        <div class="stage"><div data-isl="phone" data-look="stays" data-s="offline"></div></div>
+        <p>The island stays while the Mac is linked, so you can see it's there; when it isn't, a sleepy Pico says "Mac disconnected" and when it was last seen.</p></article>
     </div>
   </section>
 
@@ -1312,7 +1498,7 @@
       <p class="now">No bottom tab bar: Inbox, Tasks, History, Chat scroll along the nav bar; the gear on the right wears the usage ring (amber under 25% left, red under 10%).</p></header>
     <div class="ideas">
       <article class="idea" data-idea="tabs-a"><div class="name"><h3><span class="k">A</span>Strip and ringed gear<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="row" style="flex-wrap:nowrap;gap:14px;font:600 15px/1 var(--sans)"><span class="row" style="gap:4px;flex-wrap:nowrap"><svg class="i"><use href="#i-inbox"/></svg>Inbox <span class="xs mu"><b class="a">2</b>/5</span></span><span class="d row" style="gap:4px;flex-wrap:nowrap"><svg class="i"><use href="#i-list"/></svg>Tasks <span class="xs">2</span></span><span class="d row" style="gap:4px;flex-wrap:nowrap"><svg class="i"><use href="#i-history"/></svg>History</span></div></div>
+        <div class="stage"><div class="row ptabs" data-tabs style="flex-wrap:nowrap;gap:14px;font:600 15px/1 var(--sans)"><span class="row on" style="gap:4px;flex-wrap:nowrap"><svg class="i"><use href="#i-inbox"/></svg>Inbox <span class="xs mu"><b class="a">2</b>/5</span></span><span class="row" style="gap:4px;flex-wrap:nowrap"><svg class="i"><use href="#i-list"/></svg>Tasks <span class="xs">2</span></span><span class="row" style="gap:4px;flex-wrap:nowrap"><svg class="i"><use href="#i-history"/></svg>History</span></div></div>
         <p>The bottom stays free for the composer.</p></article>
     </div>
   </section>
@@ -1323,12 +1509,15 @@
       <p class="now">A glass field: + (Photos, Take Photo, Files, Paste), the text, the shield, and a send arrow once there's something to send. Over it: your last requests, the reply pill, links, attachments, suggestions.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="composer-a"><div class="name"><h3><span class="k">A</span>Glass field<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="field" style="border-radius:24px;padding:7px 8px 7px 12px"><svg class="i l"><use href="#i-plus"/></svg><span class="tx sm">ask Sam if the deploy is done</span><svg class="i l mu"><use href="#i-shield"/></svg><span class="send" style="width:28px;height:28px"><svg class="i"><use href="#i-up"/></svg></span></div></div>
+        <div class="stage"><div class="col" data-play="cd">
+          <div class="field" data-st="idle" style="border-radius:24px;padding:7px 8px 7px 12px"><svg class="i l"><use href="#i-plus"/></svg><span class="tx sm">ask Sam if the deploy is done</span><svg class="i l mu"><use href="#i-shield"/></svg><span class="send" data-go aria-label="Send" style="width:28px;height:28px"><svg class="i"><use href="#i-up"/></svg></span></div>
+          <div class="field" data-st="hold" hidden style="border-radius:24px;padding:7px 8px 7px 12px"><span class="chip a" data-undo style="border-color:var(--accent);gap:3px">↩ Sent · <span class="num" data-n>5 s</span></span><span class="ph">Ask Pico</span><svg class="i l mu"><use href="#i-shield"/></svg></div>
+          <div class="field" data-st="gone" hidden style="border-radius:24px;padding:7px 8px 7px 12px"><svg class="i l"><use href="#i-plus"/></svg><span class="ph">Ask Pico</span><svg class="i l mu"><use href="#i-shield"/></svg></div></div></div>
         <p>Thumb-sized and always there.</p></article>
       <article class="idea" data-idea="composer-b" data-slot="promptmenu"><div class="name"><h3><span class="k">B</span>Strips over it<span class="today">Today</span></h3></div>
         <div class="stage"><div class="col">
-          <div class="row" style="flex-wrap:nowrap;overflow:hidden"><span class="pill24 xs"><svg class="i"><use href="#i-reply"/></svg><b>Sam: is the deploy done?</b><svg class="i d"><use href="#i-x"/></svg></span></div>
-          <div class="row" style="flex-wrap:nowrap;overflow:hidden"><span class="pill24 xs"><svg class="i g"><use href="#i-pr"/></svg>#518</span><span class="pill24 xs"><svg class="i"><use href="#i-hash"/></svg>Slack thread</span><span class="fpill"><span class="th"></span>receipt.jpg<svg class="i d"><use href="#i-x"/></svg></span></div>
+          <div class="row" style="flex-wrap:nowrap;overflow:hidden"><span class="pill24 xs"><svg class="i"><use href="#i-reply"/></svg><b>Sam: is the deploy done?</b><svg class="i d" data-x><use href="#i-x"/></svg></span></div>
+          <div class="row" style="flex-wrap:nowrap;overflow:hidden"><span class="pill24 xs"><svg class="i g"><use href="#i-pr"/></svg>#518</span><span class="pill24 xs"><svg class="i"><use href="#i-hash"/></svg>Slack thread</span><span class="fpill"><span class="th"></span>receipt.jpg<svg class="i d" data-x><use href="#i-x"/></svg></span></div>
           <div class="row" style="flex-wrap:nowrap;overflow:hidden"><span class="pill24 sm"><svg class="i mu"><use href="#i-user"/></svg><b>Sam Lee</b><span class="xs d">@sam</span></span><span class="pill24 sm"><svg class="i mu"><use href="#i-hash"/></svg><b>deploys</b></span></div></div></div>
         <p>What you're replying to, links, files and suggestions stack over the field as glass capsules.</p></article>
     </div>
@@ -1340,9 +1529,10 @@
       <p class="now">Swipe right for Later (amber), left all the way for Done (green); long-press for the card's menu.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="swipe-a"><div class="name"><h3><span class="k">A</span>Mail's swipes<span class="today">Today</span></h3></div>
-        <div class="stage"><div style="display:flex;overflow:hidden;border-radius:10px">
-          <span style="background:var(--yellow);color:#fff;display:grid;place-items:center;padding:0 14px" class="xs"><svg class="i"><use href="#i-clock"/></svg>Later</span>
-          <div class="card" style="flex:1;border:0;border-radius:0"><div class="top"><span class="title">Sam Lee: is the deploy done?</span><span class="meta">1h</span></div><div class="said">Reply drafted in your voice.</div></div></div></div>
+        <div class="stage"><div class="swipe" data-play="fold" style="--sx:76px">
+          <div class="acts"><span style="background:var(--yellow)" data-go="Later: back at 15:00"><svg class="i"><use href="#i-clock"/></svg>Later</span><span style="flex:1;background:var(--green);justify-items:end" data-go="Done: Sam's deploy"><svg class="i"><use href="#i-check"/></svg>Done</span></div>
+          <div class="card"><div class="top"><span class="title">Sam Lee: is the deploy done?</span><span class="meta">1h</span></div><div class="said">Reply drafted in your voice.</div></div></div>
+          <span class="try">Point at the row, then pick Later</span></div>
         <p>The two things you do most, without opening the card.</p></article>
     </div>
   </section>
@@ -1355,9 +1545,9 @@
       <article class="idea" data-idea="camera-a"><div class="name"><h3><span class="k">A</span>Modes and a shutter<span class="today">Today</span></h3></div>
         <div class="stage" style="background:#000;color:#fff"><div class="col" style="gap:10px;min-height:230px;align-content:space-between;background:#000;color:#fff;border-radius:12px;padding:8px">
           <div class="row" style="justify-content:space-between"><span style="width:30px;height:30px;border-radius:50%;background:rgb(0 0 0 / .45);border:1px solid #333;display:grid;place-items:center"><svg class="i"><use href="#i-x"/></svg></span><span class="xs" style="border:1px solid #00f0c8;border-radius:999px;padding:4px 10px">Pico Camera</span><span class="xs">⚡︎</span></div>
-          <div class="col" style="justify-items:center;gap:8px"><span class="xs" style="background:rgb(255 255 255 / .12);border-radius:10px;padding:4px 8px">Translate the menu in this photo into English</span>
-            <div class="row xs" style="justify-content:center"><span style="padding:4px 10px;border-radius:999px;background:rgb(255 255 255 / .12)">Receipt</span><span style="padding:4px 10px;border-radius:999px;background:#00f0c8;color:#000">Menu</span><span style="padding:4px 10px;border-radius:999px;background:rgb(255 255 255 / .12)">Ask</span></div>
-            <div class="row" style="gap:40px"><span style="width:48px;height:48px;border-radius:50%;background:#00f0c8;box-shadow:0 0 0 4px #000,0 0 0 6px #00f0c8"></span></div></div></div></div>
+          <div class="col" style="justify-items:center;gap:8px"><span class="xs cam-ask" style="background:rgb(255 255 255 / .12);border-radius:10px;padding:4px 8px">Translate the menu in this photo into English</span>
+            <div class="row xs cmodes" data-tabs style="justify-content:center"><span data-say="Add this receipt to my expenses" data-say-to=".cam-ask">Receipt</span><span class="on" data-say="Translate the menu in this photo into English" data-say-to=".cam-ask">Menu</span><span data-say="What is this?" data-say-to=".cam-ask">Ask</span></div>
+            <div class="row" style="gap:40px"><span class="shutter" data-flash="" aria-label="Take the photo" style="width:48px;height:48px;border-radius:50%;background:#00f0c8;box-shadow:0 0 0 4px #000,0 0 0 6px #00f0c8"></span></div></div></div></div>
         <p>One press from the lock screen to Pico, with the ask already written.</p></article>
     </div>
   </section>
@@ -1368,10 +1558,10 @@
       <p class="now">The camera, full-bleed, highlighting the QR code; one line of help at the bottom.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="scanner-a"><div class="name"><h3><span class="k">A</span>Camera with a hint<span class="today">Today</span></h3></div>
-        <div class="stage" style="background:#111;color:#fff"><div class="col" style="justify-items:center;gap:14px;min-height:200px;align-content:space-between;background:#111;color:#fff;border-radius:12px;padding:8px">
+        <div class="stage" style="background:#111;color:#fff"><div class="col scan" style="justify-items:center;gap:14px;min-height:200px;align-content:space-between;background:#111;color:#fff;border-radius:12px;padding:8px">
           <div class="row" style="justify-content:space-between;width:100%"><b class="sm">Scan Code</b><svg class="i"><use href="#i-x"/></svg></div>
           <span class="qr" style="outline:3px solid #ffd23f;outline-offset:6px"></span>
-          <span class="xs" style="background:rgb(255 255 255 / .14);border-radius:999px;padding:6px 12px">Point at the code on your Mac</span></div></div>
+          <span class="xs" style="background:rgb(255 255 255 / .14);border-radius:999px;padding:6px 12px"><span class="s1">Point at the code on your Mac</span><span class="s2">Linking to Studio Mac…</span></span></div></div>
         <p>Nothing to read but the one instruction.</p></article>
     </div>
   </section>
@@ -1388,9 +1578,482 @@
 </dialog>
 
 <script>
+// Plays: the drawings answer the pointer. data-play="name" picks a play from PLAYS; it plays what
+// really happens (a card folds into its Undo line, a chip counts down, a menu opens), then the part
+// goes back to how it was, so it can play again. A play can't start again while it runs. Plain
+// widgets (switches, segments, tabs, menus, checkboxes) just change, as in the app. The island
+// (Mac) and the Live Activity (iPhone) are drawn from data-isl. Reduced motion: no movement, the
+// same states.
+window.LabPlay = (() => {
+  const RM = matchMedia('(prefers-reduced-motion: reduce)');
+  const STOP = new Error('stopped');
+  /** Seconds anything sent waits, here. */
+  const HOLD = 5;
+  /** Countdowns ⌘Z takes back, the latest last. */
+  const undos = [];
+  const ic = (n, c = '') => `<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const vis = (x) => !x.closest('[hidden]');
+  const pop = (x) => { if (RM.matches) return; x.classList.remove('pop'); void x.offsetWidth; x.classList.add('pop'); };
+  const one = (x, cls = 'on') => [...x.parentElement.children].forEach((y) => y.classList.toggle(cls, y === x));
+  /** The nearest match for `sel` at or around `x`, looking outward. */
+  function near(x, sel) {
+    for (let a = x.parentElement; a; a = a.parentElement) { const m = a.querySelector(sel); if (m) return m; if (a.matches('.stage, .w-part, #win-body')) break; }
+    return null;
+  }
+
+  function ctxFor(el) {
+    const c = {
+      reduced: RM.matches,
+      wait: (ms) => new Promise((res, rej) => setTimeout(() => (el.isConnected ? res() : rej(STOP)), ms)),
+      /** Show one of the part's states (data-st). */
+      at(name) {
+        el.querySelectorAll('[data-st]').forEach((x) => { x.hidden = x.dataset.st !== name; if (!x.hidden) pop(x); });
+      },
+      /** Count `n` seconds down: the numbers, the fuses and rings drain; resolves 'undo' or 'gone'. */
+      async count(n) {
+        let undo;
+        const asked = new Promise((res) => (undo = res));
+        el.querySelectorAll('[data-undo]').forEach((u) => { if (vis(u)) u.addEventListener('click', (e) => { e.stopPropagation(); undo('undo'); }, { once: true }); });
+        const entry = { el, undo };
+        undos.push(entry);
+        const bars = [...el.querySelectorAll('[data-fuse], [data-cone]')].filter(vis);
+        const rings = [...el.querySelectorAll('[data-ring]')].filter(vis);
+        rings.forEach((x) => (x.style.transition = c.reduced ? 'none' : 'stroke-dasharray 1s linear'));
+        const fill = (f) => { bars.forEach((x) => x.style.setProperty('--p', f * 100 + '%')); rings.forEach((x) => (x.style.strokeDasharray = `${62.8 * f} 63`)); };
+        fill(1);
+        void el.offsetWidth;
+        try {
+          for (let i = n; i > 0; i--) {
+            el.querySelectorAll('[data-n]').forEach((x) => (x.textContent = x.closest('.fold') ? `· ${i} s ·` : `${i} s`));
+            requestAnimationFrame(() => fill((i - 1) / n));
+            if ((await Promise.race([asked, c.wait(1000).then(() => 'tick')])) === 'undo') return 'undo';
+          }
+          return 'gone';
+        } finally {
+          undos.splice(undos.indexOf(entry), 1);
+        }
+      },
+    };
+    return c;
+  }
+
+  const PLAYS = {
+    // A card (or a menu, a row) folds into one line where it was: what was done, the seconds,
+    // Undo and a fuse. Undo brings it back; left alone, the line goes and what's under moves up.
+    // A card with a .more row opens and closes on a click instead.
+    fold: {
+      when(el, t) {
+        const go = t.closest('[data-go]');
+        if (go && el.contains(go)) return true;
+        if (el.querySelector(':scope > .more') && !t.closest('.btn, .chip, .pp, a, [data-toggle], [data-flash]')) el.classList.toggle('open');
+        return false;
+      },
+      async run(el, c, t) {
+        const said = t.closest('[data-go]').dataset.go || 'Done';
+        const h0 = el.offsetHeight;
+        el.style.height = h0 + 'px';
+        el.classList.remove('open');
+        el.classList.add('is-fold');
+        el.innerHTML = `<div class="fold"><span class="a">↩</span><span class="ell">${esc(said)}</span><span class="xs d num" data-n>· ${HOLD} s ·</span><button type="button" class="u" data-undo>Undo <span class="kbd">⌘Z</span></button><i class="fuse" data-fuse></i></div>`;
+        const fh = el.firstElementChild.offsetHeight;
+        void el.offsetHeight;
+        el.style.height = fh + 'px';
+        if ((await c.count(HOLD)) === 'undo') {
+          c.restore();
+          if (!c.reduced) { el.style.height = fh + 'px'; el.style.overflow = 'hidden'; void el.offsetHeight; el.style.height = h0 + 'px'; await c.wait(260); }
+          el.style.height = ''; el.style.overflow = '';
+          el.classList.add('back');
+          await c.wait(1100);
+          return;
+        }
+        el.style.height = '0px';
+        el.style.opacity = '0';
+        await c.wait(c.reduced ? 0 : 260);
+        el.hidden = true;
+        await c.wait(1600);
+      },
+    },
+    // Idle, then held (counting down, with Undo), then gone: each a data-st child.
+    cd: {
+      when: (el, t) => { const go = t.closest('[data-go]'); return !!go && vis(go); },
+      async run(el, c) {
+        c.at('hold');
+        if ((await c.count(+el.dataset.hold || HOLD)) === 'undo') {
+          c.at('idle');
+          el.querySelector('[data-st="idle"]')?.classList.add('back');
+          await c.wait(1100);
+          return;
+        }
+        c.at('gone');
+        await c.wait(1800);
+      },
+    },
+    // Typing into a field: the words come letter by letter, then what they bring up.
+    type: {
+      hover: true,
+      async run(el, c) {
+        const tx = el.querySelector('[data-typed]');
+        const rev = [...el.querySelectorAll('[data-reveal]')];
+        const then = el.querySelector('[data-then]');
+        const before = el.querySelector('[data-before]');
+        rev.forEach((x) => (x.hidden = true));
+        if (c.reduced) tx.textContent = tx.dataset.typed;
+        else { tx.textContent = ''; await c.wait(200); for (const ch of tx.dataset.typed) { tx.textContent += ch; await c.wait(80); } }
+        for (const x of rev) { await c.wait(250); x.hidden = false; pop(x); }
+        const walk = el.querySelector('[data-walk]');
+        if (walk) {
+          const items = [...walk.querySelectorAll('.mi')];
+          for (const i of walk.dataset.walk.split(',').map(Number)) { await c.wait(420); items.forEach((m, k) => m.classList.toggle('sel', k === i)); }
+        }
+        if (then) { await c.wait(650); rev.forEach((x) => (x.hidden = true)); if (before) before.hidden = true; then.hidden = false; pop(then); }
+        await c.wait(1800);
+      },
+    },
+    // Steps appear one after another (data-step: how long before it, in ms).
+    seq: {
+      hover: true,
+      async run(el, c) {
+        const steps = [...el.querySelectorAll('[data-step]')];
+        steps.forEach((x) => (x.hidden = true));
+        for (const x of steps) { await c.wait(+x.dataset.step || 450); x.hidden = false; pop(x); }
+        await c.wait(1800);
+      },
+    },
+  };
+
+  async function start(el, t, how) {
+    const play = PLAYS[el.dataset.play];
+    if (!play || el.__busy) return;
+    if (how === 'hover' && !play.hover) return;
+    if (play.when && !play.when(el, t)) return;
+    el.__busy = true;
+    const snap = { html: el.innerHTML, cls: el.className.replace(/\b(open|playing)\b/g, '').trim(), style: el.getAttribute('style'), hidden: el.hidden };
+    const c = ctxFor(el);
+    c.restore = () => {
+      el.innerHTML = snap.html;
+      el.className = snap.cls;
+      if (snap.style == null) el.removeAttribute('style'); else el.setAttribute('style', snap.style);
+      el.hidden = snap.hidden;
+      hydrate(el);
+    };
+    el.classList.add('playing');
+    try { await play.run(el, c, t); }
+    catch (e) { if (e !== STOP) console.error(e); }
+    finally { el.__busy = false; if (el.isConnected) c.restore(); }
+  }
+
+  // ---------- Plain widgets ----------
+  function radio(box, x) {
+    box.querySelectorAll('.rd').forEach((r) => { const mine = x.contains(r); r.textContent = mine ? '●' : '○'; r.classList.toggle('a', mine); r.classList.toggle('d', !mine); });
+  }
+  function flash(x) {
+    if (x.__flash) return;
+    const use = x.matches('svg') ? x.querySelector('use') : null;
+    const old = use ? use.getAttribute('href') : x.innerHTML;
+    if (use) use.setAttribute('href', '#i-check'); else if (x.dataset.flash) x.textContent = x.dataset.flash;
+    x.classList.add('flashed');
+    x.__flash = setTimeout(() => { if (use) use.setAttribute('href', old); else x.innerHTML = old; x.classList.remove('flashed'); x.__flash = 0; }, 1400);
+  }
+  function slide(x, e) {
+    const r = x.getBoundingClientRect();
+    const opts = x.dataset.slide.split('|');
+    const i = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (opts.length - 1));
+    const f = (i / (opts.length - 1)) * 100;
+    x.querySelector('.sl-f').style.width = f + '%';
+    x.querySelector('.sl-k').style.left = `calc(${f}% - 7px)`;
+    const t = near(x, '.sl-t'); if (t) t.textContent = opts[i];
+  }
+  function tint(x) {
+    const box = x.closest('[data-tint]'); if (!box) return;
+    const chip = box.querySelector('.project'), pick = box.querySelector('.chip');
+    if (x.matches('.sw8')) { const c = getComputedStyle(x).backgroundColor; chip.style.color = c; chip.style.background = `color-mix(in srgb, ${c} 18%, transparent)`; pick.querySelector('svg').style.color = c; }
+    else if (x.matches('svg')) pick.querySelector('svg use').setAttribute('href', x.querySelector('use').getAttribute('href'));
+  }
+  function widget(t, e) {
+    let x;
+    if ((x = t.closest('[data-x]'))) { const pill = x.parentElement; pill.hidden = true; setTimeout(() => (pill.hidden = false), 2500); return; }
+    if ((x = t.closest('[data-toggle]'))) {
+      const m = near(x, x.dataset.toggle); if (!m) return;
+      const open = m.hidden;
+      if (m.matches('[data-pop]')) m.parentElement.querySelectorAll(':scope > [data-pop]').forEach((p) => (p.hidden = true));
+      m.hidden = !open;
+      if (open) pop(m);
+      return;
+    }
+    if ((x = t.closest('.menu .mi:not(.hdr)'))) {
+      one(x, 'sel'); radio(x.closest('.menu'), x);
+      const pm = x.closest('[data-pop]'); if (pm) setTimeout(() => (pm.hidden = true), 180);
+      return;
+    }
+    if ((x = t.closest('[data-radio] > *')) && x.querySelector('.rd')) { one(x, 'sel'); radio(x.parentElement, x); return; }
+    if ((x = t.closest('.sw'))) { x.classList.toggle('on'); return; }
+    if ((x = t.closest('.box'))) { x.innerHTML = x.classList.toggle('on') ? ic('check') : ''; return; }
+    if ((x = t.closest('.seg > i'))) { one(x); return; }
+    if ((x = t.closest('[data-tabs] > *, .w-foot > .v, .tabs > span'))) { one(x); tint(x); }
+    if ((x = t.closest('.w-bar .t'))) { x.classList.toggle('on'); return; }
+    if ((x = t.closest('[data-say]'))) { const to = near(x, x.dataset.sayTo); if (to) { to.textContent = x.dataset.say; pop(to); } return; }
+    if ((x = t.closest('[data-cycle]'))) {
+      const v = x.dataset.cycle.split('|');
+      const tn = [...x.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
+      if (tn) tn.textContent = v[(v.indexOf(tn.textContent.trim()) + 1) % v.length];
+      return;
+    }
+    if ((x = t.closest('[data-flash]'))) { flash(x); return; }
+    if ((x = t.closest('[data-slide]'))) slide(x, e);
+  }
+
+  // ---------- Pico, the mascot: the 24×24 sprite of phone/Pico/Shared/PicoMascot.swift ----------
+  const mix = (a, b, t) => [16, 8, 0].reduce((v, sh) => v | (Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t) << sh), 0);
+  const darker = (c, t) => mix(c, 0, t);
+  const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+  const EYES = {
+    idle: [[[8, 9], [8, 10], [8, 11], [9, 9], [9, 10], [9, 11], [14, 9], [14, 10], [14, 11], [15, 9], [15, 10], [15, 11]], [[10, 14], [13, 14], [11, 15], [12, 15]]],
+    working: [[[9, 10], [10, 10], [9, 11], [10, 11], [15, 10], [16, 10], [15, 11], [16, 11]], [[11, 15], [12, 15], [13, 15]]],
+    needs: [[[7, 8], [8, 8], [9, 8], [7, 9], [8, 9], [9, 9], [7, 10], [8, 10], [9, 10], [14, 8], [15, 8], [16, 8], [14, 9], [15, 9], [16, 9], [14, 10], [15, 10], [16, 10]], [[11, 14], [12, 14], [11, 15], [12, 15]]],
+    done: [[[7, 11], [8, 10], [9, 10], [10, 11], [13, 11], [14, 10], [15, 10], [16, 11]], [[9, 14], [14, 14], [10, 15], [11, 15], [12, 15], [13, 15]]],
+    asleep: [[[7, 11], [8, 11], [9, 11], [14, 11], [15, 11], [16, 11]], [[11, 15], [12, 15]]],
+    blocked: [[[7, 8], [8, 9], [9, 10], [8, 11], [7, 12], [16, 8], [15, 9], [14, 10], [15, 11], [16, 12]], [[9, 15], [10, 14], [11, 15], [12, 15], [13, 14], [14, 15]]],
+  };
+  function cells(pose, c = 0x00f0c8, spin = 0) {
+    const out = [];
+    const mid = 11.5, hole = mix(0x050c0a, c, 0.06);
+    const rowC = (y) => mix(c, darker(c, 0.25), Math.min(7, Math.floor(y / 3)) / 7);
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+      const d = Math.hypot(x - mid, y - mid);
+      if (d <= 8.4) out.push([x, y, hole, 1]);
+      else if (d <= 10.7) {
+        const a = ((Math.atan2(y - mid, x - mid) * 180) / Math.PI + 450) % 360;
+        let col = rowC(y), op = 1;
+        if (pose === 'asleep') col = darker(c, 0.62);
+        if (pose === 'working') { const r = (a - spin + 360) % 360; if (r > 250) col = darker(c, 0.67); else if (r > 210) op = 0.55; }
+        if (pose === 'blocked' && a >= 26 && a <= 60) continue;
+        out.push([x, y, col, op]);
+      }
+    }
+    const limb = pose === 'asleep' ? darker(c, 0.62) : darker(c, 0.22);
+    for (const [x, y] of [[0, 13], [23, 13], [0, 14], [23, 14], [7, 23], [8, 23], [15, 23], [16, 23]]) out.push([x, y, limb, 1]);
+    const eye = pose === 'asleep' ? mix(darker(c, 0.1), 0xffffff, 0.2) : mix(c, 0xffffff, 0.9);
+    for (const part of EYES[pose] || EYES.idle) for (const [x, y] of part) out.push([x, y, eye, 1]);
+    return out.map(([x, y, col, op]) => `<rect x="${x}" y="${y}" width="1.04" height="1.04" fill="${hex(col)}"${op < 1 ? ` fill-opacity="${op}"` : ''}/>`).join('');
+  }
+  const picoSvg = (pose, size) => `<svg class="pico" data-pose="${pose}" viewBox="0 0 24 24" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true">${cells(pose)}</svg>`;
+
+  // ---------- The island and the Live Activity ----------
+  const ST = {
+    idle: { pose: 'idle', run: 0, wait: 0 },
+    working: { pose: 'working', run: 3, wait: 0 },
+    needs: { pose: 'needs', run: 3, wait: 17, fresh: 2, ahead: 'decision' },
+    done: { pose: 'done', run: 0, wait: 0 },
+    offline: { pose: 'asleep', run: 0, wait: 0, off: true },
+  };
+  const ORDER = ['idle', 'working', 'needs', 'done', 'offline'];
+  const SN = { idle: 'Connected', working: 'Working', needs: 'Needs you', done: 'Done', offline: 'Disconnected' };
+  const NEON = { urgent: '#ff3b5c', decision: '#ff3df0', card: '#ffb224' };
+  const CAP = {
+    mac: {
+      idle: 'Connected, nothing going on: just the notch.',
+      working: '3 running: the count on the left, beside a breathing point (or Pico at work).',
+      needs: '17 in the inbox, 2 of them new: the count on the right and a point in the colour of what matters most (pink: a decision).',
+      done: 'Work just finished: Pico pleased, for ten minutes.',
+      offline: "Pico isn't running: Pico asleep beside the notch. Open it for how to start it.",
+    },
+    points: { done: 'Work just finished: with the mascot off, just the notch.', offline: "Pico isn't running: with the mascot off, just the notch. Open it for how to start it." },
+    words: { working: 'Words, not points: “3 running”.', needs: 'Words, not points: “17 need you”, in the colour of what matters most.', offline: "Says it: “Pico is off”." },
+    peek: { needs: 'Something new needs you: the island drops down for 5 seconds with it and its main button, then closes.' },
+    phone: {
+      idle: 'Connected, nothing going on: no Live Activity; the island is just the island.',
+      working: '3 running: Pico at work, the count in the accent.',
+      needs: '17 need you: the count in the colour of what matters most (pink: a decision).',
+      done: 'Done in the last ten minutes: ✓ 4, Pico pleased.',
+      offline: "The Mac's Pico stopped, or went quiet for 15 minutes: Pico asleep, “zz”, and “Mac disconnected”.",
+    },
+    stays: {
+      idle: "Idea: it stays while the Mac is linked, so you can see it's there.",
+      offline: 'Idea: a sleepy Pico says “Mac disconnected” and when it was last seen; it wakes when the Mac is back.',
+    },
+  };
+  const segHtml = () => `<div class="seg" role="group" aria-label="State">${ORDER.map((s) => `<i data-s-to="${s}">${SN[s]}</i>`).join('')}</div>`;
+
+  function macBuild(el) {
+    const big = 'big' in el.dataset, look = el.dataset.look;
+    const isl = `<div class="misl${big ? ' big' : ''}${look === 'words' ? ' words' : ''}${'pin' in el.dataset ? ' pin' : ''}" aria-label="The island: point at it to open it; click for the next state"><div class="mshape"><div class="mclip"><div class="mstrip"><span class="ear l"></span><span></span><span class="ear r"></span></div><div class="mpeek"></div><div class="minside"></div></div></div></div>`;
+    const top = big
+      ? `<div class="desk"><div class="mb"><span class="row" style="gap:16px"><b>Pico</b><span>File</span><span>Edit</span><span>View</span></span><span class="row" style="gap:12px">${ic('search')}<span>Wed 9 Dec 14:02</span></span></div>${isl}<div class="win2"></div></div>`
+      : `<div class="mslice"><div class="mb"><span>Pico</span><span>14:02</span></div>${isl}</div>`;
+    el.innerHTML = `<div class="islc">${top}${segHtml()}<div class="icap xs d"></div></div>`;
+  }
+  const miniCard = (t, age, p) => `<div class="card" style="padding:6px 9px"><div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0">${p}<span class="title">${t}</span></span><span class="meta">${age}</span></div></div>`;
+  const PRI = '<span class="pri urgent">!</span>';
+  const field = `<div class="field" style="padding:6px 9px">${ic('plus', 'l mu')}<span class="ph">Good afternoon. What's next?</span>${ic('shield', 'l mu')}</div>`;
+  function inside(s, big) {
+    if (s === 'offline') return `<b class="sm"><span class="a">❯</span> Pico isn't connected</b><span class="xs mu">Start it in a terminal: <code>pico serve</code></span>`;
+    const body = {
+      idle: '<span class="xs d">Nothing needs you.</span>',
+      working: `<div class="row xs mu"><span class="mk spin"></span>Looking through GitHub…</div>${big ? '<div class="row"><span class="chip">t84 Find PRs</span><span class="chip">t85 Fix test</span><span class="chip">t86 Notes</span></div>' : ''}`,
+      needs: miniCard('Let t84 run the migrations?', '2m', PRI) + (big ? miniCard('Sam Lee: is the deploy done?', '1h', '<span class="pri"><i class="on"></i><i class="on"></i><i class="on"></i></span>') + miniCard('Find my Scheduler PRs', '4d', '<span class="pri"><i class="on"></i><i class="on"></i><i></i></span>') : ''),
+      done: `<div class="row xs g">${ic('check')}4 done in the last ten minutes</div>`,
+    }[s];
+    return (big ? field : '') + body;
+  }
+  function macUpdate(el) {
+    const s = el.dataset.s, st = ST[s], look = el.dataset.look, big = 'big' in el.dataset;
+    const m = el.querySelector('.misl');
+    const mascot = (look === 'pico' || look === 'peek') && st.pose !== 'idle';
+    const words = look === 'words';
+    let L = '', R = '';
+    if (mascot) L += picoSvg(st.pose, big ? 20 : 16);
+    if (st.run > 0) L += (words ? '<span class="mk spin" style="width:6px;height:6px;border-width:1.5px;border-color:#00f0c8"></span>' : mascot ? '' : '<span class="pt running"></span>') + `<span>${st.run}<span class="lab run"> running</span></span>`;
+    else if (!words) L += '<span class="lab">Pico</span>';
+    if (st.wait > 0) R = words ? `<span style="color:${NEON[st.ahead]}">${st.wait} need you</span>` : `<span><span class="fr">${st.fresh}</span><span class="of">/${st.wait}</span><span class="lab"> in inbox</span></span><span class="pt ${st.ahead}"></span>`;
+    else if (words && st.off) R = '<span class="lab">Pico is off</span>';
+    else if (words && s === 'done') R = '<span style="color:#00f0c8">✓ 4 done</span>';
+    const obL = big ? `<span class="ob">${ic('inbox')}${ic('list')}${ic('history')}${ic('chat')}</span>` : '';
+    const obR = big ? `<span class="ob">${ic('gauge')}<span>42%</span>${ic('gear')}</span>` : '';
+    el.querySelector('.ear.l').innerHTML = `<span class="shows">${L}</span>${obL}`;
+    el.querySelector('.ear.r').innerHTML = `${obR}<span class="shows">${R}</span>`;
+    el.querySelector('.minside').innerHTML = inside(s, big);
+    el.querySelector('.mpeek').innerHTML = `<div class="row" style="gap:6px;color:#9b9ca6"><span class="pt decision"></span>Decision · pico</div><div style="font-weight:600;color:#fff">Let t84 run the migrations?</div>`;
+    // As island.ts: both ears as wide as the wider needs, with room at the edge and clear of the notch.
+    m.classList.add('measure');
+    const lw = el.querySelector('.ear.l .shows').offsetWidth, rw = el.querySelector('.ear.r .shows').offsetWidth;
+    m.classList.remove('measure');
+    const nw = big ? 150 : 96, ep = big ? 12 : 8;
+    const out = st.run > 0 || st.wait > 0 || mascot || (words && (st.off || s === 'done'));
+    const ear = out ? Math.max(big ? 40 : 30, Math.ceil(Math.max(lw, rw)) + ep + 6) : 0;
+    const room = el.querySelector('.mslice, .desk').offsetWidth || 300;
+    m.style.setProperty('--w', nw + 2 * ear + 'px');
+    m.style.setProperty('--ow', (big ? 500 : Math.min(320, room - 8)) + 'px');
+    m.style.setProperty('--oh', (big ? 250 : 112) + 'px');
+    m.style.setProperty('--pw', (big ? 330 : Math.min(260, room - 8)) + 'px');
+    m.style.setProperty('--ph', (big ? 50 : 46) + 'px');
+    el.querySelector('.icap').textContent = CAP[look]?.[s] || CAP.mac[s];
+  }
+
+  function phoneBuild(el) {
+    const big = 'big' in el.dataset;
+    const ours = '<div class="diw" aria-label="The Dynamic Island: point at it to expand it; click for the next state"><div class="di ours"></div><span class="bub" hidden></span></div>';
+    el.innerHTML = big
+      ? `<div class="islc"><div class="lock"><div class="lsb"><span>Pico</span><span>100%</span></div>${ours}<div class="ldate">Wednesday 9 December</div><div class="ltime">9:41</div><div class="lockb"></div><span class="lbtn lf">${ic('moon', 'l')}</span><span class="lbtn rt">${ic('camera', 'l')}</span><span class="home"></span></div>` +
+        `${segHtml()}<div class="seg" role="group" aria-label="Sharing the island"><i data-min="0" class="on">Pico alone</i><i data-min="1">With a timer (minimal)</i></div><div class="icap xs d"></div></div>`
+      : `<div class="islc"><div class="phc"><div class="dirow"><div class="dicol">${ours}<span>Compact · point at it</span></div>` +
+        `<div class="dicol"><div class="diw mini"><div class="di"><span class="tmr">◷ 4:59</span></div><span class="bub"></span></div><span>Minimal</span></div></div><div class="lockb"></div></div>${segHtml()}<div class="icap xs d"></div></div>`;
+  }
+  function phoneUpdate(el) {
+    const s = el.dataset.s, st = ST[s], look = el.dataset.look, big = 'big' in el.dataset;
+    const stays = look === 'stays', min = big && el.dataset.min === '1';
+    const on = s !== 'idle' || stays;
+    const colour = st.pose === 'needs' ? NEON[st.ahead] : '#00f0c8';
+    const away = stays && s === 'offline';
+    const short = s === 'idle' ? '<span class="pt quiet" style="box-shadow:0 0 6px #00f0c8"></span>' : { working: '3', needs: '17', done: '✓ 4', offline: 'zz' }[s];
+    const line = { idle: 'Connected · nothing needs you', working: '3 running', needs: '17 need you', done: '4 done', offline: 'Mac disconnected' }[s];
+    const cnt = `<span style="color:${away ? '#8a909b' : colour};opacity:${st.pose === 'asleep' && !away ? 0.5 : 1}">${short}</span>`;
+    const di = el.querySelector('.di.ours'), bub = el.querySelector('.diw:not(.mini) .bub');
+    const room = el.querySelector('.phc, .lock').offsetWidth || 300;
+    di.style.setProperty('--xw', Math.min(340, room - 24) + 'px');
+    if (min) {
+      di.classList.remove('lit');
+      di.innerHTML = '<span class="tmr">◷ 4:59</span>';
+      bub.hidden = !on;
+      bub.innerHTML = on ? picoSvg(st.pose, 22) : '';
+    } else {
+      bub.hidden = true;
+      di.classList.toggle('lit', on);
+      di.innerHTML = on ? `<span class="c">${picoSvg(st.pose, 24)}</span><span></span><span class="c">${cnt}</span><span class="x">${picoSvg(st.pose, 40)}</span><span class="x ct">${cnt}</span><span class="x ln">${line}</span>` : '';
+    }
+    di.style.boxShadow = on && !min ? `0 0 0 1px ${away ? '#8a909b' : colour}44` : '';
+    const mini = el.querySelector('.mini .bub');
+    if (mini) mini.innerHTML = on ? picoSvg(st.pose, 22) : '';
+    const lb = el.querySelector('.lockb');
+    lb.hidden = !on;
+    lb.innerHTML = on ? `${picoSvg(st.pose, 40)}<div class="col" style="gap:2px"><span class="k">Pico</span><span class="ln">${line}</span>${away ? '<span class="sub">Last seen 14:02 · it comes back by itself</span>' : ''}</div>` : '';
+    el.querySelector('.icap').textContent = (stays && CAP.stays[s]) || CAP.phone[s];
+  }
+  function islUpdate(el) {
+    el.querySelectorAll('[data-s-to]').forEach((x) => x.classList.toggle('on', x.dataset.sTo === el.dataset.s));
+    (el.dataset.isl === 'mac' ? macUpdate : phoneUpdate)(el);
+  }
+  function setState(el, s) {
+    clearTimeout(el.__peek);
+    el.dataset.s = s;
+    islUpdate(el);
+    const m = el.querySelector('.misl');
+    m?.classList.remove('peek');
+    if (m && el.dataset.look === 'peek' && s === 'needs') {
+      m.classList.add('peek');
+      el.__peek = setTimeout(() => m.classList.remove('peek'), HOLD * 1000);
+    }
+  }
+  function islClick(el, t) {
+    const to = t.closest('[data-s-to]'), mn = t.closest('[data-min]');
+    if (to) setState(el, to.dataset.sTo);
+    else if (mn) { el.dataset.min = mn.dataset.min; one(mn); islUpdate(el); }
+    else if (t.closest('.misl, .diw, .lockb')) setState(el, ORDER[(ORDER.indexOf(el.dataset.s) + 1) % ORDER.length]);
+  }
+
+  /** Draws what's drawn from data (Pico, the islands) and makes what answers clicks reachable by keyboard. */
+  function hydrate(root = document) {
+    root.querySelectorAll('[data-pico]').forEach((x) => (x.innerHTML = picoSvg(x.dataset.pico, +x.dataset.size || 24)));
+    root.querySelectorAll('[data-isl]').forEach((x) => { if (!x.querySelector(':scope > .islc')) (x.dataset.isl === 'mac' ? macBuild : phoneBuild)(x); islUpdate(x); });
+    root.querySelectorAll('[data-go], [data-undo], [data-toggle], [data-flash], [data-say], [data-cycle], [data-x], [data-slide], .sw, .box, .seg > i, [data-tabs] > *, [data-radio] > .card, .stage .menu .mi:not(.hdr), .misl, .diw:not(.mini), .lockb').forEach((x) => {
+      if (x.tagName === 'BUTTON') return;
+      if (!x.hasAttribute('tabindex')) x.setAttribute('tabindex', '0');
+      if (!x.hasAttribute('role')) x.setAttribute('role', 'button');
+      x.dataset.act = '';
+    });
+  }
+
+  // ---------- Wiring: one delegate for everything ----------
+  document.addEventListener('click', (e) => {
+    const t = e.target instanceof Element ? e.target : e.target.parentElement;
+    if (!t || !t.closest('.stage, #win-body')) return;
+    const isl = t.closest('[data-isl]');
+    if (isl) { islClick(isl, t); return; }
+    const el = t.closest('[data-play]');
+    if (el) start(el, t, 'click');
+    widget(t, e);
+  });
+  document.addEventListener('pointerover', (e) => {
+    const el = e.target.closest?.('[data-play]');
+    if (el && !(e.relatedTarget instanceof Node && el.contains(e.relatedTarget))) start(el, e.target, 'hover');
+  });
+  document.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !t.matches?.('textarea, input')) {
+      const u = [...undos].reverse().find((x) => x.el.isConnected);
+      if (u) { e.preventDefault(); u.undo('undo'); }
+      return;
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && t.matches?.('[data-act]')) { e.preventDefault(); t.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+  });
+  let rz = 0;
+  addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => document.querySelectorAll('[data-isl]').forEach(islUpdate)); });
+
+  // Pico at work turns its ring; clocks and live lines tick, as in the app.
+  let spin = 0, tick = 0;
+  setInterval(() => {
+    if (document.hidden || RM.matches) return;
+    spin = (spin + 24) % 360;
+    document.querySelectorAll('svg.pico[data-pose="working"]').forEach((sv) => { if (sv.getClientRects().length) sv.innerHTML = cells('working', 0x00f0c8, spin); });
+  }, 110);
+  setInterval(() => {
+    if (document.hidden) return;
+    tick++;
+    document.querySelectorAll('[data-clock]').forEach((x) => { const n = +x.dataset.clock + 1; x.dataset.clock = n; x.textContent = `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; });
+    if (tick % 2 === 0) document.querySelectorAll('[data-lines]').forEach((x) => { const v = x.dataset.lines.split('|'); x.textContent = v[(v.indexOf(x.textContent) + 1) % v.length]; });
+  }, 1000);
+
+  hydrate();
+  return { hydrate, picoSvg };
+})();
+</script>
+
+<script>
 (() => {
   const ideas = [...document.querySelectorAll('[data-idea]')];
   const areas = [...document.querySelectorAll('section.area')];
+  // Each drawing as it was drawn, before anything played: the Window shows it so, mid-play or not.
+  const pristine = new Map(ideas.map((el) => [el, el.querySelector('.stage').innerHTML]));
   const picks = new Map();   // id -> true
   const notes = new Map();   // section -> text
   let db = null;
@@ -1520,11 +2183,14 @@
   const pri = (n) => n === 4 ? '<span class="pri urgent" title="Urgent">!</span>'
     : `<span class="pri" title="Priority"><i class="${n >= 1 ? 'on' : ''}"></i><i class="${n >= 2 ? 'on' : ''}"></i><i class="${n >= 3 ? 'on' : ''}"></i></span>`;
   const cardHtml = ({ t, age, p = 2, unread = false, proj = '<span class="project"><span class="sp">Amplified ›</span>monorepo</span>', chips = '', said = '' }) =>
-    `<div class="card dc">${unread ? '<span class="ud" aria-label="Unread"></span>' : ''}<div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0">${pri(p)}<span class="title">${t}</span></span><span class="meta">${age}</span></div>` +
-    `<div class="row">${proj}${chips}</div>${said ? `<div class="said">${said}</div>` : ''}</div>`;
+    `<div class="card dc" data-play="fold"${unread ? ' data-read' : ''}>${unread ? '<span class="ud" aria-label="Unread"></span>' : ''}<div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0">${pri(p)}<span class="title">${t}</span></span><span class="meta">${age}</span></div>` +
+    `<div class="row">${proj}${chips}</div>${said ? `<div class="said">${said}</div>` : ''}` +
+    `<div class="more row"><span class="btn" data-go="Done: ${t.replace(/"/g, '&quot;')}">${ic('check')}Done</span><span class="btn quiet" data-go="Later: back at 15:00">${ic('clock')}Later</span></div></div>`;
   const W = {
-    prompt: `<div class="field">${icl('plus', 'mu')}<span class="ph">Good afternoon. What's next?</span>${icl('shield', 'mu')}</div>`,
-    request: `<div class="col"><div class="sm">Find my EventBridge Scheduler PRs and issues</div><div class="row xs mu"><span class="mk spin"></span>Looking through GitHub…</div><div class="row"><span class="chip"><span class="mk" style="width:6px;height:6px;border-width:1.5px"></span>t84 Find PRs</span></div></div>`,
+    prompt: `<div class="field"><span data-toggle=".m-plus" aria-label="Add">${icl('plus', 'mu')}</span><span class="ph">Good afternoon. What's next?</span><span data-toggle=".m-shield" aria-label="What work may do">${icl('shield', 'mu')}</span></div>` +
+      `<div class="menu m-plus" data-pop hidden><div class="mi">${ic('paperclip', 'mu')}Add files<span class="r2 xs d">or paste, or drop</span></div><div class="mi">${ic('camera', 'mu')}Screenshot</div><div class="mi">${ic('mic', 'mu')}Dictate<span class="r2 kbd">⌥Space</span></div></div>` +
+      `<div class="menu m-shield" data-pop hidden><div class="mi"><span class="rd d">○</span>Ask for approval</div><div class="mi"><span class="rd d">○</span>Accept edits</div><div class="mi sel"><span class="rd a">●</span>Approve for me</div><div class="mi"><span class="rd d">○</span><span class="y">Full access</span></div></div>`,
+    request: `<div class="col" data-play="seq" data-hover><div class="sm">Find my EventBridge Scheduler PRs and issues</div><div class="row xs mu" data-step="700"><span class="mk spin"></span>Looking through GitHub…</div><div class="row" data-step><span class="chip"><span class="mk" style="width:6px;height:6px;border-width:1.5px"></span>t84 Find PRs</span></div></div>`,
     inbox: `<div class="w-bar"><span class="xs d">5 cards</span><span class="sp"></span><span class="t">${icl('search')}</span><span class="t">${icl('inbox')}</span><span class="t">${icl('filter')}</span><span class="t">${icl('sliders')}</span></div>`,
     cards: [
       cardHtml({ t: 'Let t84 run the migrations on staging?', age: '2m', p: 4, unread: true, proj: '<span class="project two"><span class="sp">Personal ›</span>pico</span>', chips: '<span class="chip"><span class="mk" style="width:6px;height:6px;border-width:1.5px"></span>t84</span>', said: 'Decision · 3 options, run them now suggested.' }),
@@ -1534,8 +2200,8 @@
       cardHtml({ t: 'Newsletter: Rust 1.92 is out', age: '3d', p: 0, proj: '<span class="project three">reading</span>', said: 'Two changes touch the daemon.' }),
     ],
     detail: `<div class="col"><div class="sm"><b>Let t84 run the migrations on staging?</b></div><div class="said">t84 wrote 3 migrations; staging is idle.</div>` +
-      `<div class="card" style="padding:7px 10px"><div class="row sm"><span class="a">●</span>Run them now<span class="xs d" style="margin-left:auto">suggested</span></div></div>` +
-      `<div class="card" style="padding:7px 10px"><div class="row sm"><span class="d">○</span>Dry run first</div></div>` +
+      `<div class="card" style="padding:7px 10px"><div class="row sm"><span class="rd a">●</span>Run them now<span class="xs d" style="margin-left:auto">suggested</span></div></div>` +
+      `<div class="card" style="padding:7px 10px"><div class="row sm"><span class="rd d">○</span>Dry run first</div></div>` +
       `<div class="row sm"><span>Checks</span><span class="g">✓ 6</span><span class="r">✗ 1</span>${ic('chev', 'd')}<span class="btn quiet" style="margin-left:auto">${ic('clock')}Later</span><span class="btn">Done</span></div></div>`,
     views: (on = 'cards') => [['cards', 'inbox', 'inbox', '<span class="n"><b>2</b>/5</span>'], ['tasks', 'list', 'tasks', '<span class="n">2</span>'], ['history', 'history', 'history', ''], ['chat', 'chat', 'chat', '']]
       .map(([k, i, n, c]) => `<span class="v${k === on ? ' on' : ''}">${ic(i)}${n}${c}</span>`).join(''),
@@ -1551,7 +2217,7 @@
     const slot = el.closest('[data-slot]')?.dataset.slot || 'card';
     const on = el.closest('[data-on]')?.dataset.on || 'both';
     const t = el.querySelector('template.win');
-    const part = t ? t.innerHTML : el.querySelector('.stage').innerHTML;
+    const part = t ? t.innerHTML : pristine.get(el);
     const screen = el.closest('[data-screen]')?.dataset.screen || '';
     const view = el.closest('[data-view]')?.dataset.view || '';
     return { slot, on, part, screen, view };
@@ -1628,10 +2294,21 @@
     const b = document.createElement('b'); b.textContent = ` ${k} · ${n}`;
     wTitle.append(c, b);
     devBtns.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.dev === dev)));
+    const isl = p.slot === 'island' || p.slot === 'live';
     const here = p.on === 'both' || p.on === dev;
     const shown = here ? p : { slot: 'none', part: '', screen: '', view: p.view };
-    wBody.innerHTML = `<div class="fit"><div class="scr">${dev === 'mac' ? macHtml(shown) : phoneHtml(shown)}</div></div>`;
-    wNote.textContent = here ? (cur.dataset.wnote || '') : (dev === 'mac' ? 'This part is iPhone only: the Mac panel as it is today.' : 'This part is Mac only: the iPhone as it is today.');
+    let html, note = here ? (cur.dataset.wnote || '') : (dev === 'mac' ? 'This part is iPhone only: the Mac panel as it is today.' : 'This part is Mac only: the iPhone as it is today.');
+    if (isl) {
+      // The island in place: the Mac's menu bar with the notch, or the iPhone's lock screen.
+      const src = cur.querySelector('[data-isl]');
+      const own = src && src.dataset.isl === dev;
+      const look = own ? src.dataset.look : dev === 'mac' ? 'pico' : 'today';
+      html = `<div data-isl="${dev}" data-look="${look}" data-s="${own ? src.dataset.s : 'needs'}" data-big${own && 'pin' in src.dataset ? ' data-pin' : ''}></div>`;
+      note = own ? (dev === 'mac' ? 'Point at the island to open it' : 'Point at the Dynamic Island to expand it') + '; click it, or a state, to step through.' : dev === 'mac' ? "On the Mac it's the island beside the notch, as it is today." : "On the iPhone it's Pico's Live Activity, as it is today.";
+    } else html = dev === 'mac' ? macHtml(shown) : phoneHtml(shown);
+    wBody.innerHTML = `<div class="fit"><div class="scr">${html}</div></div>`;
+    LabPlay.hydrate(wBody);
+    wNote.textContent = note;
     wNote.hidden = !wNote.textContent;
     fit();
   }

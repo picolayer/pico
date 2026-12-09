@@ -527,5 +527,5 @@ live in `design.md` say so.
 - [x] Bug: a phone number someone sent showed as Markdown; it's a link that calls, with a way to copy (Mac and iPhone).
 - [x] Bug: a Slack code block (```…```) showed as inline code with stray backticks; it's a block now (Mac).
 - [x] Bug: card ids at 120,000 with ~400 cards: the lead retried 12 times a second while out of usage (Claude Code said one account had usage; the pool had none). Tries are spaced 15 minutes now.
-- [ ] UI Lab: elements you can use: hover and click play what happens (e.g. Undo counts down and goes, or comes back), then reset; an island preview (Mac island, iPhone Dynamic Island and lock screen).
+- [x] UI Lab: elements you can use: hover and click play what happens (e.g. Undo counts down and goes, or comes back), then reset; an island preview (Mac island, iPhone Dynamic Island and lock screen).
 - [x] Bug (iPhone): when the Mac's Pico wasn't running, the lock screen's Live Activity kept its face and didn't say it was disconnected. It sleeps and says "Mac disconnected" now: at once when Pico quits on the Mac, after 15 minutes without a word otherwise.

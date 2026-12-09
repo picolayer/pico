@@ -221,6 +221,16 @@ _Beside the Mac's notch._ Closed, it's the notch, with points of light beside it
 | `island-a` | Points of light | Barely there, glanceable. | built |
 | `island-b` | Counts | Numbers in place of dots. | idea |
 | `island-c` | Peek on arrival | When something new needs you, the island drops down for a few seconds with its main button. | idea |
+| `island-d` | Pico beside the notch | The mascot on: Pico in its pose on the left (at work, wide-eyed when needed, pleased when done, asleep when Pico isn't running), the counts and points as in A. | built |
+
+## Pico on the iPhone's lock screen
+
+_Live Activity · Dynamic Island._ While work runs or something needs you: Pico and a count in the Dynamic Island (compact), Pico alone when another app shares it (minimal), Pico and a line when held (expanded) and on the lock screen ("17 need you"). The count takes the colour of what's most pressing.
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `live-a` | Compact, minimal, lock screen | As above; nothing while nothing's going on; Pico asleep, "zz" and "Mac disconnected" when the Mac's Pico stops or goes quiet for 15 minutes. | built |
+| `live-b` | Stays while linked | The activity stays while the Mac is linked (a quiet point says it's there); when it isn't, a sleepy Pico says "Mac disconnected" and when it was last seen. | idea |
 
 ## Every other part (drawn as it is today)
 
@@ -502,3 +512,11 @@ _iPhone, Link your Mac._
   section with today's version (33 new ids); every idea has a Window button for the whole Mac panel
   and the iPhone with it in place. The menu is grouped: Prompt, Inbox, Cards, Decisions, People &
   projects, Tasks & history, Settings & usage, Island, iPhone.
+- 2026-12-09: The drawings play. Hovering or clicking shows what really happens, then it resets:
+  Send or a choice folds a card into its Undo line (5 s, a fuse; Undo or ⌘Z brings it back, left
+  alone the next card moves up), the prompt's "↩ Sent" chip counts down and gives the text back,
+  menus open, switches and tabs switch, cards open, typing and steps play out; in the Window
+  previews too. The island is drawn live in place (the Mac's menu bar and notch, the iPhone's lock
+  screen with the Dynamic Island), stepping through connected, working, needs you, done and
+  disconnected. Added `island-d` (Pico beside the notch, built) and the iPhone's Live Activity
+  (`live-a` built, `live-b` idea: "Mac disconnected").

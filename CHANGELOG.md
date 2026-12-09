@@ -11,6 +11,7 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- The UI Lab plays: click or hover and things happen as in the app, then reset (a card folds into its Undo line and counts down, the prompt's Sent chip takes your words back, menus open, switches switch). The island has previews: the Mac's beside the notch, and the iPhone's Dynamic Island and Lock Screen, in each state, disconnected too.
 - Take back what you send from the prompt: it waits a few seconds, with a chip at the start of the prompt counting down ("Sent · 4 s"). Click it (iPhone: tap), or press ⌘Z with nothing typed, and it's back in the prompt with its files. Settings → Contexts → Take back → What you tell Pico turns it on or off; it's on if everything already waited.
 - The UI Lab (docs/ui-ideas/catalog.html): every part of the app, today's version shown, in a grouped menu on the left; a whole-window preview of each idea on click (Mac or iPhone); Undo split into card decisions and sending from the prompt; Auto, Light and Dark.
 - In developer mode, say what's off about a card without putting it away: **Feedback** on the open card (iPhone: More → Feedback…). It's kept with the card as it was, to go over later with an agent and mark dealt with (Settings → Developer; `GET/POST /v1/feedback`, `PUT /v1/feedback/{id}`). See docs/feedback.md.
