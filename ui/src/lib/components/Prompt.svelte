@@ -4,6 +4,7 @@
     Camera,
     CircleAlert,
     CornerDownRight,
+    Eye,
     File as FileIcon,
     FilePen,
     Folder,
@@ -19,7 +20,9 @@
     Video,
     X,
   } from '@lucide/svelte'
-  import { DropdownMenu } from 'bits-ui'
+  import { ContextMenu, DropdownMenu } from 'bits-ui'
+  import { tick } from 'svelte'
+  import { onCloseMenus } from '../menus'
   import type { Access } from '../api/types/Access'
   import type { Suggestion } from '../api/types/Suggestion'
   import type { WorkRef } from '../api/types/WorkRef'
@@ -77,6 +80,19 @@
   const accessShown = $derived(ACCESS.find((a) => a.value === pico.access) ?? ACCESS[0])
 
   /** A menu closed: typing goes back to the prompt (not to its button). */
+  let adding = $state(false)
+  let shielding = $state(false)
+  /** The attachment whose right-click menu is open. */
+  let chipMenu = $state<number | null>(null)
+  // Gone with the island, or when Pico loses focus.
+  $effect(() =>
+    onCloseMenus(() => {
+      adding = false
+      shielding = false
+      chipMenu = null
+    }),
+  )
+
   function backToPrompt(e: Event) {
     e.preventDefault()
     editor?.focus()
@@ -368,6 +384,41 @@
   }
 
   const icons = { person: User, path: FileIcon, project: FolderGit2, channel: Hash }
+
+  /** Look at an attached file before it goes. */
+  function preview(a: { key: number; name: string; label?: string }) {
+    pico.read({ kind: 'file', key: a.key, title: a.label ?? a.name }, 'mouse')
+  }
+
+  /** Take an attachment off; the one beside it is selected, or the prompt when none's left. */
+  function remove(key: number, i: number) {
+    pico.unattach(key)
+    void tick().then(() => {
+      const chips = [...document.querySelectorAll<HTMLElement>('.files .file')]
+      ;(chips[Math.min(i, chips.length - 1)] ?? editor)?.focus()
+    })
+  }
+
+  function fileKey(e: KeyboardEvent, a: { key: number; name: string; label?: string }, i: number) {
+    const chips = [...document.querySelectorAll<HTMLElement>('.files .file')]
+    if (e.key === ' ') {
+      e.preventDefault()
+      e.stopPropagation()
+      pico.read({ kind: 'file', key: a.key, title: a.label ?? a.name }, 'key')
+    } else if (e.key === 'Backspace' || e.key === 'Delete') {
+      e.preventDefault()
+      e.stopPropagation()
+      remove(a.key, i)
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      e.stopPropagation()
+      chips[i + (e.key === 'ArrowLeft' ? -1 : 1)]?.focus()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      editor?.focus()
+    }
+  }
 </script>
 
 <svelte:window {ondragover} {ondragleave} {ondrop} onmouseup={() => (pointing = false)} />
@@ -423,7 +474,7 @@
       ></div>
     </div>
     <!-- What goes with the message (files, a screenshot, a recording, your voice), in a menu. -->
-    <DropdownMenu.Root>
+    <DropdownMenu.Root bind:open={adding}>
       <DropdownMenu.Trigger class="clip" aria-label="Add" title="Add files, a screenshot, a recording, or dictate"
         ><Plus size={15} /></DropdownMenu.Trigger
       >
@@ -455,7 +506,7 @@
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
     <!-- How much work may do without asking you. -->
-    <DropdownMenu.Root>
+    <DropdownMenu.Root bind:open={shielding}>
       <DropdownMenu.Trigger class="clip access {pico.access}" aria-label="Access: {accessShown.label}" title="What work may do without asking: {accessShown.label}"
         ><accessShown.icon size={14} /></DropdownMenu.Trigger
       >
@@ -494,14 +545,32 @@
 
   {#if pico.attachments.length > 0}
     <div class="files" role="list" aria-label="Attached files">
-      {#each pico.attachments as a (a.key)}
-        <span class="file {a.state}" role="listitem" title={a.error ? `${a.name}: ${a.error}` : `${a.name}, ${size(a.size)}`}>
-          {#if a.preview}<img src={a.preview} alt="" />{:else}<span class="kind"><FileIcon size={13} /></span>{/if}
-          <span class="name">{a.label ?? a.name}</span>
-          {#if a.state === 'uploading'}<span class="busy" role="status" aria-label="uploading"></span>{/if}
-          {#if a.state === 'failed'}<span class="bad"><CircleAlert size={12} /></span>{/if}
-          <button type="button" aria-label="Remove {a.label ?? a.name}" onclick={() => pico.unattach(a.key)}><X size={11} /></button>
-        </span>
+      {#each pico.attachments as a, i (a.key)}
+        <!-- Selected (a click), Space previews it, as in Finder; so does a double click, or Preview
+             in its right-click menu. Delete removes it; ← → move along. -->
+        <ContextMenu.Root open={chipMenu === a.key} onOpenChange={(o) => (chipMenu = o ? a.key : null)}>
+          <ContextMenu.Trigger
+            class="file {a.state}"
+            role="listitem"
+            tabindex={0}
+            aria-label="{a.label ?? a.name}, {size(a.size)}"
+            title={a.error ? `${a.name}: ${a.error}` : `${a.name}, ${size(a.size)} (Space to preview)`}
+            ondblclick={() => preview(a)}
+            onkeydown={(e: KeyboardEvent) => fileKey(e, a, i)}
+          >
+            {#if a.preview}<img src={a.preview} alt="" />{:else}<span class="kind"><FileIcon size={13} /></span>{/if}
+            <span class="name">{a.label ?? a.name}</span>
+            {#if a.state === 'uploading'}<span class="busy" role="status" aria-label="uploading"></span>{/if}
+            {#if a.state === 'failed'}<span class="bad"><CircleAlert size={12} /></span>{/if}
+            <button type="button" tabindex={-1} aria-label="Remove {a.label ?? a.name}" onclick={() => pico.unattach(a.key)}><X size={11} /></button>
+          </ContextMenu.Trigger>
+          <ContextMenu.Portal>
+            <ContextMenu.Content class="menu">
+              <ContextMenu.Item class="menu-item" onSelect={() => preview(a)}><Eye size={14} /> Preview<span class="menu-hint">Space</span></ContextMenu.Item>
+              <ContextMenu.Item class="menu-item" onSelect={() => remove(a.key, i)}><X size={14} /> Remove<span class="menu-hint">⌫</span></ContextMenu.Item>
+            </ContextMenu.Content>
+          </ContextMenu.Portal>
+        </ContextMenu.Root>
       {/each}
     </div>
   {/if}
@@ -581,7 +650,7 @@
     white-space: nowrap;
   }
   .replying button,
-  .file button {
+  .files :global(.file button) {
     display: inline-flex;
     padding: 2px;
     border: 0;
@@ -590,7 +659,7 @@
     color: inherit;
   }
   .replying button:hover,
-  .file button:hover {
+  .files :global(.file button:hover) {
     background: var(--hover);
   }
   .field {
@@ -690,7 +759,7 @@
     gap: 6px;
     margin: 9px 0 0 25px;
   }
-  .file {
+  .files :global(.file) {
     box-sizing: border-box;
     display: inline-flex;
     align-items: center;
@@ -705,27 +774,33 @@
     font: 12px var(--sans);
     cursor: default;
   }
-  .file img {
+  .files :global(.file:focus-visible),
+  .files :global(.file:focus) {
+    outline: none;
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .files :global(.file img) {
     width: 18px;
     height: 18px;
     border-radius: 999px;
     object-fit: cover;
   }
-  .file .kind {
+  .files :global(.file .kind) {
     display: inline-flex;
     padding: 0 0 0 4px;
     color: var(--dim);
   }
-  .file .name {
+  .files :global(.file .name) {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .file.uploading {
+  .files :global(.file.uploading) {
     opacity: 0.65;
   }
-  .file.failed {
+  .files :global(.file.failed) {
     border-color: color-mix(in srgb, var(--red) 50%, transparent);
     color: var(--red);
   }

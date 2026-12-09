@@ -26,6 +26,8 @@ struct PendingAttachment: Identifiable, Equatable, Sendable {
     /// What the prompt calls it, when not its name ("Pasted text, 84 lines").
     var label: String?
     var state: State = .uploading
+    /// A copy on this iPhone, to look at before it goes (Quick Look).
+    var local: URL?
 
     /// What the prompt shows for it.
     var title: String { label ?? name }
@@ -35,6 +37,19 @@ struct PendingAttachment: Identifiable, Equatable, Sendable {
     }
 
     var isImage: Bool { type.hasPrefix("image/") }
+
+    /// `data` written where Quick Look can open it, under its own name.
+    static func keep(_ data: Data, name: String, id: UUID) -> URL? {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "attachments/\(id.uuidString)")
+        let url = folder.appending(path: name.isEmpty ? "file" : name)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: url)
+            return url
+        } catch {
+            return nil
+        }
+    }
 }
 
 /// Text pasted into the prompt that's long (a log, a document) goes with the message as a file
@@ -275,7 +290,8 @@ extension AppModel {
     /// upload, to wait for: whether it reached the Mac.
     @discardableResult
     func attach(_ data: Data, name: String, type: String, thumbnail: Data? = nil, label: String? = nil) -> Task<Bool, Never> {
-        let item = PendingAttachment(name: name, type: type, size: data.count, thumbnail: thumbnail, label: label)
+        var item = PendingAttachment(name: name, type: type, size: data.count, thumbnail: thumbnail, label: label)
+        item.local = PendingAttachment.keep(data, name: name, id: item.id)
         attachments.append(item)
         return Task {
             let state: PendingAttachment.State
@@ -304,6 +320,9 @@ extension AppModel {
 
     /// Take a file off the next message.
     func unattach(_ id: UUID) {
+        if let local = attachments.first(where: { $0.id == id })?.local {
+            try? FileManager.default.removeItem(at: local.deletingLastPathComponent())
+        }
         attachments.removeAll { $0.id == id }
     }
 

@@ -499,3 +499,6 @@ live in `design.md` say so.
 - [x] A website for Pico with a waitlist: what Pico is, how it works, its features, Pico's poses, questions, and a waitlist form with a privacy note. Static, built with Bun; the waitlist saves to a Google Sheet through an Apps Script web app. Tests and end to end in Chromium and the iPhone's WebKit (PR #52, closed in favour of the move below).
 - [x] Hosted on GitHub Pages from its own public repo, picolayer/website (2026-12-09 decision: a free org publishes Pages only from public repos).
 - [ ] Live: Pages on in picolayer/website, the Sheet and its script, `WAITLIST_URL`, the domain and a contact address (picolayer/website README, "To go live").
+- [x] ⌘F finds in the inbox ("Find in inbox…"), on both.
+- [x] Preview files attached to the prompt: right click → Preview, or select and Space (iPhone: tap, Quick Look).
+- [x] Bug: the filter menu stayed on screen after the panel closed; Esc left a focus ring on its button (never again on any button).

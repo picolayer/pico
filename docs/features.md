@@ -58,6 +58,8 @@ the iPhone calls isn't in the router any more).
 | Inbox filters: unread only, type, from, project, priority | | ✓ | ✓ | Mac: a menu with "Add filter…"; iPhone: the system's menus. Each filtered field is a chip with ×. |
 | Priority marks: bars, red for urgent; 2–4 levels, each one's icon | | ✓ | ✓ | Settings → Appearance → Priorities. Kept per device. |
 | Unread: an accent dot at a card's left edge | | ✓ | ✓ | |
+| Find in the inbox (every word typed) | | ✓ | ✓ | Mac: ⌘F or the magnifier; iPhone: the magnifier (⌘F with a keyboard). |
+| Preview a file before sending it | | ✓ | ✓ | Mac: select it and Space, double-click, or right click → Preview (the reader); iPhone: tap, or touch and hold → Preview (Quick Look). |
 | The next card is ready after you act: deciding, sending, Done or Later opens the one that takes its place | | ✓ | ✓ | Mac: a second click or key within 450 ms is for the card that went, and a click on the one that just opened keeps it open. iPhone: the next card's screen, with what's on its way hazed on top to take back (back to the list when it was the last). |
 | A closed decision has its one line (the command, the start of why, or the suggestion) | | ✓ | ✓ | |
 | The suggestion says why, in sight, under its option (not only behind ⚖ or ±) | | ✓ | ✓ | iPhone's row: "Suggested: X. Why." |

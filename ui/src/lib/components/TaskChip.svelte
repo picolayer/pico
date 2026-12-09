@@ -18,6 +18,7 @@
 <script lang="ts">
   import { CircleCheck, CircleHelp, CircleMinus, CirclePause, CircleX, LoaderCircle } from '@lucide/svelte'
   import { Popover } from 'bits-ui'
+  import { focusPrompt, onCloseMenus } from '../menus'
   import type { TaskLine } from '../api/types/TaskLine'
   import { ago } from '../format'
 
@@ -42,13 +43,15 @@
     const a = ago(task.last_activity_at, Date.now())
     return a === 'now' ? 'just now' : `${a} ago`
   })
+  let showing = $state(false)
+  $effect(() => onCloseMenus(() => (showing = false)))
 </script>
 
-<Popover.Root>
+<Popover.Root bind:open={showing}>
   <Popover.Trigger class="task-chip {task.status}" aria-label="{task.title}, {STATUS[task.status]}" title="{task.title} ({STATUS[task.status]})"
     ><Icon size={11} /><span class="name">{task.title}</span></Popover.Trigger
   >
-  <Popover.Content class="task-pop" sideOffset={6} align="start" aria-label="Task">
+  <Popover.Content class="task-pop" sideOffset={6} align="start" aria-label="Task" onCloseAutoFocus={focusPrompt}>
     <div class="pop-title">{task.title}</div>
     <div class="pop-status {task.status}"><Icon size={12} /> {STATUS[task.status]} · {when}</div>
     {#if task.summary}<p class="pop-summary">{task.summary}</p>{/if}

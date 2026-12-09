@@ -63,7 +63,7 @@ struct CardsView: View {
                         }
                     }
                 }
-                if all > 0 {
+                if all > 0 || inbox.finding {
                     InboxBar(brief: brief, hidden: all - groups.reduce(0) { $0 + $1.count })
                         .listRowBackground(Color.canvas)
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12))
@@ -91,12 +91,17 @@ struct CardsView: View {
                 // Everything's filtered out: said, so it isn't taken for nothing waiting.
                 if all > 0, groups.isEmpty {
                     VStack(spacing: 10) {
-                        Text(inbox.display.unreadOnly && !inbox.filters.any ? "Nothing unread." : "No card matches the filters.")
+                        Text(
+                            !inbox.query.isEmpty && !inbox.filters.any && !inbox.display.unreadOnly ? "No card has “\(inbox.query)”."
+                                : inbox.display.unreadOnly && !inbox.filters.any && inbox.query.isEmpty ? "Nothing unread." : "No card matches the filters."
+                        )
                             .font(.subheadline)
                             .foregroundStyle(.muted)
                         Button("Show Everything") {
                             inbox.filters = InboxFilters()
                             inbox.display.unreadOnly = false
+                            inbox.query = ""
+                            inbox.finding = false
                         }
                         .font(.subheadline.weight(.medium))
                     }

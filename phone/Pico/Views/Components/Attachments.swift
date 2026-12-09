@@ -4,6 +4,7 @@
 
 import Combine
 import PhotosUI
+import QuickLook
 import UIKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -135,13 +136,15 @@ struct AddMenu: View {
 /// The files going with the next message, over the prompt.
 struct AttachmentsStrip: View {
     @Environment(AppModel.self) private var model
+    /// The one being looked at (Quick Look), as Space does on the Mac.
+    @State private var previewing: URL?
 
     var body: some View {
         if !model.attachments.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(model.attachments) { file in
-                        AttachmentPill(file: file) {
+                        AttachmentPill(file: file, preview: { previewing = file.local }) {
                             withAnimation(.snappy) { model.unattach(file.id) }
                         }
                     }
@@ -150,12 +153,14 @@ struct AttachmentsStrip: View {
             }
             .scrollIndicators(.hidden)
             .transition(.opacity)
+            .quickLookPreview($previewing)
         }
     }
 }
 
 struct AttachmentPill: View {
     let file: PendingAttachment
+    var preview: () -> Void = {}
     let remove: () -> Void
 
     var body: some View {
@@ -193,7 +198,15 @@ struct AttachmentPill: View {
         .padding(.trailing, 4)
         .padding(.vertical, 5)
         .glassEffect(in: .rect(cornerRadius: 12))
+        .contentShape(.rect(cornerRadius: 12))
+        // A tap looks at it, as Space does on the Mac; touch and hold for Preview or Take Off.
+        .onTapGesture { if file.local != nil { preview() } }
+        .contextMenu {
+            Button("Preview", systemImage: "eye", action: preview).disabled(file.local == nil)
+            Button("Take Off", systemImage: "xmark", role: .destructive, action: remove)
+        }
         .accessibilityElement(children: .contain)
+        .accessibilityAction(named: "Preview", preview)
         .accessibilityIdentifier("prompt-attachment")
     }
 

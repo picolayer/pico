@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closeMenus } from '../menus'
   import { onMount } from 'svelte'
   import type { Notification } from '../api/types/Notification'
   import type { IslandHost, Notch, Rect } from '../host'
@@ -111,6 +112,8 @@
     stop('peek')
     peeked = null
     mode = 'closed'
+    // What opened out of it (a menu, a popover) goes back with it.
+    closeMenus()
     if (release && document.hasFocus()) island.release()
   }
 

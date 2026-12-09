@@ -15,6 +15,11 @@
   import type { HistoryDetail } from '../api/types/HistoryDetail'
   import { ago, basename } from '../format'
 
+  const TEXT_FILE = /\.(txt|md|markdown|log|json|ya?ml|toml|csv|tsv|xml|html?|css|[cm]?[jt]sx?|svelte|swift|rs|py|rb|go|java|kt|c|h|cpp|hpp|sh|zsh|sql|ini|conf|env)$/i
+  function fileSize(n: number): string {
+    return n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} kB` : `${(n / 1024 / 1024).toFixed(1)} MB`
+  }
+
   // The reader: one panel in the middle, over everything, for reading something in full (a next
   // step's whole proposal, a question's explanation, a card's facts or checks), so cards stay
   // short instead of unfolding into each other.
@@ -54,6 +59,45 @@
   const why = $derived(
     decision ? [splitQuestion(decision.question).rest, decision.context].filter(Boolean).join('\n\n') || null : null,
   )
+
+  // A file attached to the prompt: shown as it is, as Quick Look would (an image, text, a PDF, a
+  // video or a recording); anything else says what it is.
+  const attached = $derived(r?.kind === 'file' ? pico.attachments.find((a) => a.key === r.key) : undefined)
+  const fileKind = $derived.by(() => {
+    const a = attached
+    if (!a) return null
+    const t = a.type
+    if (t.startsWith('image/')) return 'image'
+    if (t === 'application/pdf' || /\.pdf$/i.test(a.name)) return 'pdf'
+    if (t.startsWith('video/')) return 'video'
+    if (t.startsWith('audio/')) return 'audio'
+    if (t.startsWith('text/') || /json|xml|yaml|javascript|typescript|toml|csv|x-sh/.test(t) || TEXT_FILE.test(a.name)) return 'text'
+    return 'other'
+  })
+  let fileUrl = $state<string | null>(null)
+  let fileText = $state<string | null>(null)
+  $effect(() => {
+    const a = attached
+    fileText = null
+    if (!a?.file) {
+      fileUrl = null
+      return
+    }
+    const url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(a.file) : null
+    fileUrl = url
+    if (fileKind === 'text') {
+      // Only so much: a long log shows its start.
+      void a.file
+        .slice(0, 512 * 1024)
+        .text()
+        .then((t) => {
+          if (attached === a) fileText = t
+        })
+    }
+    return () => {
+      if (url) URL.revokeObjectURL(url)
+    }
+  })
 
   // An artifact: loaded when opened.
   $effect(() => {
@@ -227,6 +271,13 @@
         e.preventDefault()
         if (r?.kind === 'chat') input?.focus()
         else body?.focus()
+      }}
+      onkeydown={(e) => {
+        // A file's preview closes with Space too, as Quick Look does.
+        if (r?.kind === 'file' && e.key === ' ' && !(e.target as Element).closest('video, audio')) {
+          e.preventDefault()
+          pico.closeReader()
+        }
       }}
       onEscapeKeydown={(e) => {
         // Esc closes the reader only, not the card or the panel behind it.
@@ -461,6 +512,24 @@
           {:else}
             <p class="lede pending"><LoaderCircle size={12} /> opening…</p>
           {/if}
+        {:else if r?.kind === 'file'}
+          {#if !attached}
+            <p class="lede">It's no longer attached.</p>
+          {:else if fileKind === 'image' && (attached.preview ?? fileUrl)}
+            <img class="file-image" src={attached.preview ?? fileUrl} alt={attached.name} />
+          {:else if fileKind === 'pdf' && fileUrl}
+            <iframe class="file-frame" src={fileUrl} title={attached.name}></iframe>
+          {:else if fileKind === 'video' && fileUrl}
+            <!-- svelte-ignore a11y_media_has_caption -->
+            <video class="file-image" src={fileUrl} controls></video>
+          {:else if fileKind === 'audio' && fileUrl}
+            <audio src={fileUrl} controls></audio>
+          {:else if fileKind === 'text'}
+            {#if fileText === null}<p class="lede pending"><LoaderCircle size={12} /> opening…</p>{:else}<pre class="text">{fileText}</pre>{/if}
+          {:else}
+            <p class="lede">No preview for this kind of file.</p>
+          {/if}
+          {#if attached}<p class="file-about">{attached.name} · {fileSize(attached.size)}</p>{/if}
         {:else if r?.kind === 'text'}
           <pre class="text"><Linked text={r.text} {onopen} /></pre>
         {:else if r?.kind === 'facts'}
@@ -857,5 +926,24 @@
   :global(.reader-button:disabled) {
     opacity: 0.5;
     cursor: default;
+  }
+  .file-image {
+    display: block;
+    max-width: 100%;
+    max-height: 70vh;
+    margin: 0 auto;
+    border-radius: 6px;
+  }
+  .file-frame {
+    width: 100%;
+    height: 70vh;
+    border: 0;
+    border-radius: 6px;
+    background: white;
+  }
+  .file-about {
+    margin: 10px 0 0;
+    color: var(--dim);
+    font: 11px var(--sans);
   }
 </style>

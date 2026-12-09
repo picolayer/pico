@@ -302,6 +302,28 @@ struct GroupingTests {
         }
     }
 
+    @MainActor @Test func findingShowsCardsWithEveryWordTyped() {
+        let inbox = InboxSettings(defaults: UserDefaults(suiteName: "inbox-test-\(UUID())")!)
+        let brief = Brief.sample
+        let keys = { inbox.arrange(brief, isNew: { _ in false }).flatMap(\.items).map(\.key) }
+        let all = keys().count
+        inbox.query = "sam deploy"
+        #expect(keys() == ["c5"], "the reply to Sam about the deploy window")
+        inbox.query = "SAM"
+        #expect(keys().contains("c5"), "any case")
+        inbox.query = "nothing has this"
+        #expect(keys().isEmpty)
+        inbox.query = ""
+        #expect(keys().count == all)
+    }
+
+    @MainActor @Test func anAttachmentKeepsACopyToPreview() {
+        let url = PendingAttachment.keep(Data("hello".utf8), name: "notes.md", id: UUID())
+        #expect(url?.lastPathComponent == "notes.md")
+        #expect(url.flatMap { try? String(contentsOf: $0, encoding: .utf8) } == "hello")
+        if let url { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    }
+
     @MainActor @Test func priorityLevelsShowTogetherWithFewer() {
         var p = Priorities()
         #expect([Priority.p0, .p1, .p2, .p3].map(p.level) == [0, 1, 2, 3])

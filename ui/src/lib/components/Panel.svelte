@@ -8,6 +8,7 @@
   import { filtered } from '../inbox'
   import { level } from '../priorities'
   import InboxBar from './InboxBar.svelte'
+  import { onCloseMenus } from '../menus'
   import PriorityIcon from './PriorityIcon.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import Card from './Card.svelte'
@@ -67,6 +68,7 @@
   let input: HTMLElement | undefined = $state()
   /** The right-click menu, on the card it's for. */
   let menu = $state<{ item: Item; x: number; y: number } | null>(null)
+  $effect(() => onCloseMenus(() => (menu = null)))
   let panel: HTMLElement | undefined = $state()
   let history: HTMLElement | undefined = $state()
   let now = $state(Date.now())
@@ -204,6 +206,8 @@
     }
     // Typing in Settings stays there; Escape still goes back to the cards.
     if ((e.target as Element | null)?.closest?.('.settings') && e.key !== 'Escape') return
+    // The find field handles its own keys (Esc, ↓, ↵); ⌘F there selects what's typed.
+    if ((e.target as Element | null)?.closest?.('.inbox-find')) return
     if (pico.key(e)) e.preventDefault()
   }
 
@@ -222,7 +226,7 @@
   /** Keep typing going to the prompt after a click elsewhere in the panel. */
   function refocus(e: MouseEvent) {
     // Not away from something you're typing in (a reply's draft, Settings).
-    if ((e.target as Element | null)?.closest('textarea, input, label, .settings, .card-menu')) return
+    if ((e.target as Element | null)?.closest('textarea, input, label, .settings, .card-menu, .files')) return
     if (!pico.confirmingStop && !pico.reading) input?.focus()
   }
 </script>
@@ -264,7 +268,7 @@
         items={pico.going}
         ontakeback={(i) => void (i.kind === 'reply' ? pico.undoSend(i.card, 'mouse') : pico.takeBack(i.card, 'mouse'))}
       />
-      {#if pico.allItems.length > 0}<InboxBar {pico} />{/if}
+      {#if pico.allItems.length > 0 || pico.finding}<InboxBar {pico} />{/if}
       {#if pico.items.length > 0}
         <section aria-label="Inbox">
           <div role="listbox" aria-label="Inbox" class="cards">
@@ -354,13 +358,20 @@
       {:else if pico.allItems.length > 0}
         <!-- Everything's filtered out: said, so it isn't taken for nothing waiting. -->
         <div class="empty">
-          <span>{pico.display.unreadOnly && !filtered(pico.filters) ? 'Nothing unread.' : 'No card matches the filters.'}</span>
+          <span
+            >{pico.query.trim() && !filtered(pico.filters) && !pico.display.unreadOnly
+              ? `No card has “${pico.query.trim()}”.`
+              : pico.display.unreadOnly && !filtered(pico.filters) && !pico.query.trim()
+                ? 'Nothing unread.'
+                : 'No card matches the filters.'}</span
+          >
           <button
             type="button"
             class="btn quiet"
             onclick={() => {
               pico.clearFilters('mouse')
               if (pico.display.unreadOnly) pico.setDisplay({ unreadOnly: false }, 'mouse')
+              pico.stopFinding('mouse')
             }}>Show everything</button
           >
         </div>

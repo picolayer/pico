@@ -73,6 +73,18 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
   a chip on the left with ×; "N hidden" says what's filtered out, and an empty result says so with
   Show everything. The open card stays while it's open, though opening it made it read. Kept per
   device. ⌘G steps through the groupings.
+- ⌘F (or the magnifier in the inbox's bar) opens "Find in inbox…" over the cards: only cards
+  with every word typed show (title, text, project, who it's from, where, PR and issue numbers).
+  ↓ or ↵ opens the first, Esc closes it and puts everything back; an empty result says what was
+  looked for.
+- Menus and popovers that open out of the panel close when the island goes back into the notch
+  or Pico loses focus (`menus.ts`), and hand the keys back to the prompt when they close. No
+  focus ring on icon buttons or the buttons that open menus: their hover is their only highlight.
+- An attached file in the prompt can be looked at before it goes: click it to select it (an
+  accent edge), then Space, as in Finder; or double-click it, or Preview in its right-click menu.
+  The reader shows an image, text (its first 512 kB), a PDF, a video or a recording; Space or Esc
+  closes it. Selected, Delete takes it off and ← → move along. On the iPhone, a tap opens it in
+  Quick Look; touch and hold for Preview or Take Off.
 - The views at the bottom have icons (inbox, tasks, history, chat); in the island's bar, beside
   the notch, the icons alone.
 - Every button has a hover state (`--hover` background or a darker border).

@@ -1,6 +1,9 @@
 <script lang="ts">
-  import { Box, ChartNoAxesColumnIncreasing, ChevronRight, CircleDot, Inbox, ListFilter, SlidersHorizontal, UserRound, X } from '@lucide/svelte'
+  import { Box, ChartNoAxesColumnIncreasing, ChevronRight, CircleDot, Inbox, ListFilter, Search, SlidersHorizontal, UserRound, X } from '@lucide/svelte'
+  import { tick } from 'svelte'
   import { DropdownMenu, Popover } from 'bits-ui'
+  import { MOD } from '../format'
+  import { focusPrompt, onCloseMenus } from '../menus'
   import { GROUP_BYS, KINDS, ORDERS, type FilterField, type GroupBy, type Order } from '../inbox'
   import { LEVEL_NAMES } from '../priorities'
   import type { Pico } from '../pico.svelte'
@@ -59,6 +62,42 @@
   )
 
   let query = $state('')
+  let filtering = $state(false)
+  let displaying = $state(false)
+  // Gone with the island, or when Pico loses focus.
+  $effect(() =>
+    onCloseMenus(() => {
+      filtering = false
+      displaying = false
+    }),
+  )
+
+  // ⌘F (or the magnifier): the find field, with the cursor in it.
+  let field: HTMLInputElement | undefined = $state()
+  $effect(() => {
+    if (pico.findFocus === 0) return
+    void tick().then(() => {
+      field?.focus()
+      field?.select()
+    })
+  })
+
+  function findKey(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      pico.stopFinding('key')
+      // Back to the prompt, where typing goes.
+      document.querySelector<HTMLElement>('[aria-label="Message to Pico"]')?.focus()
+    } else if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      // To the first card found; the keys work on the cards from there.
+      e.preventDefault()
+      pico.selectFirst('key')
+      document.querySelector<HTMLElement>('[aria-label="Message to Pico"]')?.focus()
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault()
+      field?.select()
+    }
+  }
   const found = $derived(
     query.trim() === ''
       ? []
@@ -74,6 +113,21 @@
   {/if}
 {/snippet}
 
+{#if pico.finding}
+  <div class="find">
+    <Search size={14} />
+    <input
+      bind:this={field}
+      class="inbox-find"
+      placeholder="Find in inbox…"
+      aria-label="Find in inbox"
+      bind:value={pico.query}
+      onkeydown={findKey}
+    />
+    <button type="button" aria-label="Stop finding" title="Stop finding (Esc)" onclick={() => pico.stopFinding('mouse')}><X size={14} /></button>
+  </div>
+{/if}
+
 <div class="inbox-bar">
   <div class="chips">
     {#each active as a (a.field)}
@@ -84,10 +138,19 @@
         >
       </span>
     {/each}
-    {#if pico.display.unreadOnly || active.length > 0}
+    {#if pico.display.unreadOnly || active.length > 0 || pico.query.trim()}
       <span class="hidden">{pico.hidden === 0 ? 'none hidden' : `${pico.hidden} hidden`}</span>
     {/if}
   </div>
+
+  <button
+    type="button"
+    class="tool"
+    class:on={pico.finding}
+    aria-label="Find in inbox"
+    title="Find in inbox ({MOD}F)"
+    onclick={() => (pico.finding ? pico.stopFinding('mouse') : pico.find('mouse'))}><Search size={15} /></button
+  >
 
   <button
     type="button"
@@ -100,10 +163,10 @@
     ><span class="unread-icon"><Inbox size={15} /><span class="dot"></span></span></button
   >
 
-  <DropdownMenu.Root onOpenChange={(open) => !open && (query = '')}>
+  <DropdownMenu.Root bind:open={filtering} onOpenChange={(open) => !open && (query = '')}>
     <DropdownMenu.Trigger class="tool{active.length ? ' on' : ''}" aria-label="Filter" title="Filter"><ListFilter size={15} /></DropdownMenu.Trigger>
     <DropdownMenu.Portal>
-      <DropdownMenu.Content class="menu inbox-menu" align="end" sideOffset={6}>
+      <DropdownMenu.Content class="menu inbox-menu" align="end" sideOffset={6} onCloseAutoFocus={focusPrompt}>
         <input
           class="menu-search"
           placeholder="Add filter…"
@@ -159,9 +222,9 @@
     </DropdownMenu.Portal>
   </DropdownMenu.Root>
 
-  <Popover.Root>
+  <Popover.Root bind:open={displaying}>
     <Popover.Trigger class="tool" aria-label="Display options" title="Display options"><SlidersHorizontal size={15} /></Popover.Trigger>
-    <Popover.Content class="menu inbox-display" align="end" sideOffset={6} aria-label="Display options">
+    <Popover.Content class="menu inbox-display" align="end" sideOffset={6} aria-label="Display options" onCloseAutoFocus={focusPrompt}>
       <div class="option">
         <span>Group by</span>
         <Select label="Group by" options={GROUP_BYS} value={pico.display.groupBy} onchange={(v: GroupBy) => pico.setDisplay({ groupBy: v }, 'mouse')} />
@@ -291,5 +354,41 @@
     gap: 16px;
     min-height: 32px;
     color: var(--muted);
+  }
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 10px 6px;
+    padding: 0 6px 0 11px;
+    height: 34px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--dim);
+  }
+  .find input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: 13px var(--sans);
+    outline: none;
+  }
+  .find input::placeholder {
+    color: var(--dim);
+  }
+  .find button {
+    display: inline-flex;
+    padding: 4px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--dim);
+  }
+  .find button:hover {
+    background: var(--hover);
+    color: var(--text);
   }
 </style>

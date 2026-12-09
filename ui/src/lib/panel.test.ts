@@ -1,5 +1,6 @@
 // The panel as you use it: rendered for real, driven by keys and clicks, against a scripted daemon.
 
+import { closeMenus } from './menus'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test } from 'vitest'
@@ -1428,6 +1429,52 @@ describe('the cards view (what you see by default)', () => {
     expect(JSON.parse(localStorage.getItem('pico.opened')!)).toEqual(['d1'])
   })
 
+  test("the inbox's menus close when Pico loses focus, and Esc hands the keys back to the prompt", async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [serde, staging] })
+    await screen.findByText('Bump serde')
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    expect(await screen.findByRole('menu', { hidden: true })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu', { hidden: true })).not.toBeInTheDocument())
+    expect(prompt()).toHaveFocus()
+
+    await waitFor(() => expect(document.body.style.pointerEvents).not.toBe('none'))
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    expect(await screen.findByRole('menu', { hidden: true })).toBeInTheDocument()
+    closeMenus() // as the island going back into the notch, or Pico losing focus, does
+    await waitFor(() => expect(screen.queryByRole('menu', { hidden: true })).not.toBeInTheDocument())
+  })
+
+  test('⌘F finds in the inbox: only cards with every word typed; ↓ opens the first; Esc puts everything back', async () => {
+    const { api, pico, user } = await open()
+    api.brief({
+      cards: [
+        note(7, 'Prod is down', { tone: 'alert', priority: 'P0', project: 'checkout', body: 'Error rate up' }),
+        note(8, 'Toy deployed', { tone: 'done', priority: 'P3', project: 'toy' }),
+        note(9, 'Checkout docs', { priority: 'P2', project: 'docs' }),
+      ],
+    })
+    await screen.findByText('Prod is down')
+    await user.keyboard('{Meta>}f{/Meta}')
+    const field = screen.getByRole('textbox', { name: 'Find in inbox' })
+    expect(field).toHaveFocus()
+    await user.keyboard('checkout')
+    await waitFor(() => expect(cards().map((c) => c.querySelector('.title')?.textContent)).toEqual(['Prod is down', 'Checkout docs']))
+    await user.keyboard(' error')
+    await waitFor(() => expect(cards().map((c) => c.querySelector('.title')?.textContent)).toEqual(['Prod is down']))
+    await user.keyboard('{ArrowDown}')
+    expect(pico.selectedKey).toBe('c7')
+    await user.click(field)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('textbox', { name: 'Find in inbox' })).not.toBeInTheDocument()
+    await waitFor(() => expect(cards()).toHaveLength(3))
+    // Nothing found: said.
+    await user.keyboard('{Meta>}f{/Meta}')
+    await user.keyboard('zzz')
+    expect(await screen.findByText('No card has “zzz”.')).toBeInTheDocument()
+  })
+
   test("each card carries its priority's icon; with fewer levels, the lower ones show together", async () => {
     const { api, pico } = await open()
     api.brief({ cards: [note(7, 'Prod is down', { tone: 'alert', priority: 'P0' }), note(8, 'Soon', { priority: 'P1' }), note(9, 'Someday', { priority: 'P2' })] })
@@ -2026,6 +2073,33 @@ describe('the prompt', () => {
     expect(prompt()).not.toHaveTextContent('platform.claude.com/docs')
     await user.keyboard('please{Enter}')
     expect(api.callsOf('say')).toEqual([{ op: 'say', text: `read ${docs} please` }])
+  })
+
+  test('an attached file can be looked at before it goes: Space on it, or Preview in its menu; Space closes it', async () => {
+    const { api, user } = await open()
+    api.brief({})
+    await user.upload(screen.getByLabelText('Files to attach'), new File(['# Plan\nstep one'], 'notes.md', { type: 'text/markdown' }))
+    const files = await screen.findByRole('list', { name: 'Attached files' })
+    const chip = within(files).getByRole('listitem')
+    await user.click(chip)
+    expect(chip).toHaveFocus()
+    await user.keyboard(' ')
+    const reader = await screen.findByRole('dialog')
+    expect(within(reader).getByText('notes.md', { selector: '.reader-title' })).toBeInTheDocument()
+    await waitFor(() => expect(within(reader).getByText(/step one/)).toBeInTheDocument())
+    await user.keyboard(' ')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // Its right-click menu: Preview, and Remove.
+    fireEvent.contextMenu(chip)
+    await user.click(await screen.findByRole('menuitem', { name: /Preview/ }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // Selected, Delete takes it off.
+    await user.click(within(files).getByRole('listitem'))
+    await user.keyboard('{Backspace}')
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Attached files' })).not.toBeInTheDocument())
   })
 
   test('files come along: pasted, picked with the clip, or dropped; they upload as they arrive', async () => {

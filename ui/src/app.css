@@ -302,6 +302,14 @@ kbd {
   border-color: var(--dim);
   background: var(--hover);
 }
+/* No focus ring on icon buttons and the buttons that open menus: a menu closing hands the keys
+   back to the prompt, and a ring left on the button it came from looked like a selection. The
+   hover background is their only highlight. (`.btn`, below, keeps its ring for keyboard use.) */
+button:focus-visible,
+[role='button']:focus-visible,
+[aria-haspopup]:focus-visible {
+  outline: none;
+}
 .btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

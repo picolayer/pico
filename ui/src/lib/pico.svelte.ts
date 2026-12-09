@@ -106,6 +106,8 @@ export type Attached = {
   error: string | null
   /** What the prompt calls it, when not its name ("Pasted text, 84 lines"). */
   label?: string
+  /** The file itself, to preview before it's sent. */
+  file?: File
 }
 
 /** The most a file can be (the daemon's limit too). */
@@ -408,6 +410,11 @@ export class Pico {
   /** The inbox's filters and how it shows the cards (remembered on this machine). */
   filters = $state<Filters>(savedFilters())
   display = $state<Display>(savedDisplay())
+  /** Finding in the inbox (⌘F): the field shows, and only cards with every word typed show. */
+  finding = $state(false)
+  query = $state('')
+  /** Bumped to put the cursor in the find field. */
+  findFocus = $state(0)
   /** How many priority levels show, and their icons (remembered on this machine). */
   priorities = $state<Priorities>(savedPriorities())
   theme = $state<Theme>(savedTheme())
@@ -426,7 +433,9 @@ export class Pico {
     arrange(
       // The open card stays while it's open, though opening it made it read.
       this.allItems.filter(
-        (i) => passes(this.facts(i), this.filters, this.priorities.count, this.display.unreadOnly) || itemKey(i) === this.selectedKey,
+        (i) =>
+          passes(this.facts(i), this.filters, this.priorities.count, this.display.unreadOnly && itemKey(i) !== this.selectedKey) &&
+          matches(i, this.query),
       ),
       (i) => this.facts(i),
       this.display,
@@ -1428,6 +1437,7 @@ export class Pico {
         type: file.type,
         size: file.size,
         preview: image ? URL.createObjectURL(file) : null,
+        file,
         state: 'uploading',
         id: null,
         error: null,
@@ -1737,6 +1747,22 @@ export class Pico {
     return { ...common, kind, from: n.source?.from ?? reply, created: n.created_at }
   }
 
+  /** Find in the inbox: the field shows (on the inbox), with the cursor in it. */
+  find(via: Via): void {
+    if (this.view !== 'cards') this.showView('cards', via)
+    if (!this.finding) this.track('find', { via })
+    this.finding = true
+    this.findFocus += 1
+  }
+
+  /** Stop finding: the field goes, and every card is back. */
+  stopFinding(via: Via): void {
+    if (!this.finding) return
+    this.finding = false
+    this.query = ''
+    this.track('find_closed', { via })
+  }
+
   /** Change how the inbox shows its cards. */
   setDisplay(change: Partial<Display>, via: Via): void {
     this.display = { ...this.display, ...change }
@@ -1993,6 +2019,11 @@ export class Pico {
     this.selectIndex(this.items.findIndex((i) => i.kind === 'note' && i.note.id === id), via)
   }
 
+  /** Open the first card shown (from the find field, ↓). */
+  selectFirst(via: Via): void {
+    if (this.items.length > 0) this.selectIndex(0, via)
+  }
+
   private selectIndex(i: number, via: Via): void {
     if (i < 0 || i === this.selected) return
     this.open(itemKey(this.items[i]!))
@@ -2127,6 +2158,10 @@ export class Pico {
       if (item?.kind === 'note') void this.dismiss(item.note, 'key')
       return item?.kind === 'note'
     }
+    if (mod && e.key.toLowerCase() === 'f' && !e.shiftKey && !e.altKey) {
+      this.find('key')
+      return true
+    }
     if (mod && e.key.toLowerCase() === 'g' && onCards) {
       const i = GROUP_BYS.findIndex((g) => g.value === this.display.groupBy)
       this.setDisplay({ groupBy: GROUP_BYS[(i + 1) % GROUP_BYS.length]!.value }, 'key')
@@ -2240,6 +2275,8 @@ export type Reading =
   /** Something you handled, from history: the card or decision as it went, and what the work did. */
   | { kind: 'history'; key: string; title: string }
   | { kind: 'text'; title: string; text: string }
+  /** A file attached to the next message, before it's sent (Space or right click → Preview). */
+  | { kind: 'file'; key: number; title: string }
   | { kind: 'facts'; title: string; facts: Fact[] }
   | { kind: 'checks'; title: string; checks: Check[] }
 
@@ -2302,6 +2339,38 @@ function savedOpened(): string[] | null {
 export function orderedOptions(card: NeedsYouItem): string[] {
   const rec = card.recommendation
   return rec && card.options.includes(rec) ? [rec, ...card.options.filter((o) => o !== rec)] : card.options
+}
+
+/** Whether `item` has every word of `query` in what it says: its title, its text, where it is,
+ * who it's from, the PRs and issues it's about. Any case; an empty query matches everything. */
+export function matches(item: Item, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return true
+  const text =
+    item.kind === 'decision'
+      ? [
+          item.decision.question,
+          item.decision.context,
+          item.decision.task_title,
+          item.decision.project,
+          item.decision.source?.from,
+          item.decision.source?.place,
+          ...item.decision.options,
+          ...(item.decision.refs ?? []).map((r) => r.id),
+        ]
+      : [
+          item.note.title,
+          item.note.body,
+          item.note.project,
+          item.note.source?.from,
+          item.note.source?.place,
+          item.note.reply?.to,
+          item.note.reply?.place,
+          item.note.reply?.said,
+          ...(item.note.refs ?? []).map((r) => r.id),
+        ]
+  const hay = text.filter(Boolean).join('\n').toLowerCase()
+  return words.every((w) => hay.includes(w))
 }
 
 /** An entry's identity across briefs: `d3` for decision 3, `c7` for card 7. */

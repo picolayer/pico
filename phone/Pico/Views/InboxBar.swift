@@ -26,11 +26,48 @@ struct InboxBar: View {
     private var projects: [String] { distinct(items.map(\.project), inbox.filters.project) }
 
     var body: some View {
+        VStack(spacing: 6) {
+            if inbox.finding { findField }
+            bar
+        }
+    }
+
+    @FocusState private var findFocused: Bool
+
+    /// "Find in inbox…": only cards with every word typed show.
+    private var findField: some View {
+        @Bindable var inbox = inbox
+        return HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.dim)
+            TextField("Find in inbox…", text: $inbox.query)
+                .focused($findFocused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .accessibilityIdentifier("inbox-find")
+            Button {
+                inbox.query = ""
+                inbox.finding = false
+            } label: {
+                Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(.dim).frame(width: 28, height: 28)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Stop Finding")
+        }
+        .font(.subheadline)
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
+        .frame(height: 38)
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentMark, lineWidth: 1))
+        .onAppear { findFocused = true }
+    }
+
+    private var bar: some View {
         HStack(spacing: 4) {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
                     chips
-                    if inbox.display.unreadOnly || inbox.filters.any {
+                    if inbox.display.unreadOnly || inbox.filters.any || !inbox.query.isEmpty {
                         Text(hidden == 0 ? "none hidden" : "\(hidden) hidden")
                             .font(.caption)
                             .foregroundStyle(.dim)
@@ -39,6 +76,7 @@ struct InboxBar: View {
             }
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            find
             unread
             filter
             display
@@ -87,6 +125,23 @@ struct InboxBar: View {
     }
 
     // MARK: The three buttons
+
+    private var find: some View {
+        Button {
+            if inbox.finding {
+                inbox.query = ""
+                inbox.finding = false
+            } else {
+                inbox.finding = true
+            }
+        } label: {
+            tool("magnifyingglass", on: inbox.finding)
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("f", modifiers: .command)
+        .accessibilityLabel("Find in Inbox")
+        .accessibilityIdentifier("inbox-find-button")
+    }
 
     private var unread: some View {
         Button {

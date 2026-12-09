@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closeMenus } from '../menus'
   import { HttpApi } from '../api/client'
   import type { Host } from '../host'
   import { isPromptKey } from '../drafts'
@@ -74,7 +75,10 @@
     window.addEventListener('storage', onStorage)
     window.addEventListener('focus', onFocus)
     window.addEventListener('blur', onFocus)
+    // Pico lost focus (you went to another app): what opened out of the panel closes.
+    window.addEventListener('blur', closeMenus)
     return () => {
+      window.removeEventListener('blur', closeMenus)
       window.removeEventListener('focus', onFocus)
       window.removeEventListener('blur', onFocus)
       offUpdates?.()

@@ -178,6 +178,22 @@ enum InboxItem: Identifiable, Hashable, Sendable {
             return c.tone == .done ? .finished : .note
         }
     }
+    /// Whether it has every word of `query` in what it says (its title, text, where it is, who
+    /// it's from, its PRs and issues), as on the Mac. Any case; nothing typed matches everything.
+    func matches(_ query: String) -> Bool {
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return true }
+        let said: [String?]
+        switch self {
+        case .decision(let d):
+            said = [d.question, d.context, d.taskTitle, d.project, d.source?.from, d.source?.place] + d.options + d.refs.map(\.id)
+        case .card(let c):
+            said = [c.title, c.body, c.project, c.source?.from, c.source?.place, c.reply?.to, c.reply?.place, c.reply?.said] + c.refs.map(\.id)
+        }
+        let hay = said.compactMap { $0 }.joined(separator: "\n").lowercased()
+        return words.allSatisfy { hay.contains($0) }
+    }
+
     /// Who it's from: who wrote the message it's about, or whom a reply answers.
     var from: String? {
         switch self {
@@ -209,6 +225,9 @@ final class InboxSettings {
     private let defaults: UserDefaults
 
     var filters: InboxFilters { didSet { save(filters, Keys.filters) } }
+    /// Finding in the inbox: the field shows, and only cards with every word typed (not kept).
+    var finding = false
+    var query = ""
     var display: InboxDisplay { didSet { save(display, Keys.display) } }
     var priorities: Priorities {
         didSet {
@@ -243,6 +262,8 @@ final class InboxSettings {
 
     /// Back to how it starts (the sample data, the snapshots).
     func reset() {
+        finding = false
+        query = ""
         filters = InboxFilters()
         display = InboxDisplay()
         priorities = Priorities()
@@ -260,6 +281,7 @@ final class InboxSettings {
     /// Whether `item` passes the filters: in each field with any picked, it's one of them.
     func passes(_ item: InboxItem, unread: Bool) -> Bool {
         if display.unreadOnly, !unread { return false }
+        if !item.matches(query) { return false }
         let f = filters
         if !f.kind.isEmpty, !f.kind.contains(item.kind) { return false }
         if !f.from.isEmpty, !f.from.contains(item.from ?? "") { return false }
@@ -274,7 +296,8 @@ final class InboxSettings {
     /// all of that. `keep` stays though the filters would hide it (the card you have open).
     func arrange(_ brief: Brief, isNew: (String) -> Bool, keep: String? = nil) -> [CardGroup] {
         let all: [InboxItem] = brief.needsYou.map(InboxItem.decision) + brief.cards.map(InboxItem.card)
-        let shown = all.enumerated().filter { passes($0.element, unread: isNew($0.element.key)) || $0.element.key == keep }
+        // The open card stays though opening it made it read; not past what you typed or picked.
+        let shown = all.enumerated().filter { passes($0.element, unread: isNew($0.element.key) || $0.element.key == keep) }
         let d = display
         func before(_ a: (offset: Int, element: InboxItem), _ b: (offset: Int, element: InboxItem)) -> Bool {
             if d.unreadFirst {
