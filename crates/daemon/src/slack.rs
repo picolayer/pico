@@ -248,6 +248,40 @@ async fn keep_style_fresh(state: Arc<AppState>, client: Client) {
     }
 }
 
+/// How often Slack's directory is read again: people join, change their name or position.
+const PEOPLE_EVERY: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// Keep who's in the workspace (names, handles, positions, photos), so cards can show anyone
+/// they name as a person, not only who sent them.
+async fn keep_people_fresh(state: Arc<AppState>, client: Client) {
+    loop {
+        match client.people("").await {
+            Ok(people) => {
+                let seen: Vec<pico_core::people::Seen> = people
+                    .into_iter()
+                    .map(|p| pico_core::people::Seen {
+                        name: p.name,
+                        slack_id: p.id,
+                        handle: Some(p.handle),
+                        title: p.title,
+                        avatar: p.avatar,
+                    })
+                    .collect();
+                match pico_core::people::seen(&state.store, &seen).await {
+                    Ok(true) => {
+                        tracing::info!(people = seen.len(), "slack: read the workspace's people");
+                        state.changed.send_replace(());
+                    }
+                    Ok(false) => {}
+                    Err(e) => tracing::warn!(error = %e, "slack: couldn't keep the workspace's people"),
+                }
+            }
+            Err(e) => tracing::warn!(error = %e, "slack: couldn't read the workspace's people"),
+        }
+        tokio::time::sleep(PEOPLE_EVERY).await;
+    }
+}
+
 /// How long Slack may be away before the panel says so: a reconnect takes seconds.
 const DOWN_AFTER: Duration = Duration::from_secs(45);
 
@@ -328,6 +362,7 @@ pub async fn run(state: Arc<AppState>) {
         tracing::info!(channels = ?watched, groups = ?handles, "slack: watching");
         let watch = Watch { channels: watched.clone(), groups: followed.clone() };
         tokio::spawn(keep_style_fresh(state.clone(), client.clone()));
+        let directory = tokio::spawn(keep_people_fresh(state.clone(), client.clone()));
         let out = pico_slack::Out { messages: tx, asks: asks_tx, reactions: reactions_tx };
         let watching = tokio::spawn(pico_slack::watch(client, watch, files.threads.clone(), out, status_tx, stop_rx));
 
@@ -357,6 +392,7 @@ pub async fn run(state: Arc<AppState>) {
             }
         };
         let _ = stop_tx.send(true);
+        directory.abort();
         let _ = watching.await;
         if closed {
             return;

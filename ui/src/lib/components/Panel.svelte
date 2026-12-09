@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setContext } from 'svelte'
   import { onMount, tick } from 'svelte'
   import { slide } from 'svelte/transition'
   import { X } from '@lucide/svelte'
@@ -47,6 +48,9 @@
     /** Call `f` when Settings is asked for from outside the panel (the menu bar). */
     onSettings?: (f: () => void) => () => void
   } = $props()
+  // Who people are, for the pills on the cards (PersonPill).
+  // svelte-ignore state_referenced_locally
+  setContext('pico', pico)
 
   // Tasks named in text anywhere below ("t24") show as pills with what they did.
   provideTasks({ task: (id) => pico.task(id), thread: (t) => pico.thread(t) })
@@ -292,6 +296,7 @@
                   <!-- Its priority's icon, unless its group already says it. -->
                   {@const priority = pico.display.groupBy === 'priority' ? null : level(priorityOf(item), pico.priorities)}
                   {@const fresh = pico.isNew(item)}
+                  {@const people = pico.facts(item).people}
                   <!-- A card you've acted on folds away; the next one opens in its place (pico.leave). -->
                   <div
                     role="presentation"
@@ -311,6 +316,7 @@
                         {selected}
                         {fresh}
                         {priority}
+                        involved={people}
                         onselect={() => toggle(item)}
                         onchoose={(n) => {
                           pico.selectCard(item.decision.decision_id)
@@ -330,6 +336,7 @@
                         {selected}
                         {fresh}
                         {priority}
+                        involved={people}
                         acted={pico.acted.filter((k) => k.startsWith(`${item.note.id}:`)).map((k) => Number(k.split(':')[1]))}
                         onselect={() => toggle(item)}
                         onact={(index) => {

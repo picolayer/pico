@@ -1,6 +1,7 @@
 // The daemon's HTTP API. Types come from the Rust protocol crate (`./types`, generated).
 
 import type { Ack } from './types/Ack'
+import type { Person } from './types/Person'
 import type { Attention } from './types/Attention'
 import type { SpendReport } from './types/SpendReport'
 import type { AnswerRequest } from './types/AnswerRequest'
@@ -154,6 +155,10 @@ export interface Api {
   learned(): Promise<Learned[]>
   /** The rules as you left them: changed, added (id 0), or deleted by leaving them out. */
   setLearned(rules: Learned[]): Promise<Learned[]>
+  /** Everyone Pico knows (Slack's directory), with what it learned about them. */
+  people(): Promise<Person[]>
+  /** What you changed about someone (their name, handle and photo stay Slack's). */
+  setPerson(person: Person): Promise<Person>
   /** Sign in again where it expired (`aws`, a profile): it opens your browser. */
   renewSignin(kind: string, profile: string): Promise<unknown>
   /**
@@ -389,6 +394,14 @@ export class HttpApi implements Api {
 
   setLearned(rules: Learned[]): Promise<Learned[]> {
     return this.request('PUT', '/v1/learned', rules)
+  }
+
+  people(): Promise<Person[]> {
+    return this.request('GET', '/v1/people')
+  }
+
+  setPerson(person: Person): Promise<Person> {
+    return this.request('PUT', `/v1/people/${person.id}`, person)
   }
 
   renewSignin(kind: string, profile: string): Promise<unknown> {

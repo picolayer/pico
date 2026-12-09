@@ -93,6 +93,7 @@ pub async fn lookup(repo: String, number: u64) -> Option<Known> {
             ended_at: time(&issue, "closed_at"),
             review: None,
             reviewed_at: None,
+            issues: vec![],
         });
     }
     let pr = gh_json(&format!("repos/{repo}/pulls/{number}")).await?;
@@ -106,13 +107,45 @@ pub async fn lookup(repo: String, number: u64) -> Option<Known> {
         RefState::Open
     };
     let (review, reviewed_at) = my_review(&repo, number).await.unzip();
+    let issues = linked_issues(&repo, number).await;
     Some(Known {
         kind: RefKind::Pr,
         state,
         ended_at: time(&pr, "merged_at").or_else(|| time(&pr, "closed_at")),
         review,
         reviewed_at,
+        issues,
     })
+}
+
+/// The issues a PR closes, as GitHub links them (`owner/name#123`); none when it can't say.
+async fn linked_issues(repo: &str, number: u64) -> Vec<String> {
+    let Some((owner, name)) = repo.split_once('/') else { return vec![] };
+    let query = "query($o:String!,$n:String!,$p:Int!){repository(owner:$o,name:$n){pullRequest(number:$p){closingIssuesReferences(first:10){nodes{number repository{nameWithOwner}}}}}}";
+    let args = [
+        "api".to_string(),
+        "graphql".into(),
+        "-f".into(),
+        format!("query={query}"),
+        "-f".into(),
+        format!("o={owner}"),
+        "-f".into(),
+        format!("n={name}"),
+        "-F".into(),
+        format!("p={number}"),
+    ];
+    let Some(v) = gh_run(&args).await else { return vec![] };
+    v["data"]["repository"]["pullRequest"]["closingIssuesReferences"]["nodes"]
+        .as_array()
+        .map(|nodes| {
+            nodes
+                .iter()
+                .filter_map(|n| {
+                    Some(format!("{}#{}", n["repository"]["nameWithOwner"].as_str()?, n["number"].as_u64()?))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Your latest review on a PR (not one still pending), and when.
@@ -132,8 +165,13 @@ async fn my_review(repo: &str, number: u64) -> Option<(String, Time)> {
 
 /// `gh api <path>`, as JSON.
 async fn gh_json(path: &str) -> Option<serde_json::Value> {
+    gh_run(&["api".to_string(), path.to_string()]).await
+}
+
+/// `gh <args>`, its output as JSON.
+async fn gh_run(args: &[String]) -> Option<serde_json::Value> {
     let out = Command::new(gh())
-        .args(["api", path])
+        .args(args)
         .stdin(std::process::Stdio::null())
         .kill_on_drop(true)
         .output()
@@ -262,7 +300,14 @@ mod tests {
     }
 
     fn pr(state: RefState, ended: Option<&str>) -> Known {
-        Known { kind: RefKind::Pr, state, ended_at: ended.map(|t| t.parse().unwrap()), review: None, reviewed_at: None }
+        Known {
+            kind: RefKind::Pr,
+            state,
+            ended_at: ended.map(|t| t.parse().unwrap()),
+            review: None,
+            reviewed_at: None,
+            issues: vec![],
+        }
     }
 
     #[test]
@@ -299,6 +344,7 @@ mod tests {
             ended_at: Some("2026-12-04T19:00:00Z".parse().unwrap()),
             review: None,
             reviewed_at: None,
+            issues: vec![],
         };
         let open = Known { state: RefState::Open, ended_at: None, ..done.clone() };
         assert_eq!(changed(since, "#26618", Some(&open), &done), ["issue #26618 was completed"]);
@@ -312,6 +358,7 @@ mod tests {
             ended_at: None,
             review: Some("APPROVED".into()),
             reviewed_at: Some("2026-12-04T18:30:00Z".parse().unwrap()),
+            issues: vec![],
         };
         assert_eq!(changed(since, "#26630", None, &approved), ["the user approved PR #26630"]);
         assert!(changed(since, "#26630", Some(&approved), &approved).is_empty());

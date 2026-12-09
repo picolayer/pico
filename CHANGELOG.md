@@ -11,6 +11,9 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- People on cards are pills: who sent it, who else is in its conversation, and whom it names. Hover over one (on the iPhone, touch and hold) for their position, Slack handle and GitHub login; click it for all Pico knows about working with them: their goal and what they're after now, what they work on and know, how they like things, how you write to them, what you can hand them and what they hand you, and what they may do where. Edit any of it. Pico learns it as it goes (`remember_person`), and goes by it; what someone may do it takes only from your own words. The daemon keeps Slack's directory (`GET /v1/people`).
+- Someone named only in a card's text ("Sync with Nadir") counts as involved: a full name, an @handle, or a first name only one person in Slack has.
+- A PR's linked issues show beside it on its card, as GitHub links them.
 - The inbox tab says how many cards are new and how many there are ("3/12", new in the accent), counting only what the inbox's filters let through. On the iPhone too.
 - The inbox's filters are checklists: a box beside each choice, ticked in the accent, as many as you like (type, people, projects, priorities).
 - An **Involved** filter: cards someone is in, not only those they sent. Who else is in the Slack group DM and who the message mentions come with each Slack message (`source.people`), and a card that names someone counts too. On the iPhone as well.
@@ -244,6 +247,7 @@ while it changes fast), and commits follow
   through the API) are kept only in developer mode; what went wrong is always kept.
 
 ### Fixed
+- Each project's colour and icon showed only after Settings had been opened once.
 - Opening the inbox's display options no longer puts a focus ring on Group by; a pop-up button shows its ring only once you use the keyboard in it.
 - A menu opened from the panel (the inbox's filters, the +, the shield) no longer stays floating over other apps once the island closes or Pico loses focus, and closing one no longer leaves a focus ring on its button.
 - On the iPhone, sending a reply or reacting ✅ shows the next card, as it should, instead of going back to the list (the card screens never got the way to step on, and a card swapped in kept the last one's next).

@@ -152,7 +152,7 @@ struct CardsView: View {
     /// `mark`: its priority's icon, unless its group says it.
     private func decisionRow(_ decision: Decision, mark: Bool) -> some View {
         NavigationLink(value: Route.decision(decision.decisionId)) {
-            DecisionRow(decision: decision, new: model.isNew("d\(decision.decisionId)"), priority: mark ? inbox.priorities : nil)
+            DecisionRow(decision: decision, new: model.isNew("d\(decision.decisionId)"), priority: mark ? inbox.priorities : nil, people: model.people(in: .decision(decision)))
         }
         .picoRow()
         .swipeActions(edge: .leading) {
@@ -166,7 +166,7 @@ struct CardsView: View {
 
     private func cardRow(_ card: Card, mark: Bool) -> some View {
         NavigationLink(value: Route.card(card.id)) {
-            CardRow(card: card, new: model.isNew("c\(card.id)"), priority: mark ? inbox.priorities : nil)
+            CardRow(card: card, new: model.isNew("c\(card.id)"), priority: mark ? inbox.priorities : nil, people: model.people(in: .card(card)))
         }
         .picoRow()
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -276,6 +276,8 @@ struct CardRow: View {
     var new = false
     /// How priorities show; nil when its group says it.
     var priority: Priorities? = nil
+    /// Who's in it, as pills.
+    var people: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -306,7 +308,7 @@ struct CardRow: View {
                     .foregroundStyle(.muted)
                     .lineLimit(1)
             }
-            RowFooter(project: card.project, space: card.space, at: card.updatedAt, ids: ["c\(card.id)"] + (card.taskId.map { ["t\($0)"] } ?? []), refs: card.refs) {
+            RowFooter(project: card.project, space: card.space, at: card.updatedAt, ids: ["c\(card.id)"] + (card.taskId.map { ["t\($0)"] } ?? []), refs: card.refs, people: people) {
                 Tally(checks: card.checks, reads: card.artifacts.count)
             }
         }
@@ -348,6 +350,8 @@ struct DecisionRow: View {
     var new = false
     /// How priorities show; nil when its group says it.
     var priority: Priorities? = nil
+    /// Who's in it, as pills.
+    var people: [String] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -376,7 +380,7 @@ struct DecisionRow: View {
                     .foregroundStyle(.muted)
                     .lineLimit(1)
             }
-            RowFooter(project: decision.project, space: decision.space, at: decision.createdAt, ids: ["d\(decision.decisionId)"], refs: decision.refs) {
+            RowFooter(project: decision.project, space: decision.space, at: decision.createdAt, ids: ["d\(decision.decisionId)"], refs: decision.refs, people: people) {
                 if !decision.asked.isEmpty {
                     Label("\(decision.asked.count)", systemImage: "bubble.left.and.bubble.right")
                         .font(.caption)
@@ -396,6 +400,8 @@ private struct RowFooter<Extra: View>: View {
     var ids: [String] = []
     /// The PRs and issues it's about, beside the project, as on the Mac's closed cards.
     var refs: [WorkRef] = []
+    /// Who's in it: a pill or two, as fit.
+    var people: [String] = []
     @ViewBuilder var extra: Extra
 
     var body: some View {
@@ -408,6 +414,11 @@ private struct RowFooter<Extra: View>: View {
             ViewThatFits(in: .horizontal) {
                 ForEach((0...min(refs.count, 3)).reversed(), id: \.self) { n in
                     HStack(spacing: 6) { ForEach(refs.prefix(n), id: \.self) { RefChip($0) } }
+                }
+            }
+            ViewThatFits(in: .horizontal) {
+                ForEach((0...min(people.count, 2)).reversed(), id: \.self) { n in
+                    HStack(spacing: 6) { ForEach(people.prefix(n), id: \.self) { PersonPill(name: $0) } }
                 }
             }
             extra

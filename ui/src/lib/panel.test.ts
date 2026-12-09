@@ -1446,6 +1446,42 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(screen.queryByRole('menu', { hidden: true })).not.toBeInTheDocument())
   })
 
+  test('people are pills: hovering says who they are, a click shows all Pico knows; a first name in the text is them', async () => {
+    const { api, pico, user } = await open()
+    api.peopleList = [
+      { id: 1, name: 'Nadir Akhmetov', slack_id: 'U0NADIR', slack_handle: 'nadir', title: 'Platform engineer', github: 'nakhmetov', expertise: ['Terraform'] },
+      { id: 2, name: 'Mark Twain', slack_handle: 'mark' },
+      { id: 3, name: 'Ken Lee', slack_handle: 'ken484' },
+    ]
+    api.brief({
+      cards: [
+        note(7, 'Sync with Nadir and delete amplified-llm', { source: { via: 'slack', url: null, place: 'DM', from: 'Ken' } }),
+        note(8, 'Mark PR ready for review', { body: 'No CI failures.' }),
+      ],
+    })
+    await screen.findByText('Sync with Nadir and delete amplified-llm')
+    // The one named, and who sent it, as the directory has them; "Mark PR…" isn't Mark.
+    await waitFor(() => expect(pico.facts(pico.allItems.find((i) => i.kind === 'note' && i.note.id === 7)!).people).toEqual(['Ken Lee', 'Nadir Akhmetov']))
+    expect(pico.facts(pico.allItems.find((i) => i.kind === 'note' && i.note.id === 8)!).people).toEqual([])
+    const sync = cards().find((c) => c.textContent?.includes('Sync with Nadir'))!
+    expect(within(sync).getAllByTestId('person').map((p) => p.querySelector('.name')?.textContent)).toEqual(['Ken Lee', 'Nadir Akhmetov'])
+
+    pico.toggleFilter('involved', 'Nadir Akhmetov', 'mouse')
+    await waitFor(() => expect(cards().map((c) => c.querySelector('.title')?.textContent)).toEqual(['Sync with Nadir and delete amplified-llm']))
+
+    await user.click(within(sync).getByRole('button', { name: 'About Nadir Akhmetov' }))
+    const reader = await screen.findByRole('dialog')
+    expect(within(reader).getByText('Platform engineer')).toBeInTheDocument()
+    expect(within(reader).getByText('GitHub nakhmetov')).toBeInTheDocument()
+    expect(within(reader).getByText('Terraform')).toBeInTheDocument()
+    await user.click(within(reader).getByRole('button', { name: 'Edit' }))
+    await user.type(within(reader).getByRole('textbox', { name: /What they’re after now/ }), 'Moving infra to Terraform')
+    await user.click(within(reader).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.callsOf('set_person')).toHaveLength(1))
+    expect(api.callsOf('set_person')[0]).toMatchObject({ person: { id: 1, current_goal: 'Moving infra to Terraform', github: 'nakhmetov' } })
+    expect(await within(reader).findByText('Moving infra to Terraform')).toBeInTheDocument()
+  })
+
   test("the inbox's tab says how many are new, of how many, as the filters have it", async () => {
     const { api, pico, user } = await open()
     api.brief({ cards: [serde] }) // up before the panel first ran: not new

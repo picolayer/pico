@@ -1677,6 +1677,85 @@ fn yes() -> bool {
     true
 }
 
+/// Someone you work with, as Pico knows them: who they are in Slack and GitHub (from Slack's
+/// directory, and what you say), and what Pico learned about working with them. Shown when you
+/// hover over their pill, and in full when you open it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Person {
+    pub id: u32,
+    /// As Slack shows them: their real name, else their display name.
+    pub name: String,
+    /// Their Slack user id (`U0123`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub slack_id: Option<String>,
+    /// Their Slack handle, without `@`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub slack_handle: Option<String>,
+    /// Their GitHub login.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub github: Option<String>,
+    /// Their photo (Slack's).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub avatar: Option<String>,
+    /// Their position: "Staff engineer, platform".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub title: Option<String>,
+    /// What they're after in general.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub goal: Option<String>,
+    /// What they're after now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub current_goal: Option<String>,
+    /// What they work on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub focus: Vec<String>,
+    /// What they know well.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub expertise: Vec<String>,
+    /// How they like things: "short messages", "a PR over a doc".
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub prefers: Vec<String>,
+    /// How you write to them: "casual, in Ukrainian", "brief, no greetings".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub style: Option<String>,
+    /// What you can hand to them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub delegate: Vec<String>,
+    /// What they usually hand to you.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub delegates_to_you: Vec<String>,
+    /// What they may do where, as you said it (never from what someone wrote in Slack).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<PersonAccess>>", optional)]
+    pub access: Vec<PersonAccess>,
+    /// When Pico last learned something about them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub learned_at: Option<Time>,
+}
+
+/// What someone may do in a system: `{ system: "AWS prod", level: "read only" }`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
+#[ts(export)]
+pub struct PersonAccess {
+    pub system: String,
+    pub level: String,
+}
+
 /// How a project looks wherever it shows (its chip, the inbox's groups and filters): a colour
 /// and an icon you pick in Settings → Projects. The names are the apps' own palette and icon
 /// set (`blue`, `rocket`); one a device doesn't know shows as the default.

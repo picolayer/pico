@@ -378,7 +378,7 @@ struct GroupingTests {
         #expect(shown == cards.prefix(3).map { "c\($0.id)" }, "in the group DM, the sender, and named in the text; not Dan's")
         inbox.toggle(involved: "Dan")
         #expect(inbox.arrange(brief, isNew: { _ in false }).flatMap(\.items).count == 4, "several at once: any of them")
-        #expect(InboxItem.card(cards[2]).people(known: ["Bo", "Bob"]) == ["Bob"], "a whole name, not part of one")
+        #expect(InboxItem.card(cards[2]).people(known: ["Bo", "Bob"].map { PersonAlias(text: $0, name: $0, exact: false) }) == ["Bob"], "a whole name, not part of one")
     }
 
     @MainActor @Test func theInboxCountsWhatsNewOfWhatTheFiltersLetThrough() {
@@ -392,6 +392,33 @@ struct GroupingTests {
         inbox.finding = true
         inbox.query = "zzz-nothing"
         #expect(inbox.tally(brief, isNew: { _ in true }).total == brief.needsYou.count, "not what's typed in Find")
+    }
+
+    @MainActor @Test func aFirstNameInTheTextIsThePersonAndAVerbIsNot() {
+        let people = People()
+        people.all = [
+            Person(id: 1, name: "Nadir Akhmetov", slackHandle: "nadir"),
+            Person(id: 2, name: "Mark Twain", slackHandle: "mark"),
+            Person(id: 3, name: "Ken Lee", slackHandle: "ken484"),
+            Person(id: 4, name: "Ken Ito"),
+        ]
+        #expect(people.find("nadir")?.id == 1)
+        #expect(people.find("@ken484")?.id == 3)
+        #expect(people.find("Ken") == nil, "two Kens: not a guess")
+        let aliases = people.aliases(names: [])
+        #expect(aliases.contains(PersonAlias(text: "Nadir", name: "Nadir Akhmetov", exact: true)))
+        #expect(!aliases.contains { $0.text == "Ken" }, "a first name two people have")
+        let first = Brief.sample.cards.first { $0.danger == nil }!
+        var sync = first
+        sync.source = nil
+        sync.reply = nil
+        sync.title = "Sync with Nadir and delete amplified-llm"
+        sync.body = nil
+        var mark = sync
+        mark.title = "Mark PR ready for review"
+        #expect(InboxItem.card(sync).people(known: aliases) == ["Nadir Akhmetov"])
+        #expect(InboxItem.card(mark).people(known: aliases) == [], "Mark, the verb")
+        #expect(People.initials("Nadir Akhmetov") == "NA")
     }
 
     @MainActor @Test func aProjectsLookIsKeptByNameAndDroppedWhenBackToItsOwn() {

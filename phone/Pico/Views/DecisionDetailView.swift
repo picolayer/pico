@@ -48,7 +48,7 @@ struct DecisionDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     HStack(spacing: 8) {
-                        ChipsLine(project: decision.project, space: decision.space, refs: decision.refs)
+                        ChipsLine(project: decision.project, space: decision.space, refs: decision.refs, people: model.people(in: .decision(decision)))
                         Spacer(minLength: 0)
                         DevId(id: "d\(decision.decisionId)")
                         if let task = decision.taskId { DevId(id: "t\(task)") }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PersonPill from './PersonPill.svelte'
   import { LoaderCircle, MessageCircleQuestion } from '@lucide/svelte'
   import type { NeedsYouItem } from '../api/types/NeedsYouItem'
   import { ago, selecting, splitQuestion, toolCall } from '../format'
@@ -17,6 +18,7 @@
   // asked about it and the answers; then the options laid out (what each does, its pros and
   // cons, one click away), recommended first. "Ask about this…" opens its chat.
   let {
+    involved = [],
     card,
     project,
     space = null,
@@ -31,6 +33,8 @@
     onweigh,
     onopen,
   }: {
+    /** Who's in it (who sent it, who else is in its conversation, whom it names): pills. */
+    involved?: string[]
     card: NeedsYouItem
     /** The chip to show (none when the group already says it). */
     project: string | null
@@ -52,6 +56,11 @@
     onweigh: (option: string) => void
     onopen: (url: string) => void
   } = $props()
+
+  /** A few people, then how many more. */
+  const PEOPLE_SHOWN = 3
+  const shownPeople = $derived(involved.slice(0, PEOPLE_SHOWN))
+  const morePeople = $derived(Math.max(0, involved.length - PEOPLE_SHOWN))
 
   const q = $derived(splitQuestion(card.question))
   // Why it needs deciding: never hidden behind a button.
@@ -120,10 +129,12 @@
   </div>
   <!-- Where it came from, its project and the PRs and issues it's about: under the title, so the
        title has the whole line. -->
-  {#if card.source || project || space || (card.refs ?? []).length > 0}
+  {#if card.source || project || space || (card.refs ?? []).length > 0 || involved.length > 0}
     <div class="pills">
       {#if card.source}<SourceChip source={card.source} {onopen} />{/if}
       {#if project || space}<ProjectChip name={project} {space} />{/if}
+      {#each shownPeople as name (name)}<PersonPill {name} {onopen} />{/each}
+      {#if morePeople > 0}<span class="more-people" title={involved.slice(PEOPLE_SHOWN).join(', ')}>+{morePeople}</span>{/if}
       {#each card.refs ?? [] as r (r.url ?? r.id)}<RefChip ref={r} {onopen} />{/each}
     </div>
   {/if}
@@ -158,6 +169,11 @@
 </div>
 
 <style>
+  .more-people {
+    align-self: center;
+    color: var(--dim);
+    font: 11px var(--sans);
+  }
   .why {
     margin: 4px 0 0;
     color: var(--muted);

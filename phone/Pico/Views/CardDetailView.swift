@@ -151,7 +151,7 @@ struct CardDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
-                ChipsLine(project: card.project, space: card.space, refs: card.refs)
+                ChipsLine(project: card.project, space: card.space, refs: card.refs, people: model.people(in: .card(card)))
                 Spacer(minLength: 0)
                 DevId(id: "c\(card.id)")
                 if let task = card.taskId { DevId(id: "t\(task)") }

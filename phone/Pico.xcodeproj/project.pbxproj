@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		03F3EB024C49732FEF9ECF35 /* PersonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EB7E689A9970169D8847946 /* PersonView.swift */; };
 		04117F6F4399A5CC7B567591 /* sending-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 7CD04E66A533D1D1653DE373 /* sending-dark.png */; };
 		0538EF1CB7D1FCBB20E77623 /* PicoActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8E9398D36963782BF266131D /* PicoActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		067BD16E4BA1084298ACD6CC /* settings-projects.png in Resources */ = {isa = PBXBuildFile; fileRef = 77BFEF0F2D31D5AADAF696E3 /* settings-projects.png */; };
@@ -26,6 +27,7 @@
 		1EF975B5361BF29DEA9D8671 /* settings-contexts.png in Resources */ = {isa = PBXBuildFile; fileRef = FA23C2BDD198C00AAD03074F /* settings-contexts.png */; };
 		1FF1873FD4CEED3A76C820B0 /* PicoActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D8BD41681BF29443F1D5949 /* PicoActivity.swift */; };
 		215F1ECED7BD65017B8CB8A6 /* PicoMascot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD84765A5417B0BF1481340C /* PicoMascot.swift */; };
+		22AAF7C16C23C3DA586FE470 /* People.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8126097769BA9725EBFBD2C9 /* People.swift */; };
 		2462FE889BAD1441850C5A55 /* TasksView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A818EA1D2BE225F299F05B7B /* TasksView.swift */; };
 		2853F21336F851B19CAEC55A /* card-quarantine-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 3B41A802AB2D2081D531BEC0 /* card-quarantine-dark.png */; };
 		28F1B1E8A326044B395D6B1B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 36914E269DED89FEEFBD83AF /* Assets.xcassets */; };
@@ -231,6 +233,7 @@
 		694A07F8E57408BD5AAD93F2 /* Content.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Content.swift; sourceTree = "<group>"; };
 		6C0DE4322520D9F76BC8C4FB /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		6CE980C5B8EEC13B669FA508 /* slack-message-long-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "slack-message-long-dark.png"; sourceTree = "<group>"; };
+		6EB7E689A9970169D8847946 /* PersonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonView.swift; sourceTree = "<group>"; };
 		6F66B3D370257B98E44BF8CB /* settings-buttons.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "settings-buttons.png"; sourceTree = "<group>"; };
 		71153CC3008A6787504E9202 /* Pico.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Pico.entitlements; sourceTree = "<group>"; };
 		720BE058E6D4B030236D9B94 /* sending.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = sending.png; sourceTree = "<group>"; };
@@ -244,6 +247,7 @@
 		7D0007B4316ACBC99D45B415 /* Daemon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Daemon.swift; sourceTree = "<group>"; };
 		7D8BD41681BF29443F1D5949 /* PicoActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoActivity.swift; sourceTree = "<group>"; };
 		7ED9992A1B50500A30C7CD55 /* settings.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = settings.png; sourceTree = "<group>"; };
+		8126097769BA9725EBFBD2C9 /* People.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = People.swift; sourceTree = "<group>"; };
 		81D6E12BA6419C342397D90D /* DEVICE */ = {isa = PBXFileReference; path = DEVICE; sourceTree = "<group>"; };
 		8555F52F515CFAC2ADD2BA4A /* BriefCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefCache.swift; sourceTree = "<group>"; };
 		86C6F6B902270246693110C1 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
@@ -378,6 +382,7 @@
 				65F08F1E329B5DFE511DDE6B /* Link.swift */,
 				9B9D84FADA61DE439760D66F /* Looks.swift */,
 				662D921F72D5183546F0786C /* Notifications.swift */,
+				8126097769BA9725EBFBD2C9 /* People.swift */,
 				4FDC78CE94904AD4826842E5 /* Reading.swift */,
 				2E68B7D6FF5AD74C3E1193D6 /* Samples.swift */,
 				A0EA9DF28E010978903C0F2B /* Wire.swift */,
@@ -398,6 +403,7 @@
 				89A44D94E3DB540037C13C7E /* ItemActions.swift */,
 				5A805981C72B059EE6A3FFF7 /* LinkView.swift */,
 				96FB539D8A2F42A8D2620A9A /* MainView.swift */,
+				6EB7E689A9970169D8847946 /* PersonView.swift */,
 				DD1C4D229359AAFE1D127FEA /* RequestsView.swift */,
 				A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */,
 				A818EA1D2BE225F299F05B7B /* TasksView.swift */,
@@ -797,6 +803,8 @@
 				68E69371A52BFF6525D79484 /* MainView.swift in Sources */,
 				E91875E082B3907F56448DF2 /* Marks.swift in Sources */,
 				649A512EB96A5C7BD0B9309F /* Notifications.swift in Sources */,
+				22AAF7C16C23C3DA586FE470 /* People.swift in Sources */,
+				03F3EB024C49732FEF9ECF35 /* PersonView.swift in Sources */,
 				EA7A4024A24F61890251F04D /* PicoApp.swift in Sources */,
 				C38C7839BF299401BAC7041A /* PicoMascot.swift in Sources */,
 				AD86282F6564CD1C8814A512 /* ProjectsView.swift in Sources */,

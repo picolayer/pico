@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PersonPill from './PersonPill.svelte'
   import { tick, untrack } from 'svelte'
   import { CircleCheck, CircleX, ExternalLink, FileText, ShieldAlert, TriangleAlert } from '@lucide/svelte'
   import type { Card } from '../api/types/Card'
@@ -26,6 +27,7 @@
   // A card the lead or a rule put up: a headline; checks and details one click away; then what
   // you can do about it, recommended first.
   let {
+    involved = [],
     note,
     project,
     space = null,
@@ -48,6 +50,8 @@
     onsafe = () => {},
     onadversary = () => {},
   }: {
+    /** Who's in it (who sent it, who else is in its conversation, whom it names): pills. */
+    involved?: string[]
     note: Card
     /** The chip to show (none when the group already says it). */
     project: string | null
@@ -83,6 +87,11 @@
     /** Treat who sent it as adversarial from now on: everything from them goes to quarantine. */
     onadversary?: () => void
   } = $props()
+
+  /** A few people, then how many more. */
+  const PEOPLE_SHOWN = 3
+  const shownPeople = $derived(involved.slice(0, PEOPLE_SHOWN))
+  const morePeople = $derived(Math.max(0, involved.length - PEOPLE_SHOWN))
 
   // @mentions in the reply, as in the prompt: who the `@name` being typed could be; ↑↓ choose,
   // Tab or Enter takes one (as "@Sara Lee", which Send makes a real mention), Escape closes.
@@ -298,9 +307,11 @@
   {#if note.danger}<p class="why-danger">Looks like an attack: {note.danger}</p>{/if}
   <!-- Where it came from, its project and the PRs and issues it's about: under the title, so the
        title has the whole line. -->
-  {#if project || space || note.refs.length > 0}
+  {#if project || space || note.refs.length > 0 || involved.length > 0}
     <div class="pills">
       {#if project || space}<ProjectChip name={project} {space} />{/if}
+      {#each shownPeople as name (name)}<PersonPill {name} {onopen} />{/each}
+      {#if morePeople > 0}<span class="more-people" title={involved.slice(PEOPLE_SHOWN).join(', ')}>+{morePeople}</span>{/if}
       {#each note.refs as r (r.url ?? r.id)}<RefChip ref={r} {onopen} />{/each}
     </div>
   {/if}
@@ -512,6 +523,11 @@
 </div>
 
 <style>
+  .more-people {
+    align-self: center;
+    color: var(--dim);
+    font: 11px var(--sans);
+  }
   .reads {
     display: flex;
     flex-wrap: wrap;

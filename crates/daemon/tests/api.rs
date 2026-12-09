@@ -2121,6 +2121,7 @@ async fn a_card_goes_on_its_own_when_its_pr_merges() {
         ended_at,
         review: None,
         reviewed_at: None,
+        issues: vec![],
     };
     // Still open: nothing goes, and the chip says it's open.
     let open = move |_: String, _: u64| async move { Some(pr(RefState::Open, None)) };
@@ -2186,8 +2187,16 @@ async fn a_number_github_says_is_a_pr_shows_as_one_and_what_happens_to_it_reache
                 ended_at: None,
                 review: Some("APPROVED".into()),
                 reviewed_at: Some(at),
+                issues: vec![],
             },
-            _ => Known { kind: RefKind::Issue, state: RefState::Open, ended_at: None, review: None, reviewed_at: None },
+            _ => Known {
+                kind: RefKind::Issue,
+                state: RefState::Open,
+                ended_at: None,
+                review: None,
+                reviewed_at: None,
+                issues: vec![],
+            },
         })
     };
     assert!(pico_daemon::prs::check(&d.state, look).await.is_empty(), "a PR still open: it doesn't go on its own");
@@ -2315,6 +2324,40 @@ async fn the_time_zone_is_the_mac_s_until_you_choose_one() {
     let wrong = ModelChoice { harness: Some("telepathy".into()), ..ModelChoice::default() };
     c.set_settings(Settings { models: Some(Models { lead: wrong, ..m }), ..Default::default() }).await.unwrap();
     assert_eq!(c.settings().await.unwrap().models.unwrap().lead.harness, None, "not a harness the lead has");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn people_are_listed_and_what_you_change_is_kept() {
+    let d = daemon().await;
+    let seen = pico_core::people::Seen {
+        name: "Nadir Akhmetov".into(),
+        slack_id: "U0NADIR".into(),
+        handle: Some("nadir".into()),
+        title: None,
+        avatar: None,
+    };
+    pico_core::people::seen(&d.store, &[seen]).await.unwrap();
+    let http = reqwest::Client::new();
+    let all: Vec<pico_protocol::Person> =
+        http.get(format!("{}/v1/people", d.url)).bearer_auth(&d.token).send().await.unwrap().json().await.unwrap();
+    assert_eq!(all.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Nadir Akhmetov"]);
+    let mut nadir = all[0].clone();
+    nadir.github = Some("nakhmetov".into());
+    nadir.name = "Someone else".into(); // Slack's, not yours to change
+    let saved: pico_protocol::Person = http
+        .put(format!("{}/v1/people/{}", d.url, nadir.id))
+        .bearer_auth(&d.token)
+        .json(&nadir)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!((saved.name.as_str(), saved.github.as_deref()), ("Nadir Akhmetov", Some("nakhmetov")));
+    let missing = http.put(format!("{}/v1/people/99", d.url)).bearer_auth(&d.token).json(&nadir).send().await.unwrap();
+    assert_eq!(missing.status(), 400);
     d.shut_down().await.unwrap();
 }
 

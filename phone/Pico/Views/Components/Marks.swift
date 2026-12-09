@@ -56,14 +56,17 @@ struct ChipsLine: View {
     let project: String?
     let space: String?
     let refs: [WorkRef]
+    /// Who's in it, as pills that open each person.
+    var people: [String] = []
 
     var body: some View {
-        if project != nil || space != nil || !refs.isEmpty {
+        if project != nil || space != nil || !refs.isEmpty || !people.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
                     if project != nil || space != nil {
                         ProjectChip(name: project, space: space)
                     }
+                    ForEach(people, id: \.self) { PersonLink(name: $0) }
                     ForEach(refs, id: \.id) { ref in
                         if let url = ref.url.flatMap(URL.init(string:)) {
                             Link(destination: url) { RefChip(ref) }

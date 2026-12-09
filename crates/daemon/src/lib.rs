@@ -300,6 +300,15 @@ impl From<pico_core::camera::CameraError> for ApiError {
     }
 }
 
+impl From<pico_core::people::LearnError> for ApiError {
+    fn from(e: pico_core::people::LearnError) -> Self {
+        match e {
+            pico_core::people::LearnError::Store(e) => e.into(),
+            pico_core::people::LearnError::Invalid(why) => ApiError(StatusCode::BAD_REQUEST, why),
+        }
+    }
+}
+
 type ApiResult<T> = Result<Json<T>, ApiError>;
 type Shared = State<Arc<AppState>>;
 
@@ -1860,6 +1869,27 @@ async fn set_learned(
     Ok(Json(saved))
 }
 
+/// `GET /v1/people`: everyone Pico knows (Slack's directory and who it learned about), with what
+/// it learned.
+async fn people(State(s): Shared) -> ApiResult<Vec<pico_protocol::Person>> {
+    Ok(Json(pico_core::people::load(&s.store).await?))
+}
+
+/// `PUT /v1/people/{id}`: what you changed about someone, kept as you wrote it (their name,
+/// handle and photo stay Slack's).
+async fn set_person(
+    State(s): Shared,
+    Path(id): Path<u32>,
+    Json(mut req): Json<pico_protocol::Person>,
+) -> ApiResult<pico_protocol::Person> {
+    req.id = id;
+    let now = s.clock.now();
+    let saved = pico_core::people::edit(&s.store, now, &req).await?;
+    s.store.append_log(now, "person_set", None, &serde_json::json!({"person": id})).await?;
+    s.changed.send_replace(());
+    Ok(Json(saved))
+}
+
 /// `GET /v1/camera/modes`: the modes of Pico's camera on the iPhone (Pico's own until you change
 /// them).
 async fn camera_modes(State(s): Shared) -> ApiResult<Vec<pico_protocol::CameraMode>> {
@@ -2214,6 +2244,8 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/signin/renew", post(renew_signin))
         .route("/v1/contexts", get(contexts).put(set_contexts))
         .route("/v1/learned", get(learned).put(set_learned))
+        .route("/v1/people", get(people))
+        .route("/v1/people/{id}", axum::routing::put(set_person))
         .route("/v1/camera/modes", get(camera_modes).put(set_camera_modes))
         .route("/v1/settings", get(settings).put(set_settings))
         .route("/v1/attachments", post(attach).layer(axum::extract::DefaultBodyLimit::max(attachments::MAX)))

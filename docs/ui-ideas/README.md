@@ -142,6 +142,9 @@ _After Send or a choice._ The card stays on top, hazed, with who it's to and the
 | `undo-a` | Hazed card | Stays where the card was. | built |
 | `undo-b` | Toast with a fuse | The card leaves at once; a toast at the bottom burns down, like Gmail's. | idea |
 | `undo-c` | Draining border | The card's own border drains as the seconds pass. | idea |
+| `undo-d` | One line where it was | The card folds into one quiet line ("↩ Sent to Sam · 4 s · Undo ⌘Z"), a fuse under it; the next card right below. | idea |
+| `undo-e` | Pill in the inbox bar | Nothing in the list: one accent pill over the inbox with a small countdown ring; several say "2 sending". | idea |
+| `undo-f` | In the prompt | A chip at the start of the prompt counts down, where you just acted; ⌘Z or a click takes it back. | idea |
 
 ## Later, not needed, done
 

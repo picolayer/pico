@@ -208,51 +208,65 @@ enum InboxItem: Identifiable, Hashable, Sendable {
         return words.allSatisfy { hay.contains($0) }
     }
 
-    /// Everyone in it: who it's from, who else is in its conversation, and anyone of `known` its
-    /// text names ("@Ada Lovelace", or "Ada Lovelace"), as the Mac's `involved`.
-    func people(known: [String]) -> [String] {
+    /// Everyone in it: who it's from, who else is in its conversation (as the directory names them),
+    /// and anyone `known` says its text names ("@nadir", "Nadir Akhmetov", "Nadir" when only one has
+    /// that name). The Mac's `involved`.
+    @MainActor
+    func people(known: [PersonAlias]) -> [String] {
         var out: [String] = []
-        let direct: [String?]
         let said: [String?]
         switch self {
-        case .decision(let d):
-            direct = [d.source?.from] + (d.source?.people ?? [])
-            said = [d.question, d.context, d.taskTitle]
-        case .card(let c):
-            direct = [from] + (c.source?.people ?? [])
-            said = [c.title, c.body, c.reply?.said]
+        case .decision(let d): said = [d.question, d.context, d.taskTitle]
+        case .card(let c): said = [c.title, c.body, c.reply?.said]
         }
-        for p in direct.compactMap({ $0 }) where !out.contains(p) { out.append(p) }
-        let hay = said.compactMap { $0 }.joined(separator: "\n").lowercased()
-        for name in known where name.count >= 2 && !out.contains(name) && Self.names(hay, name.lowercased()) {
-            out.append(name)
+        for p in direct.map(People.shared.canon) where !out.contains(p) { out.append(p) }
+        let text = said.compactMap { $0 }.joined(separator: "\n")
+        let hay = text.lowercased()
+        for a in known where a.text.count >= 2 && !out.contains(a.name) {
+            if a.exact ? Self.names(text, a.text, notFirst: true) : Self.names(hay, a.text.lowercased(), notFirst: false) {
+                out.append(a.name)
+            }
         }
         return out
     }
 
-    /// Whether `hay` has `name` as a whole name, not part of a word ("Al" in "also").
-    private static func names(_ hay: String, _ name: String) -> Bool {
+    /// Who it's from and who else is in its conversation, as the card says them.
+    private var direct: [String] {
+        switch self {
+        case .decision(let d): return ([d.source?.from] + (d.source?.people ?? [])).compactMap { $0 }
+        case .card(let c): return ([from] + (c.source?.people ?? [])).compactMap { $0 }
+        }
+    }
+
+    /// Whether `hay` has `name` as a whole word, not part of one ("Al" in "also"); `notFirst`: not
+    /// as the text's first word (a capitalised verb, "Mark PR ready").
+    private static func names(_ hay: String, _ name: String, notFirst: Bool) -> Bool {
         var from = hay.startIndex
         while let r = hay.range(of: name, range: from..<hay.endIndex) {
             let before = r.lowerBound == hay.startIndex ? nil : hay[hay.index(before: r.lowerBound)]
             let after = r.upperBound == hay.endIndex ? nil : hay[r.upperBound]
-            if !(before?.isLetter ?? false || before?.isNumber ?? false), !(after?.isLetter ?? false || after?.isNumber ?? false) { return true }
+            let whole = !(before?.isLetter ?? false || before?.isNumber ?? false) && !(after?.isLetter ?? false || after?.isNumber ?? false)
+            let first = hay[hay.startIndex..<r.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            if whole, !(notFirst && first) { return true }
             from = hay.index(after: r.lowerBound)
         }
         return false
     }
 
-    /// Everyone the cards come from or have in them, by name.
+    /// Everyone the cards come from or have in their conversations, as the directory names them.
+    @MainActor
     static func everyone(_ items: [InboxItem]) -> [String] {
         var out: [String] = []
         for item in items {
-            let direct: [String?] = switch item {
-            case .decision(let d): [d.source?.from] + (d.source?.people ?? [])
-            case .card(let c): [item.from] + (c.source?.people ?? [])
-            }
-            for p in direct.compactMap({ $0 }) where !out.contains(p) { out.append(p) }
+            for p in item.direct.map(People.shared.canon) where !out.contains(p) { out.append(p) }
         }
         return out
+    }
+
+    /// How the cards' text may name people: everyone in the directory, and everyone on the cards.
+    @MainActor
+    static func aliases(_ items: [InboxItem]) -> [PersonAlias] {
+        People.shared.aliases(names: everyone(items))
     }
 
     /// Who it's from: who wrote the message it's about, or whom a reply answers.
@@ -341,7 +355,7 @@ final class InboxSettings {
     func toggle(level: Int) { filters.priority.toggle(level) }
 
     /// Whether `item` passes the filters: in each field with any picked, it's one of them.
-    func passes(_ item: InboxItem, unread: Bool, known: [String] = [], finding: Bool = true) -> Bool {
+    func passes(_ item: InboxItem, unread: Bool, known: [PersonAlias] = [], finding: Bool = true) -> Bool {
         if display.unreadOnly, !unread { return false }
         if finding, !item.matches(query) { return false }
         let f = filters
@@ -357,7 +371,7 @@ final class InboxSettings {
     /// many you haven't opened, of how many. The Mac's `tally`.
     func tally(_ brief: Brief, isNew: (String) -> Bool) -> (fresh: Int, total: Int) {
         let all: [InboxItem] = brief.needsYou.map(InboxItem.decision) + brief.cards.map(InboxItem.card)
-        let known = filters.involved.isEmpty ? [] : InboxItem.everyone(all)
+        let known = filters.involved.isEmpty ? [] : InboxItem.aliases(all)
         let shown = all.filter { passes($0, unread: isNew($0.key), known: known, finding: false) }
         return (shown.filter { isNew($0.key) }.count, shown.count)
     }
@@ -369,7 +383,7 @@ final class InboxSettings {
     func arrange(_ brief: Brief, isNew: (String) -> Bool, keep: String? = nil) -> [CardGroup] {
         let all: [InboxItem] = brief.needsYou.map(InboxItem.decision) + brief.cards.map(InboxItem.card)
         // The open card stays though opening it made it read; not past what you typed or picked.
-        let known = filters.involved.isEmpty ? [] : InboxItem.everyone(all)
+        let known = filters.involved.isEmpty ? [] : InboxItem.aliases(all)
         let shown = all.enumerated().filter { passes($0.element, unread: isNew($0.element.key) || $0.element.key == keep, known: known) }
         let d = display
         func before(_ a: (offset: Int, element: InboxItem), _ b: (offset: Int, element: InboxItem)) -> Bool {

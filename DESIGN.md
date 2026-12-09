@@ -94,6 +94,8 @@ Everything small and round is a pill: full radius, one 1px border, one height pe
 - **Chips** (`--chip-h`, 20px, 11px text): where something belongs (project, PR, issue, task),
   under a card's title.
 - **Card buttons** (`--pill-h`, 24px, 12px text): Read, Checks, Details, files.
+- **People** (`--chip-h`): a photo or initials, then the name, among the chips; hovering shows who
+  they are, a click opens all Pico knows about them (the reader).
 - **Mentions** in text: text height, a `--hover` tint, no border.
 - What matters first stands out by its icon's colour, never by a fill or a bigger size.
 

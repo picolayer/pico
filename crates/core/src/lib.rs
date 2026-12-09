@@ -29,6 +29,7 @@ pub mod mac;
 pub mod model;
 pub mod models;
 pub mod notify;
+pub mod people;
 pub mod pool;
 pub mod projects;
 pub mod promise;

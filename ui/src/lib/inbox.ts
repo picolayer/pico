@@ -3,6 +3,7 @@
 
 import type { Priority } from './api/types/Priority'
 import { levelOf, type LevelCount, LEVEL_NAMES } from './priorities'
+import type { Alias } from './people'
 
 /** What a card is, for filtering and grouping. */
 export type Kind = 'decision' | 'reply' | 'note' | 'finished' | 'quarantine'
@@ -196,23 +197,26 @@ export function saveInbox(filters: Filters, display: Display): void {
 
 const LETTER = /[\p{L}\p{N}]/u
 
-/** Everyone in a card: `direct` (who it's from, who's in its conversation), and anyone of `known`
- * its text names (`@Ada Lovelace`, or "Ada Lovelace"). */
-export function involved(direct: (string | null | undefined)[], text: string, known: Iterable<string>): string[] {
+/** Everyone in a card: `direct` (who it's from, who's in its conversation), and anyone `known`
+ * says its text names ("@nadir", "Nadir Akhmetov", "Nadir" when only one has that name). */
+export function involved(direct: (string | null | undefined)[], text: string, known: readonly Alias[]): string[] {
   const out = new Set(direct.filter((p): p is string => !!p))
   const hay = text.toLowerCase()
-  for (const name of known) {
-    if (out.has(name) || name.length < 2) continue
-    // A whole name, not part of a word ("Al" in "also").
-    const needle = name.toLowerCase()
-    for (let at = hay.indexOf(needle); at >= 0; at = hay.indexOf(needle, at + 1)) {
-      const before = hay[at - 1]
-      const after = hay[at + needle.length]
-      if ((!before || !LETTER.test(before)) && (!after || !LETTER.test(after))) {
-        out.add(name)
-        break
-      }
-    }
+  for (const a of known) {
+    if (out.has(a.name) || a.text.length < 2) continue
+    if (named(a.exact ? text : hay, a.exact ? a.text : a.text.toLowerCase(), a.exact)) out.add(a.name)
   }
   return [...out]
+}
+
+/** Whether `hay` has `needle` as a whole word, not part of one ("Al" in "also"). `notFirst`: not
+ * as the text's first word (a capitalised verb, "Mark PR ready"). */
+function named(hay: string, needle: string, notFirst: boolean): boolean {
+  for (let at = hay.indexOf(needle); at >= 0; at = hay.indexOf(needle, at + 1)) {
+    const before = hay[at - 1]
+    const after = hay[at + needle.length]
+    const whole = (!before || !LETTER.test(before)) && (!after || !LETTER.test(after))
+    if (whole && !(notFirst && hay.slice(0, at).trim() === '')) return true
+  }
+  return false
 }

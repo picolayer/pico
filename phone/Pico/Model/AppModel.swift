@@ -229,6 +229,13 @@ final class AppModel {
         return InboxSettings.shared.arrange(brief, isNew: isNew, keep: keep?.key)
     }
 
+    /// Who's in a card or decision: who sent it, who else is in its conversation, whom it names.
+    func people(in item: InboxItem) -> [String] {
+        guard let brief else { return [] }
+        let all: [InboxItem] = brief.needsYou.map(InboxItem.decision) + brief.cards.map(InboxItem.card)
+        return item.people(known: InboxItem.aliases(all))
+    }
+
     /// The decisions and cards in the order the inbox shows them.
     func order(keeping keep: Route? = nil) -> [Route] {
         groups(keeping: keep).flatMap { $0.items.map(\.route) }

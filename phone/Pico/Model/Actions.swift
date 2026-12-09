@@ -114,7 +114,9 @@ extension AppModel {
         async let usage = quietly("v1/agents/usage", as: AgentsUsage.self)
         async let health = quietly("v1/health", as: Health.self)
         async let modes: Void = loadCameraModes()
+        async let people = quietly("v1/people", as: [Person].self)
         if let s = await settings { self.settings = s }
+        if let p = await people { People.shared.all = p }
         if let u = await usage { self.usage = u }
         if let h = await health { macVersion = h.version }
         await modes
@@ -193,6 +195,15 @@ extension AppModel {
         let key = setup.project.trimmingCharacters(in: .whitespaces).lowercased()
         let all = (now.projectSetups ?? []).filter { $0.project.trimmingCharacters(in: .whitespaces).lowercased() != key } + [setup]
         return await change(to: now.with { $0.projectSetups = all }, String(localized: "Couldn't keep \(setup.project)'s setup"))
+    }
+
+    /// Keep what you changed about someone (their name, handle and photo stay Slack's).
+    @discardableResult
+    func setPerson(_ person: Person) async -> Bool {
+        await perform(String(localized: "Couldn't keep what you changed about \(person.name)")) { daemon in
+            let saved = try await daemon.put("v1/people/\(person.id)", person, as: Person.self)
+            People.shared.all = People.shared.all.map { $0.id == saved.id ? saved : $0 }
+        }
     }
 
     /// Give `project` a colour or an icon ("": back to its own; nil: as it was).

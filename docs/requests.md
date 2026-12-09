@@ -507,3 +507,7 @@ live in `design.md` say so.
 - [x] An "Involved" people filter: who sent it, who else is in its group DM, who it mentions (from Slack), or whom the card names.
 - [x] Bug: opening the display options put a focus ring on Group by.
 - [x] The inbox tab says how many are new and how many in all, as the inbox's filters have it (Mac and iPhone).
+- [ ] Undo without the card: minimal designs to pick from (docs/ui-ideas `undo-d` one line where it was, `undo-e` pill in the inbox bar, `undo-f` in the prompt; `undo-b` toast with a fuse).
+- [x] A PR's linked GitHub issues always show beside it (GitHub's closing issues).
+- [x] Someone named only in a card's text ("Sync with Nadir") is in Involved: Slack's directory is kept, and a first name only one person has counts.
+- [x] People as pills on cards: hover for who they are (position, Slack, GitHub), click for all Pico learned (goals, focus, expertise, how they like things, how you write to them, what you hand each other, what they may do), editable; the lead learns it (`remember_person`; access only from your words). Mac and iPhone.

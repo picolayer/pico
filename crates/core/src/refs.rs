@@ -21,6 +21,9 @@ pub struct Known {
     pub review: Option<String>,
     #[serde(default)]
     pub reviewed_at: Option<Time>,
+    /// On a PR, the issues it closes (GitHub's linked issues), by key (`owner/name#123`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub issues: Vec<String>,
 }
 
 const KNOWN: &str = "ref_states";
@@ -53,6 +56,25 @@ pub fn as_known(refs: &mut Vec<WorkRef>, known: &HashMap<String, Known>) {
         }
         r.state = Some(k.state);
     }
+    // A PR's linked issues, always beside it.
+    let linked: Vec<WorkRef> = refs
+        .iter()
+        .filter(|r| r.kind == RefKind::Pr)
+        .filter_map(|r| known.get(&key(r)?))
+        .flat_map(|k| k.issues.iter())
+        .filter_map(|issue| {
+            let (repo, n) = issue.rsplit_once('#')?;
+            Some(WorkRef {
+                kind: RefKind::Issue,
+                provider: RefProvider::Github,
+                id: format!("#{n}"),
+                repo: Some(repo.to_string()),
+                url: Some(format!("https://github.com/{repo}/issues/{n}")),
+                state: known.get(issue).map(|k| k.state),
+            })
+        })
+        .collect();
+    refs.extend(linked);
     let mut seen = vec![];
     refs.retain(|r| {
         let id = (r.provider, r.id.clone(), r.repo.clone());
@@ -179,6 +201,31 @@ fn hash_number(word: &str, repo: Option<&str>) -> Option<WorkRef> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_prs_linked_issues_show_beside_it() {
+        let mut refs = find("see #27476", Some("acme/monorepo"));
+        let pr = Known {
+            kind: RefKind::Pr,
+            state: RefState::Open,
+            ended_at: None,
+            review: None,
+            reviewed_at: None,
+            issues: vec!["acme/monorepo#27400".into()],
+        };
+        let issue = Known { kind: RefKind::Issue, issues: vec![], ..pr.clone() };
+        let known =
+            HashMap::from([("acme/monorepo#27476".to_string(), pr), ("acme/monorepo#27400".to_string(), issue)]);
+        as_known(&mut refs, &known);
+        let said: Vec<_> = refs.iter().map(|r| (r.kind, r.id.as_str(), r.state)).collect();
+        assert_eq!(
+            said,
+            [(RefKind::Pr, "#27476", Some(RefState::Open)), (RefKind::Issue, "#27400", Some(RefState::Open))]
+        );
+        // Again: still once.
+        as_known(&mut refs, &known);
+        assert_eq!(refs.len(), 2);
+    }
     use super::*;
 
     fn ids(refs: &[WorkRef]) -> Vec<(RefKind, &str, Option<&str>)> {

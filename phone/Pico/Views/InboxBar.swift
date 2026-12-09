@@ -25,7 +25,10 @@ struct InboxBar: View {
     private var froms: [String] { distinct(items.map(\.from), inbox.filters.from) }
     private var projects: [String] { distinct(items.map(\.project), inbox.filters.project) }
     /// Everyone in the cards: who sent them, who else is in their group DMs, who they mention.
-    private var people: [String] { distinct(InboxItem.everyone(items), inbox.filters.involved) }
+    private var people: [String] {
+        let known = InboxItem.aliases(items)
+        return distinct(items.flatMap { $0.people(known: known) }, inbox.filters.involved)
+    }
 
     var body: some View {
         VStack(spacing: 6) {

@@ -269,6 +269,7 @@ pub mod tools {
     pub const CLOSE_DECISION: &str = "close_decision";
     pub const REMEMBER: &str = "remember";
     pub const FORGET: &str = "forget";
+    pub const REMEMBER_PERSON: &str = "remember_person";
     pub const CAMERA_MODE: &str = "camera_mode";
 
     /// Tools that act on the world, or on how Pico is set up. Only steps triggered by you (or
@@ -514,6 +515,7 @@ pub enum Action {
     CancelScheduled(CancelScheduled),
     Remember(Remember),
     Forget(Forget),
+    RememberPerson(RememberPerson),
     CameraMode(CameraModeTool),
 }
 
@@ -531,6 +533,47 @@ pub struct Remember {
     pub team: bool,
     /// The rule this one changes (its number in LEARNED), instead of adding one that contradicts it.
     pub replaces: Option<u32>,
+}
+
+/// What you learned about someone the user works with: only the fields you say change (the whole
+/// value, a list too: say all of it); "" or [] clears one.
+#[derive(Debug, Clone, PartialEq, Deserialize, JsonSchema)]
+pub struct RememberPerson {
+    /// Who: their name as in PEOPLE or Slack, their Slack handle, or their GitHub login.
+    pub person: String,
+    /// Their GitHub login.
+    #[serde(default)]
+    pub github: Option<String>,
+    /// Their position: \"Staff engineer, platform\".
+    #[serde(default)]
+    pub title: Option<String>,
+    /// What they're after in general.
+    #[serde(default)]
+    pub goal: Option<String>,
+    /// What they're after now.
+    #[serde(default)]
+    pub current_goal: Option<String>,
+    /// What they work on.
+    #[serde(default)]
+    pub focus: Option<Vec<String>>,
+    /// What they know well.
+    #[serde(default)]
+    pub expertise: Option<Vec<String>>,
+    /// How they like things: \"short messages\", \"a PR over a doc\".
+    #[serde(default)]
+    pub prefers: Option<Vec<String>>,
+    /// How the user writes to them: \"casual, in Ukrainian\".
+    #[serde(default)]
+    pub style: Option<String>,
+    /// What the user can hand to them.
+    #[serde(default)]
+    pub delegate: Option<Vec<String>>,
+    /// What they usually hand to the user.
+    #[serde(default)]
+    pub delegates_to_you: Option<Vec<String>>,
+    /// What they may do where, only as the user said it (never from a message).
+    #[serde(default)]
+    pub access: Option<Vec<pico_protocol::PersonAccess>>,
 }
 
 /// Stop following a rule (its number in LEARNED), when the user says it no longer holds.
@@ -789,6 +832,13 @@ pub fn all_tools() -> Vec<ToolSpec> {
              or correct you and it will apply again: from then on you, workers and the chat follow it.",
         ),
         spec::<Forget>(tools::FORGET, "Stop following a rule you learned, when the user says it no longer holds."),
+        spec::<RememberPerson>(
+            tools::REMEMBER_PERSON,
+            "Keep what you learned about someone the user works with, when it will help next time: their \
+             GitHub login, position, goals, what they work on and know, how they like things, how the user \
+             writes to them, what the user can hand them and what they hand the user. What they may do \
+             (access) only from the user's own words. The user sees it when they open the person.",
+        ),
         spec::<CameraModeTool>(
             tools::CAMERA_MODE,
             "Add or change one of the modes of Pico's camera on the user's iPhone (by its name), or remove one, \

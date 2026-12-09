@@ -31,6 +31,7 @@ import type { Notification } from '../lib/api/types/Notification'
 import type { NeedsYouItem } from '../lib/api/types/NeedsYouItem'
 import type { StopResponse } from '../lib/api/types/StopResponse'
 import type { SlackGroup } from '../lib/api/types/SlackGroup'
+import type { Person } from '../lib/api/types/Person'
 import type { Learned } from '../lib/api/types/Learned'
 import type { Settings } from '../lib/api/types/Settings'
 import type { WorktreeInfo } from '../lib/api/types/WorktreeInfo'
@@ -122,6 +123,7 @@ export type Call =
   | { op: 'renew'; kind: string; profile: string }
   | { op: 'set_contexts'; contexts: LifeContext[] }
   | { op: 'set_learned'; rules: Learned[] }
+  | { op: 'set_person'; person: Person }
   | { op: 'react'; id: CardId; emoji: string }
   | { op: 'set_settings'; settings: Settings }
   | { op: 'remove_worktree'; id: TaskId; force: boolean }
@@ -344,6 +346,19 @@ export class FakeApi implements Api {
       project_looks: settings.project_looks ?? this.settingsState.project_looks,
     }
     return this.settingsState
+  }
+
+  /** What `GET /v1/people` says. */
+  peopleList: Person[] = []
+
+  async people(): Promise<Person[]> {
+    return this.peopleList
+  }
+
+  async setPerson(person: Person): Promise<Person> {
+    this.calls.push({ op: 'set_person', person })
+    this.peopleList = this.peopleList.map((p) => (p.id === person.id ? { ...person, name: p.name } : p))
+    return this.peopleList.find((p) => p.id === person.id)!
   }
 
   /** What `GET /v1/learned` says. */

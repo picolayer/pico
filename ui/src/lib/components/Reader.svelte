@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PersonPage from './PersonPage.svelte'
   import { AppWindow, ArrowUp, CircleAlert, ExternalLink, LoaderCircle, SquarePen, Star, X } from '@lucide/svelte'
   import { Dialog } from 'bits-ui'
   import { tick } from 'svelte'
@@ -530,6 +531,9 @@
             <p class="lede">No preview for this kind of file.</p>
           {/if}
           {#if attached}<p class="file-about">{attached.name} · {fileSize(attached.size)}</p>{/if}
+        {:else if r?.kind === 'person'}
+          {@const person = pico.directory.find((p) => p.id === r.id)}
+          {#if person}<PersonPage {pico} {person} {onopen} />{:else}<p class="lede">Pico doesn't know them any more.</p>{/if}
         {:else if r?.kind === 'text'}
           <pre class="text"><Linked text={r.text} {onopen} /></pre>
         {:else if r?.kind === 'facts'}

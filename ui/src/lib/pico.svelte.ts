@@ -13,6 +13,8 @@ import type { Reserve } from './api/types/Reserve'
 import type { Models } from './api/types/Models'
 import type { ProjectSetup } from './api/types/ProjectSetup'
 import type { ProjectLook } from './api/types/ProjectLook'
+import type { Person } from './api/types/Person'
+import { aliases, findPerson } from './people'
 import { looks } from './looks.svelte'
 import type { WorktreeInfo } from './api/types/WorktreeInfo'
 import type { TaskId } from './api/types/TaskId'
@@ -425,15 +427,21 @@ export class Pico {
   look = $state<Look | null>(null)
   /** Where Pico's icon shows (the desktop app only). */
   icon = $state<AppIcon | null>(null)
+  /** Everyone Pico knows (Slack's directory), with what it learned about them. */
+  directory = $state<Person[]>([])
   /** Everyone the inbox's cards come from or have in them, by name. */
   people = $derived<string[]>([
     ...new Set(
       [
         ...this.cards.flatMap((d) => [d.source?.from, ...(d.source?.people ?? [])]),
         ...this.notes.flatMap((n) => [n.source?.from, n.reply && n.reply.to !== n.reply.place ? n.reply.to : null, ...(n.source?.people ?? [])]),
-      ].filter((p): p is string => !!p),
+      ]
+        .filter((p): p is string => !!p)
+        .map((p) => this.personOf(p)?.name ?? p),
     ),
   ])
+  /** How a card's text may name someone: everyone above, and everyone in Slack's directory. */
+  aliases = $derived(aliases(this.directory, this.people))
   /** Every card in the inbox, filtered or not. */
   allItems = $derived<Item[]>([
     ...this.cards.map((decision) => ({ kind: 'decision' as const, decision })),
@@ -846,6 +854,46 @@ export class Pico {
     } catch (e) {
       this.projectSetups = was
       this.error = `Couldn't keep ${setup.project}'s setup: ${describe(e)}`
+      return false
+    }
+  }
+
+  private peopleAt = 0
+
+  /** Each project's colour and icon, for the cards (the rest of Settings loads with Settings). */
+  async loadLooks(): Promise<void> {
+    try {
+      const s = await this.api.settings()
+      this.projectLooks = s.project_looks ?? null
+      looks.all = s.project_looks ?? []
+    } catch {
+      // An older daemon, or not reachable yet: the cards show each project's own colour.
+    }
+  }
+
+  async loadPeople(): Promise<void> {
+    this.peopleAt = Date.now()
+    try {
+      this.directory = await this.api.people()
+    } catch {
+      // An older daemon: people are only names.
+    }
+  }
+
+  /** The person `name` is: by name, Slack handle or GitHub login, or a first name only one has. */
+  personOf(name: string | null | undefined): Person | null {
+    return name ? findPerson(this.directory, name) : null
+  }
+
+  /** Keep what you changed about someone. */
+  async setPerson(person: Person, via: Via): Promise<boolean> {
+    try {
+      const saved = await this.api.setPerson(person)
+      this.directory = this.directory.map((p) => (p.id === saved.id ? saved : p))
+      this.track('person_set', { via })
+      return true
+    } catch (e) {
+      this.error = `Couldn't keep what you changed about ${person.name}: ${describe(e)}`
       return false
     }
   }
@@ -1408,7 +1456,11 @@ export class Pico {
         // How long the panel took to show what's going on (since the page started).
         this.loaded = true
         this.track('loaded', { ms: Math.round(performance.now()), had_saved: savedBrief() !== null })
+        // What the cards show besides the brief: each project's look.
+        void this.loadLooks()
       }
+      // Who people are, now and then (Slack's directory changes slowly).
+      if (Date.now() - this.peopleAt > PEOPLE_EVERY) void this.loadPeople()
       this.brief = ev.data
       this.saveBrief()
       // Something was put away or decided: history has it.
@@ -1790,14 +1842,31 @@ export class Pico {
       const d = item.decision
       const from = d.source?.from ?? null
       const text = [d.question, d.context, d.task_title].filter(Boolean).join('\n')
-      return { ...common, kind: 'decision', from, people: involved([from, ...(d.source?.people ?? [])], text, this.people), created: d.created_at }
+      return { ...common, kind: 'decision', from, people: involved([from, ...(d.source?.people ?? [])].map((p) => this.canon(p)), text, this.aliases), created: d.created_at }
     }
     const n = item.note
     const reply = n.reply && n.reply.to !== n.reply.place ? n.reply.to : null
     const kind: Kind = n.danger ? 'quarantine' : n.reply ? 'reply' : n.tone === 'done' ? 'finished' : 'note'
     const from = n.source?.from ?? reply
     const text = [n.title, n.body, n.reply?.said].filter(Boolean).join('\n')
-    return { ...common, kind, from, people: involved([from, reply, ...(n.source?.people ?? [])], text, this.people), created: n.created_at }
+    return { ...common, kind, from, people: involved([from, reply, ...(n.source?.people ?? [])].map((p) => this.canon(p)), text, this.aliases), created: n.created_at }
+  }
+
+  /** A DM with someone in Slack (by their user id), in the workspace the cards come from. */
+  slackPersonUrl(id: string | null | undefined): string | null {
+    if (!id) return null
+    const url = [...this.cards.map((d) => d.source?.url), ...this.notes.map((n) => n.source?.url)].find((u) => u?.includes('.slack.com'))
+    if (!url) return null
+    try {
+      return `https://${new URL(url).hostname}/team/${id}`
+    } catch {
+      return null
+    }
+  }
+
+  /** A name as the directory has it ("Ken" → "Ken Lee"), else as it is. */
+  canon(name: string | null | undefined): string | null {
+    return name ? (this.personOf(name)?.name ?? name) : null
   }
 
   /** Find in the inbox: the field shows (on the inbox), with the cursor in it. */
@@ -2330,6 +2399,8 @@ export type Reading =
   | { kind: 'text'; title: string; text: string }
   /** A file attached to the next message, before it's sent (Space or right click → Preview). */
   | { kind: 'file'; key: number; title: string }
+  /** Someone you work with: who they are in Slack and GitHub, and what Pico learned about them. */
+  | { kind: 'person'; id: number; title: string }
   | { kind: 'facts'; title: string; facts: Fact[] }
   | { kind: 'checks'; title: string; checks: Check[] }
 
@@ -2396,6 +2467,9 @@ export function orderedOptions(card: NeedsYouItem): string[] {
 
 /** Whether `item` has every word of `query` in what it says: its title, its text, where it is,
  * who it's from, the PRs and issues it's about. Any case; an empty query matches everything. */
+/** How often who people are is asked again. */
+const PEOPLE_EVERY = 10 * 60_000
+
 export function matches(item: Item, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return true

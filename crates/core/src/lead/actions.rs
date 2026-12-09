@@ -826,6 +826,30 @@ impl Core {
                 let entry = json!({"id": learned.id, "rule": learned.rule, "team": learned.team, "signal": s.id});
                 self.store.append_log(now, "learned", s.task_id, &entry).await?;
             }
+            Action::RememberPerson(a) => {
+                // Only the user's own words say what someone may do.
+                let from_user = matches!(s.kind, SignalKind::UserMessage { .. } | SignalKind::DecisionAnswered { .. });
+                let learn = crate::people::Learn {
+                    person: a.person.clone(),
+                    github: a.github.clone(),
+                    title: a.title.clone(),
+                    goal: a.goal.clone(),
+                    current_goal: a.current_goal.clone(),
+                    focus: a.focus.clone(),
+                    expertise: a.expertise.clone(),
+                    prefers: a.prefers.clone(),
+                    style: a.style.clone(),
+                    delegate: a.delegate.clone(),
+                    delegates_to_you: a.delegates_to_you.clone(),
+                    access: a.access.clone(),
+                };
+                let person = crate::people::learn(&self.store, now, &learn, from_user).await.map_err(|e| match e {
+                    crate::people::LearnError::Store(e) => CoreError::Store(e),
+                    crate::people::LearnError::Invalid(why) => CoreError::Invalid(why),
+                })?;
+                let entry = json!({"person": person.id, "name": person.name, "signal": s.id});
+                self.store.append_log(now, "learned_person", s.task_id, &entry).await?;
+            }
             Action::Forget(a) => {
                 if !crate::learned::forget(&self.store, a.id).await? {
                     return Err(CoreError::Invalid(format!("there's no rule {}", a.id)));

@@ -40,7 +40,7 @@
       field: 'involved',
       label: 'Involved',
       icon: Users,
-      choices: distinct([...pico.people, ...pico.filters.involved]).map((v) => ({ value: v, label: v })),
+      choices: distinct([...facts.flatMap((f) => f.people), ...pico.filters.involved]).map((v) => ({ value: v, label: v })),
     },
     {
       field: 'project',
