@@ -1,6 +1,7 @@
-/* Cards: separate blocks with room between them, all plain. Only two marks: a red warning
-   triangle on what's urgent, and "new" on a card you haven't opened yet. */
+/* Cards: separate blocks with room between them, all plain. Only two marks: the priority's
+   icon before the title, and an accent dot at the left edge on a card you haven't opened yet. */
 .cardbox {
+  position: relative;
   min-width: 0;
   margin: 0 10px;
   padding: 8px 12px;
@@ -24,11 +25,9 @@
   background: var(--selected);
   border-color: var(--border-strong);
 }
-.cardbox .urgent {
-  flex: none;
+.cardbox .head > .priority {
   align-self: center;
-  display: inline-flex;
-  color: var(--red);
+  margin-right: -4px;
 }
 .cardbox .head {
   display: flex;

@@ -68,7 +68,7 @@ const serde = note(5, 'Bump serde', {
 })
 const staging = note(6, 'Migrate staging: blocked', { tone: 'alert', priority: 'P1', by: 'rule', body: 'Staging DB is down' })
 
-const cardsRegion = () => screen.getByRole('region', { name: 'Cards' })
+const cardsRegion = () => screen.getByRole('region', { name: 'Inbox' })
 const cards = () => within(cardsRegion()).getAllByTestId('card')
 const prompt = () => screen.getByRole('textbox', { name: 'Message to Pico' })
 /** Pick `item` in the prompt's + menu (files, a screenshot, a recording, dictation). */
@@ -654,7 +654,7 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
-  test('each card shows what it is about; grouped by urgency, or by project with ⌘G', async () => {
+  test('each card shows what it is about, most urgent first; ⌘G groups by priority, then project, then type', async () => {
     const { api, user } = await open()
     const prod = note(10, 'Checkout is down', { project: 'production', priority: 'P0', tone: 'alert' })
     const toy = note(11, 'Toy: tests pass', { project: 'toy', priority: 'P3', tone: 'done' })
@@ -666,30 +666,44 @@ describe('the cards view (what you see by default)', () => {
       within(cardsRegion())
         .getAllByRole('group')
         .map((g) => g.getAttribute('aria-label'))
-        .filter((name) => name !== 'Group cards by')
     const titlesIn = (name: string) =>
       within(groupOf(name))
         .getAllByTestId('card')
         .map((c) => c.querySelector('.title')?.textContent)
+    const titles = () => cards().map((c) => c.querySelector('.title')?.textContent)
 
-    // By urgency: what's on fire, then who's waiting, then the rest; each card says its project.
-    expect(groups()).toEqual(['urgent', 'important', 'normal', 'later'])
+    // Not grouped: what's on fire first, each card with its priority's icon and its project.
+    expect(groups()).toEqual(['Cards'])
+    expect(titles()).toEqual(['Checkout is down', 'Squash or merge PR #42?', 'Monorepo: deployed', 'Toy: tests pass'])
+    expect(cards().map((c) => within(c).queryByRole('img', { name: /^(Urgent|High|Medium|Low)$/ })?.getAttribute('aria-label'))).toEqual([
+      'Urgent',
+      'High',
+      'Medium',
+      'Low',
+    ])
     expect(within(cards()[0]!).getByTestId('project')).toHaveTextContent('production')
-    expect(within(cards()[1]!).getByTestId('project')).toHaveTextContent('monorepo')
+
+    // By priority: the group says it, so the cards don't.
+    await user.keyboard('{Meta>}g{/Meta}')
+    expect(groups()).toEqual(['Urgent', 'High', 'Medium', 'Low'])
+    expect(within(cards()[0]!).queryByRole('img', { name: 'Urgent' })).not.toBeInTheDocument()
 
     // By project: the most urgent project first; the group names it, so the cards don't.
     await user.keyboard('{Meta>}g{/Meta}')
     expect(groups()).toEqual(['production', 'monorepo', 'toy'])
     expect(titlesIn('monorepo')).toEqual(['Squash or merge PR #42?', 'Monorepo: deployed'])
     expect(within(cards()[1]!).queryByTestId('project')).not.toBeInTheDocument()
-    expect(api.tracked('grouped')).toEqual([{ by: 'project', via: 'key' }])
+    expect(api.tracked('inbox_display')).toEqual([
+      { groupBy: 'priority', via: 'key' },
+      { groupBy: 'project', via: 'key' },
+    ])
 
     // ↓ from the prompt follows what you see: the top card first.
     await user.keyboard('{ArrowDown}')
     expect(screen.getByText('Checkout is down').closest('[role="option"]')).toHaveAttribute('aria-selected', 'true')
 
-    await user.click(screen.getByRole('radio', { name: 'urgency' }))
-    expect(groups()[0]).toBe('urgent')
+    await user.keyboard('{Meta>}g{/Meta}')
+    expect(groups()).toEqual(['Decision', 'Note', 'Work finished'])
   })
 
   test('clicking a card opens it; clicking it again closes it; an option inside it does not', async () => {
@@ -814,7 +828,7 @@ describe('the cards view (what you see by default)', () => {
     // It leaves the cards for the top, hazed, until it goes.
     const going = await screen.findByRole('list', { name: 'On its way' })
     expect(within(going).getByText('Anna: is the deploy safe to ship?')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Cards' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Inbox' })).toBeNull())
   })
 
   test('⌘↵ on an open reply card sends its draft, as you edited it, without going into the reply', async () => {
@@ -1077,7 +1091,7 @@ describe('the cards view (what you see by default)', () => {
     const sending = await screen.findByRole('list', { name: 'On its way' })
     expect(within(sending).getByText('Anna: is the deploy safe to ship?')).toBeInTheDocument()
     expect(within(sending).getByRole('status')).toHaveTextContent(/Sending to Anna in #eng in [45] s/)
-    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Cards' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Inbox' })).toBeNull())
     // The daemon says the same: still one.
     const going = { ...reply, edited: 'Yes, CI is green. Shipping at 2.', sends_at: new Date(Date.now() + 4000).toISOString() }
     api.brief({ cards: [], sending: [{ ...anna, reply: going }] })
@@ -1137,7 +1151,7 @@ describe('the cards view (what you see by default)', () => {
     const going = await screen.findByRole('list', { name: 'On its way' })
     expect(within(going).getByText('Deploy to prod?')).toBeInTheDocument()
     expect(within(going).getByRole('status')).toHaveTextContent(/Answering “yes” in [45] s/)
-    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Cards' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Inbox' })).toBeNull())
 
     await user.click(within(going).getByRole('button', { name: 'Take back: answering “yes”' }))
     expect(api.callsOf('unanswer')).toEqual([{ op: 'unanswer', id: 21 }])
@@ -1414,11 +1428,49 @@ describe('the cards view (what you see by default)', () => {
     expect(JSON.parse(localStorage.getItem('pico.opened')!)).toEqual(['d1'])
   })
 
-  test('an urgent card carries a red warning sign; other cards carry nothing', async () => {
-    const { api } = await open()
-    api.brief({ cards: [note(7, 'Prod is down', { tone: 'alert', priority: 'P0' }), staging, serde] })
+  test("each card carries its priority's icon; with fewer levels, the lower ones show together", async () => {
+    const { api, pico } = await open()
+    api.brief({ cards: [note(7, 'Prod is down', { tone: 'alert', priority: 'P0' }), note(8, 'Soon', { priority: 'P1' }), note(9, 'Someday', { priority: 'P2' })] })
     await screen.findByText('Prod is down')
-    expect(cards().map((c) => within(c).queryByRole('img', { name: 'urgent' }) !== null)).toEqual([true, false, false])
+    const marks = () => cards().map((c) => c.querySelector('.head [role="img"][title$="priority"]')?.getAttribute('aria-label'))
+    expect(marks()).toEqual(['Urgent', 'High', 'Medium'])
+    pico.setPriorities({ count: 3, icons: ['urgent', 'bars2', 'bars1'] }, 'mouse')
+    await waitFor(() => expect(marks()).toEqual(['Urgent', 'Normal', 'Normal']))
+    // Two: only what's urgent is marked; the rest shows nothing.
+    pico.setPriorities({ count: 2, icons: ['urgent', 'none'] }, 'mouse')
+    await waitFor(() => expect(marks()).toEqual(['Urgent', undefined, undefined]))
+  })
+
+  test('the inbox shows only unread, or only what the filters let through, and says how many are hidden', async () => {
+    const { api, pico, user } = await open()
+    api.brief({ cards: [serde] }) // up before the panel first ran: not new
+    await screen.findByText('Bump serde')
+    api.brief({
+      cards: [
+        note(7, 'Prod is down', { tone: 'alert', priority: 'P0', project: 'prod' }),
+        note(8, 'Toy deployed', { tone: 'done', priority: 'P3', project: 'toy' }),
+      ],
+    })
+    await screen.findByText('Prod is down')
+    await user.click(cards()[0]!)
+    // On, the open card stays while it's open, though it's read now; closed, it goes.
+    await user.click(screen.getByRole('button', { name: 'Show unread only' }))
+    expect(cards().map((c) => c.querySelector('.title')?.textContent)).toEqual(['Prod is down', 'Toy deployed'])
+    await user.click(cards()[0]!)
+    await waitFor(() => expect(cards().map((c) => c.querySelector('.title')?.textContent)).toEqual(['Toy deployed']))
+    expect(screen.getByText('1 hidden')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show unread only' }))
+
+    pico.toggleFilter('project', 'prod', 'mouse')
+    await waitFor(() => expect(cards().map((c) => c.querySelector('.title')?.textContent)).toEqual(['Prod is down']))
+    await user.click(screen.getByRole('button', { name: 'Stop filtering by project' }))
+    await waitFor(() => expect(cards()).toHaveLength(2))
+
+    // Filtered out entirely: said, with a way back.
+    pico.toggleFilter('kind', 'decision', 'mouse')
+    expect(await screen.findByText('No card matches the filters.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show everything' }))
+    await waitFor(() => expect(cards()).toHaveLength(2))
   })
 })
 
@@ -1706,11 +1758,11 @@ describe('views', () => {
     await user.keyboard('{Tab}')
     expect(pressed()).toMatch(/^chat/)
     await user.keyboard('{Tab}')
-    expect(pressed()).toMatch(/^cards/)
+    expect(pressed()).toMatch(/^inbox/)
     await user.keyboard('{Shift>}{Tab}{/Shift}')
     expect(pressed()).toMatch(/^chat/)
     await user.keyboard('{Escape}')
-    expect(pressed()).toMatch(/^cards/)
+    expect(pressed()).toMatch(/^inbox/)
     expect(prompt()).toHaveFocus()
   })
 

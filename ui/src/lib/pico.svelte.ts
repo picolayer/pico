@@ -41,6 +41,22 @@ import type { Adversary } from './api/types/Adversary'
 import type { AppIcon, Host, Look } from './host'
 import { DEFAULT_ICON, DEVELOPER_ICON, ICON_ACCENTS, ICON_GRADIENTS, ICON_STYLES, iconColour, macIconSvg, type IconChoice, type IconStyle, type Pose } from './icons/art'
 import { trayPose } from './icons/tray'
+import {
+  arrange,
+  GROUP_BYS,
+  NO_FILTERS,
+  passes,
+  saveInbox,
+  savedDisplay,
+  savedFilters,
+  type Display,
+  type Facts,
+  type FilterField,
+  type Filters,
+  type Grouped,
+  type Kind,
+} from './inbox'
+import { savePriorities, savedPriorities, type Priorities } from './priorities'
 
 export type Status = 'connecting' | 'live' | 'offline' | 'unauthorized'
 
@@ -125,11 +141,7 @@ export const EMPTY_BRIEF: Brief = {
 /** Cards: what needs you, or is worth knowing, now. Tasks: the work, running and finished.
  * History: what you handled and how. Chat: what you said to Pico and its answers. */
 export type View = 'cards' | 'tasks' | 'history' | 'chat' | 'settings'
-/** How the cards view groups cards: by how soon to look, or by what they're about. */
-export type GroupBy = 'urgency' | 'project'
-export type Group = { key: string; label: string; items: Item[] }
-export const URGENCY: Record<Priority, string> = { P0: 'urgent', P1: 'important', P2: 'normal', P3: 'later' }
-const GROUP_BY_KEY = 'pico.groupBy'
+export type Group = Grouped<Item>
 /** How long after a card opens in place of one you acted on that a click or key on it is taken as
  * meant for the one that went (a double click, a repeated key). */
 const STEP_GUARD_MS = 450
@@ -393,31 +405,44 @@ export class Pico {
   cards = $derived(this.brief.needs_you.filter((c) => !this.answering.includes(c.decision_id)))
   /** The other cards, minus the ones just dismissed. */
   notes = $derived(this.brief.cards.filter((c) => !this.dismissing.includes(c.id)))
-  /** How the cards view is grouped (remembered on this machine). */
-  groupBy = $state<GroupBy>(savedGroupBy())
+  /** The inbox's filters and how it shows the cards (remembered on this machine). */
+  filters = $state<Filters>(savedFilters())
+  display = $state<Display>(savedDisplay())
+  /** How many priority levels show, and their icons (remembered on this machine). */
+  priorities = $state<Priorities>(savedPriorities())
   theme = $state<Theme>(savedTheme())
   /** The panel or the island (the desktop app; null until asked, or elsewhere). */
   look = $state<Look | null>(null)
   /** Where Pico's icon shows (the desktop app only). */
   icon = $state<AppIcon | null>(null)
-  /** The cards view's groups, most urgent first; in each, decisions (they wait on you) first. */
+  /** Every card in the inbox, filtered or not. */
+  allItems = $derived<Item[]>([
+    ...this.cards.map((decision) => ({ kind: 'decision' as const, decision })),
+    ...this.notes.map((note) => ({ kind: 'note' as const, note })),
+  ])
+  /** The inbox's groups, as the display options say (by default one, most urgent first; in each
+   * level, decisions first: they wait on you), of the cards the filters let through. */
   groups = $derived(
-    groupItems(
-      [
-        ...this.cards.map((decision) => ({ kind: 'decision' as const, decision })),
-        ...this.notes.map((note) => ({ kind: 'note' as const, note })),
-      ],
-      this.groupBy,
+    arrange(
+      // The open card stays while it's open, though opening it made it read.
+      this.allItems.filter(
+        (i) => passes(this.facts(i), this.filters, this.priorities.count, this.display.unreadOnly) || itemKey(i) === this.selectedKey,
+      ),
+      (i) => this.facts(i),
+      this.display,
+      this.priorities.count,
     ),
   )
-  /** Everything in the cards view, in the order shown. */
+  /** Everything in the inbox, in the order shown. */
   items = $derived<Item[]>(this.groups.flatMap((g) => g.items))
+  /** Cards the filters (or unread only) hide. */
+  hidden = $derived(this.allItems.length - this.items.length)
   /** What needs you, for the island, the menu bar and the Dock: decisions and cards, not good news
-   * (work finished), which is worth knowing but waits on nothing. */
-  needing = $derived(this.items.filter((i) => i.kind === 'decision' || i.note.tone !== 'done').length)
+   * (work finished), which is worth knowing but waits on nothing. Filters don't change it. */
+  needing = $derived(this.allItems.filter((i) => i.kind === 'decision' || i.note.tone !== 'done').length)
   /** Of those, what you haven't opened on any device: only these light up (the island's colour,
    * Pico's pose); what you've seen still counts, quietly. */
-  unseen = $derived(this.items.filter((i) => (i.kind === 'decision' || i.note.tone !== 'done') && this.isNew(i)).length)
+  unseen = $derived(this.allItems.filter((i) => (i.kind === 'decision' || i.note.tone !== 'done') && this.isNew(i)).length)
   /** Index of the selected entry in `items`; -1 when the prompt is (no card open). */
   selected = $derived(this.selectedKey === null ? -1 : this.items.findIndex((i) => itemKey(i) === this.selectedKey))
   currentItem = $derived<Item | null>(this.selected < 0 ? null : (this.items[this.selected] ?? null))
@@ -1700,15 +1725,47 @@ export class Pico {
     this.trackSelected('key')
   }
 
-  setGroupBy(by: GroupBy, via: Via): void {
-    if (by === this.groupBy) return
-    this.groupBy = by
-    this.track('grouped', { by, via })
-    try {
-      localStorage.setItem(GROUP_BY_KEY, by)
-    } catch {
-      // Not remembered; it still applies now.
+  /** What the inbox needs to know of a card: what it is, who it's from, where, how urgent. */
+  facts(item: Item): Facts {
+    const common = { priority: priorityOf(item), project: projectOf(item), unread: this.isNew(item) }
+    if (item.kind === 'decision') {
+      return { ...common, kind: 'decision', from: item.decision.source?.from ?? null, created: item.decision.created_at }
     }
+    const n = item.note
+    const reply = n.reply && n.reply.to !== n.reply.place ? n.reply.to : null
+    const kind: Kind = n.danger ? 'quarantine' : n.reply ? 'reply' : n.tone === 'done' ? 'finished' : 'note'
+    return { ...common, kind, from: n.source?.from ?? reply, created: n.created_at }
+  }
+
+  /** Change how the inbox shows its cards. */
+  setDisplay(change: Partial<Display>, via: Via): void {
+    this.display = { ...this.display, ...change }
+    saveInbox(this.filters, this.display)
+    this.track('inbox_display', { ...change, via } as Record<string, string | number | boolean | null>)
+  }
+
+  /** Show only cards with `value` in `field` (one of several picked), or stop. */
+  toggleFilter(field: FilterField, value: string | number, via: Via): void {
+    const now = this.filters[field] as (string | number)[]
+    const next = now.includes(value) ? now.filter((v) => v !== value) : [...now, value]
+    this.filters = { ...this.filters, [field]: next }
+    saveInbox(this.filters, this.display)
+    this.track('inbox_filter', { field, via })
+  }
+
+  /** Drop the filters in `field`, or all of them. */
+  clearFilters(via: Via, field?: FilterField): void {
+    this.filters = field ? { ...this.filters, [field]: [] } : { ...NO_FILTERS }
+    saveInbox(this.filters, this.display)
+    this.track('inbox_filter_cleared', { field: field ?? 'all', via })
+  }
+
+  /** How many priority levels show, and their icons. A different count drops a priority filter. */
+  setPriorities(p: Priorities, via: Via): void {
+    if (p.count !== this.priorities.count && this.filters.priority.length) this.clearFilters(via, 'priority')
+    this.priorities = p
+    savePriorities(p)
+    this.track('priorities', { count: p.count, via })
   }
 
   /** Ask the desktop app whether Pico is the panel or the island. */
@@ -2071,7 +2128,8 @@ export class Pico {
       return item?.kind === 'note'
     }
     if (mod && e.key.toLowerCase() === 'g' && onCards) {
-      this.setGroupBy(this.groupBy === 'urgency' ? 'project' : 'urgency', 'key')
+      const i = GROUP_BYS.findIndex((g) => g.value === this.display.groupBy)
+      this.setDisplay({ groupBy: GROUP_BYS[(i + 1) % GROUP_BYS.length]!.value }, 'key')
       return true
     }
     if (mod && e.key === '.') {
@@ -2204,8 +2262,6 @@ function clock(iso: string): string {
     : `${at.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
 }
 
-const RANK: Record<Priority, number> = { P0: 0, P1: 1, P2: 2, P3: 3 }
-
 export function priorityOf(item: Item): Priority {
   return item.kind === 'note' ? item.note.priority : item.decision.priority
 }
@@ -2218,41 +2274,6 @@ export function projectOf(item: Item): string | null {
 /** What an item's project is part of (`Amplified`), or the Slack workspace's when it has none. */
 export function spaceOf(item: Item): string | null {
   return (item.kind === 'note' ? item.note.space : item.decision.space) ?? null
-}
-
-/** The group of cards that look like attacks. */
-const QUARANTINE = 'quarantine'
-
-/** Group entries (given decisions first) by urgency or project. Groups go most urgent first
- * (by their most urgent entry); entries without a project come last when grouped by project. In a
- * group, the most urgent first, else in the order given. */
-export function groupItems(items: Item[], by: GroupBy): Group[] {
-  const groups = new Map<string, Group & { rank: number; first: number }>()
-  items.forEach((item, i) => {
-    const p = priorityOf(item)
-    const project = projectOf(item)
-    // What looks like an attack is kept apart, last, whichever way the rest is grouped.
-    const key = item.kind === 'note' && item.note.danger ? QUARANTINE : by === 'urgency' ? p : (project ?? '')
-    let g = groups.get(key)
-    if (!g) {
-      g =
-        key === QUARANTINE
-          ? { key, label: 'Quarantine', items: [], rank: RANK[p], first: i }
-          : { key, label: by === 'urgency' ? URGENCY[p] : (project ?? 'other'), items: [], rank: RANK[p], first: i }
-      groups.set(key, g)
-    }
-    g.items.push(item)
-    g.rank = Math.min(g.rank, RANK[p])
-  })
-  const unnamed = (g: Group) => (by === 'project' && g.key === '' ? 1 : 0)
-  const apart = (g: Group) => (g.key === QUARANTINE ? 1 : 0)
-  return [...groups.values()]
-    .sort((a, b) => apart(a) - apart(b) || unnamed(a) - unnamed(b) || a.rank - b.rank || a.first - b.first)
-    .map(({ key, label, items }) => ({
-      key,
-      label,
-      items: items.sort((a, b) => RANK[priorityOf(a)] - RANK[priorityOf(b)]),
-    }))
 }
 
 /** The brief this machine last saw, or null. */
@@ -2274,14 +2295,6 @@ function savedOpened(): string[] | null {
     return Array.isArray(list) ? list.filter((k): k is string => typeof k === 'string') : null
   } catch {
     return null
-  }
-}
-
-function savedGroupBy(): GroupBy {
-  try {
-    return localStorage.getItem(GROUP_BY_KEY) === 'project' ? 'project' : 'urgency'
-  } catch {
-    return 'urgency'
   }
 }
 

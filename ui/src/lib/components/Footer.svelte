@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Gauge, Hourglass, Monitor, Moon, Settings, Sun } from '@lucide/svelte'
+  import { Gauge, History, Hourglass, Inbox, ListTodo, MessageSquare, Monitor, Moon, Settings, Sun } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import type { AgentUsage } from '../api/types/AgentUsage'
   import { MOD, until } from '../format'
@@ -21,12 +21,19 @@
 
   const label = $derived({ connecting: 'connecting', live: 'live', offline: 'offline', unauthorized: 'signed out' }[pico.status])
   const count = $derived<Record<View, number | null>>({
-    cards: pico.items.length,
+    cards: pico.allItems.length,
     tasks: pico.brief.in_progress.length + pico.brief.blocked.length,
     history: null,
     chat: null,
     settings: null,
   })
+  /** What each view is called, and its icon. The cards are the inbox. */
+  const named: Record<Exclude<View, 'settings'>, { name: string; icon: typeof Inbox }> = {
+    cards: { name: 'inbox', icon: Inbox },
+    tasks: { name: 'tasks', icon: ListTodo },
+    history: { name: 'history', icon: History },
+    chat: { name: 'chat', icon: MessageSquare },
+  }
   /** What each view is, for its tooltip. */
   const about: Record<View, string> = {
     cards: 'What needs you, or is worth knowing, now',
@@ -126,6 +133,7 @@
   {#if part !== 'controls'}
     <nav class="views" aria-label="Views">
       {#each VIEWS as view (view)}
+        {@const v = named[view as Exclude<View, 'settings'>]}
         <button
           type="button"
           class="view"
@@ -133,10 +141,13 @@
           class:bump={view === 'tasks' && bump}
           class:active={pico.view === view}
           aria-pressed={pico.view === view}
-          title="{about[view]} (Tab switches views)"
+          title="{part === 'views' ? `${v.name.charAt(0).toUpperCase()}${v.name.slice(1)}: ` : ''}{about[view]} (Tab switches views)"
           onclick={() => pico.showView(view, 'mouse')}
         >
-          {view}{#if count[view]}<span class="count">{count[view]}</span>{/if}
+          <!-- In the island's bar, beside the notch, there's room for the icons only. -->
+          <v.icon size={12} />{#if part === 'views'}<span class="sr">{v.name}</span>{:else}{v.name}{/if}{#if count[view]}<span
+              class="count">{count[view]}</span
+            >{/if}
         </button>
       {/each}
     </nav>
@@ -211,6 +222,9 @@
     gap: 2px;
   }
   .view {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
     padding: 2px 7px;
     border: 0;
     border-radius: 5px;
@@ -235,7 +249,7 @@
     }
   }
   .count {
-    margin-left: 4px;
+    margin-left: 0;
     color: var(--muted);
   }
   .theme {
@@ -282,5 +296,13 @@
   .status.offline span,
   .status.unauthorized span {
     color: var(--red);
+  }
+  .sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 </style>

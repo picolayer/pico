@@ -13,6 +13,8 @@
   import Options, { type Option } from './Options.svelte'
   import DismissChoices from './DismissChoices.svelte'
   import NewMark from './NewMark.svelte'
+  import PriorityIcon from './PriorityIcon.svelte'
+  import type { PriorityIcon as PriorityIconKind } from '../priorities'
   import DevId from './DevId.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import RefChip from './RefChip.svelte'
@@ -29,6 +31,7 @@
     space = null,
     selected,
     fresh = false,
+    priority = null,
     now,
     acted,
     onselect,
@@ -53,6 +56,8 @@
     selected: boolean
     /** Never opened: it says so. */
     fresh?: boolean
+    /** Its priority's name and icon; none when its group says it. */
+    priority?: { name: string; icon: PriorityIconKind } | null
     now: number
     /** Indexes of next steps already started from here. */
     acted: number[]
@@ -272,7 +277,7 @@
   <div class="head">
     {#if note.danger}<span class="danger" role="img" aria-label="Looks like an attack" title="Looks like an attack: {note.danger}"
         ><ShieldAlert size={14} /></span
-      >{:else if note.priority === 'P0'}<span class="urgent" role="img" aria-label="urgent" title="Urgent"><TriangleAlert size={14} /></span>{/if}
+      >{:else if priority}<PriorityIcon icon={priority.icon} name={priority.name} />{/if}
     <span class="title">{note.title}</span>
     {#if !selected && note.checks.length > 0}
       {@const said = failed > 0 ? `${failed} of ${note.checks.length} checks failed` : `${passed} checks passed`}

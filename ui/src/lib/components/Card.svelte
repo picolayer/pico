@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { LoaderCircle, MessageCircleQuestion, TriangleAlert } from '@lucide/svelte'
+  import { LoaderCircle, MessageCircleQuestion } from '@lucide/svelte'
   import type { NeedsYouItem } from '../api/types/NeedsYouItem'
   import { ago, selecting, splitQuestion, toolCall } from '../format'
   import { orderedOptions } from '../pico.svelte'
   import Linked from './Linked.svelte'
   import Options, { type Option } from './Options.svelte'
   import NewMark from './NewMark.svelte'
+  import PriorityIcon from './PriorityIcon.svelte'
+  import type { PriorityIcon as PriorityIconKind } from '../priorities'
   import DevId from './DevId.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import RefChip from './RefChip.svelte'
@@ -20,6 +22,7 @@
     space = null,
     selected,
     fresh = false,
+    priority = null,
     now,
     onselect,
     onchoose,
@@ -36,6 +39,8 @@
     selected: boolean
     /** Never opened: it says so. */
     fresh?: boolean
+    /** Its priority's name and icon; none when its group says it. */
+    priority?: { name: string; icon: PriorityIconKind } | null
     now: number
     onselect: () => void
     /** Option `n` (1-based) as shown. */
@@ -104,7 +109,7 @@
   }}
 >
   <div class="head">
-    {#if card.priority === 'P0'}<span class="urgent" role="img" aria-label="urgent" title="Urgent"><TriangleAlert size={14} /></span>{/if}
+    {#if priority}<PriorityIcon icon={priority.icon} name={priority.name} />{/if}
     <span class="title">{q.title}</span>
     {#if !selected && card.asked.length > 0}
       <span class="tally asked-count" title="You asked about it {card.asked.length}×"><MessageCircleQuestion size={12} /> {card.asked.length}</span>

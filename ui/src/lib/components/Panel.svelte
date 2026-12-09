@@ -2,11 +2,13 @@
   import { onMount, tick } from 'svelte'
   import { slide } from 'svelte/transition'
   import { X } from '@lucide/svelte'
-  import { ToggleGroup } from 'bits-ui'
-  import { MOD } from '../format'
   import { providePreviews } from '../previews'
   import { provideTasks } from '../taskref'
-  import { type GroupBy, type Item, type Pico, itemKey, projectOf, spaceOf } from '../pico.svelte'
+  import { type Item, type Pico, itemKey, priorityOf, projectOf, spaceOf } from '../pico.svelte'
+  import { filtered } from '../inbox'
+  import { level } from '../priorities'
+  import InboxBar from './InboxBar.svelte'
+  import PriorityIcon from './PriorityIcon.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import Card from './Card.svelte'
   import Feed from './Feed.svelte'
@@ -262,37 +264,29 @@
         items={pico.going}
         ontakeback={(i) => void (i.kind === 'reply' ? pico.undoSend(i.card, 'mouse') : pico.takeBack(i.card, 'mouse'))}
       />
+      {#if pico.allItems.length > 0}<InboxBar {pico} />{/if}
       {#if pico.items.length > 0}
-        <section aria-label="Cards">
-          <div role="listbox" aria-label="Cards" class="cards">
-            {#each pico.groups as group, gi (group.key)}
-              <div role="group" aria-label={group.label} class="group">
-                {#if pico.items.length > 1}
+        <section aria-label="Inbox">
+          <div role="listbox" aria-label="Inbox" class="cards">
+            {#each pico.groups as group (group.key)}
+              <div role="group" aria-label={group.label || 'Cards'} class="group">
+                {#if group.label}
                   <div class="group-head">
-                    {#if pico.groupBy === 'project' && group.key !== ''}
+                    {#if pico.display.groupBy === 'project' && group.key !== '' && group.key !== 'quarantine'}
                       <ProjectChip name={group.label} />
                     {:else}
-                      <span class="label {group.key}">{group.label.charAt(0).toUpperCase() + group.label.slice(1)}</span>
+                      {#if group.level !== null}<PriorityIcon icon={pico.priorities.icons[group.level] ?? 'none'} />{/if}
+                      <span class="label {group.key}">{group.label}</span>
                     {/if}
                     <span class="count">{group.items.length}</span>
-                    {#if gi === 0}
-                      <ToggleGroup.Root
-                        type="single"
-                        class="grouping"
-                        aria-label="Group cards by"
-                        value={pico.groupBy}
-                        onValueChange={(v: string) => v && pico.setGroupBy(v as GroupBy, 'mouse')}
-                      >
-                        <ToggleGroup.Item value="urgency" class="by" title="Group by urgency ({MOD}G)">urgency</ToggleGroup.Item>
-                        <ToggleGroup.Item value="project" class="by" title="Group by project ({MOD}G)">project</ToggleGroup.Item>
-                      </ToggleGroup.Root>
-                    {/if}
                   </div>
                 {/if}
                 {#each group.items as item (itemKey(item))}
                   {@const selected = pico.selectedKey === itemKey(item)}
-                  {@const project = pico.groupBy === 'project' ? null : projectOf(item)}
-                  {@const space = pico.groupBy === 'project' ? null : spaceOf(item)}
+                  {@const project = pico.display.groupBy === 'project' ? null : projectOf(item)}
+                  {@const space = pico.display.groupBy === 'project' ? null : spaceOf(item)}
+                  <!-- Its priority's icon, unless its group already says it. -->
+                  {@const priority = pico.display.groupBy === 'priority' ? null : level(priorityOf(item), pico.priorities)}
                   {@const fresh = pico.isNew(item)}
                   <!-- A card you've acted on folds away; the next one opens in its place (pico.leave). -->
                   <div
@@ -312,6 +306,7 @@
                         {now}
                         {selected}
                         {fresh}
+                        {priority}
                         onselect={() => toggle(item)}
                         onchoose={(n) => {
                           pico.selectCard(item.decision.decision_id)
@@ -330,6 +325,7 @@
                         {now}
                         {selected}
                         {fresh}
+                        {priority}
                         acted={pico.acted.filter((k) => k.startsWith(`${item.note.id}:`)).map((k) => Number(k.split(':')[1]))}
                         onselect={() => toggle(item)}
                         onact={(index) => {
@@ -355,10 +351,23 @@
             {/each}
           </div>
         </section>
+      {:else if pico.allItems.length > 0}
+        <!-- Everything's filtered out: said, so it isn't taken for nothing waiting. -->
+        <div class="empty">
+          <span>{pico.display.unreadOnly && !filtered(pico.filters) ? 'Nothing unread.' : 'No card matches the filters.'}</span>
+          <button
+            type="button"
+            class="btn quiet"
+            onclick={() => {
+              pico.clearFilters('mouse')
+              if (pico.display.unreadOnly) pico.setDisplay({ unreadOnly: false }, 'mouse')
+            }}>Show everything</button
+          >
+        </div>
       {:else if pico.requests.length === 0 && pico.going.length === 0 && pico.status !== 'connecting'}
         <div class="empty calm"><PicoSprite pose={pico.brief.done.length > 0 ? 'done' : 'idle'} accent={pico.accent} size={36} /><span>Nothing needs you.</span></div>
       {/if}
-      {#if pico.brief.later.length > 0}
+      {#if pico.brief.later.length > 0 && pico.display.showLater}
         <LaterList items={pico.brief.later} {now} oncancel={(key) => void pico.cancelLater(key, 'mouse')} />
       {/if}
     </div>
@@ -488,26 +497,6 @@
   }
   .group-head .count {
     color: var(--dim);
-  }
-  .group-head :global(.grouping) {
-    display: flex;
-    gap: 2px;
-    margin-left: auto;
-  }
-  .group-head :global(.by) {
-    padding: 1px 7px;
-    border: 0;
-    border-radius: 5px;
-    background: none;
-    color: var(--dim);
-    font: 11px var(--sans);
-  }
-  .group-head :global(.by:hover) {
-    color: var(--muted);
-  }
-  .group-head :global(.by[data-state='on']) {
-    background: var(--raised);
-    color: var(--text);
   }
   h2 {
     margin: 6px 0 2px;

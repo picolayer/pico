@@ -1,0 +1,295 @@
+<script lang="ts">
+  import { Box, ChartNoAxesColumnIncreasing, ChevronRight, CircleDot, Inbox, ListFilter, SlidersHorizontal, UserRound, X } from '@lucide/svelte'
+  import { DropdownMenu, Popover } from 'bits-ui'
+  import { GROUP_BYS, KINDS, ORDERS, type FilterField, type GroupBy, type Order } from '../inbox'
+  import { LEVEL_NAMES } from '../priorities'
+  import type { Pico } from '../pico.svelte'
+  import PriorityIcon from './PriorityIcon.svelte'
+  import Select from './ui/Select.svelte'
+  import Switch from './ui/Switch.svelte'
+
+  // Over the inbox: what's filtered (each field a chip, × drops it), then unread only, the filter
+  // menu and how the cards show. Like Linear's inbox.
+  let { pico }: { pico: Pico } = $props()
+
+  type Choice = { value: string | number; label: string; icon?: 'priority' }
+  type Field = { field: FilterField; label: string; icon: typeof Box; choices: Choice[] }
+
+  const facts = $derived(pico.allItems.map((i) => pico.facts(i)))
+  const distinct = (xs: (string | null)[]) => [...new Set(xs.map((x) => x ?? ''))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)))
+  /** Each field, with the values the inbox's cards have (and any picked that none has now). */
+  const fields = $derived<Field[]>([
+    {
+      field: 'kind',
+      label: 'Type',
+      icon: CircleDot,
+      choices: KINDS.filter((k) => facts.some((f) => f.kind === k.value) || pico.filters.kind.includes(k.value)),
+    },
+    {
+      field: 'from',
+      label: 'From',
+      icon: UserRound,
+      choices: distinct([...facts.map((f) => f.from), ...pico.filters.from]).map((v) => ({ value: v, label: v || 'Pico' })),
+    },
+    {
+      field: 'project',
+      label: 'Project',
+      icon: Box,
+      choices: distinct([...facts.map((f) => f.project), ...pico.filters.project]).map((v) => ({ value: v, label: v || 'No project' })),
+    },
+    {
+      field: 'priority',
+      label: 'Priority',
+      icon: ChartNoAxesColumnIncreasing,
+      choices: LEVEL_NAMES[pico.priorities.count].map((name, i) => ({ value: i, label: name, icon: 'priority' as const })),
+    },
+  ])
+  const picked = (f: FilterField, v: string | number) => (pico.filters[f] as (string | number)[]).includes(v)
+  /** The chips: each field with anything picked, and what. */
+  const active = $derived(
+    fields
+      .filter((f) => pico.filters[f.field].length > 0)
+      .map((f) => ({
+        ...f,
+        said: f.choices
+          .filter((c) => picked(f.field, c.value))
+          .map((c) => c.label)
+          .join(', '),
+      })),
+  )
+
+  let query = $state('')
+  const found = $derived(
+    query.trim() === ''
+      ? []
+      : fields.flatMap((f) =>
+          f.choices.filter((c) => `${f.label} ${c.label}`.toLowerCase().includes(query.trim().toLowerCase())).map((c) => ({ f, c })),
+        ),
+  )
+</script>
+
+{#snippet choiceIcon(f: Field, c: Choice)}
+  {#if c.icon === 'priority'}
+    <PriorityIcon icon={pico.priorities.icons[c.value as number] ?? 'none'} />
+  {/if}
+{/snippet}
+
+<div class="inbox-bar">
+  <div class="chips">
+    {#each active as a (a.field)}
+      <span class="filter-chip" title="{a.label}: {a.said}">
+        <a.icon size={11} /><span class="what">{a.label}: {a.said}</span>
+        <button type="button" aria-label="Stop filtering by {a.label.toLowerCase()}" onclick={() => pico.clearFilters('mouse', a.field)}
+          ><X size={11} /></button
+        >
+      </span>
+    {/each}
+    {#if pico.display.unreadOnly || active.length > 0}
+      <span class="hidden">{pico.hidden === 0 ? 'none hidden' : `${pico.hidden} hidden`}</span>
+    {/if}
+  </div>
+
+  <button
+    type="button"
+    class="tool"
+    class:on={pico.display.unreadOnly}
+    aria-pressed={pico.display.unreadOnly}
+    aria-label="Show unread only"
+    title={pico.display.unreadOnly ? 'Show everything' : 'Show unread only'}
+    onclick={() => pico.setDisplay({ unreadOnly: !pico.display.unreadOnly }, 'mouse')}
+    ><span class="unread-icon"><Inbox size={15} /><span class="dot"></span></span></button
+  >
+
+  <DropdownMenu.Root onOpenChange={(open) => !open && (query = '')}>
+    <DropdownMenu.Trigger class="tool{active.length ? ' on' : ''}" aria-label="Filter" title="Filter"><ListFilter size={15} /></DropdownMenu.Trigger>
+    <DropdownMenu.Portal>
+      <DropdownMenu.Content class="menu inbox-menu" align="end" sideOffset={6}>
+        <input
+          class="menu-search"
+          placeholder="Add filter…"
+          aria-label="Find a filter"
+          bind:value={query}
+          onkeydown={(e) => {
+            // Typing goes into the field, not to the menu's type-to-find.
+            if (e.key.length === 1 || e.key === 'Backspace') e.stopPropagation()
+          }}
+        />
+        <DropdownMenu.Separator class="menu-sep" />
+        {#if query.trim() !== ''}
+          {#each found as { f, c } (`${f.field}:${c.value}`)}
+            <DropdownMenu.CheckboxItem
+              class="menu-item"
+              closeOnSelect={false}
+              checked={picked(f.field, c.value)}
+              onCheckedChange={() => pico.toggleFilter(f.field, c.value, 'mouse')}
+            >
+              <span class="menu-check">{picked(f.field, c.value) ? '✓' : ''}</span>
+              {@render choiceIcon(f, c)}<span class="menu-text">{c.label}<span class="menu-detail">{f.label}</span></span>
+            </DropdownMenu.CheckboxItem>
+          {:else}
+            <div class="menu-label">No filter matches.</div>
+          {/each}
+        {:else}
+          {#each fields as f (f.field)}
+            <DropdownMenu.Sub>
+              <DropdownMenu.SubTrigger class="menu-item" disabled={f.choices.length === 0}>
+                <f.icon size={14} />{f.label}<span class="menu-hint"><ChevronRight size={12} /></span>
+              </DropdownMenu.SubTrigger>
+              <DropdownMenu.SubContent class="menu inbox-menu" sideOffset={4}>
+                {#each f.choices as c (c.value)}
+                  <DropdownMenu.CheckboxItem
+                    class="menu-item"
+                    closeOnSelect={false}
+                    checked={picked(f.field, c.value)}
+                    onCheckedChange={() => pico.toggleFilter(f.field, c.value, 'mouse')}
+                  >
+                    <span class="menu-check">{picked(f.field, c.value) ? '✓' : ''}</span>
+                    {@render choiceIcon(f, c)}{c.label}
+                  </DropdownMenu.CheckboxItem>
+                {/each}
+              </DropdownMenu.SubContent>
+            </DropdownMenu.Sub>
+          {/each}
+          {#if active.length > 0}
+            <DropdownMenu.Separator class="menu-sep" />
+            <DropdownMenu.Item class="menu-item" onSelect={() => pico.clearFilters('mouse')}><X size={14} />Clear filters</DropdownMenu.Item>
+          {/if}
+        {/if}
+      </DropdownMenu.Content>
+    </DropdownMenu.Portal>
+  </DropdownMenu.Root>
+
+  <Popover.Root>
+    <Popover.Trigger class="tool" aria-label="Display options" title="Display options"><SlidersHorizontal size={15} /></Popover.Trigger>
+    <Popover.Content class="menu inbox-display" align="end" sideOffset={6} aria-label="Display options">
+      <div class="option">
+        <span>Group by</span>
+        <Select label="Group by" options={GROUP_BYS} value={pico.display.groupBy} onchange={(v: GroupBy) => pico.setDisplay({ groupBy: v }, 'mouse')} />
+      </div>
+      <div class="option">
+        <span>Ordering</span>
+        <Select label="Ordering" options={ORDERS} value={pico.display.order} onchange={(v: Order) => pico.setDisplay({ order: v }, 'mouse')} />
+      </div>
+      <div class="menu-sep"></div>
+      <div class="option">
+        <span>Show unread first</span>
+        <Switch label="Show unread first" checked={pico.display.unreadFirst} onchange={(on) => pico.setDisplay({ unreadFirst: on }, 'mouse')} />
+      </div>
+      <div class="option">
+        <span>Show what's put off</span>
+        <Switch label="Show what's put off" checked={pico.display.showLater} onchange={(on) => pico.setDisplay({ showLater: on }, 'mouse')} />
+      </div>
+    </Popover.Content>
+  </Popover.Root>
+</div>
+
+<style>
+  .inbox-bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 28px;
+    margin: 0 10px 2px;
+  }
+  .chips {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+  .filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    height: var(--chip-h);
+    padding: 0 2px 0 7px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font: 11px var(--sans);
+  }
+  .filter-chip .what {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .filter-chip button {
+    display: inline-flex;
+    padding: 2px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--dim);
+  }
+  .filter-chip button:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .hidden {
+    color: var(--dim);
+    font: 11px var(--sans);
+  }
+  .inbox-bar :global(.tool) {
+    display: inline-flex;
+    padding: 6px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--dim);
+  }
+  .inbox-bar :global(.tool:hover),
+  .inbox-bar :global(.tool[data-state='open']) {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .inbox-bar :global(.tool.on) {
+    color: var(--text);
+  }
+  .unread-icon {
+    position: relative;
+    display: inline-flex;
+  }
+  .dot {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 6px;
+    height: 6px;
+    border: 1.5px solid var(--panel);
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  :global(.inbox-menu) {
+    min-width: 200px;
+  }
+  :global(.menu-search) {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 6px 9px;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: 13px var(--sans);
+    outline: none;
+  }
+  :global(.menu-search::placeholder) {
+    color: var(--dim);
+  }
+  :global(.inbox-display) {
+    display: grid;
+    gap: 2px;
+    min-width: 260px;
+    padding: 8px 10px;
+  }
+  .option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 32px;
+    color: var(--muted);
+  }
+</style>

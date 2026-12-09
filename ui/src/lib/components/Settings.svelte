@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { DEFAULT_ICONS, LEVEL_NAMES, PRIORITY_ICONS, type LevelCount, type PriorityIcon as PriorityIconKind } from '../priorities'
+  import PriorityIcon from './PriorityIcon.svelte'
   import {
     Bot,
     Brain,
@@ -503,6 +505,47 @@
               {/each}
             </RadioGroup.Root>
           </Row>
+        </Group>
+
+        <Group title="Priorities" hint="Pico weighs everything on four levels; with fewer, the lower ones show together.">
+          <Row label="Levels">
+            <Segmented
+              label="Priority levels"
+              options={[
+                { value: '2', label: '2' },
+                { value: '3', label: '3' },
+                { value: '4', label: '4' },
+              ]}
+              value={String(pico.priorities.count) as '2' | '3' | '4'}
+              onchange={(v) => {
+                const count = Number(v) as LevelCount
+                pico.setPriorities({ count, icons: [...DEFAULT_ICONS[count]] }, 'mouse')
+              }}
+            />
+          </Row>
+          {#each LEVEL_NAMES[pico.priorities.count] as name, i (name)}
+            <Row label={name}>
+              <RadioGroup.Root
+                class="priority-icons"
+                aria-label="{name}'s icon"
+                orientation="horizontal"
+                loop
+                value={pico.priorities.icons[i]}
+                onValueChange={(v) => {
+                  if (!v) return
+                  const icons = [...pico.priorities.icons]
+                  icons[i] = v as PriorityIconKind
+                  pico.setPriorities({ ...pico.priorities, icons }, 'mouse')
+                }}
+              >
+                {#each PRIORITY_ICONS as o (o.value)}
+                  <RadioGroup.Item value={o.value} class="priority-pick" aria-label={o.label} title={o.label}
+                    >{#if o.value === 'none'}<span class="none">–</span>{:else}<PriorityIcon icon={o.value} />{/if}</RadioGroup.Item
+                  >
+                {/each}
+              </RadioGroup.Root>
+            </Row>
+          {/each}
         </Group>
 
         {#if pico.icon || pico.look === 'island' || pico.host.dictate || pico.host.trayPose}
@@ -1265,5 +1308,31 @@
     grid-template-columns: auto minmax(110px, 1fr) auto;
     gap: 6px;
     align-items: center;
+  }
+  .settings :global(.priority-icons) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 2px;
+  }
+  .settings :global(.priority-pick) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+  }
+  .settings :global(.priority-pick:hover) {
+    background: var(--hover);
+  }
+  .settings :global(.priority-pick[data-state='checked']) {
+    border-color: var(--accent);
+  }
+  .settings :global(.priority-pick .none) {
+    color: var(--dim);
   }
 </style>
