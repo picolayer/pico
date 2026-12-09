@@ -133,7 +133,7 @@ _A Slack card._ What they said, then the draft in your voice in a field you can 
 | `reply-c` | Tone knobs | One-tap rewrites under the draft, instead of typing what to change. | idea |
 | `reply-d` | Quick answers | For short asks: a reaction or the draft as one button; the field only if you want it. | idea |
 
-## Taking it back
+## Undo
 
 _After Send or a choice._ The card stays on top, hazed, with who it's to and the seconds left, and a take-back button (⌘Z).
 
