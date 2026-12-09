@@ -2138,7 +2138,11 @@ function opens(ref: Card['refs'][number], url: string): boolean {
 
 /** A card's links, minus the ones its PR and issue chips already open. */
 export function shownLinks(note: Card): string[] {
-  return note.links.filter((url) => !(note.refs ?? []).some((r) => opens(r, url)))
+  // The message a card is about opens from its own mark: no link just for that.
+  const message = note.reply?.url ?? note.source?.url ?? null
+  return note.links.filter(
+    (url) => !(note.refs ?? []).some((r) => opens(r, url)) && !(message !== null && samePage(url, message)),
+  )
 }
 
 /** The indexes of a card's next steps worth showing: a step that only opens a PR or issue whose

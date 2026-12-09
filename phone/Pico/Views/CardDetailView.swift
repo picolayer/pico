@@ -161,11 +161,19 @@ struct CardDetailView: View {
 }
 
 extension Card {
-    /// Its links, less those a PR or issue chip already opens.
+    /// Its links, less those a PR or issue chip already opens, and the message it's about (that
+    /// opens from its own mark).
     var otherLinks: [URL] {
         let covered = Set(refs.compactMap(\.url))
+        let message = (reply?.url ?? source?.url).flatMap(URL.init(string:))
         return links.filter { !covered.contains($0) }.compactMap(URL.init(string:))
+            .filter { url in !(message.map { samePage(url, $0) } ?? false) }
     }
+}
+
+/// The same page, whatever its query says (a Slack message, with or without its thread).
+private func samePage(_ a: URL, _ b: URL) -> Bool {
+    a.host() == b.host() && a.path() == b.path()
 }
 
 /// It looks like an attack: why, and what to do about it (as the Mac's options).

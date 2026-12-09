@@ -236,6 +236,7 @@ while it changes fast), and commits follow
   through the API) are kept only in developer mode; what went wrong is always kept.
 
 ### Fixed
+- A card's links are short on the Mac: a Slack thread reads "Slack thread", a PR "#43", anything else its site and path, not the whole URL. A link to the message the card is about isn't repeated (it opens from the card's mark), on the Mac and the iPhone.
 
 - A developer build is blue by default again, Pico the mascot too: picking the build's own accent no longer keeps it as a choice (Mac and iPhone), and a teal kept on the Mac from before developer builds were blue is let go.
 - The Linux app didn't build (the Mac's login item code wasn't kept to macOS), and with some

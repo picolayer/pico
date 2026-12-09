@@ -456,13 +456,32 @@ describe('the cards view (what you see by default)', () => {
     const [c] = await screen.findAllByTestId('card')
     expect(c).toHaveTextContent('Bumped serde to 1.0.229')
     await user.keyboard('{ArrowDown}')
-    await user.click(within(c!).getByRole('link', { name: /pull\/43/ }))
+    await user.click(within(c!).getByRole('link', { name: '#43' }))
     expect(host.opened).toEqual(['https://github.com/acme/app/pull/43'])
 
     await user.keyboard('{Meta>}{Backspace}{/Meta}')
     expect(api.callsOf('dismiss')).toEqual([{ op: 'dismiss', id: 5 }])
     expect(screen.queryByText('Bump serde')).not.toBeInTheDocument()
     expect(await screen.findByText('Nothing needs you.')).toBeInTheDocument()
+  })
+
+  test("a card's links are short: a Slack thread is a mention, and the message it's about isn't repeated", async () => {
+    const thread = 'https://acme.slack.com/archives/C0C50332QCE/p1796708607277219?thread_ts=1796483642.990989&cid=C0C50332QCE'
+    const { api, host, user } = await open()
+    api.brief({
+      cards: [
+        note(8, 'Re-review the ingestion PR', { links: [thread, 'https://example.com/a/very/long/path/that/goes/on/and/on/and/on'] }),
+        note(9, 'Answer Ken', { links: [thread], source: { via: 'slack', url: thread, from: 'Ken', place: '#eng' } as never }),
+      ],
+    })
+    const [a, b] = await screen.findAllByTestId('card')
+    await user.click(a!)
+    await user.click(within(a!).getByRole('link', { name: 'Slack thread' }))
+    expect(host.opened).toEqual([thread])
+    expect(within(a!).getByRole('link', { name: 'example.com/a/very/long/path/that/goes/…' })).toBeInTheDocument()
+    expect(a).not.toHaveTextContent('archives/C0C50332QCE')
+    await user.click(b!)
+    expect(within(b!).queryByRole('link', { name: 'Slack thread' })).not.toBeInTheDocument()
   })
 
   test('a card shows facts to scan and next steps to tap', async () => {

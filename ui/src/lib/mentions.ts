@@ -42,6 +42,21 @@ export function mention(url: string): Mention | null {
   return null
 }
 
+/** A link, short: its mention's text, or its site and path cut at 40 characters. */
+export function shortLink(url: string): string {
+  const m = mention(url)
+  if (m) return m.text
+  let u: URL
+  try {
+    u = new URL(url)
+  } catch {
+    return url
+  }
+  const site = u.hostname.replace(/^www\./, '')
+  const shown = u.pathname.length > 1 ? site + u.pathname : site
+  return shown.length > 40 ? shown.slice(0, 39) + '…' : shown
+}
+
 /** The resource an AWS console page shows: the last part of its route (`#/queues/<url>`,
  * `#/functions/<name>`, `/s3/buckets/<name>`, `#alarmsV2:alarm/<name>`). */
 function awsName(u: URL): string | null {

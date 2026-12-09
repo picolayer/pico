@@ -7,6 +7,8 @@
   import { ago, selecting } from '../format'
   import { shownLinks, shownSteps, type Reading } from '../pico.svelte'
   import Linked from './Linked.svelte'
+  import Mention from './Mention.svelte'
+  import { mention, shortLink } from '../mentions'
   import LongText from './LongText.svelte'
   import Options, { type Option } from './Options.svelte'
   import DismissChoices from './DismissChoices.svelte'
@@ -470,14 +472,20 @@
     {#if links.length > 0}
       <div class="section links">
         {#each links as url (url)}
-          <a
-            href={url}
-            onclick={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              onopen(url)
-            }}>{url.replace(/^https?:\/\//, '')} <ExternalLink size={11} /></a
-          >
+          {@const m = mention(url)}
+          {#if m}
+            <Mention {m} {url} {onopen} />
+          {:else}
+            <a
+              href={url}
+              title={url}
+              onclick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                onopen(url)
+              }}>{shortLink(url)} <ExternalLink size={11} /></a
+            >
+          {/if}
         {/each}
       </div>
     {/if}
