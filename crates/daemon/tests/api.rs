@@ -1543,6 +1543,7 @@ async fn images_shared_with_a_slack_message_are_kept_for_the_lead_to_look_at() {
             file("notes.pdf", "application/pdf", "shot.png"),
             file("locked.png", "image/png", "secret.png"),
         ],
+        people: vec![],
     };
     let got = pico_daemon::slack::with_files(&d.state, m).await;
     let paths: Vec<(&str, Option<&str>)> = got.files.iter().map(|f| (f.name.as_str(), f.path.as_deref())).collect();
@@ -2314,6 +2315,26 @@ async fn the_time_zone_is_the_mac_s_until_you_choose_one() {
     let wrong = ModelChoice { harness: Some("telepathy".into()), ..ModelChoice::default() };
     c.set_settings(Settings { models: Some(Models { lead: wrong, ..m }), ..Default::default() }).await.unwrap();
     assert_eq!(c.settings().await.unwrap().models.unwrap().lead.harness, None, "not a harness the lead has");
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn projects_looks_are_settings() {
+    use pico_protocol::ProjectLook;
+    use pico_protocol::api::Settings;
+    let d = daemon().await;
+    let c = d.client();
+    assert_eq!(c.settings().await.unwrap().project_looks, Some(vec![]));
+    let look = |p: &str, color: Option<&str>, icon: Option<&str>| ProjectLook {
+        project: p.into(),
+        color: color.map(Into::into),
+        icon: icon.map(Into::into),
+    };
+    let looks = vec![look(" pico ", Some("blue"), Some("rocket")), look("lenstica", None, None)];
+    c.set_settings(Settings { project_looks: Some(looks), ..Default::default() }).await.unwrap();
+    // A change that doesn't say leaves them.
+    c.set_settings(Settings::default()).await.unwrap();
+    assert_eq!(c.settings().await.unwrap().project_looks, Some(vec![look("pico", Some("blue"), Some("rocket"))]));
     d.shut_down().await.unwrap();
 }
 

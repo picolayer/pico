@@ -74,6 +74,7 @@
 		89D9421093A9F92E6AFE6B54 /* cards-by-project.png in Resources */ = {isa = PBXBuildFile; fileRef = 45FD39DF1D56E2B47BB0A7E6 /* cards-by-project.png */; };
 		90D80456FFE30FB856FCA376 /* settings-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 2EE2EBE49C116737FBD5F4A1 /* settings-dark.png */; };
 		925F16CCBF6CD246E44597F4 /* CardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B01D2C54C7582E18444A64E /* CardsView.swift */; };
+		9300CFB4AF5958F647D2B5FE /* cards-by-priority.png in Resources */ = {isa = PBXBuildFile; fileRef = A6BC9002BDFEF1E02D3B247D /* cards-by-priority.png */; };
 		9394A1E55B647225565A0398 /* all-clear-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 93C96CE7158E205FFF729F15 /* all-clear-dark.png */; };
 		97A12F5898786625B2939864 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0DE4322520D9F76BC8C4FB /* AppModel.swift */; };
 		A1216922AAE52DA926638E24 /* LinkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A805981C72B059EE6A3FFF7 /* LinkView.swift */; };
@@ -94,6 +95,7 @@
 		BCC77DA5CD6B2A8731DA3EBE /* settings-learned.png in Resources */ = {isa = PBXBuildFile; fileRef = D1CE9D85D523DFC60C4F690E /* settings-learned.png */; };
 		BD1DBFF8589011A24640808B /* CardDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 635F45FF8A6C63A1B8AD4314 /* CardDetailView.swift */; };
 		BD20A179E1F632FBB2078191 /* CameraTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4FA85AC313D973BC9E33221 /* CameraTests.swift */; };
+		BE838C7258298A20C37DFC7C /* Looks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B9D84FADA61DE439760D66F /* Looks.swift */; };
 		C0D643FD7BC49588C945A35E /* decision-long-question-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 91AF6BF54D3ED434A00CEEAF /* decision-long-question-dark.png */; };
 		C162A6C02C066345860A4EFC /* ContextsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E966EDC325500DB023785BF /* ContextsView.swift */; };
 		C2B24E5C44F43E5ABDBB4039 /* decision-permission.png in Resources */ = {isa = PBXBuildFile; fileRef = C2EB208062FD222E50BA5272 /* decision-permission.png */; };
@@ -257,8 +259,10 @@
 		941A1A59272727A8DCA51CBC /* Actions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Actions.swift; sourceTree = "<group>"; };
 		96FB539D8A2F42A8D2620A9A /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
 		99F42E7093EF2150E561B16A /* AgentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentsView.swift; sourceTree = "<group>"; };
+		9B9D84FADA61DE439760D66F /* Looks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Looks.swift; sourceTree = "<group>"; };
 		A0EA9DF28E010978903C0F2B /* Wire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Wire.swift; sourceTree = "<group>"; };
 		A54023E64F31BC566A44FB6F /* history-decision.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "history-decision.png"; sourceTree = "<group>"; };
+		A6BC9002BDFEF1E02D3B247D /* cards-by-priority.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "cards-by-priority.png"; sourceTree = "<group>"; };
 		A818EA1D2BE225F299F05B7B /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerSheet.swift; sourceTree = "<group>"; };
 		A86302C65EFC695B3FF88445 /* task-peek-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "task-peek-dark.png"; sourceTree = "<group>"; };
@@ -372,6 +376,7 @@
 				4FF29D95CBD9ACFB81D02F02 /* Inbox.swift */,
 				3DF9046906D8DA4A51DAEFF9 /* Island.swift */,
 				65F08F1E329B5DFE511DDE6B /* Link.swift */,
+				9B9D84FADA61DE439760D66F /* Looks.swift */,
 				662D921F72D5183546F0786C /* Notifications.swift */,
 				4FDC78CE94904AD4826842E5 /* Reading.swift */,
 				2E68B7D6FF5AD74C3E1193D6 /* Samples.swift */,
@@ -441,6 +446,7 @@
 				E86E5B455FBC0E2B816CD877 /* card-reply.png */,
 				B28803597C95A51C9496F625 /* card-steps-together.png */,
 				CADC050568B9082C6C60D733 /* card-steps.png */,
+				A6BC9002BDFEF1E02D3B247D /* cards-by-priority.png */,
 				45FD39DF1D56E2B47BB0A7E6 /* cards-by-project.png */,
 				D12C9716C73CC6A92B168DED /* cards-dark.png */,
 				D9E119B5117F968AB2425BA8 /* cards.png */,
@@ -689,6 +695,7 @@
 				3FB4FDAA1EB5A7376CF2A18E /* card-reply.png in Resources */,
 				8988D8E64E93AB0F8848F87B /* card-steps-together.png in Resources */,
 				716D0E2D360DEF377CEBE7B0 /* card-steps.png in Resources */,
+				9300CFB4AF5958F647D2B5FE /* cards-by-priority.png in Resources */,
 				89D9421093A9F92E6AFE6B54 /* cards-by-project.png in Resources */,
 				EAD5329A52A085EFD883BAB2 /* cards-dark.png in Resources */,
 				B58FA1D0D040CD2C15F49EE6 /* cards.png in Resources */,
@@ -786,6 +793,7 @@
 				2AE22458BD0D83CAE4E54743 /* Link.swift in Sources */,
 				A1216922AAE52DA926638E24 /* LinkView.swift in Sources */,
 				331284823ADF008A70691E79 /* Links.swift in Sources */,
+				BE838C7258298A20C37DFC7C /* Looks.swift in Sources */,
 				68E69371A52BFF6525D79484 /* MainView.swift in Sources */,
 				E91875E082B3907F56448DF2 /* Marks.swift in Sources */,
 				649A512EB96A5C7BD0B9309F /* Notifications.swift in Sources */,

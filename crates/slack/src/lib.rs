@@ -140,6 +140,9 @@ pub struct Message {
     pub earlier: Vec<String>,
     /// Files shared with it or with those earlier messages (a screenshot), newest last.
     pub files: Vec<File>,
+    /// Who else is in it, by name: the group DM's members and the people it mentions (not the
+    /// user, not the sender).
+    pub people: Vec<String>,
 }
 
 /// A file shared in Slack, to fetch with [`Client::download`].

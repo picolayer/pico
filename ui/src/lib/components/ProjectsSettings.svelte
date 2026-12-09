@@ -4,6 +4,7 @@
   import Field from './ui/Field.svelte'
   import Group from './ui/Group.svelte'
   import Names from './ui/Names.svelte'
+  import ProjectLookPicker from './ProjectLookPicker.svelte'
   import Row from './ui/Row.svelte'
   import Select from './ui/Select.svelte'
   import Switch from './ui/Switch.svelte'
@@ -75,11 +76,25 @@
     return parts.join(' · ')
   }
 
+  /** Every project there's a card or a look for, A to Z. */
+  const named = $derived(
+    [...new Set([...projects, ...(pico.projectLooks ?? []).map((l) => l.project)])].sort((a, b) => a.localeCompare(b)),
+  )
+
   onMount(() => void pico.loadWorktrees())
 </script>
 
 <section aria-labelledby="projects-title">
   <h2 id="projects-title">Projects</h2>
+  {#if pico.projectLooks !== null && named.length > 0}
+    <Group title="Colour and icon" hint="How each project shows on its cards and in the inbox's groups and filters, on your iPhone too.">
+      {#each named as p (p)}
+        <Row label={p}>
+          <ProjectLookPicker {pico} project={p} />
+        </Row>
+      {/each}
+    </Group>
+  {/if}
   {#if pico.projectSetups !== null}
     <Group
       title="Worktrees"

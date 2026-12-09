@@ -379,6 +379,7 @@ async fn watch_brings_dms_and_my_threads_acks_everything_and_reconnects_on_disco
             why: Why::Dm,
             group: None,
             files: vec![],
+            people: vec![],
             url: Some("https://acme.slack.com/archives/D0123ABCD/p1733222400123459".into()),
             earlier: vec![],
         }
@@ -407,6 +408,7 @@ async fn watch_brings_dms_and_my_threads_acks_everything_and_reconnects_on_disco
             why: Why::Thread,
             group: None,
             files: vec![],
+            people: vec![],
             url: Some("https://acme.slack.com/archives/C0GENERAL/p1733222500000200".into()),
             earlier: vec![
                 "Oleks: should we ship the fix today?".into(),

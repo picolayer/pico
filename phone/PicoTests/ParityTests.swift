@@ -352,6 +352,49 @@ struct GroupingTests {
         #expect(inbox.filters.priority.isEmpty, "a different count drops the levels picked")
     }
 
+    @MainActor @Test func involvedFindsCardsSomeoneIsInNotOnlySent() {
+        let inbox = InboxSettings(defaults: UserDefaults(suiteName: "inbox-test-\(UUID())")!)
+        var brief = Brief.sample
+        brief.needsYou = []
+        let slack = { (from: String, people: [String]) in
+            CardSource(via: "slack", url: nil, place: "group DM", from: from, fromId: nil, channel: nil, people: people)
+        }
+        let first = brief.cards.first { $0.danger == nil }!
+        var cards = (1...4).map { i in
+            var c = first
+            c.id = 100 + i
+            return c
+        }
+        cards[0].source = slack("Ada", ["Bob"])
+        cards[1].source = slack("Bob", [])
+        cards[2].source = nil
+        cards[2].reply = nil
+        cards[2].title = "Deploy notes"
+        cards[2].body = "Bob asked for the logs"
+        cards[3].source = slack("Dan", [])
+        brief.cards = cards
+        inbox.toggle(involved: "Bob")
+        let shown = inbox.arrange(brief, isNew: { _ in false }).flatMap(\.items).map(\.key)
+        #expect(shown == cards.prefix(3).map { "c\($0.id)" }, "in the group DM, the sender, and named in the text; not Dan's")
+        inbox.toggle(involved: "Dan")
+        #expect(inbox.arrange(brief, isNew: { _ in false }).flatMap(\.items).count == 4, "several at once: any of them")
+        #expect(InboxItem.card(cards[2]).people(known: ["Bo", "Bob"]) == ["Bob"], "a whole name, not part of one")
+    }
+
+    @MainActor @Test func aProjectsLookIsKeptByNameAndDroppedWhenBackToItsOwn() {
+        let looks = ProjectLooks()
+        looks.all = looks.changed("pico", color: "blue")
+        #expect(looks.all == [ProjectLook(project: "pico", color: "blue", icon: nil)])
+        looks.all = looks.changed("PICO", icon: "code")
+        #expect(looks.all == [ProjectLook(project: "PICO", color: "blue", icon: "code")], "the same project, any case")
+        #expect(looks.hex("pico") == 0x4EA7FC)
+        #expect(looks.symbol("pico") == "chevron.left.forwardslash.chevron.right")
+        looks.all = looks.changed("pico", color: .some(nil), icon: .some(nil))
+        #expect(looks.all.isEmpty)
+        let old = try? JSONDecoder().decode(InboxFilters.self, from: Data(#"{"kind":["note"],"from":[],"project":[],"priority":[]}"#.utf8))
+        #expect(old?.kind == [.note] && old?.involved == [], "filters kept before Involved still load")
+    }
+
     @MainActor @Test func aCardOpenedOnAnotherDeviceIsNotNewHere() {
         let model = AppModel.preview()
         let key = "d13"

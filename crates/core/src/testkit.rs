@@ -316,6 +316,7 @@ pub fn slack_message(from: &str, place: &str, text: &str, why: pico_protocol::Sl
         url: Some("https://acme.slack.com/archives/C01/p1764666000000100".into()),
         earlier: vec![],
         files: vec![],
+        people: vec![],
     }
 }
 

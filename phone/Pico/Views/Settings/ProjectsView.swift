@@ -16,6 +16,26 @@ struct ProjectsView: View {
 
     var body: some View {
         Form {
+            if model.settings?.projectLooks != nil, !named.isEmpty {
+                Section {
+                    ForEach(named, id: \.self) { p in
+                        NavigationLink {
+                            ProjectLookView(project: p)
+                        } label: {
+                            LabeledContent {
+                                ProjectChip(name: p)
+                            } label: {
+                                Text(verbatim: p)
+                            }
+                        }
+                        .accessibilityIdentifier("project-look-\(p)")
+                    }
+                } header: {
+                    Text("Colour and Icon")
+                } footer: {
+                    Text("How each project shows on its cards and in the inbox's groups and filters, on your Mac too.")
+                }
+            }
             if model.settings?.projectSetups != nil {
                 Section {
                     HStack {
@@ -93,6 +113,12 @@ struct ProjectsView: View {
         .onAppear { drafts = model.settings?.projectSetups ?? [] }
         .onChange(of: model.settings?.projectSetups) { _, now in drafts = now ?? [] }
         .task { await model.loadWorktrees() }
+    }
+
+    /// Every project there's a card or a look for, A to Z.
+    private var named: [String] {
+        Array(Set(model.projects + (model.settings?.projectLooks ?? []).map(\.project)))
+            .sorted { $0.localizedCompare($1) == .orderedAscending }
     }
 
     /// Projects there are, not set up yet.
@@ -207,4 +233,80 @@ private struct SetupSection: View {
 #Preview {
     NavigationStack { ProjectsView() }
         .environment(AppModel.preview())
+}
+
+/// One project's colour and icon: each kept as soon as it's picked, on the Mac too.
+struct ProjectLookView: View {
+    @Environment(AppModel.self) private var model
+    let project: String
+    private var looks = ProjectLooks.shared
+
+    init(project: String) {
+        self.project = project
+    }
+
+    var body: some View {
+        let look = looks.look(project)
+        Form {
+            Section {
+                HStack {
+                    Spacer()
+                    ProjectChip(name: project)
+                    Spacer()
+                }
+            }
+            Section("Colour") {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 12) {
+                    ForEach(ProjectLooks.colors, id: \.value) { c in
+                        let on = look?.color == c.value
+                        Button {
+                            Task { await model.setProjectLook(project, color: on ? "" : c.value) }
+                        } label: {
+                            Circle()
+                                .fill(Color(uiColor: UIColor(hex: c.hex)))
+                                .frame(width: 34, height: 34)
+                                .overlay {
+                                    if on { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(.white) }
+                                }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(c.title))
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .accessibilityIdentifier("look-color-\(c.value)")
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            Section("Icon") {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 8) {
+                    ForEach(ProjectLooks.icons, id: \.value) { i in
+                        let on = look?.icon == i.value
+                        Button {
+                            Task { await model.setProjectLook(project, icon: on ? "" : i.value) }
+                        } label: {
+                            Image(systemName: i.symbol)
+                                .font(.title3)
+                                .foregroundStyle(on ? ProjectChip.color(project) : .secondary)
+                                .frame(width: 44, height: 44)
+                                .background(on ? Color.secondary.opacity(0.15) : .clear, in: .rect(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(i.title))
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .accessibilityIdentifier("look-icon-\(i.value)")
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            if look != nil {
+                Section {
+                    Button("Back to Its Own") {
+                        Task { await model.setProjectLook(project, color: "", icon: "") }
+                    }
+                }
+            }
+        }
+        .navigationTitle(Text(verbatim: project))
+        .navigationBarTitleDisplayMode(.inline)
+    }
 }

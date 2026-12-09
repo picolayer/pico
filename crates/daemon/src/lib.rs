@@ -1764,6 +1764,7 @@ async fn current_settings(s: &AppState) -> Result<pico_protocol::api::Settings, 
         models: Some(models.clone()),
         models_in_use: in_use(s, &models),
         project_setups: Some(pico_core::worktree::setups(&s.store).await?),
+        project_looks: Some(pico_core::looks::looks(&s.store).await?),
     })
 }
 
@@ -1820,8 +1821,13 @@ async fn set_settings(
         Some(p) => Some(pico_core::worktree::save_setups(&s.store, p).await?),
         None => None,
     };
+    let project_looks = match &req.project_looks {
+        Some(l) => Some(pico_core::looks::save(&s.store, l).await?),
+        None => None,
+    };
     let entry = serde_json::json!({
         "project_setups": project_setups,
+        "project_looks": project_looks,
         "developer": req.developer,
         "access": req.access,
         "time_zone": zone,

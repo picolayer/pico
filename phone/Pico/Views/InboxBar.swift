@@ -24,6 +24,8 @@ struct InboxBar: View {
     private var kinds: [InboxKind] { InboxKind.allCases.filter { k in items.contains { $0.kind == k } || inbox.filters.kind.contains(k) } }
     private var froms: [String] { distinct(items.map(\.from), inbox.filters.from) }
     private var projects: [String] { distinct(items.map(\.project), inbox.filters.project) }
+    /// Everyone in the cards: who sent them, who else is in their group DMs, who they mention.
+    private var people: [String] { distinct(InboxItem.everyone(items), inbox.filters.involved) }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -94,6 +96,9 @@ struct InboxBar: View {
         }
         if !f.from.isEmpty {
             chip("From", f.from.map { $0.isEmpty ? "Pico" : $0 }, symbol: "person") { inbox.filters.from = [] }
+        }
+        if !f.involved.isEmpty {
+            chip("Involved", f.involved, symbol: "person.2") { inbox.filters.involved = [] }
         }
         if !f.project.isEmpty {
             chip("Project", f.project.map { $0.isEmpty ? String(localized: "No project") : $0 }, symbol: "shippingbox") { inbox.filters.project = [] }
@@ -176,8 +181,20 @@ struct InboxBar: View {
             } label: { Label("From", systemImage: "person") }
             .disabled(froms.isEmpty)
             Menu {
+                ForEach(people, id: \.self) { v in
+                    Toggle(v, isOn: binding(inbox.filters.involved.contains(v)) { inbox.toggle(involved: v) })
+                }
+            } label: { Label("Involved", systemImage: "person.2") }
+            .disabled(people.isEmpty)
+            Menu {
                 ForEach(projects, id: \.self) { v in
-                    Toggle(v.isEmpty ? String(localized: "No project") : v, isOn: binding(inbox.filters.project.contains(v)) { inbox.toggle(project: v) })
+                    Toggle(isOn: binding(inbox.filters.project.contains(v)) { inbox.toggle(project: v) }) {
+                        if v.isEmpty {
+                            Text("No project")
+                        } else {
+                            Label(v, systemImage: ProjectLooks.shared.symbol(v) ?? "shippingbox")
+                        }
+                    }
                 }
             } label: { Label("Project", systemImage: "shippingbox") }
             .disabled(projects.isEmpty)

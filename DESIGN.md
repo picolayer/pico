@@ -102,7 +102,11 @@ Everything small and round is a pill: full radius, one 1px border, one height pe
   main step); `quiet` has no border; `danger` is red text. Sentence case.
 - **Settings controls**: Segmented (two to four short choices), Switch (on or off), Select (a long
   list), Tiles (choices you can see), Field (text).
-- **Menus**: one look (`.menu`), opened at the button or the pointer.
+- **Menus**: one look (`.menu`), opened at the button or the pointer. Where several can be picked
+  (the inbox's filters), each choice has a checkbox, ticked in the accent; a menu of one choice
+  has no boxes.
+- **Focus rings**: only once you use the keyboard in a control; never from a click, a menu or
+  popover opening or closing.
 - **The prompt**: always on screen. One field; **+** and the shield sit in it, then Send. Chips sit
   in the text like words.
 
@@ -119,7 +123,7 @@ Colour is a vocabulary. Each colour means one thing everywhere, on both devices,
 | Yellow | `--yellow` | Careful: full access, usage running low |
 | Blue | `--blue` | A link or mention you can follow |
 | Neon teal, amber, pink, red | `--neon*` | The island's points of light: running, a card waiting, a decision, urgent |
-| Project colours | per project | Which project, on its chip only |
+| Project colours | per project | Which project: its chip, its group, its icon in the filter menu. Picked in Settings → Projects from ten (gray to pink), else its own |
 
 A new meaning gets a new row here before it gets a colour in the app. If two meanings would share
 a colour on one screen, one of them is wrong.

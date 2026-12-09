@@ -314,6 +314,7 @@ async fn build(client: &Client, me: &Me, ev: &Event, why: Why, group: Option<Str
         (Vec::new(), Vec::new())
     });
     files.extend(files_of(ev, &from));
+    let people = client.involved(ev, &me.user_id, &from_id).await;
     Message {
         team: me.team.clone(),
         channel: ev.channel.clone(),
@@ -328,6 +329,7 @@ async fn build(client: &Client, me: &Me, ev: &Event, why: Why, group: Option<Str
         url,
         earlier,
         files,
+        people,
     }
 }
 

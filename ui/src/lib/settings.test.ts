@@ -666,6 +666,23 @@ test("a project's setup, under Projects, readies each new worktree", async () =>
   await waitFor(() => expect(api.settingsState.project_setups).toEqual([]))
 })
 
+test("each project's colour and icon, under Projects, kept as soon as picked", async () => {
+  const { api, user } = open('projects', (api) => {
+    api.settingsState = { ...api.settingsState, reserve: { percent: 0, priority: 'P0', projects: ['prod'], contexts: [] } }
+  })
+  const looks = await screen.findByRole('region', { name: 'Colour and icon' })
+  await user.click(within(looks).getByRole('button', { name: 'Colour and icon for prod' }))
+  const picker = await waitFor(() => document.querySelector<HTMLElement>('.look-picker')!)
+  const radio = (name: string) => picker.querySelector<HTMLElement>(`[role=radio][aria-label="${name}"]`)!
+  await user.click(radio('Blue'))
+  await waitFor(() => expect(api.settingsState.project_looks).toEqual([{ project: 'prod', color: 'blue' }]))
+  await user.click(radio('Code'))
+  await waitFor(() => expect(api.settingsState.project_looks).toEqual([{ project: 'prod', color: 'blue', icon: 'code' }]))
+  expect(radio('Blue')).toHaveAttribute('aria-checked', 'true')
+  await user.click(within(picker).getByText('Back to its own'))
+  await waitFor(() => expect(api.settingsState.project_looks).toEqual([]))
+})
+
 test('worktrees on disk show how far they came, and go only when their work is over', async () => {
   const wt = (task_id: number, status: 'running' | 'done', uncommitted: number) => ({
     task_id,

@@ -25,4 +25,8 @@ from_id?: string,
 /**
  * The conversation's id (`C0123`, `D0123`): a tap on where opens it.
  */
-channel?: string, };
+channel?: string, 
+/**
+ * Everyone else in it: who's in the group DM, who's mentioned (names, as `from`).
+ */
+people?: Array<string>, };

@@ -305,6 +305,7 @@ export class FakeApi implements Api {
     models: { lead: {}, workers: {} },
     models_in_use: { lead: { harness: 'claude-code', model: 'opus' }, workers: { harness: 'claude' } },
     project_setups: [],
+    project_looks: [],
   }
 
   /** What `GET /v1/worktrees` says. */
@@ -340,6 +341,7 @@ export class FakeApi implements Api {
       models: settings.models ?? this.settingsState.models,
       models_in_use: this.settingsState.models_in_use,
       project_setups: settings.project_setups ?? this.settingsState.project_setups,
+      project_looks: settings.project_looks ?? this.settingsState.project_looks,
     }
     return this.settingsState
   }

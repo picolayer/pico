@@ -134,7 +134,10 @@ final class AppModel {
 
     // What the Mac keeps besides the brief (see `Actions.swift`), each nil until it answers.
     /// Developer mode and how much work may do without asking (the shield by the prompt).
-    var settings: PicoSettings?
+    var settings: PicoSettings? {
+        // Each project's colour and icon, for every chip.
+        didSet { if settings?.projectLooks != oldValue?.projectLooks { ProjectLooks.shared.all = settings?.projectLooks ?? [] } }
+    }
     /// Each agent account's usage (the gauge by the gear, Settings → Usage).
     var usage: AgentsUsage?
     /// Where the tokens and the time went (Settings → Usage → Where it went).

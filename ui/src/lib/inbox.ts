@@ -18,13 +18,15 @@ export type Filters = {
   kind: Kind[]
   /** Who it's from (a Slack name), "" for cards from no one (Pico's own). */
   from: string[]
+  /** Who's in it: who it's from, who else is in the group DM, who it mentions. */
+  involved: string[]
   /** Its project, "" for cards with none. */
   project: string[]
   /** Priority levels (0, the most urgent), as shown. */
   priority: number[]
 }
 export type FilterField = keyof Filters
-export const NO_FILTERS: Filters = { kind: [], from: [], project: [], priority: [] }
+export const NO_FILTERS: Filters = { kind: [], from: [], involved: [], project: [], priority: [] }
 
 export type GroupBy = 'none' | 'priority' | 'project' | 'kind'
 export type Order = 'priority' | 'newest' | 'oldest'
@@ -57,6 +59,8 @@ export type Facts = {
   kind: Kind
   priority: Priority
   from: string | null
+  /** Everyone in it, who it's from too. */
+  people: string[]
   project: string | null
   created: string
   unread: boolean
@@ -68,7 +72,7 @@ const RANK: Record<Priority, number> = { P0: 0, P1: 1, P2: 2, P3: 3 }
 const KIND_RANK: Record<Kind, number> = { decision: 0, reply: 1, note: 2, finished: 3, quarantine: 4 }
 
 export function filtered(f: Filters): boolean {
-  return f.kind.length + f.from.length + f.project.length + f.priority.length > 0
+  return f.kind.length + f.from.length + f.involved.length + f.project.length + f.priority.length > 0
 }
 
 /** Whether a card passes the filters: in each field with any picked, it's one of them. */
@@ -76,6 +80,7 @@ export function passes(c: Facts, f: Filters, levels: LevelCount, unreadOnly: boo
   if (unreadOnly && !c.unread) return false
   if (f.kind.length && !f.kind.includes(c.kind)) return false
   if (f.from.length && !f.from.includes(c.from ?? '')) return false
+  if (f.involved.length && !f.involved.some((p) => c.people.includes(p))) return false
   if (f.project.length && !f.project.includes(c.project ?? '')) return false
   if (f.priority.length && !f.priority.includes(levelOf(c.priority, levels))) return false
   return true
@@ -152,6 +157,7 @@ export function savedFilters(): Filters {
     return {
       kind: strings(v.kind).filter((k): k is Kind => kinds.has(k)),
       from: strings(v.from),
+      involved: strings(v.involved),
       project: strings(v.project),
       priority: Array.isArray(v.priority) ? v.priority.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < 4) : [],
     }
@@ -186,4 +192,27 @@ export function saveInbox(filters: Filters, display: Display): void {
   } catch {
     // Not remembered; it still applies now.
   }
+}
+
+const LETTER = /[\p{L}\p{N}]/u
+
+/** Everyone in a card: `direct` (who it's from, who's in its conversation), and anyone of `known`
+ * its text names (`@Ada Lovelace`, or "Ada Lovelace"). */
+export function involved(direct: (string | null | undefined)[], text: string, known: Iterable<string>): string[] {
+  const out = new Set(direct.filter((p): p is string => !!p))
+  const hay = text.toLowerCase()
+  for (const name of known) {
+    if (out.has(name) || name.length < 2) continue
+    // A whole name, not part of a word ("Al" in "also").
+    const needle = name.toLowerCase()
+    for (let at = hay.indexOf(needle); at >= 0; at = hay.indexOf(needle, at + 1)) {
+      const before = hay[at - 1]
+      const after = hay[at + needle.length]
+      if ((!before || !LETTER.test(before)) && (!after || !LETTER.test(after))) {
+        out.add(name)
+        break
+      }
+    }
+  }
+  return [...out]
 }

@@ -166,6 +166,7 @@ pub async fn build(store: &Store) -> pico_store::Result<Brief> {
                 // Who wrote what it answers, when it came from their message.
                 from_id: from.as_ref().and_then(|(s, _)| s.from_id.clone()).filter(|_| r.url.is_some()),
                 channel: Some(r.channel.clone()),
+                people: from.as_ref().map(|(s, _)| s.people.clone()).unwrap_or_default(),
             }),
             _ => from.map(|(s, _)| s),
         };
@@ -285,6 +286,7 @@ async fn source_of(store: &Store, id: SignalId) -> Option<(CardSource, String)> 
                 from: Some(m.from),
                 from_id: Some(m.from_id).filter(|id| id.starts_with('U') || id.starts_with('W')),
                 channel: Some(m.channel),
+                people: m.people,
             };
             Some((source, m.team))
         }

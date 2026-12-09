@@ -578,6 +578,11 @@ pub struct SlackMessage {
     /// Files shared with it or with those earlier messages (a screenshot).
     #[serde(default)]
     pub files: Vec<SlackFile>,
+    /// Who else is in it: the group DM's members and the people it mentions, by name (you
+    /// and the sender left out).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub people: Vec<String>,
 }
 
 /// A file shared with a Slack message, or with one just before it.
@@ -1672,6 +1677,22 @@ fn yes() -> bool {
     true
 }
 
+/// How a project looks wherever it shows (its chip, the inbox's groups and filters): a colour
+/// and an icon you pick in Settings → Projects. The names are the apps' own palette and icon
+/// set (`blue`, `rocket`); one a device doesn't know shows as the default.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ProjectLook {
+    /// The project, as cards name it.
+    pub project: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub icon: Option<String>,
+}
+
 /// How a finished worktree's branch goes back into the project.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
@@ -1875,6 +1896,10 @@ pub struct CardSource {
     #[serde(default)]
     #[ts(optional)]
     pub channel: Option<String>,
+    /// Everyone else in it: who's in the group DM, who's mentioned (names, as `from`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub people: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -2565,6 +2590,10 @@ pub mod api {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         pub project_setups: Option<Vec<super::ProjectSetup>>,
+        /// Each project's colour and icon. Left out of a change, it stays as it was.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        pub project_looks: Option<Vec<super::ProjectLook>>,
     }
 
     /// How much work may do without asking you. Reading is always fine.

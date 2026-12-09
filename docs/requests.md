@@ -502,3 +502,7 @@ live in `design.md` say so.
 - [x] ⌘F finds in the inbox ("Find in inbox…"), on both.
 - [x] Preview files attached to the prompt: right click → Preview, or select and Space (iPhone: tap, Quick Look).
 - [x] Bug: the filter menu stayed on screen after the panel closed; Esc left a focus ring on its button (never again on any button).
+- [x] Filters as checklists (a box per choice, ticked in the accent; several at once) for type, people, projects and priorities.
+- [x] A colour and an icon for each project (Settings → Projects, on both; kept by the daemon, so the same everywhere).
+- [x] An "Involved" people filter: who sent it, who else is in its group DM, who it mentions (from Slack), or whom the card names.
+- [x] Bug: opening the display options put a focus ring on Group by.

@@ -154,6 +154,8 @@ struct CardSource: Codable, Hashable, Sendable {
     var fromId: String?
     /// The conversation's id (`C0123`).
     var channel: String?
+    /// Everyone else in it: who's in the group DM, who's mentioned (names, as `from`).
+    var people: [String]?
 }
 
 struct MergedCard: Codable, Hashable, Sendable {
@@ -471,6 +473,9 @@ struct PicoSettings: Codable, Hashable, Sendable {
     /// How each project's worktrees are made (Settings → Projects). Left out (nil) of a change,
     /// it stays; nil from an older Mac, which makes none.
     var projectSetups: [ProjectSetup]?
+    /// Each project's colour and icon (Settings → Projects). Left out (nil) of a change, it
+    /// stays; nil from an older Mac, which keeps none.
+    var projectLooks: [ProjectLook]?
 }
 
 /// How work in a project gets its worktree (Settings → Projects): whether it gets one, files to

@@ -55,7 +55,8 @@ the iPhone calls isn't in the router any more).
 | Feature | API | Mac | iPhone | Notes |
 |---|---|---|---|---|
 | The inbox: most urgent first (decisions first in each level), or newest or oldest; grouped by priority, project or type, or not | | ✓ | ✓ | The same order on both. Display options over the inbox (Mac: also ⌘G). Kept per device. |
-| Inbox filters: unread only, type, from, project, priority | | ✓ | ✓ | Mac: a menu with "Add filter…"; iPhone: the system's menus. Each filtered field is a chip with ×. |
+| Inbox filters: unread only, type, from, involved, project, priority | ✓ | ✓ | ✓ | Mac: a menu with "Add filter…", each choice a checkbox (several at once); iPhone: the system's menus, with checkmarks. Each filtered field is a chip with ×. Involved: who sent it, who else is in its group DM and who it mentions (the daemon asks Slack: `source.people`), or whom the card names. |
+| A colour and an icon per project | ✓ | ✓ | ✓ | Settings → Projects → Colour and icon. Kept by the daemon (`project_looks` in settings), so the same on every device; shown on project chips, in the project groups and the filter menu. |
 | Priority marks: bars, red for urgent; 2–4 levels, each one's icon | | ✓ | ✓ | Settings → Appearance → Priorities. Kept per device. |
 | Unread: an accent dot at a card's left edge | | ✓ | ✓ | |
 | Find in the inbox (every word typed) | | ✓ | ✓ | Mac: ⌘F or the magnifier; iPhone: the magnifier (⌘F with a keyboard). |

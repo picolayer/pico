@@ -262,6 +262,7 @@ mod tests {
             url: None,
             earlier: vec![],
             files: vec![],
+            people: vec![],
         };
         assert!(l.arrived(&msg("Bob", "#on-call")).is_empty());
         assert!(l.arrived(&msg("Anass Belfatmi", "#general")).is_empty());

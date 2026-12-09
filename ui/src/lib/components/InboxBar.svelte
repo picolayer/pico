@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { Box, ChartNoAxesColumnIncreasing, ChevronRight, CircleDot, Inbox, ListFilter, Search, SlidersHorizontal, UserRound, X } from '@lucide/svelte'
+  import { Box, ChartNoAxesColumnIncreasing, Check, ChevronRight, CircleDot, Inbox, ListFilter, Search, SlidersHorizontal, UserRound, Users, X } from '@lucide/svelte'
   import { tick } from 'svelte'
   import { DropdownMenu, Popover } from 'bits-ui'
   import { MOD } from '../format'
   import { focusPrompt, onCloseMenus } from '../menus'
   import { GROUP_BYS, KINDS, ORDERS, type FilterField, type GroupBy, type Order } from '../inbox'
   import { LEVEL_NAMES } from '../priorities'
+  import { projectColor, projectIcon } from '../looks.svelte'
   import type { Pico } from '../pico.svelte'
   import PriorityIcon from './PriorityIcon.svelte'
   import Select from './ui/Select.svelte'
@@ -15,7 +16,7 @@
   // menu and how the cards show. Like Linear's inbox.
   let { pico }: { pico: Pico } = $props()
 
-  type Choice = { value: string | number; label: string; icon?: 'priority' }
+  type Choice = { value: string | number; label: string; icon?: 'priority' | 'project' }
   type Field = { field: FilterField; label: string; icon: typeof Box; choices: Choice[] }
 
   const facts = $derived(pico.allItems.map((i) => pico.facts(i)))
@@ -35,10 +36,17 @@
       choices: distinct([...facts.map((f) => f.from), ...pico.filters.from]).map((v) => ({ value: v, label: v || 'Pico' })),
     },
     {
+      // Not only who sent it: who else is in the group DM, who it mentions.
+      field: 'involved',
+      label: 'Involved',
+      icon: Users,
+      choices: distinct([...pico.people, ...pico.filters.involved]).map((v) => ({ value: v, label: v })),
+    },
+    {
       field: 'project',
       label: 'Project',
       icon: Box,
-      choices: distinct([...facts.map((f) => f.project), ...pico.filters.project]).map((v) => ({ value: v, label: v || 'No project' })),
+      choices: distinct([...facts.map((f) => f.project), ...pico.filters.project]).map((v) => ({ value: v, label: v || 'No project', icon: 'project' as const })),
     },
     {
       field: 'priority',
@@ -110,6 +118,9 @@
 {#snippet choiceIcon(f: Field, c: Choice)}
   {#if c.icon === 'priority'}
     <PriorityIcon icon={pico.priorities.icons[c.value as number] ?? 'none'} />
+  {:else if c.icon === 'project' && c.value !== ''}
+    {@const Icon = projectIcon(c.value as string) ?? Box}
+    <span class="project-icon" style:color={projectColor(c.value as string)}><Icon size={14} /></span>
   {/if}
 {/snippet}
 
@@ -186,7 +197,7 @@
               checked={picked(f.field, c.value)}
               onCheckedChange={() => pico.toggleFilter(f.field, c.value, 'mouse')}
             >
-              <span class="menu-check">{picked(f.field, c.value) ? '✓' : ''}</span>
+              <span class="box" class:on={picked(f.field, c.value)} aria-hidden="true"><Check size={11} strokeWidth={3} /></span>
               {@render choiceIcon(f, c)}<span class="menu-text">{c.label}<span class="menu-detail">{f.label}</span></span>
             </DropdownMenu.CheckboxItem>
           {:else}
@@ -206,7 +217,7 @@
                     checked={picked(f.field, c.value)}
                     onCheckedChange={() => pico.toggleFilter(f.field, c.value, 'mouse')}
                   >
-                    <span class="menu-check">{picked(f.field, c.value) ? '✓' : ''}</span>
+                    <span class="box" class:on={picked(f.field, c.value)} aria-hidden="true"><Check size={11} strokeWidth={3} /></span>
                     {@render choiceIcon(f, c)}{c.label}
                   </DropdownMenu.CheckboxItem>
                 {/each}
@@ -224,7 +235,19 @@
 
   <Popover.Root bind:open={displaying}>
     <Popover.Trigger class="tool" aria-label="Display options" title="Display options"><SlidersHorizontal size={15} /></Popover.Trigger>
-    <Popover.Content class="menu inbox-display" align="end" sideOffset={6} aria-label="Display options" onCloseAutoFocus={focusPrompt}>
+    <Popover.Content
+      class="menu inbox-display"
+      align="end"
+      sideOffset={6}
+      aria-label="Display options"
+      onOpenAutoFocus={(e) => {
+        // Not into the first pop-up button, where a focus ring would show: the box itself takes
+        // the keys (Esc, Tab).
+        e.preventDefault()
+        ;(e.currentTarget as HTMLElement | null)?.focus()
+      }}
+      onCloseAutoFocus={focusPrompt}
+    >
       <div class="option">
         <span>Group by</span>
         <Select label="Group by" options={GROUP_BYS} value={pico.display.groupBy} onchange={(v: GroupBy) => pico.setDisplay({ groupBy: v }, 'mouse')} />
@@ -327,6 +350,27 @@
   }
   :global(.inbox-menu) {
     min-width: 200px;
+  }
+  /* A checklist: each pick a box, ticked in the accent; any number at once. */
+  .box {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    color: transparent;
+  }
+  .box.on {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .project-icon {
+    display: inline-flex;
   }
   :global(.menu-search) {
     box-sizing: border-box;

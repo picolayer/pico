@@ -1,24 +1,20 @@
-<script lang="ts" module>
-  // Each project keeps its colour everywhere, so you learn to spot it.
-  const HUES = ['#7aa2f7', '#bb9af7', '#e0af68', '#7dcfff', '#f7768e', '#9ece6a', '#ff9e64', '#c099ff']
-
-  export function projectColor(name: string): string {
-    let h = 0
-    for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0
-    return HUES[h % HUES.length]!
-  }
-</script>
-
 <script lang="ts">
+  import { projectColor, projectIcon } from '../looks.svelte'
+
   // The project a card is about, after the space it's part of: `Amplified › monorepo`. Either
-  // can be missing: a Slack message about no project is just in its space.
+  // can be missing: a Slack message about no project is just in its space. In the project's
+  // colour, with its icon, as you picked them (Settings → Projects).
   let { name, space = null }: { name: string | null; space?: string | null } = $props()
 
   const said = $derived([space, name].filter(Boolean).join(' › '))
+  const Icon = $derived(projectIcon(name))
 </script>
 
 <span class="chip" style:--c={projectColor(name ?? space ?? '')} data-testid="project" title={said} aria-label={said}>
-  {#if space}<span class="space">{space}</span>{#if name}<span class="sep" aria-hidden="true">›</span>{/if}{/if}{#if name}<span class="name">{name}</span>{/if}
+  {#if space}<span class="space">{space}</span>{#if name}<span class="sep" aria-hidden="true">›</span>{/if}{/if}{#if name}{#if Icon}<Icon
+        size={11}
+        aria-hidden="true"
+      />{/if}<span class="name">{name}</span>{/if}
 </span>
 
 <style>
@@ -48,6 +44,9 @@
   .sep {
     flex: none;
     opacity: 0.5;
+  }
+  .chip :global(svg) {
+    flex: none;
   }
   .name {
     min-width: 0;

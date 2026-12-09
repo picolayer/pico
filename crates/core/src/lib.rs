@@ -24,6 +24,7 @@ pub mod intake;
 pub mod later;
 pub mod lead;
 pub mod learned;
+pub mod looks;
 pub mod mac;
 pub mod model;
 pub mod models;

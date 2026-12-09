@@ -195,6 +195,17 @@ extension AppModel {
         return await change(to: now.with { $0.projectSetups = all }, String(localized: "Couldn't keep \(setup.project)'s setup"))
     }
 
+    /// Give `project` a colour or an icon ("": back to its own; nil: as it was).
+    func setProjectLook(_ project: String, color: String? = nil, icon: String? = nil) async {
+        guard let now = settings else { return }
+        let all = ProjectLooks.shared.changed(
+            project,
+            color: color.map { $0.isEmpty ? nil : $0 },
+            icon: icon.map { $0.isEmpty ? nil : $0 }
+        )
+        await change(to: now.with { $0.projectLooks = all }, String(localized: "Couldn't keep \(project)'s look"))
+    }
+
     /// Forget a project's setup: its work gets worktrees, with nothing to copy or run.
     func removeProjectSetup(_ project: String) async {
         guard let now = settings else { return }

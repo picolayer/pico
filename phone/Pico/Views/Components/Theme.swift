@@ -102,7 +102,12 @@ struct ProjectChip: View {
                 Text(space).opacity(0.75)
                 if name != nil { Text("›").opacity(0.5) }
             }
-            if let name { Text(name) }
+            if let name {
+                if let symbol = ProjectLooks.shared.symbol(name) {
+                    Image(systemName: symbol).font(.caption2.weight(.semibold)).accessibilityHidden(true)
+                }
+                Text(name)
+            }
         }
         .lineLimit(1)
         .font(.caption.weight(.medium))
@@ -115,12 +120,13 @@ struct ProjectChip: View {
 
     private static let hues: [UInt32] = [0x7AA2F7, 0xBB9AF7, 0xE0AF68, 0x7DCFFF, 0xF7768E, 0x9ECE6A, 0xFF9E64, 0xC099FF]
 
-    /// The Mac's `projectColor`: a hash of the name picks one of eight hues. Darker in light mode,
-    /// so it reads on white.
+    /// The Mac's `projectColor`: the colour picked for it, else a hash of the name picks one of
+    /// eight hues. Darker in light mode, so it reads on white.
+    @MainActor
     static func color(_ name: String) -> Color {
         var h: UInt32 = 0
         for unit in name.utf16 { h = h &* 31 &+ UInt32(unit) }
-        let hex = hues[Int(h % UInt32(hues.count))]
+        let hex = ProjectLooks.shared.hex(name) ?? hues[Int(h % UInt32(hues.count))]
         return Color(uiColor: UIColor { traits in
             let c = UIColor(hex: hex)
             guard traits.userInterfaceStyle != .dark else { return c }

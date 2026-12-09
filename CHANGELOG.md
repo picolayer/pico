@@ -11,6 +11,9 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- The inbox's filters are checklists: a box beside each choice, ticked in the accent, as many as you like (type, people, projects, priorities).
+- An **Involved** filter: cards someone is in, not only those they sent. Who else is in the Slack group DM and who the message mentions come with each Slack message (`source.people`), and a card that names someone counts too. On the iPhone as well.
+- Each project can have a colour and an icon (Settings → Projects → Colour and icon), shown on its chips, its group in the inbox and the filter menu. The daemon keeps them (`project_looks` in `/v1/settings`), so the Mac and the iPhone show the same.
 - ⌘F finds in the inbox ("Find in inbox…"): only cards with every word typed. The magnifier in the inbox's bar does the same, on the iPhone too.
 - A file attached to the prompt can be looked at before it goes: select it and press Space, double-click it, or right click → Preview (images, text, PDFs, videos, recordings). On the iPhone, tap it (Quick Look).
 - The cards are the **Inbox**, and the views have icons. Over it: show unread only, a filter menu (type, from, project, priority; several at once, each a chip you can drop) and display options (group by priority, project or type, or not at all; order by priority, newest or oldest; unread first; what's put off). Remembered on each device. ⌘G steps through the groupings. The same on the iPhone, with its own menus.
@@ -240,6 +243,7 @@ while it changes fast), and commits follow
   through the API) are kept only in developer mode; what went wrong is always kept.
 
 ### Fixed
+- Opening the inbox's display options no longer puts a focus ring on Group by; a pop-up button shows its ring only once you use the keyboard in it.
 - A menu opened from the panel (the inbox's filters, the +, the shield) no longer stays floating over other apps once the island closes or Pico loses focus, and closing one no longer leaves a focus ring on its button.
 - On the iPhone, sending a reply or reacting ✅ shows the next card, as it should, instead of going back to the list (the card screens never got the way to step on, and a card swapped in kept the last one's next).
 - A card you haven't opened is marked with a dot in your accent at its edge (like Mail's), not a bell.

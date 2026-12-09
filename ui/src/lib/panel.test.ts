@@ -1446,6 +1446,47 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(screen.queryByRole('menu', { hidden: true })).not.toBeInTheDocument())
   })
 
+  test('filters are checklists: several people at once; Involved finds cards someone is in, not only sent', async () => {
+    const { api, pico, user } = await open()
+    const slack = (from: string, people: string[] = []) => ({ via: 'slack' as const, url: null, place: 'group DM', from, people })
+    api.brief({
+      cards: [
+        note(7, 'Lunch plans', { source: slack('Ada', ['Bob']) }),
+        note(8, 'Deploy notes', { body: 'Carol asked for the logs' }),
+        note(9, 'Bob wants a review', { source: slack('Bob') }),
+        note(10, 'Quiet one', { source: slack('Dan') }),
+      ],
+    })
+    await screen.findByText('Lunch plans')
+    // Carol is known from a card she's in.
+    api.brief({
+      cards: [
+        note(7, 'Lunch plans', { source: slack('Ada', ['Bob']) }),
+        note(8, 'Deploy notes', { body: 'Carol asked for the logs' }),
+        note(9, 'Bob wants a review', { source: slack('Bob') }),
+        note(10, 'Quiet one', { source: slack('Dan') }),
+        note(11, 'Planning', { source: slack('Eve', ['Carol']) }),
+      ],
+    })
+    await screen.findByText('Planning')
+    const titles = () => cards().map((c) => c.querySelector('.title')?.textContent)
+
+    await user.click(screen.getByRole('button', { name: 'Filter' }))
+    expect(await screen.findByRole('menu', { hidden: true })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Find a filter'), 'bob')
+    const bob = screen.getAllByRole('menuitemcheckbox', { hidden: true }).find((i) => i.textContent?.includes('Involved'))!
+    await user.click(bob)
+    await waitFor(() => expect(titles()).toEqual(['Lunch plans', 'Bob wants a review']))
+    // The menu stays: another one, ticked beside the first.
+    expect(bob).toHaveAttribute('aria-checked', 'true')
+    await user.clear(screen.getByLabelText('Find a filter'))
+    await user.type(screen.getByLabelText('Find a filter'), 'carol')
+    await user.click(screen.getAllByRole('menuitemcheckbox', { hidden: true }).find((i) => i.textContent?.includes('Involved'))!)
+    await waitFor(() => expect(titles()).toEqual(['Lunch plans', 'Deploy notes', 'Bob wants a review', 'Planning']))
+    expect(pico.filters.involved).toEqual(['Bob', 'Carol'])
+    expect(screen.getByText('Involved: Bob, Carol')).toBeInTheDocument()
+  })
+
   test('⌘F finds in the inbox: only cards with every word typed; ↓ opens the first; Esc puts everything back', async () => {
     const { api, pico, user } = await open()
     api.brief({

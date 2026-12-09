@@ -47,4 +47,9 @@ earlier: Array<string>,
 /**
  * Files shared with it or with those earlier messages (a screenshot).
  */
-files: Array<SlackFile>, };
+files: Array<SlackFile>, 
+/**
+ * Who else is in it: the group DM's members and the people it mentions, by name (you
+ * and the sender left out).
+ */
+people?: Array<string>, };

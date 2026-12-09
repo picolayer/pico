@@ -12,6 +12,8 @@ import type { AgentsUsage } from './api/types/AgentsUsage'
 import type { Reserve } from './api/types/Reserve'
 import type { Models } from './api/types/Models'
 import type { ProjectSetup } from './api/types/ProjectSetup'
+import type { ProjectLook } from './api/types/ProjectLook'
+import { looks } from './looks.svelte'
 import type { WorktreeInfo } from './api/types/WorktreeInfo'
 import type { TaskId } from './api/types/TaskId'
 import type { ModelChoice } from './api/types/ModelChoice'
@@ -44,6 +46,7 @@ import { trayPose } from './icons/tray'
 import {
   arrange,
   GROUP_BYS,
+  involved,
   NO_FILTERS,
   passes,
   saveInbox,
@@ -422,6 +425,15 @@ export class Pico {
   look = $state<Look | null>(null)
   /** Where Pico's icon shows (the desktop app only). */
   icon = $state<AppIcon | null>(null)
+  /** Everyone the inbox's cards come from or have in them, by name. */
+  people = $derived<string[]>([
+    ...new Set(
+      [
+        ...this.cards.flatMap((d) => [d.source?.from, ...(d.source?.people ?? [])]),
+        ...this.notes.flatMap((n) => [n.source?.from, n.reply && n.reply.to !== n.reply.place ? n.reply.to : null, ...(n.source?.people ?? [])]),
+      ].filter((p): p is string => !!p),
+    ),
+  ])
   /** Every card in the inbox, filtered or not. */
   allItems = $derived<Item[]>([
     ...this.cards.map((decision) => ({ kind: 'decision' as const, decision })),
@@ -694,6 +706,8 @@ export class Pico {
       this.models = s.models ?? null
       this.modelsInUse = s.models_in_use ?? null
       this.projectSetups = s.project_setups ?? null
+      this.projectLooks = s.project_looks ?? null
+      looks.all = s.project_looks ?? []
       dev.on = this.developer
     } catch {
       // An older daemon, or not reachable yet: as it was.
@@ -827,6 +841,34 @@ export class Pico {
       this.projectSetups = was
       this.error = `Couldn't keep ${setup.project}'s setup: ${describe(e)}`
       return false
+    }
+  }
+
+  /** Each project's colour and icon; null: an older daemon, which doesn't keep them. */
+  projectLooks = $state<ProjectLook[] | null>(null)
+
+  /** Give `project` a colour or an icon (null: back to its own). */
+  async setProjectLook(project: string, change: { color?: string | null; icon?: string | null }, via: Via): Promise<void> {
+    const was = this.projectLooks
+    const key = project.trim().toLowerCase()
+    const before = (was ?? []).find((l) => l.project.trim().toLowerCase() === key)
+    const look: ProjectLook = { project }
+    const color = change.color === undefined ? before?.color : change.color
+    const icon = change.icon === undefined ? before?.icon : change.icon
+    if (color) look.color = color
+    if (icon) look.icon = icon
+    const all = [...(was ?? []).filter((l) => l.project.trim().toLowerCase() !== key), ...(color || icon ? [look] : [])]
+    this.projectLooks = all
+    looks.all = all
+    try {
+      const s = await this.api.setSettings({ developer: this.developer === true, access: this.access, project_looks: all })
+      this.projectLooks = s.project_looks ?? all
+      looks.all = this.projectLooks
+      this.track('project_look', { color: change.color !== undefined, icon: change.icon !== undefined, via })
+    } catch (e) {
+      this.projectLooks = was
+      looks.all = was ?? []
+      this.error = `Couldn't keep ${project}'s look: ${describe(e)}`
     }
   }
 
@@ -1739,12 +1781,17 @@ export class Pico {
   facts(item: Item): Facts {
     const common = { priority: priorityOf(item), project: projectOf(item), unread: this.isNew(item) }
     if (item.kind === 'decision') {
-      return { ...common, kind: 'decision', from: item.decision.source?.from ?? null, created: item.decision.created_at }
+      const d = item.decision
+      const from = d.source?.from ?? null
+      const text = [d.question, d.context, d.task_title].filter(Boolean).join('\n')
+      return { ...common, kind: 'decision', from, people: involved([from, ...(d.source?.people ?? [])], text, this.people), created: d.created_at }
     }
     const n = item.note
     const reply = n.reply && n.reply.to !== n.reply.place ? n.reply.to : null
     const kind: Kind = n.danger ? 'quarantine' : n.reply ? 'reply' : n.tone === 'done' ? 'finished' : 'note'
-    return { ...common, kind, from: n.source?.from ?? reply, created: n.created_at }
+    const from = n.source?.from ?? reply
+    const text = [n.title, n.body, n.reply?.said].filter(Boolean).join('\n')
+    return { ...common, kind, from, people: involved([from, reply, ...(n.source?.people ?? [])], text, this.people), created: n.created_at }
   }
 
   /** Find in the inbox: the field shows (on the inbox), with the cursor in it. */

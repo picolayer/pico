@@ -17,9 +17,9 @@
     id?: string
   } = $props()
 
-  // WebKit counts a select as focused from the keyboard even when it was clicked, so its ring
-  // stayed after the menu closed: a click hides it until a key is pressed in it.
-  let keyed = $state(true)
+  // WebKit counts a select as focused from the keyboard even when it was clicked or focused by
+  // a popover opening, so its ring showed without a key pressed: it shows only once one is.
+  let keyed = $state(false)
 </script>
 
 <span class="select">
@@ -30,7 +30,7 @@
     onpointerdown={() => (keyed = false)}
     onkeydown={() => (keyed = true)}
     onkeyup={() => (keyed = true)}
-    onblur={() => (keyed = true)}
+    onblur={() => (keyed = false)}
     value={value ?? options[0]?.value ?? ''}
     onchange={(e) => onchange(e.currentTarget.value as T)}
   >

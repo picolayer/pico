@@ -44,6 +44,8 @@ struct Cache {
     users: HashMap<String, String>,
     bots: HashMap<String, String>,
     channels: HashMap<String, Channel>,
+    /// Group DMs' members, by conversation id.
+    members: HashMap<String, Vec<String>>,
     /// User groups' handles by id, once [`Client::groups`] has been asked.
     groups: Option<HashMap<String, String>>,
 }
@@ -637,6 +639,43 @@ impl Client {
         };
         self.cache().channels.insert(id.to_string(), channel.clone());
         Ok(channel)
+    }
+
+    /// Who's in a conversation, by user id (conversations.members; a group DM has a few).
+    pub(crate) async fn members(&self, id: &str) -> Result<Vec<String>, Error> {
+        if let Some(members) = self.cache().members.get(id) {
+            return Ok(members.clone());
+        }
+        #[derive(Deserialize)]
+        struct Members {
+            #[serde(default)]
+            members: Vec<String>,
+        }
+        let got: Members =
+            self.call("conversations.members", Token::User, Req::Get(&[("channel", id), ("limit", "50")])).await?;
+        self.cache().members.insert(id.to_string(), got.members.clone());
+        Ok(got.members)
+    }
+
+    /// Who else is in a message, by name: a group DM's members and the people it mentions,
+    /// without `me` and the sender. What Slack won't say is left out.
+    pub(crate) async fn involved(&self, ev: &Event, me: &str, from_id: &str) -> Vec<String> {
+        let mut ids = clean::refs(ev.text()).users;
+        if self.place(ev).await == "group DM" {
+            match self.members(&ev.channel).await {
+                Ok(members) => ids.extend(members),
+                Err(e) => tracing::debug!(error = %e, "slack: couldn't list the group DM's members"),
+            }
+        }
+        let mut names: Vec<String> = vec![];
+        for id in ids.iter().filter(|id| id.as_str() != me && id.as_str() != from_id) {
+            if let Ok(name) = self.user_name(id).await
+                && !names.contains(&name)
+            {
+                names.push(name);
+            }
+        }
+        names
     }
 
     /// A message's permalink (chat.getPermalink).

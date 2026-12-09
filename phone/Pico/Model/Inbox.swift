@@ -58,12 +58,26 @@ struct InboxFilters: Codable, Equatable, Sendable {
     var kind: [InboxKind] = []
     /// Who it's from (a Slack name); "" for cards from no one (Pico's own).
     var from: [String] = []
+    /// Who's in it: who it's from, who else is in the group DM, who it mentions.
+    var involved: [String] = []
     /// Its project; "" for cards with none.
     var project: [String] = []
     /// Priority levels (0, the most urgent), as shown.
     var priority: [Int] = []
 
-    var any: Bool { !(kind.isEmpty && from.isEmpty && project.isEmpty && priority.isEmpty) }
+    var any: Bool { !(kind.isEmpty && from.isEmpty && involved.isEmpty && project.isEmpty && priority.isEmpty) }
+}
+
+extension InboxFilters {
+    /// What an older version kept leaves the rest out.
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decodeIfPresent([InboxKind].self, forKey: .kind) ?? []
+        from = try c.decodeIfPresent([String].self, forKey: .from) ?? []
+        involved = try c.decodeIfPresent([String].self, forKey: .involved) ?? []
+        project = try c.decodeIfPresent([String].self, forKey: .project) ?? []
+        priority = try c.decodeIfPresent([Int].self, forKey: .priority) ?? []
+    }
 }
 
 struct InboxDisplay: Codable, Equatable, Sendable {
@@ -194,6 +208,53 @@ enum InboxItem: Identifiable, Hashable, Sendable {
         return words.allSatisfy { hay.contains($0) }
     }
 
+    /// Everyone in it: who it's from, who else is in its conversation, and anyone of `known` its
+    /// text names ("@Ada Lovelace", or "Ada Lovelace"), as the Mac's `involved`.
+    func people(known: [String]) -> [String] {
+        var out: [String] = []
+        let direct: [String?]
+        let said: [String?]
+        switch self {
+        case .decision(let d):
+            direct = [d.source?.from] + (d.source?.people ?? [])
+            said = [d.question, d.context, d.taskTitle]
+        case .card(let c):
+            direct = [from] + (c.source?.people ?? [])
+            said = [c.title, c.body, c.reply?.said]
+        }
+        for p in direct.compactMap({ $0 }) where !out.contains(p) { out.append(p) }
+        let hay = said.compactMap { $0 }.joined(separator: "\n").lowercased()
+        for name in known where name.count >= 2 && !out.contains(name) && Self.names(hay, name.lowercased()) {
+            out.append(name)
+        }
+        return out
+    }
+
+    /// Whether `hay` has `name` as a whole name, not part of a word ("Al" in "also").
+    private static func names(_ hay: String, _ name: String) -> Bool {
+        var from = hay.startIndex
+        while let r = hay.range(of: name, range: from..<hay.endIndex) {
+            let before = r.lowerBound == hay.startIndex ? nil : hay[hay.index(before: r.lowerBound)]
+            let after = r.upperBound == hay.endIndex ? nil : hay[r.upperBound]
+            if !(before?.isLetter ?? false || before?.isNumber ?? false), !(after?.isLetter ?? false || after?.isNumber ?? false) { return true }
+            from = hay.index(after: r.lowerBound)
+        }
+        return false
+    }
+
+    /// Everyone the cards come from or have in them, by name.
+    static func everyone(_ items: [InboxItem]) -> [String] {
+        var out: [String] = []
+        for item in items {
+            let direct: [String?] = switch item {
+            case .decision(let d): [d.source?.from] + (d.source?.people ?? [])
+            case .card(let c): [item.from] + (c.source?.people ?? [])
+            }
+            for p in direct.compactMap({ $0 }) where !out.contains(p) { out.append(p) }
+        }
+        return out
+    }
+
     /// Who it's from: who wrote the message it's about, or whom a reply answers.
     var from: String? {
         switch self {
@@ -275,16 +336,18 @@ final class InboxSettings {
 
     func toggle(kind: InboxKind) { filters.kind.toggle(kind) }
     func toggle(from: String) { filters.from.toggle(from) }
+    func toggle(involved: String) { filters.involved.toggle(involved) }
     func toggle(project: String) { filters.project.toggle(project) }
     func toggle(level: Int) { filters.priority.toggle(level) }
 
     /// Whether `item` passes the filters: in each field with any picked, it's one of them.
-    func passes(_ item: InboxItem, unread: Bool) -> Bool {
+    func passes(_ item: InboxItem, unread: Bool, known: [String] = []) -> Bool {
         if display.unreadOnly, !unread { return false }
         if !item.matches(query) { return false }
         let f = filters
         if !f.kind.isEmpty, !f.kind.contains(item.kind) { return false }
         if !f.from.isEmpty, !f.from.contains(item.from ?? "") { return false }
+        if !f.involved.isEmpty, !item.people(known: known).contains(where: f.involved.contains) { return false }
         if !f.project.isEmpty, !f.project.contains(item.project ?? "") { return false }
         if !f.priority.isEmpty, !f.priority.contains(priorities.level(item.priority)) { return false }
         return true
@@ -297,7 +360,8 @@ final class InboxSettings {
     func arrange(_ brief: Brief, isNew: (String) -> Bool, keep: String? = nil) -> [CardGroup] {
         let all: [InboxItem] = brief.needsYou.map(InboxItem.decision) + brief.cards.map(InboxItem.card)
         // The open card stays though opening it made it read; not past what you typed or picked.
-        let shown = all.enumerated().filter { passes($0.element, unread: isNew($0.element.key) || $0.element.key == keep) }
+        let known = filters.involved.isEmpty ? [] : InboxItem.everyone(all)
+        let shown = all.enumerated().filter { passes($0.element, unread: isNew($0.element.key) || $0.element.key == keep, known: known) }
         let d = display
         func before(_ a: (offset: Int, element: InboxItem), _ b: (offset: Int, element: InboxItem)) -> Bool {
             if d.unreadFirst {

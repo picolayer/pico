@@ -430,6 +430,7 @@ pub fn message(m: pico_slack::Message) -> SlackMessage {
             .into_iter()
             .map(|f| pico_protocol::SlackFile { name: f.name, mimetype: f.mimetype, from: f.from, path: None })
             .collect(),
+        people: m.people,
     }
 }
 
