@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pico UI Lab</title>
+<script>try { const t = localStorage.getItem('pico-lab-theme'); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 <style>
   /* Layout: a sticky picks bar, then one section per part of the app; each section is a grid of idea tiles, every tile a real-size mock in Pico's own tokens with a Use this toggle. */
   :root {
@@ -76,6 +77,10 @@
   .idea p { margin: 0; color: var(--muted); font-size: 13px; }
   .pick { font: 500 12px/1 var(--sans); border: 1px solid var(--border-strong); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 6px 10px; cursor: pointer; white-space: nowrap; display: inline-flex; gap: 5px; align-items: center; }
   .pick:hover { color: var(--text); border-color: var(--dim); }
+  .themes { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 999px; padding: 2px; background: var(--panel); }
+  .themes button { font: 500 12px/1 var(--sans); border: 0; background: none; color: var(--muted); border-radius: 999px; padding: 5px 9px; cursor: pointer; }
+  .themes button:hover { color: var(--text); }
+  .themes button[aria-pressed="true"] { background: var(--tint); color: var(--text); }
   .idea.on .pick { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .pick:focus-visible, .btn:focus-visible, button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .note { width: 100%; box-sizing: border-box; font: 13px/1.4 var(--sans); background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; resize: vertical; min-height: 36px; }
@@ -153,6 +158,7 @@
   <div class="bar" id="bar">
     <b>UI Lab</b><span class="count num" id="count">0 picked</span><span class="save" id="save"></span>
     <span class="sp"></span>
+    <span class="themes" role="group" aria-label="Appearance"><button type="button" data-t="">Auto</button><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button></span>
     <button class="pick" id="copy" type="button">Copy picks</button>
   </div>
   <div class="intro">
@@ -801,6 +807,16 @@
   addEventListener('scroll', mark, { passive: true });
   addEventListener('hashchange', mark);
   mark();
+  // Appearance: Auto follows the system; Light or Dark sticks in this browser.
+  const themes = document.querySelector('.themes');
+  function showTheme() { const t = document.documentElement.dataset.theme || ''; themes.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === t))); }
+  themes.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.t) document.documentElement.dataset.theme = b.dataset.t; else delete document.documentElement.dataset.theme;
+    try { if (b.dataset.t) localStorage.setItem('pico-lab-theme', b.dataset.t); else localStorage.removeItem('pico-lab-theme'); } catch {}
+    showTheme();
+  });
+  showTheme();
   loadLocal(); render();
 
   say('Picks stay in this browser; README.md is the record');
