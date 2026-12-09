@@ -60,6 +60,9 @@ test('the token is kept and taken out of the address bar', async ({ page, daemon
   await live(page)
 })
 
+/** An answer is held a few seconds before it counts (to take back): what follows it comes after. */
+const COUNTED = { timeout: 15_000 }
+
 /** ↓ from the prompt (at the top) opens the first card; each ↓ after that, the next one. */
 async function openNth(page: Page, n: number) {
   for (let i = 0; i < n; i++) await page.keyboard.press('ArrowDown')
@@ -72,15 +75,17 @@ test('allowing a permission from the keyboard lets the worker finish', async ({ 
   await expect(cards(page).getByTestId('card').nth(1)).toContainText('$ rm -rf target')
   await page.keyboard.press('ControlOrMeta+1')
 
-  await expect(page.getByText('Allow Bash: rm -rf target?')).toHaveCount(0)
-  await expect(card(page, 'Freed 2.1 GB')).toContainText('Clean build cache')
+  // Off the cards at once (on its way, hazed, to take back), then gone once it counts.
+  await expect(cards(page).getByText('Allow Bash: rm -rf target?')).toHaveCount(0)
+  await expect(page.getByText('Allow Bash: rm -rf target?')).toHaveCount(0, COUNTED)
+  await expect(card(page, 'Freed 2.1 GB')).toContainText('Clean build cache', COUNTED)
 })
 
 test('answering a question with the mouse', async ({ page, daemon }) => {
   await signIn(page, daemon)
   await page.getByText('Squash or merge PR #42?').click()
   await card(page, 'Squash or merge PR #42?').getByRole('button', { name: /^merge/ }).click()
-  await expect(card(page, 'Merged PR #42')).toContainText('Land PR #42')
+  await expect(card(page, 'Merged PR #42')).toContainText('Land PR #42', COUNTED)
   await expect(card(page, 'Merged PR #42').getByRole('button', { name: /GitHub PR #42/ })).toBeVisible()
 })
 
@@ -142,7 +147,7 @@ test('what you do in the panel ends up in the log, with the worker events around
   await expect(cards(page).getByTestId('card')).toHaveCount(5)
   await openNth(page, 2)
   await page.keyboard.press('ControlOrMeta+1')
-  await expect(card(page, 'Freed 2.1 GB')).toContainText('Clean build cache')
+  await expect(card(page, 'Freed 2.1 GB')).toContainText('Clean build cache', COUNTED)
 
   await expect
     .poll(async () => {
