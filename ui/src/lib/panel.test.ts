@@ -252,8 +252,8 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  test('what you asked about a decision stays on its card, answered or not', async () => {
-    const { api, user } = await open()
+  test('what you asked about a decision folds to one pill on its card, that opens its chat', async () => {
+    const { user, api } = await open()
     const at = { asked_at: NOW, answered_at: NOW }
     const cla = card(4, 'Turn the CLA bot back on?', ['Re-enable it', 'Stop requiring it'], {
       asked: [
@@ -264,13 +264,32 @@ describe('the cards view (what you see by default)', () => {
     api.brief({ needs_you: [cla] })
     expect(await screen.findByTitle('You asked about it 2×')).toBeInTheDocument()
     await user.click(screen.getByText('Turn the CLA bot back on?'))
-    const asked = within(cards()[0]!).getByLabelText('What you asked')
-    expect([...asked.children].map((e) => e.textContent?.trim())).toEqual([
+    // On the card: the first question and how many, not the thread.
+    const pill = within(cards()[0]!).getByRole('button', { name: 'What you asked: 2 questions' })
+    expect(pill).toHaveTextContent(/what is CLA\?/)
+    expect(pill).toHaveTextContent(/no answer/)
+    expect(cards()[0]).not.toHaveTextContent('The contributor agreement bot.')
+    // Its chat has the whole of it, answered or not, and asks more.
+    await user.click(pill)
+    const thread = within(await screen.findByRole('dialog')).getByRole('list', { name: 'Questions and answers' })
+    expect([...thread.children].map((e) => e.textContent?.trim())).toEqual([
       'what is CLA?',
       'The contributor agreement bot.',
       'who turned it off?',
       'Out of usage, so no answer yet.',
     ])
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Ask about this decision' })).toHaveFocus())
+  })
+
+  test('a question still being looked into says so on its pill', async () => {
+    const { user, api } = await open()
+    const cla = card(4, 'Turn the CLA bot back on?', ['Re-enable it', 'Stop requiring it'], {
+      asked: [{ question: 'what is CLA?', answer: null, error: null, asked_at: NOW, answered_at: null }],
+    })
+    api.brief({ needs_you: [cla] })
+    await user.click(await screen.findByText('Turn the CLA bot back on?'))
+    const pill = within(cards()[0]!).getByRole('button', { name: 'What you asked: 1 question' })
+    expect(pill).toHaveTextContent(/looking into it/)
   })
 
   test('a question typed as a reply to a decision is asked in its chat, not taken as the answer', async () => {
@@ -724,9 +743,7 @@ describe('the cards view (what you see by default)', () => {
     const answer =
       'GitHub now blocks it by default: see [Actions settings](https://github.com/acme/lines/settings/actions), ' +
       'or the runs at https://github.com/acme/lines/actions.'
-    const cla = card(4, 'Turn the CLA bot back on?', ['Re-enable it', 'Stop requiring it'], {
-      asked: [{ question: 'why did it stop?', answer, error: null, asked_at: NOW, answered_at: NOW }],
-    })
+    const cla = card(4, 'Turn the CLA bot back on?', ['Re-enable it', 'Stop requiring it'], { context: answer })
     api.brief({ needs_you: [cla] })
     await user.click(await screen.findByText('Turn the CLA bot back on?'))
     await user.click(screen.getByRole('link', { name: 'Actions settings' }))
@@ -1379,15 +1396,12 @@ describe('the cards view (what you see by default)', () => {
 
   test('a PR or issue link in what anything says shows as a short mention that opens it', async () => {
     const { api, host, user } = await open()
-    const at = { asked_at: NOW, answered_at: NOW }
-    const answer = 'They opened the PR (github.com/acme/monorepo/pull/21989) and the issue https://github.com/acme/monorepo/issues/21984.'
-    api.brief({
-      needs_you: [card(4, 'Promote the queue?', ['Promote', 'Keep'], { asked: [{ question: 'whose is it?', answer, error: null, ...at }] })],
-    })
+    const context = 'They opened the PR (github.com/acme/monorepo/pull/21989) and the issue https://github.com/acme/monorepo/issues/21984.'
+    api.brief({ needs_you: [card(4, 'Promote the queue?', ['Promote', 'Keep'], { context })] })
     await user.click(await screen.findByText('Promote the queue?'))
-    const asked = within(cards()[0]!).getByLabelText('What you asked')
-    expect(asked).toHaveTextContent(/They opened the PR \(#21989\) and the issue #21984\.$/)
-    await user.click(within(asked).getByRole('link', { name: '#21989' }))
+    const why = cards()[0]!.querySelector('.why')!
+    expect(why).toHaveTextContent(/They opened the PR \(#21989\) and the issue #21984\.$/)
+    await user.click(within(why as HTMLElement).getByRole('link', { name: '#21989' }))
     expect(host.opened).toEqual(['https://github.com/acme/monorepo/pull/21989'])
   })
 

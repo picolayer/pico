@@ -14,7 +14,7 @@
   import SourceChip from './SourceChip.svelte'
 
   // A decision waiting on you, brought complete: the question; why it needs deciding; what you
-  // asked about it and the answers; then the options laid out (what each does, its pros and
+  // asked about it (one pill: its chat has the thread); then the options laid out (what each does, its pros and
   // cons, one click away), recommended first. "Ask about this…" opens its chat.
   let {
     card,
@@ -63,6 +63,10 @@
       why?.split('\n').find((l) => l.trim()) ??
       (card.recommendation ? `Suggested: ${card.recommendation}` : null),
   )
+  // The last thing you asked, as it stands: still being looked into, or it failed.
+  const last = $derived(card.asked.at(-1))
+  const waiting = $derived(!!last && !last.answer && !last.error)
+  const failed = $derived(!!last && !last.answer && !!last.error)
   const options = $derived<Option[]>([
     ...orderedOptions(card).map((label, i) => {
       const recommended = label === card.recommendation
@@ -140,18 +144,25 @@
     {/if}
     {#if why}<p class="why"><Linked text={why} {onopen} /></p>{/if}
     {#if card.asked.length > 0}
-      <dl class="asked" aria-label="What you asked">
-        {#each card.asked as a, i (i)}
-          <dt>{a.question}</dt>
-          {#if a.answer}
-            <dd><Linked text={a.answer} {onopen} /></dd>
-          {:else if a.error}
-            <dd class="failed">{a.error}</dd>
-          {:else}
-            <dd class="pending"><LoaderCircle size={12} /> looking into it…</dd>
+      <!-- What you asked, folded to one pill: the thread opens in its chat, to read and ask more. -->
+      <div class="more">
+        <button
+          type="button"
+          class="more-button asked"
+          aria-label="What you asked: {card.asked.length === 1 ? '1 question' : `${card.asked.length} questions`}"
+          title={card.asked.map((a) => a.question).join('\n')}
+          onclick={onask}
+        >
+          <MessageCircleQuestion size={12} />
+          <span class="first">{card.asked[0]!.question}</span>
+          {#if waiting}
+            <span class="count"><LoaderCircle size={12} /> looking into it…</span>
+          {:else if failed}
+            <span class="count bad">no answer</span>
           {/if}
-        {/each}
-      </dl>
+          {#if card.asked.length > 1}<span class="count">{card.asked.length}</span>{/if}
+        </button>
+      </div>
     {/if}
     <Options {options} />
   {/if}
@@ -167,37 +178,21 @@
   .tally.asked-count {
     color: var(--dim);
   }
-  /* Your questions and their answers, in sight: a question you asked is what you needed. */
-  .asked {
-    display: grid;
-    gap: 2px;
-    margin: 8px 0 0;
-    padding: 6px 10px;
-    border-radius: 6px;
-    background: var(--tint);
+  /* What you asked: one pill, as wide as the card allows, the first question cut short. */
+  .more {
+    margin-top: 8px;
   }
-  .asked dt {
-    color: var(--dim);
-    font: 11px var(--sans);
+  .more-button.asked {
+    max-width: 100%;
   }
-  .asked dt:not(:first-child) {
-    margin-top: 6px;
+  .more-button.asked .first {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .asked dd {
-    margin: 0;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  .asked dd.pending,
-  .asked dd.failed {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--dim);
-    font: 12px var(--sans);
-  }
-  .asked dd.failed {
-    color: var(--red);
+  .more-button.asked .count {
+    flex: none;
   }
   code {
     font: 12px var(--mono);

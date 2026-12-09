@@ -106,7 +106,7 @@ the iPhone calls isn't in the router any more).
 | Why, each option with what it does, the suggested one first | | ✓ | ✓ | |
 | Pros and cons, and whether it can be undone; pick from there | | ✓ | ✓ | |
 | Choose | `POST /v1/decisions/{id}/answer` | ✓ | ✓ | One-way choices ask first. |
-| Ask about it first, and the answers | `POST /v1/decisions/{id}/ask` | ✓ | ✓ | |
+| Ask about it first, and the answers | `POST /v1/decisions/{id}/ask` | ✓ | ✓ | Mac: on the card, one pill (the first question, how many, and whether one is still being looked into) that opens its chat with the whole thread. |
 | Answer in your words (a question asks instead) | `POST /v1/decisions/{id}/answer`, `/ask` | ✓ | ✓ | |
 | Take an answer back before it counts: the decision on top, hazed, with the answer and the seconds left under it and a take-back button; taken back, it's open again | `POST /v1/decisions/{id}/unanswer` | ✓ | ✓ | Held in the daemon (`decisions.held`, the brief's `held`), so it counts even if the app is put away; a restart never counts one late. Mac: ⌘Z takes back the last. Asking about it waits until it's taken back. |
 | What waits to be taken back, and how long: off, 3, 5, 10 or 30 s; Slack replies, letting work use a tool, questions from work, Pico's questions, work gone quiet | `GET`/`PUT /v1/settings` (`hold`) | ✓ | ✓ | Settings → Contexts → Take back on both. 5 s for everything unless changed. |

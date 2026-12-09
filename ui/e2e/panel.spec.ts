@@ -8,7 +8,7 @@ async function signIn(page: Page, daemon: Daemon) {
   await live(page)
 }
 
-const cards = (page: Page) => page.getByRole('region', { name: 'Cards' })
+const cards = (page: Page) => page.getByRole('region', { name: 'Inbox' })
 /** Connected: the cards are in, and no word about the connection (it only shows when it's wrong). */
 async function live(page: Page) {
   await expect(cards(page).getByTestId('card').first()).toBeVisible()
@@ -259,10 +259,14 @@ test('a decision comes laid out, and you can ask about it before deciding', asyn
   await page.keyboard.press('Enter')
   await expect(chat).toContainText('The fixture can\'t look into "what does squash lose?".')
 
-  // Closed, the answer stays on the card; and you can decide in the chat.
+  // Closed, what you asked folds to one pill on the card; it opens the chat, where you can decide.
   await page.keyboard.press('Escape')
-  await expect(squash).toContainText('The fixture can\'t look into "what does squash lose?".')
-  await squash.getByRole('button', { name: /Ask about this/ }).click()
+  const asked = squash.getByRole('button', { name: 'What you asked: 1 question' })
+  await expect(asked).toContainText('what does squash lose?')
+  await expect(squash).not.toContainText('The fixture can\'t look into')
+  if (process.env.SHOTS) await squash.screenshot({ path: process.env.SHOTS + '/card-asked.png' })
+  await asked.click()
+  await expect(chat).toContainText('The fixture can\'t look into "what does squash lose?".')
   await chat.getByRole('button', { name: 'squash' }).click()
   await expect(chat).toHaveCount(0)
   await expect(squash).toHaveCount(0)
