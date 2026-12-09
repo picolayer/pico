@@ -192,8 +192,8 @@ the iPhone calls isn't in the router any more).
 |---|---|---|---|---|
 | Link a phone (a code to scan), see linked phones, unlink | `POST /v1/devices/link`, `GET /v1/devices`, `POST /v1/devices/{id}/unlink` | ✓ | ✓ | The Mac shows the code; the phone scans it (`POST /v1/link`) and can unlink itself. |
 | Send a test notification | `POST /v1/devices/{id}/test` | ✓ | n/a | The Mac sends it, to the phone. |
-| Notifications | `POST /v1/devices/{id}/push` | ✓ | ✓ | Mac: its own, or the island's peek. iPhone: while you're away from the Mac. |
-| Act from the notification (lock screen) | | n/a | ✓ | Ask, later, done, tell Pico. |
+| Notifications | `POST /v1/devices/{id}/push` | ✓ | ✓ | Mac: its own, or the island's peek. iPhone: while you're away from the Mac. They say the concern, with no ids ("Blocked: Fix CI", a decision's question, "Suggested: retry"). Several together ("3 things need you") open the first. |
+| Act from the notification (lock screen) | | n/a | ✓ | Take the suggestion (a decision with one), ask, later, done, tell Pico. Face ID first. |
 
 ## Reading
 

@@ -83,7 +83,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
             model.opening = item.route
         } else if let action = NoteAction(rawValue: response.actionIdentifier) {
-            await model.act(action, on: item, text: (response as? UNTextInputNotificationResponse)?.userText)
+            let info = response.notification.request.content.userInfo
+            let text = action == .takeSuggestion ? info["suggest"] as? String : (response as? UNTextInputNotificationResponse)?.userText
+            await model.act(action, on: item, text: text)
         }
     }
 }

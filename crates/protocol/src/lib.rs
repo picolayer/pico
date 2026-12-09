@@ -1750,6 +1750,15 @@ pub struct Notification {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub about: Option<String>,
+    /// A decision's suggested option: the lock screen offers to take it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub suggest: Option<String>,
+    /// Several things together ("3 things need you"): it opens the first, and offers no actions
+    /// (they'd be for the first alone).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub batched: bool,
 }
 
 /// How a card reads: news, good news, or a problem.

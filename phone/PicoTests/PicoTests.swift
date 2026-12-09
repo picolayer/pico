@@ -120,6 +120,8 @@ struct WireTests {
     @Test func theLockScreenOffersEachKindItsOwnButtons() {
         let byKind = Dictionary(uniqueKeysWithValues: Notes.categories.map { ($0.identifier, $0.actions.map(\.identifier)) })
         #expect(byKind["decision"] == ["ask", "later-hour", "later-tomorrow"])
+        // With a suggestion (the Mac says so: `decision-suggested`), taking it comes first.
+        #expect(byKind["decision-suggested"] == ["take-suggestion", "ask", "later-hour", "later-tomorrow"])
         #expect(byKind["card"] == ["done", "tell", "later-hour", "later-tomorrow"])
         // Every button: Face ID first.
         #expect(Notes.categories.flatMap(\.actions).allSatisfy { $0.options.contains(.authenticationRequired) })

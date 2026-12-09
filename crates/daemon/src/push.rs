@@ -151,12 +151,23 @@ pub fn payload(n: &Notification) -> Value {
         "interruption-level": if n.priority == Priority::P0 { "time-sensitive" } else { "active" },
         "thread-id": n.about.as_deref().unwrap_or("pico"),
     });
+    // A batch's actions would be for its first alone: none.
+    let category = if n.batched {
+        None
+    } else if category == Some("decision") && n.suggest.is_some() {
+        Some("decision-suggested")
+    } else {
+        category
+    };
     if let Some(c) = category {
         aps["category"] = json!(c);
     }
     let mut p = json!({ "aps": aps });
     if let Some(about) = &n.about {
         p["about"] = json!(about);
+    }
+    if let Some(suggest) = n.suggest.as_ref().filter(|_| !n.batched) {
+        p["suggest"] = json!(suggest);
     }
     p
 }
@@ -408,9 +419,11 @@ mod tests {
     fn note(priority: Priority, about: Option<&str>) -> Notification {
         Notification {
             priority,
-            title: "d12: Retry the deploy?".into(),
-            body: "t5".into(),
+            title: "Retry the deploy?".into(),
+            body: "Fix CI".into(),
             about: about.map(String::from),
+            suggest: None,
+            batched: false,
         }
     }
 
@@ -437,7 +450,7 @@ mod tests {
         let p = payload(&note(Priority::P1, Some("d12")));
         assert_eq!(p["aps"]["category"], "decision");
         assert_eq!(p["aps"]["interruption-level"], "active");
-        assert_eq!(p["aps"]["alert"]["title"], "d12: Retry the deploy?");
+        assert_eq!(p["aps"]["alert"]["title"], "Retry the deploy?");
         assert_eq!(p["about"], "d12");
         let p = payload(&note(Priority::P0, Some("c7")));
         assert_eq!(
@@ -446,6 +459,15 @@ mod tests {
         );
         let p = payload(&note(Priority::P1, None));
         assert!(p["aps"].get("category").is_none() && p.get("about").is_none());
+        // With a suggestion: the lock screen offers to take it.
+        let suggested = Notification { suggest: Some("retry".into()), ..note(Priority::P1, Some("d12")) };
+        let p = payload(&suggested);
+        assert_eq!((p["aps"]["category"].as_str(), p["suggest"].as_str()), (Some("decision-suggested"), Some("retry")));
+        // Several together: opens the first, no actions meant for the first alone.
+        let batch = Notification { batched: true, ..suggested };
+        let p = payload(&batch);
+        assert!(p["aps"].get("category").is_none() && p.get("suggest").is_none());
+        assert_eq!(p["about"], "d12");
     }
 
     #[test]

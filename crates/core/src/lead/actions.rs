@@ -484,13 +484,7 @@ impl Core {
                     priority: Priority::P1,
                 };
                 let d = self.store.insert_decision(&card, now).await?;
-                let about = Some(d.id.to_string());
-                self.notify_about(
-                    Priority::P1,
-                    about,
-                    format!("{}: {}", d.id, one_line(&a.question, 80)),
-                    String::new(),
-                );
+                self.notify_decision(&d, "");
             }
             Action::FlagRisk(a) => {
                 let harm = one_line(&a.harm, 60);
@@ -552,8 +546,7 @@ impl Core {
                 self.store
                     .append_log(now, "risk_flagged", s.task_id, &json!({ "decision": d.id, "why": a.why }))
                     .await?;
-                let title = format!("{}: held, {}", d.id, one_line(&a.request, 70));
-                self.notify_about(Priority::P1, Some(d.id.to_string()), title, String::new());
+                self.notify_decision(&d, &format!("Held: {}", one_line(&a.request, 70)));
             }
             Action::Reply(a) => self.post_reply(a, s).await?,
             Action::UpdateSituation(a) => {
@@ -655,6 +648,8 @@ impl Core {
                     title: format!("On your Mac: {said}"),
                     body: String::new(),
                     about: None,
+                    suggest: None,
+                    batched: false,
                 });
                 self.store.append_log(now, "mac_action", s.task_id, &json!({ "did": said, "signal": s.id })).await?;
             }

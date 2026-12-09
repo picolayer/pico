@@ -9,4 +9,13 @@ export type Notification = { priority: Priority, title: string, body: string,
  * The card or decision it's about (`c156`, `d12`): the phone opens it, and acts on it from
  * the lock screen.
  */
-about?: string, };
+about?: string, 
+/**
+ * A decision's suggested option: the lock screen offers to take it.
+ */
+suggest?: string, 
+/**
+ * Several things together ("3 things need you"): it opens the first, and offers no actions
+ * (they'd be for the first alone).
+ */
+batched?: boolean, };

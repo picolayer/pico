@@ -11,6 +11,7 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- Decide from the iPhone's lock screen: a decision's notification says its suggestion and offers Take the Suggestion (after Face ID). Notifications say the concern with no internal ids ("Blocked: Fix CI", not "t5 blocked: …"), and several together open the first of them.
 - One card after another: deciding, sending, Done or Later opens the card that takes its place (Mac), or shows it (iPhone, with what's on its way hazed on top to take back), instead of going back to the list each time. On the Mac a second click or key right after is for the card that went, never the new one.
 - ↵ with nothing typed takes an open decision's suggestion; ⌘↵ with nothing typed sends an open card's drafted reply (Mac).
 - A closed decision on the Mac has its one line (the command, why, or the suggestion), so the list alone says what each is about; and the suggested option says why under it, on both, not only behind ⚖.

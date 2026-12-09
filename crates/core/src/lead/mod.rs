@@ -460,7 +460,32 @@ impl Core {
     /// A notification about a card or decision (`c156`, `d12`): the phone opens it, and acts on
     /// it from the lock screen.
     fn notify_about(&mut self, priority: Priority, about: Option<String>, title: String, body: String) {
-        let n = Notification { priority, title, body, about };
+        let n = Notification { priority, title, body, about, suggest: None, batched: false };
+        self.send_note(n);
+    }
+
+    /// A notification about decision `d`: its question, with no ids, and its suggestion (said
+    /// in the body, and offered on the lock screen). `body` says where it's from.
+    fn notify_decision(&mut self, d: &Decision, body: &str) {
+        let suggest = d.recommendation.clone().filter(|r| d.options.contains(r));
+        let body = match &suggest {
+            Some(s) if body.is_empty() => format!("Suggested: {s}"),
+            Some(s) => format!("Suggested: {s}\n{body}"),
+            None => body.to_string(),
+        };
+        let n = Notification {
+            priority: Priority::P1,
+            title: one_line(&d.question, 80),
+            body,
+            about: Some(d.id.to_string()),
+            suggest,
+            batched: false,
+        };
+        self.send_note(n);
+    }
+
+    fn send_note(&mut self, n: Notification) {
+        let priority = n.priority;
         match priority {
             Priority::P0 => self.notifier.send(&n),
             Priority::P1 => self.batch.push(n, self.clock.now()),

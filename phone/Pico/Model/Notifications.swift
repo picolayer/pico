@@ -43,6 +43,8 @@ enum NoteAction: String, CaseIterable, Sendable {
     case done
     case inAnHour = "later-hour"
     case tomorrow = "later-tomorrow"
+    /// A decision with a suggestion: take it (the notification's `suggest`).
+    case takeSuggestion = "take-suggestion"
     /// A decision: ask about it (typed).
     case ask
     /// A card: tell Pico something about it (typed).
@@ -52,6 +54,8 @@ enum NoteAction: String, CaseIterable, Sendable {
 enum Notes {
     /// Notification categories, as the Mac names them in `aps.category`.
     static let decisionCategory = "decision"
+    /// A decision with a suggested option, said in its body: the lock screen offers to take it.
+    static let suggestedCategory = "decision-suggested"
     static let cardCategory = "card"
 
     static var categories: Set<UNNotificationCategory> {
@@ -75,8 +79,12 @@ enum Notes {
             icon: UNNotificationActionIcon(systemImageName: "text.bubble"),
             textInputButtonTitle: String(localized: "Send"),
             textInputPlaceholder: String(localized: "About this…"))
+        let take = UNNotificationAction(
+            identifier: NoteAction.takeSuggestion.rawValue, title: String(localized: "Take the Suggestion"), options: unlocked,
+            icon: UNNotificationActionIcon(systemImageName: "star"))
         return [
             UNNotificationCategory(identifier: decisionCategory, actions: [ask, hour, tomorrow], intentIdentifiers: []),
+            UNNotificationCategory(identifier: suggestedCategory, actions: [take, ask, hour, tomorrow], intentIdentifiers: []),
             UNNotificationCategory(identifier: cardCategory, actions: [done, tell, hour, tomorrow], intentIdentifiers: []),
         ]
     }

@@ -810,6 +810,8 @@ async fn notifications_go_to_the_desktop_app_when_it_listens() {
         title: "t5 blocked: Fix Android bugs".into(),
         body: "needs a login".into(),
         about: None,
+        suggest: None,
+        batched: false,
     };
     // Nobody posting them: the daemon does (through osascript, not run here).
     assert!(!d.notifications.post(&n));

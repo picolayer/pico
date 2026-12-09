@@ -344,6 +344,7 @@ final class AppModel {
         struct Dismiss: Encodable { var why: String? }
         struct Ask: Encodable { var question: String }
         struct Say: Encodable { var text: String }
+        struct Answer: Encodable { var answer: String }
         guard let mac = link?.mac else { return }
         guard let daemon = await reach() else {
             await Notes.failed(String(localized: "Can't reach \(mac). Tailscale has to be on, on both."))
@@ -362,6 +363,9 @@ final class AppModel {
                 case .decision(let id): "v1/decisions/\(id)/later"
                 }
                 try await daemon.post(path, Later(until: until))
+            case (.takeSuggestion, .decision(let id)) where !typed.isEmpty:
+                // The suggested option, as the notification said it: answered as a tap would.
+                try await daemon.post("v1/decisions/\(id)/answer", Answer(answer: typed))
             case (.ask, .decision(let id)) where !typed.isEmpty:
                 try await daemon.post("v1/decisions/\(id)/ask", Ask(question: typed))
             case (.tell, .card(let id)) where !typed.isEmpty:

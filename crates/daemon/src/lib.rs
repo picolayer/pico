@@ -426,6 +426,8 @@ async fn device_test(
         title: "Notifications work".into(),
         body: format!("From {}: what needs you shows up here.", links::mac_name()),
         about: None,
+        suggest: None,
+        batched: false,
     };
     let outcome = push::deliver(&s, &n, Some(&id)).await.into_iter().next().map(|(_, o)| o);
     Ok(Json(match outcome {

@@ -21,6 +21,9 @@ async fn cards_arriving_together_go_out_as_one_notification_after_the_window() {
     assert_eq!(sent.len(), 1);
     assert_eq!(sent[0].title, "2 things need you");
     assert!(sent[0].body.contains("Retry or skip?") && sent[0].body.contains("Squash or merge?"));
+    // It opens the first (the next follows it there), with no actions meant for the first alone.
+    assert!(sent[0].batched);
+    assert!(sent[0].about.as_deref().is_some_and(|a| a.starts_with('d')));
 
     w.advance_minutes(10).await;
     assert_eq!(w.notes.sent().len(), 1, "no repeats");
@@ -36,9 +39,13 @@ async fn a_single_card_goes_out_as_itself() {
     w.model.will(vec![start_worker("A", "/code/a", "do a")]);
     w.say("do a").await;
     w.advance_minutes(2).await;
-    assert_eq!(w.notes.sent()[0].title, "d1: Retry or skip?");
+    let sent = &w.notes.sent()[0];
+    // The concern itself, with no ids; the suggestion said, and offered on the lock screen.
+    assert_eq!(sent.title, "Retry or skip?");
+    assert_eq!(sent.body, "Suggested: retry\nA");
+    assert_eq!(sent.suggest.as_deref(), Some("retry"));
     // The phone opens that decision, and acts on it from the lock screen.
-    assert_eq!(w.notes.sent()[0].about.as_deref(), Some("d1"));
+    assert_eq!(sent.about.as_deref(), Some("d1"));
 }
 
 #[tokio::test]

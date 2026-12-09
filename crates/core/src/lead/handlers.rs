@@ -202,7 +202,7 @@ impl Core {
                 task.blocker = Some(one_line(report.blocker.as_deref().unwrap_or(&report.summary), 300));
                 self.store.update_task(&task).await?;
                 self.task_card(&task, Some(report)).await?;
-                let title = format!("{} blocked: {}", task.id, one_line(&task.title, 60));
+                let title = format!("Blocked: {}", one_line(&task.title, 60));
                 self.notify(Priority::P1, title, task.blocker.clone().unwrap_or_default());
                 Ok(())
             }
@@ -301,35 +301,33 @@ impl Core {
             if same {
                 return Ok(());
             }
-            self.notify_about(
-                Priority::P1,
-                Some(d.id.to_string()),
-                format!("{}: {}", d.id, one_line(&question, 80)),
-                format!("from {} {}", task.id, task.title),
-            );
+            let mut failed = None;
             if d.recommendation.is_none() {
                 match self.lead_step(t, Context::Recommend { decision: &d, report, task: &task }).await {
                     Err(super::CoreError::OutOfUsage(l)) => self.ran_out(super::LEAD, l.resets_at, &l.message).await?,
-                    other => other?,
+                    Err(e) => failed = Some(e),
+                    Ok(_) => {}
                 }
             }
-            return Ok(());
+            // After the suggestion, so the lock screen can offer it; with or without one.
+            let d = self.store.decision(d.id).await.unwrap_or(d);
+            self.notify_decision(&d, &task.title);
+            return failed.map_or(Ok(()), Err);
         }
         let d = self.store.insert_decision(&card, self.now()).await?;
-        self.notify_about(
-            Priority::P1,
-            Some(d.id.to_string()),
-            format!("{}: {}", d.id, one_line(&question, 80)),
-            format!("from {} {}", task.id, task.title),
-        );
+        let mut failed = None;
         if d.recommendation.is_none() {
             match self.lead_step(t, Context::Recommend { decision: &d, report, task: &task }).await {
                 // The card is up; it goes without a recommendation.
                 Err(super::CoreError::OutOfUsage(l)) => self.ran_out(super::LEAD, l.resets_at, &l.message).await?,
-                other => other?,
+                Err(e) => failed = Some(e),
+                Ok(_) => {}
             }
         }
-        Ok(())
+        // After the suggestion, so the lock screen can offer it; with or without one.
+        let d = self.store.decision(d.id).await.unwrap_or(d);
+        self.notify_decision(&d, &task.title);
+        failed.map_or(Ok(()), Err)
     }
 
     async fn on_no_report(&mut self, t: &Trigger, reason: &str) -> Result<()> {
@@ -343,7 +341,7 @@ impl Core {
         task.blocker = Some(format!("ended two turns without a report ({reason})"));
         self.store.update_task(&task).await?;
         self.task_card(&task, None).await?;
-        let title = format!("{} needs a look: {}", task.id, one_line(&task.title, 60));
+        let title = format!("Needs a look: {}", one_line(&task.title, 60));
         self.notify(Priority::P1, title, task.blocker.clone().unwrap_or_default());
         Ok(())
     }
@@ -409,12 +407,7 @@ impl Core {
         }
 
         let d = self.store.insert_decision(&card, self.now()).await?;
-        self.notify_about(
-            Priority::P1,
-            Some(d.id.to_string()),
-            format!("{}: {}", d.id, one_line(&question, 80)),
-            format!("{} {}", task.id, task.title),
-        );
+        self.notify_decision(&d, &task.title);
         Ok(())
     }
 
@@ -437,7 +430,7 @@ impl Core {
         }
         self.notify(
             Priority::P1,
-            format!("{} failed: {}", task.id, one_line(&task.title, 60)),
+            format!("Failed: {}", one_line(&task.title, 60)),
             task.blocker.clone().unwrap_or_default(),
         );
         Ok(())
@@ -448,17 +441,13 @@ impl Core {
         if !matches!(task.status, TaskStatus::Running | TaskStatus::Starting) || !task.silent_flagged {
             return Ok(()); // it showed signs of life since
         }
-        let question = format!(
-            "{} \"{}\" has been quiet for {minutes} min. Keep waiting or stop it?",
-            task.id,
-            one_line(&task.title, 60)
-        );
+        let question =
+            format!("\"{}\" has been quiet for {minutes} min. Keep waiting or stop it?", one_line(&task.title, 60));
         let mut card =
             NewDecision::for_task(&task, DecisionKind::SilentWorker, question.clone(), SilentChoice::options());
         card.recommendation = Some(SilentChoice::KeepWaiting.to_string());
         let d = self.store.insert_decision(&card, self.now()).await?;
-        let title = format!("{}: {}", d.id, one_line(&question, 80));
-        self.notify_about(Priority::P1, Some(d.id.to_string()), title, String::new());
+        self.notify_decision(&d, "");
         Ok(())
     }
 

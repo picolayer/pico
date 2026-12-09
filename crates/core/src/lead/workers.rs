@@ -554,7 +554,7 @@ impl Core {
     pub(super) fn fail_task(&mut self, task: &mut Task, e: &AgentError) {
         task.status = TaskStatus::Failed;
         task.blocker = Some(format!("couldn't reach the worker: {}", error_chain(e)));
-        self.notify(Priority::P1, format!("{} failed: {}", task.id, one_line(&task.title, 60)), e.to_string());
+        self.notify(Priority::P1, format!("Failed: {}", one_line(&task.title, 60)), e.to_string());
     }
 }
 
