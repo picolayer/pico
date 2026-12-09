@@ -11,6 +11,7 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- When Slack can't be reached for a while (signed out, the token refused), the panel and the iPhone say so over the cards, so an empty list means nothing's waiting (the brief's `sources_down`).
 - A card you open on one device is no longer new on the others (`POST /v1/opened/{key}`, the brief's `opened`). At a glance, only what you haven't opened anywhere lights up (the island's colour, Pico's pose in the menu bar, the Live Activity's colour); what you've seen still counts, quietly.
 - Find in history (Mac and iPhone): every word in a title, a project or what became of it, over the last 500 things you handled. Decisions in history carry their project.
 - Open a task on the Mac, at work or after: a click on a task row or a request's task chip shows it in the reader, with where it is, what it says now, its thread, and its steps so far, refreshed while it works (`GET /v1/tasks/{id}/steps`).

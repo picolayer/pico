@@ -26,7 +26,7 @@ few days), L (more).
 | 10 ✓ | **One order on both.** The iPhone puts every decision in a "Decide" section above even P0 cards; the Mac sorts by urgency with decisions first within each level. Pick one (see Open questions). | 2, 9 | `CardsView.swift:129-135`; `pico.svelte.ts:2150` | S |
 | 11 ✓ | **Task status you can tell apart** in the Mac's request chips: paused isn't running, blocked isn't failed, waiting on you isn't waiting for usage (the iPhone and the inline pill already do this). | 7 | `TaskChips.svelte:14-25` | S |
 | 12 ✓ | **The phone keeps a request's row while its work runs**, as the Mac does (it settles 90 s after "On it." now). | 6, 7 | `RequestsView.swift:39,103-107` | S |
-| 13 | **Say when a source is down** (Slack signed out, GitHub failing) on the panel, so an empty list means empty. | 10 | brief has no source health; `slack/socket.rs:225`, `Settings.svelte:115` | M |
+| 13 ✓ | **Say when a source is down** (Slack signed out, GitHub failing) on the panel, so an empty list means empty. | 10 | brief has no source health; `slack/socket.rs:225`, `Settings.svelte:115` | M |
 | 14 ✓ | **Asked twice, it says it's already running**, with the task's chip, instead of starting it again. | 6 | `core/lead/handlers.rs:141`, `prompt.rs` | M |
 | 15 ✓ | **Decisions written to the stories**: the lead's `ask_user` rules gain what the worker rules have (say once what all options share; explain terms you might not know), and both say how Pico knows (the evidence), while still leaving out how it searched. | 3, 4 | `prompt.rs:22-33,225-239` | S |
 | 16 ✓ | **Where and how long for tasks**: the branch, and time since it started, not since its last step. | 7 | `TaskRow.svelte:44`, `TaskLine`; `TasksView.swift:88` | S |

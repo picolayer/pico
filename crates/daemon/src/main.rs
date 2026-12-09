@@ -858,6 +858,7 @@ async fn serve(port: u16, bind: &str, offline: bool) -> Result<()> {
         tokio::spawn(relead(state.clone(), switch, lead_cfg, accounts));
     }
     tokio::spawn(pico_daemon::slack::run(state.clone()));
+    tokio::spawn(pico_daemon::slack::watch_down(state.clone()));
     tokio::spawn(pico_daemon::signin::run(state.clone()));
     tokio::spawn(pico_daemon::prs::run(state.clone()));
     // Phones linked over Tailscale (Settings → Phone): listened for on the tailnet, same port.

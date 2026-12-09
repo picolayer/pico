@@ -2805,3 +2805,15 @@ describe('new, on every device', () => {
     expect(api.openedKeys).toEqual(['d1'])
   })
 })
+
+describe('a source Pico can\'t reach', () => {
+  test('is said over the cards, with the way to Settings, so an empty list means nothing\'s waiting', async () => {
+    const { api, pico, user } = await open()
+    api.brief({ sources_down: [{ source: 'Slack', problem: 'Slack rejected the app token (invalid_auth)' }] })
+    const said = await screen.findByText(/Slack can't be reached: Slack rejected the app token/)
+    await user.click(within(said.closest('.banner') as HTMLElement).getByRole('button', { name: 'Settings' }))
+    expect(pico.view).toBe('settings')
+    api.brief({})
+    await waitFor(() => expect(screen.queryByText(/Slack can't be reached/)).not.toBeInTheDocument())
+  })
+})

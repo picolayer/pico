@@ -2074,6 +2074,19 @@ pub struct Brief {
     /// are new.
     #[serde(default)]
     pub opened: Vec<String>,
+    /// Where things come from that Pico can't reach now (Slack signed out, say): so an empty list
+    /// means nothing's waiting, not that nothing could arrive.
+    #[serde(default)]
+    pub sources_down: Vec<SourceDown>,
+}
+
+/// A source Pico can't reach, and why, in plain words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SourceDown {
+    /// `Slack`.
+    pub source: String,
+    pub problem: String,
 }
 
 /// Something you handled, and how (`GET /v1/history`): a card put away, a decision made.

@@ -298,8 +298,10 @@ struct GroupingTests {
         #expect(model.isNew(key), "the sample has it new")
         model.brief?.opened = [key]
         #expect(!model.isNew(key), "opened on the Mac: not new here either")
-        let decoded = try? JSONDecoder().decode(Brief.self, from: Data(#"{"needs_you":[],"in_progress":[],"done":[],"blocked":[]}"#.utf8))
+        let decoded = try? Wire.decoder.decode(Brief.self, from: Data(#"{"needs_you":[],"in_progress":[],"done":[],"blocked":[]}"#.utf8))
         #expect(decoded?.opened == [], "an older Mac's brief has none")
+        let down = try? Wire.decoder.decode(Brief.self, from: Data(#"{"needs_you":[],"in_progress":[],"done":[],"blocked":[],"sources_down":[{"source":"Slack","problem":"signed out"}]}"#.utf8))
+        #expect(down?.sourcesDown == [SourceDown(source: "Slack", problem: "signed out")], "what the Mac says it can't reach")
     }
 
     @Test func historyFindsEveryWordInTitleProjectOrOutcome() {

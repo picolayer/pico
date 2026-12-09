@@ -121,6 +121,17 @@ struct CardsView: View {
                         }
                     }
                 }
+                // A source Pico can't reach: said, so an empty list means nothing's waiting.
+                if !brief.sourcesDown.isEmpty {
+                    Section {
+                        ForEach(brief.sourcesDown, id: \.source) { down in
+                            Label("\(down.source) can't be reached: \(down.problem)", systemImage: "circle.dashed")
+                                .font(.subheadline)
+                                .foregroundStyle(.muted)
+                                .picoRow()
+                        }
+                    }
+                }
                 if !brief.usage.isEmpty {
                     Section {
                         ForEach(brief.usage, id: \.agent) { limit in

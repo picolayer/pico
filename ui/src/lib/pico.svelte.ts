@@ -117,6 +117,7 @@ export const EMPTY_BRIEF: Brief = {
   usage: [],
   later: [],
   opened: [],
+  sources_down: [],
 }
 
 /** What the panel shows: the cards (the default), the task lists, or the whole conversation. */

@@ -3,6 +3,7 @@ import type { Card } from "./Card";
 import type { LaterItem } from "./LaterItem";
 import type { NeedsYouItem } from "./NeedsYouItem";
 import type { SignalId } from "./SignalId";
+import type { SourceDown } from "./SourceDown";
 import type { TaskLine } from "./TaskLine";
 import type { UsageLimit } from "./UsageLimit";
 
@@ -42,4 +43,9 @@ later: Array<LaterItem>,
  * Which of the cards and decisions up (`c5`, `d12`) you've opened, on any device: the rest
  * are new.
  */
-opened: Array<string>, };
+opened: Array<string>, 
+/**
+ * Where things come from that Pico can't reach now (Slack signed out, say): so an empty list
+ * means nothing's waiting, not that nothing could arrive.
+ */
+sources_down: Array<SourceDown>, };

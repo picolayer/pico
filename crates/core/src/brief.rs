@@ -222,7 +222,32 @@ pub async fn build(store: &Store) -> pico_store::Result<Brief> {
         usage,
         later: later.items(),
         opened,
+        sources_down: sources_down(store).await?,
     })
+}
+
+/// Where the sources Pico can't reach are kept (the daemon says, as they come and go).
+const SOURCES_DOWN: &str = "sources_down";
+
+/// The sources Pico can't reach now.
+pub async fn sources_down(store: &Store) -> pico_store::Result<Vec<SourceDown>> {
+    Ok(store.meta(SOURCES_DOWN).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
+}
+
+/// Say `source` can't be reached (`Some(problem)`), or can again (`None`). False when that's
+/// what was said already.
+pub async fn set_source_down(store: &Store, source: &str, problem: Option<String>) -> pico_store::Result<bool> {
+    let mut all = sources_down(store).await?;
+    let before = all.clone();
+    all.retain(|u| u.source != source);
+    if let Some(problem) = problem {
+        all.push(SourceDown { source: source.into(), problem });
+    }
+    if all == before {
+        return Ok(false);
+    }
+    store.set_meta(SOURCES_DOWN, &serde_json::to_string(&all).unwrap_or_else(|_| "[]".into())).await?;
+    Ok(true)
 }
 
 /// Where the keys of what you've opened are kept.
@@ -291,5 +316,26 @@ fn task_line(t: &Task, line: String) -> TaskLine {
         blocker: None,
         started_at: Some(t.created_at),
         branch: t.worktree.as_ref().map(|w| w.branch.clone()),
+    }
+}
+
+#[cfg(test)]
+mod sources_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_source_down_is_said_once_and_cleared() {
+        let store = Store::in_memory().await.unwrap();
+        assert!(set_source_down(&store, "Slack", Some("Slack rejected the app token".into())).await.unwrap());
+        assert!(
+            !set_source_down(&store, "Slack", Some("Slack rejected the app token".into())).await.unwrap(),
+            "said already"
+        );
+        assert_eq!(
+            sources_down(&store).await.unwrap(),
+            vec![SourceDown { source: "Slack".into(), problem: "Slack rejected the app token".into() }]
+        );
+        assert!(set_source_down(&store, "Slack", None).await.unwrap());
+        assert!(sources_down(&store).await.unwrap().is_empty());
     }
 }

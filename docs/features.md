@@ -59,6 +59,7 @@ the iPhone calls isn't in the router any more).
 | A closed decision has its one line (the command, the start of why, or the suggestion) | | ✓ | ✓ | |
 | The suggestion says why, in sight, under its option (not only behind ⚖ or ±) | | ✓ | ✓ | iPhone's row: "Suggested: X. Why." |
 | Nothing needs you: Pico, the mascot, content (pleased when work has finished) | | ✓ | ✓ | |
+| A source Pico can't reach (Slack signed out or refusing it for 45 s) is said over the cards, so an empty list means nothing's waiting | `GET /v1/events` (`sources_down`) | ✓ | ✓ | Mac: with a way to Settings. Slack only, for now. |
 | Quarantine: what looks like an attack, apart and last | | ✓ | ✓ | |
 | New: never opened, on any device | `POST /v1/opened/{key}` | ✓ | ✓ | Opened on one, not new on the others (the brief's `opened`). What was up before the first run counts as opened. |
 | Urgent (P0) mark, checks tally, something to read | | ✓ | ✓ | |

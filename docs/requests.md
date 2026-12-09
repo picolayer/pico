@@ -491,3 +491,4 @@ live in `design.md` say so.
 - [x] Audit item 9 (in part): find in history, decisions carry their project, the last 500.
 - [x] Audit item 14: the same work asked for twice isn't started twice.
 - [x] Audit items 18 (new on every device) and 3 (what you've seen doesn't light up).
+- [x] Audit item 13: say when a source is down (Slack), so an empty list means nothing's waiting.

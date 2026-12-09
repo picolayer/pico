@@ -233,6 +233,13 @@
   {#if pico.status === 'offline'}
     <div class="banner" role="status">○ can't reach Pico — retrying. Is <code>pico serve</code> running?</div>
   {/if}
+  <!-- A source Pico can't reach: said, so an empty list means nothing's waiting. Settings fixes it. -->
+  {#each pico.brief.sources_down ?? [] as down (down.source)}
+    <div class="banner" role="status">
+      <span class="what">○ {down.source} can't be reached: {down.problem}</span>
+      <button type="button" class="again" onclick={() => settings('mouse')}>Settings</button>
+    </div>
+  {/each}
   {#if pico.error}
     <div class="banner error" role="alert">
       <span class="what">{pico.error}</span>

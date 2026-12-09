@@ -363,6 +363,14 @@ struct Brief: Codable, Hashable, Sendable {
     @OrEmpty var later: [LaterItem] = []
     /// Which of the cards and decisions up you've opened, on any device (`c5`, `d12`).
     @OrEmpty var opened: [String] = []
+    /// Sources Pico can't reach now (Slack signed out): so an empty list means nothing's waiting.
+    @OrEmpty var sourcesDown: [SourceDown] = []
+}
+
+/// A source Pico can't reach, and why.
+struct SourceDown: Codable, Hashable, Sendable {
+    var source: String
+    var problem: String
 }
 
 /// Something the lead said to you.
