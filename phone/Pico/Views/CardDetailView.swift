@@ -78,7 +78,9 @@ struct CardDetailView: View {
                 if !links.isEmpty {
                     DetailSection(title: "Links") {
                         VStack(alignment: .leading, spacing: 12) {
-                            ForEach(links, id: \.self) { LinkRow(url: $0) }
+                            ForEach(links, id: \.self) { url in
+                                LinkRow(url: url, title: card.artifacts.first { $0.url == url.absoluteString }?.title)
+                            }
                         }
                     }
                 }
@@ -623,21 +625,22 @@ private struct ArtifactLink: View {
 
     var body: some View {
         if artifact.path == nil, let url = artifact.url.flatMap(URL.init(string:)) {
-            Link(destination: url) { row(symbol: "safari") }
+            let claude = LinkName.of(url.absoluteString)?.kind == .artifact
+            Link(destination: url) { row(symbol: claude ? "asterisk" : "safari", tint: claude ? .claude : Color.accentMark) }
                 .buttonStyle(BlockButtonStyle())
         } else {
             NavigationLink {
                 ArtifactView(card: card, index: index, title: artifact.title)
             } label: {
-                row(symbol: "doc.text")
+                row(symbol: "doc.text", tint: Color.accentMark)
             }
             .buttonStyle(BlockButtonStyle())
         }
     }
 
-    private func row(symbol: String) -> some View {
+    private func row(symbol: String, tint: Color) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(Color.accentMark)
+            Image(systemName: symbol).foregroundStyle(tint)
             Text(artifact.title).font(.subheadline.weight(.medium)).foregroundStyle(.ink).lineLimit(2)
             Spacer(minLength: 0)
         }

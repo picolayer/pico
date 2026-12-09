@@ -1,6 +1,6 @@
 // Links, read as what they are, as on the Mac (`ui/src/lib/mentions.ts`, `WebLink.svelte`): a
 // PR or issue by its number, a Linear or Jira issue by its id, a Slack thread, a Better Stack
-// incident, an AWS resource by its name; any other page by its site and title, once the Mac has
+// incident, an AWS resource by its name, a Claude artifact by its title; any other page by its site and title, once the Mac has
 // looked it up (it loads nothing from the site on the phone).
 
 import SwiftUI
@@ -8,7 +8,7 @@ import UIKit
 
 /// What a link is, in a word or two.
 struct LinkName: Equatable, Sendable {
-    enum Kind: String, Sendable { case pr, issue, linear, jira, slack, incident, aws }
+    enum Kind: String, Sendable { case pr, issue, linear, jira, slack, incident, aws, artifact }
 
     var kind: Kind
     var text: String
@@ -39,10 +39,37 @@ struct LinkName: Equatable, Sendable {
            let at = path.firstIndex(where: { $0 == "incidents" || $0 == "errors" }), at + 1 < path.count {
             return LinkName(kind: .incident, text: "#\(path[at + 1])", place: path[at] == "errors" ? "Better Stack error" : "Better Stack incident")
         }
+        if isArtifact(host: host, path: path) {
+            return LinkName(kind: .artifact, text: artifact, place: artifact)
+        }
         if host.hasSuffix(".slack.com"), path.count >= 2, path[0] == "archives" {
             return LinkName(kind: .slack, text: path.count >= 3 ? "Slack thread" : "Slack channel", place: "Slack, \(host.split(separator: ".")[0])")
         }
         return nil
+    }
+
+    /// What a Claude artifact is called when nothing better is known.
+    static let artifact = "Claude artifact"
+
+    /// A Claude artifact: `claude.ai/artifact/<id>`, `claude.ai/public/artifacts/<id>`,
+    /// `claude.site/artifacts/<id>`.
+    private static func isArtifact(host: String, path: [String]) -> Bool {
+        if host == "claude.ai" {
+            return (path.count >= 2 && path[0] == "artifact") || (path.count >= 3 && path[0] == "public" && path[1] == "artifacts")
+        }
+        if host == "claude.site" || host.hasSuffix(".claude.site") { return path.count >= 2 && path[0] == "artifacts" }
+        return false
+    }
+
+    /// The Mac's `mentionTitled`: a Claude artifact named by `title` when it says more than its
+    /// address or a generic "Claude Artifact"; other links as `of`.
+    static func titled(_ url: String, _ title: String?) -> LinkName? {
+        guard var name = of(url), name.kind == .artifact else { return of(url) }
+        let t = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let generic = t.range(of: #"^(claude\s+)?artifacts?$"#, options: [.regularExpression, .caseInsensitive]) != nil
+        let address = t.range(of: #"^(https?://)?(www\.)?claude\.(ai|site)/"#, options: [.regularExpression, .caseInsensitive]) != nil
+        if !t.isEmpty, !generic, !address, !url.contains(t) { name.text = t }
+        return name
     }
 
     private static func awsName(_ u: URL) -> String? {
@@ -74,14 +101,20 @@ struct LinkName: Equatable, Sendable {
         case .slack: "number"
         case .incident: "exclamationmark.triangle"
         case .aws: "cloud"
+        case .artifact: "asterisk"
         }
     }
+
+    /// The mark's colour: Claude's orange for an artifact, else quiet.
+    var tint: Color { kind == .artifact ? .claude : .muted }
 }
 
 /// A link on a card: what it is (named, or the page's title and site), opening it.
 struct LinkRow: View {
     @Environment(AppModel.self) private var model
     let url: URL
+    /// What the link was called where it came from (an artifact's title), if anything.
+    var title: String? = nil
 
     var body: some View {
         Link(destination: url) {
@@ -89,7 +122,7 @@ struct LinkRow: View {
                 icon
                     .frame(width: 18, height: 18)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
+                    Text(shown)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.ink)
                     if let place {
@@ -107,27 +140,33 @@ struct LinkRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .task { if LinkName.of(url.absoluteString) == nil { await model.preview(url.absoluteString) } }
+        .task { if needsPreview { await model.preview(url.absoluteString) } }
     }
 
-    private var name: LinkName? { LinkName.of(url.absoluteString) }
+    /// Any other page, or an artifact with no title of its own: ask the Mac what it is.
+    private var needsPreview: Bool {
+        guard let plain = LinkName.of(url.absoluteString) else { return true }
+        return plain.kind == .artifact && LinkName.titled(url.absoluteString, title)?.text == plain.text
+    }
+
+    private var name: LinkName? { LinkName.titled(url.absoluteString, title ?? preview?.title) }
 
     private var preview: LinkPreview? { model.previews[url.absoluteString] ?? nil }
 
-    private var title: String {
+    private var shown: String {
         if let name { return name.text }
         return preview?.title ?? LinkName.short(url.absoluteString)
     }
 
     private var place: String? {
-        if let name { return name.place }
+        if let name { return name.text == name.place ? nil : name.place }
         guard let preview else { return nil }
         return preview.title == nil ? nil : preview.site
     }
 
     @ViewBuilder private var icon: some View {
         if let name {
-            Image(systemName: name.symbol).foregroundStyle(.muted)
+            Image(systemName: name.symbol).foregroundStyle(name.tint)
         } else if let data = preview?.icon.flatMap(Self.decode), let image = UIImage(data: data) {
             Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3))
         } else {
@@ -199,7 +238,7 @@ private struct LinkChip: View {
         .padding(.vertical, 6)
         .frame(maxWidth: 240)
         .glassEffect(in: .capsule)
-        .task { if LinkName.of(url) == nil { await model.preview(url) } }
+        .task { if LinkName.of(url).map({ $0.kind == .artifact }) ?? true { await model.preview(url) } }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityIdentifier("link-chip")
@@ -208,13 +247,13 @@ private struct LinkChip: View {
     private var preview: LinkPreview? { model.previews[url] ?? nil }
 
     private var title: String {
-        if let name = LinkName.of(url) { return name.text }
+        if let name = LinkName.titled(url, preview?.title) { return name.text }
         return preview?.title ?? LinkName.short(url)
     }
 
     @ViewBuilder private var icon: some View {
         if let name = LinkName.of(url) {
-            Image(systemName: name.symbol).font(.caption2).foregroundStyle(.muted)
+            Image(systemName: name.symbol).font(.caption2).foregroundStyle(name.tint)
         } else if let data = preview?.icon.flatMap(LinkRow.decode), let image = UIImage(data: data) {
             Image(uiImage: image).resizable().scaledToFit().clipShape(.rect(cornerRadius: 3))
         } else {

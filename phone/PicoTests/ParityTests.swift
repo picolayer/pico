@@ -230,10 +230,27 @@ struct LinkTests {
         ("https://acme.slack.com/archives/C1/p123", "Slack thread", .slack),
         ("https://uptime.betterstack.com/team/1/incidents/987", "#987", .incident),
         ("https://us-east-1.console.aws.amazon.com/lambda/home#/functions/cart-api", "cart-api", .aws),
+        ("https://claude.ai/artifact/GPqjdsM37UhpWLopQ3h9abc", "Claude artifact", .artifact),
+        ("https://claude.ai/public/artifacts/0b1c-2d3e", "Claude artifact", .artifact),
+        ("https://claude.site/artifacts/0b1c-2d3e", "Claude artifact", .artifact),
     ])
     func linksToWorkAreNamed(url: String, text: String, kind: LinkName.Kind) throws {
         let name = try #require(LinkName.of(url))
         #expect(name.text == text && name.kind == kind)
+    }
+
+    @Test func claudeArtifactsAreNamedByTheirTitle() {
+        let url = "https://claude.ai/artifact/GPqjdsM37UhpWLopQ3h9abc"
+        #expect(LinkName.of("https://claude.ai/artifact") == nil)
+        #expect(LinkName.of("https://claude.ai/chat/123") == nil)
+        #expect(LinkName.short(url) == "Claude artifact")
+        #expect(LinkName.titled(url, "DLQ growth report")?.text == "DLQ growth report")
+        #expect(LinkName.titled(url, "Claude Artifact")?.text == "Claude artifact")
+        #expect(LinkName.titled(url, "claude.ai/artifact/GPqjdsM37UhpWLopQ3h9…")?.text == "Claude artifact")
+        #expect(LinkName.titled(url, url)?.text == "Claude artifact")
+        #expect(LinkName.titled(url, nil)?.text == "Claude artifact")
+        #expect(LinkName.titled("https://github.com/a/b/pull/7", "Fix it")?.text == "#7")
+        #expect(LinkName.titled("https://example.com", "Example") == nil)
     }
 
     @Test func anyOtherPageIsItsSiteAndPath() {

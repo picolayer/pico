@@ -114,7 +114,7 @@ private struct CardAsItWent: View {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(Array(card.artifacts.enumerated()), id: \.offset) { _, artifact in
                             if let url = artifact.url.flatMap(URL.init(string:)) {
-                                LinkRow(url: url)
+                                LinkRow(url: url, title: artifact.title)
                             } else {
                                 Label(artifact.title, systemImage: "doc.text")
                                     .font(.subheadline)
@@ -128,7 +128,9 @@ private struct CardAsItWent: View {
             if !links.isEmpty {
                 DetailSection(title: "Links") {
                     VStack(alignment: .leading, spacing: 12) {
-                        ForEach(links, id: \.self) { LinkRow(url: $0) }
+                        ForEach(links, id: \.self) { url in
+                            LinkRow(url: url, title: card.artifacts.first { $0.url == url.absoluteString }?.title)
+                        }
                     }
                 }
             }

@@ -16,6 +16,8 @@ private enum Palette {
     // The island's points of light: amber for cards, pink for decisions.
     static let amber = dynamic(light: 0xC26A00, dark: 0xFFB547)
     static let decision = dynamic(light: 0xC4258F, dark: 0xFF5CC8)
+    // Claude's own orange, for a Claude artifact's mark.
+    static let claude = dynamic(light: 0xC15F3C, dark: 0xD97757)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
@@ -40,6 +42,7 @@ extension ShapeStyle where Self == Color {
     @MainActor static var accentMark: Color { Appearance.shared.accent.color }
     static var amber: Color { Palette.amber }
     static var decision: Color { Palette.decision }
+    static var claude: Color { Palette.claude }
 }
 
 extension UIColor {
