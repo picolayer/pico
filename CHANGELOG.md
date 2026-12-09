@@ -247,6 +247,10 @@ while it changes fast), and commits follow
   through the API) are kept only in developer mode; what went wrong is always kept.
 
 ### Fixed
+- The island's count says what the inbox tab says: new, of what the filters show ("1/5 in inbox"), instead of a different "need you" count.
+- An @mention in a reply you send reaches someone who goes by a middle name only they have, or by their Slack display name ("@Nadir" for Mohamed Nadir Rhazi).
+- Finishing a card (Done, or a reply going out) has the lead look at other open cards about the same thing: it puts away what that settled and folds together what's the same.
+- Card ids show in developer mode from the start, not only once Settings was opened.
 - Each project's colour and icon showed only after Settings had been opened once.
 - Opening the inbox's display options no longer puts a focus ring on Group by; a pop-up button shows its ring only once you use the keyboard in it.
 - A menu opened from the panel (the inbox's filters, the +, the shield) no longer stays floating over other apps once the island closes or Pico loses focus, and closing one no longer leaves a focus ring on its button.

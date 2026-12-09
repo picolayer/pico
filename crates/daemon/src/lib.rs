@@ -1017,6 +1017,11 @@ async fn dismiss_card(State(s): Shared, Path(id): Path<String>, body: axum::body
     };
     let now = s.clock.now();
     let card = s.store.dismiss_card(card_id(&id)?, now).await?;
+    let how = match req.why.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
+        Some(why) => format!("put it away, saying \"{}\"", why.chars().take(160).collect::<String>()),
+        None => "put it away (done)".to_string(),
+    };
+    tell_related(&s, &card, &how).await;
     if let Some(why) = req.why.as_deref().map(str::trim).filter(|w| !w.is_empty()) {
         let why: String = why.chars().take(500).collect();
         pico_core::feedback::record(&s.store, now, &card.title, &why).await?;
@@ -1035,6 +1040,23 @@ async fn dismiss_card(State(s): Shared, Path(id): Path<String>, body: axum::body
     }
     s.changed.send_replace(());
     Ok(Json(card))
+}
+
+/// The user finished `card` (`how`): when open cards may be about the same thing, the lead looks
+/// and puts away what it settled, or folds in what's the same, so one thing done is done everywhere.
+async fn tell_related(s: &AppState, card: &Card, how: &str) {
+    let Ok(open) = s.store.open_cards().await else { return };
+    let others = pico_core::cards::related(card, &open);
+    if others.is_empty() {
+        return;
+    }
+    let what = pico_core::cards::finished_note(card, how, &others);
+    match intake::scheduled(&s.store, s.clock.now(), &what, None).await {
+        Ok(_) => s.recorded(),
+        Err(e) => {
+            tracing::warn!(card = %card.id, error = %e, "couldn't tell the lead about cards like the one finished")
+        }
+    }
 }
 
 /// `POST /v1/cards/{id}/later` and `POST /v1/decisions/{id}/later`: out of sight until `until`,
@@ -1351,6 +1373,8 @@ async fn send_now(s: &AppState, card: &Card, reply: &pico_protocol::ReplyDraft) 
             return Ok(());
         }
     };
+    let first: String = text.lines().find(|l| !l.trim().is_empty()).unwrap_or_default().chars().take(160).collect();
+    tell_related(s, &card, &format!("sent {} in {} \"{first}\"", reply.to, reply.place)).await;
     // It handed a decision over: that decision is settled, and the work behind it hears so.
     if let Some(reply) = &card.reply
         && let Some(id) = reply.about.as_deref().and_then(|a| a.parse::<DecisionId>().ok())

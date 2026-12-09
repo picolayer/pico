@@ -366,6 +366,14 @@ describe('the cards view (what you see by default)', () => {
     expect(api.tracked('js_error')).toEqual([{ message: 'boom' }])
   })
 
+  test('in developer mode the ids show from the start, without opening Settings', async () => {
+    const { api } = await open()
+    api.settingsState = { ...api.settingsState, developer: true }
+    api.brief({ cards: [serde] })
+    await screen.findByText('Bump serde')
+    await waitFor(() => expect(screen.getAllByTestId('dev-id').map((e) => e.textContent)).toContain(`c${serde.id}`))
+  })
+
   test('each PR and issue on a card says where it is: merged, closed, draft; done, not planned', async () => {
     const { api } = await open()
     const gh = (kind: 'pr' | 'issue', id: string, state?: 'open' | 'draft' | 'merged' | 'closed' | 'done' | 'canceled') => ({
@@ -1449,7 +1457,7 @@ describe('the cards view (what you see by default)', () => {
   test('people are pills: hovering says who they are, a click shows all Pico knows; a first name in the text is them', async () => {
     const { api, pico, user } = await open()
     api.peopleList = [
-      { id: 1, name: 'Nadir Akhmetov', slack_id: 'U0NADIR', slack_handle: 'nadir', title: 'Platform engineer', github: 'nakhmetov', expertise: ['Terraform'] },
+      { id: 1, name: 'Mohamed Nadir RHAZI', slack_id: 'U0NADIR', slack_handle: 'mohamed.rhazi890', title: 'Platform engineer', github: 'nakhmetov', expertise: ['Terraform'] },
       { id: 2, name: 'Mark Twain', slack_handle: 'mark' },
       { id: 3, name: 'Ken Lee', slack_handle: 'ken484' },
     ]
@@ -1461,15 +1469,15 @@ describe('the cards view (what you see by default)', () => {
     })
     await screen.findByText('Sync with Nadir and delete amplified-llm')
     // The one named, and who sent it, as the directory has them; "Mark PR…" isn't Mark.
-    await waitFor(() => expect(pico.facts(pico.allItems.find((i) => i.kind === 'note' && i.note.id === 7)!).people).toEqual(['Ken Lee', 'Nadir Akhmetov']))
+    await waitFor(() => expect(pico.facts(pico.allItems.find((i) => i.kind === 'note' && i.note.id === 7)!).people).toEqual(['Ken Lee', 'Mohamed Nadir RHAZI']))
     expect(pico.facts(pico.allItems.find((i) => i.kind === 'note' && i.note.id === 8)!).people).toEqual([])
     const sync = cards().find((c) => c.textContent?.includes('Sync with Nadir'))!
-    expect(within(sync).getAllByTestId('person').map((p) => p.querySelector('.name')?.textContent)).toEqual(['Ken Lee', 'Nadir Akhmetov'])
+    expect(within(sync).getAllByTestId('person').map((p) => p.querySelector('.name')?.textContent)).toEqual(['Ken Lee', 'Mohamed Nadir RHAZI'])
 
-    pico.toggleFilter('involved', 'Nadir Akhmetov', 'mouse')
+    pico.toggleFilter('involved', 'Mohamed Nadir RHAZI', 'mouse')
     await waitFor(() => expect(cards().map((c) => c.querySelector('.title')?.textContent)).toEqual(['Sync with Nadir and delete amplified-llm']))
 
-    await user.click(within(sync).getByRole('button', { name: 'About Nadir Akhmetov' }))
+    await user.click(within(sync).getByRole('button', { name: 'About Mohamed Nadir RHAZI' }))
     const reader = await screen.findByRole('dialog')
     expect(within(reader).getByText('Platform engineer')).toBeInTheDocument()
     expect(within(reader).getByText('GitHub nakhmetov')).toBeInTheDocument()

@@ -860,12 +860,15 @@ export class Pico {
 
   private peopleAt = 0
 
-  /** Each project's colour and icon, for the cards (the rest of Settings loads with Settings). */
+  /** Each project's colour and icon and developer mode's ids, for the cards (the rest of Settings
+   * loads with Settings). */
   async loadLooks(): Promise<void> {
     try {
       const s = await this.api.settings()
       this.projectLooks = s.project_looks ?? null
       looks.all = s.project_looks ?? []
+      // Ids on everything in developer mode, from the start (not only once Settings opened).
+      dev.on = s.developer
     } catch {
       // An older daemon, or not reachable yet: the cards show each project's own colour.
     }

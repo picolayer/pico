@@ -109,16 +109,17 @@ describe('in the notch', () => {
       cards: [note(4, 'Bumped serde', { tone: 'done' })],
     })
     expect(await screen.findByLabelText('2 running')).toBeInTheDocument()
-    expect(screen.getByLabelText('1 waiting on you')).toBeInTheDocument()
-    // Up before the panel first ran: counted as seen, so not lit. A new one lights up.
-    const point = (n: number) => screen.getByLabelText(`${n} waiting on you`).nextElementSibling!
-    expect(point(1)).toHaveClass('quiet')
+    // The inbox's count, as its tab says it (work finished too); up before the panel first ran:
+    // seen, so nothing new and not lit.
+    expect(screen.getByLabelText('2 in the inbox')).toBeInTheDocument()
+    const point = (label: string) => screen.getByLabelText(label).nextElementSibling!
+    expect(point('2 in the inbox')).toHaveClass('quiet')
     const more = { in_progress: [task(1, 'Fix CI'), task(2, 'Bump deps')], needs_you: [card(3, 'Merge PR #42?', ['yes', 'no']), card(4, 'Ship it?', ['yes', 'no'])] }
     api.brief(more)
-    await waitFor(() => expect(point(2)).toHaveClass('decision'))
+    await waitFor(() => expect(point('1 new of 2 in the inbox')).toHaveClass('decision'))
     // Opened on another device: still counted, no longer lit.
     api.brief({ ...more, opened: ['d4'] })
-    await waitFor(() => expect(point(2)).toHaveClass('quiet'))
+    await waitFor(() => expect(point('2 in the inbox')).toHaveClass('quiet'))
     expect(shell().dataset.mode).toBe('closed')
     // Its clicks are only its own where it is: the notch and its ears.
     await waitFor(() => expect(island.rects.at(-1)).toEqual([hotArea({ w: 184 + EAR * 2, h: 32, r: 10 }, window.innerWidth)]))
@@ -145,7 +146,7 @@ describe('in the notch', () => {
   test('the pointer over it opens the list and the prompt; away, it closes again', async () => {
     const { api, island, shell } = await open()
     api.brief({ needs_you: [card(3, 'Merge PR #42?', ['yes', 'no'])] })
-    await screen.findByLabelText('1 waiting on you')
+    await screen.findByLabelText('1 in the inbox')
 
     island.point(true)
     await waitFor(() => expect(shell().dataset.mode).toBe('open'))

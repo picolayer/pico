@@ -375,7 +375,7 @@ mod tests {
     use super::*;
 
     fn person(name: &str, handle: &str) -> Person {
-        Person { id: handle.into(), name: name.into(), handle: handle.into(), title: None, avatar: None }
+        Person { id: handle.into(), name: name.into(), handle: handle.into(), title: None, avatar: None, display: None }
     }
 
     #[test]

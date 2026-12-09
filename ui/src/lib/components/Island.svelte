@@ -75,7 +75,8 @@
     return () => light?.removeEventListener('change', read)
   })
 
-  const lights = $derived(ears(pico.brief, pico.needing))
+  // The same count as the inbox's tab: new, of what the inbox's filters show.
+  const lights = $derived(ears(pico.brief, pico.tally.total))
   /** Pico, the mascot, beside the notch: on, and with something to show (idle, the notch alone). */
   const mascot = $derived(pico.trayPico && pico.pose !== 'idle')
   /** How wide what each ear shows is (closed: Pico and the count; the point and the count). */
@@ -310,8 +311,13 @@
         {/if}
         <span class="shows" bind:contentRect={rightBox}>
           {#if lights.waiting > 0}
-            <span class="count" aria-label="{lights.waiting} waiting on you"
-              >{lights.waiting}<span class="label" aria-hidden="true">need you</span></span
+            <span
+              class="count"
+              aria-label={pico.tally.fresh > 0 ? `${pico.tally.fresh} new of ${lights.waiting} in the inbox` : `${lights.waiting} in the inbox`}
+              >{#if pico.tally.fresh > 0}<span class="fresh">{pico.tally.fresh}</span><span class="of">/{lights.waiting}</span>{:else}{lights.waiting}{/if}<span
+                class="label"
+                aria-hidden="true">in inbox</span
+              ></span
             >
             <span class="point {pico.unseen > 0 ? ahead : 'quiet'}" aria-hidden="true"></span>
           {:else}
@@ -336,6 +342,13 @@
 </div>
 
 <style>
+  .count .fresh {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .count .of {
+    opacity: 0.6;
+  }
   /* Grows out of the notch: centred at the top, flush with the screen's edge, round below. */
   .shape {
     /* Out of the notch quickly, settling without going past where it ends up. */

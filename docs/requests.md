@@ -511,3 +511,7 @@ live in `design.md` say so.
 - [x] A PR's linked GitHub issues always show beside it (GitHub's closing issues).
 - [x] Someone named only in a card's text ("Sync with Nadir") is in Involved: Slack's directory is kept, and a first name only one person has counts.
 - [x] People as pills on cards: hover for who they are (position, Slack, GitHub), click for all Pico learned (goals, focus, expertise, how they like things, how you write to them, what you hand each other, what they may do), editable; the lead learns it (`remember_person`; access only from your words). Mac and iPhone.
+- [x] The island's count matched the inbox tab: both say new of all the filters show ("1/5").
+- [x] Bug: "@Nadir" in a sent reply didn't notify him: a name he goes by (a middle name only he has, or his Slack display name) is a mention now, everywhere names are matched.
+- [x] Bug: two cards about the same thing; finishing one left the other. Done or a sent reply now has the lead look at open cards with the same telling words (or Slack thread), put away what's settled and merge what's the same.
+- [x] Bug: card ids didn't show in developer mode until Settings was opened.

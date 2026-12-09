@@ -265,6 +265,7 @@ async fn keep_people_fresh(state: Arc<AppState>, client: Client) {
                         handle: Some(p.handle),
                         title: p.title,
                         avatar: p.avatar,
+                        display: p.display,
                     })
                     .collect();
                 match pico_core::people::seen(&state.store, &seen).await {

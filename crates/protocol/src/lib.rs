@@ -1686,6 +1686,10 @@ pub struct Person {
     pub id: u32,
     /// As Slack shows them: their real name, else their display name.
     pub name: String,
+    /// What they go by in Slack, when it isn't their name ("Nadir" for Mohamed Nadir Rhazi).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub display_name: Option<String>,
     /// Their Slack user id (`U0123`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

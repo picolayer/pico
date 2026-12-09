@@ -15,6 +15,7 @@ async fn what_it_learns_about_someone_is_kept_and_the_lead_sees_it() {
         handle: Some("nadir".into()),
         title: Some("Platform engineer".into()),
         avatar: None,
+        display: None,
     };
     assert!(pico_core::people::seen(&w.store, std::slice::from_ref(&seen)).await.unwrap());
     assert!(!pico_core::people::seen(&w.store, &[seen]).await.unwrap(), "the same again: nothing new");

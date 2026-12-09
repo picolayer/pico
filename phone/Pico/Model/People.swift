@@ -8,6 +8,8 @@ import Observation
 struct Person: Codable, Hashable, Sendable, Identifiable {
     var id: Int
     var name: String
+    /// What they go by in Slack, when it isn't their name.
+    var displayName: String?
     var slackId: String?
     var slackHandle: String?
     var github: String?
@@ -49,15 +51,16 @@ final class People {
     var all: [Person] = []
 
     /// The person `who` names: their name, Slack handle or GitHub login (any case, `@` or not),
-    /// or a first name only one of them has.
+    /// or one word of a name only one of them has ("Nadir" for Mohamed Nadir Rhazi).
     func find(_ who: String?) -> Person? {
         guard let who else { return nil }
         let w = who.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "@")).lowercased()
         guard !w.isEmpty else { return nil }
         let same = { (s: String?) in s?.lowercased() == w }
-        if let p = all.first(where: { same($0.name) || same($0.slackHandle) || same($0.github) }) { return p }
-        let firsts = all.filter { $0.name.split(separator: " ").first?.lowercased() == w }
-        return firsts.count == 1 ? firsts[0] : nil
+        if let p = all.first(where: { same($0.name) || same($0.displayName) || same($0.slackHandle) || same($0.github) }) { return p }
+        // One word of a name only one has: a first name, or a middle name they go by.
+        let with = all.filter { $0.name.lowercased().split(separator: " ").contains(Substring(w)) }
+        return with.count == 1 && w.count >= 3 ? with[0] : nil
     }
 
     /// A name as the directory has it ("Ken" → "Ken Lee"), else as it is.
@@ -67,14 +70,18 @@ final class People {
     /// has it; and `names` (from cards) as they are.
     func aliases(names: [String]) -> [PersonAlias] {
         var out: [PersonAlias] = []
-        var firsts: [String: Int] = [:]
-        for p in all { if let f = p.name.split(separator: " ").first { firsts[f.lowercased(), default: 0] += 1 } }
+        var count: [String: Int] = [:]
+        for p in all { for w in Set(p.name.lowercased().split(separator: " ")) { count[String(w), default: 0] += 1 } }
         for p in all {
             out.append(PersonAlias(text: p.name, name: p.name, exact: false))
+            if let d = p.displayName { out.append(PersonAlias(text: d, name: p.name, exact: d.count < 3 || !d.contains(" "))) }
             if let h = p.slackHandle { out.append(PersonAlias(text: "@\(h)", name: p.name, exact: false)) }
-            if let first = p.name.split(separator: " ").first.map(String.init), first != p.name, first.count >= 3,
-               firsts[first.lowercased()] == 1 {
-                out.append(PersonAlias(text: first, name: p.name, exact: true))
+            let parts = p.name.split(separator: " ").map(String.init)
+            guard parts.count > 1 else { continue }
+            for part in parts where part.count >= 3 && count[part.lowercased()] == 1 {
+                // "RHAZI" as a sentence writes it: "Rhazi".
+                let written = part == part.uppercased() ? part.prefix(1) + part.dropFirst().lowercased() : part
+                out.append(PersonAlias(text: String(written), name: p.name, exact: true))
             }
         }
         let known = Set(all.map(\.name))

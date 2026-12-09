@@ -1254,6 +1254,54 @@ async fn cards_come_live_and_go_when_dismissed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn done_with_one_card_the_lead_looks_at_others_about_the_same_thing() {
+    let d = daemon().await;
+    let c = d.client();
+    let show = |title: &str| pico_store::NewCard {
+        key: None,
+        title: title.into(),
+        body: None,
+        tone: pico_protocol::CardTone::Info,
+        task_id: None,
+        situation_id: None,
+        priority: Priority::P1,
+        links: vec![],
+        checks: vec![],
+        facts: vec![],
+        actions: vec![],
+        visual: None,
+        signal_id: None,
+        keep: false,
+        project: None,
+        refs: vec![],
+        origin: None,
+        reply: None,
+        artifacts: vec![],
+        by: pico_protocol::CardBy::Lead,
+    };
+    let now = SystemClock.now();
+    let sync = d.store.show_card(&show("Sync with Nadir and delete amplified-llm"), now).await.unwrap();
+    let tell = d.store.show_card(&show("Tell Nadir amplified-llm is deleted"), now).await.unwrap();
+    let other = d.store.show_card(&show("Queue backlog"), now).await.unwrap();
+    let said = |signals: Vec<pico_protocol::Signal>| -> Vec<String> {
+        signals
+            .into_iter()
+            .filter_map(|s| match s.kind {
+                pico_protocol::SignalKind::Scheduled { what, .. } => Some(what),
+                _ => None,
+            })
+            .collect()
+    };
+    c.dismiss_card(other.id).await.unwrap();
+    assert!(said(d.store.unprocessed_signals().await.unwrap()).is_empty(), "nothing like it: the lead isn't bothered");
+    c.dismiss_card(tell.id).await.unwrap();
+    let notes = said(d.store.unprocessed_signals().await.unwrap());
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].contains(&format!("{} \"Sync with Nadir and delete amplified-llm\"", sync.id)), "{}", notes[0]);
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_card_can_be_put_off_or_dismissed_with_a_word_pico_learns_from() {
     let d = daemon().await;
     let c = d.client();
@@ -2336,6 +2384,7 @@ async fn people_are_listed_and_what_you_change_is_kept() {
         handle: Some("nadir".into()),
         title: None,
         avatar: None,
+        display: None,
     };
     pico_core::people::seen(&d.store, &[seen]).await.unwrap();
     let http = reqwest::Client::new();

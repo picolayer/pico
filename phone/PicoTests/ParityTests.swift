@@ -397,16 +397,16 @@ struct GroupingTests {
     @MainActor @Test func aFirstNameInTheTextIsThePersonAndAVerbIsNot() {
         let people = People()
         people.all = [
-            Person(id: 1, name: "Nadir Akhmetov", slackHandle: "nadir"),
+            Person(id: 1, name: "Mohamed Nadir RHAZI", slackHandle: "mohamed.rhazi890"),
             Person(id: 2, name: "Mark Twain", slackHandle: "mark"),
             Person(id: 3, name: "Ken Lee", slackHandle: "ken484"),
             Person(id: 4, name: "Ken Ito"),
         ]
-        #expect(people.find("nadir")?.id == 1)
+        #expect(people.find("nadir")?.id == 1, "the name he goes by, only his")
         #expect(people.find("@ken484")?.id == 3)
         #expect(people.find("Ken") == nil, "two Kens: not a guess")
         let aliases = people.aliases(names: [])
-        #expect(aliases.contains(PersonAlias(text: "Nadir", name: "Nadir Akhmetov", exact: true)))
+        #expect(aliases.contains(PersonAlias(text: "Nadir", name: "Mohamed Nadir RHAZI", exact: true)))
         #expect(!aliases.contains { $0.text == "Ken" }, "a first name two people have")
         let first = Brief.sample.cards.first { $0.danger == nil }!
         var sync = first
@@ -416,7 +416,7 @@ struct GroupingTests {
         sync.body = nil
         var mark = sync
         mark.title = "Mark PR ready for review"
-        #expect(InboxItem.card(sync).people(known: aliases) == ["Nadir Akhmetov"])
+        #expect(InboxItem.card(sync).people(known: aliases) == ["Mohamed Nadir RHAZI"])
         #expect(InboxItem.card(mark).people(known: aliases) == [], "Mark, the verb")
         #expect(People.initials("Nadir Akhmetov") == "NA")
     }

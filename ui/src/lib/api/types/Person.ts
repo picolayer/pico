@@ -12,6 +12,10 @@ export type Person = { id: number,
  */
 name: string, 
 /**
+ * What they go by in Slack, when it isn't their name ("Nadir" for Mohamed Nadir Rhazi).
+ */
+display_name?: string, 
+/**
  * Their Slack user id (`U0123`).
  */
 slack_id?: string, 

@@ -401,6 +401,10 @@ impl Client {
                         handle: m.name,
                         title: p.and_then(|p| p.title.clone()).filter(|t| !t.trim().is_empty()),
                         avatar: p.and_then(|p| p.image_72.clone()),
+                        display: p
+                            .and_then(|p| p.display_name.clone())
+                            .map(|d| d.trim().to_string())
+                            .filter(|d| !d.is_empty()),
                     },
                 ));
             }
@@ -982,6 +986,8 @@ pub struct Person {
     pub handle: String,
     pub title: Option<String>,
     pub avatar: Option<String>,
+    /// What they go by in Slack, when it isn't their name ("Nadir" for Mohamed Nadir Rhazi).
+    pub display: Option<String>,
 }
 
 /// A user group in the workspace: the people `@infrastructure-team` notifies.
@@ -1051,13 +1057,18 @@ pub fn link_mentions(text: &str, people: &[Person]) -> String {
             }
         }
     }
-    let first = |p: &Person| p.name.split_whitespace().next().map(lower);
     for p in people {
-        if let Some(f) = first(p)
-            && f.chars().count() >= 3
-            && people.iter().filter(|q| first(q).as_deref() == Some(f.as_str())).count() == 1
-        {
-            needles.push((f, p.id.as_str()));
+        if let Some(d) = p.display.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+            needles.push((lower(d), p.id.as_str()));
+        }
+    }
+    // Any one word of a name (a first name, a middle name they go by) only one person has.
+    let words = |p: &Person| p.name.split_whitespace().map(lower).collect::<Vec<_>>();
+    for p in people {
+        for w in words(p) {
+            if w.chars().count() >= 3 && people.iter().filter(|q| words(q).contains(&w)).count() == 1 {
+                needles.push((w, p.id.as_str()));
+            }
         }
     }
     // Longest first, so a full name wins over a first name.
@@ -1103,7 +1114,7 @@ mod mention_tests {
     use super::{Person, link_mentions};
 
     fn person(id: &str, name: &str, handle: &str) -> Person {
-        Person { id: id.into(), name: name.into(), handle: handle.into(), title: None, avatar: None }
+        Person { id: id.into(), name: name.into(), handle: handle.into(), title: None, avatar: None, display: None }
     }
 
     #[test]
@@ -1126,5 +1137,15 @@ mod mention_tests {
         );
         // Part of a longer word isn't them.
         assert_eq!(link_mentions("@anassx", &people), "@anassx");
+
+        // The name they go by: a middle name only they have, or their Slack display name.
+        let mut nadir = person("U4", "Mohamed Nadir RHAZI", "mohamed.rhazi890");
+        let mut kim = person("U5", "Kim Park", "kpark");
+        kim.display = Some("KP".into());
+        let people = [nadir.clone(), kim, person("U6", "Mohamed Ali", "mali")];
+        assert_eq!(link_mentions("@Nadir done, cc @KP", &people), "<@U4> done, cc <@U5>");
+        assert_eq!(link_mentions("@Mohamed hi", &people), "@Mohamed hi", "two Mohameds: not a guess");
+        nadir.display = Some("Nadir".into());
+        assert_eq!(link_mentions("@nadir", &[nadir]), "<@U4>");
     }
 }

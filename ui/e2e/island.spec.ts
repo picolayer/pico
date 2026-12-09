@@ -8,7 +8,7 @@ test('the island shows what needs you beside the notch and opens into the panel 
   const island = page.getByTestId('island')
   // The first time, it says where Pico went.
   await expect(page.getByRole('status').filter({ hasText: 'Pico lives here now' })).toBeVisible()
-  await expect(page.getByLabel(/waiting on you/)).toBeVisible()
+  await expect(page.getByLabel(/in the inbox/)).toBeVisible()
   await expect(page.getByLabel(/running/)).toBeVisible()
 
   await island.hover()
@@ -64,7 +64,7 @@ test('nothing beside the notch is under it, closed or open', async ({ page, daem
   await page.goto(`${daemon.url}/#island&token=${TOKEN}`)
   const island = page.getByTestId('island')
   await expect(page.getByLabel(/running/)).toBeVisible()
-  await expect(page.getByLabel(/waiting on you/)).toBeVisible()
+  await expect(page.getByLabel(/in the inbox/)).toBeVisible()
   await expect(page.getByTestId('island-pico')).toBeVisible()
 
   const NOTCH = 190

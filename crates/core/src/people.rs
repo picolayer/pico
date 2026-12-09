@@ -30,6 +30,8 @@ pub struct Seen {
     pub handle: Option<String>,
     pub title: Option<String>,
     pub avatar: Option<String>,
+    /// What they go by, when it isn't their name.
+    pub display: Option<String>,
 }
 
 /// Keep who's in Slack's directory: new people are added, those known get their name, handle,
@@ -53,6 +55,8 @@ pub async fn seen(store: &Store, seen: &[Seen]) -> pico_store::Result<bool> {
         p.name = s.name.trim().to_string();
         p.slack_id = Some(s.slack_id.clone());
         p.slack_handle = s.handle.clone().filter(|h| !h.is_empty());
+        p.display_name =
+            s.display.clone().filter(|d| !d.trim().is_empty() && !d.trim().eq_ignore_ascii_case(p.name.trim()));
         if s.title.as_deref().is_some_and(|t| !t.trim().is_empty()) {
             p.title = s.title.clone();
         }
@@ -69,23 +73,25 @@ fn next_id(all: &[Person]) -> u32 {
     all.iter().map(|p| p.id).max().unwrap_or(0) + 1
 }
 
-/// The person `who` names: their name, first name (when only one has it), Slack handle or GitHub
-/// login, any case, `@` or not.
+/// The person `who` names: their name, Slack display name, handle or GitHub login, or one word
+/// of a name only one has ("Nadir" for Mohamed Nadir Rhazi), any case, `@` or not.
 pub fn find<'a>(all: &'a [Person], who: &str) -> Option<&'a Person> {
     let who = who.trim().trim_start_matches('@');
     if who.is_empty() {
         return None;
     }
     let same = |s: Option<&str>| s.is_some_and(|s| s.eq_ignore_ascii_case(who));
-    all.iter().find(|p| same(Some(&p.name)) || same(p.slack_handle.as_deref()) || same(p.github.as_deref())).or_else(
-        || {
-            let firsts: Vec<&Person> = all
-                .iter()
-                .filter(|p| p.name.split_whitespace().next().is_some_and(|f| f.eq_ignore_ascii_case(who)))
-                .collect();
-            (firsts.len() == 1).then(|| firsts[0])
-        },
-    )
+    let exact = all.iter().find(|p| {
+        same(Some(&p.name))
+            || same(p.display_name.as_deref())
+            || same(p.slack_handle.as_deref())
+            || same(p.github.as_deref())
+    });
+    exact.or_else(|| {
+        let with: Vec<&Person> =
+            all.iter().filter(|p| p.name.split_whitespace().any(|w| w.eq_ignore_ascii_case(who))).collect();
+        (with.len() == 1 && who.chars().count() >= 3).then(|| with[0])
+    })
 }
 
 /// What the lead learned about someone: each field said replaces what was there ("" or an empty
@@ -271,8 +277,12 @@ mod tests {
 
     #[test]
     fn finds_by_name_first_name_handle_or_login() {
-        let mut all =
-            vec![person(1, "Nadir Akhmetov", "nadir"), person(2, "Ken Lee", "ken484"), person(3, "Ken Ito", "kito")];
+        let mut all = vec![
+            person(1, "Nadir Akhmetov", "nadir"),
+            person(2, "Ken Lee", "ken484"),
+            person(3, "Ken Ito", "kito"),
+            person(4, "Mohamed Samir RHAZI", "mrhazi"),
+        ];
         all[0].github = Some("nakhmetov".into());
         let id = |w: &str| find(&all, w).map(|p| p.id);
         assert_eq!(id("nadir akhmetov"), Some(1));
@@ -280,6 +290,7 @@ mod tests {
         assert_eq!(id("@ken484"), Some(2));
         assert_eq!(id("NAKHMETOV"), Some(1));
         assert_eq!(id("Ken"), None, "two Kens: not a guess");
+        assert_eq!(id("Samir"), Some(4), "the name they go by, only theirs");
     }
 
     #[test]

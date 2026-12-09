@@ -172,3 +172,79 @@ mod tests {
         assert_eq!(merged.reply.unwrap().draft, "to send");
     }
 }
+
+/// Words that say nothing about what a card is about.
+const COMMON: &[&str] = &[
+    "about", "after", "again", "also", "been", "before", "card", "cards", "could", "done", "from", "have", "here",
+    "into", "just", "like", "more", "need", "needs", "only", "over", "reply", "should", "still", "sync", "than",
+    "that", "their", "them", "then", "there", "they", "this", "today", "tomorrow", "user", "waiting", "want", "were",
+    "what", "when", "will", "with", "would", "your",
+];
+
+fn words(c: &Card) -> std::collections::BTreeSet<String> {
+    let reply = c.reply.as_ref().map(|r| format!("{} {} {}", r.to, r.said, r.draft)).unwrap_or_default();
+    format!("{} {} {reply}", c.title, c.body.as_deref().unwrap_or_default())
+        .to_lowercase()
+        .split(|ch: char| !(ch.is_alphanumeric() || ch == '-' || ch == '_'))
+        .map(|w| w.trim_matches('-'))
+        .filter(|w| w.chars().count() >= 4 && !COMMON.contains(w))
+        .map(str::to_string)
+        .collect()
+}
+
+/// The open cards (of `open`) that may be about the same thing as `card`: the same Slack thread,
+/// or at least two telling words in common ("amplified-llm", "nadir"). The lead decides.
+pub fn related<'a>(card: &Card, open: &'a [Card]) -> Vec<&'a Card> {
+    let mine = words(card);
+    let thread = card.source.as_ref().and_then(|s| s.url.as_deref());
+    open.iter()
+        .filter(|c| c.id != card.id)
+        .filter(|c| {
+            let same_thread = thread.is_some() && c.source.as_ref().and_then(|s| s.url.as_deref()) == thread;
+            same_thread || words(c).intersection(&mine).count() >= 2
+        })
+        .collect()
+}
+
+/// What to tell the lead when the user finished `card` (`how`: "sent: …", "put it away") and
+/// `others` may be about the same thing.
+pub fn finished_note(card: &Card, how: &str, others: &[&Card]) -> String {
+    let list = others.iter().map(|c| format!("{} \"{}\"", c.id, c.title)).collect::<Vec<_>>().join("; ");
+    format!(
+        "The user finished {} (\"{}\"): {how}. These open cards may be about the same thing: {list}. Each one \
+         this settled, dismiss; one still open about the same thing, merge into the newer. One about something \
+         else, leave. Say nothing.",
+        card.id, card.title
+    )
+}
+
+#[cfg(test)]
+mod related_tests {
+    use super::*;
+
+    fn card_with(id: i64, title: &str) -> Card {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "title": title, "body": null, "tone": "info", "task_id": null, "situation_id": null,
+            "priority": "P2", "links": [], "checks": [], "facts": [], "actions": [], "visual": null,
+            "signal_id": null, "project": null, "keep": false, "refs": [], "origin": null, "reply": null,
+            "artifacts": [], "merged": [], "by": "lead",
+            "created_at": "2026-12-09T10:00:00Z", "updated_at": "2026-12-09T10:00:00Z",
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn cards_about_the_same_thing_are_found_by_their_telling_words() {
+        let mut a = card_with(1, "Sync with Nadir and delete amplified-llm");
+        a.body = Some("the hand-made IAM policy is still attached to the developer role".into());
+        let mut b = card_with(2, "Tell Nadir amplified-llm is deleted");
+        b.body = Some("Detached it from DeveloperAccess".into());
+        let c = card_with(3, "Sync about the deploy window tomorrow");
+        let open = [a.clone(), b, c];
+        assert_eq!(related(&a, &open).iter().map(|c| c.id.get()).collect::<Vec<_>>(), [2]);
+        assert!(
+            finished_note(&a, "put it away", &related(&a, &open))
+                .contains("c2 \"Tell Nadir amplified-llm is deleted\"")
+        );
+    }
+}
