@@ -349,4 +349,6 @@ async fn history_says_what_you_chose() {
     let history = pico_core::history::build(&w.store, 10).await.unwrap();
     let d = history.iter().find(|h| h.key == format!("d{}", card.id.get())).unwrap();
     assert_eq!((d.title.as_str(), d.outcome.as_str()), ("Retry the flaky call, or skip the test?", "Chose “retry”"));
+    // Its project (its task's repo), so you can tell where it was and find it by it.
+    assert!(d.project.is_some(), "a decision from work in a repo has its project");
 }

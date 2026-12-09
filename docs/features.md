@@ -139,7 +139,8 @@ the iPhone calls isn't in the router any more).
 
 | Feature | API | Mac | iPhone | Notes |
 |---|---|---|---|---|
-| What you handled, by day, with how | `GET /v1/history` | ✓ | ✓ | |
+| What you handled, by day, with how | `GET /v1/history` | ✓ | ✓ | The last 500. Decisions carry their project (named for them, or their task's repo). |
+| Find in history: every word in a title, project or what became of it | | ✓ | ✓ | On the device, over what's loaded. |
 | One of them in full: the card or decision as it went, and what the work did | `GET /v1/history/{key}` | ✓ | ✓ | |
 | What comes back later: bring it back now, or call off scheduled work | `POST /v1/later/{key}/cancel` | ✓ | ✓ | |
 

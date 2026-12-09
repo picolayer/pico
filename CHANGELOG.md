@@ -11,6 +11,7 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- Find in history (Mac and iPhone): every word in a title, a project or what became of it, over the last 500 things you handled. Decisions in history carry their project.
 - Open a task on the Mac, at work or after: a click on a task row or a request's task chip shows it in the reader, with where it is, what it says now, its thread, and its steps so far, refreshed while it works (`GET /v1/tasks/{id}/steps`).
 - A task says where it works and for how long: its repo, its branch, and at work "for 25m" (Mac and iPhone). The iPhone's card rows show their PR and issue chips, as the Mac's do.
 - Decide from the iPhone's lock screen: a decision's notification says its suggestion and offers Take the Suggestion (after Face ID). Notifications say the concern with no internal ids ("Blocked: Fix CI", not "t5 blocked: …"), and several together open the first of them.

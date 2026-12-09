@@ -292,6 +292,17 @@ struct GroupingTests {
         #expect(groups.last?.cards.map(\.id) == [6])
     }
 
+    @Test func historyFindsEveryWordInTitleProjectOrOutcome() {
+        let items = [
+            HistoryItem(key: "c30", title: "Watch CI and mark ready", project: "monorepo", outcome: "Went on its own", at: .now),
+            HistoryItem(key: "d12", title: "Roll the fix out to all VPN users?", project: "vpn", outcome: "Chose “roll out”", at: .now),
+        ]
+        #expect(HistoryItem.matching("", in: items).count == 2)
+        #expect(HistoryItem.matching("VPN roll", in: items).map(\.key) == ["d12"])
+        #expect(HistoryItem.matching("monorepo went", in: items).map(\.key) == ["c30"])
+        #expect(HistoryItem.matching("nothing", in: items).isEmpty)
+    }
+
     @MainActor @Test func aRequestStaysWhileTheWorkItStartedIsAtIt() {
         let model = AppModel.preview()
         let now = Date()

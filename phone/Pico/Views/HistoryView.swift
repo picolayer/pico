@@ -4,12 +4,35 @@ import SwiftUI
 
 struct HistoryView: View {
     @Environment(AppModel.self) private var model
+    /// What you're looking for: every word in a title, project or what became of it.
+    @State private var query = ""
 
     var body: some View {
         Group {
             if let history = model.history {
+                let shown = HistoryItem.matching(query, in: history)
                 List {
-                    ForEach(days(history), id: \.day) { day in
+                    if !history.isEmpty {
+                        HStack(spacing: 6) {
+                            Image(systemName: "magnifyingglass").foregroundStyle(.dim)
+                            TextField("Find in history", text: $query)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .submitLabel(.search)
+                        }
+                        .font(.subheadline)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 36)
+                        .background(.raised, in: .capsule)
+                        .picoRow()
+                        if shown.isEmpty {
+                            Text("Nothing you handled matches “\(query.trimmingCharacters(in: .whitespaces))”.")
+                                .font(.subheadline)
+                                .foregroundStyle(.muted)
+                                .picoRow()
+                        }
+                    }
+                    ForEach(days(shown), id: \.day) { day in
                         Section {
                             ForEach(day.items) { item in
                                 NavigationLink(value: Route.history(item.key)) {
@@ -112,4 +135,17 @@ extension HistoryItem {
         HistoryView()
     }
     .environment(AppModel.preview())
+}
+
+extension HistoryItem {
+    /// The items with every word of `query` in their title, project or what became of them (as
+    /// the Mac's history finds them).
+    static func matching(_ query: String, in items: [HistoryItem]) -> [HistoryItem] {
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return items }
+        return items.filter { item in
+            let text = [item.title, item.project ?? "", item.outcome].joined(separator: " ").lowercased()
+            return words.allSatisfy { text.contains($0) }
+        }
+    }
 }

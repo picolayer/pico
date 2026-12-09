@@ -1082,7 +1082,7 @@ final class AppModel {
     func loadHistory() async {
         guard let daemon else { return }
         do {
-            history = try await daemon.get("v1/history?limit=200", as: [HistoryItem].self)
+            history = try await daemon.get("v1/history?limit=500", as: [HistoryItem].self)
         } catch {
             problem = error.localizedDescription
         }

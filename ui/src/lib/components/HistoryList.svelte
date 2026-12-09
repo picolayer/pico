@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleCheck, Layers, MessageSquareX, Send, SquareCheck, Workflow } from '@lucide/svelte'
+  import { CircleCheck, Layers, MessageSquareX, Search, Send, SquareCheck, Workflow } from '@lucide/svelte'
   import type { HistoryItem } from '../api/types/HistoryItem'
   import { ago } from '../format'
   import ProjectChip from './ProjectChip.svelte'
@@ -18,9 +18,20 @@
     if (days === 1) return 'Yesterday'
     return d.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })
   }
+  // Find something: every word in its title, project or what became of it.
+  let query = $state('')
+  const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean))
+  const shown = $derived(
+    words.length === 0
+      ? items
+      : items.filter((it) => {
+          const text = [it.title, it.project ?? '', it.outcome].join(' ').toLowerCase()
+          return words.every((w) => text.includes(w))
+        }),
+  )
   const days = $derived.by(() => {
     const out: { label: string; items: HistoryItem[] }[] = []
-    for (const it of items) {
+    for (const it of shown) {
       const label = day(it.at)
       const last = out[out.length - 1]
       if (last?.label === label) last.items.push(it)
@@ -45,6 +56,26 @@
 {#if items.length === 0}
   <div class="empty"><p>Nothing handled yet. Cards you finish and decisions you make show here.</p></div>
 {:else}
+  <label class="find">
+    <Search size={13} aria-hidden="true" />
+    <input
+      type="search"
+      placeholder="Find in history"
+      aria-label="Find in history"
+      bind:value={query}
+      onkeydown={(e) => {
+        // Typing here is the search: the panel's keys stay out of it; esc leaves it.
+        if (e.key === 'Escape') {
+          if (query) query = ''
+          else (e.currentTarget as HTMLInputElement).blur()
+        }
+        e.stopPropagation()
+      }}
+    />
+  </label>
+  {#if shown.length === 0}
+    <div class="empty"><p>Nothing you handled matches “{query.trim()}”.</p></div>
+  {/if}
   {#each days as d (d.label)}
     <section class="day" aria-label={d.label}>
       <h2>{d.label}</h2>
@@ -130,5 +161,28 @@
     flex: none;
     color: var(--dim);
     font: 12px var(--sans);
+  }
+  .find {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 16px 8px;
+    padding: 0 10px;
+    height: var(--pill-h);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--dim);
+  }
+  .find input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--text);
+    font: 12px var(--sans);
+  }
+  .find input::-webkit-search-cancel-button {
+    display: none;
   }
 </style>

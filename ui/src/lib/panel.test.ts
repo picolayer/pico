@@ -2647,6 +2647,22 @@ test('a task named in a card is a pill: open it for what it did, how it went, an
   ])
 })
 
+test('history: find something by its words, project or what became of it', async () => {
+  const { api, user } = await open()
+  api.brief({})
+  api.handled = [
+    { key: 'c30', title: 'Watch CI and mark ready', project: 'monorepo', outcome: 'Went on its own: PR #26442 merged', at: NOW },
+    { key: 'd12', title: 'Roll the fix out to all VPN users?', project: 'vpn', outcome: 'Chose “roll out”', at: NOW },
+  ]
+  await user.click(await screen.findByRole('button', { name: /^history/ }))
+  await screen.findAllByTestId('handled')
+  await user.type(screen.getByRole('searchbox', { name: 'Find in history' }), 'vpn roll{Enter}')
+  expect(screen.getAllByTestId('handled').map((r) => r.textContent)).toEqual([expect.stringContaining('Roll the fix out')])
+  expect(api.callsOf('say')).toEqual([]) // typing there is the search, not a message
+  await user.type(screen.getByRole('searchbox', { name: 'Find in history' }), ' nothing like it')
+  expect(screen.getByText(/Nothing you handled matches/)).toBeInTheDocument()
+})
+
 test('history: what you handled and how, by day', async () => {
   const { api, user } = await open()
   api.brief({})

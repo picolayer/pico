@@ -58,6 +58,8 @@ pub async fn build(store: &Store, limit: i64) -> pico_store::Result<Vec<HistoryI
             }
         })
         .collect();
+    // A decision's project, as the brief gave it: named for it, else its task's repo.
+    let mut repos: HashMap<i64, Option<String>> = HashMap::new();
     for d in store.recent_answers(limit).await? {
         let (Some(answer), Some(at)) = (d.answer.clone(), d.answered_at) else { continue };
         let outcome = match d.answered_by {
@@ -69,10 +71,26 @@ pub async fn build(store: &Store, limit: i64) -> pico_store::Result<Vec<HistoryI
                 None => format!("Chose “{answer}”"),
             },
         };
+        let repo = match d.task_id {
+            Some(t) => match repos.get(&t.get()) {
+                Some(r) => r.clone(),
+                None => {
+                    let r = store.task(t).await.ok().map(|t| t.repo);
+                    repos.insert(t.get(), r.clone());
+                    r
+                }
+            },
+            None => None,
+        };
+        let project = naming
+            .decisions
+            .get(&d.id.get())
+            .cloned()
+            .or_else(|| repo.as_deref().and_then(crate::projects::project_name));
         items.push(HistoryItem {
             key: format!("d{}", d.id.get()),
             title: d.question.lines().next().unwrap_or_default().to_string(),
-            project: None,
+            project: name(project),
             outcome,
             at,
         });

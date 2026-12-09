@@ -292,7 +292,8 @@ export class HttpApi implements Api {
   }
 
   history(): Promise<HistoryItem[]> {
-    return this.request('GET', '/v1/history')
+    // As far back as the daemon keeps (500): enough to find last week's in.
+    return this.request('GET', '/v1/history?limit=500')
   }
 
   act(id: CardId, index: number): Promise<Ack> {
