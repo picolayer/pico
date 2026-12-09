@@ -4,6 +4,9 @@ Every idea for how a part of Pico could look, and what became of it. The drawing
 [catalog.html](catalog.html) (open it in a browser; [refs.html](refs.html) has more for PRs and
 issues). This file is the record.
 
+Ideas are weighed by the [user stories](../stories.md): the better idea is the one that makes its
+stories faster to understand and act on, with fewer words read and fewer clicks.
+
 **Status:** `built` is what the app does now · `idea` not chosen yet · `picked` chosen, to build ·
 `dropped` decided against (say why in Notes).
 

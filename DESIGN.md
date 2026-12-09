@@ -169,18 +169,57 @@ a colour on one screen, one of them is wrong.
 - Where room is short the phone draws the same thing smaller (usage is a ring round the gear, not a
   number), never a different thing.
 
+## Details
+
+Pico is made by its details: a key that's already where your hand is, the next card ready after a
+decision, a chip that saves reading a sentence. Details aren't polish added at the end; each one is
+designed, and each one has a reason.
+
+- **Every detail serves a story.** The stories, with how fast each should be, are in
+  [docs/stories.md](docs/stories.md). A detail names the story it speeds up; one that can't is
+  removed. A new story comes before the details it needs.
+- **Speed is the measure.** Faster to see, to understand, to decide, to act. Count it: seconds,
+  clicks, words read, places looked. A detail that makes any of them smaller is worth building; one
+  that adds to any needs a reason.
+- **Understanding first, then deciding.** Most time is lost reading, not clicking. Prefer a detail
+  that removes a sentence (a chip, an icon's colour, the concern as the title) to one that saves a
+  click.
+- **The fastest path is the default.** The suggested option is first and on Return; the prompt has
+  focus; the next card is ready. Other paths are there, never in the way.
+- **The hundredth time matters most.** Design for someone who uses Pico all day: keys for what's
+  done often, nothing to dismiss twice, nothing that re-explains itself. The first time is helped
+  by clear words, not by tours.
+
+Every element is designed in all its states, not only the one in the mock:
+
+| State | Ask |
+|---|---|
+| **Empty** | What does none look like, and does it say why? |
+| **One, a few, many** | Does it hold with one item, and with fifty? What folds away? |
+| **Long** | A long title, name or path: where does it cut, and how do you see the rest? |
+| **Loading** | What shows before the data, without moving when it arrives? |
+| **Failed** | What went wrong, in words, and what you can do about it? |
+| **Live** | When it changes while you look, does anything move under your pointer? |
+| **Done** | After you act: what's taken back, where does focus go, what's next? |
+| **Keys** | Can you do it without the pointer? Is the key the one you'd guess? |
+| **Touch** | The same on the iPhone: what's the hold, the swipe, the sheet? |
+| **Both themes, every accent** | Does it read on white and on black, in each accent? |
+
 ## Adding something
 
 Before it ships, a new or changed element passes these:
 
-1. **Which layer is it?** It shows only what that layer may show, and goes deeper the same way as
+1. **Which story does it serve?** Named, from [docs/stories.md](docs/stories.md), and it makes
+   that story faster.
+2. **Which layer is it?** It shows only what that layer may show, and goes deeper the same way as
    its neighbours.
-2. **Which piece is it?** A chip, card button, button, control, menu, mark or surface from above.
+3. **Which piece is it?** A chip, card button, button, control, menu, mark or surface from above.
    If none fits, add the piece here first.
-3. **Does its colour mean what the table says?** If it's colour for decoration, drop it.
-4. **Is anything said twice?** On the same screen, or by the layer above.
-5. **Does it move anything you didn't touch?**
-6. **Is it on both?** The same on the iPhone, with a test and a snapshot, and its row in
+4. **Does its colour mean what the table says?** If it's colour for decoration, drop it.
+5. **Is anything said twice?** On the same screen, or by the layer above.
+6. **Does it move anything you didn't touch?**
+7. **Are all its states designed?** The table under Details.
+8. **Is it on both?** The same on the iPhone, with a test and a snapshot, and its row in
    [docs/features.md](docs/features.md).
-7. **Was it weighed?** Ideas for how a part could look go in [docs/ui-ideas/](docs/ui-ideas/README.md)
+9. **Was it weighed?** Ideas for how a part could look go in [docs/ui-ideas/](docs/ui-ideas/README.md)
    first; the picked one is marked `built` when it ships.
