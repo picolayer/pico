@@ -28,16 +28,19 @@ struct CardGroup: Identifiable, Equatable {
     var id: String { key }
     var count: Int { decisions.count + cards.count }
 
-    /// The Mac's `groupItems`, on the phone: decisions have their own group first when grouped by
-    /// urgency; what looks like an attack is always last, in Quarantine.
+    /// The Mac's `groupItems`, on the phone: most urgent first, and in each group its decisions
+    /// first (they wait on you); what looks like an attack is always last, in Quarantine.
     static func groups(_ brief: Brief, by: GroupBy) -> [CardGroup] {
         let safe = brief.cards.filter { $0.danger == nil }
         var out: [CardGroup] = []
         switch by {
         case .urgency:
             for p in [Priority.p0, .p1, .p2, .p3] {
+                let decisions = brief.needsYou.filter { $0.priority == p }
                 let cards = safe.filter { $0.priority == p }
-                if !cards.isEmpty { out.append(CardGroup(key: p.rawValue, title: p.urgency, cards: cards)) }
+                if !decisions.isEmpty || !cards.isEmpty {
+                    out.append(CardGroup(key: p.rawValue, title: p.urgency, decisions: decisions, cards: cards))
+                }
             }
         case .project:
             var order: [String] = []
@@ -126,13 +129,6 @@ struct CardsView: View {
                         }
                     }
                 }
-                if groupBy == .urgency, !brief.needsYou.isEmpty {
-                    Section {
-                        ForEach(brief.needsYou) { decisionRow($0) }
-                    } header: {
-                        header(GroupHeader(title: "Decide", count: brief.needsYou.count, color: .decision), first: true)
-                    }
-                }
                 ForEach(Array(groups.enumerated()), id: \.element.id) { i, group in
                     Section {
                         ForEach(group.decisions) { decisionRow($0) }
@@ -140,7 +136,7 @@ struct CardsView: View {
                     } header: {
                         header(
                             GroupHeader(text: Text(group.title), count: group.count, color: group.key == "quarantine" ? .red : .amber),
-                            first: i == 0 && (groupBy == .project || brief.needsYou.isEmpty)
+                            first: i == 0
                         )
                     }
                 }
@@ -423,7 +419,7 @@ struct DecisionRow: View {
                     .foregroundStyle(.muted)
                     .lineLimit(1)
             } else if let recommendation = decision.recommendation {
-                Text("Suggested: \(recommendation)")
+                Text(decision.recommendationReason.map { "Suggested: \(recommendation). \($0)" } ?? "Suggested: \(recommendation)")
                     .font(.subheadline)
                     .foregroundStyle(.muted)
                     .lineLimit(1)

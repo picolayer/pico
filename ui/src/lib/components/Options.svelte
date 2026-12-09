@@ -3,6 +3,8 @@
     label: string
     /** One line under the label: what it does and why. */
     detail?: string
+    /** Why it's the one to pick, in a few words (the recommended one), under its detail. */
+    why?: string
     /** Open its pros and cons in the reader (a decision's option, laid out). */
     onweigh?: () => void
     onpick: () => void
@@ -106,6 +108,7 @@
               >{/if}{#if (o.done || o.busy) && o.doneBy}<span class="sr-only"> ({o.doneBy})</span>{/if}</span
           >
           {#if o.detail}<span class="detail">{o.detail}</span>{/if}
+          {#if o.why}<span class="detail why">{o.why}</span>{/if}
         </span>
       </button>
       {#if o.onweigh}

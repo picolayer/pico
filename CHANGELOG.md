@@ -11,6 +11,9 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- One card after another: deciding, sending, Done or Later opens the card that takes its place (Mac), or shows it (iPhone, with what's on its way hazed on top to take back), instead of going back to the list each time. On the Mac a second click or key right after is for the card that went, never the new one.
+- ↵ with nothing typed takes an open decision's suggestion; ⌘↵ with nothing typed sends an open card's drafted reply (Mac).
+- A closed decision on the Mac has its one line (the command, why, or the suggestion), so the list alone says what each is about; and the suggested option says why under it, on both, not only behind ⚖.
 - A git worktree per piece of work: work in a git repo runs in a worktree of its own (`~/.pico/worktrees/<repo>/<task>`) on its own branch (`pico/t84-…`), so two tasks in one repo can't collide and neither touches your checkout. The worker may change files only there: edits to your checkout and commands that name it are refused, whatever access work has. The lead can still run work in your checkout when it needs your changes ("commit what I have"), or build on an earlier task's branch; a follow-up from a finished task's card carries on in its worktree. Worktrees of finished work are tidied away on their own, never one with work not committed.
 - Finished work lands as its project says (Settings → Projects → When work is done): a pull request the worker opens (automatic on GitHub), Merge into main from its card (done by Pico: rebased onto main, then main moved on, never over your uncommitted changes, pushed if you like; a conflict goes back to the worker), or the branch kept for you. The card shows the branch, how far ahead it is, files not committed and whether main moved on.
 - Work in your own checkout goes one at a time per repo; new work starts from origin's main when yours is behind; the lead can carry on a finished task's change in its worktree; old branches of Pico's (30 days) come up on one card to delete.
@@ -198,6 +201,8 @@ while it changes fast), and commits follow
   (`PICO_URL`), and so does one you run yourself.
 
 ### Changed
+- The iPhone orders cards as the Mac does: by urgency, decisions first in each level (no "Decide" section above even urgent cards).
+- Sending a reply on the iPhone no longer asks "are you sure": it waits a few seconds and can be taken back.
 
 - Pico in the iPhone's Dynamic Island sleeps while the app can't reach the Mac (dimmed, eyes
   shut, "zz"; "can't reach your Mac" on the Lock Screen), as the Mac's menu bar shows it when the
@@ -285,6 +290,7 @@ while it changes fast), and commits follow
   opens the conversation it goes to.
 - An error stayed up after what caused it was fixed: errors now have a close button, one about a
   card's action has "Try again", and it goes when its card does.
+
 
 ## [0.1.0-alpha.11] - 2026-12-04
 

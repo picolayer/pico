@@ -21,6 +21,76 @@ enum HomeTab: String, CaseIterable, Identifiable {
 }
 
 /// Where a row takes you.
+/// After you act on a card, the next one takes its place on screen, so a row of cards goes one after
+/// another instead of back to the list each time. Nil (outside the Cards tab's stack): just close.
+struct StepOn: Equatable {
+    let go: (Route) -> Void
+    func callAsFunction(_ next: Route) { go(next) }
+    // One per MainView, made once: equal so it never invalidates what reads it.
+    static func == (_: StepOn, _: StepOn) -> Bool { true }
+}
+
+extension EnvironmentValues {
+    @Entry var stepOn: StepOn? = nil
+}
+
+extension View {
+    /// Keep `next` as the card after `route`, while `route` is still on the list (acting takes it
+    /// off, so it's worked out before).
+    func nextCard(after route: Route, into next: Binding<Route?>) -> some View {
+        modifier(NextCard(route: route, next: next))
+    }
+}
+
+extension View {
+    /// What you just sent or decided, hazed on top of the next card's screen while it can still be
+    /// taken back (on the list it's on top too): taking it back shows it again.
+    func goingOnTop() -> some View { modifier(GoingOnTop()) }
+}
+
+private struct GoingOnTop: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.stepOn) private var stepOn
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .top, spacing: 0) {
+            if stepOn != nil, !model.going.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(model.going) { item in
+                        GoingRow(item: item) {
+                            Task {
+                                switch item {
+                                case .reply(let card):
+                                    if await model.undoSend(card), let stepOn { stepOn(.card(card.id)) }
+                                case .answer(let decision):
+                                    if await model.takeBack(decision), let stepOn { stepOn(.decision(decision.decisionId)) }
+                                }
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                    }
+                }
+                .background(.canvas)
+                .overlay(alignment: .bottom) { Rectangle().fill(.hairline).frame(height: 1) }
+            }
+        }
+    }
+}
+
+private struct NextCard: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @AppStorage("cards.groupBy") private var groupBy = GroupBy.urgency
+    let route: Route
+    @Binding var next: Route?
+
+    func body(content: Content) -> some View {
+        content.onChange(of: model.order(by: groupBy), initial: true) { _, order in
+            if order.contains(route) { next = model.next(after: route, by: groupBy) }
+        }
+    }
+}
+
 enum Route: Hashable {
     case card(Int)
     case decision(Int)
@@ -46,6 +116,7 @@ struct MainView: View {
     @State private var typeOnceClosed = false
     /// Made-up data started from the same place, once.
     @State private var startedFresh = false
+    @AppStorage("cards.groupBy") private var groupBy = GroupBy.urgency
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -64,6 +135,14 @@ struct MainView: View {
                     case .history(let key): HistoryDetailView(key: key)
                     }
                 }
+                .environment(\.stepOn, StepOn { next in
+                    // Gone meanwhile (handled on the Mac): back to the list instead.
+                    guard model.order(by: groupBy).contains(next), !path.isEmpty else {
+                        if !path.isEmpty { path.removeLast() }
+                        return
+                    }
+                    path[path.count - 1] = next
+                })
         }
         .sheet(item: $settings, onDismiss: sheetClosed) { page in SettingsView(start: page) }
         .sheet(item: $peek, onDismiss: sheetClosed) { task in

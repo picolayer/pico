@@ -216,6 +216,23 @@ final class AppModel {
     /// Open decisions and cards together, for the tab's badge.
     var waitingCount: Int { (brief?.needsYou.count ?? 0) + (brief?.cards.count ?? 0) }
 
+    /// The decisions and cards in the order the Cards tab shows them.
+    func order(by: GroupBy) -> [Route] {
+        guard let brief else { return [] }
+        return CardGroup.groups(brief, by: by).flatMap { group in
+            group.decisions.map { Route.decision($0.decisionId) } + group.cards.map { Route.card($0.id) }
+        }
+    }
+
+    /// What to show after acting on `route` (ask before acting: acting takes it off the list): the
+    /// card after it, or the one before when it was the last; nil when it was the only one.
+    func next(after route: Route, by: GroupBy) -> Route? {
+        let order = order(by: by)
+        guard let i = order.firstIndex(of: route) else { return nil }
+        if i + 1 < order.count { return order[i + 1] }
+        return i > 0 ? order[i - 1] : nil
+    }
+
     // MARK: Linking
 
     func linked(_ link: MacLink) {

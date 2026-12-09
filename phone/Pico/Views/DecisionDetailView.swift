@@ -6,7 +6,10 @@ import SwiftUI
 struct DecisionDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.stepOn) private var stepOn
     let id: Int
+    /// The card to show once this one's handled.
+    @State private var upcoming: Route?
     @State private var question = ""
     @State private var asking = false
     @State private var confirming: String?
@@ -88,6 +91,7 @@ struct DecisionDetailView: View {
                         OptionRow(
                             choice: choice,
                             suggested: suggested,
+                            why: suggested ? decision.recommendationReason : nil,
                             busy: answering,
                             weigh: choice.hasMore || suggested && decision.recommendationReason != nil
                                 ? { weighing = Weighing(choice: choice, reason: suggested ? decision.recommendationReason : nil) }
@@ -133,6 +137,8 @@ struct DecisionDetailView: View {
                 .accessibilityIdentifier("decision-more")
             }
         }
+        .nextCard(after: .decision(id), into: $upcoming)
+        .goingOnTop()
         .itemAsks($ask) { dismiss() }
         .sheet(item: $weighing) { weighing in
             WeighSheet(weighing: weighing) { option in
@@ -144,7 +150,7 @@ struct DecisionDetailView: View {
                 Button(time.label) {
                     Task {
                         await model.later(decision, until: time.at)
-                        dismiss()
+                        leave()
                     }
                 }
             }
@@ -199,7 +205,7 @@ struct DecisionDetailView: View {
             case .answered:
                 question = ""
                 answered += 1
-                dismiss()
+                leave()
             case .failed:
                 break
             }
@@ -219,8 +225,13 @@ struct DecisionDetailView: View {
         defer { answering = false }
         if await model.answer(decision, with: option) {
             answered += 1
-            dismiss()
+            leave()
         }
+    }
+
+    /// Handled: the next card in this one's place, or back to the list when it was the last.
+    private func leave() {
+        if let stepOn, let upcoming { stepOn(upcoming) } else { dismiss() }
     }
 }
 
@@ -246,6 +257,8 @@ extension Choice {
 private struct OptionRow: View {
     let choice: Choice
     let suggested: Bool
+    /// Why it's the one to pick, in a few words (the suggested one): in sight, not only in the sheet.
+    let why: String?
     let busy: Bool
     let weigh: (() -> Void)?
     let choose: () -> Void
@@ -275,6 +288,12 @@ private struct OptionRow: View {
                         Text(choice.does)
                             .font(.subheadline)
                             .foregroundStyle(.muted)
+                            .lineLimit(2)
+                    }
+                    if let why, !why.isEmpty, why != choice.does {
+                        Text(why)
+                            .font(.footnote)
+                            .foregroundStyle(.dim)
                             .lineLimit(2)
                     }
                 }

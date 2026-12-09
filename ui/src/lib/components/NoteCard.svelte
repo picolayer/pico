@@ -200,7 +200,6 @@
             label: 'Send',
             detail: `as you, to ${to}`,
             recommended: !first,
-            hint: 'in the reply,',
             keys: ['mod', 'enter'],
             together: true,
             last: !reactable,

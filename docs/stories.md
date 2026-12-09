@@ -88,7 +88,8 @@ _I want something done._
   - The prompt is always there and has focus.
   - Links, people and files become chips as you type; Tab takes a suggestion.
   - The shield says how much the work may do alone, without opening anything.
-  - "On it." and the task's chip under what you asked, with its live status.
+  - The task's chip under what you asked, with its live status (the chip says it's on it; no words
+    needed).
   - Asked twice, it says the work is already running instead of starting it again.
 
 ## 7. Check on work

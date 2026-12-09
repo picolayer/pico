@@ -35,7 +35,7 @@ the iPhone calls isn't in the router any more).
 | Screenshot, screen recording | `POST /v1/attachments` | ✓ | n/a | iPhone screenshots go through Photos. |
 | Dictate | | ✓ | n/a | Mac: ⌥Space or the + menu. iPhone: the keyboard's microphone. |
 | What work may do without asking (the shield: ask, accept edits, approve for me, full access) | `GET`/`PUT /v1/settings` | ✓ | ✓ | Also in iPhone Settings. |
-| Keyboard shortcuts (Tab, ↑↓, ⌘1–9, ⌘⌫, ⌘G, ⌘., Esc) | | ✓ | n/a | |
+| Keyboard shortcuts (Tab, ↑↓, ⌘1–9, ⌘⌫, ⌘G, ⌘., Esc) | | ✓ | n/a | ↵ with nothing typed takes an open decision's suggestion; ⌘↵ with nothing typed sends an open card's drafted reply. |
 
 ## What you asked, and Chat
 
@@ -54,7 +54,10 @@ the iPhone calls isn't in the router any more).
 
 | Feature | API | Mac | iPhone | Notes |
 |---|---|---|---|---|
-| Decisions first, then cards by urgency (urgent, important, normal, later) or by project | | ✓ | ✓ | Mac: ⌘G; iPhone: the first group's menu. Kept. |
+| By urgency (urgent, important, normal, later), decisions first in each, or by project | | ✓ | ✓ | The same order on both. Mac: ⌘G; iPhone: the first group's menu. Kept. |
+| The next card is ready after you act: deciding, sending, Done or Later opens the one that takes its place | | ✓ | ✓ | Mac: a second click or key within 450 ms is for the card that went, and a click on the one that just opened keeps it open. iPhone: the next card's screen, with what's on its way hazed on top to take back (back to the list when it was the last). |
+| A closed decision has its one line (the command, the start of why, or the suggestion) | | ✓ | ✓ | |
+| The suggestion says why, in sight, under its option (not only behind ⚖ or ±) | | ✓ | ✓ | iPhone's row: "Suggested: X. Why." |
 | Nothing needs you: Pico, the mascot, content (pleased when work has finished) | | ✓ | ✓ | |
 | Quarantine: what looks like an attack, apart and last | | ✓ | ✓ | |
 | New: never opened | | ✓ | ✓ | What was up before the first run counts as opened. |
@@ -89,7 +92,7 @@ the iPhone calls isn't in the router any more).
 |---|---|---|---|---|
 | What they said, and the draft in your voice to change | | ✓ | ✓ | Your changes stay while the card's up (iPhone: until the app quits). What they said shows Slack's bold, italic and struck-through text as such, and a long message its first 8 lines, with Show the whole message (`LongText.svelte`, `SlackMessage`). |
 | `@` people in the reply | `GET /v1/suggest` | ✓ | ✓ | |
-| Send (as you, after you say so) | `POST /v1/cards/{id}/send` | ✓ | ✓ | It goes out when its wait is over (Settings → Take back; 5 s unless changed), from the daemon (so it still goes if the iPhone app is put away); the card waits in the brief's `sending` until then. |
+| Send (as you, after you say so) | `POST /v1/cards/{id}/send` | ✓ | ✓ | No "are you sure" on either: taking it back covers it. It goes out when its wait is over (Settings → Take back; 5 s unless changed), from the daemon (so it still goes if the iPhone app is put away); the card waits in the brief's `sending` until then. |
 | Take it back, before it goes out: a draft again, its card back with what you wrote | `POST /v1/cards/{id}/unsend` | ✓ | ✓ | The card stays on top of the cards, hazed, with who it's to and the seconds left under it and a take-back button (Mac: ⌘Z too, for the last one). From either device. |
 | A reply that didn't go out comes back saying why (Slack said no, or Pico stopped first), with what you wrote | | ✓ | ✓ | A restart never sends one late: it comes back instead. |
 | Send and start the work it hands you | `POST /v1/cards/{id}/send`, `/act` | ✓ | ✓ | |

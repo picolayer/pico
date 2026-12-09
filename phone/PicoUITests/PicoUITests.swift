@@ -208,19 +208,20 @@ final class ParityUITests: XCTestCase {
         let draft = app.textViews["reply-draft"].exists ? app.textViews["reply-draft"] : app.textFields["reply-draft"]
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
         app.buttons["Send"].firstMatch.tap()
-        app.buttons["Send from Your Slack"].tap()
+        // No "are you sure": the next card shows in its place, with what's on its way on top of it.
         let takeBack = app.buttons["Take back: sending to Sam in #releases"]
         XCTAssertTrue(takeBack.waitForExistence(timeout: 5), "on its way, hazed on top, with a button to take it back")
+        XCTAssertFalse(app.buttons["React ✅"].exists, "the next card, not Sam's")
         shot(app, "c2b-sending")
         takeBack.tap()
         XCTAssertTrue(takeBack.waitForNonExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Reply to Sam about the deploy window"].waitForExistence(timeout: 5), "the card is back")
+        XCTAssertTrue(app.buttons["React ✅"].waitForExistence(timeout: 5), "Sam's card is back, open")
 
-        // ✅ instead of a reply: the card goes.
-        app.staticTexts["Reply to Sam about the deploy window"].tap()
-        XCTAssertTrue(app.buttons["React ✅"].waitForExistence(timeout: 5))
+        // ✅ instead of a reply: the card goes, and the next one shows.
         app.buttons["React ✅"].tap()
         app.buttons["React ✅ as You"].tap()
+        XCTAssertTrue(app.buttons["React ✅"].waitForNonExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.staticTexts["Reply to Sam about the deploy window"].waitForNonExistence(timeout: 5))
 
         // Into another project, from the menu.

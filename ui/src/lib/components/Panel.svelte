@@ -287,7 +287,7 @@
                   {@const project = pico.groupBy === 'project' ? null : projectOf(item)}
                   {@const space = pico.groupBy === 'project' ? null : spaceOf(item)}
                   {@const fresh = pico.isNew(item)}
-                  <!-- A card you've acted on folds away; the next one doesn't open in its place. -->
+                  <!-- A card you've acted on folds away; the next one opens in its place (pico.leave). -->
                   <div
                     role="presentation"
                     out:slide={{ duration: 180 }}

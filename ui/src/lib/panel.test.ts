@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test } from 'vitest'
 import { FakeApi, FakeHost, NOW, brief, card, note, task } from '../test/fakes'
 import { ApiError, Unreachable } from './api/client'
+import { keepReply } from './drafts'
 import Panel from './components/Panel.svelte'
 import { Pico } from './pico.svelte'
 
@@ -24,6 +25,7 @@ async function open(reportDelay = 0, settle = 60_000, now?: () => number) {
   const pico = new Pico(api, host, {
     retryDelays: [0],
     reportDelay,
+    stepGuard: 0,
     settle: { tasks: settle, card: settle, reply: settle, done: settle },
     now,
   })
@@ -796,6 +798,28 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Cards' })).toBeNull())
   })
 
+  test('⌘↵ on an open reply card sends its draft, as you edited it, without going into the reply', async () => {
+    const { api, user } = await open()
+    const reply = {
+      via: 'slack',
+      to: 'Anna',
+      place: '#eng',
+      said: 'is the deploy safe to ship?',
+      draft: 'Yes, CI is green.',
+      url: null,
+      channel: 'C1',
+      thread_ts: null,
+      sent_at: null,
+    }
+    keepReply(8, 'Yes, CI is green. Go.') // changed earlier, kept on this machine
+    api.brief({ cards: [note(8, 'Anna: is the deploy safe to ship?', { reply })] })
+    await screen.findByText('Anna: is the deploy safe to ship?')
+    // Opened with ↓, typing still in the prompt: ⌘↵ with nothing typed sends the reply.
+    await user.keyboard('{ArrowDown}{Meta>}{Enter}{/Meta}')
+    expect(api.callsOf('send')).toEqual([{ op: 'send', id: 8, text: 'Yes, CI is green. Go.' }])
+    expect(api.callsOf('say')).toEqual([])
+  })
+
   test("a long Slack message shows its first lines, the rest a click away, and Slack's bold as bold", async () => {
     const { api, user } = await open()
     const said = ['Fixed:', ...Array.from({ length: 12 }, (_, i) => `• *Fix ${i + 1}:* done with \`core_id\``)].join('\n')
@@ -1380,8 +1404,8 @@ describe('the cards view (what you see by default)', () => {
 })
 
 describe('answering', () => {
-  test('⌘1 answers the open card with its first option; it goes at once and nothing opens in its place', async () => {
-    const { api, user } = await open()
+  test('⌘1 answers the open card with its first option; it goes at once and the next one opens', async () => {
+    const { api, pico, user } = await open()
     api.brief({ needs_you: [squash, rmrf] })
     await screen.findByText('Squash or merge PR #42?')
     await user.keyboard('{Meta>}1{/Meta}') // nothing open: nothing to answer
@@ -1389,8 +1413,35 @@ describe('answering', () => {
 
     await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
     expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 1, req: { answer: 'squash' } }])
-    // Gone before the daemon's next brief arrives.
+    // Gone before the daemon's next brief arrives, and the next card is open in its place.
     expect(screen.queryByText('Squash or merge PR #42?')).not.toBeInTheDocument()
+    expect(cards()[0]).toHaveTextContent('Allow Bash: rm -rf target?')
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
+    // The last one answered, nothing's open.
+    await user.keyboard('{Meta>}1{/Meta}')
+    expect(api.callsOf('answer')).toHaveLength(2)
+    expect(pico.currentItem).toBeNull()
+  })
+
+  test('↵ with nothing typed takes the open decision\'s suggestion; without one it does nothing', async () => {
+    const { api, user } = await open()
+    api.brief({ needs_you: [squash, rmrf] })
+    await screen.findByText('Squash or merge PR #42?')
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 1, req: { answer: 'squash' } }])
+    // rmrf has no suggestion: ↵ doesn't pick for you.
+    await user.keyboard('{Enter}')
+    expect(api.callsOf('answer')).toHaveLength(1)
+  })
+
+  test('a click on the card that just opened in place of the one you answered keeps it open', async () => {
+    const { api, user } = await open()
+    api.brief({ needs_you: [squash, rmrf] })
+    await screen.findByText('Squash or merge PR #42?')
+    await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
+    await user.click(screen.getByText('Allow Bash: rm -rf target?'))
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
+    await user.click(screen.getByText('Allow Bash: rm -rf target?'))
     expect(cards()[0]).toHaveAttribute('aria-selected', 'false')
   })
 
@@ -1403,9 +1454,10 @@ describe('answering', () => {
     expect(cards()[1]).toHaveAttribute('aria-selected', 'true')
     await user.keyboard('{Control>}2{/Control}') // Ctrl works too (Linux, Windows)
     expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 2, req: { answer: 'deny' } }])
-    expect(cards().every((c) => c.getAttribute('aria-selected') === 'false')).toBe(true)
-    await user.keyboard('{ArrowDown}')
-    expect(cards()[0]).toHaveAttribute('aria-selected', 'true') // the one right under the prompt
+    // The card that takes its place opens, ready: a row of cards goes one after another.
+    expect(screen.getByText('Bump serde').closest('[data-testid="card"]')).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{ArrowUp}')
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
   })
 
   test('clicking an option answers that card', async () => {
@@ -2641,4 +2693,47 @@ test('history: an entry opens in full: its checks, details, what it made, and wh
   // What it made opens from there.
   await user.click(within(reader).getByRole('button', { name: 'Notes' }))
   expect(await within(await screen.findByRole('dialog')).findByText('What changed')).toBeInTheDocument()
+})
+
+describe('one card after another', () => {
+  test('a second ⌘1 right after the first is for the card that went, not the one that opened', async () => {
+    const api = new FakeApi()
+    const pico = new Pico(api, new FakeHost(), { retryDelays: [0], stepGuard: 60_000 })
+    following = new AbortController()
+    void pico.follow(following.signal)
+    await waitFor(() => expect(api.streams).toHaveLength(1))
+    api.brief({ needs_you: [squash, rmrf] })
+    await waitFor(() => expect(pico.items).toHaveLength(2))
+    pico.select(1)
+    await pico.choose(1)
+    expect(pico.currentItem).toMatchObject({ kind: 'decision', decision: { decision_id: 2 } })
+    await pico.choose(1)
+    expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 1, req: { answer: 'squash' } }])
+  })
+
+  test('closed, a decision has its one line; open, the suggestion says why', async () => {
+    const api = new FakeApi()
+    const pico = new Pico(api, new FakeHost(), { retryDelays: [0], stepGuard: 0 })
+    following = new AbortController()
+    void pico.follow(following.signal)
+    render(Panel, { props: { pico, desktop: true, openUrl: () => {}, onShown: () => () => {}, onSettings: () => () => {} } })
+    await waitFor(() => expect(api.streams).toHaveLength(1))
+    const laid = card(7, 'Ship the hotfix now?', ['ship', 'wait'], {
+      context: 'Checkout fails for 2% of users since 14:02.',
+      recommendation: 'ship',
+      recommendation_reason: 'the fix is one line and tested',
+      choices: [
+        { option: 'ship', does: 'Deploys v1.4.2 to production', pros: [], cons: [], one_way: false },
+        { option: 'wait', does: 'Holds it for the morning release', pros: [], cons: [], one_way: false },
+      ],
+    })
+    api.brief({ needs_you: [laid, rmrf] })
+    const [first, second] = await screen.findAllByTestId('card')
+    expect(first).toHaveTextContent('Checkout fails for 2% of users since 14:02.')
+    expect(second).toHaveTextContent('rm -rf target')
+    await userEvent.setup().click(screen.getByText('Ship the hotfix now?'))
+    const options = within(first!).getByRole('list', { name: 'Options' })
+    expect(within(options).getAllByRole('button')[0]).toHaveTextContent('Deploys v1.4.2 to production')
+    expect(within(options).getAllByRole('button')[0]).toHaveTextContent('the fix is one line and tested')
+  })
 })

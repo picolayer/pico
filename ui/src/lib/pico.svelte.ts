@@ -3,7 +3,7 @@
 
 import { AttentionClock, type Target } from './attention'
 import { type Api, ApiError, Unreachable, describe } from './api/client'
-import { forgetRepliesExcept, keepPrompt, keepSent, keptPrompt, parsePrompt } from './drafts'
+import { forgetRepliesExcept, keepPrompt, keepSent, keptPrompt, keptReply, parsePrompt } from './drafts'
 import type { Access } from './api/types/Access'
 import type { Hold } from './api/types/Hold'
 import type { HoldKind } from './api/types/HoldKind'
@@ -128,6 +128,11 @@ export type GroupBy = 'urgency' | 'project'
 export type Group = { key: string; label: string; items: Item[] }
 export const URGENCY: Record<Priority, string> = { P0: 'urgent', P1: 'important', P2: 'normal', P3: 'later' }
 const GROUP_BY_KEY = 'pico.groupBy'
+/** How long after a card opens in place of one you acted on that a click or key on it is taken as
+ * meant for the one that went (a double click, a repeated key). */
+const STEP_GUARD_MS = 450
+/** How long a click on a card that opened by itself is taken as opening it, not closing it. */
+const STEP_KEEP_MS = 2000
 const ISLAND_OPENS_KEY = 'pico.island.opens'
 const DICTATE_KEY = 'pico.dictateOnHotkey'
 const USAGE_SHOWS_KEY = 'pico.usage.shows'
@@ -281,6 +286,9 @@ export type Options = {
   client?: 'desktop' | 'browser'
   /** How long panel events wait to be sent together, in ms. */
   reportDelay?: number
+  /** How long after a card opens in place of one you acted on that a click or key on it is taken
+   * as meant for the one that went (default 450 ms). */
+  stepGuard?: number
   /** Override how long finished requests stay in their row (tests). */
   settle?: Partial<typeof SETTLE>
   /** The clock your reading and writing time is measured on (tests). */
@@ -503,6 +511,7 @@ export class Pico {
   private readonly retryDelays: number[]
   private readonly client: 'desktop' | 'browser'
   private readonly reportDelay: number
+  private readonly stepGuard: number
   /** Panel events not sent yet. */
   private outbox: UiEvent[] = []
   private reportTimer: ReturnType<typeof setTimeout> | null = null
@@ -526,6 +535,7 @@ export class Pico {
     this.settleAfter = { ...SETTLE, ...options.settle }
     this.client = options.client ?? (host.desktop ? 'desktop' : 'browser')
     this.reportDelay = options.reportDelay ?? 2000
+    this.stepGuard = options.stepGuard ?? STEP_GUARD_MS
     this.attention = new AttentionClock(
       (a) => void this.api.attention(a).catch(() => {}),
       host.desktop ? 'mac' : 'browser',
@@ -961,7 +971,7 @@ export class Pico {
   /** Start a card's next step `index`: open it when it's a link, else hand it to a worker. */
   async act(note: Card, index: number, via: Via): Promise<void> {
     const step = note.actions[index]
-    if (!step) return
+    if (!step || this.tooSoon(itemKey({ kind: 'note', note }))) return
     this.track('acted', { ...this.noteDetail(note), index, label: step.label, via })
     // `pico://renew/aws/<profile>`: sign in again (it opens the browser); the card goes after.
     const renew = step.url ? /^pico:\/\/renew\/([^/]+)\/(.+)$/.exec(step.url) : null
@@ -983,7 +993,11 @@ export class Pico {
     if (this.acted.includes(key)) return
     this.acted = [...this.acted, key]
     // You've decided: the card goes (the daemon retires it too), unless the lead keeps it up.
-    if (!note.keep) this.dismissing = [...this.dismissing, note.id]
+    if (!note.keep) {
+      this.leave(itemKey({ kind: 'note', note }))
+      this.dismissing = [...this.dismissing, note.id]
+      this.stepOn()
+    }
     const said = this.push({ kind: 'said', id: this.nextId++, at: Date.now(), text: step.label, state: 'sending', signalId: null, ack: null, error: null })
     if (said.kind !== 'said') return
     try {
@@ -1003,10 +1017,12 @@ export class Pico {
    * seconds later (Undo stops it until then), and the card goes. */
   async sendReply(note: Card, text: string, via: Via): Promise<void> {
     const body = text.trim()
-    if (!body || !note.reply) return
+    if (!body || !note.reply || this.tooSoon(itemKey({ kind: 'note', note }))) return
     this.track('reply_sent', { ...this.noteDetail(note), via, edited: body !== note.reply.draft.trim() })
     this.attention.wrote({ card_id: note.id })
+    this.leave(itemKey({ kind: 'note', note }))
     this.dismissing = [...this.dismissing, note.id]
+    this.stepOn()
     this.error = null
     try {
       const going = await this.api.sendReply(note.id, body)
@@ -1151,9 +1167,11 @@ export class Pico {
 
   /** Answer the card's message with a reaction (✅) instead of a reply; the card goes. */
   async react(note: Card, emoji: string, via: Via): Promise<void> {
-    if (!note.reply) return
+    if (!note.reply || this.tooSoon(itemKey({ kind: 'note', note }))) return
     this.track('reacted', { ...this.noteDetail(note), via, emoji })
+    this.leave(itemKey({ kind: 'note', note }))
     this.dismissing = [...this.dismissing, note.id]
+    this.stepOn()
     this.error = null
     try {
       await this.api.react(note.id, emoji)
@@ -1173,7 +1191,10 @@ export class Pico {
   }
 
   private async putAway(note: Card, said: string | undefined): Promise<void> {
+    if (this.tooSoon(itemKey({ kind: 'note', note }))) return
+    this.leave(itemKey({ kind: 'note', note }))
     this.dismissing = [...this.dismissing, note.id]
+    this.stepOn()
     this.error = null
     try {
       await this.api.dismissCard(note.id, said)
@@ -1191,6 +1212,8 @@ export class Pico {
 
   /** Put a decision off until `until`: it folds away and comes back then, with a notification. */
   async putOffDecision(card: NeedsYouItem, until: Date, via: Via): Promise<void> {
+    if (this.tooSoon(itemKey({ kind: 'decision', decision: card }))) return
+    this.leave(itemKey({ kind: 'decision', decision: card }))
     this.track('put_off', { ...this.cardDetail(card), via, minutes: Math.round((until.getTime() - Date.now()) / 60000) })
     this.error = null
     try {
@@ -1201,7 +1224,10 @@ export class Pico {
   }
 
   private async putOffUntil(note: Card, until: Date): Promise<void> {
+    if (this.tooSoon(itemKey({ kind: 'note', note }))) return
+    this.leave(itemKey({ kind: 'note', note }))
     this.dismissing = [...this.dismissing, note.id]
+    this.stepOn()
     this.error = null
     try {
       this.apply({ event: 'brief', data: await this.api.later(note.id, until.toISOString()) })
@@ -1313,6 +1339,7 @@ export class Pico {
       // A card that went away and came back (the same alert, raised again) starts fresh: what
       // you tapped on it before was about what it said then.
       this.acted = this.acted.filter((k) => shown.has(Number(k.split(':')[0])))
+      this.stepOn()
       if (this.selected < 0) this.selectedKey = null
       // Only what you do keeps the draft: catching up with the cards here never writes it, or a
       // window not in use (its cards not in yet) would take your reply's card from the one you
@@ -1627,9 +1654,12 @@ export class Pico {
 
   async answer(card: NeedsYouItem, answer: string, via: Via, option?: number): Promise<void> {
     const id = card.decision_id
+    if (this.tooSoon(itemKey({ kind: 'decision', decision: card }))) return
     this.track('answered', { ...this.cardDetail(card), via, option })
     if (via === 'text') this.attention.wrote(this.about(card))
+    this.leave(itemKey({ kind: 'decision', decision: card }))
     this.answering = [...this.answering, id]
+    this.stepOn()
     this.error = null
     try {
       const r = await this.api.answer(id, { answer })
@@ -1854,6 +1884,42 @@ export class Pico {
     this.selectedKey = null
   }
 
+  /** The open card you just acted on, and where it was in the list: when it goes, the card that
+   * takes its place opens, so a row of cards is handled one after another. */
+  #leaving: { key: string; at: number } | null = null
+  /** The card that opened in place of one you acted on, and when. */
+  #stepped: { key: string; at: number } | null = null
+
+  /** You're acting on `key` (call it before the card goes): if it's the open card, the next one
+   * opens once it has gone (`stepOn`). */
+  private leave(key: string): void {
+    if (this.selectedKey === key && this.selected >= 0) this.#leaving = { key, at: this.selected }
+  }
+
+  /** The card you acted on has gone: open the one now in its place (the one before it when it
+   * was last). */
+  private stepOn(): void {
+    const l = this.#leaving
+    if (!l) return
+    if (this.selectedKey !== l.key) {
+      this.#leaving = null
+      return
+    }
+    if (this.selected >= 0) return // still up: kept by the lead, or not gone yet
+    this.#leaving = null
+    const next = this.items[Math.min(l.at, this.items.length - 1)]
+    // None left: the key stays, so a card that comes back (its action failed) comes back open.
+    if (!next) return
+    this.open(itemKey(next))
+    this.#stepped = { key: itemKey(next), at: Date.now() }
+  }
+
+  /** A click or key this soon after a card opened in place of another was meant for that one
+   * (a double click, a repeated key): it doesn't act on the new card. */
+  private tooSoon(key: string): boolean {
+    return this.#stepped?.key === key && Date.now() - this.#stepped.at < this.stepGuard
+  }
+
   selectCard(id: DecisionId, via: Via = 'mouse'): void {
     this.selectIndex(this.items.findIndex((i) => i.kind === 'decision' && i.decision.decision_id === id), via)
   }
@@ -1870,6 +1936,13 @@ export class Pico {
 
   /** Clicking a card: opens it, or closes it when it's the open one. */
   toggle(item: Item, via: Via = 'mouse'): void {
+    // A card that just opened by itself, in place of one you acted on, stays open: the click you
+    // were already making to open it doesn't close it.
+    const key = itemKey(item)
+    if (this.#stepped?.key === key && this.selectedKey === key && Date.now() - this.#stepped.at < STEP_KEEP_MS) {
+      this.#stepped = null
+      return
+    }
     if (this.selectedKey === itemKey(item)) {
       this.deselect()
       this.track('closed_card', { via })
@@ -2000,6 +2073,20 @@ export class Pico {
       return this.undoLastSend('key')
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
+      // ↵ with nothing typed, on an open decision with a suggestion: take the suggestion.
+      const card = this.current
+      if (!mod && !this.replyTarget && onCards && !this.draft.trim() && this.attachments.length === 0 && card?.recommendation && card.options.includes(card.recommendation)) {
+        void this.choose(1)
+        return true
+      }
+      // ⌘↵ with nothing typed, on an open card with a drafted reply: send it (as edited), as the
+      // Send option's hint says, without going into the reply first.
+      const open = this.currentItem
+      if (mod && onCards && !this.draft.trim() && open?.kind === 'note' && open.note.reply && !open.note.reply.sent_at) {
+        const text = keptReply(open.note.id) ?? open.note.reply.draft
+        if (text.trim()) void this.sendReply(open.note, text, 'key')
+        return true
+      }
       // ⌘↵ replies to the open card; ↵ replies to the card you chose "Reply…" on, else asks.
       if (mod || this.replyTarget) void this.reply(mod ? (this.currentItem ?? this.replyTarget) : this.replyTarget)
       else void this.say()

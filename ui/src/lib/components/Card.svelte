@@ -52,6 +52,12 @@
   // Why it needs deciding: never hidden behind a button.
   const why = $derived([q.rest, card.context].filter(Boolean).join('\n\n') || null)
   const call = $derived(card.kind.type === 'permission' ? toolCall(card.kind.tool, card.kind.input) : null)
+  // Closed, its one line: the command it asks to run, else the start of why, else the suggestion.
+  const gist = $derived(
+    call?.line ??
+      why?.split('\n').find((l) => l.trim()) ??
+      (card.recommendation ? `Suggested: ${card.recommendation}` : null),
+  )
   const options = $derived<Option[]>([
     ...orderedOptions(card).map((label, i) => {
       const recommended = label === card.recommendation
@@ -62,6 +68,8 @@
         label,
         recommended,
         detail: laid?.does ?? reason,
+        // The suggestion says why, in sight: not only behind ⚖.
+        why: laid?.does ? reason : undefined,
         keys: i < 9 ? ['mod', String(i + 1)] : undefined,
         onpick: () => onchoose(i + 1),
         onweigh: weighed ? () => onweigh(label) : undefined,
@@ -113,6 +121,11 @@
       {#if project || space}<ProjectChip name={project} {space} />{/if}
       {#each card.refs ?? [] as r (r.url ?? r.id)}<RefChip ref={r} {onopen} />{/each}
     </div>
+  {/if}
+
+  {#if !selected && gist}
+    <!-- Closed: one line, so the list alone says what each decision is about. -->
+    <div class="body clamped">{gist}</div>
   {/if}
 
   {#if selected}

@@ -5,13 +5,18 @@ import SwiftUI
 struct CardDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.stepOn) private var stepOn
     let id: Int
     @State private var ask: ItemAsk?
+    /// The card to show once this one's handled.
+    @State private var upcoming: Route?
     @State private var replying = false
 
     var body: some View {
         if let card = model.brief?.cards.first(where: { $0.id == id }) {
             content(card)
+                .nextCard(after: .card(id), into: $upcoming)
+                .goingOnTop()
                 .onAppear {
                     model.markOpened("c\(id)")
                     model.looking(at: AttentionTarget(cardId: id, taskId: card.taskId))
@@ -45,7 +50,7 @@ struct CardDetailView: View {
                     VisualView(visual: visual)
                 }
                 if let reply = card.reply, reply.sentAt == nil {
-                    ReplySection(card: card, reply: reply) { dismiss() }
+                    ReplySection(card: card, reply: reply) { leave() }
                 }
                 if !card.checks.isEmpty {
                     DetailSection(title: "Checked") {
@@ -116,7 +121,7 @@ struct CardDetailView: View {
                 Button {
                     Task {
                         await model.done(card)
-                        dismiss()
+                        leave()
                     }
                 } label: {
                     Label("Done", systemImage: "checkmark").labelStyle(.titleAndIcon)
@@ -262,7 +267,7 @@ private struct ReplySection: View {
     @State private var sending = false
 
     private enum Confirm: Identifiable {
-        case send, sendAndStart(Int), react
+        case sendAndStart(Int), react
         var id: String { "\(self)" }
     }
 
@@ -298,7 +303,8 @@ private struct ReplySection: View {
                 }
                 HStack(spacing: 8) {
                     Button {
-                        confirming = .send
+                        // No "are you sure": it waits a few seconds on the Mac, and Undo stops it.
+                        go { await model.send(card, text: draft.wrappedValue) }
                     } label: {
                         Text(sending && first == nil ? "Sending…" : "Send")
                             .frame(maxWidth: .infinity)
@@ -316,8 +322,6 @@ private struct ReplySection: View {
         }
         .confirmationDialog(question, isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible, presenting: confirming) { what in
             switch what {
-            case .send:
-                Button("Send from Your Slack") { go { await model.send(card, text: draft.wrappedValue) } }
             case .sendAndStart(let index):
                 Button("Send, Then Start It") { go { await model.sendAndStart(card, text: draft.wrappedValue, step: index) } }
             case .react:
@@ -735,5 +739,12 @@ struct SlackMessage: View {
         .overlay(alignment: .leading) {
             Capsule().fill(.hairlineStrong).frame(width: 3)
         }
+    }
+}
+
+extension CardDetailView {
+    /// Handled: the next card in this one's place, or back to the list when it was the last.
+    fileprivate func leave() {
+        if let stepOn, let upcoming { stepOn(upcoming) } else { dismiss() }
     }
 }

@@ -280,10 +280,25 @@ struct MarkdownMoreTests {
 
 struct GroupingTests {
     @Test func byUrgencyDecisionsFirstAndQuarantineLast() {
-        let groups = CardGroup.groups(.sample, by: .urgency)
-        #expect(groups.map(\.title) == ["Urgent", "Normal", "Later", "Quarantine"])
+        let brief = Brief.sample
+        let groups = CardGroup.groups(brief, by: .urgency)
+        // As on the Mac: urgency first, and in each level its decisions first.
+        for group in groups where group.key != "quarantine" {
+            #expect(group.decisions.allSatisfy { $0.priority.rawValue == group.key })
+            #expect(group.cards.allSatisfy { $0.priority.rawValue == group.key })
+        }
+        #expect(groups.flatMap(\.decisions).count == brief.needsYou.count, "every decision is in its urgency's group")
+        #expect(groups.last?.title == "Quarantine")
         #expect(groups.last?.cards.map(\.id) == [6])
-        #expect(groups.allSatisfy { $0.decisions.isEmpty }, "decisions have their own group (Decide)")
+    }
+
+    @MainActor @Test func theNextCardIsTheOneAfterElseTheOneBefore() {
+        let model = AppModel.preview()
+        let order = model.order(by: .urgency)
+        #expect(order.count >= 2)
+        #expect(model.next(after: order[0], by: .urgency) == order[1])
+        #expect(model.next(after: order[order.count - 1], by: .urgency) == order[order.count - 2])
+        #expect(model.next(after: .card(9999), by: .urgency) == nil)
     }
 
     @Test func byProjectMostUrgentFirstAndNoProjectLast() {
