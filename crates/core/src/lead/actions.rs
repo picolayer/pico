@@ -425,6 +425,27 @@ impl Core {
                     .or_else(|| earlier.as_ref().map(|t| t.repo.clone()))
                     .or_else(|| self.cfg.default_repo.clone())
                     .ok_or_else(|| CoreError::Invalid("no repo given and no default_repo configured".into()))?;
+                // Asked twice: the same work already going in the same repo isn't started again.
+                if earlier.is_none()
+                    && let Some(going) = self.store.tasks().await?.into_iter().find(|t| {
+                        // Going, or waiting its turn or on you; blocked work may be started afresh.
+                        matches!(
+                            t.status,
+                            pico_protocol::TaskStatus::Starting
+                                | pico_protocol::TaskStatus::Running
+                                | pico_protocol::TaskStatus::Idle
+                                | pico_protocol::TaskStatus::Queued
+                                | pico_protocol::TaskStatus::AwaitingDecision
+                        ) && t.repo == repo
+                            && crate::brief::same_words(&t.title, &a.title)
+                    })
+                {
+                    return Err(CoreError::Invalid(format!(
+                        "{} \"{}\" is already doing this: don't start it again. Tell the user in a few words \
+                         that it's on it (name it by what it does), or message_worker it with what's new",
+                        going.id, going.title
+                    )));
+                }
                 let situation = match a.situation_id {
                     Some(id) => self.store.situation(id).await?,
                     None => self.store.insert_situation(&a.title, Priority::P2, now).await?,

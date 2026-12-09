@@ -20,7 +20,7 @@ the iPhone calls isn't in the router any more).
 
 | Feature | API | Mac | iPhone | Notes |
 |---|---|---|---|---|
-| Tell Pico something, or ask it | `POST /v1/messages` | ✓ | ✓ | Return sends on both. |
+| Tell Pico something, or ask it | `POST /v1/messages` | ✓ | ✓ | Return sends on both. Asked for work already going (the same work in the same repo), Pico says it's on it instead of starting it again. |
 | A placeholder for the time of day | | ✓ | ✓ | |
 | The draft is kept across restarts | | ✓ | ✓ | A sent draft never comes back. |
 | The draft follows between windows | | ✓ | n/a | The panel and the island share it; the phone has one window. |

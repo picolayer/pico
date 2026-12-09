@@ -142,3 +142,19 @@ async fn the_brief_never_calls_the_model() {
     }
     assert_eq!(w.model.requests().len(), calls);
 }
+
+#[tokio::test]
+async fn the_same_work_asked_for_twice_isnt_started_twice() {
+    let mut w = World::new().await;
+    w.agents.push(Script::new().turn(|t| t.text("on it").hang()));
+    w.model.will(vec![start_worker("Fix flaky test", "/code/ingest", "Make it pass.")]);
+    w.say("fix the flaky ingest test").await;
+    assert_eq!(w.task(1).await.status, TaskStatus::Running);
+
+    // Asked again while it runs: the lead tries to start it, and is told it's already going.
+    w.model.will(vec![start_worker("Fix flaky test", "/code/ingest", "Make it pass.")]);
+    w.say("fix the flaky ingest test").await;
+    assert_eq!(w.store.tasks().await.unwrap().len(), 1, "no second worker for the same work");
+    let told = w.model.requests().into_iter().map(|r| r.context).collect::<Vec<_>>().join("\n");
+    assert!(told.contains("is already doing this"), "the lead hears why, to tell you it's on it");
+}

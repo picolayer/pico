@@ -166,7 +166,8 @@ expression: w.brief().await
       "last_activity_at": "2026-12-02T09:00:00Z",
       "signal_id": 1,
       "line": "Fix flaky ingest test: working",
-      "unverified": false
+      "unverified": false,
+      "started_at": "2026-12-02T09:00:00Z"
     },
     {
       "task_id": 2,
@@ -178,7 +179,8 @@ expression: w.brief().await
       "last_activity_at": "2026-12-02T09:00:00Z",
       "signal_id": 1,
       "line": "Land PR #42: Squash or merge PR #42? (waiting on you)",
-      "unverified": false
+      "unverified": false,
+      "started_at": "2026-12-02T09:00:00Z"
     },
     {
       "task_id": 6,
@@ -190,7 +192,8 @@ expression: w.brief().await
       "last_activity_at": "2026-12-02T09:00:00Z",
       "signal_id": 1,
       "line": "Clean build cache: waiting on you",
-      "unverified": false
+      "unverified": false,
+      "started_at": "2026-12-02T09:00:00Z"
     }
   ],
   "done": [
@@ -205,7 +208,8 @@ expression: w.brief().await
       "signal_id": 1,
       "line": "Bump serde: Bumped serde to 1.0.229",
       "proof": "https://github.com/acme/app/pull/43",
-      "unverified": false
+      "unverified": false,
+      "started_at": "2026-12-02T09:00:00Z"
     },
     {
       "task_id": 4,
@@ -217,7 +221,8 @@ expression: w.brief().await
       "last_activity_at": "2026-12-02T09:00:00Z",
       "signal_id": 1,
       "line": "README refresh: Updated the README",
-      "unverified": true
+      "unverified": true,
+      "started_at": "2026-12-02T09:00:00Z"
     }
   ],
   "blocked": [
@@ -232,7 +237,8 @@ expression: w.brief().await
       "signal_id": 1,
       "line": "Migrate staging: Can't reach staging",
       "unverified": false,
-      "blocker": "Staging DB is down; infra on-call can fix"
+      "blocker": "Staging DB is down; infra on-call can fix",
+      "started_at": "2026-12-02T09:00:00Z"
     }
   ],
   "pending": [],

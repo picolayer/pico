@@ -489,3 +489,4 @@ live in `design.md` say so.
 - [x] Audit items 11 (a mark per task state), 12 (the phone keeps a request's row while its work runs), 15 (decisions say how Pico knows, shared context once, terms explained), 16 (a task's branch and time at work), 17 (PR and issue chips on the phone's rows).
 - [x] Audit item 8: open a running task on the Mac (the reader: where, what it says, its thread, its steps so far).
 - [x] Audit item 9 (in part): find in history, decisions carry their project, the last 500.
+- [x] Audit item 14: the same work asked for twice isn't started twice.
