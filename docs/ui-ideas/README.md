@@ -10,7 +10,7 @@ issues). This file is the record.
 **To pick:** change an idea's status here, or press *Use this* in the catalog, then *Copy picks*,
 and paste the ids to Claude. Several picks in one section are fine if you say how to mix them.
 
-**To add an idea:** draw it as an `<article class="idea" data-idea="<section>-<letter>">` tile in
+**To add an idea:** check it against [DESIGN.md](../../DESIGN.md) (its layer, its pieces, its colours), then draw it as an `<article class="idea" data-idea="<section>-<letter>">` tile in
 its section of `catalog.html` (Pico's own tokens, real size, light and dark), and add its row here
 with status `idea`. A new part of the app gets a new section in both. When an idea ships, mark it
 `built`, mark what it replaced `dropped` with a line in Notes, and update [ui.md](../ui.md) if it

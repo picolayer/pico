@@ -481,3 +481,4 @@ live in `design.md` say so.
 ### UI ideas
 - [x] Ideas for every part of the app, drawn so one can be picked per part (17 parts, today's version and alternatives in each), after the ideas for showing which issues a PR belongs to.
 - [x] Keep them in the repo, not as Claude artifacts: [docs/ui-ideas/](ui-ideas/README.md), a record with each idea's id and status (built, idea, picked, dropped), and the drawings in `catalog.html` and `refs.html` to open in a browser.
+- [x] A design system for the whole app, Pico's own (not the DESIGN.md standard): [DESIGN.md](../DESIGN.md). Principles (only what you need now, more one step away, show don't tell, one way to do each thing, colour means something, still not busy), the levels of depth with what each may show, the pieces everything is built from, colour as a vocabulary, and a checklist for anything new. `docs/ui.md` keeps the details.

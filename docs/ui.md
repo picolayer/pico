@@ -1,6 +1,8 @@
 # UI rules
 
-The panel's look, so every new piece matches. Tokens live in `ui/src/app.css`.
+The details of the panel's look, so every new piece matches. The system they belong to, its
+principles and levels of depth, is [DESIGN.md](../DESIGN.md): read it first. Tokens live in
+`ui/src/app.css`.
 
 ## Colour
 - White, black and greys do the work. Colour is for meaning only: icons, chips, a status dot,
