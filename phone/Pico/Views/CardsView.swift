@@ -1,92 +1,14 @@
-// What needs you: decisions first, then cards (by urgency, or by project), what looks like an
-// attack apart at the end, then what comes back later. Plain rows, as on the Mac: a title, one
-// line, its project. Swipe a card to put it away or off; touch and hold for everything else.
+// The inbox: what needs you, most urgent first (or as its display options say), filtered as you
+// like, what looks like an attack apart at the end, then what comes back later. Plain rows, as on
+// the Mac: a title, one line, its project. Swipe a card to put it away or off; touch and hold for
+// everything else.
 
 import SwiftUI
 
-/// How the cards are grouped, as on the Mac (⌘G there).
-enum GroupBy: String, CaseIterable, Identifiable {
-    case urgency, project
-
-    var id: Self { self }
-
-    var title: LocalizedStringKey {
-        switch self {
-        case .urgency: "By Urgency"
-        case .project: "By Project"
-        }
-    }
-}
-
-/// A group of rows: what it's called, and decisions and cards in it.
-struct CardGroup: Identifiable, Equatable {
-    var key: String
-    var title: String
-    var decisions: [Decision] = []
-    var cards: [Card] = []
-
-    var id: String { key }
-    var count: Int { decisions.count + cards.count }
-
-    /// The Mac's `groupItems`, on the phone: most urgent first, and in each group its decisions
-    /// first (they wait on you); what looks like an attack is always last, in Quarantine.
-    static func groups(_ brief: Brief, by: GroupBy) -> [CardGroup] {
-        let safe = brief.cards.filter { $0.danger == nil }
-        var out: [CardGroup] = []
-        switch by {
-        case .urgency:
-            for p in [Priority.p0, .p1, .p2, .p3] {
-                let decisions = brief.needsYou.filter { $0.priority == p }
-                let cards = safe.filter { $0.priority == p }
-                if !decisions.isEmpty || !cards.isEmpty {
-                    out.append(CardGroup(key: p.rawValue, title: p.urgency, decisions: decisions, cards: cards))
-                }
-            }
-        case .project:
-            var order: [String] = []
-            var groups: [String: CardGroup] = [:]
-            func group(_ project: String?) -> String {
-                let key = project ?? ""
-                if groups[key] == nil {
-                    order.append(key)
-                    groups[key] = CardGroup(key: "p-\(key)", title: project ?? String(localized: "Other"))
-                }
-                return key
-            }
-            for d in brief.needsYou.sorted(by: { $0.priority < $1.priority }) { groups[group(d.project)]!.decisions.append(d) }
-            for c in safe.sorted(by: { $0.priority < $1.priority }) { groups[group(c.project)]!.cards.append(c) }
-            // Most urgent first; what has no project last.
-            out = order.compactMap { groups[$0] }.sorted { a, b in
-                if (a.key == "p-") != (b.key == "p-") { return b.key == "p-" }
-                return a.rank < b.rank
-            }
-        }
-        let quarantined = brief.cards.filter { $0.danger != nil }
-        if !quarantined.isEmpty { out.append(CardGroup(key: "quarantine", title: String(localized: "Quarantine"), cards: quarantined)) }
-        return out
-    }
-
-    private var rank: Priority {
-        (decisions.map(\.priority) + cards.map(\.priority)).min() ?? .p3
-    }
-}
-
-extension Priority {
-    /// The Mac's `URGENCY`, as a group's name.
-    var urgency: String {
-        switch self {
-        case .p0: String(localized: "Urgent")
-        case .p1: String(localized: "Important")
-        case .p2: String(localized: "Normal")
-        case .p3: String(localized: "Later")
-        }
-    }
-}
-
 struct CardsView: View {
     @Environment(AppModel.self) private var model
-    @AppStorage("cards.groupBy") private var groupBy = GroupBy.urgency
     @State private var ask: ItemAsk?
+    private var inbox = InboxSettings.shared
 
     var body: some View {
         Group {
@@ -100,7 +22,8 @@ struct CardsView: View {
     }
 
     private func list(_ brief: Brief) -> some View {
-        let groups = CardGroup.groups(brief, by: groupBy)
+        let groups = model.groups()
+        let all = brief.needsYou.count + brief.cards.count
         return ScrollViewReader { scroll in
             List {
                 // What you sent or decided waits a few seconds before it counts: on top, hazed, to
@@ -140,18 +63,49 @@ struct CardsView: View {
                         }
                     }
                 }
-                ForEach(Array(groups.enumerated()), id: \.element.id) { i, group in
+                if all > 0 {
+                    InboxBar(brief: brief, hidden: all - groups.reduce(0) { $0 + $1.count })
+                        .listRowBackground(Color.canvas)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12))
+                        .listRowSeparator(.hidden)
+                }
+                ForEach(groups) { group in
                     Section {
-                        ForEach(group.decisions) { decisionRow($0) }
-                        ForEach(group.cards) { cardRow($0) }
+                        ForEach(group.items) { item in
+                            switch item {
+                            case .decision(let d): decisionRow(d, mark: group.level == nil)
+                            case .card(let c): cardRow(c, mark: group.level == nil)
+                            }
+                        }
                     } header: {
-                        header(
-                            GroupHeader(text: Text(group.title), count: group.count, color: group.key == "quarantine" ? .red : .amber),
-                            first: i == 0
-                        )
+                        if !group.title.isEmpty {
+                            HStack(spacing: 6) {
+                                if let level = group.level {
+                                    PriorityMark(icon: inbox.priorities.icon(level)).font(.footnote)
+                                }
+                                GroupHeader(text: Text(group.title), count: group.count, color: group.key == "quarantine" ? .red : nil)
+                            }
+                        }
                     }
                 }
-                if !brief.later.isEmpty {
+                // Everything's filtered out: said, so it isn't taken for nothing waiting.
+                if all > 0, groups.isEmpty {
+                    VStack(spacing: 10) {
+                        Text(inbox.display.unreadOnly && !inbox.filters.any ? "Nothing unread." : "No card matches the filters.")
+                            .font(.subheadline)
+                            .foregroundStyle(.muted)
+                        Button("Show Everything") {
+                            inbox.filters = InboxFilters()
+                            inbox.display.unreadOnly = false
+                        }
+                        .font(.subheadline.weight(.medium))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                    .listRowBackground(Color.canvas)
+                    .listRowSeparator(.hidden)
+                }
+                if !brief.later.isEmpty, inbox.display.showLater {
                     Section {
                         ForEach(brief.later) { item in
                             LaterRow(item: item)
@@ -190,32 +144,10 @@ struct CardsView: View {
         }
     }
 
-    /// A group's header; the first has the way they're grouped beside it.
-    private func header(_ title: GroupHeader, first: Bool) -> some View {
-        HStack {
-            title
-            Spacer()
-            if first {
-                Menu {
-                    Picker("Group", selection: $groupBy) {
-                        ForEach(GroupBy.allCases) { Text($0.title).tag($0) }
-                    }
-                } label: {
-                    Image(systemName: "line.3.horizontal.decrease")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.dim)
-                        .frame(width: 30, height: 22)
-                        .contentShape(.rect)
-                }
-                .accessibilityLabel("Group")
-                .accessibilityIdentifier("group-by")
-            }
-        }
-    }
-
-    private func decisionRow(_ decision: Decision) -> some View {
+    /// `mark`: its priority's icon, unless its group says it.
+    private func decisionRow(_ decision: Decision, mark: Bool) -> some View {
         NavigationLink(value: Route.decision(decision.decisionId)) {
-            DecisionRow(decision: decision, new: model.isNew("d\(decision.decisionId)"))
+            DecisionRow(decision: decision, new: model.isNew("d\(decision.decisionId)"), priority: mark ? inbox.priorities : nil)
         }
         .picoRow()
         .swipeActions(edge: .leading) {
@@ -227,9 +159,9 @@ struct CardsView: View {
         }
     }
 
-    private func cardRow(_ card: Card) -> some View {
+    private func cardRow(_ card: Card, mark: Bool) -> some View {
         NavigationLink(value: Route.card(card.id)) {
-            CardRow(card: card, new: model.isNew("c\(card.id)"))
+            CardRow(card: card, new: model.isNew("c\(card.id)"), priority: mark ? inbox.priorities : nil)
         }
         .picoRow()
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -271,7 +203,7 @@ struct AllClear: View {
     }
 }
 
-/// Never opened: a point of the accent, as the Mac's bell.
+/// Never opened: a point of the accent at the row's left edge, as on the Mac (like Mail's).
 struct NewMark: View {
     var body: some View {
         Circle()
@@ -337,6 +269,8 @@ struct GoingRow: View {
 struct CardRow: View {
     let card: Card
     var new = false
+    /// How priorities show; nil when its group says it.
+    var priority: Priorities? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -346,16 +280,16 @@ struct CardRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if card.danger != nil {
                     DangerMark().font(.subheadline)
-                } else if card.priority == .p0 {
-                    UrgentMark().font(.subheadline)
+                } else if let priority {
+                    PriorityMark(priorities: priority, of: card.priority).font(.subheadline)
                 }
                 Text(card.title)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.ink)
                     .lineLimit(2)
                 Spacer(minLength: 0)
-                if new { NewMark() }
             }
+            .overlay(alignment: .leading) { if new { NewMark().offset(x: -14) } }
             if let danger = card.danger {
                 Text("Looks like an attack: \(danger)")
                     .font(.subheadline)
@@ -407,6 +341,8 @@ private struct Tally: View {
 struct DecisionRow: View {
     let decision: Decision
     var new = false
+    /// How priorities show; nil when its group says it.
+    var priority: Priorities? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -414,16 +350,16 @@ struct DecisionRow: View {
                 SourceLine(source)
             }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                if decision.priority == .p0 {
-                    UrgentMark().font(.subheadline)
+                if let priority {
+                    PriorityMark(priorities: priority, of: decision.priority).font(.subheadline)
                 }
                 Text(decision.headline)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.ink)
                     .lineLimit(3)
                 Spacer(minLength: 0)
-                if new { NewMark() }
             }
+            .overlay(alignment: .leading) { if new { NewMark().offset(x: -14) } }
             if let call = decision.kind.call {
                 Text(call)
                     .font(.footnote.monospaced())

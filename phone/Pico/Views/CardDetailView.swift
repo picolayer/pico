@@ -142,8 +142,8 @@ struct CardDetailView: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if card.danger != nil {
                     DangerMark()
-                } else if card.priority == .p0 {
-                    UrgentMark()
+                } else {
+                    PriorityMark(priorities: InboxSettings.shared.priorities, of: card.priority)
                 }
                 Text(card.title)
                     .font(.title3.weight(.bold))

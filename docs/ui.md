@@ -60,8 +60,21 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
   (a transformed parent shifts `position: fixed`).
 - No movement that carries things across the panel (requests used to fly to their tab): things
   appear and go in place.
-- A card you haven't opened has one mark, `NewMark` (a bell with a dot; `NEW_MARK` switches it
-  back to the pill).
+- A card you haven't opened has one mark, `NewMark`: a 7px accent dot in the card's left margin,
+  so the title doesn't move when it goes.
+- Each card's title starts with its priority's mark (`PriorityIcon`): three bars, more filled for
+  more urgent, a red square with ! for urgent. Two, three or four levels (Settings → Appearance →
+  Priorities; with fewer, P1–P2 or P1–P3 show together), each with its icon. Grouped by priority,
+  the group's head has the mark and the cards don't.
+- The cards view is the **Inbox**. Over it, right-aligned: unread only (the tray with an accent
+  dot), the filter menu (type, from, project, priority; "Add filter…" finds any value; several at
+  once, within a field any of them) and display options (group by none, priority, project or
+  type; order by priority, newest or oldest; unread first; what's put off). Each filtered field is
+  a chip on the left with ×; "N hidden" says what's filtered out, and an empty result says so with
+  Show everything. The open card stays while it's open, though opening it made it read. Kept per
+  device. ⌘G steps through the groupings.
+- The views at the bottom have icons (inbox, tasks, history, chat); in the island's bar, beside
+  the notch, the icons alone.
 - Every button has a hover state (`--hover` background or a darker border).
 - Icon buttons have room around the icon (7px, 8px corners), so the hover background isn't
   tight on it; hovers use `--hover`, not `--raised` (which is all but black on black).
@@ -124,7 +137,7 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
 - The same words, colours and marks as the Mac (`phone/Pico/Views/Components/Theme.swift`
   mirrors these tokens); what the Mac does with a pointer or keys, the phone does with a touch:
   the right-click menu is touch and hold (or ⋯ on a card's screen), the reader is a pushed screen
-  or a sheet, ⌘G is the first group's menu.
+  or a sheet, the inbox's filter and display options are the phone's own menus.
 - The prompt: **+** (Photos, Take Photo, Files, and Paste when you've copied a picture) on the
   left, the shield on the right, then Send; above it, what you asked, the card it replies to
   ("↳ title", ✕), the links you've typed as chips (the Mac's chips sit in the text; a phone's text

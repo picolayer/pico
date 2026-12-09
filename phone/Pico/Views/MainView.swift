@@ -12,10 +12,20 @@ enum HomeTab: String, CaseIterable, Identifiable {
 
     var title: LocalizedStringKey {
         switch self {
-        case .cards: "Cards"
+        case .cards: "Inbox"
         case .tasks: "Tasks"
         case .history: "History"
         case .chat: "Chat"
+        }
+    }
+
+    /// Its icon, as on the Mac's views.
+    var symbol: String {
+        switch self {
+        case .cards: "tray"
+        case .tasks: "checklist"
+        case .history: "clock.arrow.circlepath"
+        case .chat: "bubble.left"
         }
     }
 }
@@ -80,13 +90,12 @@ private struct GoingOnTop: ViewModifier {
 
 private struct NextCard: ViewModifier {
     @Environment(AppModel.self) private var model
-    @AppStorage("cards.groupBy") private var groupBy = GroupBy.urgency
     let route: Route
     @Binding var next: Route?
 
     func body(content: Content) -> some View {
-        content.onChange(of: model.order(by: groupBy), initial: true) { _, order in
-            if order.contains(route) { next = model.next(after: route, by: groupBy) }
+        content.onChange(of: [route] + model.order(keeping: route), initial: true) { _, order in
+            if order.dropFirst().contains(route) { next = model.next(after: route) }
         }
     }
 }
@@ -97,6 +106,15 @@ enum Route: Hashable {
     case task(Int)
     /// Something from history, by its key (`c5`, `d12`).
     case history(String)
+
+    /// A card's or decision's key (`c5`, `d12`), as the inbox and the Mac name them.
+    var key: String? {
+        switch self {
+        case .card(let id): "c\(id)"
+        case .decision(let id): "d\(id)"
+        case .task, .history: nil
+        }
+    }
 }
 
 struct MainView: View {
@@ -116,7 +134,6 @@ struct MainView: View {
     @State private var typeOnceClosed = false
     /// Made-up data started from the same place, once.
     @State private var startedFresh = false
-    @AppStorage("cards.groupBy") private var groupBy = GroupBy.urgency
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -129,21 +146,24 @@ struct MainView: View {
                 .safeAreaInset(edge: .bottom) { prompt }
                 .navigationDestination(for: Route.self) { route in
                     switch route {
-                    case .card(let id): CardDetailView(id: id)
-                    case .decision(let id): DecisionDetailView(id: id)
+                    // Each its own screen: one swapped in for the next card starts fresh, not with
+                    // the last one's state (its next card, a draft).
+                    case .card(let id): CardDetailView(id: id).id(route)
+                    case .decision(let id): DecisionDetailView(id: id).id(route)
                     case .task(let id): TaskDetailView(id: id)
                     case .history(let key): HistoryDetailView(key: key)
                     }
                 }
-                .environment(\.stepOn, StepOn { next in
-                    // Gone meanwhile (handled on the Mac): back to the list instead.
-                    guard model.order(by: groupBy).contains(next), !path.isEmpty else {
-                        if !path.isEmpty { path.removeLast() }
-                        return
-                    }
-                    path[path.count - 1] = next
-                })
         }
+        // On the stack, not its first screen: what it pushes takes its environment from here.
+        .environment(\.stepOn, StepOn { next in
+            // Gone meanwhile (handled on the Mac): back to the list instead.
+            guard model.order(keeping: next).contains(next), !path.isEmpty else {
+                if !path.isEmpty { path.removeLast() }
+                return
+            }
+            path[path.count - 1] = next
+        })
         .sheet(item: $settings, onDismiss: sheetClosed) { page in SettingsView(start: page) }
         .sheet(item: $peek, onDismiss: sheetClosed) { task in
             TaskPeek(id: task.id) { path.append(.task($0)) }
@@ -260,7 +280,7 @@ struct MainView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 18) {
                     ForEach(HomeTab.allCases) { item in
-                        TabButton(title: item.title, count: count(item), selected: tab == item) {
+                        TabButton(title: item.title, symbol: item.symbol, count: count(item), selected: tab == item) {
                             tab = item
                         }
                         .accessibilityIdentifier("tab-\(item.rawValue)")
@@ -470,6 +490,7 @@ extension Route {
 /// One of the tabs: its name, and how many are in it.
 private struct TabButton: View {
     let title: LocalizedStringKey
+    let symbol: String
     let count: Int?
     let selected: Bool
     let action: () -> Void
@@ -477,6 +498,10 @@ private struct TabButton: View {
     var body: some View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(selected ? .ink : .dim)
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(.headline)
                     .foregroundStyle(selected ? .ink : .dim)

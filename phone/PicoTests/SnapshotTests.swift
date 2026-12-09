@@ -21,6 +21,10 @@ struct SnapshotTests {
         try await Snapshot.check("cards-by-project", dark: false, groupBy: .project) { NavigationStack { CardsView() } }
     }
 
+    @Test func cardsByPriority() async throws {
+        try await Snapshot.check("cards-by-priority", dark: false, groupBy: .priority) { NavigationStack { CardsView() } }
+    }
+
     @Test(arguments: [false, true])
     func aReplyToSendOrReactTo(dark: Bool) async throws {
         try await Snapshot.check("card-reply", dark: dark) { NavigationStack { CardDetailView(id: 5) } }
@@ -282,12 +286,13 @@ enum Snapshot {
         dark: Bool,
         width: CGFloat = 393,
         height: CGFloat = 852,
-        groupBy: GroupBy = .urgency,
+        groupBy: GroupBy = .none,
         @ViewBuilder _ view: () -> some View
     ) async throws {
         let file = "\(name)\(dark ? "-dark" : "").png"
         // What's kept on this simulator (a UI test's choices, yours) doesn't change the picture.
-        UserDefaults.standard.set(groupBy.rawValue, forKey: "cards.groupBy")
+        InboxSettings.shared.reset()
+        InboxSettings.shared.display.groupBy = groupBy
         let look = Appearance.shared
         (look.theme, look.accent, look.icon, look.island) = (.system, .teal, IconChoice(style: .soft3d, colour: nil), true)
         look.usageShows = .used

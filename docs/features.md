@@ -54,7 +54,10 @@ the iPhone calls isn't in the router any more).
 
 | Feature | API | Mac | iPhone | Notes |
 |---|---|---|---|---|
-| By urgency (urgent, important, normal, later), decisions first in each, or by project | | ✓ | ✓ | The same order on both. Mac: ⌘G; iPhone: the first group's menu. Kept. |
+| The inbox: most urgent first (decisions first in each level), or newest or oldest; grouped by priority, project or type, or not | | ✓ | ✓ | The same order on both. Display options over the inbox (Mac: also ⌘G). Kept per device. |
+| Inbox filters: unread only, type, from, project, priority | | ✓ | ✓ | Mac: a menu with "Add filter…"; iPhone: the system's menus. Each filtered field is a chip with ×. |
+| Priority marks: bars, red for urgent; 2–4 levels, each one's icon | | ✓ | ✓ | Settings → Appearance → Priorities. Kept per device. |
+| Unread: an accent dot at a card's left edge | | ✓ | ✓ | |
 | The next card is ready after you act: deciding, sending, Done or Later opens the one that takes its place | | ✓ | ✓ | Mac: a second click or key within 450 ms is for the card that went, and a click on the one that just opened keeps it open. iPhone: the next card's screen, with what's on its way hazed on top to take back (back to the list when it was the last). |
 | A closed decision has its one line (the command, the start of why, or the suggestion) | | ✓ | ✓ | |
 | The suggestion says why, in sight, under its option (not only behind ⚖ or ±) | | ✓ | ✓ | iPhone's row: "Suggested: X. Why." |

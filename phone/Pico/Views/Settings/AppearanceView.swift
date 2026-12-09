@@ -5,6 +5,7 @@ import SwiftUI
 
 struct AppearanceView: View {
     @Bindable private var look = Appearance.shared
+    @Bindable private var inbox = InboxSettings.shared
     @Environment(AppModel.self) private var model
 
     var body: some View {
@@ -47,6 +48,40 @@ struct AppearanceView: View {
                 Text("Accent")
             } footer: {
                 Text("What's running, what's suggested, the caret, and the app icon (unless it has a colour of its own).")
+            }
+            Section {
+                Picker("Levels", selection: Binding(
+                    get: { inbox.priorities.count },
+                    set: { inbox.priorities = Priorities(count: $0, icons: Priorities.defaultIcons($0)) }
+                )) {
+                    ForEach([2, 3, 4], id: \.self) { Text("\($0)").tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("priority-levels")
+                ForEach(Array(inbox.priorities.names.enumerated()), id: \.offset) { i, name in
+                    Menu {
+                        ForEach(PriorityIcon.allCases) { icon in
+                            Button {
+                                inbox.priorities.icons[i] = icon
+                            } label: {
+                                if inbox.priorities.icon(i) == icon { Label(icon.title, systemImage: "checkmark") } else { Text(icon.title) }
+                            }
+                        }
+                    } label: {
+                        HStack {
+                            Text(name).foregroundStyle(.ink)
+                            Spacer()
+                            PriorityMark(icon: inbox.priorities.icon(i))
+                            Text(inbox.priorities.icon(i).title).foregroundStyle(.dim)
+                            Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.dim)
+                        }
+                    }
+                    .accessibilityLabel("\(name)'s icon: \(inbox.priorities.icon(i).title)")
+                }
+            } header: {
+                Text("Priorities")
+            } footer: {
+                Text("Pico weighs everything on four levels; with fewer, the lower ones show together.")
             }
             Section {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 12)], spacing: 14) {

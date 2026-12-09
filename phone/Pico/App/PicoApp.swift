@@ -183,7 +183,8 @@ extension AppModel {
         if arguments.contains("-open-camera") { IntentInbox.ask(.camera) }
         if arguments.contains("-sample-data") {
             // A fresh start each time: what one run typed or chose doesn't carry into the next.
-            for key in ["home.draft", "cards.groupBy"] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in ["home.draft"] + InboxSettings.Keys.all { UserDefaults.standard.removeObject(forKey: key) }
+            InboxSettings.shared.reset()
             return .preview()
         }
         if arguments.contains("-unlinked") { LinkStore.clear() }

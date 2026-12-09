@@ -51,15 +51,6 @@ extension SourceLine {
     }
 }
 
-/// The one mark a card can carry: it's urgent (P0). Everything else is plain.
-struct UrgentMark: View {
-    var body: some View {
-        Image(systemName: "exclamationmark.triangle.fill")
-            .foregroundStyle(.red)
-            .accessibilityLabel("Urgent")
-    }
-}
-
 /// The chips under a title: its project, then the PRs and issues it's about.
 struct ChipsLine: View {
     let project: String?
@@ -225,9 +216,73 @@ func plain(_ markdown: String) -> String {
 #Preview {
     VStack(alignment: .leading, spacing: 16) {
         SourceLine(from: "Sam", place: "#releases", via: "slack")
-        UrgentMark()
+        PriorityMark(icon: .urgent, name: "Urgent")
         ChipsLine(project: "storefront", space: "Amplified", refs: [])
         HStack { StatusMark(status: .running); StatusMark(status: .blocked); StatusMark(status: .done) }
     }
     .padding()
+}
+
+/// A priority's mark, as on the Mac: bars like a signal (more filled, more urgent), red for what's
+/// urgent. Sized by the font around it.
+struct PriorityMark: View {
+    let icon: PriorityIcon
+    var name: String? = nil
+    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = 15
+
+    init(icon: PriorityIcon, name: String? = nil) {
+        self.icon = icon
+        self.name = name
+    }
+
+    /// The mark `p` shows with, as the levels are set.
+    init(priorities: Priorities, of p: Priority) {
+        let level = priorities.level(p)
+        self.init(icon: priorities.icon(level), name: priorities.name(level))
+    }
+
+    var body: some View {
+        mark
+            .frame(width: size, height: size)
+            .accessibilityElement()
+            .accessibilityLabel(name.map { Text($0) } ?? Text(""))
+            .accessibilityHidden(name == nil || icon == .none)
+    }
+
+    @ViewBuilder private var mark: some View {
+        switch icon {
+        case .urgent:
+            RoundedRectangle(cornerRadius: size * 0.22)
+                .fill(.red)
+                .padding(size / 14)
+                .overlay {
+                    Image(systemName: "exclamationmark")
+                        .font(.system(size: size * 0.55, weight: .heavy))
+                        .foregroundStyle(Color.canvas)
+                }
+        case .alert: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+        case .flame: Image(systemName: "flame.fill").foregroundStyle(.red)
+        case .arrowUp: Image(systemName: "arrow.up").foregroundStyle(.muted)
+        case .arrowDown: Image(systemName: "arrow.down").foregroundStyle(.muted)
+        case .dot: Circle().fill(Color.muted).padding(size * 0.29)
+        case .dashes:
+            HStack(spacing: size / 10) {
+                ForEach(0..<3, id: \.self) { _ in Capsule().fill(Color.muted).frame(height: size / 9) }
+            }
+            .padding(.horizontal, size / 14)
+        case .none: Color.clear
+        case .bars1, .bars2, .bars3:
+            let filled = icon == .bars3 ? 3 : icon == .bars2 ? 2 : 1
+            HStack(alignment: .bottom, spacing: size / 14 * 1.0) {
+                ForEach(0..<3, id: \.self) { i in
+                    RoundedRectangle(cornerRadius: size / 18)
+                        .fill(i < filled ? Color.muted : Color.dim.opacity(0.45))
+                        .frame(height: size * (4 + CGFloat(i) * 3) / 14)
+                }
+            }
+            .padding(.horizontal, size / 14)
+            .padding(.bottom, size / 14)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+    }
 }

@@ -8,7 +8,7 @@ async function signIn(page: Page, daemon: Daemon) {
   await live(page)
 }
 
-const cards = (page: Page) => page.getByRole('region', { name: 'Cards' })
+const cards = (page: Page) => page.getByRole('region', { name: 'Inbox' })
 /** Connected: the cards are in, and no word about the connection (it only shows when it's wrong). */
 async function live(page: Page) {
   await expect(cards(page).getByTestId('card').first()).toBeVisible()

@@ -13,7 +13,7 @@ test('the island shows what needs you beside the notch and opens into the panel 
 
   await island.hover()
   await expect(island).toHaveAttribute('data-mode', 'open')
-  const cards = page.getByRole('region', { name: 'Cards' })
+  const cards = page.getByRole('region', { name: 'Inbox' })
   await expect(cards.getByTestId('card')).toHaveCount(5)
   await expect(cards).toContainText('Squash or merge PR #42?')
 

@@ -41,7 +41,7 @@ something doesn't fit a layer's budget, it moves down a layer; it doesn't squeez
 | Layer | Where | It may show | You go deeper by |
 |---|---|---|---|
 | **Glance** | The island, the menu bar Pico, the iPhone's Dynamic Island | That something needs you, and how urgently: points of light, a count, Pico's pose | Opening the panel |
-| **List** | The panel's cards, tasks, history | Per item: a title, its age, chips for where it belongs, one line of what Pico found | Clicking the card |
+| **List** | The inbox's cards, tasks, history | Per item: its priority's mark, a title, its age, chips for where it belongs, one line of what Pico found | Clicking the card |
 | **Card** | An open card | What you need to decide or act: the question, the options (one line each), the next steps, the facts that bear on them | Clicking a chip, a step, ⚖ on an option, Read |
 | **Reader** | One panel over everything | The whole of one thing: a proposal, the checks, a file, an option's pros and cons and whether it can be undone | Asking about it |
 | **Ask** | The card's short chat ("Ask about this…") | Answers to your questions, with more context than the card holds; you can decide right there | — |
@@ -84,7 +84,9 @@ piece, unless none fits (then it's added here and in [docs/ui.md](docs/ui.md)).
 - Lucide icons, one stroke weight. An icon's colour carries the meaning (an open PR green, a
   merged one purple); the icon's shape says the kind.
 - Pico, the ring, is the only mascot: in the menu bar, the island and when nothing needs you.
-- One "new" mark (`NewMark`) on a card you haven't opened. A red ⚠ on urgent (P0) cards. No other
+- One "new" mark (`NewMark`): a dot in the accent at the left edge of a card you haven't opened,
+  like Mail's. One priority mark (`PriorityIcon`) before each card's title: bars like a signal,
+  red for urgent; how many levels and each one's icon are in Settings → Appearance. No other
   badges.
 
 ### Pills
@@ -110,7 +112,7 @@ Colour is a vocabulary. Each colour means one thing everywhere, on both devices,
 
 | Colour | Token | Means |
 |---|---|---|
-| Accent (teal unless you pick another) | `--accent` | You: the caret, your picks, selections, the main step's fill |
+| Accent (teal unless you pick another) | `--accent` | You: the caret, your picks, selections, the main step's fill, what you haven't opened yet |
 | Green | `--green` | Done or good: a check passed, an open PR, a step done |
 | Purple | `--merged` | Merged or completed (GitHub's purple) |
 | Red | `--red` | A problem: a failed check, urgent, out of usage |

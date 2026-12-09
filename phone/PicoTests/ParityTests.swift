@@ -279,17 +279,55 @@ struct MarkdownMoreTests {
 }
 
 struct GroupingTests {
-    @Test func byUrgencyDecisionsFirstAndQuarantineLast() {
+    @MainActor @Test func mostUrgentFirstDecisionsFirstInALevelAndQuarantineLast() {
+        let inbox = InboxSettings(defaults: UserDefaults(suiteName: "inbox-test-\(UUID())")!)
         let brief = Brief.sample
-        let groups = CardGroup.groups(brief, by: .urgency)
-        // As on the Mac: urgency first, and in each level its decisions first.
-        for group in groups where group.key != "quarantine" {
-            #expect(group.decisions.allSatisfy { $0.priority.rawValue == group.key })
-            #expect(group.cards.allSatisfy { $0.priority.rawValue == group.key })
+        let groups = inbox.arrange(brief, isNew: { _ in false })
+        // As on the Mac: one group, urgency first, and in each level its decisions first.
+        #expect(groups.first?.title == "")
+        let rows = groups.first?.items ?? []
+        #expect(rows.count == brief.needsYou.count + brief.cards.count - 1)
+        for (a, b) in zip(rows, rows.dropFirst()) {
+            #expect(a.priority <= b.priority)
+            if a.priority == b.priority { #expect(!(a.kind != .decision && b.kind == .decision)) }
         }
-        #expect(groups.flatMap(\.decisions).count == brief.needsYou.count, "every decision is in its urgency's group")
         #expect(groups.last?.title == "Quarantine")
-        #expect(groups.last?.cards.map(\.id) == [6])
+        #expect(groups.last?.items.map(\.key) == ["c6"])
+
+        inbox.display.groupBy = .priority
+        let levels = inbox.arrange(brief, isNew: { _ in false })
+        #expect(levels.dropLast().map(\.title) == levels.dropLast().compactMap(\.level).map { inbox.priorities.name($0) })
+        for group in levels where group.level != nil {
+            #expect(group.items.allSatisfy { inbox.priorities.level($0.priority) == group.level })
+        }
+    }
+
+    @MainActor @Test func priorityLevelsShowTogetherWithFewer() {
+        var p = Priorities()
+        #expect([Priority.p0, .p1, .p2, .p3].map(p.level) == [0, 1, 2, 3])
+        p = Priorities(count: 3, icons: Priorities.defaultIcons(3))
+        #expect([Priority.p0, .p1, .p2, .p3].map(p.level) == [0, 1, 1, 2])
+        #expect(p.names == ["Urgent", "Normal", "Low"])
+        p = Priorities(count: 2, icons: Priorities.defaultIcons(2))
+        #expect([Priority.p0, .p1, .p2, .p3].map(p.level) == [0, 1, 1, 1])
+    }
+
+    @MainActor @Test func filtersAndUnreadOnlyHideWhatTheyDontPick() {
+        let inbox = InboxSettings(defaults: UserDefaults(suiteName: "inbox-test-\(UUID())")!)
+        let brief = Brief.sample
+        let all = brief.needsYou.count + brief.cards.count
+        let count = { inbox.arrange(brief, isNew: { $0 == "c3" }).reduce(0) { $0 + $1.count } }
+        #expect(count() == all)
+        inbox.display.unreadOnly = true
+        #expect(count() == 1)
+        #expect(inbox.arrange(brief, isNew: { _ in false }, keep: "c3").flatMap(\.items).map(\.key) == ["c3"], "the open card stays")
+        inbox.display.unreadOnly = false
+        inbox.toggle(kind: .decision)
+        #expect(inbox.arrange(brief, isNew: { _ in false }).flatMap(\.items).allSatisfy { $0.kind == .decision })
+        inbox.priorities = Priorities(count: 3, icons: Priorities.defaultIcons(3))
+        inbox.toggle(level: 0)
+        inbox.priorities = Priorities()
+        #expect(inbox.filters.priority.isEmpty, "a different count drops the levels picked")
     }
 
     @MainActor @Test func aCardOpenedOnAnotherDeviceIsNotNewHere() {
@@ -332,21 +370,24 @@ struct GroupingTests {
 
     @MainActor @Test func theNextCardIsTheOneAfterElseTheOneBefore() {
         let model = AppModel.preview()
-        let order = model.order(by: .urgency)
+        InboxSettings.shared.reset()
+        let order = model.order()
         #expect(order.count >= 2)
-        #expect(model.next(after: order[0], by: .urgency) == order[1])
-        #expect(model.next(after: order[order.count - 1], by: .urgency) == order[order.count - 2])
-        #expect(model.next(after: .card(9999), by: .urgency) == nil)
+        #expect(model.next(after: order[0]) == order[1])
+        #expect(model.next(after: order[order.count - 1]) == order[order.count - 2])
+        #expect(model.next(after: .card(9999)) == nil)
     }
 
-    @Test func byProjectMostUrgentFirstAndNoProjectLast() {
+    @MainActor @Test func byProjectMostUrgentFirstAndNoProjectLast() {
+        let inbox = InboxSettings(defaults: UserDefaults(suiteName: "inbox-test-\(UUID())")!)
+        inbox.display.groupBy = .project
         var brief = Brief.sample
         brief.cards.append(Card(id: 9, title: "loose", tone: .info, priority: .p0, createdAt: .now, updatedAt: .now))
-        let groups = CardGroup.groups(brief, by: .project)
+        let groups = inbox.arrange(brief, isNew: { _ in false })
         #expect(groups.first?.title == "production")
-        #expect(groups.dropLast().last?.title == "Other")
+        #expect(groups.dropLast().last?.title == "No project")
         #expect(groups.last?.title == "Quarantine")
-        #expect(groups.first { $0.title == "storefront" }?.decisions.map(\.decisionId) == [12])
+        #expect(groups.first { $0.title == "storefront" }?.items.filter { $0.kind == .decision }.map(\.key) == ["d12"])
     }
 
     @Test func laterSaysWhatsScheduled() {

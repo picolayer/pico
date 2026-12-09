@@ -41,9 +41,7 @@ struct DecisionDetailView: View {
                         SourceLink(source: source)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        if decision.priority == .p0 {
-                            UrgentMark()
-                        }
+                        PriorityMark(priorities: InboxSettings.shared.priorities, of: decision.priority)
                         Text(decision.headline)
                             .font(.title3.weight(.bold))
                             .foregroundStyle(.ink)

@@ -11,7 +11,7 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
-- The cards are the **Inbox**, and the views have icons. Over it: show unread only, a filter menu (type, from, project, priority; several at once, each a chip you can drop) and display options (group by priority, project or type, or not at all; order by priority, newest or oldest; unread first; what's put off). Remembered on each device. ⌘G steps through the groupings.
+- The cards are the **Inbox**, and the views have icons. Over it: show unread only, a filter menu (type, from, project, priority; several at once, each a chip you can drop) and display options (group by priority, project or type, or not at all; order by priority, newest or oldest; unread first; what's put off). Remembered on each device. ⌘G steps through the groupings. The same on the iPhone, with its own menus.
 - Each card shows its priority's icon (bars, red for urgent), like Linear's. Settings → Appearance → Priorities: two, three or four levels, and each level's icon.
 - When Slack can't be reached for a while (signed out, the token refused), the panel and the iPhone say so over the cards, so an empty list means nothing's waiting (the brief's `sources_down`).
 - A card you open on one device is no longer new on the others (`POST /v1/opened/{key}`, the brief's `opened`). At a glance, only what you haven't opened anywhere lights up (the island's colour, Pico's pose in the menu bar, the Live Activity's colour); what you've seen still counts, quietly.
@@ -238,6 +238,7 @@ while it changes fast), and commits follow
   through the API) are kept only in developer mode; what went wrong is always kept.
 
 ### Fixed
+- On the iPhone, sending a reply or reacting ✅ shows the next card, as it should, instead of going back to the list (the card screens never got the way to step on, and a card swapped in kept the last one's next).
 - A card you haven't opened is marked with a dot in your accent at its edge (like Mail's), not a bell.
 - A card's links are short on the Mac: a Slack thread reads "Slack thread", a PR "#43", anything else its site and path, not the whole URL. A link to the message the card is about isn't repeated (it opens from the card's mark), on the Mac and the iPhone.
 

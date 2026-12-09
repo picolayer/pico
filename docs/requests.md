@@ -493,7 +493,7 @@ live in `design.md` say so.
 - [x] Audit items 18 (new on every device) and 3 (what you've seen doesn't light up).
 - [x] Audit item 13: say when a source is down (Slack), so an empty list means nothing's waiting.
 - [x] Card links read short: a Slack thread as "Slack thread", not its whole URL.
-- [ ] An accent dot for unread cards; Cards renamed Inbox, icons on the views; Linear-style inbox filters and display options; priority icons, with settings for how many levels and each one's icon (Mac done; iPhone next).
+- [x] An accent dot for unread cards; Cards renamed Inbox, icons on the views; Linear-style inbox filters and display options; priority icons, with settings for how many levels and each one's icon (Mac and iPhone).
 
 ### Website
 - [x] A website for Pico with a waitlist: what Pico is, how it works, its features, Pico's poses, questions, and a waitlist form with a privacy note. Static, built with Bun; the waitlist saves to a Google Sheet through an Apps Script web app. Tests and end to end in Chromium and the iPhone's WebKit (PR #52, closed in favour of the move below).

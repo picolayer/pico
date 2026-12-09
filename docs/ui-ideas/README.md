@@ -43,13 +43,14 @@ _Over the prompt._ Your last message stays above the prompt while Pico works on 
 
 ## How cards are grouped
 
-_The panel's middle._ Decisions first, then cards by urgency (or by project with ⌘G), each group under a small heading.
+_The inbox._ Most urgent first, decisions first in each level; grouped by priority, project or type from the display options (⌘G), or not at all. Filters and unread only over it, like Linear's inbox.
 
 | Id | Idea | What it is | Status |
 |---|---|---|---|
-| `list-a` | Headed groups | Group names in small caps, cards under them. | built |
+| `list-a` | Headed groups | Group names in small caps, cards under them. | built (one of the display options; not grouped is the default) |
 | `list-b` | Three tabs | Split by what it asks of you, not by urgency; urgency becomes a mark on the card. | idea |
-| `list-c` | Urgency edge | No headings: one sorted list, and a coloured edge says how urgent each is. | idea |
+| `list-c` | Urgency edge | No headings: one sorted list, and a coloured edge says how urgent each is. | dropped |
+| `list-e` | Linear's inbox | One sorted list with a priority mark on each card (bars, red for urgent); unread only, a filter menu and display options over it. | built |
 | `list-d` | Project folders | By project, each folding away; a closed one still says if a decision waits in it. | idea |
 
 ## A card, closed
@@ -62,6 +63,7 @@ _Each item in the list._ Title and age, then the project and PR chips, then a li
 | `card-b` | Mail-style row | One line each, like an inbox: twice as many fit; open one for the rest. | idea |
 | `card-c` | Next step on the card | The recommended step is a button right on the closed card, so most cards take one click. | idea |
 | `card-d` | Kind glyph | A square on the left says what kind of card it is: a reply, a decision, finished work, a check. | idea |
+| `card-e` | Unread dot | An accent dot at the card's left edge, like Mail's, instead of the bell. | built |
 
 ## A decision's options
 
@@ -207,3 +209,7 @@ _Beside the Mac's notch._ Closed, it's the notch, with points of light beside it
 ## Notes
 
 - 2026-12-08: catalog started, 68 ideas across 17 parts of the app. Nothing picked yet.
+- 2026-12-09: `list-e` (Linear's inbox: priority marks, unread only, filters, display options) and
+  `card-e` (the unread dot) built, as asked with Linear's screenshots. `list-c` dropped: the
+  priority mark says how urgent each card is, without colour on the card. Not drawn in the
+  catalog: the app is the drawing.

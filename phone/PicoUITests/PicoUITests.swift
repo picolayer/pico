@@ -43,7 +43,7 @@ final class PicoUITests: XCTestCase {
         prompt.tap()
         prompt.typeText("Half a thought")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 3))
-        app.staticTexts["Decide"].tap()
+        app.buttons["tab-cards"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "a tap outside the prompt closes the keyboard")
         XCTAssertEqual(prompt.value as? String, "Half a thought")
         // Return sends it, as Enter does on the Mac, and the keyboard goes.
@@ -188,8 +188,8 @@ final class ParityUITests: XCTestCase {
     func testCardsQuarantineReactionsAndProjects() throws {
         let app = launch()
 
-        // Grouped by urgency, with what looks like an attack last.
-        XCTAssertTrue(app.staticTexts["Urgent"].exists)
+        // Most urgent first, with what looks like an attack last.
+        XCTAssertTrue(app.buttons["inbox-display"].exists)
         app.swipeUp()
         XCTAssertTrue(app.staticTexts["Quarantine"].waitForExistence(timeout: 5))
         shot(app, "c1-quarantine-group")
@@ -232,9 +232,9 @@ final class ParityUITests: XCTestCase {
         app.buttons["pico"].tap()
 
         // By project instead.
-        app.buttons["group-by"].tap()
-        app.buttons["By Project"].tap()
-        XCTAssertTrue(app.staticTexts["Urgent"].waitForNonExistence(timeout: 3), "no urgency groups")
+        app.buttons["inbox-display"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Group By'")).firstMatch.tap()
+        app.buttons["Project"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["production, 1"].firstMatch.waitForExistence(timeout: 5) || app.staticTexts["pico, 2"].firstMatch.exists)
         shot(app, "c4-by-project")
     }

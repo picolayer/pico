@@ -219,18 +219,22 @@ final class AppModel {
     /// What needs you, for the tab's badge: open decisions and cards, not good news (work finished).
     var waitingCount: Int { (brief?.needsYou.count ?? 0) + (brief?.cards.filter { $0.tone != .done }.count ?? 0) }
 
-    /// The decisions and cards in the order the Cards tab shows them.
-    func order(by: GroupBy) -> [Route] {
+    /// The inbox's groups, as its filters and display options say. `keep` stays though the
+    /// filters would hide it (the card open now: opening it made it read).
+    func groups(keeping keep: Route? = nil) -> [CardGroup] {
         guard let brief else { return [] }
-        return CardGroup.groups(brief, by: by).flatMap { group in
-            group.decisions.map { Route.decision($0.decisionId) } + group.cards.map { Route.card($0.id) }
-        }
+        return InboxSettings.shared.arrange(brief, isNew: isNew, keep: keep?.key)
+    }
+
+    /// The decisions and cards in the order the inbox shows them.
+    func order(keeping keep: Route? = nil) -> [Route] {
+        groups(keeping: keep).flatMap { $0.items.map(\.route) }
     }
 
     /// What to show after acting on `route` (ask before acting: acting takes it off the list): the
     /// card after it, or the one before when it was the last; nil when it was the only one.
-    func next(after route: Route, by: GroupBy) -> Route? {
-        let order = order(by: by)
+    func next(after route: Route) -> Route? {
+        let order = order(keeping: route)
         guard let i = order.firstIndex(of: route) else { return nil }
         if i + 1 < order.count { return order[i + 1] }
         return i > 0 ? order[i - 1] : nil
