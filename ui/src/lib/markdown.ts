@@ -1,10 +1,12 @@
 // A small markdown reader for write-ups: headings, paragraphs, lists, quotes, code, tables (also as a
 // database prints them), bold, italics, inline code and links. It returns plain data the reader renders
-// with ordinary elements, never HTML: what a worker writes can't run as code in the panel.
+// with ordinary elements, never HTML: what a worker writes can't run as code in the panel. The one
+// tag it reads is `<br>` (`<br/>`, `<br />`): a line break, as workers write one; on its own it's nothing.
 
 export type Inline =
   | { kind: 'text' | 'bold' | 'italic' | 'code'; text: string }
   | { kind: 'link'; text: string; url: string }
+  | { kind: 'break'; text: '\n' }
 
 export type Block =
   | { kind: 'heading'; level: number; inline: Inline[] }
@@ -93,7 +95,7 @@ function list(lines: string[], start: number): { block: List; next: number } {
         continue
       }
       if (/\d/.test(m[2]!) !== ordered) break
-      items.push({ inline: inline(m[3]!), lists: [] })
+      items.push({ inline: trimmed(inline(m[3]!)), lists: [] })
       i += 1
       continue
     }
@@ -145,7 +147,8 @@ export function blocks(md: string, { breaks = false }: { breaks?: boolean } = {}
   const lines = md.replace(/\r\n?/g, '\n').split('\n')
   let para: string[] = []
   const flush = () => {
-    if (para.length > 0) out.push({ kind: 'para', inline: inline(para.join(breaks ? '\n' : ' ')) })
+    const parts = para.length > 0 ? trimmed(inline(para.join(breaks ? '\n' : ' '))) : []
+    if (parts.length > 0) out.push({ kind: 'para', inline: parts })
     para = []
   }
   for (let i = 0; i < lines.length; i++) {
@@ -208,14 +211,14 @@ export function blocks(md: string, { breaks = false }: { breaks?: boolean } = {}
   return out
 }
 
-/** `**bold**`, `*italic*` / `_italic_`, `` `code` ``, `[text](url)`, bare http(s) URLs. */
+/** `**bold**`, `*italic*` / `_italic_`, `` `code` ``, `[text](url)`, bare http(s) URLs, `<br>`. */
 const INLINE =
-  /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]])|(?<![\w*])\*([^*\s][^*]*)\*(?!\w)|(?<!\w)_([^_\s][^_]*)_(?!\w)/g
+  /(<[bB][rR]\s*\/?>)|\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]])|(?<![\w*])\*([^*\s][^*]*)\*(?!\w)|(?<!\w)_([^_\s][^_]*)_(?!\w)/g
 
 /** Bold or italic text, with the links and code in it still links and code: `**Issue
  * https://github.com/o/r/issues/1 has no assignee**` keeps its link. */
 function styled(text: string, kind: 'bold' | 'italic'): Inline[] {
-  return inline(text).map((p) => (p.kind === 'link' || p.kind === 'code' ? p : { kind, text: p.text }))
+  return inline(text).map((p) => (p.kind === 'link' || p.kind === 'code' || p.kind === 'break' ? p : { kind, text: p.text }))
 }
 
 export function inline(s: string): Inline[] {
@@ -224,15 +227,27 @@ export function inline(s: string): Inline[] {
   for (const m of s.matchAll(INLINE)) {
     const start = m.index ?? 0
     if (start > at) out.push({ kind: 'text', text: s.slice(at, start) })
-    if (m[1] !== undefined) out.push(...styled(m[1], 'bold'))
-    else if (m[2] !== undefined) out.push({ kind: 'code', text: m[2] })
-    else if (m[3] !== undefined) out.push({ kind: 'link', text: m[3], url: m[4]! })
-    else if (m[5] !== undefined) out.push({ kind: 'link', text: m[5].replace(/^https?:\/\/(www\.)?/, ''), url: m[5] })
-    else out.push(...styled((m[6] ?? m[7])!, 'italic'))
+    if (m[1] !== undefined) out.push({ kind: 'break', text: '\n' })
+    else if (m[2] !== undefined) out.push(...styled(m[2], 'bold'))
+    else if (m[3] !== undefined) out.push({ kind: 'code', text: m[3] })
+    else if (m[4] !== undefined) out.push({ kind: 'link', text: m[4], url: m[5]! })
+    else if (m[6] !== undefined) out.push({ kind: 'link', text: m[6].replace(/^https?:\/\/(www\.)?/, ''), url: m[6] })
+    else out.push(...styled((m[7] ?? m[8])!, 'italic'))
     at = start + m[0].length
   }
   if (at < s.length) out.push({ kind: 'text', text: s.slice(at) })
   return out
+}
+
+/** `parts` without the line breaks (and blank text) at its ends: a `<br>` closing a paragraph, or
+ * one on a line of its own, adds nothing. */
+function trimmed(parts: Inline[]): Inline[] {
+  const blank = (p: Inline | undefined) => p !== undefined && (p.kind === 'break' || (p.kind === 'text' && p.text.trim() === ''))
+  let a = 0
+  let b = parts.length
+  while (a < b && blank(parts[a])) a += 1
+  while (b > a && blank(parts[b - 1])) b -= 1
+  return parts.slice(a, b)
 }
 
 /** `doc` without its first heading when that only says `title` again (the reader shows it). */

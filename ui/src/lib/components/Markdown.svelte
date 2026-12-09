@@ -33,7 +33,7 @@
         thread={tasks?.thread(t.task) ?? []}
       />{:else}{t.text}{/if}{/each}{/snippet}
 
-{#snippet line(parts: Inline[])}{#each parts as p, i (i)}{#if p.kind === 'bold'}<strong>{p.text}</strong
+{#snippet line(parts: Inline[])}{#each parts as p, i (i)}{#if p.kind === 'break'}<br />{:else if p.kind === 'bold'}<strong>{p.text}</strong
       >{:else if p.kind === 'italic'}<em>{p.text}</em>{:else if p.kind === 'code'}<code>{p.text}</code
       >{:else if p.kind === 'link' && mention(p.url) && (p.text === p.url || p.url.includes(p.text))}<Mention
         m={mention(p.url)!}

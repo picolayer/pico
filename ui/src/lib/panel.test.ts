@@ -2756,7 +2756,7 @@ test('history: an entry opens in full: its checks, details, what it made, and wh
   const { api, user } = await open()
   api.brief({})
   api.handled = [{ key: 'c30', title: 'Fix flaky test', project: 'ingest', outcome: 'Done', at: NOW }]
-  api.files['/work/t3/notes.md'] = '# What changed'
+  api.files['/work/t3/notes.md'] = '# What changed\n\nRun `make env` once.\n\n<br>\n'
   api.details['c30'] = {
     item: api.handled[0]!,
     card: note(30, 'Fix flaky test', {
@@ -2779,7 +2779,11 @@ test('history: an entry opens in full: its checks, details, what it made, and wh
   expect(reader).toHaveTextContent('tool Bash $ cargo test')
   // What it made opens from there.
   await user.click(within(reader).getByRole('button', { name: 'Notes' }))
-  expect(await within(await screen.findByRole('dialog')).findByText('What changed')).toBeInTheDocument()
+  const notes = await screen.findByRole('dialog')
+  expect(await within(notes).findByText('What changed')).toBeInTheDocument()
+  // A `<br>` the worker ended it with isn't shown as text.
+  expect(notes).toHaveTextContent('Run make env once.')
+  expect(notes).not.toHaveTextContent('<br>')
 })
 
 describe('one card after another', () => {

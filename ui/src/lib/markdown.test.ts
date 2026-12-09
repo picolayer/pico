@@ -200,3 +200,40 @@ test('a link inside bold text is still a link', () => {
     { kind: 'link', text: 'the run', url: 'https://ci.example/1' },
   ])
 })
+
+test('a write-up ending in <br> ends with its last paragraph, the tag not shown', () => {
+  // As a worker wrote one: its last line a bare `<br>` after a blank line.
+  const md = 'After merge, everyone needs to run `make env` once to get the settings.\n\n<br>\n'
+  expect(blocks(md)).toEqual([
+    {
+      kind: 'para',
+      inline: [
+        { kind: 'text', text: 'After merge, everyone needs to run ' },
+        { kind: 'code', text: 'make env' },
+        { kind: 'text', text: ' once to get the settings.' },
+      ],
+    },
+  ])
+  for (const tag of ['<br/>', '<br />', '<BR>']) expect(blocks(`Done.\n\n${tag}`)).toHaveLength(1)
+  expect(blocks('Done.<br>')).toEqual([{ kind: 'para', inline: [{ kind: 'text', text: 'Done.' }] }])
+  expect(blocks('- one<br>')).toMatchObject([{ kind: 'list', items: [{ inline: [{ kind: 'text', text: 'one' }] }] }])
+})
+
+test('<br> inside text is a line break; in code it stays as written', () => {
+  expect(inline('one<br>two <br/> **three<br />four**')).toEqual([
+    { kind: 'text', text: 'one' },
+    { kind: 'break', text: '\n' },
+    { kind: 'text', text: 'two ' },
+    { kind: 'break', text: '\n' },
+    { kind: 'text', text: ' ' },
+    { kind: 'bold', text: 'three' },
+    { kind: 'break', text: '\n' },
+    { kind: 'bold', text: 'four' },
+  ])
+  expect(inline('use `<br>` for a break')).toEqual([
+    { kind: 'text', text: 'use ' },
+    { kind: 'code', text: '<br>' },
+    { kind: 'text', text: ' for a break' },
+  ])
+  expect(inline('<b>not this</b>')).toEqual([{ kind: 'text', text: '<b>not this</b>' }])
+})

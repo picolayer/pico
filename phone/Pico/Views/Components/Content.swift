@@ -173,6 +173,7 @@ struct MarkdownTable: Equatable, Sendable {
 /// Text in a line: Markdown's inline styles, bare links named, task ids linked.
 enum Inline {
     static func text(_ text: String, tasks: Set<Int> = []) -> AttributedString {
+        let text = breaks(text)
         let marked = linkTasks(linkBare(text), known: tasks)
         guard var out = try? AttributedString(markdown: marked, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else {
             return AttributedString(text)
@@ -238,6 +239,22 @@ enum Inline {
             }
         }
     }
+
+    /// `<br>` (`<br/>`, `<br />`) as the line break workers mean by it, outside code; none at the
+    /// ends. It's the one HTML tag read: anything else shows as written.
+    static func breaks(_ text: String) -> String {
+        let out = outsideCode(text) { part in replace(lineBreak, in: part) { _ in "\n" } }
+        return out == text ? text : out.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// A line that's only `<br>`s: nothing, as a blank line is.
+    static func onlyBreaks(_ line: String) -> Bool {
+        let ns = line as NSString
+        return !line.isEmpty && lineBreak.stringByReplacingMatches(in: line, range: NSRange(location: 0, length: ns.length), withTemplate: "")
+            .trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private static let lineBreak = try! NSRegularExpression(pattern: "<br\\s*/?>", options: .caseInsensitive)
 
     /// `t24`, when Pico knows task 24, as a link that opens it.
     static func linkTasks(_ text: String, known: Set<Int>) -> String {
@@ -327,7 +344,7 @@ struct MarkdownBlock: Identifiable, Equatable, Sendable {
                 flush()
                 add(.table(printed.table), line)
                 i = printed.next
-            } else if line.isEmpty {
+            } else if line.isEmpty || Inline.onlyBreaks(line) {
                 flush()
             } else if line.contains("|"), i < lines.count, let aligns = MarkdownTable.aligns(lines[i]) {
                 flush()
