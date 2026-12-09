@@ -11,7 +11,7 @@ use crate::AppState;
 use crate::links::IslandTarget;
 use crate::push::Outcome;
 use chrono::Duration;
-use pico_protocol::{Brief, TaskStatus, Time};
+use pico_protocol::{Brief, CardTone, Priority, TaskStatus, Time};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -33,6 +33,9 @@ pub struct Island {
     pub count: usize,
     /// When it changes on its own (work done stops showing).
     pub until: Option<Time>,
+    /// What needs you most, for its colour (the Mac island's points): `urgent`, `decision` or
+    /// `card`. Only when the pose is `needs`.
+    pub ahead: Option<&'static str>,
 }
 
 impl Island {
@@ -45,10 +48,22 @@ impl Island {
 /// The most pressing first: what needs you, what's blocked, work going on (a worker at it, or the
 /// lead thinking about what you said), and work just finished. Nothing while idle.
 pub fn from(brief: &Brief, now: Time) -> Option<Island> {
-    let island = |pose, label, count| Some(Island { pose, label, count, until: None });
-    let needs = brief.needs_you.len() + brief.cards.len();
+    let island = |pose, label, count| Some(Island { pose, label, count, until: None, ahead: None });
+    // Good news (work finished) is worth knowing, but doesn't need you.
+    let cards = brief.cards.iter().filter(|c| c.tone != CardTone::Done);
+    let needs = brief.needs_you.len() + cards.clone().count();
     if needs > 0 {
-        return island("needs", if needs == 1 { "needs you" } else { "need you" }, needs);
+        let urgent = brief.needs_you.iter().any(|d| d.priority == Priority::P0)
+            || cards.clone().any(|c| c.priority == Priority::P0 || (c.tone == CardTone::Alert && !c.keep));
+        let ahead = if urgent {
+            "urgent"
+        } else if !brief.needs_you.is_empty() {
+            "decision"
+        } else {
+            "card"
+        };
+        let label = if needs == 1 { "needs you" } else { "need you" };
+        return Some(Island { pose: "needs", label, count: needs, until: None, ahead: Some(ahead) });
     }
     if !brief.blocked.is_empty() {
         return island("blocked", "blocked", brief.blocked.len());
@@ -63,7 +78,7 @@ pub fn from(brief: &Brief, now: Time) -> Option<Island> {
     }
     let recent: Vec<Time> = brief.done.iter().map(|t| t.last_activity_at).filter(|at| now - *at < DONE_FOR).collect();
     let last = recent.iter().max()?;
-    Some(Island { pose: "done", label: "done", count: recent.len(), until: Some(*last + DONE_FOR) })
+    Some(Island { pose: "done", label: "done", count: recent.len(), until: Some(*last + DONE_FOR), ahead: None })
 }
 
 /// What a push does to the activity.
@@ -92,6 +107,9 @@ pub fn payload(event: Event, island: &Island, colour: u32, spin: f64, now: Time)
     });
     if let Some(until) = island.until {
         aps["stale-date"] = json!(until.timestamp());
+    }
+    if let Some(ahead) = island.ahead {
+        aps["content-state"]["ahead"] = json!(ahead);
     }
     match event {
         Event::Start => {
@@ -174,7 +192,7 @@ pub async fn run(state: Arc<AppState>) {
                 (Some(i), _) => i.clone(),
                 // Ending: the last it showed, or Pico idle.
                 (None, Some((s, _, _))) => s.clone(),
-                (None, None) => Island { pose: "idle", label: "", count: 0, until: None },
+                (None, None) => Island { pose: "idle", label: "", count: 0, until: None, ahead: None },
             };
             if shown.pose == "working" {
                 spin = (spin + 45.0) % 360.0;
@@ -246,9 +264,29 @@ mod tests {
         assert_eq!(from(&done, at(8)), None, "done shows ten minutes");
     }
 
+    fn card(tone: &str, priority: &str) -> Value {
+        json!({
+            "id": 1, "title": "c", "body": null, "tone": tone, "task_id": null, "situation_id": null,
+            "priority": priority, "links": [], "by": "rule", "created_at": at(0),
+            "updated_at": at(0),
+        })
+    }
+
+    #[test]
+    fn work_finished_doesnt_need_you_and_the_most_pressing_gives_the_colour() {
+        let finished = brief(json!({ "cards": [card("done", "P2")] }));
+        assert_eq!(from(&finished, at(0)), None, "good news alone: nothing needs you");
+        let news = from(&brief(json!({ "cards": [card("done", "P2"), card("info", "P2")] })), at(0)).unwrap();
+        assert_eq!((news.pose, news.count, news.ahead), ("needs", 1, Some("card")));
+        let urgent = from(&brief(json!({ "cards": [card("info", "P0")] })), at(0)).unwrap();
+        assert_eq!(urgent.ahead, Some("urgent"));
+        let payload = payload(Event::Update, &urgent, 0x00f0c8, 0.0, at(0));
+        assert_eq!(payload["aps"]["content-state"]["ahead"], "urgent");
+    }
+
     #[test]
     fn the_push_is_what_the_phones_activity_decodes() {
-        let i = Island { pose: "needs", label: "need you", count: 2, until: None };
+        let i = Island { pose: "needs", label: "need you", count: 2, until: None, ahead: None };
         let p = payload(Event::Start, &i, 0x2f_d4_bf, 0.0, at(0));
         assert_eq!(p["aps"]["event"], "start");
         assert_eq!(p["aps"]["timestamp"], at(0).timestamp());
@@ -260,7 +298,7 @@ mod tests {
         assert_eq!(p["aps"]["attributes"], json!({}));
         assert_eq!(p["aps"]["input-push-token"], 1);
         assert_eq!(p["aps"]["alert"]["body"], "2 need you");
-        let done = Island { pose: "done", label: "done", count: 1, until: Some(at(10)) };
+        let done = Island { pose: "done", label: "done", count: 1, until: Some(at(10)), ahead: None };
         let p = payload(Event::Update, &done, 1, 0.0, at(0));
         assert_eq!(p["aps"]["stale-date"], at(10).timestamp());
         assert!(p["aps"].get("alert").is_none() && p["aps"].get("attributes").is_none());
@@ -277,8 +315,8 @@ mod tests {
             colour: 1,
             topic: None,
         };
-        let running = Island { pose: "working", label: "running", count: 1, until: None };
-        let needs = Island { pose: "needs", label: "needs you", count: 1, until: None };
+        let running = Island { pose: "working", label: "running", count: 1, until: None, ahead: None };
+        let needs = Island { pose: "needs", label: "needs you", count: 1, until: None, ahead: None };
         let none = Sent::default();
 
         // Nothing running there: start one, loudly; not again while its token is on its way.

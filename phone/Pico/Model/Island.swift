@@ -16,6 +16,8 @@ struct IslandState: Equatable, Sendable {
     var count: Int
     /// When to look again (work done shows for ten minutes).
     var until: Date?
+    /// What needs you most, for its colour: `urgent`, `decision` or `card` (the Mac island's points).
+    var ahead: String?
 
     /// How long Pico shows work just finished.
     static let doneFor: TimeInterval = 10 * 60
@@ -25,8 +27,14 @@ struct IslandState: Equatable, Sendable {
     /// the Mac can't be reached (Pico then sleeps in an island already showing: `offline`).
     static func from(_ brief: Brief?, connected: Bool, now: Date = .now) -> IslandState? {
         guard connected, let brief else { return nil }
-        let needs = brief.needsYou.count + brief.cards.count
-        if needs > 0 { return IslandState(pose: .needs, label: needs == 1 ? "needs you" : "need you", count: needs) }
+        // Good news (work finished) is worth knowing, but doesn't need you.
+        let cards = brief.cards.filter { $0.tone != .done }
+        let needs = brief.needsYou.count + cards.count
+        if needs > 0 {
+            let urgent = brief.needsYou.contains { $0.priority == .p0 } || cards.contains { $0.priority == .p0 || ($0.tone == .alert && !$0.keep) }
+            let ahead = urgent ? "urgent" : brief.needsYou.isEmpty ? "card" : "decision"
+            return IslandState(pose: .needs, label: needs == 1 ? "needs you" : "need you", count: needs, ahead: ahead)
+        }
         if !brief.blocked.isEmpty { return IslandState(pose: .blocked, label: "blocked", count: brief.blocked.count) }
         let running = brief.inProgress.filter { $0.status == .running || $0.status == .starting }.count
         if running > 0 { return IslandState(pose: .working, label: "running", count: running) }
@@ -102,7 +110,7 @@ final class Island {
         shown = state
         shownColour = colour
         await Self.apply(ActivityContent(
-            state: PicoActivityAttributes.ContentState(pose: state.pose, label: state.label, count: state.count, spin: spin, colour: colour),
+            state: PicoActivityAttributes.ContentState(pose: state.pose, label: state.label, count: state.count, spin: spin, colour: colour, ahead: state.ahead),
             staleDate: state.until))
     }
 

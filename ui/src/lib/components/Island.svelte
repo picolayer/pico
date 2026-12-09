@@ -74,7 +74,7 @@
     return () => light?.removeEventListener('change', read)
   })
 
-  const lights = $derived(ears(pico.brief, pico.items.length))
+  const lights = $derived(ears(pico.brief, pico.needing))
   /** Pico, the mascot, beside the notch: on, and with something to show (idle, the notch alone). */
   const mascot = $derived(pico.trayPico && pico.pose !== 'idle')
   /** How wide what each ear shows is (closed: Pico and the count; the point and the count). */

@@ -1364,12 +1364,12 @@ describe('the cards view (what you see by default)', () => {
     expect(await screen.findByText('Nothing needs you.')).toBeInTheDocument()
   })
 
-  test('the tray count follows every card', async () => {
-    const { api, host, user } = await open()
-    api.brief({ needs_you: [squash, rmrf], cards: [serde] })
+  test('the tray count follows what needs you: not work finished (good news)', async () => {
+    const { api, host } = await open()
+    api.brief({ needs_you: [squash, rmrf], cards: [serde, staging] })
     await screen.findByText('Squash or merge PR #42?')
-    expect(host.counts.at(-1)).toBe(3)
-    api.brief({ needs_you: [rmrf], cards: [serde] })
+    expect(host.counts.at(-1)).toBe(3) // serde is work finished: worth knowing, waits on nothing
+    api.brief({ needs_you: [rmrf], cards: [serde, staging] })
     await waitFor(() => expect(host.counts.at(-1)).toBe(2))
   })
 

@@ -126,10 +126,25 @@ struct PicoActivityAttributes: ActivityAttributes {
         var spin: Double
         /// The accent's bright shade.
         var colour: UInt32
+        /// What needs you most: `urgent`, `decision` or `card`, for the count's colour (the Mac
+        /// island's points of light); nil otherwise.
+        var ahead: String? = nil
     }
 }
 
 extension PicoActivityAttributes.ContentState {
+    /// The count's colour: what needs you most in its neon (red urgent, pink a decision, amber a
+    /// card), as the Mac's island; else the accent.
+    var countColour: UInt32 {
+        guard pose == .needs else { return colour }
+        switch ahead {
+        case "urgent": return 0xFF3B5C
+        case "decision": return 0xFF3DF0
+        case "card": return 0xFFB224
+        default: return colour
+        }
+    }
+
     /// The count as the island's right side shows it: "3", "✓ 4" when done, "zz" asleep (the
     /// Mac can't be reached).
     var shortCount: String {
@@ -151,7 +166,7 @@ struct IslandCount: View {
         Text(state.shortCount)
             .font(.system(.body, design: .rounded).weight(.semibold))
             .monospacedDigit()
-            .foregroundStyle(Color(hex: state.colour).opacity(state.pose == .asleep ? 0.5 : 1))
+            .foregroundStyle(Color(hex: state.countColour).opacity(state.pose == .asleep ? 0.5 : 1))
     }
 }
 

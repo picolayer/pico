@@ -678,6 +678,10 @@ struct PicoMascotTests {
         #expect(IslandState.from(brief, connected: true, now: now) == IslandState(pose: .working, label: "running", count: 2))
         brief.blocked = [task(.blocked)]
         #expect(IslandState.from(brief, connected: true, now: now)?.pose == .blocked)
+        brief.cards = [Card(id: 9, title: "Bumped serde", tone: .done, priority: .p2, createdAt: now, updatedAt: now)]
+        #expect(IslandState.from(brief, connected: true, now: now)?.pose == .blocked, "work finished doesn't need you")
+        brief.cards.append(Card(id: 10, title: "Staging is slow", tone: .info, priority: .p2, createdAt: now, updatedAt: now))
+        #expect(IslandState.from(brief, connected: true, now: now) == IslandState(pose: .needs, label: "needs you", count: 1, ahead: "card"))
         brief.needsYou = Brief.sample.needsYou
         #expect(IslandState.from(brief, connected: true, now: now)?.pose == .needs)
         #expect(IslandState.from(brief, connected: false, now: now) == nil, "not while the Mac is away")
@@ -691,9 +695,12 @@ struct PicoMascotTests {
     /// `the_push_is_what_the_phones_activity_decodes`) is what the activity decodes, with Apple's
     /// default decoding; and what the phone registers is what the Mac reads.
     @Test func theMacsIslandPushDecodesAndTheRegistrationIsTheMacs() throws {
-        let fromTheMac = #"{"pose":"needs","label":"need you","count":2,"spin":0.0,"colour":3134655}"#
+        let fromTheMac = #"{"pose":"needs","label":"need you","count":2,"spin":0.0,"colour":3134655,"ahead":"decision"}"#
         let state = try JSONDecoder().decode(PicoActivityAttributes.ContentState.self, from: Data(fromTheMac.utf8))
-        #expect(state == PicoActivityAttributes.ContentState(pose: .needs, label: "need you", count: 2, spin: 0, colour: 0x2FD4BF))
+        #expect(state == PicoActivityAttributes.ContentState(pose: .needs, label: "need you", count: 2, spin: 0, colour: 0x2FD4BF, ahead: "decision"))
+        #expect(state.countColour == 0xFF3DF0, "a decision's pink, as the Mac's island")
+        let older = #"{"pose":"needs","label":"need you","count":2,"spin":0.0,"colour":3134655}"#
+        #expect(try JSONDecoder().decode(PicoActivityAttributes.ContentState.self, from: Data(older.utf8)).ahead == nil, "a Mac without it still decodes")
         #expect(state.line == "2 need you")
         let on = IslandRegistration(start: "ab", activity: nil, env: "production", colour: 0x2FD4BF, topic: "com.picolayer.Pico.dev")
         let json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(on)) as? [String: Any])

@@ -102,7 +102,12 @@ describe('in the notch', () => {
 
   test('closed, it shows what is running and what needs you beside the notch', async () => {
     const { api, island, shell } = await open()
-    api.brief({ in_progress: [task(1, 'Fix CI'), task(2, 'Bump deps')], needs_you: [card(3, 'Merge PR #42?', ['yes', 'no'])] })
+    api.brief({
+      in_progress: [task(1, 'Fix CI'), task(2, 'Bump deps')],
+      needs_you: [card(3, 'Merge PR #42?', ['yes', 'no'])],
+      // Good news is worth knowing, but doesn't wait on you.
+      cards: [note(4, 'Bumped serde', { tone: 'done' })],
+    })
     expect(await screen.findByLabelText('2 running')).toBeInTheDocument()
     expect(screen.getByLabelText('1 waiting on you')).toBeInTheDocument()
     expect(shell().dataset.mode).toBe('closed')

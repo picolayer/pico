@@ -22,7 +22,7 @@ export interface Ears {
 export function ears(brief: Brief, waiting: number): Ears {
   const urgent =
     brief.needs_you.some((d) => d.priority === 'P0') ||
-    brief.cards.some((c) => c.priority === 'P0' || (c.tone === 'alert' && !c.keep))
+    brief.cards.some((c) => c.tone !== 'done' && (c.priority === 'P0' || (c.tone === 'alert' && !c.keep)))
   const running = brief.in_progress.filter((t) => t.status === 'running' || t.status === 'starting').length
   return { running, waiting, decisions: brief.needs_you.length, urgent }
 }

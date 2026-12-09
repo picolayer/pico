@@ -213,8 +213,8 @@ final class AppModel {
         UserDefaults.standard.set(Array(opened), forKey: "cards.opened")
     }
 
-    /// Open decisions and cards together, for the tab's badge.
-    var waitingCount: Int { (brief?.needsYou.count ?? 0) + (brief?.cards.count ?? 0) }
+    /// What needs you, for the tab's badge: open decisions and cards, not good news (work finished).
+    var waitingCount: Int { (brief?.needsYou.count ?? 0) + (brief?.cards.filter { $0.tone != .done }.count ?? 0) }
 
     /// The decisions and cards in the order the Cards tab shows them.
     func order(by: GroupBy) -> [Route] {

@@ -410,6 +410,9 @@ export class Pico {
   )
   /** Everything in the cards view, in the order shown. */
   items = $derived<Item[]>(this.groups.flatMap((g) => g.items))
+  /** What needs you, for the island, the menu bar and the Dock: decisions and cards, not good news
+   * (work finished), which is worth knowing but waits on nothing. */
+  needing = $derived(this.items.filter((i) => i.kind === 'decision' || i.note.tone !== 'done').length)
   /** Index of the selected entry in `items`; -1 when the prompt is (no card open). */
   selected = $derived(this.selectedKey === null ? -1 : this.items.findIndex((i) => itemKey(i) === this.selectedKey))
   currentItem = $derived<Item | null>(this.selected < 0 ? null : (this.items[this.selected] ?? null))
@@ -1357,7 +1360,7 @@ export class Pico {
       const answer = ev.data.cards.find((c) => c.signal_id !== null && c.signal_id === asked && !this.cardsSeen.has(c.id))
       for (const c of ev.data.cards) this.cardsSeen.add(c.id)
       if (answer) this.selectNote(answer.id, 'text')
-      this.host.needsYou(this.items.length)
+      this.host.needsYou(this.needing)
       this.showTray()
     } else if (ev.event === 'activity') {
       this.activity = ev.data
@@ -1823,7 +1826,7 @@ export class Pico {
 
   /** Pico's pose in the menu bar and the island, as the brief and the connection call for. */
   showTray(): void {
-    const { pose, until } = trayPose({ status: this.status, needsYou: this.items.length, ...this.brief })
+    const { pose, until } = trayPose({ status: this.status, needsYou: this.needing, ...this.brief })
     this.pose = pose
     if (this.trayTimer) clearTimeout(this.trayTimer)
     this.trayTimer = until === null ? null : setTimeout(() => this.showTray(), Math.max(1000, until - Date.now()))

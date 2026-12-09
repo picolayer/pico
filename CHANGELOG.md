@@ -201,6 +201,7 @@ while it changes fast), and commits follow
   (`PICO_URL`), and so does one you run yourself.
 
 ### Changed
+- Work finished no longer counts as needing you at a glance (the island, the menu bar, the Dock, the iPhone's Live Activity and its badge): it's good news, worth knowing, waiting on nothing. The iPhone's Live Activity shows its count in the colour of what needs you most (red urgent, pink a decision, amber a card), as the Mac's island does.
 - The iPhone orders cards as the Mac does: by urgency, decisions first in each level (no "Decide" section above even urgent cards).
 - Sending a reply on the iPhone no longer asks "are you sure": it waits a few seconds and can be taken back.
 
