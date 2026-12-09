@@ -490,3 +490,4 @@ live in `design.md` say so.
 - [x] Audit item 8: open a running task on the Mac (the reader: where, what it says, its thread, its steps so far).
 - [x] Audit item 9 (in part): find in history, decisions carry their project, the last 500.
 - [x] Audit item 14: the same work asked for twice isn't started twice.
+- [x] Audit items 18 (new on every device) and 3 (what you've seen doesn't light up).

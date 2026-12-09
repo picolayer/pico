@@ -186,14 +186,17 @@ final class AppModel {
         wantsHome += 1
     }
 
-    /// Whether you've opened it (`c5`, `d12`).
-    func isNew(_ key: String) -> Bool { !opened.contains(key) }
+    /// Whether you've opened it (`c5`, `d12`), here or on another device.
+    func isNew(_ key: String) -> Bool { !opened.contains(key) && brief?.opened.contains(key) != true }
 
-    /// You opened it: it's not new any more.
+    /// You opened it: it's not new any more, here or on your other devices.
     func markOpened(_ key: String) {
         guard !opened.contains(key) else { return }
         opened.insert(key)
         saveOpened()
+        guard !sample, brief?.opened.contains(key) != true else { return }
+        // Nothing said if it doesn't go: it's still opened here.
+        Task { try? await daemon?.post("v1/opened/\(key)") }
     }
 
     /// The first time: what's up already counts as opened. Then only what's still up is kept.

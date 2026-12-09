@@ -568,3 +568,18 @@ async fn a_step_for_after_something_happens_watches_for_it_instead_of_starting_n
     );
     assert!(req.tool_names().contains(&pico_core::model::tools::START_WORKER));
 }
+
+#[tokio::test]
+async fn a_card_opened_anywhere_is_opened_everywhere() {
+    let mut w = World::new().await;
+    w.model.will(vec![show_card("Staging is slow", "p95 doubled", serde_json::json!({}))]);
+    w.say("watch staging").await;
+    let card = w.brief().await.cards.remove(0);
+    assert!(w.brief().await.opened.is_empty(), "new everywhere");
+    let key = format!("c{}", card.id.get());
+    assert!(pico_core::brief::mark_opened(&w.store, &key).await.unwrap());
+    assert!(!pico_core::brief::mark_opened(&w.store, &key).await.unwrap(), "known already");
+    assert_eq!(w.brief().await.opened, vec![key]);
+    w.store.dismiss_card(card.id, pico_core::Clock::now(&w.clock)).await.unwrap();
+    assert!(w.brief().await.opened.is_empty(), "only what's up");
+}

@@ -292,6 +292,16 @@ struct GroupingTests {
         #expect(groups.last?.cards.map(\.id) == [6])
     }
 
+    @MainActor @Test func aCardOpenedOnAnotherDeviceIsNotNewHere() {
+        let model = AppModel.preview()
+        let key = "d13"
+        #expect(model.isNew(key), "the sample has it new")
+        model.brief?.opened = [key]
+        #expect(!model.isNew(key), "opened on the Mac: not new here either")
+        let decoded = try? JSONDecoder().decode(Brief.self, from: Data(#"{"needs_you":[],"in_progress":[],"done":[],"blocked":[]}"#.utf8))
+        #expect(decoded?.opened == [], "an older Mac's brief has none")
+    }
+
     @Test func historyFindsEveryWordInTitleProjectOrOutcome() {
         let items = [
             HistoryItem(key: "c30", title: "Watch CI and mark ready", project: "monorepo", outcome: "Went on its own", at: .now),
@@ -708,6 +718,9 @@ struct PicoMascotTests {
         #expect(IslandState.from(brief, connected: true, now: now)?.pose == .blocked, "work finished doesn't need you")
         brief.cards.append(Card(id: 10, title: "Staging is slow", tone: .info, priority: .p2, createdAt: now, updatedAt: now))
         #expect(IslandState.from(brief, connected: true, now: now) == IslandState(pose: .needs, label: "needs you", count: 1, ahead: "card"))
+        brief.opened = ["c10"]
+        #expect(IslandState.from(brief, connected: true, now: now)?.ahead == nil, "seen: still counted, not lit")
+        brief.opened = []
         brief.needsYou = Brief.sample.needsYou
         #expect(IslandState.from(brief, connected: true, now: now)?.pose == .needs)
         #expect(IslandState.from(brief, connected: false, now: now) == nil, "not while the Mac is away")

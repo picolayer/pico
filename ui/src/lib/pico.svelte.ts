@@ -116,6 +116,7 @@ export const EMPTY_BRIEF: Brief = {
   answering: [],
   usage: [],
   later: [],
+  opened: [],
 }
 
 /** What the panel shows: the cards (the default), the task lists, or the whole conversation. */
@@ -413,6 +414,9 @@ export class Pico {
   /** What needs you, for the island, the menu bar and the Dock: decisions and cards, not good news
    * (work finished), which is worth knowing but waits on nothing. */
   needing = $derived(this.items.filter((i) => i.kind === 'decision' || i.note.tone !== 'done').length)
+  /** Of those, what you haven't opened on any device: only these light up (the island's colour,
+   * Pico's pose); what you've seen still counts, quietly. */
+  unseen = $derived(this.items.filter((i) => (i.kind === 'decision' || i.note.tone !== 'done') && this.isNew(i)).length)
   /** Index of the selected entry in `items`; -1 when the prompt is (no card open). */
   selected = $derived(this.selectedKey === null ? -1 : this.items.findIndex((i) => itemKey(i) === this.selectedKey))
   currentItem = $derived<Item | null>(this.selected < 0 ? null : (this.items[this.selected] ?? null))
@@ -1826,7 +1830,7 @@ export class Pico {
 
   /** Pico's pose in the menu bar and the island, as the brief and the connection call for. */
   showTray(): void {
-    const { pose, until } = trayPose({ status: this.status, needsYou: this.needing, ...this.brief })
+    const { pose, until } = trayPose({ status: this.status, needsYou: this.unseen, ...this.brief })
     this.pose = pose
     if (this.trayTimer) clearTimeout(this.trayTimer)
     this.trayTimer = until === null ? null : setTimeout(() => this.showTray(), Math.max(1000, until - Date.now()))
@@ -1952,9 +1956,10 @@ export class Pico {
     } else this.selectIndex(this.items.findIndex((i) => sameItem(i, item)), via)
   }
 
-  /** A card you haven't opened yet. */
+  /** A card you haven't opened yet, here or on another device. */
   isNew(item: Item): boolean {
-    return !this.opened.includes(itemKey(item))
+    const key = itemKey(item)
+    return !this.opened.includes(key) && !(this.brief.opened ?? []).includes(key)
   }
 
   /** Open the card `key`: it's no longer new. */
@@ -1963,6 +1968,8 @@ export class Pico {
     if (this.opened.includes(key)) return
     this.opened = [...this.opened, key]
     this.saveOpened()
+    // Not new on your other devices either. Nothing said if it doesn't go: it's still opened here.
+    if (!(this.brief.opened ?? []).includes(key)) this.api.markOpened(key).catch(() => {})
   }
 
   /** Forget cards that are gone; the first time, count the cards already up as opened. */

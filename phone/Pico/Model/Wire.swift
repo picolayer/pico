@@ -361,6 +361,8 @@ struct Brief: Codable, Hashable, Sendable {
     @OrEmpty var answering: [Int] = []
     @OrEmpty var usage: [UsageLimit] = []
     @OrEmpty var later: [LaterItem] = []
+    /// Which of the cards and decisions up you've opened, on any device (`c5`, `d12`).
+    @OrEmpty var opened: [String] = []
 }
 
 /// Something the lead said to you.

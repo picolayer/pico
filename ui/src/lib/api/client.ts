@@ -114,6 +114,8 @@ export interface Api {
   historyDetail(key: string): Promise<HistoryDetail>
   /** What a task has done so far, a line a step, the newest last. */
   taskSteps(id: number): Promise<string[]>
+  /** You opened a card or decision (`c5`, `d12`): not new on any device. */
+  markOpened(key: string): Promise<void>
   act(id: CardId, index: number): Promise<Ack>
   /** Put a card, or a decision, in another project (Pico learns where its source belongs). */
   moveCard(id: CardId, project: string): Promise<Card>
@@ -289,6 +291,10 @@ export class HttpApi implements Api {
 
   taskSteps(id: number): Promise<string[]> {
     return this.request('GET', `/v1/tasks/${id}/steps`)
+  }
+
+  async markOpened(key: string): Promise<void> {
+    await this.send('POST', `/v1/opened/${encodeURIComponent(key)}`)
   }
 
   history(): Promise<HistoryItem[]> {

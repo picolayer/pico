@@ -197,9 +197,18 @@ pub async fn build(store: &Store) -> pico_store::Result<Brief> {
     }
     let usage = store.usage_limits().await?;
     // A reply you sent that hasn't gone out yet isn't waiting on you: it's its own list, for Undo.
-    let (sending, cards) = cards.into_iter().partition(|c| c.reply.as_ref().is_some_and(|r| r.sends_at.is_some()));
+    let (sending, cards): (Vec<Card>, Vec<Card>) =
+        cards.into_iter().partition(|c| c.reply.as_ref().is_some_and(|r| r.sends_at.is_some()));
     // So is a decision you answered whose answer is held: it's on its way, for Undo.
-    let (held, needs_you) = needs_you.into_iter().partition(|d| d.held.is_some());
+    let (held, needs_you): (Vec<NeedsYouItem>, Vec<NeedsYouItem>) =
+        needs_you.into_iter().partition(|d| d.held.is_some());
+    let up: Vec<String> = needs_you
+        .iter()
+        .map(|d| format!("d{}", d.decision_id.get()))
+        .chain(cards.iter().map(|c| format!("c{}", c.id.get())))
+        .collect();
+    let seen = opened(store).await?;
+    let opened = up.into_iter().filter(|k| seen.contains(k)).collect();
     Ok(Brief {
         needs_you,
         cards,
@@ -212,7 +221,32 @@ pub async fn build(store: &Store) -> pico_store::Result<Brief> {
         answering,
         usage,
         later: later.items(),
+        opened,
     })
+}
+
+/// Where the keys of what you've opened are kept.
+const OPENED: &str = "opened";
+/// How many are kept (the newest); what's gone from the brief long since drops off.
+const OPENED_MAX: usize = 2000;
+
+/// The cards and decisions you've opened, on any device (`c5`, `d12`).
+pub async fn opened(store: &Store) -> pico_store::Result<Vec<String>> {
+    Ok(store.meta(OPENED).await?.and_then(|j| serde_json::from_str(&j).ok()).unwrap_or_default())
+}
+
+/// You opened `key` (`c5`, `d12`) on some device: it's not new anywhere now. False when it was
+/// already known.
+pub async fn mark_opened(store: &Store, key: &str) -> pico_store::Result<bool> {
+    let mut keys = opened(store).await?;
+    if keys.iter().any(|k| k == key) {
+        return Ok(false);
+    }
+    keys.push(key.to_string());
+    let over = keys.len().saturating_sub(OPENED_MAX);
+    keys.drain(..over);
+    store.set_meta(OPENED, &serde_json::to_string(&keys).unwrap_or_else(|_| "[]".into())).await?;
+    Ok(true)
 }
 
 /// Where signal `id` came from, when that's outside pico: a Slack message, and its workspace.

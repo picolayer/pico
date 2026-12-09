@@ -16,7 +16,7 @@ few days), L (more).
 |---|---|---|---|---|
 | 1 ✓ | **The next card is ready after you act.** Deciding, sending or Done leaves the neighbouring card selected (Mac) or shows it next (iPhone), instead of clearing the selection or going back to the list. Every card in a row of them costs an extra open today. | 2, 3, 5 | Mac `Panel.svelte:290`, `pico.svelte.ts:1316,1652`; iPhone `DecisionDetailView.swift:240-247`, `CardDetailView.swift:355` | M |
 | 2 ✓ | **Return takes the suggested option** on an open decision when nothing's typed (now it starts a new request). | 3 | `pico.svelte.ts:2002-2006` | S |
-| 3 ◐ | **Honest glance counts.** _Done: work finished no longer counts, and the Live Activity has the urgency colour. Left: leaving out what you've seen, which needs item 18 first._ The island, the menu bar and the Live Activity count every open card, including ones you've seen and "work finished" cards; count only what needs you and you haven't seen. The Live Activity also shows urgency (red, pink, amber), like the Mac's island. | 1 | `Island.svelte:77`, `pico.svelte.ts:1333,1796`, `island.ts:22`; `Island.swift:28`, `AppModel.swift:217`, `PicoActivity.swift` | M |
+| 3 ✓ | **Honest glance counts.** The island, the menu bar and the Live Activity count every open card, including ones you've seen and "work finished" cards; count only what needs you and you haven't seen. The Live Activity also shows urgency (red, pink, amber), like the Mac's island. | 1 | `Island.svelte:77`, `pico.svelte.ts:1333,1796`, `island.ts:22`; `Island.swift:28`, `AppModel.swift:217`, `PicoActivity.swift` | M |
 | 4 ✓ | **The suggested option shows its reason** in a few words, not only behind ⚖. | 3 | `Card.svelte:64`; `DecisionDetailView.swift:94`, `CardsView.swift:425` | S |
 | 5 ✓ | **A closed decision card has its one line**, like a note card (the gist, or the suggestion), so triage doesn't need opening decisions. | 2 | `Card.svelte:106,118` | S |
 | 6 ✓ | **Decide from the lock screen.** Decision notifications get their options as actions (with the suggested one first), lose the internal ids ("d12:", "from t5"), and batched ones ("3 things need you") open the cards. | 9 | `lead/handlers.rs:304-309,205,412-441`, `workers.rs:557`, `notify.rs:69`; `Notifications.swift:79` | M |
@@ -31,7 +31,7 @@ few days), L (more).
 | 15 ✓ | **Decisions written to the stories**: the lead's `ask_user` rules gain what the worker rules have (say once what all options share; explain terms you might not know), and both say how Pico knows (the evidence), while still leaving out how it searched. | 3, 4 | `prompt.rs:22-33,225-239` | S |
 | 16 ✓ | **Where and how long for tasks**: the branch, and time since it started, not since its last step. | 7 | `TaskRow.svelte:44`, `TaskLine`; `TasksView.swift:88` | S |
 | 17 ✓ | **PR and issue chips on the iPhone's rows**, as on the Mac's closed cards. | 2 | `CardsView.swift:444-465` | S |
-| 18 | **The new mark follows you across devices**: opening a card on one clears it on the other. | 1, 2 | `pico.svelte.ts:1880`; `AppModel.swift:162-213` | M |
+| 18 ✓ | **The new mark follows you across devices**: opening a card on one clears it on the other. | 1, 2 | `pico.svelte.ts:1880`; `AppModel.swift:162-213` | M |
 
 ## Decided
 

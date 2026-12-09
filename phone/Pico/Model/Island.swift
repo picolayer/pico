@@ -33,7 +33,9 @@ struct IslandState: Equatable, Sendable {
         if needs > 0 {
             let urgent = brief.needsYou.contains { $0.priority == .p0 } || cards.contains { $0.priority == .p0 || ($0.tone == .alert && !$0.keep) }
             let ahead = urgent ? "urgent" : brief.needsYou.isEmpty ? "card" : "decision"
-            return IslandState(pose: .needs, label: needs == 1 ? "needs you" : "need you", count: needs, ahead: ahead)
+            // Only what you haven't opened (on any device) lights up; what you've seen still counts.
+            let unseen = brief.needsYou.contains { !brief.opened.contains("d\($0.decisionId)") } || cards.contains { !brief.opened.contains("c\($0.id)") }
+            return IslandState(pose: .needs, label: needs == 1 ? "needs you" : "need you", count: needs, ahead: unseen ? ahead : nil)
         }
         if !brief.blocked.isEmpty { return IslandState(pose: .blocked, label: "blocked", count: brief.blocked.count) }
         let running = brief.inProgress.filter { $0.status == .running || $0.status == .starting }.count

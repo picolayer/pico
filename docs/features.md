@@ -60,7 +60,7 @@ the iPhone calls isn't in the router any more).
 | The suggestion says why, in sight, under its option (not only behind ⚖ or ±) | | ✓ | ✓ | iPhone's row: "Suggested: X. Why." |
 | Nothing needs you: Pico, the mascot, content (pleased when work has finished) | | ✓ | ✓ | |
 | Quarantine: what looks like an attack, apart and last | | ✓ | ✓ | |
-| New: never opened | | ✓ | ✓ | What was up before the first run counts as opened. |
+| New: never opened, on any device | `POST /v1/opened/{key}` | ✓ | ✓ | Opened on one, not new on the others (the brief's `opened`). What was up before the first run counts as opened. |
 | Urgent (P0) mark, checks tally, something to read | | ✓ | ✓ | |
 | The project chip (`Space › project`), the PR and issue chips with their state | | ✓ | ✓ | Open, draft, merged, closed; done, not planned. On the closed card on both (iPhone: as many as fit on the row). |
 | Where it came from (Slack), opening the message | `GET /v1/slack` (`team_id`) | ✓ | ✓ | In the Slack app when it's there. |
@@ -172,7 +172,7 @@ the iPhone calls isn't in the router any more).
 | Theme (system, light, dark) | | ✓ | ✓ | Kept on each device. |
 | Accent | | ✓ | ✓ | Kept on each device. |
 | App icon: fourteen styles (soft 3D, Pico's own; classic, 3D, bevel, pixel, white 3D, neon tube, metal, halftone, CRT, eclipse, blueprint, blueprint 3D, and Pico the mascot in pixels), in the accent or a colour of their own (gradients for some) | | ✓ | ✓ | The Dock's, drawn while Pico runs (`ui/src/lib/icons/art.ts`); the home screen's, from icon sets drawn by `ui/scripts/app-icons.ts`. A developer build's own is the blueprint 3D (the iPhone's Debug builds). |
-| What needs you, as counted at a glance (the island, the menu bar, the Dock, the Live Activity, the Cards tab's badge): decisions and cards, not work finished (good news waits on nothing) | | ✓ | ✓ | The same rule in the daemon's island (`island.rs`). What you've already seen still counts, until seen is shared between devices. |
+| What needs you, as counted at a glance (the island, the menu bar, the Dock, the Live Activity, the Cards tab's badge): decisions and cards, not work finished (good news waits on nothing) | | ✓ | ✓ | The same rule in the daemon's island (`island.rs`). Only what you haven't opened, on any device, lights up (the island's colour, Pico's pose, the Live Activity's colour); what you've seen still counts, quietly. |
 | Pico in the menu bar: its pose shows what's going on (working, its ring spinning; needs you; blocked; done; asleep while the daemon is away), or a plain ring | | ✓ | n/a | The Mac's menu bar. The iPhone has Pico in the Dynamic Island instead. |
 | Pico in the Mac's island: beside the notch, in its pose, while there's something to show (working, needs you, blocked, just done) | | ✓ | n/a | The island look has no menu bar icon; Pico sits on the island's left (`Island.svelte`), as in the iPhone's Dynamic Island. Off in Settings → Appearance. |
 | Pico in the Dynamic Island: a Live Activity while work runs or something needs you, Pico's pose and a count (3 running, 2 need you, 1 blocked, ✓ 4 done); asleep while the app can't reach the Mac; on the Lock Screen too | `POST /v1/devices/{id}/island` | n/a | ✓ | The iPhone's. "Need you" is in the colour of what needs you most (red urgent, pink a decision, amber a card), as the Mac's island. While Pico is open it moves it itself; the rest of the time the daemon starts, moves and ends it by push (the push key, `pico push key`). Off in Settings → Appearance. |
@@ -249,6 +249,7 @@ Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` read
 | `POST /v1/attention` | ✓ | ✓ | |
 | `GET /v1/tasks/{id}/trace` | | | ✓ |
 | `GET /v1/tasks/{id}/steps` | ✓ | | |
+| `POST /v1/opened/{key}` | ✓ | ✓ | |
 | `POST /v1/ui-events` | ✓ | | |
 | `POST /v1/cards/{id}/dismiss` | ✓ | ✓ | ✓ |
 | `POST /v1/cards/{id}/later` | ✓ | ✓ | ✓ |

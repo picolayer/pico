@@ -110,6 +110,15 @@ describe('in the notch', () => {
     })
     expect(await screen.findByLabelText('2 running')).toBeInTheDocument()
     expect(screen.getByLabelText('1 waiting on you')).toBeInTheDocument()
+    // Up before the panel first ran: counted as seen, so not lit. A new one lights up.
+    const point = (n: number) => screen.getByLabelText(`${n} waiting on you`).nextElementSibling!
+    expect(point(1)).toHaveClass('quiet')
+    const more = { in_progress: [task(1, 'Fix CI'), task(2, 'Bump deps')], needs_you: [card(3, 'Merge PR #42?', ['yes', 'no']), card(4, 'Ship it?', ['yes', 'no'])] }
+    api.brief(more)
+    await waitFor(() => expect(point(2)).toHaveClass('decision'))
+    // Opened on another device: still counted, no longer lit.
+    api.brief({ ...more, opened: ['d4'] })
+    await waitFor(() => expect(point(2)).toHaveClass('quiet'))
     expect(shell().dataset.mode).toBe('closed')
     // Its clicks are only its own where it is: the notch and its ears.
     await waitFor(() => expect(island.rects.at(-1)).toEqual([hotArea({ w: 184 + EAR * 2, h: 32, r: 10 }, window.innerWidth)]))

@@ -2789,3 +2789,19 @@ describe('a task, opened', () => {
     expect(await within(reader).findByText(/cargo test/)).toBeInTheDocument()
   })
 })
+
+describe('new, on every device', () => {
+  test('a card opened on another device is not new here; opening one here tells the others', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [serde] }) // up before the panel first ran: opened
+    await screen.findByText('Bump serde')
+    api.brief({ cards: [serde, staging], opened: ['c6'] })
+    await screen.findByText('Migrate staging: blocked')
+    const isNew = () => cards().map((c) => within(c).queryByLabelText('new') !== null)
+    expect(isNew()).toEqual([false, false]) // staging was opened on the phone
+    api.brief({ needs_you: [squash], cards: [serde, staging], opened: ['c6'] })
+    await screen.findByText('Squash or merge PR #42?')
+    await user.click(screen.getByText('Squash or merge PR #42?'))
+    expect(api.openedKeys).toEqual(['d1'])
+  })
+})

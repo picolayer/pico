@@ -62,8 +62,11 @@ pub fn from(brief: &Brief, now: Time) -> Option<Island> {
         } else {
             "card"
         };
+        // Only what you haven't opened (on any device) lights up; what you've seen still counts.
+        let unseen = brief.needs_you.iter().any(|d| !brief.opened.contains(&format!("d{}", d.decision_id.get())))
+            || cards.clone().any(|c| !brief.opened.contains(&format!("c{}", c.id.get())));
         let label = if needs == 1 { "needs you" } else { "need you" };
-        return Some(Island { pose: "needs", label, count: needs, until: None, ahead: Some(ahead) });
+        return Some(Island { pose: "needs", label, count: needs, until: None, ahead: unseen.then_some(ahead) });
     }
     if !brief.blocked.is_empty() {
         return island("blocked", "blocked", brief.blocked.len());
@@ -282,6 +285,9 @@ mod tests {
         assert_eq!(urgent.ahead, Some("urgent"));
         let payload = payload(Event::Update, &urgent, 0x00f0c8, 0.0, at(0));
         assert_eq!(payload["aps"]["content-state"]["ahead"], "urgent");
+        let seen = brief(json!({ "cards": [card("info", "P0")], "opened": ["c1"] }));
+        let seen = from(&seen, at(0)).unwrap();
+        assert_eq!((seen.count, seen.ahead), (1, None), "seen: still counted, not lit");
     }
 
     #[test]

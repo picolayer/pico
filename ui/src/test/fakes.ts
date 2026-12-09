@@ -559,6 +559,12 @@ export class FakeApi implements Api {
   /** What `GET /v1/history/{key}` says, by key. */
   details: Record<string, HistoryDetail> = {}
 
+  /** What was marked opened, in order. */
+  openedKeys: string[] = []
+  async markOpened(key: string): Promise<void> {
+    this.openedKeys.push(key)
+  }
+
   /** Each task's steps so far, by id. */
   steps: Record<number, string[]> = {}
   async taskSteps(id: number): Promise<string[]> {
@@ -892,7 +898,7 @@ export class FakeHost implements Host {
 }
 
 export function brief(b: Partial<Brief> = {}): Brief {
-  return { needs_you: [], cards: [], sending: [], held: [], in_progress: [], done: [], blocked: [], pending: [], answering: [], usage: [], later: [], ...b }
+  return { needs_you: [], cards: [], sending: [], held: [], in_progress: [], done: [], blocked: [], pending: [], answering: [], usage: [], later: [], opened: [], ...b }
 }
 
 /** A card that isn't a decision. */

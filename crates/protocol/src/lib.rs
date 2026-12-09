@@ -2070,6 +2070,10 @@ pub struct Brief {
     /// What comes back later: cards you put off, and work scheduled for a time or a message.
     #[serde(default)]
     pub later: Vec<LaterItem>,
+    /// Which of the cards and decisions up (`c5`, `d12`) you've opened, on any device: the rest
+    /// are new.
+    #[serde(default)]
+    pub opened: Vec<String>,
 }
 
 /// Something you handled, and how (`GET /v1/history`): a card put away, a decision made.

@@ -930,6 +930,22 @@ async fn attention(State(s): Shared, Json(a): Json<pico_protocol::Attention>) ->
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// `POST /v1/opened/{key}`: you opened a card or decision (`c5`, `d12`) on some device: it's no
+/// longer new on any of them.
+async fn mark_opened(State(s): Shared, Path(key): Path<String>) -> Result<StatusCode, ApiError> {
+    let ok = key.len() <= 24
+        && matches!(key.chars().next(), Some('c' | 'd'))
+        && key.len() > 1
+        && key[1..].chars().all(|c| c.is_ascii_digit());
+    if !ok {
+        return Err(ApiError(StatusCode::BAD_REQUEST, format!("{key:?} is not a card or decision")));
+    }
+    if pico_core::brief::mark_opened(&s.store, &key).await? {
+        s.changed.send_replace(());
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// `GET /v1/tasks/{id}/trace`.
 async fn trace(State(s): Shared, Path(id): Path<String>) -> ApiResult<TaskTrace> {
     let id = task_id(&id)?;
@@ -2153,6 +2169,7 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/usage", get(usage))
         .route("/v1/spend", get(spend))
         .route("/v1/attention", post(attention))
+        .route("/v1/opened/{key}", post(mark_opened))
         .route("/v1/agents/usage", get(usage::agents_usage))
         .route("/v1/tasks/{id}/trace", get(trace))
         .route("/v1/tasks/{id}/steps", get(task_steps))

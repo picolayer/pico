@@ -310,7 +310,7 @@
             <span class="count" aria-label="{lights.waiting} waiting on you"
               >{lights.waiting}<span class="label" aria-hidden="true">need you</span></span
             >
-            <span class="point {ahead}" aria-hidden="true"></span>
+            <span class="point {pico.unseen > 0 ? ahead : 'quiet'}" aria-hidden="true"></span>
           {:else}
             <span class="point quiet" aria-hidden="true"></span>
           {/if}

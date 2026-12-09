@@ -37,4 +37,9 @@ usage: Array<UsageLimit>,
 /**
  * What comes back later: cards you put off, and work scheduled for a time or a message.
  */
-later: Array<LaterItem>, };
+later: Array<LaterItem>, 
+/**
+ * Which of the cards and decisions up (`c5`, `d12`) you've opened, on any device: the rest
+ * are new.
+ */
+opened: Array<string>, };

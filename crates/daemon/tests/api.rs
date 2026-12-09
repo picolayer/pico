@@ -1118,6 +1118,17 @@ async fn a_trace_shows_one_task_from_start_to_finish() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_card_opened_on_one_device_is_opened_on_all() {
+    let d = daemon().await;
+    one_task(&d).await;
+    let key = "d1";
+    let post = |path: String| reqwest::Client::new().post(format!("{}{path}", d.url)).bearer_auth(&d.token).send();
+    assert_eq!(post(format!("/v1/opened/{key}")).await.unwrap().status(), 204);
+    assert_eq!(post("/v1/opened/x9".into()).await.unwrap().status(), 400);
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_tasks_steps_so_far_read_as_a_history_entry_shows_them() {
     let d = daemon().await;
     one_task(&d).await;
