@@ -3,7 +3,7 @@
 import { closeMenus } from './menus'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { FakeApi, FakeHost, NOW, brief, card, note, task } from '../test/fakes'
 import { ApiError, Unreachable } from './api/client'
 import { keepReply } from './drafts'
@@ -857,10 +857,9 @@ describe('the cards view (what you see by default)', () => {
     expect(api.callsOf('send')).toEqual([
       { op: 'send', id: 8, text: 'Yes, CI is green. Shipping after lunch.\nAnything else?' },
     ])
-    // It leaves the cards for the top, hazed, until it goes.
-    const going = await screen.findByRole('list', { name: 'On its way' })
-    expect(within(going).getByText('Anna: is the deploy safe to ship?')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Inbox' })).toBeNull())
+    // It folds into one line where it was until it goes.
+    expect(await screen.findByTestId('going')).toHaveTextContent(/Sent to Anna in #eng/)
+    expect(screen.queryByText('Anna: is the deploy safe to ship?')).toBeNull()
   })
 
   test('⌘↵ on an open reply card sends its draft, as you edited it, without going into the reply', async () => {
@@ -1119,19 +1118,17 @@ describe('the cards view (what you see by default)', () => {
     await user.click(within(options).getByRole('button', { name: /^Send/ }))
     expect(api.callsOf('send')).toEqual([{ op: 'send', id: 8, text: 'Yes, CI is green. Shipping at 2.' }])
 
-    // On its way: the card goes on top, hazed, with where to and how long under it, to take back.
-    const sending = await screen.findByRole('list', { name: 'On its way' })
-    expect(within(sending).getByText('Anna: is the deploy safe to ship?')).toBeInTheDocument()
-    expect(within(sending).getByRole('status')).toHaveTextContent(/Sending to Anna in #eng in [45] s/)
-    await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Inbox' })).toBeNull())
+    // On its way: the card folds into one line, where to and how long, to take back.
+    expect(await screen.findByTestId('going')).toHaveTextContent(/Sent to Anna in #eng\s*[45] s/)
+    expect(screen.queryByText('Anna: is the deploy safe to ship?')).toBeNull()
     // The daemon says the same: still one.
     const going = { ...reply, edited: 'Yes, CI is green. Shipping at 2.', sends_at: new Date(Date.now() + 4000).toISOString() }
     api.brief({ cards: [], sending: [{ ...anna, reply: going }] })
-    await waitFor(() => expect(within(sending).getAllByRole('status')).toHaveLength(1))
+    await waitFor(() => expect(screen.getAllByTestId('going')).toHaveLength(1))
 
-    await user.click(within(sending).getByRole('button', { name: 'Take back: sending to Anna in #eng' }))
+    await user.click(screen.getByRole('button', { name: 'Undo: sent to Anna in #eng' }))
     expect(api.callsOf('unsend')).toEqual([{ op: 'unsend', id: 8 }])
-    expect(screen.queryByRole('list', { name: 'On its way' })).toBeNull()
+    expect(screen.queryByTestId('going')).toBeNull()
     // Back, open, with what you wrote (not Pico's draft).
     expect(await screen.findByRole('textbox', { name: 'Your reply to Anna' })).toHaveValue('Yes, CI is green. Shipping at 2.')
     expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
@@ -1153,8 +1150,7 @@ describe('the cards view (what you see by default)', () => {
       sends_at: new Date(Date.now() + 4000).toISOString(),
     }
     api.brief({ sending: [note(12, 'Ken: ping', { reply })] })
-    const sending = await screen.findByRole('list', { name: 'On its way' })
-    expect(sending).toHaveTextContent(/Sending to Ken in [345] s/)
+    expect(await screen.findByTestId('going')).toHaveTextContent(/Sent to Ken\s*[345] s/)
     expect(pico.items).toHaveLength(0)
     await user.keyboard('{Meta>}z{/Meta}')
     expect(api.callsOf('unsend')).toEqual([{ op: 'unsend', id: 12 }])
@@ -1162,15 +1158,15 @@ describe('the cards view (what you see by default)', () => {
 
     // It went before the Undo got there: the card goes again, and it says so.
     api.brief({ cards: [], sending: [note(12, 'Ken: ping', { reply })] })
-    await screen.findByRole('list', { name: 'On its way' })
+    await screen.findByTestId('going')
     api.failUnsend = new ApiError(409, 'too late: it already went to Ken')
-    await user.click(screen.getByRole('button', { name: 'Take back: sending to Ken' }))
+    await user.click(screen.getByRole('button', { name: 'Undo: sent to Ken' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't undo it")
     expect(screen.getByRole('alert')).toHaveTextContent('too late: it already went to Ken')
     await waitFor(() => expect(screen.queryByText('Ken: ping')).not.toBeInTheDocument())
   })
 
-  test('an answer waits a few seconds on top, hazed, to take back; ⌘Z takes back the last', async () => {
+  test('an answer waits a few seconds as one line, to take back; ⌘Z takes back the last', async () => {
     const { api, user } = await open()
     api.holdMs = 5000
     const deploy = card(21, 'Deploy to prod?', ['yes', 'no'])
@@ -1180,22 +1176,72 @@ describe('the cards view (what you see by default)', () => {
     await user.click(within(options).getByRole('button', { name: /^yes/ }))
     expect(api.callsOf('answer')).toEqual([{ op: 'answer', id: 21, req: { answer: 'yes' } }])
 
-    const going = await screen.findByRole('list', { name: 'On its way' })
-    expect(within(going).getByText('Deploy to prod?')).toBeInTheDocument()
-    expect(within(going).getByRole('status')).toHaveTextContent(/Answering “yes” in [45] s/)
+    expect(await screen.findByTestId('going')).toHaveTextContent(/Chose “yes”\s*[45] s/)
+    expect(screen.getByTestId('going')).toHaveTextContent(/Undo\s*(⌘|Ctrl\+)Z/)
     await waitFor(() => expect(screen.queryByRole('listbox', { name: 'Inbox' })).toBeNull())
 
-    await user.click(within(going).getByRole('button', { name: 'Take back: answering “yes”' }))
+    await user.click(screen.getByRole('button', { name: 'Undo: chose “yes”' }))
     expect(api.callsOf('unanswer')).toEqual([{ op: 'unanswer', id: 21 }])
-    expect(screen.queryByRole('list', { name: 'On its way' })).toBeNull()
+    expect(screen.queryByTestId('going')).toBeNull()
     expect(cards()[0]).toHaveAttribute('aria-selected', 'true')
     expect(cards()[0]).toHaveTextContent('Deploy to prod?')
 
     // As the daemon says it, and ⌘Z.
     api.brief({ needs_you: [], held: [{ ...deploy, held: { answer: 'no', at: new Date(Date.now() + 3000).toISOString() } }] })
-    await screen.findByRole('list', { name: 'On its way' })
+    await screen.findByTestId('going')
     await user.keyboard('{Meta>}z{/Meta}')
     expect(api.callsOf('unanswer')).toHaveLength(2)
+  })
+
+  test('the line sits where the card was, the next card right below', async () => {
+    const { api, user } = await open()
+    api.holdMs = 5000
+    api.brief({ needs_you: [card(31, 'First?', ['a']), card(32, 'Second?', ['b']), card(33, 'Third?', ['c'])] })
+    await user.click(await screen.findByText('Second?'))
+    const options = within(cards()[1]!).getByRole('list', { name: 'Options' })
+    await user.click(within(options).getByRole('button', { name: /^b/ }))
+    const line = await screen.findByTestId('going')
+    await waitFor(() => expect(screen.queryByText('Second?')).toBeNull())
+    const list = screen.getByRole('listbox', { name: 'Inbox' })
+    const order = [...list.querySelectorAll('[data-testid="going"], [data-testid="card"]')].map((e) =>
+      e === line ? 'line' : (e.textContent ?? '').includes('First?') ? 'first' : (e.textContent ?? '').includes('Third?') ? 'third' : '?',
+    )
+    expect(order).toEqual(['first', 'line', 'third'])
+  })
+
+  test('what you send from the prompt waits a few seconds; the chip or ⌘Z brings it back', async () => {
+    const { api, pico, user } = await open()
+    pico.hold = { secs: 5, kinds: ['prompt'] }
+    await user.click(prompt())
+    await user.keyboard('Ship the release{Enter}')
+    expect(api.callsOf('say')).toEqual([])
+    expect(await screen.findByTestId('saying')).toHaveTextContent(/Sent · [45] s/)
+    await user.click(screen.getByTestId('saying'))
+    expect(screen.queryByTestId('saying')).toBeNull()
+    expect(pico.draft).toBe('Ship the release')
+
+    // Sent again: ⌘Z with nothing typed takes it back too.
+    await user.keyboard('{Enter}')
+    await screen.findByTestId('saying')
+    await user.keyboard('{Meta>}z{/Meta}')
+    expect(pico.draft).toBe('Ship the release')
+    expect(api.callsOf('say')).toEqual([])
+  })
+
+  test('what you send from the prompt goes once its seconds are up', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const { api, pico, user } = await open()
+      pico.hold = { secs: 3, kinds: ['prompt'] }
+      await user.click(prompt())
+      await user.keyboard('Ship it{Enter}')
+      expect(api.callsOf('say')).toEqual([])
+      await vi.advanceTimersByTimeAsync(3100)
+      await waitFor(() => expect(api.callsOf('say')).toHaveLength(1))
+      expect(screen.queryByTestId('saying')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('a reply that didn’t go out comes back saying why, with what you wrote', async () => {

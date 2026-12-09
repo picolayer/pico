@@ -118,7 +118,7 @@ private struct TakeBackSection: View {
         } header: {
             Text("Take back")
         } footer: {
-            Text("What you send or decide waits on top, hazed, before it counts, so you can take it back.")
+            Text("What you send or decide waits before it counts, as a line where it was (or a chip in the prompt), so you can take it back.")
         }
     }
 

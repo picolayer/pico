@@ -832,16 +832,17 @@ final class AppModel {
     /// what goes to Pico says more (a reply to a card). False when it didn't go (the request says
     /// why, with a way to try again).
     @discardableResult
-    func say(_ text: String, showing: String? = nil, about: String? = nil) async -> Bool {
+    func say(_ text: String, showing: String? = nil, about: String? = nil, files held: [PendingAttachment]? = nil) async -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pending = held ?? attachments
         // A photo alone goes too.
-        guard !text.isEmpty || !attachments.isEmpty else { return false }
-        if attachments.contains(where: { if case .failed = $0.state { true } else { false } }) {
+        guard !text.isEmpty || !pending.isEmpty else { return false }
+        if pending.contains(where: { if case .failed = $0.state { true } else { false } }) {
             problem = String(localized: "A file didn't reach your Mac: take it off, or attach it again.")
             return false
         }
-        let files = attachments.compactMap(\.uploaded)
-        attachments = []
+        let files = pending.compactMap(\.uploaded)
+        if held == nil { attachments = [] }
         // Answered ones make way: what you just asked is what you're watching.
         requests.removeAll { !$0.pending }
         var item = Request(text: showing ?? text, state: .sending, sent: showing == nil ? nil : text, about: about, files: files.map(\.name))
@@ -858,6 +859,53 @@ final class AppModel {
             return false
         }
         return await post(item, files: files.map(\.id), via: daemon)
+    }
+
+    /// What you sent from the prompt that hasn't gone yet, to take back, and when it goes.
+    struct Saying: Equatable {
+        var text: String
+        var files: [PendingAttachment]
+        var at: Date
+    }
+
+    private(set) var saying: Saying?
+    private var sayingTask: Task<Void, Never>?
+
+    /// Send what you typed in the prompt: after a few seconds when what you tell Pico waits
+    /// (Settings → Undo), so you can take it back (`unsay`), as on the Mac.
+    func sayHeld(_ text: String) async {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let wait = holdFor(.prompt), !text.isEmpty || !attachments.isEmpty else {
+            await say(text)
+            return
+        }
+        // One at a time: what was waiting goes now.
+        await sayHeldNow()
+        saying = Saying(text: text, files: attachments, at: .now.addingTimeInterval(wait))
+        attachments = []
+        sayingTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled else { return }
+            await self?.sayHeldNow()
+        }
+    }
+
+    /// Send what's waiting at once.
+    func sayHeldNow() async {
+        guard let s = saying else { return }
+        sayingTask?.cancel()
+        saying = nil
+        await say(s.text, files: s.files)
+    }
+
+    /// Take back what you sent from the prompt before it goes: its text (for the prompt), its
+    /// files back on it. Nil when nothing's waiting.
+    func unsay() -> String? {
+        guard let s = saying else { return nil }
+        sayingTask?.cancel()
+        saying = nil
+        attachments = s.files + attachments
+        return s.text
     }
 
     private func post(_ item: Request, files: [String], via daemon: Daemon) async -> Bool {
@@ -943,6 +991,7 @@ final class AppModel {
 
     func answer(_ decision: Decision, with option: String) async -> Bool {
         struct Answer: Encodable { var answer: String }
+        remember("d\(decision.decisionId)")
         var heldUntil: Date?
         let ok = await perform(String(localized: "Couldn't answer")) {
             heldUntil = try await $0.post("v1/decisions/\(decision.decisionId)/answer", Answer(answer: option), as: AnswerResponse.self).heldUntil
@@ -958,7 +1007,7 @@ final class AppModel {
             }
         }
         if let heldUntil {
-            // On its way: on top, hazed, to take back until the Mac says it counted.
+            // On its way: a line where it was, to take back until the Mac says it counted.
             var going = decision
             going.held = HeldAnswer(answer: option, at: heldUntil)
             brief?.held.removeAll { $0.decisionId == decision.decisionId }
@@ -986,6 +1035,43 @@ final class AppModel {
         }
         if !ok { brief?.needsYou.removeAll { $0.decisionId == decision.decisionId } }
         return ok
+    }
+
+    /// Where each card you sent or decided was in the inbox, for its line while it's on its way:
+    /// the key of the card after it, or nil when it was last.
+    private(set) var places: [String: String?] = [:]
+
+    /// Where its line shows when its card was last, or where it was isn't shown (`goingAt`).
+    static let end = "$end", top = "$top"
+
+    private func remember(_ key: String) {
+        let items = groups().flatMap(\.items).map(\.key)
+        guard let i = items.firstIndex(of: key) else { return }
+        let going = Set(going.map(\.id))
+        places = places.filter { going.contains($0.key) }
+        places[key] = .some(i + 1 < items.count ? items[i + 1] : nil)
+    }
+
+    /// What's on its way, by where its line shows: before the card with that key, at the end
+    /// (`end`), or over the list (`top`) when where it was isn't shown, as on the Mac.
+    func goingAt(shown: [String]) -> [String: [Going]] {
+        let going = going
+        let ids = Set(going.map(\.id))
+        let shownSet = Set(shown)
+        var out: [String: [Going]] = [:]
+        for g in going {
+            var at: String?? = places[g.id]
+            // After a card that's on its way too: where that one was.
+            var n = 0
+            while case .some(.some(let k)) = at, ids.contains(k), n < 50 { at = places[k]; n += 1 }
+            let where_: String = switch at {
+            case .some(.none): shownSet.isEmpty ? Self.top : Self.end
+            case .some(.some(let k)) where shownSet.contains(k): k
+            default: Self.top
+            }
+            out[where_, default: []].append(g)
+        }
+        return out
     }
 
     /// What's on its way, to take back: replies you sent and answers you gave, in the order
@@ -1066,6 +1152,7 @@ final class AppModel {
     /// later, and until then Undo stops it.
     func send(_ card: Card, text: String) async -> Bool {
         struct Send: Encodable { var text: String }
+        remember("c\(card.id)")
         let ok = await perform(String(localized: "Couldn't send it")) {
             self.onItsWay(try await $0.post("v1/cards/\(card.id)/send", Send(text: text), as: Card.self))
         }

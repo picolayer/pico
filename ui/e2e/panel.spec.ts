@@ -93,8 +93,10 @@ test('telling Pico to do something starts a worker', async ({ page, daemon }) =>
   await signIn(page, daemon)
   await prompt(page).fill('in /code/web: Add a dark mode toggle')
   await prompt(page).press('Enter')
+  // It waits a few seconds, to take back, then goes.
+  await expect(page.getByTestId('saying')).toBeVisible()
   const request = page.getByRole('region', { name: 'Requests' }).getByTestId('request')
-  await expect(request).toContainText('in /code/web: Add a dark mode toggle')
+  await expect(request).toContainText('in /code/web: Add a dark mode toggle', COUNTED)
   await expect(request.getByRole('button', { name: /Add a dark mode toggle/ })).toHaveAttribute('title', /^t\d+/) // handed off
   await view(page, 'tasks')
   await expect(section(page, 'in progress')).toContainText('Add a dark mode toggle')
@@ -297,7 +299,7 @@ test('the prompt: links paste short, files come along, paths are suggested', asy
   await page.keyboard.press('Enter')
 
   const request = page.getByRole('region', { name: 'Requests' }).getByTestId('request')
-  await expect(request).toContainText('#21989')
+  await expect(request).toContainText('#21989', COUNTED)
   await expect(request).toContainText('notes.txt')
   await expect(prompt(page)).toHaveText('')
   await expect(page.getByRole('list', { name: 'Attached files' })).toHaveCount(0)

@@ -53,8 +53,8 @@ extension View {
 }
 
 extension View {
-    /// What you just sent or decided, hazed on top of the next card's screen while it can still be
-    /// taken back (on the list it's on top too): taking it back shows it again.
+    /// What you just sent or decided, as one line on top of the next card's screen while it can
+    /// still be taken back (on the list, where its card was): taking it back shows it again.
     func goingOnTop() -> some View { modifier(GoingOnTop()) }
 }
 
@@ -374,7 +374,12 @@ struct MainView: View {
                     focus: $typing,
                     busy: model.attaching,
                     sendsEmpty: !model.attachments.isEmpty && model.replyingTo == nil,
-                    leading: { AddMenu() },
+                    leading: {
+                        if let saying = model.saying {
+                            SayingChip(saying: saying, secs: model.settings?.hold?.secs ?? 5, undo: unsay)
+                        }
+                        AddMenu()
+                    },
                     trailing: { AccessMenu() },
                     send: send
                 )
@@ -427,9 +432,15 @@ struct MainView: View {
                     await model.say(text)
                 }
             default:
-                await model.say(text)
+                await model.sayHeld(text)
             }
         }
+    }
+
+    /// What you sent from the prompt, back in it (before anything typed since).
+    private func unsay() {
+        guard let text = model.unsay() else { return }
+        draft = draft.isEmpty ? text : "\(text) \(draft)"
     }
 
     /// What the prompt is replying to, by its title.

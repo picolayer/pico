@@ -1211,6 +1211,7 @@ export class Pico {
     if (!body || !note.reply || this.tooSoon(itemKey({ kind: 'note', note }))) return
     this.track('reply_sent', { ...this.noteDetail(note), via, edited: body !== note.reply.draft.trim() })
     this.attention.wrote({ card_id: note.id })
+    this.remember(itemKey({ kind: 'note', note }))
     this.leave(itemKey({ kind: 'note', note }))
     this.dismissing = [...this.dismissing, note.id]
     this.stepOn()
@@ -1286,7 +1287,7 @@ export class Pico {
 
   /** What's on its way, to take back: replies you sent and answers you gave, each with when it
    * goes, in the order you sent them. */
-  get going(): ({ kind: 'reply'; card: Card; at: number } | { kind: 'answer'; card: NeedsYouItem; at: number })[] {
+  get going(): Going[] {
     const at = (t: string | null | undefined) => Date.parse(t ?? '') || 0
     return [
       ...this.sending.map((card) => ({ kind: 'reply' as const, card, at: at(card.reply?.sends_at) })),
@@ -1294,8 +1295,40 @@ export class Pico {
     ].sort((a, b) => a.at - b.at)
   }
 
-  /** Take back what you sent or decided last, while it's still on its way (⌘Z). */
+  /** Where each card you sent or decided was in the list, for its line while it's on its way:
+   * the key of the card after it, or null when it was last. */
+  places = $state<Record<string, string | null>>({})
+
+  private remember(key: string): void {
+    const i = this.items.findIndex((x) => itemKey(x) === key)
+    if (i < 0) return
+    const next = this.items[i + 1]
+    // Only what's still on its way needs a place.
+    const going = new Set(this.going.map(goingKey))
+    const kept = Object.fromEntries(Object.entries(this.places).filter(([k]) => going.has(k)))
+    this.places = { ...kept, [key]: next ? itemKey(next) : null }
+  }
+
+  /** What's on its way, by where its line shows: before the card with that key, at the end of
+   * the list (`END`), or over the list (`TOP`) when where it was isn't shown (or isn't known). */
+  get goingAt(): Map<string, Going[]> {
+    const out = new Map<string, Going[]>()
+    const going = new Set(this.going.map(goingKey))
+    const shown = new Set(this.items.map(itemKey))
+    for (const g of this.going) {
+      let at: string | null | undefined = this.places[goingKey(g)]
+      // After a card that's on its way too: where that one was.
+      for (let n = 0; at && going.has(at) && n < 50; n++) at = this.places[at]
+      const where = at === null ? (shown.size > 0 ? END : TOP) : at && shown.has(at) ? at : TOP
+      out.set(where, [...(out.get(where) ?? []), g])
+    }
+    return out
+  }
+
+  /** Take back what you sent or decided last, while it's still on its way (⌘Z): what you just
+   * sent from the prompt first, then the last reply or answer. */
   undoLastSend(via: Via): boolean {
+    if (this.unsay(via)) return true
     const last = this.going.at(-1)
     if (last?.kind === 'reply') void this.undoSend(last.card, via)
     else if (last?.kind === 'answer') void this.takeBack(last.card, via)
@@ -1707,7 +1740,8 @@ export class Pico {
     return files
   }
 
-  /** Send what's typed (and attached) to the lead. */
+  /** Send what's typed (and attached) to the lead: after a few seconds, when what you tell Pico
+   * waits (Settings → Undo), so you can take it back (`unsay`). */
   async say(): Promise<void> {
     if (this.waiting) return
     const text = this.draft.trim()
@@ -1717,7 +1751,40 @@ export class Pico {
     if (files === null) return
     this.draft = ''
     this.attachments = []
-    await this.send(text, text, null, files)
+    const secs = this.hold && this.hold.kinds.includes('prompt') ? this.hold.secs : 0
+    if (secs <= 0) {
+      await this.send(text, text, null, files)
+      return
+    }
+    // One at a time: what was waiting goes now.
+    await this.sayNow()
+    const timer = setTimeout(() => void this.sayNow(), secs * 1000)
+    this.saying = { text, files, at: Date.now() + secs * 1000, timer }
+  }
+
+  /** What you sent from the prompt that hasn't gone yet: when it goes (ms), to take back. */
+  saying = $state<{ text: string; files: Attached[]; at: number; timer: ReturnType<typeof setTimeout> } | null>(null)
+
+  /** Send what's waiting at once. */
+  private async sayNow(): Promise<void> {
+    const s = this.saying
+    if (!s) return
+    clearTimeout(s.timer)
+    this.saying = null
+    await this.send(s.text, s.text, null, s.files)
+  }
+
+  /** Take back what you sent from the prompt, before it goes: it's back in the prompt (before
+   * anything typed since), with its files. */
+  unsay(via: Via): boolean {
+    const s = this.saying
+    if (!s) return false
+    clearTimeout(s.timer)
+    this.saying = null
+    this.draft = this.draft.trim() ? `${s.text} ${this.draft}` : s.text
+    this.attachments = [...s.files, ...this.attachments]
+    this.track('said_taken_back', { chars: s.text.length, files: s.files.length, via })
+    return true
   }
 
   /** Send `message` to the lead, shown as `text` (about the card titled `context`, if any),
@@ -1853,6 +1920,7 @@ export class Pico {
     if (this.tooSoon(itemKey({ kind: 'decision', decision: card }))) return
     this.track('answered', { ...this.cardDetail(card), via, option })
     if (via === 'text') this.attention.wrote(this.about(card))
+    this.remember(itemKey({ kind: 'decision', decision: card }))
     this.leave(itemKey({ kind: 'decision', decision: card }))
     this.answering = [...this.answering, id]
     this.stepOn()
@@ -2347,9 +2415,9 @@ export class Pico {
       this.askToStop('key')
       return true
     }
-    // ⌘Z, with nothing typed to undo: the reply you just sent doesn't go, the answer you just
-    // gave doesn't count.
-    if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey && !this.draft && this.going.length > 0) {
+    // ⌘Z, with nothing typed to undo: what you just sent from the prompt comes back, the reply
+    // you just sent doesn't go, the answer you just gave doesn't count.
+    if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey && !this.draft && (this.saying || this.going.length > 0)) {
       return this.undoLastSend('key')
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
@@ -2555,6 +2623,18 @@ export function matches(item: Item, query: string): boolean {
 }
 
 /** An entry's identity across briefs: `d3` for decision 3, `c7` for card 7. */
+/** Something you sent or decided that's held before it counts, to take back. */
+export type Going = { kind: 'reply'; card: Card; at: number } | { kind: 'answer'; card: NeedsYouItem; at: number }
+
+/** Its key, as the card's (`c5`, `d12`). */
+export function goingKey(g: Going): string {
+  return g.kind === 'reply' ? `c${g.card.id}` : `d${g.card.decision_id}`
+}
+
+/** Where a line goes when its card was last, or where it was isn't shown (`Pico.goingAt`). */
+export const END = '$end'
+export const TOP = '$top'
+
 export function itemKey(item: Item): string {
   return item.kind === 'note' ? `c${item.note.id}` : `d${item.decision.decision_id}`
 }

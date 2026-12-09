@@ -1,20 +1,27 @@
+<script lang="ts" module>
+  // When each was first seen, for how much of its wait is left: kept across lines, since a line
+  // moves when the card it sat before goes too.
+  const seen = new Map<string, number>()
+</script>
+
 <script lang="ts">
   import { Undo2 } from '@lucide/svelte'
   import type { Card as CardT } from '../api/types/Card'
-  import type { NeedsYouItem } from '../api/types/NeedsYouItem'
   import { MOD } from '../format'
-  import Card from './Card.svelte'
-  import NoteCard from './NoteCard.svelte'
+  import { goingKey, type Going } from '../pico.svelte'
 
-  // What you sent or decided that's held before it counts (Settings → Undo): each card stays on
-  // top, hazed, with how long until it goes under it and a button to take it back (⌘Z, the last
-  // one). It goes from here once it counts, or is taken back.
-  type Going = { kind: 'reply'; card: CardT; at: number } | { kind: 'answer'; card: NeedsYouItem; at: number }
+  // What you sent or decided that's held before it counts (Settings → Undo), where the card was:
+  // the card folds into one quiet line ("Sent to Sam · 4 s · Undo"), a fuse under it burning
+  // down, and the next card right below. Undo brings the card back, open; ⌘Z takes back the
+  // last one (`last`). It goes once it counts.
   let {
     items,
+    last,
     ontakeback,
   }: {
     items: Going[]
+    /** The one ⌘Z takes back. */
+    last: string | null
     ontakeback: (item: Going) => void
   } = $props()
 
@@ -26,11 +33,9 @@
     return () => clearInterval(t)
   })
 
-  // When each was first seen here, for how much of its wait is left.
-  const seen = new Map<string, number>()
-  const key = (i: Going) => (i.kind === 'reply' ? `c${i.card.id}` : `d${i.card.decision_id}`)
   function left(i: Going): number {
-    const start = seen.get(key(i)) ?? (seen.set(key(i), Date.now()), Date.now())
+    const k = goingKey(i)
+    const start = seen.get(k) ?? (seen.set(k, Date.now()), Date.now())
     const whole = Math.max(1, i.at - start)
     return Math.min(1, Math.max(0, (i.at - now) / whole))
   }
@@ -42,116 +47,93 @@
     return r.place.endsWith('DM') ? r.to : `${r.to} in ${r.place}`
   }
 
-  /** "Sending to Anna in #eng", "Answering “Allow”". */
+  /** "Sent to Anna in #eng", "Chose “Allow”". */
   function what(i: Going): string {
-    return i.kind === 'reply' ? `Sending to ${to(i.card)}` : `Answering “${i.card.held?.answer ?? ''}”`
+    return i.kind === 'reply' ? `Sent to ${to(i.card)}` : `Chose “${i.card.held?.answer ?? ''}”`
   }
 
   const secs = (i: Going) => Math.max(0, Math.ceil((i.at - now) / 1000))
-  const noop = () => {}
 </script>
 
-{#if items.length > 0}
-  <ul class="going" aria-label="On its way">
-    {#each items as i, n (key(i))}
-      {@const s = secs(i)}
-      <li>
-        <!-- The card as it was, hazed: nothing on it can be used until it's taken back. -->
-        <div class="hazed" inert>
-          {#if i.kind === 'answer'}
-            <Card card={i.card} project={i.card.project ?? null} selected={false} {now} onselect={noop} onchoose={noop} onreply={noop} onask={noop} onweigh={noop} onopen={noop} />
-          {:else}
-            <NoteCard
-              note={i.card}
-              project={i.card.project ?? null}
-              selected={false}
-              {now}
-              acted={[]}
-              onselect={noop}
-              onact={noop}
-              onreply={noop}
-              ondismiss={noop}
-              onlater={noop}
-              onopen={noop}
-              onread={noop}
-              onsend={noop}
-            />
-          {/if}
-        </div>
-        <div class="when" role="status">
-          <span class="left" style="width: {left(i) * 100}%"></span>
-          <span class="what">{s > 0 ? `${what(i)} in ${s} s` : `${what(i)}…`}</span>
-          <button
-            type="button"
-            class="back"
-            aria-label="Take back: {what(i).charAt(0).toLowerCase() + what(i).slice(1)}"
-            title={n === items.length - 1 ? `Take back (${MOD}Z)` : 'Take back'}
-            onclick={(e) => {
-              e.stopPropagation()
-              ontakeback(i)
-            }}><Undo2 size={14} /></button
-          >
-        </div>
-      </li>
-    {/each}
-  </ul>
-{/if}
+{#each items as i (goingKey(i))}
+  {@const s = secs(i)}
+  {@const key = goingKey(i)}
+  <div class="going" role="status" data-testid="going">
+    <Undo2 size={13} />
+    <span class="what">{what(i)}</span>
+    <span class="secs">{s > 0 ? `${s} s` : '…'}</span>
+    <button
+      type="button"
+      class="back"
+      aria-label="Undo: {what(i).charAt(0).toLowerCase() + what(i).slice(1)}"
+      title={key === last ? `Undo (${MOD}Z)` : 'Undo'}
+      onclick={(e) => {
+        e.stopPropagation()
+        ontakeback(i)
+      }}>Undo{#if key === last}<span class="key">{MOD}Z</span>{/if}</button
+    >
+    <span class="fuse" style="width: {left(i) * 100}%"></span>
+  </div>
+{/each}
 
 <style>
   .going {
-    display: grid;
-    gap: 10px;
-    margin: 0 0 12px;
-    padding: 0;
-    list-style: none;
-  }
-  .hazed {
-    opacity: 0.45;
-    filter: saturate(0.4) blur(0.4px);
-    pointer-events: none;
-    user-select: none;
-  }
-  .when {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-top: 4px;
-    padding: 2px 2px 4px 4px;
+    gap: 7px;
+    min-height: 32px;
+    /* In line with the cards. */
+    margin: 0 10px 8px;
+    padding: 0 4px 0 10px;
+    border: 1px dashed var(--border-strong);
+    border-radius: 8px;
     color: var(--muted);
     font-size: 12.5px;
     font-variant-numeric: tabular-nums;
+    overflow: hidden;
   }
-  /* How much of the wait is left, as a hairline under the line. */
-  .left {
-    position: absolute;
-    bottom: 0;
-    left: 4px;
-    max-width: calc(100% - 8px);
-    height: 1px;
-    background: var(--accent);
-    transition: width 0.2s linear;
+  .going :global(svg) {
+    flex: none;
+    color: var(--accent);
   }
   .what {
-    flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .secs {
+    flex: 1;
+    color: var(--dim);
+  }
   .back {
-    display: inline-grid;
+    display: inline-flex;
     flex: none;
-    place-items: center;
-    width: 24px;
+    align-items: center;
+    gap: 6px;
     height: 24px;
-    padding: 0;
+    padding: 0 8px;
     border: 0;
     border-radius: 5px;
     background: none;
-    color: var(--accent);
+    color: var(--text);
+    font: 600 12px var(--sans);
   }
   .back:hover {
     background: var(--hover);
+  }
+  .key {
+    color: var(--dim);
+    font-weight: 500;
+  }
+  /* How much of the wait is left, as a hairline along the bottom. */
+  .fuse {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 2px;
+    background: var(--accent);
+    transition: width 0.2s linear;
   }
 </style>

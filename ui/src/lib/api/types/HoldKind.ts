@@ -3,4 +3,4 @@
 /**
  * What can be held a few seconds before it counts, so you can take it back.
  */
-export type HoldKind = "slack_reply" | "permission" | "worker_question" | "lead_question" | "silent_worker";
+export type HoldKind = "slack_reply" | "permission" | "worker_question" | "lead_question" | "silent_worker" | "prompt";

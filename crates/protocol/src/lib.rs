@@ -1496,15 +1496,18 @@ pub enum HoldKind {
     LeadQuestion,
     /// What to do about a worker gone quiet.
     SilentWorker,
+    /// What you tell Pico in the prompt: the app holds it before it sends it.
+    Prompt,
 }
 
 impl HoldKind {
-    pub const ALL: [HoldKind; 5] = [
+    pub const ALL: [HoldKind; 6] = [
         HoldKind::SlackReply,
         HoldKind::Permission,
         HoldKind::WorkerQuestion,
         HoldKind::LeadQuestion,
         HoldKind::SilentWorker,
+        HoldKind::Prompt,
     ];
 
     /// The kind of hold an answer to a decision of `kind` takes.

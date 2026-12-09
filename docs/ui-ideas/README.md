@@ -135,16 +135,29 @@ _A Slack card._ What they said, then the draft in your voice in a field you can 
 
 ## Undo
 
-_After Send or a choice._ The card stays on top, hazed, with who it's to and the seconds left, and a take-back button (⌘Z).
+_After Send, a choice, or a message to Pico._ Nothing leaves at once: for a few seconds anything you send can be taken back (⌘Z). Two sub-categories: a card you answer, and the prompt.
+
+### Card decisions
+
+_You send a card's reply or answer a decision._
 
 | Id | Idea | What it is | Status |
 |---|---|---|---|
-| `undo-a` | Hazed card | Stays where the card was. | built |
+| `undo-a` | Hazed card | Stays where the card was. | replaced by undo-d |
 | `undo-b` | Toast with a fuse | The card leaves at once; a toast at the bottom burns down, like Gmail's. | idea |
 | `undo-c` | Draining border | The card's own border drains as the seconds pass. | idea |
-| `undo-d` | One line where it was | The card folds into one quiet line ("↩ Sent to Sam · 4 s · Undo ⌘Z"), a fuse under it; the next card right below. | idea |
+| `undo-d` | One line where it was | The card folds into one quiet line ("↩ Sent to Sam · 4 s · Undo ⌘Z", or "↩ Chose Retry it · 4 s · Undo ⌘Z"), a thin fuse draining under it; the next card right below. | built |
 | `undo-e` | Pill in the inbox bar | Nothing in the list: one accent pill over the inbox with a small countdown ring; several say "2 sending". | idea |
-| `undo-f` | In the prompt | A chip at the start of the prompt counts down, where you just acted; ⌘Z or a click takes it back. | idea |
+
+### Sending from the prompt
+
+_You send something to Pico from the prompt; it waits a few seconds._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `undo-f` | Chip in the prompt | A chip at the start of the prompt ("↩ Sent · 4 s") counts down; clicking it or ⌘Z brings the text back into the prompt. | built |
+| `undo-g` | Waits in "What you asked" | Your words show over the prompt, faded, with "Sending in 4 s · Undo ⌘Z" and a fuse; the prompt is free at once. | idea |
+| `undo-h` | Held in the field | The text stays in the field, dimmed; the send button becomes a ring counting down; click it or ⌘Z to edit again. | idea |
 
 ## Later, not needed, done
 
@@ -209,6 +222,274 @@ _Beside the Mac's notch._ Closed, it's the notch, with points of light beside it
 | `island-b` | Counts | Numbers in place of dots. | idea |
 | `island-c` | Peek on arrival | When something new needs you, the island drops down for a few seconds with its main button. | idea |
 
+## Every other part (drawn as it is today)
+
+Added 2026-12-09 so every element of the app is in the lab, each with today's version; alternatives to come.
+
+### Chips and files in the prompt
+
+_In the prompt._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `chips-a` | Inline chips, file pills | PR, person, page, channel and file chips inline; attached files as pills under the line, with sending and failed states. | built |
+
+### The + menu
+
+_The + in the prompt._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `plus-a` | Menu with hints | Add files, Screenshot, Record the screen, Dictate (⌥Space), each with its shortcut hint. | built |
+
+### What work may do
+
+_The shield in the prompt._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `access-a` | Four levels | Ask for approval, Accept edits, Approve for me, Full access (yellow), each with a line saying what it means. | built |
+
+### Suggestions as you type
+
+_Under the prompt._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `suggest-a` | Inline picker | @, # and paths list matches; ↑↓ and Tab make a chip. | built |
+
+### What Pico is doing
+
+_Under your request._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `status-a` | Mark and words | A moving mark, a few words and a dim detail (paths cut to their end); queued and failed lines. | built |
+
+### Stop all work
+
+_⌘. · Tasks on iPhone._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `stop-a` | Alert | "Stop every worker?" with Cancel and a red Stop all. | built |
+
+### The inbox bar
+
+_Over the cards._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `inbox-a` | Chips and four tools | Filter chips and "N hidden" on the left; find, unread only, filter, display on the right. | built |
+| `inbox-b` | Filters as checklists | Fields (Type, From, Involved, Project, Priority) open into checklists; "Add filter…" finds any value. | built |
+| `inbox-c` | Display options | Group by, Ordering, Show unread first, Show what's put off, in one popover. | built |
+| `inbox-d` | Find in inbox | ⌘F opens a find line over the bar; Esc closes it. | built |
+
+### Priority marks
+
+_Each card's title._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `priority-a` | Bars and a red square | Linear's marks: red square for urgent, rising bars for high, medium, low; other icons pickable in Settings. | built |
+
+### What's put off
+
+_Under the cards, if shown._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `putoff-a` | Later list | Put-off cards with when they come back; Bring back or call it off. | built |
+
+### A card, open
+
+_The selected card._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `open-a` | Opens in place | Where it came up, the message, your reply, things to read, checks and facts, and the steps as options. | built |
+| `open-b` | iPhone: detail screen | Pushed screen with Later, Reply, Done in the bottom toolbar. | built |
+
+### A card's menu
+
+_Right-click · iPhone long-press._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `cardmenu-a` | Context menu | Done, Ask or reply, Later times, Not needed, Move to, Rename, Open in Slack. | built |
+
+### Text, links and mentions
+
+_Card bodies, answers, the reader._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `md-a` | Markdown with pills | Markdown; work links as mention pills, web links with site and title, task names as chips, long text folds at 8 lines. | built |
+
+### Feedback on a card
+
+_Developer mode._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `feedback-a` | Box under a dashed line | Earlier feedback, then a field with Keep and Cancel. | built |
+
+### Ids for developers
+
+_Developer mode._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `devid-a` | Dim mono tag | c95, d12, t58, s3 on the head line. | built |
+
+### Weighing an option
+
+_The scale beside an option._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `weigh-a` | Reader page | What it does, why it's suggested, pros, cons, can it be undone, and its button. | built |
+
+### People on a card
+
+_The pills line._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `person-a` | Pill and hover card | Avatar and name; hover shows title, Slack, GitHub, what they're after, "More about…". | built |
+
+### A person's page
+
+_In the reader · iPhone form._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `personpage-a` | Known fields | What Pico knows, field by field, and what it doesn't yet; Edit. | built |
+
+### A project's colour and icon
+
+_Settings › Projects._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `look-a` | Swatches and icons | Ten colours, an icon grid, "Back to its own". | built |
+
+### Phone numbers
+
+_In any text._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `tel-a` | Link and copy | A tel link with a copy button; iPhone asks Call or Copy. | built |
+
+### The Tasks view
+
+_Tab to Tasks._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `taskrow-a` | Rows with ⎿ lines | Working, blocked, done; each task a line with repo, branch, time, then its latest line, proof or blocker. | built |
+
+### Chat
+
+_Tab to Chat._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `chat-a` | Bands and dots | Your line in a band, Pico's answer after a dot, the work it touches. | built |
+
+### Settings, group by group
+
+_Inside each Settings tab._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `rows-a` | Groups and rows | Groups of rows with switches, segments, tiles, swatches. | built |
+| `rows-b` | iPhone: one list | A sheet: the Mac on top, a row per page, Developer Mode, Unlink. | built |
+
+### Usage, in full
+
+_Settings › Usage._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `spend-a` | Meters and where it went | 5-hour and weekly meters with resets; spend; where it went by project, PR, task or card. | built |
+
+### Linking the iPhone
+
+_Settings › Phone · iPhone first screen._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `pairing-a` | Mac: a code to scan | Tailscale status, a QR code, linked phones with Send a test and Unlink. | built |
+| `pairing-b` | iPhone: Link your Mac | Three steps and Scan Code. | built |
+
+### When Pico isn't running
+
+_The panel._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `connect-a` | Start the daemon | "Pico isn't connected" and `pico serve`. | built |
+| `connect-b` | Banner over the prompt | "X can't be reached: why" with Settings, only when something's wrong. | built |
+
+### Switching views
+
+_Panel footer · Tab._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `views-a` | Footer words | inbox 2/5, tasks, history, chat; usage, theme, gear on the right. | built |
+
+### The island, open
+
+_Point at the notch._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `islandopen-a` | Bar beside the notch | View icons and "N running" left of the notch; usage, gear, "N/M" right. | built |
+
+### Tabs and the gear
+
+_iPhone nav bar._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `tabs-a` | Strip and ringed gear | Inbox, Tasks, History, Chat along the nav bar; usage ring round the gear. | built |
+
+### The composer
+
+_Bottom of every iPhone tab._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `composer-a` | Glass field | +, the text, the shield, a send arrow when there's something to send. | built |
+| `composer-b` | Strips over it | Reply pill, links, attachments and suggestions as glass capsules over the field. | built |
+
+### Swipes and long-press
+
+_iPhone inbox rows._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `swipe-a` | Mail's swipes | Right for Later (amber), full left for Done (green); long-press for the menu. | built |
+
+### Pico Camera
+
+_iPhone._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `camera-a` | Modes and a shutter | Full-screen dark camera; modes along the bottom, each sending with its own words. | built |
+
+### Scanning the Mac's code
+
+_iPhone, Link your Mac._
+
+| Id | Idea | What it is | Status |
+|---|---|---|---|
+| `scanner-a` | Camera with a hint | Full-bleed camera, the code highlighted, "Point at the code on your Mac". | built |
+
 ## Notes
 
 - 2026-12-08: catalog started, 68 ideas across 17 parts of the app. Nothing picked yet.
@@ -216,3 +497,8 @@ _Beside the Mac's notch._ Closed, it's the notch, with points of light beside it
   `card-e` (the unread dot) built, as asked with Linear's screenshots. `list-c` dropped: the
   priority mark says how urgent each card is, without colour on the card. Not drawn in the
   catalog: the app is the drawing.
+- 2026-12-09: Undo split into "Card decisions" (`undo-d` built, replacing `undo-a`) and "Sending from
+  the prompt" (`undo-f` built; `undo-g`, `undo-h` added to compare). Every part of the app now has a
+  section with today's version (33 new ids); every idea has a Window button for the whole Mac panel
+  and the iPhone with it in place. The menu is grouped: Prompt, Inbox, Cards, Decisions, People &
+  projects, Tasks & history, Settings & usage, Island, iPhone.

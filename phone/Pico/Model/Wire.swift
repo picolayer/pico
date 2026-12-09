@@ -284,6 +284,8 @@ enum HoldKind: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
     case workerQuestion = "worker_question"
     case leadQuestion = "lead_question"
     case silentWorker = "silent_worker"
+    /// What you tell Pico in the prompt: held here before it goes.
+    case prompt
 
     var id: Self { self }
 
@@ -295,6 +297,7 @@ enum HoldKind: String, Codable, Hashable, Sendable, CaseIterable, Identifiable {
         case .workerQuestion: String(localized: "Questions from work")
         case .leadQuestion: String(localized: "Pico’s questions")
         case .silentWorker: String(localized: "Work gone quiet")
+        case .prompt: String(localized: "What you tell Pico")
         }
     }
 }
@@ -969,16 +972,17 @@ enum Going: Hashable, Sendable, Identifiable {
         }
     }
 
-    /// "Sending to Anna in #eng in 4 s", "Answering “Allow” in 4 s"; then "…" once it's due.
-    func line(at now: Date) -> String {
-        let left = Int(at.timeIntervalSince(now).rounded(.up))
+    /// "Sent to Anna in #eng", "Chose “Allow”": what its line says, as on the Mac.
+    var what: String {
         switch self {
-        case .reply(let card):
-            let to = card.reply?.recipient ?? card.title
-            return left > 0 ? String(localized: "Sending to \(to) in \(left) s") : String(localized: "Sending to \(to)…")
-        case .answer(let d):
-            let answer = d.held?.answer ?? ""
-            return left > 0 ? String(localized: "Answering “\(answer)” in \(left) s") : String(localized: "Answering “\(answer)”…")
+        case .reply(let card): String(localized: "Sent to \(card.reply?.recipient ?? card.title)")
+        case .answer(let d): String(localized: "Chose “\(d.held?.answer ?? "")”")
         }
+    }
+
+    /// "4 s" until it counts; "…" once it's due.
+    func left(at now: Date) -> String {
+        let left = Int(at.timeIntervalSince(now).rounded(.up))
+        return left > 0 ? String(localized: "\(left) s") : "…"
     }
 }

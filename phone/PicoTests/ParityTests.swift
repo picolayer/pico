@@ -572,16 +572,47 @@ struct ActionTests {
         #expect(going.reply?.edited == "Yes, 4pm works.")
         let due = try! #require(going.reply?.sendsAt)
         #expect(due > .now && due <= .now.addingTimeInterval(AppModel.sendDelay))
-        #expect(Going.reply(going).line(at: due.addingTimeInterval(-2.5)) == "Sending to Sam in #releases in 3 s")
-        #expect(Going.reply(going).line(at: due) == "Sending to Sam in #releases…")
-        #expect(GoingRow.takeBackLabel(.reply(going)) == "Take back: sending to Sam in #releases")
-        #expect(model.going.map(\.id) == ["c5"], "on top, to take back")
+        #expect(Going.reply(going).what == "Sent to Sam in #releases")
+        #expect(Going.reply(going).left(at: due.addingTimeInterval(-2.5)) == "3 s")
+        #expect(Going.reply(going).left(at: due) == "…")
+        #expect(GoingRow.takeBackLabel(.reply(going)) == "Undo: sent to Sam in #releases")
+        #expect(model.going.map(\.id) == ["c5"], "on its way, to take back")
 
         #expect(await model.undoSend(going))
         #expect(model.brief!.sending.isEmpty)
         let back = try! #require(model.brief!.cards.first { $0.id == 5 })
         #expect(back.reply?.sendsAt == nil, "a draft again")
         #expect(back.reply?.edited == "Yes, 4pm works.", "with what you wrote")
+    }
+
+    @Test func aLineSitsWhereTheCardWasTheNextCardRightBelow() async throws {
+        let model = AppModel.preview()
+        let before = model.groups().flatMap(\.items).map(\.key)
+        let decision = try #require(model.brief!.needsYou.first)
+        let key = "d\(decision.decisionId)"
+        let i = try #require(before.firstIndex(of: key))
+        #expect(await model.answer(decision, with: decision.options[0]))
+        let shown = model.groups().flatMap(\.items).map(\.key)
+        let at = model.goingAt(shown: shown)
+        let next = i + 1 < before.count ? before[i + 1] : AppModel.end
+        #expect(at[next]?.map(\.id) == [key], "before the card that came after it")
+        // Where it was isn't shown (filtered out): over the list.
+        #expect(model.goingAt(shown: []).keys.sorted() == [AppModel.top])
+    }
+
+    @Test func whatYouTellPicoWaitsAndUnsayingPutsItBack() async {
+        let model = AppModel.preview()
+        model.settings?.hold = Hold(secs: 5, kinds: [.prompt])
+        let before = model.requests.count
+        await model.sayHeld("Ship the release")
+        #expect(model.saying?.text == "Ship the release")
+        #expect(model.requests.count == before, "not sent yet")
+        #expect(model.unsay() == "Ship the release")
+        #expect(model.saying == nil)
+        await model.sayHeld("Ship it")
+        await model.sayHeldNow()
+        #expect(model.saying == nil)
+        #expect(model.requests.contains { $0.text == "Ship it" })
     }
 
     @Test func anAnswerWaitsOnTopToTakeBackAndTakenBackItsDecisionIsBack() async throws {
@@ -593,8 +624,9 @@ struct ActionTests {
         let held = try #require(model.brief!.held.first)
         let due = try #require(held.held?.at)
         #expect(due > .now && due <= .now.addingTimeInterval(5))
-        #expect(Going.answer(held).line(at: due.addingTimeInterval(-2.5)) == "Answering “\(option)” in 3 s")
-        #expect(GoingRow.takeBackLabel(.answer(held)) == "Take back: answering “\(option)”")
+        #expect(Going.answer(held).what == "Chose “\(option)”")
+        #expect(Going.answer(held).left(at: due.addingTimeInterval(-2.5)) == "3 s")
+        #expect(GoingRow.takeBackLabel(.answer(held)) == "Undo: chose “\(option)”")
 
         #expect(await model.takeBack(held))
         #expect(model.brief!.held.isEmpty)

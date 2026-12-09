@@ -107,6 +107,7 @@
     { kind: 'worker_question', label: 'Questions from work', detail: 'A worker asked you to choose' },
     { kind: 'lead_question', label: 'Pico’s questions', detail: 'The lead asked you to choose' },
     { kind: 'silent_worker', label: 'Work gone quiet', detail: 'Keep waiting or stop it' },
+    { kind: 'prompt', label: 'What you tell Pico', detail: 'Sent from the prompt' },
   ]
 
   // Settings: a tab in the panel (the gear, ⌘, or the menu bar's Settings…). Slack, step by
@@ -757,7 +758,7 @@
           {@const hold = pico.hold}
           <Group
             title="Take back"
-            hint="What you send or decide waits on top, hazed, before it counts, so you can take it back ({MOD}Z takes back the last)."
+            hint="What you send or decide waits before it counts, as a line where it was (or a chip in the prompt), so you can take it back ({MOD}Z takes back the last)."
           >
             <Row label="Wait">
               <Segmented

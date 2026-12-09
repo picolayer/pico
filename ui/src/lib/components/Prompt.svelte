@@ -46,6 +46,7 @@
   import { mention } from '../mentions'
   import { type Item, type Pico, longPaste, size } from '../pico.svelte'
   import { MENTION_ICONS } from './Mention.svelte'
+  import Saying from './Saying.svelte'
   import { placeholder as friendly } from '../placeholder'
 
   // The prompt: what you tell Pico. Links to work you paste show short, people and files are
@@ -443,6 +444,12 @@
     </span>
   {/if}
   <div class="line">
+    {#if pico.saying}
+      <Saying at={pico.saying.at} secs={pico.hold?.secs ?? 5} onundo={() => {
+        pico.unsay('mouse')
+        editor?.focus()
+      }} />
+    {/if}
     <div class="field">
       {#if pico.draft === ''}<span class="placeholder" aria-hidden="true">{placeholder}</span>{/if}
       <div

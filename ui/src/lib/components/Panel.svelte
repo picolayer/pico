@@ -5,7 +5,7 @@
   import { X } from '@lucide/svelte'
   import { providePreviews } from '../previews'
   import { provideTasks } from '../taskref'
-  import { type Item, type Pico, itemKey, priorityOf, projectOf, spaceOf } from '../pico.svelte'
+  import { END, type Item, type Pico, TOP, goingKey, itemKey, priorityOf, projectOf, spaceOf } from '../pico.svelte'
   import { filtered } from '../inbox'
   import { level } from '../priorities'
   import InboxBar from './InboxBar.svelte'
@@ -235,6 +235,18 @@
   }
 </script>
 
+<!-- The lines for what's on its way that show at `at` (a card's key, END or TOP): pico.goingAt. -->
+{#snippet going(at: string)}
+  {@const here = pico.goingAt.get(at)}
+  {#if here}
+    <Going
+      items={here}
+      last={pico.saying ? null : pico.going.length > 0 ? goingKey(pico.going.at(-1)!) : null}
+      ontakeback={(i) => void (i.kind === 'reply' ? pico.undoSend(i.card, 'mouse') : pico.takeBack(i.card, 'mouse'))}
+    />
+  {/if}
+{/snippet}
+
 <svelte:window {onkeydown} />
 
 <!-- Clicking anywhere sends typing back to the prompt; the keys work without it. -->
@@ -267,12 +279,10 @@
 
   {#if pico.view === 'cards'}
     <div class="view">
-      <!-- What you sent or decided waits a few seconds before it counts: on top, to take back. -->
-      <Going
-        items={pico.going}
-        ontakeback={(i) => void (i.kind === 'reply' ? pico.undoSend(i.card, 'mouse') : pico.takeBack(i.card, 'mouse'))}
-      />
       {#if pico.allItems.length > 0 || pico.finding}<InboxBar {pico} />{/if}
+      <!-- What you sent or decided waits a few seconds before it counts, as a line where its card
+           was (Going); here when where it was isn't shown. -->
+      {@render going(TOP)}
       {#if pico.items.length > 0}
         <section aria-label="Inbox">
           <div role="listbox" aria-label="Inbox" class="cards">
@@ -297,6 +307,7 @@
                   {@const priority = pico.display.groupBy === 'priority' ? null : level(priorityOf(item), pico.priorities)}
                   {@const fresh = pico.isNew(item)}
                   {@const people = pico.facts(item).people}
+                  {@render going(itemKey(item))}
                   <!-- A card you've acted on folds away; the next one opens in its place (pico.leave). -->
                   <div
                     role="presentation"
@@ -360,6 +371,7 @@
                 {/each}
               </div>
             {/each}
+            {@render going(END)}
           </div>
         </section>
       {:else if pico.allItems.length > 0}

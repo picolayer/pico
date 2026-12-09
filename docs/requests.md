@@ -507,7 +507,11 @@ live in `design.md` say so.
 - [x] An "Involved" people filter: who sent it, who else is in its group DM, who it mentions (from Slack), or whom the card names.
 - [x] Bug: opening the display options put a focus ring on Group by.
 - [x] The inbox tab says how many are new and how many in all, as the inbox's filters have it (Mac and iPhone).
-- [ ] Undo without the card: minimal designs to pick from (docs/ui-ideas `undo-d` one line where it was, `undo-e` pill in the inbox bar, `undo-f` in the prompt; `undo-b` toast with a fuse).
+- [x] Undo without the card: minimal designs to pick from (docs/ui-ideas `undo-d` one line where it was, `undo-e` pill in the inbox bar, `undo-f` in the prompt; `undo-b` toast with a fuse). Picked D.
+- [x] Undo for a card's reply or decision as `undo-d`: the card folds into one line where it was, a fuse under it (Mac and iPhone).
+- [x] Undo for what you send from the prompt as `undo-f`: a chip at the start of the prompt counts down; a click or ⌘Z brings the text back (Mac and iPhone).
+- [x] UI Lab: sections in a menu on the left; called UI Lab; menu links reach their sections; Auto, Light and Dark.
+- [x] UI Lab: Undo split into card decisions and sending from the prompt; a whole-window preview of every idea on click (Mac and iPhone); every part of the app in the lab, today's version shown, grouped in the menu.
 - [x] A PR's linked GitHub issues always show beside it (GitHub's closing issues).
 - [x] Someone named only in a card's text ("Sync with Nadir") is in Involved: Slack's directory is kept, and a first name only one person has counts.
 - [x] People as pills on cards: hover for who they are (position, Slack, GitHub), click for all Pico learned (goals, focus, expertise, how they like things, how you write to them, what you hand each other, what they may do), editable; the lead learns it (`remember_person`; access only from your words). Mac and iPhone.

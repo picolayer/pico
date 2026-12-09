@@ -67,7 +67,7 @@ the iPhone calls isn't in the router any more).
 | The inbox tab's count: new of all ("3/12"), as the filters and unread only have it | | ✓ | ✓ | New in the accent. Not what's typed in Find. |
 | Find in the inbox (every word typed) | | ✓ | ✓ | Mac: ⌘F or the magnifier; iPhone: the magnifier (⌘F with a keyboard). |
 | Preview a file before sending it | | ✓ | ✓ | Mac: select it and Space, double-click, or right click → Preview (the reader); iPhone: tap, or touch and hold → Preview (Quick Look). |
-| The next card is ready after you act: deciding, sending, Done or Later opens the one that takes its place | | ✓ | ✓ | Mac: a second click or key within 450 ms is for the card that went, and a click on the one that just opened keeps it open. iPhone: the next card's screen, with what's on its way hazed on top to take back (back to the list when it was the last). |
+| The next card is ready after you act: deciding, sending, Done or Later opens the one that takes its place | | ✓ | ✓ | Mac: a second click or key within 450 ms is for the card that went, and a click on the one that just opened keeps it open. iPhone: the next card's screen, with what's on its way as a line on top to take back (back to the list when it was the last). |
 | A closed decision has its one line (the command, the start of why, or the suggestion) | | ✓ | ✓ | |
 | The suggestion says why, in sight, under its option (not only behind ⚖ or ±) | | ✓ | ✓ | iPhone's row: "Suggested: X. Why." |
 | Nothing needs you: Pico, the mascot, content (pleased when work has finished) | | ✓ | ✓ | |
@@ -106,7 +106,7 @@ the iPhone calls isn't in the router any more).
 | What they said, and the draft in your voice to change | | ✓ | ✓ | Your changes stay while the card's up (iPhone: until the app quits). What they said shows Slack's bold, italic and struck-through text as such, and a long message its first 8 lines, with Show the whole message (`LongText.svelte`, `SlackMessage`). |
 | `@` people in the reply | `GET /v1/suggest` | ✓ | ✓ | |
 | Send (as you, after you say so) | `POST /v1/cards/{id}/send` | ✓ | ✓ | No "are you sure" on either: taking it back covers it. It goes out when its wait is over (Settings → Take back; 5 s unless changed), from the daemon (so it still goes if the iPhone app is put away); the card waits in the brief's `sending` until then. |
-| Take it back, before it goes out: a draft again, its card back with what you wrote | `POST /v1/cards/{id}/unsend` | ✓ | ✓ | The card stays on top of the cards, hazed, with who it's to and the seconds left under it and a take-back button (Mac: ⌘Z too, for the last one). From either device. |
+| Take it back, before it goes out: a draft again, its card back with what you wrote | `POST /v1/cards/{id}/unsend` | ✓ | ✓ | The card folds into one line where it was ("Sent to Sam · 4 s · Undo"), a fuse under it, the next card right below (Mac: ⌘Z too, for the last one). From either device. |
 | A reply that didn't go out comes back saying why (Slack said no, or Pico stopped first), with what you wrote | | ✓ | ✓ | A restart never sends one late: it comes back instead. |
 | Send and start the work it hands you | `POST /v1/cards/{id}/send`, `/act` | ✓ | ✓ | |
 | React ✅ instead of replying | `POST /v1/cards/{id}/react` | ✓ | ✓ | Only an answer to someone's message. |
@@ -120,8 +120,9 @@ the iPhone calls isn't in the router any more).
 | Choose | `POST /v1/decisions/{id}/answer` | ✓ | ✓ | One-way choices ask first. |
 | Ask about it first, and the answers | `POST /v1/decisions/{id}/ask` | ✓ | ✓ | |
 | Answer in your words (a question asks instead) | `POST /v1/decisions/{id}/answer`, `/ask` | ✓ | ✓ | |
-| Take an answer back before it counts: the decision on top, hazed, with the answer and the seconds left under it and a take-back button; taken back, it's open again | `POST /v1/decisions/{id}/unanswer` | ✓ | ✓ | Held in the daemon (`decisions.held`, the brief's `held`), so it counts even if the app is put away; a restart never counts one late. Mac: ⌘Z takes back the last. Asking about it waits until it's taken back. |
-| What waits to be taken back, and how long: off, 3, 5, 10 or 30 s; Slack replies, letting work use a tool, questions from work, Pico's questions, work gone quiet | `GET`/`PUT /v1/settings` (`hold`) | ✓ | ✓ | Settings → Contexts → Take back on both. 5 s for everything unless changed. |
+| Take an answer back before it counts: the decision folds into one line where it was ("Chose “Retry it” · 4 s · Undo"), a fuse under it; taken back, it's open again | `POST /v1/decisions/{id}/unanswer` | ✓ | ✓ | Held in the daemon (`decisions.held`, the brief's `held`), so it counts even if the app is put away; a restart never counts one late. Mac: ⌘Z takes back the last. Asking about it waits until it's taken back. |
+| What waits to be taken back, and how long: off, 3, 5, 10 or 30 s; Slack replies, letting work use a tool, questions from work, Pico's questions, work gone quiet, what you tell Pico | `GET`/`PUT /v1/settings` (`hold`) | ✓ | ✓ | Settings → Contexts → Take back on both. 5 s for everything unless changed (what you tell Pico joins "everything" once, for settings kept before it could wait). |
+| Take back what you sent from the prompt: a chip at the start of the prompt counts down ("Sent · 4 s"); a click (tap) or ⌘Z puts it back in the prompt with its files | | ✓ | ✓ | Held by the app, not the daemon: it goes when the seconds are up, or at once when you send the next. |
 | A permission request's command, in one line | | ✓ | ✓ | |
 | Later | `POST /v1/decisions/{id}/later` | ✓ | ✓ | |
 | Move to a project | `POST /v1/decisions/{id}/project` | ✓ | ✓ | |

@@ -11,6 +11,8 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- Take back what you send from the prompt: it waits a few seconds, with a chip at the start of the prompt counting down ("Sent · 4 s"). Click it (iPhone: tap), or press ⌘Z with nothing typed, and it's back in the prompt with its files. Settings → Contexts → Take back → What you tell Pico turns it on or off; it's on if everything already waited.
+- The UI Lab (docs/ui-ideas/catalog.html): every part of the app, today's version shown, in a grouped menu on the left; a whole-window preview of each idea on click (Mac or iPhone); Undo split into card decisions and sending from the prompt; Auto, Light and Dark.
 - In developer mode, say what's off about a card without putting it away: **Feedback** on the open card (iPhone: More → Feedback…). It's kept with the card as it was, to go over later with an agent and mark dealt with (Settings → Developer; `GET/POST /v1/feedback`, `PUT /v1/feedback/{id}`). See docs/feedback.md.
 - A phone number someone sends is a link that calls (FaceTime, or your iPhone), with a button to copy it; on the iPhone a tap asks Call or Copy. Numbers written with their country code count too.
 - People on cards are pills: who sent it, who else is in its conversation, and whom it names. Hover over one (on the iPhone, touch and hold) for their position, Slack handle and GitHub login; click it for all Pico knows about working with them: their goal and what they're after now, what they work on and know, how they like things, how you write to them, what you can hand them and what they hand you, and what they may do where. Edit any of it. Pico learns it as it goes (`remember_person`), and goes by it; what someone may do it takes only from your own words. The daemon keeps Slack's directory (`GET /v1/people`).
@@ -220,6 +222,7 @@ while it changes fast), and commits follow
   (`PICO_URL`), and so does one you run yourself.
 
 ### Changed
+- Undo is one quiet line where the card was ("Sent to Sam · 4 s · Undo ⌘Z", "Chose “Retry it” · 4 s · Undo"), a fuse under it burning down and the next card right below, instead of the whole card hazed on top. On the iPhone too.
 - Asked twice for the same work while it's going, Pico says it's on it instead of starting it again.
 - A request's task chips on the Mac have a mark for each state (paused isn't running, blocked isn't failed, waiting on you isn't waiting its turn). On the iPhone, what you asked stays over the prompt while its work runs, as on the Mac. Decisions say how Pico knows (the failing check, the log line), what all the options share once, and what unfamiliar terms are.
 - Work finished no longer counts as needing you at a glance (the island, the menu bar, the Dock, the iPhone's Live Activity and its badge): it's good news, worth knowing, waiting on nothing. The iPhone's Live Activity shows its count in the colour of what needs you most (red urgent, pink a decision, amber a card), as the Mac's island does.

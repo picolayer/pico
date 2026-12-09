@@ -21,28 +21,32 @@ struct CardsView: View {
         .itemAsks($ask)
     }
 
+    /// Lines for what's on its way, to take back.
+    private func goingRows(_ lines: [Going]) -> some View {
+        ForEach(lines) { item in
+            GoingRow(item: item) {
+                Task {
+                    switch item {
+                    case .reply(let card): await model.undoSend(card)
+                    case .answer(let decision): await model.takeBack(decision)
+                    }
+                }
+            }
+            .picoRow()
+            .id(item.id)
+        }
+    }
+
     private func list(_ brief: Brief) -> some View {
         let groups = model.groups()
         let all = brief.needsYou.count + brief.cards.count
+        let at = model.goingAt(shown: groups.flatMap(\.items).map(\.key))
         return ScrollViewReader { scroll in
             List {
-                // What you sent or decided waits a few seconds before it counts: on top, hazed, to
-                // take back.
-                if !model.going.isEmpty {
-                    Section {
-                        ForEach(model.going) { item in
-                            GoingRow(item: item) {
-                                Task {
-                                    switch item {
-                                    case .reply(let card): await model.undoSend(card)
-                                    case .answer(let decision): await model.takeBack(decision)
-                                    }
-                                }
-                            }
-                            .picoRow()
-                            .id(item.id)
-                        }
-                    }
+                // What you sent or decided waits a few seconds before it counts, as a line where its
+                // card was (GoingRow); here when where it was isn't shown.
+                if let lines = at[AppModel.top] {
+                    Section { goingRows(lines) }
                 }
                 // A source Pico can't reach: said, so an empty list means nothing's waiting.
                 if !brief.sourcesDown.isEmpty {
@@ -72,11 +76,13 @@ struct CardsView: View {
                 ForEach(groups) { group in
                     Section {
                         ForEach(group.items) { item in
+                            if let lines = at[item.key] { goingRows(lines) }
                             switch item {
                             case .decision(let d): decisionRow(d, mark: group.level == nil)
                             case .card(let c): cardRow(c, mark: group.level == nil)
                             }
                         }
+                        if group.id == groups.last?.id, let lines = at[AppModel.end] { goingRows(lines) }
                     } header: {
                         if !group.title.isEmpty {
                             HStack(spacing: 6) {
@@ -218,55 +224,60 @@ struct NewMark: View {
     }
 }
 
-/// Something on its way: its row as it was, hazed (nothing on it works until it's taken back),
-/// and under it how long until it counts, with a button to take it back.
+/// Something on its way, where its card was: one quiet line ("Sent to Sam · 4 s · Undo"), a fuse
+/// along the bottom burning down, the next card right below (as on the Mac).
 struct GoingRow: View {
     let item: Going
     let takeBack: () -> Void
+    /// When it was first shown, for how much of the wait is left.
+    @State private var start = Date.now
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Group {
-                switch item {
-                case .reply(let card): CardRow(card: card, new: false)
-                case .answer(let decision): DecisionRow(decision: decision, new: false)
-                }
-            }
-            .opacity(0.45)
-            .saturation(0.3)
-            .blur(radius: 0.4)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            HStack(spacing: 8) {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(item.line(at: context.date))
-                        .font(.footnote)
-                        .foregroundStyle(.muted)
-                        .monospacedDigit()
-                        .lineLimit(1)
-                }
+        TimelineView(.periodic(from: .now, by: 0.25)) { context in
+            let whole = max(1, item.at.timeIntervalSince(start))
+            let part = min(1, max(0, item.at.timeIntervalSince(context.date) / whole))
+            HStack(spacing: 7) {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.accentMark)
+                Text(item.what)
+                    .lineLimit(1)
+                Text(item.left(at: context.date))
+                    .foregroundStyle(.dim)
+                    .monospacedDigit()
                 Spacer(minLength: 0)
-                Button(action: takeBack) {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.footnote.weight(.semibold))
-                        .frame(width: 32, height: 28)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.borderless)
-                .tint(Color.accentMark)
-                .accessibilityLabel(Self.takeBackLabel(item))
-                .accessibilityIdentifier("take-back")
+                Button("Undo", action: takeBack)
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .tint(.primary)
+                    .accessibilityLabel(Self.takeBackLabel(item))
+                    .accessibilityIdentifier("take-back")
             }
+            .font(.subheadline)
+            .foregroundStyle(.muted)
+            .padding(.leading, 12)
+            .padding(.trailing, 10)
+            .frame(minHeight: 40)
+            .overlay(alignment: .bottomLeading) {
+                GeometryReader { g in
+                    Rectangle()
+                        .fill(Color.accentMark)
+                        .frame(width: g.size.width * part, height: 2)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                }
+            }
+            .clipShape(.rect(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.dim.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("going")
     }
 
-    /// "Take back: sending to Anna in #eng", "Take back: answering “Allow”", as on the Mac.
+    /// "Undo: sent to Anna in #eng", "Undo: chose “Allow”", as on the Mac.
     static func takeBackLabel(_ item: Going) -> String {
         switch item {
-        case .reply(let card): String(localized: "Take back: sending to \(card.reply?.recipient ?? card.title)")
-        case .answer(let d): String(localized: "Take back: answering “\(d.held?.answer ?? "")”")
+        case .reply(let card): String(localized: "Undo: sent to \(card.reply?.recipient ?? card.title)")
+        case .answer(let d): String(localized: "Undo: chose “\(d.held?.answer ?? "")”")
         }
     }
 }

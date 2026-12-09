@@ -149,3 +149,42 @@ enum Placeholder {
     }
     .background(.canvas)
 }
+
+/// What you just sent from the prompt, while it waits (Settings → Undo → What you tell Pico): a
+/// chip at the start of the prompt counting down, a fuse under it; a tap brings the text back.
+struct SayingChip: View {
+    let saying: AppModel.Saying
+    let secs: Int
+    let undo: () -> Void
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { context in
+            let left = max(0, saying.at.timeIntervalSince(context.date))
+            Button(action: undo) {
+                HStack(spacing: 4) {
+                    Image(systemName: "arrow.uturn.backward")
+                    Text("Sent · \(Int(left.rounded(.up))) s")
+                        .monospacedDigit()
+                }
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.accentMark)
+                .padding(.horizontal, 9)
+                .frame(height: 30)
+                .overlay(alignment: .bottomLeading) {
+                    GeometryReader { g in
+                        Capsule()
+                            .fill(Color.accentMark)
+                            .frame(width: g.size.width * min(1, left / Double(max(1, secs))), height: 2)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
+                }
+                .clipShape(.capsule)
+                .overlay(Capsule().strokeBorder(Color.accentMark))
+                .contentShape(.capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Undo sending, \(Int(left.rounded(.up))) seconds left")
+            .accessibilityIdentifier("saying")
+        }
+    }
+}

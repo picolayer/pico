@@ -81,7 +81,7 @@
   .themes button { font: 500 12px/1 var(--sans); border: 0; background: none; color: var(--muted); border-radius: 999px; padding: 5px 9px; cursor: pointer; }
   .themes button:hover { color: var(--text); }
   .themes button[aria-pressed="true"] { background: var(--tint); color: var(--text); }
-  .idea.on .pick { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .idea.on .pick:not(.wbtn) { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   .pick:focus-visible, .btn:focus-visible, button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .note { width: 100%; box-sizing: border-box; font: 13px/1.4 var(--sans); background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; resize: vertical; min-height: 36px; }
   .note::placeholder { color: var(--dim); }
@@ -123,6 +123,130 @@
   .track { height: 4px; border-radius: 2px; background: var(--border-strong); overflow: hidden; }
   .track i { display: block; height: 100%; background: var(--accent); }
   @media (prefers-reduced-motion: reduce) { .mk.spin::after, .anim { animation: none !important; } }
+
+  /* Sub-categories inside a section, and the menu's groups. */
+  .sub { display: grid; gap: 12px; scroll-margin-top: 60px; padding-top: 8px; }
+  .sub > header { display: grid; gap: 2px; border-top: 1px solid var(--border); padding-top: 12px; }
+  .subh { margin: 0; font-size: 15px; }
+  .today.was { color: var(--dim); border-style: dashed; }
+  #toc .grp { font: 600 10px/1 var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--dim); padding: 6px 8px 2px; white-space: nowrap; align-self: center; }
+  #toc a.subl { padding-left: 18px; font-size: 12px; }
+  @media (min-width: 1000px) { #toc .grp { padding: 14px 8px 4px; align-self: stretch; } #toc .grp:first-child { padding-top: 0; } #toc a.subl { padding-left: 20px; } }
+  .idea .name { flex-wrap: wrap; row-gap: 6px; }
+  .idea .name .acts { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+
+  /* The undo line (undo-d) and its fuse. */
+  .fold { position: relative; display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; background: var(--tint); font-size: 12px; color: var(--muted); min-width: 0; overflow: hidden; }
+  .fold .u { margin-left: auto; color: var(--text); font-weight: 600; white-space: nowrap; display: inline-flex; gap: 4px; align-items: center; }
+  .fold .fuse { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--accent); transform-origin: left; }
+  .fuse-w { width: 100%; transform-origin: left; }
+  .fuse.anim, .fuse-w.anim { animation: drain 5s linear infinite; }
+  @keyframes drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+  /* ---------- Whole-window previews: a <dialog> with the Mac panel or the iPhone, the idea in its place ---------- */
+  dialog#win[open] { display: flex; flex-direction: column; }
+  dialog#win { border: 1px solid var(--border-strong); border-radius: 16px; background: var(--bg); color: var(--text); padding: 0; max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); width: 560px; box-sizing: border-box; overflow: hidden; }
+  dialog#win::backdrop { background: rgb(0 0 0 / .55); }
+  #win .wh { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  #win .wh b { font-size: 14px; } #win .wh code { color: var(--accent); }
+  #win .wh .sp { flex: 1; }
+  #win .wb { flex: 1; min-height: 0; display: grid; justify-items: center; gap: 8px; padding: 14px 12px 16px; overflow: auto; }
+  #win .wnote { margin: 0 12px 12px; align-self: center; font-size: 12px; color: var(--muted); text-align: center; max-width: 46ch; }
+  #win .fit { position: relative; }
+  #win .fit > .scr { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+
+  /* The Mac: a slice of the menu bar with the notch, and the panel under it. */
+  .mac { width: 440px; display: grid; justify-items: center; gap: 6px; }
+  .mbar { width: 440px; height: 26px; background: var(--raised); border: 1px solid var(--border); border-radius: 8px; position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 0 10px; box-sizing: border-box; font-size: 11px; color: var(--muted); }
+  .mbar .notch { position: absolute; left: 50%; top: -1px; transform: translateX(-50%); width: 150px; height: 26px; background: #000; border-radius: 0 0 10px 10px; }
+  .mbar .isl { width: max-content; max-width: 440px; white-space: nowrap; position: absolute; left: 50%; top: -1px; transform: translateX(-50%); display: grid; justify-items: center; z-index: 2; }
+  .mbar .isl .stage-in { display: grid; justify-items: center; }
+  .mbar .pmark { width: 14px; height: 14px; border-radius: 4px; background: var(--accent); }
+  .pw { width: 420px; height: 640px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 18px 50px rgb(0 0 0 / .25); display: flex; flex-direction: column; overflow: hidden; position: relative; text-align: left; }
+  .pw .w-banner { padding: 8px 12px 0; }
+  .pw .w-prompt { padding: 10px 12px 6px; display: grid; gap: 6px; }
+  .pw .w-request { padding: 2px 14px 8px; border-bottom: 1px solid var(--border); }
+  .pw .w-inbox { padding: 6px 12px; }
+  .pw .w-list { flex: 1; min-height: 0; overflow: hidden; padding: 2px 12px 10px; display: grid; align-content: start; gap: 10px; }
+  .pw .w-foot { border-top: 1px solid var(--border); padding: 7px 10px; display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); }
+  .w-foot .v { display: inline-flex; gap: 4px; align-items: center; padding: 3px 7px; border-radius: 6px; }
+  .w-foot .v.on { background: var(--tint); color: var(--text); }
+  .w-foot .v .n { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .w-foot .v .n b { color: var(--accent); font-weight: 600; }
+  .w-foot .right { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; }
+  .w-bar { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+  .w-bar .sp { flex: 1; }
+  .w-bar .t { width: 26px; height: 24px; display: grid; place-items: center; border-radius: 6px; }
+  .w-bar .t.on { background: var(--tint); color: var(--text); }
+  .w-screen { flex: 1; min-height: 0; overflow: hidden; padding: 8px 12px; display: grid; align-content: start; gap: 10px; }
+  .w-screen > .back { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  .w-over { position: absolute; inset: 0; pointer-events: none; display: grid; }
+  .w-over.toast { align-items: end; padding: 0 14px 52px; }
+  .w-over.pop { align-items: center; justify-items: center; background: rgb(0 0 0 / .18); padding: 20px; }
+  .w-over.pop > div { width: min(100%, 340px); }
+  .w-over.sheet { align-items: end; background: rgb(0 0 0 / .25); }
+  .w-over.sheet > div { background: var(--panel); border-radius: 16px 16px 0 0; padding: 14px 14px 30px; border-top: 1px solid var(--border); display: grid; gap: 8px; }
+  .w-open { border-color: var(--accent) !important; }
+  .w-part { outline: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: 3px; border-radius: 8px; }
+
+  /* The iPhone: 390 × 844, status bar, a nav bar with the tab strip and the gear, the list, the composer. */
+  .iph { width: 390px; height: 844px; background: var(--bg); border: 10px solid #1a1a1c; border-radius: 54px; overflow: hidden; display: flex; flex-direction: column; position: relative; box-sizing: content-box; text-align: left; }
+  .iph .sb { height: 50px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0; font: 600 15px/1 var(--sans); }
+  .iph .sb .di { width: 120px; height: 34px; background: #000; border-radius: 20px; }
+  .iph .nav { display: flex; align-items: center; gap: 8px; padding: 6px 16px 8px; }
+  .iph .tabs { display: flex; gap: 16px; flex: 1; min-width: 0; overflow: hidden; }
+  .iph .tabs span { display: inline-flex; gap: 4px; align-items: center; font: 600 16px/1 var(--sans); color: var(--dim); white-space: nowrap; }
+  .iph .tabs span.on { color: var(--text); }
+  .iph .tabs .n { font: 600 12px/1 var(--sans); font-style: normal; color: var(--muted); } .iph .tabs .n b { color: var(--accent); }
+  .iph .bat { width: 24px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; display: inline-block; background: linear-gradient(90deg, currentColor 80%, transparent 0) content-box; padding: 1px; box-sizing: border-box; }
+  .iph .p-list .dc { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; padding: 10px 2px 12px; }
+  .iph .p-list { gap: 0; }
+  .iph .p-req > * { background: var(--raised); border: 1px solid var(--border); border-radius: 22px; padding: 10px 14px; }
+  .iph .p-req { border-top: 0; padding: 6px 12px 0; }
+  .iph .gear { width: 34px; height: 34px; display: grid; place-items: center; color: var(--muted); }
+  .iph .p-inbox { padding: 0 16px 6px; }
+  .iph .p-list { flex: 1; min-height: 0; overflow: hidden; padding: 4px 16px; display: grid; align-content: start; gap: 10px; }
+  .iph .p-req { padding: 6px 16px; border-top: 1px solid var(--border); }
+  .iph .p-comp { padding: 8px 14px 30px; display: grid; gap: 6px; }
+  .iph .p-comp .field { border-radius: 22px; padding: 10px 14px; }
+  .iph .w-over.toast { padding-bottom: 110px; }
+  .iph .home { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: var(--text); opacity: .8; }
+  .iph .w-screen { padding: 4px 16px; }
+  .iph .w-screen.full { flex: 1; grid-template-rows: 1fr; padding: 4px 12px 26px; }
+  .iph .w-screen.full > .w-part { display: grid; } .iph .w-screen.full > .w-part > * { height: 100%; box-sizing: border-box; }
+  .pri { display: inline-flex; align-items: flex-end; gap: 1.5px; width: 13px; height: 12px; flex: none; }
+  .pri i { width: 3px; border-radius: 1px; background: var(--border-strong); } .pri i:nth-child(1) { height: 5px; } .pri i:nth-child(2) { height: 8px; } .pri i:nth-child(3) { height: 11px; }
+  .pri i.on { background: var(--muted); }
+  .pri.urgent { width: 13px; height: 13px; border-radius: 3px; background: var(--red); color: #fff; font: 700 10px/13px var(--sans); justify-content: center; align-items: center; }
+  .card { position: relative; }
+  .ud { position: absolute; left: -9px; top: 14px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .av { width: 16px; height: 16px; border-radius: 50%; background: var(--hover); color: var(--muted); font: 700 7px/16px var(--sans); text-align: center; display: inline-block; flex: none; }
+  .pc, .mn { display: inline-flex; gap: 4px; align-items: center; background: var(--hover); border-radius: 6px; padding: 1px 6px 1px 4px; font-weight: 500; line-height: 1.5; }
+  .pp { display: inline-flex; gap: 4px; align-items: center; height: 18px; padding: 0 7px 0 2px; border: 1px solid var(--border-strong); border-radius: 999px; font: 500 11px/1 var(--sans); color: var(--muted); }
+  .pp .av { width: 14px; height: 14px; line-height: 14px; font-size: 6px; }
+  .send { width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--panel); display: inline-grid; place-items: center; flex: none; }
+  .fpill { display: inline-flex; gap: 5px; align-items: center; height: 22px; padding: 0 6px 0 3px; border: 1px solid var(--border-strong); background: var(--raised); border-radius: 999px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .fpill .th { width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(135deg, var(--p2), var(--p1)); }
+  .fpill .spin { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent); }
+  .fpill.bad { border-color: var(--red); color: var(--red); }
+  .pill24 { display: inline-flex; gap: 5px; align-items: center; padding: 5px 10px; border: 1px solid var(--border); background: var(--raised); border-radius: 999px; white-space: nowrap; }
+  .fchip { display: inline-flex; gap: 4px; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 999px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .box { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--border-strong); display: inline-grid; place-items: center; flex: none; }
+  .box .i { width: 10px; height: 10px; } .box.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .sw { width: 30px; height: 18px; border-radius: 999px; background: var(--border-strong); position: relative; display: inline-block; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+  .sw.on { background: var(--accent); } .sw.on::after { left: 14px; }
+  .seg { display: inline-flex; gap: 2px; background: var(--hover); border-radius: 8px; padding: 2px; }
+  .seg i { font: 500 11px/1 var(--sans); padding: 5px 7px; border-radius: 6px; color: var(--muted); white-space: nowrap; }
+  .seg i.on { background: var(--panel); color: var(--text); box-shadow: 0 0 0 1px var(--border-strong); }
+  .sgroup { border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb, var(--text) 3%, var(--panel)); }
+  .srow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; font-size: 12px; min-width: 0; }
+  .srow + .srow { border-top: 1px solid var(--border); }
+  .tile { width: 40px; height: 26px; border-radius: 6px; border: 1px solid var(--border-strong); background: linear-gradient(90deg, #fff 50%, #000 50%); display: inline-block; }
+  .tile.on { outline: 2px solid var(--accent); background: #fff; } .tile.dark { background: #000; }
+  .sw8 { width: 16px; height: 16px; border-radius: 50%; display: inline-block; flex: none; } .sw8.on { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--text); }
+  .slack { width: 16px; height: 16px; border-radius: 4px; background: #611f69; color: #fff; font: 700 9px/16px var(--sans); text-align: center; display: inline-block; }
+  .qr { width: 64px; height: 64px; flex: none; background: conic-gradient(var(--text) 25%, transparent 0 50%, var(--text) 0 75%, transparent 0) 0 0 / 12px 12px, var(--panel); border: 4px solid var(--panel); outline: 1px solid var(--border); border-radius: 4px; }
   .idtag { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--dim); margin-left: auto; margin-right: 8px; }
 </style>
 </head>
@@ -151,6 +275,25 @@
   <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
   <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 6h18M7 12h10M10 18h4"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M13 5h8M13 12h8M13 19h8"/><path d="m3 17 2 2 4-4"/><rect x="3" y="4" width="6" height="6" rx="1"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16V5a1 1 0 0 1 1-1h11"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></symbol>
+  <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21.4 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l8-8"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-bubble" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M14 21h7v-4"/></symbol>
 </svg>
 
 <nav id="toc" aria-label="Sections"></nav>
@@ -168,7 +311,7 @@
   </div>
 
   <!-- ============ PROMPT ============ -->
-  <section class="area" id="prompt" data-title="Prompt">
+  <section class="area" id="prompt" data-title="Prompt" data-group="Prompt" data-slot="prompt">
     <header><div class="h"><h2>The prompt</h2><span class="where">Bottom of the panel · iPhone home</span></div>
       <p class="now">Where you tell Pico things: chips for links, people and files, the shield for how much work may do alone, + for attachments.</p></header>
     <div class="ideas">
@@ -208,8 +351,65 @@
     </div>
   </section>
 
+  <!-- ============ PROMPT: CHIPS AND ATTACHMENTS ============ -->
+  <section class="area" id="chips" data-title="Chips and files" data-group="Prompt" data-slot="prompt">
+    <header><div class="h"><h2>Chips and files in the prompt</h2><span class="where">In the prompt</span></div>
+      <p class="now">What you paste or name turns into a chip inline: a PR, a person, a page, a channel, a file. Attached files sit as pills under the line.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="chips-a"><div class="name"><h3><span class="k">A</span>Inline chips, file pills<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="field" style="flex-wrap:wrap;align-items:flex-start"><span class="tx sm" style="line-height:1.9">ask <span class="pc"><span class="av">SL</span>Sam Lee</span> if <span class="pc"><svg class="i g"><use href="#i-pr"/></svg>#518</span> fixes <span class="pc"><svg class="i"><use href="#i-hash"/></svg>deploys</span></span>
+          <span class="row" style="gap:8px;margin-left:auto"><svg class="i l mu"><use href="#i-plus"/></svg><svg class="i l mu"><use href="#i-shield"/></svg><span class="send"><svg class="i"><use href="#i-up"/></svg></span></span>
+          <span class="row" style="width:100%"><span class="fpill"><span class="th"></span>screenshot.png<svg class="i d"><use href="#i-x"/></svg></span><span class="fpill"><span class="spin"></span>notes.md<svg class="i d"><use href="#i-x"/></svg></span><span class="fpill bad"><svg class="i"><use href="#i-alert"/></svg>big.mov<svg class="i d"><use href="#i-x"/></svg></span></span></div></div>
+        <p>Chips read like words; files show their state (sending, failed) and come off with ×. Right-click: Preview (Space), Remove.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ PROMPT: + MENU ============ -->
+  <section class="area" id="plus" data-title="+ menu" data-group="Prompt" data-slot="promptmenu">
+    <header><div class="h"><h2>The + menu</h2><span class="where">The + in the prompt</span></div>
+      <p class="now">Ways to give Pico more than words. The iPhone's has Photos, Take Photo, Files and Paste.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="plus-a"><div class="name"><h3><span class="k">A</span>Menu with hints<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="menu" style="max-width:260px;justify-self:end">
+          <div class="mi"><svg class="i mu"><use href="#i-paperclip"/></svg>Add files<span class="r2 xs d">or paste, or drop</span></div>
+          <div class="mi"><svg class="i mu"><use href="#i-camera"/></svg>Screenshot<span class="r2 xs d">Space: a window</span></div>
+          <div class="mi"><svg class="i mu"><use href="#i-window"/></svg>Record the screen</div>
+          <div style="height:1px;background:var(--border);margin:3px 0"></div>
+          <div class="mi"><svg class="i mu"><use href="#i-mic"/></svg>Dictate<span class="r2 kbd">⌥Space</span></div></div></div>
+        <p>Each way in has a hint for its shortcut, so the menu teaches the faster path.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ PROMPT: ACCESS ============ -->
+  <section class="area" id="access" data-title="The shield" data-group="Prompt" data-slot="promptmenu">
+    <header><div class="h"><h2>What work may do</h2><span class="where">The shield in the prompt</span></div>
+      <p class="now">How much work may do without asking. The shield shows the level; it turns yellow at Full access.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="access-a"><div class="name"><h3><span class="k">A</span>Four levels<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="menu" style="max-width:320px;justify-self:end"><div class="mi hdr" style="padding:6px 8px">What work may do without asking</div>
+          <div class="mi"><span class="d">○</span><span class="col" style="gap:0">Ask for approval<span class="xs d">Edits and commands ask you; reading never does</span></span></div>
+          <div class="mi"><span class="d">○</span><span class="col" style="gap:0">Accept edits<span class="xs d">Changes to its own files go ahead; commands ask</span></span></div>
+          <div class="mi sel"><span class="a">●</span><span class="col" style="gap:0">Approve for me<span class="xs d">Pico allows what shows no sign of harm; the rest asks</span></span></div>
+          <div class="mi"><span class="d">○</span><span class="col" style="gap:0"><span class="y">Full access</span><span class="xs d">Everything goes ahead, without asking</span></span></div></div></div>
+        <p>A radio list, each level with what it means in one line.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ PROMPT: SUGGESTIONS ============ -->
+  <section class="area" id="suggest" data-title="Suggestions" data-group="Prompt" data-slot="promptmenu">
+    <header><div class="h"><h2>Suggestions as you type</h2><span class="where">Under the prompt (over it on iPhone)</span></div>
+      <p class="now">@ for people, # for channels and PRs, paths for files: a list to pick from with ↑↓ and Tab. The picker that was praised; reuse it for other picks.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="suggest-a"><div class="name"><h3><span class="k">A</span>Inline picker<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col">
+          <div class="field"><span class="tx sm">ask @sa</span></div>
+          <div class="menu"><div class="mi sel"><span class="av">SL</span>Sam Lee<span class="r2 xs d">Platform · @sam</span><span class="kbd">tab</span></div><div class="mi"><span class="av">SK</span>Sasha Kim<span class="r2 xs d">Design</span></div><div class="mi"><svg class="i g"><use href="#i-pr"/></svg>#531 sam/retry-ingest<span class="r2 xs d">PR</span></div></div></div></div>
+        <p>Suggest and Tab: two keys to a chip. On the iPhone it's a strip of glass capsules over the composer.</p></article>
+    </div>
+  </section>
+
   <!-- ============ REQUEST ============ -->
-  <section class="area" id="request" data-title="What you asked">
+  <section class="area" id="request" data-title="What you asked" data-group="Prompt" data-slot="request">
     <header><div class="h"><h2>What you asked</h2><span class="where">Over the prompt</span></div>
       <p class="now">Your last message stays above the prompt while Pico works on it, with what it's doing and the tasks and cards it started.</p></header>
     <div class="ideas">
@@ -249,10 +449,63 @@
     </div>
   </section>
 
+  <!-- ============ PROMPT: STATUS ============ -->
+  <section class="area" id="status" data-title="Working status" data-group="Prompt" data-slot="request">
+    <header><div class="h"><h2>What Pico is doing</h2><span class="where">Under your request</span></div>
+      <p class="now">A moving mark and a few words: sending, thinking, reading, searching, handing off, putting up a card, asking you, waiting on you. Paths are cut to their last part.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="status-a"><div class="name"><h3><span class="k">A</span>Mark and words<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col">
+          <div class="row xs mu"><span class="mk spin"></span>reading<span class="d">…/ui/src/lib/components/Prompt.svelte</span></div>
+          <div class="row xs mu"><span class="mk"></span>queued<span class="d">out of usage; it starts when usage is back</span></div>
+          <div class="row xs r"><svg class="i"><use href="#i-x"/></svg>Not sent: the daemon didn't answer</div></div></div>
+        <p>The mark moves in a few ways (orbit, scan, launch, pulse), so it feels alive without a spinner.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ PROMPT: STOP ============ -->
+  <section class="area" id="stop" data-title="Stop all" data-group="Prompt" data-slot="dialog">
+    <header><div class="h"><h2>Stop all work</h2><span class="where">⌘. · Tasks on iPhone</span></div>
+      <p class="now">One key stops every worker; it asks once first.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="stop-a"><div class="name"><h3><span class="k">A</span>Alert<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="card" style="padding:14px;gap:8px;max-width:300px;justify-self:center"><b>Stop every worker?</b><span class="said">3 workers will stop now. Their tasks stay in the log.</span><div class="row" style="justify-content:flex-end"><span class="btn">Cancel</span><span class="btn" style="background:var(--red);color:#fff;border-color:var(--red)">Stop all</span></div></div></div>
+        <p>A plain alert; on the iPhone, "Stop all work now?" from Tasks' Stop All.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ INBOX BAR ============ -->
+  <section class="area" id="inbox" data-title="Inbox bar" data-group="Inbox" data-slot="inbox">
+    <header><div class="h"><h2>The inbox bar</h2><span class="where">Over the cards</span></div>
+      <p class="now">Filter chips on the left; four tools on the right: find (⌘F), unread only, filter, display options. Like Linear's inbox.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="inbox-a"><div class="name"><h3><span class="k">A</span>Chips and four tools<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="w-bar"><span class="fchip"><svg class="i"><use href="#i-issue"/></svg>Type: Decision<svg class="i"><use href="#i-x"/></svg></span><span class="xs d">3 hidden</span><span class="sp"></span><span class="t"><svg class="i l"><use href="#i-search"/></svg></span><span class="t on"><svg class="i l"><use href="#i-inbox"/></svg></span><span class="t on"><svg class="i l"><use href="#i-filter"/></svg></span><span class="t"><svg class="i l"><use href="#i-sliders"/></svg></span></div></div>
+        <p>Quiet until used: a tool lights up when it's on; what's hidden is counted.</p></article>
+      <article class="idea" data-idea="inbox-b"><div class="name"><h3><span class="k">B</span>Filters as checklists<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="row" style="align-items:flex-start;flex-wrap:nowrap;gap:4px">
+          <div class="menu" style="min-width:130px"><div class="mi d">Add filter…</div><div class="mi sel"><svg class="i mu"><use href="#i-issue"/></svg>Type<svg class="i r2 d"><use href="#i-chev"/></svg></div><div class="mi"><svg class="i mu"><use href="#i-user"/></svg>From<svg class="i r2 d"><use href="#i-chev"/></svg></div><div class="mi"><svg class="i mu"><use href="#i-layers"/></svg>Project<svg class="i r2 d"><use href="#i-chev"/></svg></div><div class="mi"><svg class="i mu"><use href="#i-filter"/></svg>Priority<svg class="i r2 d"><use href="#i-chev"/></svg></div></div>
+          <div class="menu" style="min-width:120px;margin-top:26px"><div class="mi"><span class="box on"><svg class="i"><use href="#i-check"/></svg></span>Decision</div><div class="mi"><span class="box"></span>Reply to send</div><div class="mi"><span class="box"></span>Note</div><div class="mi"><span class="box"></span>Work finished</div></div></div></div>
+        <p>Fields open into checklists; type in "Add filter…" to find any value at once.</p></article>
+      <article class="idea" data-idea="inbox-c"><div class="name"><h3><span class="k">C</span>Display options<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="menu" style="max-width:260px;justify-self:end;padding:8px;gap:6px">
+          <div class="row sm" style="justify-content:space-between">Group by<span class="chip">No grouping<svg class="i"><use href="#i-down"/></svg></span></div>
+          <div class="row sm" style="justify-content:space-between">Ordering<span class="chip">Priority<svg class="i"><use href="#i-down"/></svg></span></div>
+          <div style="height:1px;background:var(--border)"></div>
+          <div class="row sm" style="justify-content:space-between">Show unread first<span class="sw on"></span></div>
+          <div class="row sm" style="justify-content:space-between">Show what's put off<span class="sw"></span></div></div></div>
+        <p>Grouping (⌘G cycles it), order, unread first, and the put-off list, in one popover.</p></article>
+      <article class="idea" data-idea="inbox-d"><div class="name"><h3><span class="k">D</span>Find in inbox<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col"><div class="field" style="border-radius:8px;padding:6px 8px;border-color:var(--accent)"><svg class="i mu"><use href="#i-search"/></svg><span class="tx sm">deploy</span><svg class="i d"><use href="#i-x"/></svg></div>
+          <div class="w-bar"><span class="xs d">4 hidden</span><span class="sp"></span><span class="t on"><svg class="i l"><use href="#i-search"/></svg></span><span class="t"><svg class="i l"><use href="#i-inbox"/></svg></span><span class="t"><svg class="i l"><use href="#i-filter"/></svg></span><span class="t"><svg class="i l"><use href="#i-sliders"/></svg></span></div></div></div>
+        <p>⌘F opens a line over the bar; Esc closes it. Nothing found: "No card has “deploy”." and Show everything.</p></article>
+    </div>
+  </section>
+
   <!-- ============ CARD LIST ============ -->
-  <section class="area" id="list" data-title="Card list">
+  <section class="area" id="list" data-title="Card list" data-group="Inbox" data-slot="list">
     <header><div class="h"><h2>How cards are grouped</h2><span class="where">The panel's middle</span></div>
-      <p class="now">Decisions first, then cards by urgency (or by project with ⌘G), each group under a small heading.</p></header>
+      <p class="now">Most urgent first, decisions first in each level; grouped by priority, project or type from the display options (⌘G), or not at all. Filters and unread only over it, like Linear's inbox.</p></header>
     <div class="ideas">
       <article class="idea" data-idea="list-a"><div class="name"><h3><span class="k">A</span>Headed groups<span class="today">Today</span></h3></div>
         <div class="stage"><div class="col">
@@ -288,11 +541,63 @@
           <div class="row sm"><svg class="i mu"><use href="#i-chev"/></svg><span class="dot" style="background:var(--p2)"></span><b>pico</b><span class="meta">2</span><span class="xs d">· 1 decision</span></div>
         </div></div>
         <p>By project, each folding away; a closed one still says if a decision waits in it.</p></article>
+      <article class="idea" data-idea="list-e"><div class="name"><h3><span class="k">E</span>Linear's inbox<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col">
+          <div class="w-bar"><span class="xs d">5 cards</span><span class="sp"></span><span class="t"><svg class="i l"><use href="#i-search"/></svg></span><span class="t"><svg class="i l"><use href="#i-inbox"/></svg></span><span class="t"><svg class="i l"><use href="#i-filter"/></svg></span><span class="t"><svg class="i l"><use href="#i-sliders"/></svg></span></div>
+          <div class="card"><span class="ud"></span><div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><span class="pri urgent">!</span><span class="title">Let t84 run migrations?</span></span><span class="meta">2m</span></div></div>
+          <div class="card"><div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><span class="pri"><i class="on"></i><i class="on"></i><i></i></span><span class="title">Find Scheduler PRs</span></span><span class="meta">4d</span></div></div>
+        </div></div>
+        <p>One sorted list with a priority mark on each card; unread only, filters and display options over it. Not grouped is the default.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ PRIORITY ============ -->
+  <section class="area" id="priority" data-title="Priority marks" data-group="Inbox" data-slot="none" data-wnote="Priority marks sit at the start of every card's title.">
+    <header><div class="h"><h2>Priority marks</h2><span class="where">Each card's title · group headings</span></div>
+      <p class="now">Linear's marks: a red square for urgent, rising bars for high, medium, low. 2, 3 or 4 levels, and each level's icon can be changed in Settings.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="priority-a"><div class="name"><h3><span class="k">A</span>Bars and a red square<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="row sm" style="gap:14px"><span class="row" style="gap:5px"><span class="pri urgent">!</span>Urgent</span><span class="row" style="gap:5px"><span class="pri"><i class="on"></i><i class="on"></i><i class="on"></i></span>High</span><span class="row" style="gap:5px"><span class="pri"><i class="on"></i><i class="on"></i><i></i></span>Medium</span><span class="row" style="gap:5px"><span class="pri"><i class="on"></i><i></i><i></i></span>Low</span></div>
+          <div class="row xs d" style="gap:10px">Also: <span class="r">▲ warning</span><span class="r">🔥 flame</span><span>↑ ↓ arrows</span><span>• dot</span><span>– – – dashes</span><span>none</span></div></div>
+        <p>Only the hot ones (urgent, warning, flame) are red; the rest are muted.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ LATER LIST ============ -->
+  <section class="area" id="putoff" data-title="Put off" data-group="Inbox" data-slot="end">
+    <header><div class="h"><h2>What's put off</h2><span class="where">Under the cards, if shown</span></div>
+      <p class="now">Cards you put off, with when they come back; bring one back now or call it off.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="putoff-a"><div class="name"><h3><span class="k">A</span>Later list<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col sm"><span class="hdr">Later 2</span>
+          <div class="row"><svg class="i d"><use href="#i-clock"/></svg><span class="ell" style="flex:1">Review t83's notes</span><span class="meta">tomorrow at 09:00</span><span class="xs a">Bring back</span></div>
+          <div class="row"><svg class="i d"><use href="#i-clock"/></svg><span class="ell" style="flex:1">Rotate the staging keys</span><span class="meta">when #531 merges</span><svg class="i d"><use href="#i-x"/></svg></div></div></div>
+        <p>A short list, quiet; on the iPhone swipe for Now or Call Off.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ EMPTY ============ -->
+  <section class="area" id="empty" data-title="Nothing needs you" data-group="Inbox" data-slot="list">
+    <header><div class="h"><h2>When nothing needs you</h2><span class="where">Empty card list</span></div>
+      <p class="now">Pico, the mascot, content (pleased when work has just finished).</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="empty-a"><div class="name"><h3><span class="k">A</span>Pico, content<span class="today">Today</span></h3></div>
+        <div class="stage" style="justify-items:center;text-align:center"><span style="width:28px;height:28px;border-radius:8px;background:var(--accent);display:inline-block" aria-hidden="true"></span><span class="sm mu">Nothing needs you.</span></div>
+        <p>Calm and friendly.</p></article>
+      <article class="idea" data-idea="empty-b"><div class="name"><h3><span class="k">B</span>Today in numbers</h3></div>
+        <div class="stage"><div class="row" style="justify-content:space-around;text-align:center">
+          <span class="col" style="gap:0"><b style="font-size:20px" class="num">14</b><span class="xs d">handled</span></span>
+          <span class="col" style="gap:0"><b style="font-size:20px" class="num">3</b><span class="xs d">running</span></span>
+          <span class="col" style="gap:0"><b style="font-size:20px" class="num">1h 10m</b><span class="xs d">saved</span></span></div></div>
+        <p>A small wrap-up of the day in place of the empty list.</p></article>
+      <article class="idea" data-idea="empty-c"><div class="name"><h3><span class="k">C</span>While it's quiet</h3></div>
+        <div class="stage"><div class="col"><span class="sm mu">Nothing needs you. While it's quiet:</span><div class="row"><span class="chip">Tidy 7 old branches</span><span class="chip">Review t83's notes</span></div></div></div>
+        <p>Low-priority things Pico could do, offered only when nothing's urgent.</p></article>
     </div>
   </section>
 
   <!-- ============ CARD ============ -->
-  <section class="area" id="card" data-title="Card">
+  <section class="area" id="card" data-title="Card" data-group="Cards" data-slot="card">
     <header><div class="h"><h2>A card, closed</h2><span class="where">Each item in the list</span></div>
       <p class="now">Title and age, then the project and PR chips, then a line of what Pico found.</p></header>
     <div class="ideas">
@@ -325,11 +630,228 @@
           <div class="card" style="grid-template-columns:22px 1fr;column-gap:8px"><span style="grid-row:span 2;width:22px;height:22px;border-radius:6px;background:var(--tint);display:grid;place-items:center" class="y"><svg class="i"><use href="#i-help"/></svg></span><div class="top"><span class="title">Let t84 run migrations?</span><span class="meta">2m</span></div><div class="said">Decision · 2 options</div></div>
         </div></div>
         <p>A square on the left says what kind of card it is: a reply, a decision, finished work, a check.</p></article>
+      <article class="idea" data-idea="card-e"><div class="name"><h3><span class="k">E</span>Unread dot<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="card"><span class="ud"></span><div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><span class="pri"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="title">Sam Lee: is the deploy done?</span></span><span class="meta">1h</span></div><div class="row"><span class="project"><span class="sp">Amplified ›</span>monorepo</span><span class="pp"><span class="av">SL</span>Sam Lee</span></div><div class="said">Reply drafted in your voice.</div></div></div>
+        <p>An accent dot at the card's left edge, like Mail's, until you open it.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ OPEN CARD ============ -->
+  <section class="area" id="open" data-title="A card, open" data-group="Cards" data-slot="detail">
+    <header><div class="h"><h2>A card, open</h2><span class="where">The selected card · iPhone: its own screen</span></div>
+      <p class="now">Opens in place: where it came up, the message it answers, what Pico found, your reply, things to read, checks and facts, and the steps as a list of options.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="open-a"><div class="name"><h3><span class="k">A</span>Opens in place<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col">
+          <div class="top row" style="justify-content:space-between"><span class="row sm" style="gap:6px"><span class="pri"><i class="on"></i><i class="on"></i><i class="on"></i></span><b>Sam Lee: is the deploy done?</b></span><span class="meta">1h</span></div>
+          <div class="row"><span class="slack">S</span><span class="project"><span class="sp">Amplified ›</span>monorepo</span><span class="pp"><span class="av">SL</span>Sam Lee</span></div>
+          <div class="xs d">came up in “Friday deploys”</div>
+          <div class="xs mu" style="border-left:2px solid var(--border-strong);padding-left:8px"><span class="d">Sam Lee · #deploys</span><br>is the deploy done? want to tell support</div>
+          <div class="field" style="border-radius:8px;background:var(--tint)"><span class="tx sm">Yes, went out at 3, all green.</span></div>
+          <div class="row"><span class="chip"><svg class="i b"><use href="#i-file"/></svg>Deploy notes</span><span class="chip"><svg class="i g"><use href="#i-check"/></svg>Checks ✓6</span><span class="chip">Details · 4 facts</span></div>
+          <div class="col" style="gap:2px;border-top:1px solid var(--border);padding-top:6px">
+            <div class="row sm"><span class="a">★</span><b>Send and close the thread</b><span class="xs d">recommended</span></div>
+            <div class="row sm"><span style="width:12px"></span>Send<span class="xs d">as you, to Sam · ⌘⏎</span></div>
+            <div class="row sm"><span style="width:12px"></span>React ✅</div>
+            <div class="row sm mu"><span style="width:12px"></span>Later, or not needed…</div></div>
+        </div></div>
+        <p>Everything for one card on one surface; the steps are the buttons.</p></article>
+      <article class="idea" data-idea="open-b" data-on="phone" data-slot="screen" data-screen="Inbox"><div class="name"><h3><span class="k">B</span>iPhone: detail screen<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col">
+          <div class="row xs mu"><span class="slack">S</span><b class="sm" style="color:var(--text)">Sam Lee</b> · #deploys ↗</div>
+          <div class="row" style="gap:6px"><span class="pri"><i class="on"></i><i class="on"></i><i class="on"></i></span><b style="font-size:17px">Is the deploy done?</b></div>
+          <div class="row"><span class="project"><span class="sp">Amplified ›</span>monorepo</span><span class="pp"><span class="av">SL</span>Sam Lee</span></div>
+          <div class="hdr">Reply to Sam</div>
+          <div class="field" style="border-radius:14px;background:var(--raised)"><span class="tx sm">Yes, went out at 3, all green.</span></div>
+          <span class="btn primary" style="justify-content:center;border-radius:999px;padding:12px">Send and close the thread</span>
+          <div class="row" style="justify-content:space-around;border-top:1px solid var(--border);padding-top:8px" class="sm"><span class="col xs mu" style="justify-items:center;gap:2px"><svg class="i l"><use href="#i-clock"/></svg>Later</span><span class="col xs mu" style="justify-items:center;gap:2px"><svg class="i l"><use href="#i-reply"/></svg>Reply</span><span class="col xs mu" style="justify-items:center;gap:2px"><svg class="i l"><use href="#i-check"/></svg>Done</span></div>
+        </div></div>
+        <p>Pushed like Mail; Later, Reply, Done in the bottom toolbar.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ REFS ============ -->
+  <section class="area" id="refs" data-title="PRs and issues" data-group="Cards" data-slot="chips">
+    <header><div class="h"><h2>PRs and issues on a card</h2><span class="where">Next to the project</span></div>
+      <p class="now">A flat row of chips, one per PR or issue, with GitHub's icon for its state. The earlier page has seven versions; these are the four strongest. More ways in <a href="refs.html">refs.html</a>.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="refs-a"><div class="name"><h3><span class="k">A</span>Flat chips<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="row"><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25604</span><span class="chip"><svg class="i d"><use href="#i-draft"/></svg>#25610</span><span class="chip"><svg class="i d"><use href="#i-draft"/></svg>#25617</span><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25606</span><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25607</span><span class="chip d">+4</span></div></div>
+        <p>Simple, but nothing says which goes with which.</p></article>
+
+      <article class="idea" data-idea="refs-b"><div class="name"><h3><span class="k">B</span>Fused pairs</h3></div>
+        <div class="stage"><div class="row">
+          <span class="row xs mu" style="gap:3px"><svg class="i g"><use href="#i-issue"/></svg>#25604 —</span>
+          <span class="chip" style="padding:0;overflow:hidden"><span class="row" style="gap:3px;padding:0 6px"><svg class="i g"><use href="#i-issue"/></svg>#25606</span><span class="row" style="gap:3px;padding:0 6px;border-left:1px dashed var(--border-strong);background:var(--raised);height:100%"><svg class="i d"><use href="#i-draft"/></svg>#25610</span></span>
+          <span class="chip" style="padding:0;overflow:hidden"><span class="row" style="gap:3px;padding:0 6px"><svg class="i g"><use href="#i-issue"/></svg>#25607</span><span class="row" style="gap:3px;padding:0 6px;border-left:1px dashed var(--border-strong);background:var(--raised);height:100%"><svg class="i d"><use href="#i-draft"/></svg>#25617</span></span>
+        </div></div>
+        <p>An issue and the PR that closes it share one pill.</p></article>
+
+      <article class="idea" data-idea="refs-c"><div class="name"><h3><span class="k">C</span>Progress strip</h3></div>
+        <div class="stage"><div class="row"><span class="chip" style="gap:7px;padding:0 9px 0 6px"><svg class="i g"><use href="#i-issue"/></svg>#25604
+          <span class="row" style="gap:2px"><i style="width:12px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--merged) 50%,var(--merged) 50%)"></i><i style="width:12px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--merged) 50%,var(--merged) 50%)"></i><i style="width:12px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--green) 50%,var(--dim) 50%)"></i><i style="width:12px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--green) 50%,var(--border-strong) 50%)"></i></span>2 of 4 merged</span></div></div>
+        <p>The tracking issue, a block per sub-issue (issue, then its PR), and how many are merged.</p></article>
+
+      <article class="idea" data-idea="refs-d"><div class="name"><h3><span class="k">D</span>Tree when open</h3></div>
+        <div class="stage"><div class="col xs">
+          <div class="row"><svg class="i g"><use href="#i-issue"/></svg><span class="mu num">#25604</span><b class="ell">Move cron jobs to Scheduler</b></div>
+          <div style="border-left:1px solid var(--border-strong);margin-left:5px;padding-left:10px" class="col">
+            <div class="row"><svg class="i g"><use href="#i-issue"/></svg><span class="mu num">#25606</span><span class="ell" style="flex:1">Shared construct</span><span class="d">┄ </span><svg class="i d"><use href="#i-draft"/></svg><span class="num">#25610</span></div>
+            <div class="row"><svg class="i g"><use href="#i-issue"/></svg><span class="mu num">#25607</span><span class="ell" style="flex:1">Move alert jobs</span><span class="d">┄ </span><svg class="i d"><use href="#i-draft"/></svg><span class="num">#25617</span></div>
+          </div>
+        </div></div>
+        <p>Titles and structure, for the open card or the reader.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ CHECKS ============ -->
+  <section class="area" id="checks" data-title="Facts and checks" data-group="Cards" data-slot="detail">
+    <header><div class="h"><h2>Facts and checks</h2><span class="where">An open card</span></div>
+      <p class="now">One line until opened, <code>Checks ✓ 6 ✗ 1 ›</code>; facts as a small tree.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="checks-a"><div class="name"><h3><span class="k">A</span>Folded line<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="row sm"><span>Checks</span><span class="g">✓ 6</span><span class="r">✗ 1</span><svg class="i d"><use href="#i-chev"/></svg></div></div>
+        <p>Takes one line; the reader shows them in full.</p></article>
+      <article class="idea" data-idea="checks-b"><div class="name"><h3><span class="k">B</span>Tally bar</h3></div>
+        <div class="stage"><div class="col"><div class="row" style="gap:2px;flex-wrap:nowrap"><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--red)"></i></div><span class="xs mu">1 of 7 failed: <span class="r">migrations apply cleanly</span></span></div></div>
+        <p>A segment per check, and the failure named.</p></article>
+      <article class="idea" data-idea="checks-c"><div class="name"><h3><span class="k">C</span>Fact grid</h3></div>
+        <div class="stage"><div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px" class="xs">
+          <span class="d">Branch</span><span style="font-family:var(--mono)">pico/t84-find-prs</span>
+          <span class="d">Ahead</span><span>3 commits</span>
+          <span class="d">Not committed</span><span>none</span>
+          <span class="d">Main</span><span class="y">moved on, 2 commits</span>
+        </div></div>
+        <p>Facts as label and value, aligned, instead of a tree.</p></article>
+      <article class="idea" data-idea="checks-d"><div class="name"><h3><span class="k">D</span>Corner badge</h3></div>
+        <div class="stage"><div class="card" style="position:relative"><div class="top"><span class="title">Migrations for t84</span><span class="meta">10m</span></div><div class="said">Ready to merge.</div>
+          <span style="position:absolute;top:-7px;right:10px;background:var(--red);color:#fff;font:600 10px/1 var(--sans);border-radius:999px;padding:3px 6px">1 check failed</span></div></div>
+        <p>Only a failure shows, on the closed card's corner; all-green says nothing.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ REPLY ============ -->
+  <section class="area" id="reply" data-title="Drafted reply" data-group="Cards" data-slot="detail">
+    <header><div class="h"><h2>A reply drafted for you</h2><span class="where">A Slack card</span></div>
+      <p class="now">What they said, then the draft in your voice in a field you can change, then Send (and React ✅ when it's an answer).</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="reply-a"><div class="name"><h3><span class="k">A</span>Quote and field<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col">
+          <div class="xs mu" style="border-left:2px solid var(--border-strong);padding-left:8px"><b>Sam Lee</b> is the deploy done?</div>
+          <div class="field" style="border-radius:8px"><span class="tx sm">Yes, went out at 3, all green.</span></div>
+          <div class="row"><span class="btn primary"><svg class="i"><use href="#i-send"/></svg>Send</span><span class="btn">✅</span></div>
+        </div></div>
+        <p>Clear who said what; the draft is plainly editable.</p></article>
+      <article class="idea" data-idea="reply-b"><div class="name"><h3><span class="k">B</span>Chat bubbles</h3></div>
+        <div class="stage"><div class="col">
+          <div style="justify-self:start;background:var(--panel);border:1px solid var(--border);border-radius:12px 12px 12px 3px;padding:6px 10px;font-size:12px"><b>Sam</b> is the deploy done?</div>
+          <div style="justify-self:end;border:1.5px dashed var(--accent);border-radius:12px 12px 3px 12px;padding:6px 10px;font-size:12px">Yes, went out at 3, all green.</div>
+          <div class="row" style="justify-content:flex-end"><span class="xs d">draft · tap to change</span><span class="btn primary">Send</span></div>
+        </div></div>
+        <p>It looks like the conversation will; the dashed bubble is the draft.</p></article>
+      <article class="idea" data-idea="reply-c"><div class="name"><h3><span class="k">C</span>Tone knobs</h3></div>
+        <div class="stage"><div class="col">
+          <div class="field" style="border-radius:8px"><span class="tx sm">Yes, went out at 3, all green.</span></div>
+          <div class="row"><span class="chip">Shorter</span><span class="chip">Warmer</span><span class="chip">More detail</span><span class="chip">Add t83's notes</span></div>
+          <div class="row"><span class="btn primary">Send</span></div>
+        </div></div>
+        <p>One-tap rewrites under the draft, instead of typing what to change.</p></article>
+      <article class="idea" data-idea="reply-d"><div class="name"><h3><span class="k">D</span>Quick answers</h3></div>
+        <div class="stage"><div class="col">
+          <div class="xs mu"><b>Sam Lee</b> is the deploy done?</div>
+          <div class="row"><span class="btn">✅</span><span class="btn">👀</span><span class="btn primary">"Yes, at 3, all green"</span><span class="btn quiet">Write…</span></div>
+        </div></div>
+        <p>For short asks: a reaction or the draft as one button; the field only if you want it.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ MARKDOWN ============ -->
+  <section class="area" id="md" data-title="Text and links" data-group="Cards" data-slot="detail">
+    <header><div class="h"><h2>Text, links and mentions</h2><span class="where">Card bodies, answers, the reader</span></div>
+      <p class="now">Markdown (headings, lists, quotes, code, tables); work links become mention pills, other links show the site and title, task names become task chips, long messages fold at 8 lines.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="md-a"><div class="name"><h3><span class="k">A</span>Markdown with pills<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col sm">
+          <b>What changed</b>
+          <div>Fixed in <span class="mn"><svg class="i g"><use href="#i-pr"/></svg>#518</span>, tracked in <span class="mn"><svg class="i" style="color:var(--linear)"><use href="#i-layers"/></svg>ENG-42</span>; <span class="mn"><svg class="i r"><use href="#i-alert"/></svg>INC-7</span> is closed.</div>
+          <ul style="margin:0;padding-left:18px"><li>retry with backoff, 3 tries</li><li><span class="chip"><span class="mk" style="width:6px;height:6px;border-width:1.5px"></span>t84</span> runs the migrations</li></ul>
+          <pre style="margin:0;font:11px var(--mono);background:var(--raised);border-radius:6px;padding:6px 8px">bun test ingest</pre>
+          <div><svg class="i d"><use href="#i-file"/></svg> <span class="mu">docs.rs</span> <u>tokio::time::sleep</u></div>
+          <div class="xs a">Show the whole message</div></div></div>
+        <p>Links carry what they point to (state, kind) so you rarely need to open them.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ CARD MENU ============ -->
+  <section class="area" id="cardmenu" data-title="Card menu" data-group="Cards" data-slot="pop">
+    <header><div class="h"><h2>A card's menu</h2><span class="where">Right-click · iPhone: long-press</span></div>
+      <p class="now">Everything else you can do with a card, without opening it.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="cardmenu-a"><div class="name"><h3><span class="k">A</span>Context menu<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="menu" style="max-width:240px;justify-self:center">
+          <div class="mi"><svg class="i mu"><use href="#i-check"/></svg>Done</div><div class="mi"><svg class="i mu"><use href="#i-chat"/></svg>Ask or reply…</div>
+          <div class="mi hdr" style="padding:6px 8px 2px">Later</div><div class="mi"><svg class="i mu"><use href="#i-clock"/></svg>In 1 hour</div><div class="mi"><svg class="i mu"><use href="#i-clock"/></svg>Tomorrow at 9:00</div>
+          <div class="mi"><svg class="i mu"><use href="#i-x"/></svg>Not needed…</div><div style="height:1px;background:var(--border);margin:3px 0"></div>
+          <div class="mi"><svg class="i mu"><use href="#i-layers"/></svg>Move to<svg class="i r2 d"><use href="#i-chev"/></svg></div><div class="mi"><svg class="i mu"><use href="#i-layers"/></svg>What “monorepo” is part of…</div>
+          <div style="height:1px;background:var(--border);margin:3px 0"></div><div class="mi"><svg class="i mu"><use href="#i-ext"/></svg>Open in Slack</div></div></div>
+        <p>Grouped by what it does; an item that needs words turns the menu into a field.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ LATER ============ -->
+  <section class="area" id="later" data-title="Later and done" data-group="Cards" data-slot="pop">
+    <header><div class="h"><h2>Later, not needed, done</h2><span class="where">A card's actions</span></div>
+      <p class="now">Done on the card; "Later, or not needed" opens a small list: 1 hour, 3 hours, tomorrow at 9, Monday at 9, or not needed with a reason.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="later-a"><div class="name"><h3><span class="k">A</span>Popover list<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="menu" style="max-width:220px"><div class="mi">In 1 hour</div><div class="mi sel">In 3 hours</div><div class="mi">Tomorrow 9:00</div><div class="mi">Monday 9:00</div><div class="mi d">Not needed…</div></div></div>
+        <p>All choices, one click away.</p></article>
+      <article class="idea" data-idea="later-b"><div class="name"><h3><span class="k">B</span>Inline chips</h3></div>
+        <div class="stage"><div class="row"><svg class="i mu"><use href="#i-clock"/></svg><span class="chip">1h</span><span class="chip">3h</span><span class="chip">Tomorrow</span><span class="chip">Mon</span><span class="xs d">·</span><span class="chip">Not needed</span><span class="btn primary" style="margin-left:auto">Done</span></div></div>
+        <p>Every choice on the card's bottom row; nothing to open.</p></article>
+      <article class="idea" data-idea="later-c"><div class="name"><h3><span class="k">C</span>Slide to snooze</h3></div>
+        <div class="stage"><div class="col">
+          <div class="row xs mu" style="justify-content:space-between"><span>1h</span><span>3h</span><span>tonight</span><span>tomorrow</span><span>Monday</span></div>
+          <div style="position:relative;height:6px;border-radius:3px;background:var(--border-strong)"><i style="position:absolute;left:0;width:58%;height:100%;border-radius:3px;background:var(--accent)"></i><i style="position:absolute;left:calc(58% - 7px);top:-4px;width:14px;height:14px;border-radius:50%;background:var(--panel);border:2px solid var(--accent)"></i></div>
+          <div class="sm">Back <b>tomorrow at 9:00</b></div>
+        </div></div>
+        <p>A slider through the day and week, saying exactly when it'll be back.</p></article>
+      <article class="idea" data-idea="later-d"><div class="name"><h3><span class="k">D</span>Swipe row</h3></div>
+        <div class="stage"><div style="display:flex;border-radius:12px;overflow:hidden;border:1px solid var(--border)">
+          <div class="card" style="flex:1;border:0;border-radius:0;transform:translateX(0)"><div class="top"><span class="title">Sam: is the deploy done?</span></div></div>
+          <span style="background:var(--yellow);color:#fff;display:grid;place-items:center;padding:0 12px" class="xs"><svg class="i"><use href="#i-clock"/></svg>Later</span>
+          <span style="background:var(--green);color:#fff;display:grid;place-items:center;padding:0 12px" class="xs"><svg class="i"><use href="#i-check"/></svg>Done</span></div></div>
+        <p>The iPhone's swipe, on the Mac with a trackpad swipe too.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ FEEDBACK ============ -->
+  <section class="area" id="feedback" data-title="Feedback box" data-group="Cards" data-slot="detail">
+    <header><div class="h"><h2>Feedback on a card</h2><span class="where">Developer mode · end of an open card</span></div>
+      <p class="now">Say what's off about a card; it stays up, and Settings lists them until dealt with.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="feedback-a"><div class="name"><h3><span class="k">A</span>Box under a dashed line<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col" style="border-top:1px dashed var(--border-strong);padding-top:8px">
+          <div class="xs mu" style="border-left:2px solid var(--accent);padding-left:8px">The title should say who's waiting.</div>
+          <div class="field" style="border-radius:8px;min-height:44px;align-items:flex-start"><span class="ph" style="white-space:normal">What's off about this card, or what you'd want instead. It stays up.</span></div>
+          <div class="row"><span class="btn primary">Keep</span><span class="btn quiet">Cancel</span></div></div></div>
+        <p>Plain, out of the way, only for developers.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ DEV IDS ============ -->
+  <section class="area" id="devid" data-title="Dev ids" data-group="Cards" data-slot="card">
+    <header><div class="h"><h2>Ids for developers</h2><span class="where">Developer mode · heads of cards, requests, history</span></div>
+      <p class="now">Short ids (c95 card, d12 decision, t58 task, s3 request) to point at things when talking to Claude.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="devid-a"><div class="name"><h3><span class="k">A</span>Dim mono tag<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="card"><div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0"><span class="pri"><i class="on"></i><i class="on"></i><i></i></span><span class="title">Find my EventBridge Scheduler PRs</span><code class="xs d">c95</code></span><span class="meta">4d</span></div><div class="said">You opened 4 draft PRs and 5 issues.</div></div></div>
+        <p>Only in developer mode; never in the way.</p></article>
     </div>
   </section>
 
   <!-- ============ DECISION ============ -->
-  <section class="area" id="decision" data-title="Decision">
+  <section class="area" id="decision" data-title="Decision" data-group="Decisions" data-slot="detail">
     <header><div class="h"><h2>A decision's options</h2><span class="where">An open decision card</span></div>
       <p class="now">One option per line, the suggested one first; pros, cons and whether it can be undone open from each.</p></header>
     <div class="ideas">
@@ -371,42 +893,111 @@
     </div>
   </section>
 
-  <!-- ============ REFS ============ -->
-  <section class="area" id="refs" data-title="PRs and issues">
-    <header><div class="h"><h2>PRs and issues on a card</h2><span class="where">Next to the project</span></div>
-      <p class="now">A flat row of chips, one per PR or issue, with GitHub's icon for its state. The earlier page has seven versions; these are the four strongest. More ways in <a href="refs.html">refs.html</a>.</p></header>
+  <!-- ============ WEIGH ============ -->
+  <section class="area" id="weigh" data-title="Pros and cons" data-group="Decisions" data-slot="pop">
+    <header><div class="h"><h2>Weighing an option</h2><span class="where">The scale beside an option · iPhone: a sheet</span></div>
+      <p class="now">One option in full: what it does, why it's suggested, pros, cons, and whether it can be undone, with its button at the bottom.</p></header>
     <div class="ideas">
-      <article class="idea" data-idea="refs-a"><div class="name"><h3><span class="k">A</span>Flat chips<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="row"><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25604</span><span class="chip"><svg class="i d"><use href="#i-draft"/></svg>#25610</span><span class="chip"><svg class="i d"><use href="#i-draft"/></svg>#25617</span><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25606</span><span class="chip"><svg class="i g"><use href="#i-issue"/></svg>#25607</span><span class="chip d">+4</span></div></div>
-        <p>Simple, but nothing says which goes with which.</p></article>
+      <article class="idea" data-idea="weigh-a"><div class="name"><h3><span class="k">A</span>Reader page<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="card" style="gap:6px;padding:12px">
+          <div class="row"><b class="sm">Run them now</b><svg class="i d" style="margin-left:auto"><use href="#i-x"/></svg></div>
+          <div class="xs d">for “Let t84 run the migrations on staging?”</div>
+          <div class="xs"><span class="a">★</span> Recommended: staging is idle and they roll back.</div>
+          <div class="xs"><b>Pros</b><br><span class="g">+</span> done in 2 minutes<br><span class="g">+</span> t84 carries on</div>
+          <div class="xs"><b>Cons</b><br><span class="y">−</span> locks the events table for a minute</div>
+          <div class="xs mu"><svg class="i"><use href="#i-undo"/></svg> Can be undone.</div>
+          <div class="row" style="justify-content:flex-end"><span class="btn">close</span><span class="btn primary">Run them now</span></div></div></div>
+        <p>Everything for one option, read before you commit.</p></article>
+    </div>
+  </section>
 
-      <article class="idea" data-idea="refs-b"><div class="name"><h3><span class="k">B</span>Fused pairs</h3></div>
-        <div class="stage"><div class="row">
-          <span class="row xs mu" style="gap:3px"><svg class="i g"><use href="#i-issue"/></svg>#25604 —</span>
-          <span class="chip" style="padding:0;overflow:hidden"><span class="row" style="gap:3px;padding:0 6px"><svg class="i g"><use href="#i-issue"/></svg>#25606</span><span class="row" style="gap:3px;padding:0 6px;border-left:1px dashed var(--border-strong);background:var(--raised);height:100%"><svg class="i d"><use href="#i-draft"/></svg>#25610</span></span>
-          <span class="chip" style="padding:0;overflow:hidden"><span class="row" style="gap:3px;padding:0 6px"><svg class="i g"><use href="#i-issue"/></svg>#25607</span><span class="row" style="gap:3px;padding:0 6px;border-left:1px dashed var(--border-strong);background:var(--raised);height:100%"><svg class="i d"><use href="#i-draft"/></svg>#25617</span></span>
+  <!-- ============ TAKE BACK ============ -->
+  <section class="area" id="undo" data-title="Undo" data-group="Decisions">
+    <header><div class="h"><h2>Undo</h2><span class="where">After Send, a choice, or a message to Pico</span></div>
+      <p class="now">Nothing leaves at once: for a few seconds anything you send can be taken back (⌘Z). Two places it happens: a card you answer, and the prompt.</p></header>
+
+    <div class="sub" id="undo-cards" data-title="Card decisions" data-slot="card">
+      <header><h3 class="subh">Card decisions</h3><p class="now">You send a card's reply or answer a decision; the card waits a few seconds before it goes.</p></header>
+      <div class="ideas">
+      <article class="idea" data-idea="undo-a"><div class="name"><h3><span class="k">A</span>Hazed card<span class="today was">Former</span></h3></div>
+        <div class="stage"><div class="card" style="opacity:.55"><div class="top"><span class="title">Sam: is the deploy done?</span></div></div><div class="row xs mu">To Sam in 4 s<span class="btn quiet" style="margin-left:auto"><svg class="i"><use href="#i-undo"/></svg>Take back ⌘Z</span></div></div>
+        <p>Stays where the card was, hazed. Replaced by D.</p></article>
+      <article class="idea" data-idea="undo-b" data-slot="toast"><div class="name"><h3><span class="k">B</span>Toast with a fuse</h3></div>
+        <div class="stage"><div class="col" style="background:var(--text);color:var(--bg);border-radius:10px;padding:8px 10px;gap:6px">
+          <div class="row sm">Sending to Sam<span style="margin-left:auto;font-weight:600">Undo ⌘Z</span></div>
+          <div style="height:3px;border-radius:2px;background:color-mix(in srgb,var(--bg) 30%,transparent)"><i style="display:block;height:100%;width:65%;background:var(--accent);border-radius:2px"></i></div>
         </div></div>
-        <p>An issue and the PR that closes it share one pill.</p></article>
-
-      <article class="idea" data-idea="refs-c"><div class="name"><h3><span class="k">C</span>Progress strip</h3></div>
-        <div class="stage"><div class="row"><span class="chip" style="gap:7px;padding:0 9px 0 6px"><svg class="i g"><use href="#i-issue"/></svg>#25604
-          <span class="row" style="gap:2px"><i style="width:12px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--merged) 50%,var(--merged) 50%)"></i><i style="width:12px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--merged) 50%,var(--merged) 50%)"></i><i style="width:12px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--green) 50%,var(--dim) 50%)"></i><i style="width:12px;height:7px;border-radius:2px;background:linear-gradient(90deg,var(--green) 50%,var(--border-strong) 50%)"></i></span>2 of 4 merged</span></div></div>
-        <p>The tracking issue, a block per sub-issue (issue, then its PR), and how many are merged.</p></article>
-
-      <article class="idea" data-idea="refs-d"><div class="name"><h3><span class="k">D</span>Tree when open</h3></div>
-        <div class="stage"><div class="col xs">
-          <div class="row"><svg class="i g"><use href="#i-issue"/></svg><span class="mu num">#25604</span><b class="ell">Move cron jobs to Scheduler</b></div>
-          <div style="border-left:1px solid var(--border-strong);margin-left:5px;padding-left:10px" class="col">
-            <div class="row"><svg class="i g"><use href="#i-issue"/></svg><span class="mu num">#25606</span><span class="ell" style="flex:1">Shared construct</span><span class="d">┄ </span><svg class="i d"><use href="#i-draft"/></svg><span class="num">#25610</span></div>
-            <div class="row"><svg class="i g"><use href="#i-issue"/></svg><span class="mu num">#25607</span><span class="ell" style="flex:1">Move alert jobs</span><span class="d">┄ </span><svg class="i d"><use href="#i-draft"/></svg><span class="num">#25617</span></div>
-          </div>
+        <p>The card leaves at once; a toast at the bottom burns down, like Gmail's.</p></article>
+      <article class="idea" data-idea="undo-c"><div class="name"><h3><span class="k">C</span>Draining border</h3></div>
+        <div class="stage"><div class="card" style="border:2px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,conic-gradient(var(--accent) 0 65%,var(--border) 0) border-box"><div class="top"><span class="title">Sam: is the deploy done?</span><span class="xs a">Undo</span></div><div class="said">Sending in 4 s</div></div></div>
+        <p>The card's own border drains as the seconds pass.</p></article>
+      <article class="idea" data-idea="undo-d"><div class="name"><h3><span class="k">D</span>One line where it was<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col" style="gap:8px">
+          <div class="fold"><span class="a">↩</span><span class="ell">Sent to Sam</span><span class="xs d num">· 4 s ·</span><span class="u">Undo <span class="kbd">⌘Z</span></span><i class="fuse anim"></i></div>
+          <div class="fold"><span class="a">↩</span><span class="ell">Chose Retry it</span><span class="xs d num">· 2 s ·</span><span class="u">Undo <span class="kbd">⌘Z</span></span><i class="fuse anim" style="animation-delay:-3s"></i></div>
+          <div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span><span class="meta">12m</span></div><div class="said">migrations apply cleanly failed on staging.</div></div>
         </div></div>
-        <p>Titles and structure, for the open card or the reader.</p></article>
+        <p>The card folds into one quiet line where it was, a thin fuse draining under it; the next card is right below, ready.</p></article>
+      <article class="idea" data-idea="undo-e" data-slot="inbox"><div class="name"><h3><span class="k">E</span>Pill in the inbox bar</h3></div>
+        <div class="stage"><div class="col" style="gap:8px">
+          <div class="row sm" style="gap:6px"><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--text)"><span style="width:14px;height:14px;border-radius:50%;background:conic-gradient(var(--accent) 0 65%,transparent 0)"></span>Sent to Sam · Undo ⌘Z</span><span style="margin-left:auto" class="mu xs">filter · display</span></div>
+        </div></div>
+        <p>Nothing in the list: one accent pill over the inbox, a small ring for the seconds. Several at once: "2 sending".</p></article>
+      </div>
+    </div>
+
+    <div class="sub" id="undo-prompt" data-title="Sending from the prompt" data-slot="prompt">
+      <header><h3 class="subh">Sending from the prompt</h3><p class="now">You send something to Pico from the prompt; it waits a few seconds before Pico acts on it.</p></header>
+      <div class="ideas">
+      <article class="idea" data-idea="undo-f"><div class="name"><h3><span class="k">F</span>Chip in the prompt<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="field"><span class="chip a" style="border-color:var(--accent);gap:3px">↩ Sent · <span class="num">4 s</span></span><span class="ph">Good afternoon. What's next?</span><svg class="i l mu"><use href="#i-shield"/></svg></div>
+          <div class="xs d">Click the chip or ⌘Z: "ask Sam if the deploy is done" comes back into the prompt.</div></div>
+        <p>Where you just acted: a chip at the start of the prompt counts down; clicking it or ⌘Z brings the text back. Nothing else moves.</p></article>
+      <article class="idea" data-idea="undo-g" data-slot="request"><div class="name"><h3><span class="k">G</span>Waits in "What you asked"</h3></div>
+        <div class="stage"><div class="col">
+          <div class="sm" style="opacity:.6">ask Sam if the deploy is done</div>
+          <div class="row xs mu"><svg class="i a"><use href="#i-clock"/></svg>Sending in <span class="num">4 s</span><span class="btn quiet" style="margin-left:auto;padding:3px 6px"><svg class="i"><use href="#i-undo"/></svg>Undo ⌘Z</span></div>
+          <div class="track" style="height:2px"><i class="fuse-w anim"></i></div>
+        </div></div>
+        <p>Your words show where they'll stay once sent, faded until they go; the prompt is free at once.</p></article>
+      <article class="idea" data-idea="undo-h"><div class="name"><h3><span class="k">H</span>Held in the field</h3></div>
+        <div class="stage"><div class="field" style="border-color:var(--accent)"><svg class="i l mu"><use href="#i-plus"/></svg><span class="tx" style="opacity:.55">ask Sam if the deploy is done</span>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-label="4 s left"><circle cx="12" cy="12" r="10" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="12" cy="12" r="10" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="42 63" transform="rotate(-90 12 12)" stroke-linecap="round"/><path d="M9 9l6 6M15 9l-6 6" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"/></svg></div>
+          <div class="xs d">The text stays, dimmed; the send button is a ring counting down. Click it or ⌘Z to edit again.</div></div>
+        <p>Nothing moves until it's really gone; but you can't type the next thing for those seconds.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PERSON ============ -->
+  <section class="area" id="person" data-title="Person pill" data-group="People &amp; projects" data-slot="chips">
+    <header><div class="h"><h2>People on a card</h2><span class="where">The pills line · hover for the card</span></div>
+      <p class="now">A pill with a small avatar and the name; hovering shows who they are and what they're after, and a link to more.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="person-a"><div class="name"><h3><span class="k">A</span>Pill and hover card<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col"><div class="row"><span class="pp"><span class="av">SL</span>Sam Lee</span><span class="pp"><span class="av">MO</span>Mia Ortiz</span><span class="xs d">+2</span></div>
+          <div class="menu" style="max-width:260px;padding:10px;gap:6px"><div class="row"><span class="av" style="width:32px;height:32px;font-size:12px">SL</span><span class="col" style="gap:0"><b class="sm">Sam Lee</b><span class="xs d">Platform lead</span></span></div>
+            <div class="xs mu">Slack @sam · GitHub samlee<br>Now: the Friday deploy</div><div class="xs a">More about Sam ›</div></div></div></div>
+        <p>Who it is, without leaving the card.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ PERSON PAGE ============ -->
+  <section class="area" id="personpage" data-title="Person page" data-group="People &amp; projects" data-slot="pop">
+    <header><div class="h"><h2>A person's page</h2><span class="where">In the reader · iPhone: a form</span></div>
+      <p class="now">What Pico knows about someone, field by field, and what it doesn't yet; Edit to correct it.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="personpage-a"><div class="name"><h3><span class="k">A</span>Known fields<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="card" style="padding:12px;gap:8px">
+          <div class="row"><span class="av" style="width:44px;height:44px;font-size:16px">SL</span><span class="col" style="gap:2px"><b>Sam Lee</b><span class="xs mu">Slack @sam · GitHub samlee</span></span><span class="btn" style="margin-left:auto">Edit</span></div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:4px 10px" class="xs"><span class="d">Position</span><span>Platform lead</span><span class="d">Their goal</span><span>Ship deploys without a freeze</span><span class="d">How you write to them</span><span>Short, no greeting</span><span class="d">What they may do</span><span>AWS prod: read only</span></div>
+          <div class="xs d">Not known yet: what they know. Pico learns as it goes; tell it, or Edit.</div></div></div>
+        <p>A plain list; the gaps are said out loud.</p></article>
     </div>
   </section>
 
   <!-- ============ PROJECT ============ -->
-  <section class="area" id="project" data-title="Project chip">
+  <section class="area" id="project" data-title="Project chip" data-group="People & projects" data-slot="chips">
     <header><div class="h"><h2>The project chip</h2><span class="where">Every card, task and history row</span></div>
       <p class="now">A tinted pill, <code>Space › project</code>, each project in a colour of its own.</p></header>
     <div class="ideas">
@@ -429,8 +1020,35 @@
     </div>
   </section>
 
+  <!-- ============ PROJECT LOOK ============ -->
+  <section class="area" id="look" data-title="Project colour" data-group="People &amp; projects" data-slot="screen" data-screen="Settings › Projects">
+    <header><div class="h"><h2>A project's colour and icon</h2><span class="where">Settings › Projects</span></div>
+      <p class="now">Linear's picker: ten colours and a grid of icons; "Back to its own" undoes it.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="look-a"><div class="name"><h3><span class="k">A</span>Swatches and icons<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col"><div class="row sm"><span class="project">monorepo</span><span class="chip"><svg class="i g"><use href="#i-layers"/></svg><svg class="i"><use href="#i-down"/></svg></span></div>
+          <div class="menu" style="max-width:250px;padding:10px;gap:8px"><span class="hdr">Colour</span>
+            <div class="row" style="gap:5px"><i class="sw8" style="background:#95a2b3"></i><i class="sw8" style="background:#eb5757"></i><i class="sw8" style="background:#f2994a"></i><i class="sw8" style="background:#e2b93b"></i><i class="sw8 on" style="background:#4cb782"></i><i class="sw8" style="background:#26b5ce"></i><i class="sw8" style="background:#4ea7fc"></i><i class="sw8" style="background:#7c83ea"></i><i class="sw8" style="background:#b07ae6"></i><i class="sw8" style="background:#e255a1"></i></div>
+            <span class="hdr">Icon</span><div class="row mu" style="gap:9px"><svg class="i l a"><use href="#i-layers"/></svg><svg class="i l"><use href="#i-hash"/></svg><svg class="i l"><use href="#i-file"/></svg><svg class="i l"><use href="#i-alert"/></svg><svg class="i l"><use href="#i-shield"/></svg><svg class="i l"><use href="#i-camera"/></svg><svg class="i l"><use href="#i-send"/></svg></div>
+            <span class="xs a">Back to its own</span></div></div></div>
+        <p>A popover from the project's row; the chip changes as you pick.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ PHONE NUMBERS ============ -->
+  <section class="area" id="tel" data-title="Phone numbers" data-group="People &amp; projects" data-slot="detail">
+    <header><div class="h"><h2>Phone numbers</h2><span class="where">In any text</span></div>
+      <p class="now">Eight digits or more become a link to call, with a small copy button.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="tel-a"><div class="name"><h3><span class="k">A</span>Link and copy<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="sm">The courier will call from <u class="a">+44 20 7946 0958</u> <svg class="i d"><use href="#i-copy"/></svg> before noon.</div>
+          <div class="xs d">iPhone: tapping opens “+44 20 7946 0958” with Call and Copy.</div></div>
+        <p>One click to call or copy; it reads like the rest of the text.</p></article>
+    </div>
+  </section>
+
   <!-- ============ TASKS ============ -->
-  <section class="area" id="tasks" data-title="Tasks">
+  <section class="area" id="tasks" data-title="Tasks" data-group="Tasks & history" data-slot="request">
     <header><div class="h"><h2>Tasks at work</h2><span class="where">Task chips, Tasks list</span></div>
       <p class="now">A pill per task (<code>t84</code>) with its mark for working, blocked or done; open it for the latest line, the blocker, the proof.</p></header>
     <div class="ideas">
@@ -463,156 +1081,24 @@
     </div>
   </section>
 
-  <!-- ============ CHECKS ============ -->
-  <section class="area" id="checks" data-title="Facts and checks">
-    <header><div class="h"><h2>Facts and checks</h2><span class="where">An open card</span></div>
-      <p class="now">One line until opened, <code>Checks ✓ 6 ✗ 1 ›</code>; facts as a small tree.</p></header>
+  <!-- ============ TASKS VIEW ============ -->
+  <section class="area" id="taskrow" data-title="Tasks view" data-group="Tasks &amp; history" data-slot="screen" data-view="tasks">
+    <header><div class="h"><h2>The Tasks view</h2><span class="where">Tab to Tasks</span></div>
+      <p class="now">Working, blocked and done, each task a line with its repo, branch and time, then its latest line, proof or blocker.</p></header>
     <div class="ideas">
-      <article class="idea" data-idea="checks-a"><div class="name"><h3><span class="k">A</span>Folded line<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="row sm"><span>Checks</span><span class="g">✓ 6</span><span class="r">✗ 1</span><svg class="i d"><use href="#i-chev"/></svg></div></div>
-        <p>Takes one line; the reader shows them in full.</p></article>
-      <article class="idea" data-idea="checks-b"><div class="name"><h3><span class="k">B</span>Tally bar</h3></div>
-        <div class="stage"><div class="col"><div class="row" style="gap:2px;flex-wrap:nowrap"><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--green)"></i><i style="flex:1;height:6px;border-radius:2px;background:var(--red)"></i></div><span class="xs mu">1 of 7 failed: <span class="r">migrations apply cleanly</span></span></div></div>
-        <p>A segment per check, and the failure named.</p></article>
-      <article class="idea" data-idea="checks-c"><div class="name"><h3><span class="k">C</span>Fact grid</h3></div>
-        <div class="stage"><div style="display:grid;grid-template-columns:auto 1fr;gap:4px 12px" class="xs">
-          <span class="d">Branch</span><span style="font-family:var(--mono)">pico/t84-find-prs</span>
-          <span class="d">Ahead</span><span>3 commits</span>
-          <span class="d">Not committed</span><span>none</span>
-          <span class="d">Main</span><span class="y">moved on, 2 commits</span>
-        </div></div>
-        <p>Facts as label and value, aligned, instead of a tree.</p></article>
-      <article class="idea" data-idea="checks-d"><div class="name"><h3><span class="k">D</span>Corner badge</h3></div>
-        <div class="stage"><div class="card" style="position:relative"><div class="top"><span class="title">Migrations for t84</span><span class="meta">10m</span></div><div class="said">Ready to merge.</div>
-          <span style="position:absolute;top:-7px;right:10px;background:var(--red);color:#fff;font:600 10px/1 var(--sans);border-radius:999px;padding:3px 6px">1 check failed</span></div></div>
-        <p>Only a failure shows, on the closed card's corner; all-green says nothing.</p></article>
-    </div>
-  </section>
-
-  <!-- ============ REPLY ============ -->
-  <section class="area" id="reply" data-title="Drafted reply">
-    <header><div class="h"><h2>A reply drafted for you</h2><span class="where">A Slack card</span></div>
-      <p class="now">What they said, then the draft in your voice in a field you can change, then Send (and React ✅ when it's an answer).</p></header>
-    <div class="ideas">
-      <article class="idea" data-idea="reply-a"><div class="name"><h3><span class="k">A</span>Quote and field<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="col">
-          <div class="xs mu" style="border-left:2px solid var(--border-strong);padding-left:8px"><b>Sam Lee</b> is the deploy done?</div>
-          <div class="field" style="border-radius:8px"><span class="tx sm">Yes, went out at 3, all green.</span></div>
-          <div class="row"><span class="btn primary"><svg class="i"><use href="#i-send"/></svg>Send</span><span class="btn">✅</span></div>
-        </div></div>
-        <p>Clear who said what; the draft is plainly editable.</p></article>
-      <article class="idea" data-idea="reply-b"><div class="name"><h3><span class="k">B</span>Chat bubbles</h3></div>
-        <div class="stage"><div class="col">
-          <div style="justify-self:start;background:var(--panel);border:1px solid var(--border);border-radius:12px 12px 12px 3px;padding:6px 10px;font-size:12px"><b>Sam</b> is the deploy done?</div>
-          <div style="justify-self:end;border:1.5px dashed var(--accent);border-radius:12px 12px 3px 12px;padding:6px 10px;font-size:12px">Yes, went out at 3, all green.</div>
-          <div class="row" style="justify-content:flex-end"><span class="xs d">draft · tap to change</span><span class="btn primary">Send</span></div>
-        </div></div>
-        <p>It looks like the conversation will; the dashed bubble is the draft.</p></article>
-      <article class="idea" data-idea="reply-c"><div class="name"><h3><span class="k">C</span>Tone knobs</h3></div>
-        <div class="stage"><div class="col">
-          <div class="field" style="border-radius:8px"><span class="tx sm">Yes, went out at 3, all green.</span></div>
-          <div class="row"><span class="chip">Shorter</span><span class="chip">Warmer</span><span class="chip">More detail</span><span class="chip">Add t83's notes</span></div>
-          <div class="row"><span class="btn primary">Send</span></div>
-        </div></div>
-        <p>One-tap rewrites under the draft, instead of typing what to change.</p></article>
-      <article class="idea" data-idea="reply-d"><div class="name"><h3><span class="k">D</span>Quick answers</h3></div>
-        <div class="stage"><div class="col">
-          <div class="xs mu"><b>Sam Lee</b> is the deploy done?</div>
-          <div class="row"><span class="btn">✅</span><span class="btn">👀</span><span class="btn primary">"Yes, at 3, all green"</span><span class="btn quiet">Write…</span></div>
-        </div></div>
-        <p>For short asks: a reaction or the draft as one button; the field only if you want it.</p></article>
-    </div>
-  </section>
-
-  <!-- ============ TAKE BACK ============ -->
-  <section class="area" id="undo" data-title="Undo">
-    <header><div class="h"><h2>Undo</h2><span class="where">After Send or a choice</span></div>
-      <p class="now">The card stays on top, hazed, with who it's to and the seconds left, and a take-back button (⌘Z).</p></header>
-    <div class="ideas">
-      <article class="idea" data-idea="undo-a"><div class="name"><h3><span class="k">A</span>Hazed card<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="card" style="opacity:.55"><div class="top"><span class="title">Sam: is the deploy done?</span></div></div><div class="row xs mu">To Sam in 4 s<span class="btn quiet" style="margin-left:auto"><svg class="i"><use href="#i-undo"/></svg>Take back ⌘Z</span></div></div>
-        <p>Stays where the card was.</p></article>
-      <article class="idea" data-idea="undo-b"><div class="name"><h3><span class="k">B</span>Toast with a fuse</h3></div>
-        <div class="stage"><div class="col" style="background:var(--text);color:var(--bg);border-radius:10px;padding:8px 10px;gap:6px">
-          <div class="row sm">Sending to Sam<span style="margin-left:auto;font-weight:600">Undo ⌘Z</span></div>
-          <div style="height:3px;border-radius:2px;background:color-mix(in srgb,var(--bg) 30%,transparent)"><i style="display:block;height:100%;width:65%;background:var(--accent);border-radius:2px"></i></div>
-        </div></div>
-        <p>The card leaves at once; a toast at the bottom burns down, like Gmail's.</p></article>
-      <article class="idea" data-idea="undo-c"><div class="name"><h3><span class="k">C</span>Draining border</h3></div>
-        <div class="stage"><div class="card" style="border:2px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,conic-gradient(var(--accent) 0 65%,var(--border) 0) border-box"><div class="top"><span class="title">Sam: is the deploy done?</span><span class="xs a">Undo</span></div><div class="said">Sending in 4 s</div></div></div>
-        <p>The card's own border drains as the seconds pass.</p></article>
-      <article class="idea" data-idea="undo-d"><div class="name"><h3><span class="k">D</span>One line where it was</h3></div>
-        <div class="stage"><div class="col" style="gap:8px">
-          <div style="position:relative;display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px dashed var(--border);border-radius:10px" class="sm mu"><svg class="i" style="color:var(--accent)"><use href="#i-undo"/></svg>Sent to Sam<span class="xs" style="opacity:.7">4 s</span><span style="margin-left:auto;color:var(--text);font-weight:600">Undo ⌘Z</span><i style="position:absolute;left:10px;bottom:-1px;height:1px;width:60%;background:var(--accent)"></i></div>
-          <div class="card" style="opacity:.9"><div class="top"><span class="title">Next: deploy blocked by a failing check</span></div></div>
-        </div></div>
-        <p>The card folds into one quiet line in its place, a fuse under it; the next card is right below, ready.</p></article>
-      <article class="idea" data-idea="undo-e"><div class="name"><h3><span class="k">E</span>Pill in the inbox bar</h3></div>
-        <div class="stage"><div class="col" style="gap:8px">
-          <div class="row sm" style="gap:6px"><span style="display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 6px;border-radius:999px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--text)"><span style="width:14px;height:14px;border-radius:50%;background:conic-gradient(var(--accent) 0 65%,transparent 0)"></span>Sent to Sam · Undo ⌘Z</span><span style="margin-left:auto" class="mu xs">filter · display</span></div>
-          <div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span></div></div>
-        </div></div>
-        <p>Nothing in the list: one accent pill over the inbox, a small ring for the seconds. Several at once: "2 sending".</p></article>
-      <article class="idea" data-idea="undo-f"><div class="name"><h3><span class="k">F</span>In the prompt</h3></div>
-        <div class="stage"><div class="col" style="gap:8px">
-          <div class="card"><div class="top"><span class="title">Deploy blocked by a failing check</span></div></div>
-          <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:12px" class="sm"><span style="display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:999px;border:1px solid var(--accent);color:var(--accent)" class="xs">↩ Sam · 4 s</span><span class="mu">Message to Pico…</span></div>
-        </div></div>
-        <p>Where you just acted: a chip at the start of the prompt counts down; ⌘Z or a click takes it back. Nothing else moves.</p></article>
-    </div>
-  </section>
-
-  <!-- ============ LATER ============ -->
-  <section class="area" id="later" data-title="Later and done">
-    <header><div class="h"><h2>Later, not needed, done</h2><span class="where">A card's actions</span></div>
-      <p class="now">Done on the card; "Later, or not needed" opens a small list: 1 hour, 3 hours, tomorrow at 9, Monday at 9, or not needed with a reason.</p></header>
-    <div class="ideas">
-      <article class="idea" data-idea="later-a"><div class="name"><h3><span class="k">A</span>Popover list<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="menu" style="max-width:220px"><div class="mi">In 1 hour</div><div class="mi sel">In 3 hours</div><div class="mi">Tomorrow 9:00</div><div class="mi">Monday 9:00</div><div class="mi d">Not needed…</div></div></div>
-        <p>All choices, one click away.</p></article>
-      <article class="idea" data-idea="later-b"><div class="name"><h3><span class="k">B</span>Inline chips</h3></div>
-        <div class="stage"><div class="row"><svg class="i mu"><use href="#i-clock"/></svg><span class="chip">1h</span><span class="chip">3h</span><span class="chip">Tomorrow</span><span class="chip">Mon</span><span class="xs d">·</span><span class="chip">Not needed</span><span class="btn primary" style="margin-left:auto">Done</span></div></div>
-        <p>Every choice on the card's bottom row; nothing to open.</p></article>
-      <article class="idea" data-idea="later-c"><div class="name"><h3><span class="k">C</span>Slide to snooze</h3></div>
-        <div class="stage"><div class="col">
-          <div class="row xs mu" style="justify-content:space-between"><span>1h</span><span>3h</span><span>tonight</span><span>tomorrow</span><span>Monday</span></div>
-          <div style="position:relative;height:6px;border-radius:3px;background:var(--border-strong)"><i style="position:absolute;left:0;width:58%;height:100%;border-radius:3px;background:var(--accent)"></i><i style="position:absolute;left:calc(58% - 7px);top:-4px;width:14px;height:14px;border-radius:50%;background:var(--panel);border:2px solid var(--accent)"></i></div>
-          <div class="sm">Back <b>tomorrow at 9:00</b></div>
-        </div></div>
-        <p>A slider through the day and week, saying exactly when it'll be back.</p></article>
-      <article class="idea" data-idea="later-d"><div class="name"><h3><span class="k">D</span>Swipe row</h3></div>
-        <div class="stage"><div style="display:flex;border-radius:12px;overflow:hidden;border:1px solid var(--border)">
-          <div class="card" style="flex:1;border:0;border-radius:0;transform:translateX(0)"><div class="top"><span class="title">Sam: is the deploy done?</span></div></div>
-          <span style="background:var(--yellow);color:#fff;display:grid;place-items:center;padding:0 12px" class="xs"><svg class="i"><use href="#i-clock"/></svg>Later</span>
-          <span style="background:var(--green);color:#fff;display:grid;place-items:center;padding:0 12px" class="xs"><svg class="i"><use href="#i-check"/></svg>Done</span></div></div>
-        <p>The iPhone's swipe, on the Mac with a trackpad swipe too.</p></article>
-    </div>
-  </section>
-
-  <!-- ============ USAGE ============ -->
-  <section class="area" id="usage" data-title="Usage">
-    <header><div class="h"><h2>Usage by the gear</h2><span class="where">Panel footer · iPhone gear</span></div>
-      <p class="now">A percentage beside the gear (used or left), a countdown when it's all used; the iPhone has a ring round the gear.</p></header>
-    <div class="ideas">
-      <article class="idea" data-idea="usage-a"><div class="name"><h3><span class="k">A</span>Number<span class="today">Today</span></h3></div>
-        <div class="stage"><div class="row sm mu" style="justify-content:flex-end"><span class="num">42%</span><svg class="i l"><use href="#i-gear"/></svg></div></div>
-        <p>Exact, small, easy to miss.</p></article>
-      <article class="idea" data-idea="usage-b"><div class="name"><h3><span class="k">B</span>Ring round the gear</h3></div>
-        <div class="stage"><div class="row" style="justify-content:flex-end"><svg viewBox="0 0 28 28" width="26" height="26"><circle cx="14" cy="14" r="12" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="14" cy="14" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="32 76" transform="rotate(-90 14 14)" stroke-linecap="round"/><g transform="translate(7 7) scale(.58)" stroke="var(--muted)" fill="none" stroke-width="2.4"><use href="#i-gear"/></g></svg></div></div>
-        <p>Same as the iPhone, so both look alike.</p></article>
-      <article class="idea" data-idea="usage-c"><div class="name"><h3><span class="k">C</span>Two bars</h3></div>
-        <div class="stage"><div class="row" style="justify-content:flex-end;gap:10px">
-          <div class="col xs" style="gap:3px;width:110px"><div class="row" style="justify-content:space-between"><span class="d">5 h</span><span class="num">42%</span></div><div class="track"><i style="width:42%"></i></div><div class="row" style="justify-content:space-between"><span class="d">week</span><span class="num">71%</span></div><div class="track"><i style="width:71%;background:var(--yellow)"></i></div></div>
-          <svg class="i l mu"><use href="#i-gear"/></svg></div></div>
-        <p>Both windows, so a nearly-full week isn't hidden behind a calm 5-hour number.</p></article>
-      <article class="idea" data-idea="usage-d"><div class="name"><h3><span class="k">D</span>Only when it matters</h3></div>
-        <div class="stage"><div class="row sm" style="justify-content:flex-end;gap:8px"><span class="row y" style="gap:4px"><svg class="i"><use href="#i-clock"/></svg>Out until 15:40 · 3 waiting</span><svg class="i l mu"><use href="#i-gear"/></svg></div></div>
-        <p>Nothing shows below 80%; above it, a warning line; when out, the reset time and what waits.</p></article>
+      <article class="idea" data-idea="taskrow-a"><div class="name"><h3><span class="k">A</span>Rows with ⎿ lines<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col sm"><span class="hdr">Working 2</span>
+          <div class="col" style="gap:1px"><div class="row"><span class="mu">●</span>Find PRs<span class="meta" style="margin-left:auto">monorepo · t84-find-prs · 5m</span></div><div class="xs mu" style="padding-left:14px">⎿ searching GitHub for your Scheduler PRs</div></div>
+          <span class="hdr">Blocked 1</span>
+          <div class="col" style="gap:1px"><div class="row"><span class="a">●</span>Fix flaky test<span class="meta" style="margin-left:auto">pico · t85 · 1h</span></div><div class="xs r" style="padding-left:14px">⎿ needs a staging token</div></div>
+          <span class="hdr">Done</span>
+          <div class="col" style="gap:1px"><div class="row"><span class="g">●</span>Deploy notes<span class="meta" style="margin-left:auto">2h</span></div><div class="xs" style="padding-left:14px">⎿ <u>PR #531</u> <svg class="i d"><use href="#i-ext"/></svg></div></div></div></div>
+        <p>Text-first, like a log; the iPhone uses status icons and a red Stop All.</p></article>
     </div>
   </section>
 
   <!-- ============ HISTORY ============ -->
-  <section class="area" id="history" data-title="History">
+  <section class="area" id="history" data-title="History" data-group="Tasks & history" data-slot="screen" data-view="history" data-screen="History">
     <header><div class="h"><h2>History</h2><span class="where">What you handled</span></div>
       <p class="now">Cards put away and decisions made, newest first, under each day.</p></header>
     <div class="ideas">
@@ -639,28 +1125,22 @@
     </div>
   </section>
 
-  <!-- ============ EMPTY ============ -->
-  <section class="area" id="empty" data-title="Nothing needs you">
-    <header><div class="h"><h2>When nothing needs you</h2><span class="where">Empty card list</span></div>
-      <p class="now">Pico, the mascot, content (pleased when work has just finished).</p></header>
+  <!-- ============ CHAT ============ -->
+  <section class="area" id="chat" data-title="Chat" data-group="Tasks &amp; history" data-slot="screen" data-view="chat">
+    <header><div class="h"><h2>Chat</h2><span class="where">Tab to Chat</span></div>
+      <p class="now">What you said to Pico and its answers, newest at the top on the Mac (at the bottom on the iPhone, in bubbles).</p></header>
     <div class="ideas">
-      <article class="idea" data-idea="empty-a"><div class="name"><h3><span class="k">A</span>Pico, content<span class="today">Today</span></h3></div>
-        <div class="stage" style="justify-items:center;text-align:center"><span style="width:28px;height:28px;border-radius:8px;background:var(--accent);display:inline-block" aria-hidden="true"></span><span class="sm mu">Nothing needs you.</span></div>
-        <p>Calm and friendly.</p></article>
-      <article class="idea" data-idea="empty-b"><div class="name"><h3><span class="k">B</span>Today in numbers</h3></div>
-        <div class="stage"><div class="row" style="justify-content:space-around;text-align:center">
-          <span class="col" style="gap:0"><b style="font-size:20px" class="num">14</b><span class="xs d">handled</span></span>
-          <span class="col" style="gap:0"><b style="font-size:20px" class="num">3</b><span class="xs d">running</span></span>
-          <span class="col" style="gap:0"><b style="font-size:20px" class="num">1h 10m</b><span class="xs d">saved</span></span></div></div>
-        <p>A small wrap-up of the day in place of the empty list.</p></article>
-      <article class="idea" data-idea="empty-c"><div class="name"><h3><span class="k">C</span>While it's quiet</h3></div>
-        <div class="stage"><div class="col"><span class="sm mu">Nothing needs you. While it's quiet:</span><div class="row"><span class="chip">Tidy 7 old branches</span><span class="chip">Review t83's notes</span></div></div></div>
-        <p>Low-priority things Pico could do, offered only when nothing's urgent.</p></article>
+      <article class="idea" data-idea="chat-a"><div class="name"><h3><span class="k">A</span>Bands and dots<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col sm">
+          <div class="row" style="background:var(--tint);border-radius:6px;padding:4px 8px"><span class="mu">❯</span>what's blocking t85?</div>
+          <div class="row" style="align-items:flex-start;flex-wrap:nowrap"><span>●</span><span style="flex:1">It needs a staging token; I asked Sam in #deploys.</span><span class="meta">14:02</span></div>
+          <div class="row"><span class="chip"><svg class="i y"><use href="#i-alert"/></svg>t85 Fix test</span></div></div></div>
+        <p>A log more than a chat: your line, Pico's answer, the work it touches.</p></article>
     </div>
   </section>
 
   <!-- ============ SETTINGS ============ -->
-  <section class="area" id="settings" data-title="Settings">
+  <section class="area" id="settings" data-title="Settings" data-group="Settings & usage" data-slot="screen" data-screen="Settings">
     <header><div class="h"><h2>Settings</h2><span class="where">The gear</span></div>
       <p class="now">Tabs across the top (Appearance, Slack, Agents, Projects, Usage…), each a list of grouped rows.</p></header>
     <div class="ideas">
@@ -688,8 +1168,115 @@
     </div>
   </section>
 
+  <!-- ============ SETTINGS ROWS ============ -->
+  <section class="area" id="rows" data-title="Settings rows" data-group="Settings &amp; usage" data-slot="screen" data-screen="Settings">
+    <header><div class="h"><h2>Settings, group by group</h2><span class="where">Inside each Settings tab</span></div>
+      <p class="now">Tabs: Appearance, Connectors, Contexts, Agents, Projects, Learned, Usage, Phone, Developer. Each is groups of rows: a label and detail on the left, a switch, segments, tiles or a field on the right.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="rows-a"><div class="name"><h3><span class="k">A</span>Groups and rows<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col">
+          <div class="row xs" style="gap:10px"><b>Appearance</b><span class="mu">Connectors</span><span class="mu">Contexts</span><span class="mu">Agents</span><span class="d">…</span></div>
+          <b class="sm">Appearance</b>
+          <div class="sgroup"><div class="srow"><span>Theme</span><span class="row" style="gap:6px"><span class="tile"></span><span class="tile on"></span><span class="tile dark"></span></span></div>
+            <div class="srow"><span>Accent</span><span class="row" style="gap:5px"><i class="sw8 on" style="background:var(--accent)"></i><i class="sw8" style="background:#4db8ff"></i><i class="sw8" style="background:#a78bfa"></i><i class="sw8" style="background:#ff5cc8"></i><i class="sw8" style="background:#ffa84d"></i><i class="sw8" style="background:#b8f548"></i></span></div></div>
+          <b class="sm">Take back</b>
+          <div class="sgroup"><div class="srow"><span>Wait</span><span class="seg"><i>Off</i><i>3 s</i><i class="on">5 s</i><i>10 s</i></span></div><div class="srow"><span class="col" style="gap:0">Slack replies<span class="xs d">wait before they go</span></span><span class="sw on"></span></div></div></div></div>
+        <p>macOS-like rows; one look for every setting.</p></article>
+      <article class="idea" data-idea="rows-b" data-on="phone"><div class="name"><h3><span class="k">B</span>iPhone: one list<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col sm">
+          <div class="sgroup"><div class="srow"><span>Name</span><span class="mu">Studio Mac</span></div><div class="srow"><span>Status</span><span class="row" style="gap:5px"><span class="dot" style="background:var(--green)"></span>Connected</span></div></div>
+          <div class="sgroup"><div class="srow"><span>Appearance</span><svg class="i d"><use href="#i-chev"/></svg></div><div class="srow"><span>Usage</span><span class="mu">28% used <svg class="i d"><use href="#i-chev"/></svg></span></div><div class="srow"><span>Connectors</span><svg class="i d"><use href="#i-chev"/></svg></div><div class="srow"><span>Pico Camera</span><svg class="i d"><use href="#i-chev"/></svg></div></div>
+          <div class="sgroup"><div class="srow"><span>Developer Mode</span><span class="sw"></span></div><div class="srow r"><span>Unlink This iPhone</span></div></div></div></div>
+        <p>A sheet with the Mac on top, then a row per page.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ USAGE ============ -->
+  <section class="area" id="usage" data-title="Usage" data-group="Settings & usage" data-slot="footer">
+    <header><div class="h"><h2>Usage by the gear</h2><span class="where">Panel footer · iPhone gear</span></div>
+      <p class="now">A percentage beside the gear (used or left), a countdown when it's all used; the iPhone has a ring round the gear.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="usage-a"><div class="name"><h3><span class="k">A</span>Number<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="row sm mu" style="justify-content:flex-end"><span class="num">42%</span><svg class="i l"><use href="#i-gear"/></svg></div></div>
+        <p>Exact, small, easy to miss.</p></article>
+      <article class="idea" data-idea="usage-b"><div class="name"><h3><span class="k">B</span>Ring round the gear</h3></div>
+        <div class="stage"><div class="row" style="justify-content:flex-end"><svg viewBox="0 0 28 28" width="26" height="26"><circle cx="14" cy="14" r="12" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="14" cy="14" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="32 76" transform="rotate(-90 14 14)" stroke-linecap="round"/><g transform="translate(7 7) scale(.58)" stroke="var(--muted)" fill="none" stroke-width="2.4"><use href="#i-gear"/></g></svg></div></div>
+        <p>Same as the iPhone, so both look alike.</p></article>
+      <article class="idea" data-idea="usage-c"><div class="name"><h3><span class="k">C</span>Two bars</h3></div>
+        <div class="stage"><div class="row" style="justify-content:flex-end;gap:10px">
+          <div class="col xs" style="gap:3px;width:110px"><div class="row" style="justify-content:space-between"><span class="d">5 h</span><span class="num">42%</span></div><div class="track"><i style="width:42%"></i></div><div class="row" style="justify-content:space-between"><span class="d">week</span><span class="num">71%</span></div><div class="track"><i style="width:71%;background:var(--yellow)"></i></div></div>
+          <svg class="i l mu"><use href="#i-gear"/></svg></div></div>
+        <p>Both windows, so a nearly-full week isn't hidden behind a calm 5-hour number.</p></article>
+      <article class="idea" data-idea="usage-d"><div class="name"><h3><span class="k">D</span>Only when it matters</h3></div>
+        <div class="stage"><div class="row sm" style="justify-content:flex-end;gap:8px"><span class="row y" style="gap:4px"><svg class="i"><use href="#i-clock"/></svg>Out until 15:40 · 3 waiting</span><svg class="i l mu"><use href="#i-gear"/></svg></div></div>
+        <p>Nothing shows below 80%; above it, a warning line; when out, the reset time and what waits.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ SPEND ============ -->
+  <section class="area" id="spend" data-title="Usage page" data-group="Settings &amp; usage" data-slot="screen" data-screen="Settings › Usage">
+    <header><div class="h"><h2>Usage, in full</h2><span class="where">Settings › Usage</span></div>
+      <p class="now">Each agent's windows (5-hour, weekly) as meters with their reset, what was spent, and where it went (by project, PR, task or card).</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="spend-a"><div class="name"><h3><span class="k">A</span>Meters and where it went<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col sm">
+          <div class="row" style="justify-content:space-between"><b>Claude Code</b><span class="xs d">as you@work · as of 5m</span></div>
+          <div class="sgroup"><div class="srow"><span>5-hour</span><span class="row" style="gap:8px"><span class="track" style="width:90px"><i style="width:42%"></i></span>42%<span class="xs d">resets 16:00</span></span></div>
+            <div class="srow"><span>Weekly</span><span class="row" style="gap:8px"><span class="track" style="width:90px"><i style="width:74%;background:var(--yellow)"></i></span>74%<span class="xs d">resets Tue 9:00</span></span></div></div>
+          <div class="row" style="justify-content:space-between"><b>Where it went</b><span class="seg"><i class="on">24 hours</i><i>7 days</i><i>30 days</i></span></div>
+          <div class="sgroup"><div class="srow"><span>All of it</span><span class="mu">$4.10 · 212 steps</span></div><div class="srow"><span>A System-1 model could do</span><span class="mu">38%</span></div></div></div></div>
+        <p>Numbers you can act on; the meters turn yellow at 70%, red at 90%.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ PHONE LINK ============ -->
+  <section class="area" id="pairing" data-title="Link an iPhone" data-group="Settings &amp; usage" data-slot="screen" data-screen="Settings › Phone">
+    <header><div class="h"><h2>Linking the iPhone</h2><span class="where">Settings › Phone · the iPhone's first screen</span></div>
+      <p class="now">Over Tailscale: the Mac shows a code, the iPhone scans it. Linked phones are listed with notifications and Unlink.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="pairing-a" data-on="mac"><div class="name"><h3><span class="k">A</span>Mac: a code to scan<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col sm"><b>This Mac</b>
+          <div class="sgroup"><div class="srow"><span class="col" style="gap:0">Tailscale<span class="xs d">Tailscale is on: phones reach this Mac at studio.tail1234.ts.net</span></span><span class="dot" style="background:var(--green)"></span></div>
+            <div class="srow" style="align-items:center"><span class="qr" aria-hidden="true"></span><span class="col xs mu" style="gap:4px;flex:1">Scan it in Pico on your iPhone, or with the Camera app.<span class="d">For one phone; good for 9 more minutes.</span><span class="row"><span class="btn">Copy link</span><span class="btn quiet">Cancel</span></span></span></div></div>
+          <b>Linked</b><div class="sgroup"><div class="srow"><span class="col" style="gap:0">iPhone 16<span class="xs d">Seen 5m ago · Notifications on</span></span><span class="row"><span class="btn">Send a test</span><span class="btn r">Unlink</span></span></div></div></div></div>
+        <p>The steps are on the screen; nothing to type.</p></article>
+      <article class="idea" data-idea="pairing-b" data-on="phone" data-slot="full"><div class="name"><h3><span class="k">B</span>iPhone: Link your Mac<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col" style="justify-items:center;text-align:center;gap:10px;padding:8px 0">
+          <span style="width:56px;height:56px;border-radius:50%;border:9px solid var(--accent);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 50%,transparent);box-sizing:border-box"></span>
+          <b style="font-size:22px">Link your Mac</b><span class="sm mu">See what needs you, decide, and ask Pico anything, wherever you are. Pico keeps running on your Mac.</span>
+          <div class="col xs" style="text-align:left;gap:6px"><span class="row" style="flex-wrap:nowrap"><svg class="i l a"><use href="#i-shield"/></svg>Turn on Tailscale on this iPhone and on your Mac, signed in to the same account.</span><span class="row" style="flex-wrap:nowrap"><svg class="i l a"><use href="#i-window"/></svg>On your Mac, open Pico's Settings → Phone, and click <b>Link an iPhone</b>.</span><span class="row" style="flex-wrap:nowrap"><svg class="i l a"><use href="#i-qr"/></svg>Scan the code it shows: here, or with the Camera app.</span></div>
+          <span class="btn" style="background:var(--text);color:var(--bg);border-radius:999px;padding:12px 20px"><svg class="i"><use href="#i-qr"/></svg>Scan Code</span></div></div>
+        <p>Three steps, one button.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ CONNECT ============ -->
+  <section class="area" id="connect" data-title="Not connected" data-group="Settings &amp; usage" data-slot="screen" data-on="mac">
+    <header><div class="h"><h2>When Pico isn't running</h2><span class="where">The panel, signed out or offline</span></div>
+      <p class="now">The panel says how to start the daemon; a banner says what can't be reached.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="connect-a"><div class="name"><h3><span class="k">A</span>Start the daemon<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col sm"><b><span class="a">❯</span> Pico isn't connected</b><span class="mu">Start the daemon in a terminal, then reopen this window:</span><code style="background:var(--raised);border-radius:6px;padding:6px 8px">pico serve</code></div></div>
+        <p>The one thing to do, as a command to copy.</p></article>
+      <article class="idea" data-idea="connect-b" data-slot="banner"><div class="name"><h3><span class="k">B</span>Banner over the prompt<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="row xs mu" style="border:1px solid var(--border);border-radius:8px;padding:6px 10px;flex-wrap:nowrap"><span class="d">○</span><span class="ell" style="flex:1">Slack can't be reached: token expired</span><span class="btn" style="padding:3px 8px">Settings</span></div></div>
+        <p>Only when something's wrong; the view under it dims.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ VIEWS ============ -->
+  <section class="area" id="views" data-title="View switcher" data-group="Settings &amp; usage" data-slot="views" data-on="mac">
+    <header><div class="h"><h2>Switching views</h2><span class="where">Panel footer · Tab</span></div>
+      <p class="now">Inbox, tasks, history, chat along the footer with their counts (new in accent, /total); usage, theme and the gear on the right.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="views-a"><div class="name"><h3><span class="k">A</span>Footer words<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="w-foot" style="border:0;padding:0;flex-wrap:wrap"><span class="v on"><svg class="i"><use href="#i-inbox"/></svg>inbox<span class="n"><b>2</b>/5</span></span><span class="v"><svg class="i"><use href="#i-list"/></svg>tasks<span class="n">2</span></span><span class="v"><svg class="i"><use href="#i-history"/></svg>history</span><span class="v"><svg class="i"><use href="#i-chat"/></svg>chat</span></div></div>
+        <p>Words and counts; Tab moves along them.</p></article>
+    </div>
+  </section>
+
   <!-- ============ ISLAND ============ -->
-  <section class="area" id="island" data-title="Island">
+  <section class="area" id="island" data-title="Island" data-group="Island" data-slot="island" data-on="mac">
     <header><div class="h"><h2>The island</h2><span class="where">Beside the Mac's notch</span></div>
       <p class="now">Closed, it's the notch, with points of light beside it: work running on the left, what needs you on the right; Pico sits on the left if the mascot is on.</p></header>
     <div class="ideas">
@@ -707,7 +1294,98 @@
         <p>When something new needs you, the island drops down for a few seconds with its main button.</p></article>
     </div>
   </section>
+
+  <!-- ============ ISLAND OPEN ============ -->
+  <section class="area" id="islandopen" data-title="Island, open" data-group="Island" data-slot="island" data-on="mac">
+    <header><div class="h"><h2>The island, open</h2><span class="where">Point at the notch (or click)</span></div>
+      <p class="now">The island grows into the panel; its top bar beside the notch carries the view icons and "N running" on the left, usage, the gear and "N/M in inbox" on the right.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="islandopen-a"><div class="name"><h3><span class="k">A</span>Bar beside the notch<span class="today">Today</span></h3></div>
+        <div class="stage" style="justify-items:center"><div class="row" style="background:#000;color:#9b9ca6;border-radius:0 0 18px 18px;padding:6px 12px;gap:10px;font:500 11px/1 var(--sans);flex-wrap:nowrap;width:min(100%,400px);box-sizing:border-box"><svg class="i" style="color:#f4f4f6"><use href="#i-inbox"/></svg><svg class="i"><use href="#i-list"/></svg><svg class="i"><use href="#i-history"/></svg><span>3 running</span><span style="flex:1;min-width:60px;height:14px;background:#000"></span><svg class="i"><use href="#i-gauge"/></svg>42%<svg class="i"><use href="#i-gear"/></svg><span><b style="color:#00f0c8">2</b>/5</span></div></div>
+        <p>The footer moves up beside the notch, icons only.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ IPHONE: TABS ============ -->
+  <section class="area" id="tabs" data-title="Tab strip" data-group="iPhone" data-slot="tabs" data-on="phone">
+    <header><div class="h"><h2>Tabs and the gear</h2><span class="where">The iPhone's nav bar</span></div>
+      <p class="now">No bottom tab bar: Inbox, Tasks, History, Chat scroll along the nav bar; the gear on the right wears the usage ring (amber under 25% left, red under 10%).</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="tabs-a"><div class="name"><h3><span class="k">A</span>Strip and ringed gear<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="row" style="flex-wrap:nowrap;gap:14px;font:600 15px/1 var(--sans)"><span class="row" style="gap:4px;flex-wrap:nowrap"><svg class="i"><use href="#i-inbox"/></svg>Inbox <span class="xs mu"><b class="a">2</b>/5</span></span><span class="d row" style="gap:4px;flex-wrap:nowrap"><svg class="i"><use href="#i-list"/></svg>Tasks <span class="xs">2</span></span><span class="d row" style="gap:4px;flex-wrap:nowrap"><svg class="i"><use href="#i-history"/></svg>History</span></div></div>
+        <p>The bottom stays free for the composer.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ IPHONE: COMPOSER ============ -->
+  <section class="area" id="composer" data-title="Composer" data-group="iPhone" data-slot="prompt" data-on="phone">
+    <header><div class="h"><h2>The composer</h2><span class="where">Bottom of every iPhone tab</span></div>
+      <p class="now">A glass field: + (Photos, Take Photo, Files, Paste), the text, the shield, and a send arrow once there's something to send. Over it: your last requests, the reply pill, links, attachments, suggestions.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="composer-a"><div class="name"><h3><span class="k">A</span>Glass field<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="field" style="border-radius:24px;padding:7px 8px 7px 12px"><svg class="i l"><use href="#i-plus"/></svg><span class="tx sm">ask Sam if the deploy is done</span><svg class="i l mu"><use href="#i-shield"/></svg><span class="send" style="width:28px;height:28px"><svg class="i"><use href="#i-up"/></svg></span></div></div>
+        <p>Thumb-sized and always there.</p></article>
+      <article class="idea" data-idea="composer-b" data-slot="promptmenu"><div class="name"><h3><span class="k">B</span>Strips over it<span class="today">Today</span></h3></div>
+        <div class="stage"><div class="col">
+          <div class="row" style="flex-wrap:nowrap;overflow:hidden"><span class="pill24 xs"><svg class="i"><use href="#i-reply"/></svg><b>Sam: is the deploy done?</b><svg class="i d"><use href="#i-x"/></svg></span></div>
+          <div class="row" style="flex-wrap:nowrap;overflow:hidden"><span class="pill24 xs"><svg class="i g"><use href="#i-pr"/></svg>#518</span><span class="pill24 xs"><svg class="i"><use href="#i-hash"/></svg>Slack thread</span><span class="fpill"><span class="th"></span>receipt.jpg<svg class="i d"><use href="#i-x"/></svg></span></div>
+          <div class="row" style="flex-wrap:nowrap;overflow:hidden"><span class="pill24 sm"><svg class="i mu"><use href="#i-user"/></svg><b>Sam Lee</b><span class="xs d">@sam</span></span><span class="pill24 sm"><svg class="i mu"><use href="#i-hash"/></svg><b>deploys</b></span></div></div></div>
+        <p>What you're replying to, links, files and suggestions stack over the field as glass capsules.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ IPHONE: SWIPES ============ -->
+  <section class="area" id="swipe" data-title="Swipes" data-group="iPhone" data-slot="card" data-on="phone">
+    <header><div class="h"><h2>Swipes and long-press</h2><span class="where">Inbox rows</span></div>
+      <p class="now">Swipe right for Later (amber), left all the way for Done (green); long-press for the card's menu.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="swipe-a"><div class="name"><h3><span class="k">A</span>Mail's swipes<span class="today">Today</span></h3></div>
+        <div class="stage"><div style="display:flex;overflow:hidden;border-radius:10px">
+          <span style="background:var(--yellow);color:#fff;display:grid;place-items:center;padding:0 14px" class="xs"><svg class="i"><use href="#i-clock"/></svg>Later</span>
+          <div class="card" style="flex:1;border:0;border-radius:0"><div class="top"><span class="title">Sam Lee: is the deploy done?</span><span class="meta">1h</span></div><div class="said">Reply drafted in your voice.</div></div></div></div>
+        <p>The two things you do most, without opening the card.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ IPHONE: CAMERA ============ -->
+  <section class="area" id="camera" data-title="Pico Camera" data-group="iPhone" data-slot="full" data-on="phone">
+    <header><div class="h"><h2>Pico Camera</h2><span class="where">Camera Control, the Action button, + › Take Photo</span></div>
+      <p class="now">Full screen and dark: modes along the bottom (Menu, Receipt, Translate…), each sending what you take with its own words; the shutter in the accent.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="camera-a"><div class="name"><h3><span class="k">A</span>Modes and a shutter<span class="today">Today</span></h3></div>
+        <div class="stage" style="background:#000;color:#fff"><div class="col" style="gap:10px;min-height:230px;align-content:space-between;background:#000;color:#fff;border-radius:12px;padding:8px">
+          <div class="row" style="justify-content:space-between"><span style="width:30px;height:30px;border-radius:50%;background:rgb(0 0 0 / .45);border:1px solid #333;display:grid;place-items:center"><svg class="i"><use href="#i-x"/></svg></span><span class="xs" style="border:1px solid #00f0c8;border-radius:999px;padding:4px 10px">Pico Camera</span><span class="xs">⚡︎</span></div>
+          <div class="col" style="justify-items:center;gap:8px"><span class="xs" style="background:rgb(255 255 255 / .12);border-radius:10px;padding:4px 8px">Translate the menu in this photo into English</span>
+            <div class="row xs" style="justify-content:center"><span style="padding:4px 10px;border-radius:999px;background:rgb(255 255 255 / .12)">Receipt</span><span style="padding:4px 10px;border-radius:999px;background:#00f0c8;color:#000">Menu</span><span style="padding:4px 10px;border-radius:999px;background:rgb(255 255 255 / .12)">Ask</span></div>
+            <div class="row" style="gap:40px"><span style="width:48px;height:48px;border-radius:50%;background:#00f0c8;box-shadow:0 0 0 4px #000,0 0 0 6px #00f0c8"></span></div></div></div></div>
+        <p>One press from the lock screen to Pico, with the ask already written.</p></article>
+    </div>
+  </section>
+
+  <!-- ============ IPHONE: SCANNER ============ -->
+  <section class="area" id="scanner" data-title="Scan code" data-group="iPhone" data-slot="full" data-on="phone">
+    <header><div class="h"><h2>Scanning the Mac's code</h2><span class="where">Link your Mac › Scan Code</span></div>
+      <p class="now">The camera, full-bleed, highlighting the QR code; one line of help at the bottom.</p></header>
+    <div class="ideas">
+      <article class="idea" data-idea="scanner-a"><div class="name"><h3><span class="k">A</span>Camera with a hint<span class="today">Today</span></h3></div>
+        <div class="stage" style="background:#111;color:#fff"><div class="col" style="justify-items:center;gap:14px;min-height:200px;align-content:space-between;background:#111;color:#fff;border-radius:12px;padding:8px">
+          <div class="row" style="justify-content:space-between;width:100%"><b class="sm">Scan Code</b><svg class="i"><use href="#i-x"/></svg></div>
+          <span class="qr" style="outline:3px solid #ffd23f;outline-offset:6px"></span>
+          <span class="xs" style="background:rgb(255 255 255 / .14);border-radius:999px;padding:6px 12px">Point at the code on your Mac</span></div></div>
+        <p>Nothing to read but the one instruction.</p></article>
+    </div>
+  </section>
+
 </main>
+
+<dialog id="win" aria-labelledby="win-title">
+  <div class="wh"><span id="win-title"></span><span class="sp"></span>
+    <span class="themes" role="group" aria-label="Device"><button type="button" data-dev="mac">Mac</button><button type="button" data-dev="phone">iPhone</button></span>
+    <button class="pick" type="button" id="win-prev" aria-label="Previous idea">‹</button><button class="pick" type="button" id="win-next" aria-label="Next idea">›</button>
+    <button class="pick" type="button" id="win-close" aria-label="Close">Close <span class="kbd">esc</span></button></div>
+  <div class="wb" id="win-body"></div>
+  <p class="wnote" id="win-note" hidden></p>
+</dialog>
 
 <script>
 (() => {
@@ -733,11 +1411,22 @@
     b.setAttribute('aria-pressed', 'false');
     b.addEventListener('click', () => toggle(el.dataset.idea));
     const c = document.createElement('code'); c.className = 'idtag'; c.textContent = el.dataset.idea;
-    el.querySelector('.name').append(c, b);
+    const w = document.createElement('button');
+    w.type = 'button'; w.className = 'pick wbtn'; w.innerHTML = '<svg class="i"><use href="#i-window"/></svg>Window';
+    w.title = 'See it in the whole window';
+    w.setAttribute('aria-label', 'See ' + el.dataset.idea + ' in the whole window');
+    w.addEventListener('click', () => openWin(el, w));
+    const acts = document.createElement('span'); acts.className = 'acts'; acts.append(c, w, b);
+    el.querySelector('.name').append(acts);
   }
   const toc = document.getElementById('toc');
+  let lastGroup = null;
+  const link = (el, cls) => { const a = document.createElement('a'); a.href = '#' + el.id; a.textContent = el.dataset.title; a.dataset.for = el.id; if (cls) a.className = cls; toc.appendChild(a); };
   for (const s of areas) {
-    const a = document.createElement('a'); a.href = '#' + s.id; a.textContent = s.dataset.title; a.dataset.for = s.id; toc.appendChild(a);
+    const g = s.dataset.group;
+    if (g && g !== lastGroup) { const d = document.createElement('div'); d.className = 'grp'; d.textContent = g; toc.appendChild(d); lastGroup = g; }
+    link(s);
+    s.querySelectorAll(':scope > .sub').forEach((u) => link(u, 'subl'));
     const t = document.createElement('textarea');
     t.className = 'note'; t.rows = 1; t.id = 'note-' + s.id;
     t.placeholder = 'Note for this section (optional): how you\'d mix them, what to change…';
@@ -750,12 +1439,15 @@
     for (const el of ideas) {
       const on = picks.has(el.dataset.idea);
       el.classList.toggle('on', on);
-      const b = el.querySelector('.pick'); b.textContent = on ? '✓ Picked' : 'Use this'; b.setAttribute('aria-pressed', String(on));
+      const b = el.querySelector('.pick:not(.wbtn)'); b.textContent = on ? '✓ Picked' : 'Use this'; b.setAttribute('aria-pressed', String(on));
     }
     for (const s of areas) {
       const t = document.getElementById('note-' + s.id);
       if (document.activeElement !== t) t.value = notes.get(s.id) || '';
-      toc.querySelector(`[data-for="${s.id}"]`).classList.toggle('has', [...picks.keys()].some((k) => k.startsWith(s.id + '-')));
+    }
+    for (const a of toc.querySelectorAll('a')) {
+      const t = document.getElementById(a.dataset.for);
+      a.classList.toggle('has', [...t.querySelectorAll('[data-idea]')].some((el) => picks.has(el.dataset.idea)));
     }
     document.getElementById('count').textContent = `${picks.size} picked`;
   }
@@ -799,14 +1491,15 @@
   });
 
   // The section in view is marked in the menu: the last one whose top has reached the bar.
-  function mark() {
-    let here = areas[0];
-    for (const a of areas) if (a.getBoundingClientRect().top <= 100) here = a;
+  function markHere() {
+    const marks = [...document.querySelectorAll('section.area, section.area > .sub')];
+    let here = marks[0];
+    for (const a of marks) if (a.getBoundingClientRect().top <= 100) here = a;
     toc.querySelectorAll('a').forEach((a) => a.classList.toggle('here', a.dataset.for === here.id));
   }
-  addEventListener('scroll', mark, { passive: true });
-  addEventListener('hashchange', mark);
-  mark();
+  addEventListener('scroll', markHere, { passive: true });
+  addEventListener('hashchange', markHere);
+  markHere();
   // Appearance: Auto follows the system; Light or Dark sticks in this browser.
   const themes = document.querySelector('.themes');
   function showTheme() { const t = document.documentElement.dataset.theme || ''; themes.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.t === t))); }
@@ -817,6 +1510,161 @@
     showTheme();
   });
   showTheme();
+
+  // ---------- Whole-window previews ----------
+  // One window template per device, with slots. Each section (or sub-category, or idea) says which
+  // slot its ideas take with data-slot; data-on says where it exists (mac, phone; both if absent).
+  // An idea's own stage is reused as the part, unless it carries a <template class="win"> to place.
+  const ic = (n, c = '') => `<svg class="i ${c}"><use href="#i-${n}"/></svg>`;
+  const icl = (n, c = '') => `<svg class="i l ${c}"><use href="#i-${n}"/></svg>`;
+  const pri = (n) => n === 4 ? '<span class="pri urgent" title="Urgent">!</span>'
+    : `<span class="pri" title="Priority"><i class="${n >= 1 ? 'on' : ''}"></i><i class="${n >= 2 ? 'on' : ''}"></i><i class="${n >= 3 ? 'on' : ''}"></i></span>`;
+  const cardHtml = ({ t, age, p = 2, unread = false, proj = '<span class="project"><span class="sp">Amplified ›</span>monorepo</span>', chips = '', said = '' }) =>
+    `<div class="card dc">${unread ? '<span class="ud" aria-label="Unread"></span>' : ''}<div class="top"><span class="row" style="gap:6px;flex-wrap:nowrap;min-width:0">${pri(p)}<span class="title">${t}</span></span><span class="meta">${age}</span></div>` +
+    `<div class="row">${proj}${chips}</div>${said ? `<div class="said">${said}</div>` : ''}</div>`;
+  const W = {
+    prompt: `<div class="field">${icl('plus', 'mu')}<span class="ph">Good afternoon. What's next?</span>${icl('shield', 'mu')}</div>`,
+    request: `<div class="col"><div class="sm">Find my EventBridge Scheduler PRs and issues</div><div class="row xs mu"><span class="mk spin"></span>Looking through GitHub…</div><div class="row"><span class="chip"><span class="mk" style="width:6px;height:6px;border-width:1.5px"></span>t84 Find PRs</span></div></div>`,
+    inbox: `<div class="w-bar"><span class="xs d">5 cards</span><span class="sp"></span><span class="t">${icl('search')}</span><span class="t">${icl('inbox')}</span><span class="t">${icl('filter')}</span><span class="t">${icl('sliders')}</span></div>`,
+    cards: [
+      cardHtml({ t: 'Let t84 run the migrations on staging?', age: '2m', p: 4, unread: true, proj: '<span class="project two"><span class="sp">Personal ›</span>pico</span>', chips: '<span class="chip"><span class="mk" style="width:6px;height:6px;border-width:1.5px"></span>t84</span>', said: 'Decision · 3 options, run them now suggested.' }),
+      cardHtml({ t: 'Sam Lee: is the deploy done?', age: '1h', p: 3, unread: true, chips: '<span class="chip">#deploys</span>', said: 'Reply drafted in your voice.' }),
+      cardHtml({ t: 'Find my EventBridge Scheduler PRs', age: '4d', p: 2, chips: `<span class="chip">${ic('issue', 'g')}#25604</span><span class="chip">${ic('draft', 'd')}#25610</span>`, said: 'You opened 4 draft PRs and 5 issues, unchanged since Nov 30.' }),
+      cardHtml({ t: 'Old Pico branches', age: '2d', p: 1, proj: '<span class="project two"><span class="sp">Personal ›</span>pico</span>', said: '7 branches untouched for 30 days.' }),
+      cardHtml({ t: 'Newsletter: Rust 1.92 is out', age: '3d', p: 0, proj: '<span class="project three">reading</span>', said: 'Two changes touch the daemon.' }),
+    ],
+    detail: `<div class="col"><div class="sm"><b>Let t84 run the migrations on staging?</b></div><div class="said">t84 wrote 3 migrations; staging is idle.</div>` +
+      `<div class="card" style="padding:7px 10px"><div class="row sm"><span class="a">●</span>Run them now<span class="xs d" style="margin-left:auto">suggested</span></div></div>` +
+      `<div class="card" style="padding:7px 10px"><div class="row sm"><span class="d">○</span>Dry run first</div></div>` +
+      `<div class="row sm"><span>Checks</span><span class="g">✓ 6</span><span class="r">✗ 1</span>${ic('chev', 'd')}<span class="btn quiet" style="margin-left:auto">${ic('clock')}Later</span><span class="btn">Done</span></div></div>`,
+    views: (on = 'cards') => [['cards', 'inbox', 'inbox', '<span class="n"><b>2</b>/5</span>'], ['tasks', 'list', 'tasks', '<span class="n">2</span>'], ['history', 'history', 'history', ''], ['chat', 'chat', 'chat', '']]
+      .map(([k, i, n, c]) => `<span class="v${k === on ? ' on' : ''}">${ic(i)}${n}${c}</span>`).join(''),
+    usage: `<span class="row" style="gap:4px">${ic('gauge')}<span class="num">42%</span></span>${ic('moon')}${ic('gear')}`,
+    phoneTabs: (on = 'cards') => `<div class="tabs">${[['cards', 'inbox', 'Inbox', '<i class="n"><b>2</b>/5</i>'], ['tasks', 'list', 'Tasks', '<i class="n">2</i>'], ['history', 'history', 'History', ''], ['chat', 'chat', 'Chat', '']].map(([k, i, t, c]) => `<span class="${k === on ? 'on' : ''}">${ic(i)}${t}${c}</span>`).join('')}</div>`,
+    gear: `<svg viewBox="0 0 28 28" width="28" height="28"><circle cx="14" cy="14" r="12" fill="none" stroke="var(--border-strong)" stroke-width="2.5"/><circle cx="14" cy="14" r="12" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="32 76" transform="rotate(-90 14 14)" stroke-linecap="round"/><g transform="translate(7 7) scale(.58)" stroke="var(--muted)" fill="none" stroke-width="2.4"><use href="#i-gear"/></g></svg>`,
+    island: `<div class="row" style="background:#000;border-radius:0 0 12px 12px;padding:6px 12px;gap:110px"><span class="row" style="gap:3px"><span class="dot" style="background:#00f0c8"></span><span class="dot" style="background:#00f0c8;opacity:.5"></span></span><span class="row" style="gap:3px"><span class="dot" style="background:#ffd23f"></span></span></div>`,
+  };
+  const mark = (h) => `<div class="w-part">${h}</div>`;
+
+  // Where an idea goes and what it shows.
+  function placeOf(el) {
+    const slot = el.closest('[data-slot]')?.dataset.slot || 'card';
+    const on = el.closest('[data-on]')?.dataset.on || 'both';
+    const t = el.querySelector('template.win');
+    const part = t ? t.innerHTML : el.querySelector('.stage').innerHTML;
+    const screen = el.closest('[data-screen]')?.dataset.screen || '';
+    const view = el.closest('[data-view]')?.dataset.view || '';
+    return { slot, on, part, screen, view };
+  }
+
+  function listFor(slot, part) {
+    const c = W.cards;
+    if (slot === 'list') return mark(part);
+    if (slot === 'card') return mark(part) + c.slice(1).join('');
+    if (slot === 'cards') return c.slice(0, 2).join('') + mark(part) + c.slice(3).join('');
+    if (slot === 'detail') return `<div class="card w-open">${mark(part)}</div>` + c[0] + c[2] + c[3];
+    if (slot === 'chips') return cardHtml({ t: 'Find my EventBridge Scheduler PRs', age: '4d', p: 2, unread: true, proj: '', chips: mark(part), said: 'You opened 4 draft PRs and 5 issues, unchanged since Nov 30.' }) + c.slice(0, 2).join('') + c.slice(3).join('');
+    if (slot === 'end') return c.slice(0, 3).join('') + mark(part);
+    return c.slice(0, 4).join('');
+  }
+
+  function macHtml({ slot, part, screen, view }) {
+    const s = (k, d) => (slot === k ? mark(part) : d);
+    const isl = slot === 'island' ? `<div class="isl">${mark(part)}</div>` : `<div class="isl">${W.island}</div>`;
+    let middle;
+    if (slot === 'screen') middle = `<div class="w-screen">${screen ? `<div class="back">${ic('chev', 'd')}<b>${screen}</b></div>` : ''}${mark(part)}</div>`;
+    else middle = `<div class="w-inbox">${s('inbox', W.inbox)}</div><div class="w-list">${listFor(slot, part)}</div>`;
+    let over = '';
+    if (slot === 'toast') over = `<div class="w-over toast">${mark(part)}</div>`;
+    if (slot === 'pop' || slot === 'dialog') over = `<div class="w-over pop"><div>${mark(part)}</div></div>`;
+    const prompt = slot === 'promptmenu' ? W.prompt + mark(part) : s('prompt', W.prompt);
+    const foot = slot === 'footer' ? `<span class="right">${mark(part)}</span>` : `<span class="right">${W.usage}</span>`;
+    const views = slot === 'views' ? mark(part) : W.views(view || 'cards');
+    return `<div class="mac"><div class="mbar"><span class="pmark"></span><span>Wed 9 Dec 14:02</span><span class="notch"></span>${isl}</div>` +
+      `<div class="pw">${slot === 'banner' ? `<div class="w-banner">${mark(part)}</div>` : ''}<div class="w-prompt">${prompt}</div><div class="w-request">${s('request', W.request)}</div>${middle}` +
+      `<div class="w-foot">${views}${foot}</div>${over}</div></div>`;
+  }
+
+  function phoneHtml({ slot, part, screen, view }) {
+    const s = (k, d) => (slot === k ? mark(part) : d);
+    const gear = slot === 'footer' ? mark(part) : W.gear;
+    const tabs = slot === 'tabs' ? mark(part) : W.phoneTabs(view || 'cards');
+    let middle;
+    if (slot === 'screen') middle = `<div class="w-screen">${screen ? `<div class="back">${ic('chev', 'd')}<b>${screen}</b></div>` : ''}${mark(part)}</div>`;
+    else middle = `<div class="p-inbox">${s('inbox', W.inbox)}</div><div class="p-list">${listFor(slot, part)}</div>`;
+    let over = '';
+    if (slot === 'toast') over = `<div class="w-over toast" style="padding-inline:16px">${mark(part)}</div>`;
+    if (slot === 'pop' || slot === 'dialog') over = `<div class="w-over sheet"><div>${mark(part)}</div></div>`;
+    const comp = slot === 'promptmenu' ? mark(part) + W.prompt : s('prompt', W.prompt);
+    if (slot === 'full') return `<div class="iph"><div class="sb"><span>9:41</span><span class="di"></span><span class="bat"></span></div><div class="w-screen full">${mark(part)}</div><span class="home"></span></div>`;
+    return `<div class="iph"><div class="sb"><span>9:41</span><span class="di"></span><span class="row" style="gap:4px"><i class="bat"></i></span></div>` +
+      `<div class="nav">${tabs}<span class="gear">${gear}</span></div>${slot === 'banner' ? `<div class="p-inbox">${mark(part)}</div>` : ''}${middle}` +
+      `<div class="p-req">${s('request', W.request)}</div><div class="p-comp">${comp}</div>${over}<span class="home"></span></div>`;
+  }
+
+  const dlg = document.getElementById('win');
+  const wTitle = document.getElementById('win-title');
+  const wBody = document.getElementById('win-body');
+  const wNote = document.getElementById('win-note');
+  const devBtns = [...dlg.querySelectorAll('[data-dev]')];
+  let cur = null, dev = 'mac', opener = null;
+
+  function fit() {
+    const box = wBody.querySelector('.fit'); if (!box) return;
+    const scr = box.firstElementChild;
+    const w = scr.offsetWidth, h = scr.offsetHeight;
+    const availW = Math.max(200, Math.min(560, innerWidth - 16) - 28);
+    const availH = Math.max(240, innerHeight - 16 - dlg.querySelector('.wh').offsetHeight - (wNote.hidden ? 34 : 64));
+    const k = Math.min(1, availW / w, availH / h);
+    scr.style.transform = `scale(${k})`;
+    box.style.width = w * k + 'px'; box.style.height = h * k + 'px';
+  }
+
+  function show() {
+    const p = placeOf(cur);
+    const { k, n } = nameOf(cur);
+    wTitle.innerHTML = '';
+    const c = document.createElement('code'); c.textContent = cur.dataset.idea;
+    const b = document.createElement('b'); b.textContent = ` ${k} · ${n}`;
+    wTitle.append(c, b);
+    devBtns.forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.dev === dev)));
+    const here = p.on === 'both' || p.on === dev;
+    const shown = here ? p : { slot: 'none', part: '', screen: '', view: p.view };
+    wBody.innerHTML = `<div class="fit"><div class="scr">${dev === 'mac' ? macHtml(shown) : phoneHtml(shown)}</div></div>`;
+    wNote.textContent = here ? (cur.dataset.wnote || '') : (dev === 'mac' ? 'This part is iPhone only: the Mac panel as it is today.' : 'This part is Mac only: the iPhone as it is today.');
+    wNote.hidden = !wNote.textContent;
+    fit();
+  }
+
+  function openWin(el, from) {
+    cur = el; opener = from || document.activeElement;
+    const on = el.closest('[data-on]')?.dataset.on;
+    dev = on === 'phone' ? 'phone' : 'mac';
+    if (!dlg.open) dlg.showModal();
+    show();
+    dlg.querySelector('[data-dev="' + dev + '"]').focus();
+  }
+  function step(d) {
+    const group = cur.closest('.ideas');
+    const list = [...group.querySelectorAll('[data-idea]')];
+    const i = list.indexOf(cur);
+    cur = list[(i + d + list.length) % list.length];
+    show();
+  }
+  devBtns.forEach((b) => b.addEventListener('click', () => { dev = b.dataset.dev; show(); }));
+  const focusDev = () => dlg.querySelector('[data-dev="' + dev + '"]').focus();
+  document.getElementById('win-prev').addEventListener('click', () => step(-1));
+  document.getElementById('win-next').addEventListener('click', () => step(1));
+  document.getElementById('win-close').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); step(1); }
+  });
+  dlg.addEventListener('close', () => { if (opener && opener.isConnected) opener.focus(); });
+  addEventListener('resize', () => { if (dlg.open) fit(); });
+  window.picoLab = { openWin: (id, d) => { const el = document.querySelector(`[data-idea="${id}"]`); openWin(el); if (d) { dev = d; show(); focusDev(); } return wBody; } };
+
   loadLocal(); render();
 
   say('Picks stay in this browser; README.md is the record');
