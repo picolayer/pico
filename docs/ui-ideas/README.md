@@ -1,4 +1,4 @@
-# UI ideas
+# UI Lab
 
 Every idea for how a part of Pico could look, and what became of it. The drawings are in
 [catalog.html](catalog.html) (open it in a browser; [refs.html](refs.html) has more for PRs and
