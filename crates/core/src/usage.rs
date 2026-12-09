@@ -87,6 +87,14 @@ pub fn next_try(limit: &UsageLimit) -> Time {
     }
 }
 
+/// Whether `limit` still holds at `now`: until its next try, unless something says it's over
+/// early (`stale`, see [`stale`]). Never within [`RETRY`] of the last try, whatever says so: a
+/// try that fails at once (every account still out) would otherwise go again and again.
+pub fn holds(limit: &UsageLimit, now: Time, stale: bool) -> bool {
+    let just_tried = now < limit.tried_at.unwrap_or(limit.since) + RETRY;
+    just_tried || (now < next_try(limit) && !stale)
+}
+
 /// Whether work that waited for usage resumes on its own when usage is back (Settings → Agents).
 /// Off, it waits for you: its card says usage is back and offers to resume it.
 pub const AUTO_RESUME: &str = "auto_resume";
@@ -120,6 +128,26 @@ mod tests {
         let at = at.with_timezone(&Local);
         assert_eq!((at.month(), at.day(), at.hour()), (12, 7, 17));
         assert_eq!(reset_time("You've hit your usage limit", local(9, 0)), None);
+    }
+
+    #[test]
+    fn a_limit_said_to_be_over_early_still_waits_a_while_after_each_try() {
+        let since = local(4, 0);
+        let mut limit = UsageLimit {
+            agent: "lead".into(),
+            resets_at: Some(local(5, 0)),
+            since,
+            message: "every Claude account is out of usage".into(),
+            queued: vec![],
+            tried_at: None,
+            accounts: vec![],
+        };
+        assert!(holds(&limit, since, false));
+        assert!(holds(&limit, local(4, 1), true), "just ran out: Claude Code saying it has usage waits");
+        assert!(!holds(&limit, local(4, 15), true), "a while later it's tried");
+        limit.tried_at = Some(local(4, 15));
+        assert!(holds(&limit, local(4, 16), true), "and not again right after a try that failed");
+        assert!(!holds(&limit, local(5, 0), false), "over at its reset");
     }
 
     fn window(used: f64) -> Option<Window> {

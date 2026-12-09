@@ -525,3 +525,5 @@ live in `design.md` say so.
 - [ ] Later: the lead learns from that feedback by itself, and feedback outside developer mode.
 - [x] Bug (iPhone): swiping back from a card moved the back button, which snapped back when the swipe didn't finish: the home tabs live in the navigation bar now, so the bar never hides.
 - [x] Bug: a phone number someone sent showed as Markdown; it's a link that calls, with a way to copy (Mac and iPhone).
+- [x] Bug: a Slack code block (```…```) showed as inline code with stray backticks; it's a block now (Mac).
+- [x] Bug: card ids at 120,000 with ~400 cards: the lead retried 12 times a second while out of usage (Claude Code said one account had usage; the pool had none). Tries are spaced 15 minutes now.

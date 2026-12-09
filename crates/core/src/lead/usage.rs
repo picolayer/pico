@@ -41,7 +41,7 @@ impl Core {
 
     /// Whether work on `agent` has to wait right now (not when its limit no longer holds).
     pub(super) async fn is_out(&self, agent: &str) -> Result<bool> {
-        Ok(self.limit_of(agent).await?.is_some_and(|l| self.now() < next_try(&l) && self.stale(&l).is_none()))
+        Ok(self.limit_of(agent).await?.is_some_and(|l| crate::usage::holds(&l, self.now(), self.stale(&l).is_some())))
     }
 
     /// The Claude folders behind `agent`: the lead's accounts for the lead, its own for a Claude

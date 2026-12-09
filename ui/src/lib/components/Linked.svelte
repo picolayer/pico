@@ -1,5 +1,14 @@
 <script lang="ts" module>
-  export type Part = { text: string; url?: string; code?: boolean; bold?: boolean; italic?: boolean; strike?: boolean }
+  export type Part = {
+    text: string
+    url?: string
+    code?: boolean
+    /** A code block (```…```), on lines of its own. */
+    block?: boolean
+    bold?: boolean
+    italic?: boolean
+    strike?: boolean
+  }
 
   /** Emphasis as Slack writes it (`*bold*`, `_italic_`, `~struck~`) and as Markdown does
    * (`**bold**`, `~~struck~~`). Only around words: a `*`, `_` or `~` inside one (snake_case,
@@ -15,14 +24,31 @@
   /** `text` split into plain runs, `code` (shown as code, even if it holds a URL) and links,
    * each bold, italic or struck through as it's marked. */
   export function parts(text: string): Part[] {
-    const codes = [...text.matchAll(/`([^`\n]+)`/g)].map((m) => ({ start: m.index ?? 0, end: (m.index ?? 0) + m[0].length }))
+    // A ```block``` (Slack's code block, on its lines or in the middle of one), then `code` outside
+    // them. A block's `start..<end` takes in the line breaks around it (it's a block of its own);
+    // `from..<to` is what it shows.
+    const blocks = [...text.matchAll(/```\n?([\s\S]*?[^`\n][\s\S]*?)\n?```/g)].map((m) => {
+      const at = m.index ?? 0
+      const start = text[at - 1] === '\n' ? at - 1 : at
+      const end = text[at + m[0].length] === '\n' ? at + m[0].length + 1 : at + m[0].length
+      return { start, end, from: at, to: at + m[0].length, inner: m[1]!, block: true }
+    })
+    const inBlock = (i: number) => blocks.some((b) => i >= b.start && i < b.end)
+    const spans = [...text.matchAll(/`([^`\n]+)`/g)]
+      .filter((m) => !inBlock(m.index ?? 0))
+      .map((m) => {
+        const start = m.index ?? 0
+        const end = start + m[0].length
+        return { start, end, from: start, to: end, inner: m[1]!, block: false }
+      })
+    const codes = [...blocks, ...spans].sort((a, b) => a.start - b.start)
     // Where emphasis can be: not inside code or a link (a URL's `_` isn't emphasis), though it
     // can be around them.
     let masked = text
     const mask = (start: number, end: number) => {
       masked = masked.slice(0, start) + 'x'.repeat(end - start) + masked.slice(end)
     }
-    for (const c of codes) mask(c.start + 1, c.end - 1)
+    for (const c of codes) mask(c.from + 1, c.to - 1)
     for (const l of linkSpans(masked)) mask(l.start, l.end)
     const style = new Array<number>(text.length).fill(0)
     for (const m of masked.matchAll(EMPHASIS)) {
@@ -59,7 +85,9 @@
     let at = 0
     for (const c of codes) {
       runs(at, c.start)
-      out.push({ text: text.slice(c.start + 1, c.end - 1), code: true, ...styled(style[c.start + 1]!) })
+      out.push(
+        c.block ? { text: c.inner, code: true, block: true } : { text: c.inner, code: true, ...styled(style[c.from + 1]!) },
+      )
       at = c.end
     }
     runs(at, text.length)
@@ -139,7 +167,8 @@
         thread={tasks?.thread(t.task) ?? []}
       />{:else}{t.text}{/if}{/each}{/snippet}
 
-{#snippet piece(p: Part)}{@const m = p.url ? mention(p.url) : null}{#if p.code}<code class="inline-code">{p.text}</code
+{#snippet piece(p: Part)}{@const m = p.url ? mention(p.url) : null}{#if p.block}<code class="code-block">{p.text}</code
+    >{:else if p.code}<code class="inline-code">{p.text}</code
     >{:else if p.url?.startsWith('tel:')}<PhoneNumber text={p.text} url={p.url} {onopen} />{:else if p.url && m && (p.text === shownUrl(p.url) || p.text === p.url)}<Mention
       {m}
       url={p.url}
@@ -175,6 +204,20 @@
     background: var(--hover);
     font-family: var(--mono);
     font-size: 0.92em;
+    overflow-wrap: anywhere;
+  }
+  /* Slack's code block: on lines of its own, its line breaks kept, long lines wrapping. */
+  .code-block {
+    display: block;
+    margin: 4px 0;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--hover);
+    font-family: var(--mono);
+    font-size: 0.88em;
+    line-height: 1.45;
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
   .inline-link {

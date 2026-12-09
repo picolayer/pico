@@ -65,3 +65,20 @@ test('a phone number is a number to call: as Slack sends it, or written with its
   expect(parts('my cell: +1 (415) 555-0134.')).toEqual([{ text: 'my cell: ' }, { text: '+1 (415) 555-0134', url: 'tel:+14155550134' }, { text: '.' }])
   expect(parts('+1 to that, 2+2=4')).toEqual([{ text: '+1 to that, 2+2=4' }])
 })
+
+test("Slack's ```code block``` shows as a block, on one line or several, with nothing styled in it", () => {
+  expect(parts("```aws iam update --policy '{\"a\":\"b\"}'```\nLets *ci* assume it.")).toEqual([
+    { text: "aws iam update --policy '{\"a\":\"b\"}'", code: true, block: true },
+    { text: 'Lets ' },
+    { text: 'ci', bold: true },
+    { text: ' assume it.' },
+  ])
+  expect(parts('Run:\n```\nexport A=*x*\nmake `all`\n```\nthen `ls`.')).toEqual([
+    { text: 'Run:' },
+    { text: 'export A=*x*\nmake `all`', code: true, block: true },
+    { text: 'then ' },
+    { text: 'ls', code: true },
+    { text: '.' },
+  ])
+  expect(parts('an empty `````` stays')).toEqual([{ text: 'an empty `````` stays' }])
+})
