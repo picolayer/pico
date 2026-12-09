@@ -27,7 +27,10 @@ struct DecisionDetailView: View {
                     model.markOpened("d\(id)")
                     model.looking(at: AttentionTarget(taskId: decision.taskId, decisionId: id))
                 }
-                .onDisappear { model.looking(at: nil) }
+                .onDisappear {
+                    model.looking(at: nil)
+                    model.closed("d\(id)")
+                }
         } else {
             ContentUnavailableView("Decided", systemImage: "checkmark.circle", description: Text("This doesn't need you any more."))
         }

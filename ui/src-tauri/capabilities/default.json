@@ -16,7 +16,7 @@
     "opener:allow-default-urls",
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "slack://*" }]
+      "allow": [{ "url": "slack://*" }, { "url": "tel:*" }, { "url": "mailto:*" }]
     }
   ]
 }

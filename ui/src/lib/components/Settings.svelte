@@ -976,6 +976,27 @@
             <Switch label="Developer mode" checked={pico.developer === true} onchange={(on) => void pico.setDeveloper(on, 'mouse')} />
           </Row>
         </Group>
+        {#if pico.developer}
+          <Group
+            title="Feedback on cards"
+            hint="What you said about cards with Feedback (on an open card), kept with the card as it was. Go over it with an agent (GET /v1/feedback), then mark what's dealt with."
+          >
+            {#each pico.feedback as f (f.id)}
+              <Row
+                label={f.said}
+                detail="{f.about} · {f.title} · {new Date(f.at).toLocaleDateString()}{f.addressed_at ? ` · dealt with${f.addressed ? `: ${f.addressed}` : ''}` : ''}"
+              >
+                {#if f.addressed_at}
+                  <Button onclick={() => void pico.addressFeedback(f.id, null, 'mouse')}>Open Again</Button>
+                {:else}
+                  <Button onclick={() => void pico.addressFeedback(f.id, '', 'mouse')}>Dealt With</Button>
+                {/if}
+              </Row>
+            {:else}
+              <Row label="Nothing yet" detail="Open a card and choose Feedback to say what's off about it; the card stays up." />
+            {/each}
+          </Group>
+        {/if}
         {#if pico.host.daemon}
           <Group
             title="Daemon"

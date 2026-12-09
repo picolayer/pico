@@ -138,6 +138,8 @@ final class AppModel {
         // Each project's colour and icon, for every chip.
         didSet { if settings?.projectLooks != oldValue?.projectLooks { ProjectLooks.shared.all = settings?.projectLooks ?? [] } }
     }
+    /// What you said about cards (developer mode), newest first.
+    var feedback: [CardFeedback] = []
     /// Each agent account's usage (the gauge by the gear, Settings → Usage).
     var usage: AgentsUsage?
     /// Where the tokens and the time went (Settings → Usage → Where it went).
@@ -192,8 +194,18 @@ final class AppModel {
     /// Whether you've opened it (`c5`, `d12`), here or on another device.
     func isNew(_ key: String) -> Bool { !opened.contains(key) && brief?.opened.contains(key) != true }
 
+    /// The card last opened, when it was new as it opened: while it's open it's ordered as unread
+    /// (it moves, with unread first, once it closes), as on the Mac.
+    private(set) var fresh: String?
+
+    /// You closed it: it takes its place as read.
+    func closed(_ key: String) {
+        if fresh == key { fresh = nil }
+    }
+
     /// You opened it: it's not new any more, here or on your other devices.
     func markOpened(_ key: String) {
+        fresh = isNew(key) ? key : nil
         guard !opened.contains(key) else { return }
         opened.insert(key)
         saveOpened()
@@ -223,10 +235,12 @@ final class AppModel {
     var waitingCount: Int { (brief?.needsYou.count ?? 0) + (brief?.cards.filter { $0.tone != .done }.count ?? 0) }
 
     /// The inbox's groups, as its filters and display options say. `keep` stays though the
-    /// filters would hide it (the card open now: opening it made it read).
+    /// filters would hide it (the card open now: opening it made it read); so does the card open
+    /// now that was new, in its place.
     func groups(keeping keep: Route? = nil) -> [CardGroup] {
         guard let brief else { return [] }
-        return InboxSettings.shared.arrange(brief, isNew: isNew, keep: keep?.key)
+        let fresh = fresh
+        return InboxSettings.shared.arrange(brief, isNew: { self.isNew($0) || $0 == fresh }, keep: keep?.key ?? fresh)
     }
 
     /// Who's in a card or decision: who sent it, who else is in its conversation, whom it names.

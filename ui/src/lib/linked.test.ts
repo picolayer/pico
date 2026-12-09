@@ -54,3 +54,14 @@ test('emphasis goes around code and links, and never inside them or inside words
   expect(parts('see https://x.io/_a_/b')).toEqual([{ text: 'see ' }, { text: 'x.io/_a_/b', url: 'https://x.io/_a_/b' }])
   expect(parts('*see https://x.io/a*')).toEqual([{ text: 'see ', bold: true }, { text: 'x.io/a', url: 'https://x.io/a', bold: true }])
 })
+
+test('a phone number is a number to call: as Slack sends it, or written with its country code', () => {
+  expect(parts('Call me on [+44 7700 900123](tel:+447700900123) or mail [ken@x.co](mailto:ken@x.co)')).toEqual([
+    { text: 'Call me on ' },
+    { text: '+44 7700 900123', url: 'tel:+447700900123' },
+    { text: ' or mail ' },
+    { text: 'ken@x.co', url: 'mailto:ken@x.co' },
+  ])
+  expect(parts('my cell: +1 (415) 555-0134.')).toEqual([{ text: 'my cell: ' }, { text: '+1 (415) 555-0134', url: 'tel:+14155550134' }, { text: '.' }])
+  expect(parts('+1 to that, 2+2=4')).toEqual([{ text: '+1 to that, 2+2=4' }])
+})

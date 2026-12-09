@@ -13,6 +13,7 @@ import type { Reserve } from './api/types/Reserve'
 import type { Models } from './api/types/Models'
 import type { ProjectSetup } from './api/types/ProjectSetup'
 import type { ProjectLook } from './api/types/ProjectLook'
+import type { CardFeedback } from './api/types/CardFeedback'
 import type { Person } from './api/types/Person'
 import { aliases, findPerson } from './people'
 import { looks } from './looks.svelte'
@@ -447,6 +448,8 @@ export class Pico {
     ...this.cards.map((decision) => ({ kind: 'decision' as const, decision })),
     ...this.notes.map((note) => ({ kind: 'note' as const, note })),
   ])
+  /** The open card, when it was new as it opened: it's ordered as unread until it closes. */
+  private fresh = $state<string | null>(null)
   /** The inbox's groups, as the display options say (by default one, most urgent first; in each
    * level, decisions first: they wait on you), of the cards the filters let through. */
   groups = $derived(
@@ -457,7 +460,12 @@ export class Pico {
           passes(this.facts(i), this.filters, this.priorities.count, this.display.unreadOnly && itemKey(i) !== this.selectedKey) &&
           matches(i, this.query),
       ),
-      (i) => this.facts(i),
+      // The open card keeps its place while it's open: opening it made it read, but it moves (with
+      // unread first) only once it closes or another card opens.
+      (i) => {
+        const f = this.facts(i)
+        return this.fresh !== null && itemKey(i) === this.fresh && this.fresh === this.selectedKey ? { ...f, unread: true } : f
+      },
       this.display,
       this.priorities.count,
     ),
@@ -732,6 +740,7 @@ export class Pico {
     try {
       this.developer = (await this.api.setSettings({ developer: on, access: this.access })).developer
       dev.on = this.developer
+      if (dev.on) void this.loadFeedback()
       this.track('developer', { on, via })
     } catch (e) {
       this.error = `Couldn't turn developer mode ${on ? 'on' : 'off'}: ${describe(e)}`
@@ -869,6 +878,7 @@ export class Pico {
       looks.all = s.project_looks ?? []
       // Ids on everything in developer mode, from the start (not only once Settings opened).
       dev.on = s.developer
+      if (dev.on) void this.loadFeedback()
     } catch {
       // An older daemon, or not reachable yet: the cards show each project's own colour.
     }
@@ -898,6 +908,46 @@ export class Pico {
     } catch (e) {
       this.error = `Couldn't keep what you changed about ${person.name}: ${describe(e)}`
       return false
+    }
+  }
+
+  /** What you said about cards without putting them away (developer mode), newest first. */
+  feedback = $state<CardFeedback[]>([])
+
+  async loadFeedback(): Promise<void> {
+    try {
+      this.feedback = await this.api.feedback()
+    } catch {
+      // An older daemon: nothing said yet.
+    }
+  }
+
+  /** What you said about the card `key` (`c5`, `d12`), newest first. */
+  feedbackOn(key: string): CardFeedback[] {
+    return this.feedback.filter((f) => f.about === key)
+  }
+
+  /** Say something about a card; it stays up. Kept to go over later. */
+  async addFeedback(key: string, said: string, via: Via): Promise<boolean> {
+    try {
+      const saved = await this.api.addFeedback(key, said)
+      this.feedback = [saved, ...this.feedback]
+      this.track('feedback', { kind: key[0], via })
+      return true
+    } catch (e) {
+      this.error = `Couldn't keep what you said: ${describe(e)}`
+      return false
+    }
+  }
+
+  /** A comment dealt with (saying how), or open again (null). */
+  async addressFeedback(id: number, how: string | null, via: Via): Promise<void> {
+    try {
+      const saved = await this.api.addressFeedback(id, how)
+      this.feedback = this.feedback.map((f) => (f.id === id ? saved : f))
+      this.track('feedback_addressed', { open: how === null, via })
+    } catch (e) {
+      this.error = `Couldn't change that comment: ${describe(e)}`
     }
   }
 
@@ -2178,6 +2228,7 @@ export class Pico {
 
   /** Open the card `key`: it's no longer new. */
   private open(key: string): void {
+    this.fresh = this.opened.includes(key) || (this.brief.opened ?? []).includes(key) ? null : key
     this.selectedKey = key
     if (this.opened.includes(key)) return
     this.opened = [...this.opened, key]

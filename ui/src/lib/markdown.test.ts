@@ -50,6 +50,16 @@ test('links, bare URLs and italics; never HTML', () => {
   ])
 })
 
+test('a phone number is a link to call, and so is a tel: link; a mailto: link is a link', () => {
+  expect(inline('[+44 7700 900123](tel:+447700900123), or +1 415 555 0134; [me](mailto:a@b.co)')).toEqual([
+    { kind: 'link', text: '+44 7700 900123', url: 'tel:+447700900123' },
+    { kind: 'text', text: ', or ' },
+    { kind: 'link', text: '+1 415 555 0134', url: 'tel:+14155550134' },
+    { kind: 'text', text: '; ' },
+    { kind: 'link', text: 'me', url: 'mailto:a@b.co' },
+  ])
+})
+
 import { mention } from './mentions'
 
 test('links to work become short mentions: PRs, issues, Linear, Jira, Slack threads', () => {

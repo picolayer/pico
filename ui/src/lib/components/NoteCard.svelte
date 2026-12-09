@@ -17,6 +17,7 @@
   import PriorityIcon from './PriorityIcon.svelte'
   import type { PriorityIcon as PriorityIconKind } from '../priorities'
   import DevId from './DevId.svelte'
+  import FeedbackBox from './FeedbackBox.svelte'
   import ProjectChip from './ProjectChip.svelte'
   import RefChip from './RefChip.svelte'
   import SourceChip from './SourceChip.svelte'
@@ -520,6 +521,7 @@
       />
     {/if}
   {/if}
+  {#if selected}<FeedbackBox about="c{note.id}" />{/if}
 </div>
 
 <style>

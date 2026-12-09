@@ -374,6 +374,29 @@ describe('the cards view (what you see by default)', () => {
     await waitFor(() => expect(screen.getAllByTestId('dev-id').map((e) => e.textContent)).toContain(`c${serde.id}`))
   })
 
+  test('in developer mode, feedback on an open card is kept with it, and the card stays up', async () => {
+    const { api, user } = await open()
+    api.settingsState = { ...api.settingsState, developer: true }
+    api.feedbackList = [{ id: 1, at: new Date(0).toISOString(), about: `c${serde.id}`, title: 'Bump serde', said: 'too small for a card' }]
+    api.brief({ cards: [serde] })
+    await user.click(await screen.findByText('Bump serde'))
+    expect(await screen.findByText('too small for a card')).toBeInTheDocument() // said before
+    await user.click(screen.getByRole('button', { name: 'Feedback' }))
+    await user.type(screen.getByRole('textbox', { name: 'Feedback on this card' }), 'say which crate')
+    await user.click(screen.getByRole('button', { name: 'Keep' }))
+    await waitFor(() => expect(api.callsOf('add_feedback')).toEqual([{ op: 'add_feedback', about: `c${serde.id}`, said: 'say which crate' }]))
+    expect(await screen.findByText('say which crate')).toBeInTheDocument()
+    expect(screen.getByText('Bump serde')).toBeInTheDocument()
+    expect(api.callsOf('dismiss')).toEqual([])
+  })
+
+  test('without developer mode, there is no feedback on cards', async () => {
+    const { api, user } = await open()
+    api.brief({ cards: [serde] })
+    await user.click(await screen.findByText('Bump serde'))
+    expect(screen.queryByRole('button', { name: 'Feedback' })).not.toBeInTheDocument()
+  })
+
   test('each PR and issue on a card says where it is: merged, closed, draft; done, not planned', async () => {
     const { api } = await open()
     const gh = (kind: 'pr' | 'issue', id: string, state?: 'open' | 'draft' | 'merged' | 'closed' | 'done' | 'canceled') => ({
@@ -1435,6 +1458,37 @@ describe('the cards view (what you see by default)', () => {
     again.apply({ event: 'brief', data: brief({ needs_you: [squash, rmrf] }) })
     expect(again.items.map((i) => again.isNew(i))).toEqual([false, true])
     expect(JSON.parse(localStorage.getItem('pico.opened')!)).toEqual(['d1'])
+  })
+
+  test('a phone number in a message calls when clicked, and copies from the button beside it', async () => {
+    const { api, host, user } = await open()
+    api.brief({ cards: [note(7, 'Ken sent his number', { body: 'Call me on [+44 7700 900123](tel:+447700900123)' })] })
+    const card = await screen.findByText('Ken sent his number')
+    await user.click(card)
+    const number = await screen.findByRole('link', { name: '+44 7700 900123' })
+    expect(screen.queryByText(/\(tel:/)).not.toBeInTheDocument()
+    await user.click(number)
+    expect(host.opened).toEqual(['tel:+447700900123'])
+    await user.click(screen.getByRole('button', { name: 'Copy +44 7700 900123' }))
+    expect(await navigator.clipboard.readText()).toBe('+44 7700 900123')
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
+  })
+
+  test('with unread first, a card you open keeps its place until it closes or another opens', async () => {
+    const { api, pico, user } = await open()
+    api.brief({ cards: [serde] }) // up before the panel first ran: not new
+    await screen.findByText('Bump serde')
+    pico.setDisplay({ unreadFirst: true, order: 'oldest' }, 'mouse')
+    api.brief({ cards: [serde, note(7, 'Prod is down'), note(8, 'Toy deployed')] })
+    await screen.findByText('Toy deployed')
+    const titles = () => cards().map((c) => c.querySelector('.title')?.textContent)
+    expect(titles()).toEqual(['Prod is down', 'Toy deployed', 'Bump serde'])
+    await user.click(cards().find((c) => c.textContent?.includes('Prod is down'))!)
+    expect(titles()).toEqual(['Prod is down', 'Toy deployed', 'Bump serde']) // read now, but it stays while open
+    await user.click(cards().find((c) => c.textContent?.includes('Toy deployed'))!)
+    expect(titles()).toEqual(['Toy deployed', 'Bump serde', 'Prod is down']) // it moves once another opens
+    await user.click(cards().find((c) => c.textContent?.includes('Toy deployed'))!) // closed
+    expect(titles()).toEqual(['Bump serde', 'Prod is down', 'Toy deployed'])
   })
 
   test("the inbox's menus close when Pico loses focus, and Esc hands the keys back to the prompt", async () => {

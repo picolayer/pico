@@ -11,6 +11,8 @@ while it changes fast), and commits follow
 ## [Unreleased]
 
 ### Added
+- In developer mode, say what's off about a card without putting it away: **Feedback** on the open card (iPhone: More → Feedback…). It's kept with the card as it was, to go over later with an agent and mark dealt with (Settings → Developer; `GET/POST /v1/feedback`, `PUT /v1/feedback/{id}`). See docs/feedback.md.
+- A phone number someone sends is a link that calls (FaceTime, or your iPhone), with a button to copy it; on the iPhone a tap asks Call or Copy. Numbers written with their country code count too.
 - People on cards are pills: who sent it, who else is in its conversation, and whom it names. Hover over one (on the iPhone, touch and hold) for their position, Slack handle and GitHub login; click it for all Pico knows about working with them: their goal and what they're after now, what they work on and know, how they like things, how you write to them, what you can hand them and what they hand you, and what they may do where. Edit any of it. Pico learns it as it goes (`remember_person`), and goes by it; what someone may do it takes only from your own words. The daemon keeps Slack's directory (`GET /v1/people`).
 - Someone named only in a card's text ("Sync with Nadir") counts as involved: a full name, an @handle, or a first name only one person in Slack has.
 - A PR's linked issues show beside it on its card, as GitHub links them.
@@ -247,6 +249,9 @@ while it changes fast), and commits follow
   through the API) are kept only in developer mode; what went wrong is always kept.
 
 ### Fixed
+- With unread first, opening an unread card no longer moves it out from under you: it keeps its place until it closes or another card opens. On the iPhone too.
+- iPhone: swiping back from a card no longer moves the back button (which snapped back when you didn't finish the swipe): the tabs and Settings sit in the navigation bar, so it never hides.
+- A phone number Slack sent showed as Markdown (`[+44 …](tel:…)`).
 - The island's count says what the inbox tab says: new, of what the filters show ("1/5 in inbox"), instead of a different "need you" count.
 - An @mention in a reply you send reaches someone who goes by a middle name only they have, or by their Slack display name ("@Nadir" for Mohamed Nadir Rhazi).
 - Finishing a card (Done, or a reply going out) has the lead look at other open cards about the same thing: it puts away what that settled and folds together what's the same.

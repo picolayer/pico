@@ -2,6 +2,7 @@
 
 import type { Ack } from './types/Ack'
 import type { Person } from './types/Person'
+import type { CardFeedback } from './types/CardFeedback'
 import type { Attention } from './types/Attention'
 import type { SpendReport } from './types/SpendReport'
 import type { AnswerRequest } from './types/AnswerRequest'
@@ -159,6 +160,12 @@ export interface Api {
   people(): Promise<Person[]>
   /** What you changed about someone (their name, handle and photo stay Slack's). */
   setPerson(person: Person): Promise<Person>
+  /** What you said about cards without putting them away, newest first. */
+  feedback(): Promise<CardFeedback[]>
+  /** Say something about a card or decision (`c5`, `d12`); it stays up. */
+  addFeedback(about: string, said: string): Promise<CardFeedback>
+  /** A comment dealt with (saying how), or open again (null). */
+  addressFeedback(id: number, addressed: string | null): Promise<CardFeedback>
   /** Sign in again where it expired (`aws`, a profile): it opens your browser. */
   renewSignin(kind: string, profile: string): Promise<unknown>
   /**
@@ -402,6 +409,18 @@ export class HttpApi implements Api {
 
   setPerson(person: Person): Promise<Person> {
     return this.request('PUT', `/v1/people/${person.id}`, person)
+  }
+
+  feedback(): Promise<CardFeedback[]> {
+    return this.request('GET', '/v1/feedback')
+  }
+
+  addFeedback(about: string, said: string): Promise<CardFeedback> {
+    return this.request('POST', '/v1/feedback', { about, said })
+  }
+
+  addressFeedback(id: number, addressed: string | null): Promise<CardFeedback> {
+    return this.request('PUT', `/v1/feedback/${id}`, addressed === null ? {} : { addressed })
   }
 
   renewSignin(kind: string, profile: string): Promise<unknown> {

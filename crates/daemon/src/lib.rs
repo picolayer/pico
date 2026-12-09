@@ -1914,6 +1914,49 @@ async fn set_person(
     Ok(Json(saved))
 }
 
+/// `GET /v1/feedback`: what you said about cards without putting them away, newest first.
+async fn feedback(State(s): Shared) -> ApiResult<Vec<pico_protocol::CardFeedback>> {
+    let mut all = pico_core::feedback::notes(&s.store).await?;
+    all.reverse();
+    Ok(Json(all))
+}
+
+/// `POST /v1/feedback`: what you say about a card or decision (`c5`, `d12`); it stays up. Kept with
+/// the card as it was, to go over later.
+async fn add_feedback(
+    State(s): Shared,
+    Json(req): Json<pico_protocol::FeedbackRequest>,
+) -> ApiResult<pico_protocol::CardFeedback> {
+    let said: String = req.said.trim().chars().take(4000).collect();
+    if said.is_empty() {
+        return Err(ApiError(StatusCode::BAD_REQUEST, "say something about it".into()));
+    }
+    let about = req.about.trim();
+    let (title, snapshot) = if about.starts_with('d') {
+        let d = s.store.decision(decision_id(about)?).await?;
+        (d.question.clone(), serde_json::to_string(&d).ok())
+    } else {
+        let c = s.store.card(card_id(about)?).await?;
+        (c.title.clone(), serde_json::to_string(&c).ok())
+    };
+    let now = s.clock.now();
+    let saved = pico_core::feedback::comment(&s.store, now, about, &title, &said, snapshot).await?;
+    s.store.append_log(now, "card_feedback", None, &serde_json::json!({"id": saved.id, "about": about})).await?;
+    Ok(Json(saved))
+}
+
+/// `PUT /v1/feedback/{id}`: a comment dealt with (`{"addressed": "how"}`), or open again (`{}`).
+async fn address_feedback(
+    State(s): Shared,
+    Path(id): Path<u32>,
+    Json(req): Json<pico_protocol::FeedbackAddressed>,
+) -> ApiResult<pico_protocol::CardFeedback> {
+    pico_core::feedback::address(&s.store, s.clock.now(), id, req.addressed.as_deref())
+        .await?
+        .map(Json)
+        .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, format!("no feedback {id}")))
+}
+
 /// `GET /v1/camera/modes`: the modes of Pico's camera on the iPhone (Pico's own until you change
 /// them).
 async fn camera_modes(State(s): Shared) -> ApiResult<Vec<pico_protocol::CameraMode>> {
@@ -2268,6 +2311,8 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/signin/renew", post(renew_signin))
         .route("/v1/contexts", get(contexts).put(set_contexts))
         .route("/v1/learned", get(learned).put(set_learned))
+        .route("/v1/feedback", get(feedback).post(add_feedback))
+        .route("/v1/feedback/{id}", axum::routing::put(address_feedback))
         .route("/v1/people", get(people))
         .route("/v1/people/{id}", axum::routing::put(set_person))
         .route("/v1/camera/modes", get(camera_modes).put(set_camera_modes))

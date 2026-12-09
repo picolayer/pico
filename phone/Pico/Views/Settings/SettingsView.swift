@@ -125,6 +125,9 @@ struct SettingsView: View {
                         Section {
                             Toggle("Developer Mode", isOn: Binding(get: { settings.developer }, set: { on in Task { await model.setDeveloper(on) } }))
                                 .accessibilityIdentifier("developer-mode")
+                            if settings.developer {
+                                NavigationLink("Feedback on Cards") { FeedbackList() }
+                            }
                         } footer: {
                             Text("Ids on everything (c95, d12, t58), here and on your Mac, and the heavy logs. For working on Pico itself.")
                         }
@@ -214,4 +217,37 @@ extension Bundle {
 #Preview {
     SettingsView()
         .environment(AppModel.preview())
+}
+
+/// What you said about cards with Feedback…, as the Mac's Settings → Developer lists it: swipe to
+/// mark it dealt with, or open again.
+private struct FeedbackList: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List {
+            ForEach(model.feedback) { f in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: f.said)
+                    Text(verbatim: "\(f.about) · \(f.title)").font(.footnote).foregroundStyle(.secondary)
+                    if let how = f.addressed { Text("Dealt with: \(how)").font(.footnote).foregroundStyle(.secondary) }
+                }
+                .opacity(f.addressedAt == nil ? 1 : 0.5)
+                .swipeActions {
+                    if f.addressedAt == nil {
+                        Button("Dealt With", systemImage: "checkmark") { Task { await model.addressFeedback(f.id, how: "") } }.tint(.green)
+                    } else {
+                        Button("Open Again", systemImage: "arrow.uturn.backward") { Task { await model.addressFeedback(f.id, how: nil) } }
+                    }
+                }
+            }
+        }
+        .overlay {
+            if model.feedback.isEmpty {
+                ContentUnavailableView("Nothing Yet", systemImage: "text.bubble", description: Text("Choose Feedback… on a card to say what's off about it; it stays up."))
+            }
+        }
+        .navigationTitle("Feedback on Cards")
+        .task { await model.loadFeedback() }
+    }
 }

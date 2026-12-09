@@ -130,6 +130,10 @@ struct MainView: View {
     @State private var path: [Route] = []
     /// A task looked at without leaving what you're reading (`t24`, a request's chip).
     @State private var peek: PeekedTask?
+    /// How wide the screen is, for the tabs in the navigation bar.
+    @State private var width: CGFloat = 390
+    /// A phone number tapped: call it, or copy it.
+    @State private var calling: PhoneCall?
     /// Focus the prompt once the sheet over it has closed.
     @State private var typeOnceClosed = false
     /// Made-up data started from the same place, once.
@@ -138,9 +142,25 @@ struct MainView: View {
     var body: some View {
         NavigationStack(path: $path) {
             page
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 .connectionBanner()
-                .toolbarVisibility(.hidden, for: .navigationBar)
-                .safeAreaBar(edge: .top) { header }
+                // The tabs and Settings in the navigation bar, not over it with the bar hidden: a
+                // bar that hides as you swipe back from a card moved its back button, and snapped
+                // it back when you didn't go.
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        // As wide as the bar leaves beside Settings; more tabs than fit scroll.
+                        ScrollView(.horizontal) { tabStrip }
+                            .scrollIndicators(.hidden)
+                            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                            .frame(width: max(0, width - 92))
+                            .dismissesKeyboard($typing)
+                    }
+                        .sharedBackgroundVisibility(.hidden)
+                    ToolbarItem(placement: .topBarTrailing) { settingsButton }
+                        .sharedBackgroundVisibility(.hidden)
+                }
                 // An inset, not a bar: in `safeAreaBar` the field never hears that it should let go
                 // of the keyboard, so it stayed up after sending.
                 .safeAreaInset(edge: .bottom) { prompt }
@@ -185,6 +205,11 @@ struct MainView: View {
         }
         // `t24` in what Pico says shows the task; a Slack link opens in the Slack app.
         .environment(\.openURL, OpenURLAction { url in
+            // A phone number: call it, or copy it.
+            if url.scheme == "tel" {
+                calling = PhoneCall(url: url)
+                return .handled
+            }
             if let route = Route(url) {
                 open(route)
                 return .handled
@@ -193,6 +218,10 @@ struct MainView: View {
             Task { await openInSlack(url) }
             return .handled
         })
+        .confirmationDialog(Text(verbatim: calling?.number ?? ""), isPresented: Binding(get: { calling != nil }, set: { if !$0 { calling = nil } }), titleVisibility: .visible, presenting: calling) { call in
+            Button("Call") { UIApplication.shared.open(call.url) }
+            Button("Copy") { UIPasteboard.general.string = call.number }
+        }
         // How much usage is left, looked at again every minute while connected.
         .task(id: model.connection == .live) {
             while model.connection == .live, !Task.isCancelled {
@@ -270,52 +299,42 @@ struct MainView: View {
 
     // MARK: The tabs
 
-    private var header: some View {
-        tabs
-            .dismissesKeyboard($typing)
+    private var tabStrip: some View {
+        HStack(spacing: 18) {
+            ForEach(HomeTab.allCases) { item in
+                TabButton(title: item.title, symbol: item.symbol, count: count(item), fresh: fresh(item), selected: tab == item) {
+                    tab = item
+                }
+                .accessibilityIdentifier("tab-\(item.rawValue)")
+            }
+        }
+        .padding(.leading, 4)
     }
 
-    private var tabs: some View {
-        HStack(spacing: 12) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 18) {
-                    ForEach(HomeTab.allCases) { item in
-                        TabButton(title: item.title, symbol: item.symbol, count: count(item), fresh: fresh(item), selected: tab == item) {
-                            tab = item
-                        }
-                        .accessibilityIdentifier("tab-\(item.rawValue)")
-                    }
-                }
-                .padding(.horizontal, 20)
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            Button {
-                settings = .main
-            } label: {
-                Image(systemName: "gearshape")
-                    .font(.body.weight(.medium))
-                    .frame(width: 22, height: 22)
-            }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
-            .overlay {
-                UsageRing(usage: model.usage, shows: Appearance.shared.usageShows).padding(-3)
-            }
-            .overlay(alignment: .topTrailing) {
-                if case .offline = model.connection {
-                    Circle().fill(.orange).frame(width: 9, height: 9).offset(x: 1, y: -1)
-                }
-            }
-            .contextMenu {
-                Button("Usage", systemImage: "gauge.with.dots.needle.33percent") { settings = .usage }
-            }
-            .accessibilityLabel("Settings")
-            .accessibilityValue(UsageRing.spoken(model.usage, shows: Appearance.shared.usageShows).map { Text($0) } ?? Text(""))
-            .accessibilityAction(named: "Usage") { settings = .usage }
-            .padding(.trailing, 16)
+    private var settingsButton: some View {
+        Button {
+            settings = .main
+        } label: {
+            Image(systemName: "gearshape")
+                .font(.body.weight(.medium))
+                .frame(width: 22, height: 22)
         }
-        .padding(.vertical, 4)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .overlay {
+            UsageRing(usage: model.usage, shows: Appearance.shared.usageShows).padding(-3)
+        }
+        .overlay(alignment: .topTrailing) {
+            if case .offline = model.connection {
+                Circle().fill(.orange).frame(width: 9, height: 9).offset(x: 1, y: -1)
+            }
+        }
+        .contextMenu {
+            Button("Usage", systemImage: "gauge.with.dots.needle.33percent") { settings = .usage }
+        }
+        .accessibilityLabel("Settings")
+        .accessibilityValue(UsageRing.spoken(model.usage, shows: Appearance.shared.usageShows).map { Text($0) } ?? Text(""))
+        .accessibilityAction(named: "Usage") { settings = .usage }
     }
 
     private func count(_ item: HomeTab) -> Int? {
@@ -441,6 +460,14 @@ struct MainView: View {
     private var problem: Binding<Bool> {
         Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })
     }
+}
+
+/// A phone number tapped in what someone wrote: to call, or to copy.
+struct PhoneCall: Identifiable {
+    let url: URL
+    var id: String { url.absoluteString }
+    /// The number as it can be dialled: `+447700900123`.
+    var number: String { String(url.absoluteString.dropFirst("tel:".count)).removingPercentEncoding ?? url.absoluteString }
 }
 
 /// A task shown over what you're reading.

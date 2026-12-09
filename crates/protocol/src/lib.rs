@@ -1677,6 +1677,48 @@ fn yes() -> bool {
     true
 }
 
+/// What you said about a card, without putting it away (developer mode): kept, with the card as
+/// it was, to go over later and do something about.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CardFeedback {
+    pub id: u32,
+    pub at: Time,
+    /// The card or decision it's about: `c5`, `d12`.
+    pub about: String,
+    /// Its title (or question) then.
+    pub title: String,
+    pub said: String,
+    /// The card as it was (its JSON), to see what you saw.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub snapshot: Option<String>,
+    /// When it was dealt with, and how.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub addressed_at: Option<Time>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub addressed: Option<String>,
+}
+
+/// `POST /v1/feedback`: what you say about a card (`about`: `c5`, `d12`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FeedbackRequest {
+    pub about: String,
+    pub said: String,
+}
+
+/// `PUT /v1/feedback/{id}`: dealt with (how), or open again (none).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FeedbackAddressed {
+    #[serde(default)]
+    #[ts(optional)]
+    pub addressed: Option<String>,
+}
+
 /// Someone you work with, as Pico knows them: who they are in Slack and GitHub (from Slack's
 /// directory, and what you say), and what Pico learned about working with them. Shown when you
 /// hover over their pill, and in full when you open it.

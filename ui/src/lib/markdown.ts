@@ -208,9 +208,10 @@ export function blocks(md: string, { breaks = false }: { breaks?: boolean } = {}
   return out
 }
 
-/** `**bold**`, `*italic*` / `_italic_`, `` `code` ``, `[text](url)`, bare http(s) URLs. */
+/** `**bold**`, `*italic*` / `_italic_`, `` `code` ``, `[text](url)` (a page, `mailto:` or `tel:`),
+ * bare http(s) URLs, phone numbers written with their country code. */
 const INLINE =
-  /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]])|(?<![\w*])\*([^*\s][^*]*)\*(?!\w)|(?<!\w)_([^_\s][^_]*)_(?!\w)/g
+  /\*\*([^*]+)\*\*|`([^`]+)`|\[([^\]]+)\]\(((?:https?:\/\/|mailto:|tel:)[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]])|(?<![\w*])\*([^*\s][^*]*)\*(?!\w)|(?<!\w)_([^_\s][^_]*)_(?!\w)|(?<![\w+:/=])(\+\d[\d ().-]{6,18}\d)(?!\d)/g
 
 /** Bold or italic text, with the links and code in it still links and code: `**Issue
  * https://github.com/o/r/issues/1 has no assignee**` keeps its link. */
@@ -228,7 +229,10 @@ export function inline(s: string): Inline[] {
     else if (m[2] !== undefined) out.push({ kind: 'code', text: m[2] })
     else if (m[3] !== undefined) out.push({ kind: 'link', text: m[3], url: m[4]! })
     else if (m[5] !== undefined) out.push({ kind: 'link', text: m[5].replace(/^https?:\/\/(www\.)?/, ''), url: m[5] })
-    else out.push(...styled((m[6] ?? m[7])!, 'italic'))
+    else if (m[8] !== undefined) {
+      const digits = m[8].replace(/\D/g, '')
+      out.push(digits.length >= 8 ? { kind: 'link', text: m[8], url: `tel:+${digits}` } : { kind: 'text', text: m[8] })
+    } else out.push(...styled((m[6] ?? m[7])!, 'italic'))
     at = start + m[0].length
   }
   if (at < s.length) out.push({ kind: 'text', text: s.slice(at) })

@@ -311,14 +311,14 @@ final class ParityUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Usage'")).firstMatch.tap()
         XCTAssertTrue(app.staticTexts["5-hour"].firstMatch.waitForExistence(timeout: 5))
         shot(app, "s2-usage")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars["Usage"].buttons["BackButton"].tap()
 
         // Settings' pages.
         for page in ["Appearance", "Connectors", "Contexts", "Learned"] {
             app.buttons[page].tap()
             XCTAssertTrue(app.navigationBars[page].waitForExistence(timeout: 5))
             shot(app, "s3-\(page.lowercased())")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            app.navigationBars[page].buttons["BackButton"].tap()
         }
 
         // Developer mode: ids on everything.

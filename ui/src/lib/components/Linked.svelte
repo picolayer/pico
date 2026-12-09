@@ -66,21 +66,23 @@
     return out
   }
 
-  /** `[label](url)`, a bare http(s) URL (without the punctuation that ends its sentence), or a
-   * link to GitHub, Linear, Jira, Slack or Better Stack written without its `https://`. Never
+  /** `[label](url)` (a page, a `mailto:` or a `tel:`), a bare http(s) URL (without the punctuation
+   * that ends its sentence), a link to GitHub, Linear, Jira, Slack or Better Stack written without
+   * its `https://`, or a phone number written with its country code (`+44 7700 900123`). Never
    * ending in a `*` (Slack's bold around it). */
   const LINK =
-    /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]*])|(?<![\w./])((?:www\.)?(?:github\.com|linear\.app|[\w-]+\.atlassian\.net|[\w-]+\.slack\.com|(?:[\w-]+\.)*console\.aws\.amazon\.com|(?:[\w-]+\.)?betterstack\.com|(?:[\w-]+\.)?betteruptime\.com)\/[^\s<>"'`]*[^\s<>"'`.,;:!?)\]*])/g
+    /\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:|tel:)[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]*])|(?<![\w./])((?:www\.)?(?:github\.com|linear\.app|[\w-]+\.atlassian\.net|[\w-]+\.slack\.com|(?:[\w-]+\.)*console\.aws\.amazon\.com|(?:[\w-]+\.)?betterstack\.com|(?:[\w-]+\.)?betteruptime\.com)\/[^\s<>"'`]*[^\s<>"'`.,;:!?)\]*])|(?<![\w+:/=])(\+\d[\d ().-]{6,18}\d)(?!\d)/g
 
   /** `text` split into plain runs and links. */
   export function linkParts(text: string): Part[] {
     const parts: Part[] = []
     let at = 0
     for (const m of text.matchAll(LINK)) {
+      const url = urlOf(m)
+      if (!url) continue
       const start = m.index ?? 0
       if (start > at) parts.push({ text: text.slice(at, start) })
-      const url = m[2] ?? m[3] ?? `https://${m[4]!}`
-      parts.push({ text: m[1] ?? shown(url), url })
+      parts.push({ text: m[1] ?? m[5] ?? shown(url), url })
       at = start + m[0].length
     }
     if (at < text.length) parts.push({ text: text.slice(at) })
@@ -89,10 +91,20 @@
 
   /** Where links are in `text`: each one's span and URL (`https://` added when it was left out). */
   export function linkSpans(text: string): { start: number; end: number; url: string }[] {
-    return [...text.matchAll(LINK)].map((m) => {
+    return [...text.matchAll(LINK)].flatMap((m) => {
+      const url = urlOf(m)
       const start = m.index ?? 0
-      return { start, end: start + m[0].length, url: m[2] ?? m[3] ?? `https://${m[4]!}` }
+      return url ? [{ start, end: start + m[0].length, url }] : []
     })
+  }
+
+  /** Where a match of LINK goes; null for what only looks like a phone number (too few digits). */
+  function urlOf(m: RegExpMatchArray): string | null {
+    if (m[5] !== undefined) {
+      const digits = m[5].replace(/\D/g, '')
+      return digits.length >= 8 ? `tel:+${digits}` : null
+    }
+    return m[2] ?? m[3] ?? `https://${m[4]!}`
   }
 
   /** A URL as shown: no scheme or `www.`, and long ones keep their start and end. */
@@ -110,6 +122,7 @@
   import { mention } from '../mentions'
   import { taskParts, tasksHere } from '../taskref'
   import Mention from './Mention.svelte'
+  import PhoneNumber from './PhoneNumber.svelte'
   import WebLink from './WebLink.svelte'
   import TaskChip from './TaskChip.svelte'
 
@@ -127,7 +140,7 @@
       />{:else}{t.text}{/if}{/each}{/snippet}
 
 {#snippet piece(p: Part)}{@const m = p.url ? mention(p.url) : null}{#if p.code}<code class="inline-code">{p.text}</code
-    >{:else if p.url && m && (p.text === shownUrl(p.url) || p.text === p.url)}<Mention
+    >{:else if p.url?.startsWith('tel:')}<PhoneNumber text={p.text} url={p.url} {onopen} />{:else if p.url && m && (p.text === shownUrl(p.url) || p.text === p.url)}<Mention
       {m}
       url={p.url}
       {onopen}

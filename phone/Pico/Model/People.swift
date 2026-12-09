@@ -98,3 +98,50 @@ final class People {
         return s.isEmpty ? "?" : s
     }
 }
+
+/// What you said about a card without putting it away (developer mode), as the Mac keeps it.
+struct CardFeedback: Codable, Hashable, Sendable, Identifiable {
+    var id: Int
+    var at: String
+    /// The card or decision: `c5`, `d12`.
+    var about: String
+    var title: String
+    var said: String
+    var addressedAt: String?
+    var addressed: String?
+}
+
+private struct FeedbackRequest: Encodable {
+    var about: String
+    var said: String
+}
+
+private struct FeedbackAddressed: Encodable {
+    var addressed: String?
+}
+
+extension AppModel {
+    /// What you said about cards, newest first (developer mode).
+    func loadFeedback() async {
+        guard !sample, let daemon, let all = try? await daemon.get("v1/feedback", as: [CardFeedback].self) else { return }
+        feedback = all
+    }
+
+    /// Say something about `about` (`c5`, `d12`); it stays up.
+    func addFeedback(_ about: String, said: String) async {
+        let said = said.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !said.isEmpty else { return }
+        _ = await perform(String(localized: "Couldn't keep what you said")) { daemon in
+            let saved = try await daemon.post("v1/feedback", FeedbackRequest(about: about, said: said), as: CardFeedback.self)
+            self.feedback.insert(saved, at: 0)
+        }
+    }
+
+    /// A comment dealt with, or open again (nil).
+    func addressFeedback(_ id: Int, how: String?) async {
+        _ = await perform(String(localized: "Couldn't change that comment")) { daemon in
+            let saved = try await daemon.put("v1/feedback/\(id)", FeedbackAddressed(addressed: how), as: CardFeedback.self)
+            self.feedback = self.feedback.map { $0.id == id ? saved : $0 }
+        }
+    }
+}

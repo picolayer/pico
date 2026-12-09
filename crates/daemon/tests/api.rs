@@ -2489,3 +2489,63 @@ async fn projects_setups_are_settings_and_worktrees_can_be_listed_and_removed() 
     assert!(!std::path::Path::new(&w.path).exists());
     d.shut_down().await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn feedback_on_a_card_is_kept_with_it_and_the_card_stays_up() {
+    let d = daemon().await;
+    let card = pico_store::NewCard {
+        key: None,
+        title: "Bump serde".into(),
+        body: Some("All crates build.".into()),
+        tone: pico_protocol::CardTone::Info,
+        task_id: None,
+        situation_id: None,
+        priority: Priority::P1,
+        links: vec![],
+        checks: vec![],
+        facts: vec![],
+        actions: vec![],
+        visual: None,
+        signal_id: None,
+        keep: false,
+        project: None,
+        refs: vec![],
+        origin: None,
+        reply: None,
+        artifacts: vec![],
+        by: pico_protocol::CardBy::Lead,
+    };
+    let shown = d.store.show_card(&card, SystemClock.now()).await.unwrap();
+    let http = reqwest::Client::new();
+    let call =
+        |method: reqwest::Method, path: &str| http.request(method, format!("{}{path}", d.url)).bearer_auth(&d.token);
+    let about = format!("c{}", shown.id.0);
+    let body = serde_json::json!({"about": about, "said": "  say which crate  "});
+    let saved: pico_protocol::CardFeedback =
+        call(reqwest::Method::POST, "/v1/feedback").json(&body).send().await.unwrap().json().await.unwrap();
+    assert_eq!((saved.title.as_str(), saved.said.as_str()), ("Bump serde", "say which crate"));
+    assert!(saved.snapshot.as_deref().unwrap_or("").contains("All crates build."));
+    let empty = serde_json::json!({"about": about, "said": " "});
+    assert_eq!(call(reqwest::Method::POST, "/v1/feedback").json(&empty).send().await.unwrap().status(), 400);
+
+    let done: pico_protocol::CardFeedback = call(reqwest::Method::PUT, &format!("/v1/feedback/{}", saved.id))
+        .json(&serde_json::json!({"addressed": "names the crate now"}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(done.addressed.as_deref(), Some("names the crate now"));
+    let all: Vec<pico_protocol::CardFeedback> =
+        call(reqwest::Method::GET, "/v1/feedback").send().await.unwrap().json().await.unwrap();
+    assert_eq!(all.len(), 1);
+    let brief: Brief =
+        call(reqwest::Method::GET, "/v1/brief").send().await.unwrap().json().await.unwrap();
+    assert!(brief.cards.iter().any(|c| c.id == shown.id), "it stays up");
+    assert_eq!(
+        call(reqwest::Method::PUT, "/v1/feedback/99").json(&serde_json::json!({})).send().await.unwrap().status(),
+        404
+    );
+    d.shut_down().await.unwrap();
+}

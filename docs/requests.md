@@ -515,3 +515,8 @@ live in `design.md` say so.
 - [x] Bug: "@Nadir" in a sent reply didn't notify him: a name he goes by (a middle name only he has, or his Slack display name) is a mention now, everywhere names are matched.
 - [x] Bug: two cards about the same thing; finishing one left the other. Done or a sent reply now has the lead look at open cards with the same telling words (or Slack thread), put away what's settled and merge what's the same.
 - [x] Bug: card ids didn't show in developer mode until Settings was opened.
+- [x] Bug: with unread first, opening an unread card moved it down at once; it now keeps its place until it closes or another card opens (Mac and iPhone).
+- [x] Feedback on cards in developer mode, without putting them away: kept with the card as it was, to go over with an agent and mark dealt with (Mac and iPhone; see docs/feedback.md).
+- [ ] Later: the lead learns from that feedback by itself, and feedback outside developer mode.
+- [x] Bug (iPhone): swiping back from a card moved the back button, which snapped back when the swipe didn't finish: the home tabs live in the navigation bar now, so the bar never hides.
+- [x] Bug: a phone number someone sent showed as Markdown; it's a link that calls, with a way to copy (Mac and iPhone).

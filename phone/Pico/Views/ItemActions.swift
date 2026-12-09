@@ -13,6 +13,8 @@ enum ItemAsk: Identifiable, Equatable {
     case rename(String)
     case space(project: String, current: String?)
     case danger(Card)
+    /// Say something about it without putting it away (developer mode).
+    case feedback(Route)
 
     var id: String {
         switch self {
@@ -22,6 +24,7 @@ enum ItemAsk: Identifiable, Equatable {
         case .rename(let p): "rename-\(p)"
         case .space(let p, _): "space-\(p)"
         case .danger(let c): "danger-\(c.id)"
+        case .feedback(let r): "feedback-\(r)"
         }
     }
 }
@@ -40,6 +43,9 @@ struct CardMenu: View {
         Button("Ask or Reply…", systemImage: "arrowshape.turn.up.left") { reply() }
         Button("Later…", systemImage: "clock") { ask = .later(.card(card.id)) }
         Button("Not Needed…", systemImage: "xmark.bin") { ask = .notNeeded(card) }
+        if model.settings?.developer == true {
+            Button("Feedback…", systemImage: "text.bubble.badge.plus") { ask = .feedback(.card(card.id)) }
+        }
         if let reply = card.reply, reply.reactable, reply.sentAt == nil {
             Button("React ✅", systemImage: "checkmark.circle") { Task { await model.react(card) } }
         }
@@ -76,6 +82,9 @@ struct DecisionMenu: View {
     var body: some View {
         Button("Ask or Answer in Your Words…", systemImage: "text.bubble") { reply() }
         Button("Later…", systemImage: "clock") { ask = .later(.decision(decision.decisionId)) }
+        if model.settings?.developer == true {
+            Button("Feedback…", systemImage: "text.bubble.badge.plus") { ask = .feedback(.decision(decision.decisionId)) }
+        }
         ProjectMenu(route: .decision(decision.decisionId), project: decision.project, space: decision.space, ask: $ask) { to in
             Task { await model.move(decision, to: to) }
         }
@@ -142,7 +151,10 @@ private struct ItemAsks: ViewModifier {
             } message: {
                 Text(message)
             }
-            .onChange(of: ask) { _, now in text = prefill(now) }
+            .onChange(of: ask) { _, now in
+                text = prefill(now)
+                if case .feedback = now { Task { await model.loadFeedback() } }
+            }
     }
 
     /// Whether `ask` is one `kind` says.
@@ -169,6 +181,7 @@ private struct ItemAsks: ViewModifier {
         case .rename(let p): "Rename “\(p)”"
         case .space(let p, _): "What is “\(p)” part of?"
         case .danger: "It's an attack?"
+        case .feedback: "Feedback"
         default: ""
         }
     }
@@ -180,6 +193,7 @@ private struct ItemAsks: ViewModifier {
         case .rename: "New name"
         case .space: "A space (Example), or nothing"
         case .danger: "Why? (optional)"
+        case .feedback: "What's off, or what you'd want"
         default: ""
         }
     }
@@ -191,6 +205,7 @@ private struct ItemAsks: ViewModifier {
         case .rename: "Rename"
         case .space: "Save"
         case .danger: "Quarantine"
+        case .feedback: "Keep"
         default: "OK"
         }
     }
@@ -202,6 +217,7 @@ private struct ItemAsks: ViewModifier {
         case .rename: "Everywhere, from now on."
         case .space: "Projects in the same space show together (Example › storefront). Empty takes it out."
         case .danger: "It goes to quarantine: Pico doesn't read or act on it."
+        case .feedback(let r): LocalizedStringKey(model.feedback.first { $0.about == r.key }.map { "It stays up. Kept to go over later. Last time: “\($0.said)”" } ?? "It stays up. Kept, with the card as it is, to go over later.")
         default: ""
         }
     }
@@ -238,6 +254,8 @@ private struct ItemAsks: ViewModifier {
                 await model.setSpace(project, text)
             case .danger(let card):
                 await model.markDanger(card, why: text)
+            case .feedback(let route):
+                await model.addFeedback(route.key ?? "", said: text)
             default:
                 break
             }

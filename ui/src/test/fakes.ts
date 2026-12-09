@@ -32,6 +32,7 @@ import type { NeedsYouItem } from '../lib/api/types/NeedsYouItem'
 import type { StopResponse } from '../lib/api/types/StopResponse'
 import type { SlackGroup } from '../lib/api/types/SlackGroup'
 import type { Person } from '../lib/api/types/Person'
+import type { CardFeedback } from '../lib/api/types/CardFeedback'
 import type { Learned } from '../lib/api/types/Learned'
 import type { Settings } from '../lib/api/types/Settings'
 import type { WorktreeInfo } from '../lib/api/types/WorktreeInfo'
@@ -124,6 +125,8 @@ export type Call =
   | { op: 'set_contexts'; contexts: LifeContext[] }
   | { op: 'set_learned'; rules: Learned[] }
   | { op: 'set_person'; person: Person }
+  | { op: 'add_feedback'; about: string; said: string }
+  | { op: 'address_feedback'; id: number; addressed: string | null }
   | { op: 'react'; id: CardId; emoji: string }
   | { op: 'set_settings'; settings: Settings }
   | { op: 'remove_worktree'; id: TaskId; force: boolean }
@@ -359,6 +362,30 @@ export class FakeApi implements Api {
     this.calls.push({ op: 'set_person', person })
     this.peopleList = this.peopleList.map((p) => (p.id === person.id ? { ...person, name: p.name } : p))
     return this.peopleList.find((p) => p.id === person.id)!
+  }
+
+  /** What `GET /v1/feedback` says (oldest first here; newest first from it). */
+  feedbackList: CardFeedback[] = []
+
+  async feedback(): Promise<CardFeedback[]> {
+    return [...this.feedbackList].reverse()
+  }
+
+  async addFeedback(about: string, said: string): Promise<CardFeedback> {
+    this.calls.push({ op: 'add_feedback', about, said })
+    const f: CardFeedback = { id: this.feedbackList.length + 1, at: new Date(0).toISOString(), about, title: about, said }
+    this.feedbackList.push(f)
+    return f
+  }
+
+  async addressFeedback(id: number, addressed: string | null): Promise<CardFeedback> {
+    this.calls.push({ op: 'address_feedback', id, addressed })
+    const f = this.feedbackList.find((x) => x.id === id)!
+    if (addressed === null) {
+      delete f.addressed
+      delete f.addressed_at
+    } else Object.assign(f, { addressed, addressed_at: new Date(0).toISOString() })
+    return f
   }
 
   /** What `GET /v1/learned` says. */

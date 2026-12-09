@@ -57,6 +57,9 @@ the iPhone calls isn't in the router any more).
 | The inbox: most urgent first (decisions first in each level), or newest or oldest; grouped by priority, project or type, or not | | ✓ | ✓ | The same order on both. Display options over the inbox (Mac: also ⌘G). Kept per device. |
 | Inbox filters: unread only, type, from, involved, project, priority | ✓ | ✓ | ✓ | Mac: a menu with "Add filter…", each choice a checkbox (several at once); iPhone: the system's menus, with checkmarks. Each filtered field is a chip with ×. Involved: who sent it, who else is in its group DM and who it mentions (the daemon asks Slack: `source.people`), or whom the card names. |
 | People as pills on cards (who sent it, who's in its conversation, whom it names): hover (iPhone: touch and hold) for position, Slack and GitHub; a click (tap) opens all Pico knows, to edit | ✓ | ✓ | ✓ | `GET /v1/people`, `PUT /v1/people/{id}`; Slack's directory read every 6 hours (`people::seen`); the lead keeps what it learns with `remember_person` (what someone may do only from your words) and sees it as PEOPLE. |
+| With unread first, the card you open keeps its place until it closes (or another opens) | | ✓ | ✓ | Opening it makes it read; it moves to the read ones once you're done with it, not under your cursor. |
+| Phone numbers in what people wrote: a link that calls, with a way to copy | | ✓ | ✓ | Slack's `<tel:…>` links and numbers written with their country code (`+44 7700 900123`). Mac: click calls (FaceTime / iPhone), the button beside copies; iPhone: tap asks Call or Copy. |
+| Feedback on a card, without putting it away (developer mode) | ✓ | ✓ | ✓ | `POST /v1/feedback` keeps what you said with the card as it was; `GET /v1/feedback`, `PUT /v1/feedback/{id}` (dealt with, or open again). Mac: Feedback on the open card, the list in Settings → Developer; iPhone: More → Feedback…, Settings → Feedback on Cards. Not yet told to the lead (dismissing with a reason is). |
 | A PR's linked issues beside it | ✓ | ✓ | ✓ | GitHub's closing issues, asked with the PR's state (`refs::Known.issues`). |
 | A colour and an icon per project | ✓ | ✓ | ✓ | Settings → Projects → Colour and icon. Kept by the daemon (`project_looks` in settings), so the same on every device; shown on project chips, in the project groups and the filter menu. |
 | Priority marks: bars, red for urgent; 2–4 levels, each one's icon | | ✓ | ✓ | Settings → Appearance → Priorities. Kept per device. |
@@ -298,6 +301,9 @@ Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` read
 | `PUT /v1/contexts` | ✓ | ✓ | |
 | `GET /v1/learned` | ✓ | ✓ | ✓ |
 | `PUT /v1/learned` | ✓ | ✓ | ✓ |
+| `GET /v1/feedback` | ✓ | ✓ | ✓ |
+| `POST /v1/feedback` | ✓ | ✓ | ✓ |
+| `PUT /v1/feedback/{id}` | ✓ | ✓ | ✓ |
 | `GET /v1/people` | ✓ | ✓ | |
 | `PUT /v1/people/{id}` | ✓ | ✓ | |
 | `GET /v1/camera/modes` | | ✓ | |

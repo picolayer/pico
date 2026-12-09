@@ -21,7 +21,10 @@ struct CardDetailView: View {
                     model.markOpened("c\(id)")
                     model.looking(at: AttentionTarget(cardId: id, taskId: card.taskId))
                 }
-                .onDisappear { model.looking(at: nil) }
+                .onDisappear {
+                    model.looking(at: nil)
+                    model.closed("c\(id)")
+                }
         } else {
             ContentUnavailableView("Put Away", systemImage: "checkmark.circle", description: Text("This card isn't up any more."))
         }

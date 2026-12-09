@@ -272,6 +272,20 @@ struct MarkdownMoreTests {
         #expect(Inline.linkBare("[docs](https://x.dev)") == "[docs](https://x.dev)", "a link stays itself")
     }
 
+    @Test func phoneNumbersAreLinksToCall() {
+        #expect(Inline.linkPhones("cell: +1 (415) 555-0134.") == "cell: [+1 (415) 555-0134](tel:+14155550134).")
+        #expect(Inline.linkPhones("[+44 7700 900123](tel:+447700900123)") == "[+44 7700 900123](tel:+447700900123)", "Slack's stays itself")
+        #expect(Inline.linkPhones("+1 to that") == "+1 to that")
+    }
+
+    @Test func feedbackOnCardsReadsAsTheMacSendsIt() throws {
+        let json = #"[{"id":2,"at":"2026-12-09T10:00:00Z","about":"c5","title":"Bump serde","said":"say which crate","addressed_at":"2026-12-09T11:00:00Z","addressed":"named now"}]"#
+        let all = try Wire.decoder.decode([CardFeedback].self, from: Data(json.utf8))
+        #expect(all.first?.about == "c5")
+        #expect(all.first?.addressed == "named now")
+        #expect(all.first?.addressedAt != nil)
+    }
+
     @Test func taskIdsPicoKnowsAreLinked() {
         #expect(Inline.linkTasks("t24 and t25 failed", known: [24]) == "[t24](pico://task/24) and t25 failed")
         #expect(Inline.linkTasks("see `t24`, report.t24, v1/t24", known: [24]) == "see `t24`, report.t24, v1/t24")
@@ -350,6 +364,32 @@ struct GroupingTests {
         inbox.toggle(level: 0)
         inbox.priorities = Priorities()
         #expect(inbox.filters.priority.isEmpty, "a different count drops the levels picked")
+    }
+
+    /// As on the Mac: with unread first, a card you open keeps its place until it closes.
+    @MainActor @Test func anOpenCardKeepsItsPlaceUntilItCloses() {
+        let model = AppModel(link: nil)
+        var brief = Brief.sample
+        let base = Int.random(in: 100_000...900_000)
+        for n in 0..<2 {
+            var c = brief.cards[0]
+            c.id = base + n
+            c.priority = .p0
+            brief.cards.insert(c, at: n)
+        }
+        model.brief = brief
+        let inbox = InboxSettings.shared
+        let was = inbox.display
+        defer { inbox.display = was }
+        inbox.display.unreadFirst = true
+        let (a, b) = ("c\(base)", "c\(base + 1)")
+        let keys = { model.order().map(\.key) }
+        let before = keys()
+        #expect(before.firstIndex(of: a)! < before.firstIndex(of: b)!)
+        model.markOpened(a)
+        #expect(keys() == before, "read now, but it stays while open")
+        model.closed(a)
+        #expect(keys().firstIndex(of: a)! > keys().firstIndex(of: b)!, "closed, it goes with the read")
     }
 
     @MainActor @Test func involvedFindsCardsSomeoneIsInNotOnlySent() {

@@ -173,7 +173,7 @@ struct MarkdownTable: Equatable, Sendable {
 /// Text in a line: Markdown's inline styles, bare links named, task ids linked.
 enum Inline {
     static func text(_ text: String, tasks: Set<Int> = []) -> AttributedString {
-        let marked = linkTasks(linkBare(text), known: tasks)
+        let marked = linkTasks(linkPhones(linkBare(text)), known: tasks)
         guard var out = try? AttributedString(markdown: marked, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) else {
             return AttributedString(text)
         }
@@ -235,6 +235,19 @@ enum Inline {
                     url.removeLast()
                 }
                 return "[\(LinkName.short(url))](\(url))\(tail)"
+            }
+        }
+    }
+
+    private static let phone = try! NSRegularExpression(pattern: #"(?<![\w+\[:/=])(\+\d[\d ().-]{6,18}\d)(?!\d)"#)
+
+    /// A phone number written with its country code (`+44 7700 900123`) as a link to call it, as on
+    /// the Mac (one Slack sends is a `tel:` link already).
+    static func linkPhones(_ text: String) -> String {
+        outsideCode(text) { part in
+            replace(phone, in: part) { match in
+                let digits = match[1].filter(\.isNumber)
+                return digits.count >= 8 ? "[\(match[1])](tel:+\(digits))" : match[0]
             }
         }
     }
