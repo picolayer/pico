@@ -238,6 +238,7 @@ while it changes fast), and commits follow
   through the API) are kept only in developer mode; what went wrong is always kept.
 
 ### Fixed
+- A write-up ending in `<br>` (as workers sometimes end one) no longer shows the tag as a last paragraph, on the Mac and the iPhone. `<br>`, `<br/>` and `<br />` in text are line breaks; in code they stay as written.
 - A card you haven't opened is marked with a dot in your accent at its edge (like Mail's), not a bell.
 - A card's links are short on the Mac: a Slack thread reads "Slack thread", a PR "#43", anything else its site and path, not the whole URL. A link to the message the card is about isn't repeated (it opens from the card's mark), on the Mac and the iPhone.
 

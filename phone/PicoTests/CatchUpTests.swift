@@ -224,3 +224,17 @@ struct PasteTests {
         #expect(AddMenu.pictures(on: board).isEmpty)
     }
 }
+
+struct LineBreakTests {
+    @Test func aWriteUpEndingInBrEndsWithItsLastParagraph() {
+        let doc = MarkdownBlock.parse("After merge, everyone needs to run `make env` once.\n\n<br>\n")
+        #expect(doc.map(\.text) == ["After merge, everyone needs to run `make env` once."], "as the Mac")
+        #expect(MarkdownBlock.parse("Done.\n\n<br/>\n<BR />").count == 1)
+    }
+
+    @Test func brInTextIsALineBreakButNotInCode() {
+        #expect(String(Inline.text("one<br>two").characters) == "one\ntwo")
+        #expect(String(Inline.text("Done.<br>").characters) == "Done.")
+        #expect(String(Inline.text("use `<br>` here").characters) == "use <br> here")
+    }
+}

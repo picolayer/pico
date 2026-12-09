@@ -494,3 +494,4 @@ live in `design.md` say so.
 - [x] Audit item 13: say when a source is down (Slack), so an empty list means nothing's waiting.
 - [x] Card links read short: a Slack thread as "Slack thread", not its whole URL.
 - [ ] An accent dot for unread cards; Cards renamed Inbox, icons on the views; Linear-style inbox filters and display options; priority icons, with settings for how many levels and each one's icon (Mac done; iPhone next).
+- [x] A literal `<br>` at the end of a card's "What changed" view: read as a line break, dropped at a paragraph's ends (Mac and iPhone).

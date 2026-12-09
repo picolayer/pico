@@ -209,6 +209,7 @@ the iPhone calls isn't in the router any more).
 | Tables printed by `psql` or MySQL | | ✓ | ✓ | Numbers right-aligned. |
 | A first heading that repeats the title is dropped | | ✓ | ✓ | |
 | Bare links named for what they are | | ✓ | ✓ | |
+| `<br>` read as a line break (none at a paragraph's ends) | | ✓ | ✓ | The one HTML tag read; anything else shows as written. |
 
 ## Only on one
 
