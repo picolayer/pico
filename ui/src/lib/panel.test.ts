@@ -1730,6 +1730,7 @@ describe('the cards view (what you see by default)', () => {
 describe('answering', () => {
   test('⌘1 answers the open card with its first option; it goes at once and the next one opens', async () => {
     const { api, pico, user } = await open()
+    pico.setDisplay({ openNext: true }, 'mouse')
     api.brief({ needs_you: [squash, rmrf] })
     await screen.findByText('Squash or merge PR #42?')
     await user.keyboard('{Meta>}1{/Meta}') // nothing open: nothing to answer
@@ -1745,6 +1746,18 @@ describe('answering', () => {
     await user.keyboard('{Meta>}1{/Meta}')
     expect(api.callsOf('answer')).toHaveLength(2)
     expect(pico.currentItem).toBeNull()
+  })
+
+  test('by default nothing opens after you answer; the display options turn opening the next on', async () => {
+    const { api, pico, user } = await open()
+    api.brief({ needs_you: [squash, rmrf] })
+    await screen.findByText('Squash or merge PR #42?')
+    await user.keyboard('{ArrowDown}{Meta>}1{/Meta}')
+    expect(api.callsOf('answer')).toHaveLength(1)
+    expect(screen.queryByText('Squash or merge PR #42?')).not.toBeInTheDocument()
+    expect(pico.currentItem).toBeNull()
+    expect(cards()[0]).toHaveAttribute('aria-selected', 'false')
+    expect(pico.display.openNext).toBe(false)
   })
 
   test('↵ with nothing typed takes the open decision\'s suggestion; without one it does nothing', async () => {
@@ -1770,7 +1783,8 @@ describe('answering', () => {
   })
 
   test('arrow keys move between cards, and the number picks an option of the selected one', async () => {
-    const { api, user } = await open()
+    const { api, pico, user } = await open()
+    pico.setDisplay({ openNext: true }, 'mouse')
     api.brief({ needs_you: [squash, rmrf], cards: [serde] })
     await screen.findByText('Squash or merge PR #42?')
 
@@ -3071,6 +3085,7 @@ describe('one card after another', () => {
     await waitFor(() => expect(api.streams).toHaveLength(1))
     api.brief({ needs_you: [squash, rmrf] })
     await waitFor(() => expect(pico.items).toHaveLength(2))
+    pico.setDisplay({ openNext: true }, 'mouse')
     pico.select(1)
     await pico.choose(1)
     expect(pico.currentItem).toMatchObject({ kind: 'decision', decision: { decision_id: 2 } })

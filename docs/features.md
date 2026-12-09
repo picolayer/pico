@@ -67,7 +67,7 @@ the iPhone calls isn't in the router any more).
 | The inbox tab's count: new of all ("3/12"), as the filters and unread only have it | | ✓ | ✓ | New in the accent. Not what's typed in Find. |
 | Find in the inbox (every word typed) | | ✓ | ✓ | Mac: ⌘F or the magnifier; iPhone: the magnifier (⌘F with a keyboard). |
 | Preview a file before sending it | | ✓ | ✓ | Mac: select it and Space, double-click, or right click → Preview (the reader); iPhone: tap, or touch and hold → Preview (Quick Look). |
-| The next card is ready after you act: deciding, sending, Done or Later opens the one that takes its place | | ✓ | ✓ | Mac: a second click or key within 450 ms is for the card that went, and a click on the one that just opened keeps it open. iPhone: the next card's screen, with what's on its way as a line on top to take back (back to the list when it was the last). |
+| The next card is ready after you act, when you turn it on (display options → Open the next card after acting; off by default): deciding, sending, Done or Later opens the one that takes its place | | ✓ | ✓ | Mac: a second click or key within 450 ms is for the card that went, and a click on the one that just opened keeps it open. iPhone: the next card's screen, with what's on its way as a line on top to take back (back to the list when it was the last). |
 | A closed decision has its one line (the command, the start of why, or the suggestion) | | ✓ | ✓ | |
 | The suggestion says why, in sight, under its option (not only behind ⚖ or ±) | | ✓ | ✓ | iPhone's row: "Suggested: X. Why." |
 | Nothing needs you: Pico, the mascot, content (pleased when work has finished) | | ✓ | ✓ | |

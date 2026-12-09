@@ -512,6 +512,7 @@ live in `design.md` say so.
 - [x] Undo for what you send from the prompt as `undo-f`: a chip at the start of the prompt counts down; a click or ⌘Z brings the text back (Mac and iPhone).
 - [x] UI Lab: sections in a menu on the left; called UI Lab; menu links reach their sections; Auto, Light and Dark.
 - [x] UI Lab: Undo split into card decisions and sending from the prompt; a whole-window preview of every idea on click (Mac and iPhone); every part of the app in the lab, today's version shown, grouped in the menu.
+- [x] Opening the next card after you act is a setting (the inbox's display options), off by default (Mac and iPhone).
 - [x] A PR's linked GitHub issues always show beside it (GitHub's closing issues).
 - [x] Someone named only in a card's text ("Sync with Nadir") is in Involved: Slack's directory is kept, and a first name only one person has counts.
 - [x] People as pills on cards: hover for who they are (position, Slack, GitHub), click for all Pico learned (goals, focus, expertise, how they like things, how you write to them, what you hand each other, what they may do), editable; the lead learns it (`remember_person`; access only from your words). Mac and iPhone.

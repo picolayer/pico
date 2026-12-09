@@ -2235,6 +2235,11 @@ export class Pico {
   private stepOn(): void {
     const l = this.#leaving
     if (!l) return
+    // Off unless you turn it on (the display options): what you acted on just goes.
+    if (!this.display.openNext) {
+      this.#leaving = null
+      return
+    }
     if (this.selectedKey !== l.key) {
       this.#leaving = null
       return

@@ -40,8 +40,17 @@ export type Display = {
   unreadOnly: boolean
   /** What you put off for later, under the cards. */
   showLater: boolean
+  /** After you act on the open card (decide, send, Done, Later), the next one opens. */
+  openNext: boolean
 }
-export const DEFAULT_DISPLAY: Display = { groupBy: 'none', order: 'priority', unreadFirst: false, unreadOnly: false, showLater: true }
+export const DEFAULT_DISPLAY: Display = {
+  groupBy: 'none',
+  order: 'priority',
+  unreadFirst: false,
+  unreadOnly: false,
+  showLater: true,
+  openNext: false,
+}
 
 export const GROUP_BYS: readonly { value: GroupBy; label: string }[] = [
   { value: 'none', label: 'No grouping' },
@@ -180,6 +189,7 @@ export function savedDisplay(): Display {
       unreadFirst: typeof v.unreadFirst === 'boolean' ? v.unreadFirst : d.unreadFirst,
       unreadOnly: typeof v.unreadOnly === 'boolean' ? v.unreadOnly : d.unreadOnly,
       showLater: typeof v.showLater === 'boolean' ? v.showLater : d.showLater,
+      openNext: typeof v.openNext === 'boolean' ? v.openNext : d.openNext,
     }
   } catch {
     return { ...DEFAULT_DISPLAY }

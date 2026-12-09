@@ -264,6 +264,11 @@
       <div class="option">
         <span>Show what's put off</span>
         <Switch label="Show what's put off" checked={pico.display.showLater} onchange={(on) => pico.setDisplay({ showLater: on }, 'mouse')} />
+        <Switch
+          label="Open the next card after acting"
+          checked={pico.display.openNext}
+          onchange={(on) => pico.setDisplay({ openNext: on }, 'mouse')}
+        />
       </div>
     </Popover.Content>
   </Popover.Root>

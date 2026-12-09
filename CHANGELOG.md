@@ -222,6 +222,7 @@ while it changes fast), and commits follow
   (`PICO_URL`), and so does one you run yourself.
 
 ### Changed
+- After you act on a card (decide, send, Done, Later), the next card no longer opens by itself; what you acted on just goes. Turn it back on in the inbox's display options: Open the next card after acting. On the iPhone, off means back to the list.
 - Undo is one quiet line where the card was ("Sent to Sam · 4 s · Undo ⌘Z", "Chose “Retry it” · 4 s · Undo"), a fuse under it burning down and the next card right below, instead of the whole card hazed on top. On the iPhone too.
 - Asked twice for the same work while it's going, Pico says it's on it instead of starting it again.
 - A request's task chips on the Mac have a mark for each state (paused isn't running, blocked isn't failed, waiting on you isn't waiting its turn). On the iPhone, what you asked stays over the prompt while its work runs, as on the Mac. Decisions say how Pico knows (the failing check, the log line), what all the options share once, and what unfamiliar terms are.

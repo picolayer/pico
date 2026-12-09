@@ -230,9 +230,10 @@ struct DecisionDetailView: View {
         }
     }
 
-    /// Handled: the next card in this one's place, or back to the list when it was the last.
+    /// Handled: the next card in this one's place (when the display options say so), or back to
+    /// the list.
     private func leave() {
-        if let stepOn, let upcoming { stepOn(upcoming) } else { dismiss() }
+        if InboxSettings.shared.display.openNext, let stepOn, let upcoming { stepOn(upcoming) } else { dismiss() }
     }
 }
 

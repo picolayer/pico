@@ -86,6 +86,23 @@ struct InboxDisplay: Codable, Equatable, Sendable {
     var unreadFirst = false
     var unreadOnly = false
     var showLater = true
+    /// After you act on a card (decide, send, Done, Later), the next one's screen opens in its
+    /// place; off, back to the list.
+    var openNext = false
+
+    init() {}
+
+    /// What was kept, with anything it doesn't say (kept before it was added) as it starts.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = InboxDisplay()
+        groupBy = (try? c.decodeIfPresent(GroupBy.self, forKey: .groupBy)) ?? d.groupBy
+        order = (try? c.decodeIfPresent(InboxOrder.self, forKey: .order)) ?? d.order
+        unreadFirst = (try? c.decodeIfPresent(Bool.self, forKey: .unreadFirst)) ?? d.unreadFirst
+        unreadOnly = (try? c.decodeIfPresent(Bool.self, forKey: .unreadOnly)) ?? d.unreadOnly
+        showLater = (try? c.decodeIfPresent(Bool.self, forKey: .showLater)) ?? d.showLater
+        openNext = (try? c.decodeIfPresent(Bool.self, forKey: .openNext)) ?? d.openNext
+    }
 }
 
 enum PriorityIcon: String, Codable, CaseIterable, Identifiable, Sendable {

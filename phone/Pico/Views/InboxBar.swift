@@ -238,6 +238,7 @@ struct InboxBar: View {
             Divider()
             Toggle("Show Unread First", isOn: $inbox.display.unreadFirst)
             Toggle("Show What's Put Off", isOn: $inbox.display.showLater)
+            Toggle("Open the Next Card After Acting", isOn: $inbox.display.openNext)
         } label: {
             tool("slider.horizontal.3", on: false)
         }

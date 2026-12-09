@@ -585,6 +585,18 @@ struct ActionTests {
         #expect(back.reply?.edited == "Yes, 4pm works.", "with what you wrote")
     }
 
+    @Test func openingTheNextCardIsOffUnlessYouTurnItOnAndOldDisplayOptionsKeep() throws {
+        #expect(InboxDisplay().openNext == false, "off by default, as on the Mac")
+        // Kept before it was added: what you chose stays, and it's off.
+        let old = Data(#"{"groupBy":"project","order":"newest","unreadFirst":true,"unreadOnly":false,"showLater":false}"#.utf8)
+        let d = try JSONDecoder().decode(InboxDisplay.self, from: old)
+        #expect(d.groupBy == .project && d.order == .newest && d.unreadFirst && !d.showLater)
+        #expect(d.openNext == false)
+        var on = d
+        on.openNext = true
+        #expect(try JSONDecoder().decode(InboxDisplay.self, from: JSONEncoder().encode(on)).openNext)
+    }
+
     @Test func aLineSitsWhereTheCardWasTheNextCardRightBelow() async throws {
         let model = AppModel.preview()
         let before = model.groups().flatMap(\.items).map(\.key)

@@ -33,7 +33,9 @@ final class PicoUITests: XCTestCase {
         prompt.typeText("Why is checkout failing?")
         shot(app, "2-typing")
         app.buttons["prompt-send"].tap()
-        XCTAssertTrue(app.staticTexts["Why is checkout failing?"].waitForExistence(timeout: 3))
+        // It waits a few seconds, to take back, then goes.
+        XCTAssertTrue(app.buttons["saying"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Why is checkout failing?"].waitForExistence(timeout: 10))
         shot(app, "3-thinking")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'On it'")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard goes down once it's sent")
@@ -49,7 +51,7 @@ final class PicoUITests: XCTestCase {
         // Return sends it, as Enter does on the Mac, and the keyboard goes.
         prompt.tap()
         prompt.typeText("\n")
-        XCTAssertTrue(app.staticTexts["Half a thought"].waitForExistence(timeout: 3), "return sends")
+        XCTAssertTrue(app.staticTexts["Half a thought"].waitForExistence(timeout: 10), "return sends (after its seconds to take back)")
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 3), "the keyboard goes once it's sent")
 
         app.staticTexts["Retry the flaky test, or skip it for this release?"].tap()
@@ -208,21 +210,24 @@ final class ParityUITests: XCTestCase {
         let draft = app.textViews["reply-draft"].exists ? app.textViews["reply-draft"] : app.textFields["reply-draft"]
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
         app.buttons["Send"].firstMatch.tap()
-        // No "are you sure": the next card shows in its place, with what's on its way on top of it.
-        let takeBack = app.buttons["Take back: sending to Sam in #releases"]
-        XCTAssertTrue(takeBack.waitForExistence(timeout: 5), "on its way, hazed on top, with a button to take it back")
-        XCTAssertFalse(app.buttons["React ✅"].exists, "the next card, not Sam's")
+        // No "are you sure": back to the list (the next card doesn't open unless you turn that
+        // on), the card folded into one line where it was, to take back.
+        let takeBack = app.buttons["Undo: sent to Sam in #releases"]
+        XCTAssertTrue(takeBack.waitForExistence(timeout: 5), "on its way, as a line where it was, with Undo")
+        XCTAssertFalse(app.buttons["React ✅"].exists, "the list, not Sam's card")
         shot(app, "c2b-sending")
         takeBack.tap()
         XCTAssertTrue(takeBack.waitForNonExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["React ✅"].waitForExistence(timeout: 5), "Sam's card is back, open")
+        let sam = app.staticTexts["Reply to Sam about the deploy window"]
+        XCTAssertTrue(sam.waitForExistence(timeout: 5), "Sam's card is back")
+        sam.tap()
+        XCTAssertTrue(app.buttons["React ✅"].waitForExistence(timeout: 5))
 
-        // ✅ instead of a reply: the card goes, and the next one shows.
+        // ✅ instead of a reply: the card goes, back to the list.
         app.buttons["React ✅"].tap()
         app.buttons["React ✅ as You"].tap()
         XCTAssertTrue(app.buttons["React ✅"].waitForNonExistence(timeout: 5))
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.staticTexts["Reply to Sam about the deploy window"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(sam.waitForNonExistence(timeout: 5))
 
         // Into another project, from the menu.
         app.staticTexts["Error rate up on checkout"].press(forDuration: 1.0)
