@@ -9,7 +9,7 @@ Each story has:
   measure against, not promises of today's app.
 - **The path**: the steps, at their fewest.
 - **Details it needs**: the small things that make the path fast. These are what to check and build;
-  whether each exists today isn't recorded here, the audit is.
+  whether each exists today is in [the audit](stories-audit.md).
 
 ## 1. Glance: does anything need me?
 
