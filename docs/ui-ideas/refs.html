@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pico UI ideas: PRs and issues</title>
+<style>
+  /* Layout: one column of concept panels, each a real-size Pico card mock beside a short note. */
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --raised: #f3f4f7; --border: #e4e6eb; --border-strong: #d0d4dc;
+    --text: #1b1e23; --muted: #5a616d; --dim: #8a909b; --accent: #0e9682;
+    --green: #1d8f4e; --merged: #8250df; --red: #cc3b3b; --tint: color-mix(in srgb, var(--text) 5%, transparent);
+    --project-bg: #e3efe0; --project-fg: #4d7a43;
+    --sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+    --mono: 'SF Mono', ui-monospace, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #000; --panel: #070709; --raised: #0e0e11; --border: #141519; --border-strong: #26282e;
+    --text: #f4f4f6; --muted: #9b9ca6; --dim: #5e5f69; --accent: #00f0c8;
+    --green: #3dffa0; --merged: #b083ff; --red: #ff4466; --project-bg: #0f1f14; --project-fg: #7fcf8f; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #000; --panel: #070709; --raised: #0e0e11; --border: #141519; --border-strong: #26282e;
+    --text: #f4f4f6; --muted: #9b9ca6; --dim: #5e5f69; --accent: #00f0c8;
+    --green: #3dffa0; --merged: #b083ff; --red: #ff4466; --project-bg: #0f1f14; --project-fg: #7fcf8f; color-scheme: dark }
+
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--sans); }
+  main { max-width: 980px; margin: 0 auto; padding-block: 32px 64px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid; gap: 28px; }
+  header h1 { margin: 0 0 6px; font-size: 22px; text-wrap: balance; }
+  header p { margin: 0; color: var(--muted); max-width: 68ch; }
+  .note { font-size: 12px; color: var(--dim); }
+
+  .concept { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 20px; align-items: start; }
+  @media (max-width: 760px) { .concept { grid-template-columns: minmax(0, 1fr); } }
+  .about h2 { margin: 0 0 4px; font-size: 15px; display: flex; gap: 8px; align-items: baseline; }
+  .about h2 .tag { font: 600 10px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+  .about p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+  .about ul { margin: 0; padding-left: 16px; color: var(--muted); font-size: 12px; display: grid; gap: 2px; }
+
+  /* The card, as Pico draws it. */
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; min-width: 0; }
+  .card .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .card .title { font-weight: 600; font-size: 14px; }
+  .card .meta { color: var(--dim); font-size: 11px; white-space: nowrap; }
+  .card .said { color: var(--muted); font-size: 13px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+  .project { height: 20px; padding: 0 9px; border-radius: 999px; background: var(--project-bg); color: var(--project-fg); font: 500 11px/20px var(--sans); white-space: nowrap; }
+  .project b { font-weight: 500; opacity: .6; }
+
+  svg.i { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .is-issue { color: var(--green); }
+  .is-draft { color: var(--dim); }
+  .is-merged { color: var(--merged); }
+
+  .chip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px 0 6px; border: 1px solid var(--border-strong);
+    border-radius: 999px; color: var(--muted); font: 500 11px/1 var(--sans); background: var(--panel); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  button.chip { cursor: pointer; }
+  .chip:hover { color: var(--text); border-color: var(--dim); }
+  .chip:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* A: one summary chip that opens a list */
+  .summary { gap: 8px; padding: 0 10px 0 8px; }
+  .summary .sep { width: 1px; height: 10px; background: var(--border-strong); }
+  .pop { margin-top: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--raised); padding: 6px; display: grid; gap: 1px; max-width: 420px; }
+  .pop .it { display: grid; grid-template-columns: 14px 62px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; font-size: 12px; }
+  .pop .it:hover { background: var(--tint); }
+  .pop .id { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pop .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pop .s { color: var(--dim); font-size: 11px; }
+  .pop .head { font: 600 10px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); padding: 6px 6px 4px; }
+
+  /* B: fused issue→PR pairs */
+  .pair { display: inline-flex; align-items: stretch; height: 20px; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; background: var(--panel); }
+  .pair > span { display: inline-flex; align-items: center; gap: 4px; padding: 0 7px; font: 500 11px/1 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pair > span + span { border-left: 1px dashed var(--border-strong); background: var(--raised); }
+  .parent { display: inline-flex; align-items: center; gap: 4px; font: 600 11px/1 var(--sans); color: var(--muted); padding-right: 2px; }
+  .parent::after { content: ""; width: 10px; height: 1px; background: var(--border-strong); margin-left: 4px; }
+
+  /* C: tree with connectors */
+  .tree { display: grid; gap: 0; font-size: 12px; }
+  .tree .node { display: grid; grid-template-columns: 18px minmax(0,1fr) auto; align-items: center; gap: 6px; min-height: 26px; position: relative; }
+  .tree .root { grid-template-columns: 14px minmax(0,1fr) auto; }
+  .tree .kids { margin-left: 6px; border-left: 1px solid var(--border-strong); }
+  .tree .kids .node::before { content: ""; position: absolute; left: 0; top: 50%; width: 12px; height: 1px; background: var(--border-strong); }
+  .tree .kids .node:last-child { background: linear-gradient(var(--panel), var(--panel)) 0 calc(50% + 1px) / 1px 100% no-repeat; margin-left: -1px; padding-left: 1px; }
+  .tree .kids .node > :first-child { grid-column: 1; justify-self: end; }
+  .tree .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .tree .id { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .tree .link { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); }
+  .tree .link::before { content: ""; width: 18px; border-top: 1px dashed var(--border-strong); }
+
+  /* D: lanes */
+  .lanes { display: grid; grid-template-columns: minmax(0,1fr) 28px auto; font-size: 12px; row-gap: 2px; align-items: center; }
+  .lanes .h { font: 600 10px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); padding-bottom: 4px; }
+  .lanes .c { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 3px 0; }
+  .lanes .c .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lanes .arrow { height: 1px; background: var(--border-strong); position: relative; }
+  .lanes .arrow::after { content: ""; position: absolute; right: 0; top: -3px; border: 3.5px solid transparent; border-left-color: var(--border-strong); border-right: 0; }
+  .lanes .none { color: var(--dim); font-style: italic; }
+  .lanes .split { grid-column: 1 / -1; height: 1px; background: var(--border); margin: 2px 0; }
+
+  /* E: progress strip */
+  .strip { display: inline-flex; align-items: center; gap: 8px; height: 20px; padding: 0 10px 0 8px; border: 1px solid var(--border-strong); border-radius: 999px; font: 500 11px/1 var(--sans); color: var(--muted); }
+  .bars { display: inline-flex; gap: 3px; align-items: center; }
+  .bar { width: 14px; height: 8px; border-radius: 2px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; gap: 1px; }
+  .bar i { display: block; }
+  .bar .iss { background: var(--green); }
+  .bar .dr { background: color-mix(in srgb, var(--dim) 55%, transparent); }
+  .bar .mg { background: var(--merged); }
+  .bar .no { background: var(--border-strong); }
+  .bar.root { width: 8px; grid-template-columns: 1fr; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--dim); }
+  .legend span { display: inline-flex; gap: 4px; align-items: center; }
+  .legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+  /* F: stacked chips that fan out */
+  .stack { display: inline-flex; align-items: center; border: 1px solid var(--border-strong); border-radius: 999px; height: 20px; padding: 0 8px 0 3px; gap: 6px; cursor: pointer; background: var(--panel); }
+  .stack .dots { display: inline-flex; }
+  .stack .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--raised); border: 1.5px solid var(--panel); display: grid; place-items: center; margin-left: -5px; transition: margin .18s ease; }
+  .stack .dot:first-child { margin-left: 0; }
+  .stack:hover .dot, .stack:focus-visible .dot { margin-left: 1px; }
+  .stack .lbl { font: 500 11px/1 var(--sans); color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { .stack .dot { transition: none; } }
+
+  /* G: graph rail (git-log style) */
+  .rail { display: grid; grid-template-columns: 56px minmax(0,1fr); font-size: 12px; }
+  .rail svg { width: 56px; height: 100%; overflow: visible; }
+  .rail svg .ln { stroke: var(--border-strong); stroke-width: 1.5; fill: none; }
+  .rail svg .lnd { stroke: var(--border-strong); stroke-width: 1.5; fill: none; stroke-dasharray: 3 3; }
+  .rail svg .ni { fill: var(--panel); stroke: var(--green); stroke-width: 2; }
+  .rail svg .np { fill: var(--panel); stroke: var(--dim); stroke-width: 2; }
+  .rail .lines { display: grid; grid-auto-rows: 22px; }
+  .rail .lines div { display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .rail .lines .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rail .lines .id { color: var(--muted); font-variant-numeric: tabular-nums; width: 52px; flex: none; }
+  .rail .lines .pr .t { color: var(--dim); }
+
+  .pick { border-top: 1px solid var(--border); padding-top: 20px; display: grid; gap: 8px; }
+  .pick h2 { margin: 0; font-size: 16px; }
+  .pick p { margin: 0; color: var(--muted); max-width: 72ch; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="issue" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></symbol>
+  <symbol id="draft" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M18 6V5"/><path d="M18 11v-1"/><line x1="6" x2="6" y1="9" y2="21"/></symbol>
+  <symbol id="merged" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></symbol>
+</svg>
+
+<main>
+  <header>
+    <h1>Connected PR and issue chips</h1>
+    <p>Seven ways to show which PRs belong to which issues on a Pico card, in place of the flat row of nine chips. Every mock uses the card from the screenshot: one tracking issue (#25604), four issues, and a draft PR for each.</p>
+    <p class="note">The issue titles and which PR closes which issue are made up for the mock. Pico doesn't fetch either yet.</p>
+  </header>
+
+  <!-- A -->
+  <section class="concept">
+    <div class="card">
+      <div class="top"><span class="title">Find my EventBridge Scheduler PRs and issue</span><span class="meta">4d</span></div>
+      <div class="row">
+        <span class="project"><b>Amplified ›</b> monorepo</span>
+        <button class="chip summary" aria-expanded="true">
+          <span class="row" style="gap:4px"><svg class="i is-issue"><use href="#issue"/></svg>5 issues</span>
+          <span class="sep"></span>
+          <span class="row" style="gap:4px"><svg class="i is-draft"><use href="#draft"/></svg>4 drafts</span>
+        </button>
+      </div>
+      <div class="pop" role="list">
+        <div class="head">Tracking</div>
+        <div class="it" role="listitem"><svg class="i is-issue"><use href="#issue"/></svg><span class="id">#25604</span><span class="t">Move cron jobs to EventBridge Scheduler</span><span class="s">open</span></div>
+        <div class="head">Issues and their PRs</div>
+        <div class="it"><svg class="i is-issue"><use href="#issue"/></svg><span class="id">#25606</span><span class="t">Shared Scheduler construct</span><span class="s">⎇ #25610</span></div>
+        <div class="it"><svg class="i is-issue"><use href="#issue"/></svg><span class="id">#25607</span><span class="t">Move alert jobs</span><span class="s">⎇ #25617</span></div>
+        <div class="it"><svg class="i is-issue"><use href="#issue"/></svg><span class="id">#25608</span><span class="t">Move report jobs</span><span class="s">⎇ #25618</span></div>
+        <div class="it"><svg class="i is-issue"><use href="#issue"/></svg><span class="id">#25609</span><span class="t">Retire the old EventBridge rules</span><span class="s">⎇ #25621</span></div>
+      </div>
+      <div class="said">Yes: you opened 4 Draft PRs and 5 issues for the Scheduler move, unchanged since Nov 30.</div>
+    </div>
+    <div class="about">
+      <h2><span class="tag">A</span>Summary chip</h2>
+      <p>One chip counts them by kind. Clicking it opens a list with titles, grouped under the tracking issue.</p>
+      <ul><li>Smallest footprint, one row at any count</li><li>Works with no link data at all</li><li>Shows nothing until you open it</li></ul>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="concept">
+    <div class="card">
+      <div class="top"><span class="title">Find my EventBridge Scheduler PRs and issue</span><span class="meta">4d</span></div>
+      <div class="row">
+        <span class="project"><b>Amplified ›</b> monorepo</span>
+        <span class="parent"><svg class="i is-issue"><use href="#issue"/></svg>#25604</span>
+        <span class="pair"><span><svg class="i is-issue"><use href="#issue"/></svg>#25606</span><span><svg class="i is-draft"><use href="#draft"/></svg>#25610</span></span>
+        <span class="pair"><span><svg class="i is-issue"><use href="#issue"/></svg>#25607</span><span><svg class="i is-draft"><use href="#draft"/></svg>#25617</span></span>
+        <span class="pair"><span><svg class="i is-issue"><use href="#issue"/></svg>#25608</span><span><svg class="i is-draft"><use href="#draft"/></svg>#25618</span></span>
+        <span class="pair"><span><svg class="i is-issue"><use href="#issue"/></svg>#25609</span><span><svg class="i is-draft"><use href="#draft"/></svg>#25621</span></span>
+      </div>
+      <div class="said">Yes: you opened 4 Draft PRs and 5 issues for the Scheduler move, unchanged since Nov 30.</div>
+    </div>
+    <div class="about">
+      <h2><span class="tag">B</span>Fused pairs</h2>
+      <p>An issue and the PR that closes it share one pill, split by a dashed seam. The tracking issue leads the row.</p>
+      <ul><li>Same chip language as today</li><li>Nine chips become four pills and a label</li><li>An issue without a PR is a plain chip</li></ul>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="concept">
+    <div class="card">
+      <div class="top"><span class="title">Find my EventBridge Scheduler PRs and issue</span><span class="meta">4d</span></div>
+      <div class="row"><span class="project"><b>Amplified ›</b> monorepo</span></div>
+      <div class="tree">
+        <div class="node root"><svg class="i is-issue"><use href="#issue"/></svg><span class="t"><span class="id">#25604</span>Move cron jobs to EventBridge Scheduler</span><span></span></div>
+        <div class="kids">
+          <div class="node"><svg class="i is-issue"><use href="#issue"/></svg><span class="t"><span class="id">#25606</span>Shared Scheduler construct</span><span class="link"><svg class="i is-draft"><use href="#draft"/></svg>#25610</span></div>
+          <div class="node"><svg class="i is-issue"><use href="#issue"/></svg><span class="t"><span class="id">#25607</span>Move alert jobs</span><span class="link"><svg class="i is-draft"><use href="#draft"/></svg>#25617</span></div>
+          <div class="node"><svg class="i is-issue"><use href="#issue"/></svg><span class="t"><span class="id">#25608</span>Move report jobs</span><span class="link"><svg class="i is-draft"><use href="#draft"/></svg>#25618</span></div>
+          <div class="node"><svg class="i is-issue"><use href="#issue"/></svg><span class="t"><span class="id">#25609</span>Retire the old EventBridge rules</span><span class="link"><svg class="i is-draft"><use href="#draft"/></svg>#25621</span></div>
+        </div>
+      </div>
+      <div class="said">Yes: you opened 4 Draft PRs and 5 issues for the Scheduler move, unchanged since Nov 30.</div>
+    </div>
+    <div class="about">
+      <h2><span class="tag">C</span>Tree</h2>
+      <p>The tracking issue with its sub-issues hanging off a rail, and each one's PR joined by a dashed line on the right.</p>
+      <ul><li>Shows the whole structure and titles</li><li>Tall: one line per issue</li><li>Best on an open card or in the reader</li></ul>
+    </div>
+  </section>
+
+  <!-- D -->
+  <section class="concept">
+    <div class="card">
+      <div class="top"><span class="title">Find my EventBridge Scheduler PRs and issue</span><span class="meta">4d</span></div>
+      <div class="row"><span class="project"><b>Amplified ›</b> monorepo</span><span class="chip"><svg class="i is-issue"><use href="#issue"/></svg>#25604</span></div>
+      <div class="lanes">
+        <span class="h">Issue</span><span></span><span class="h">PR</span>
+        <span class="c"><svg class="i is-issue"><use href="#issue"/></svg><span class="t">#25606 Shared Scheduler construct</span></span><span class="arrow"></span><span class="c"><svg class="i is-draft"><use href="#draft"/></svg>#25610 draft</span>
+        <span class="c"><svg class="i is-issue"><use href="#issue"/></svg><span class="t">#25607 Move alert jobs</span></span><span class="arrow"></span><span class="c"><svg class="i is-draft"><use href="#draft"/></svg>#25617 draft</span>
+        <span class="c"><svg class="i is-issue"><use href="#issue"/></svg><span class="t">#25608 Move report jobs</span></span><span class="arrow"></span><span class="c"><svg class="i is-draft"><use href="#draft"/></svg>#25618 draft</span>
+        <span class="c"><svg class="i is-issue"><use href="#issue"/></svg><span class="t">#25609 Retire the old rules</span></span><span class="arrow"></span><span class="c"><svg class="i is-draft"><use href="#draft"/></svg>#25621 draft</span>
+      </div>
+      <div class="said">Yes: you opened 4 Draft PRs and 5 issues for the Scheduler move, unchanged since Nov 30.</div>
+    </div>
+    <div class="about">
+      <h2><span class="tag">D</span>Two lanes</h2>
+      <p>Issues on the left, PRs on the right, an arrow for "closes". The tracking issue stays a chip in the top row.</p>
+      <ul><li>Easy to scan down either column</li><li>A missing PR reads as a gap in the right lane</li><li>Needs card width; stacks badly on the phone</li></ul>
+    </div>
+  </section>
+
+  <!-- E -->
+  <section class="concept">
+    <div class="card">
+      <div class="top"><span class="title">Find my EventBridge Scheduler PRs and issue</span><span class="meta">4d</span></div>
+      <div class="row">
+        <span class="project"><b>Amplified ›</b> monorepo</span>
+        <span class="strip" title="#25604 and 4 issues, each with a draft PR">
+          <svg class="i is-issue"><use href="#issue"/></svg>#25604
+          <span class="bars" aria-hidden="true">
+            <span class="bar"><i class="iss"></i><i class="dr"></i></span>
+            <span class="bar"><i class="iss"></i><i class="dr"></i></span>
+            <span class="bar"><i class="iss"></i><i class="dr"></i></span>
+            <span class="bar"><i class="iss"></i><i class="dr"></i></span>
+          </span>
+          0 of 4 merged
+        </span>
+      </div>
+      <div class="said">Yes: you opened 4 Draft PRs and 5 issues for the Scheduler move, unchanged since Nov 30.</div>
+      <div class="note">A week later, the same chip:</div>
+      <div class="row">
+        <span class="project"><b>Amplified ›</b> monorepo</span>
+        <span class="strip">
+          <svg class="i is-issue"><use href="#issue"/></svg>#25604
+          <span class="bars" aria-hidden="true">
+            <span class="bar"><i class="mg"></i><i class="mg"></i></span>
+            <span class="bar"><i class="mg"></i><i class="mg"></i></span>
+            <span class="bar"><i class="iss"></i><i class="dr"></i></span>
+            <span class="bar"><i class="iss"></i><i class="no"></i></span>
+          </span>
+          2 of 4 merged
+        </span>
+      </div>
+      <div class="legend"><span><i style="background:var(--green)"></i>issue open</span><span><i style="background:color-mix(in srgb, var(--dim) 55%, transparent)"></i>draft PR</span><span><i style="background:var(--merged)"></i>merged / done</span><span><i style="background:var(--border-strong)"></i>no PR yet</span></div>
+    </div>
+    <div class="about">
+      <h2><span class="tag">E</span>Progress strip</h2>
+      <p>The tracking issue as one chip, with a small two-part block per sub-issue: left half the issue, right half its PR. It ends with how many are merged.</p>
+      <ul><li>Tells you where the whole effort stands</li><li>Fixed width whatever the count</li><li>IDs only on hover or when opened</li></ul>
+    </div>
+  </section>
+
+  <!-- F -->
+  <section class="concept">
+    <div class="card">
+      <div class="top"><span class="title">Find my EventBridge Scheduler PRs and issue</span><span class="meta">4d</span></div>
+      <div class="row">
+        <span class="project"><b>Amplified ›</b> monorepo</span>
+        <button class="stack" title="5 issues">
+          <span class="dots"><span class="dot"><svg class="i is-issue"><use href="#issue"/></svg></span><span class="dot"><svg class="i is-issue"><use href="#issue"/></svg></span><span class="dot"><svg class="i is-issue"><use href="#issue"/></svg></span><span class="dot"><svg class="i is-issue"><use href="#issue"/></svg></span><span class="dot"><svg class="i is-issue"><use href="#issue"/></svg></span></span>
+          <span class="lbl">#25604 +4</span>
+        </button>
+        <button class="stack" title="4 draft PRs">
+          <span class="dots"><span class="dot"><svg class="i is-draft"><use href="#draft"/></svg></span><span class="dot"><svg class="i is-draft"><use href="#draft"/></svg></span><span class="dot"><svg class="i is-draft"><use href="#draft"/></svg></span><span class="dot"><svg class="i is-draft"><use href="#draft"/></svg></span></span>
+          <span class="lbl">4 drafts</span>
+        </button>
+      </div>
+      <div class="said">Yes: you opened 4 Draft PRs and 5 issues for the Scheduler move, unchanged since Nov 30.</div>
+    </div>
+    <div class="about">
+      <h2><span class="tag">F</span>Stacks</h2>
+      <p>Overlapping icons, like a row of avatars, one stack per kind. Hover fans them out; a click opens the list from A.</p>
+      <ul><li>Shows the count at a glance</li><li>Each icon still carries its state colour</li><li>Doesn't show which PR goes with which issue</li></ul>
+    </div>
+  </section>
+
+  <!-- G -->
+  <section class="concept">
+    <div class="card">
+      <div class="top"><span class="title">Find my EventBridge Scheduler PRs and issue</span><span class="meta">4d</span></div>
+      <div class="row"><span class="project"><b>Amplified ›</b> monorepo</span></div>
+      <div class="rail">
+        <svg viewBox="0 0 56 198" preserveAspectRatio="xMinYMin meet" aria-hidden="true">
+          <path class="ln" d="M8 11 V165"/>
+          <path class="ln" d="M8 33 C8 40 22 37 22 44"/><path class="lnd" d="M22 44 V55"/>
+          <path class="ln" d="M8 77 C8 84 22 81 22 88"/><path class="lnd" d="M22 88 V99"/>
+          <path class="ln" d="M8 121 C8 128 22 125 22 132"/><path class="lnd" d="M22 132 V143"/>
+          <path class="ln" d="M8 165 C8 172 22 169 22 176"/><path class="lnd" d="M22 176 V187"/>
+          <circle class="ni" cx="8" cy="11" r="4.5"/>
+          <circle class="ni" cx="8" cy="33" r="3.5"/><circle class="np" cx="22" cy="55" r="3.5"/>
+          <circle class="ni" cx="8" cy="77" r="3.5"/><circle class="np" cx="22" cy="99" r="3.5"/>
+          <circle class="ni" cx="8" cy="121" r="3.5"/><circle class="np" cx="22" cy="143" r="3.5"/>
+          <circle class="ni" cx="8" cy="165" r="3.5"/><circle class="np" cx="22" cy="187" r="3.5"/>
+        </svg>
+        <div class="lines">
+          <div><span class="id">#25604</span><span class="t"><b>Move cron jobs to EventBridge Scheduler</b></span></div>
+          <div><span class="id">#25606</span><span class="t">Shared Scheduler construct</span></div>
+          <div class="pr"><span class="id">#25610</span><span class="t">draft PR</span></div>
+          <div><span class="id">#25607</span><span class="t">Move alert jobs</span></div>
+          <div class="pr"><span class="id">#25617</span><span class="t">draft PR</span></div>
+          <div><span class="id">#25608</span><span class="t">Move report jobs</span></div>
+          <div class="pr"><span class="id">#25618</span><span class="t">draft PR</span></div>
+          <div><span class="id">#25609</span><span class="t">Retire the old EventBridge rules</span></div>
+          <div class="pr"><span class="id">#25621</span><span class="t">draft PR</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="about">
+      <h2><span class="tag">G</span>Branch rail</h2>
+      <p>A git-log style graph: the tracking issue is the trunk, each issue a node on it, and its PR branches off below, solid once merged and dashed while draft.</p>
+      <ul><li>Reads like the work itself</li><li>The tallest option</li><li>Only for the reader, not the card list</li></ul>
+    </div>
+  </section>
+
+  <section class="pick">
+    <h2>What I'd pick</h2>
+    <p><b>E on the card, C when it's open.</b> The strip keeps the card to one row and says how far along the effort is. Opening the card, or the reader, shows the tree with titles. Where links aren't known, B's fused pill falls back to separate chips, so nothing is worse than today.</p>
+    <p>Every option except A and F needs two things Pico doesn't fetch yet: each issue's title and parent (GitHub sub-issues), and the issues each PR closes (GitHub's <code>closingIssuesReferences</code>). Both come from the same GraphQL query Pico already runs every few minutes to read each item's state.</p>
+  </section>
+</main>
+
+</body>
+</html>

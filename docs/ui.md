@@ -138,3 +138,4 @@ Settings is built from a few shared pieces (`ui/src/lib/components/ui/`), like m
 - A Slack sender's name is in the ink and semibold: it opens a DM with them. Slack links open
   in the Slack app.
 - Every feature's status on both is in [features.md](features.md).
+- Ideas for how each part could look, picked or not, are in [ui-ideas/](ui-ideas/README.md).

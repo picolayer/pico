@@ -477,3 +477,7 @@ live in `design.md` say so.
 - [x] The Mac app as a `.dmg` on GitHub releases, signed with Pico's Developer ID and notarized: the release workflow's Mac secrets are set (`MAC_CERT_P12`, `MAC_CERT_PASSWORD`, `MAC_SIGNING_IDENTITY`).
 - [x] A process for releases: `scripts/release.sh` (the next alpha by default; `--dry-run`) rolls the changelog, sets the version, commits, tags and pushes; the tag's workflow makes the GitHub release and attaches the builds. Written up in CONTRIBUTING.md → Releasing.
 
+
+### UI ideas
+- [x] Ideas for every part of the app, drawn so one can be picked per part (17 parts, today's version and alternatives in each), after the ideas for showing which issues a PR belongs to.
+- [x] Keep them in the repo, not as Claude artifacts: [docs/ui-ideas/](ui-ideas/README.md), a record with each idea's id and status (built, idea, picked, dropped), and the drawings in `catalog.html` and `refs.html` to open in a browser.
