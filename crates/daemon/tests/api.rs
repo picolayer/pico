@@ -1118,6 +1118,18 @@ async fn a_trace_shows_one_task_from_start_to_finish() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_tasks_steps_so_far_read_as_a_history_entry_shows_them() {
+    let d = daemon().await;
+    one_task(&d).await;
+    let get =
+        |id: i64| reqwest::Client::new().get(format!("{}/v1/tasks/{id}/steps", d.url)).bearer_auth(&d.token).send();
+    let steps: Vec<String> = get(1).await.unwrap().json().await.unwrap();
+    assert!(steps.iter().any(|l| l == "tool Bash $ cargo test"), "{steps:#?}");
+    assert_eq!(get(99).await.unwrap().status(), 404);
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn what_you_do_in_the_panel_is_logged_against_its_task() {
     let d = daemon().await;
     let post = |body: serde_json::Value| {

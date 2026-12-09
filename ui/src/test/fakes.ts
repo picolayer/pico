@@ -559,6 +559,12 @@ export class FakeApi implements Api {
   /** What `GET /v1/history/{key}` says, by key. */
   details: Record<string, HistoryDetail> = {}
 
+  /** Each task's steps so far, by id. */
+  steps: Record<number, string[]> = {}
+  async taskSteps(id: number): Promise<string[]> {
+    return this.steps[id] ?? []
+  }
+
   async historyDetail(key: string): Promise<HistoryDetail> {
     const d = this.details[key]
     if (!d) throw new ApiError(404, `${key} isn't in history`)

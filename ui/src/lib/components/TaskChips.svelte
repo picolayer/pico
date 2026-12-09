@@ -9,7 +9,7 @@
     cards = [],
     onopen,
     onopencard = () => {},
-  }: { tasks: TaskLine[]; cards?: Card[]; onopen: () => void; onopencard?: (card: Card) => void } = $props()
+  }: { tasks: TaskLine[]; cards?: Card[]; onopen: (task: TaskLine) => void; onopencard?: (card: Card) => void } = $props()
 
   // Each state its own mark, as the t24 pill and the iPhone have them: only work going on moves;
   // paused isn't running, blocked isn't failed, waiting on you isn't waiting its turn.
@@ -53,7 +53,7 @@
       title="t{t.task_id}: {t.status.replace('_', ' ')}"
       onclick={(e) => {
         e.stopPropagation()
-        onopen()
+        onopen(t)
       }}
     >
       <CornerDownRight size={12} class="arrow" />

@@ -4,7 +4,12 @@
   import { ago, basename, isUrl } from '../format'
   import DevId from './DevId.svelte'
 
-  let { task, now, onopen }: { task: TaskLine; now: number; onopen: (url: string) => void } = $props()
+  let {
+    task,
+    now,
+    onopen,
+    onread,
+  }: { task: TaskLine; now: number; onopen: (url: string) => void; onread?: () => void } = $props()
   // At work: how long it has been at it. Otherwise: when it last did something.
   const atWork = $derived(task.status === 'running' || task.status === 'starting')
   const when = $derived(
@@ -43,7 +48,19 @@
   )
 </script>
 
-<div class="task" data-testid="task" data-status={task.status}>
+<!-- A click opens it in the reader: what it's doing, its steps so far, its thread. -->
+<!-- svelte-ignore a11y_click_events_have_key_events -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+  class="task"
+  class:opens={!!onread}
+  data-testid="task"
+  data-status={task.status}
+  onclick={(e) => {
+    if ((e.target as Element).closest('a, button')) return
+    onread?.()
+  }}
+>
   <div class="head">
     <span class="dot {tone}" aria-hidden="true">●</span>
     <span class="title">{task.title}</span>
@@ -80,6 +97,10 @@
 <style>
   .task {
     padding: 4px 16px;
+  }
+  .task.opens:hover {
+    background: var(--hover);
+    border-radius: 8px;
   }
   .head {
     display: flex;

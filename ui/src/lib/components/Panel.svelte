@@ -366,7 +366,12 @@
           <section aria-label={section.label}>
             <h2>{section.label} <span class="count">{section.items.length}</span></h2>
             {#each section.items as task (task.task_id)}
-              <TaskRow {task} {now} onopen={(url) => open(url, { task_id: task.task_id })} />
+              <TaskRow
+                {task}
+                {now}
+                onopen={(url) => open(url, { task_id: task.task_id })}
+                onread={() => pico.read({ kind: 'task', taskId: task.task_id, title: task.title }, 'mouse')}
+              />
             {/each}
           </section>
         {/if}

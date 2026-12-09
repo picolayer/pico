@@ -123,6 +123,7 @@ the iPhone calls isn't in the router any more).
 | The latest line, the blocker, the proof (or that there's none) | | ✓ | ✓ | |
 | `t24` in what Pico says opens the task | | ✓ | ✓ | |
 | What you asked stays over the prompt while the work it started is at it (or waits on you), then settles into Chat | | ✓ | ✓ | |
+| Open a task, at work or after: where it is, what it says now, its blocker or proof, its thread, and its steps so far (refreshed while it works) | `GET /v1/tasks/{id}/steps` | ✓ | ✓ | Mac: a click on a task row or a request's task chip opens it in the reader. iPhone: the task's page. |
 | A task chip's popover, with the thread of related tasks | | ✓ | ✓ | iPhone: a sheet over what you're reading (`t24`, a request's chip), Open for all of it; the task's page lists its thread too. |
 | Work in a git repo runs in a worktree of its own (`~/.pico/worktrees/<repo>/<task>`), on its own branch (`pico/t84-…`) from the default branch or one the lead names; your checkout when the lead says the work needs it (`checkout: yours`) | — (the lead) | n/a | n/a | Made as the worker starts, off the lead's loop, shown as the worker's first step (Setup). A follow-up from a finished task's card carries on in its worktree. Workers are told where they are (`$PICO_WORKTREE`, `$PICO_BRANCH`, `$PICO_REPO`). |
 | A worker in a worktree may not change your checkout: edits to it and commands that name it are refused, whatever access work has | — (the lead) | n/a | n/a | Also Claude Code deny rules (`Edit(//<repo>/**)`); Codex's sandbox keeps it to the worktree. Logged as `outside_worktree`. |
@@ -246,6 +247,7 @@ Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` read
 | `GET /v1/spend` | ✓ | ✓ | ✓ |
 | `POST /v1/attention` | ✓ | ✓ | |
 | `GET /v1/tasks/{id}/trace` | | | ✓ |
+| `GET /v1/tasks/{id}/steps` | ✓ | | |
 | `POST /v1/ui-events` | ✓ | | |
 | `POST /v1/cards/{id}/dismiss` | ✓ | ✓ | ✓ |
 | `POST /v1/cards/{id}/later` | ✓ | ✓ | ✓ |

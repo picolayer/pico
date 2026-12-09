@@ -943,6 +943,15 @@ async fn trace(State(s): Shared, Path(id): Path<String>) -> ApiResult<TaskTrace>
     Ok(Json(TaskTrace { task, decisions, log, transcript }))
 }
 
+/// `GET /v1/tasks/{id}/steps`: what a task has done so far, a line a step (the newest last), as
+/// a history entry shows it: to watch work going on without its transcript.
+async fn task_steps(State(s): Shared, Path(id): Path<String>) -> ApiResult<Vec<String>> {
+    let id = task_id(&id)?;
+    s.store.task(id).await?;
+    let q = LogQuery { task: Some(id), tail: Some(HISTORY_STEPS), ..LogQuery::default() };
+    Ok(Json(s.store.log(&q).await?.iter().map(logview::summary).collect()))
+}
+
 /// Most panel events one request may carry.
 const UI_BATCH_MAX: usize = 200;
 /// Largest `detail` kept, as JSON text.
@@ -2146,6 +2155,7 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/attention", post(attention))
         .route("/v1/agents/usage", get(usage::agents_usage))
         .route("/v1/tasks/{id}/trace", get(trace))
+        .route("/v1/tasks/{id}/steps", get(task_steps))
         .route("/v1/ui-events", post(ui_events))
         .route("/v1/cards/{id}/dismiss", post(dismiss_card))
         .route("/v1/cards/{id}/later", post(card_later))

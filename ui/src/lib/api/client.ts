@@ -112,6 +112,8 @@ export interface Api {
   history(): Promise<HistoryItem[]>
   /** One thing from history (`c5`, `d12`) in full, with what the work behind it did. */
   historyDetail(key: string): Promise<HistoryDetail>
+  /** What a task has done so far, a line a step, the newest last. */
+  taskSteps(id: number): Promise<string[]>
   act(id: CardId, index: number): Promise<Ack>
   /** Put a card, or a decision, in another project (Pico learns where its source belongs). */
   moveCard(id: CardId, project: string): Promise<Card>
@@ -283,6 +285,10 @@ export class HttpApi implements Api {
 
   historyDetail(key: string): Promise<HistoryDetail> {
     return this.request('GET', `/v1/history/${encodeURIComponent(key)}`)
+  }
+
+  taskSteps(id: number): Promise<string[]> {
+    return this.request('GET', `/v1/tasks/${id}/steps`)
   }
 
   history(): Promise<HistoryItem[]> {

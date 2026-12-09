@@ -13,7 +13,7 @@
   import ProjectChip from './ProjectChip.svelte'
   import RefChip from './RefChip.svelte'
   import type { HistoryDetail } from '../api/types/HistoryDetail'
-  import { ago } from '../format'
+  import { ago, basename } from '../format'
 
   // The reader: one panel in the middle, over everything, for reading something in full (a next
   // step's whole proposal, a question's explanation, a card's facts or checks), so cards stay
@@ -75,6 +75,44 @@
     }
   })
   // Something from history: loaded when opened.
+  // A task: found in the brief as it changes; its steps fetched, and again every few seconds while
+  // it's at work.
+  const taskOf = (id: number) => [...pico.brief.in_progress, ...pico.brief.blocked, ...pico.brief.done].find((t) => t.task_id === id)
+  const watched = $derived(r?.kind === 'task' ? taskOf(r.taskId) : undefined)
+  const related = $derived(
+    watched
+      ? [...pico.brief.in_progress, ...pico.brief.blocked, ...pico.brief.done].filter(
+          (t) => t.situation_id === watched.situation_id && t.task_id !== watched.task_id,
+        )
+      : [],
+  )
+  const working = $derived(watched?.status === 'running' || watched?.status === 'starting')
+  let steps = $state<string[] | null>(null)
+  let stepsError = $state<string | null>(null)
+  $effect(() => {
+    if (r?.kind !== 'task') return
+    const id = r.taskId
+    const live = working
+    steps = null
+    stepsError = null
+    let gone = false
+    const load = () =>
+      pico.api.taskSteps(id).then(
+        (s) => {
+          if (!gone) steps = s
+        },
+        (e: unknown) => {
+          if (!gone) stepsError = describe(e)
+        },
+      )
+    void load()
+    const every = live ? setInterval(() => void load(), 4000) : null
+    return () => {
+      gone = true
+      if (every) clearInterval(every)
+    }
+  })
+
   let entry = $state<HistoryDetail | null>(null)
   let entryError = $state<string | null>(null)
   $effect(() => {
@@ -318,6 +356,41 @@
             {#if pico.error}<p class="error" role="alert">{pico.error}</p>{/if}
           {:else}
             <p class="lede">It was decided elsewhere, so there's nothing left to ask.</p>
+          {/if}
+        {:else if r?.kind === 'task'}
+          {#if watched}
+            <p class="from">
+              {watched.status.replace('_', ' ')} · {[basename(watched.repo), watched.branch].filter(Boolean).join(' · ')} ·
+              {working && watched.started_at ? `for ${ago(watched.started_at, Date.now())}` : `${ago(watched.last_activity_at, Date.now())} ago`}
+            </p>
+            {#if watched.summary}<p class="lede"><Linked text={watched.summary} {onopen} /></p>{/if}
+            {#if watched.blocker}<p class="lede failed">{watched.blocker}</p>{/if}
+            {#if watched.proof}<p class="lede"><Linked text={watched.proof} {onopen} /></p>{/if}
+            {#if related.length > 0}
+              <h3>Its thread</h3>
+              <ul class="tasks">
+                {#each related as t (t.task_id)}
+                  <li>
+                    <button type="button" class="link" onclick={() => pico.read({ kind: 'task', taskId: t.task_id, title: t.title }, 'mouse')}
+                      >{t.title}</button
+                    >
+                    <span class="dim">{t.status.replace('_', ' ')}</span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            <h3>{working ? 'What it has done so far' : 'What it did'}</h3>
+            {#if steps && steps.length > 0}
+              <pre class="steps">{steps.join('\n')}</pre>
+            {:else if stepsError}
+              <p class="lede failed" role="alert">{stepsError}</p>
+            {:else if steps}
+              <p class="lede">Nothing yet.</p>
+            {:else}
+              <p class="lede pending"><LoaderCircle size={12} /> opening…</p>
+            {/if}
+          {:else}
+            <p class="lede">This task isn't in the brief any more; its history has it.</p>
           {/if}
         {:else if r?.kind === 'history'}
           {#if entry}
@@ -576,6 +649,20 @@
     margin: 4px 0 0;
   }
   /* The chat: your questions on the right, answers under them. */
+  .tasks {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tasks li {
+    display: flex;
+    gap: 1ch;
+    align-items: baseline;
+  }
+  .tasks .dim {
+    color: var(--dim);
+    font-size: 12px;
+  }
   .thread {
     display: flex;
     flex-direction: column;

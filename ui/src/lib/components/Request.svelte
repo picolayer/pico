@@ -53,7 +53,7 @@
     {/if}
   </div>
   {#if state.phase === 'tasks'}
-    <TaskChips tasks={state.tasks} onopen={() => pico.showView('tasks', 'mouse')} />
+    <TaskChips tasks={state.tasks} onopen={(t) => pico.read({ kind: 'task', taskId: t.task_id, title: t.title }, 'mouse')} />
   {:else if state.phase === 'card'}
     <TaskChips
       tasks={[]}

@@ -504,13 +504,13 @@ describe('the cards view (what you see by default)', () => {
     expect(screen.queryByText('Lenstica status')).not.toBeInTheDocument() // decided: the card goes
     await waitFor(() => expect(requests()).toHaveTextContent('Pull latest main'))
 
-    // The task it started shows in its row, with its state; it opens the tasks view.
+    // The task it started shows in its row, with its state; it opens the task, in the reader.
     api.brief({ in_progress: [task(2, 'Pull latest main', { signal_id: 101 })] })
     const chip = await within(requests()!).findByRole('button', { name: /Pull latest main/ })
     expect(chip).not.toHaveTextContent('t2') // its number only in the tooltip
     expect(chip.title).toMatch(/^t2/)
     await user.click(chip)
-    expect(screen.getByRole('region', { name: 'in progress' })).toHaveTextContent('Pull latest main')
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Pull latest main')
   })
 
   test('a card the lead keeps up stays after you act on it, the step marked done', async () => {
@@ -2756,5 +2756,20 @@ describe('a task row', () => {
       props: { task: task(84, 'Fix the login', { started_at: started, branch: 'pico/t84-fix-the-login' }), now: Date.parse(NOW), onopen: () => {} },
     })
     expect(screen.getByTestId('task')).toHaveTextContent('app · pico/t84-fix-the-login · for 25m')
+  })
+})
+
+describe('a task, opened', () => {
+  test('a task row or a request\'s chip opens it: where it is, what it says, its steps so far', async () => {
+    const { api, user } = await open()
+    const started = new Date(Date.now() - 12 * 60_000).toISOString()
+    api.steps[7] = ['$ cargo test', 'edit src/lib.rs']
+    api.brief({ in_progress: [task(7, 'Fix the flaky test', { summary: 'rerunning the suite', started_at: started, branch: 'pico/t7-flaky' })] })
+    await user.keyboard('{Tab}') // the tasks
+    await user.click(await screen.findByText('Fix the flaky test'))
+    const reader = await screen.findByRole('dialog')
+    expect(reader).toHaveTextContent('running · app · pico/t7-flaky · for 12m')
+    expect(reader).toHaveTextContent('rerunning the suite')
+    expect(await within(reader).findByText(/cargo test/)).toBeInTheDocument()
   })
 })
