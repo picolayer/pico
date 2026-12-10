@@ -41,18 +41,18 @@ and understanding, and switching context. Everything in Pico is measured against
 
 ### What this changes in the design
 
-Read against these principles, some of what this document proposed goes too far. Proposed changes,
-yours to decide:
+Read against these principles, some of what this document proposed went too far. Decided with
+you on 2026-12-10:
 
-| Principle | The design said | Proposed instead |
+| Principle | The design said | Decided |
 |---|---|---|
-| Fluid; you don't need tabs | Views and layouts: Tabs, or Now and Threads | **One surface.** What needs you, then a line for what's going on, adapting to the moment: an open decision takes the space, and when nothing needs you it's calm. Threads, history, tasks, a person or a PR open by key, a pill, or asking, never by tab. (Today's Tabs and Threads layouts stay until you say otherwise.) |
-| Not a chat | Keep Chat as a view (open question) | **No Chat view.** What you say lives in its thread. A quick answer shows under the prompt, then settles into its thread. |
+| Fluid; you don't need tabs | Views and layouts: Tabs, or Now and Threads | **The spotlight panel and the island are the inbox and nothing else**, adapting to the moment: an open decision takes the space, and when nothing needs you it's calm. Everything else is reached from a card (its thread, PR, person, how it was done). **The window** is where the rest has a place, with a sidebar like Linear's (see Three surfaces). |
+| Not a chat | Keep Chat as a view (open question) | **No Chat.** The one chat is a small one on a card, for quick questions about it when not everything is shown. A question that needs research closes the card and becomes work, and the answer comes back as a new card in the same thread. A quick answer to what you type in the prompt shows under it, then settles into its thread. |
 | Under the hood stays there | Chips saying "4 agents", the trace view, agent accounts, usage in percent | **Outcomes on the main path, mechanics one level down.** Cards and threads speak in what happened and what to decide. Agents, runs, tokens and traces live on a task's "How it was done" and in developer mode. Usage shows only when it changes what you can do ("work paused until 15:00"). |
 | Agents choose what you need to see | Cards composed from components you turn on and off | **The lead composes each card**: what shows and which option is primary, learning from what you open, skip and change. Your toggles override it; they aren't setup. |
 | Slack isn't the place for agents | Picos and bots talking through Slack; a repo maintainer Slack bot | **Picos talk to each other directly**, over the agent protocol, never in team channels. Pico writes in Slack only what you send, as you, approved. Bots are asked directly where they allow it. The maintainer bot is rethought with this. |
 | No long context, no drift | The trace view's context window and "Compact now" | **Not on the main path.** Short runs make compaction rare; context size shows in developer mode, as a sign a run went on too long. |
-| Learning, not skills | "Standards and practices for your stack" | **Starting knowledge only**, adapted from your corrections; nothing for you to manage. |
+| Learning, not skills | "Standards and practices for your stack" | **Pico's own knowledge, plus what each repo teaches**: rules and guidance per stack and in general ("UI reuses the components there are"), kept by Pico and better over time from outcomes; agents also learn the conventions of the repo they work in. Nothing for you to manage (see Knowledge). |
 | No development environment | The PR page, diffs and logs in Pico | **For deciding, not editing**: review, approve, merge. "Open in editor" stays an escape hatch. |
 | Attention efficiency | Attention events are recorded | **The measure for everything**: time to decide, things read per decision, interruptions and context switches, per story, from attention events. Every feature says which of these it lowers, as the [stories](stories.md) set targets. |
 
@@ -107,7 +107,7 @@ with X* (look back), *do this* (hand off), and *why* (ask before deciding).
 
 ## The concepts
 
-Thirteen, in four groups. Each is defined by what it means, not by where it shows.
+Fourteen, in four groups. Each is defined by what it means, not by where it shows.
 
 ### What happens
 
@@ -218,6 +218,14 @@ it happens. History is closed cards with their outcomes; a thread shows each car
 adversarial are quarantined at intake, before the lead sees them), what work may do alone (the
 shield), whether and how far work may split into subtasks, learned rules, and answers you gave for a scope (task, thread, always). When a policy
 answers a card, the outcome says which.
+
+**Knowledge**: how to do things well, which every task is given: Pico's own guidance, in
+general and per stack ("UI reuses the components there are", "every fix shows proof"); what each
+repo teaches (its conventions, from its code, its docs such as `CLAUDE.md`, and its reviews); and
+what Pico learned from you. Narrower wins: yours, then the repo's, then the stack's, then the
+general. It gets better over time: review findings, your corrections and outcomes become new
+guidance, each saying where it came from. Policy says what may happen; knowledge says how to do it
+well.
 
 **Trigger**: something that waits for a condition, then fires an action or an event: a time
 ("tomorrow at 9"), an event matching something ("when Anass replies"), or a ref's state ("when
@@ -532,8 +540,8 @@ Pico's types:
    phone, the CLI (`pico open c5`) or an extension. The reader stops having kinds; it shows a
    page for whatever key it's given.
 5. **Views and layouts are lists.** A view is registered with a key, a name, an icon, a count, and
-   the query behind it (Now: open cards; Threads: threads by activity). A layout is an ordered
-   list of views (Tabs; Now and Threads). Adding a view, or a layout, is data. A view can also
+   the query behind it (Now: open cards; Threads: threads by activity). The window's sidebar is
+   an ordered list of views (Inbox, Threads, Work, …). Adding a view is data. A view can also
    have **styles**: the inbox as a list (today) or as a stack (below), chosen per device.
 6. **Tokens in one place.** Colours, type sizes, pill heights and radii in one file
    (`tokens.json`), generating `app.css` and `Tokens.swift`.
@@ -544,6 +552,41 @@ Pico's types:
    that show every component at every density with fixtures, from the real code, and the
    snapshot tests come from the same fixtures. So what you look at to judge a design is what
    ships, which a separate mock-up can't be.
+
+### Three surfaces
+
+| Surface | Is | Shows |
+|---|---|---|
+| **Island** | the notch on the Mac, the Dynamic Island on the iPhone | a glance: how many need you and how urgent; the most urgent card, acted on in place |
+| **Spotlight** | the panel on ⌥Space | the prompt and the inbox, nothing else. Everything else is reached from a card (its thread, PR, person, how it was done), opened in place, and Esc goes back |
+| **Window** | a full app window | a sidebar on the left, like Linear's (Inbox, Threads, Work, Projects, People, Learning, History, Settings), the list in the middle and the open thing beside it |
+
+The iPhone is native (SwiftUI) and fast, with the inbox first and the rest reached from cards; web
+views only for what needs them (artifact and extension pages).
+
+### Design language
+
+- **Linear is the reference.** When unsure, do what Linear does; where Pico goes its own way, it
+  says where and why in [ui.md](ui.md).
+- **One set of tokens** for both apps: a spacing scale (4, 8, 12, 16, 24, 32), a few type sizes
+  and weights, radii, hairlines, elevations (shadows), motion (durations and easing).
+- **Colour themes.** A theme is a set of colour tokens: grounds, text levels, the accent, ok, warn
+  and bad, and the colours things use. Pico's own (black and neon), light, and themes you make;
+  chosen per device, contrast checked.
+- **Icons first, fewer words.** Every state has its icon; words only where an icon can't carry it,
+  and every icon is named in its tooltip and for VoiceOver.
+- **Information without words**: small elements that carry data: status dots and rings, progress
+  arcs, sparklines, a PR's state glyph, a dot per CI check, priority marks, avatar stacks, how long
+  something's waited. These are the formats' smallest renderings, so they're the same everywhere.
+- **Nothing one-off.** Every element comes from the component set; a new one joins the set, and the
+  gallery, first.
+
+### Keyboard
+
+Everything works without the mouse. A command palette (⌘K) does any action and opens anything by
+name or key; go-to keys move between places (G then I: Inbox); each card shows the keys for its
+options; arrows or J/K move; Esc always goes back one level; focus is always visible. Shortcuts
+show in the palette and tooltips, and can be changed.
 
 ### The inbox as a stack
 
@@ -791,6 +834,29 @@ runs did, over time, one lane per agent.
 | Context window by kind, and compaction | Context size per step is recorded; by kind is new | partly |
 
 It's drawn with the **Trace** format, so a trace shared as an artifact looks the same.
+
+## Never lose anything
+
+- **Events are the source of truth.** Every change is an event, and everything you see is built
+  from them, so it can be built again as of any moment. Nothing is deleted: putting away, merging
+  and editing add events. (This settles the open question about events.)
+- **The app as it was.** Pick a moment (on any thread or card, or with a time slider in developer
+  mode) and the inbox, a thread or a card shows exactly as Pico had it then.
+- **Cards exactly as you saw them.** Each time a card is shown, Pico records what it drew (the
+  card's view model, stored once however often it's shown) and the app's build. An old card opens
+  from that record, as it was. In developer mode, Pico also keeps a picture of each card the first
+  time a build shows it, so a UI fix can be checked against how it looked before.
+- **Why things happened** (developer mode). Every lead step and decision-model call keeps what it
+  was given (the event, the rules and knowledge it had, its context), what it answered, which rules
+  applied, what it weighed and what came of it. "Why is this here?" and "Why this option?" open it
+  from any card. A run keeps its whole stream. Traces, logs and these are one place.
+- **Usage, time and cost at every stage**: intake, decision models, the lead, each run (thinking,
+  tools, waiting), reviews, and your own time to decide; per step, task, thread, kind of work and
+  project; tokens (input, cached, output), cost, wall time and time spent waiting. Benchmarks
+  replay fixed sets of past requests after a change (a model, a prompt, a rule) and compare
+  quality, cost and speed.
+- **Telemetry is kept apart** from events: old telemetry can be summarized and pruned; events and
+  what you were shown are kept.
 
 ## From today to this
 
@@ -1062,11 +1128,9 @@ lands.
 - **"Thread" or another word?** Pico's thread is bigger than a Slack thread and can contain
   several. Proposed: keep "thread" (it's what you see), and call Slack's "conversations" inside
   Pico.
-- **Does Chat stay?** Proposed now: no (see Why Pico exists → What this changes). What you say lives
-  in its thread; a quick answer shows under the prompt, then settles into its thread.
-- **How strict about events?** Fully rebuildable state (replay the events) makes sync to the
-  phone and debugging easier, but costs more now. Proposed: events written with the state change,
-  not replayed, and decide on replay later.
+- **Does Chat stay?** Settled: no; only a small chat on a card (see Why Pico exists).
+- **How strict about events?** Settled by "never lose anything": events are the source of truth,
+  and state can be rebuilt as of any moment.
 - **Can something belong to two threads?** Proposed: no; one thread, and `about` links for
   "related", so "where is this" always has one answer.
 - **Extension pages at all?** A sandboxed web view is the one way extensions could look unlike

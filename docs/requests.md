@@ -613,3 +613,10 @@ live in `design.md` say so.
 - [ ] People: Picos hand work to teammates' Picos, and know the Picos and bots around them and what they can be asked. In docs/model.md → Picos and bots working together (designed).
 - [ ] Cards and the inbox: the trace view, as in the reference shared on 2026-12-10 (lanes per agent, replay, step details, usage, context window). In docs/model.md → The trace view (designed).
 - [x] Why Pico exists, in your words, at the top of docs/model.md and the Model Map, with what it changes in the design (one surface, no Chat, mechanics one level down, Picos not in Slack): proposed, yours to decide.
+- [ ] Three surfaces: island, spotlight (the inbox only; everything else from the card), and a window with a sidebar on the left like Linear's. In docs/model.md → Three surfaces (decided).
+- [ ] Chat only as a small chat on a card; research questions close the card, become work, and come back as a new card in the thread. In docs/model.md (decided).
+- [ ] Knowledge: Pico's own guidance per stack and in general, improving over time, plus what each repo teaches its agents. In docs/model.md → The concepts (designed).
+- [ ] Design language: Linear as the reference, one set of tokens (spacing, type, radii, lines, shadows, motion), colour themes, icons first and fewer words, information shown without words, nothing one-off. In docs/model.md → Design language (designed).
+- [ ] Keyboard: everything without the mouse; ⌘K palette, go-to keys, keys on card options, changeable shortcuts. In docs/model.md → Keyboard (designed).
+- [ ] The iPhone stays native and fast; web views only where needed. In docs/model.md → Three surfaces (designed).
+- [ ] Never lose anything: events as the source of truth, the app as it was at any moment, cards exactly as they were shown, why things happened (developer mode), usage, time and cost at every stage, benchmarks. In docs/model.md → Never lose anything (designed).
