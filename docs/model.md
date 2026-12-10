@@ -86,8 +86,8 @@ explained and undone. Replaces situations, computed threads, and card merging.
 
 **Entity**: something in the world that things are about, which Pico keeps track of but doesn't
 own: a **person**, a **project** (a repo, in a space), a **ref** (a PR, an issue, an incident,
-a sign-in: anything outside with a state of its own), a **source** (Slack, GitHub: whether
-Pico can reach it), an **agent account** (Claude work, Codex: its usage windows), a **context**
+a CI run, a deploy, a sign-in: anything outside with a state of its own), an **integration**
+(Slack, GitHub: on or off, and whether Pico can reach it), an **agent account** (Claude work, Codex: its usage windows), a **context**
 (work, personal). Entities are rows with keys, not JSON blobs, so anything can link to them and
 threads can list them. "Out of usage" and "Slack is signed out" are entity states, not kinds of
 card.
@@ -209,11 +209,66 @@ These are what make the semantics straightforward, and are checked in code:
    runs, and entities by kind (`person:U0123`, `ref:github/acme/app#43`). Any key opens what it
    names, anywhere.
 
-## Outside systems
+## Integrations
+
+**Everything outside Pico is an integration**, the built-in ones included: Slack, GitHub,
+Linear, email, Better Stack, Claude Code, Codex. Each can be turned off. A new one (Discord, Teams,
+GitLab, Jira, Gemini CLI) is added the same way, and the built-ins use the same interface as
+anyone else's, so they're proof that it's enough.
+
+**An integration** is a package: its name and mark (the icon on cards and messages), the
+accounts it's signed in with, its settings (a schema), what it may reach (hosts, commands,
+secrets: shown before you turn it on), and the **kinds** it implements.
+
+**Kinds** are what make a new integration simple. Each kind is a standard shape for one sort of
+system, and Pico implements the behaviour for a kind once, for every integration of that kind:
+
+| Kind | For | Integrations | What Pico does for every one of them |
+|---|---|---|---|
+| **chat** | conversations with people | Slack; Discord, Teams, Google Chat | listens for what may need you (DMs, mentions, your threads, watched channels), a thread per conversation, quoted messages with the integration's mark, replies drafted in your voice and sent only when you approve, promises you make, hostile senders quarantined |
+| **mail** | email | Gmail, Outlook, IMAP | the same as chat, per email thread |
+| **code host** | PRs, issues, branches | GitHub; GitLab, Bitbucket | PRs and issues as refs, their live components, ready/draft/merge, review requests, the PR page |
+| **ci/cd** | builds, checks and deploys | GitHub Actions; GitLab CI, Vercel, Buildkite, CircleCI | runs and deploys as refs on the PR, commit or branch they're for; results live on every card about it; failing logs in the app; re-run; a failing check on your PR becomes a card with "Fix it" |
+| **tracker** | issues and projects | Linear; Jira, GitHub Issues | issues as refs, their state, "fix ENG-123" handed off with the issue |
+| **monitoring** | incidents and alerts | Better Stack; Sentry, Datadog | incidents as refs, a thread per incident, acknowledge and resolve |
+| **agent** | doing work | Claude Code, Codex; Gemini CLI, any ACP agent | runs, reports, permission requests, usage windows, moving a task between agents |
+| **calendar** | time | Google Calendar | meetings as refs with times, triggers before them |
+| **directory** | who people are | any of the above | people and their identities (below) |
+
+An integration implements one kind or several (GitHub is a code host and a tracker; Slack is chat
+and directory) and only the parts of a kind its system has. What it provides lands on the
+model's concepts: the seven facets below.
+
+**Adding Discord** is implementing *chat* and *directory*: list conversations, yield messages
+that may need you (DMs, mentions, your threads), send a reply, and list people. That's all. Its
+cards look like Slack's with Discord's mark, its people are pills and people pages, drafts use
+your voice, and the lead, trust rules, quarantine and threads all work, with no change to Pico, the
+Mac app or the iPhone.
+
+**People come from every integration.** A person is one entity with an **identity** in each
+integration that knows them: Slack `U0123`, Discord `183…`, GitHub `adilk`, `adil@acme.com`. Each
+integration provides what it knows (name, handle, photo, title, time zone, roles), and each
+field remembers where it came from. Identities are joined automatically when they share an email
+address or another integration says they're the same, by the lead from what it learns, or by you
+on the person's page; you can split them again there. So a Discord message from Adil shows the
+same Adil as on Slack and GitHub, and a reply goes back through the integration he wrote in.
+
+**Turning one off** stops it at once: nothing more comes in, its components leave cards, its
+actions go away, and work doesn't use it (with Claude Code off, tasks go to another agent). What it
+brought before stays: threads, history, people (marked as no longer connected). Turning it back on
+picks up where it was. Settings → Integrations lists each one with its accounts, whether it's
+reachable, what it provides, and its own settings.
+
+**How it runs.** A built-in integration is Rust code in the daemon; anyone else's is a process
+that speaks the same interface as JSON lines over stdio (see [Plugins](design.md#plugins)). Both
+register the same way, so moving Slack out of the daemon, or Discord into it, changes nothing
+else.
+
+### What an integration provides
 
 Every outside system offers some of the same seven things, and each lands on one concept. The
-source interface is these seven, each optional, so Slack, GitHub, Better Stack, a coding agent
-and a Teams plugin all map the same way, and nothing past intake knows which one it was:
+integration interface is these seven, each optional, so Slack, GitHub, Better Stack, a coding
+agent and a Discord plugin all map the same way, and nothing past intake knows which one it was:
 
 | An outside system's… | Becomes | For example |
 |---|---|---|
@@ -237,7 +292,7 @@ Each story in [stories.md](stories.md), and seven more (what came before this ca
 while its card is up, remind me tomorrow, work asking permission, out of usage, an incident from a
 plugin, someone hostile), traced step by step through the concepts, are in the
 [Pico Model Map](https://claude.ai/artifact/THd6R2j9fSGaVpMRp8nvjS). They changed the first draft
-in seven places, all reflected above:
+in nine places, all reflected above:
 
 1. **Seen is an event** (glance, triage): a card is new until you've opened it, on any device.
 2. **Sources and agent accounts are entities with a state** (nothing needs me, out of usage).
@@ -246,6 +301,9 @@ in seven places, all reflected above:
 5. **"Asked twice" is a thread question**: the request joins the thread already on it (hand off).
 6. **Policies apply at intake too** (someone hostile).
 7. **Separate findings start their own thread** (agent reports).
+8. **Everything outside is an integration, of one or more kinds**, each can be turned off, and
+   people have an identity per integration (add Discord).
+9. **CI/CD is a kind, and Log a format** (a check fails on my PR).
 
 ## Where it grows
 
@@ -254,7 +312,7 @@ Pico's types:
 
 | Extension | Adds | First ones |
 |---|---|---|
-| **Source** | events and messages in; who people are; conversations to reply in; `send_message` out | Slack (moved onto it), Teams, Discord, Better Stack, GitHub |
+| **Integration** | any of the kinds (chat, mail, code host, ci/cd, tracker, monitoring, agent, calendar, directory): messages, people, refs, events, actions | Slack and GitHub (moved onto it), Discord, Teams, GitLab, Better Stack |
 | **Agent** | runs | Claude Code, Codex, ACP agents *(exists)* |
 | **Action type** | a verb, its parameters, who may cause it, whether it holds | `merge`, `open_in_rex` |
 | **Block type** | a way to show something on a card, with a text fallback | a chart, a diff |
@@ -345,7 +403,7 @@ outside code away from your screen. An extension can add:
 |---|---|---|
 | **Cards** | blocks of the standard types, actions as options | ordinary cards, in the inbox and in threads |
 | **Entity kinds** (a Linear issue, a deploy, a Teams user) | kind, name, icon, url pattern, states and their colours | pills, mentions, chips on cards |
-| **A source's mark** | icon, how a place is named (`#incidents`, `DM`) | the small mark on cards and messages |
+| **An integration's mark** | icon, how a place is named (`#incidents`, `DM`) | the small mark on cards, quotes and messages |
 | **Actions** | label, icon, parameters (a form, from a schema), who may cause it, whether it holds | buttons on cards, steps, menu items |
 | **Views** | name, icon, a query over threads or cards (by source, project, tag) | a tab or a filter, using the standard rows |
 | **Settings** | a schema | a settings page, drawn like Pico's own |
@@ -366,6 +424,131 @@ fallback, so the phone and the CLI still show something. This is the escape hatc
 
 Icons come from one registry: a name maps to a Lucide icon (Mac), an SF Symbol (iPhone) and an
 SVG (anywhere else). An extension gives an SVG and, optionally, the other two.
+
+## The card, composed
+
+A card isn't one fixed layout. It's a few **places**, each taking only certain **formats**, filled
+by **components** from Pico and from integrations, and you choose which show where. Like the
+complications on a watch face: an app can fill a corner or a circle, in the shapes Apple
+defines, and you choose what goes where. No integration draws its own UI.
+
+**Places** on a card. A row is the card closed in the list; the rest show when it's open:
+
+| Place | Shows | Takes |
+|---|---|---|
+| Lead (row) | one icon: the card's kind and urgency, or its source's mark | Pico's only |
+| Title (row) | the concern, always Pico's words | Pico's only |
+| Corner (row) | a state at a glance: "Draft", "CI 9/12", the age, new | Badge: 1 on a row, 2 open |
+| Chips (row) | what it's about | Pill: up to 4, then "+n" |
+| Summary (row) | one line of what was found | Line |
+| Body (open) | the content, in order | Line, Progress, Facts, Checks, Log (the failing part), List, Text, Quote, Draft, Image, Diff (as a summary) |
+| Actions (open) | what you can do | up to 3 buttons; the rest in the menu |
+| Menu (right-click, long press) | everything you can do with it | any action |
+
+Off the card, the same components show in fixed places too: the **island line** (Badge), the
+**notification** (Line, and up to 3 actions that are safe from the lock screen), the **Live
+Activity** (Badge, Progress), and the **page** (the reader, the phone's detail screen), where every
+format shows at full size.
+
+**Formats** are a closed set, each with limits Pico enforces (too long is cut, too many become
+"+n") and a text fallback:
+
+| Format | Is | Limits |
+|---|---|---|
+| Badge | an icon, a few words, a tone (ok, warn, bad, info) | 14 characters |
+| Pill | an entity's key; Pico draws its icon, name and state | — |
+| Line | an icon and one line | 100 characters |
+| Progress | how far: 9 of 12, or a fraction, with a label | — |
+| Facts | label and value pairs, each with a tone | 6 pairs |
+| Checks | name, pass/fail/running/skip, a link | 20, then "+n" |
+| List | items with an icon, a line, a sub-line, where it opens | 5 on a card, all on the page |
+| Text | plain or markdown (no HTML, no images) | 6 lines on a card, all on the page |
+| Quote | someone's message: who, where, what | — |
+| Draft | text you can edit, sent by its approval action | — |
+| Image | a picture with its description | — |
+| Diff | files and their changes | a summary on a card, the full diff on the page |
+| Log | lines of output, the failing ones marked (a CI job's log) | the failing part on a card, all on the page |
+| Timeline | dated entries (a thread, a PR's conversation) | the page only |
+| Table | columns and rows | 5 columns; the page only |
+
+**Components** are what fills the places: a kind (`github.ci`), a format, the places it may go,
+where it goes by default, and its data. Two sorts:
+
+- **Said**: what the card says, fixed when it went up: the facts and checks a worker reported, a
+  write-up, a draft. History shows them as they were.
+- **Live**: drawn from an entity the card is linked to, so it's always current: a PR's state, its
+  checks, its reviews. When the PR changes, every card and page that shows it changes at once. A
+  closed card keeps its live components as they were when it closed; the PR's own page shows now.
+
+**You choose.** Settings → Cards lists every kind of component by source (Pico, GitHub, Slack…)
+with where each may show (row, open card, page, island, notification), each on or off, and their
+order within a place. And in place: right-click a component on a card (long press on the iPhone)
+→ "Hide on rows", "Only when open", "Don't show". Pico sets the defaults; an integration can
+suggest its own, but nothing it adds takes a place on rows until you turn it on, except a pill
+for what the card is about.
+
+**What an integration can't do:** add a place, add a format, draw its own UI on a card, choose
+colours (tones only, and its icon from the registry), or exceed a format's limits. If what it has
+doesn't fit a format, it goes on its own page (see extension pages), never on the card.
+
+## GitHub, worked through
+
+Pull requests are the first integration to build this way, because they use every part: an
+entity with a state, live components, actions, a page and triggers.
+
+**Live components** (from the PR's entity, on any card about it):
+
+| Component | Format | Shows by default |
+|---|---|---|
+| The PR | Pill: `#43`, its state's colour | chips, everywhere |
+| Its state | Badge: Draft, Ready, Merged, Closed | corner, on rows |
+| CI | Badge on rows ("CI 9/12", red when one fails), Progress while running, Checks when open (each with its time and a link to its log) | rows and open |
+| What failed | Log: the failing job's last lines, its error marked | open, when one fails |
+| Deploys | Badge ("Staging ✓"), and a Line per environment with its preview link | rows and open |
+| Reviews | Line: "2 approved, 1 asked for changes" | open |
+| Its size | Facts: files, + lines, − lines | open |
+| Files changed | Diff | the page |
+| Its conversation | Timeline of comments and reviews (others' words: untrusted) | the page |
+
+**Actions** (GitHub's action types; on cards about the PR, on its pill's menu everywhere, and on
+its page):
+
+| Action | Offered when | Who | Held? | Does |
+|---|---|---|---|---|
+| Ready for review | it's a draft | you | no: Back to draft undoes it | `gh pr ready` |
+| Back to draft | it's open, not merged | you | no: Ready undoes it | `gh pr ready --undo` |
+| Merge | it's open and mergeable; otherwise shown off, with why ("2 checks failing") | you, or a policy | yes: it can't be undone on GitHub | `gh pr merge`, the repo's method (squash, merge, rebase), deleting the branch if the repo does |
+| Merge when green | checks are still running | you | — | GitHub's auto-merge (`gh pr merge --auto`) where the repo allows it; otherwise a Pico trigger that merges once every check passes |
+| Request review | it's open | you | no | `gh pr edit --add-reviewer` |
+| Re-run failed | a check failed | you, or a policy | no | `gh run rerun --failed` |
+| Fix it | a check failed | you | — | a task, given the failing log, on the PR's branch |
+| Open preview | it has a deploy preview | you | — | the preview in a Pico window |
+| Open in GitHub | always | you | — | the browser |
+
+CI and deploys come from the **ci/cd** kind, not from GitHub's PR code: a GitHub Actions run, a
+Vercel deploy or a GitLab pipeline is a ref of its own, linked to the PR, commit or branch it ran
+for. So a PR whose checks run on GitHub Actions and deploys on Vercel shows both on the same card,
+each with its own mark, and the same components show on a card about a branch or a commit with no
+PR. A check that fails on a PR of yours, or on work Pico started, puts up a note in the PR's home
+thread with what failed and "Fix it"; a policy can say to re-run flaky ones once first.
+
+After an action, Pico fetches the PR's state at once instead of waiting for the next check, so
+the badge changes as you click. A merge is an event: cards about the PR close (outcome: resolved,
+"PR #43 merged"), and whatever waited for the merge fires.
+
+**The PR's page, in the app.** The PR's key (`ref:github/acme/app#43`) opens its page in the
+reader on the Mac, or in a window of its own (⧉), and as a screen on the iPhone. It's drawn by
+Pico from GitHub's data (through `gh`): the title, state and branches, the action bar, checks
+(live), the description, files changed as a diff, the conversation, and the Pico thread it belongs
+to. GitHub's own page can't be put in a frame (GitHub forbids it), and a web window in Pico
+wouldn't be signed in to GitHub; drawing it natively also works on the iPhone and looks like the
+rest of Pico. A deploy preview (a Vercel or Netlify preview link on the PR) is a website, so that
+opens in a Pico window with a web view, on the Mac.
+
+**As the first slice.** Building this is a good first piece of the new model, because it's
+useful on its own: refs as entities (step 5), action types with holds (part of step 7), live
+components and the formats they use (part of steps C and D), the page by key (B), and a trigger
+(step 8), all for one kind of thing. The rest then follows a pattern that already works.
 
 ## From today to this
 
@@ -448,7 +631,8 @@ shape kept readable until nothing uses it. Step 0 comes before the rest:
    actions; one hold for every action. *Large; the biggest change for the apps.*
 8. **Triggers.** Later, `after` and watching become triggers. *Medium.*
 9. **Runs.** Tasks split into task + runs. *Medium.*
-10. **Sources.** Slack moves onto the source interface, then the first plugin. *Large.*
+10. **Integrations.** The integration interface and kinds; Slack, GitHub, Linear, Claude Code and
+    Codex move onto it, each can be turned off, then the first plugin (Discord). *Large.*
 
 The UI moves alongside, each step also on its own:
 
