@@ -17,5 +17,5 @@
     "noEmit": true,
     "paths": { "@/*": ["./src/renderer/*"] }
   },
-  "include": ["src", "test", "e2e", "*.config.ts"]
+  "include": ["src", "test", "e2e", "profile", "*.config.ts"]
 }

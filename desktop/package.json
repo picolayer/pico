@@ -10,10 +10,11 @@
     "dev": "sh scripts/native && electron-vite dev",
     "build": "sh scripts/native && electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "lint": "oxlint src test e2e && oxfmt --check",
+    "lint": "oxlint src test e2e profile && oxfmt --check",
     "format": "oxfmt",
     "test": "vitest run",
     "e2e": "bun run build && playwright test",
+    "profile": "bun run build && playwright test -c playwright.profile.config.ts",
     "bundle": "sh scripts/bundle"
   },
   "dependencies": {

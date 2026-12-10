@@ -1,7 +1,8 @@
 // The prompt's text field, with a caret 2 points wide. Chromium draws a 1-point caret and can't be
 // told otherwise, so the field's own is hidden and this one drawn where it would be: in the
-// accent colour, blinking as a Mac's does, steady while you type or move it, and gone while text
-// is selected or the field isn't focused.
+// accent colour, blinking as a Mac's does (on and off twice a second, by a timer: an endless CSS
+// animation would have the page draw every frame), steady while you type or move it, and gone
+// while text is selected or its window doesn't have the keyboard.
 
 import { type ComponentProps, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
@@ -12,6 +13,9 @@ interface Caret {
   /** Changes whenever it moves, so its blinking starts again from on. */
   moved: number
 }
+
+/** How long the caret is on, then off (a Mac's blinks at about this). */
+const BLINK_MS = 530
 
 let measurer: CanvasRenderingContext2D | null = null
 
@@ -30,7 +34,7 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
 
   const place = useCallback(() => {
     const el = field.current
-    if (!el || document.activeElement !== el || el.selectionStart !== el.selectionEnd) {
+    if (!el || !document.hasFocus() || document.activeElement !== el || el.selectionStart !== el.selectionEnd) {
       setCaret(null)
       return
     }
@@ -56,8 +60,12 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
     el.addEventListener('scroll', place)
     el.addEventListener('focus', place)
     el.addEventListener('blur', place)
+    window.addEventListener('focus', place)
+    window.addEventListener('blur', place)
     return () => {
       observer.disconnect()
+      window.removeEventListener('focus', place)
+      window.removeEventListener('blur', place)
       document.removeEventListener('selectionchange', place)
       el.removeEventListener('scroll', place)
       el.removeEventListener('focus', place)
@@ -66,6 +74,15 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
   }, [place])
   // The text changed (and with it where the caret is), or the font did.
   useLayoutEffect(place, [place, props.value, props.style])
+  // On whenever it moves, then off and on until it moves again.
+  const [on, setOn] = useState(true)
+  const moved = caret?.moved
+  useEffect(() => {
+    setOn(true)
+    if (moved === undefined) return
+    const t = setInterval(() => setOn((o) => !o), BLINK_MS)
+    return () => clearInterval(t)
+  }, [moved])
 
   return (
     <div className="prompt-field">
@@ -79,8 +96,8 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
       />
       {caret && (
         <span
-          key={caret.moved}
           className="caret"
+          data-off={on ? undefined : ''}
           aria-hidden
           style={{ left: caret.x, top: caret.y, height: caret.height }}
         />

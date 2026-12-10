@@ -8,11 +8,11 @@
 // island (its page says where that is; the pointer is looked at every 25 ms, as the previous Pico
 // did).
 
-import { BrowserWindow, app, screen } from 'electron'
+import { BaseWindow, BrowserWindow, app, screen } from 'electron'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { ISLAND, type IslandShape } from '../shared/surfaces'
-import { TEST, load, webPreferences } from './pages'
+import { ON_SCREEN, TEST, load, webPreferences } from './pages'
 import type { Surface } from './surface'
 
 /** A rectangle in the window, in points from its top left. */
@@ -44,9 +44,10 @@ const helper = app.isPackaged
   : join(app.getAppPath(), '../target/native/pico-screens')
 
 /** Every screen and its notch; none if that can't be told (the island then drops from the top edge).
- * Tests give the main screen a notch of their own (PICO_NOTCH, "185x32"), or none. */
+ * Tests give the main screen a notch of their own (PICO_NOTCH, "185x32") or none, unless measuring
+ * on screen. */
 function screens(): Promise<ScreenInfo[]> {
-  if (TEST) {
+  if (TEST && !ON_SCREEN) {
     const [width, height] = (process.env.PICO_NOTCH ?? '').split('x').map(Number)
     const b = screen.getPrimaryDisplay().bounds
     const notch = width > 0 && height > 0 ? { x: (b.width - width) / 2, width, height } : null
@@ -127,7 +128,7 @@ export function island(): Surface {
       height: (notch?.height ?? 0) + ISLAND.maxHeight + ISLAND.room,
     })
     bounds = w.getBounds()
-    if (!TEST && !w.isVisible()) w.showInactive()
+    if ((!TEST || ON_SCREEN) && !w.isVisible()) w.showInactive()
   }
 
   /** Find the notch on the main screen; done once the island is placed for it. */
@@ -192,11 +193,10 @@ export function island(): Surface {
       open = true
       w.webContents.send('pico:island-open', shape())
     }
-    // Tests see it open and close on its page, its window never shown.
-    if (!TEST) {
-      w.moveTop()
-      w.focus()
-    }
+    // Tests see it open and close on its page, its window never shown or, measured on screen,
+    // never taking the keyboard.
+    if (!TEST || ON_SCREEN) w.moveTop()
+    if (!TEST) w.focus()
     w.webContents.send('pico:shown')
   }
   // Its page shrinks it back into the notch, then says it's closed (or it's taken as closed soon).
@@ -206,13 +206,19 @@ export function island(): Surface {
     w.webContents.send('pico:island-close')
     resting = setTimeout(rest, 600)
   }
-  // Back in the notch: typing goes back to the app you were in. Put away and straight back, which
-  // can't be seen: all there is of it now is inside the notch (or nothing, without one).
+  // Back in the notch: typing goes back to the app you were in. Electron can only unfocus a window
+  // by putting it away and back, and macOS then shows an old frame of it for a moment, with a
+  // shadow (the island jiggled at the end of closing). So the island's window is left alone: an
+  // invisible window of Pico's takes the keyboard and goes, and macOS gives it back to your app.
+  // Measured on screen, it does so every time, as it would after typing.
+  const keyboard = new BaseWindow({ ...drawn, width: 1, height: 1, x: 0, y: 0, transparent: true })
   const rest = () => {
     clearTimeout(resting)
-    if (open || w.isDestroyed() || TEST || !w.isFocused()) return
-    w.hide()
-    w.showInactive()
+    if (open || w.isDestroyed() || (TEST && !ON_SCREEN)) return
+    if (!w.isFocused() && !ON_SCREEN) return
+    keyboard.showInactive()
+    keyboard.focus()
+    keyboard.hide()
   }
 
   return {
@@ -231,6 +237,7 @@ export function island(): Surface {
       clearTimeout(settling)
       clearTimeout(resting)
       clearInterval(follow)
+      keyboard.destroy()
       w.destroy()
     },
   }

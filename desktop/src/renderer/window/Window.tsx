@@ -51,11 +51,13 @@ export function Window() {
   usePainted(shown !== null)
   const [sidebar, toggleSidebar] = useSidebar()
   const sidebarLabel = sidebar ? 'Hide Sidebar' : 'Show Sidebar'
-  return (
-    <div className={`window frame${sidebar ? '' : ' no-sidebar'}`} data-testid="window">
+  // Beside the window's buttons, in the sidebar's top row or, without it, a strip across the top:
+  // in the flow of a part the window moves by, as the sidebar's own buttons are, so clicks reach it.
+  const toggle = (
+    <div className="window-top">
       <button
         type="button"
-        className="icon sidebar-toggle"
+        className="icon"
         data-testid="toggle-sidebar"
         aria-label={sidebarLabel}
         title={`${sidebarLabel} (⌃⌘S)`}
@@ -63,8 +65,14 @@ export function Window() {
       >
         <PanelLeft size={15} />
       </button>
+    </div>
+  )
+  return (
+    <div className={`window frame${sidebar ? '' : ' no-sidebar'}`} data-testid="window">
+      {!sidebar && toggle}
       {sidebar && (
         <nav className="sidebar">
+          {toggle}
           <button type="button" className="selected" data-testid="place-inbox">
             <InboxIcon size={14} />
             Inbox

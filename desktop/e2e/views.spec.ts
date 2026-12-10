@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { parse } from '../src/shared/config'
 import { ISLAND } from '../src/shared/surfaces'
-import { dismissed, hotkey, launch, page, pagesOpen, rows, sayElsewhere } from './app'
+import { dismissed, hotkey, islandShown, launch, page, pagesOpen, rows, sayElsewhere } from './app'
 
 test('the window shows the inbox beside its sidebar, and Esc only clears what you typed', async () => {
   const { app, view: window, dir } = await launch({ view: 'window' })
@@ -121,7 +121,7 @@ test('picking a view in Settings closes the windows of the one before and opens 
 test('the hotkey opens the island out of the notch, the prompt below it, and Esc puts it back', async () => {
   const { app, view: island } = await launch({ view: 'island', env: { PICO_NOTCH: '185x32' } })
   const shape = island.getByTestId('island')
-  const box = async () => (await shape.boundingBox())!
+  const box = () => island.evaluate(islandShown)
   await expect(shape).toHaveAttribute('data-phase', 'rest')
 
   await hotkey(app)
@@ -138,7 +138,7 @@ test('the hotkey opens the island out of the notch, the prompt below it, and Esc
   await island.getByTestId('prompt').press('Escape')
   // Back into the notch: its size, and the window can go.
   await expect(shape).toHaveAttribute('data-phase', 'rest')
-  expect(await box()).toMatchObject({ width: 185, height: 32 })
+  expect(await box()).toEqual({ width: 185, height: 32 })
   // And out again.
   await hotkey(app)
   await expect(shape).toHaveAttribute('data-phase', 'open')
@@ -155,7 +155,7 @@ test('without a notch, the island drops from the top edge and goes back up', asy
   expect((await island.getByTestId('prompt').boundingBox())!.y).toBe(0)
   await island.getByTestId('prompt').press('Escape')
   await expect(shape).toHaveAttribute('data-phase', 'rest')
-  expect((await shape.boundingBox())?.height ?? 0).toBe(0)
+  expect((await island.evaluate(islandShown)).height).toBe(0)
   await app.close()
 })
 
@@ -164,20 +164,19 @@ test('the island grows out of the notch in about a quarter of a second, never pa
   await island.getByTestId('prompt').waitFor({ state: 'attached' })
   // Its size every frame for half a second, from now.
   const frames = () =>
-    island.evaluate(() => {
-      const el = document.querySelector('[data-testid=island]')!
+    island.evaluate((shown) => {
+      const measure = new Function(`return (${shown})()`) as () => { width: number; height: number }
       const seen: { t: number; width: number; height: number }[] = []
       const start = performance.now()
       return new Promise<typeof seen>((done) => {
         const tick = () => {
-          const r = el.getBoundingClientRect()
-          seen.push({ t: performance.now() - start, width: r.width, height: r.height })
+          seen.push({ t: performance.now() - start, ...measure() })
           if (performance.now() - start < 500) requestAnimationFrame(tick)
           else done(seen)
         }
         requestAnimationFrame(tick)
       })
-    })
+    }, islandShown.toString())
   const done = (seen: { t: number; width: number }[], width: number) =>
     seen.find((f) => Math.round(f.width) === width)!.t
   const steady = (seen: { width: number }[], growing: boolean) =>

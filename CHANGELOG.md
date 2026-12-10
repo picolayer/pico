@@ -31,6 +31,14 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   rounded panel inset from the window's edges.
 
 ### Fixed
+- The island's motion: nothing dropped or late (profiled on screen, frame by frame, with
+  `bun run profile`). The compositor moves its outline, curves into the top edge included, so
+  the page can't hold it up and the curves never come apart from it; what it shows stays still
+  inside, so nothing wobbles. No jiggle at the end of closing (the keyboard goes back to your app
+  through an invisible window, not by taking the island's away and back, which showed an old
+  frame and a shadow). Its top corners are never square. It starts moving within a frame of the
+  hotkey. The caret blinks by a timer, twice a second, instead of having the page draw every frame.
+- The sidebar's button beside the window's buttons takes clicks.
 - An error dialog ("Cannot read properties of undefined (reading 'config')") when the system's
   appearance changed while Pico was starting. In tests, an error in the app now fails the test
   instead of showing a dialog.

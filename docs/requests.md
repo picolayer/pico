@@ -75,6 +75,15 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The window and Settings framed as in Rex: the sidebar on the window's ground, what's open in
   a rounded panel inset from the window's edges.
 - [x] In the window view ⌥Space puts away the main window only, not Settings.
+- [x] The island still lagged now and then and jiggled like jelly when closing: profiled on screen
+  (Chromium's trace of every frame, and a 120 fps recording of the notch), with rows in it, and
+  checked against the previous app. Fixed: the corners where it meets the top edge were square at
+  first, then blinked smooth; the keyboard was given back by taking its window away and back,
+  which showed an old frame and a shadow; the caret's endless CSS blink had the page draw every
+  frame; opening waited two frames; the page drew each frame of the motion, which Chromium
+  sometimes ran a frame late. Now the compositor moves its outline (curves included), nothing
+  is dropped or late, and `bun run profile` checks it.
+- [x] The sidebar's button by the window's buttons didn't take clicks.
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

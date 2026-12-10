@@ -65,6 +65,34 @@ export async function sayElsewhere(dir: string, text: string): Promise<Request> 
   return (await r.json()) as Request
 }
 
+/** What shows of the island now, from its outline (it's drawn at its open size all along, and
+ * clipped to it), in the page's points: as it's drawn this frame, mid-animation too. Its width
+ * leaves out the curves into the top edge. */
+export function islandShown(): { width: number; height: number } {
+  const path = getComputedStyle(document.querySelector('.island-shape')!).clipPath
+  // Walk it: M x y, H x, V y, A rx ry rotation large sweep x y, Z.
+  const tokens = path.match(/[MHVAZ]|-?\d+(\.\d+)?(e-?\d+)?/g) ?? []
+  const take = { M: 2, H: 1, V: 1, A: 7, Z: 0 } as Record<string, number>
+  const xs: number[] = []
+  const ys: number[] = []
+  let ear = 0
+  for (let i = 0; i < tokens.length;) {
+    const command = tokens[i++]
+    const args = tokens.slice(i, i + take[command]).map(Number)
+    i += take[command]
+    if (command === 'M') (xs.push(args[0]), ys.push(args[1]))
+    else if (command === 'H') xs.push(args[0])
+    else if (command === 'V') ys.push(args[0])
+    else if (command === 'A') {
+      ear ||= args[0]
+      xs.push(args[5])
+      ys.push(args[6])
+    }
+  }
+  // Its width leaves out the curves into the top edge (the first arc's); its bottom is its lowest point.
+  return { width: Math.max(...xs) - Math.min(...xs) - 2 * ear, height: Math.max(0, ...ys) }
+}
+
 /** The pages open now, by name: only the view picked has windows. */
 export const pagesOpen = (app: ElectronApplication) =>
   app.windows().map((w) => /([a-z]+)\.html/.exec(w.url())?.[1] ?? w.url())

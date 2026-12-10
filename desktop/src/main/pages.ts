@@ -6,9 +6,11 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
-/** Tests run the real app with its windows never shown, and nothing of the Mac's touched: no
- * hotkey, no Dock or menu bar icon, a hub of their own. */
-export const TEST = process.env.PICO_TEST === '1'
+/** Tests run the real app with nothing of the Mac's touched: no hotkey, no Dock or menu bar icon,
+ * a hub of their own, nothing taking the keyboard. Their windows are never shown, except to
+ * measure how the island draws on screen (PICO_TEST=shown, `bun run profile`). */
+export const TEST = process.env.PICO_TEST === '1' || process.env.PICO_TEST === 'shown'
+export const ON_SCREEN = process.env.PICO_TEST === 'shown'
 
 export type Page = 'panel' | 'window' | 'island' | 'settings'
 

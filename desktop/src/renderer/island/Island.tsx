@@ -20,8 +20,26 @@ const CLOSING_MS = 200
 /** Where there's no notch it rests as a sliver of nothing at the top edge's middle. */
 const NO_NOTCH = { width: 160, height: 0 }
 
-/** How far its sides curve out into the top edge, open. */
+/** How far its sides curve out into the top edge (styles.css, .island-shape's room for them). */
 const EAR = 10
+
+/** The island's outline in its shape's box (`EAR` wider each side than the island): the top edge,
+ * flush with the screen's; the curve where each side meets it (`ear`); the sides `side` in from
+ * the island's edges, down to `height`; the bottom corners `radius` round. Always the same steps,
+ * so one outline moves smoothly into another. */
+function outline(side: number, height: number, radius: number, ear: number): string {
+  const left = EAR + side
+  const right = EAR + ISLAND.width - side
+  const r = Math.min(radius, height / 2, (right - left) / 2)
+  const e = Math.min(ear, height)
+  return [
+    `M ${left - e} 0 H ${right + e}`,
+    `A ${e} ${e} 0 0 0 ${right} ${e}`,
+    `V ${height - r} A ${r} ${r} 0 0 1 ${right - r} ${height}`,
+    `H ${left + r} A ${r} ${r} 0 0 1 ${left} ${height - r}`,
+    `V ${e} A ${e} ${e} 0 0 0 ${left - e} 0 Z`,
+  ].join(' ')
+}
 
 export function Island() {
   const api = useApi()
@@ -40,17 +58,27 @@ export function Island() {
     void api.islandShape().then(setShape)
     return api.onIslandShape(setShape)
   }, [api])
+  /** Where it is now, for what the app says next. */
+  const now = useRef({ shape, phase })
+  now.current = { shape, phase }
+  const island = useRef<HTMLDivElement>(null)
   useEffect(
     () =>
       api.onIslandOpen((s) => {
-        const mine = ++turn.current
-        // At rest in this notch first, then open out of it.
+        turn.current++
+        setSettled(false)
+        // Out of the notch it rests in (or back out, if it was going in), from the next frame.
+        if (JSON.stringify(s) === JSON.stringify(now.current.shape) && now.current.phase !== 'open') {
+          setPhase('open')
+          return
+        }
+        // Another notch: at rest in it first (drawn so at once, its style worked out now), then out.
         flushSync(() => {
           setShape(s)
           setPhase('rest')
-          setSettled(false)
         })
-        requestAnimationFrame(() => requestAnimationFrame(() => turn.current === mine && setPhase('open')))
+        void island.current?.getBoundingClientRect()
+        setPhase('open')
       }),
     [api],
   )
@@ -92,18 +120,30 @@ export function Island() {
   // Where the island is, for the app: the pointer goes through everywhere else. At rest, the
   // notch (a click there opens it), or nowhere without one.
   const centred = (width: number, height: number) => ({ x: (innerWidth - width) / 2, y: 0, width, height })
-  const hot = open ? centred(ISLAND.width + EAR * 2, bodyHeight) : shape.notch && centred(rest.width, rest.height)
+  const hot = open
+    ? centred(ISLAND.width + EAR * 2, bodyHeight)
+    : shape.notch && centred(rest.width + EAR * 2, rest.height)
   const hotKey = JSON.stringify(hot)
   useEffect(() => api.islandHot(JSON.parse(hotKey)), [api, hotKey])
 
+  // The island is drawn at its open size all along, still; what shows of it is clipped to its
+  // outline now (the notch, or open), and the outline moves. The compositor animates a clip by
+  // itself, frame after frame, whatever the page is doing; the curves into the top edge are part
+  // of the outline, so they move with its sides exactly; and what's in it never moves, so it
+  // can't wobble.
+  const full = top + ISLAND.maxHeight
+  const width = open ? ISLAND.width : rest.width
+  const height = open ? bodyHeight : rest.height
+  const radius = open ? ISLAND.radius : Math.min(10, rest.height / 2)
+  const side = (ISLAND.width - width) / 2
+  // Without a notch there's nothing at rest, curves included.
+  const ear = open || shape.notch ? EAR : 0
   const style = {
     '--top': `${top}px`,
-    '--width': `${open ? ISLAND.width : rest.width}px`,
-    '--height': `${open ? bodyHeight : rest.height}px`,
-    '--radius': `${open ? ISLAND.radius : Math.min(10, rest.height / 2)}px`,
-    '--ear': `${open ? EAR : 0}px`,
-    '--body-width': `${ISLAND.width}px`,
-    '--body-max': `${top + ISLAND.maxHeight}px`,
+    '--island-width': `${ISLAND.width}px`,
+    '--ear': `${EAR}px`,
+    '--full': `${full}px`,
+    '--clip': `path('${outline(side, height, radius, ear)}')`,
   } as CSSProperties
 
   return (
@@ -111,24 +151,27 @@ export function Island() {
     // click anywhere else.
     <div className="island-room" onMouseDown={(e) => e.target === e.currentTarget && api.dismiss()}>
       <div
+        ref={island}
         className="island"
         data-testid="island"
         data-phase={phase}
         data-settled={settled || undefined}
+        data-width={width}
+        data-height={height}
         style={style}
         onMouseDown={() => !open && api.open()}
-        onTransitionEnd={(e) => {
-          if (e.target !== e.currentTarget || e.propertyName !== 'height') return
-          if (phase === 'open') setSettled(true)
-          else if (phase === 'closing') {
-            turn.current++
-            rested()
-          }
-        }}
       >
-        <span className="ear left" />
-        <span className="ear right" />
-        <div className="island-shape">
+        <div
+          className="island-shape"
+          onTransitionEnd={(e) => {
+            if (e.target !== e.currentTarget || e.propertyName !== 'clip-path') return
+            if (phase === 'open') setSettled(true)
+            else if (phase === 'closing') {
+              turn.current++
+              rested()
+            }
+          }}
+        >
           <div className="island-body" ref={body}>
             <Inbox notice={shown?.notice ?? null} onDismiss={() => api.dismiss()} />
           </div>

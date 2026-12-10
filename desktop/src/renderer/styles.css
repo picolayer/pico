@@ -147,20 +147,11 @@ body.page-island {
   border-radius: 1px;
   background: var(--pico-accent);
   pointer-events: none;
-  /* On, then off, as a Mac's caret blinks; it starts on again whenever it moves. */
-  animation: caret-blink 1.06s steps(1, end) infinite;
 }
 
-@keyframes caret-blink {
-  from {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0;
-  }
-  to {
-    opacity: 0;
-  }
+/* Off, between blinks (inbox/Prompt.tsx). */
+.caret[data-off] {
+  opacity: 0;
 }
 
 .prompt::placeholder {
@@ -356,15 +347,28 @@ button.icon:hover {
 
 /* Without its sidebar, the place takes the width, below a strip for the window's buttons. */
 .frame.no-sidebar {
-  padding: 40px 8px 8px;
+  flex-direction: column;
+  padding: 0 8px 8px;
 }
 
-/* The sidebar's button, beside the window's own, whether the sidebar is there or not. */
-.sidebar-toggle {
-  position: absolute;
-  top: 6px;
-  left: 76px;
-  z-index: 1;
+/* The row of the window's buttons (centred 20 points down), with the sidebar's button beside
+   them: the sidebar's first row, or the strip across the top without it. */
+.window-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  margin-bottom: 12px;
+  padding-left: 68px;
+}
+
+.window .sidebar {
+  padding-top: 0;
+}
+
+.frame.no-sidebar .window-top {
+  height: 40px;
+  margin-bottom: 0;
 }
 
 .place {
@@ -380,79 +384,58 @@ button.icon:hover {
   inset: 0;
 }
 
-/* Hangs from the top edge, centred: as wide and tall as the notch at rest, the inbox's size open.
-   Out of the notch quickly, settling without going past where it ends up; back in a little
-   quicker. Its corners and the curves into the top edge move with it. */
+/* Hangs from the top edge, centred, at whole points: the island at its open size, still, shown
+   through its clip (Island.tsx). Out of the notch quickly, settling without going past where it
+   ends up; back in a little quicker. Only what shows of it takes the pointer. */
 .island {
   --glide: cubic-bezier(0.32, 0.72, 0, 1);
   --move: 200ms;
   position: absolute;
   top: 0;
   left: 50%;
-  width: var(--width);
-  height: var(--height);
-  transform: translateX(-50%);
-  transition:
-    width var(--move) var(--glide),
-    height var(--move) var(--glide);
+  width: var(--island-width);
+  height: var(--full);
+  margin-left: calc(var(--island-width) / -2);
+  pointer-events: none;
 }
 
 .island[data-phase='open'] {
   --move: 260ms;
 }
 
-/* Open and grown, its height follows what it shows in the same frame: easing it would show the
-   inbox cut off for a moment. */
-.island[data-settled] {
-  transition:
-    width var(--move) var(--glide),
-    height 0s;
-}
-
-/* Black like the notch, its top flush with the screen's edge, its bottom corners round, no shadow.
-   It clips
-   what it shows without scrolling it: the prompt takes focus while the shape is the notch's size,
-   and focus would scroll the prompt into view, leaving it up there once open. */
+/* Black like the notch: its outline (Island.tsx) flush with the screen's edge at the top, curving
+   out into it at the sides as the notch's do, round at the bottom; no shadow. Room either side
+   for those curves. It clips what it shows without scrolling it: the prompt takes focus while the
+   outline is the notch's, and focus would scroll the prompt into view. */
 .island-shape {
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--ear) * -1);
+  right: calc(var(--ear) * -1);
   overflow: clip;
   background: #000;
   color: var(--pico-text);
-  border-radius: 0 0 var(--radius) var(--radius);
-  transition: border-radius var(--move) var(--glide);
+  clip-path: var(--clip);
+  pointer-events: auto;
+  transition: clip-path var(--move) var(--glide);
 }
 
-/* Where it meets the top edge, its sides curve out into it. */
-.ear {
-  position: absolute;
-  top: 0;
-  width: var(--ear);
-  height: var(--ear);
-  transition:
-    width var(--move) var(--glide),
-    height var(--move) var(--glide);
+/* Open and grown, it follows what it shows in the same frame: easing it would show the inbox cut
+   off for a moment. */
+.island[data-settled] .island-shape {
+  transition: none;
 }
 
-.ear.left {
-  right: 100%;
-  background: radial-gradient(circle at 0 100%, transparent calc(var(--ear) - 0.5px), #000 var(--ear));
-}
-
-.ear.right {
-  left: 100%;
-  background: radial-gradient(circle at 100% 100%, transparent calc(var(--ear) - 0.5px), #000 var(--ear));
-}
-
-/* What it shows, at its full width whatever the shape's (the shape clips it while it grows),
-   below the notch, fading in once it's out. */
+/* What it shows, below the notch, fading in once it's out, still while the clip moves. Its own
+   layer: the clip moving over it doesn't draw it again. */
 .island-body {
+  will-change: opacity;
   position: absolute;
   top: 0;
-  left: 50%;
-  width: var(--body-width);
-  max-height: var(--body-max);
-  transform: translateX(-50%);
+  left: var(--ear);
+  width: var(--island-width);
+  max-height: var(--full);
   padding-top: var(--top);
   display: flex;
   flex-direction: column;
