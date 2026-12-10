@@ -86,7 +86,7 @@ Every turn ends with a **report** in a fixed format, enforced by the agent itsel
  "options": ["..."], "recommendation": "...", "proof": "PR link / test output"}
 ```
 
-A worker that needs a decision ends its turn; the lead resumes the same session with your answer.
+A worker that needs a decision ends its turn; the lead resumes the same session with your answer. *(Superseded 2026-12-10: every agent is ephemeral; your answer starts a new run with the last one's handover. See [model.md](model.md) → Ephemeral agents.)*
 Nothing sits blocked waiting. Permission prompts arrive as events (`can_use_tool` over
 stream-json) and become decision cards unless an autonomy rule covers them. A worker that goes
 silent produces a signal after a timeout.
@@ -458,7 +458,7 @@ check every so often, or a Slack message it waits for), and a step that can only
 something else says so (`after`), so it starts then instead of starting now and coming back
 blocked.
 
-Some work is better in one long session (a long refactor with lots of local state). Pico should
+*(Decided 2026-12-10: every agent is ephemeral, one step and gone; see [model.md](model.md) → Ephemeral agents. What follows was the earlier plan.)* Some work is better in one long session (a long refactor with lots of local state). Pico should
 choose, per kind of task, from evidence:
 
 - **Benchmarks.** A fixed set of real tasks from the log (a fix, an investigation, a review, a

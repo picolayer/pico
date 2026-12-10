@@ -109,7 +109,7 @@ with X* (look back), *do this* (hand off), and *why* (ask before deciding).
 
 ## The concepts
 
-Fifteen, in four groups. Each is defined by what it means, not by where it shows.
+Sixteen, in four groups. Each is defined by what it means, not by where it shows.
 
 ### What happens
 
@@ -175,11 +175,17 @@ column.
 in which context, and what it may do alone. It says nothing about which agent runs it. A task
 may be split into **subtasks** (`part_of` it), when the lead allows (see Work that splits).
 
-**Run**: one agent session working on a task: which agent and account, on which place, its
-session id, from start to end, and its **report** (the format agents end every turn with, kept as it is today).
+**Run**: one agent session doing one step of a task, in one role (planner, test writer,
+implementer, reviewer, …), and then gone: which agent and account, on which place, its session id,
+from start to end, and its **report** (the format agents end every turn with, kept as it is today).
 A task has one or more runs: a retry, a resume after usage ran out, a move to another agent each
 add a run, so none overwrites the last. A task's status is its latest run's, and its result is
 the latest report's.
+
+**Playbook**: how a kind of work gets done: its steps, each one run in a role (plan, review the
+plan, write tests, implement, verify, review), what passes between them, and when it applies (the
+kind of work, its size and risk, the project). Playbooks come from research and from outcomes, are
+tested on past work before they're used, and are measured after (see Playbooks).
 
 ### You
 
@@ -295,6 +301,9 @@ These are what make the semantics straightforward, and are checked in code:
 10. **Learn once, then deterministic.** What the model works out and will need again is written
     down as a detector or a rule, tested on what it was learned from, and runs as code. The model
     is asked again only when that stops working.
+11. **Agents are ephemeral, and never watch or wait.** A run does one step, reports, and ends; the
+    next step is a new run, handed what it needs. Watching PRs, CI, messages and time is the hub's
+    job, and what it sees becomes events that start new work.
 
 ## Learning
 
@@ -333,7 +342,7 @@ write for each module. It can ask for **subtasks**, and the **lead decides**.
 
 - **Asking.** A run asks through a Pico tool it's given (`request_subtasks`), or in its report
   (`split`): each subtask's goal and instructions, whether they can run side by side, and which
-  agent would suit it. Then it waits.
+  agent would suit it. Then it ends: runs never wait.
 - **The lead decides**, by a policy first and its judgement second. The policy (Settings → Work)
   says whether work may split at all, how many subtasks may run at once, how deep (by default
   subtasks can't split again), on which agents and models, and how much usage it may spend
@@ -343,14 +352,77 @@ write for each module. It can ask for **subtasks**, and the **lead decides**.
   same thread, with the parent's project, context and shield or less. One that changes files gets
   its own worktree, branched from the parent's, so they don't collide. Each may run on a different
   agent.
-- **The parent gathers them.** It waits ("waiting on 3 of 4"); when they're done, or one is
-  blocked, its run resumes with their reports, puts the work together and reports as one. Their
-  questions go to the parent first, and come to you only when only you can answer (a permission
-  beyond the shield, a decision that's yours).
+- **A new run gathers them.** The task shows "3 of 4 done"; when they're done, or one is blocked,
+  the hub starts a new run (the integrator) with their reports, which puts the work together and
+  reports as one. Their questions go to the lead first, and come to you only when only you can
+  answer (a permission beyond the shield, a decision that's yours).
 - **You see one piece of work.** The task's chip says how many agents are on it; Tasks and the
   thread show the tree; stopping the parent stops them all.
 - **Not the same as an agent's own subagents** (Claude Code's Task tool), which stay inside one run
   and need nothing from Pico.
+- **Planned splits are playbooks.** When the roles are known ahead (tests, code, review), the hub
+  runs the playbook itself; an orchestrator run is for open-ended splits only: its whole job is to
+  return the subtasks, and it ends.
+
+## Playbooks
+
+How work gets done is something Pico learns, tests and improves, not something fixed in a prompt.
+A **playbook** is a recipe for a kind of work, run by the hub step by step, each step an ephemeral
+run in a role.
+
+**For example**, a change of some size in a repo:
+
+| Step | Role | Gets | Gives |
+|---|---|---|---|
+| Plan | planner | the request, the thread, the repo's knowledge | a plan |
+| Review the plan | reviewer, on another model | the plan, the code it touches | findings; the plan revised if needed |
+| (Approve) | you, only when it's large or risky | the plan, laid out as a choice | go, or a change |
+| Write tests | test writer | the plan; may not change the code under test | failing tests that state the behaviour, from user stories |
+| Implement | implementer | the plan and the tests | code that makes them pass |
+| Verify | verifier | the change | checks, and proof: screenshots, recordings, before and after |
+| Review | adversarial reviewer | the diff, the plan | findings the lead checks against the code |
+| Open the PR | the hub | everything above | the PR, its card |
+
+A small fix skips most of it (implement, verify, PR); an investigation is research, then a
+write-up; a failing check is its own playbook (fix with the log, push, done or escalate).
+
+- **Roles are least privilege.** Each role gets only the tools and access its step needs: a
+  reviewer reads, a test writer doesn't touch the code under test, a planner changes nothing.
+- **The hub runs the playbook**, deterministically, and hands each step what the last one made.
+  The lead's judgement is for choosing the playbook and for what's in between, not for running it.
+- **Choosing one.** By the kind of work, its size and risk, and the project (a project can name
+  its own); rules first, then the lead. You can say which ("plan it first").
+- **Where practices come from.** A research task reads what Anthropic, OpenAI, Google DeepMind and
+  others publish about working with agents, and what's learned from outcomes and your corrections.
+  Each candidate becomes a proposed playbook or a change to one, with its source.
+- **Tested before used.** A proposal is run on past work (the benchmarks: real requests, at the
+  commit they started from) beside the current playbook, comparing results (checks, review
+  findings, whether you kept it), time, cost and how much of your attention it took. A card shows
+  the comparison ("Plan, then review: 18% fewer failed reviews, 9% more cost. Use it for changes
+  over 200 lines?"), and you adopt it, or a policy does.
+- **Measured after.** Every playbook's results are tracked per kind of work; one that gets worse is
+  flagged, and versions are kept, so going back is one step.
+
+## Ephemeral agents
+
+Every agent does one step and ends. There is never a long session to compact, and nothing drifts.
+
+- **One run, one step, one report.** The report is what survives, with a **handover**: what was
+  done, what's left, where things are, what was decided and why. Commits, artifacts and the
+  report are the only state a run leaves.
+- **Context comes in, or is fetched.** The context builder gives each run what its step needs
+  (the thread, the plan, knowledge, earlier reports, the files that matter) within a size budget,
+  and a Pico tool lets it ask for more, read-only: the thread, a report, the PR's state, a person,
+  the project's process.
+- **Answers start a new run.** When a step needs you, it reports and ends; your answer starts a new
+  run with the handover and the answer, instead of resuming a session. (This replaces resuming the
+  worker's session, in design.md.)
+- **Agents never watch or wait.** The hub watches PRs, CI, messages and time; what it sees becomes
+  an event, and the lead starts new work from it ("CI failed on #43" starts the fix playbook with
+  the log).
+- **The cost, and why it's worth it.** A new run reads again what a long session would remember.
+  Short, focused context and prompt caching keep that small, and it buys runs that can move
+  between places, models and accounts, that never rot, and that are each easy to check.
 
 ## How work is organized, and where it stands
 
@@ -1172,6 +1244,10 @@ together, in seven ways. The concepts stay; how they're hosted changes.
 6. **The context builder is a part of its own**, because short sessions depend on it.
 7. **Observability has a store of its own**, so decision records and traces can be rich without
    slowing the log.
+
+Later the same day, playbooks and ephemeral agents added two more: **the hub runs playbooks**
+(steps, roles and handovers, deterministically), and **no run is ever resumed**: a new run with a
+handover takes its place, which is also what lets runs move between places.
 
 ### Today's crates, then
 
