@@ -563,7 +563,7 @@ defines, and you choose what goes where. No integration draws its own UI.
 | Corner (row) | a state at a glance: "Draft", "CI 9/12", the age, new | Badge: 1 on a row, 2 open |
 | Chips (row) | what it's about | Pill: up to 4, then "+n" |
 | Summary (row) | one line of what was found | Line |
-| Body (open) | the content, in order | Line, Progress, Facts, Checks, Log (the failing part), List, Text, Quote, Draft, Form, Image, Diff (as a summary) |
+| Body (open) | the content, in order | Line, Progress, Facts, Checks, Log (the failing part), List, Text, Quote, Draft, Form, Image, Chart, Artifact, Diff (as a summary) |
 | Actions (open) | what you can do | up to 3 buttons; the rest in the menu |
 | Menu (right-click, long press) | everything you can do with it | any action |
 
@@ -594,6 +594,9 @@ format shows at full size.
 | Timeline | dated entries (a thread, a PR's conversation) | the page only |
 | Table | columns and rows | 5 columns; the page only |
 | Map | concepts and how they connect, each coloured by how well you know it | the page only |
+| Chart | a Vega-Lite chart: lines, bars, points, with tooltips | — |
+| Artifact | an artifact's preview, opening it | — |
+| Trace | runs over time: a lane per agent, bars by kind, links, replay | the page only |
 
 **Components** are what fills the places: a kind (`github.ci`), a format, the places it may go,
 where it goes by default, and its data. Two sorts:
@@ -674,6 +677,68 @@ useful on its own: refs as entities (step 5), action types with holds (part of s
 components and the formats they use (part of steps C and D), the page by key (B), and a trigger
 (step 8), all for one kind of thing. The rest then follows a pattern that already works.
 
+## Artifacts agents make
+
+Any agent (Claude Code, Codex, Gemini, a local model) can make something for you to look at or use:
+a chart, a graph, a diagram, a table to sort, a small interactive page. These are **artifacts**:
+entities with a key (`a12`), linked to the run that made them and to their thread, versioned
+(each change a new version), and kept in the task's folder.
+
+- **One format every agent can write and read.** An artifact is a folder: `artifact.md`
+  (Markdown, with fenced blocks in standard languages: `vega-lite` for charts, `mermaid` for
+  diagrams, `csv` for tables, and Pico's own formats as fenced JSON: facts, checks, map, trace)
+  and the data files it uses. Any agent can make one, read another's as context, and add a version.
+  Nothing in it is Claude-specific.
+- **Interactive when it needs to be.** An artifact may add one page (`index.html`, its scripts and
+  data inside it), shown in a sandboxed web view: no network, and nothing from Pico but its own
+  files. Pico keeps a picture of it for places that can't run it (a notification, the CLI).
+- **Shown in the app.** A card shows it as an **Artifact** block (the chart itself, or its
+  picture), and it opens full size in the reader or a window of its own on the Mac, and as a
+  screen on the iPhone. No browser needed.
+- **Sharable.** Share makes one self-contained HTML file, a PDF or an image, sends it to a
+  teammate's Pico, or posts it through an integration (a Slack file, a gist). Each is an action you
+  approve, since it sends what's in it out of Pico.
+- **The same sandbox as extension pages**: to the apps, an artifact's page and an extension's page
+  are one thing.
+
+Three formats come with it: **Chart** (a Vega-Lite spec, on cards and pages), **Artifact** (a
+preview that opens it, on cards and pages) and **Trace** (below, pages only).
+
+## Picos and bots working together
+
+- **Another Pico is an actor**, tied to its person in the directory. Picos find each other
+  (through the team's Slack, or each other's agent cards) and talk over an agent protocol: an
+  agent card says what each can do and how to reach it, in the style of A2A.
+- **Handing work over.** A task's executor can be a teammate's Pico. Yours sends the handoff (an
+  approval card for you first); theirs shows it to them as a choice ("Oleks's Pico asks: review the
+  ingest PR?"). When they accept, their Pico does it, and the result comes back as an event in your
+  thread. What a teammate's Pico may ask of yours follows what that person may do (their access);
+  nothing runs without you unless a policy of yours says so.
+- **Bots too.** Picos know the bots around them (Ampy in Slack, a deploy bot, an agent behind an
+  MCP server) and what each can answer, from their agent cards or profiles, and can ask them for
+  context: a send_message action, its answers untrusted.
+
+## The trace view
+
+A task's page can show its work as a **trace**, as in the reference you shared: everything its
+runs did, over time, one lane per agent.
+
+| In the reference | In Pico | Today |
+|---|---|---|
+| Title, state, Replay, Share | The task page's header; Share makes it an artifact | partly |
+| When, how many agents, tokens | The task and its subtasks; the usage table | yes |
+| A lane per agent, with bars for thinking, tool calls and waiting | A lane per run, subtasks included; bars from its events | the events are recorded, not drawn |
+| Dotted links between lanes | One run waiting on another (subtasks, `follows`) | with subtasks |
+| A failed step, and its retry | The run's events | recorded |
+| Hover: what a step did, how it ended, time, tokens, cost, Retry | The step's details; Retry is an action | partly |
+| Replay at 0.5×, 1×, 2× | Playing the run's events back | new |
+| Steps, Messages, Raw | The run's steps, its messages, its raw stream | steps exist (in history) |
+| An approval waiting inside the trace | The run's open card, shown in place | new |
+| Model: first token, speed, output, cost | Usage per step (time to first token isn't recorded yet) | partly |
+| Context window by kind, and compaction | Context size per step is recorded; by kind is new | partly |
+
+It's drawn with the **Trace** format, so a trace shared as an artifact looks the same.
+
 ## From today to this
 
 | Today | Becomes |
@@ -707,7 +772,7 @@ components and the formats they use (part of steps C and D), the page by key (B)
 
 Ideas from 2026-12-10, each placed in the model: what it is there, which concepts carry it, and
 whether it exists today (*exists*), in part (*partly built*), is already designed above
-(*designed*), is new to the design (*new*), or needs your answer first (*to define*). None is
+(*designed*), is new to the design (*new*), or comes later (*later*). None is
 built as part of this design; each is a request in [requests.md](requests.md).
 
 ### People
@@ -715,11 +780,11 @@ built as part of this design; each is a request in [requests.md](requests.md).
 | Idea | In the model | Status |
 |---|---|---|
 | Notes about people: who they are, their priorities, how working with each differs, their roles and access | A person's page in sections: who they are (from the directories), priorities (goals, now and overall), how to work with them (what they prefer, how you write to them, what works, how they answer), roles (teams, projects, what they own), access (only from your words), and your own notes. Each field says where it came from; learned from your interactions and theirs. Private: never shown to them or quoted in drafts. | partly built |
-| Find and talk to corporate bots (Ampy at Amplified) | Bots are directory entities of kind bot, with what they can answer. Asking one is a send_message action (yours, or a policy's); its answers are untrusted messages in the thread. | new |
+| Find and talk to corporate bots (Ampy at Amplified) | Bots are actors in the directory, with what they can answer (from their agent cards or profiles). Asking one is a send_message action (yours, or a policy's); its answers are untrusted messages in the thread. See Picos and bots. | designed |
 | Hand tasks to interns and coworkers; ask people for missing context | A task's executor can be a person, not only an agent: Pico drafts the handoff or the questions (an approval card), follows up on a trigger, and their reply ends the run. | new |
 | Learn how well you respond, and shape communication to it | Attention events (how long you read, how long to answer) per card shape become rules for length and format. | partly built |
 | Learn from what you actually sent compared with Pico's draft | Each sent reply keeps the draft and what went out; the differences become writing rules, per person. | partly built |
-| Cross-team collaboration | To define: see the questions below. | to define |
+| Picos hand work to teammates' Picos, and know which Picos and bots exist and what they can be asked | Another Pico is an actor tied to its person; a task's executor can be a teammate's Pico. Handoffs and results go over an agent protocol, within what that person may ask. See Picos and bots. | designed |
 
 ### Cards and the inbox
 
@@ -736,10 +801,10 @@ built as part of this design; each is a request in [requests.md](requests.md).
 | A reminder time typed in the prompt becomes a time pill | A trigger chip in the prompt, changed in place, like person pills. | new |
 | Out of usage: a clear app message with what's paused, not a card | An agent account's state, shown as a banner listing the paused agents and tasks. | designed |
 | Critical alerts | P0 cards as iOS Critical Alerts, which break through Focus and silent mode (Apple must grant the entitlement). | new |
-| Richer notifications than Apple's default | A custom notification view (an iOS notification content extension) showing the card's blocks. | to define |
+| Richer notifications than Apple's default | A custom notification view (an iOS notification content extension) showing the card's blocks. | new |
 | Context modes (work, picolayer, ideas, personal), synced with Apple Focus; pick one at the top | A context selector filters every view; Apple Focus filters set it. | partly built |
 | Good visuals for work in stages and phases | A task's plan and phases as steps; subtasks as a tree. | new |
-| Agent trace timelines | A run's steps on a timeline: tools, files, time, tokens. | partly built |
+| Agent trace timelines | A task's page shows its runs as a trace: a lane per agent, replay, step details, usage and context. See The trace view. | designed |
 
 ### PRs, issues and code
 
@@ -750,7 +815,7 @@ built as part of this design; each is a request in [requests.md](requests.md).
 | In a chosen project, all new work opens PRs and issues | A project policy: work lands as a PR, with an issue. | partly built |
 | An adversarial review of every new PR and issue, checked by the lead | A review task (another agent or model) on each new PR; the lead keeps only findings that cite the code and hold up, and drops the rest. | new |
 | Track comments on PRs; address them, or bring them to you to decide | Comments are events in the PR's home thread; work addresses them, or a card lays out what's asked and the options. | new |
-| A repo maintainer agent and Slack bot | A standing task per repo (triage, dependencies, flaky tests); a bot others can ask, within a policy (read-only answers, new issues). | new |
+| A repo maintainer agent and Slack bot | A standing task per repo (triage, dependencies, flaky tests), and a bot others can ask. To design later. | later |
 | User stories first, for better behaviour tests | Work on a change starts with its user stories, then behaviour tests, then the change. | new |
 | Pico knows the best standards and practices for your stack | Standards per stack, given to workers and kept current. | new |
 | Long-term goals and incentives per project (lower cost, more reliable) | Project goals that the lead and workers weigh in every choice. | new |
@@ -777,7 +842,7 @@ built as part of this design; each is a request in [requests.md](requests.md).
 | Usage caps per kind of work (research, …) | Budgets per task kind; a run stops or asks at its cap. | new |
 | Estimate each request's tokens, time and cost | From similar past runs, shown when you hand work off. | new |
 | Usage left as "about N requests", not a percentage | From the average use per request, per agent account. | new |
-| Jev, to spend fewer tokens on decisions | Bounded choices (triage, which thread, card kind, which agent) go to a decision model first; unsure ones go to the lead. Pico already marks such steps (system1). | partly built |
+| Jev and other decision models, to spend fewer tokens on decisions | Decision models are an integration kind. Bounded choices (triage, which thread, card kind, which agent) go to one first, and unsure ones go to the lead; which model, per kind of choice, by benchmark. Pico already marks such steps (system1). | partly built |
 | Research what Anthropic and other labs advise for agent setups | A research task; what holds up becomes the lead's defaults. | new |
 | Sessions are short-lived; workspace and context are kept and handed over | A principle the model already has (short-lived work). | exists |
 | Pico learns from interactions | Learned rules, from your answers, edits and outcomes. | partly built |
@@ -797,7 +862,7 @@ built as part of this design; each is a request in [requests.md](requests.md).
 |---|---|---|
 | Find conversations that may need your input, even untagged | Watched channels, plus relevance: your projects, your people, your promises. | partly built |
 | Mark messages and threads read when handled | A chat action, when the card closes. | new |
-| Know when you're sick or focusing; reply for you, then bring you back | Your status (Focus, calendar, or you say so); a reply you approve once, sent with the signature; what came in waits for you. | new |
+| Know when you're sick or focusing; reply for you, then bring you back | Pico notices (Focus, calendar, or you say so) and suggests an auto-reply as a card. Once you approve it, Pico itself, by rule and with no agent, answers DMs and mentions while it lasts, once per person, signed "Sent by Pico". When you're back, a card sums up what came in. | new |
 | A setting to add "Sent by Pico" to Slack and email messages | Per integration. | new |
 
 ### Projects, workspaces and this Mac
@@ -823,6 +888,13 @@ built as part of this design; each is a request in [requests.md](requests.md).
 | Local LLMs in Settings, picked by our own benchmarks | Model integrations, benchmarked per kind of work. | new |
 | Fast browsers as integrations | A browser kind, for agents. | new |
 
+### Artifacts
+
+| Idea | In the model | Status |
+|---|---|---|
+| Agents make artifacts: charts, graphs, diagrams, small interactive pages, that any agent can read and write | Artifacts are entities: Markdown with standard fenced blocks (vega-lite, mermaid, csv, Pico's formats) and their data, optionally one sandboxed page. See Artifacts agents make. | designed |
+| Shown in the app by default, on the card or opened from it; sharable | An Artifact block on the card, full size in the reader or its own window, a screen on the iPhone. Sharing (a file, a PDF, a teammate's Pico, an integration) is an action you approve. | designed |
+
 ### Pico the mascot
 
 | Idea | In the model | Status |
@@ -842,16 +914,18 @@ To fold into the concepts above as each is settled:
 - **Estimates and budgets**: per task and per kind of work, from past runs.
 - **Resources and workspaces**: apps and services runs lease, started and stopped by Pico; workspaces for projects without git.
 - **Your own state**: focus, sick, away, context: an entity that policies read.
-- **A decision model before the lead**: bounded choices go to a System-One model (Jev) first.
+- **A decision model before the lead**: bounded choices go to a decision model (Jev, or another, by benchmark) first.
+- **Picos and bots as actors**: a teammate's Pico or a bot can be asked, and handed work, over an agent protocol.
+- **Artifacts**: made by any agent, shown in the app, sharable; with Chart, Artifact and Trace formats.
 
-### Questions for you
+### Settled with you (2026-12-10)
 
-- Cross-team collaboration: your Pico and teammates' Picos sharing threads and handing work to each other, or Pico working in team channels, or something else?
-- Replying while you're sick or focusing sends as you without asking each time. Is a reply you approve once, with "Sent by Pico", what you want?
-- "Custom cards for motivations instead of Apple ones": did you mean notifications, with a richer view than Apple's default?
-- The repo maintainer bot: who may ask it, and what may it do for them (answer, open issues, more)?
-- The agent trace timeline link (x.com) needs a sign-in to open. A screenshot or a few words on what you liked would help.
-- Jev: the System-One decision model from the recent papers? If so, for which choices first?
+- **Cross-team collaboration**: Picos hand work to teammates' Picos, and know the other Picos and bots (in Slack and elsewhere) and what they can be asked.
+- **Replying while you're away**: Pico suggests the auto-reply; once you approve it, Pico runs it by rule, with no agent.
+- **"Motivations"**: Notifications: a richer view than Apple's default.
+- **The repo maintainer**: Designed later.
+- **Agent trace timelines**: From your screenshot: see The trace view.
+- **Jev**: Yes, the decision model; other decision models should work too.
 
 
 ## Keep what works

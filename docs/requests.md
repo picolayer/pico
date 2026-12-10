@@ -609,3 +609,6 @@ live in `design.md` say so.
 - [ ] Integrations and models: Local LLMs in Settings, picked by our own benchmarks. In docs/model.md → Backlog (new).
 - [ ] Integrations and models: Fast browsers as integrations. In docs/model.md → Backlog (new).
 - [ ] Pico the mascot: Running; tired and sweating; rolling; dancing up and down. In docs/model.md → Backlog (new).
+- [ ] Artifacts: agents make charts, graphs, diagrams and small interactive pages that any agent can read and write, shown in the app (on the card, or opened from it), sharable. In docs/model.md → Artifacts agents make (designed).
+- [ ] People: Picos hand work to teammates' Picos, and know the Picos and bots around them and what they can be asked. In docs/model.md → Picos and bots working together (designed).
+- [ ] Cards and the inbox: the trace view, as in the reference shared on 2026-12-10 (lanes per agent, replay, step details, usage, context window). In docs/model.md → The trace view (designed).
