@@ -1,5 +1,9 @@
 # GPUI and React, compared
 
+After this comparison the GPUI app was removed (2026-12-10) and the React app kept: GPUI meant
+fighting its rendering library (its text caret's width needed a fork), and Electron + React is
+what T3 Code, Orca and Linear's desktop app use. The numbers below are why its cost was accepted.
+
 The same app twice: `crates/app` (GPUI, Rust) and `desktop/` (Electron, React), over the same
 hub. Measured by `script/compare` on 2026-12-10, on this Mac (Apple silicon, macOS 27), each app
 over a throwaway data folder with its own hub, warm (not the first launch after signing).

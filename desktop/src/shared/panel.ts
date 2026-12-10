@@ -1,5 +1,5 @@
 // The panel's state, apart from drawing it: what the hub has, what you've sent that it hasn't
-// confirmed, which row is picked. The same rules as the GPUI panel (crates/app/src/spotlight.rs).
+// confirmed, which row is picked.
 
 import { EMPTY_VIEW, type Patch, type View, apply } from './protocol'
 import { ago } from './time'

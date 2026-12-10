@@ -1,5 +1,5 @@
 // Themes: the four that come with Pico, each light and dark, and yours in themes/<name>.toml
-// (a base theme and only the colours you change). The same as crates/app/src/theme.rs.
+// (a base theme and only the colours you change).
 
 import { parse as parseToml } from 'smol-toml'
 

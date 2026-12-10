@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/protocol", "crates/hub", "crates/client", "crates/app", "crates/update", "crates/release"]
+members = ["crates/protocol", "crates/hub", "crates/client"]
 
 [workspace.package]
 version = "0.1.0"
@@ -29,12 +29,7 @@ semicolon_if_nothing_returned = "warn"
 
 [workspace.dependencies]
 pico-protocol = { path = "crates/protocol" }
-pico-hub = { path = "crates/hub" }
 pico-client = { path = "crates/client" }
-pico-update = { path = "crates/update" }
-pico-release = { path = "crates/release" }
-semver = "1"
-minisign = "0.7"
 anyhow = "1"
 serde = { version = "1", features = ["derive", "rc"] }
 thiserror = "2"

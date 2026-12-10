@@ -1,6 +1,6 @@
 // The spotlight panel: the prompt, and below it what you've told Pico, newest first, with how
 // long ago. Enter sends (it shows at once); Esc clears what you typed, then puts the panel away;
-// ↑ and ↓ pick a row. The same behaviour as the GPUI panel.
+// ↑ and ↓ pick a row.
 
 import { type KeyboardEvent, useEffect, useReducer, useRef, useState } from 'react'
 import { type Action, SLOW_MS, initial, label, reduce, rows } from '../../shared/panel'
@@ -32,8 +32,8 @@ export function Panel() {
     const t = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(t)
   }, [])
-  // For measuring (script/compare): how long after the hub kept a request its row was drawn. The
-  // second frame starts once the first, with the row, has been drawn, as the GPUI app measures.
+  // For measuring (PICO_TRACE_FILE): how long after the hub kept a request its row was drawn. The
+  // second frame starts once the first, with the row, has been drawn.
   const newest = state.view.requests[0]
   useEffect(() => {
     if (!state.loaded) return

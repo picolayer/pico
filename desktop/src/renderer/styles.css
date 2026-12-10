@@ -1,5 +1,5 @@
-/* Pico's look, from the CSS variables the settings set (src/shared/look.ts): the same sizes,
-   spacing and corners as the GPUI app. Spacing: 4, 8, 12, 16, 24, 32. */
+/* Pico's look, from the CSS variables the settings set (src/shared/look.ts).
+   Spacing: 4, 8, 12, 16, 24, 32. */
 
 :root {
   --font: system-ui, -apple-system, sans-serif;

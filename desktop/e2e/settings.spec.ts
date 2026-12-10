@@ -1,6 +1,5 @@
 // End to end: the real Settings window, driven by clicks and typing as you would, writing a real
-// config.toml. Each test is something you'd do in Settings; the GPUI app's tests tell the same
-// stories (crates/app/tests/settings.rs).
+// config.toml. Each test is something you'd do in Settings.
 
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

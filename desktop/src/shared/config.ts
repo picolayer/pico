@@ -1,6 +1,5 @@
-// Your settings, in config.toml beside the hub's files: the same file and rules as the GPUI app
-// (crates/app/src/config.rs). A setting left out keeps its default; a misspelt one is an error,
-// so a typo never silently does nothing.
+// Your settings, in config.toml beside the hub's files. A setting left out keeps its default; a
+// misspelt one is an error, so a typo never silently does nothing.
 
 import { parse as parseToml } from 'smol-toml'
 
@@ -141,7 +140,7 @@ export function parse(text: string): Config {
   return c
 }
 
-/** The file written the first time, every setting with what it does: as the GPUI app writes it. */
+/** The file written the first time, every setting with what it does. */
 export function template(hotkey: string): string {
   const d = defaults()
   return `# Pico's settings. Edit and save, or use Settings (⌘,): changes apply at once.

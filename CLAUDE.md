@@ -5,7 +5,9 @@
 - **One feature at a time.** Build it, hand it over runnable with how to try it, and change it until the user is
   satisfied; only then propose the next. Don't start the next feature unasked.
 - **Every feature ships with** behaviour tests (stories), end-to-end tests, and budget checks with benchmarks.
-- **Before every commit:** `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`,
-  `cargo test --workspace`, and `cargo budgets` when the hub changed.
+- **Before every commit:** for the hub, `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace`, and `cargo budgets` when it changed; for the app (`desktop/`), `bun run typecheck`,
+  `bun run lint`, `bun run test` and `bun run e2e`.
+- **No forks of dependencies.** When a library can't do something, say so and offer a choice.
 - **Commits:** Conventional Commits, a CHANGELOG entry, and every request in docs/requests.md, ticked when done.
 - **The previous app** (`~/Developer/pico`) is the reference for what worked: port its good behaviour, don't lose it.

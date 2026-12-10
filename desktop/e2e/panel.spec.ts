@@ -1,5 +1,5 @@
 // End to end: the real panel in the real app, driven by keyboard input as you would, against a
-// real hub. Each test is a story the GPUI panel's tests tell too (crates/app/tests/spotlight.rs).
+// real hub. Each test is a story you can count on.
 
 import { expect, test } from '@playwright/test'
 import { dismissed, launch, rows, sayElsewhere } from './app'

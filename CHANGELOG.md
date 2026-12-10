@@ -6,6 +6,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 
 ## [Unreleased]
 
+### Removed
+- The GPUI desktop app (`crates/app`), with the updater and release tool made for it
+  (`crates/update`, `crates/release`) and its scripts: the Electron and React app in `desktop/`
+  replaces it (docs/compare.md). Releasing and updates are planned for Electron
+  (docs/releasing.md).
+
 ### Added
 - **Pico React** (`desktop/`): the desktop app again in Electron and React, over the same hub and
   `config.toml`: the panel, Settings, Dock and menu bar icons, menus, hotkey, themes, corners and

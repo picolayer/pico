@@ -1,8 +1,8 @@
 # Pico React
 
-Pico's desktop app in Electron and React, over the same Rust hub as the GPUI app
-(`crates/app`): the spotlight panel, Settings, the Dock and menu bar icons, the menus, the hotkey,
-themes and `config.toml`. Same behaviour, same files, same tests (ported).
+Pico's desktop app, in Electron and React, over the Rust hub (`crates/hub`): the spotlight
+panel, Settings, the Dock and menu bar icons, the menus, the hotkey, themes and `config.toml`.
+It replaced a GPUI build of the same app ([docs/compare.md](../docs/compare.md)).
 
 - `src/main`: the main process. It starts or finds the hub, holds its token, follows its
   stream, and relays to the windows. It also owns the windows, menus, hotkey and config watching.

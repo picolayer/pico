@@ -30,7 +30,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 /** Tests run the real app with its windows never shown, and nothing of the Mac's touched: no
  * hotkey, no Dock or menu bar icon, a hub of their own. */
 const TEST = process.env.PICO_TEST === '1'
-/** For measuring (script/compare): where to log how long rows from the hub took to be drawn. */
+/** For measuring: where to log how long rows from the hub took to be drawn (PICO_TRACE_FILE). */
 const TRACE_FILE = process.env.PICO_TRACE_FILE
 // Hidden from the Dock from the very start, so a test run doesn't flash an icon.
 if (TEST) app.dock?.hide()
