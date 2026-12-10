@@ -41,6 +41,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
   later, the window.
 - [x] The hand cursor only over links, as in Mac apps; the arrow over everything else.
 - [x] Switching theme or mode in Settings makes the window glitch or blink.
+- [x] The switch's knob presses against its track's edges.
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.
