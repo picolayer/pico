@@ -22,7 +22,12 @@ export default defineConfig({
     resolve: { alias: { '@': resolve('src/renderer') } },
     build: {
       rollupOptions: {
-        input: { panel: resolve('src/renderer/panel.html'), settings: resolve('src/renderer/settings.html') },
+        input: Object.fromEntries(
+          ['panel', 'window', 'island', 'notch', 'settings'].map((page) => [
+            page,
+            resolve(`src/renderer/${page}.html`),
+          ]),
+        ),
       },
     },
   },

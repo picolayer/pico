@@ -78,12 +78,23 @@
   }
 }
 
+/* ── The inbox: the prompt and what you've told Pico, in every view ─────────────────────── */
+
+.inbox {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 /* ── The panel ─────────────────────────────────────────────────────────────────────────── */
 
-/* The panel's window is clear around the panel: setting color-scheme would otherwise give the
-   page an opaque background. */
+/* The panel's and the island's windows are clear around what they draw: setting color-scheme
+   would otherwise give the page an opaque background. */
 html:has(body.page-panel),
-body.page-panel {
+body.page-panel,
+html:has(body.page-island),
+body.page-island {
   background: transparent;
 }
 
@@ -113,8 +124,13 @@ body.page-panel {
     0 1px 4px rgb(0 0 0 / 0.3);
 }
 
-.prompt {
+.prompt-field {
   flex: none;
+  position: relative;
+}
+
+/* Its caret is drawn by Pico (inbox/Prompt.tsx), 2 points wide: Chromium's is 1. */
+.prompt {
   width: 100%;
   padding: 12px 16px;
   border: 0;
@@ -122,7 +138,29 @@ body.page-panel {
   background: transparent;
   font-size: var(--prompt);
   line-height: var(--field-line);
-  caret-color: var(--pico-accent);
+  caret-color: transparent;
+}
+
+.caret {
+  position: absolute;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--pico-accent);
+  pointer-events: none;
+  /* On, then off, as a Mac's caret blinks; it starts on again whenever it moves. */
+  animation: caret-blink 1.06s steps(1, end) infinite;
+}
+
+@keyframes caret-blink {
+  from {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 .prompt::placeholder {
@@ -211,6 +249,139 @@ body.page-panel {
 .empty {
   padding: 12px;
   color: var(--pico-dim);
+}
+
+/* ── The window ────────────────────────────────────────────────────────────────────────── */
+
+html:has(body.page-window) {
+  background: var(--pico-panel);
+}
+
+.window {
+  display: flex;
+  height: 100%;
+  background: var(--pico-panel);
+}
+
+.window .sidebar {
+  padding-bottom: 8px;
+}
+
+/* The last of the sidebar, at its bottom (Settings). */
+.sidebar button.end {
+  margin-top: auto;
+}
+
+/* The place open beside the sidebar: its name, in a bar the window moves by, then what's in it. */
+.place {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.place > header {
+  flex: none;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  font-weight: 500;
+  -webkit-app-region: drag;
+}
+
+/* ── The island ────────────────────────────────────────────────────────────────────────── */
+
+.island-room {
+  position: fixed;
+  inset: 0;
+}
+
+/* Hangs from the top edge, centred: as wide and tall as the notch at rest, the inbox's size open. */
+.island {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--width);
+  height: var(--height);
+  transform: translateX(-50%);
+  transition:
+    width 240ms cubic-bezier(0.4, 0, 0.2, 1),
+    height 240ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Fast out of the notch, slowing into its size, never past it and back. */
+.island[data-phase='open'] {
+  transition:
+    width 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    height 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* Black like the notch, its top flush with the screen's edge, its bottom corners round, no shadow.
+   It clips
+   what it shows without scrolling it: the prompt takes focus while the shape is the notch's size,
+   and focus would scroll the prompt into view, leaving it up there once open. */
+.island-shape {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: #000;
+  color: var(--pico-text);
+  border-radius: 0 0 var(--radius) var(--radius);
+  transition: border-radius 240ms ease;
+}
+
+/* Where it meets the top edge, its sides curve out into it. */
+.ear {
+  position: absolute;
+  top: 0;
+  width: var(--ear);
+  height: var(--ear);
+  transition:
+    width 240ms ease,
+    height 240ms ease;
+}
+
+.ear.left {
+  right: 100%;
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--ear) - 0.5px), #000 var(--ear));
+}
+
+.ear.right {
+  left: 100%;
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--ear) - 0.5px), #000 var(--ear));
+}
+
+/* What it shows, at its full width whatever the shape's (the shape clips it while it grows),
+   below the notch, fading in once it's out. */
+.island-body {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--body-width);
+  max-height: var(--body-max);
+  transform: translateX(-50%);
+  padding-top: var(--top);
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.island-body .inbox {
+  flex: 0 1 auto;
+}
+
+.island[data-phase='open'] .island-body {
+  opacity: 1;
+  transition: opacity 180ms ease 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island,
+  .island * {
+    transition: none !important;
+  }
 }
 
 /* ── Settings ──────────────────────────────────────────────────────────────────────────── */
@@ -302,6 +473,13 @@ html:has(body.page-settings) {
   font-size: var(--small);
   font-weight: 400;
   color: var(--pico-dim);
+}
+
+/* What's in a category, no wider than reads well, in the middle of a wide window. */
+.content > * {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
 }
 
 /* A category's settings, under its name when searching. */

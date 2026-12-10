@@ -1,0 +1,90 @@
+// The prompt's text field, with a caret 2 points wide. Chromium draws a 1-point caret and can't be
+// told otherwise, so the field's own is hidden and this one drawn where it would be: in the
+// accent colour, blinking as a Mac's does, steady while you type or move it, and gone while text
+// is selected or the field isn't focused.
+
+import { type ComponentProps, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+
+interface Caret {
+  x: number
+  y: number
+  height: number
+  /** Changes whenever it moves, so its blinking starts again from on. */
+  moved: number
+}
+
+let measurer: CanvasRenderingContext2D | null = null
+
+/** How wide `text` is in `field`'s font. */
+function widthOf(text: string, field: HTMLInputElement): number {
+  measurer ??= document.createElement('canvas').getContext('2d')
+  if (!measurer) return 0
+  const s = getComputedStyle(field)
+  measurer.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+  return measurer.measureText(text).width
+}
+
+export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<HTMLInputElement> }) {
+  const field = useRef<HTMLInputElement | null>(null)
+  const [caret, setCaret] = useState<Caret | null>(null)
+
+  const place = useCallback(() => {
+    const el = field.current
+    if (!el || document.activeElement !== el || el.selectionStart !== el.selectionEnd) {
+      setCaret(null)
+      return
+    }
+    const s = getComputedStyle(el)
+    const size = parseFloat(s.fontSize)
+    const height = Math.round(size * 1.2)
+    const x = el.offsetLeft + parseFloat(s.paddingLeft) + widthOf(el.value.slice(0, el.selectionStart ?? 0), el)
+    setCaret((c) => ({
+      x: x - el.scrollLeft,
+      y: el.offsetTop + (el.offsetHeight - height) / 2,
+      height,
+      moved: (c?.moved ?? 0) + 1,
+    }))
+  }, [])
+
+  // Typing, arrows, clicks and ⌘A all move the selection; scrolling a long line moves the text.
+  useEffect(() => {
+    const el = field.current
+    if (!el) return
+    const observer = new ResizeObserver(place)
+    observer.observe(el)
+    document.addEventListener('selectionchange', place)
+    el.addEventListener('scroll', place)
+    el.addEventListener('focus', place)
+    el.addEventListener('blur', place)
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('selectionchange', place)
+      el.removeEventListener('scroll', place)
+      el.removeEventListener('focus', place)
+      el.removeEventListener('blur', place)
+    }
+  }, [place])
+  // The text changed (and with it where the caret is), or the font did.
+  useLayoutEffect(place, [place, props.value, props.style])
+
+  return (
+    <div className="prompt-field">
+      <input
+        {...props}
+        ref={(el) => {
+          field.current = el
+          if (typeof ref === 'function') ref(el)
+          else if (ref) ref.current = el
+        }}
+      />
+      {caret && (
+        <span
+          key={caret.moved}
+          className="caret"
+          aria-hidden
+          style={{ left: caret.x, top: caret.y, height: caret.height }}
+        />
+      )}
+    </div>
+  )
+}

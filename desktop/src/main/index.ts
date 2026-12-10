@@ -1,6 +1,7 @@
-// Pico on macOS, in Electron: in the Dock and the menu bar, a hotkey for the panel, and Settings,
-// each set in config.toml (changes apply at once). The hub runs as its own process; this process
-// holds its token and relays to the windows, which only draw and send.
+// Pico on macOS, in Electron: in the Dock and the menu bar, a hotkey that opens it as the
+// spotlight panel, a window or the island (Settings → View), and Settings, each set in
+// config.toml (changes apply at once). The hub runs as its own process; this process holds its
+// token and relays to the windows, which only draw and send.
 
 import {
   BrowserWindow,
@@ -12,7 +13,6 @@ import {
   ipcMain,
   nativeImage,
   nativeTheme,
-  screen,
   session,
   type WebContents,
 } from 'electron'
@@ -26,28 +26,36 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import type { Category, FromHub, Settings } from '../shared/api'
-import { type Config, parse, template } from '../shared/config'
+import { type Config, type SurfaceName, parse, template } from '../shared/config'
 import { type Setting, set } from '../shared/edit'
 import { accelerator } from '../shared/hotkey'
 import { EMPTY_VIEW, type View, apply } from '../shared/protocol'
 import { withFiles } from '../shared/themes'
 import type { UpdateStatus } from '../shared/updates'
 import { type HubClient, follow, startHub } from './hub'
-
-const here = dirname(fileURLToPath(import.meta.url))
-/** Tests run the real app with its windows never shown, and nothing of the Mac's touched: no
- * hotkey, no Dock or menu bar icon, a hub of their own. */
-const TEST = process.env.PICO_TEST === '1'
+import { island } from './island'
+import { TEST, load, webPreferences } from './pages'
+import { spotlight } from './spotlight'
+import type { Surface } from './surface'
+import { window } from './window'
 /** For measuring: where to log how long rows from the hub took to be drawn (PICO_TRACE_FILE). */
 const TRACE_FILE = process.env.PICO_TRACE_FILE
 // Hidden from the Dock from the very start, so a test run doesn't flash an icon.
 if (TEST) app.dock?.hide()
+// An error in a test's main process fails the test (the app quits), never Electron's error dialog
+// on your screen.
+if (TEST) {
+  process.on('uncaughtException', (e) => {
+    console.error(e)
+    app.exit(1)
+  })
+}
 
-/** What tests can read from the main process (app.evaluate): how often the panel was put away. */
-const testing = { dismissed: 0 }
+/** What tests can reach in the main process (app.evaluate): how often Esc put Pico away, and the
+ * hotkey. */
+const testing = { dismissed: 0, hotkey: () => surface?.toggle() }
 if (TEST) Object.assign(globalThis, { picoTesting: testing })
 const dir = process.env.PICO_DIR ?? join(app.getPath('appData'), 'pico-next')
 const configPath = join(dir, 'config.toml')
@@ -56,16 +64,14 @@ const hubExe =
   process.env.PICO_HUB_EXE ??
   (app.isPackaged ? join(process.resourcesPath, 'pico-hub') : join(app.getAppPath(), '../target/release/pico-hub'))
 
-/** The panel's size, and the room around it in its window for the shadow it draws. */
-const PANEL = { width: 680, height: 440, room: 28 }
-
 let settings: Settings
 let hub: HubClient | null = null
 /** The hub's view, as the windows should show it, and why it can't be reached, if it can't. */
 let view: View = EMPTY_VIEW
 let away: string | null = null
 const followers = new Set<WebContents>()
-let panel: BrowserWindow | null = null
+/** How Pico opens now (Settings → View); null until the hub is reached. */
+let surface: Surface | null = null
 let settingsWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let hotkey: string | null = null
@@ -111,7 +117,7 @@ function applySettings(): void {
   problems.push(...themeProblems)
   if (config && typeof read !== 'string') {
     if (!TEST) {
-      applyDock(config)
+      void applyDock(config)
       const hk = setHotkey(config.app.hotkey)
       if (hk) problems.push(`config.toml: ${hk}`)
       setMenuBarIcon(config.app.menu_bar_icon)
@@ -123,6 +129,8 @@ function applySettings(): void {
     notice: problems.length ? problems.join(' · ') : null,
     version: app.getVersion(),
   }
+  // The view picked may have changed (there's none to change until the hub is reached).
+  if (surface) setSurface(settings.config.app.view)
   updateWindowBackground()
   if (settings.notice) console.warn(settings.notice)
   menus()
@@ -130,18 +138,31 @@ function applySettings(): void {
 }
 
 /** In the Dock (a normal app, with its menu bar when in front) or not (in the menu bar only).
- * macOS gives a menu-bar-only app no menu bar of its own, so while Settings is open Pico is a
- * normal app whatever the setting: clicking Settings makes Pico the app in front. */
-function applyDock(config: Config): void {
+ * macOS gives a menu-bar-only app no menu bar of its own, so while Settings or the window is open
+ * Pico is a normal app whatever the setting: clicking either makes Pico the app in front. Done
+ * when macOS has made the change. */
+async function applyDock(config: Config): Promise<void> {
   if (TEST || !app.dock) return
   const settingsOpen = settingsWindow !== null && !settingsWindow.isDestroyed()
-  const wanted = config.app.dock_icon || settingsOpen
+  const wanted = config.app.dock_icon || settingsOpen || (surface?.wantsMenuBar() ?? false)
   // Only when it changes: showing the Dock icon while it shows makes Electron activate the Dock
   // and come back, so Pico's windows lose focus for a frame (a blink on every settings change).
   if (wanted === app.dock.isVisible()) return
-  if (wanted) void app.dock.show()
+  if (wanted) await app.dock.show()
   else app.dock.hide()
 }
+
+/** Open as `name` from now on: the windows of the one before close, the new one's open hidden. */
+function setSurface(name: SurfaceName): void {
+  if (surface?.name === name) return
+  surface?.destroy()
+  const context = { changed: () => applyDock(settings.config), background: windowBackground }
+  surface = name === 'window' ? window(context) : name === 'island' ? island() : spotlight()
+  void applyDock(settings.config)
+}
+
+/** Open Pico as the view picked. */
+const open = () => surface?.show()
 
 /** Make `written` the hotkey; if it can't be read or registered, the one before stays, and
  * the result says why. */
@@ -155,12 +176,13 @@ function setHotkey(written: string): string | null {
   }
   const previous = hotkey ? accelerator(hotkey) : null
   if (previous) globalShortcut.unregister(previous)
-  if (!globalShortcut.register(accel, togglePanel)) {
-    if (previous) globalShortcut.register(previous, togglePanel)
+  const toggle = () => surface?.toggle()
+  if (!globalShortcut.register(accel, toggle)) {
+    if (previous) globalShortcut.register(previous, toggle)
     return `hotkey "${written}" can't be used`
   }
   hotkey = written
-  console.info(`${written} opens the panel`)
+  console.info(`${written} opens Pico`)
   return null
 }
 
@@ -216,79 +238,6 @@ function writeSetting(setting: Setting): string | null {
   }
 }
 
-// ── The panel ─────────────────────────────────────────────────────────────────────────────
-
-function load(w: BrowserWindow, page: 'panel' | 'settings'): void {
-  if (process.env.ELECTRON_RENDERER_URL) void w.loadURL(`${process.env.ELECTRON_RENDERER_URL}/${page}.html`)
-  else void w.loadFile(join(here, `../renderer/${page}.html`))
-}
-
-const webPreferences = () => ({
-  preload: join(here, '../preload/index.cjs'),
-  sandbox: true,
-  backgroundThrottling: false,
-})
-
-/** The panel: a floating window that doesn't take over the app, on every Space, near the top of
- * the main display like Spotlight. Drawn by Pico alone: no frame, no macOS shadow. */
-function openPanel(): BrowserWindow {
-  const d = screen.getPrimaryDisplay().bounds
-  const width = PANEL.width + PANEL.room * 2
-  const height = PANEL.height + PANEL.room * 2
-  const w = new BrowserWindow({
-    width,
-    height,
-    x: Math.round(d.x + (d.width - width) / 2),
-    y: Math.round(d.y + d.height * 0.18 - PANEL.room),
-    type: 'panel',
-    frame: false,
-    transparent: true,
-    hasShadow: false,
-    roundedCorners: false,
-    resizable: false,
-    movable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    skipTaskbar: true,
-    alwaysOnTop: true,
-    show: false,
-    backgroundColor: '#00000000',
-    webPreferences: webPreferences(),
-  })
-  // Over full-screen apps too. Without skipTransformProcessType Electron makes the whole app a
-  // menu-bar-only one for this, and macOS then never gives Pico the menu bar.
-  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
-  // Click anywhere else and it goes, like Spotlight.
-  w.on('blur', () => hidePanel())
-  load(w, 'panel')
-  // Launched in front (opened, not started in the background), it opens with the panel.
-  w.once('ready-to-show', () => {
-    ready = true
-    if (launchedInFront) showPanel()
-  })
-  return w
-}
-
-/** Show the panel as Spotlight shows itself: it takes the keyboard without switching apps, so
- * the menu bar stays with the app you're in. Settings (and the window, later) get the menu bar. */
-function showPanel(): void {
-  if (!panel || TEST) return
-  panel.show()
-  panel.focus()
-  panel.webContents.send('pico:shown')
-}
-
-function hidePanel(): void {
-  testing.dismissed++
-  if (panel?.isVisible()) panel.hide()
-}
-
-function togglePanel(): void {
-  if (panel?.isVisible()) hidePanel()
-  else showPanel()
-}
-
 // ── Settings window ───────────────────────────────────────────────────────────────────────
 
 /** Open Settings at `category` (or where it was), or bring it forward if it's open. */
@@ -301,6 +250,7 @@ function openSettings(category?: Category): void {
     if (category) settingsWindow.webContents.send('pico:category', category)
     return
   }
+  windowBackgroundNow = windowBackground()
   const w = new BrowserWindow({
     width: 760,
     height: 560,
@@ -310,7 +260,7 @@ function openSettings(category?: Category): void {
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 14 },
     // The theme's colour from the start, so it never shows white while opening or closing.
-    backgroundColor: (windowBackgroundNow = windowBackground()),
+    backgroundColor: windowBackgroundNow,
     show: false,
     webPreferences: webPreferences(),
   })
@@ -331,10 +281,10 @@ function openSettings(category?: Category): void {
   w.on('closed', () => {
     settingsWindow = null
     showSettings = null
-    applyDock(settings.config)
+    void applyDock(settings.config)
   })
   settingsWindow = w
-  applyDock(settings.config)
+  void applyDock(settings.config)
 }
 
 /** The theme's panel colour, as the windows draw their background now. */
@@ -347,14 +297,17 @@ function windowBackground(): string {
 
 let showSettings: (() => void) | null = null
 
-/** Give Settings the theme's background, only when it changed: setting it makes the window paint. */
+/** Give Settings and the window the theme's background, only when it changed: setting it makes a
+ * window paint. */
 let windowBackgroundNow = ''
 function updateWindowBackground(): void {
-  if (!settingsWindow || settingsWindow.isDestroyed()) return
+  // The system's appearance can change before the settings are first read.
+  if (!settings) return
   const color = windowBackground()
   if (color === windowBackgroundNow) return
   windowBackgroundNow = color
-  settingsWindow.setBackgroundColor(color)
+  if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.setBackgroundColor(color)
+  surface?.setBackground(color)
 }
 
 // ── Menus ─────────────────────────────────────────────────────────────────────────────────
@@ -386,6 +339,8 @@ function menus(): void {
         { label: 'Quit Pico', role: 'quit' },
       ],
     },
+    // Close Window (⌘W), as in every Mac app.
+    { role: 'fileMenu' },
     // Copy, paste and undo in text fields come from the Edit menu's roles.
     { role: 'editMenu' },
     { role: 'windowMenu' },
@@ -395,15 +350,15 @@ function menus(): void {
 }
 
 function trayMenu(): Menu {
-  let open: string | undefined
+  let shortcut: string | undefined
   try {
-    open = hotkey ? accelerator(hotkey) : undefined
+    shortcut = hotkey ? accelerator(hotkey) : undefined
   } catch {
-    open = undefined
+    shortcut = undefined
   }
   return Menu.buildFromTemplate([
     // The shortcuts are shown, not registered: the hotkey is global already.
-    { label: 'Open Pico', accelerator: open, registerAccelerator: false, click: showPanel },
+    { label: 'Open Pico', accelerator: shortcut, registerAccelerator: false, click: open },
     { type: 'separator' },
     { label: updateLabel(), click: update },
     { label: 'Settings…', accelerator: 'Command+,', registerAccelerator: false, click: () => openSettings() },
@@ -504,9 +459,22 @@ function ipc(): void {
     if (away) e.sender.send('pico:hub', { kind: 'away', why: away } satisfies FromHub)
   })
   ipcMain.on('pico:unfollow', (e) => followers.delete(e.sender))
-  ipcMain.on('pico:dismiss', () => hidePanel())
+  ipcMain.on('pico:dismiss', () => {
+    testing.dismissed++
+    surface?.dismiss()
+  })
+  ipcMain.on('pico:closed', (e) => {
+    if (surface?.owns(e.sender)) surface.closed()
+  })
+  ipcMain.on('pico:open', () => open())
+  ipcMain.on('pico:open-settings', () => openSettings())
   ipcMain.on('pico:painted', (e) => {
     if (settingsWindow && e.sender === settingsWindow.webContents) showSettings?.()
+    else if (surface?.owns(e.sender) && !ready) {
+      // Launched in front (opened, not started in the background), it opens as the view picked.
+      ready = true
+      if (launchedInFront) open()
+    }
   })
   ipcMain.handle('pico:set', (_, setting: Setting) => writeSetting(setting))
   ipcMain.handle('pico:updates', () => updates)
@@ -532,7 +500,7 @@ app.whenReady().then(async () => {
   applySettings()
   watch()
   await connect()
-  panel = openPanel()
+  setSurface(settings.config.app.view)
   // `--settings [appearance]` starts with Settings open.
   const at = process.argv.indexOf('--settings')
   if (at !== -1) openSettings(process.argv[at + 1] === 'appearance' ? 'appearance' : 'general')
@@ -544,13 +512,13 @@ app.whenReady().then(async () => {
   }, 30_000).unref()
 })
 
-// A click on the Dock icon opens the panel.
-app.on('activate', () => showPanel())
+// A click on the Dock icon opens Pico.
+app.on('activate', () => open())
 app.once('did-become-active', () => {
   // Opening Settings at launch activates the app too: that's not opening it in front.
   if (process.uptime() > 5 || process.argv.includes('--settings')) return
   launchedInFront = true
-  if (ready) showPanel()
+  if (ready) open()
 })
 // Closing Settings doesn't quit: Pico lives in the menu bar and the hotkey.
 app.on('window-all-closed', () => {})

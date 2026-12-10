@@ -48,7 +48,7 @@ test('Appearance picks a theme, a mode, a font and its size', async () => {
   await settings.getByTestId('theme').click()
   expect(await below('theme')).toBe(true)
   await settings.getByRole('option', { name: 'Indigo', exact: true }).click()
-  await settings.getByTestId('mode-2').click()
+  await settings.getByTestId('mode-dark').click()
   await settings.getByTestId('font-size').click()
   expect(await below('font-size')).toBe(true)
   await settings.getByRole('option', { name: '15', exact: true }).click()
@@ -84,7 +84,7 @@ test('updates turn off, and a check says they start with the first release', asy
 })
 
 test('the prompt and its caret grow with the text size', async () => {
-  const { app, panel, dir } = await launch()
+  const { app, view: panel, dir } = await launch()
   const height = async () => (await panel.getByTestId('prompt').boundingBox())?.height ?? 0
   const normal = await height()
   const config = join(dir, 'config.toml')
@@ -98,9 +98,10 @@ test('the prompt and its caret grow with the text size', async () => {
 test('controls show the arrow, as in Mac apps; only links show the hand', async () => {
   const { app, settings } = await openSettings()
   const cursor = (id: string) => settings.getByTestId(id).evaluate((el) => getComputedStyle(el).cursor)
-  for (const id of ['category-general', 'dock-icon', 'update']) expect(await cursor(id), id).toBe('default')
+  for (const id of ['category-general', 'view-window', 'dock-icon', 'update'])
+    expect(await cursor(id), id).toBe('default')
   await settings.getByTestId('category-appearance').click()
-  for (const id of ['theme', 'mode-1', 'font', 'font-size']) expect(await cursor(id), id).toBe('default')
+  for (const id of ['theme', 'mode-light', 'font', 'font-size']) expect(await cursor(id), id).toBe('default')
   await app.close()
 })
 
@@ -123,5 +124,30 @@ test('search finds settings in any category; Esc clears it; ⌘F goes to it', as
   await settings.getByTestId('dock-icon').focus()
   await settings.keyboard.press('Meta+f')
   await expect(search).toBeFocused()
+  await app.close()
+})
+
+test('⌘W closes Settings, as in every Mac app', async () => {
+  const { app } = await openSettings()
+  const close = await app.evaluate(({ Menu }) => {
+    const items = Menu.getApplicationMenu()?.items.flatMap((m) => m.submenu?.items ?? []) ?? []
+    const item = items.find((i) => i.role === 'close')
+    return item && { label: item.label, accelerator: item.accelerator }
+  })
+  expect(close).toEqual({ label: 'Close Window', accelerator: 'CommandOrControl+W' })
+  await app.close()
+})
+
+test('settings stay no wider than reads well in a wide window, in its middle', async () => {
+  const { app, settings } = await openSettings()
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('settings.html'))
+    w?.setBounds({ width: 1600, height: 700 })
+  })
+  await expect.poll(() => settings.evaluate(() => window.innerWidth)).toBe(1600)
+  const group = (await settings.locator('.group').first().boundingBox())!
+  const content = (await settings.locator('.content').boundingBox())!
+  expect(group.width).toBe(640)
+  expect(Math.abs(group.x + group.width / 2 - (content.x + content.width / 2))).toBeLessThan(1)
   await app.close()
 })

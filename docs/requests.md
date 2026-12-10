@@ -56,6 +56,15 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] No scrollbar in the font list.
 - [x] A formatter for the app's code; drop the unused `cn` package. (Keep the name "Pico React" for now;
   file size is fine while the code is clean.)
+- [x] Two more views beside the spotlight panel, and a setting to choose between them (Settings →
+  General → View): the window (a sidebar like Linear's, the inbox beside it) and the island (out
+  of the notch, at the top of the screen).
+- [x] ⌘W closes Settings.
+- [x] The typing caret 1 point wider (2 points).
+- [x] Settings' pages no wider than reads well in a wide window.
+- [x] The error dialog "Cannot read properties of undefined (reading 'config')" kept showing up
+  (from the test runs: the system's appearance changed before the settings were read).
+- [x] The island, as before: no bounce when it opens, no shadow.
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

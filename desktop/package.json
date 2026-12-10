@@ -7,13 +7,13 @@
   "main": "out/main/index.js",
   "type": "module",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "electron-vite build",
+    "dev": "sh scripts/native && electron-vite dev",
+    "build": "sh scripts/native && electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "oxlint src test e2e && oxfmt --check",
     "format": "oxfmt",
     "test": "vitest run",
-    "e2e": "electron-vite build && playwright test",
+    "e2e": "bun run build && playwright test",
     "bundle": "sh scripts/bundle"
   },
   "dependencies": {

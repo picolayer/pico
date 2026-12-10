@@ -886,6 +886,9 @@ Pico's types:
 
 ### Three surfaces
 
+Decided with you on 2026-12-10: one at a time. Settings → View picks which one Pico opens as
+(the hotkey, the Dock icon and Open Pico all open it); the others aren't there.
+
 | Surface | Is | Shows |
 |---|---|---|
 | **Island** | the notch on the Mac, the Dynamic Island on the iPhone | a glance: how many need you and how urgent; the most urgent card, acted on in place |

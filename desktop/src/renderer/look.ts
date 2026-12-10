@@ -38,8 +38,11 @@ export interface Shown {
   notice: string | null
 }
 
-export function useSettings(): Shown | null {
+/** The settings, applied to this window. `dark` keeps it dark whatever the mode (the island is
+ * black, like the notch it comes out of). */
+export function useSettings(opts: { dark?: boolean } = {}): Shown | null {
   const api = useApi()
+  const forceDark = opts.dark ?? false
   const [settings, setSettings] = useState<Settings | null>(null)
   const dark = useSystemDark()
   useEffect(() => {
@@ -53,10 +56,11 @@ export function useSettings(): Shown | null {
   }, [api])
   const shown = useMemo(() => {
     if (!settings) return null
-    const { look, problems } = lookOf(settings.config.appearance, settings.themes, dark, fontInstalled)
+    const a = settings.config.appearance
+    const { look, problems } = lookOf(forceDark ? { ...a, mode: 'dark' } : a, settings.themes, dark, fontInstalled)
     const notice = [settings.notice, ...problems].filter(Boolean).join(' · ') || null
     return { settings, look, notice }
-  }, [settings, dark])
+  }, [settings, dark, forceDark])
   useLayoutEffect(() => {
     if (!shown) return
     const root = document.documentElement
@@ -73,4 +77,13 @@ export function useSettings(): Shown | null {
     requestAnimationFrame(() => still.remove())
   }, [shown])
   return shown
+}
+
+/** Once the window has drawn itself in the theme (`ready`), tell the app: it can show without a
+ * flash. */
+export function usePainted(ready: boolean): void {
+  const api = useApi()
+  useEffect(() => {
+    if (ready) requestAnimationFrame(() => requestAnimationFrame(() => api.painted()))
+  }, [api, ready])
 }

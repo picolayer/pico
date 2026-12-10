@@ -6,6 +6,11 @@ import { parse as parseToml } from 'smol-toml'
 export type Mode = 'system' | 'light' | 'dark'
 export const MODES: Mode[] = ['system', 'light', 'dark']
 
+/** What the hotkey opens: the spotlight panel in the middle of the screen, a full window, or the
+ * island, which opens out of the notch. One at a time. */
+export type SurfaceName = 'spotlight' | 'window' | 'island'
+export const SURFACES: SurfaceName[] = ['spotlight', 'window', 'island']
+
 /** A corner radius: points (0 is square), or "full", a pill. */
 export type Radius = number | 'full'
 
@@ -24,7 +29,7 @@ export const SYSTEM_FONT = 'system'
 export const FONT_SIZES = { min: 10, max: 24 }
 
 export interface Config {
-  app: { hotkey: string; dock_icon: boolean; menu_bar_icon: boolean }
+  app: { view: SurfaceName; hotkey: string; dock_icon: boolean; menu_bar_icon: boolean }
   appearance: {
     theme: string
     mode: Mode
@@ -35,7 +40,7 @@ export interface Config {
 }
 
 export const defaults = (): Config => ({
-  app: { hotkey: 'alt+space', dock_icon: true, menu_bar_icon: true },
+  app: { view: 'spotlight', hotkey: 'alt+space', dock_icon: true, menu_bar_icon: true },
   appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
   updates: { automatic: true },
 })
@@ -49,7 +54,7 @@ export function radiusPx(r: Radius, el: Element): number {
 }
 
 const SECTIONS: Record<string, string[]> = {
-  app: ['hotkey', 'dock_icon', 'menu_bar_icon'],
+  app: ['view', 'hotkey', 'dock_icon', 'menu_bar_icon'],
   appearance: ['theme', 'mode', 'font', 'font_size'],
   updates: ['automatic'],
 }
@@ -102,6 +107,13 @@ export function parse(text: string): Config {
         case 'updates.automatic':
           c.updates.automatic = check(v, 'boolean', where)
           break
+        case 'app.view': {
+          const name = check<string>(v, 'string', where)
+          if (!SURFACES.includes(name as SurfaceName))
+            throw new ConfigError(`${where} is "${name}": use spotlight, window or island`)
+          c.app.view = name as SurfaceName
+          break
+        }
         case 'appearance.mode': {
           const m = check<string>(v, 'string', where)
           if (!MODES.includes(m as Mode)) throw new ConfigError(`${where} is "${m}": use system, light or dark`)
@@ -124,7 +136,10 @@ export function template(hotkey: string): string {
   return `# Pico's settings. Edit and save, or use Settings (⌘,): changes apply at once.
 
 [app]
-# The key that opens the panel: modifiers (cmd, ctrl, alt, shift) and a key, joined with +.
+# What the hotkey opens: spotlight (a panel in the middle of the screen), window (a full window)
+# or island (out of the notch, at the top of the screen).
+view = "${d.app.view}"
+# The key that opens Pico: modifiers (cmd, ctrl, alt, shift) and a key, joined with +.
 hotkey = "${hotkey}"
 # Pico in the Dock.
 dock_icon = ${d.app.dock_icon}

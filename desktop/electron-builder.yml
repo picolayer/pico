@@ -1,4 +1,4 @@
-# Pico React.app: the Electron app with the hub beside it. Its own name and bundle id, so it never
+# Pico React.app: the Electron app with the hub and the notch helper beside it. Its own name and bundle id, so it never
 # collides with today's Pico.
 appId: com.picolayer.pico-react
 productName: Pico React
@@ -10,6 +10,8 @@ files:
 extraResources:
   - from: ../target/release/pico-hub
     to: pico-hub
+  - from: ../target/native/pico-screens
+    to: pico-screens
 asar: true
 mac:
   target: dir

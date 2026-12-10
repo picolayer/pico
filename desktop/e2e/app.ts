@@ -1,11 +1,12 @@
 // The real app, as the tests run it: built (out/), launched by Playwright with its windows never
 // shown, its own data folder, and its own hub on a free port, stopped when the app quits.
 
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import type { SurfaceName } from '../src/shared/config'
 import type { Request } from '../src/shared/protocol'
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -13,24 +14,35 @@ const hubExe = resolve(desktop, '../target/release/pico-hub')
 
 export interface Running {
   app: ElectronApplication
-  panel: Page
+  /** The page of the view Pico opens as: the panel, the window or the island. */
+  view: Page
   dir: string
 }
 
-/** The app over the data in `dir` (a fresh folder unless given), with `args`. */
-export async function launch(opts: { dir?: string; args?: string[] } = {}): Promise<Running> {
+/** The page each view draws. */
+export const PAGES: Record<SurfaceName, PageName> = { spotlight: 'panel', window: 'window', island: 'island' }
+
+/** The app over the data in `dir` (a fresh folder unless given), with `args`, opening as `view`
+ * (written into a fresh folder's config.toml; the spotlight panel unless given). */
+export async function launch(
+  opts: { dir?: string; args?: string[]; view?: SurfaceName; env?: Record<string, string> } = {},
+): Promise<Running> {
   const dir = opts.dir ?? mkdtempSync(join(tmpdir(), 'pico-e2e-'))
+  const config = join(dir, 'config.toml')
+  if (opts.view && !existsSync(config)) writeFileSync(config, `[app]\nview = "${opts.view}"\n`)
   const app = await electron.launch({
     args: ['.', ...(opts.args ?? [])],
     cwd: desktop,
-    env: { ...process.env, PICO_TEST: '1', PICO_DIR: dir, PICO_HUB_PORT: '0', PICO_HUB_EXE: hubExe },
+    env: { ...process.env, PICO_TEST: '1', PICO_DIR: dir, PICO_HUB_PORT: '0', PICO_HUB_EXE: hubExe, ...opts.env },
   })
-  const panel = await page(app, 'panel')
-  return { app, panel, dir }
+  const view = await page(app, PAGES[opts.view ?? 'spotlight'])
+  return { app, view, dir }
 }
 
+export type PageName = 'panel' | 'window' | 'island' | 'settings'
+
 /** The window showing `name`.html, once it's open. */
-export async function page(app: ElectronApplication, name: 'panel' | 'settings'): Promise<Page> {
+export async function page(app: ElectronApplication, name: PageName): Promise<Page> {
   for (;;) {
     const found = app.windows().find((w) => w.url().includes(`${name}.html`))
     if (found) {
@@ -53,7 +65,11 @@ export async function sayElsewhere(dir: string, text: string): Promise<Request> 
   return (await r.json()) as Request
 }
 
-/** The rows the panel shows, as (text, what its right side says). */
+/** The pages open now, by name: only the view picked has windows. */
+export const pagesOpen = (app: ElectronApplication) =>
+  app.windows().map((w) => /([a-z]+)\.html/.exec(w.url())?.[1] ?? w.url())
+
+/** The rows a view shows, as (text, what its right side says). */
 export async function rows(panel: Page): Promise<string[][]> {
   return panel
     .getByTestId('row')
@@ -62,5 +78,15 @@ export async function rows(panel: Page): Promise<string[][]> {
     )
 }
 
+/** What the main process lets tests reach (each evaluate runs there, so it names it in full). */
+interface Testing {
+  dismissed: number
+  hotkey(): void
+}
+
 export const dismissed = (app: ElectronApplication) =>
-  app.evaluate(() => (globalThis as unknown as { picoTesting: { dismissed: number } }).picoTesting.dismissed)
+  app.evaluate(() => (globalThis as unknown as { picoTesting: Testing }).picoTesting.dismissed)
+
+/** Press the hotkey (in tests it's never registered with macOS). */
+export const hotkey = (app: ElectronApplication) =>
+  app.evaluate(() => (globalThis as unknown as { picoTesting: Testing }).picoTesting.hotkey())

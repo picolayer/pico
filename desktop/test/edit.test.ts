@@ -28,6 +28,14 @@ describe('changing one setting in config.toml', () => {
     expect(set('', { kind: 'hotkey', value: 'cmd+"x"' })).toBe('[app]\nhotkey = "cmd+\\"x\\""\n')
   })
 
+  it('sets the view in a file written before it existed', () => {
+    const before = start.replace(/# What the hotkey opens[^\n]*\n#[^\n]*\nview = [^\n]*\n/, '')
+    expect(before).not.toContain('view =')
+    const after = set(before, { kind: 'view', value: 'window' })
+    expect(parse(after).app.view).toBe('window')
+    expect(set(after, { kind: 'view', value: 'island' })).toContain('view = "island"')
+  })
+
   it('writes into an empty file', () => {
     expect(parse(set('', { kind: 'automaticUpdates', value: false })).updates.automatic).toBe(false)
   })

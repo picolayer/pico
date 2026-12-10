@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import { dismissed, launch, rows, sayElsewhere } from './app'
 
 test('what you send shows at once as "now", is kept by the hub, and is there after a restart', async () => {
-  const { app, panel, dir } = await launch()
+  const { app, view: panel, dir } = await launch()
   await panel.getByTestId('prompt').fill('fix the flaky test')
   await panel.getByTestId('prompt').press('Enter')
   await expect.poll(() => rows(panel)).toEqual([['fix the flaky test', 'now']])
@@ -13,12 +13,12 @@ test('what you send shows at once as "now", is kept by the hub, and is there aft
   await app.close()
 
   const again = await launch({ dir })
-  await expect.poll(() => rows(again.panel)).toEqual([['fix the flaky test', 'now']])
+  await expect.poll(() => rows(again.view)).toEqual([['fix the flaky test', 'now']])
   await again.app.close()
 })
 
 test('what someone else tells the hub shows up live', async () => {
-  const { app, panel, dir } = await launch()
+  const { app, view: panel, dir } = await launch()
   await expect(panel.getByText('What you tell Pico shows here.')).toBeVisible()
   await sayElsewhere(dir, 'from the phone')
   await expect.poll(() => rows(panel)).toEqual([['from the phone', 'now']])
@@ -26,7 +26,7 @@ test('what someone else tells the hub shows up live', async () => {
 })
 
 test('Esc clears what you typed, then puts the panel away', async () => {
-  const { app, panel } = await launch()
+  const { app, view: panel } = await launch()
   const prompt = panel.getByTestId('prompt')
   await prompt.fill('half a thought')
   const before = await dismissed(app)
@@ -39,7 +39,7 @@ test('Esc clears what you typed, then puts the panel away', async () => {
 })
 
 test('a blank prompt sends nothing', async () => {
-  const { app, panel } = await launch()
+  const { app, view: panel } = await launch()
   await panel.getByTestId('prompt').fill('   ')
   await panel.getByTestId('prompt').press('Enter')
   await expect(panel.getByText('What you tell Pico shows here.')).toBeVisible()
@@ -48,7 +48,7 @@ test('a blank prompt sends nothing', async () => {
 })
 
 test('↑ and ↓ pick a row, and Esc lets it go before anything else', async () => {
-  const { app, panel, dir } = await launch()
+  const { app, view: panel, dir } = await launch()
   await sayElsewhere(dir, 'first')
   await sayElsewhere(dir, 'second')
   await expect.poll(() => rows(panel)).toHaveLength(2)
@@ -62,5 +62,39 @@ test('↑ and ↓ pick a row, and Esc lets it go before anything else', async ()
   await prompt.press('Escape')
   await expect(panel.locator('.row.selected')).toHaveCount(0)
   expect(await dismissed(app)).toBe(before)
+  await app.close()
+})
+
+test('the caret is 2 points wide, where you type, and gone while text is selected', async () => {
+  const { app, view: panel } = await launch()
+  const prompt = panel.getByTestId('prompt')
+  const caret = panel.locator('.caret')
+  // Where the text up to `n` characters ends, measured as the page lays out text, not as the caret does.
+  const end = (n: number) =>
+    prompt.evaluate((el: HTMLInputElement, n) => {
+      const s = getComputedStyle(el)
+      const span = document.createElement('span')
+      span.style.font = s.font
+      span.style.whiteSpace = 'pre'
+      span.style.position = 'absolute'
+      span.textContent = el.value.slice(0, n)
+      document.body.append(span)
+      const width = span.getBoundingClientRect().width
+      span.remove()
+      return el.getBoundingClientRect().left + parseFloat(s.paddingLeft) + width
+    }, n)
+  const at = async () => (await caret.boundingBox())!
+
+  await prompt.fill('hello there')
+  await expect(caret).toHaveCount(1)
+  expect((await at()).width).toBe(2)
+  expect(Math.abs((await at()).x - (await end(11)))).toBeLessThan(1)
+  await prompt.press('ArrowLeft')
+  await prompt.press('ArrowLeft')
+  await expect.poll(async () => Math.abs((await at()).x - (await end(9)))).toBeLessThan(1)
+  await prompt.press('Meta+a')
+  await expect(caret).toHaveCount(0)
+  await prompt.press('ArrowRight')
+  await expect(caret).toHaveCount(1)
   await app.close()
 })

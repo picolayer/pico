@@ -1,9 +1,10 @@
 #!/bin/sh
-# Build "Pico React.app" in desktop/dist: the hub (release), the Electron app, signed ad hoc for
-# this Mac. No certificate on this Mac is ever looked for or used.
+# Build "Pico React.app" in desktop/dist: the hub (release), the notch helper, the Electron app,
+# signed ad hoc for this Mac. No certificate on this Mac is ever looked for or used.
 set -eu
 cd "$(dirname "$0")/.."
 (cd .. && cargo build -q --release -p pico-hub)
+sh scripts/native
 node_modules/.bin/electron-vite build >/dev/null
 CSC_IDENTITY_AUTO_DISCOVERY=false node_modules/.bin/electron-builder --mac dir --config electron-builder.yml >/dev/null
 app=$(ls -d dist/mac*/"Pico React.app" | head -1)

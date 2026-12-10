@@ -6,7 +6,28 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 
 ## [Unreleased]
 
+### Added
+- Settings → General → View: Pico opens as the spotlight panel, a window or the island, one at a
+  time (`view` in config.toml). The hotkey, the Dock icon and Open Pico all open the one picked.
+- The window: a Mac window with a sidebar like Linear's (the inbox; Settings at the bottom) and
+  the inbox beside it. While it's up Pico is a normal app with its menu bar, even with the Dock
+  icon off; closing it hides it, and the hotkey brings it back or puts Pico away.
+- The island: Pico out of the notch. At rest it's the notch, and a click on it opens it; open, it
+  grows out of the notch into the prompt and the inbox, black whatever the mode, as tall as what
+  it shows, and goes back in with Esc, a click elsewhere or the hotkey. On a screen without a
+  notch it drops from the middle of the top edge. A small Swift helper, `pico-screens`, tells
+  the app where the notch is.
+- A File menu with Close Window (⌘W), which closes Settings.
+
+### Changed
+- The typing caret is 2 points wide (Chromium's is 1; the prompt draws its own), in the accent
+  colour, blinking as a Mac's does.
+- Settings' pages are no wider than 640 points, in the middle of a wide window.
+
 ### Fixed
+- An error dialog ("Cannot read properties of undefined (reading 'config')") when the system's
+  appearance changed while Pico was starting. In tests, an error in the app now fails the test
+  instead of showing a dialog.
 - Switches sit in the middle of their rows (they sat on the text baseline, 1.5 points high).
 - Clicking a switch (or any setting) no longer makes Settings blink: the Dock icon was shown again
   on every change, and Electron does that by activating the Dock for a moment, which took the

@@ -1,0 +1,139 @@
+// End to end: Pico opening as the window or the island instead of the spotlight panel, and
+// switching between them in Settings. Each test is a story you can count on.
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { expect, test } from '@playwright/test'
+import { parse } from '../src/shared/config'
+import { ISLAND } from '../src/shared/surfaces'
+import { dismissed, hotkey, launch, page, pagesOpen, rows, sayElsewhere } from './app'
+
+test('the window shows the inbox beside its sidebar, and Esc only clears what you typed', async () => {
+  const { app, view: window, dir } = await launch({ view: 'window' })
+  await expect(window.getByTestId('place-inbox')).toHaveClass(/selected/)
+  const prompt = window.getByTestId('prompt')
+  await prompt.fill('review the release notes')
+  await prompt.press('Enter')
+  await sayElsewhere(dir, 'from the phone')
+  await expect
+    .poll(() => rows(window))
+    .toEqual([
+      ['from the phone', 'now'],
+      ['review the release notes', 'now'],
+    ])
+  // A window stays until you close it: Esc in an empty prompt doesn't put it away.
+  const before = await dismissed(app)
+  await prompt.fill('half a thought')
+  await prompt.press('Escape')
+  await expect(prompt).toHaveValue('')
+  await prompt.press('Escape')
+  expect(await dismissed(app)).toBe(before)
+  await app.close()
+})
+
+test("the window's sidebar opens Settings", async () => {
+  const { app, view: window } = await launch({ view: 'window' })
+  await window.getByTestId('open-settings').click()
+  const settings = await page(app, 'settings')
+  await expect(settings.getByTestId('view-window')).toHaveAttribute('aria-pressed', 'true')
+  await app.close()
+})
+
+test('the island shows the inbox; Esc clears what you typed, then puts it away', async () => {
+  const { app, view: island, dir } = await launch({ view: 'island' })
+  await expect(island.getByTestId('island')).toHaveAttribute('data-phase', 'rest')
+  const prompt = island.getByTestId('prompt')
+  await prompt.fill('is the deploy done?')
+  await prompt.press('Enter')
+  await expect.poll(() => rows(island)).toEqual([['is the deploy done?', 'now']])
+  await prompt.fill('half a thought')
+  const before = await dismissed(app)
+  await prompt.press('Escape')
+  await expect(prompt).toHaveValue('')
+  expect(await dismissed(app)).toBe(before)
+  await prompt.press('Escape')
+  await expect.poll(() => dismissed(app)).toBe(before + 1)
+  // Kept by the hub like anything said in the panel.
+  await app.close()
+  const again = await launch({ dir, view: 'island' })
+  await expect.poll(() => rows(again.view)).toEqual([['is the deploy done?', 'now']])
+  await again.app.close()
+})
+
+test('the island hangs from the top edge of the main screen, over the menu bar, centred', async () => {
+  const { app } = await launch({ view: 'island' })
+  const placed = () =>
+    app.evaluate(({ BrowserWindow, screen }) => {
+      const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('island.html'))
+      const b = w?.getBounds()
+      const d = screen.getPrimaryDisplay().bounds
+      return b && { top: b.y - d.y, centre: Math.abs(b.x + b.width / 2 - (d.x + d.width / 2)) }
+    })
+  await expect.poll(placed).toEqual({ top: 0, centre: expect.any(Number) })
+  expect((await placed())!.centre).toBeLessThan(2)
+  await app.close()
+})
+
+test('picking a view in Settings closes the windows of the one before and opens its own', async () => {
+  const { app, dir } = await launch({ args: ['--settings'] })
+  const settings = await page(app, 'settings')
+  const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).app.view
+  const open = () => pagesOpen(app).sort()
+  await expect.poll(open).toEqual(['panel', 'settings'])
+
+  await settings.getByTestId('view-island').click()
+  await expect.poll(written).toBe('island')
+  await expect.poll(open).toEqual(['island', 'settings'])
+  const island = await page(app, 'island')
+  await expect(island.getByTestId('prompt')).toBeAttached()
+
+  await settings.getByTestId('view-window').click()
+  await expect.poll(written).toBe('window')
+  await expect.poll(open).toEqual(['settings', 'window'])
+
+  await settings.getByTestId('view-spotlight').click()
+  await expect.poll(written).toBe('spotlight')
+  await expect.poll(open).toEqual(['panel', 'settings'])
+  await app.close()
+})
+
+test('the hotkey opens the island out of the notch, the prompt below it, and Esc puts it back', async () => {
+  const { app, view: island } = await launch({ view: 'island', env: { PICO_NOTCH: '185x32' } })
+  const shape = island.getByTestId('island')
+  const box = async () => (await shape.boundingBox())!
+  await expect(shape).toHaveAttribute('data-phase', 'rest')
+
+  await hotkey(app)
+  await expect(shape).toHaveAttribute('data-phase', 'open')
+  // Out of the notch, it's as wide as the island, and as tall as what it shows below the notch.
+  await expect.poll(async () => Math.round((await box()).width)).toBe(ISLAND.width)
+  const prompt = (await island.getByTestId('prompt').boundingBox())!
+  expect(prompt.y).toBe(32)
+  await expect
+    .poll(async () => Math.round((await box()).height))
+    .toBe(Math.round((await island.locator('.island-body').boundingBox())!.height))
+  await expect(island.getByTestId('prompt')).toBeFocused()
+
+  await island.getByTestId('prompt').press('Escape')
+  // Back into the notch: its size, and the window can go.
+  await expect(shape).toHaveAttribute('data-phase', 'rest')
+  expect(await box()).toMatchObject({ width: 185, height: 32 })
+  // And out again.
+  await hotkey(app)
+  await expect(shape).toHaveAttribute('data-phase', 'open')
+  await hotkey(app)
+  await expect(shape).toHaveAttribute('data-phase', 'rest')
+  await app.close()
+})
+
+test('without a notch, the island drops from the top edge and goes back up', async () => {
+  const { app, view: island } = await launch({ view: 'island' })
+  const shape = island.getByTestId('island')
+  await hotkey(app)
+  await expect(shape).toHaveAttribute('data-phase', 'open')
+  expect((await island.getByTestId('prompt').boundingBox())!.y).toBe(0)
+  await island.getByTestId('prompt').press('Escape')
+  await expect(shape).toHaveAttribute('data-phase', 'rest')
+  expect((await shape.boundingBox())?.height ?? 0).toBe(0)
+  await app.close()
+})

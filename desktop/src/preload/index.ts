@@ -4,6 +4,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { Category, FromHub, PicoApi, Settings } from '../shared/api'
 import type { Setting } from '../shared/edit'
+import type { IslandShape } from '../shared/surfaces'
 import type { UpdateStatus } from '../shared/updates'
 
 function on<T>(channel: string, f: (v: T) => void): () => void {
@@ -28,6 +29,11 @@ const api: PicoApi = {
   },
   dismiss: () => ipcRenderer.send('pico:dismiss'),
   onShown: (f) => on<void>('pico:shown', f),
+  open: () => ipcRenderer.send('pico:open'),
+  onIslandOpen: (f) => on<IslandShape>('pico:island-open', f),
+  onIslandClose: (f) => on<void>('pico:island-close', f),
+  closed: () => ipcRenderer.send('pico:closed'),
+  openSettings: () => ipcRenderer.send('pico:open-settings'),
   set: (setting: Setting) => ipcRenderer.invoke('pico:set', setting) as Promise<string | null>,
   updates: () => ipcRenderer.invoke('pico:updates') as Promise<UpdateStatus>,
   onUpdates: (f) => on<UpdateStatus>('pico:updates', f),

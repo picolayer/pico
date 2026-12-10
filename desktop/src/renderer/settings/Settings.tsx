@@ -6,13 +6,13 @@
 import { Palette, Search, Settings as Gear } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Category } from '../../shared/api'
-import { FONT_SIZES, MODES, type Mode, SYSTEM_FONT } from '../../shared/config'
+import { FONT_SIZES, MODES, type Mode, SURFACES, type SurfaceName, SYSTEM_FONT } from '../../shared/config'
 import type { Setting } from '../../shared/edit'
 import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
 import { useApi } from '../api'
 import { useFontFamilies } from '../fonts'
 import { FontPicker } from './FontPicker'
-import { type Shown, useSettings } from '../look'
+import { type Shown, usePainted, useSettings } from '../look'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -20,6 +20,36 @@ import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 const MODE_LABELS: Record<Mode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
+const SURFACE_LABELS: Record<SurfaceName, string> = { spotlight: 'Spotlight', window: 'Window', island: 'Island' }
+
+/** One of a few, side by side: a pressed segment can't be unpressed, only another chosen. */
+function Segments<T extends string>(props: {
+  id: string
+  values: T[]
+  labels: Record<T, string>
+  value: T
+  onChange: (v: T) => void
+}) {
+  return (
+    <ToggleGroup
+      className="rounded-md border bg-secondary p-0.5"
+      spacing={0.5}
+      value={[props.value]}
+      onValueChange={(v: string[]) => v[0] && props.onChange(v[0] as T)}
+    >
+      {props.values.map((v) => (
+        <ToggleGroupItem
+          key={v}
+          value={v}
+          data-testid={`${props.id}-${v}`}
+          className="h-6 rounded-sm px-3 text-xs text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+        >
+          {props.labels[v]}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  )
+}
 
 const CATEGORIES: { id: Category; name: string; icon: ReactNode }[] = [
   { id: 'general', name: 'General', icon: <Gear size={14} /> },
@@ -61,10 +91,7 @@ export function Settings() {
   const search = useRef<HTMLInputElement>(null)
   useEffect(() => api.onCategory(setCategory), [api])
   // Once it has drawn itself in the theme, the window can show.
-  const ready = shown !== null
-  useEffect(() => {
-    if (ready) requestAnimationFrame(() => requestAnimationFrame(() => api.painted()))
-  }, [api, ready])
+  usePainted(shown !== null)
   // ⌘F searches, as in Mac apps.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -250,6 +277,21 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     {
       category: 'general',
       section: null,
+      label: 'View',
+      words: 'spotlight panel window island notch open',
+      control: (
+        <Segments
+          id="view"
+          values={SURFACES}
+          labels={SURFACE_LABELS}
+          value={app.view}
+          onChange={(v) => write({ kind: 'view', value: v })}
+        />
+      ),
+    },
+    {
+      category: 'general',
+      section: null,
       label: 'Hotkey',
       words: 'shortcut keyboard open panel',
       control: (
@@ -325,24 +367,13 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       label: 'Mode',
       words: 'dark light system',
       control: (
-        // One of three: a pressed segment can't be unpressed, only another chosen.
-        <ToggleGroup
-          className="rounded-md border bg-secondary p-0.5"
-          spacing={0.5}
-          value={[a.mode]}
-          onValueChange={(v: string[]) => v[0] && write({ kind: 'mode', value: v[0] as Mode })}
-        >
-          {MODES.map((m, i) => (
-            <ToggleGroupItem
-              key={m}
-              value={m}
-              data-testid={`mode-${i}`}
-              className="h-6 rounded-sm px-3 text-xs text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
-            >
-              {MODE_LABELS[m]}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        <Segments
+          id="mode"
+          values={MODES}
+          labels={MODE_LABELS}
+          value={a.mode}
+          onChange={(m) => write({ kind: 'mode', value: m })}
+        />
       ),
     },
     {

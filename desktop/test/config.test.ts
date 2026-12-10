@@ -20,6 +20,12 @@ describe('config.toml', () => {
     expect(() => parse('[appearance]\nfont_sise = 3\n')).toThrow(/font_sise/)
   })
 
+  it('opens the spotlight panel unless the view says window or island', () => {
+    expect(parse('').app.view).toBe('spotlight')
+    expect(parse('[app]\nview = "island"\n').app.view).toBe('island')
+    expect(() => parse('[app]\nview = "notch"\n')).toThrow(/spotlight, window or island/)
+  })
+
   it('keeps the text size between 10 and 24 points', () => {
     expect(() => parse('[appearance]\nfont_size = 8\n')).toThrow(/10 to 24/)
     expect(parse('[appearance]\nfont_size = 15\n').appearance.font_size).toBe(15)

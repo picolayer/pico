@@ -4,6 +4,7 @@
 import type { Config } from './config'
 import type { Setting } from './edit'
 import type { Patch, View } from './protocol'
+import type { IslandShape } from './surfaces'
 import type { Theme } from './themes'
 import type { UpdateStatus } from './updates'
 
@@ -26,10 +27,19 @@ export interface PicoApi {
   say(text: string): Promise<{ key: string } | { error: string }>
   /** The hub's view, then every change, until the returned function is called. */
   follow(f: (m: FromHub) => void): () => void
-  /** Put the panel away. */
+  /** Put Pico away (Esc in an empty prompt, a click beside it). */
   dismiss(): void
-  /** The panel was shown: put the cursor in the prompt. */
+  /** Pico was brought up: put the cursor in the prompt. */
   onShown(f: () => void): () => void
+  /** Open Pico as the view picked (a click on the notch). */
+  open(): void
+  /** The island is to open out of the notch, `shape`. */
+  onIslandOpen(f: (shape: IslandShape) => void): () => void
+  /** The island is to go back into the notch. */
+  onIslandClose(f: () => void): () => void
+  /** The island is back in the notch: its window can go. */
+  closed(): void
+  openSettings(): void
   /** Write `setting` into config.toml: null, or why it couldn't. */
   set(setting: Setting): Promise<string | null>
   updates(): Promise<UpdateStatus>
