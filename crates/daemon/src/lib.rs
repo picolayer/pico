@@ -1127,6 +1127,22 @@ async fn history(State(s): Shared, Query(p): Query<HistoryParams>) -> ApiResult<
     Ok(Json(pico_core::history::build(&s.store, p.limit.unwrap_or(100).clamp(1, 500)).await?))
 }
 
+/// `GET /v1/threads`: everything about one thing together (what started it, the work, what
+/// Pico said, the cards and how you answered), the one with the newest activity first.
+async fn threads(State(s): Shared, Query(p): Query<HistoryParams>) -> ApiResult<Vec<pico_protocol::ThreadSummary>> {
+    let limit = usize::try_from(p.limit.unwrap_or(200).clamp(1, 1000)).unwrap_or(200);
+    let all = pico_core::threads::build(&s.store).await?;
+    Ok(Json(all.into_iter().take(limit).map(|t| t.summary).collect()))
+}
+
+/// `GET /v1/threads/{key}`: the thread `key` (`c5`, `d12`, `t9`, `m871`) is in, in full.
+async fn thread(State(s): Shared, Path(key): Path<String>) -> ApiResult<pico_protocol::Thread> {
+    match pico_core::threads::find(&s.store, &key).await? {
+        Some(t) => Ok(Json(t)),
+        None => Err(ApiError(StatusCode::NOT_FOUND, format!("{key} isn't in a thread"))),
+    }
+}
+
 /// `POST /v1/later/{key}/cancel`: a card you put off comes back now; scheduled work won't happen.
 async fn cancel_later(State(s): Shared, Path(key): Path<String>) -> ApiResult<Brief> {
     let mut later = pico_core::later::Later::load(&s.store).await?;
@@ -2282,6 +2298,8 @@ fn api(state: &Arc<AppState>) -> Router<Arc<AppState>> {
         .route("/v1/decisions/{id}/later", post(decision_later))
         .route("/v1/later/{key}/cancel", post(cancel_later))
         .route("/v1/history", get(history))
+        .route("/v1/threads", get(threads))
+        .route("/v1/threads/{key}", get(thread))
         .route("/v1/history/{key}", get(history_detail))
         .route("/v1/cards/{id}/act", post(act))
         .route("/v1/cards/{id}/send", post(send_reply))

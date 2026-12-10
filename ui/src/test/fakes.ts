@@ -22,6 +22,8 @@ import type { LinkOffer } from '../lib/api/types/LinkOffer'
 import type { Card } from '../lib/api/types/Card'
 import type { HistoryItem } from '../lib/api/types/HistoryItem'
 import type { HistoryDetail } from '../lib/api/types/HistoryDetail'
+import type { Thread } from '../lib/api/types/Thread'
+import type { ThreadSummary } from '../lib/api/types/ThreadSummary'
 import type { CardId } from '../lib/api/types/CardId'
 import type { Brief } from '../lib/api/types/Brief'
 import type { DecisionId } from '../lib/api/types/DecisionId'
@@ -623,6 +625,21 @@ export class FakeApi implements Api {
 
   async history(): Promise<HistoryItem[]> {
     return this.handled
+  }
+
+  /** The threads `GET /v1/threads` lists. */
+  threadList: Thread[] = []
+  async threads(): Promise<ThreadSummary[]> {
+    return this.threadList.map((t) => t.summary)
+  }
+
+  /** The thread any of its items' keys finds. */
+  async thread(key: string): Promise<Thread> {
+    const t = this.threadList.find(
+      (t) => t.summary.key === key || t.entries.some((e) => 'key' in e && e.key === key) || t.entries.some((e) => e.type === 'task' && `t${e.task_id}` === key),
+    )
+    if (!t) throw new ApiError(404, `${key} isn't in a thread`)
+    return t
   }
 
   async cancelLater(key: string): Promise<Brief> {

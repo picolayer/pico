@@ -22,6 +22,8 @@ import type { Suggestion } from './types/Suggestion'
 import type { Brief } from './types/Brief'
 import type { HistoryItem } from './types/HistoryItem'
 import type { HistoryDetail } from './types/HistoryDetail'
+import type { Thread } from './types/Thread'
+import type { ThreadSummary } from './types/ThreadSummary'
 import type { WritingStyle } from './types/WritingStyle'
 import type { LifeContext } from './types/LifeContext'
 import type { SlackStatus } from './types/SlackStatus'
@@ -116,6 +118,10 @@ export interface Api {
   historyDetail(key: string): Promise<HistoryDetail>
   /** What a task has done so far, a line a step, the newest last. */
   taskSteps(id: number): Promise<string[]>
+  /** Threads, the one with the newest activity first. */
+  threads(): Promise<ThreadSummary[]>
+  /** The thread `key` (`c5`, `d12`, `t9`, `m871`) is in, in full. */
+  thread(key: string): Promise<Thread>
   /** You opened a card or decision (`c5`, `d12`): not new on any device. */
   markOpened(key: string): Promise<void>
   act(id: CardId, index: number): Promise<Ack>
@@ -299,6 +305,14 @@ export class HttpApi implements Api {
 
   historyDetail(key: string): Promise<HistoryDetail> {
     return this.request('GET', `/v1/history/${encodeURIComponent(key)}`)
+  }
+
+  threads(): Promise<ThreadSummary[]> {
+    return this.request('GET', '/v1/threads')
+  }
+
+  thread(key: string): Promise<Thread> {
+    return this.request('GET', `/v1/threads/${encodeURIComponent(key)}`)
   }
 
   taskSteps(id: number): Promise<string[]> {

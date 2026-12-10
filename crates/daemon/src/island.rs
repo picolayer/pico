@@ -248,7 +248,8 @@ pub async fn goodbye(state: &AppState) {
     let gone = Island { pose: "asleep", label: DISCONNECTED, count: 0, until: None, ahead: None };
     for (phone, target) in state.links.island_targets() {
         let Some(token) = &target.activity else { continue };
-        let outcome = apns.send_island(&target, token, &payload(Event::Update, &gone, target.colour, 0.0, now), false).await;
+        let outcome =
+            apns.send_island(&target, token, &payload(Event::Update, &gone, target.colour, 0.0, now), false).await;
         tracing::info!(%phone, sent = outcome == Outcome::Sent, "island: Mac disconnected");
     }
 }
@@ -332,7 +333,11 @@ mod tests {
         assert_eq!(p["aps"]["alert"]["body"], "2 need you");
         let done = Island { pose: "done", label: "done", count: 1, until: Some(at(10)), ahead: None };
         let p = payload(Event::Update, &done, 1, 0.0, at(0));
-        assert_eq!(p["aps"]["stale-date"], at(15).timestamp(), "the phone takes the Mac for gone without a word for 15 minutes");
+        assert_eq!(
+            p["aps"]["stale-date"],
+            at(15).timestamp(),
+            "the phone takes the Mac for gone without a word for 15 minutes"
+        );
         assert!(p["aps"].get("alert").is_none() && p["aps"].get("attributes").is_none());
         let p = payload(Event::End, &done, 1, 0.0, at(0));
         assert_eq!(p["aps"]["dismissal-date"], at(0).timestamp());

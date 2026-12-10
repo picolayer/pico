@@ -178,6 +178,29 @@ enum UsageShows: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// How the home screen is laid out: the tabs (Inbox, Tasks, History, Chat), or Now and Threads
+/// (what needs you now, and every thread of work from start to end).
+enum HomeLayout: String, CaseIterable, Identifiable, Sendable {
+    case tabs, threads
+
+    var id: Self { self }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .tabs: "Tabs"
+        case .threads: "Now and Threads"
+        }
+    }
+
+    /// The tabs it shows, in order.
+    var tabs: [HomeTab] {
+        switch self {
+        case .tabs: [.cards, .tasks, .history, .chat]
+        case .threads: [.cards, .threads]
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class Appearance {
@@ -222,6 +245,11 @@ final class Appearance {
         didSet { defaults.set(island, forKey: Keys.island) }
     }
 
+    /// The home screen's layout: the tabs, or Now and Threads.
+    var layout: HomeLayout {
+        didSet { defaults.set(layout.rawValue, forKey: Keys.layout) }
+    }
+
     private enum Keys {
         static let theme = "appearance.theme"
         static let accent = "appearance.accent"
@@ -229,6 +257,7 @@ final class Appearance {
         static let iconColour = "appearance.icon.colour"
         static let island = "appearance.island"
         static let usageShows = "usage.shows"
+        static let layout = "appearance.layout"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -240,6 +269,7 @@ final class Appearance {
         } ?? .own
         island = defaults.object(forKey: Keys.island) as? Bool ?? true
         usageShows = defaults.string(forKey: Keys.usageShows).flatMap(UsageShows.init) ?? .used
+        layout = defaults.string(forKey: Keys.layout).flatMap(HomeLayout.init) ?? .tabs
     }
 
     /// The name of the icon shown: the style chosen, in its colour.

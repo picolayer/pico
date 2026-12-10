@@ -25,6 +25,7 @@
 		18DBA296BFDC3CCBDDEEBB59 /* settings.png in Resources */ = {isa = PBXBuildFile; fileRef = 7ED9992A1B50500A30C7CD55 /* settings.png */; };
 		1902E427175F15994BDC1A8F /* Actions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 941A1A59272727A8DCA51CBC /* Actions.swift */; };
 		1EF975B5361BF29DEA9D8671 /* settings-contexts.png in Resources */ = {isa = PBXBuildFile; fileRef = FA23C2BDD198C00AAD03074F /* settings-contexts.png */; };
+		1F692BD0954BFE35DD103B2F /* ThreadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A8F8E3A57BB74CCFFA7957 /* ThreadTests.swift */; };
 		1FF1873FD4CEED3A76C820B0 /* PicoActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D8BD41681BF29443F1D5949 /* PicoActivity.swift */; };
 		215F1ECED7BD65017B8CB8A6 /* PicoMascot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD84765A5417B0BF1481340C /* PicoMascot.swift */; };
 		22AAF7C16C23C3DA586FE470 /* People.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8126097769BA9725EBFBD2C9 /* People.swift */; };
@@ -47,11 +48,13 @@
 		419F1F1D999352908BFB7B12 /* SlackMessageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D6D373228CAB152C56589F9 /* SlackMessageTests.swift */; };
 		4990970A7DF0A9F60CE34D53 /* slack-message-long-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = 6CE980C5B8EEC13B669FA508 /* slack-message-long-dark.png */; };
 		4D686DC592CC5520679EACC7 /* decision-long-question.png in Resources */ = {isa = PBXBuildFile; fileRef = 3688A01C6F3336507B02D765 /* decision-long-question.png */; };
+		4FEE6B388C2C2A7CBDA3FEB2 /* ThreadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42E3E05A440739D3F3FA684D /* ThreadsView.swift */; };
 		505D1E93B8918DB8DDFFB7D6 /* task-peek-dark.png in Resources */ = {isa = PBXBuildFile; fileRef = A86302C65EFC695B3FF88445 /* task-peek-dark.png */; };
 		5D19DEE09D47BB648A923E13 /* PicoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74BD11EB0EDC6791E781DB65 /* PicoTests.swift */; };
 		60DF7C3A27C6B3E0415D1110 /* markdown.png in Resources */ = {isa = PBXBuildFile; fileRef = 35696C3D5C6899E074956B04 /* markdown.png */; };
 		630C43C73EAE8105BBCA4885 /* CatchUpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58A24D55CD17D16D92BB4713 /* CatchUpTests.swift */; };
 		649A512EB96A5C7BD0B9309F /* Notifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 662D921F72D5183546F0786C /* Notifications.swift */; };
+		64D253E1232D51630A6FCE8B /* Threads.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9157B3CDCE7D949BE15FF1 /* Threads.swift */; };
 		66DD27407FE00CE83A5EF28E /* Composer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B01EB0679FFB228FAE628A1 /* Composer.swift */; };
 		67261F80ED1311ACBEED7DB3 /* CameraMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCB82A56395A7FA32DEA1707 /* CameraMode.swift */; };
 		68022CB776342E6FE928EC62 /* Daemon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D0007B4316ACBC99D45B415 /* Daemon.swift */; };
@@ -210,6 +213,7 @@
 		3B41A802AB2D2081D531BEC0 /* card-quarantine-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "card-quarantine-dark.png"; sourceTree = "<group>"; };
 		3DF9046906D8DA4A51DAEFF9 /* Island.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Island.swift; sourceTree = "<group>"; };
 		41F654DD5D83926EFB820C6D /* camera-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "camera-dark.png"; sourceTree = "<group>"; };
+		42E3E05A440739D3F3FA684D /* ThreadsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreadsView.swift; sourceTree = "<group>"; };
 		43E8C481B70699E6675ED8D7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		45FD39DF1D56E2B47BB0A7E6 /* cards-by-project.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "cards-by-project.png"; sourceTree = "<group>"; };
 		4AFBD2911D5C9F70767EE98C /* PicoApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoApp.swift; sourceTree = "<group>"; };
@@ -261,6 +265,7 @@
 		91AF6BF54D3ED434A00CEEAF /* decision-long-question-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "decision-long-question-dark.png"; sourceTree = "<group>"; };
 		93C96CE7158E205FFF729F15 /* all-clear-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "all-clear-dark.png"; sourceTree = "<group>"; };
 		941A1A59272727A8DCA51CBC /* Actions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Actions.swift; sourceTree = "<group>"; };
+		94A8F8E3A57BB74CCFFA7957 /* ThreadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreadTests.swift; sourceTree = "<group>"; };
 		96FB539D8A2F42A8D2620A9A /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
 		99F42E7093EF2150E561B16A /* AgentsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentsView.swift; sourceTree = "<group>"; };
 		9B9D84FADA61DE439760D66F /* Looks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Looks.swift; sourceTree = "<group>"; };
@@ -287,6 +292,7 @@
 		CBA38D7E4387E15175603CD0 /* SnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotTests.swift; sourceTree = "<group>"; };
 		CCB82A56395A7FA32DEA1707 /* CameraMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraMode.swift; sourceTree = "<group>"; };
 		CD84765A5417B0BF1481340C /* PicoMascot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PicoMascot.swift; sourceTree = "<group>"; };
+		CD9157B3CDCE7D949BE15FF1 /* Threads.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Threads.swift; sourceTree = "<group>"; };
 		CF7BA0C543CA67AA6DB7B068 /* settings-agents.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "settings-agents.png"; sourceTree = "<group>"; };
 		D12C9716C73CC6A92B168DED /* cards-dark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "cards-dark.png"; sourceTree = "<group>"; };
 		D1677B74F3FF1A6E24F333A7 /* task-thread.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "task-thread.png"; sourceTree = "<group>"; };
@@ -352,6 +358,7 @@
 				74BD11EB0EDC6791E781DB65 /* PicoTests.swift */,
 				2D6D373228CAB152C56589F9 /* SlackMessageTests.swift */,
 				CBA38D7E4387E15175603CD0 /* SnapshotTests.swift */,
+				94A8F8E3A57BB74CCFFA7957 /* ThreadTests.swift */,
 				B3BBB3C6846817DCD3BC0CFE /* __Snapshots__ */,
 			);
 			path = PicoTests;
@@ -385,6 +392,7 @@
 				8126097769BA9725EBFBD2C9 /* People.swift */,
 				4FDC78CE94904AD4826842E5 /* Reading.swift */,
 				2E68B7D6FF5AD74C3E1193D6 /* Samples.swift */,
+				CD9157B3CDCE7D949BE15FF1 /* Threads.swift */,
 				A0EA9DF28E010978903C0F2B /* Wire.swift */,
 			);
 			path = Model;
@@ -407,6 +415,7 @@
 				DD1C4D229359AAFE1D127FEA /* RequestsView.swift */,
 				A84B2692B73C76FDEDBABCEF /* ScannerSheet.swift */,
 				A818EA1D2BE225F299F05B7B /* TasksView.swift */,
+				42E3E05A440739D3F3FA684D /* ThreadsView.swift */,
 				18B730EDAED8128EC499B506 /* Components */,
 				9F702A097421AD41C04A5F96 /* Settings */,
 			);
@@ -818,6 +827,8 @@
 				FA070EE74BC8B3D79E772AC8 /* Suggestions.swift in Sources */,
 				2462FE889BAD1441850C5A55 /* TasksView.swift in Sources */,
 				A6860A7B009B3F7057E86D62 /* Theme.swift in Sources */,
+				64D253E1232D51630A6FCE8B /* Threads.swift in Sources */,
+				4FEE6B388C2C2A7CBDA3FEB2 /* ThreadsView.swift in Sources */,
 				F37E5E1EFC3D77A9665A9F3C /* TimeZoneView.swift in Sources */,
 				B6E86914DC9D05930BAA8ABF /* UsageView.swift in Sources */,
 				87C9EF472BF482D84D15876F /* Wire.swift in Sources */,
@@ -834,6 +845,7 @@
 				5D19DEE09D47BB648A923E13 /* PicoTests.swift in Sources */,
 				419F1F1D999352908BFB7B12 /* SlackMessageTests.swift in Sources */,
 				B0A20542611C65B7FB6A1694 /* SnapshotTests.swift in Sources */,
+				1F692BD0954BFE35DD103B2F /* ThreadTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

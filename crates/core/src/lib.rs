@@ -35,6 +35,7 @@ pub mod projects;
 pub mod promise;
 pub mod prompt;
 pub mod quick;
+pub mod threads;
 
 pub mod refs;
 pub mod reserve;

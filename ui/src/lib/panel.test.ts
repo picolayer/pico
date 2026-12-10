@@ -3183,3 +3183,114 @@ describe('a source Pico can\'t reach', () => {
     await waitFor(() => expect(screen.queryByText(/Slack can't be reached/)).not.toBeInTheDocument())
   })
 })
+
+describe('threads', () => {
+  /** You asked; the work asked a decision (answered), then put up a card that's still up. */
+  const flaky = {
+    summary: {
+      key: 'm1',
+      title: 'Fix flaky test',
+      project: 'ingest',
+      state: 'needs_you' as const,
+      from: 'you' as const,
+      with: null,
+      latest: 'Fix flaky test',
+      started_at: NOW,
+      updated_at: NOW,
+      open: ['c5'],
+      tasks: [3],
+    },
+    entries: [
+      { type: 'you' as const, key: 'm1', at: NOW, text: 'fix the flaky test' },
+      { type: 'task' as const, at: NOW, task_id: 3, title: 'Fix flaky test', status: 'done' as const, summary: 'Added a retry' },
+      { type: 'pico' as const, at: NOW, text: 'On it.' },
+      { type: 'card' as const, key: 'd1', at: NOW, title: 'Retry or skip?', outcome: 'Chose “retry”' },
+      { type: 'card' as const, key: 'c5', at: NOW, title: 'Fix flaky test', outcome: null },
+    ],
+  }
+  const lunch = {
+    summary: {
+      ...flaky.summary,
+      key: 'm9',
+      title: 'Nadir: lunch?',
+      state: 'done' as const,
+      from: 'slack' as const,
+      with: 'Nadir',
+      latest: 'Nadir: lunch?: Sent to Nadir',
+      open: [],
+      tasks: [],
+    },
+    entries: [{ type: 'slack' as const, key: 'm9', at: NOW, from: 'Nadir', place: 'DM', text: 'lunch?', url: null }],
+  }
+
+  test('an open card shows what came before it in its thread, in either layout', async () => {
+    const { api, user } = await open()
+    api.threadList = [flaky]
+    api.brief({ cards: [note(5, 'Fix flaky test', { body: 'Added a retry' })] })
+    await user.click(within((await screen.findAllByTestId('card'))[0]!).getByText('Fix flaky test'))
+    const earlier = await screen.findByRole('region', { name: 'Earlier in this thread' })
+    const lines = within(earlier).getAllByTestId('thread-entry').map((e) => e.textContent?.replace(/\s+/g, ' ').trim())
+    // The last few before it; Pico's "On it." isn't one.
+    expect(lines).toEqual([
+      expect.stringMatching(/^You fix the flaky test/),
+      expect.stringMatching(/^Fix flaky test Added a retry/),
+      expect.stringMatching(/^Retry or skip\? Chose “retry”/),
+    ])
+    await user.click(within(earlier).getByRole('button', { name: /Open thread/ }))
+    const reader = await screen.findByRole('dialog')
+    expect(within(reader).getAllByTestId('thread-entry')).toHaveLength(5)
+    expect(reader).toHaveTextContent('this one')
+  })
+
+  test('Now and Threads: a layout of its own, kept on this device', async () => {
+    const { api, pico, user } = await open()
+    api.brief({ cards: [serde], in_progress: [task(1, 'Fix flaky ingest test')] })
+    await screen.findByText('Bump serde')
+    expect(screen.queryByTestId('working')).not.toBeInTheDocument()
+    pico.setLayout('threads', 'mouse')
+    expect(localStorage.getItem('pico.layout')).toBe('threads')
+    const pressed = () => screen.getByRole('navigation', { name: 'Views' }).querySelector('[aria-pressed="true"]')?.textContent
+    const views = () => [...screen.getByRole('navigation', { name: 'Views' }).querySelectorAll('button')].map((b) => b.dataset.view)
+    await waitFor(() => expect(views()).toEqual(['cards', 'threads']))
+    expect(pressed()).toMatch(/^now/)
+    // Now: the work going on, in a line over the cards.
+    expect(screen.getByTestId('working')).toHaveTextContent('1 working Fix flaky ingest test')
+    await user.keyboard('{Tab}')
+    expect(pressed()).toMatch(/^threads/)
+    await user.keyboard('{Tab}')
+    expect(pressed()).toMatch(/^now/)
+    await user.click(screen.getByTestId('working'))
+    expect(pressed()).toMatch(/^threads/)
+    expect(screen.getByRole('radio', { name: /^Working/ })).toHaveAttribute('aria-checked', 'true')
+
+    // Back to tabs: a view it doesn't have goes back to the cards.
+    pico.setLayout('tabs', 'mouse')
+    await waitFor(() => expect(views()).toEqual(['cards', 'tasks', 'history', 'chat']))
+    expect(pressed()).toMatch(/^inbox/)
+  })
+
+  test('Threads lists them, filtered and found; one opens in full, and a card up in it opens where it is', async () => {
+    const { api, pico, user } = await open()
+    pico.setLayout('threads', 'mouse')
+    api.threadList = [flaky, lunch]
+    api.brief({ cards: [note(5, 'Fix flaky test', { body: 'Added a retry' })] })
+    await screen.findAllByTestId('card')
+    await user.click(screen.getByRole('button', { name: /^threads/ }))
+    const rows = async () => (await screen.findAllByTestId('thread')).map((r) => r.textContent?.replace(/\s+/g, ' ').trim())
+    expect(await rows()).toEqual([expect.stringMatching(/^Fix flaky test Fix flaky test ingest/), expect.stringMatching(/^Nadir: lunch\?/)])
+    await user.click(screen.getByRole('radio', { name: /^Needs you/ }))
+    expect(await rows()).toHaveLength(1)
+    await user.click(screen.getByRole('radio', { name: 'From others' }))
+    expect(await rows()).toEqual([expect.stringMatching(/^Nadir: lunch\?/)])
+    await user.click(screen.getByRole('radio', { name: 'All' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Find a thread' }), 'flaky')
+    expect(await rows()).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Fix flaky test, needs you' }))
+    const reader = await screen.findByRole('dialog')
+    expect(within(reader).getAllByTestId('thread-entry')).toHaveLength(5)
+    await user.click(within(reader).getByRole('button', { name: /Fix flaky test up now/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(cards()[0]).toHaveAttribute('aria-selected', 'true'))
+  })
+})

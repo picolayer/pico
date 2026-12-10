@@ -14,6 +14,8 @@
   import ProjectChip from './ProjectChip.svelte'
   import RefChip from './RefChip.svelte'
   import type { HistoryDetail } from '../api/types/HistoryDetail'
+  import type { Thread } from '../api/types/Thread'
+  import ThreadEntries from './ThreadEntries.svelte'
   import { ago, basename } from '../format'
 
   const TEXT_FILE = /\.(txt|md|markdown|log|json|ya?ml|toml|csv|tsv|xml|html?|css|[cm]?[jt]sx?|svelte|swift|rs|py|rb|go|java|kt|c|h|cpp|hpp|sh|zsh|sql|ini|conf|env)$/i
@@ -177,6 +179,31 @@
     return () => {
       gone = true
     }
+  })
+
+  // A thread, refreshed as the brief changes (a card in it was handled, its work moved on).
+  let shownThread = $state<Thread | null>(null)
+  let threadError = $state<string | null>(null)
+  $effect(() => {
+    if (r?.kind !== 'thread') return
+    const key = r.key
+    void pico.brief
+    threadError = null
+    let gone = false
+    pico.api.thread(key).then(
+      (t) => {
+        if (!gone) shownThread = t
+      },
+      (e: unknown) => {
+        if (!gone) threadError = describe(e)
+      },
+    )
+    return () => {
+      gone = true
+    }
+  })
+  $effect(() => {
+    if (r?.kind !== 'thread') shownThread = null
   })
 
   /** The file it is, when it's one: to open in your editor (shown or not: too big, not text).
@@ -510,6 +537,25 @@
             {/if}
           {:else if entryError}
             <p class="lede failed" role="alert">{entryError}</p>
+          {:else}
+            <p class="lede pending"><LoaderCircle size={12} /> opening…</p>
+          {/if}
+        {:else if r?.kind === 'thread'}
+          {#if shownThread}
+            {@const t = shownThread.summary}
+            <p class="from">
+              {t.state === 'needs_you' ? 'needs you' : t.state} ·{#if t.with}{' '}with {t.with} ·{/if}
+              started {ago(t.started_at, Date.now()) === 'now' ? 'just now' : `${ago(t.started_at, Date.now())} ago`}
+            </p>
+            <ThreadEntries
+              entries={shownThread.entries}
+              current={/^[cd]\d/.test(r.key) ? r.key : null}
+              now={Date.now()}
+              onopenkey={(key, title) => pico.openKey(key, title, 'mouse')}
+              {onopen}
+            />
+          {:else if threadError}
+            <p class="lede failed" role="alert">{threadError}</p>
           {:else}
             <p class="lede pending"><LoaderCircle size={12} /> opening…</p>
           {/if}

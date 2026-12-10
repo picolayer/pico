@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { Gauge, History, Hourglass, Inbox, ListTodo, MessageSquare, Monitor, Moon, Settings, Sun } from '@lucide/svelte'
+  import { Gauge, History, Hourglass, Inbox, ListTodo, MessageSquare, MessagesSquare, Monitor, Moon, Settings, Sun } from '@lucide/svelte'
   import { onMount } from 'svelte'
   import type { AgentUsage } from '../api/types/AgentUsage'
   import { MOD, until } from '../format'
   import { filtered as filteredBy } from '../inbox'
-  import { type Pico, type View, VIEWS } from '../pico.svelte'
+  import type { Pico, View } from '../pico.svelte'
 
   let {
     pico,
@@ -26,23 +26,27 @@
     tasks: pico.brief.in_progress.length + pico.brief.blocked.length,
     history: null,
     chat: null,
+    // Threads waiting on you are the cards Now counts.
+    threads: null,
     settings: null,
   })
   /** The inbox's count is of what the filters let through. */
   const filtered = $derived(pico.display.unreadOnly || filteredBy(pico.filters))
-  /** What each view is called, and its icon. The cards are the inbox. */
-  const named: Record<Exclude<View, 'settings'>, { name: string; icon: typeof Inbox }> = {
-    cards: { name: 'inbox', icon: Inbox },
+  /** What each view is called, and its icon. The cards are the inbox (Now, beside Threads). */
+  const named: Record<Exclude<View, 'settings'>, { name: string; icon: typeof Inbox }> = $derived({
+    cards: { name: pico.layout === 'threads' ? 'now' : 'inbox', icon: Inbox },
     tasks: { name: 'tasks', icon: ListTodo },
     history: { name: 'history', icon: History },
     chat: { name: 'chat', icon: MessageSquare },
-  }
+    threads: { name: 'threads', icon: MessagesSquare },
+  })
   /** What each view is, for its tooltip. */
   const about: Record<View, string> = {
     cards: 'What needs you, or is worth knowing, now',
     tasks: 'The work: running, waiting and finished',
     history: 'What you handled, and how',
     chat: 'What you said to Pico, and its answers',
+    threads: 'Everything about one thing together: what started it, the work, the cards and how you answered',
     settings: 'Settings',
   }
 
@@ -135,7 +139,7 @@
 <footer class:part={part !== 'all'}>
   {#if part !== 'controls'}
     <nav class="views" aria-label="Views">
-      {#each VIEWS as view (view)}
+      {#each pico.views as view (view)}
         {@const v = named[view as Exclude<View, 'settings'>]}
         <button
           type="button"

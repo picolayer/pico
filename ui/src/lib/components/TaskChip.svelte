@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { CircleCheck, CircleHelp, CircleMinus, CirclePause, CircleX, LoaderCircle } from '@lucide/svelte'
   import type { TaskStatus } from '../api/types/TaskStatus'
 
   /** A task's status in words. */
@@ -13,20 +14,9 @@
     failed: 'failed',
     stopped: 'stopped',
   }
-</script>
 
-<script lang="ts">
-  import { CircleCheck, CircleHelp, CircleMinus, CirclePause, CircleX, LoaderCircle } from '@lucide/svelte'
-  import { Popover } from 'bits-ui'
-  import { focusPrompt, onCloseMenus } from '../menus'
-  import type { TaskLine } from '../api/types/TaskLine'
-  import { ago } from '../format'
-
-  // A task named in text: a pill with what it's called and how it went; open it for its summary
-  // and the thread it's part of.
-  let { task, thread = [] }: { task: TaskLine; thread?: TaskLine[] } = $props()
-
-  const icon = (s: TaskStatus) =>
+  /** A task's status as an icon. */
+  export const statusIcon = (s: TaskStatus) =>
     s === 'done'
       ? CircleCheck
       : s === 'failed' || s === 'blocked'
@@ -38,7 +28,19 @@
             : s === 'idle' || s === 'queued'
               ? CirclePause
               : LoaderCircle
-  const Icon = $derived(icon(task.status))
+</script>
+
+<script lang="ts">
+  import { Popover } from 'bits-ui'
+  import { focusPrompt, onCloseMenus } from '../menus'
+  import type { TaskLine } from '../api/types/TaskLine'
+  import { ago } from '../format'
+
+  // A task named in text: a pill with what it's called and how it went; open it for its summary
+  // and the thread it's part of.
+  let { task, thread = [] }: { task: TaskLine; thread?: TaskLine[] } = $props()
+
+  const Icon = $derived(statusIcon(task.status))
   const when = $derived.by(() => {
     const a = ago(task.last_activity_at, Date.now())
     return a === 'now' ? 'just now' : `${a} ago`
@@ -60,7 +62,7 @@
       <div class="pop-label">Thread</div>
       <ol class="pop-thread">
         {#each thread as t (t.task_id)}
-          {@const I = icon(t.status)}
+          {@const I = statusIcon(t.status)}
           <li class:here={t.task_id === task.task_id} class={t.status}><I size={11} /> {t.title}</li>
         {/each}
       </ol>

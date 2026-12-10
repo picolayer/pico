@@ -95,6 +95,8 @@ final class AppModel {
     /// What you asked from here, until it settles.
     private(set) var requests: [Request] = []
     private(set) var history: [HistoryItem]?
+    /// Every thread, newest activity first (the Now and Threads layout); nil until asked.
+    var threads: [ThreadSummary]?
     /// Why the link ended on the Mac's side, to say so on the link screen.
     private(set) var unlinkedReason: String?
     /// Something that went wrong, to show once.
@@ -292,6 +294,7 @@ final class AppModel {
         messages = []
         requests = []
         history = nil
+        threads = nil
         activity = nil
         connection = .idle
         islandSent = nil
@@ -1233,6 +1236,7 @@ extension AppModel {
             model.brief = .sample
             model.messages = LeadMessage.samples
             model.history = HistoryItem.samples
+            model.threads = PicoThread.samples.map(\.summary)
             // All opened but the newest two, to show what's new looks like.
             model.opened = Set(Brief.sample.cards.map { "c\($0.id)" } + Brief.sample.needsYou.map { "d\($0.decisionId)" }).subtracting(["c6", "d13"])
             model.openedKnown = true

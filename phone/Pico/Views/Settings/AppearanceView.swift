@@ -1,5 +1,6 @@
-// Settings → Appearance: the theme, the accent, the app icon (the Mac's styles, in the accent or a
-// colour of their own), and Pico in the Dynamic Island. Kept on this iPhone.
+// Settings → Appearance: the theme, the home screen's layout, the accent, the app icon (the Mac's
+// styles, in the accent or a colour of their own), and Pico in the Dynamic Island. Kept on this
+// iPhone.
 
 import SwiftUI
 
@@ -18,6 +19,19 @@ struct AppearanceView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
                 .accessibilityIdentifier("theme")
+            }
+            Section {
+                Picker("Layout", selection: $look.layout) {
+                    ForEach(HomeLayout.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+                .accessibilityIdentifier("layout")
+            } header: {
+                Text("Layout")
+            } footer: {
+                Text("Tabs: Inbox, Tasks, History and Chat. Now and Threads: what needs you now, and each thread of work from what started it to how it ended.")
             }
             Section {
                 HStack(spacing: 0) {

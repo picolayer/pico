@@ -26,6 +26,8 @@
   import CardMenu from './CardMenu.svelte'
   import StopDialog from './StopDialog.svelte'
   import TaskRow from './TaskRow.svelte'
+  import ThreadList from './ThreadList.svelte'
+  import Mark from './Mark.svelte'
   import PicoSprite from './ui/PicoSprite.svelte'
 
   let {
@@ -279,6 +281,18 @@
 
   {#if pico.view === 'cards'}
     <div class="view">
+      <!-- Now: the work going on, in a line, over what needs you; it opens in Threads. -->
+      {#if pico.layout === 'threads' && pico.brief.in_progress.length + pico.brief.blocked.length > 0}
+        {@const going = pico.brief.in_progress.length}
+        {@const blocked = pico.brief.blocked.length}
+        <button type="button" class="working" data-testid="working" onclick={() => pico.showThreads('working', 'mouse')}>
+          <Mark motion={going > 0 ? 'orbit' : 'still'} size={12} />
+          <span
+            >{[going > 0 ? `${going} working` : '', blocked > 0 ? `${blocked} blocked` : ''].filter(Boolean).join(' · ')}</span
+          >
+          <span class="dim">{pico.brief.in_progress.map((t) => t.title).join(', ')}</span>
+        </button>
+      {/if}
       {#if pico.allItems.length > 0 || pico.finding}<InboxBar {pico} />{/if}
       <!-- What you sent or decided waits a few seconds before it counts, as a line where its card
            was (Going); here when where it was isn't shown. -->
@@ -425,6 +439,17 @@
       {#if !hasTasks}
         <div class="empty"><p>No tasks yet.</p></div>
       {/if}
+    </div>
+  {:else if pico.view === 'threads'}
+    <div class="view">
+      <ThreadList
+        threads={pico.threads}
+        filter={pico.threadFilter}
+        {now}
+        onfilter={(f) => pico.showThreads(f, 'mouse')}
+        onopen={(t) => pico.read({ kind: 'thread', key: t.key, title: t.title }, 'mouse')}
+        onlink={(url) => open(url, { from: 'threads' })}
+      />
     </div>
   {:else if pico.view === 'history'}
     <div class="view">
@@ -576,6 +601,37 @@
   }
   .banner.error .again {
     font-weight: 500;
+  }
+  /* Now's line for the work going on: quiet, one line, opens Threads on Working. */
+  .working {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    margin: 0 10px 8px;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: none;
+    color: var(--muted);
+    font: 500 12px var(--sans);
+    text-align: left;
+  }
+  .working:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+  .working span {
+    flex: none;
+  }
+  .working .dim {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--dim);
+    font-weight: 400;
   }
   .empty {
     padding: 8px 16px;

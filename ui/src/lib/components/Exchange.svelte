@@ -61,7 +61,7 @@
   <TaskChips
     {tasks}
     {cards}
-    onopen={() => pico.showView('tasks', 'mouse')}
+    onopen={() => (pico.layout === 'threads' ? pico.showThreads('working', 'mouse') : pico.showView('tasks', 'mouse'))}
     onopencard={(c) => {
       pico.showView('cards', 'mouse')
       pico.selectNote(c.id)

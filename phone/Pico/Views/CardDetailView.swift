@@ -1,4 +1,5 @@
-// A card, whole: what happened, the proof, the reply drafted for you, and what to do next.
+// A card, whole: what happened, the proof, the reply drafted for you, what to do next, and what
+// came before it in its thread.
 
 import SwiftUI
 
@@ -11,6 +12,8 @@ struct CardDetailView: View {
     /// The card to show once this one's handled.
     @State private var upcoming: Route?
     @State private var replying = false
+    /// The thread it's in, for what came before it.
+    @State private var thread: PicoThread?
 
     var body: some View {
         if let card = model.brief?.cards.first(where: { $0.id == id }) {
@@ -91,6 +94,7 @@ struct CardDetailView: View {
                         }
                     }
                 }
+                EarlierInThread(key: "c\(card.id)", thread: thread)
             }
             .padding(.horizontal, 20)
             .padding(.top, 4)
@@ -99,6 +103,7 @@ struct CardDetailView: View {
             .frame(maxWidth: .infinity)
         }
         .background(.canvas)
+        .threadOf("c\(card.id)", into: $thread)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

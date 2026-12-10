@@ -2272,6 +2272,83 @@ pub struct HistoryDetail {
     pub steps: Vec<String>,
 }
 
+/// How a thread stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ThreadState {
+    /// A card or decision in it is up.
+    NeedsYou,
+    /// Work in it is going (or waiting its turn).
+    Working,
+    /// Nothing in it is up or going.
+    Done,
+}
+
+/// Who started a thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ThreadFrom {
+    /// You asked.
+    You,
+    /// Someone in Slack.
+    Slack,
+    /// Pico: work it scheduled, something it noticed.
+    Pico,
+}
+
+/// One thread in the list (`GET /v1/threads`): everything about one thing, from what started it
+/// (you asking, a Slack message) through the work, the cards and how you answered them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ThreadSummary {
+    /// Its first item's key (`c5`, `d12`, `t9`, `m871` for a message): `GET /v1/threads/{key}`
+    /// finds the thread any of its items is in.
+    pub key: String,
+    pub title: String,
+    pub project: Option<String>,
+    pub state: ThreadState,
+    pub from: ThreadFrom,
+    /// Who started it, when it wasn't you (the Slack sender).
+    pub with: Option<String>,
+    /// What happened last, in a line.
+    pub latest: String,
+    pub started_at: Time,
+    pub updated_at: Time,
+    /// The cards and decisions in it that are up now (`c5`, `d12`).
+    pub open: Vec<String>,
+    /// The work in it.
+    pub tasks: Vec<TaskId>,
+}
+
+/// Something in a thread, in the order it happened.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[ts(export)]
+pub enum ThreadEntry {
+    /// What you said to Pico.
+    You { key: String, at: Time, text: String },
+    /// What Pico said back.
+    Pico { at: Time, text: String },
+    /// A Slack message it came from.
+    Slack { key: String, at: Time, from: String, place: String, text: String, url: Option<String> },
+    /// Work started in it.
+    Task { at: Time, task_id: TaskId, title: String, status: TaskStatus, summary: Option<String> },
+    /// A card (`c5`) or decision (`d12`) put to you, and what became of it (none while it's up).
+    Card { key: String, at: Time, title: String, outcome: Option<String> },
+    /// Something Pico noticed or was due to do.
+    Note { at: Time, text: String },
+}
+
+/// A thread in full (`GET /v1/threads/{key}`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Thread {
+    pub summary: ThreadSummary,
+    pub entries: Vec<ThreadEntry>,
+}
+
 /// A source you treat as adversarial: everything from it goes to quarantine, never to the lead.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]

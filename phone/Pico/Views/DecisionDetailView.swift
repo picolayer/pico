@@ -19,6 +19,8 @@ struct DecisionDetailView: View {
     @State private var answered = 0
     @State private var ask: ItemAsk?
     @FocusState private var askFocused: Bool
+    /// The thread it's in, for what came before it.
+    @State private var thread: PicoThread?
 
     var body: some View {
         if let decision = model.brief?.needsYou.first(where: { $0.decisionId == id }) {
@@ -112,6 +114,7 @@ struct DecisionDetailView: View {
                         }
                     }
                 }
+                EarlierInThread(key: "d\(decision.decisionId)", thread: thread)
             }
             .padding(.horizontal, 20)
             .padding(.top, 4)
@@ -120,6 +123,7 @@ struct DecisionDetailView: View {
             .frame(maxWidth: .infinity)
         }
         .background(.canvas)
+        .threadOf("d\(decision.decisionId)", into: $thread)
         .scrollDismissesKeyboard(.interactively)
         .dismissesKeyboard($askFocused)
         .navigationBarTitleDisplayMode(.inline)

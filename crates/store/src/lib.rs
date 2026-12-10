@@ -2193,6 +2193,57 @@ impl Store {
         .await
     }
 
+    // ---------- threads ----------
+
+    /// The last `limit` signals, oldest first: what threads are made of.
+    pub async fn recent_signals(&self, limit: i64) -> Result<Vec<Signal>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql =
+                    format!("SELECT * FROM (SELECT {SIGNAL_COLS} FROM signals ORDER BY id DESC LIMIT ?1) ORDER BY id");
+                all(&query(c, &sql, params![limit]).await?, signal_from)
+            })
+        })
+        .await
+    }
+
+    /// The last `limit` cards, up or put away (with when), oldest first.
+    pub async fn recent_cards(&self, limit: i64) -> Result<Vec<(Card, Option<Time>)>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!(
+                    "SELECT * FROM (SELECT {CARD_COLS}, dismissed_at FROM cards ORDER BY id DESC LIMIT ?1) ORDER BY id"
+                );
+                all(&query(c, &sql, params![limit]).await?, |r| Ok((card_from(r)?, r.opt_time("dismissed_at")?)))
+            })
+        })
+        .await
+    }
+
+    /// The last `limit` decisions, open or answered, oldest first.
+    pub async fn recent_decisions(&self, limit: i64) -> Result<Vec<Decision>> {
+        self.with(move |c| {
+            Box::pin(async move {
+                let sql = format!(
+                    "SELECT * FROM (SELECT {DECISION_COLS} FROM decisions ORDER BY id DESC LIMIT ?1) ORDER BY id"
+                );
+                all(&query(c, &sql, params![limit]).await?, decision_from)
+            })
+        })
+        .await
+    }
+
+    /// Every situation, oldest first.
+    pub async fn situations(&self) -> Result<Vec<Situation>> {
+        self.with(|c| {
+            Box::pin(async move {
+                let sql = format!("SELECT {SITUATION_COLS} FROM situations ORDER BY id");
+                all(&query(c, &sql, ()).await?, situation_from)
+            })
+        })
+        .await
+    }
+
     /// The last `n` messages, oldest first.
     pub async fn last_messages(&self, n: u32) -> Result<Vec<LeadMessage>> {
         self.with(move |c| {

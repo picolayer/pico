@@ -70,6 +70,28 @@ struct SnapshotTests {
         try await Snapshot.check("history-card", dark: false) { NavigationStack { HistoryDetailView(key: "c1") } }
     }
 
+    /// Now and Threads: every thread, the filters and search over them.
+    @Test(arguments: [false, true])
+    func threads(dark: Bool) async throws {
+        try await Snapshot.check("threads", dark: dark) { NavigationStack { ThreadsView(filter: .constant(.all)) } }
+    }
+
+    /// A thread, whole: Sam in Slack, the decision you made, a note, then the card up now.
+    @Test(arguments: [false, true])
+    func aThread(dark: Bool) async throws {
+        try await Snapshot.check("thread", dark: dark, height: 1000) { NavigationStack { ThreadPage(key: "s1") } }
+    }
+
+    /// What you asked, Pico's answer, the card, the work and the decision up now.
+    @Test func aThreadYouStarted() async throws {
+        try await Snapshot.check("thread-asked", dark: false, height: 1000) { NavigationStack { ThreadPage(key: "m1") } }
+    }
+
+    /// Now: the inbox, with the work going on over it.
+    @Test func now() async throws {
+        try await Snapshot.check("now", dark: true, height: 500) { NavigationStack { NowView {} } }
+    }
+
     @Test(arguments: [false, true])
     func settings(dark: Bool) async throws {
         try await Snapshot.check("settings", dark: dark, height: 1300) { SettingsView() }
@@ -296,6 +318,7 @@ enum Snapshot {
         let look = Appearance.shared
         (look.theme, look.accent, look.icon, look.island) = (.system, .teal, IconChoice(style: .soft3d, colour: nil), true)
         look.usageShows = .used
+        look.layout = .tabs
         let model = AppModel.preview()
         let image = try await draw(view().environment(model).tint(.ink), size: CGSize(width: width, height: height), dark: dark)
         let png = try #require(image.pngData())

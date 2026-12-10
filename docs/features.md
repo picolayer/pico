@@ -158,6 +158,14 @@ the iPhone calls isn't in the router any more).
 | One of them in full: the card or decision as it went, and what the work did | `GET /v1/history/{key}` | ✓ | ✓ | |
 | What comes back later: bring it back now, or call off scheduled work | `POST /v1/later/{key}/cancel` | ✓ | ✓ | |
 
+## Threads
+
+| Feature | API | Mac | iPhone | Notes |
+|---|---|---|---|---|
+| Threads: everything about one thing together, in the order it happened: what started it (you, a Slack message, something Pico was due to do), the work, what Pico said, the cards and decisions and what became of them | `GET /v1/threads`, `GET /v1/threads/{key}` | ✓ | ✓ | Linked from what's stored, never by the model: a task and its situation, a message and what it started, a card and the work started from it, a Slack thread (a DM: its messages with no half-hour gap). Any item's key finds its thread. |
+| Earlier in this thread, on an open card or decision: the last few before it, all of them, or the whole thread | `GET /v1/threads/{key}` | ✓ | ✓ | In either layout. Pico's own "On it." left out. |
+| Layout: Tabs (Inbox, Tasks, History, Chat), or Now and Threads | | ✓ | ✓ | Settings → Appearance, per device; Tabs by default. Now is the inbox with a line for the work going on (it opens Threads on Working). Threads filter: all, needs you, working, done, from me, from others; and find. |
+
 ## Usage
 
 | Feature | API | Mac | iPhone | Notes |
@@ -270,6 +278,8 @@ Every route the daemon has, and who calls it. `ui/src/lib/features.test.ts` read
 | `POST /v1/later/{key}/cancel` | ✓ | ✓ | ✓ |
 | `GET /v1/history` | ✓ | ✓ | ✓ |
 | `GET /v1/history/{key}` | ✓ | ✓ | ✓ |
+| `GET /v1/threads` | ✓ | ✓ | |
+| `GET /v1/threads/{key}` | ✓ | ✓ | |
 | `POST /v1/cards/{id}/act` | ✓ | ✓ | ✓ |
 | `POST /v1/cards/{id}/send` | ✓ | ✓ | ✓ |
 | `POST /v1/cards/{id}/unsend` | ✓ | ✓ | ✓ |

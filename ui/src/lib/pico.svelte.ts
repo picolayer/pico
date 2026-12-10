@@ -24,6 +24,7 @@ import type { Brief } from './api/types/Brief'
 import type { ActivityKind } from './api/types/ActivityKind'
 import type { Card } from './api/types/Card'
 import type { HistoryItem } from './api/types/HistoryItem'
+import type { ThreadSummary } from './api/types/ThreadSummary'
 import type { Check } from './api/types/Check'
 import type { Fact } from './api/types/Fact'
 import type { LeadActivity } from './api/types/LeadActivity'
@@ -148,7 +149,13 @@ export const EMPTY_BRIEF: Brief = {
 /** Settings is a view too, opened from the gear (or ⌘,), not one Tab cycles through. */
 /** Cards: what needs you, or is worth knowing, now. Tasks: the work, running and finished.
  * History: what you handled and how. Chat: what you said to Pico and its answers. */
-export type View = 'cards' | 'tasks' | 'history' | 'chat' | 'settings'
+export type View = 'cards' | 'tasks' | 'history' | 'chat' | 'threads' | 'settings'
+/** How the views are laid out (Settings → Appearance, per device): the inbox, tasks, history and
+ * chat each on its own (the default), or Now (the inbox, with the work going on) and Threads
+ * (everything about one thing together). */
+export type Layout = 'tabs' | 'threads'
+/** Which threads Threads lists. */
+export type ThreadFilter = 'all' | 'needs_you' | 'working' | 'done' | 'you' | 'others'
 export type Group = Grouped<Item>
 /** How long after a card opens in place of one you acted on that a click or key on it is taken as
  * meant for the one that went (a double click, a repeated key). */
@@ -158,6 +165,7 @@ const STEP_KEEP_MS = 2000
 const ISLAND_OPENS_KEY = 'pico.island.opens'
 const DICTATE_KEY = 'pico.dictateOnHotkey'
 const USAGE_SHOWS_KEY = 'pico.usage.shows'
+const LAYOUT_KEY = 'pico.layout'
 /** What the usage beside the gear says: how much is used, or how much is left. */
 export type UsageShows = 'used' | 'left'
 const EDITOR_KEY = 'pico.editor'
@@ -279,6 +287,8 @@ export function applyAccent(accent: Accent): void {
   else document.documentElement.dataset.accent = accent
 }
 export const VIEWS: View[] = ['cards', 'tasks', 'history', 'chat']
+/** The views in the Now and Threads layout. */
+export const THREAD_VIEWS: View[] = ['cards', 'threads']
 
 /** One entry in the cards view: a decision waiting on you, or a card the lead or a rule put up. */
 export type Item = { kind: 'decision'; decision: NeedsYouItem } | { kind: 'note'; note: Card }
@@ -1133,8 +1143,9 @@ export class Pico {
 
   /** Show another view: `delta` 1 for the next (Tab), -1 for the previous (shift-Tab). */
   cycleView(delta: number, via: Via = 'key'): void {
-    const i = VIEWS.indexOf(this.view)
-    this.showView(VIEWS[(i + delta + VIEWS.length) % VIEWS.length] ?? 'cards', via)
+    const views = this.views
+    const i = views.indexOf(this.view)
+    this.showView(views[(i + delta + views.length) % views.length] ?? 'cards', via)
   }
 
   showView(view: View, via: Via = 'mouse'): void {
@@ -1142,6 +1153,63 @@ export class Pico {
     this.view = view
     this.track('view', { view, via })
     if (view === 'history') void this.loadHistory()
+    if (view === 'threads') void this.loadThreads()
+  }
+
+  /** How the views are laid out, on this device. */
+  layout = $state<Layout>(savedPref(LAYOUT_KEY, ['tabs', 'threads'], 'tabs'))
+  /** The views along the bottom, in order (Tab goes through them). */
+  get views(): View[] {
+    return this.layout === 'threads' ? THREAD_VIEWS : VIEWS
+  }
+
+  setLayout(layout: Layout, via: Via): void {
+    if (layout === this.layout) return
+    this.layout = layout
+    keepPref(LAYOUT_KEY, layout)
+    this.track('layout', { layout, via })
+    // A view the new layout doesn't have goes back to the cards.
+    if (this.view !== 'settings' && !this.views.includes(this.view)) this.view = 'cards'
+  }
+
+  /** Threads, the one with the newest activity first (loaded when you look at them). */
+  threads = $state<ThreadSummary[]>([])
+  /** Which threads are listed. */
+  threadFilter = $state<ThreadFilter>('all')
+
+  async loadThreads(): Promise<void> {
+    try {
+      this.threads = await this.api.threads()
+    } catch (e) {
+      this.error = `Couldn't load threads: ${describe(e)}`
+    }
+  }
+
+  /** Threads, filtered to `filter`. */
+  showThreads(filter: ThreadFilter, via: Via): void {
+    this.threadFilter = filter
+    this.track('thread_filter', { filter, via })
+    if (this.view !== 'threads') this.showView('threads', via)
+  }
+
+  /** Open something a thread names (`c5`, `d12`, `t9`): a card or decision that's up opens where
+   * it is, among the cards; one put away opens from history; work opens in the reader. */
+  openKey(key: string, title: string, via: Via): void {
+    const id = Number(key.slice(1))
+    if (key.startsWith('t')) return this.read({ kind: 'task', taskId: id, title }, via)
+    const up = this.allItems.some((i) =>
+      key.startsWith('d') ? i.kind === 'decision' && i.decision.decision_id === id : i.kind === 'note' && i.note.id === id,
+    )
+    if (!up) return this.read({ kind: 'history', key, title }, via)
+    this.closeReader()
+    if (this.view !== 'cards') this.showView('cards', via)
+    // Shown, if a filter or find was hiding it.
+    if (!this.items.some((i) => itemKey(i) === key)) {
+      this.clearFilters(via)
+      this.stopFinding(via)
+    }
+    if (key.startsWith('d')) this.selectCard(id, via)
+    else this.selectNote(id, via)
   }
 
   /** What you handled and how, newest first (loaded when you look at it). */
@@ -1551,6 +1619,7 @@ export class Pico {
       this.saveBrief()
       // Something was put away or decided: history has it.
       if (this.view === 'history') void this.loadHistory()
+      if (this.view === 'threads') void this.loadThreads()
       this.rememberOpened(ev.data)
       const now = Date.now()
       for (const c of ev.data.needs_you) if (!this.seenAt.has(c.decision_id)) this.seenAt.set(c.decision_id, now)
@@ -2523,6 +2592,8 @@ export type Reading =
   | { kind: 'task'; taskId: number; title: string }
   /** Something you handled, from history: the card or decision as it went, and what the work did. */
   | { kind: 'history'; key: string; title: string }
+  /** A thread: everything about one thing, in the order it happened (`key`: any of its items). */
+  | { kind: 'thread'; key: string; title: string }
   | { kind: 'text'; title: string; text: string }
   /** A file attached to the next message, before it's sent (Space or right click → Preview). */
   | { kind: 'file'; key: number; title: string }

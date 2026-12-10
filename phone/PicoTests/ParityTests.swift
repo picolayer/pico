@@ -863,6 +863,27 @@ struct ActionTests {
         #expect(detail.card?.title == "Bumped tokio to 1.54")
         #expect(!detail.steps.isEmpty)
     }
+
+    /// Threads, as the Mac's: the list, any item's key finds its thread, and a card's page shows
+    /// what came before it (a decision, then this card).
+    @Test func threadsAndWhatCameBeforeACard() async throws {
+        let model = AppModel.preview()
+        await model.loadThreads()
+        #expect(model.threads?.count == PicoThread.samples.count)
+        let fromCard = try #require(try await model.thread("c5"))
+        let fromMessage = try #require(try await model.thread("s2"))
+        #expect(fromCard.summary.key == "s1" && fromMessage.summary.key == "s1", "any of its items finds it")
+        #expect(try await model.thread("t32")?.summary.key == "m1", "a task finds its thread too")
+        #expect(try await model.thread("c99") == nil, "in none: nothing to show")
+        let earlier = fromCard.earlier(than: "c5")
+        guard case .card("d9", _, _, let outcome) = earlier.first(where: { $0.key?.hasPrefix("d") == true }) else {
+            Issue.record("the decision before the card")
+            return
+        }
+        #expect(outcome == "Chose “squash”")
+        #expect(earlier.last?.key == "s2", "most recent last")
+        #expect(fromCard.summary.open == ["c5"] && fromCard.summary.with == "Sam")
+    }
 }
 
 struct AppearanceTests {
@@ -917,6 +938,12 @@ struct AppearanceTests {
         // Picking the build's own keeps no choice: it stays the build's own.
         again.accent = .own
         #expect(defaults.string(forKey: "appearance.accent") == nil)
+        // The layout: the tabs until you choose Now and Threads, kept per device.
+        #expect(again.layout == .tabs)
+        #expect(HomeLayout.tabs.tabs == [.cards, .tasks, .history, .chat])
+        again.layout = .threads
+        #expect(Appearance(defaults: defaults).layout == .threads)
+        #expect(HomeLayout.threads.tabs == [.cards, .threads])
     }
 }
 

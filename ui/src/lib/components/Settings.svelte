@@ -490,6 +490,17 @@
               </Row>
             {/if}
           {/if}
+          <Row label="Layout" detail="Inbox, Tasks, History and Chat each on their own, or Now (what needs you, and the work going on) and Threads (everything about one thing together). On this device">
+            <Segmented
+              label="Layout"
+              options={[
+                { value: 'tabs', label: 'Tabs' },
+                { value: 'threads', label: 'Now and Threads' },
+              ]}
+              value={pico.layout}
+              onchange={(l) => pico.setLayout(l, 'mouse')}
+            />
+          </Row>
           <Row label="Accent" detail="The caret, what you pick, and the app icon's colour (unless it has its own)">
             <RadioGroup.Root
               class="accents"

@@ -1049,6 +1049,33 @@ async fn one_task(d: &Daemon) {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_card_opens_its_thread_with_the_decision_before_it() {
+    let d = daemon().await;
+    one_task(&d).await;
+    let c = d.client();
+    let done = c.brief().await.unwrap().cards.into_iter().find(|c| c.title == "Fix flaky test").expect("its card");
+
+    let threads = c.threads().await.unwrap();
+    assert_eq!(threads.len(), 1);
+    assert_eq!((threads[0].title.as_str(), threads[0].state), ("Fix flaky test", pico_protocol::ThreadState::NeedsYou));
+    let t = c.thread(&format!("c{}", done.id.get())).await.unwrap();
+    assert_eq!(t.summary.key, threads[0].key);
+    let before: Vec<String> = t
+        .entries
+        .iter()
+        .filter_map(|e| match e {
+            pico_protocol::ThreadEntry::Card { key, outcome, .. } => {
+                Some(format!("{key}: {}", outcome.as_deref().unwrap_or("up")))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(before, ["d1: Chose “retry”".to_string(), format!("c{}: up", done.id.get())]);
+    assert!(matches!(c.thread("c999").await, Err(ClientError::Api { status: 404, .. })));
+    d.shut_down().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn what_you_handled_opens_from_history_in_full_with_what_the_work_did() {
     let d = daemon().await;
     one_task(&d).await;
@@ -2540,8 +2567,7 @@ async fn feedback_on_a_card_is_kept_with_it_and_the_card_stays_up() {
     let all: Vec<pico_protocol::CardFeedback> =
         call(reqwest::Method::GET, "/v1/feedback").send().await.unwrap().json().await.unwrap();
     assert_eq!(all.len(), 1);
-    let brief: Brief =
-        call(reqwest::Method::GET, "/v1/brief").send().await.unwrap().json().await.unwrap();
+    let brief: Brief = call(reqwest::Method::GET, "/v1/brief").send().await.unwrap().json().await.unwrap();
     assert!(brief.cards.iter().any(|c| c.id == shown.id), "it stays up");
     assert_eq!(
         call(reqwest::Method::PUT, "/v1/feedback/99").json(&serde_json::json!({})).send().await.unwrap().status(),

@@ -1,21 +1,23 @@
 // The app once linked, laid out like the Mac's panel: the prompt first (at the bottom, in reach
 // of your thumb), what you just asked right over it, and cards, tasks, history and chat a tap
-// apart at the top.
+// apart at the top (or, in the Now and Threads layout, the inbox and the threads).
 
 import SwiftUI
 import UIKit
 
 enum HomeTab: String, CaseIterable, Identifiable {
-    case cards, tasks, history, chat
+    case cards, tasks, history, chat, threads
 
     var id: Self { self }
 
-    var title: LocalizedStringKey {
+    /// Its name: the inbox is Now in the Now and Threads layout.
+    func title(_ layout: HomeLayout) -> LocalizedStringKey {
         switch self {
-        case .cards: "Inbox"
+        case .cards: layout == .threads ? "Now" : "Inbox"
         case .tasks: "Tasks"
         case .history: "History"
         case .chat: "Chat"
+        case .threads: "Threads"
         }
     }
 
@@ -26,6 +28,7 @@ enum HomeTab: String, CaseIterable, Identifiable {
         case .tasks: "checklist"
         case .history: "clock.arrow.circlepath"
         case .chat: "bubble.left"
+        case .threads: "bubble.left.and.text.bubble.right"
         }
     }
 }
@@ -106,13 +109,15 @@ enum Route: Hashable {
     case task(Int)
     /// Something from history, by its key (`c5`, `d12`).
     case history(String)
+    /// A thread, by any of its items' keys (`c5`, `d12`, `t9`, `m871`).
+    case thread(String)
 
     /// A card's or decision's key (`c5`, `d12`), as the inbox and the Mac name them.
     var key: String? {
         switch self {
         case .card(let id): "c\(id)"
         case .decision(let id): "d\(id)"
-        case .task, .history: nil
+        case .task, .history, .thread: nil
         }
     }
 }
@@ -138,6 +143,13 @@ struct MainView: View {
     @State private var typeOnceClosed = false
     /// Made-up data started from the same place, once.
     @State private var startedFresh = false
+    /// Which threads Threads shows (Now's work line shows those working).
+    @State private var threadFilter = ThreadFilter.all
+
+    private var layout: HomeLayout { Appearance.shared.layout }
+
+    /// The tab shown: the one chosen, or the first when the layout hasn't it.
+    private var shown: HomeTab { layout.tabs.contains(tab) ? tab : .cards }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -172,6 +184,7 @@ struct MainView: View {
                     case .decision(let id): DecisionDetailView(id: id).id(route)
                     case .task(let id): TaskDetailView(id: id)
                     case .history(let key): HistoryDetailView(key: key)
+                    case .thread(let key): ThreadPage(key: key)
                     }
                 }
         }
@@ -284,11 +297,20 @@ struct MainView: View {
 
     private var page: some View {
         Group {
-            switch tab {
-            case .cards: CardsView()
+            switch shown {
+            case .cards:
+                if layout == .threads {
+                    NowView {
+                        threadFilter = .working
+                        tab = .threads
+                    }
+                } else {
+                    CardsView()
+                }
             case .tasks: TasksView()
             case .history: HistoryView()
             case .chat: ChatView()
+            case .threads: ThreadsView(filter: $threadFilter)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -301,8 +323,8 @@ struct MainView: View {
 
     private var tabStrip: some View {
         HStack(spacing: 18) {
-            ForEach(HomeTab.allCases) { item in
-                TabButton(title: item.title, symbol: item.symbol, count: count(item), fresh: fresh(item), selected: tab == item) {
+            ForEach(layout.tabs) { item in
+                TabButton(title: item.title(layout), symbol: item.symbol, count: count(item), fresh: fresh(item), selected: shown == item) {
                     tab = item
                 }
                 .accessibilityIdentifier("tab-\(item.rawValue)")
@@ -342,7 +364,7 @@ struct MainView: View {
         let n = switch item {
         case .cards: InboxSettings.shared.tally(brief, isNew: model.isNew).total
         case .tasks: brief.inProgress.count + brief.blocked.count
-        case .history, .chat: 0
+        case .history, .chat, .threads: 0
         }
         return n > 0 ? n : nil
     }
@@ -360,8 +382,16 @@ struct MainView: View {
         GlassEffectContainer(spacing: 10) {
             VStack(spacing: 10) {
                 // Chat shows what you asked in its place already.
-                if tab != .chat {
-                    RequestsView(open: open) { tab = .chat }
+                if shown != .chat {
+                    RequestsView(open: open) {
+                        // Without Chat: what you asked, as threads.
+                        if layout == .threads {
+                            threadFilter = .fromMe
+                            tab = .threads
+                        } else {
+                            tab = .chat
+                        }
+                    }
                 }
                 if let route = model.replyingTo, let title = title(route) {
                     ReplyPill(title: title) { model.replyingTo = nil }

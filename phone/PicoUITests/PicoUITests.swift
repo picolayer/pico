@@ -375,6 +375,8 @@ final class ParityUITests: XCTestCase {
         app.buttons["Settings"].tap()
         app.buttons["Appearance"].tap()
         XCTAssertTrue(app.navigationBars["Appearance"].waitForExistence(timeout: 5))
+        // The icons are under the theme, the layout, the accent and the priorities.
+        for _ in 0..<3 where !(app.buttons["icon-neon"].exists && app.buttons["icon-neon"].isHittable) { app.swipeUp() }
         XCTAssertTrue(app.buttons["icon-blueprint-3d"].isSelected, "a Debug build's own")
 
         app.buttons["icon-neon"].tap()
@@ -398,6 +400,64 @@ final class ParityUITests: XCTestCase {
         island.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         XCTAssertEqual(island.value as? String, "0")
         island.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+    }
+
+    /// Settings → Appearance → Layout: Now and Threads. Now is the inbox with the work over it;
+    /// Threads lists every thread, and one opens whole, its cards opening in turn. A card's page
+    /// shows what came before it in its thread.
+    @MainActor
+    func testNowAndThreads() throws {
+        let app = launch()
+        /// Whatever shows `text` (a row reads as one, its texts together).
+        func showing(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        }
+        XCTAssertFalse(app.buttons["tab-threads"].exists, "the tabs, by default")
+        app.buttons["Settings"].tap()
+        app.buttons["Appearance"].tap()
+        XCTAssertTrue(app.navigationBars["Appearance"].waitForExistence(timeout: 5))
+        app.buttons["Now and Threads"].tap()
+        shot(app, "t1-layout")
+        app.navigationBars["Appearance"].buttons["BackButton"].tap()
+        app.buttons["Done"].tap()
+
+        // Now: the inbox, and the work going on over it.
+        XCTAssertTrue(app.buttons["tab-threads"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["tab-tasks"].exists)
+        let working = app.buttons["working-strip"]
+        XCTAssertTrue(working.waitForExistence(timeout: 5))
+        shot(app, "t2-now")
+
+        // Its work line shows the threads with work going on.
+        working.tap()
+        XCTAssertTrue(app.buttons["thread-filter-working"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["thread-filter-working"].isSelected)
+        XCTAssertTrue(showing("Rotate the staging keys").waitForExistence(timeout: 5))
+        XCTAssertFalse(showing("Friday's deploy").exists)
+        app.buttons["thread-filter-all"].tap()
+        XCTAssertTrue(showing("Friday's deploy").waitForExistence(timeout: 5))
+        shot(app, "t3-threads")
+
+        // A thread, whole: the decision you made, then the card up now, which opens.
+        showing("Friday's deploy").tap()
+        XCTAssertTrue(showing("Squash or merge the release PR?").waitForExistence(timeout: 5))
+        XCTAssertTrue(showing("Up now").exists)
+        shot(app, "t4-thread")
+        showing("Reply to Sam about the deploy window").tap()
+        XCTAssertTrue(app.buttons["Send"].waitForExistence(timeout: 5))
+
+        // Its page: what came before it, and the way back to the whole thread.
+        let earlier = app.descendants(matching: .any)["earlier-in-thread"]
+        for _ in 0..<6 where !(earlier.exists && earlier.isHittable) { app.swipeUp() }
+        XCTAssertTrue(earlier.exists)
+        XCTAssertTrue(showing("Squash or merge the release PR?").exists, "the decision before this card")
+        shot(app, "t5-earlier")
+        // To the end, clear of the bar of buttons under it, and settled.
+        app.swipeUp()
+        app.swipeUp()
+        sleep(1)
+        app.buttons["open-thread"].tap()
+        XCTAssertTrue(showing("Friday's deploy").waitForExistence(timeout: 5))
     }
 
     /// Settings says how to put Pico on the Action button and the Camera Control, and lists its

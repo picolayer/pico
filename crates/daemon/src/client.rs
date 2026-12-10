@@ -356,6 +356,16 @@ impl Client {
         self.send(self.http.get(format!("{}/v1/history/{key}", self.base))).await
     }
 
+    /// Threads, the one with the newest activity first.
+    pub async fn threads(&self) -> Result<Vec<pico_protocol::ThreadSummary>, ClientError> {
+        self.send(self.http.get(format!("{}/v1/threads", self.base))).await
+    }
+
+    /// The thread `key` (`c5`, `d12`, `t9`) is in, in full.
+    pub async fn thread(&self, key: &str) -> Result<pico_protocol::Thread, ClientError> {
+        self.send(self.http.get(format!("{}/v1/threads/{key}", self.base))).await
+    }
+
     /// Bring back what you put off (`c5`), or cancel scheduled work (`s3`).
     pub async fn cancel_later(&self, key: &str) -> Result<Brief, ClientError> {
         self.send(self.http.post(format!("{}/v1/later/{key}/cancel", self.base))).await
