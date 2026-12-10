@@ -140,3 +140,29 @@ fn blank_sends_nothing(cx: &mut TestAppContext) {
     assert_eq!(cx.read(|cx| panel.view.read(cx).shown()), [row("an earlier request", "now")]);
     assert_eq!(panel.hub.view().requests.len(), 1);
 }
+
+#[gpui_kit::test]
+fn the_prompt_and_its_caret_grow_with_the_text_size(cx: &mut TestAppContext) {
+    let panel = open(cx);
+    let height = |cx: &mut TestAppContext| {
+        cx.update_window(panel.window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.find("prompt").bounds().size.height
+        })
+        .unwrap()
+    };
+    let normal = height(cx);
+    cx.update(|cx| {
+        let big = pico_app::config::AppearanceConfig { font_size: 24., ..Default::default() };
+        let (look, _) = pico_app::theme::Look::new(&big, &pico_app::theme::Themes::default(), false, |_| true);
+        cx.set_global(look);
+        cx.refresh_windows();
+    });
+    cx.run_until_parked();
+    let big = height(cx);
+    // The field's line, and the caret drawn at 85% of it, follow the text: the prompt's text is 1.2
+    // times the size, and its line FIELD_LINE times that; the padding around it stays.
+    let grown = f32::from(big - normal);
+    let line_grows = (24. - 13.5) * 1.2 * pico_app::ui::FIELD_LINE;
+    assert!(grown > line_grows * 0.9, "the prompt is {big:?} at 24 points and {normal:?} at 13.5");
+}

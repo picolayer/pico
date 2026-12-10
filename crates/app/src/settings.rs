@@ -13,7 +13,7 @@ use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _,
     IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription,
-    TestSupportExt as _, Window, div, prelude::FluentBuilder as _, px,
+    TestSupportExt as _, Window, div, prelude::FluentBuilder as _, px, relative,
 };
 use std::path::PathBuf;
 
@@ -167,7 +167,10 @@ impl Settings {
                         look,
                         "Hotkey",
                         "Opens the panel from anywhere: modifiers (cmd, ctrl, alt, shift) and a key, joined with +.",
-                        div().w(px(200.)).child(Input::new(&self.hotkey).id("hotkey")).into_any_element(),
+                        div()
+                            .w(px(200.))
+                            .child(Input::new(&self.hotkey).id("hotkey").line_height(relative(ui::FIELD_LINE)))
+                            .into_any_element(),
                     ),
                     row(
                         look,
@@ -348,7 +351,10 @@ impl Settings {
                         look,
                         "Font",
                         "A font installed on this Mac; empty for the system font.",
-                        div().w(px(200.)).child(Input::new(&self.font).id("font")).into_any_element(),
+                        div()
+                            .w(px(200.))
+                            .child(Input::new(&self.font).id("font").line_height(relative(ui::FIELD_LINE)))
+                            .into_any_element(),
                     ),
                     row(
                         look,

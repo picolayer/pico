@@ -6,6 +6,7 @@ use crate::backend::Backend;
 use crate::config::Element;
 use crate::theme::{self, Look, space};
 use crate::time::ago;
+use crate::ui;
 use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui_kit::component::Sizable as _;
@@ -14,7 +15,7 @@ use gpui_kit::{
     AnyElement, App, AppContext as _, BoxShadow, Context, Entity, EventEmitter, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Render, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, hsla, point, prelude::FluentBuilder as _,
-    px,
+    px, relative,
 };
 use pico_protocol::{Patch, View, now_ms};
 use std::sync::Arc;
@@ -364,7 +365,10 @@ impl Render for Spotlight {
                         .appearance(false)
                         .cleanable(false)
                         .large()
-                        .text_size(look.prompt),
+                        .text_size(look.prompt)
+                        .line_height(relative(ui::FIELD_LINE))
+                        // As tall as its line, not the size preset's fixed height.
+                        .h_auto(),
                 ),
             )
             .child(div().h(px(1.)).bg(k.border))

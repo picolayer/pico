@@ -15,6 +15,10 @@ use std::rc::Rc;
 /// The height of every control.
 pub const CONTROL_HEIGHT: f32 = 26.;
 
+/// A text field's line height, relative to its text, so the field and its caret grow with the
+/// text size (gpui-component fixes it at 20 points).
+pub const FIELD_LINE: f32 = 1.3;
+
 /// The width a stepper keeps for its value, whatever it says, so its buttons never move.
 const STEPPER_VALUE: f32 = 104.;
 
