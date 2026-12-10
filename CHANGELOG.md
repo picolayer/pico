@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- **Pico React** (`desktop/`): the desktop app again in Electron and React, over the same hub and
+  `config.toml`: the panel, Settings, Dock and menu bar icons, menus, hotkey, themes, corners and
+  update status, with the GPUI app's tests ported (27 unit, 12 end to end against the real app
+  and hub, windows hidden). `script/compare` measures both; results in docs/compare.md.
+- `PICO_DIR` and `PICO_HUB_PORT` run the GPUI app over other data; `PICO_TRACE_FILE` logs how
+  long rows from the hub took to be drawn, in both apps.
 - **Menus as Mac apps have them.** The app menu: About Pico, Check for Updates…, Settings… (⌘,),
   Services, Hide Pico (⌘H), Hide Others, Show All, Quit Pico (⌘Q). The menu bar icon's: Open
   Pico with its hotkey beside it, Check for Updates…, Settings… (⌘,), Quit Pico (⌘Q).

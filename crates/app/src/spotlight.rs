@@ -62,6 +62,9 @@ pub struct Spotlight {
     /// Something to say about Pico itself, such as a mistake in `config.toml`.
     notice: Option<SharedString>,
     loaded: bool,
+    /// For measuring (script/compare): when each request from the hub was said, until its row
+    /// has been drawn.
+    traced: Vec<i64>,
     focus: FocusHandle,
     to_self: mpsc::UnboundedSender<FromHub>,
     _subscriptions: Vec<Subscription>,
@@ -119,6 +122,7 @@ impl Spotlight {
             away: None,
             notice: None,
             loaded: false,
+            traced: vec![],
             focus: cx.focus_handle(),
             to_self: tx,
             _subscriptions: subscriptions,
@@ -175,6 +179,9 @@ impl Spotlight {
                 self.away = None;
             }
             FromHub::Patch(p) => {
+                if let (Some(_), Some(r)) = (trace_file(), &p.value) {
+                    self.traced.push(r.at);
+                }
                 self.pending.retain(|x| x.key.as_deref() != Some(p.key.as_str()));
                 self.view.apply(&p);
                 self.away = None;
@@ -327,7 +334,22 @@ impl Focusable for Spotlight {
 }
 
 impl Render for Spotlight {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(path) = trace_file().filter(|_| !self.traced.is_empty()) {
+            let said = std::mem::take(&mut self.traced);
+            window.on_next_frame(move |_, _| {
+                let now = now_ms();
+                let lines: String = said.iter().map(|at| format!("{}\n", now - at)).collect();
+                let written = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                    .and_then(|mut f| std::io::Write::write_all(&mut f, lines.as_bytes()));
+                if let Err(e) = written {
+                    tracing::warn!("can't write the trace: {e}");
+                }
+            });
+        }
         let look = cx.try_global::<Look>().cloned().unwrap_or_default();
         let k = look.colors;
         let now = now_ms();
@@ -436,6 +458,12 @@ fn shadow(dark: bool) -> Vec<BoxShadow> {
             inset: false,
         })
         .collect()
+}
+
+/// Where to log how long rows from the hub took to be drawn, when measuring: `PICO_TRACE_FILE`.
+fn trace_file() -> Option<&'static std::path::Path> {
+    static FILE: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    FILE.get_or_init(|| std::env::var_os("PICO_TRACE_FILE").map(std::path::PathBuf::from)).as_deref()
 }
 
 /// How long a message may wait for the hub before its row says "sending".

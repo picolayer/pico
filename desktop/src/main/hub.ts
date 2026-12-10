@@ -1,0 +1,151 @@
+// The hub, from the app's side: the one running, or one started from beside this app (it keeps
+// running after the app quits); its HTTP API behind the token; and its live stream of changes,
+// followed for as long as the app runs, reconnecting from the last cursor when it drops.
+
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import type { Health, Patch, Request, View } from '../shared/protocol'
+
+export class HubClient {
+  constructor(
+    readonly base: string,
+    private readonly token: string,
+  ) {}
+
+  /** The hub whose files are in `dir`: its port from hub.json, its token from token. */
+  static fromDir(dir: string): HubClient {
+    const { port } = JSON.parse(readFileSync(join(dir, 'hub.json'), 'utf8')) as { port: number }
+    const token = readFileSync(join(dir, 'token'), 'utf8').trim()
+    return new HubClient(`http://127.0.0.1:${port}`, token)
+  }
+
+  private async call(path: string, init: RequestInit = {}, timeoutMs = 5000): Promise<Response> {
+    const r = await fetch(`${this.base}${path}`, {
+      ...init,
+      headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', ...init.headers },
+      signal: init.signal ?? AbortSignal.timeout(timeoutMs),
+    })
+    if (!r.ok) throw new Error((await r.text().catch(() => '')) || `${r.status} ${r.statusText}`)
+    return r
+  }
+
+  async health(): Promise<Health> {
+    return (await (await this.call('/v1/health', {}, 1000)).json()) as Health
+  }
+
+  /** Tell Pico `text`. */
+  async say(text: string): Promise<Request> {
+    return (await (await this.call('/v1/say', { method: 'POST', body: JSON.stringify({ text }) })).json()) as Request
+  }
+
+  async view(): Promise<View> {
+    return (await (await this.call('/v1/view')).json()) as View
+  }
+
+  /** Ask the hub to stop: it finishes what's under way, ends its streams and exits. */
+  async stop(): Promise<void> {
+    await this.call('/v1/stop', { method: 'POST' })
+  }
+
+  /** Every change after `cursor`, as it happens, until the connection ends or `signal` aborts. */
+  async *stream(cursor: number, signal: AbortSignal): AsyncGenerator<Patch> {
+    const r = await this.call(`/v1/stream?after=${cursor}`, { signal })
+    if (!r.body) throw new Error('the stream has no body')
+    const decoder = new TextDecoder()
+    let buffer = ''
+    for await (const chunk of r.body as unknown as AsyncIterable<Uint8Array>) {
+      buffer += decoder.decode(chunk, { stream: true })
+      let end = buffer.indexOf('\n\n')
+      while (end !== -1) {
+        const event = buffer.slice(0, end)
+        buffer = buffer.slice(end + 2)
+        const data = event
+          .split('\n')
+          .filter((l) => l.startsWith('data:'))
+          .map((l) => l.slice(5).trimStart())
+          .join('\n')
+        if (data) yield JSON.parse(data) as Patch
+        end = buffer.indexOf('\n\n')
+      }
+    }
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+async function answers(dir: string): Promise<HubClient | null> {
+  try {
+    const c = HubClient.fromDir(dir)
+    await c.health()
+    return c
+  } catch {
+    return null
+  }
+}
+
+/** The hub for `dir`: the running one if it's this `version`, else this version's, started from
+ * `exe` on `port` (0: any free port). */
+export async function startHub(dir: string, version: string, exe: string, port: number, detached = true): Promise<HubClient> {
+  const running = await answers(dir)
+  if (running) {
+    const health = await running.health()
+    if (health.version === version) return running
+    console.info(`replacing the hub of version ${health.version} with ${version}'s`)
+    try {
+      await running.stop()
+    } catch (e) {
+      // A hub from before it could be asked to stop: better the old hub than none.
+      console.warn(`keeping the hub of version ${health.version}, which can't be stopped: ${String(e)}`)
+      return running
+    }
+    for (const until = Date.now() + 5000; (await answers(dir)) && Date.now() < until; ) await sleep(25)
+  }
+  mkdirSync(dir, { recursive: true })
+  rmSync(join(dir, 'hub.json'), { force: true })
+  if (!existsSync(exe)) throw new Error(`there's no hub at ${exe}`)
+  const log = openSync(join(dir, 'hub.log'), 'w')
+  const child = spawn(exe, ['serve', '--dir', dir, '--port', String(port)], { detached, stdio: ['ignore', 'ignore', log] })
+  if (detached) child.unref()
+  for (const until = Date.now() + 5000; Date.now() < until; await sleep(25)) {
+    const c = await answers(dir)
+    if (c) return c
+  }
+  throw new Error(`it didn't answer within 5 s (see ${join(dir, 'hub.log')})`)
+}
+
+export type FromHubEvent = { kind: 'loaded'; view: View } | { kind: 'patch'; patch: Patch } | { kind: 'away'; why: string }
+
+/** Follow the hub: load the view, then every change; when the connection drops, say so, wait
+ * (250 ms, doubling to 5 s), and resume from the last cursor. Stops when the returned function is
+ * called. */
+export function follow(hub: () => HubClient | null, emit: (e: FromHubEvent) => void): () => void {
+  const stop = new AbortController()
+  void (async () => {
+    let cursor: number | null = null
+    let wait = 250
+    while (!stop.signal.aborted) {
+      try {
+        const c = hub()
+        if (!c) throw new Error("the hub hasn't started")
+        if (cursor === null) {
+          const view = await c.view()
+          cursor = view.cursor
+          emit({ kind: 'loaded', view })
+        }
+        for await (const patch of c.stream(cursor, stop.signal)) {
+          cursor = patch.cursor
+          wait = 250
+          emit({ kind: 'patch', patch })
+        }
+        throw new Error('the stream ended')
+      } catch (e) {
+        if (stop.signal.aborted) return
+        emit({ kind: 'away', why: e instanceof Error ? e.message : String(e) })
+        await sleep(wait)
+        wait = Math.min(wait * 2, 5000)
+      }
+    }
+  })()
+  return () => stop.abort()
+}

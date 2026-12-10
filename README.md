@@ -17,6 +17,7 @@ well, until this one covers it.
 | `crates/app` | The desktop app, in GPUI: the spotlight panel, Settings, the menus, the hotkey. |
 | `crates/update` | Updates: is there a newer release, fetch it, check its signature, swap it in. |
 | `crates/release` | `pico-release`: the release key, and a built app packaged as an update. |
+| `desktop/` | The same desktop app in Electron and React, to compare with the GPUI one ([docs/compare.md](docs/compare.md)). |
 
 ## Run it
 

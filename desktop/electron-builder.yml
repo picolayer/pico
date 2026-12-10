@@ -1,0 +1,19 @@
+# Pico React.app: the Electron app with the hub beside it. Its own name and bundle id, so it never
+# collides with the GPUI build or today's Pico.
+appId: com.picolayer.pico-react
+productName: Pico React
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+extraResources:
+  - from: ../target/release/pico-hub
+    to: pico-hub
+asar: true
+mac:
+  target: dir
+  icon: ../crates/app/assets/icon.icns
+  category: public.app-category.productivity
+  # Never a certificate found on this Mac: scripts/bundle signs it ad hoc, for this Mac only.
+  identity: null

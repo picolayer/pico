@@ -85,7 +85,11 @@ fn main() {
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with_writer(std::io::stderr)
         .init();
-    let dir = dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("pico-next");
+    // `PICO_DIR` runs it over other data, as script/compare does; the hub then starts on
+    // `PICO_HUB_PORT` if it's set.
+    let dir = std::env::var_os("PICO_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("pico-next"));
     let config_path = dir.join("config.toml");
     let themes_dir = dir.join("themes");
     // Today's Pico has ⌥Space, and macOS would open both: while it's installed, this one starts
@@ -458,9 +462,12 @@ fn hub(dir: &Path) -> Result<Client> {
     let _ = std::fs::remove_file(dir.join("hub.json"));
     let exe: PathBuf = std::env::current_exe()?.with_file_name("pico-hub");
     let log = std::fs::File::create(dir.join("hub.log"))?;
-    Command::new(&exe)
-        .args(["serve", "--dir"])
-        .arg(dir)
+    let mut serve = Command::new(&exe);
+    serve.args(["serve", "--dir"]).arg(dir);
+    if let Some(port) = std::env::var_os("PICO_HUB_PORT") {
+        serve.arg("--port").arg(port);
+    }
+    serve
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(log)

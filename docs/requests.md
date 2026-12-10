@@ -30,6 +30,9 @@ Everything asked for, in order, ticked when it's done. The design they come from
   follow the radius. (Settings' own window corners are macOS's to draw.)
 - [x] The blinking caret is too small and doesn't scale with the text size. (Too thin: only by
   forking gpui-base, which we won't; the caret stays 1 point wide.)
+- [x] Move away from GPUI (fighting the renderer isn't worth it; no forks). Stacks of other ADEs
+  looked at: T3 Code and Orca are Electron + React, Linear is React (Electron on desktop).
+- [x] The same app in React, and a performance comparison with the GPUI one (docs/compare.md).
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

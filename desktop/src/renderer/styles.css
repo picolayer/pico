@@ -1,0 +1,451 @@
+/* Pico's look, from the CSS variables the settings set (src/shared/look.ts): the same sizes,
+   spacing and corners as the GPUI app. Spacing: 4, 8, 12, 16, 24, 32. */
+
+:root {
+  --font: system-ui, -apple-system, sans-serif;
+  --body: 13.5px;
+  --prompt: 16px;
+  --small: 11.9px;
+  --control: 26px;
+  /* A field's line, relative to its text, so fields and their caret grow with the text size. */
+  --field-line: 1.3;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  font-family: var(--font);
+  font-size: var(--body);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+  user-select: text;
+}
+
+/* ── The panel ─────────────────────────────────────────────────────────────────────────── */
+
+/* The panel's window is clear around the panel: setting color-scheme would otherwise give the
+   page an opaque background. */
+html:has(body.page-panel),
+body.page-panel {
+  background: transparent;
+}
+
+/* The window holds the panel and, around it, room for its shadow (28 points). */
+.room {
+  position: fixed;
+  inset: 0;
+  padding: 28px;
+}
+
+.panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-window);
+  box-shadow:
+    0 3px 16px rgb(0 0 0 / 0.1),
+    0 1px 4px rgb(0 0 0 / 0.08);
+}
+
+:root[style*='color-scheme: dark'] .panel {
+  box-shadow:
+    0 3px 16px rgb(0 0 0 / 0.45),
+    0 1px 4px rgb(0 0 0 / 0.3);
+}
+
+.prompt {
+  flex: none;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--prompt);
+  line-height: var(--field-line);
+  caret-color: var(--accent);
+}
+
+.prompt::placeholder {
+  color: var(--dim);
+}
+
+.divider {
+  flex: none;
+  height: 1px;
+  background: var(--border);
+}
+
+.notice {
+  color: var(--red);
+  font-size: var(--small);
+}
+
+.panel .notice,
+.panel .away {
+  padding: 8px 16px;
+}
+
+.away {
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.requests {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: var(--r-row);
+}
+
+.row.selected {
+  background: var(--selected);
+}
+
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+}
+
+.dot.kept {
+  background: var(--accent);
+}
+
+.row .text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row .text.unconfirmed {
+  color: var(--muted);
+}
+
+.row .status {
+  flex: none;
+  font-size: var(--small);
+  color: var(--dim);
+}
+
+.row .status.failed {
+  color: var(--red);
+}
+
+.empty {
+  padding: 12px;
+  color: var(--dim);
+}
+
+/* ── Settings ──────────────────────────────────────────────────────────────────────────── */
+
+.settings {
+  display: flex;
+  height: 100%;
+  background: var(--panel);
+}
+
+.sidebar {
+  flex: none;
+  width: 200px;
+  padding: 44px 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  /* The window moves by its top: the title bar is hidden. */
+  -webkit-app-region: drag;
+}
+
+.sidebar button {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--r-row);
+  color: var(--muted);
+  text-align: left;
+}
+
+.sidebar button:hover {
+  background: var(--raised);
+}
+
+.sidebar button.selected {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+  padding: 44px 32px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.content h1 {
+  margin: 0;
+  font-size: var(--prompt);
+  font-weight: 400;
+}
+
+.content h2 {
+  margin: 0 0 8px;
+  font-size: var(--small);
+  font-weight: 400;
+  color: var(--dim);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--r-group);
+  background: var(--panel);
+}
+
+.group > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+}
+
+.setting .words {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting .about {
+  font-size: var(--small);
+  color: var(--dim);
+}
+
+.setting .control {
+  flex: none;
+}
+
+.field {
+  width: 200px;
+  padding: 4px 8px;
+  line-height: var(--field-line);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-control);
+  background: var(--panel);
+  outline: 0;
+  caret-color: var(--accent);
+}
+
+.field:focus {
+  border-color: var(--accent);
+}
+
+.field::placeholder {
+  color: var(--dim);
+}
+
+/* Theme cards, their colour strip's ends following the strip's curve (at most 11 points). */
+.themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+}
+
+.theme {
+  width: 132px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-group);
+  text-align: left;
+  color: var(--muted);
+  font-size: var(--small);
+}
+
+.theme:hover {
+  background: var(--raised);
+}
+
+.theme.selected {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.strip {
+  display: flex;
+  height: 28px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: min(var(--r-control), 11px);
+}
+
+.strip span {
+  flex: 1;
+}
+
+/* ── Controls ──────────────────────────────────────────────────────────────────────────── */
+
+.switch {
+  width: 34px;
+  height: 20px;
+  padding: 2px;
+  display: flex;
+  border-radius: var(--r-control);
+  background: var(--border-strong);
+}
+
+.switch.on {
+  justify-content: flex-end;
+  background: var(--accent);
+}
+
+/* Concentric: the knob's corners are the track's minus the 2 points between them. */
+.switch .knob {
+  width: 16px;
+  height: 16px;
+  border-radius: max(calc(var(--r-control) - 2px), 0px);
+  background: var(--panel);
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  background: var(--raised);
+}
+
+.segmented button {
+  height: calc(var(--control) - 6px);
+  padding: 0 12px;
+  border-radius: max(calc(var(--r-control) - 3px), 0px);
+  font-size: var(--small);
+  color: var(--muted);
+}
+
+.segmented button.selected {
+  background: var(--selected);
+  color: var(--text);
+}
+
+.icon-button {
+  width: var(--control);
+  height: var(--control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--r-control);
+  color: var(--muted);
+}
+
+.icon-button:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.button {
+  height: var(--control);
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-control);
+  background: var(--raised);
+  font-size: var(--small);
+}
+
+.button:hover:enabled {
+  background: var(--selected);
+}
+
+.button:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* The value keeps its width, whatever it says, so the steps never move. */
+.stepper .value {
+  width: 104px;
+  text-align: center;
+  font-size: var(--small);
+}
+
+.stepper .value.dim {
+  color: var(--dim);
+}
+
+.resettable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reset-slot {
+  width: var(--control);
+  height: var(--control);
+}

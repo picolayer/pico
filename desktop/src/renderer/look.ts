@@ -1,0 +1,66 @@
+// The settings as this window draws them: the look (from the theme, the mode or the system's,
+// the font if it's installed) applied as CSS variables, and what's wrong to show until fixed.
+
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import type { Settings } from '../shared/api'
+import { type Look, cssVariables, look as lookOf } from '../shared/look'
+import { useApi } from './api'
+
+/** Whether `family` is installed: text in it measures differently from the fallbacks. */
+export function fontInstalled(family: string): boolean {
+  const ctx = document.createElement('canvas').getContext('2d')
+  if (!ctx) return true
+  const sample = 'mmmmmmmmmmlli1WQ@#'
+  return ['monospace', 'serif', 'sans-serif'].some((base) => {
+    ctx.font = `72px ${base}`
+    const fallback = ctx.measureText(sample).width
+    ctx.font = `72px "${family.replace(/"/g, '')}", ${base}`
+    return ctx.measureText(sample).width !== fallback
+  })
+}
+
+function useSystemDark(): boolean {
+  const query = useMemo(() => window.matchMedia?.('(prefers-color-scheme: dark)'), [])
+  const [dark, setDark] = useState(() => query?.matches ?? false)
+  useEffect(() => {
+    if (!query) return
+    const f = (e: MediaQueryListEvent) => setDark(e.matches)
+    query.addEventListener('change', f)
+    return () => query.removeEventListener('change', f)
+  }, [query])
+  return dark
+}
+
+export interface Shown {
+  settings: Settings
+  look: Look
+  /** What's wrong with the settings, in one line, while something is. */
+  notice: string | null
+}
+
+export function useSettings(): Shown | null {
+  const api = useApi()
+  const [settings, setSettings] = useState<Settings | null>(null)
+  const dark = useSystemDark()
+  useEffect(() => {
+    let live = true
+    void api.settings().then((s) => live && setSettings(s))
+    const off = api.onSettings(setSettings)
+    return () => {
+      live = false
+      off()
+    }
+  }, [api])
+  const shown = useMemo(() => {
+    if (!settings) return null
+    const { look, problems } = lookOf(settings.config.appearance, settings.themes, dark, fontInstalled)
+    const notice = [settings.notice, ...problems].filter(Boolean).join(' · ') || null
+    return { settings, look, notice }
+  }, [settings, dark])
+  useLayoutEffect(() => {
+    if (!shown) return
+    const root = document.documentElement.style
+    for (const [k, v] of Object.entries(cssVariables(shown.look))) root.setProperty(k, v)
+  }, [shown])
+  return shown
+}
