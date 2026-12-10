@@ -18,7 +18,9 @@ let families: Promise<string[]> | null = null
 /** The families, once: sorted, each once, without the system's hidden ones (".SF NS"). */
 function load(): Promise<string[]> {
   families ??= (window.queryLocalFonts?.() ?? Promise.resolve([]))
-    .then((fonts) => [...new Set(fonts.map((f) => f.family))].filter((f) => !f.startsWith('.')).sort((a, b) => a.localeCompare(b)))
+    .then((fonts) =>
+      [...new Set(fonts.map((f) => f.family))].filter((f) => !f.startsWith('.')).sort((a, b) => a.localeCompare(b)),
+    )
     .catch(() => [])
   return families
 }

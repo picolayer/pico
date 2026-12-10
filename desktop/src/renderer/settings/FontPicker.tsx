@@ -42,7 +42,7 @@ export function FontPicker(props: {
             className={cn(
               selectPopupClass,
               // A search field, then about a dozen fonts at a time.
-              'flex max-h-[min(var(--available-height),20rem)] w-(--anchor-width) min-w-64 flex-col overflow-hidden p-0'
+              'flex max-h-[min(var(--available-height),20rem)] w-(--anchor-width) min-w-64 flex-col overflow-hidden p-0',
             )}
           >
             <div className="relative flex-none border-b border-border">
@@ -53,7 +53,9 @@ export function FontPicker(props: {
                 className="h-8 w-full bg-transparent pr-3 pl-8 text-xs outline-none placeholder:text-muted-foreground"
               />
             </div>
-            <Combobox.Empty className="px-3 py-2 text-xs text-muted-foreground empty:p-0">No fonts match.</Combobox.Empty>
+            <Combobox.Empty className="px-3 py-2 text-xs text-muted-foreground empty:p-0">
+              No fonts match.
+            </Combobox.Empty>
             {/* It scrolls without a scrollbar, like the other lists. */}
             <Combobox.List className="min-h-0 flex-1 scroll-py-1 overflow-y-auto p-1 [scrollbar-width:none] empty:p-0">
               {(font: string) => (

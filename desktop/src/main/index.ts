@@ -16,7 +16,16 @@ import {
   session,
   type WebContents,
 } from 'electron'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Category, FromHub, Settings } from '../shared/api'
@@ -44,7 +53,8 @@ const dir = process.env.PICO_DIR ?? join(app.getPath('appData'), 'pico-next')
 const configPath = join(dir, 'config.toml')
 const themesDir = join(dir, 'themes')
 const hubExe =
-  process.env.PICO_HUB_EXE ?? (app.isPackaged ? join(process.resourcesPath, 'pico-hub') : join(app.getAppPath(), '../target/release/pico-hub'))
+  process.env.PICO_HUB_EXE ??
+  (app.isPackaged ? join(process.resourcesPath, 'pico-hub') : join(app.getAppPath(), '../target/release/pico-hub'))
 
 /** The panel's size, and the room around it in its window for the shadow it draws. */
 const PANEL = { width: 680, height: 440, room: 28 }
@@ -107,7 +117,12 @@ function applySettings(): void {
       setMenuBarIcon(config.app.menu_bar_icon)
     }
   }
-  settings = { config: config ?? parse(''), themes, notice: problems.length ? problems.join(' · ') : null, version: app.getVersion() }
+  settings = {
+    config: config ?? parse(''),
+    themes,
+    notice: problems.length ? problems.join(' · ') : null,
+    version: app.getVersion(),
+  }
   updateWindowBackground()
   if (settings.notice) console.warn(settings.notice)
   menus()
@@ -208,7 +223,11 @@ function load(w: BrowserWindow, page: 'panel' | 'settings'): void {
   else void w.loadFile(join(here, `../renderer/${page}.html`))
 }
 
-const webPreferences = () => ({ preload: join(here, '../preload/index.cjs'), sandbox: true, backgroundThrottling: false })
+const webPreferences = () => ({
+  preload: join(here, '../preload/index.cjs'),
+  sandbox: true,
+  backgroundThrottling: false,
+})
 
 /** The panel: a floating window that doesn't take over the app, on every Space, near the top of
  * the main display like Spotlight. Drawn by Pico alone: no frame, no macOS shadow. */

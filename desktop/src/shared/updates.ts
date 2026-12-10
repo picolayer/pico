@@ -17,16 +17,23 @@ export const busy = (s: UpdateStatus) => s.kind === 'checking' || s.kind === 'do
 
 export function updateLabel(s: UpdateStatus, now: number): string {
   switch (s.kind) {
-    case 'notChecked': return 'Not checked yet.'
-    case 'notPublished': return 'Updates start with the first release.'
-    case 'checking': return 'Checking…'
+    case 'notChecked':
+      return 'Not checked yet.'
+    case 'notPublished':
+      return 'Updates start with the first release.'
+    case 'checking':
+      return 'Checking…'
     case 'upToDate': {
       const a = ago(s.at, now)
       return a === 'now' ? 'Up to date.' : `Up to date, as of ${a} ago.`
     }
-    case 'downloading': return `Downloading ${s.version}…`
-    case 'ready': return `${s.version} is ready: restart to update.`
-    case 'installing': return `Installing ${s.version}…`
-    case 'failed': return `Couldn't update: ${s.why}`
+    case 'downloading':
+      return `Downloading ${s.version}…`
+    case 'ready':
+      return `${s.version} is ready: restart to update.`
+    case 'installing':
+      return `Installing ${s.version}…`
+    case 'failed':
+      return `Couldn't update: ${s.why}`
   }
 }

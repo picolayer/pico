@@ -20,14 +20,22 @@ type Value = string | number | boolean
 function place(s: Setting): { table: string; key: string; value: string } {
   const toml = (v: Value): string => (typeof v === 'string' ? JSON.stringify(v) : String(v))
   switch (s.kind) {
-    case 'hotkey': return { table: 'app', key: 'hotkey', value: toml(s.value) }
-    case 'dockIcon': return { table: 'app', key: 'dock_icon', value: toml(s.value) }
-    case 'menuBarIcon': return { table: 'app', key: 'menu_bar_icon', value: toml(s.value) }
-    case 'theme': return { table: 'appearance', key: 'theme', value: toml(s.value) }
-    case 'mode': return { table: 'appearance', key: 'mode', value: toml(s.value) }
-    case 'font': return { table: 'appearance', key: 'font', value: toml(s.value) }
-    case 'fontSize': return { table: 'appearance', key: 'font_size', value: toml(s.value) }
-    case 'automaticUpdates': return { table: 'updates', key: 'automatic', value: toml(s.value) }
+    case 'hotkey':
+      return { table: 'app', key: 'hotkey', value: toml(s.value) }
+    case 'dockIcon':
+      return { table: 'app', key: 'dock_icon', value: toml(s.value) }
+    case 'menuBarIcon':
+      return { table: 'app', key: 'menu_bar_icon', value: toml(s.value) }
+    case 'theme':
+      return { table: 'appearance', key: 'theme', value: toml(s.value) }
+    case 'mode':
+      return { table: 'appearance', key: 'mode', value: toml(s.value) }
+    case 'font':
+      return { table: 'appearance', key: 'font', value: toml(s.value) }
+    case 'fontSize':
+      return { table: 'appearance', key: 'font_size', value: toml(s.value) }
+    case 'automaticUpdates':
+      return { table: 'updates', key: 'automatic', value: toml(s.value) }
   }
 }
 

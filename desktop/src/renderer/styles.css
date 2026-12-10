@@ -1,5 +1,5 @@
-@import "tailwindcss";
-@import "tw-animate-css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
 /* Pico's look, from the CSS variables the settings set (src/shared/look.ts): its own (--pico-*,
    --r-*) and shadcn's tokens made from them. Spacing: 4, 8, 12, 16, 24, 32. */
@@ -365,4 +365,3 @@ html:has(body.page-settings) {
 .swatches span {
   flex: 1;
 }
-

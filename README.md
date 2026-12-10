@@ -52,5 +52,5 @@ Every feature comes with three kinds of tests:
 
 ```sh
 cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings && cargo budgets
-cd desktop && bun run typecheck && bun run lint && bun run test && bun run e2e
+cd desktop && bun run format && bun run typecheck && bun run lint && bun run test && bun run e2e
 ```

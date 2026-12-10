@@ -36,5 +36,4 @@ describe('config.toml', () => {
     expect(radiusPx('full', 'group')).toBe(24)
     expect(radiusPx(6, 'window')).toBe(6)
   })
-
 })

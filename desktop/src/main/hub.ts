@@ -86,7 +86,13 @@ async function answers(dir: string): Promise<HubClient | null> {
 
 /** The hub for `dir`: the running one if it's this `version`, else this version's, started from
  * `exe` on `port` (0: any free port). */
-export async function startHub(dir: string, version: string, exe: string, port: number, detached = true): Promise<HubClient> {
+export async function startHub(
+  dir: string,
+  version: string,
+  exe: string,
+  port: number,
+  detached = true,
+): Promise<HubClient> {
   const running = await answers(dir)
   if (running) {
     const health = await running.health()
@@ -99,13 +105,16 @@ export async function startHub(dir: string, version: string, exe: string, port: 
       console.warn(`keeping the hub of version ${health.version}, which can't be stopped: ${String(e)}`)
       return running
     }
-    for (const until = Date.now() + 5000; (await answers(dir)) && Date.now() < until; ) await sleep(25)
+    for (const until = Date.now() + 5000; (await answers(dir)) && Date.now() < until;) await sleep(25)
   }
   mkdirSync(dir, { recursive: true })
   rmSync(join(dir, 'hub.json'), { force: true })
   if (!existsSync(exe)) throw new Error(`there's no hub at ${exe}`)
   const log = openSync(join(dir, 'hub.log'), 'w')
-  const child = spawn(exe, ['serve', '--dir', dir, '--port', String(port)], { detached, stdio: ['ignore', 'ignore', log] })
+  const child = spawn(exe, ['serve', '--dir', dir, '--port', String(port)], {
+    detached,
+    stdio: ['ignore', 'ignore', log],
+  })
   if (detached) child.unref()
   for (const until = Date.now() + 5000; Date.now() < until; await sleep(25)) {
     const c = await answers(dir)
@@ -114,7 +123,10 @@ export async function startHub(dir: string, version: string, exe: string, port: 
   throw new Error(`it didn't answer within 5 s (see ${join(dir, 'hub.log')})`)
 }
 
-export type FromHubEvent = { kind: 'loaded'; view: View } | { kind: 'patch'; patch: Patch } | { kind: 'away'; why: string }
+export type FromHubEvent =
+  | { kind: 'loaded'; view: View }
+  | { kind: 'patch'; patch: Patch }
+  | { kind: 'away'; why: string }
 
 /** Follow the hub: load the view, then every change; when the connection drops, say so, wait
  * (250 ms, doubling to 5 s), and resume from the last cursor. Stops when the returned function is

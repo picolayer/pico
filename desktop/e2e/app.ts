@@ -55,9 +55,11 @@ export async function sayElsewhere(dir: string, text: string): Promise<Request> 
 
 /** The rows the panel shows, as (text, what its right side says). */
 export async function rows(panel: Page): Promise<string[][]> {
-  return panel.getByTestId('row').evaluateAll((els) =>
-    els.map((el) => [el.querySelector('.text')?.textContent ?? '', el.querySelector('.status')?.textContent ?? '']),
-  )
+  return panel
+    .getByTestId('row')
+    .evaluateAll((els) =>
+      els.map((el) => [el.querySelector('.text')?.textContent ?? '', el.querySelector('.status')?.textContent ?? '']),
+    )
 }
 
 export const dismissed = (app: ElectronApplication) =>

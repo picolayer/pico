@@ -54,6 +54,8 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Switches centred in their rows, text in line with controls.
 - [x] Dropdowns open below their button; the font list shorter, with search; the size picker narrower.
 - [x] No scrollbar in the font list.
+- [x] A formatter for the app's code; drop the unused `cn` package. (Keep the name "Pico React" for now;
+  file size is fine while the code is clean.)
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

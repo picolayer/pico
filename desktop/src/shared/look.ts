@@ -36,10 +36,21 @@ export function look(
     if (installed(a.font)) font = `"${a.font.replace(/"/g, '')}", ${SYSTEM_FONT_FAMILY}`
     else problems.push(`the font "${a.font}" isn't installed: using the system font`)
   }
-  const radii = Object.fromEntries(ELEMENTS.map((el) => [el, radiusPx(DEFAULT_RADII[el], el)])) as Record<Element, number>
+  const radii = Object.fromEntries(ELEMENTS.map((el) => [el, radiusPx(DEFAULT_RADII[el], el)])) as Record<
+    Element,
+    number
+  >
   const body = a.font_size
   return {
-    look: { dark, colors: dark ? theme.dark : theme.light, font, body, prompt: Math.round(body * 1.2), small: body * 0.88, radii },
+    look: {
+      dark,
+      colors: dark ? theme.dark : theme.light,
+      font,
+      body,
+      prompt: Math.round(body * 1.2),
+      small: body * 0.88,
+      radii,
+    },
     problems,
   }
 }

@@ -2,17 +2,41 @@
 // ("Alt+Shift+Space").
 
 const MODIFIERS: Record<string, string> = {
-  cmd: 'Command', command: 'Command', super: 'Command',
-  ctrl: 'Control', control: 'Control',
-  alt: 'Alt', option: 'Alt',
+  cmd: 'Command',
+  command: 'Command',
+  super: 'Command',
+  ctrl: 'Control',
+  control: 'Control',
+  alt: 'Alt',
+  option: 'Alt',
   shift: 'Shift',
 }
 
 const KEYS: Record<string, string> = {
-  space: 'Space', enter: 'Return', return: 'Return', tab: 'Tab', escape: 'Escape', esc: 'Escape',
-  up: 'Up', down: 'Down', left: 'Left', right: 'Right', backspace: 'Backspace', delete: 'Delete',
-  home: 'Home', end: 'End', pageup: 'PageUp', pagedown: 'PageDown',
-  comma: ',', period: '.', slash: '/', semicolon: ';', quote: "'", backquote: '`', minus: '-', equal: '=',
+  space: 'Space',
+  enter: 'Return',
+  return: 'Return',
+  tab: 'Tab',
+  escape: 'Escape',
+  esc: 'Escape',
+  up: 'Up',
+  down: 'Down',
+  left: 'Left',
+  right: 'Right',
+  backspace: 'Backspace',
+  delete: 'Delete',
+  home: 'Home',
+  end: 'End',
+  pageup: 'PageUp',
+  pagedown: 'PageDown',
+  comma: ',',
+  period: '.',
+  slash: '/',
+  semicolon: ';',
+  quote: "'",
+  backquote: '`',
+  minus: '-',
+  equal: '=',
 }
 
 /** `written` as an Electron accelerator, or why it isn't a key. */

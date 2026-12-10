@@ -17,6 +17,8 @@ It replaced a GPUI build of the same app ([docs/compare.md](../docs/compare.md))
 ```sh
 bun install
 bun run dev            # the app, reloading as you edit
+bun run format         # format the code (oxfmt: .oxfmtrc.json)
+bun run lint           # oxlint, and a check that everything is formatted
 bun run test           # unit tests (Vitest)
 bun run e2e            # the real app, windows hidden, against a hub of its own (Playwright)
 bun run bundle         # dist/mac-arm64/Pico React.app, signed ad hoc

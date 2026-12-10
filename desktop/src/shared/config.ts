@@ -70,19 +70,38 @@ export function parse(text: string): Config {
   const c = defaults()
   for (const [section, value] of Object.entries(raw)) {
     const keys = SECTIONS[section]
-    if (!keys) throw new ConfigError(`there's no [${section}] (there's ${Object.keys(SECTIONS).map((s) => `[${s}]`).join(', ')})`)
+    if (!keys)
+      throw new ConfigError(
+        `there's no [${section}] (there's ${Object.keys(SECTIONS)
+          .map((s) => `[${s}]`)
+          .join(', ')})`,
+      )
     const table = value as Record<string, unknown>
     for (const [key, v] of Object.entries(table)) {
       if (!keys.includes(key)) throw new ConfigError(`[${section}] has no "${key}" (it has ${keys.join(', ')})`)
       const where = `${section}.${key}`
       switch (where) {
-        case 'app.hotkey': c.app.hotkey = check(v, 'string', where); break
-        case 'app.dock_icon': c.app.dock_icon = check(v, 'boolean', where); break
-        case 'app.menu_bar_icon': c.app.menu_bar_icon = check(v, 'boolean', where); break
-        case 'appearance.theme': c.appearance.theme = check(v, 'string', where); break
-        case 'appearance.font': c.appearance.font = check(v, 'string', where); break
-        case 'appearance.font_size': c.appearance.font_size = check(v, 'number', where); break
-        case 'updates.automatic': c.updates.automatic = check(v, 'boolean', where); break
+        case 'app.hotkey':
+          c.app.hotkey = check(v, 'string', where)
+          break
+        case 'app.dock_icon':
+          c.app.dock_icon = check(v, 'boolean', where)
+          break
+        case 'app.menu_bar_icon':
+          c.app.menu_bar_icon = check(v, 'boolean', where)
+          break
+        case 'appearance.theme':
+          c.appearance.theme = check(v, 'string', where)
+          break
+        case 'appearance.font':
+          c.appearance.font = check(v, 'string', where)
+          break
+        case 'appearance.font_size':
+          c.appearance.font_size = check(v, 'number', where)
+          break
+        case 'updates.automatic':
+          c.updates.automatic = check(v, 'boolean', where)
+          break
         case 'appearance.mode': {
           const m = check<string>(v, 'string', where)
           if (!MODES.includes(m as Mode)) throw new ConfigError(`${where} is "${m}": use system, light or dark`)

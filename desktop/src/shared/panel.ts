@@ -28,7 +28,14 @@ export interface PanelState {
   loaded: boolean
 }
 
-export const initial: PanelState = { view: EMPTY_VIEW, pending: [], nextPending: 1, selected: null, away: null, loaded: false }
+export const initial: PanelState = {
+  view: EMPTY_VIEW,
+  pending: [],
+  nextPending: 1,
+  selected: null,
+  away: null,
+  loaded: false,
+}
 
 export type Action =
   | { type: 'loaded'; view: View }
@@ -55,7 +62,12 @@ export function rows(s: PanelState, now: number): Row[] {
   const pending = [...s.pending].reverse().map((p): Row => ({
     id: `pending-${p.id}`,
     text: p.text,
-    state: p.failed !== null ? { kind: 'failed', why: p.failed } : now - p.at < SLOW_MS ? { kind: 'kept', at: p.at } : { kind: 'sending' },
+    state:
+      p.failed !== null
+        ? { kind: 'failed', why: p.failed }
+        : now - p.at < SLOW_MS
+          ? { kind: 'kept', at: p.at }
+          : { kind: 'sending' },
   }))
   const kept = s.view.requests.map((r): Row => ({ id: r.key, text: r.text, state: { kind: 'kept', at: r.at } }))
   return [...pending, ...kept]
@@ -64,9 +76,12 @@ export function rows(s: PanelState, now: number): Row[] {
 /** What a row's right side says. */
 export function label(state: RowState, now: number): string {
   switch (state.kind) {
-    case 'sending': return 'sending'
-    case 'failed': return `couldn't send: ${state.why}`
-    case 'kept': return ago(state.at, now)
+    case 'sending':
+      return 'sending'
+    case 'failed':
+      return `couldn't send: ${state.why}`
+    case 'kept':
+      return ago(state.at, now)
   }
 }
 
@@ -83,7 +98,12 @@ export function reduce(s: PanelState, a: Action): PanelState {
     case 'loaded':
       return clamp({ ...s, view: a.view, loaded: true, away: null })
     case 'patch':
-      return clamp({ ...s, pending: s.pending.filter((p) => p.key !== a.patch.key), view: apply(s.view, a.patch), away: null })
+      return clamp({
+        ...s,
+        pending: s.pending.filter((p) => p.key !== a.patch.key),
+        view: apply(s.view, a.patch),
+        away: null,
+      })
     case 'away':
       return { ...s, away: a.why }
     case 'send':

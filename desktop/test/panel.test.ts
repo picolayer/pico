@@ -33,7 +33,7 @@ describe('the panel', () => {
     expect(shown(s, 1000 + SLOW_MS + 1)).toEqual([['fix the test', 'sending']])
   })
 
-  it('swaps a send for the hub\'s request whichever answer comes first', () => {
+  it("swaps a send for the hub's request whichever answer comes first", () => {
     let s = reduce(initial, { type: 'send', text: 'a', at: 0 })
     s = reduce(s, { type: 'sent', pending: 1, result: { key: 'k1' } })
     s = reduce(s, { type: 'patch', patch: { cursor: 1, key: 'k1', value: req(1, 'a') } })
@@ -63,7 +63,10 @@ describe('the panel', () => {
   it('says how long ago in the fewest characters', () => {
     const now = 10_000_000_000
     expect([ago(now - 5_000, now), ago(now - 240_000, now), ago(now - 7_200_000, now), ago(now + 5_000, now)]).toEqual([
-      'now', '4m', '2h', 'now',
+      'now',
+      '4m',
+      '2h',
+      'now',
     ])
   })
 })

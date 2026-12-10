@@ -11,7 +11,12 @@ describe('themes', () => {
 
   it('include Nord in its official colours', () => {
     const nord = builtIn().find((t) => t.name === 'nord')
-    expect([nord?.dark.bg, nord?.dark.text, nord?.dark.accent, nord?.dark.red]).toEqual(['#2e3440', '#eceff4', '#88c0d0', '#bf616a'])
+    expect([nord?.dark.bg, nord?.dark.text, nord?.dark.accent, nord?.dark.red]).toEqual([
+      '#2e3440',
+      '#eceff4',
+      '#88c0d0',
+      '#bf616a',
+    ])
     expect([nord?.light.panel, nord?.light.text, nord?.light.accent]).toEqual(['#eceff4', '#2e3440', '#5e81ac'])
   })
 
@@ -24,7 +29,7 @@ describe('themes', () => {
     expect(mine?.light).toEqual(builtIn()[2].light)
   })
 
-  it('that can\'t be read are left out, and say why', () => {
+  it("that can't be read are left out, and say why", () => {
     const { themes, problems } = withFiles([
       { name: 'bad', text: '[dark]\naccent = "pink"\n' },
       { name: 'orphan', text: 'base = "nope"\n' },
@@ -51,7 +56,10 @@ describe('the look', () => {
     const { look: l, problems } = look(a, themes, false, () => false)
     expect(l.colors).toEqual(themes[0].light)
     expect(l.font).toContain('system-ui')
-    expect(problems).toEqual(['no theme "nope": using pico', 'the font "Nope Sans" isn\'t installed: using the system font'])
+    expect(problems).toEqual([
+      'no theme "nope": using pico',
+      'the font "Nope Sans" isn\'t installed: using the system font',
+    ])
   })
 
   it('sizes the prompt and small text from the text size, and gives CSS variables', () => {

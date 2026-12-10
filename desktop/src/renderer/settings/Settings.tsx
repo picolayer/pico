@@ -172,7 +172,11 @@ function Widest(props: { all: string[]; shown: string }) {
   return (
     <span className="grid text-left">
       {props.all.map((t) => (
-        <span key={t} className={`[grid-area:1/1] ${t === props.shown ? '' : 'invisible'}`} aria-hidden={t !== props.shown}>
+        <span
+          key={t}
+          className={`[grid-area:1/1] ${t === props.shown ? '' : 'invisible'}`}
+          aria-hidden={t !== props.shown}
+        >
           {t}
         </span>
       ))}
@@ -249,7 +253,12 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       label: 'Hotkey',
       words: 'shortcut keyboard open panel',
       control: (
-        <Field id="hotkey" value={app.hotkey} placeholder="alt+space" onCommit={(v) => v && write({ kind: 'hotkey', value: v })} />
+        <Field
+          id="hotkey"
+          value={app.hotkey}
+          placeholder="alt+space"
+          onCommit={(v) => v && write({ kind: 'hotkey', value: v })}
+        />
       ),
     },
     {
@@ -258,7 +267,11 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       label: 'Dock icon',
       words: 'show hide',
       control: (
-        <Switch data-testid="dock-icon" checked={app.dock_icon} onCheckedChange={(on) => write({ kind: 'dockIcon', value: on })} />
+        <Switch
+          data-testid="dock-icon"
+          checked={app.dock_icon}
+          onCheckedChange={(on) => write({ kind: 'dockIcon', value: on })}
+        />
       ),
     },
     {
@@ -340,7 +353,9 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       control: (
         <Select items={themes} value={a.theme} onValueChange={(v) => v && write({ kind: 'theme', value: v })}>
           <SelectTrigger data-testid="theme">
-            <SelectValue>{(name: string) => <ThemeName name={name} names={names} colors={palette(name)} />}</SelectValue>
+            <SelectValue>
+              {(name: string) => <ThemeName name={name} names={names} colors={palette(name)} />}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             {themes.map((t) => (

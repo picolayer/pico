@@ -20,7 +20,11 @@ export function Panel() {
     () =>
       api.follow((m) => {
         const action: Action =
-          m.kind === 'loaded' ? { type: 'loaded', view: m.view } : m.kind === 'patch' ? { type: 'patch', patch: m.patch } : { type: 'away', why: m.why }
+          m.kind === 'loaded'
+            ? { type: 'loaded', view: m.view }
+            : m.kind === 'patch'
+              ? { type: 'patch', patch: m.patch }
+              : { type: 'away', why: m.why }
         dispatch(action)
         setNow(Date.now())
       }),
