@@ -108,6 +108,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The window (and Settings) had a dark outline other apps' windows don't: macOS drew the edge
   for the system's mode (dark) round Pico's light window. macOS now draws Pico's windows, menus
   included, in Pico's mode.
+- [x] A click on the notch again puts the open island back, as Esc does.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

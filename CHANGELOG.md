@@ -57,6 +57,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   every desktop, as the previous Pico did) and in Mission Control.
 - The island opens when the pointer rests on the notch, and closes as it leaves unless you're
   typing in it; Settings → Appearance → Island → Opens switches it to a click.
+- A click on the notch again (the black band along the open island's top) puts the island back,
+  as Esc does.
 - The island stays shut while Mission Control is up (and closes if it comes up), so the pointer at
   the top of the screen picks a desktop, not Pico.
 - Settings → Appearance → Island (shown with the island as the view) → Without a notch: what stands where the notch would be on a screen

@@ -318,3 +318,19 @@ test('Settings offers how the island opens, and what stands in without a notch, 
   await expect.poll(() => written().without_notch).toBe('nothing')
   await app.close()
 })
+
+test('a click on the notch again puts the open island back, as Esc does; a click in it does not', async () => {
+  const { app, view: island } = await launch({ view: 'island', env: { PICO_NOTCH: '185x32' } })
+  const shape = island.getByTestId('island')
+  await hotkey(app)
+  await expect(shape).toHaveAttribute('data-phase', 'open')
+  const middle = (await island.evaluate(() => innerWidth)) / 2
+  // In it: the prompt, just below the notch.
+  await island.mouse.click(middle, 60)
+  await island.waitForTimeout(300)
+  await expect(shape).toHaveAttribute('data-phase', 'open')
+  // On the notch.
+  await island.mouse.click(middle, 10)
+  await expect(shape).toHaveAttribute('data-phase', 'rest')
+  await app.close()
+})

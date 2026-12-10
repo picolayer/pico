@@ -1,7 +1,8 @@
 // The island: the inbox in a black shape that grows out of the notch, the prompt just below it,
-// and shrinks back into it when put away (Esc, a click elsewhere, or the hotkey); the pointer
-// resting on the notch, or a click, opens it (Settings). It's as tall as what it shows. Black
-// outside, like the notch it comes out of; inside, a panel in the theme's colours, light or dark.
+// and shrinks back into it when put away (Esc, a click elsewhere or on the notch again, or the
+// hotkey); the pointer resting on the notch, or a click, opens it (Settings). It's as tall as what
+// it shows. Black outside, like the notch it comes out of; inside, a panel in the theme's colours,
+// light or dark.
 // On a screen without a notch, a notch, a pill or nothing stands where it would be (Settings).
 // Its window is always there, see-through: this page tells the app where the island is, and the
 // pointer goes through everywhere else.
@@ -192,7 +193,12 @@ export function Island() {
         data-width={width}
         data-height={height}
         style={style}
-        onMouseDown={() => !open && api.openIsland('click')}
+        // A click on the notch opens it; open, a click in the black band along its top (where the
+        // notch is) puts it back, as Esc does.
+        onMouseDown={(e) => {
+          if (!open) api.openIsland('click')
+          else if (e.clientY < top) api.dismiss()
+        }}
       >
         <div
           className="island-shape"
