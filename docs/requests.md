@@ -620,3 +620,4 @@ live in `design.md` say so.
 - [ ] Keyboard: everything without the mouse; ⌘K palette, go-to keys, keys on card options, changeable shortcuts. In docs/model.md → Keyboard (designed).
 - [ ] The iPhone stays native and fast; web views only where needed. In docs/model.md → Three surfaces (designed).
 - [ ] Never lose anything: events as the source of truth, the app as it was at any moment, cards exactly as they were shown, why things happened (developer mode), usage, time and cost at every stage, benchmarks. In docs/model.md → Never lose anything (designed).
+- [ ] How work is organized and where it stands: one skeleton (context › project › sub-project › piece of work › change) filled with each team's own levels (initiatives, epics, …) and process (develop, prod, cherry-picks, releases), learned per context and project, shown on cards in the team's words; extends to content creators, PMs and sales. In docs/model.md → How work is organized (designed).

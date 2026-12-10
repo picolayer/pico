@@ -222,7 +222,8 @@ answers a card, the outcome says which.
 **Knowledge**: how to do things well, which every task is given: Pico's own guidance, in
 general and per stack ("UI reuses the components there are", "every fix shows proof"); what each
 repo teaches (its conventions, from its code, its docs such as `CLAUDE.md`, and its reviews); and
-what Pico learned from you. Narrower wins: yours, then the repo's, then the stack's, then the
+what Pico learned from you. It includes how each team organizes and ships its work (see How work
+is organized). Narrower wins: yours, then the repo's, then the stack's, then the
 general. It gets better over time: review findings, your corrections and outcomes become new
 guidance, each saying where it came from. Policy says what may happen; knowledge says how to do it
 well.
@@ -335,6 +336,69 @@ write for each module. It can ask for **subtasks**, and the **lead decides**.
   thread show the tree; stopping the parent stops them all.
 - **Not the same as an agent's own subagents** (Claude Code's Task tool), which stay inside one run
   and need nothing from Pico.
+
+## How work is organized, and where it stands
+
+Pico keeps one idea of how work is organized, and learns how each team fills it in, so cards and
+threads say things in the team's own words ("Epic: Billing v2 · GH-21984 · in develop, not in
+prod yet"), for developers and for everyone else.
+
+**One skeleton.** Context › project › sub-project › piece of work › change. A **context** is
+personal or a company (you, Amplified, picolayer); a **project** is roughly a repo (or, for
+someone who isn't a developer, a channel, a product, a client); a **sub-project** is a package or
+an area; a **piece of work** is an issue; a **change** is a PR. Contexts and projects are
+entities already; the levels between are refs that are `part_of` one another.
+
+**The team's own levels.** Teams add levels and name them their way: initiatives, epics,
+milestones, cycles, releases. Pico learns them per context and project, from the integrations
+(Linear's initiatives, projects and cycles; GitHub's milestones and sub-issues; Jira's epics), from
+the repo's docs, and from you, and maps each onto the skeleton. A card about an issue then shows
+the epic and initiative it's part of, under their names, and the window's Projects shows the tree.
+
+**Where the work is: the team's process.** Each project has a process: the stages its work
+passes through, and how each is known from facts, never from memory. For a team that merges to
+`develop` and cherry-picks to `prod`:
+
+| Stage | Known from |
+|---|---|
+| In review | the PR is open (the code host) |
+| In develop | its commit is on `develop` (git) |
+| Cherry-picked to prod | the same change (same patch) is on `prod` under another commit, or a cherry-pick note names it (git) |
+| Deployed | a deploy of a commit that holds it finished (ci/cd) |
+| Released | a release or tag holds it (the code host) |
+| Done | the issue is closed or done (the tracker) |
+
+Another team promotes `develop` to `main` with a promotion PR, or ships release trains, or deploys
+on merge: each is a process Pico learns per project, from branches, tags, release and deploy
+workflows, cherry-pick notes, the tracker's statuses, the repo's docs, and what you tell it.
+
+- **Learning it.** Pico proposes the structure and the process as a card ("Here's how
+  monorepo ships: develop, then prod by cherry-pick; releases are tags. Right?"), you confirm or
+  correct it, and it's kept as knowledge for the project. When what it sees stops fitting
+  (a new branch, a new kind of release), it asks again.
+- **Using it.** A piece of work's stage is a live component (a **Track**: the stages in a row, the
+  current one marked, a cherry-pick shown on its branch), on every card and page about it. Views
+  group and filter by the team's levels and stages; questions like "what shipped this week?" or
+  "is GH-21984 in prod?" are answered from it; triggers can wait on a stage ("when it reaches
+  prod, tell Anass").
+
+**Beyond developers.** The same skeleton and process fit other work, with other integrations
+supplying the facts:
+
+| | Software team | Content creator | Product manager | Sales |
+|---|---|---|---|---|
+| Context | the company | the brand | the company | the company |
+| Project | a repo | a channel | a product | a territory |
+| Levels | initiative › epic | series | initiative › feature | account |
+| Piece of work | issue | episode | spec | opportunity |
+| Change | PR | a cut or draft | a ticket | a step (a call, a proposal) |
+| Stages | review › develop › prod › released | script › recorded › edited › scheduled › published | discovery › spec › building › shipped › measured | lead › qualified › demo › proposal › won or lost |
+| Facts from | git, the code host, ci/cd, the tracker | YouTube, Notion, the editor | the tracker, analytics | the CRM |
+
+What changes in the model: refs nest (`part_of`) and have a **stage**, derived by the project's
+process from facts; knowledge holds each project's **structure** and **process** (Pico already
+keeps "how your team works" as learned rules: this gives it a shape); and a **Track** format shows
+stages.
 
 ## Integrations
 
@@ -693,6 +757,7 @@ format shows at full size.
 | Chart | a Vega-Lite chart: lines, bars, points, with tooltips | — |
 | Artifact | an artifact's preview, opening it | — |
 | Trace | runs over time: a lane per agent, bars by kind, links, replay | the page only |
+| Track | the stages work passes through, the current one marked, branches side by side | a glyph on rows; full on the page |
 
 **Components** are what fills the places: a kind (`github.ci`), a format, the places it may go,
 where it goes by default, and its data. Two sorts:
