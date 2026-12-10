@@ -264,6 +264,36 @@ that speaks the same interface as JSON lines over stdio (see [Plugins](design.md
 register the same way, so moving Slack out of the daemon, or Discord into it, changes nothing
 else.
 
+### MCP servers
+
+Any MCP server can be an integration, through one generic adapter, so a system with an MCP
+server needs no code in Pico at all. Servers are added in Settings → Integrations (or imported
+from Claude Code's, with your OK), local (stdio) or remote (HTTP, signed in with OAuth), each on
+or off like any integration. What a server offers maps onto the model:
+
+| MCP | In Pico |
+|---|---|
+| The server | An integration, with its name and icon |
+| Its tools | Action types. A tool marked read-only (`readOnlyHint`) may be used by the lead and workers; any other only by you or a policy; one marked destructive (`destructiveHint`) is always held, and only yours |
+| Its resources | Refs (`ref:mcp/<server>/<uri>`), shown as pills, opening as pages |
+| A resource changing (`resources/updated` after `resources/subscribe`; in the 2026-07-28 spec, a `subscriptions/listen` stream) | An event: Pico reads it again, cards about it update, and triggers waiting on it fire |
+| Lists changing (`tools`, `resources`, `prompts` `list_changed`) | Its action types, refs and prompt commands refresh |
+| Its prompts | Prompt commands: chips and suggestions in the prompt |
+| Asking you for input (elicitation, form mode; in 2026-07-28 an `input_required` result) | A choice card with a Form block made from its schema; your answer goes back to the server |
+| Sending you to a page (elicitation, URL mode) | An approval card showing the whole address; never opened without you |
+| Progress (`notifications/progress`) | Progress on the card, the run, the Live Activity |
+| Long jobs (tasks; in 2026-07-28 the `io.modelcontextprotocol/tasks` extension) | Like a run: its status followed, its result an event |
+| Logging | Telemetry, not events |
+| Asking Pico's model (sampling; deprecated in 2026-07-28) | Off, unless a policy allows it |
+
+Everything a server sends is from a system actor through that integration, so it's information,
+never orders: a resource changing can't start anything unless a trigger or policy you set says so.
+
+A generic server shows as itself: its tools in menus, its resources as pills. A small mapping file
+(no code) can make it an integration of a **kind** instead: which tool sets an issue's state, which
+resource is an issue, so that Linear's MCP server works as a tracker. That makes MCP the easiest
+way to add an integration.
+
 ### What an integration provides
 
 Every outside system offers some of the same seven things, and each lands on one concept. The
@@ -292,7 +322,7 @@ Each story in [stories.md](stories.md), and seven more (what came before this ca
 while its card is up, remind me tomorrow, work asking permission, out of usage, an incident from a
 plugin, someone hostile), traced step by step through the concepts, are in the
 [Pico Model Map](https://claude.ai/artifact/THd6R2j9fSGaVpMRp8nvjS). They changed the first draft
-in nine places, all reflected above:
+in ten places, all reflected above:
 
 1. **Seen is an event** (glance, triage): a card is new until you've opened it, on any device.
 2. **Sources and agent accounts are entities with a state** (nothing needs me, out of usage).
@@ -304,6 +334,8 @@ in nine places, all reflected above:
 8. **Everything outside is an integration, of one or more kinds**, each can be turned off, and
    people have an identity per integration (add Discord).
 9. **CI/CD is a kind, and Log a format** (a check fails on my PR).
+10. **MCP servers are integrations through one adapter**: updates are events, asking you is a card,
+    and Form is a format (an MCP server's resource changes; a server asks me something).
 
 ## Where it grows
 
@@ -441,7 +473,7 @@ defines, and you choose what goes where. No integration draws its own UI.
 | Corner (row) | a state at a glance: "Draft", "CI 9/12", the age, new | Badge: 1 on a row, 2 open |
 | Chips (row) | what it's about | Pill: up to 4, then "+n" |
 | Summary (row) | one line of what was found | Line |
-| Body (open) | the content, in order | Line, Progress, Facts, Checks, Log (the failing part), List, Text, Quote, Draft, Image, Diff (as a summary) |
+| Body (open) | the content, in order | Line, Progress, Facts, Checks, Log (the failing part), List, Text, Quote, Draft, Form, Image, Diff (as a summary) |
 | Actions (open) | what you can do | up to 3 buttons; the rest in the menu |
 | Menu (right-click, long press) | everything you can do with it | any action |
 
@@ -465,6 +497,7 @@ format shows at full size.
 | Text | plain or markdown (no HTML, no images) | 6 lines on a card, all on the page |
 | Quote | someone's message: who, where, what | — |
 | Draft | text you can edit, sent by its approval action | — |
+| Form | up to 5 simple fields from a schema: text, number, yes/no, one of a list | — |
 | Image | a picture with its description | — |
 | Diff | files and their changes | a summary on a card, the full diff on the page |
 | Log | lines of output, the failing ones marked (a CI job's log) | the failing part on a card, all on the page |
