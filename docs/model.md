@@ -37,6 +37,8 @@ and understanding, and switching context. Everything in Pico is measured against
 - **Slack isn't the place for agents.** A shared space full of agents becomes a shared development
   environment, and that's what everyone building "agents in shared spaces" ends up with. Slack is
   for people.
+- **Fast and steady.** Anything that glitches or is slow is a decision you can't make reliably.
+  Performance is part of every decision, not polish.
 - **User experience is the center**; everything else is secondary.
 
 ### What this changes in the design
@@ -280,6 +282,8 @@ These are what make the semantics straightforward, and are checked in code:
 8. **Keys are global and typed**: `c5`, `t9`, `m871`, as today, plus `h` for threads, `r` for
    runs, and entities by kind (`person:U0123`, `ref:github/acme/app#43`). Any key opens what it
    names, anywhere.
+9. **Every interaction has a time budget**, measured all the time; going over it, or a glitch, is
+   a bug (see Fast and steady).
 
 ## Learning
 
@@ -900,6 +904,52 @@ runs did, over time, one lane per agent.
 
 It's drawn with the **Trace** format, so a trace shared as an artifact looks the same.
 
+## Fast and steady
+
+A slow panel or a card that jumps is a decision you couldn't make reliably. So every interaction
+has a budget, everything is measured, and the model is shaped so the fast path stays fast as
+the store grows.
+
+**Budgets** (targets, measured on a store as big as a real one: hundreds of thousands of events):
+
+| Interaction | Budget |
+|---|---|
+| Hotkey to the panel on screen | 50 ms |
+| Moving between cards, opening one | one frame (16 ms at 60 Hz, 8 ms at 120 Hz) |
+| What you did shows (choose, send, put away) | 100 ms: the card answers at once, the work follows |
+| Something new reaches the screen (a message, a merged PR) | 1 s after Pico learns it |
+| A read from the daemon (the inbox, a thread, a page) | 50 ms at the 95th percentile |
+| ⌘K and find, per keystroke | 50 ms |
+| The iPhone, opened to the inbox | at once from its copy; current within 1 s |
+| A notification's card on the phone | under 1 s after the Mac sends it |
+| Scrolling and motion | no dropped frames |
+| The daemon, started to serving | under 1 s |
+
+**How the design keeps it fast.**
+
+- **Nothing on the request path scans.** What's read often is kept ready: threads, outcomes and
+  stages are stored as they change, with indexes for every lookup. (Threads were 120 ms a call,
+  700 ms cold, until one index made them 28 ms.)
+- **The apps draw from their own copy** of the view models and update from the live stream, so
+  opening, moving and filtering never wait on the network, on the Mac or the iPhone.
+- **Actions answer at once.** The card responds in the same frame; the action runs in its hold
+  and reconciles after. A failure brings the card back with why.
+- **Heavy work stays off the path**: rebuilding state, learning, benchmarks, pictures of cards,
+  reviews run in the background, never while you wait.
+- **The store stays small where it's read**: telemetry apart and pruned, what was shown stored
+  once however often it's shown.
+
+**No glitches.** Nothing moves under your pointer: the open card keeps its place, lists keep their
+order while you act, new things arrive at the edges, and space is kept for what's loading (the
+last known content, not a spinner). No flicker between states, no stale content that jumps when
+fresh content lands, and motion only where it explains a change.
+
+**Measured always.** Every interaction is timed in the apps, per device and build; every daemon
+read and write is timed; developer mode shows a live readout and the 50th and 95th percentile per
+budget. CI runs the budgets against a real-size fixture and on the iPhone simulator, and fails
+when one is broken. In use, a broken budget or a glitch Pico notices is a bug, filed with its
+trace.
+
 ## Never lose anything
 
 - **Events are the source of truth.** Every change is an event, and everything you see is built
@@ -1146,7 +1196,8 @@ shape kept readable until nothing uses it. Step 0 comes before the rest:
 
 0. **The behaviour inventory.** Match each feature row and ticked request to the test that holds
    it, and list the ones with none. Then write those tests, area by area, ahead of the step that
-   changes that area.
+   changes that area. With it, the budgets: measure today's app against them on a real-size
+   store, so every step after can show it kept or improved them.
 
 1. **Outcomes.** Store how each card and decision ended when it ends; backfill from the log once.
    History and threads stop reading the log. *Small.*
