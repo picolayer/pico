@@ -1,0 +1,43 @@
+# Pico
+
+Make decisions ten times faster, without having to know what bots or agents are. Pico rebuilt
+from scratch on the design in [docs/model.md](docs/model.md), one feature at a time: each is built,
+tried, and changed until it's right before the next begins.
+
+The previous app (`~/Developer/pico`) stays the daily driver, and the reference for what it did
+well, until this one covers it.
+
+## What's here
+
+| Crate | Is |
+|---|---|
+| `crates/hub` | The hub: one per person, the only writer. An append-only event log, views built from it, and an HTTP API with a live stream of changes. Runs as its own process (`pico-hub serve`). |
+| `crates/protocol` | What the hub and its clients say to each other: view models, patches, intents. |
+| `crates/client` | A client of the hub's API, used by the app and the end-to-end tests. |
+| `crates/app` | The desktop app, in GPUI: the spotlight panel, a menu bar icon, the hotkey. |
+
+## Run it
+
+```sh
+cargo run -p pico        # starts the hub too, if it isn't running
+```
+
+⌥⇧Space opens the panel while today's Pico (which has ⌥Space) is installed; ⌥Space after.
+The hub keeps its files in `~/Library/Application Support/pico-next` and keeps running after the
+app quits.
+
+## Test it
+
+Every feature comes with three kinds of tests:
+
+- **Behaviour**: stories, named for what you can count on (`crates/hub/tests/stories.rs`).
+- **End to end**: the real hub binary over HTTP (`crates/hub/tests/e2e.rs`), and the real panel in
+  a headless window driven by keyboard input (`crates/app/tests/spotlight.rs`).
+- **Benchmarks and budgets**: `cargo bench -p pico-hub` measures; `cargo budgets` fails when a
+  time budget breaks, on a log of 100k events.
+
+```sh
+cargo test --workspace
+cargo budgets
+cargo clippy --workspace --all-targets -- -D warnings
+```

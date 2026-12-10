@@ -1,0 +1,11 @@
+# Requests
+
+Everything asked for, in order, ticked when it's done. The design they come from is in
+[model.md](model.md); the previous app's list is in `~/Developer/pico/docs/requests.md`.
+
+- [ ] Rebuild Pico from scratch, one feature at a time: each built, tried by you and changed until
+  you're satisfied before the next. GPUI for the desktop app; a new backend; every feature with
+  benchmarks, end-to-end and behaviour tests; the previous app as the reference for its good parts.
+- [ ] Feature 1, the spotlight panel: the hotkey opens a floating panel with the prompt; what you
+  type is an event in the new hub's log and shows as your request; it survives a restart; the
+  design tokens, theme and keyboard everything else builds on. *Built; waiting on your review.*
