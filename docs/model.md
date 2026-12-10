@@ -76,8 +76,8 @@ obeyed.
 
 ### What it's about
 
-**Thread**: one thing you care about (a request of yours, an incident, a PR, a conversation
-with someone), with everything about it in order. **Everything belongs to exactly one thread**:
+**Thread**: one thing you care about (a request of yours, an incident, a review you were asked
+for, a conversation with someone), with everything about it in order. **Everything belongs to exactly one thread**:
 each message, task, card and event. A thread has a title and the lead's current understanding
 (what situations have today). Its state is derived: *needs you* (a card in it is open), *working*
 (a task in it is running), *waiting* (something in it comes back later), *done* (none of these).
@@ -92,10 +92,17 @@ Pico can reach it), an **agent account** (Claude work, Codex: its usage windows)
 threads can list them. "Out of usage" and "Slack is signed out" are entity states, not kinds of
 card.
 
+A PR, an issue or an incident is an entity, not a thread: it has its own state, it outlives the
+work on it, and many threads can be about it. Each ref has at most one **home thread**: the
+thread whose work made it (a task's PR), or the thread its first event started (a review
+request). Its later events (merged, a review, a failing check, a comment) go to its home thread.
+A mention anywhere else (a Slack message linking it) is an `about` link, which never merges
+threads.
+
 **Link**: a typed relation between two keyed things: `from` (a task came from a message, a card
 from a run), `answers` (a message answers a card or a message), `about` (a card is about a ref or a
 person), `follows` (a task follows from an option on a card), `replaces` (a card replaces an
-older one). One table, with who made each link and when, so adding a relation is a value, not a
+older one), `closes` (a PR closes an issue). One table, with who made each link and when, so adding a relation is a value, not a
 column.
 
 ### Work
