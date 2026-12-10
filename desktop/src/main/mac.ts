@@ -1,6 +1,6 @@
 // What Electron can't do on macOS, done by calling the system directly (koffi): the island's
-// window kept where it is when you switch desktops and in Mission Control, and whether Mission
-// Control is up. The previous Pico made the same calls (SkyLight's are
+// window kept where it is when you switch desktops and in Mission Control, whether Mission
+// Control is up, and how many clicks there have been. The previous Pico made the same calls (SkyLight's are
 // private, as notch apps use them). Each does nothing if the system won't (none is essential),
 // and nothing at all in tests.
 
@@ -16,6 +16,8 @@ interface Native {
    * of desktops along the top, is on screen. By name where macOS tells it, else by owner, level
    * and spanning a screen `width` wide (as the previous Pico looked for it, on macOS 27). */
   missionControl(width: number): boolean
+  /** How many times a mouse button has gone down since macOS started, anywhere on screen. */
+  presses(): number
 }
 
 let native: Native | null | undefined
@@ -38,6 +40,10 @@ function load(): Native | null {
   const sendString = objc.func('objc_msgSend', 'const char*', ['void*', 'void*'])
   const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
   const windowList = cg.func('void* CGWindowListCopyWindowInfo(uint32, uint32)')
+  const counter = cg.func('uint32 CGEventSourceCounterForEventType(int32, uint32)')
+  // kCGEventSourceStateCombinedSessionState; kCGEventLeftMouseDown, RightMouseDown, OtherMouseDown.
+  const COMBINED = 0
+  const BUTTONS_DOWN = [1, 3, 25]
   const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
   const release = cf.func('void CFRelease(void*)')
   // Kept for good (retained): made once, used on every look.
@@ -113,6 +119,7 @@ function load(): Native | null {
         release(list)
       }
     },
+    presses: () => BUTTONS_DOWN.reduce((n, type) => n + Number(counter(COMBINED, type)), 0),
     stationary: (view) => {
       const window = sendAt(view, sel('window'))
       // NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle.
@@ -152,6 +159,17 @@ export function missionControl(width: number): boolean {
     up = n.missionControl(width)
   })
   return up
+}
+
+/** How many times a mouse button has gone down since macOS started (0 if that can't be told). It
+ * goes up with every click anywhere, however quick, so looking now and then tells whether there was
+ * one in between. */
+export function presses(): number {
+  let n = 0
+  attempt('clicks', (m) => {
+    n = m.presses()
+  })
+  return n
 }
 
 /** Keep window `w`'s place at the top of the screen whatever desktop you're on: its own space,

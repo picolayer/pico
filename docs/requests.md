@@ -110,6 +110,9 @@ Everything asked for, in order, ticked when it's done. The design they come from
   for the system's mode (dark) round Pico's light window. macOS now draws Pico's windows, menus
   included, in Pico's mode.
 - [x] A click on the notch again puts the open island back, as Esc does.
+- [x] Bug: the island opened by a click, closed by a click outside, then opened by a click again,
+  stayed open on the next click outside. A click anywhere but on the island now closes it whether or
+  not macOS says the island lost the keyboard (also on the menu bar or the Dock).
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

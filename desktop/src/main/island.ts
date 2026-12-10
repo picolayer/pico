@@ -13,7 +13,7 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { ISLAND, type IslandShape } from '../shared/surfaces'
 import { ON_SCREEN, TEST, load, webPreferences } from './pages'
-import { missionControl, stayPut } from './mac'
+import { missionControl, presses, stayPut } from './mac'
 import type { Surface } from './surface'
 
 /** A rectangle in the window, in points from its top left. */
@@ -107,7 +107,8 @@ export function island(): Surface {
     webPreferences: webPreferences(),
   })
   onTop(w)
-  // Click anywhere else and it goes back into the notch.
+  // Pico in front of another app (⌘Tab, a window of its own): it goes back into the notch. A click
+  // anywhere else does too, below.
   w.on('blur', () => close())
   load(w, 'island')
 
@@ -189,6 +190,8 @@ export function island(): Surface {
   const desktops = () => !TEST && missionControl(screen.getPrimaryDisplay().bounds.width)
   let picking = false
   let looks = 0
+  /** The clicks there had been when it was last looked at (while it's open). */
+  let pressed = 0
   const follow = TEST
     ? undefined
     : setInterval(() => {
@@ -198,6 +201,15 @@ export function island(): Surface {
         const x = p.x - bounds.x
         const y = p.y - bounds.y
         const inside = hot !== null && x >= hot.x && x < hot.x + hot.width && y >= hot.y && y < hot.y + hot.height
+        // A click anywhere but on the island puts it away. Waiting for it to lose the keyboard
+        // isn't enough: macOS doesn't always say it has (the island opened by a click a second time
+        // stayed open), and nothing's lost with a click that doesn't take the keyboard (the menu
+        // bar, the Dock).
+        if (open) {
+          const now = presses()
+          if (now !== pressed && !inside) close()
+          pressed = now
+        }
         if (inside === over) return
         over = inside
         if (inside && desktops()) picking = true
@@ -220,6 +232,8 @@ export function island(): Surface {
     if (w.isDestroyed()) return
     if (!open) {
       open = true
+      // Counted from here: the click that opened it isn't one elsewhere.
+      pressed = TEST ? 0 : presses()
       w.webContents.send('pico:island-open', shape())
     }
     // Tests see it open and close on its page, its window never shown or, measured on screen,
