@@ -13,7 +13,7 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { ISLAND, type IslandShape } from '../shared/surfaces'
 import { ON_SCREEN, TEST, load, webPreferences } from './pages'
-import { missionControl, stayPut, tap } from './mac'
+import { missionControl, stayPut } from './mac'
 import type { Surface } from './surface'
 
 /** A rectangle in the window, in points from its top left. */
@@ -178,12 +178,8 @@ export function island(): Surface {
   let hot: Rect | null = null
   let over = false
   w.setIgnoreMouseEvents(true)
-  // Opened from the notch (not the hotkey): by a click, with a tap on the trackpad to say so, or
-  // by the pointer resting on it.
-  w.webContents.ipc.on('pico:island-open-by', (_, by: 'click' | 'hover') => {
-    void show()
-    if (by === 'click' && !TEST) tap()
-  })
+  // Opened from the notch (not the hotkey): by a click, or by the pointer resting on it.
+  w.webContents.ipc.on('pico:island-open-by', () => void show())
   w.webContents.ipc.on('pico:island-hot', (_, rect: Rect | null) => {
     hot = rect
   })

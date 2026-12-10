@@ -90,7 +90,8 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] A setting to open the island on hover (Settings → Appearance → Island opens: On Hover, the
   default, or On Click): resting on the notch for 70 ms opens it, leaving it for 90 ms closes it
   unless you're typing in it, as the previous app's did.
-- [x] A tap on the trackpad when a click on the notch opens the island. *Waiting on your test.*
+- [x] A tap on the trackpad when a click on the notch opens the island. Taken out again: it
+  didn't feel good, and it isn't worth refining.
 - [x] With the Dock icon off, Pico is never in the Dock: Settings and the window open without
   Pico's menu bar (macOS gives an app out of the Dock none). Its shortcuts still work. (It was in
   the Dock while Settings was open, to have the menu bar, as asked on 2026-12-10; this replaces it.)
@@ -104,6 +105,9 @@ Everything asked for, in order, ticked when it's done. The design they come from
   island's black, which stays as its frame.
 - [x] The island's settings in an Island section of Appearance, shown only when the view is the
   island.
+- [x] The window (and Settings) had a dark outline other apps' windows don't: macOS drew the edge
+  for the system's mode (dark) round Pico's light window. macOS now draws Pico's windows, menus
+  included, in Pico's mode.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

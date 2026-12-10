@@ -153,3 +153,15 @@ test('settings stay no wider than reads well in a wide window, in its middle', a
   expect((await settings.locator('.content h1').boundingBox())!.x).toBe(group.x)
   await app.close()
 })
+
+test("macOS draws Pico's windows in Pico's mode, not the system's", async () => {
+  const { app, settings } = await openSettings()
+  const macos = () => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)
+  await expect.poll(macos).toBe('system')
+  await settings.getByTestId('category-appearance').click()
+  await settings.getByTestId('mode-light').click()
+  await expect.poll(macos).toBe('light')
+  await settings.getByTestId('mode-dark').click()
+  await expect.poll(macos).toBe('dark')
+  await app.close()
+})

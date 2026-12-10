@@ -1,14 +1,12 @@
-// What Electron can't do on macOS, done by calling the system directly (koffi): a tap on the
-// trackpad, the island's window kept where it is when you switch desktops and in Mission Control,
-// and whether Mission Control is up. The previous Pico made the same calls (SkyLight's are
+// What Electron can't do on macOS, done by calling the system directly (koffi): the island's
+// window kept where it is when you switch desktops and in Mission Control, and whether Mission
+// Control is up. The previous Pico made the same calls (SkyLight's are
 // private, as notch apps use them). Each does nothing if the system won't (none is essential),
 // and nothing at all in tests.
 
 import koffi from 'koffi'
 
 interface Native {
-  /** A tap on the trackpad, as macOS gives when something snaps into place. */
-  tap(): void
   /** Window `number` (CGWindowID) in a space of its own above every desktop: switching desktops
    * slides them, not it. */
   pin(number: number): void
@@ -30,7 +28,6 @@ function load(): Native | null {
   const send = objc.func('objc_msgSend', 'void*', ['void*', 'void*'])
   const sendU64 = objc.func('objc_msgSend', 'void*', ['void*', 'void*', 'uint64'])
   const sendObject = objc.func('objc_msgSend', 'void*', ['void*', 'void*', 'void*'])
-  const sendTap = objc.func('objc_msgSend', 'void', ['void*', 'void*', 'int64', 'uint64'])
   const sendAt = objc.func('objc_msgSend', 'uint64', ['uint64', 'void*'])
   const sendAtU64 = objc.func('objc_msgSend', 'void', ['uint64', 'void*', 'uint64'])
   const sendText = objc.func('objc_msgSend', 'void*', ['void*', 'void*', 'const char*'])
@@ -75,11 +72,6 @@ function load(): Native | null {
 
   let space: bigint | null = null
   return {
-    tap: () => {
-      const performer = send(cls('NSHapticFeedbackManager'), sel('defaultPerformer'))
-      // NSHapticFeedbackPatternGeneric, NSHapticFeedbackPerformanceTimeNow.
-      sendTap(performer, sel('performFeedbackPattern:performanceTime:'), 0, 1)
-    },
     pin: (number) => {
       const cid = connection()
       if (space === null) {
@@ -152,8 +144,6 @@ function attempt(what: string, f: (n: Native) => void): void {
     console.warn(`${what}: ${String(e)}`)
   }
 }
-
-export const tap = () => attempt('tap', (n) => n.tap())
 
 /** Mission Control is up on a screen `width` points wide (false if that can't be told). */
 export function missionControl(width: number): boolean {

@@ -126,6 +126,10 @@ function applySettings(): void {
       setMenuBarIcon(config.app.menu_bar_icon)
     }
   }
+  // macOS's own parts in Pico's mode, not the system's: the edge it draws round the window and
+  // Settings (a dark mode's round a light window was a dark outline), menus. Only when it changes.
+  const mode = (config ?? parse('')).appearance.mode
+  if (nativeTheme.themeSource !== mode) nativeTheme.themeSource = mode
   settings = {
     config: config ?? parse(''),
     themes,
