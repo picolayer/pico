@@ -412,23 +412,23 @@ impl Render for Spotlight {
 
 /// Room around the panel, inside its window, for the shadow it casts. Pico draws the shadow:
 /// macOS's shadow for a shaped window outlines it with a hard dark edge.
-pub const SHADOW_ROOM: f32 = 40.;
+pub const SHADOW_ROOM: f32 = 24.;
 
 /// A soft shadow under the panel, and a close one at its edge; deeper on dark backgrounds.
 fn shadow(dark: bool) -> Vec<BoxShadow> {
-    let (soft, close) = if dark { (0.55, 0.35) } else { (0.16, 0.10) };
+    let (soft, close) = if dark { (0.45, 0.3) } else { (0.10, 0.08) };
     vec![
         BoxShadow {
             color: hsla(0., 0., 0., soft),
-            offset: point(px(0.), px(10.)),
-            blur_radius: px(28.),
+            offset: point(px(0.), px(6.)),
+            blur_radius: px(16.),
             spread_radius: px(0.),
             inset: false,
         },
         BoxShadow {
             color: hsla(0., 0., 0., close),
             offset: point(px(0.), px(1.)),
-            blur_radius: px(4.),
+            blur_radius: px(3.),
             spread_radius: px(0.),
             inset: false,
         },

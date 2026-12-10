@@ -46,7 +46,7 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ### Changed
 - The panel is drawn by Pico alone, without macOS's window frame: its corners follow the Panel
   setting (square to round), there's no dark outline around it in light mode, and its shadow is
-  Pico's own, soft and following its corners.
+  Pico's own: close and faint, following its corners.
 - Corners: "full" makes one-line things pills (rows, controls, badges) and rounds the panel and
   boxes only as far as 24 points, instead of bulging them into ovals. Boxes (groups of settings,
   cards) are a corner setting of their own. Shapes inside shapes are concentric: a switch's knob
