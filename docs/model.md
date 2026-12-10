@@ -149,7 +149,8 @@ explained and undone. Replaces situations, computed threads, and card merging.
 own: a **person**, a **project** (a repo, in a space), a **ref** (a PR, an issue, an incident,
 a CI run, a deploy, a sign-in: anything outside with a state of its own), an **integration**
 (Slack, GitHub: on or off, and whether Pico can reach it), a **subject** (something you're
-learning: see Learning), an **agent account** (Claude work, Codex: its usage windows), a **context**
+learning: see Learning), an **agent account** (Claude work, Codex: its usage windows), a **place** (a machine or runner
+where work can run, with the stats it publishes), a **context**
 (work, personal). Entities are rows with keys, not JSON blobs, so anything can link to them and
 threads can list them. "Out of usage" and "Slack is signed out" are entity states, not kinds of
 card.
@@ -173,8 +174,8 @@ column.
 in which context, and what it may do alone. It says nothing about which agent runs it. A task
 may be split into **subtasks** (`part_of` it), when the lead allows (see Work that splits).
 
-**Run**: one agent session working on a task: which agent and account, its session id, from
-start to end, and its **report** (the format agents end every turn with, kept as it is today).
+**Run**: one agent session working on a task: which agent and account, on which place, its
+session id, from start to end, and its **report** (the format agents end every turn with, kept as it is today).
 A task has one or more runs: a retry, a resume after usage ran out, a move to another agent each
 add a run, so none overwrites the last. A task's status is its latest run's, and its result is
 the latest report's.
@@ -462,6 +463,51 @@ Pico made, what it watches and why, and developer mode shows each one's runs.
 
 Detectors are knowledge, so they can be shared: a teammate's Pico can use the detectors your team's
 projects already have.
+
+## Where work runs
+
+Pico isn't tied to one laptop. Work can run on any **place** you add: this Mac, a Mac mini at
+home, a Linux box, a cloud machine, or GitHub Actions. The lead decides where each run goes.
+
+**Places publish their stats**, all the time: whether they're online; how durable they are; their
+capacity and load (processors, memory, disk, a GPU, runs going); what's there (repos, tools,
+agents and the accounts signed in); power and network (on battery, lid closed, on a hotspot);
+cost (paid by the hour, Actions minutes); and limits (an Actions job lasts at most six hours and
+starts clean).
+
+**Durability** is part of the stats:
+
+| | Durable | Not durable | Ephemeral |
+|---|---|---|---|
+| For example | a Mac mini at home, a cloud machine | this laptop | a GitHub Actions job |
+| Survives | sleep, travel, you closing the lid | as long as it's awake and online | one job, up to six hours |
+| Good for | long work, watching, a swarm | work that needs your apps, screen or files | parallel, isolated work: tests, reviews, a subtask each |
+
+**The lead places each run** by what the run needs (a repo, tools, an agent account, secrets, how
+long it will take, whether it needs your apps or screen) against what each place offers, within
+your policies (cost caps, which work may leave this Mac). The rules decide most of it; the model
+only weighs what's close. Long work goes to a durable place; work needing your Mac stays on it;
+parallel work fans out to Actions. When a place goes away, its runs move: runs are short and
+their context is handed over, so moving is a new run somewhere else, not a rescue.
+
+**GitHub Actions** runs a Pico worker in a workflow (`workflow_dispatch`, in your repo or a
+private one for Pico): the job fetches the run's context, runs the agent with an account that may
+be used in CI, sends its events back, and ends with a PR, a report or artifacts. Self-hosted
+runners are simply more durable places.
+
+**Each place gets only what its run needs**: scoped tokens, no secret that lives only on your Mac.
+Places join the way the phone does (a code to pair, then a private network such as Tailscale),
+and an Actions job connects out for the length of its run.
+
+**This laptop, made more durable** (as Insomnia does): while work that needs it is going, Pico
+keeps the Mac awake with the lid closed, within safe limits (temperature, battery); if the Wi-Fi
+drops, it joins your iPhone's hotspot (macOS's "Ask to join hotspots" set to Automatically, the
+hotspot's password in the Keychain). The Mac's stats say when it's on battery or a hotspot, so the
+lead sends long work elsewhere then.
+
+**Under the hood.** You don't see places on the main path, only when one changes what happens
+("Your Mac went to sleep: the review moved to the Mac mini"). Settings → Places lists them with
+their stats, adds one with a code, and sets up Actions; developer mode shows where each run ran.
 
 ## Integrations
 
@@ -1202,7 +1248,8 @@ built as part of this design; each is a request in [requests.md](requests.md).
 | Worktrees set up automatically, better over time; images (devbox, Vagrant) to set up faster | Project setup learned from what fails; prebuilt images. | partly built |
 | Parallel workspaces for projects without git (video editing) | Workspace copies (APFS clones) so agents work side by side. | new |
 | Keep things clean: disk, leftover sessions, apps only while needed (Docker, Xcode) | Resources (apps, services, simulators) are entities that runs lease; started when needed, stopped when no run holds them. | new |
-| Keep working with the lid closed (Insomnia) | Keep the Mac awake during timed agent sessions. | new |
+| Keep working with the lid closed (Insomnia) | Keep the Mac awake while work needs it, and join the iPhone's hotspot when Wi-Fi drops. See Where work runs. | designed |
+| Run on many machines and on GitHub Actions; the lead places work by their stats and durability | Places are entities that publish their stats (online, durability, load, what's there, power, network, cost); the lead places each run, and runs move when a place goes away. See Where work runs. | designed |
 | Watch connected devices; they make cards too | A devices integration: events, and cards from them. | new |
 | Show clearly when an agent is using the computer | An indicator (menu bar, island, a glow) with Stop. | new |
 | Report a problem with logs and an example; a PR to fix it | Feedback with logs and the card, handed as a task on Pico's own repo. | partly built |
