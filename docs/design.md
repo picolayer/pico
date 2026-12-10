@@ -4,6 +4,9 @@
 sources, groups everything into **situations**, and shows you a short **brief** plus the
 **decisions** it needs from you. It never makes you read transcripts.
 
+A proposed rethink of Pico's concepts, the UI system and extensions, from first principles, is in
+[model.md](model.md).
+
 ## Problem
 
 Agentic development environments show 10–100 agents side by side. You click through each one and
