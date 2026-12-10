@@ -1,46 +1,80 @@
-/* Pico's look, from the CSS variables the settings set (src/shared/look.ts).
-   Spacing: 4, 8, 12, 16, 24, 32. */
+@import "tailwindcss";
+@import "tw-animate-css";
 
-:root {
-  --font: system-ui, -apple-system, sans-serif;
-  --body: 13.5px;
-  --prompt: 16px;
-  --small: 11.9px;
-  --control: 26px;
-  /* A field's line, relative to its text, so fields and their caret grow with the text size. */
-  --field-line: 1.3;
+/* Pico's look, from the CSS variables the settings set (src/shared/look.ts): its own (--pico-*,
+   --r-*) and shadcn's tokens made from them. Spacing: 4, 8, 12, 16, 24, 32. */
+
+/* Light or dark as the settings say (a `dark` class on the root), not the system. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* shadcn's tokens as Tailwind colours. Corners are Pico's: md a control's, sm a shape 2 points
+   inside a control (concentric), lg a box's, xl the panel's. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-dim: var(--pico-dim);
+  --radius-sm: max(calc(var(--r-control) - 2px), 0px);
+  --radius-md: var(--r-control);
+  --radius-lg: var(--r-group);
+  --radius-xl: var(--r-window);
+  --font-sans: var(--font);
 }
 
-* {
-  box-sizing: border-box;
-}
+@layer base {
+  :root {
+    --font: system-ui, -apple-system, sans-serif;
+    --body: 13.5px;
+    --prompt: 16px;
+    --small: 11.9px;
+    /* A field's line, relative to its text, so fields and their caret grow with the text size. */
+    --field-line: 1.3;
+    /* shadcn sizes in rem: it follows the text size, 16px at the default 13.5. */
+    font-size: calc(var(--body) * 16 / 13.5);
+  }
 
-html,
-body,
-#root {
-  margin: 0;
-  height: 100%;
-  font-family: var(--font);
-  font-size: var(--body);
-  color: var(--text);
-  -webkit-font-smoothing: antialiased;
-  user-select: none;
-  cursor: default;
-}
+  * {
+    border-color: var(--border);
+  }
 
-button {
-  font: inherit;
-  color: inherit;
-  border: 0;
-  background: none;
-  padding: 0;
-  cursor: pointer;
-}
+  html,
+  body,
+  #root {
+    margin: 0;
+    height: 100%;
+    font-family: var(--font);
+    color: var(--pico-text);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    cursor: default;
+  }
 
-input {
-  font: inherit;
-  color: inherit;
-  user-select: text;
+  body {
+    font-size: var(--body);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  input {
+    user-select: text;
+  }
 }
 
 /* ── The panel ─────────────────────────────────────────────────────────────────────────── */
@@ -64,15 +98,15 @@ body.page-panel {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--panel);
-  border: 1px solid var(--border-strong);
+  background: var(--pico-panel);
+  border: 1px solid var(--pico-border-strong);
   border-radius: var(--r-window);
   box-shadow:
     0 3px 16px rgb(0 0 0 / 0.1),
     0 1px 4px rgb(0 0 0 / 0.08);
 }
 
-:root[style*='color-scheme: dark'] .panel {
+.dark .panel {
   box-shadow:
     0 3px 16px rgb(0 0 0 / 0.45),
     0 1px 4px rgb(0 0 0 / 0.3);
@@ -87,21 +121,21 @@ body.page-panel {
   background: transparent;
   font-size: var(--prompt);
   line-height: var(--field-line);
-  caret-color: var(--accent);
+  caret-color: var(--pico-accent);
 }
 
 .prompt::placeholder {
-  color: var(--dim);
+  color: var(--pico-dim);
 }
 
 .divider {
   flex: none;
   height: 1px;
-  background: var(--border);
+  background: var(--pico-border);
 }
 
 .notice {
-  color: var(--red);
+  color: var(--pico-red);
   font-size: var(--small);
 }
 
@@ -112,7 +146,7 @@ body.page-panel {
 
 .away {
   font-size: var(--small);
-  color: var(--muted);
+  color: var(--pico-muted);
 }
 
 .requests {
@@ -120,7 +154,7 @@ body.page-panel {
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-color: var(--pico-border-strong) transparent;
   padding: 8px;
   display: flex;
   flex-direction: column;
@@ -136,7 +170,7 @@ body.page-panel {
 }
 
 .row.selected {
-  background: var(--selected);
+  background: var(--pico-selected);
 }
 
 .dot {
@@ -144,11 +178,11 @@ body.page-panel {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--pico-accent);
 }
 
 .dot.kept {
-  background: var(--accent);
+  background: var(--pico-accent);
 }
 
 .row .text {
@@ -160,22 +194,22 @@ body.page-panel {
 }
 
 .row .text.unconfirmed {
-  color: var(--muted);
+  color: var(--pico-muted);
 }
 
 .row .status {
   flex: none;
   font-size: var(--small);
-  color: var(--dim);
+  color: var(--pico-dim);
 }
 
 .row .status.failed {
-  color: var(--red);
+  color: var(--pico-red);
 }
 
 .empty {
   padding: 12px;
-  color: var(--dim);
+  color: var(--pico-dim);
 }
 
 /* ── Settings ──────────────────────────────────────────────────────────────────────────── */
@@ -183,7 +217,7 @@ body.page-panel {
 .settings {
   display: flex;
   height: 100%;
-  background: var(--panel);
+  background: var(--pico-panel);
 }
 
 .sidebar {
@@ -193,8 +227,8 @@ body.page-panel {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: var(--bg);
-  border-right: 1px solid var(--border);
+  background: var(--pico-bg);
+  border-right: 1px solid var(--pico-border);
   /* The window moves by its top: the title bar is hidden. */
   -webkit-app-region: drag;
 }
@@ -207,17 +241,17 @@ body.page-panel {
   height: 28px;
   padding: 0 8px;
   border-radius: var(--r-row);
-  color: var(--muted);
+  color: var(--pico-muted);
   text-align: left;
 }
 
 .sidebar button:hover {
-  background: var(--raised);
+  background: var(--pico-raised);
 }
 
 .sidebar button.selected {
-  background: var(--selected);
-  color: var(--text);
+  background: var(--pico-selected);
+  color: var(--pico-text);
 }
 
 .content {
@@ -225,7 +259,7 @@ body.page-panel {
   min-width: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--border-strong) transparent;
+  scrollbar-color: var(--pico-border-strong) transparent;
   padding: 44px 32px 32px;
   display: flex;
   flex-direction: column;
@@ -242,19 +276,19 @@ body.page-panel {
   margin: 0 0 8px;
   font-size: var(--small);
   font-weight: 400;
-  color: var(--dim);
+  color: var(--pico-dim);
 }
 
 .group {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pico-border);
   border-radius: var(--r-group);
-  background: var(--panel);
+  background: var(--pico-panel);
 }
 
 .group > * + * {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--pico-border);
 }
 
 .setting {
@@ -274,30 +308,11 @@ body.page-panel {
 
 .setting .about {
   font-size: var(--small);
-  color: var(--dim);
+  color: var(--pico-dim);
 }
 
 .setting .control {
   flex: none;
-}
-
-.field {
-  width: 200px;
-  padding: 4px 8px;
-  line-height: var(--field-line);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-control);
-  background: var(--panel);
-  outline: 0;
-  caret-color: var(--accent);
-}
-
-.field:focus {
-  border-color: var(--accent);
-}
-
-.field::placeholder {
-  color: var(--dim);
 }
 
 /* Theme cards, their colour strip's ends following the strip's curve (at most 11 points). */
@@ -314,27 +329,27 @@ body.page-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pico-border);
   border-radius: var(--r-group);
   text-align: left;
-  color: var(--muted);
+  color: var(--pico-muted);
   font-size: var(--small);
 }
 
 .theme:hover {
-  background: var(--raised);
+  background: var(--pico-raised);
 }
 
 .theme.selected {
-  border-color: var(--accent);
-  color: var(--text);
+  border-color: var(--pico-accent);
+  color: var(--pico-text);
 }
 
 .strip {
   display: flex;
   height: 28px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--pico-border);
   border-radius: min(var(--r-control), 11px);
 }
 
@@ -342,85 +357,7 @@ body.page-panel {
   flex: 1;
 }
 
-/* ── Controls ──────────────────────────────────────────────────────────────────────────── */
-
-.switch {
-  width: 34px;
-  height: 20px;
-  padding: 2px;
-  display: flex;
-  border-radius: var(--r-control);
-  background: var(--border-strong);
-}
-
-.switch.on {
-  justify-content: flex-end;
-  background: var(--accent);
-}
-
-/* Concentric: the knob's corners are the track's minus the 2 points between them. */
-.switch .knob {
-  width: 16px;
-  height: 16px;
-  border-radius: max(calc(var(--r-control) - 2px), 0px);
-  background: var(--panel);
-}
-
-.segmented {
-  display: flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-control);
-  background: var(--raised);
-}
-
-.segmented button {
-  height: calc(var(--control) - 6px);
-  padding: 0 12px;
-  border-radius: max(calc(var(--r-control) - 3px), 0px);
-  font-size: var(--small);
-  color: var(--muted);
-}
-
-.segmented button.selected {
-  background: var(--selected);
-  color: var(--text);
-}
-
-.icon-button {
-  width: var(--control);
-  height: var(--control);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: var(--r-control);
-  color: var(--muted);
-}
-
-.icon-button:hover {
-  background: var(--raised);
-  color: var(--text);
-}
-
-.button {
-  height: var(--control);
-  padding: 0 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-control);
-  background: var(--raised);
-  font-size: var(--small);
-}
-
-.button:hover:enabled {
-  background: var(--selected);
-}
-
-.button:disabled {
-  color: var(--dim);
-  cursor: default;
-}
+/* ── Controls (shadcn's, in components/ui; these only lay them out) ─────────────────────── */
 
 .stepper {
   display: flex;
@@ -436,7 +373,7 @@ body.page-panel {
 }
 
 .stepper .value.dim {
-  color: var(--dim);
+  color: var(--pico-dim);
 }
 
 .resettable {
@@ -446,6 +383,6 @@ body.page-panel {
 }
 
 .reset-slot {
-  width: var(--control);
-  height: var(--control);
+  width: 1.75rem;
+  height: 1.75rem;
 }

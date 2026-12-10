@@ -7,7 +7,10 @@ It replaced a GPUI build of the same app ([docs/compare.md](../docs/compare.md))
 - `src/main`: the main process. It starts or finds the hub, holds its token, follows its
   stream, and relays to the windows. It also owns the windows, menus, hotkey and config watching.
 - `src/preload`: what a window may ask for (`window.pico`, see `src/shared/api.ts`).
-- `src/renderer`: the panel and Settings, in React; the look is CSS variables.
+- `src/renderer`: the panel and Settings, in React. Controls are shadcn's, in the `base-mira`
+  style on Base UI, with Tailwind (`src/renderer/components/ui`: our code now, edit freely; add
+  more with `bunx shadcn@latest add <name>`). The look is CSS variables: Pico's themes, font and
+  corners set them, and shadcn's tokens are made from them (`src/shared/look.ts`).
 - `src/shared`: what both sides use, with no Electron in it: the protocol, config rules,
   editing `config.toml` while keeping its comments, themes, the look, and the panel's state.
 

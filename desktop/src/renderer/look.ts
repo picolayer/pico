@@ -59,8 +59,10 @@ export function useSettings(): Shown | null {
   }, [settings, dark])
   useLayoutEffect(() => {
     if (!shown) return
-    const root = document.documentElement.style
-    for (const [k, v] of Object.entries(cssVariables(shown.look))) root.setProperty(k, v)
+    const root = document.documentElement
+    for (const [k, v] of Object.entries(cssVariables(shown.look))) root.style.setProperty(k, v)
+    // Light or dark as the settings say, whatever the system is: shadcn's dark: variants follow it.
+    root.classList.toggle('dark', shown.look.dark)
   }, [shown])
   return shown
 }

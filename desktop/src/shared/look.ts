@@ -44,16 +44,36 @@ export function look(
   }
 }
 
-/** The look as CSS variables, for a window's root element. */
+/** The look as CSS variables, for a window's root element: Pico's own (`--pico-*`, `--r-*`) and
+ * shadcn's tokens made from them, so its components follow the theme, font and corners. */
 export function cssVariables(l: Look): Record<string, string> {
+  const c = l.colors
   const vars: Record<string, string> = {
     '--font': l.font,
     '--body': `${l.body}px`,
     '--prompt': `${l.prompt}px`,
     '--small': `${l.small}px`,
     'color-scheme': l.dark ? 'dark' : 'light',
+    '--background': c.panel,
+    '--foreground': c.text,
+    '--card': c.panel,
+    '--card-foreground': c.text,
+    '--popover': c.panel,
+    '--popover-foreground': c.text,
+    '--primary': c.accent,
+    '--primary-foreground': c.panel,
+    '--secondary': c.raised,
+    '--secondary-foreground': c.text,
+    '--muted': c.selected,
+    '--muted-foreground': c.muted,
+    '--accent': c.selected,
+    '--accent-foreground': c.text,
+    '--destructive': c.red,
+    '--border': c.border,
+    '--input': c.border_strong,
+    '--ring': c.accent,
   }
-  for (const [k, v] of Object.entries(l.colors)) vars[`--${k.replace('_', '-')}`] = v
+  for (const [k, v] of Object.entries(c)) vars[`--pico-${k.replace('_', '-')}`] = v
   for (const [el, r] of Object.entries(l.radii)) vars[`--r-${el}`] = `${r}px`
   return vars
 }

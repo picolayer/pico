@@ -10,6 +10,7 @@ import {
   type Element,
   FONT_SIZES,
   MODES,
+  type Mode,
   type Radius,
   ROUNDEST_BOX,
   SYSTEM_FONT,
@@ -20,7 +21,13 @@ import type { Setting } from '../../shared/edit'
 import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
 import { useApi } from '../api'
 import { type Shown, useSettings } from '../look'
-import { Button, Resettable, Segmented, Stepper, Switch } from '../ui/controls'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Resettable, Stepper } from '../ui/controls'
+
+const MODE_LABELS: Record<Mode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 
 const CATEGORIES: { id: Category; name: string; icon: ReactNode }[] = [
   { id: 'general', name: 'General', icon: <Gear size={14} /> },
@@ -102,8 +109,8 @@ function Field(props: { id: string; value: string; placeholder: string; onCommit
     if (text.trim() !== props.value) props.onCommit(text.trim())
   }
   return (
-    <input
-      className="field"
+    <Input
+      className="w-[200px]"
       data-testid={props.id}
       value={text}
       placeholder={props.placeholder}
@@ -136,20 +143,33 @@ function General({ shown, write }: { shown: Shown; write: (s: Setting) => void }
           />
         </Row>
         <Row label="Dock icon" about="Pico in the Dock; a click opens the panel.">
-          <Switch id="dock-icon" on={app.dock_icon} onChange={(on) => write({ kind: 'dockIcon', value: on })} />
+          <Switch data-testid="dock-icon" checked={app.dock_icon} onCheckedChange={(on) => write({ kind: 'dockIcon', value: on })} />
         </Row>
         <Row label="Menu bar icon" about="Pico in the menu bar: open it, check for updates, Settings, quit.">
-          <Switch id="menu-bar-icon" on={app.menu_bar_icon} onChange={(on) => write({ kind: 'menuBarIcon', value: on })} />
+          <Switch
+            data-testid="menu-bar-icon"
+            checked={app.menu_bar_icon}
+            onCheckedChange={(on) => write({ kind: 'menuBarIcon', value: on })}
+          />
         </Row>
       </Group>
       <Group title="Updates">
         <Row label={`Pico ${shown.settings.version}`} about={updateLabel(status, Date.now())}>
-          <Button id="update" enabled={!busy(status)} onClick={() => (ready ? api.restartToUpdate() : api.checkForUpdates())}>
+          <Button
+            variant="outline"
+            data-testid="update"
+            disabled={busy(status)}
+            onClick={() => (ready ? api.restartToUpdate() : api.checkForUpdates())}
+          >
             {ready ? 'Restart to Update' : 'Check Now'}
           </Button>
         </Row>
         <Row label="Check automatically" about="Every few hours, downloading in the background; it's installed when you restart.">
-          <Switch id="automatic-updates" on={automatic} onChange={(on) => write({ kind: 'automaticUpdates', value: on })} />
+          <Switch
+            data-testid="automatic-updates"
+            checked={automatic}
+            onCheckedChange={(on) => write({ kind: 'automaticUpdates', value: on })}
+          />
         </Row>
       </Group>
     </>
@@ -195,12 +215,24 @@ function Appearance({ shown, write }: { shown: Shown; write: (s: Setting) => voi
           })}
         </div>
         <Row label="Mode" about="Light, dark, or as the system is.">
-          <Segmented
-            id="mode"
-            options={['System', 'Light', 'Dark']}
-            selected={MODES.indexOf(a.mode)}
-            onSelect={(i) => write({ kind: 'mode', value: MODES[i] })}
-          />
+          {/* One of three: a pressed segment can't be unpressed, only another chosen. */}
+          <ToggleGroup
+            className="rounded-md border bg-secondary p-0.5"
+            spacing={0.5}
+            value={[a.mode]}
+            onValueChange={(v: string[]) => v[0] && write({ kind: 'mode', value: v[0] as Mode })}
+          >
+            {MODES.map((m, i) => (
+              <ToggleGroupItem
+                key={m}
+                value={m}
+                data-testid={`mode-${i}`}
+                className="h-6 rounded-sm px-3 text-xs text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+              >
+                {MODE_LABELS[m]}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </Row>
       </Group>
       <Group title="Text">

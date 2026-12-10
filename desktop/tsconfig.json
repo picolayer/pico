@@ -14,7 +14,8 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "types": ["node"],
-    "noEmit": true
+    "noEmit": true,
+    "paths": { "@/*": ["./src/renderer/*"] }
   },
   "include": ["src", "test", "e2e", "*.config.ts"]
 }

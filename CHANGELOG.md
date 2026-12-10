@@ -6,6 +6,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 
 ## [Unreleased]
 
+### Changed
+- The app's controls are shadcn's (the compact `base-mira` style, on Base UI, with Tailwind), as
+  T3 Code's are: switches, the Mode choice, buttons, fields. Themes, font and corners still drive
+  everything: shadcn's tokens are made from Pico's, the Controls corner rounds its buttons, fields
+  and switches (the switch's knob concentric), and the controls scale with the text size.
+
 ### Removed
 - The GPUI desktop app (`crates/app`), with the updater and release tool made for it
   (`crates/update`, `crates/release`) and its scripts: the Electron and React app in `desktop/`

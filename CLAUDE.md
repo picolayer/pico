@@ -9,5 +9,8 @@
   `cargo test --workspace`, and `cargo budgets` when it changed; for the app (`desktop/`), `bun run typecheck`,
   `bun run lint`, `bun run test` and `bun run e2e`.
 - **No forks of dependencies.** When a library can't do something, say so and offer a choice.
+- **UI components** are shadcn (`base-mira`: Base UI, Tailwind) in `desktop/src/renderer/components/ui`: our
+  code, themed by Pico's CSS variables. Add with `bunx shadcn@latest add`, then adjust; build our own only what
+  shadcn doesn't have.
 - **Commits:** Conventional Commits, a CHANGELOG entry, and every request in docs/requests.md, ticked when done.
 - **The previous app** (`~/Developer/pico`) is the reference for what worked: port its good behaviour, don't lose it.
