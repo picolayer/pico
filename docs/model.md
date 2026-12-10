@@ -646,11 +646,30 @@ system, and Pico implements the behaviour for a kind once, for every integration
 | **monitoring** | incidents and alerts | Better Stack; Sentry, Datadog | incidents as refs, a thread per incident, acknowledge and resolve |
 | **agent** | doing work | Claude Code, Codex; Gemini CLI, any ACP agent | runs, reports, permission requests, usage windows, moving a task between agents |
 | **calendar** | time | Google Calendar | meetings as refs with times, triggers before them |
+| **sign-ins** | credentials that expire | AWS (IAM Identity Center, console); gcloud, Azure, the GitHub CLI, kubectl, Vault | each sign-in as a ref with when it expires; a card before work trips over it, renewed with one tap; work that waited on it goes on |
 | **directory** | who people are | any of the above | people and their identities (below) |
 
 An integration implements one kind or several (GitHub is a code host and a tracker; Slack is chat
 and directory) and only the parts of a kind its system has. What it provides lands on the
 model's concepts: the seven facets below.
+
+**Sign-ins that expire** stay as they are today (AWS first: Pico notices before work trips over
+an expired sign-in, puts up a card, and renews it with one tap in your browser), and fit the new
+design without changes:
+
+- **Watched by the hub**, never by an agent: checking each sign-in is a detector, and "renewed" is
+  an event; work that waited on it goes on as a new run with its handover.
+- **Per place.** A sign-in lives on a place (your Mac's AWS session isn't on the Mac mini), so
+  each place's stats say which sign-ins it holds and until when, and placement only sends work
+  where what it needs is signed in. Renewing a sign-in on another place uses the sign-in's
+  device-code flow (`aws sso login --use-device-code`): the card shows the code and opens the
+  page on the device you're on. Actions jobs sign in their own way (short-lived OIDC roles), set up
+  once per repo.
+- **New kinds are learned once.** When a run fails on a credential Pico doesn't know yet
+  (gcloud, kubectl, a registry), it works out how to check it and how to renew it, and sets up a
+  detector and a renew action for it, as with any detector, approved by you.
+- **Pico never reads the secrets**: it asks the tool whether the sign-in is valid, and runs the
+  tool's own sign-in command to renew it.
 
 **Adding Discord** is implementing *chat* and *directory*: list conversations, yield messages
 that may need you (DMs, mentions, your threads), send a reply, and list people. That's all. Its
