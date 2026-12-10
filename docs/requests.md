@@ -113,6 +113,10 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Bug: the island opened by a click, closed by a click outside, then opened by a click again,
   stayed open on the next click outside. A click anywhere but on the island now closes it whether or
   not macOS says the island lost the keyboard (also on the menu bar or the Dock).
+- [x] Bug: closing on a click outside lagged by half a second. Now at once: a click into another app
+  is heard as Pico stops being the app in front (Electron dropped macOS's word that the island lost
+  the keyboard), and any other click as the mouse button goes down, not from macOS's count of
+  clicks, which comes about every half second.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

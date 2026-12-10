@@ -33,8 +33,10 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   rounded panel inset from the window's edges.
 
 ### Fixed
-- The island closes on any click outside it. Opened by a click a second time, a click outside left
-  it open: it waited for macOS to say it had lost the keyboard, which it didn't always.
+- The island closes at once on any click outside it. Opened by a click a second time, a click
+  outside left it open: a click on the notch makes Pico the app in front, and Electron then drops
+  macOS's word that the island lost the keyboard. It now also closes as Pico stops being the app in
+  front, and on a mouse button going down away from it.
 - No dark outline round the window and Settings in a light mode while macOS is dark: macOS draws
   Pico's windows (their edge, menus) in Pico's mode, not the system's.
 - The island's motion: nothing dropped or late (profiled on screen, frame by frame, with

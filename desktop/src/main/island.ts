@@ -13,7 +13,7 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { ISLAND, type IslandShape } from '../shared/surfaces'
 import { ON_SCREEN, TEST, load, webPreferences } from './pages'
-import { missionControl, presses, stayPut } from './mac'
+import { missionControl, pressed, stayPut } from './mac'
 import type { Surface } from './surface'
 
 /** A rectangle in the window, in points from its top left. */
@@ -107,9 +107,14 @@ export function island(): Surface {
     webPreferences: webPreferences(),
   })
   onTop(w)
-  // Pico in front of another app (⌘Tab, a window of its own): it goes back into the notch. A click
-  // anywhere else does too, below.
+  // A click anywhere else and it goes back into the notch, as does ⌘Tab. A click on the notch makes
+  // Pico the app in front, and a click in another app then takes that from Pico: macOS also says the
+  // island lost the keyboard, but Electron drops that while Pico still looks in front (as if a menu
+  // bar extra were clicked), so the click into the other app is what's heard. A click that leaves
+  // Pico in front (the menu bar, the Dock) is seen below; one in another of Pico's windows is a blur.
   w.on('blur', () => close())
+  const resigned = () => close()
+  app.on('did-resign-active', resigned)
   load(w, 'island')
 
   /** The main screen's notch, once pico-screens has said. */
@@ -190,8 +195,8 @@ export function island(): Surface {
   const desktops = () => !TEST && missionControl(screen.getPrimaryDisplay().bounds.width)
   let picking = false
   let looks = 0
-  /** The clicks there had been when it was last looked at (while it's open). */
-  let pressed = 0
+  /** A mouse button was down at the last look (while it's open). */
+  let down = false
   const follow = TEST
     ? undefined
     : setInterval(() => {
@@ -201,14 +206,13 @@ export function island(): Surface {
         const x = p.x - bounds.x
         const y = p.y - bounds.y
         const inside = hot !== null && x >= hot.x && x < hot.x + hot.width && y >= hot.y && y < hot.y + hot.height
-        // A click anywhere but on the island puts it away. Waiting for it to lose the keyboard
-        // isn't enough: macOS doesn't always say it has (the island opened by a click a second time
-        // stayed open), and nothing's lost with a click that doesn't take the keyboard (the menu
-        // bar, the Dock).
+        // A button gone down away from the island puts it away. (macOS also counts clicks, but
+        // only every half second or so: too late, and the click that opened it would then count
+        // as one elsewhere once the pointer had moved away.)
         if (open) {
-          const now = presses()
-          if (now !== pressed && !inside) close()
-          pressed = now
+          const now = pressed()
+          if (now && !down && !inside) close()
+          down = now
         }
         if (inside === over) return
         over = inside
@@ -232,8 +236,8 @@ export function island(): Surface {
     if (w.isDestroyed()) return
     if (!open) {
       open = true
-      // Counted from here: the click that opened it isn't one elsewhere.
-      pressed = TEST ? 0 : presses()
+      // The press that opened it isn't one elsewhere, wherever the pointer goes before it's let go.
+      down = !TEST && pressed()
       w.webContents.send('pico:island-open', shape())
     }
     // Tests see it open and close on its page, its window never shown or, measured on screen,
@@ -279,6 +283,7 @@ export function island(): Surface {
       clearTimeout(settling)
       clearTimeout(resting)
       clearInterval(follow)
+      app.off('did-resign-active', resigned)
       keyboard.destroy()
       w.destroy()
     },
