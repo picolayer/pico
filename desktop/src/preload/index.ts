@@ -3,9 +3,16 @@
 
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { PicoApi } from '../shared/api'
+import type { Calls, Sent, Told } from '../shared/ipc'
 
-function on<T>(channel: string, f: (v: T) => void): () => void {
-  const listener = (_: IpcRendererEvent, v: T) => f(v)
+const send = <K extends keyof Sent>(channel: K, ...args: Sent[K]): void => ipcRenderer.send(channel, ...args)
+
+const call = <K extends keyof Calls>(channel: K, ...args: Calls[K]['args']): Promise<Calls[K]['answer']> =>
+  ipcRenderer.invoke(channel, ...args)
+
+/** Hear `channel` until the returned function is called. */
+function on<K extends keyof Told>(channel: K, f: (...args: Told[K]) => void): () => void {
+  const listener = (_: IpcRendererEvent, ...args: unknown[]) => f(...(args as Told[K]))
   ipcRenderer.on(channel, listener)
   return () => {
     ipcRenderer.removeListener(channel, listener)
@@ -13,39 +20,39 @@ function on<T>(channel: string, f: (v: T) => void): () => void {
 }
 
 const api: PicoApi = {
-  settings: () => ipcRenderer.invoke('pico:settings'),
+  settings: () => call('pico:settings'),
   onSettings: (f) => on('pico:settings', f),
-  say: (text) => ipcRenderer.invoke('pico:say', text),
-  openCard: (key) => ipcRenderer.send('pico:open-card', key),
-  answer: (key, answer) => ipcRenderer.invoke('pico:answer', key, answer),
-  undo: (key) => ipcRenderer.invoke('pico:undo', key),
+  say: (text) => call('pico:say', text),
+  openCard: (key) => send('pico:open-card', key),
+  answer: (key, answer) => call('pico:answer', key, answer),
+  undo: (key) => call('pico:undo', key),
   follow: (f) => {
     const off = on('pico:hub', f)
-    ipcRenderer.send('pico:follow')
+    send('pico:follow')
     return () => {
       off()
-      ipcRenderer.send('pico:unfollow')
+      send('pico:unfollow')
     }
   },
-  dismiss: () => ipcRenderer.send('pico:dismiss'),
+  dismiss: () => send('pico:dismiss'),
   onShown: (f) => on('pico:shown', f),
-  openIsland: () => ipcRenderer.send('pico:open-island'),
+  openIsland: () => send('pico:open-island'),
   onIslandPointer: (f) => on('pico:island-pointer', f),
-  islandShape: () => ipcRenderer.invoke('pico:island-shape'),
+  islandShape: () => call('pico:island-shape'),
   onIslandShape: (f) => on('pico:island-shape', f),
-  islandHot: (rect) => ipcRenderer.send('pico:island-hot', rect),
+  islandHot: (rect) => send('pico:island-hot', rect),
   onIslandOpen: (f) => on('pico:island-open', f),
   onIslandClose: (f) => on('pico:island-close', f),
-  closed: () => ipcRenderer.send('pico:closed'),
-  openSettings: () => ipcRenderer.send('pico:open-settings'),
-  set: (setting) => ipcRenderer.invoke('pico:set', setting),
-  updates: () => ipcRenderer.invoke('pico:updates'),
+  closed: () => send('pico:closed'),
+  openSettings: () => send('pico:open-settings'),
+  set: (setting) => call('pico:set', setting),
+  updates: () => call('pico:updates'),
   onUpdates: (f) => on('pico:updates', f),
-  checkForUpdates: () => ipcRenderer.send('pico:check-updates'),
-  restartToUpdate: () => ipcRenderer.send('pico:restart-update'),
+  checkForUpdates: () => send('pico:check-updates'),
+  restartToUpdate: () => send('pico:restart-update'),
   onCategory: (f) => on('pico:category', f),
-  painted: () => ipcRenderer.send('pico:painted'),
-  trace: (ms) => ipcRenderer.send('pico:trace', ms),
+  painted: () => send('pico:painted'),
+  trace: (ms) => send('pico:trace', ms),
 }
 
 contextBridge.exposeInMainWorld('pico', api)

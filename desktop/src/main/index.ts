@@ -10,7 +10,6 @@ import {
   Tray,
   app,
   globalShortcut,
-  ipcMain,
   nativeImage,
   nativeTheme,
   session,
@@ -31,7 +30,7 @@ import type { Category, FromHub, Settings } from '../shared/api'
 import { type Config, type SurfaceName, defaults, parse, template } from '../shared/config'
 import { type Setting, set } from '../shared/edit'
 import { accelerator } from '../shared/hotkey'
-import { type Answer, EMPTY_VIEW, type View, apply } from '../shared/protocol'
+import { EMPTY_VIEW, type View, apply } from '../shared/protocol'
 import { withFiles } from '../shared/themes'
 import type { UpdateStatus } from '../shared/updates'
 import { type HubClient, follow, startHub } from './hub'
@@ -40,6 +39,7 @@ import { TEST, load, present, webPreferences } from './pages'
 import { spotlight } from './spotlight'
 import type { Surface } from './surface'
 import { window } from './window'
+import { hear, respond, tell } from './ipc'
 
 /** For measuring: where to log how long rows from the hub took to be drawn (PICO_TRACE_FILE). */
 const TRACE_FILE = process.env.PICO_TRACE_FILE
@@ -141,7 +141,7 @@ function applySettings(): void {
   updateWindowBackground()
   if (settings.notice) console.warn(settings.notice)
   menus()
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send('pico:settings', settings)
+  for (const w of BrowserWindow.getAllWindows()) tell(w.webContents, 'pico:settings', settings)
 }
 
 /** In the Dock (a normal app, with its menu bar when in front) or not, as the setting says,
@@ -251,7 +251,7 @@ function openSettings(category?: Category): void {
       app.focus({ steal: true })
       w.show()
     })
-    if (category) settingsWindow.webContents.send('pico:category', category)
+    if (category) tell(settingsWindow.webContents, 'pico:category', category)
     return
   }
   windowBackgroundNow = windowBackground()
@@ -273,7 +273,7 @@ function openSettings(category?: Category): void {
   const show = () => {
     if (shown || w.isDestroyed()) return
     shown = true
-    if (category) w.webContents.send('pico:category', category)
+    if (category) tell(w.webContents, 'pico:category', category)
     present(w, () => {
       app.focus({ steal: true })
       w.show()
@@ -398,7 +398,7 @@ function ringIcon() {
 function setUpdates(s: UpdateStatus): void {
   updates = s
   menus()
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send('pico:updates', s)
+  for (const w of BrowserWindow.getAllWindows()) tell(w.webContents, 'pico:updates', s)
 }
 
 /** Look for a new version; `show` opens Settings, where it says how that goes. Releases aren't
@@ -417,7 +417,7 @@ function restartToUpdate(): void {
 function relay(m: FromHub): void {
   for (const wc of followers) {
     if (wc.isDestroyed()) followers.delete(wc)
-    else wc.send('pico:hub', m)
+    else tell(wc, 'pico:hub', m)
   }
 }
 
@@ -444,8 +444,8 @@ async function connect(): Promise<void> {
 }
 
 function ipc(): void {
-  ipcMain.handle('pico:settings', () => settings)
-  ipcMain.handle('pico:say', async (_, text: string) => {
+  respond('pico:settings', () => settings)
+  respond('pico:say', async (_, text) => {
     try {
       if (!hub) throw new Error("can't reach the hub")
       return { key: (await hub.say(text)).key }
@@ -463,25 +463,25 @@ function ipc(): void {
       return e instanceof Error ? e.message : String(e)
     }
   }
-  ipcMain.on('pico:open-card', (_, key: string) => void toHub((h) => h.openCard(key)))
-  ipcMain.handle('pico:answer', (_, key: string, answer: Answer) => toHub((h) => h.answer(key, answer)))
-  ipcMain.handle('pico:undo', (_, key: string) => toHub((h) => h.undo(key)))
+  hear('pico:open-card', (_, key) => void toHub((h) => h.openCard(key)))
+  respond('pico:answer', (_, key, answer) => toHub((h) => h.answer(key, answer)))
+  respond('pico:undo', (_, key) => toHub((h) => h.undo(key)))
   // A window that goes without unfollowing is dropped at the next relay.
-  ipcMain.on('pico:follow', (e) => {
+  hear('pico:follow', (e) => {
     followers.add(e.sender)
-    e.sender.send('pico:hub', { kind: 'loaded', view } satisfies FromHub)
-    if (away) e.sender.send('pico:hub', { kind: 'away', why: away } satisfies FromHub)
+    tell(e.sender, 'pico:hub', { kind: 'loaded', view })
+    if (away) tell(e.sender, 'pico:hub', { kind: 'away', why: away })
   })
-  ipcMain.on('pico:unfollow', (e) => followers.delete(e.sender))
-  ipcMain.on('pico:dismiss', () => {
+  hear('pico:unfollow', (e) => followers.delete(e.sender))
+  hear('pico:dismiss', () => {
     testing.dismissed++
     surface?.dismiss()
   })
-  ipcMain.on('pico:closed', (e) => {
+  hear('pico:closed', (e) => {
     if (surface?.owns(e.sender)) surface.closed()
   })
-  ipcMain.on('pico:open-settings', () => openSettings())
-  ipcMain.on('pico:painted', (e) => {
+  hear('pico:open-settings', () => openSettings())
+  hear('pico:painted', (e) => {
     if (settingsWindow && e.sender === settingsWindow.webContents) showSettings?.()
     else if (surface?.owns(e.sender) && !ready) {
       // Launched in front (opened, not started in the background), it opens as the view picked.
@@ -489,11 +489,11 @@ function ipc(): void {
       if (launchedInFront) open()
     }
   })
-  ipcMain.handle('pico:set', (_, setting: Setting) => writeSetting(setting))
-  ipcMain.handle('pico:updates', () => updates)
-  ipcMain.on('pico:check-updates', () => checkForUpdates(false))
-  ipcMain.on('pico:restart-update', () => restartToUpdate())
-  ipcMain.on('pico:trace', (_, ms: number) => {
+  respond('pico:set', (_, setting) => writeSetting(setting))
+  respond('pico:updates', () => updates)
+  hear('pico:check-updates', () => checkForUpdates(false))
+  hear('pico:restart-update', () => restartToUpdate())
+  hear('pico:trace', (_, ms) => {
     if (TRACE_FILE) appendFileSync(TRACE_FILE, `${ms}\n`)
   })
 }

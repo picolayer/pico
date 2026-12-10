@@ -5,6 +5,7 @@ import { BrowserWindow, screen } from 'electron'
 import { PANEL } from '../shared/surfaces'
 import { TEST, load, present, webPreferences } from './pages'
 import type { Surface } from './surface'
+import { tell } from './ipc'
 
 export function spotlight(): Surface {
   const d = screen.getPrimaryDisplay().bounds
@@ -46,7 +47,7 @@ export function spotlight(): Surface {
       w.show()
       w.focus()
     })
-    if (!TEST || w.isVisible()) w.webContents.send('pico:shown')
+    if (!TEST || w.isVisible()) tell(w.webContents, 'pico:shown')
   }
   const hide = () => {
     if (!w.isDestroyed() && w.isVisible()) w.hide()

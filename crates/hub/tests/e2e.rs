@@ -40,7 +40,7 @@ fn start_holding(dir: &std::path::Path, hold_ms: i64) -> Running {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         if let Ok(client) = Client::from_dir(dir)
-            && client.health().is_ok_and(|h| h.ok)
+            && client.health().is_ok()
         {
             running.client = client;
             return running;
@@ -154,7 +154,7 @@ fn a_card_put_up_is_answered_and_closes_by_itself_once_its_hold_is_over() {
     };
     let card = hub.client.put_up(&content).unwrap();
     assert_eq!(hub.client.view().unwrap().cards, vec![card.clone()]);
-    assert!(!hub.client.open_card(&card.key).unwrap().new);
+    assert!(!hub.client.open_card(&card.key).unwrap().is_new());
     let held = hub.client.answer(&card.key, &Answer::Chose { option: "retry".into() }).unwrap();
     assert!(matches!(held.state, CardState::Held { .. }));
     assert!(hub.client.answer(&card.key, &Answer::Done).is_err(), "answered once");

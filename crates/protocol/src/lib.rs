@@ -151,8 +151,9 @@ pub enum Answer {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum CardState {
-    /// In the inbox, waiting on you (a choice) or to be read (a note).
-    Up,
+    /// In the inbox, waiting on you (a choice) or to be read (a note); `new` until it's opened, on
+    /// any device. (An answered card has been seen.)
+    Up { new: bool },
     /// Answered; taken back if you undo before `until` (ms since the epoch), else then it closes.
     Held { answer: Answer, until: i64 },
 }
@@ -165,12 +166,17 @@ pub struct Card {
     pub seq: u64,
     /// When it went up, in ms since the epoch.
     pub at: i64,
-    /// Never opened, on any device.
-    pub new: bool,
     #[serde(flatten)]
     pub state: CardState,
     #[serde(flatten)]
     pub content: CardContent,
+}
+
+impl Card {
+    /// Never opened, on any device.
+    pub fn is_new(&self) -> bool {
+        matches!(self.state, CardState::Up { new: true })
+    }
 }
 
 /// The order cards show in: most urgent first, choices before notes in each level, then newest.
@@ -217,10 +223,9 @@ pub struct Say {
     pub text: String,
 }
 
-/// Whether the hub is up, and which build.
+/// Which build of the hub is up (that it answers says it's up).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Health {
-    pub ok: bool,
     pub version: String,
 }
 
@@ -270,8 +275,7 @@ mod tests {
             key: format!("c{seq}"),
             seq,
             at: 0,
-            new: true,
-            state: CardState::Up,
+            state: CardState::Up { new: true },
             content: CardContent {
                 kind,
                 priority,
@@ -331,6 +335,19 @@ mod tests {
         c.state = CardState::Held { answer: Answer::Chose { option: "retry".into() }, until: 5 };
         let json = serde_json::to_string(&Item::Card(c.clone())).unwrap();
         assert_eq!(serde_json::from_str::<Item>(&json).unwrap(), Item::Card(c));
+    }
+
+    #[test]
+    fn a_card_is_new_only_while_it_is_up_and_unopened_as_the_app_reads_it() {
+        let mut c = card(7, CardKind::Note, Priority::P2);
+        let up = serde_json::to_value(&c).unwrap();
+        assert_eq!((&up["state"], &up["new"]), (&serde_json::json!("up"), &serde_json::json!(true)));
+        assert!(c.is_new());
+        c.state = CardState::Held { answer: Answer::Done, until: 5 };
+        let held = serde_json::to_value(&c).unwrap();
+        assert_eq!(held["state"], "held");
+        assert!(held.get("new").is_none(), "an answered card has been seen");
+        assert!(!c.is_new());
     }
 
     #[test]

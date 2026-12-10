@@ -180,7 +180,7 @@ async fn stop(State(s): State<AppState>) -> StatusCode {
 }
 
 async fn health() -> Json<Health> {
-    Json(Health { ok: true, version: env!("CARGO_PKG_VERSION").into() })
+    Json(Health { version: env!("CARGO_PKG_VERSION").into() })
 }
 
 async fn say(State(s): State<AppState>, Json(body): Json<Say>) -> Result<Json<pico_protocol::Request>, Failure> {

@@ -15,6 +15,7 @@ import { ISLAND, type IslandShape, type Rect } from '../shared/surfaces'
 import { ON_SCREEN, TEST, load, webPreferences } from './pages'
 import { missionControl, pressed, stayPut } from './mac'
 import type { Surface } from './surface'
+import { hear, respond, tell } from './ipc'
 
 interface Notch {
   /** From its screen's left edge, in points. */
@@ -146,7 +147,7 @@ export function island(): Surface {
     const b = screen.getPrimaryDisplay().bounds
     notch = all.find((s) => s.x === b.x && s.y === b.y && s.width === b.width && s.height === b.height)?.notch ?? null
     place()
-    w.webContents.send('pico:island-shape', shape())
+    tell(w.webContents, 'pico:island-shape', shape())
   }
   /** The last measuring: the island opens once it's done, so it never opens as if there were no notch. */
   let measured = measure()
@@ -167,20 +168,28 @@ export function island(): Surface {
     menuBar: menuBar(),
   })
   // Its page asks for the notch once it's loaded (it may have missed it).
-  w.webContents.ipc.handle('pico:island-shape', async () => {
-    await measured
-    return shape()
-  })
+  respond(
+    'pico:island-shape',
+    async () => {
+      await measured
+      return shape()
+    },
+    w.webContents.ipc,
+  )
 
   // The pointer goes through the window except over the island, which its page says where is.
   let hot: Rect | null = null
   let over = false
   w.setIgnoreMouseEvents(true)
   // Opened from the notch (not the hotkey): by a click, or by the pointer resting on it.
-  w.webContents.ipc.on('pico:open-island', () => void show())
-  w.webContents.ipc.on('pico:island-hot', (_, rect: Rect | null) => {
-    hot = rect
-  })
+  hear('pico:open-island', () => void show(), w.webContents.ipc)
+  hear(
+    'pico:island-hot',
+    (_, rect) => {
+      hot = rect
+    },
+    w.webContents.ipc,
+  )
   // Mission Control is up: the pointer at the notch is picking a desktop, not asking for Pico. It
   // doesn't count until it has left (Mission Control may close under it), and an open island
   // closes, as a menu would (looked at every 200 ms while it's open).
@@ -213,7 +222,7 @@ export function island(): Surface {
         const counts = inside && !picking
         w.setIgnoreMouseEvents(!counts)
         // Its page opens it as the pointer rests on the notch, and closes it as it leaves.
-        w.webContents.send('pico:island-pointer', counts)
+        tell(w.webContents, 'pico:island-pointer', counts)
       }, 25)
 
   let open = false
@@ -230,19 +239,19 @@ export function island(): Surface {
       open = true
       // The press that opened it isn't one elsewhere, wherever the pointer goes before it's let go.
       down = !TEST && pressed()
-      w.webContents.send('pico:island-open', shape())
+      tell(w.webContents, 'pico:island-open', shape())
     }
     // Tests see it open and close on its page, its window never shown or, measured on screen,
     // never taking the keyboard.
     if (!TEST || ON_SCREEN) w.moveTop()
     if (!TEST) w.focus()
-    w.webContents.send('pico:shown')
+    tell(w.webContents, 'pico:shown')
   }
   // Its page shrinks it back into the notch, then says it's closed (or it's taken as closed soon).
   const close = () => {
     if (!open || w.isDestroyed()) return
     open = false
-    w.webContents.send('pico:island-close')
+    tell(w.webContents, 'pico:island-close')
     resting = setTimeout(rest, 600)
   }
   // Back in the notch: typing goes back to the app you were in. Electron can only unfocus a window

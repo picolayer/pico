@@ -6,6 +6,7 @@
 import { BrowserWindow, app } from 'electron'
 import { ON_SCREEN, TEST, load, present, webPreferences } from './pages'
 import type { Context, Surface } from './surface'
+import { tell } from './ipc'
 
 export function window(ctx: Context): Surface {
   const w = new BrowserWindow({
@@ -41,7 +42,7 @@ export function window(ctx: Context): Surface {
       w.show()
       w.focus()
     })
-    w.webContents.send('pico:shown')
+    tell(w.webContents, 'pico:shown')
   }
   // Away: the window only (Settings stays where it is), and back to the app you were in if
   // nothing else of Pico's is open.

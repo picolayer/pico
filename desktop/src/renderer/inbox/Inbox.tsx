@@ -22,7 +22,7 @@ import {
   reduce,
   rows,
 } from '../../shared/panel'
-import { type Answer, type Card, primary } from '../../shared/protocol'
+import { type Answer, type Card, isNew, primary } from '../../shared/protocol'
 import { useApi } from '../api'
 import { CardRow, actions } from './CardRow'
 import { Prompt } from './Prompt'
@@ -105,14 +105,14 @@ export function Inbox(props: { notice: string | null; onDismiss?: () => void; on
   const open = useCallback(
     (card: Card) => {
       dispatch({ type: 'open', key: card.key })
-      if (card.new) api.openCard(card.key)
+      if (isNew(card)) api.openCard(card.key)
     },
     [api],
   )
   const toggle = useCallback(
     (card: Card) => {
       dispatch({ type: 'toggle', key: card.key })
-      if (card.new) api.openCard(card.key)
+      if (isNew(card)) api.openCard(card.key)
       prompt.current?.focus()
     },
     [api],

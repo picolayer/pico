@@ -32,8 +32,9 @@ export interface CardOption {
 /** What you did with a card. */
 export type Answer = { type: 'chose'; option: string } | { type: 'done' }
 
-/** Up in the inbox, or answered and held until `until` (ms since the epoch), when it counts. */
-export type CardState = { state: 'up' } | { state: 'held'; answer: Answer; until: number }
+/** Up in the inbox (new until it's opened, on any device), or answered and held until `until` (ms
+ * since the epoch), when it counts. */
+export type CardState = { state: 'up'; new: boolean } | { state: 'held'; answer: Answer; until: number }
 
 export interface CardContent {
   kind: CardKind
@@ -54,8 +55,6 @@ export type Card = {
   seq: number
   /** When it went up, in ms since the epoch. */
   at: number
-  /** Never opened, on any device. */
-  new: boolean
 } & CardState &
   CardContent
 
@@ -75,8 +74,8 @@ export interface Patch {
   value: Item | null
 }
 
+/** Which build of the hub is up. */
 export interface Health {
-  ok: boolean
   version: string
 }
 
@@ -93,6 +92,9 @@ export function cardOrder(a: Card, b: Card): number {
     RANK[a.priority] - RANK[b.priority] || Number(a.kind !== 'choice') - Number(b.kind !== 'choice') || b.seq - a.seq
   )
 }
+
+/** Never opened, on any device. */
+export const isNew = (card: Card): boolean => card.state === 'up' && card.new
 
 /** The answer Return takes: a choice's suggestion, a note's Done; none for a choice without one. */
 export function primary(card: Card): Answer | null {

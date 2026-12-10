@@ -5,7 +5,7 @@
 
 import { type CSSProperties, Fragment, type MouseEvent, memo, useState } from 'react'
 import { CircleHelp, CornerDownLeft, Info } from 'lucide-react'
-import { type Answer, type Card, primary } from '../../shared/protocol'
+import { type Answer, type Card, isNew, primary } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
 
@@ -57,10 +57,10 @@ export const CardRow = memo(function CardRow(props: {
       data-testid="card"
       data-key={card.key}
       data-state={card.state}
-      data-new={card.new || undefined}
+      data-new={isNew(card) || undefined}
     >
       <div className="card-head" onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}>
-        {card.new && <span className="new" aria-label="new" />}
+        {isNew(card) && <span className="new" aria-label="new" />}
         <Lead className="lead" size={14} aria-label={card.kind} />
         <span className="text">{card.title}</span>
         {card.state === 'held' ? (

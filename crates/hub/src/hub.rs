@@ -151,7 +151,7 @@ impl Hub {
     /// You opened card `key`: it's no longer new, on any device.
     pub fn open_card(&self, key: &str) -> Result<Card, CardError> {
         let mut inner = self.inner();
-        if inner.card(key)?.new {
+        if inner.card(key)?.is_new() {
             self.commit(&mut inner, Actor::You, Kind::CardOpened { key: key.into() }, self.now())?;
         }
         Ok(inner.card(key)?.clone())
@@ -161,7 +161,7 @@ impl Hub {
     pub fn answer(&self, key: &str, answer: Answer) -> Result<Card, CardError> {
         let mut inner = self.inner();
         let card = inner.card(key)?;
-        if card.state != CardState::Up {
+        if !matches!(card.state, CardState::Up { .. }) {
             return Err(CardError::NotUp(key.into()));
         }
         if let Answer::Chose { option } = &answer

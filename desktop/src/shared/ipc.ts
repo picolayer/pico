@@ -1,0 +1,50 @@
+// The messages between a window and the main process, by name, with what each carries: one map for
+// each way they go. Both sides send and hear them only through helpers typed by these maps
+// (src/main/ipc.ts, the preload), so a name spelled differently on the two sides, or a message
+// carrying the wrong thing, doesn't compile.
+
+import type { Category, FromHub, Settings } from './api'
+import type { Setting } from './edit'
+import type { Answer } from './protocol'
+import type { IslandShape, Rect } from './surfaces'
+import type { UpdateStatus } from './updates'
+
+/** What a window tells the main process. */
+export interface Sent {
+  'pico:open-card': [key: string]
+  'pico:follow': []
+  'pico:unfollow': []
+  'pico:dismiss': []
+  'pico:open-island': []
+  'pico:island-hot': [rect: Rect | null]
+  'pico:closed': []
+  'pico:open-settings': []
+  'pico:check-updates': []
+  'pico:restart-update': []
+  'pico:painted': []
+  'pico:trace': [ms: number]
+}
+
+/** What a window asks the main process, and what the answer is. */
+export interface Calls {
+  'pico:settings': { args: []; answer: Settings }
+  'pico:say': { args: [text: string]; answer: { key: string } | { error: string } }
+  'pico:answer': { args: [key: string, answer: Answer]; answer: string | null }
+  'pico:undo': { args: [key: string]; answer: string | null }
+  'pico:island-shape': { args: []; answer: IslandShape }
+  'pico:set': { args: [setting: Setting]; answer: string | null }
+  'pico:updates': { args: []; answer: UpdateStatus }
+}
+
+/** What the main process tells a window. */
+export interface Told {
+  'pico:settings': [settings: Settings]
+  'pico:hub': [message: FromHub]
+  'pico:shown': []
+  'pico:island-shape': [shape: IslandShape]
+  'pico:island-pointer': [inside: boolean]
+  'pico:island-open': [shape: IslandShape]
+  'pico:island-close': []
+  'pico:category': [category: Category]
+  'pico:updates': [status: UpdateStatus]
+}

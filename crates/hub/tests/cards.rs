@@ -52,8 +52,7 @@ fn a_card_put_up_shows_in_the_inbox_new_with_what_it_says() {
     let (hub, _) = hub();
     let card = hub.put_up(choice("The deploy stopped", Priority::P1)).unwrap();
     assert_eq!(card.key, format!("c{}", card.seq));
-    assert!(card.new);
-    assert_eq!(card.state, CardState::Up);
+    assert_eq!(card.state, CardState::Up { new: true });
     assert_eq!(hub.view().cards, vec![card]);
 }
 
@@ -86,8 +85,8 @@ fn opened_once_a_card_is_no_longer_new_anywhere() {
     let (hub, _) = hub();
     let card = hub.put_up(note("CI is green", Priority::P2)).unwrap();
     let mut rx = hub.subscribe();
-    assert!(!hub.open_card(&card.key).unwrap().new);
-    assert!(!hub.view().cards[0].new);
+    assert!(!hub.open_card(&card.key).unwrap().is_new());
+    assert!(!hub.view().cards[0].is_new());
     assert!(rx.try_recv().is_ok(), "every client hears it");
     hub.open_card(&card.key).unwrap();
     assert!(rx.try_recv().is_err(), "opening it again changes nothing, so nothing is said");
@@ -99,7 +98,6 @@ fn an_answer_is_held_so_you_can_take_it_back_then_it_counts_and_the_card_goes() 
     let card = hub.put_up(choice("The deploy stopped", Priority::P0)).unwrap();
     let held = hub.answer(&card.key, chose("retry")).unwrap();
     assert_eq!(held.state, CardState::Held { answer: chose("retry"), until: 1_005_000 });
-    assert!(!held.new, "answering it is seeing it");
     assert_eq!(hub.view().cards, vec![held], "still in the inbox while it's held");
 
     later(&t, 4_999);
@@ -116,7 +114,7 @@ fn taken_back_in_time_the_card_is_up_again_and_can_be_answered_anew() {
     let card = hub.put_up(choice("The deploy stopped", Priority::P0)).unwrap();
     hub.answer(&card.key, chose("rollback")).unwrap();
     later(&t, 2_000);
-    assert_eq!(hub.undo(&card.key).unwrap().state, CardState::Up);
+    assert_eq!(hub.undo(&card.key).unwrap().state, CardState::Up { new: false }, "answering it was seeing it");
     later(&t, 10_000);
     assert_eq!(hub.settle().unwrap(), 0, "nothing counts once taken back");
     assert_eq!(hub.view().cards.len(), 1);
@@ -197,7 +195,7 @@ fn after_a_restart_cards_are_where_they_were_and_a_hold_that_ended_meanwhile_cou
     let hub = open(&t);
     let view = hub.view();
     assert_eq!(view.cards.len(), 2);
-    assert!(!view.cards.iter().find(|c| c.key == up.key).unwrap().new);
+    assert!(!view.cards.iter().find(|c| c.key == up.key).unwrap().is_new());
     assert_eq!(*hub.holds().borrow(), Some(1_005_000), "the hold that ended while it was stopped is due");
     hub.settle().unwrap();
     assert_eq!(titles(&hub.view()), ["CI is green"]);

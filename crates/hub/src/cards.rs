@@ -28,26 +28,25 @@ impl Cards {
                     key: key.clone(),
                     seq: e.seq,
                     at: e.at,
-                    new: true,
-                    state: CardState::Up,
+                    state: CardState::Up { new: true },
                     content: card.clone(),
                 };
                 self.open.insert(key.clone(), up);
                 Some(key)
             }
             Kind::CardOpened { key } => {
-                self.open.get_mut(key)?.new = false;
+                if let CardState::Up { new } = &mut self.open.get_mut(key)?.state {
+                    *new = false;
+                }
                 Some(key.clone())
             }
             Kind::CardAnswered { key, answer, until } => {
-                let c = self.open.get_mut(key)?;
-                // Answering it is seeing it.
-                c.new = false;
-                c.state = CardState::Held { answer: answer.clone(), until: *until };
+                self.open.get_mut(key)?.state = CardState::Held { answer: answer.clone(), until: *until };
                 Some(key.clone())
             }
             Kind::CardUnheld { key } => {
-                self.open.get_mut(key)?.state = CardState::Up;
+                // Answering it was seeing it.
+                self.open.get_mut(key)?.state = CardState::Up { new: false };
                 Some(key.clone())
             }
             Kind::CardClosed { key, .. } => {
@@ -86,7 +85,7 @@ impl Cards {
             .values()
             .filter_map(|c| match c.state {
                 CardState::Held { until, .. } => Some(until),
-                CardState::Up => None,
+                CardState::Up { .. } => None,
             })
             .min()
     }

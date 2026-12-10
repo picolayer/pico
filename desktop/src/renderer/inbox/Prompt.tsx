@@ -6,11 +6,12 @@
 
 import { type ComponentProps, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-interface Caret {
+/** Where the caret is, in the field. */
+interface At {
   x: number
   y: number
   height: number
-  /** Changes whenever it moves, so its blinking starts again from on. */
+  /** Changes whenever it moves: the caret is drawn anew, on, and blinks from there. */
   moved: number
 }
 
@@ -30,8 +31,8 @@ function widthOf(text: string, field: HTMLInputElement): number {
 
 export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<HTMLInputElement> }) {
   const field = useRef<HTMLInputElement | null>(null)
-  // The same function from one render to the next (the caret blinking draws the field again), so
-  // React doesn't let go of the field and take it again each time.
+  // The same function from one render to the next, so React doesn't let go of the field and take
+  // it again each time the prompt is drawn.
   const attach = useCallback(
     (el: HTMLInputElement | null) => {
       field.current = el
@@ -40,7 +41,7 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
     },
     [ref],
   )
-  const [caret, setCaret] = useState<Caret | null>(null)
+  const [caret, setCaret] = useState<At | null>(null)
 
   const place = useCallback(() => {
     const el = field.current
@@ -84,27 +85,22 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
   }, [place])
   // The text changed (and with it where the caret is), or the font did.
   useLayoutEffect(place, [place, props.value, props.style])
-  // On whenever it moves, then off and on until it moves again.
-  const [on, setOn] = useState(true)
-  const moved = caret?.moved
-  useEffect(() => {
-    setOn(true)
-    if (moved === undefined) return
-    const t = setInterval(() => setOn((o) => !o), BLINK_MS)
-    return () => clearInterval(t)
-  }, [moved])
-
   return (
     <div className="prompt-field">
       <input {...props} ref={attach} />
-      {caret && (
-        <span
-          className="caret"
-          data-off={on ? undefined : ''}
-          aria-hidden
-          style={{ left: caret.x, top: caret.y, height: caret.height }}
-        />
-      )}
+      {caret && <Caret key={caret.moved} at={caret} />}
     </div>
   )
+}
+
+/** The caret at `at`: on as it's drawn (anew each time it moves), then off and on until it moves
+ * again. Its blinking draws only itself, not the field. */
+function Caret(props: { at: At }) {
+  const [on, setOn] = useState(true)
+  useEffect(() => {
+    const t = setInterval(() => setOn((o) => !o), BLINK_MS)
+    return () => clearInterval(t)
+  }, [])
+  const { x, y, height } = props.at
+  return <span className="caret" data-off={on ? undefined : ''} aria-hidden style={{ left: x, top: y, height }} />
 }

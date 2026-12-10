@@ -45,6 +45,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   rounded panel inset from the window's edges.
 - Code review of the hub and the app: dead code gone, shared types defined once, the hub's API
   calls all off its async threads, React's hook rules checked by the linter.
+- A card is new only while it's up (`"new"` sits with `"state": "up"`; an answered card has none),
+  and the hub's health says only its version (`ok` is gone: that it answers says it's up).
+- The messages between the app's windows and its main process are typed by one map
+  (`src/shared/ipc.ts`): a name spelled differently on the two sides doesn't compile.
+- The caret blinks by itself: its blinking no longer draws the prompt's field again (typing on
+  screen: 6 ms at the 95th percentile, from 7 to 10).
 
 ### Fixed
 - Two changes written at the same moment could reach a client in the wrong order, and it then

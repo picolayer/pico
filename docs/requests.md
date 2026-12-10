@@ -128,6 +128,10 @@ Everything asked for, in order, ticked when it's done. The design they come from
   only restate the code, clear types. Rust and the desktop app reviewed apart and every change
   read before keeping it; two real bugs found (a client could miss a change written at the same
   moment as another; the Undo fuse jumped ahead when its row was drawn again) and fixed.
+- [x] From the review, all four agreed: a card is new only while it's up (an answered card has been
+  seen, so it can't be); the hub's health says only its version; the messages between the app's
+  windows and its main process typed by one map, so a misspelled name doesn't compile; the caret
+  drawn as its own component, its blinking drawing only itself.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:
