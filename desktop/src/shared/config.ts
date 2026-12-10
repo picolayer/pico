@@ -11,6 +11,10 @@ export const MODES: Mode[] = ['system', 'light', 'dark']
 export type SurfaceName = 'spotlight' | 'window' | 'island'
 export const SURFACES: SurfaceName[] = ['spotlight', 'window', 'island']
 
+/** How the island opens from the notch, besides the hotkey: the pointer resting on it, or a click. */
+export type IslandOpens = 'hover' | 'click'
+export const ISLAND_OPENS: IslandOpens[] = ['hover', 'click']
+
 /** A corner radius: points (0 is square), or "full", a pill. */
 export type Radius = number | 'full'
 
@@ -29,7 +33,7 @@ export const SYSTEM_FONT = 'system'
 export const FONT_SIZES = { min: 10, max: 24 }
 
 export interface Config {
-  app: { view: SurfaceName; hotkey: string; dock_icon: boolean; menu_bar_icon: boolean }
+  app: { view: SurfaceName; island_opens: IslandOpens; hotkey: string; dock_icon: boolean; menu_bar_icon: boolean }
   appearance: {
     theme: string
     mode: Mode
@@ -40,7 +44,7 @@ export interface Config {
 }
 
 export const defaults = (): Config => ({
-  app: { view: 'spotlight', hotkey: 'alt+space', dock_icon: true, menu_bar_icon: true },
+  app: { view: 'spotlight', island_opens: 'hover', hotkey: 'alt+space', dock_icon: true, menu_bar_icon: true },
   appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
   updates: { automatic: true },
 })
@@ -54,7 +58,7 @@ export function radiusPx(r: Radius, el: Element): number {
 }
 
 const SECTIONS: Record<string, string[]> = {
-  app: ['view', 'hotkey', 'dock_icon', 'menu_bar_icon'],
+  app: ['view', 'island_opens', 'hotkey', 'dock_icon', 'menu_bar_icon'],
   appearance: ['theme', 'mode', 'font', 'font_size'],
   updates: ['automatic'],
 }
@@ -114,6 +118,13 @@ export function parse(text: string): Config {
           c.app.view = name as SurfaceName
           break
         }
+        case 'app.island_opens': {
+          const how = check<string>(v, 'string', where)
+          if (!ISLAND_OPENS.includes(how as IslandOpens))
+            throw new ConfigError(`${where} is "${how}": use hover or click`)
+          c.app.island_opens = how as IslandOpens
+          break
+        }
         case 'appearance.mode': {
           const m = check<string>(v, 'string', where)
           if (!MODES.includes(m as Mode)) throw new ConfigError(`${where} is "${m}": use system, light or dark`)
@@ -139,6 +150,8 @@ export function template(hotkey: string): string {
 # What the hotkey opens: spotlight (a panel in the middle of the screen), window (a full window)
 # or island (out of the notch, at the top of the screen).
 view = "${d.app.view}"
+# How the island opens from the notch, besides the hotkey: hover (the pointer resting on it) or click.
+island_opens = "${d.app.island_opens}"
 # The key that opens Pico: modifiers (cmd, ctrl, alt, shift) and a key, joined with +.
 hotkey = "${hotkey}"
 # Pico in the Dock.

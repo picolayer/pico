@@ -17,8 +17,6 @@ export interface Surface {
   closed(): void
   /** Whether `page` is one of its pages. */
   owns(page: WebContents): boolean
-  /** Whether Pico needs to be a normal app now, with its menu bar (the window, while it's up). */
-  wantsMenuBar(): boolean
   /** Its window takes the theme's background colour (one with a frame macOS draws). */
   setBackground(color: string): void
   /** Close its windows for good: another view was picked. */
@@ -27,9 +25,6 @@ export interface Surface {
 
 /** What a surface needs from the rest of the app. */
 export interface Context {
-  /** It came up or went away: the Dock icon and menu bar may change with it, done when they have
-   * (a window shown before Pico is a normal app again wouldn't get the menu bar). */
-  changed(): Promise<void>
   /** The theme's window colour now. */
   background(): string
 }

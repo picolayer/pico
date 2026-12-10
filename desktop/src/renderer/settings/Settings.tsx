@@ -6,7 +6,16 @@
 import { Palette, Search, Settings as Gear } from 'lucide-react'
 import { Activity, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Category } from '../../shared/api'
-import { FONT_SIZES, MODES, type Mode, SURFACES, type SurfaceName, SYSTEM_FONT } from '../../shared/config'
+import {
+  FONT_SIZES,
+  ISLAND_OPENS,
+  type IslandOpens,
+  MODES,
+  type Mode,
+  SURFACES,
+  type SurfaceName,
+  SYSTEM_FONT,
+} from '../../shared/config'
 import type { Setting } from '../../shared/edit'
 import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
 import { useApi } from '../api'
@@ -21,6 +30,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 const MODE_LABELS: Record<Mode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 const SURFACE_LABELS: Record<SurfaceName, string> = { spotlight: 'Spotlight', window: 'Window', island: 'Island' }
+const OPENS_LABELS: Record<IslandOpens, string> = { hover: 'On Hover', click: 'On Click' }
 
 /** One of a few, side by side: a pressed segment can't be unpressed, only another chosen. */
 function Segments<T extends string>(props: {
@@ -369,6 +379,26 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
         />
       ),
     },
+    // Only for the island: the others open by the hotkey alone.
+    ...(app.view === 'island'
+      ? [
+          {
+            category: 'appearance' as const,
+            section: null,
+            label: 'Island opens',
+            words: 'notch hover click pointer',
+            control: (
+              <Segments
+                id="island-opens"
+                values={ISLAND_OPENS}
+                labels={OPENS_LABELS}
+                value={app.island_opens}
+                onChange={(v) => write({ kind: 'islandOpens', value: v })}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       category: 'appearance',
       section: null,

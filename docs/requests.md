@@ -84,6 +84,16 @@ Everything asked for, in order, ticked when it's done. The design they come from
   sometimes ran a frame late. Now the compositor moves its outline (curves included), nothing
   is dropped or late, and `bun run profile` checks it.
 - [x] The sidebar's button by the window's buttons didn't take clicks.
+- [x] The island stays at the notch when you switch desktops left and right, as in the previous
+  app: its window is in a space of its own above every desktop, and stationary (Mission Control
+  leaves it too). *Waiting on your test: it can't be tried without switching desktops.*
+- [x] A setting to open the island on hover (Settings → Appearance → Island opens: On Hover, the
+  default, or On Click): resting on the notch for 70 ms opens it, leaving it for 90 ms closes it
+  unless you're typing in it, as the previous app's did.
+- [x] A tap on the trackpad when a click on the notch opens the island. *Waiting on your test.*
+- [x] With the Dock icon off, Pico is never in the Dock: Settings and the window open without
+  Pico's menu bar (macOS gives an app out of the Dock none). Its shortcuts still work. (It was in
+  the Dock while Settings was open, to have the menu bar, as asked on 2026-12-10; this replaces it.)
 - [x] Profile like this before every release, to stamp out performance problems:
   `scripts/release-check` runs every check, the budgets and the profiles (three times, the
   median of each), and fails on a broken budget or anything slower than the last release

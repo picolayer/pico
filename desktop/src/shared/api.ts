@@ -31,8 +31,10 @@ export interface PicoApi {
   dismiss(): void
   /** Pico was brought up: put the cursor in the prompt. */
   onShown(f: () => void): () => void
-  /** Open Pico as the view picked (a click on the notch). */
-  open(): void
+  /** Open the island from the notch: by a click or the pointer resting on it. */
+  openIsland(by: 'click' | 'hover'): void
+  /** The pointer came onto the island (the notch, at rest) or left it. */
+  onIslandPointer(f: (inside: boolean) => void): () => void
   /** Where the island opens out of, once the app knows; and whenever that changes. */
   islandShape(): Promise<IslandShape>
   onIslandShape(f: (shape: IslandShape) => void): () => void

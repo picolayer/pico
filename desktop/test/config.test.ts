@@ -26,6 +26,12 @@ describe('config.toml', () => {
     expect(() => parse('[app]\nview = "notch"\n')).toThrow(/spotlight, window or island/)
   })
 
+  it('opens the island on hover unless it says click', () => {
+    expect(parse('').app.island_opens).toBe('hover')
+    expect(parse('[app]\nisland_opens = "click"\n').app.island_opens).toBe('click')
+    expect(() => parse('[app]\nisland_opens = "tap"\n')).toThrow(/hover or click/)
+  })
+
   it('keeps the text size between 10 and 24 points', () => {
     expect(() => parse('[appearance]\nfont_size = 8\n')).toThrow(/10 to 24/)
     expect(parse('[appearance]\nfont_size = 15\n').appearance.font_size).toBe(15)

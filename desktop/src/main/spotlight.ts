@@ -58,7 +58,6 @@ export function spotlight(): Surface {
     dismiss: hide,
     closed: () => {},
     owns: (page) => page === w.webContents,
-    wantsMenuBar: () => false,
     setBackground: () => {},
     destroy: () => w.destroy(),
   }

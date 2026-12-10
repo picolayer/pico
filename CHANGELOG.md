@@ -24,6 +24,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
+- With the Dock icon off, Pico is never in the Dock: Settings and the window open without Pico's
+  menu bar (before, it showed in the Dock while either was open, to have the menu bar).
 - The typing caret is 2 points wide (Chromium's is 1; the prompt draws its own), in the accent
   colour, blinking as a Mac's does.
 - Settings' pages are no wider than 640 points, in the middle of a wide window.
@@ -49,6 +51,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   scroll into it.
 - `bun run profile` profiles the whole app on screen against the budgets: the inbox in each view
   and Settings, as well as the island.
+- The island stays at the notch when you switch desktops (its window in a space of its own above
+  every desktop, as the previous Pico did) and in Mission Control.
+- The island opens when the pointer rests on the notch, and closes as it leaves unless you're
+  typing in it; Settings → Appearance → Island opens switches it to a click.
+- A tap on the trackpad when a click on the notch opens the island.
 - `scripts/release-check`, run before every release: every check, the hub's budgets and the
   profiles (three times), compared with the last release's numbers; it fails on anything slower.
 - An error dialog ("Cannot read properties of undefined (reading 'config')") when the system's

@@ -13,6 +13,7 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { ISLAND, type IslandShape } from '../shared/surfaces'
 import { ON_SCREEN, TEST, load, webPreferences } from './pages'
+import { stayPut, tap } from './mac'
 import type { Surface } from './surface'
 
 /** A rectangle in the window, in points from its top left. */
@@ -128,7 +129,12 @@ export function island(): Surface {
       height: (notch?.height ?? 0) + ISLAND.maxHeight + ISLAND.room,
     })
     bounds = w.getBounds()
-    if ((!TEST || ON_SCREEN) && !w.isVisible()) w.showInactive()
+    if ((!TEST || ON_SCREEN) && !w.isVisible()) {
+      w.showInactive()
+      // In a space of its own and stationary: switching desktops or Mission Control leaves it at
+      // the notch.
+      if (!TEST) stayPut(w.getMediaSourceId(), w.getNativeWindowHandle())
+    }
   }
 
   /** Find the notch on the main screen; done once the island is placed for it. */
@@ -164,6 +170,12 @@ export function island(): Surface {
   let hot: Rect | null = null
   let over = false
   w.setIgnoreMouseEvents(true)
+  // Opened from the notch (not the hotkey): by a click, with a tap on the trackpad to say so, or
+  // by the pointer resting on it.
+  w.webContents.ipc.on('pico:island-open-by', (_, by: 'click' | 'hover') => {
+    void show()
+    if (by === 'click' && !TEST) tap()
+  })
   w.webContents.ipc.on('pico:island-hot', (_, rect: Rect | null) => {
     hot = rect
   })
@@ -177,6 +189,8 @@ export function island(): Surface {
         if (inside === over || w.isDestroyed()) return
         over = inside
         w.setIgnoreMouseEvents(!inside)
+        // Its page opens it as the pointer rests on the notch, and closes it as it leaves.
+        w.webContents.send('pico:island-pointer', inside)
       }, 25)
 
   let open = false
@@ -228,7 +242,6 @@ export function island(): Surface {
     dismiss: close,
     closed: rest,
     owns: (page) => page === w.webContents,
-    wantsMenuBar: () => false,
     setBackground: () => {},
     destroy: () => {
       screen.off('display-added', remeasure)

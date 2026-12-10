@@ -20,6 +20,11 @@ const CLOSING_MS = 200
 /** Where there's no notch it rests as a sliver of nothing at the top edge's middle. */
 const NO_NOTCH = { width: 160, height: 0 }
 
+/** The pointer resting on the notch this long opens it; off the island this long, it closes (as
+ * the previous Pico did). */
+const HOVER_OPEN_MS = 70
+const HOVER_CLOSE_MS = 90
+
 /** How far its sides curve out into the top edge (styles.css, .island-shape's room for them). */
 const EAR = 10
 
@@ -59,8 +64,26 @@ export function Island() {
     return api.onIslandShape(setShape)
   }, [api])
   /** Where it is now, for what the app says next. */
-  const now = useRef({ shape, phase })
-  now.current = { shape, phase }
+  const opens = shown?.settings.config.app.island_opens ?? 'hover'
+  const now = useRef({ shape, phase, opens })
+  now.current = { shape, phase, opens }
+  // Opening on hover: the pointer resting on the notch opens it; leaving the island closes it,
+  // unless you've started typing in it.
+  const hovering = useRef<number | undefined>(undefined)
+  useEffect(
+    () =>
+      api.onIslandPointer((inside) => {
+        clearTimeout(hovering.current)
+        const { phase: at, opens: how } = now.current
+        if (how !== 'hover') return
+        const typing = (document.querySelector<HTMLInputElement>('[data-testid=prompt]')?.value ?? '').trim() !== ''
+        if (inside && at !== 'open') hovering.current = window.setTimeout(() => api.openIsland('hover'), HOVER_OPEN_MS)
+        else if (!inside && at === 'open' && !typing) {
+          hovering.current = window.setTimeout(() => api.dismiss(), HOVER_CLOSE_MS)
+        }
+      }),
+    [api],
+  )
   const island = useRef<HTMLDivElement>(null)
   useEffect(
     () =>
@@ -159,7 +182,7 @@ export function Island() {
         data-width={width}
         data-height={height}
         style={style}
-        onMouseDown={() => !open && api.open()}
+        onMouseDown={() => !open && api.openIsland('click')}
       >
         <div
           className="island-shape"

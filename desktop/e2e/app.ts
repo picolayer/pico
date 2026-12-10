@@ -116,6 +116,14 @@ interface Testing {
 export const dismissed = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as unknown as { picoTesting: Testing }).picoTesting.dismissed)
 
+/** The pointer comes onto the island or leaves it, as the app tells the island's page (in tests
+ * the app doesn't watch the pointer). */
+export const pointer = (app: ElectronApplication, inside: boolean) =>
+  app.evaluate(({ BrowserWindow }, inside) => {
+    const island = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('island.html'))
+    island?.webContents.send('pico:island-pointer', inside)
+  }, inside)
+
 /** Press the hotkey (in tests it's never registered with macOS). */
 export const hotkey = (app: ElectronApplication) =>
   app.evaluate(() => (globalThis as unknown as { picoTesting: Testing }).picoTesting.hotkey())

@@ -120,7 +120,7 @@ function applySettings(): void {
   problems.push(...themeProblems)
   if (config && typeof read !== 'string') {
     if (!TEST) {
-      void applyDock(config)
+      applyDock(config)
       const hk = setHotkey(config.app.hotkey)
       if (hk) problems.push(`config.toml: ${hk}`)
       setMenuBarIcon(config.app.menu_bar_icon)
@@ -140,18 +140,16 @@ function applySettings(): void {
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send('pico:settings', settings)
 }
 
-/** In the Dock (a normal app, with its menu bar when in front) or not (in the menu bar only).
- * macOS gives a menu-bar-only app no menu bar of its own, so while Settings or the window is open
- * Pico is a normal app whatever the setting: clicking either makes Pico the app in front. Done
- * when macOS has made the change. */
-async function applyDock(config: Config): Promise<void> {
+/** In the Dock (a normal app, with its menu bar when in front) or not, as the setting says,
+ * whatever is open: with the Dock icon off, Settings and the window come to the front without
+ * Pico's menu bar (macOS gives an app out of the Dock none), and its shortcuts (⌘W, ⌘C) still
+ * work. */
+function applyDock(config: Config): void {
   if (TEST || !app.dock) return
-  const settingsOpen = settingsWindow !== null && !settingsWindow.isDestroyed()
-  const wanted = config.app.dock_icon || settingsOpen || (surface?.wantsMenuBar() ?? false)
   // Only when it changes: showing the Dock icon while it shows makes Electron activate the Dock
   // and come back, so Pico's windows lose focus for a frame (a blink on every settings change).
-  if (wanted === app.dock.isVisible()) return
-  if (wanted) await app.dock.show()
+  if (config.app.dock_icon === app.dock.isVisible()) return
+  if (config.app.dock_icon) void app.dock.show()
   else app.dock.hide()
 }
 
@@ -159,9 +157,7 @@ async function applyDock(config: Config): Promise<void> {
 function setSurface(name: SurfaceName): void {
   if (surface?.name === name) return
   surface?.destroy()
-  const context = { changed: () => applyDock(settings.config), background: windowBackground }
-  surface = name === 'window' ? window(context) : name === 'island' ? island() : spotlight()
-  void applyDock(settings.config)
+  surface = name === 'window' ? window({ background: windowBackground }) : name === 'island' ? island() : spotlight()
 }
 
 /** Open Pico as the view picked. */
@@ -285,10 +281,8 @@ function openSettings(category?: Category): void {
   w.on('closed', () => {
     settingsWindow = null
     showSettings = null
-    void applyDock(settings.config)
   })
   settingsWindow = w
-  void applyDock(settings.config)
 }
 
 /** The theme's ground, which the window and Settings are framed in (the window's own colour). */
@@ -470,7 +464,6 @@ function ipc(): void {
   ipcMain.on('pico:closed', (e) => {
     if (surface?.owns(e.sender)) surface.closed()
   })
-  ipcMain.on('pico:open', () => open())
   ipcMain.on('pico:open-settings', () => openSettings())
   ipcMain.on('pico:painted', (e) => {
     if (settingsWindow && e.sender === settingsWindow.webContents) showSettings?.()

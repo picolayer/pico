@@ -1,12 +1,13 @@
 // End to end: Pico opening as the window or the island instead of the spotlight panel, and
 // switching between them in Settings. Each test is a story you can count on.
 
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { parse } from '../src/shared/config'
 import { ISLAND } from '../src/shared/surfaces'
-import { dismissed, hotkey, islandShown, launch, page, pagesOpen, rows, sayElsewhere } from './app'
+import { dismissed, hotkey, islandShown, launch, page, pagesOpen, pointer, rows, sayElsewhere } from './app'
 
 test('the window shows the inbox beside its sidebar, and Esc only clears what you typed', async () => {
   const { app, view: window, dir } = await launch({ view: 'window' })
@@ -194,5 +195,56 @@ test('the island grows out of the notch in about a quarter of a second, never pa
   const close = await closing
   expect(steady(close, false)).toBe(true)
   expect(done(close, 185)).toBeLessThan(300)
+  await app.close()
+})
+
+test('the pointer resting on the notch opens the island; leaving closes it, unless you are typing', async () => {
+  const { app, view: island } = await launch({ view: 'island', env: { PICO_NOTCH: '185x32' } })
+  const shape = island.getByTestId('island')
+  await island.getByTestId('prompt').waitFor({ state: 'attached' })
+  // Passing over it doesn't: it has to rest there a moment.
+  await pointer(app, true)
+  await pointer(app, false)
+  await island.waitForTimeout(150)
+  await expect(shape).toHaveAttribute('data-phase', 'rest')
+  await pointer(app, true)
+  await expect(shape).toHaveAttribute('data-phase', 'open')
+  await pointer(app, false)
+  await expect(shape).toHaveAttribute('data-phase', 'rest')
+  // Typing in it, it stays when the pointer goes.
+  await pointer(app, true)
+  await expect(shape).toHaveAttribute('data-phase', 'open')
+  await island.getByTestId('prompt').fill('half a thought')
+  await pointer(app, false)
+  await island.waitForTimeout(300)
+  await expect(shape).toHaveAttribute('data-phase', 'open')
+  await app.close()
+})
+
+test('set to open on a click, the island ignores the pointer and opens when the notch is clicked', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pico-e2e-'))
+  writeFileSync(join(dir, 'config.toml'), '[app]\nview = "island"\nisland_opens = "click"\n')
+  const { app, view: island } = await launch({ dir, view: 'island', env: { PICO_NOTCH: '185x32' } })
+  const shape = island.getByTestId('island')
+  await island.getByTestId('prompt').waitFor({ state: 'attached' })
+  await pointer(app, true)
+  await island.waitForTimeout(300)
+  await expect(shape).toHaveAttribute('data-phase', 'rest')
+  await island.locator('.island-shape').dispatchEvent('mousedown')
+  await expect(shape).toHaveAttribute('data-phase', 'open')
+  await app.close()
+})
+
+test('Settings offers how the island opens only when Pico opens as the island', async () => {
+  const { app, dir } = await launch({ args: ['--settings'] })
+  const settings = await page(app, 'settings')
+  const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).app
+  await settings.getByTestId('category-appearance').click()
+  await expect(settings.getByTestId('island-opens-click')).toHaveCount(0)
+  await settings.getByTestId('view-island').click()
+  await settings.getByTestId('island-opens-click').click()
+  await expect.poll(() => written().island_opens).toBe('click')
+  await settings.getByTestId('island-opens-hover').click()
+  await expect.poll(() => written().island_opens).toBe('hover')
   await app.close()
 })
