@@ -538,3 +538,4 @@ live in `design.md` say so.
 - [x] Design: MCP servers as integrations through one adapter (tools as actions by their annotations, resources as refs, resource updates as events, elicitation as choice cards with a Form, progress, tasks), for both the 2025-11-25 and 2026-07-28 specs. In docs/model.md and the Pico Model Map.
 - [ ] Feature: Share to Pico + "I need to learn this": it keeps asking questions that deepen your understanding of the subject's structure; the same for your work and everything it relies on. Designed in docs/model.md (Learning); not built.
 - [ ] Feature: workers can ask for subtasks (a swarm) to finish their task, allowed by the lead within a policy you set. Designed in docs/model.md (Work that splits); not built.
+- [ ] UI option: the inbox as a stack, one card at a time, swiped like Tinder (right: the card's primary, left: not now, down: later, up: back). Designed in docs/model.md (The inbox as a stack); not built: design phase.

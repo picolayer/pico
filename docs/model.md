@@ -143,6 +143,12 @@ action waits out the undo window, and Undo brings it back up), **later** (out of
 trigger fires) and **closed** (with its outcome). Any card can carry a conversation: what you
 asked about it and the answers, as messages that `answer` it.
 
+Each card has one **primary** option: the suggested one for a choice, Approve (Send) for an
+approval, Done for a note, Answer for a question. Return, a swipe right, a notification's default
+action and the lock screen all take the primary, so a card means the same everywhere. A card with
+no safe primary (a choice with no suggestion, an action that can't be held for undo) is never
+taken by a gesture: it opens instead.
+
 **Action**: the only way anything changes outside Pico, or work starts. Typed, with parameters:
 `start_task`, `message_task`, `stop_task`, `send_message` (through a source), `open_url`,
 `merge`, `schedule`, `remember`… A card's options are actions; the lead's tools are actions; a
@@ -474,7 +480,8 @@ Pico's types:
    page for whatever key it's given.
 5. **Views and layouts are lists.** A view is registered with a key, a name, an icon, a count, and
    the query behind it (Now: open cards; Threads: threads by activity). A layout is an ordered
-   list of views (Tabs; Now and Threads). Adding a view, or a layout, is data.
+   list of views (Tabs; Now and Threads). Adding a view, or a layout, is data. A view can also
+   have **styles**: the inbox as a list (today) or as a stack (below), chosen per device.
 6. **Tokens in one place.** Colours, type sizes, pill heights and radii in one file
    (`tokens.json`), generating `app.css` and `Tokens.swift`.
 7. **Settings are a schema.** Each settings page is described (groups, rows, control types,
@@ -484,6 +491,29 @@ Pico's types:
    that show every component at every density with fixtures, from the real code, and the
    snapshot tests come from the same fixtures. So what you look at to judge a design is what
    ships, which a separate mock-up can't be.
+
+### The inbox as a stack
+
+A second style for the inbox, beside the list: one card at a time, full size, the next two
+peeking behind it, swiped through like a deck (Settings → Appearance → Inbox: List or Stack, per
+device; on the phone it's the natural fit). Same cards, same order and filters, same actions:
+
+| Gesture | Mac | Does |
+|---|---|---|
+| Swipe right | → (prompt empty), drag, trackpad swipe | the card's **primary**: the suggested option, Send, Done; held for undo like any answer |
+| Swipe left | ← | **Not now**: it goes to the back of the stack; nothing changes |
+| Swipe down | ↓ | **Later**: in 3 hours (hold for the other times) |
+| Swipe up | ↑ | **Back**: the card you skipped last returns |
+| Tap | Space | opens it in full: every option, Ask, Reply, its thread |
+
+- Buttons under the stack do the same (Not now · Later · the primary, named: "Take “Retry”",
+  "Send", "Done"), for the mouse and VoiceOver.
+- A card with no safe primary doesn't swipe right: it springs back and opens, showing its options.
+- What you did shows as a line over the stack with Undo, as it does over the list.
+- "3 of 8" says where you are; when the stack is empty, it says so like the empty inbox.
+
+It needs nothing new in the model: a view's style, the card's primary, and the actions and holds
+every card already has. The same holds for a watch, later.
 
 ### How extensions are part of it
 
