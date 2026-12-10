@@ -30,7 +30,8 @@ bun run e2e            # the real app, windows hidden, against a hub of its own 
 bun run bundle         # dist/mac-arm64/Pico React.app, signed ad hoc
 ```
 
-`PICO_DIR` runs it over another data folder (and `PICO_HUB_PORT` its hub on another port);
+`PICO_DIR` runs it over another data folder, its windows' own data included (and
+`PICO_HUB_PORT` its hub on another port);
 `PICO_TEST=1` hides its windows and leaves the hotkey, Dock and menu bar alone, and in it
 `PICO_NOTCH=185x32` gives the main screen a notch. Never signed
 with a certificate found on this Mac: `scripts/bundle` signs ad hoc.

@@ -1,29 +1,87 @@
-// The window: a sidebar on the left like Linear's (the places Pico has, Settings at the bottom),
-// and the open place beside it, under its name. The inbox is the one place so far.
+// The window: a sidebar on the left like Linear's (the places Pico has, Settings' icon at the
+// bottom), and the place open beside it in a panel inset from the window's edges. The sidebar
+// hides, with its button by the window's buttons or ⌃⌘S as in Mac apps, and stays as you left it.
+// The inbox is the one place so far.
 
-import { Inbox as InboxIcon, Settings as Gear } from 'lucide-react'
+import { Inbox as InboxIcon, PanelLeft, Settings as Gear } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { useApi } from '../api'
 import { Inbox } from '../inbox/Inbox'
 import { usePainted, useSettings } from '../look'
+
+/** Where the window remembers whether its sidebar is hidden (this Mac's, not a setting). */
+const SIDEBAR = 'pico.sidebar'
+
+function useSidebar(): [boolean, () => void] {
+  const [shown, setShown] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR) !== 'hidden'
+    } catch {
+      return true
+    }
+  })
+  const toggle = useCallback(
+    () =>
+      setShown((was) => {
+        try {
+          localStorage.setItem(SIDEBAR, was ? 'hidden' : 'shown')
+        } catch {
+          // Not remembered: it's as you left it until the window closes.
+        }
+        return !was
+      }),
+    [],
+  )
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        toggle()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [toggle])
+  return [shown, toggle]
+}
 
 export function Window() {
   const api = useApi()
   const shown = useSettings()
   usePainted(shown !== null)
+  const [sidebar, toggleSidebar] = useSidebar()
+  const sidebarLabel = sidebar ? 'Hide Sidebar' : 'Show Sidebar'
   return (
-    <div className="window" data-testid="window">
-      <nav className="sidebar">
-        <button type="button" className="selected" data-testid="place-inbox">
-          <InboxIcon size={14} />
-          Inbox
-        </button>
-        <button type="button" className="end" data-testid="open-settings" onClick={() => api.openSettings()}>
-          <Gear size={14} />
-          Settings
-        </button>
-      </nav>
+    <div className={`window frame${sidebar ? '' : ' no-sidebar'}`} data-testid="window">
+      <button
+        type="button"
+        className="icon sidebar-toggle"
+        data-testid="toggle-sidebar"
+        aria-label={sidebarLabel}
+        title={`${sidebarLabel} (⌃⌘S)`}
+        onClick={toggleSidebar}
+      >
+        <PanelLeft size={15} />
+      </button>
+      {sidebar && (
+        <nav className="sidebar">
+          <button type="button" className="selected" data-testid="place-inbox">
+            <InboxIcon size={14} />
+            Inbox
+          </button>
+          <button
+            type="button"
+            className="icon end"
+            data-testid="open-settings"
+            aria-label="Settings"
+            title="Settings (⌘,)"
+            onClick={() => api.openSettings()}
+          >
+            <Gear size={15} />
+          </button>
+        </nav>
+      )}
       <main className="place">
-        <header>Inbox</header>
         <Inbox notice={shown?.notice ?? null} />
       </main>
     </div>

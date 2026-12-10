@@ -114,7 +114,7 @@ export function Settings() {
   const searching = query.trim() !== ''
   const found = searching ? entries.filter((e) => matches(e, query)) : entries.filter((e) => e.category === category)
   return (
-    <div className="settings">
+    <div className="frame">
       <nav className="sidebar">
         <div className="search">
           <Search size={13} />

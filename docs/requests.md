@@ -65,6 +65,16 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The error dialog "Cannot read properties of undefined (reading 'config')" kept showing up
   (from the test runs: the system's appearance changed before the settings were read).
 - [x] The island, as before: no bounce when it opens, no shadow.
+- [x] The log refuses changes: the database itself won't change or delete an event, whatever
+  writes to it.
+- [x] The island's animation was very buggy: its window now stays on screen (see-through, the
+  pointer going through but over the island) instead of hiding and showing, as the previous
+  Pico's did, with its timings (out in 0.26 s, back in 0.2 s).
+- [x] The window: Settings is just an icon; the sidebar can be hidden (its button, ⌃⌘S) and stays
+  as you left it; no "Inbox" title at the top.
+- [x] The window and Settings framed as in Rex: the sidebar on the window's ground, what's open in
+  a rounded panel inset from the window's edges.
+- [x] In the window view ⌥Space puts away the main window only, not Settings.
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

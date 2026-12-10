@@ -57,6 +57,21 @@ fn everything_is_still_there_after_a_restart() {
 }
 
 #[test]
+fn the_log_refuses_to_change_or_lose_what_was_said_whatever_writes_to_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("hub.db");
+    Hub::open(&path).unwrap().say("fix the flaky test").unwrap();
+    // Anything else with the file open, as another program would.
+    let other = rusqlite::Connection::open(&path).unwrap();
+    let changed = other.execute("UPDATE events SET body = '{}'", []).unwrap_err();
+    assert!(changed.to_string().contains("never changed"), "{changed}");
+    let deleted = other.execute("DELETE FROM events", []).unwrap_err();
+    assert!(deleted.to_string().contains("never deleted"), "{deleted}");
+    drop(other);
+    assert_eq!(texts(&Hub::open(&path).unwrap()), ["fix the flaky test"]);
+}
+
+#[test]
 fn built_again_from_the_log_the_view_is_the_same() {
     let hub = hub();
     for t in ["one", "two", "three"] {

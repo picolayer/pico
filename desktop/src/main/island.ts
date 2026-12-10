@@ -2,6 +2,11 @@
 // notch itself, and a click on the notch opens it; open, it grows out of the notch into the prompt
 // and the inbox, black like the notch, and shrinks back into it when put away. On a screen without
 // a notch it drops from the middle of the top edge, and there's nothing at rest.
+//
+// Its window never hides, so it never shows a stale frame or waits for its page to wake: it stays
+// over the top of the screen, see-through, letting the pointer through everywhere but over the
+// island (its page says where that is; the pointer is looked at every 25 ms, as the previous Pico
+// did).
 
 import { BrowserWindow, app, screen } from 'electron'
 import { execFile } from 'node:child_process'
@@ -9,6 +14,14 @@ import { join } from 'node:path'
 import { ISLAND, type IslandShape } from '../shared/surfaces'
 import { TEST, load, webPreferences } from './pages'
 import type { Surface } from './surface'
+
+/** A rectangle in the window, in points from its top left. */
+interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
 
 interface Notch {
   /** From its screen's left edge, in points. */
@@ -87,6 +100,8 @@ export function island(): Surface {
     height: ISLAND.maxHeight + ISLAND.room,
     transparent: true,
     backgroundColor: '#00000000',
+    // A click on the notch counts though Pico isn't the app in front.
+    acceptFirstMouse: true,
     webPreferences: webPreferences(),
   })
   onTop(w)
@@ -96,11 +111,10 @@ export function island(): Surface {
 
   /** The main screen's notch, once pico-screens has said. */
   let notch: Notch | null = null
-  /** The notch at rest: a click on it opens the island. Black, inside the notch, so it's never seen. */
-  let rest: BrowserWindow | null = null
+  /** Where the window is, in screen points. */
+  let bounds = w.getBounds()
 
-  /** The island's window hangs from the top of the main screen, centred on the notch; the notch at
-   * rest covers the notch, short of its rounded corners. */
+  /** The window hangs from the top of the main screen, centred on the notch, and stays there. */
   const place = () => {
     if (w.isDestroyed()) return
     const b = screen.getPrimaryDisplay().bounds
@@ -112,16 +126,8 @@ export function island(): Surface {
       width,
       height: (notch?.height ?? 0) + ISLAND.maxHeight + ISLAND.room,
     })
-    if (!notch || TEST) {
-      rest?.destroy()
-      rest = null
-      return
-    }
-    rest ??= notchAtRest()
-    const left = Math.ceil(b.x + notch.x + 1)
-    const right = Math.floor(b.x + notch.x + notch.width - 1)
-    rest.setBounds({ x: left, y: b.y, width: right - left, height: Math.max(notch.height - 12, 8) })
-    rest.showInactive()
+    bounds = w.getBounds()
+    if (!TEST && !w.isVisible()) w.showInactive()
   }
 
   /** Find the notch on the main screen; done once the island is placed for it. */
@@ -130,6 +136,7 @@ export function island(): Surface {
     const b = screen.getPrimaryDisplay().bounds
     notch = all.find((s) => s.x === b.x && s.y === b.y && s.width === b.width && s.height === b.height)?.notch ?? null
     place()
+    w.webContents.send('pico:island-shape', shape())
   }
   /** The last measuring: the island opens once it's done, so it never opens as if there were no notch. */
   let measured = measure()
@@ -145,41 +152,67 @@ export function island(): Surface {
   screen.on('display-added', remeasure)
   screen.on('display-removed', remeasure)
   screen.on('display-metrics-changed', remeasure)
+  const shape = (): IslandShape => ({ notch: notch && { width: notch.width, height: notch.height } })
+  // Its page asks for the notch once it's loaded (it may have missed it).
+  w.webContents.ipc.handle('pico:island-shape', async () => {
+    await measured
+    return shape()
+  })
+
+  // The pointer goes through the window except over the island, which its page says where is.
+  let hot: Rect | null = null
+  let over = false
+  w.setIgnoreMouseEvents(true)
+  w.webContents.ipc.on('pico:island-hot', (_, rect: Rect | null) => {
+    hot = rect
+  })
+  const follow = TEST
+    ? undefined
+    : setInterval(() => {
+        const p = screen.getCursorScreenPoint()
+        const x = p.x - bounds.x
+        const y = p.y - bounds.y
+        const inside = hot !== null && x >= hot.x && x < hot.x + hot.width && y >= hot.y && y < hot.y + hot.height
+        if (inside === over || w.isDestroyed()) return
+        over = inside
+        w.setIgnoreMouseEvents(!inside)
+      }, 25)
 
   let open = false
-  let hiding: NodeJS.Timeout | undefined
-  const shape = (): IslandShape => ({ notch: notch && { width: notch.width, height: notch.height } })
+  let resting: NodeJS.Timeout | undefined
 
   // It takes the keyboard without switching apps, as the panel does: the menu bar stays with the
   // app you're in.
   const show = async () => {
     if (w.isDestroyed()) return
-    clearTimeout(hiding)
+    clearTimeout(resting)
     await measured
     if (w.isDestroyed()) return
     if (!open) {
       open = true
-      place()
       w.webContents.send('pico:island-open', shape())
     }
     // Tests see it open and close on its page, its window never shown.
     if (!TEST) {
-      w.show()
       w.moveTop()
       w.focus()
     }
     w.webContents.send('pico:shown')
   }
-  // Its page shrinks it back into the notch, then says it's closed; hidden then, or soon anyway.
+  // Its page shrinks it back into the notch, then says it's closed (or it's taken as closed soon).
   const close = () => {
     if (!open || w.isDestroyed()) return
     open = false
     w.webContents.send('pico:island-close')
-    hiding = setTimeout(hide, 600)
+    resting = setTimeout(rest, 600)
   }
-  const hide = () => {
-    clearTimeout(hiding)
-    if (!open && !w.isDestroyed()) w.hide()
+  // Back in the notch: typing goes back to the app you were in. Put away and straight back, which
+  // can't be seen: all there is of it now is inside the notch (or nothing, without one).
+  const rest = () => {
+    clearTimeout(resting)
+    if (open || w.isDestroyed() || TEST || !w.isFocused()) return
+    w.hide()
+    w.showInactive()
   }
 
   return {
@@ -187,8 +220,8 @@ export function island(): Surface {
     show: () => void show(),
     toggle: () => (open ? close() : void show()),
     dismiss: close,
-    closed: hide,
-    owns: (page) => page === w.webContents || page === rest?.webContents,
+    closed: rest,
+    owns: (page) => page === w.webContents,
     wantsMenuBar: () => false,
     setBackground: () => {},
     destroy: () => {
@@ -196,25 +229,9 @@ export function island(): Surface {
       screen.off('display-removed', remeasure)
       screen.off('display-metrics-changed', remeasure)
       clearTimeout(settling)
-      clearTimeout(hiding)
-      rest?.destroy()
+      clearTimeout(resting)
+      clearInterval(follow)
       w.destroy()
     },
   }
-}
-
-/** The notch at rest: it never takes the keyboard, and the first click counts. */
-function notchAtRest(): BrowserWindow {
-  const w = new BrowserWindow({
-    ...drawn,
-    width: 100,
-    height: 20,
-    focusable: false,
-    acceptFirstMouse: true,
-    backgroundColor: '#000000',
-    webPreferences: webPreferences(),
-  })
-  onTop(w)
-  load(w, 'notch')
-  return w
 }

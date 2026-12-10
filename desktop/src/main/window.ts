@@ -50,11 +50,12 @@ export function window(ctx: Context): Surface {
     w.focus()
     w.webContents.send('pico:shown')
   }
-  // Away, and back to the app you were in.
+  // Away: the window only (Settings stays where it is), and back to the app you were in if
+  // nothing else of Pico's is open.
   const hide = () => {
     if (w.isDestroyed() || !w.isVisible()) return
     w.hide()
-    app.hide()
+    if (!BrowserWindow.getAllWindows().some((other) => other !== w && other.isVisible())) app.hide()
   }
   return {
     name: 'window',

@@ -71,6 +71,12 @@ CREATE TABLE IF NOT EXISTS events (
     kind  TEXT NOT NULL,
     body  TEXT NOT NULL
 );
+-- Append-only, kept by the database itself: whatever writes to the file, a fact is never
+-- changed or deleted.
+CREATE TRIGGER IF NOT EXISTS events_are_never_changed BEFORE UPDATE ON events
+BEGIN SELECT RAISE(ABORT, 'events are never changed: the log is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS events_are_never_deleted BEFORE DELETE ON events
+BEGIN SELECT RAISE(ABORT, 'events are never deleted: the log is append-only'); END;
 ";
 
 impl Log {

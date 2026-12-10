@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url))
  * hotkey, no Dock or menu bar icon, a hub of their own. */
 export const TEST = process.env.PICO_TEST === '1'
 
-export type Page = 'panel' | 'window' | 'island' | 'notch' | 'settings'
+export type Page = 'panel' | 'window' | 'island' | 'settings'
 
 export function load(w: BrowserWindow, page: Page): void {
   if (process.env.ELECTRON_RENDERER_URL) void w.loadURL(`${process.env.ELECTRON_RENDERER_URL}/${page}.html`)

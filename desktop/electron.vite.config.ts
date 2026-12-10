@@ -23,10 +23,7 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: Object.fromEntries(
-          ['panel', 'window', 'island', 'notch', 'settings'].map((page) => [
-            page,
-            resolve(`src/renderer/${page}.html`),
-          ]),
+          ['panel', 'window', 'island', 'settings'].map((page) => [page, resolve(`src/renderer/${page}.html`)]),
         ),
       },
     },

@@ -31,6 +31,25 @@ test('the window shows the inbox beside its sidebar, and Esc only clears what yo
   await app.close()
 })
 
+test('the sidebar hides with its button or ⌃⌘S, and is still hidden after a restart', async () => {
+  const { app, view: window, dir } = await launch({ view: 'window' })
+  const sidebar = window.locator('nav.sidebar')
+  await expect(sidebar).toBeVisible()
+  await window.getByTestId('toggle-sidebar').click()
+  await expect(sidebar).toHaveCount(0)
+  await expect(window.getByTestId('toggle-sidebar')).toHaveAttribute('aria-label', 'Show Sidebar')
+  await window.keyboard.press('Control+Meta+s')
+  await expect(sidebar).toBeVisible()
+  await window.keyboard.press('Control+Meta+s')
+  await expect(sidebar).toHaveCount(0)
+  await app.close()
+
+  const again = await launch({ dir, view: 'window' })
+  await expect(again.view.getByTestId('prompt')).toBeAttached()
+  await expect(again.view.locator('nav.sidebar')).toHaveCount(0)
+  await again.app.close()
+})
+
 test("the window's sidebar opens Settings", async () => {
   const { app, view: window } = await launch({ view: 'window' })
   await window.getByTestId('open-settings').click()
@@ -137,5 +156,44 @@ test('without a notch, the island drops from the top edge and goes back up', asy
   await island.getByTestId('prompt').press('Escape')
   await expect(shape).toHaveAttribute('data-phase', 'rest')
   expect((await shape.boundingBox())?.height ?? 0).toBe(0)
+  await app.close()
+})
+
+test('the island grows out of the notch in about a quarter of a second, never past its size, and goes back quicker', async () => {
+  const { app, view: island } = await launch({ view: 'island', env: { PICO_NOTCH: '185x32' } })
+  await island.getByTestId('prompt').waitFor({ state: 'attached' })
+  // Its size every frame for half a second, from now.
+  const frames = () =>
+    island.evaluate(() => {
+      const el = document.querySelector('[data-testid=island]')!
+      const seen: { t: number; width: number; height: number }[] = []
+      const start = performance.now()
+      return new Promise<typeof seen>((done) => {
+        const tick = () => {
+          const r = el.getBoundingClientRect()
+          seen.push({ t: performance.now() - start, width: r.width, height: r.height })
+          if (performance.now() - start < 500) requestAnimationFrame(tick)
+          else done(seen)
+        }
+        requestAnimationFrame(tick)
+      })
+    })
+  const done = (seen: { t: number; width: number }[], width: number) =>
+    seen.find((f) => Math.round(f.width) === width)!.t
+  const steady = (seen: { width: number }[], growing: boolean) =>
+    seen.every((f, i) => i === 0 || (growing ? f.width >= seen[i - 1].width : f.width <= seen[i - 1].width))
+
+  const opening = frames()
+  await hotkey(app)
+  const open = await opening
+  expect(Math.max(...open.map((f) => f.width))).toBeLessThanOrEqual(ISLAND.width)
+  expect(steady(open, true)).toBe(true)
+  expect(done(open, ISLAND.width)).toBeLessThan(350)
+
+  const closing = frames()
+  await hotkey(app)
+  const close = await closing
+  expect(steady(close, false)).toBe(true)
+  expect(done(close, 185)).toBeLessThan(300)
   await app.close()
 })

@@ -33,6 +33,12 @@ export interface PicoApi {
   onShown(f: () => void): () => void
   /** Open Pico as the view picked (a click on the notch). */
   open(): void
+  /** Where the island opens out of, once the app knows; and whenever that changes. */
+  islandShape(): Promise<IslandShape>
+  onIslandShape(f: (shape: IslandShape) => void): () => void
+  /** Where the island is in its window, in points (null: nowhere): the pointer goes through the
+   * window everywhere else. */
+  islandHot(rect: { x: number; y: number; width: number; height: number } | null): void
   /** The island is to open out of the notch, `shape`. */
   onIslandOpen(f: (shape: IslandShape) => void): () => void
   /** The island is to go back into the notch. */

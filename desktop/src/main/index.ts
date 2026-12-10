@@ -58,6 +58,9 @@ if (TEST) {
 const testing = { dismissed: 0, hotkey: () => surface?.toggle() }
 if (TEST) Object.assign(globalThis, { picoTesting: testing })
 const dir = process.env.PICO_DIR ?? join(app.getPath('appData'), 'pico-next')
+// Over another data folder (tests, a try-out), the windows keep what they remember (the sidebar
+// hidden, say) in it too, not in the Pico you use.
+if (process.env.PICO_DIR) app.setPath('userData', join(dir, 'electron'))
 const configPath = join(dir, 'config.toml')
 const themesDir = join(dir, 'themes')
 const hubExe =
@@ -287,12 +290,12 @@ function openSettings(category?: Category): void {
   void applyDock(settings.config)
 }
 
-/** The theme's panel colour, as the windows draw their background now. */
+/** The theme's ground, which the window and Settings are framed in (the window's own colour). */
 function windowBackground(): string {
   const a = settings.config.appearance
   const theme = settings.themes.find((t) => t.name === a.theme) ?? settings.themes[0]
   const dark = a.mode === 'system' ? nativeTheme.shouldUseDarkColors : a.mode === 'dark'
-  return (dark ? theme.dark : theme.light).panel
+  return (dark ? theme.dark : theme.light).bg
 }
 
 let showSettings: (() => void) | null = null

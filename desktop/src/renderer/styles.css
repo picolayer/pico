@@ -251,162 +251,41 @@ body.page-island {
   color: var(--pico-dim);
 }
 
-/* ── The window ────────────────────────────────────────────────────────────────────────── */
+/* ── The frame: the window's and Settings' ─────────────────────────────────────────────── */
 
-html:has(body.page-window) {
-  background: var(--pico-panel);
+/* The sidebar on the window's ground, and what's open beside it in a panel inset from the window's
+   edges, round as the window is. The window moves by its ground: the title bar is hidden. */
+html:has(body.page-window),
+html:has(body.page-settings) {
+  background: var(--pico-bg);
 }
 
-.window {
+.frame {
+  position: relative;
   display: flex;
   height: 100%;
-  background: var(--pico-panel);
-}
-
-.window .sidebar {
-  padding-bottom: 8px;
-}
-
-/* The last of the sidebar, at its bottom (Settings). */
-.sidebar button.end {
-  margin-top: auto;
-}
-
-/* The place open beside the sidebar: its name, in a bar the window moves by, then what's in it. */
-.place {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.place > header {
-  flex: none;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  font-weight: 500;
+  padding: 8px 8px 8px 0;
+  background: var(--pico-bg);
   -webkit-app-region: drag;
 }
 
-/* ── The island ────────────────────────────────────────────────────────────────────────── */
-
-.island-room {
-  position: fixed;
-  inset: 0;
-}
-
-/* Hangs from the top edge, centred: as wide and tall as the notch at rest, the inbox's size open. */
-.island {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: var(--width);
-  height: var(--height);
-  transform: translateX(-50%);
-  transition:
-    width 240ms cubic-bezier(0.4, 0, 0.2, 1),
-    height 240ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-/* Fast out of the notch, slowing into its size, never past it and back. */
-.island[data-phase='open'] {
-  transition:
-    width 320ms cubic-bezier(0.32, 0.72, 0, 1),
-    height 320ms cubic-bezier(0.32, 0.72, 0, 1);
-}
-
-/* Black like the notch, its top flush with the screen's edge, its bottom corners round, no shadow.
-   It clips
-   what it shows without scrolling it: the prompt takes focus while the shape is the notch's size,
-   and focus would scroll the prompt into view, leaving it up there once open. */
-.island-shape {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  background: #000;
-  color: var(--pico-text);
-  border-radius: 0 0 var(--radius) var(--radius);
-  transition: border-radius 240ms ease;
-}
-
-/* Where it meets the top edge, its sides curve out into it. */
-.ear {
-  position: absolute;
-  top: 0;
-  width: var(--ear);
-  height: var(--ear);
-  transition:
-    width 240ms ease,
-    height 240ms ease;
-}
-
-.ear.left {
-  right: 100%;
-  background: radial-gradient(circle at 0 100%, transparent calc(var(--ear) - 0.5px), #000 var(--ear));
-}
-
-.ear.right {
-  left: 100%;
-  background: radial-gradient(circle at 100% 100%, transparent calc(var(--ear) - 0.5px), #000 var(--ear));
-}
-
-/* What it shows, at its full width whatever the shape's (the shape clips it while it grows),
-   below the notch, fading in once it's out. */
-.island-body {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  width: var(--body-width);
-  max-height: var(--body-max);
-  transform: translateX(-50%);
-  padding-top: var(--top);
-  display: flex;
-  flex-direction: column;
-  opacity: 0;
-  transition: opacity 100ms ease;
-}
-
-.island-body .inbox {
-  flex: 0 1 auto;
-}
-
-.island[data-phase='open'] .island-body {
-  opacity: 1;
-  transition: opacity 180ms ease 80ms;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .island,
-  .island * {
-    transition: none !important;
-  }
-}
-
-/* ── Settings ──────────────────────────────────────────────────────────────────────────── */
-
-html:has(body.page-settings) {
+.frame > main {
+  flex: 1;
+  min-width: 0;
   background: var(--pico-panel);
+  border: 1px solid var(--pico-border);
+  border-radius: var(--r-group);
+  -webkit-app-region: no-drag;
 }
 
-.settings {
-  display: flex;
-  height: 100%;
-  background: var(--pico-panel);
-}
-
+/* Below the window's buttons (44 points from the top). */
 .sidebar {
   flex: none;
   width: 200px;
-  padding: 44px 8px 0;
+  padding: 36px 8px 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: var(--pico-bg);
-  border-right: 1px solid var(--pico-border);
-  /* The window moves by its top: the title bar is hidden. */
-  -webkit-app-region: drag;
 }
 
 /* Search, above the categories: a field the window doesn't move by. */
@@ -450,13 +329,161 @@ html:has(body.page-settings) {
   color: var(--pico-text);
 }
 
+/* A button that's only its icon (named in its tooltip and for VoiceOver). */
+button.icon {
+  -webkit-app-region: no-drag;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--r-row);
+  color: var(--pico-muted);
+}
+
+button.icon:hover {
+  background: var(--pico-raised);
+  color: var(--pico-text);
+}
+
+/* ── The window ────────────────────────────────────────────────────────────────────────── */
+
+/* The last of the sidebar, at its bottom (Settings). */
+.sidebar button.end {
+  margin-top: auto;
+}
+
+/* Without its sidebar, the place takes the width, below a strip for the window's buttons. */
+.frame.no-sidebar {
+  padding: 40px 8px 8px;
+}
+
+/* The sidebar's button, beside the window's own, whether the sidebar is there or not. */
+.sidebar-toggle {
+  position: absolute;
+  top: 6px;
+  left: 76px;
+  z-index: 1;
+}
+
+.place {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── The island ────────────────────────────────────────────────────────────────────────── */
+
+.island-room {
+  position: fixed;
+  inset: 0;
+}
+
+/* Hangs from the top edge, centred: as wide and tall as the notch at rest, the inbox's size open.
+   Out of the notch quickly, settling without going past where it ends up; back in a little
+   quicker. Its corners and the curves into the top edge move with it. */
+.island {
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);
+  --move: 200ms;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--width);
+  height: var(--height);
+  transform: translateX(-50%);
+  transition:
+    width var(--move) var(--glide),
+    height var(--move) var(--glide);
+}
+
+.island[data-phase='open'] {
+  --move: 260ms;
+}
+
+/* Open and grown, its height follows what it shows in the same frame: easing it would show the
+   inbox cut off for a moment. */
+.island[data-settled] {
+  transition:
+    width var(--move) var(--glide),
+    height 0s;
+}
+
+/* Black like the notch, its top flush with the screen's edge, its bottom corners round, no shadow.
+   It clips
+   what it shows without scrolling it: the prompt takes focus while the shape is the notch's size,
+   and focus would scroll the prompt into view, leaving it up there once open. */
+.island-shape {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: #000;
+  color: var(--pico-text);
+  border-radius: 0 0 var(--radius) var(--radius);
+  transition: border-radius var(--move) var(--glide);
+}
+
+/* Where it meets the top edge, its sides curve out into it. */
+.ear {
+  position: absolute;
+  top: 0;
+  width: var(--ear);
+  height: var(--ear);
+  transition:
+    width var(--move) var(--glide),
+    height var(--move) var(--glide);
+}
+
+.ear.left {
+  right: 100%;
+  background: radial-gradient(circle at 0 100%, transparent calc(var(--ear) - 0.5px), #000 var(--ear));
+}
+
+.ear.right {
+  left: 100%;
+  background: radial-gradient(circle at 100% 100%, transparent calc(var(--ear) - 0.5px), #000 var(--ear));
+}
+
+/* What it shows, at its full width whatever the shape's (the shape clips it while it grows),
+   below the notch, fading in once it's out. */
+.island-body {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--body-width);
+  max-height: var(--body-max);
+  transform: translateX(-50%);
+  padding-top: var(--top);
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transition: opacity 100ms linear;
+}
+
+.island-body .inbox {
+  flex: 0 1 auto;
+}
+
+.island[data-phase='open'] .island-body {
+  opacity: 1;
+  transition: opacity 180ms linear 40ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island,
+  .island * {
+    transition: none !important;
+  }
+}
+
+/* ── Settings ──────────────────────────────────────────────────────────────────────────── */
+
+/* A category's settings, in the frame's panel, scrolling inside it. */
 .content {
-  flex: 1;
-  min-width: 0;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--pico-border-strong) transparent;
-  padding: 44px 32px 32px;
+  padding: 28px 32px 32px;
   display: flex;
   flex-direction: column;
   gap: 24px;

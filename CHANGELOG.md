@@ -9,20 +9,26 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ### Added
 - Settings → Appearance → View: Pico opens as the spotlight panel, a window or the island, one at a
   time (`view` in config.toml). The hotkey, the Dock icon and Open Pico all open the one picked.
-- The window: a Mac window with a sidebar like Linear's (the inbox; Settings at the bottom) and
-  the inbox beside it. While it's up Pico is a normal app with its menu bar, even with the Dock
-  icon off; closing it hides it, and the hotkey brings it back or puts Pico away.
+- The window: a Mac window with a sidebar like Linear's (the inbox; Settings' icon at the bottom)
+  and the inbox beside it. The sidebar hides with its button or ⌃⌘S, and stays as you left it.
+  While the window is up Pico is a normal app with its menu bar, even with the Dock icon off;
+  closing it hides it, and the hotkey brings it back or puts it away (Settings stays open).
 - The island: Pico out of the notch. At rest it's the notch, and a click on it opens it; open, it
-  grows out of the notch into the prompt and the inbox, black whatever the mode, as tall as what
-  it shows, and goes back in with Esc, a click elsewhere or the hotkey. On a screen without a
-  notch it drops from the middle of the top edge. A small Swift helper, `pico-screens`, tells
-  the app where the notch is.
+  grows out of the notch into the prompt and the inbox (in 0.26 s, never past its size), black
+  whatever the mode, as tall as what it shows, and goes back in with Esc, a click elsewhere or
+  the hotkey. On a screen without a notch it drops from the middle of the top edge. Its window
+  stays on screen, see-through, the pointer going through it but over the island. A small Swift
+  helper, `pico-screens`, tells the app where the notch is.
+- The event log refuses to change or delete an event, in the database itself, whatever writes
+  to it.
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
 - The typing caret is 2 points wide (Chromium's is 1; the prompt draws its own), in the accent
   colour, blinking as a Mac's does.
 - Settings' pages are no wider than 640 points, in the middle of a wide window.
+- The window and Settings are framed: the sidebar on the window's ground, what's open in a
+  rounded panel inset from the window's edges.
 
 ### Fixed
 - An error dialog ("Cannot read properties of undefined (reading 'config')") when the system's
