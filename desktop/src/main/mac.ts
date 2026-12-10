@@ -1,7 +1,8 @@
 // What Electron can't do on macOS, done by calling the system directly (koffi): a tap on the
-// trackpad, and the island's window kept where it is when you switch desktops and in Mission
-// Control. The previous Pico made the same calls (SkyLight's are private, as notch apps use them).
-// Each does nothing if the system won't (none is essential), and nothing at all in tests.
+// trackpad, the island's window kept where it is when you switch desktops and in Mission Control,
+// and whether Mission Control is up. The previous Pico made the same calls (SkyLight's are
+// private, as notch apps use them). Each does nothing if the system won't (none is essential),
+// and nothing at all in tests.
 
 import koffi from 'koffi'
 
@@ -13,6 +14,10 @@ interface Native {
   pin(number: number): void
   /** The NSWindow whose content view is `view`: unmoved by Mission Control, and left out of ⌘`. */
   stationary(view: bigint): void
+  /** Mission Control is up (macOS showing your desktops): its shield over the screen, or the bar
+   * of desktops along the top, is on screen. By name where macOS tells it, else by owner, level
+   * and spanning a screen `width` wide (as the previous Pico looked for it, on macOS 27). */
+  missionControl(width: number): boolean
 }
 
 let native: Native | null | undefined
@@ -28,6 +33,29 @@ function load(): Native | null {
   const sendTap = objc.func('objc_msgSend', 'void', ['void*', 'void*', 'int64', 'uint64'])
   const sendAt = objc.func('objc_msgSend', 'uint64', ['uint64', 'void*'])
   const sendAtU64 = objc.func('objc_msgSend', 'void', ['uint64', 'void*', 'uint64'])
+  const sendText = objc.func('objc_msgSend', 'void*', ['void*', 'void*', 'const char*'])
+  const sendIndex = objc.func('objc_msgSend', 'void*', ['void*', 'void*', 'uint64'])
+  const sendCount = objc.func('objc_msgSend', 'uint64', ['void*', 'void*'])
+  const sendInteger = objc.func('objc_msgSend', 'int64', ['void*', 'void*'])
+  const sendDouble = objc.func('objc_msgSend', 'double', ['void*', 'void*'])
+  const sendString = objc.func('objc_msgSend', 'const char*', ['void*', 'void*'])
+  const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
+  const windowList = cg.func('void* CGWindowListCopyWindowInfo(uint32, uint32)')
+  const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
+  const release = cf.func('void CFRelease(void*)')
+  // Kept for good (retained): made once, used on every look.
+  const text = (s: string) => send(sendText(cls('NSString'), sel('stringWithUTF8String:'), s), sel('retain'))
+  const keys = {
+    owner: text('kCGWindowOwnerName'),
+    name: text('kCGWindowName'),
+    layer: text('kCGWindowLayer'),
+    bounds: text('kCGWindowBounds'),
+    width: text('Width'),
+  }
+  const get = (dict: unknown, key: unknown) => sendObject(dict, sel('objectForKey:'), key)
+  // Mission Control's own windows, WindowManager's: its shield, and the bar of desktops.
+  const SHIELD = 19
+  const SPACES_BAR = 14
 
   const sky = koffi.load('/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight')
   const connection = sky.func('int CGSMainConnectionID()')
@@ -63,6 +91,36 @@ function load(): Native | null {
       }
       addToSpaces(cid, oneNumber(number), oneNumber(space))
     },
+    missionControl: (width) => {
+      // kCGWindowListOptionOnScreenOnly: an NSArray of NSDictionaries (toll-free), ours to release.
+      const list = windowList(1, 0)
+      if (!list) return false
+      try {
+        const n = Number(sendCount(list, sel('count')))
+        for (let i = 0; i < n; i++) {
+          const w = sendIndex(list, sel('objectAtIndex:'), BigInt(i))
+          const owner = get(w, keys.owner)
+          if (!owner || sendString(owner, sel('UTF8String')) !== 'WindowManager') continue
+          const name = get(w, keys.name)
+          const named = name ? sendString(name, sel('UTF8String')) : null
+          if (named === 'ExposeShieldWindow' || named === 'Spaces Bar') return true
+          const layer = get(w, keys.layer)
+          const bounds = get(w, keys.bounds)
+          const across = bounds ? get(bounds, keys.width) : null
+          const level = layer ? Number(sendInteger(layer, sel('integerValue'))) : 0
+          if (
+            (level === SHIELD || level === SPACES_BAR) &&
+            across &&
+            sendDouble(across, sel('doubleValue')) >= width - 1
+          ) {
+            return true
+          }
+        }
+        return false
+      } finally {
+        release(list)
+      }
+    },
     stationary: (view) => {
       const window = sendAt(view, sel('window'))
       // NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle.
@@ -96,6 +154,15 @@ function attempt(what: string, f: (n: Native) => void): void {
 }
 
 export const tap = () => attempt('tap', (n) => n.tap())
+
+/** Mission Control is up on a screen `width` points wide (false if that can't be told). */
+export function missionControl(width: number): boolean {
+  let up = false
+  attempt('Mission Control', (n) => {
+    up = n.missionControl(width)
+  })
+  return up
+}
 
 /** Keep window `w`'s place at the top of the screen whatever desktop you're on: its own space,
  * stationary. `mediaSourceId` is Electron's "window:<CGWindowID>:0"; `handle`, its NSView. */

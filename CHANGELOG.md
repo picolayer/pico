@@ -56,6 +56,14 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - The island opens when the pointer rests on the notch, and closes as it leaves unless you're
   typing in it; Settings → Appearance → Island opens switches it to a click.
 - A tap on the trackpad when a click on the notch opens the island.
+- The island stays shut while Mission Control is up (and closes if it comes up), so the pointer at
+  the top of the screen picks a desktop, not Pico.
+- Settings → Appearance → Without a notch: what stands where the notch would be on a screen
+  without one: a notch, a pill (the default), or nothing until the pointer touches the top there.
+- A Settings gear at the end of the prompt in the panel and the island: Settings is a click away
+  even with no Dock or menu bar icon.
+- The island follows the theme and mode: the theme's panel inside the island's black, which stays
+  as its frame. Its list has no scrollbar.
 - `scripts/release-check`, run before every release: every check, the hub's budgets and the
   profiles (three times), compared with the last release's numbers; it fails on anything slower.
 - An error dialog ("Cannot read properties of undefined (reading 'config')") when the system's

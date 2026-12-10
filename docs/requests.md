@@ -94,6 +94,16 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] With the Dock icon off, Pico is never in the Dock: Settings and the window open without
   Pico's menu bar (macOS gives an app out of the Dock none). Its shortcuts still work. (It was in
   the Dock while Settings was open, to have the menu bar, as asked on 2026-12-10; this replaces it.)
+- [x] No scrollbar in the island (it got shorter as the island opened).
+- [x] The island doesn't open while Mission Control is up: the pointer at the notch doesn't count
+  until it has left, the hotkey does nothing, and an open island closes. *Waiting on your test.*
+- [x] A setting for screens without a notch (Settings → Appearance → Without a notch): a notch, a
+  pill (the default), or nothing until the pointer touches the top of the screen there.
+- [x] A Settings gear in the panel and the island, for when there's no Dock or menu bar icon.
+- [x] The island follows the theme, light or dark: a panel in the theme's colours inside the
+  island's black, which stays as its frame.
+- [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
+  island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:
   `scripts/release-check` runs every check, the budgets and the profiles (three times, the
   median of each), and fails on a broken budget or anything slower than the last release

@@ -12,6 +12,8 @@ import {
   type IslandOpens,
   MODES,
   type Mode,
+  NO_NOTCH,
+  type NoNotch,
   SURFACES,
   type SurfaceName,
   SYSTEM_FONT,
@@ -31,6 +33,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 const MODE_LABELS: Record<Mode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 const SURFACE_LABELS: Record<SurfaceName, string> = { spotlight: 'Spotlight', window: 'Window', island: 'Island' }
 const OPENS_LABELS: Record<IslandOpens, string> = { hover: 'On Hover', click: 'On Click' }
+const NO_NOTCH_LABELS: Record<NoNotch, string> = { notch: 'Notch', pill: 'Pill', nothing: 'Nothing' }
 
 /** One of a few, side by side: a pressed segment can't be unpressed, only another chosen. */
 function Segments<T extends string>(props: {
@@ -394,6 +397,21 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
                 labels={OPENS_LABELS}
                 value={app.island_opens}
                 onChange={(v) => write({ kind: 'islandOpens', value: v })}
+              />
+            ),
+          },
+          {
+            category: 'appearance' as const,
+            section: null,
+            label: 'Without a notch',
+            words: 'island pill screen display external hidden',
+            control: (
+              <Segments
+                id="without-notch"
+                values={NO_NOTCH}
+                labels={NO_NOTCH_LABELS}
+                value={app.without_notch}
+                onChange={(v) => write({ kind: 'withoutNotch', value: v })}
               />
             ),
           },

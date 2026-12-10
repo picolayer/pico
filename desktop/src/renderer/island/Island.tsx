@@ -1,12 +1,14 @@
 // The island: the inbox in a black shape that grows out of the notch, the prompt just below it,
-// and shrinks back into it when put away (Esc, a click elsewhere, or the hotkey); a click on the
-// notch opens it. It's as tall as what it shows. Black and light on dark whatever the mode, like
-// the notch it comes out of. Its window is always there, see-through: this page tells the app
-// where the island is, and the pointer goes through everywhere else.
+// and shrinks back into it when put away (Esc, a click elsewhere, or the hotkey); the pointer
+// resting on the notch, or a click, opens it (Settings). It's as tall as what it shows. Black
+// outside, like the notch it comes out of; inside, a panel in the theme's colours, light or dark.
+// On a screen without a notch, a notch, a pill or nothing stands where it would be (Settings).
+// Its window is always there, see-through: this page tells the app where the island is, and the
+// pointer goes through everywhere else.
 
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ISLAND, type IslandShape } from '../../shared/surfaces'
+import { ISLAND, type IslandShape, STAND_IN_WIDTH } from '../../shared/surfaces'
 import { useApi } from '../api'
 import { Inbox } from '../inbox/Inbox'
 import { usePainted, useSettings } from '../look'
@@ -16,9 +18,6 @@ type Phase = 'rest' | 'open' | 'closing'
 
 /** How long it takes to go back into the notch (styles.css, .island). */
 const CLOSING_MS = 200
-
-/** Where there's no notch it rests as a sliver of nothing at the top edge's middle. */
-const NO_NOTCH = { width: 160, height: 0 }
 
 /** The pointer resting on the notch this long opens it; off the island this long, it closes (as
  * the previous Pico did). */
@@ -48,9 +47,11 @@ function outline(side: number, height: number, radius: number, ear: number): str
 
 export function Island() {
   const api = useApi()
-  const shown = useSettings({ dark: true })
+  const shown = useSettings()
   usePainted(shown !== null)
-  const [shape, setShape] = useState<IslandShape>({ notch: null })
+  const [shape, setShape] = useState<IslandShape>({ notch: null, menuBar: 24 })
+  /** The pointer is on it (at rest: where the notch is, or would be). */
+  const [pointerOn, setPointerOn] = useState(false)
   const [phase, setPhase] = useState<Phase>('rest')
   /** Open and done growing: its height follows what it shows at once, never cut off on the way. */
   const [settled, setSettled] = useState(false)
@@ -73,6 +74,7 @@ export function Island() {
   useEffect(
     () =>
       api.onIslandPointer((inside) => {
+        setPointerOn(inside)
         clearTimeout(hovering.current)
         const { phase: at, opens: how } = now.current
         if (how !== 'hover') return
@@ -136,16 +138,25 @@ export function Island() {
     return () => observer.disconnect()
   }, [])
 
-  const top = shape.notch?.height ?? 0
-  const rest = shape.notch ?? NO_NOTCH
+  // Below the notch, or where it would be: as tall as the menu bar without one.
+  const top = shape.notch?.height ?? shape.menuBar
   const open = phase === 'open'
+  // At rest: the notch; without one, a notch or a pill standing in for it, or nothing until the
+  // pointer touches the top of the screen there.
+  const without = shown?.settings.config.app.without_notch ?? 'pill'
+  const notchLike = { width: shape.notch?.width ?? STAND_IN_WIDTH, height: top, radius: 10, ear: EAR }
+  const rest = shape.notch
+    ? notchLike
+    : without === 'pill'
+      ? { ...notchLike, radius: top / 2, ear: 0 }
+      : without === 'notch' || pointerOn
+        ? notchLike
+        : { ...notchLike, height: 0, radius: 0, ear: 0 }
 
   // Where the island is, for the app: the pointer goes through everywhere else. At rest, the
-  // notch (a click there opens it), or nowhere without one.
+  // notch, or where it would be (resting there, or a click, opens it).
   const centred = (width: number, height: number) => ({ x: (innerWidth - width) / 2, y: 0, width, height })
-  const hot = open
-    ? centred(ISLAND.width + EAR * 2, bodyHeight)
-    : shape.notch && centred(rest.width + EAR * 2, rest.height)
+  const hot = open ? centred(ISLAND.width + EAR * 2, bodyHeight) : centred(notchLike.width + EAR * 2, top)
   const hotKey = JSON.stringify(hot)
   useEffect(() => api.islandHot(JSON.parse(hotKey)), [api, hotKey])
 
@@ -157,10 +168,9 @@ export function Island() {
   const full = top + ISLAND.maxHeight
   const width = open ? ISLAND.width : rest.width
   const height = open ? bodyHeight : rest.height
-  const radius = open ? ISLAND.radius : Math.min(10, rest.height / 2)
+  const radius = open ? ISLAND.radius : rest.radius
   const side = (ISLAND.width - width) / 2
-  // Without a notch there's nothing at rest, curves included.
-  const ear = open || shape.notch ? EAR : 0
+  const ear = open ? EAR : rest.ear
   const style = {
     '--top': `${top}px`,
     '--island-width': `${ISLAND.width}px`,
@@ -196,7 +206,13 @@ export function Island() {
           }}
         >
           <div className="island-body" ref={body}>
-            <Inbox notice={shown?.notice ?? null} onDismiss={() => api.dismiss()} />
+            <div className="island-panel">
+              <Inbox
+                notice={shown?.notice ?? null}
+                onDismiss={() => api.dismiss()}
+                onSettings={() => api.openSettings()}
+              />
+            </div>
           </div>
         </div>
       </div>

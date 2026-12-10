@@ -1,12 +1,13 @@
 // Changing one setting in config.toml, keeping everything else as you wrote it: comments, order,
 // blank lines and the other settings. Settings uses this; the app then applies the file.
 
-import type { IslandOpens, Mode, SurfaceName } from './config'
+import type { IslandOpens, Mode, NoNotch, SurfaceName } from './config'
 
 /** One setting, with its new value. */
 export type Setting =
   | { kind: 'view'; value: SurfaceName }
   | { kind: 'islandOpens'; value: IslandOpens }
+  | { kind: 'withoutNotch'; value: NoNotch }
   | { kind: 'hotkey'; value: string }
   | { kind: 'dockIcon'; value: boolean }
   | { kind: 'menuBarIcon'; value: boolean }
@@ -26,6 +27,8 @@ function place(s: Setting): { table: string; key: string; value: string } {
       return { table: 'app', key: 'view', value: toml(s.value) }
     case 'islandOpens':
       return { table: 'app', key: 'island_opens', value: toml(s.value) }
+    case 'withoutNotch':
+      return { table: 'app', key: 'without_notch', value: toml(s.value) }
     case 'hotkey':
       return { table: 'app', key: 'hotkey', value: toml(s.value) }
     case 'dockIcon':

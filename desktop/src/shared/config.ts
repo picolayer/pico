@@ -15,6 +15,11 @@ export const SURFACES: SurfaceName[] = ['spotlight', 'window', 'island']
 export type IslandOpens = 'hover' | 'click'
 export const ISLAND_OPENS: IslandOpens[] = ['hover', 'click']
 
+/** What stands where the notch would be, on a screen without one: a notch, a pill, or nothing
+ * until the pointer touches the top of the screen there. */
+export type NoNotch = 'notch' | 'pill' | 'nothing'
+export const NO_NOTCH: NoNotch[] = ['notch', 'pill', 'nothing']
+
 /** A corner radius: points (0 is square), or "full", a pill. */
 export type Radius = number | 'full'
 
@@ -33,7 +38,14 @@ export const SYSTEM_FONT = 'system'
 export const FONT_SIZES = { min: 10, max: 24 }
 
 export interface Config {
-  app: { view: SurfaceName; island_opens: IslandOpens; hotkey: string; dock_icon: boolean; menu_bar_icon: boolean }
+  app: {
+    view: SurfaceName
+    island_opens: IslandOpens
+    without_notch: NoNotch
+    hotkey: string
+    dock_icon: boolean
+    menu_bar_icon: boolean
+  }
   appearance: {
     theme: string
     mode: Mode
@@ -44,7 +56,14 @@ export interface Config {
 }
 
 export const defaults = (): Config => ({
-  app: { view: 'spotlight', island_opens: 'hover', hotkey: 'alt+space', dock_icon: true, menu_bar_icon: true },
+  app: {
+    view: 'spotlight',
+    island_opens: 'hover',
+    without_notch: 'pill',
+    hotkey: 'alt+space',
+    dock_icon: true,
+    menu_bar_icon: true,
+  },
   appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
   updates: { automatic: true },
 })
@@ -58,7 +77,7 @@ export function radiusPx(r: Radius, el: Element): number {
 }
 
 const SECTIONS: Record<string, string[]> = {
-  app: ['view', 'island_opens', 'hotkey', 'dock_icon', 'menu_bar_icon'],
+  app: ['view', 'island_opens', 'without_notch', 'hotkey', 'dock_icon', 'menu_bar_icon'],
   appearance: ['theme', 'mode', 'font', 'font_size'],
   updates: ['automatic'],
 }
@@ -125,6 +144,13 @@ export function parse(text: string): Config {
           c.app.island_opens = how as IslandOpens
           break
         }
+        case 'app.without_notch': {
+          const what = check<string>(v, 'string', where)
+          if (!NO_NOTCH.includes(what as NoNotch))
+            throw new ConfigError(`${where} is "${what}": use notch, pill or nothing`)
+          c.app.without_notch = what as NoNotch
+          break
+        }
         case 'appearance.mode': {
           const m = check<string>(v, 'string', where)
           if (!MODES.includes(m as Mode)) throw new ConfigError(`${where} is "${m}": use system, light or dark`)
@@ -152,6 +178,9 @@ export function template(hotkey: string): string {
 view = "${d.app.view}"
 # How the island opens from the notch, besides the hotkey: hover (the pointer resting on it) or click.
 island_opens = "${d.app.island_opens}"
+# On a screen without a notch, what stands where it would be: notch, pill, or nothing (until the
+# pointer touches the top of the screen there).
+without_notch = "${d.app.without_notch}"
 # The key that opens Pico: modifiers (cmd, ctrl, alt, shift) and a key, joined with +.
 hotkey = "${hotkey}"
 # Pico in the Dock.

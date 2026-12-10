@@ -148,16 +148,77 @@ test('the hotkey opens the island out of the notch, the prompt below it, and Esc
   await app.close()
 })
 
-test('without a notch, the island drops from the top edge and goes back up', async () => {
+/** The island over a fresh data folder whose config.toml says `config`. */
+async function islandWith(config: string, env: Record<string, string> = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'pico-e2e-'))
+  writeFileSync(join(dir, 'config.toml'), `[app]\nview = "island"\n${config}`)
+  return launch({ dir, view: 'island', env })
+}
+
+test('without a notch, a pill stands where it would be, and the island opens out of it, below it', async () => {
   const { app, view: island } = await launch({ view: 'island' })
   const shape = island.getByTestId('island')
+  await island.getByTestId('prompt').waitFor({ state: 'attached' })
+  const menuBar = await app.evaluate(({ screen }) => {
+    const d = screen.getPrimaryDisplay()
+    return d.workArea.y - d.bounds.y || 24
+  })
+  await expect.poll(async () => (await island.evaluate(islandShown)).height).toBe(menuBar)
   await hotkey(app)
   await expect(shape).toHaveAttribute('data-phase', 'open')
-  expect((await island.getByTestId('prompt').boundingBox())!.y).toBe(0)
+  expect((await island.getByTestId('prompt').boundingBox())!.y).toBe(menuBar)
   await island.getByTestId('prompt').press('Escape')
   await expect(shape).toHaveAttribute('data-phase', 'rest')
-  expect((await island.evaluate(islandShown)).height).toBe(0)
+  expect((await island.evaluate(islandShown)).height).toBe(menuBar)
   await app.close()
+})
+
+test('set to nothing where there is no notch, it shows only while the pointer touches the top there', async () => {
+  const { app, view: island } = await islandWith('island_opens = "click"\nwithout_notch = "nothing"\n')
+  await island.getByTestId('prompt').waitFor({ state: 'attached' })
+  const shown = async () => (await island.evaluate(islandShown)).height
+  await expect.poll(shown).toBe(0)
+  await pointer(app, true)
+  await expect.poll(shown).toBeGreaterThan(0)
+  await pointer(app, false)
+  await expect.poll(shown).toBe(0)
+  await app.close()
+})
+
+test("the island is the theme's panel in a black frame, and its list has no scrollbar", async () => {
+  const { app, view: island } = await islandWith('[appearance]\nmode = "light"\ntheme = "paper"\n', {
+    PICO_NOTCH: '185x32',
+  })
+  await island.getByTestId('prompt').waitFor({ state: 'attached' })
+  const looks = await island.evaluate(() => ({
+    frame: getComputedStyle(document.querySelector('.island-shape')!).backgroundColor,
+    panel: getComputedStyle(document.querySelector('.island-panel')!).backgroundColor,
+    theme: getComputedStyle(document.documentElement).getPropertyValue('--pico-panel').trim(),
+    scrollbar: getComputedStyle(document.querySelector('[data-testid=requests]')!).scrollbarWidth,
+  }))
+  expect(looks.frame).toBe('rgb(0, 0, 0)')
+  expect(looks.panel).not.toBe('rgb(0, 0, 0)')
+  const toRgb = await island.evaluate((c) => {
+    const el = document.createElement('div')
+    el.style.color = c
+    document.body.append(el)
+    const rgb = getComputedStyle(el).color
+    el.remove()
+    return rgb
+  }, looks.theme)
+  expect(looks.panel).toBe(toRgb)
+  expect(looks.scrollbar).toBe('none')
+  await app.close()
+})
+
+test("Settings' gear in the panel and the island opens Settings", async () => {
+  for (const view of ['spotlight', 'island'] as const) {
+    const { app, view: page_ } = await launch({ view, env: { PICO_NOTCH: '185x32' } })
+    if (view === 'island') await hotkey(app)
+    await page_.getByTestId('open-settings').click()
+    await expect(await page(app, 'settings')).toBeTruthy()
+    await app.close()
+  }
 })
 
 test('the island grows out of the notch in about a quarter of a second, never past its size, and goes back quicker', async () => {
@@ -235,16 +296,19 @@ test('set to open on a click, the island ignores the pointer and opens when the 
   await app.close()
 })
 
-test('Settings offers how the island opens only when Pico opens as the island', async () => {
+test('Settings offers how the island opens, and what stands in without a notch, only for the island', async () => {
   const { app, dir } = await launch({ args: ['--settings'] })
   const settings = await page(app, 'settings')
   const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).app
   await settings.getByTestId('category-appearance').click()
   await expect(settings.getByTestId('island-opens-click')).toHaveCount(0)
+  await expect(settings.getByTestId('without-notch-pill')).toHaveCount(0)
   await settings.getByTestId('view-island').click()
   await settings.getByTestId('island-opens-click').click()
   await expect.poll(() => written().island_opens).toBe('click')
   await settings.getByTestId('island-opens-hover').click()
   await expect.poll(() => written().island_opens).toBe('hover')
+  await settings.getByTestId('without-notch-nothing').click()
+  await expect.poll(() => written().without_notch).toBe('nothing')
   await app.close()
 })

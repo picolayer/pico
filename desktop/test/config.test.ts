@@ -32,6 +32,12 @@ describe('config.toml', () => {
     expect(() => parse('[app]\nisland_opens = "tap"\n')).toThrow(/hover or click/)
   })
 
+  it('stands a pill where the notch would be, unless it says notch or nothing', () => {
+    expect(parse('').app.without_notch).toBe('pill')
+    expect(parse('[app]\nwithout_notch = "nothing"\n').app.without_notch).toBe('nothing')
+    expect(() => parse('[app]\nwithout_notch = "dot"\n')).toThrow(/notch, pill or nothing/)
+  })
+
   it('keeps the text size between 10 and 24 points', () => {
     expect(() => parse('[appearance]\nfont_size = 8\n')).toThrow(/10 to 24/)
     expect(parse('[appearance]\nfont_size = 15\n').appearance.font_size).toBe(15)

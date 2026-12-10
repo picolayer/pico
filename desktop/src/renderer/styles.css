@@ -124,9 +124,21 @@ body.page-island {
     0 1px 4px rgb(0 0 0 / 0.3);
 }
 
-.prompt-field {
+/* The prompt, and Settings' gear at its end where there's no other way to Settings. */
+.prompt-row {
   flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.prompt-field {
+  flex: 1;
+  min-width: 0;
   position: relative;
+}
+
+.settings-button {
+  margin-right: 10px;
 }
 
 /* Its caret is drawn by Pico (inbox/Prompt.tsx), 2 points wide: Chromium's is 1. */
@@ -440,15 +452,34 @@ button.icon:hover {
   left: var(--ear);
   width: var(--island-width);
   max-height: var(--full);
-  padding-top: var(--top);
+  /* The island's black: a band along the top where the notch is, and a frame round the panel. */
+  padding: var(--top) 8px 8px;
   display: flex;
   flex-direction: column;
   opacity: 0;
   transition: opacity 100ms linear;
 }
 
-.island-body .inbox {
+/* Inside the black, a panel in the theme's colours, light or dark, its corners concentric with the
+   island's (24 points, less the frame's 8). */
+.island-panel {
   flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  background: var(--pico-panel);
+  color: var(--pico-text);
+  border-radius: 10px 10px 16px 16px;
+}
+
+.island-panel .inbox {
+  flex: 0 1 auto;
+}
+
+/* It scrolls without a scrollbar (one would shrink as the island grew). */
+.island .requests {
+  scrollbar-width: none;
 }
 
 .island[data-phase='open'] .island-body {

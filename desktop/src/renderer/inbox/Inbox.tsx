@@ -5,9 +5,10 @@
 import { type KeyboardEvent, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { type Action, SLOW_MS, initial, label, reduce, rows } from '../../shared/panel'
 import { useApi } from '../api'
+import { Settings as Gear } from 'lucide-react'
 import { Prompt } from './Prompt'
 
-export function Inbox(props: { notice: string | null; onDismiss?: () => void }) {
+export function Inbox(props: { notice: string | null; onDismiss?: () => void; onSettings?: () => void }) {
   const api = useApi()
   const [state, dispatch] = useReducer(reduce, initial)
   const [text, setText] = useState('')
@@ -86,17 +87,32 @@ export function Inbox(props: { notice: string | null; onDismiss?: () => void }) 
   const all = rows(state, now)
   return (
     <div className="inbox" onKeyDownCapture={onKey}>
-      <Prompt
-        ref={prompt}
-        className="prompt"
-        data-testid="prompt"
-        aria-label="Tell Pico"
-        placeholder="Tell Pico…"
-        autoFocus
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && send()}
-      />
+      <div className="prompt-row">
+        <Prompt
+          ref={prompt}
+          className="prompt"
+          data-testid="prompt"
+          aria-label="Tell Pico"
+          placeholder="Tell Pico…"
+          autoFocus
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && send()}
+        />
+        {/* Settings, a click away where there may be no Dock or menu bar icon to reach it by. */}
+        {props.onSettings && (
+          <button
+            type="button"
+            className="icon settings-button"
+            data-testid="open-settings"
+            aria-label="Settings"
+            title="Settings (⌘,)"
+            onClick={props.onSettings}
+          >
+            <Gear size={15} />
+          </button>
+        )}
+      </div>
       <div className="divider" />
       {props.notice && <div className="notice">{props.notice}</div>}
       {state.away && <div className="away">○ can't reach the hub, trying again ({state.away})</div>}

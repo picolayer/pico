@@ -13,7 +13,7 @@ import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { ISLAND, type IslandShape } from '../shared/surfaces'
 import { ON_SCREEN, TEST, load, webPreferences } from './pages'
-import { stayPut, tap } from './mac'
+import { missionControl, stayPut, tap } from './mac'
 import type { Surface } from './surface'
 
 /** A rectangle in the window, in points from its top left. */
@@ -113,6 +113,11 @@ export function island(): Surface {
 
   /** The main screen's notch, once pico-screens has said. */
   let notch: Notch | null = null
+  /** The main screen's menu bar, as tall as a notch there would be (24 points while it hides). */
+  const menuBar = () => {
+    const d = screen.getPrimaryDisplay()
+    return d.workArea.y - d.bounds.y || 24
+  }
   /** Where the window is, in screen points. */
   let bounds = w.getBounds()
 
@@ -126,7 +131,7 @@ export function island(): Surface {
       x: Math.round(centre - width / 2),
       y: b.y,
       width,
-      height: (notch?.height ?? 0) + ISLAND.maxHeight + ISLAND.room,
+      height: (notch?.height ?? menuBar()) + ISLAND.maxHeight + ISLAND.room,
     })
     bounds = w.getBounds()
     if ((!TEST || ON_SCREEN) && !w.isVisible()) {
@@ -159,7 +164,10 @@ export function island(): Surface {
   screen.on('display-added', remeasure)
   screen.on('display-removed', remeasure)
   screen.on('display-metrics-changed', remeasure)
-  const shape = (): IslandShape => ({ notch: notch && { width: notch.width, height: notch.height } })
+  const shape = (): IslandShape => ({
+    notch: notch && { width: notch.width, height: notch.height },
+    menuBar: menuBar(),
+  })
   // Its page asks for the notch once it's loaded (it may have missed it).
   w.webContents.ipc.handle('pico:island-shape', async () => {
     await measured
@@ -179,18 +187,29 @@ export function island(): Surface {
   w.webContents.ipc.on('pico:island-hot', (_, rect: Rect | null) => {
     hot = rect
   })
+  // Mission Control is up: the pointer at the notch is picking a desktop, not asking for Pico. It
+  // doesn't count until it has left (Mission Control may close under it), and an open island
+  // closes, as a menu would (looked at every 200 ms while it's open).
+  const desktops = () => !TEST && missionControl(screen.getPrimaryDisplay().bounds.width)
+  let picking = false
+  let looks = 0
   const follow = TEST
     ? undefined
     : setInterval(() => {
+        if (w.isDestroyed()) return
+        if (open && ++looks % 8 === 0 && desktops()) close()
         const p = screen.getCursorScreenPoint()
         const x = p.x - bounds.x
         const y = p.y - bounds.y
         const inside = hot !== null && x >= hot.x && x < hot.x + hot.width && y >= hot.y && y < hot.y + hot.height
-        if (inside === over || w.isDestroyed()) return
+        if (inside === over) return
         over = inside
-        w.setIgnoreMouseEvents(!inside)
+        if (inside && desktops()) picking = true
+        if (!inside) picking = false
+        const counts = inside && !picking
+        w.setIgnoreMouseEvents(!counts)
         // Its page opens it as the pointer rests on the notch, and closes it as it leaves.
-        w.webContents.send('pico:island-pointer', inside)
+        w.webContents.send('pico:island-pointer', counts)
       }, 25)
 
   let open = false
@@ -199,7 +218,7 @@ export function island(): Surface {
   // It takes the keyboard without switching apps, as the panel does: the menu bar stays with the
   // app you're in.
   const show = async () => {
-    if (w.isDestroyed()) return
+    if (w.isDestroyed() || desktops()) return
     clearTimeout(resting)
     await measured
     if (w.isDestroyed()) return
