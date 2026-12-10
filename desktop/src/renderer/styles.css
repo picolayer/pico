@@ -327,7 +327,7 @@ html:has(body.page-settings) {
   border-top: 1px solid var(--pico-border);
 }
 
-/* A setting: its label, and its control at the end of the row (or below it, when wide). */
+/* A setting: its label, and its control at the end of the row. */
 .setting {
   display: flex;
   align-items: center;
@@ -341,12 +341,6 @@ html:has(body.page-settings) {
   flex: none;
 }
 
-.setting.wide {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-  padding: 12px;
-}
 
 /* Where an update stands, beside the button that checks or restarts. */
 .setting .status {
@@ -354,44 +348,18 @@ html:has(body.page-settings) {
   color: var(--pico-dim);
 }
 
-/* Theme cards, their colour strip's ends following the strip's curve (at most 11 points). */
-.themes {
+/* A theme's colours beside its name: background, panel, raised, text, accent. */
+.swatches {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.theme {
-  width: 132px;
-  padding: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border: 1px solid var(--pico-border);
-  border-radius: var(--r-group);
-  text-align: left;
-  color: var(--pico-muted);
-  font-size: var(--small);
-}
-
-.theme:hover {
-  background: var(--pico-raised);
-}
-
-.theme.selected {
-  border-color: var(--pico-accent);
-  color: var(--pico-text);
-}
-
-.strip {
-  display: flex;
-  height: 28px;
+  width: 70px;
+  height: 14px;
   overflow: hidden;
   border: 1px solid var(--pico-border);
-  border-radius: min(var(--r-control), 11px);
+  border-radius: 4px;
 }
 
-.strip span {
+.swatches span {
   flex: 1;
 }
 

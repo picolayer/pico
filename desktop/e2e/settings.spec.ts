@@ -38,7 +38,8 @@ test('a new hotkey is typed and kept with Return', async () => {
 test('Appearance picks a theme, a mode, a font and its size', async () => {
   const { app, settings, written } = await openSettings()
   await settings.getByTestId('category-appearance').click()
-  await settings.getByTestId('theme-indigo').click()
+  await settings.getByTestId('theme').click()
+  await settings.getByRole('option', { name: 'Indigo', exact: true }).click()
   await settings.getByTestId('mode-2').click()
   await settings.getByTestId('font-size').click()
   await settings.getByRole('option', { name: '15', exact: true }).click()
@@ -81,7 +82,7 @@ test('controls show the arrow, as in Mac apps; only links show the hand', async 
   const cursor = (id: string) => settings.getByTestId(id).evaluate((el) => getComputedStyle(el).cursor)
   for (const id of ['category-general', 'dock-icon', 'update']) expect(await cursor(id), id).toBe('default')
   await settings.getByTestId('category-appearance').click()
-  for (const id of ['theme-pico', 'mode-1', 'font', 'font-size']) expect(await cursor(id), id).toBe('default')
+  for (const id of ['theme', 'mode-1', 'font', 'font-size']) expect(await cursor(id), id).toBe('default')
   await app.close()
 })
 

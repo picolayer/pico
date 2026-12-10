@@ -36,9 +36,8 @@ interface Entry {
   label: string
   /** Other words people would search for it with. */
   words: string
-  /** Its control beside the label, or (wide) below it. */
+  /** Its control, beside the label. */
   control: ReactNode
-  wide?: boolean
 }
 
 /** Whether `e` matches every word of `query`. */
@@ -135,7 +134,7 @@ export function Settings() {
                 {section && <h2>{section}</h2>}
                 <div className="group">
                   {rows.map((e) => (
-                    <div key={e.label} className={`setting${e.wide ? ' wide' : ''}`}>
+                    <div key={e.label} className="setting">
                       <div className="label">{e.label}</div>
                       <div className="control">{e.control}</div>
                     </div>
@@ -159,6 +158,25 @@ function sections(entries: Entry[]): [string | null, Entry[]][] {
     else out.push([e.section, [e]])
   }
   return out
+}
+
+/** A theme's name as Settings shows it: "pico" is Pico. */
+function titled(name: string): string {
+  return name.charAt(0).toUpperCase() + name.slice(1)
+}
+
+/** A theme in a list: its name, and its colours as they look now (light or dark). */
+function ThemeName(props: { name: string; colors: string[] }) {
+  return (
+    <span className="flex w-full items-center gap-3">
+      <span className="flex-1 truncate text-left">{titled(props.name)}</span>
+      <span className="swatches" aria-hidden>
+        {props.colors.map((c, i) => (
+          <span key={i} style={{ background: c }} />
+        ))}
+      </span>
+    </span>
+  )
 }
 
 /** A text field kept with Return or by leaving it, if it changed. */
@@ -197,6 +215,12 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   // The font set stays in the list even when it isn't installed (Pico says so above).
   const families = a.font === SYSTEM_FONT || installed.includes(a.font) ? installed : [a.font, ...installed]
   const fonts = [{ value: SYSTEM_FONT, label: 'System' }, ...families.map((f) => ({ value: f, label: f }))]
+  const themes = shown.settings.themes.map((t) => ({ value: t.name, label: titled(t.name) }))
+  const palette = (name: string): string[] => {
+    const t = shown.settings.themes.find((x) => x.name === name)
+    const c = t && (shown.look.dark ? t.dark : t.light)
+    return c ? [c.bg, c.panel, c.raised, c.text, c.accent] : []
+  }
   const sizes = (SIZES.includes(a.font_size) ? SIZES : [...SIZES, a.font_size].sort((x, y) => x - y)).map((n) => ({
     value: n,
     label: String(n),
@@ -297,29 +321,20 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       section: null,
       label: 'Theme',
       words: 'colour color palette',
-      wide: true,
       control: (
-        <div className="themes">
-          {shown.settings.themes.map((t) => {
-            const c = shown.look.dark ? t.dark : t.light
-            return (
-              <button
-                type="button"
-                key={t.name}
-                data-testid={`theme-${t.name}`}
-                className={`theme${t.name === a.theme ? ' selected' : ''}`}
-                onClick={() => write({ kind: 'theme', value: t.name })}
-              >
-                <span className="strip">
-                  {[c.bg, c.panel, c.raised, c.text, c.accent].map((col, i) => (
-                    <span key={i} style={{ background: col }} />
-                  ))}
-                </span>
-                <span className="name">{t.name}</span>
-              </button>
-            )
-          })}
-        </div>
+        <Select items={themes} value={a.theme} onValueChange={(v) => v && write({ kind: 'theme', value: v })}>
+          {/* As wide as the font and size pickers together, so the rows line up. */}
+          <SelectTrigger data-testid="theme" className="w-[312px]">
+            <SelectValue>{(name: string) => <ThemeName name={name} colors={palette(name)} />}</SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {themes.map((t) => (
+              <SelectItem key={t.value} value={t.value} className="pr-8">
+                <ThemeName name={t.value} colors={palette(t.value)} />
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       ),
     },
     {
