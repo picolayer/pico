@@ -337,10 +337,13 @@ html:has(body.page-settings) {
   padding: 8px 12px;
 }
 
+/* Its control, centred in the row: as a flex box, not on a line of text, where a switch would sit
+   on the baseline with a descender's room below it. */
 .setting .control {
   flex: none;
+  display: flex;
+  align-items: center;
 }
-
 
 /* Where an update stands, beside the button that checks or restarts. */
 .setting .status {

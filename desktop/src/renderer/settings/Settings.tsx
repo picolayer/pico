@@ -11,6 +11,7 @@ import type { Setting } from '../../shared/edit'
 import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
 import { useApi } from '../api'
 import { useFontFamilies } from '../fonts'
+import { FontPicker } from './FontPicker'
 import { type Shown, useSettings } from '../look'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -165,19 +166,25 @@ function titled(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
-/** A theme in a list: its name, and its colours as they look now (light or dark), just after it.
- * Every theme's name sits in the same cell with only this one shown, so the names take the
- * longest one's width: the picker keeps its size and the palettes line up. */
+/** `shown`, taking the room of the widest of `all`: every one sits in the same cell with only
+ * `shown` visible, so a picker keeps its size whichever is picked, and what follows lines up. */
+function Widest(props: { all: string[]; shown: string }) {
+  return (
+    <span className="grid text-left">
+      {props.all.map((t) => (
+        <span key={t} className={`[grid-area:1/1] ${t === props.shown ? '' : 'invisible'}`} aria-hidden={t !== props.shown}>
+          {t}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** A theme in a list: its name, and its colours as they look now (light or dark), just after it. */
 function ThemeName(props: { name: string; names: string[]; colors: string[] }) {
   return (
     <span className="flex items-center gap-2.5">
-      <span className="grid text-left">
-        {props.names.map((n) => (
-          <span key={n} className={`[grid-area:1/1] ${n === props.name ? '' : 'invisible'}`} aria-hidden={n !== props.name}>
-            {titled(n)}
-          </span>
-        ))}
-      </span>
+      <Widest all={props.names.map(titled)} shown={titled(props.name)} />
       <span className="swatches" aria-hidden>
         {props.colors.map((c, i) => (
           <span key={i} style={{ background: c }} />
@@ -222,7 +229,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   const ready = status.kind === 'ready'
   // The font set stays in the list even when it isn't installed (Pico says so above).
   const families = a.font === SYSTEM_FONT || installed.includes(a.font) ? installed : [a.font, ...installed]
-  const fonts = [{ value: SYSTEM_FONT, label: 'System' }, ...families.map((f) => ({ value: f, label: f }))]
+  const fonts = [SYSTEM_FONT, ...families]
   const themes = shown.settings.themes.map((t) => ({ value: t.name, label: titled(t.name) }))
   const names = themes.map((t) => t.value)
   const palette = (name: string): string[] => {
@@ -337,7 +344,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
           </SelectTrigger>
           <SelectContent>
             {themes.map((t) => (
-              <SelectItem key={t.value} value={t.value} className="pr-7">
+              <SelectItem key={t.value} value={t.value}>
                 <ThemeName name={t.value} names={names} colors={palette(t.value)} />
               </SelectItem>
             ))}
@@ -352,18 +359,12 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       words: 'text size typeface family',
       control: (
         <div className="flex gap-2">
-          <Select items={fonts} value={a.font} onValueChange={(v) => v && write({ kind: 'font', value: v })}>
-            <SelectTrigger data-testid="font" className="w-[220px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {fonts.map((f) => (
-                <SelectItem key={f.value} value={f.value}>
-                  {f.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <FontPicker
+            value={a.font}
+            fonts={fonts}
+            onChange={(f) => write({ kind: 'font', value: f })}
+            className="w-[220px]"
+          />
           <Select
             items={sizes}
             value={a.font_size}
@@ -371,8 +372,8 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
               v !== null && write({ kind: 'fontSize', value: Math.min(Math.max(v, FONT_SIZES.min), FONT_SIZES.max) })
             }
           >
-            <SelectTrigger data-testid="font-size" className="w-[84px]">
-              <SelectValue />
+            <SelectTrigger data-testid="font-size">
+              <SelectValue>{(n: number) => <Widest all={sizes.map((s) => s.label)} shown={String(n)} />}</SelectValue>
             </SelectTrigger>
             <SelectContent>
               {sizes.map((n) => (

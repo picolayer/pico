@@ -7,6 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Fixed
+- Switches sit in the middle of their rows (they sat on the text baseline, 1.5 points high).
 - Clicking a switch (or any setting) no longer makes Settings blink: the Dock icon was shown again
   on every change, and Electron does that by activating the Dock for a moment, which took the
   window's focus for a frame. It's now only touched when it changes, and a setting already so
@@ -38,6 +39,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ### Changed
 - The theme picker is a dropdown: each theme's name (capitalised) with its palette just after it,
   in the current mode. It's as wide as the longest name needs, so it keeps its size.
+- The font picker has a search field at the top of its list, which is about a dozen fonts tall,
+  each font's name drawn in that font. It opens with the chosen font in view; typing highlights
+  the first match and Return picks it.
+- Every dropdown opens below its button (not over it), its text in line with the button's. The
+  size picker is only as wide as its numbers, and lists scroll with arrows, like a Mac menu.
 - Settings show a label and a control, with no explanation under them (a setting that needs one
   shouldn't be a setting); where updates stand shows beside Check Now. Mode comes before Theme.
 - Dropdown lists sit inside their popup with room around the highlighted item, its corners

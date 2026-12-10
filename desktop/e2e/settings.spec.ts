@@ -37,15 +37,29 @@ test('a new hotkey is typed and kept with Return', async () => {
 
 test('Appearance picks a theme, a mode, a font and its size', async () => {
   const { app, settings, written } = await openSettings()
+  // Each list opens below its picker, not over it.
+  const below = async (id: string) => {
+    const button = (await settings.getByTestId(id).boundingBox())!
+    await expect(settings.getByRole('listbox')).toHaveCount(1) // the last one has faded out
+    const list = (await settings.getByRole('listbox').boundingBox())!
+    return list.y >= button.y + button.height
+  }
   await settings.getByTestId('category-appearance').click()
   await settings.getByTestId('theme').click()
+  expect(await below('theme')).toBe(true)
   await settings.getByRole('option', { name: 'Indigo', exact: true }).click()
   await settings.getByTestId('mode-2').click()
   await settings.getByTestId('font-size').click()
+  expect(await below('font-size')).toBe(true)
   await settings.getByRole('option', { name: '15', exact: true }).click()
   await expect.poll(() => written().appearance.font_size).toBe(15)
+  // The font list opens below the picker, its search field ready: typing narrows it, Return picks.
   await settings.getByTestId('font').click()
-  await settings.getByRole('option', { name: 'Menlo', exact: true }).click()
+  expect(await below('font')).toBe(true)
+  await expect(settings.getByTestId('font-search')).toBeFocused()
+  await settings.keyboard.type('menl')
+  await expect(settings.getByRole('option')).toHaveText(['Menlo'])
+  await settings.keyboard.press('Enter')
   await expect
     .poll(() => {
       const a = written().appearance
@@ -53,6 +67,10 @@ test('Appearance picks a theme, a mode, a font and its size', async () => {
     })
     .toEqual(['indigo', 'dark', 'Menlo', 15])
   await expect(settings.getByTestId('font')).toHaveText(/Menlo/)
+  // Opened again, the list shows the chosen font, far down as it is.
+  await settings.getByTestId('font').click()
+  await expect(settings.getByRole('option', { name: 'Menlo', exact: true })).toBeInViewport()
+  await settings.keyboard.press('Escape')
   await app.close()
 })
 
