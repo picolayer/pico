@@ -36,8 +36,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   category's name; Esc clears it.
 
 ### Changed
-- The theme picker is a dropdown: each theme's name (capitalised) with its palette beside it, in
-  the current mode, as wide as the font and size pickers below it.
+- The theme picker is a dropdown: each theme's name (capitalised) with its palette just after it,
+  in the current mode. It's as wide as the longest name needs, so it keeps its size.
 - Settings show a label and a control, with no explanation under them (a setting that needs one
   shouldn't be a setting); where updates stand shows beside Check Now. Mode comes before Theme.
 - Dropdown lists sit inside their popup with room around the highlighted item, its corners

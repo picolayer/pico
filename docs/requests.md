@@ -50,6 +50,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The official Nord theme.
 - [x] Clicking a switch makes the Settings window glitch (it lost focus for a frame).
 - [x] The theme picker as a dropdown, each row a capitalised name and its palette.
+- [x] The theme picker not so wide, the palette close to the name.
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

@@ -165,11 +165,19 @@ function titled(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1)
 }
 
-/** A theme in a list: its name, and its colours as they look now (light or dark). */
-function ThemeName(props: { name: string; colors: string[] }) {
+/** A theme in a list: its name, and its colours as they look now (light or dark), just after it.
+ * Every theme's name sits in the same cell with only this one shown, so the names take the
+ * longest one's width: the picker keeps its size and the palettes line up. */
+function ThemeName(props: { name: string; names: string[]; colors: string[] }) {
   return (
-    <span className="flex w-full items-center gap-3">
-      <span className="flex-1 truncate text-left">{titled(props.name)}</span>
+    <span className="flex items-center gap-2.5">
+      <span className="grid text-left">
+        {props.names.map((n) => (
+          <span key={n} className={`[grid-area:1/1] ${n === props.name ? '' : 'invisible'}`} aria-hidden={n !== props.name}>
+            {titled(n)}
+          </span>
+        ))}
+      </span>
       <span className="swatches" aria-hidden>
         {props.colors.map((c, i) => (
           <span key={i} style={{ background: c }} />
@@ -216,6 +224,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   const families = a.font === SYSTEM_FONT || installed.includes(a.font) ? installed : [a.font, ...installed]
   const fonts = [{ value: SYSTEM_FONT, label: 'System' }, ...families.map((f) => ({ value: f, label: f }))]
   const themes = shown.settings.themes.map((t) => ({ value: t.name, label: titled(t.name) }))
+  const names = themes.map((t) => t.value)
   const palette = (name: string): string[] => {
     const t = shown.settings.themes.find((x) => x.name === name)
     const c = t && (shown.look.dark ? t.dark : t.light)
@@ -323,14 +332,13 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       words: 'colour color palette',
       control: (
         <Select items={themes} value={a.theme} onValueChange={(v) => v && write({ kind: 'theme', value: v })}>
-          {/* As wide as the font and size pickers together, so the rows line up. */}
-          <SelectTrigger data-testid="theme" className="w-[312px]">
-            <SelectValue>{(name: string) => <ThemeName name={name} colors={palette(name)} />}</SelectValue>
+          <SelectTrigger data-testid="theme">
+            <SelectValue>{(name: string) => <ThemeName name={name} names={names} colors={palette(name)} />}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             {themes.map((t) => (
-              <SelectItem key={t.value} value={t.value} className="pr-8">
-                <ThemeName name={t.value} colors={palette(t.value)} />
+              <SelectItem key={t.value} value={t.value} className="pr-7">
+                <ThemeName name={t.value} names={names} colors={palette(t.value)} />
               </SelectItem>
             ))}
           </SelectContent>
