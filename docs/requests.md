@@ -48,6 +48,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] More space between a dropdown's highlighted item and the popup's edges.
 - [x] Themes ink and paper, from the sanrok.com screenshot.
 - [x] The official Nord theme.
+- [x] Clicking a switch makes the Settings window glitch (it lost focus for a frame).
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

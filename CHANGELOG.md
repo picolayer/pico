@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Fixed
+- Clicking a switch (or any setting) no longer makes Settings blink: the Dock icon was shown again
+  on every change, and Electron does that by activating the Dock for a moment, which took the
+  window's focus for a frame. It's now only touched when it changes, and a setting already so
+  isn't written again.
 - Settings gets Pico the menu bar (top left): clicking it makes Pico the app in front, even with
   the Dock icon off (while Settings is open Pico is a normal app, since macOS gives a
   menu-bar-only app no menu bar). Electron no longer turns Pico into a menu-bar-only app for

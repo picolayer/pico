@@ -118,10 +118,14 @@ function applySettings(): void {
  * macOS gives a menu-bar-only app no menu bar of its own, so while Settings is open Pico is a
  * normal app whatever the setting: clicking Settings makes Pico the app in front. */
 function applyDock(config: Config): void {
-  if (TEST) return
+  if (TEST || !app.dock) return
   const settingsOpen = settingsWindow !== null && !settingsWindow.isDestroyed()
-  if (config.app.dock_icon || settingsOpen) void app.dock?.show()
-  else app.dock?.hide()
+  const wanted = config.app.dock_icon || settingsOpen
+  // Only when it changes: showing the Dock icon while it shows makes Electron activate the Dock
+  // and come back, so Pico's windows lose focus for a frame (a blink on every settings change).
+  if (wanted === app.dock.isVisible()) return
+  if (wanted) void app.dock.show()
+  else app.dock.hide()
 }
 
 /** Make `written` the hotkey; if it can't be read or registered, the one before stays, and
@@ -182,8 +186,11 @@ function watch(): void {
 function writeSetting(setting: Setting): string | null {
   try {
     const text = existsSync(configPath) ? readFileSync(configPath, 'utf8') : ''
+    const next = set(text, setting)
+    // Already so: nothing to write or apply.
+    if (next === text) return null
     const tmp = `${configPath}.tmp`
-    writeFileSync(tmp, set(text, setting))
+    writeFileSync(tmp, next)
     renameSync(tmp, configPath)
     // Apply it now, not when the watcher next looks; and once, not again when it does.
     applied = stamp()
