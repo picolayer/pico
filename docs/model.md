@@ -715,6 +715,41 @@ name or key; go-to keys move between places (G then I: Inbox); each card shows t
 options; arrows or J/K move; Esc always goes back one level; focus is always visible. Shortcuts
 show in the palette and tooltips, and can be changed.
 
+### Pico, alive
+
+When the mascot is on, Pico is animated, and its mood follows what's going on instead of sitting
+in one pose. Today it has six still poses (idle, working, needs you, blocked, done, asleep).
+
+| What's going on | Pico | How it moves |
+|---|---|---|
+| Nothing needs you | content | breathes, blinks, looks around now and then |
+| Work is running | running | runs in place |
+| Many agents at once | rolling | rolls |
+| Work is taking longer than its estimate | tired | slows down, wipes its sweat, keeps going |
+| Something needs you | looks at you | a small hop, once, then watches |
+| Something urgent | alert | jumps until you've seen it |
+| Work is blocked | puzzled | scratches its head |
+| Work finished | happy | dances up and down, briefly, then calms down |
+| The lead is working on what you said | thinking | dots, a tap of the chin |
+| Out of usage | sleepy | yawns |
+| The Mac isn't reachable | asleep | zz |
+
+- **Never the same loop.** Each mood has a few variations, picked at random, and moves between
+  moods smoothly.
+- **Motion with meaning.** The lively moves are kept for what needs you; idle motion is small and
+  rare; while you're reading an open card Pico stays still, apart from a short celebration after
+  you decide.
+- **Where.** The island and the empty inbox in full; the menu bar in a few small frames; the
+  Dynamic Island and Live Activity as far as iOS allows (moving between poses on each update); the
+  app icon and notifications show the pose of the moment, still.
+- **Your choice.** Settings → Appearance → Mascot: on or off (off is the plain ring), and motion:
+  lively, calm or still. Reduce Motion and Low Power Mode make it calm.
+- **Cheap.** Within the budgets: it draws only when it's on screen, pauses when hidden, and costs
+  a frame's worth of work at most.
+- **One mood everywhere.** The mood is part of what the daemon says to show, so the Mac, the
+  island and the iPhone agree; the animations are drawn in the same pixel style, in code, as the
+  poses are today.
+
 ### The inbox as a stack
 
 A second style for the inbox, beside the list: one card at a time, full size, the next two
@@ -1192,7 +1227,7 @@ built as part of this design; each is a request in [requests.md](requests.md).
 
 | Idea | In the model | Status |
 |---|---|---|
-| Running; tired and sweating; rolling; dancing up and down | New poses, tied to what's going on (busy, overloaded, many agents, all done). | new |
+| Animated, not one still emotion: running; tired and sweating; rolling; dancing up and down; and more | When the mascot is on, its mood follows what's going on, with variety, smooth changes, and lively motion kept for what needs you. See Pico, alive. | designed |
 
 ### What the backlog adds to the model
 
