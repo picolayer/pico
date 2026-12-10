@@ -60,8 +60,8 @@ Thirteen, in four groups. Each is defined by what it means, not by where it show
 
 **Event**: a fact. Something happened, at a time, done by someone (an actor), about some
 things. Events are never changed or deleted. Examples: a message arrived; you sent one; a card
-went up; a card closed; a task started; a run ended with a report; an action ran; two threads
-merged. *Not* telemetry: how Pico ran (lead steps, token use, errors, what the panel drew) goes
+went up; you opened a card (so it's no longer new, on any device); a card closed; a task started;
+a run ended with a report; an action ran; two threads merged. *Not* telemetry: how Pico ran (lead steps, token use, errors, what the panel drew) goes
 to a separate telemetry log that can be pruned.
 
 **Actor**: who did it, and so how far it's trusted. You; Pico (code and rules); the lead (the
@@ -85,9 +85,12 @@ Threads merge, split and move things between them only through events, so each c
 explained and undone. Replaces situations, computed threads, and card merging.
 
 **Entity**: something in the world that things are about, which Pico keeps track of but doesn't
-own: a **person**, a **project** (a repo, in a space), a **ref** (a PR, an issue, a doc, a
-deploy: anything outside with a state of its own), a **context** (work, personal). Entities are
-rows with keys, not JSON blobs, so anything can link to them and threads can list them.
+own: a **person**, a **project** (a repo, in a space), a **ref** (a PR, an issue, an incident,
+a sign-in: anything outside with a state of its own), a **source** (Slack, GitHub: whether
+Pico can reach it), an **agent account** (Claude work, Codex: its usage windows), a **context**
+(work, personal). Entities are rows with keys, not JSON blobs, so anything can link to them and
+threads can list them. "Out of usage" and "Slack is signed out" are entity states, not kinds of
+card.
 
 **Link**: a typed relation between two keyed things: `from` (a task came from a message, a card
 from a run), `answers` (a message answers a card or a message), `about` (a card is about a ref or a
@@ -124,6 +127,11 @@ about, a draft, artifacts, refs, a warning), not fifteen optional fields. Each b
 plain-text fallback, so an older app, the CLI or a notification can always show it. Decisions
 become choice cards; reply drafts become approval cards.
 
+A card is in one of four states: **up** (in the inbox), **held** (you chose or approved; its
+action waits out the undo window, and Undo brings it back up), **later** (out of sight until its
+trigger fires) and **closed** (with its outcome). Any card can carry a conversation: what you
+asked about it and the answers, as messages that `answer` it.
+
 **Action**: the only way anything changes outside Pico, or work starts. Typed, with parameters:
 `start_task`, `message_task`, `stop_task`, `send_message` (through a source), `open_url`,
 `merge`, `schedule`, `remember`… A card's options are actions; the lead's tools are actions; a
@@ -136,8 +144,10 @@ you, a rule, an earlier answer), *put away* (and why), *replaced* (by which card
 (something outside settled it: the PR merged), or *expired* (whoever asked is gone). Stored when
 it happens. History is closed cards with their outcomes; a thread shows each card's.
 
-**Policy**: what Pico should do without asking: learned rules, autonomy rules, answers you gave
-for a scope (task, thread, always). When a policy answers a card, the outcome says which.
+**Policy**: what may happen without you: who's let in at all (people and channels you marked
+adversarial are quarantined at intake, before the lead sees them), what work may do alone (the
+shield), learned rules, and answers you gave for a scope (task, thread, always). When a policy
+answers a card, the outcome says which.
 
 **Trigger**: something that waits for a condition, then fires an action or an event: a time
 ("tomorrow at 9"), an event matching something ("when Anass replies"), or a ref's state ("when
@@ -191,6 +201,44 @@ These are what make the semantics straightforward, and are checked in code:
 8. **Keys are global and typed**: `c5`, `t9`, `m871`, as today, plus `h` for threads, `r` for
    runs, and entities by kind (`person:U0123`, `ref:github/acme/app#43`). Any key opens what it
    names, anywhere.
+
+## Outside systems
+
+Every outside system offers some of the same seven things, and each lands on one concept. The
+source interface is these seven, each optional, so Slack, GitHub, Better Stack, a coding agent
+and a Teams plugin all map the same way, and nothing past intake knows which one it was:
+
+| An outside system's… | Becomes | For example |
+|---|---|---|
+| conversations and messages | messages, in a conversation | a DM, a channel thread, an email, an agent's write-up |
+| who's who | person entities | a Slack user, a GitHub login, who's on call |
+| things with a state | ref and agent-account entities | a PR, an incident, a sign-in, usage left |
+| what happens | events | a message arrived, a PR merged, a turn ended |
+| what you can do there | action types | send a reply, merge, acknowledge |
+| how its things group | links into a thread | a Slack thread, a DM until it goes quiet, a PR and its reviews |
+| whether it's reachable | the source entity's state | signed in, signed out, rate-limited |
+
+Each system facet by facet, and Slack messages, agent reports and GitHub PRs field by field, are in
+the [Pico Model Map](https://claude.ai/artifact/THd6R2j9fSGaVpMRp8nvjS). Two mappings worth
+stating here: a report's `separate` findings each start a **new thread** with a `from` link to
+the run that found them, and a Slack message's `why` becomes part of its event, from which rules
+set the card's urgency.
+
+## The stories, through the model
+
+Each story in [stories.md](stories.md), and seven more (what came before this card, a PR merging
+while its card is up, remind me tomorrow, work asking permission, out of usage, an incident from a
+plugin, someone hostile), traced step by step through the concepts, are in the
+[Pico Model Map](https://claude.ai/artifact/THd6R2j9fSGaVpMRp8nvjS). They changed the first draft
+in seven places, all reflected above:
+
+1. **Seen is an event** (glance, triage): a card is new until you've opened it, on any device.
+2. **Sources and agent accounts are entities with a state** (nothing needs me, out of usage).
+3. **A card has four states**: up, held, later, closed (decide, remind me tomorrow).
+4. **Asking about a card is a conversation on the card**, for any card (ask before deciding).
+5. **"Asked twice" is a thread question**: the request joins the thread already on it (hand off).
+6. **Policies apply at intake too** (someone hostile).
+7. **Separate findings start their own thread** (agent reports).
 
 ## Where it grows
 
@@ -382,6 +430,10 @@ Steps 1–3 and A are worth doing even if nothing else is, and change nothing yo
 lands.
 
 ## Open questions
+
+- **One open note per thread?** "The same card never appears twice" could be a rule: a new note in
+  a thread replaces its open note (outcome: replaced); choices and approvals stay separate, since
+  each needs its own answer. Proposed: yes; it replaces most card merging with a rule.
 
 - **"Thread" or another word?** Pico's thread is bigger than a Slack thread and can contain
   several. Proposed: keep "thread" (it's what you see), and call Slack's "conversations" inside

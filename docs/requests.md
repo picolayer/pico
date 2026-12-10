@@ -533,3 +533,4 @@ live in `design.md` say so.
 - [x] Threads: what card came before this one, and everything else about the same thing, in one place (Mac and iPhone). And, as an alternative layout in Settings, Now and Threads in place of Inbox, Tasks, History and Chat.
 - [x] Bug: threads were slow to load, the list and each thread. The log had no index for the lookup of what became of each card; added (~120 ms → ~30 ms a call). Loading shows as loading; the list loads ahead of time.
 - [ ] Rethink the semantic foundation from first principles (concepts, how they connect, straightforward semantics, extensible), and the UI system and how extensions fit in it: proposal in docs/model.md; building it waits on your go-ahead.
+- [x] A diagram of the model, how outside systems map onto it, and the user stories worked through it: the Pico Model Map page (https://claude.ai/artifact/THd6R2j9fSGaVpMRp8nvjS); what the stories changed is folded into docs/model.md.
