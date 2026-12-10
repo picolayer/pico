@@ -389,10 +389,41 @@ SVG (anywhere else). An extension gives an SVG and, optionally, the other two.
 | Settings drawn by hand in each app | settings schemas |
 | UI Lab | the gallery of real components |
 
+## Keep what works
+
+This is not a rewrite from scratch. Most of what Pico does today is right, and much of it came
+from your own asks; the model changes where things are kept and how they're named, not what you
+get. So:
+
+- **What to keep is already written down.** Every feature is a row in [features.md](features.md)
+  (about 250, each marked for the Mac and the iPhone), and every behaviour you asked for is a
+  ticked line in [requests.md](requests.md) (342 so far). Together they're the list of
+  behaviours the change must keep, details included: the undo timer starting from the beginning
+  each time, "On it." with the task's chip under your request, Return taking the suggested option,
+  the draft kept across restarts, asked-twice work said to be running, the inline person picker,
+  a Slack DM read as one conversation until it goes quiet.
+- **Each behaviour has a test before its area changes.** Before a step touches an area, its rows
+  and requests are listed, and each is matched to the test that holds it (Rust, Mac, iPhone unit,
+  UI and snapshot tests). Any behaviour without one gets a test first, written against today's
+  app and passing there.
+- **A step is done when every test still passes.** Tests that check behaviour pass unchanged.
+  Tests that only pinned an internal shape (a table, a field name) are rewritten to check the same
+  behaviour, and the commit says which and why.
+- **The app keeps working at every step.** The apps' API stays compatible while things move: old
+  fields are still filled from the new model until both apps read the new one. After each step
+  the Mac app is installed for you to use before the next step in the same area.
+- **When the model can't express a behaviour, the model changes.** As the stories did above:
+  a behaviour is never dropped to make the model tidier. If a step would change something you'd
+  notice, it's asked first, never folded in.
+
 ## Getting there
 
 One step at a time, each shipped on its own with tests, the iPhone kept in step, and the old
-shape kept readable until nothing uses it:
+shape kept readable until nothing uses it. Step 0 comes before the rest:
+
+0. **The behaviour inventory.** Match each feature row and ticked request to the test that holds
+   it, and list the ones with none. Then write those tests, area by area, ahead of the step that
+   changes that area.
 
 1. **Outcomes.** Store how each card and decision ended when it ends; backfill from the log once.
    History and threads stop reading the log. *Small.*
