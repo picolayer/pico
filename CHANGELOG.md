@@ -39,6 +39,16 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   frame and a shadow). Its top corners are never square. It starts moving within a frame of the
   hotkey. The caret blinks by a timer, twice a second, instead of having the page draw every frame.
 - The sidebar's button beside the window's buttons takes clicks.
+- The row picked with ↑ and ↓ stays in sight; it went past the bottom of the list unseen.
+- The font list opens in about 35 ms instead of a fifth of a second, and scrolls without a dropped
+  frame: only the fonts in sight are made, and their typefaces loaded (virtualized, with Base UI's
+  combobox and TanStack Virtual).
+- Moving between Settings' categories is at once, the first time too: each is made up front and
+  shown or hidden.
+- A request arriving no longer lays out and draws every row: rows out of sight wait until they
+  scroll into it.
+- `bun run profile` profiles the whole app on screen against the budgets: the inbox in each view
+  and Settings, as well as the island.
 - An error dialog ("Cannot read properties of undefined (reading 'config')") when the system's
   appearance changed while Pico was starting. In tests, an error in the app now fails the test
   instead of showing a dialog.

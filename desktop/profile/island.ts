@@ -9,18 +9,7 @@ import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { hotkey, launch, sayElsewhere } from '../e2e/app'
-
-interface TraceEvent {
-  name: string
-  ph: string
-  pid: number
-  tid: number
-  ts: number
-  dur?: number
-  args?: Record<string, unknown> & {
-    frame_reporter?: { state: string; has_main_animation: boolean; has_compositor_animation: boolean }
-  }
-}
+import type { TraceEvent } from './trace'
 
 test('the island opens and closes without dropping a frame', async () => {
   const { app, view: island, dir } = await launch({ view: 'island', env: { PICO_TEST: 'shown' } })
@@ -96,7 +85,8 @@ test('the island opens and closes without dropping a frame', async () => {
       e.name === 'PipelineReporter' &&
       e.ph === 'b' &&
       e.pid === renderer &&
-      e.args?.frame_reporter?.state === 'STATE_DROPPED',
+      e.args?.frame_reporter?.state === 'STATE_DROPPED' &&
+      e.args?.frame_reporter?.affects_smoothness,
   )
   const partial = events.filter(
     (e) =>

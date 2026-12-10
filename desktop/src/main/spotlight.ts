@@ -3,7 +3,7 @@
 
 import { BrowserWindow, screen } from 'electron'
 import { PANEL } from '../shared/surfaces'
-import { TEST, load, webPreferences } from './pages'
+import { TEST, load, present, webPreferences } from './pages'
 import type { Surface } from './surface'
 
 export function spotlight(): Surface {
@@ -41,10 +41,12 @@ export function spotlight(): Surface {
   // Shown as Spotlight shows itself: it takes the keyboard without switching apps, so the menu
   // bar stays with the app you're in.
   const show = () => {
-    if (TEST || w.isDestroyed()) return
-    w.show()
-    w.focus()
-    w.webContents.send('pico:shown')
+    if (w.isDestroyed()) return
+    present(w, () => {
+      w.show()
+      w.focus()
+    })
+    if (!TEST || w.isVisible()) w.webContents.send('pico:shown')
   }
   const hide = () => {
     if (!w.isDestroyed() && w.isVisible()) w.hide()

@@ -2,7 +2,7 @@
 // with how long ago. Enter sends (it shows at once); Esc clears what you typed, then puts Pico
 // away where it goes away (`onDismiss`); ↑ and ↓ pick a row.
 
-import { type KeyboardEvent, useEffect, useReducer, useRef, useState } from 'react'
+import { type KeyboardEvent, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { type Action, SLOW_MS, initial, label, reduce, rows } from '../../shared/panel'
 import { useApi } from '../api'
 import { Prompt } from './Prompt'
@@ -13,6 +13,7 @@ export function Inbox(props: { notice: string | null; onDismiss?: () => void }) 
   const [text, setText] = useState('')
   const [now, setNow] = useState(() => Date.now())
   const prompt = useRef<HTMLInputElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const traced = useRef<string | null>(null)
 
   useEffect(
@@ -30,6 +31,10 @@ export function Inbox(props: { notice: string | null; onDismiss?: () => void }) 
     [api],
   )
   useEffect(() => api.onShown(() => prompt.current?.focus()), [api])
+  // The row picked stays in sight as ↑ and ↓ move past the edge of the list.
+  useLayoutEffect(() => {
+    if (state.selected !== null) list.current?.querySelector('.row.selected')?.scrollIntoView({ block: 'nearest' })
+  }, [state.selected])
   // Ages ("now", "2m") move on without anything happening.
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000)
@@ -95,7 +100,7 @@ export function Inbox(props: { notice: string | null; onDismiss?: () => void }) 
       <div className="divider" />
       {props.notice && <div className="notice">{props.notice}</div>}
       {state.away && <div className="away">○ can't reach the hub, trying again ({state.away})</div>}
-      <div className="requests" data-testid="requests">
+      <div ref={list} className="requests" data-testid="requests">
         {all.map((r, i) => (
           <div key={r.id} className={`row${i === state.selected ? ' selected' : ''}`} data-testid="row">
             <span className={`dot${r.state.kind === 'kept' ? ' kept' : ''}`} />

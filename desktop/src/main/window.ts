@@ -3,7 +3,7 @@
 // it only hides it, so it comes back at once, as it was; quitting closes it.
 
 import { BrowserWindow, app } from 'electron'
-import { TEST, load, webPreferences } from './pages'
+import { ON_SCREEN, TEST, load, present, webPreferences } from './pages'
 import type { Context, Surface } from './surface'
 
 export function window(ctx: Context): Surface {
@@ -40,14 +40,16 @@ export function window(ctx: Context): Surface {
   })
 
   const show = async () => {
-    if (TEST || w.isDestroyed()) return
+    if ((TEST && !ON_SCREEN) || w.isDestroyed()) return
     up = true
     // A normal app first, so it gets the menu bar when it comes to the front.
     await ctx.changed()
     if (w.isDestroyed() || !up) return
-    app.focus({ steal: true })
-    w.show()
-    w.focus()
+    present(w, () => {
+      app.focus({ steal: true })
+      w.show()
+      w.focus()
+    })
     w.webContents.send('pico:shown')
   }
   // Away: the window only (Settings stays where it is), and back to the app you were in if

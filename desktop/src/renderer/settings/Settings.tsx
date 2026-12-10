@@ -4,7 +4,7 @@
 // live; the app then applies the file, so a change made here or in the file looks the same.
 
 import { Palette, Search, Settings as Gear } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Activity, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Category } from '../../shared/api'
 import { FONT_SIZES, MODES, type Mode, SURFACES, type SurfaceName, SYSTEM_FONT } from '../../shared/config'
 import type { Setting } from '../../shared/edit'
@@ -112,7 +112,7 @@ export function Settings() {
 
   if (!shown) return null
   const searching = query.trim() !== ''
-  const found = searching ? entries.filter((e) => matches(e, query)) : entries.filter((e) => e.category === category)
+  const found = searching ? entries.filter((e) => matches(e, query)) : entries
   return (
     <div className="frame">
       <nav className="sidebar">
@@ -154,24 +154,32 @@ export function Settings() {
         {!searching && <h1>{CATEGORIES.find((c) => c.id === category)?.name}</h1>}
         {(shown.notice ?? error) && <div className="notice">{shown.notice ?? error}</div>}
         {searching && found.length === 0 && <div className="nothing">No settings for “{query.trim()}”.</div>}
-        {CATEGORIES.filter((c) => found.some((e) => e.category === c.id)).map((c) => (
-          <div key={c.id} className="category">
-            {searching && <h1>{c.name}</h1>}
-            {sections(found.filter((e) => e.category === c.id)).map(([section, rows]) => (
-              <section key={section ?? ''}>
-                {section && <h2>{section}</h2>}
-                <div className="group">
-                  {rows.map((e) => (
-                    <div key={e.label} className="setting">
-                      <div className="label">{e.label}</div>
-                      <div className="control">{e.control}</div>
+        {CATEGORIES.map((c) => {
+          const rows = found.filter((e) => e.category === c.id)
+          const visible = searching ? rows.length > 0 : c.id === category
+          return (
+            // Every category is made from the start (the hidden ones when there's nothing else to
+            // do) and only shown or hidden: moving to one is at once, the first time too.
+            <Activity key={c.id} mode={visible ? 'visible' : 'hidden'}>
+              <div className="category" data-testid={`settings-${c.id}`}>
+                {searching && <h1>{c.name}</h1>}
+                {sections(rows).map(([section, sectionRows]) => (
+                  <section key={section ?? ''}>
+                    {section && <h2>{section}</h2>}
+                    <div className="group">
+                      {sectionRows.map((e) => (
+                        <div key={e.label} className="setting">
+                          <div className="label">{e.label}</div>
+                          <div className="control">{e.control}</div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </section>
-            ))}
-          </div>
-        ))}
+                  </section>
+                ))}
+              </div>
+            </Activity>
+          )
+        })}
       </main>
     </div>
   )

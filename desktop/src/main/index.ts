@@ -36,7 +36,7 @@ import { withFiles } from '../shared/themes'
 import type { UpdateStatus } from '../shared/updates'
 import { type HubClient, follow, startHub } from './hub'
 import { island } from './island'
-import { TEST, load, webPreferences } from './pages'
+import { TEST, load, present, webPreferences } from './pages'
 import { spotlight } from './spotlight'
 import type { Surface } from './surface'
 import { window } from './window'
@@ -246,10 +246,11 @@ function writeSetting(setting: Setting): string | null {
 /** Open Settings at `category` (or where it was), or bring it forward if it's open. */
 function openSettings(category?: Category): void {
   if (settingsWindow && !settingsWindow.isDestroyed()) {
-    if (!TEST) {
+    const w = settingsWindow
+    present(w, () => {
       app.focus({ steal: true })
-      settingsWindow.show()
-    }
+      w.show()
+    })
     if (category) settingsWindow.webContents.send('pico:category', category)
     return
   }
@@ -273,10 +274,10 @@ function openSettings(category?: Category): void {
     if (shown || w.isDestroyed()) return
     shown = true
     if (category) w.webContents.send('pico:category', category)
-    if (!TEST) {
+    present(w, () => {
       app.focus({ steal: true })
       w.show()
-    }
+    })
   }
   // Shown once it has painted in the theme (pico:painted), or after a second whatever happens.
   w.webContents.once('did-finish-load', () => setTimeout(show, 1000))

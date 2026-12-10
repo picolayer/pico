@@ -197,6 +197,10 @@ body.page-island {
   gap: 10px;
   padding: 7px 12px;
   border-radius: var(--r-row);
+  /* A row out of sight isn't laid out or drawn until it scrolls into sight (keeping the height
+     it had), so a long list costs what's on screen. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 33px;
 }
 
 .row.selected {

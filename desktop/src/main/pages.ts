@@ -12,6 +12,13 @@ const here = dirname(fileURLToPath(import.meta.url))
 export const TEST = process.env.PICO_TEST === '1' || process.env.PICO_TEST === 'shown'
 export const ON_SCREEN = process.env.PICO_TEST === 'shown'
 
+/** Show `w`: in front with the keyboard; in tests not at all, or, measured on screen, without
+ * the keyboard. */
+export function present(w: BrowserWindow, front: () => void): void {
+  if (ON_SCREEN) w.showInactive()
+  else if (!TEST) front()
+}
+
 export type Page = 'panel' | 'window' | 'island' | 'settings'
 
 export function load(w: BrowserWindow, page: Page): void {

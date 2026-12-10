@@ -27,8 +27,10 @@ bun run format         # format the code (oxfmt: .oxfmtrc.json)
 bun run lint           # oxlint, and a check that everything is formatted
 bun run test           # unit tests (Vitest)
 bun run e2e            # the real app, windows hidden, against a hub of its own (Playwright)
-bun run profile        # the island on screen, opening and closing: every frame, from Chromium's
-                       # trace (PICO_RECORD=file.mkv also records the screen around the notch)
+bun run profile        # on screen, against the budgets in docs/model.md: the island opening and
+                       # closing, the inbox in each view, Settings; every frame from Chromium's
+                       # trace (PICO_RECORD=file.mkv also records the notch; PICO_CHROMIUM passes
+                       # Chromium switches to try)
 bun run bundle         # dist/mac-arm64/Pico React.app, signed ad hoc
 ```
 

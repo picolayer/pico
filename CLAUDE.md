@@ -8,7 +8,7 @@
 - **Before every commit:** for the hub, `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`, and `cargo budgets` when it changed; for the app (`desktop/`), `bun run format`
   (oxfmt), `bun run typecheck`, `bun run lint` (oxlint, and a check that everything is formatted), `bun run test`
-  and `bun run e2e`; `bun run profile` when the island's motion changes (it shows on screen for a few seconds).
+  and `bun run e2e`; `bun run profile` when motion, a list or a screen's work changes (it shows on screen for about two minutes).
 - **No forks of dependencies.** When a library can't do something, say so and offer a choice.
 - **UI components** are shadcn (`base-mira`: Base UI, Tailwind) in `desktop/src/renderer/components/ui`: our
   code, themed by Pico's CSS variables. Add with `bunx shadcn@latest add`, then adjust; build our own only what

@@ -84,6 +84,13 @@ Everything asked for, in order, ticked when it's done. The design they come from
   sometimes ran a frame late. Now the compositor moves its outline (curves included), nothing
   is dropped or late, and `bun run profile` checks it.
 - [x] The sidebar's button by the window's buttons didn't take clicks.
+- [x] Profile the rest of the app the same way, scrolling long lists included: `bun run profile`
+  now covers the inbox in each view (200 requests: shown, typed in, moved through, scrolled by
+  wheel and glided end to end, rows arriving) and Settings (categories, mode, theme, the font
+  list of every font on the Mac: opened, glided, searched), checked against the budgets in
+  docs/model.md. Fixed what it found: the row picked with ↓ went out of sight; every row was laid
+  out and drawn when one arrived; the font list made all 190 fonts (and loaded their typefaces)
+  as it opened, a fifth of a second; the first move to Appearance built it then.
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

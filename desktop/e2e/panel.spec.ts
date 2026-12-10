@@ -101,3 +101,13 @@ test('the caret is 2 points wide, where you type, and gone while text is selecte
   await expect(caret).toHaveCount(1)
   await app.close()
 })
+
+test('the row picked with ↓ stays in sight as it moves past the bottom of the list', async () => {
+  const { app, view: panel, dir } = await launch()
+  for (let i = 0; i < 30; i++) await sayElsewhere(dir, `request ${i + 1}`)
+  await expect.poll(() => rows(panel)).toHaveLength(30)
+  for (let i = 0; i < 25; i++) await panel.getByTestId('prompt').press('ArrowDown')
+  await expect(panel.locator('.row.selected .text')).toHaveText('request 6')
+  await expect(panel.locator('.row.selected')).toBeInViewport()
+  await app.close()
+})

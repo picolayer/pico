@@ -31,7 +31,8 @@ export async function launch(
   const config = join(dir, 'config.toml')
   if (opts.view && !existsSync(config)) writeFileSync(config, `[app]\nview = "${opts.view}"\n`)
   const app = await electron.launch({
-    args: ['.', ...(opts.args ?? [])],
+    // PICO_CHROMIUM: Chromium switches to try (say, a GPU backend), in profiles.
+    args: ['.', ...(opts.args ?? []), ...(process.env.PICO_CHROMIUM?.split(' ').filter(Boolean) ?? [])],
     cwd: desktop,
     env: { ...process.env, PICO_TEST: '1', PICO_DIR: dir, PICO_HUB_PORT: '0', PICO_HUB_EXE: hubExe, ...opts.env },
   })
