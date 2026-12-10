@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 
 ## [Unreleased]
 
+### Fixed
+- No white flash when Settings opens or closes: its window has the theme's background from the
+  start (and when the theme or the system's appearance changes), and shows once it has drawn
+  itself in the theme.
+
 ### Changed
 - The app's controls are shadcn's (the compact `base-mira` style, on Base UI, with Tailwind), as
   T3 Code's are: switches, the Mode choice, buttons, fields. Themes, font and corners still drive

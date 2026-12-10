@@ -214,6 +214,10 @@ body.page-panel {
 
 /* ── Settings ──────────────────────────────────────────────────────────────────────────── */
 
+html:has(body.page-settings) {
+  background: var(--pico-panel);
+}
+
 .settings {
   display: flex;
   height: 100%;

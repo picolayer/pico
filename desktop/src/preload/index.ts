@@ -34,6 +34,7 @@ const api: PicoApi = {
   checkForUpdates: () => ipcRenderer.send('pico:check-updates'),
   restartToUpdate: () => ipcRenderer.send('pico:restart-update'),
   onCategory: (f) => on<Category>('pico:category', f),
+  painted: () => ipcRenderer.send('pico:painted'),
   trace: (ms) => ipcRenderer.send('pico:trace', ms),
 }
 

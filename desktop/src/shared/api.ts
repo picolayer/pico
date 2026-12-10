@@ -37,6 +37,8 @@ export interface PicoApi {
   checkForUpdates(): void
   restartToUpdate(): void
   onCategory(f: (c: Category) => void): () => void
+  /** The window has drawn itself in the theme: it can be shown without a flash. */
+  painted(): void
   /** For measuring: a row from the hub was drawn `ms` after it was said. */
   trace(ms: number): void
 }

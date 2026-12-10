@@ -48,6 +48,11 @@ export function Settings() {
   const [category, setCategory] = useState<Category>('general')
   const [error, setError] = useState<string | null>(null)
   useEffect(() => api.onCategory(setCategory), [api])
+  // Once it has drawn itself in the theme, the window can show.
+  const ready = shown !== null
+  useEffect(() => {
+    if (ready) requestAnimationFrame(() => requestAnimationFrame(() => api.painted()))
+  }, [api, ready])
 
   const write = (s: Setting) => {
     void api.set(s).then(setError)

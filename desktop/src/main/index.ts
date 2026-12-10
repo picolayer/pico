@@ -11,6 +11,7 @@ import {
   globalShortcut,
   ipcMain,
   nativeImage,
+  nativeTheme,
   screen,
   type WebContents,
 } from 'electron'
@@ -107,6 +108,7 @@ function applySettings(): void {
     }
   }
   settings = { config: config ?? parse(''), themes, notice: problems.length ? problems.join(' · ') : null, version: app.getVersion() }
+  settingsWindow?.setBackgroundColor(windowBackground())
   if (settings.notice) console.warn(settings.notice)
   menus()
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send('pico:settings', settings)
@@ -261,22 +263,41 @@ function openSettings(category?: Category): void {
     title: 'Pico Settings',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 14 },
+    // The theme's colour from the start, so it never shows white while opening or closing.
+    backgroundColor: windowBackground(),
     show: false,
     webPreferences: webPreferences(),
   })
   load(w, 'settings')
-  w.once('ready-to-show', () => {
+  let shown = false
+  const show = () => {
+    if (shown || w.isDestroyed()) return
+    shown = true
     if (category) w.webContents.send('pico:category', category)
     if (!TEST) {
       app.focus({ steal: true })
       w.show()
     }
-  })
+  }
+  // Shown once it has painted in the theme (pico:painted), or after a second whatever happens.
+  w.webContents.once('did-finish-load', () => setTimeout(show, 1000))
+  showSettings = show
   w.on('closed', () => {
     settingsWindow = null
+    showSettings = null
   })
   settingsWindow = w
 }
+
+/** The theme's panel colour, as the windows draw their background now. */
+function windowBackground(): string {
+  const a = settings.config.appearance
+  const theme = settings.themes.find((t) => t.name === a.theme) ?? settings.themes[0]
+  const dark = a.mode === 'system' ? nativeTheme.shouldUseDarkColors : a.mode === 'dark'
+  return (dark ? theme.dark : theme.light).panel
+}
+
+let showSettings: (() => void) | null = null
 
 // ── Menus ─────────────────────────────────────────────────────────────────────────────────
 
@@ -426,6 +447,9 @@ function ipc(): void {
   })
   ipcMain.on('pico:unfollow', (e) => followers.delete(e.sender))
   ipcMain.on('pico:dismiss', () => hidePanel())
+  ipcMain.on('pico:painted', (e) => {
+    if (settingsWindow && e.sender === settingsWindow.webContents) showSettings?.()
+  })
   ipcMain.handle('pico:set', (_, setting: Setting) => writeSetting(setting))
   ipcMain.handle('pico:updates', () => updates)
   ipcMain.on('pico:check-updates', () => checkForUpdates(false))
@@ -438,6 +462,8 @@ function ipc(): void {
 // ── Start ─────────────────────────────────────────────────────────────────────────────────
 
 app.setAboutPanelOptions({ applicationName: 'Pico', applicationVersion: app.getVersion() })
+// The system turning light or dark changes the theme's colours when the mode follows it.
+nativeTheme.on('updated', () => settingsWindow?.setBackgroundColor(windowBackground()))
 
 app.whenReady().then(async () => {
   ipc()

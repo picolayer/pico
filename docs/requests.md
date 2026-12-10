@@ -35,6 +35,9 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The same app in React, and a performance comparison with the GPUI one (docs/compare.md).
 - [x] Delete the GPUI version; keep the React one.
 - [x] Components: shadcn on Base UI (`base-mira`, as T3 Code), themed by Pico's settings.
+- [x] A white flash when Settings opens and closes.
+- [ ] The app menu doesn't switch to Pico when the panel opens: by design (a non-activating
+  panel, like Spotlight); asked whether to change it.
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.
