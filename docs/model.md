@@ -307,6 +307,9 @@ These are what make the semantics straightforward, and are checked in code:
     next step is a new run, handed what it needs. Watching PRs, CI, messages and time is the hub's
     job, and what it sees becomes events that start new work. The one exception: a run asking
     permission to use a tool waits, alive, for your answer (see Ephemeral agents).
+12. **Secrets are never seen.** No secret enters a model's context, a prompt, a log, an event or a
+    report: runs name secrets by reference, and the place injects the value at the moment of use,
+    under a policy, recording the use and never the value.
 
 ## Learning
 
@@ -646,6 +649,7 @@ system, and Pico implements the behaviour for a kind once, for every integration
 | **monitoring** | incidents and alerts | Better Stack; Sentry, Datadog | incidents as refs, a thread per incident, acknowledge and resolve |
 | **agent** | doing work | Claude Code, Codex; Gemini CLI, any ACP agent | runs, reports, permission requests, usage windows, moving a task between agents |
 | **calendar** | time | Google Calendar | meetings as refs with times, triggers before them |
+| **secrets** | password managers and secret stores | 1Password, Bitwarden, the macOS Keychain; Doppler, Vault, AWS Secrets Manager | secrets used by reference, never seen: injected where they're used, under a policy, every use recorded (see Secrets) |
 | **sign-ins** | credentials that expire | AWS (IAM Identity Center, console); gcloud, Azure, the GitHub CLI, kubectl, Vault | each sign-in as a ref with when it expires; a card before work trips over it, renewed with one tap; work that waited on it goes on |
 | **directory** | who people are | any of the above | people and their identities (below) |
 
@@ -670,6 +674,28 @@ design without changes:
   detector and a renew action for it, as with any detector, approved by you.
 - **Pico never reads the secrets**: it asks the tool whether the sign-in is valid, and runs the
   tool's own sign-in command to renew it.
+
+**Secrets**, through password managers (1Password, Bitwarden, the macOS Keychain) and secret
+stores (Doppler, Vault, AWS Secrets Manager), so work can use what it needs without Pico or any
+model ever seeing it:
+
+- **By reference.** A run asks for a secret by its reference (`op://Work/Prod DB/password`), never
+  its value. The place's worker fetches it at the moment of use and puts it into the command's
+  environment or a file only that command can read, the way `op run` does, and gone after.
+- **Under a policy.** Which secrets may be used, by which projects and contexts, in which roles
+  (a deploy step, never a reviewer), on which places (none to a place you didn't allow; Actions
+  uses its own repository secrets or OIDC). Anything outside the policy is an approval card:
+  allow once, for this run, or always for this project. Your password manager's own unlock
+  (Touch ID for 1Password on the Mac) still applies.
+- **Contexts keep vaults apart**: your personal vault for personal work, the company's for the
+  company's.
+- **Every use is an event**: which reference, which run, which place, when; never the value. A
+  secret's metadata (its name, vault, when it was changed, when it expires) can be a ref, so an
+  expiring key gets a card like an expiring sign-in.
+- **Scrubbed on the way out.** Output from a run that used a secret (its log, its report, its
+  transcript) is checked for the value and redacted before anything is kept or shown.
+- **Pico's own secrets** (its Slack tokens, its push key) live in the Keychain, or in your
+  password manager if you prefer.
 
 **Adding Discord** is implementing *chat* and *directory*: list conversations, yield messages
 that may need you (DMs, mentions, your threads), send a reply, and list people. That's all. Its
