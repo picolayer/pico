@@ -28,7 +28,8 @@ Everything asked for, in order, ticked when it's done. The design they come from
   (reset belongs on the left); "full" turns big boxes and the panel into ovals; a dark outline
   around the panel in light mode; the panel's corners don't go square; the switch knob doesn't
   follow the radius. (Settings' own window corners are macOS's to draw.)
-- [x] The blinking caret is too thin and small, and doesn't scale with the text size.
+- [x] The blinking caret is too small and doesn't scale with the text size. (Too thin: only by
+  forking gpui-base, which we won't; the caret stays 1 point wide.)
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

@@ -1,8 +1,6 @@
 [workspace]
 resolver = "3"
 members = ["crates/protocol", "crates/hub", "crates/client", "crates/app", "crates/update", "crates/release"]
-# Libraries patched for Pico (vendor/README.md): not ours to lint or test.
-exclude = ["vendor"]
 
 [workspace.package]
 version = "0.1.0"
@@ -47,7 +45,3 @@ tempfile = "3"
 
 [profile.release]
 debug = "line-tables-only"
-
-# gpui-base with one change, until it can be set without one (vendor/README.md).
-[patch.crates-io]
-gpui-base = { path = "vendor/gpui-base" }
