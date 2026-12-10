@@ -153,7 +153,8 @@ learning: see Learning), an **agent account** (Claude work, Codex: its usage win
 where work can run, with the stats it publishes), a **context**
 (work, personal). Entities are rows with keys, not JSON blobs, so anything can link to them and
 threads can list them. "Out of usage" and "Slack is signed out" are entity states, not kinds of
-card.
+card. Each field of an entity is resolved from **claims**: what each source said, and when (Slack
+says their title is X, you said Y; yours wins), so every value has its provenance.
 
 A PR, an issue or an incident is an entity, not a thread: it has its own state, it outlives the
 work on it, and many threads can be about it. Each ref has at most one **home thread**: the
@@ -1113,6 +1114,79 @@ trace.
 - **Telemetry is kept apart** from events: old telemetry can be summarized and pruned; events and
   what you were shown are kept.
 
+## Architecture
+
+Everything designed since the first draft (never losing anything, work running on many places,
+Picos working together, detectors, the time budgets, three surfaces) changes how Pico is put
+together, in seven ways. The concepts stay; how they're hosted changes.
+
+### The parts
+
+- **The hub**, one per person, the only writer. It keeps the event log, builds state from it,
+  runs the lead, the watches and placement, hosts the integrations, and serves clients and peers.
+  It runs on your Mac or on a durable place (a Mac mini, a cloud machine), and can move between
+  them.
+- **Places**, where runs happen: this Mac, other machines, Actions jobs. Each runs a small Pico
+  worker that starts agents in their worktrees, sends the run's events to the hub (keeping them
+  while the hub is away, sending them once it's back), and publishes its stats. Your Mac is a
+  place too, and the only one that can do what needs your Mac (your apps, your screen).
+- **Clients**: the Mac app (island, spotlight, window), the iPhone, the CLI. Each keeps a copy of
+  what it shows, gets changes as patches over one live stream, and sends intents. They draw;
+  they don't decide.
+- **Integrations**: built in, plugins as processes, MCP servers through the adapter, decision
+  models. Events in, actions out.
+- **Peers**: teammates' hubs and bots, at the hub's edge, over the agent protocol, with their own
+  trust.
+
+### Inside the hub
+
+| Part | Does |
+|---|---|
+| Event log | every fact, appended by one writer; ids make resending safe |
+| Projections | state built from the log as events arrive (threads, cards, stages, entities, view models), with snapshots so any moment can be rebuilt quickly |
+| The lead | rules first, then decision models, then the model; every step recorded with what it was given |
+| Watches | one engine for triggers and detectors: conditions over time, events and outside state |
+| Context builder | what each run is given (its thread, knowledge, files, earlier findings) within a size budget, so sessions stay short |
+| Placement | a place for each run, from its needs, the places' stats and your policies |
+| Knowledge | guidance, each repo's conventions, each project's structure and process, detectors |
+| Artifacts | files and their versions, and exports for sharing |
+| Observability | telemetry, traces and the record of every decision, in a store of their own, kept for a set time |
+
+### What changed from the first draft
+
+1. **Events are the source of truth**, not a record kept beside the tables: state is built from
+   the log, and rebuilt as of any moment from a snapshot and the events after it. (The first
+   draft wrote events with state changes and left replay for later.)
+2. **The hub and the places are separate.** The daemon was one process on one Mac; now runs happen
+   on places that report to a hub, and the hub can live on a durable place. One writer keeps it
+   simple: no consensus between machines; places keep their events and send them again.
+3. **Clients keep a copy and get patches.** The stream sends what changed, by key, with a cursor
+   to resume from, instead of the whole inbox on every change (as today). That's what the budgets,
+   the phone opening at once and "as of" views need.
+4. **One watch engine.** A trigger and a detector are the same machinery: a condition over sources
+   that fires an action or emits an event.
+5. **Entity fields come from claims.** A person's title from Slack, from what Pico learned, from
+   you; a place's stats; a project's process: each value is a claim with its source and time, and
+   the field is resolved from them (yours first). Every field has its provenance, and a correction
+   doesn't erase what each source said.
+6. **The context builder is a part of its own**, because short sessions depend on it.
+7. **Observability has a store of its own**, so decision records and traces can be rich without
+   slowing the log.
+
+### Today's crates, then
+
+| Today | Becomes |
+|---|---|
+| `protocol` | also: events, view models and formats, intents, and the worker, plugin and peer protocols |
+| `store` | the event log, projections and snapshots; telemetry in a file of its own |
+| `core` | the lead's pipeline, watches, the context builder, placement, knowledge |
+| `agents` | runs, on a place |
+| `daemon` | the hub's API: view models, intents, the patch stream, the peer endpoint |
+| `slack` | the first integration on the integration interface |
+| new: `place` | the worker on each place (`pico place`), also what an Actions job runs |
+| new: the integration host | plugins, the MCP adapter, decision models |
+| `ui`, `phone` | renderers with local copies; tokens and formats generated for both |
+
 ## From today to this
 
 | Today | Becomes |
@@ -1340,24 +1414,32 @@ shape kept readable until nothing uses it. Step 0 comes before the rest:
    changes that area. With it, the budgets: measure today's app against them on a real-size
    store, so every step after can show it kept or improved them.
 
-1. **Outcomes.** Store how each card and decision ended when it ends; backfill from the log once.
-   History and threads stop reading the log. *Small.*
-2. **Events and telemetry apart.** New facts go to an `events` table; telemetry stays in the log
-   and is pruned. *Small.*
+1. **Outcomes.** Store how each card and decision ended, as an event when it ends; backfill from
+   the log once. History and threads stop reading the log. *Small.*
+2. **The event log.** New facts go to an append-only log with enough in each to rebuild from;
+   telemetry moves to a store of its own and is pruned. From here, each table that becomes a
+   projection gets a rebuild test: built again from the log, it equals the table. *Medium.*
 3. **Links.** One `links` table; today's link columns become rows (kept as columns too while the
    UI reads them). *Small.*
-4. **Threads are stored.** Each message, task, card and decision gets its thread when it's made
-   (the rules threads use today, applied once); situations become threads; the lead's
-   `update_situation` becomes `update_thread`, and it can merge and split. *Medium.*
-5. **Entities.** People, projects and refs move from `meta` into tables with keys. *Medium.*
-6. **Blocks.** Cards carry blocks; the Mac and iPhone render them; the old fields are written
+4. **Threads are stored**, as a projection. Each message, task, card and decision gets its thread
+   when it's made (the rules threads use today, applied once); situations become threads; the
+   lead's `update_situation` becomes `update_thread`, and it can merge and split. *Medium.*
+5. **Entities, from claims.** People, projects, refs and places move from `meta` into entities
+   whose fields are resolved from claims. *Medium.*
+6. **The patch stream.** Changes by key with a cursor instead of the whole inbox on every change;
+   both apps keep a local copy. Needed before the budgets can hold as the store grows. *Medium.*
+7. **Blocks.** Cards carry blocks; the Mac and iPhone render them; the old fields are written
    from blocks until both apps read blocks. *Medium.*
-7. **One card.** Decisions become choice cards, reply drafts approval cards; options are typed
+8. **One card.** Decisions become choice cards, reply drafts approval cards; options are typed
    actions; one hold for every action. *Large; the biggest change for the apps.*
-8. **Triggers.** Later, `after` and watching become triggers. *Medium.*
-9. **Runs.** Tasks split into task + runs. *Medium.*
-10. **Integrations.** The integration interface and kinds; Slack, GitHub, Linear, Claude Code and
+9. **Watches.** Later, `after`, PR watching and detectors in one engine. *Medium.*
+10. **Runs, on places.** Tasks split into task and runs; today's local agents become the first
+    place, behind the worker protocol, with nothing you'd notice. *Medium.*
+11. **More places.** A second machine, then Actions; placement by stats; the laptop kept awake,
+    with the hotspot. *Large.*
+12. **Integrations.** The integration interface and kinds; Slack, GitHub, Linear, Claude Code and
     Codex move onto it, each can be turned off, then the first plugin (Discord). *Large.*
+13. **The hub on a durable place, and peers.** The hub can move off the laptop; Pico to Pico. *Large.*
 
 The UI moves alongside, each step also on its own:
 
@@ -1368,13 +1450,16 @@ The UI moves alongside, each step also on its own:
 - **C. `BlockView`.** With step 6. *Medium.*
 - **D. `CardView`.** With step 7: one card component per app. *Medium.*
 - **E. View models and intents.** Move what's new, request states, filters and holds into the
-  daemon, one at a time; each one deletes code from both apps. *Medium, spread out.*
+  hub, one at a time, over the patch stream (step 6); each one deletes code from both apps.
+  *Medium, spread out.*
 - **F. Settings schemas**, then the extension points (entity kinds, actions, views, settings,
   prompt commands), with the first plugin in step 10. *Medium.*
 
 Steps 1–3 and A are worth doing even if nothing else is, and change nothing you see. After step
-4, threads are exact and instant. Steps 6–7 with C and D are where most of the simplification
-lands.
+4, threads are exact and instant; after step 6, both apps open at once from their own copy. Steps
+7–8 with C and D are where most of the simplification lands. The PR and CI slice (GitHub, worked
+through) can come right after step 6: it needs entities, actions with holds, live components and
+a watch, for one kind of thing.
 
 ## Open questions
 
