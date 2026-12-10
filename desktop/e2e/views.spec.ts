@@ -301,9 +301,15 @@ test('Settings offers how the island opens, and what stands in without a notch, 
   const settings = await page(app, 'settings')
   const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).app
   await settings.getByTestId('category-appearance').click()
+  const island = settings.getByTestId('settings-appearance').locator('h2', { hasText: /^Island$/ })
   await expect(settings.getByTestId('island-opens-click')).toHaveCount(0)
   await expect(settings.getByTestId('without-notch-pill')).toHaveCount(0)
+  await expect(island).toHaveCount(0)
   await settings.getByTestId('view-island').click()
+  // In Appearance's Island section, last.
+  await expect(island).toBeVisible()
+  const section = settings.locator('section', { has: settings.locator('h2', { hasText: /^Island$/ }) })
+  await expect(section.locator('.setting .label')).toHaveText(['Opens', 'Without a notch'])
   await settings.getByTestId('island-opens-click').click()
   await expect.poll(() => written().island_opens).toBe('click')
   await settings.getByTestId('island-opens-hover').click()

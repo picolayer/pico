@@ -54,11 +54,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - The island stays at the notch when you switch desktops (its window in a space of its own above
   every desktop, as the previous Pico did) and in Mission Control.
 - The island opens when the pointer rests on the notch, and closes as it leaves unless you're
-  typing in it; Settings → Appearance → Island opens switches it to a click.
+  typing in it; Settings → Appearance → Island → Opens switches it to a click.
 - A tap on the trackpad when a click on the notch opens the island.
 - The island stays shut while Mission Control is up (and closes if it comes up), so the pointer at
   the top of the screen picks a desktop, not Pico.
-- Settings → Appearance → Without a notch: what stands where the notch would be on a screen
+- Settings → Appearance → Island (shown with the island as the view) → Without a notch: what stands where the notch would be on a screen
   without one: a notch, a pill (the default), or nothing until the pointer touches the top there.
 - A Settings gear at the end of the prompt in the panel and the island: Settings is a click away
   even with no Dock or menu bar icon.

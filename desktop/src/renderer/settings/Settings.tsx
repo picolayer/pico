@@ -382,41 +382,6 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
         />
       ),
     },
-    // Only for the island: the others open by the hotkey alone.
-    ...(app.view === 'island'
-      ? [
-          {
-            category: 'appearance' as const,
-            section: null,
-            label: 'Island opens',
-            words: 'notch hover click pointer',
-            control: (
-              <Segments
-                id="island-opens"
-                values={ISLAND_OPENS}
-                labels={OPENS_LABELS}
-                value={app.island_opens}
-                onChange={(v) => write({ kind: 'islandOpens', value: v })}
-              />
-            ),
-          },
-          {
-            category: 'appearance' as const,
-            section: null,
-            label: 'Without a notch',
-            words: 'island pill screen display external hidden',
-            control: (
-              <Segments
-                id="without-notch"
-                values={NO_NOTCH}
-                labels={NO_NOTCH_LABELS}
-                value={app.without_notch}
-                onChange={(v) => write({ kind: 'withoutNotch', value: v })}
-              />
-            ),
-          },
-        ]
-      : []),
     {
       category: 'appearance',
       section: null,
@@ -488,5 +453,40 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
         </div>
       ),
     },
+    // The island's own, in a section of their own, only while Pico opens as the island.
+    ...(app.view === 'island'
+      ? [
+          {
+            category: 'appearance' as const,
+            section: 'Island',
+            label: 'Opens',
+            words: 'notch hover click pointer',
+            control: (
+              <Segments
+                id="island-opens"
+                values={ISLAND_OPENS}
+                labels={OPENS_LABELS}
+                value={app.island_opens}
+                onChange={(v) => write({ kind: 'islandOpens', value: v })}
+              />
+            ),
+          },
+          {
+            category: 'appearance' as const,
+            section: 'Island',
+            label: 'Without a notch',
+            words: 'island pill screen display external hidden',
+            control: (
+              <Segments
+                id="without-notch"
+                values={NO_NOTCH}
+                labels={NO_NOTCH_LABELS}
+                value={app.without_notch}
+                onChange={(v) => write({ kind: 'withoutNotch', value: v })}
+              />
+            ),
+          },
+        ]
+      : []),
   ]
 }

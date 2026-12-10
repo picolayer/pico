@@ -102,6 +102,8 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] A Settings gear in the panel and the island, for when there's no Dock or menu bar icon.
 - [x] The island follows the theme, light or dark: a panel in the theme's colours inside the
   island's black, which stays as its frame.
+- [x] The island's settings in an Island section of Appearance, shown only when the view is the
+  island.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:
