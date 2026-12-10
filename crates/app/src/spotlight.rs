@@ -410,29 +410,28 @@ impl Render for Spotlight {
     }
 }
 
-/// Room around the panel, inside its window, for the shadow it casts. Pico draws the shadow:
-/// macOS's shadow for a shaped window outlines it with a hard dark edge.
-pub const SHADOW_ROOM: f32 = 24.;
+/// The panel's shadows, as (drop, blur) in points: a soft one under it and a close one at its
+/// edge. Pico draws them: macOS's shadow for a shaped window outlines it with a hard dark edge.
+const SHADOWS: [(f32, f32); 2] = [(3., 8.), (1., 2.)];
 
-/// A soft shadow under the panel, and a close one at its edge; deeper on dark backgrounds.
+/// Room around the panel, inside its window, for all of its shadow: GPUI spreads a blur to three
+/// times its radius, and a shadow cut off at the window's edge shows as a line.
+pub const SHADOW_ROOM: f32 = SHADOWS[0].0 + SHADOWS[0].1 * 3. + 1.;
+
+/// The panel's shadows, deeper on dark backgrounds.
 fn shadow(dark: bool) -> Vec<BoxShadow> {
-    let (soft, close) = if dark { (0.45, 0.3) } else { (0.10, 0.08) };
-    vec![
-        BoxShadow {
-            color: hsla(0., 0., 0., soft),
-            offset: point(px(0.), px(6.)),
-            blur_radius: px(16.),
+    let alphas = if dark { [0.45, 0.3] } else { [0.10, 0.08] };
+    SHADOWS
+        .iter()
+        .zip(alphas)
+        .map(|(&(drop, blur), alpha)| BoxShadow {
+            color: hsla(0., 0., 0., alpha),
+            offset: point(px(0.), px(drop)),
+            blur_radius: px(blur),
             spread_radius: px(0.),
             inset: false,
-        },
-        BoxShadow {
-            color: hsla(0., 0., 0., close),
-            offset: point(px(0.), px(1.)),
-            blur_radius: px(3.),
-            spread_radius: px(0.),
-            inset: false,
-        },
-    ]
+        })
+        .collect()
 }
 
 /// How long a message may wait for the hub before its row says "sending".
@@ -493,4 +492,16 @@ fn row(look: &Look, i: usize, text_: SharedString, state: &RowState<'_>, selecte
         )
         .child(div().flex_none().text_size(look.small).text_color(status_color).child(status))
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_panels_window_holds_all_of_its_shadow() {
+        for (drop, blur) in SHADOWS {
+            assert!(drop + blur * 3. <= SHADOW_ROOM, "a shadow of blur {blur} would be cut at the window's edge");
+        }
+    }
 }
