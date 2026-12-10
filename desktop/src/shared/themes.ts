@@ -52,6 +52,15 @@ export function builtIn(): Theme[] {
       [0x1d1b18, 0x22201c, 0x2a2723, 0x322e29, 0x35312b, 0x45403a, 0xece8e1, 0xaaa59c, 0x7d786f, 0xcfc8bb, 0xe06a4f, 0x4a4238],
       [0xe9e5df, 0xedeae5, 0xe6e2dc, 0xe3e0db, 0xdad6d0, 0xc6c3be, 0x242621, 0x5f615c, 0x8a8a85, 0x2f4040, 0xb3453a, 0xcfd8d6],
     ),
+    // Nord (nordtheme.com): its sixteen colours in the roles Nord gives them. Polar Night
+    // (nord0–3) for backgrounds and Snow Storm (nord4–6) for text when dark, the other way round
+    // when light; Frost for the accent (nord8 dark, nord10 light), Aurora's nord11 for red. Faint
+    // text, which Nord has no colour for, is the comment shade Nord's own editor themes use.
+    theme(
+      'nord',
+      [0x2e3440, 0x2e3440, 0x3b4252, 0x434c5e, 0x3b4252, 0x4c566a, 0xeceff4, 0xd8dee9, 0x616e88, 0x88c0d0, 0xbf616a, 0x434c5e],
+      [0xe5e9f0, 0xeceff4, 0xe5e9f0, 0xd8dee9, 0xe5e9f0, 0xd8dee9, 0x2e3440, 0x4c566a, 0x7b88a1, 0x5e81ac, 0xbf616a, 0xd8dee9],
+    ),
   ]
 }
 

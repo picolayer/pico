@@ -4,9 +4,15 @@ import { cssVariables, look } from '../src/shared/look'
 import { builtIn, withFiles } from '../src/shared/themes'
 
 describe('themes', () => {
-  it('come as pico, graphite, indigo, ink and paper, each light and dark', () => {
-    expect(builtIn().map((t) => t.name)).toEqual(['pico', 'graphite', 'indigo', 'ink', 'paper'])
+  it('come as pico, graphite, indigo, ink, paper and nord, each light and dark', () => {
+    expect(builtIn().map((t) => t.name)).toEqual(['pico', 'graphite', 'indigo', 'ink', 'paper', 'nord'])
     expect(builtIn()[0].light.panel).toBe('#ffffff')
+  })
+
+  it('include Nord in its official colours', () => {
+    const nord = builtIn().find((t) => t.name === 'nord')
+    expect([nord?.dark.bg, nord?.dark.text, nord?.dark.accent, nord?.dark.red]).toEqual(['#2e3440', '#eceff4', '#88c0d0', '#bf616a'])
+    expect([nord?.light.panel, nord?.light.text, nord?.light.accent]).toEqual(['#eceff4', '#2e3440', '#5e81ac'])
   })
 
   it('of yours start from a base and change only the colours named', () => {
@@ -23,7 +29,7 @@ describe('themes', () => {
       { name: 'bad', text: '[dark]\naccent = "pink"\n' },
       { name: 'orphan', text: 'base = "nope"\n' },
     ])
-    expect(themes.map((t) => t.name)).toEqual(['pico', 'graphite', 'indigo', 'ink', 'paper'])
+    expect(themes.map((t) => t.name)).toEqual(['pico', 'graphite', 'indigo', 'ink', 'paper', 'nord'])
     expect(problems).toEqual([
       'themes/bad.toml: accent = "pink" isn\'t a colour: use #rrggbb or #rrggbbaa',
       'themes/orphan.toml: no theme "nope" to start from',

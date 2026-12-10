@@ -30,7 +30,7 @@ keeps running after the app quits. Its files, and `config.toml`, are in
 has ⌥Space) is installed, ⌥Space otherwise.
 
 Change settings in Settings (⌘, or the menu bar icon) or in `config.toml`; both are the same
-settings and apply at once. Appearance: `theme` (pico, graphite, indigo, ink, paper, or your own in
+settings and apply at once. Appearance: `theme` (pico, graphite, indigo, ink, paper, nord, or your own in
 `themes/<name>.toml`: `base = "pico"` and only the colours you change, under `[dark]` and
 `[light]`), `mode` (system, light, dark), and `font` (an installed family, or `system`) with
 `font_size`. `open "dist/mac-arm64/Pico React.app" --args --settings` starts with Settings open.

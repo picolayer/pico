@@ -24,6 +24,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   itself in the theme.
 
 ### Added
+- Theme **nord**, in Nord's official colours (nordtheme.com): Polar Night and Snow Storm for
+  backgrounds and text, Frost for the accent, Aurora for red.
 - Themes **ink** (a dark slate) and **paper** (a warm paper), after the two sides of sanrok.com;
   paper replaces the earlier amber one of that name.
 - Search at the top of Settings' sidebar (⌘F): it finds settings in every category, under their
