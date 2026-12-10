@@ -539,3 +539,73 @@ live in `design.md` say so.
 - [ ] Feature: Share to Pico + "I need to learn this": it keeps asking questions that deepen your understanding of the subject's structure; the same for your work and everything it relies on. Designed in docs/model.md (Learning); not built.
 - [ ] Feature: workers can ask for subtasks (a swarm) to finish their task, allowed by the lead within a policy you set. Designed in docs/model.md (Work that splits); not built.
 - [ ] UI option: the inbox as a stack, one card at a time, swiped like Tinder (right: the card's primary, left: not now, down: later, up: back). Designed in docs/model.md (The inbox as a stack); not built: design phase.
+
+### The model and its backlog (2026-12-10; design phase, none built)
+- [ ] People: Notes about people: who they are, their priorities, how working with each differs, their roles and access. In docs/model.md → Backlog (partly built).
+- [ ] People: Find and talk to corporate bots (Ampy at Amplified). In docs/model.md → Backlog (new).
+- [ ] People: Hand tasks to interns and coworkers; ask people for missing context. In docs/model.md → Backlog (new).
+- [ ] People: Learn how well you respond, and shape communication to it. In docs/model.md → Backlog (partly built).
+- [ ] People: Learn from what you actually sent compared with Pico's draft. In docs/model.md → Backlog (partly built).
+- [ ] People: Cross-team collaboration. In docs/model.md → Backlog (to define).
+- [ ] Cards and the inbox: Cards stay in sync with their sources (GitHub, Slack, …). In docs/model.md → Backlog (designed).
+- [ ] Cards and the inbox: New replies in a Slack thread update the card and the agent. In docs/model.md → Backlog (partly built).
+- [ ] Cards and the inbox: Copy a card's key, to reference it in a reply to another. In docs/model.md → Backlog (new).
+- [ ] Cards and the inbox: A card's timeline: what came in, what was done, what happened. In docs/model.md → Backlog (new).
+- [ ] Cards and the inbox: Cards closed automatically go to a section to review and clear. In docs/model.md → Backlog (new).
+- [ ] Cards and the inbox: Cards stay while the work they started runs. In docs/model.md → Backlog (new).
+- [ ] Cards and the inbox: A card that comes back with more context keeps the earlier one in reach. In docs/model.md → Backlog (designed).
+- [ ] Cards and the inbox: Show cards that have waited long without an answer. In docs/model.md → Backlog (partly built).
+- [ ] Cards and the inbox: A reminder time typed in the prompt becomes a time pill. In docs/model.md → Backlog (new).
+- [ ] Cards and the inbox: Out of usage: a clear app message with what's paused, not a card. In docs/model.md → Backlog (designed).
+- [ ] Cards and the inbox: Critical alerts. In docs/model.md → Backlog (new).
+- [ ] Cards and the inbox: Richer notifications than Apple's default. In docs/model.md → Backlog (to define).
+- [ ] Cards and the inbox: Context modes (work, picolayer, ideas, personal), synced with Apple Focus; pick one at the top. In docs/model.md → Backlog (partly built).
+- [ ] Cards and the inbox: Good visuals for work in stages and phases. In docs/model.md → Backlog (new).
+- [ ] Cards and the inbox: Agent trace timelines. In docs/model.md → Backlog (partly built).
+- [ ] PRs, issues and code: A fast "Ready for review" button. In docs/model.md → Backlog (designed).
+- [ ] PRs, issues and code: The PR's page right in the app. In docs/model.md → Backlog (designed).
+- [ ] PRs, issues and code: In a chosen project, all new work opens PRs and issues. In docs/model.md → Backlog (partly built).
+- [ ] PRs, issues and code: An adversarial review of every new PR and issue, checked by the lead. In docs/model.md → Backlog (new).
+- [ ] PRs, issues and code: Track comments on PRs; address them, or bring them to you to decide. In docs/model.md → Backlog (new).
+- [ ] PRs, issues and code: A repo maintainer agent and Slack bot. In docs/model.md → Backlog (new).
+- [ ] PRs, issues and code: User stories first, for better behaviour tests. In docs/model.md → Backlog (new).
+- [ ] PRs, issues and code: Pico knows the best standards and practices for your stack. In docs/model.md → Backlog (new).
+- [ ] PRs, issues and code: Long-term goals and incentives per project (lower cost, more reliable). In docs/model.md → Backlog (new).
+- [ ] PRs, issues and code: Track and keep specs of systems you choose. In docs/model.md → Backlog (new).
+- [ ] PRs, issues and code: Unfinished bigger work ("a feature") stays in view with everything linked to it. In docs/model.md → Backlog (new).
+- [ ] Proof: Proof, not only checks: screenshots, videos, recordings, before and after, Playwright runs, all in the app. In docs/model.md → Backlog (new).
+- [ ] Proof: Require video, screenshot or recording verification. In docs/model.md → Backlog (partly built).
+- [ ] The lead and its agents: Ask questions before starting when details are missing. In docs/model.md → Backlog (new).
+- [ ] The lead and its agents: The lead sets goals for agents, checks in and steers them. In docs/model.md → Backlog (new).
+- [ ] The lead and its agents: Agent-to-agent communication, through the lead. In docs/model.md → Backlog (new).
+- [ ] The lead and its agents: Agents can start subagents (a swarm), allowed by the lead. In docs/model.md → Backlog (designed).
+- [ ] The lead and its agents: Pico decides and manages your agents: which, how much effort, for what. In docs/model.md → Backlog (partly built).
+- [ ] The lead and its agents: Only specific agents in specific contexts. In docs/model.md → Backlog (new).
+- [ ] The lead and its agents: Usage caps per kind of work (research, …). In docs/model.md → Backlog (new).
+- [ ] The lead and its agents: Estimate each request's tokens, time and cost. In docs/model.md → Backlog (new).
+- [ ] The lead and its agents: Usage left as "about N requests", not a percentage. In docs/model.md → Backlog (new).
+- [ ] The lead and its agents: Jev, to spend fewer tokens on decisions. In docs/model.md → Backlog (partly built).
+- [ ] The lead and its agents: Research what Anthropic and other labs advise for agent setups. In docs/model.md → Backlog (new).
+- [ ] The lead and its agents: Pico learns from interactions. In docs/model.md → Backlog (partly built).
+- [ ] The prompt: A queue of prompts to review, edit and send later, so nothing goes unsaid. In docs/model.md → Backlog (new).
+- [ ] The prompt: Handoff: one prompt across devices; a screenshot on the phone is already attached on the Mac. In docs/model.md → Backlog (new).
+- [ ] The prompt: Voice mode. In docs/model.md → Backlog (new).
+- [ ] The prompt: Voice recognition as an integration. In docs/model.md → Backlog (new).
+- [ ] Slack and email: Find conversations that may need your input, even untagged. In docs/model.md → Backlog (partly built).
+- [ ] Slack and email: Mark messages and threads read when handled. In docs/model.md → Backlog (new).
+- [ ] Slack and email: Know when you're sick or focusing; reply for you, then bring you back. In docs/model.md → Backlog (new).
+- [ ] Slack and email: A setting to add "Sent by Pico" to Slack and email messages. In docs/model.md → Backlog (new).
+- [ ] Projects, workspaces and this Mac: Open links in a chosen browser and profile, per project. In docs/model.md → Backlog (new).
+- [ ] Projects, workspaces and this Mac: Project pages: history per context, an ideas queue, processed when you say or automatically; for new startups too. In docs/model.md → Backlog (new).
+- [ ] Projects, workspaces and this Mac: Worktrees set up automatically, better over time; images (devbox, Vagrant) to set up faster. In docs/model.md → Backlog (partly built).
+- [ ] Projects, workspaces and this Mac: Parallel workspaces for projects without git (video editing). In docs/model.md → Backlog (new).
+- [ ] Projects, workspaces and this Mac: Keep things clean: disk, leftover sessions, apps only while needed (Docker, Xcode). In docs/model.md → Backlog (new).
+- [ ] Projects, workspaces and this Mac: Keep working with the lid closed (Insomnia). In docs/model.md → Backlog (new).
+- [ ] Projects, workspaces and this Mac: Watch connected devices; they make cards too. In docs/model.md → Backlog (new).
+- [ ] Projects, workspaces and this Mac: Show clearly when an agent is using the computer. In docs/model.md → Backlog (new).
+- [ ] Projects, workspaces and this Mac: Report a problem with logs and an example; a PR to fix it. In docs/model.md → Backlog (partly built).
+- [ ] Integrations and models: Rex, T3 Code and Orca. In docs/model.md → Backlog (designed).
+- [ ] Integrations and models: Free agents (opencode, OpenRouter), set up automatically. In docs/model.md → Backlog (new).
+- [ ] Integrations and models: Local LLMs in Settings, picked by our own benchmarks. In docs/model.md → Backlog (new).
+- [ ] Integrations and models: Fast browsers as integrations. In docs/model.md → Backlog (new).
+- [ ] Pico the mascot: Running; tired and sweating; rolling; dancing up and down. In docs/model.md → Backlog (new).

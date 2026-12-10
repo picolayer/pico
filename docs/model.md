@@ -703,6 +703,157 @@ components and the formats they use (part of steps C and D), the page by key (B)
 | Settings drawn by hand in each app | settings schemas |
 | UI Lab | the gallery of real components |
 
+## Backlog, mapped onto the model
+
+Ideas from 2026-12-10, each placed in the model: what it is there, which concepts carry it, and
+whether it exists today (*exists*), in part (*partly built*), is already designed above
+(*designed*), is new to the design (*new*), or needs your answer first (*to define*). None is
+built as part of this design; each is a request in [requests.md](requests.md).
+
+### People
+
+| Idea | In the model | Status |
+|---|---|---|
+| Notes about people: who they are, their priorities, how working with each differs, their roles and access | A person's page in sections: who they are (from the directories), priorities (goals, now and overall), how to work with them (what they prefer, how you write to them, what works, how they answer), roles (teams, projects, what they own), access (only from your words), and your own notes. Each field says where it came from; learned from your interactions and theirs. Private: never shown to them or quoted in drafts. | partly built |
+| Find and talk to corporate bots (Ampy at Amplified) | Bots are directory entities of kind bot, with what they can answer. Asking one is a send_message action (yours, or a policy's); its answers are untrusted messages in the thread. | new |
+| Hand tasks to interns and coworkers; ask people for missing context | A task's executor can be a person, not only an agent: Pico drafts the handoff or the questions (an approval card), follows up on a trigger, and their reply ends the run. | new |
+| Learn how well you respond, and shape communication to it | Attention events (how long you read, how long to answer) per card shape become rules for length and format. | partly built |
+| Learn from what you actually sent compared with Pico's draft | Each sent reply keeps the draft and what went out; the differences become writing rules, per person. | partly built |
+| Cross-team collaboration | To define: see the questions below. | to define |
+
+### Cards and the inbox
+
+| Idea | In the model | Status |
+|---|---|---|
+| Cards stay in sync with their sources (GitHub, Slack, …) | Live components drawn from entities. | designed |
+| New replies in a Slack thread update the card and the agent | Each reply is an event in the conversation's home thread; a task running in it gets it as information. | partly built |
+| Copy a card's key, to reference it in a reply to another | A copy button on the card's key; a key typed in a reply becomes an about link. | new |
+| A card's timeline: what came in, what was done, what happened | The card's page lists its events as a Timeline. | new |
+| Cards closed automatically go to a section to review and clear | Closed by Pico (resolved, expired, replaced) collect apart from what you closed, until you clear them. | new |
+| Cards stay while the work they started runs | A new card state, working: it stays, showing the task, until the work ends, then closes with the result. | new |
+| A card that comes back with more context keeps the earlier one in reach | A replaces link; the earlier card shows under the new one. | designed |
+| Show cards that have waited long without an answer | Their age on the card, and urgency rising with age, as signals already age. | partly built |
+| A reminder time typed in the prompt becomes a time pill | A trigger chip in the prompt, changed in place, like person pills. | new |
+| Out of usage: a clear app message with what's paused, not a card | An agent account's state, shown as a banner listing the paused agents and tasks. | designed |
+| Critical alerts | P0 cards as iOS Critical Alerts, which break through Focus and silent mode (Apple must grant the entitlement). | new |
+| Richer notifications than Apple's default | A custom notification view (an iOS notification content extension) showing the card's blocks. | to define |
+| Context modes (work, picolayer, ideas, personal), synced with Apple Focus; pick one at the top | A context selector filters every view; Apple Focus filters set it. | partly built |
+| Good visuals for work in stages and phases | A task's plan and phases as steps; subtasks as a tree. | new |
+| Agent trace timelines | A run's steps on a timeline: tools, files, time, tokens. | partly built |
+
+### PRs, issues and code
+
+| Idea | In the model | Status |
+|---|---|---|
+| A fast "Ready for review" button | A GitHub action, on cards, pills and the PR page. | designed |
+| The PR's page right in the app | Drawn by Pico from GitHub's data. | designed |
+| In a chosen project, all new work opens PRs and issues | A project policy: work lands as a PR, with an issue. | partly built |
+| An adversarial review of every new PR and issue, checked by the lead | A review task (another agent or model) on each new PR; the lead keeps only findings that cite the code and hold up, and drops the rest. | new |
+| Track comments on PRs; address them, or bring them to you to decide | Comments are events in the PR's home thread; work addresses them, or a card lays out what's asked and the options. | new |
+| A repo maintainer agent and Slack bot | A standing task per repo (triage, dependencies, flaky tests); a bot others can ask, within a policy (read-only answers, new issues). | new |
+| User stories first, for better behaviour tests | Work on a change starts with its user stories, then behaviour tests, then the change. | new |
+| Pico knows the best standards and practices for your stack | Standards per stack, given to workers and kept current. | new |
+| Long-term goals and incentives per project (lower cost, more reliable) | Project goals that the lead and workers weigh in every choice. | new |
+| Track and keep specs of systems you choose | A subject with a living spec, updated as the system changes. | new |
+| Unfinished bigger work ("a feature") stays in view with everything linked to it | A thread you keep open; the threads of its PRs and issues are part_of it. | new |
+
+### Proof
+
+| Idea | In the model | Status |
+|---|---|---|
+| Proof, not only checks: screenshots, videos, recordings, before and after, Playwright runs, all in the app | Evidence kept in the task's folder and shown on the card: new Video and Compare (before and after) formats. | new |
+| Require video, screenshot or recording verification | A project policy: which evidence done needs; done without it is flagged, as done without proof is today. | partly built |
+
+### The lead and its agents
+
+| Idea | In the model | Status |
+|---|---|---|
+| Ask questions before starting when details are missing | A choice or Form card before start_task; a policy says when to ask and when to assume. | new |
+| The lead sets goals for agents, checks in and steers them | Tasks carry success criteria; check-ins are triggers; steering is message_task. | new |
+| Agent-to-agent communication, through the lead | message_task between runs, relayed and filtered by the lead. | new |
+| Agents can start subagents (a swarm), allowed by the lead | Work that splits. | designed |
+| Pico decides and manages your agents: which, how much effort, for what | The lead picks agent, model and effort per task, learning from outcomes. | partly built |
+| Only specific agents in specific contexts | A context policy. | new |
+| Usage caps per kind of work (research, …) | Budgets per task kind; a run stops or asks at its cap. | new |
+| Estimate each request's tokens, time and cost | From similar past runs, shown when you hand work off. | new |
+| Usage left as "about N requests", not a percentage | From the average use per request, per agent account. | new |
+| Jev, to spend fewer tokens on decisions | Bounded choices (triage, which thread, card kind, which agent) go to a decision model first; unsure ones go to the lead. Pico already marks such steps (system1). | partly built |
+| Research what Anthropic and other labs advise for agent setups | A research task; what holds up becomes the lead's defaults. | new |
+| Sessions are short-lived; workspace and context are kept and handed over | A principle the model already has (short-lived work). | exists |
+| Pico learns from interactions | Learned rules, from your answers, edits and outcomes. | partly built |
+
+### The prompt
+
+| Idea | In the model | Status |
+|---|---|---|
+| A queue of prompts to review, edit and send later, so nothing goes unsaid | Drafts kept by the daemon; send the ones you want. | new |
+| Handoff: one prompt across devices; a screenshot on the phone is already attached on the Mac | The draft lives in the daemon and is live on every device, attachments included. | new |
+| Voice mode | Talk with Pico: speech in and out. | new |
+| Voice recognition as an integration | A speech-to-text kind. | new |
+
+### Slack and email
+
+| Idea | In the model | Status |
+|---|---|---|
+| Find conversations that may need your input, even untagged | Watched channels, plus relevance: your projects, your people, your promises. | partly built |
+| Mark messages and threads read when handled | A chat action, when the card closes. | new |
+| Know when you're sick or focusing; reply for you, then bring you back | Your status (Focus, calendar, or you say so); a reply you approve once, sent with the signature; what came in waits for you. | new |
+| A setting to add "Sent by Pico" to Slack and email messages | Per integration. | new |
+
+### Projects, workspaces and this Mac
+
+| Idea | In the model | Status |
+|---|---|---|
+| Open links in a chosen browser and profile, per project | Link rules, per project and integration. | new |
+| Project pages: history per context, an ideas queue, processed when you say or automatically; for new startups too | A project's page; ideas queued as tasks not started, run by you or by a policy. | new |
+| Worktrees set up automatically, better over time; images (devbox, Vagrant) to set up faster | Project setup learned from what fails; prebuilt images. | partly built |
+| Parallel workspaces for projects without git (video editing) | Workspace copies (APFS clones) so agents work side by side. | new |
+| Keep things clean: disk, leftover sessions, apps only while needed (Docker, Xcode) | Resources (apps, services, simulators) are entities that runs lease; started when needed, stopped when no run holds them. | new |
+| Keep working with the lid closed (Insomnia) | Keep the Mac awake during timed agent sessions. | new |
+| Watch connected devices; they make cards too | A devices integration: events, and cards from them. | new |
+| Show clearly when an agent is using the computer | An indicator (menu bar, island, a glow) with Stop. | new |
+| Report a problem with logs and an example; a PR to fix it | Feedback with logs and the card, handed as a task on Pico's own repo. | partly built |
+
+### Integrations and models
+
+| Idea | In the model | Status |
+|---|---|---|
+| Rex, T3 Code and Orca | Integrations (planned in design.md). | designed |
+| Free agents (opencode, OpenRouter), set up automatically | Agent integrations. | new |
+| Local LLMs in Settings, picked by our own benchmarks | Model integrations, benchmarked per kind of work. | new |
+| Fast browsers as integrations | A browser kind, for agents. | new |
+
+### Pico the mascot
+
+| Idea | In the model | Status |
+|---|---|---|
+| Running; tired and sweating; rolling; dancing up and down | New poses, tied to what's going on (busy, overloaded, many agents, all done). | new |
+
+### What the backlog adds to the model
+
+To fold into the concepts above as each is settled:
+
+- **A task's executor can be a person**: or a bot, not only an agent: handoff and follow-up are the same run.
+- **Evidence**: proof as screenshots, videos and before-and-after, with Video and Compare formats, and policies that require it.
+- **Threads nest and can stay open**: a feature or initiative is a thread you keep open; its PR threads are part_of it; projects have goals.
+- **A working state for cards**: a card stays while the work it started runs, then closes with the result.
+- **Closed by Pico**: outcomes Pico gave collect in their own section until you clear them.
+- **Prompt drafts are shared**: kept by the daemon, live on every device, queued to send later.
+- **Estimates and budgets**: per task and per kind of work, from past runs.
+- **Resources and workspaces**: apps and services runs lease, started and stopped by Pico; workspaces for projects without git.
+- **Your own state**: focus, sick, away, context: an entity that policies read.
+- **A decision model before the lead**: bounded choices go to a System-One model (Jev) first.
+
+### Questions for you
+
+- Cross-team collaboration: your Pico and teammates' Picos sharing threads and handing work to each other, or Pico working in team channels, or something else?
+- Replying while you're sick or focusing sends as you without asking each time. Is a reply you approve once, with "Sent by Pico", what you want?
+- "Custom cards for motivations instead of Apple ones": did you mean notifications, with a richer view than Apple's default?
+- The repo maintainer bot: who may ask it, and what may it do for them (answer, open issues, more)?
+- The agent trace timeline link (x.com) needs a sign-in to open. A screenshot or a few words on what you liked would help.
+- Jev: the System-One decision model from the recent papers? If so, for which choices first?
+
+
 ## Keep what works
 
 This is not a rewrite from scratch. Most of what Pico does today is right, and much of it came
