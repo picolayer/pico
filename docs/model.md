@@ -3,6 +3,59 @@
 **Status: proposal (2026-12-10).** What Pico's concepts should be, what each means, how they
 connect, and how to get there from today one step at a time. Nothing here is built yet.
 
+## Why Pico exists
+
+**Make decisions ten times faster, without having to know what bots or agents are.** Pico is a
+decision center for agentic work: a tray of what needs you, with everything else done for you,
+out of sight. Human-oriented, proactive agentic development.
+
+**The bet.** Software "factories" replace people with automated systems, which limits distributed
+work and personal autonomy. Pico bets the other way: it accelerates individuals. If agents are
+better than you at the work, they're also better at managing agents and at choosing what you need
+to see to make a high-level decision. What's left for you is the decision.
+
+**The only efficiency that matters is attention efficiency.** The costs are the load of deciding
+and understanding, and switching context. Everything in Pico is measured against them.
+
+**Principles.**
+
+- **Decisions are the core.** Everything exists to bring you the next decision, complete, and to
+  carry it out.
+- **Fluid, never noise.** The interface changes to fit what's needed right now. You don't need
+  tabs.
+- **Under the hood stays there.** You don't need to know about bots, agents, sessions or tokens.
+- **Stop babysitting agents.** The lead manages them: what they're given, how they're doing,
+  when to steer. You hear about it only when you're needed.
+- **Not a chat.** Chat is the wrong shape for working with agents; cards, threads and projects
+  are the shape.
+- **No development environment**, for you or for the agents. Agents work without one; you decide
+  without one.
+- **No long context, no drift.** Short sessions, with the context they need handed over.
+- **Learning, not skills.** Agents learn your preferences and how you work, all the time, and get
+  better at your tasks and systems. They're usually good enough already.
+- **One action to create.** Say it and it's on; never several taps or a form.
+- **Slack isn't the place for agents.** A shared space full of agents becomes a shared development
+  environment, and that's what everyone building "agents in shared spaces" ends up with. Slack is
+  for people.
+- **User experience is the center**; everything else is secondary.
+
+### What this changes in the design
+
+Read against these principles, some of what this document proposed goes too far. Proposed changes,
+yours to decide:
+
+| Principle | The design said | Proposed instead |
+|---|---|---|
+| Fluid; you don't need tabs | Views and layouts: Tabs, or Now and Threads | **One surface.** What needs you, then a line for what's going on, adapting to the moment: an open decision takes the space, and when nothing needs you it's calm. Threads, history, tasks, a person or a PR open by key, a pill, or asking, never by tab. (Today's Tabs and Threads layouts stay until you say otherwise.) |
+| Not a chat | Keep Chat as a view (open question) | **No Chat view.** What you say lives in its thread. A quick answer shows under the prompt, then settles into its thread. |
+| Under the hood stays there | Chips saying "4 agents", the trace view, agent accounts, usage in percent | **Outcomes on the main path, mechanics one level down.** Cards and threads speak in what happened and what to decide. Agents, runs, tokens and traces live on a task's "How it was done" and in developer mode. Usage shows only when it changes what you can do ("work paused until 15:00"). |
+| Agents choose what you need to see | Cards composed from components you turn on and off | **The lead composes each card**: what shows and which option is primary, learning from what you open, skip and change. Your toggles override it; they aren't setup. |
+| Slack isn't the place for agents | Picos and bots talking through Slack; a repo maintainer Slack bot | **Picos talk to each other directly**, over the agent protocol, never in team channels. Pico writes in Slack only what you send, as you, approved. Bots are asked directly where they allow it. The maintainer bot is rethought with this. |
+| No long context, no drift | The trace view's context window and "Compact now" | **Not on the main path.** Short runs make compaction rare; context size shows in developer mode, as a sign a run went on too long. |
+| Learning, not skills | "Standards and practices for your stack" | **Starting knowledge only**, adapted from your corrections; nothing for you to manage. |
+| No development environment | The PR page, diffs and logs in Pico | **For deciding, not editing**: review, approve, merge. "Open in editor" stays an escape hatch. |
+| Attention efficiency | Attention events are recorded | **The measure for everything**: time to decide, things read per decision, interruptions and context switches, per story, from attention events. Every feature says which of these it lowers, as the [stories](stories.md) set targets. |
+
 ## Why rethink it
 
 Pico grew one feature at a time, and each one added a concept or a field where it was needed.
@@ -1009,8 +1062,8 @@ lands.
 - **"Thread" or another word?** Pico's thread is bigger than a Slack thread and can contain
   several. Proposed: keep "thread" (it's what you see), and call Slack's "conversations" inside
   Pico.
-- **Does Chat stay?** If every request is a thread, Chat is only your side of the conversation.
-  Proposed: keep it as a view, since the prompt and quick answers live there.
+- **Does Chat stay?** Proposed now: no (see Why Pico exists → What this changes). What you say lives
+  in its thread; a quick answer shows under the prompt, then settles into its thread.
 - **How strict about events?** Fully rebuildable state (replay the events) makes sync to the
   phone and debugging easier, but costs more now. Proposed: events written with the state change,
   not replayed, and decide on replay later.
