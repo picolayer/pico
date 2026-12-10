@@ -3,7 +3,7 @@ use crate::events::{Actor, Event, Kind, Log};
 use crate::model::{Model, touches};
 use crate::requests::said;
 use anyhow::Result;
-use pico_protocol::{Answer, Card, CardContent, CardState, Patch, Request, View, now_ms};
+use pico_protocol::{Answer, Card, CardContent, CardState, Patch, Request, View};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -56,6 +56,20 @@ struct Inner {
     model: Model,
 }
 
+impl Inner {
+    /// The card at `key`, if it's in the inbox.
+    fn card(&self, key: &str) -> Result<&Card, CardError> {
+        self.model.cards.get(key).ok_or_else(|| CardError::NotFound(key.into()))
+    }
+}
+
+/// Milliseconds since the Unix epoch, now: the one clock everything is stamped with.
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
 impl Hub {
     /// The hub whose log is at `path`, its view rebuilt from the log.
     pub fn open(path: &Path) -> Result<Hub> {
@@ -89,7 +103,7 @@ impl Hub {
     }
 
     /// Now, by the hub's clock.
-    pub fn now(&self) -> i64 {
+    pub(crate) fn now(&self) -> i64 {
         (self.clock)()
     }
 
@@ -99,13 +113,13 @@ impl Hub {
         self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    /// Append `kind` to the log and take it into the view, then tell every client. `inner` has
-    /// been held since whatever was checked before, so nothing changed in between.
-    fn commit(&self, mut inner: MutexGuard<'_, Inner>, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
+    /// Append `kind` to the log, take it into the view and tell every client, all under the lock
+    /// the caller has held since its checks: nothing changes in between, and clients hear the
+    /// changes in the order of the log (a patch heard after a later one would be skipped).
+    fn commit(&self, inner: &mut Inner, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
         let event = inner.log.append(actor, kind, at)?;
         let patch = inner.model.apply(&event);
         let next = inner.model.cards.next_hold();
-        drop(inner);
         self.holds.send_if_modified(|h| std::mem::replace(h, next) != next);
         if let Some(p) = patch {
             let _ = self.changes.send(p);
@@ -120,7 +134,7 @@ impl Hub {
             return Err(SayError::Blank);
         }
         let text: Arc<str> = text.into();
-        let event = self.commit(self.inner(), Actor::You, Kind::Said { text: Arc::clone(&text) }, self.now())?;
+        let event = self.commit(&mut self.inner(), Actor::You, Kind::Said { text: Arc::clone(&text) }, self.now())?;
         Ok(said(event.seq, event.at, text))
     }
 
@@ -129,25 +143,24 @@ impl Hub {
         if let Some(problem) = card.problem() {
             return Err(CardError::Invalid(problem));
         }
-        let event = self.commit(self.inner(), Actor::Pico, Kind::CardUp { card }, self.now())?;
-        self.card(&key_of(event.seq))
+        let mut inner = self.inner();
+        let event = self.commit(&mut inner, Actor::Pico, Kind::CardUp { card }, self.now())?;
+        Ok(inner.card(&key_of(event.seq))?.clone())
     }
 
     /// You opened card `key`: it's no longer new, on any device.
     pub fn open_card(&self, key: &str) -> Result<Card, CardError> {
-        let inner = self.inner();
-        let card = inner.model.cards.get(key).ok_or_else(|| CardError::NotFound(key.into()))?;
-        if !card.new {
-            return Ok(card.clone());
+        let mut inner = self.inner();
+        if inner.card(key)?.new {
+            self.commit(&mut inner, Actor::You, Kind::CardOpened { key: key.into() }, self.now())?;
         }
-        self.commit(inner, Actor::You, Kind::CardOpened { card: key.into() }, self.now())?;
-        self.card(key)
+        Ok(inner.card(key)?.clone())
     }
 
     /// You answered card `key`: held for a while, then it closes unless you take it back.
     pub fn answer(&self, key: &str, answer: Answer) -> Result<Card, CardError> {
-        let inner = self.inner();
-        let card = inner.model.cards.get(key).ok_or_else(|| CardError::NotFound(key.into()))?;
+        let mut inner = self.inner();
+        let card = inner.card(key)?;
         if card.state != CardState::Up {
             return Err(CardError::NotUp(key.into()));
         }
@@ -157,32 +170,31 @@ impl Hub {
             return Err(CardError::NoSuchOption { key: key.into(), option: option.clone() });
         }
         let now = self.now();
-        let kind = Kind::CardAnswered { card: key.into(), answer, until: now + self.hold_ms };
-        self.commit(inner, Actor::You, kind, now)?;
-        self.card(key)
+        let kind = Kind::CardAnswered { key: key.into(), answer, until: now + self.hold_ms };
+        self.commit(&mut inner, Actor::You, kind, now)?;
+        Ok(inner.card(key)?.clone())
     }
 
     /// You took back your answer to card `key` before it counted: it's up again.
     pub fn undo(&self, key: &str) -> Result<Card, CardError> {
-        let inner = self.inner();
-        let card = inner.model.cards.get(key).ok_or_else(|| CardError::NotFound(key.into()))?;
-        if !matches!(card.state, CardState::Held { .. }) {
+        let mut inner = self.inner();
+        if !matches!(inner.card(key)?.state, CardState::Held { .. }) {
             return Err(CardError::NotHeld(key.into()));
         }
-        self.commit(inner, Actor::You, Kind::CardUnheld { card: key.into() }, self.now())?;
-        self.card(key)
+        self.commit(&mut inner, Actor::You, Kind::CardUnheld { key: key.into() }, self.now())?;
+        Ok(inner.card(key)?.clone())
     }
 
     /// Close every card whose hold is over: its answer counts, and it leaves the inbox. How many.
     pub fn settle(&self) -> Result<usize> {
         let mut closed = 0;
         loop {
-            let inner = self.inner();
+            let mut inner = self.inner();
             let now = self.now();
-            let Some((key, answer)) = inner.model.cards.due(now).into_iter().next() else {
+            let Some((key, answer)) = inner.model.cards.next_due(now) else {
                 return Ok(closed);
             };
-            self.commit(inner, Actor::Pico, Kind::CardClosed { card: key, answer }, now)?;
+            self.commit(&mut inner, Actor::Pico, Kind::CardClosed { key, answer }, now)?;
             closed += 1;
         }
     }
@@ -190,10 +202,6 @@ impl Hub {
     /// When the next hold ends, from now on.
     pub fn holds(&self) -> watch::Receiver<Option<i64>> {
         self.holds.subscribe()
-    }
-
-    fn card(&self, key: &str) -> Result<Card, CardError> {
-        self.inner().model.cards.get(key).cloned().ok_or_else(|| CardError::NotFound(key.into()))
     }
 
     /// Everything clients show, now.
@@ -207,9 +215,7 @@ impl Hub {
         let inner = self.inner();
         let mut last: HashMap<String, u64> = HashMap::new();
         for e in inner.log.after(cursor)? {
-            if let Some(key) = touches(&e) {
-                last.insert(key, e.seq);
-            }
+            last.insert(touches(&e), e.seq);
         }
         let mut patches: Vec<Patch> =
             last.into_iter().map(|(key, seq)| Patch { cursor: seq, value: inner.model.item(&key), key }).collect();

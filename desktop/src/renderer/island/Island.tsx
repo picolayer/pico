@@ -7,9 +7,9 @@
 // Its window is always there, see-through: this page tells the app where the island is, and the
 // pointer goes through everywhere else.
 
-import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ISLAND, type IslandShape, STAND_IN_WIDTH } from '../../shared/surfaces'
+import { ISLAND, type IslandShape, type Rect, STAND_IN_WIDTH } from '../../shared/surfaces'
 import { useApi } from '../api'
 import { Inbox } from '../inbox/Inbox'
 import { usePainted, useSettings } from '../look'
@@ -65,55 +65,45 @@ export function Island() {
     void api.islandShape().then(setShape)
     return api.onIslandShape(setShape)
   }, [api])
-  /** Where it is now, for what the app says next. */
   const opens = shown?.settings.config.app.island_opens ?? 'hover'
-  const now = useRef({ shape, phase, opens })
-  now.current = { shape, phase, opens }
   // Opening on hover: the pointer resting on the notch opens it; leaving the island closes it,
   // unless you've started typing in it.
   const hovering = useRef<number | undefined>(undefined)
-  useEffect(
-    () =>
-      api.onIslandPointer((inside) => {
-        setPointerOn(inside)
-        clearTimeout(hovering.current)
-        const { phase: at, opens: how } = now.current
-        if (how !== 'hover') return
-        const typing = (document.querySelector<HTMLInputElement>('[data-testid=prompt]')?.value ?? '').trim() !== ''
-        if (inside && at !== 'open') hovering.current = window.setTimeout(() => api.openIsland('hover'), HOVER_OPEN_MS)
-        else if (!inside && at === 'open' && !typing) {
-          hovering.current = window.setTimeout(() => api.dismiss(), HOVER_CLOSE_MS)
-        }
-      }),
-    [api],
-  )
+  const onPointer = useEffectEvent((inside: boolean) => {
+    setPointerOn(inside)
+    clearTimeout(hovering.current)
+    if (opens !== 'hover') return
+    const typing = (document.querySelector<HTMLInputElement>('[data-testid=prompt]')?.value ?? '').trim() !== ''
+    if (inside && phase !== 'open') hovering.current = window.setTimeout(() => api.openIsland(), HOVER_OPEN_MS)
+    else if (!inside && phase === 'open' && !typing) {
+      hovering.current = window.setTimeout(() => api.dismiss(), HOVER_CLOSE_MS)
+    }
+  })
+  useEffect(() => api.onIslandPointer((inside) => onPointer(inside)), [api])
   const island = useRef<HTMLDivElement>(null)
-  useEffect(
-    () =>
-      api.onIslandOpen((s) => {
-        turn.current++
-        setSettled(false)
-        // Out of the notch it rests in (or back out, if it was going in), from the next frame.
-        if (JSON.stringify(s) === JSON.stringify(now.current.shape) && now.current.phase !== 'open') {
-          setPhase('open')
-          return
-        }
-        // Another notch: at rest in it first (drawn so at once, its style worked out now), then out.
-        flushSync(() => {
-          setShape(s)
-          setPhase('rest')
-        })
-        void island.current?.getBoundingClientRect()
-        setPhase('open')
-      }),
-    [api],
-  )
+  const onOpen = useEffectEvent((s: IslandShape) => {
+    turn.current++
+    setSettled(false)
+    // Out of the notch it rests in (or back out, if it was going in), from the next frame.
+    if (JSON.stringify(s) === JSON.stringify(shape) && phase !== 'open') {
+      setPhase('open')
+      return
+    }
+    // Another notch: at rest in it first (drawn so at once, its style worked out now), then out.
+    flushSync(() => {
+      setShape(s)
+      setPhase('rest')
+    })
+    void island.current?.getBoundingClientRect()
+    setPhase('open')
+  })
+  useEffect(() => api.onIslandOpen((s) => onOpen(s)), [api])
   // Back in the notch once it has shrunk into it (or at once, with Reduce Motion): typing goes
   // back to the app you were in.
-  const rested = () => {
+  const rested = useCallback(() => {
     setPhase('rest')
     api.closed()
-  }
+  }, [api])
   useEffect(
     () =>
       api.onIslandClose(() => {
@@ -127,7 +117,7 @@ export function Island() {
         // Closed before it had grown, nothing moves and no transition ends: done after as long anyway.
         setTimeout(() => turn.current === mine && rested(), CLOSING_MS + 50)
       }),
-    [api],
+    [api, rested],
   )
   // As tall as what it shows: the shape follows the inbox as rows come and go.
   useLayoutEffect(() => {
@@ -156,10 +146,10 @@ export function Island() {
 
   // Where the island is, for the app: the pointer goes through everywhere else. At rest, the
   // notch, or where it would be (resting there, or a click, opens it).
-  const centred = (width: number, height: number) => ({ x: (innerWidth - width) / 2, y: 0, width, height })
+  const centred = (width: number, height: number): Rect => ({ x: (innerWidth - width) / 2, y: 0, width, height })
   const hot = open ? centred(ISLAND.width + EAR * 2, bodyHeight) : centred(notchLike.width + EAR * 2, top)
   const hotKey = JSON.stringify(hot)
-  useEffect(() => api.islandHot(JSON.parse(hotKey)), [api, hotKey])
+  useEffect(() => api.islandHot(JSON.parse(hotKey) as Rect), [api, hotKey])
 
   // The island is drawn at its open size all along, still; what shows of it is clipped to its
   // outline now (the notch, or open), and the outline moves. The compositor animates a clip by
@@ -196,7 +186,7 @@ export function Island() {
         // A click on the notch opens it; open, a click in the black band along its top (where the
         // notch is) puts it back, as Esc does.
         onMouseDown={(e) => {
-          if (!open) api.openIsland('click')
+          if (!open) api.openIsland()
           else if (e.clientY < top) api.dismiss()
         }}
       >

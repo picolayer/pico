@@ -30,6 +30,16 @@ function widthOf(text: string, field: HTMLInputElement): number {
 
 export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<HTMLInputElement> }) {
   const field = useRef<HTMLInputElement | null>(null)
+  // The same function from one render to the next (the caret blinking draws the field again), so
+  // React doesn't let go of the field and take it again each time.
+  const attach = useCallback(
+    (el: HTMLInputElement | null) => {
+      field.current = el
+      if (typeof ref === 'function') ref(el)
+      else if (ref) ref.current = el
+    },
+    [ref],
+  )
   const [caret, setCaret] = useState<Caret | null>(null)
 
   const place = useCallback(() => {
@@ -86,14 +96,7 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
 
   return (
     <div className="prompt-field">
-      <input
-        {...props}
-        ref={(el) => {
-          field.current = el
-          if (typeof ref === 'function') ref(el)
-          else if (ref) ref.current = el
-        }}
-      />
+      <input {...props} ref={attach} />
       {caret && (
         <span
           className="caret"

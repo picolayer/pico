@@ -283,9 +283,7 @@ test('the pointer resting on the notch opens the island; leaving closes it, unle
 })
 
 test('set to open on a click, the island ignores the pointer and opens when the notch is clicked', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pico-e2e-'))
-  writeFileSync(join(dir, 'config.toml'), '[app]\nview = "island"\nisland_opens = "click"\n')
-  const { app, view: island } = await launch({ dir, view: 'island', env: { PICO_NOTCH: '185x32' } })
+  const { app, view: island } = await islandWith('island_opens = "click"\n', { PICO_NOTCH: '185x32' })
   const shape = island.getByTestId('island')
   await island.getByTestId('prompt').waitFor({ state: 'attached' })
   await pointer(app, true)

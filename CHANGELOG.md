@@ -43,8 +43,14 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - Settings' pages are no wider than 640 points, in the middle of a wide window.
 - The window and Settings are framed: the sidebar on the window's ground, what's open in a
   rounded panel inset from the window's edges.
+- Code review of the hub and the app: dead code gone, shared types defined once, the hub's API
+  calls all off its async threads, React's hook rules checked by the linter.
 
 ### Fixed
+- Two changes written at the same moment could reach a client in the wrong order, and it then
+  dropped one; the hub now sends each change while it still holds the log.
+- The Undo fuse jumped ahead when its row was drawn again (a pick, the time moving on).
+- "Up to date, as of …" in Settings moves on by itself.
 - The island closes at once on any click outside it. Opened by a click a second time, a click
   outside left it open: a click on the notch makes Pico the app in front, and Electron then drops
   macOS's word that the island lost the keyboard. It now also closes as Pico stops being the app in
@@ -108,6 +114,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - No white flash when Settings opens or closes: its window has the theme's background from the
   start (and when the theme or the system's appearance changes), and shows once it has drawn
   itself in the theme.
+
+### Security
+- A window can no longer be navigated away from its page (a file dropped on it replaced the page,
+  with Pico's API still reachable from it), nor open others.
+- A setting sent from a window is written only if it's a string, a yes/no or a number.
 
 ### Added
 - Theme **nord**, in Nord's official colours (nordtheme.com): Polar Night and Snow Storm for

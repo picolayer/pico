@@ -9,9 +9,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { SurfaceName } from '../src/shared/config'
-import { VIEW_LIMIT } from '../src/shared/protocol'
+import { type CardContent, VIEW_LIMIT } from '../src/shared/protocol'
 import { hotkey, launch, putUp, sayElsewhere } from '../e2e/app'
-import type { CardContent } from '../src/shared/protocol'
 import { save } from './report'
 import { frameWork, frames, late, longTasks, responds, step, traced, vsync } from './trace'
 
@@ -83,7 +82,9 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
         }, to)
         await page.waitForTimeout(1200)
       }
-      // A card opened and closed, again and again: ↓ to the first, Return, ←.
+      // A card opened and closed, again and again: ↓ to the first, Return, ←. Picking it is a
+      // step of its own, so its keys don't count as the glide's frames.
+      await mark('pick')
       await page.keyboard.press('Escape')
       await page.keyboard.press('ArrowDown')
       await page.waitForTimeout(100)

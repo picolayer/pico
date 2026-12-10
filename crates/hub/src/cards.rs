@@ -35,24 +35,24 @@ impl Cards {
                 self.open.insert(key.clone(), up);
                 Some(key)
             }
-            Kind::CardOpened { card } => {
-                self.open.get_mut(card)?.new = false;
-                Some(card.clone())
+            Kind::CardOpened { key } => {
+                self.open.get_mut(key)?.new = false;
+                Some(key.clone())
             }
-            Kind::CardAnswered { card, answer, until } => {
-                let c = self.open.get_mut(card)?;
+            Kind::CardAnswered { key, answer, until } => {
+                let c = self.open.get_mut(key)?;
                 // Answering it is seeing it.
                 c.new = false;
                 c.state = CardState::Held { answer: answer.clone(), until: *until };
-                Some(card.clone())
+                Some(key.clone())
             }
-            Kind::CardUnheld { card } => {
-                self.open.get_mut(card)?.state = CardState::Up;
-                Some(card.clone())
+            Kind::CardUnheld { key } => {
+                self.open.get_mut(key)?.state = CardState::Up;
+                Some(key.clone())
             }
-            Kind::CardClosed { card, .. } => {
-                self.open.remove(card)?;
-                Some(card.clone())
+            Kind::CardClosed { key, .. } => {
+                self.open.remove(key)?;
+                Some(key.clone())
             }
         }
     }
@@ -68,18 +68,16 @@ impl Cards {
         all
     }
 
-    /// The held cards whose hold is over at `now`, with their answers, oldest hold first.
-    pub fn due(&self, now: i64) -> Vec<(String, Answer)> {
-        let mut due: Vec<_> = self
-            .open
+    /// The held card whose hold ended first, if one is over at `now`, with its answer.
+    pub fn next_due(&self, now: i64) -> Option<(String, Answer)> {
+        self.open
             .values()
             .filter_map(|c| match &c.state {
-                CardState::Held { answer, until } if *until <= now => Some((*until, c.key.clone(), answer.clone())),
+                CardState::Held { answer, until } if *until <= now => Some((*until, c.seq, &c.key, answer)),
                 _ => None,
             })
-            .collect();
-        due.sort_by_key(|(until, ..)| *until);
-        due.into_iter().map(|(_, key, answer)| (key, answer)).collect()
+            .min_by_key(|&(until, seq, ..)| (until, seq))
+            .map(|(.., key, answer)| (key.clone(), answer.clone()))
     }
 
     /// When the next hold ends, if any card is held.

@@ -2,91 +2,78 @@
 //! calls it.
 
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, Card, CardContent, Health, Patch, Request, Say, View};
-use std::io::{BufRead, BufReader};
+use pico_protocol::{Answer, Card, CardContent, Health, Listening, Patch, Request, Say, View};
+use serde::de::DeserializeOwned;
+use std::io::{BufRead as _, BufReader};
 use std::path::Path;
+use ureq::Body;
+use ureq::http::Response;
+use ureq::typestate::WithBody;
 
 #[derive(Clone)]
 pub struct Client {
     base: String,
-    token: String,
+    /// The `Authorization` header: the hub's token, as a bearer.
+    authorization: String,
     agent: ureq::Agent,
 }
 
 impl Client {
-    pub fn new(base: impl Into<String>, token: impl Into<String>) -> Client {
+    pub fn new(base: impl Into<String>, token: &str) -> Client {
         let agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
-        Client { base: base.into(), token: token.into(), agent }
+        Client { base: base.into(), authorization: format!("Bearer {token}"), agent }
     }
 
     /// The hub whose files are in `dir`: its port from `hub.json`, its token from `token`.
     pub fn from_dir(dir: &Path) -> Result<Client> {
-        let hub: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(dir.join("hub.json")).context("the hub hasn't started")?)?;
-        let port = hub["port"].as_u64().context("hub.json has no port")?;
+        let listening = std::fs::read_to_string(dir.join("hub.json")).context("the hub hasn't started")?;
+        let Listening { port } = serde_json::from_str(&listening).context("hub.json has no port")?;
         let token = std::fs::read_to_string(dir.join("token")).context("the hub has no token")?;
         Ok(Client::new(format!("http://127.0.0.1:{port}"), token.trim()))
     }
 
-    fn auth(&self) -> String {
-        format!("Bearer {}", self.token)
-    }
-
     pub fn health(&self) -> Result<Health> {
-        let mut r = self.agent.get(format!("{}/v1/health", self.base)).call()?;
-        Ok(r.body_mut().read_json()?)
+        read(self.agent.get(format!("{}/v1/health", self.base)).call()?)
     }
 
     /// Tell Pico `text`.
     pub fn say(&self, text: &str) -> Result<Request> {
-        self.post("/v1/say", &Say { text: text.into() })
+        read(self.post("/v1/say").send_json(Say { text: text.into() })?)
     }
 
-    /// POST `body` to `path`, and read back what the hub answers with.
-    fn post<T: serde::de::DeserializeOwned>(&self, path: &str, body: &impl serde::Serialize) -> Result<T> {
-        let mut r =
-            self.agent.post(format!("{}{path}", self.base)).header("Authorization", &self.auth()).send_json(body)?;
-        if !r.status().is_success() {
-            bail!("{}", r.body_mut().read_to_string().unwrap_or_else(|_| r.status().to_string()));
-        }
-        Ok(r.body_mut().read_json()?)
+    /// A POST to `path`, with the token.
+    fn post(&self, path: &str) -> ureq::RequestBuilder<WithBody> {
+        self.agent.post(format!("{}{path}", self.base)).header("Authorization", &self.authorization)
     }
 
     /// Put a card up in the inbox.
     pub fn put_up(&self, card: &CardContent) -> Result<Card> {
-        self.post("/v1/cards", card)
+        read(self.post("/v1/cards").send_json(card)?)
     }
 
     /// You opened card `key`.
     pub fn open_card(&self, key: &str) -> Result<Card> {
-        self.post(&format!("/v1/cards/{key}/open"), &serde_json::json!({}))
+        read(self.post(&format!("/v1/cards/{key}/open")).send_empty()?)
     }
 
     /// Answer card `key`: held for a few seconds, then it counts.
     pub fn answer(&self, key: &str, answer: &Answer) -> Result<Card> {
-        self.post(&format!("/v1/cards/{key}/answer"), answer)
+        read(self.post(&format!("/v1/cards/{key}/answer")).send_json(answer)?)
     }
 
     /// Take back the answer to card `key` while it's held.
     pub fn undo(&self, key: &str) -> Result<Card> {
-        self.post(&format!("/v1/cards/{key}/undo"), &serde_json::json!({}))
+        read(self.post(&format!("/v1/cards/{key}/undo")).send_empty()?)
     }
 
     /// Ask the hub to stop: it finishes what's under way, ends the streams and exits.
     pub fn stop(&self) -> Result<()> {
-        let r = self.agent.post(format!("{}/v1/stop", self.base)).header("Authorization", &self.auth()).send_empty()?;
-        if !r.status().is_success() {
-            bail!("{}", r.status());
-        }
+        taken(self.post("/v1/stop").send_empty()?)?;
         Ok(())
     }
 
     pub fn view(&self) -> Result<View> {
-        let mut r = self.agent.get(format!("{}/v1/view", self.base)).header("Authorization", &self.auth()).call()?;
-        if !r.status().is_success() {
-            bail!("{}", r.status());
-        }
-        Ok(r.body_mut().read_json()?)
+        read(self.agent.get(format!("{}/v1/view", self.base)).header("Authorization", &self.authorization).call()?)
     }
 
     /// Read the live stream from after `cursor`, calling `on_patch` for each change, until it
@@ -95,13 +82,10 @@ impl Client {
         let r = self
             .agent
             .get(format!("{}/v1/stream?after={cursor}", self.base))
-            .header("Authorization", &self.auth())
+            .header("Authorization", &self.authorization)
             .header("Accept", "text/event-stream")
             .call()?;
-        if !r.status().is_success() {
-            bail!("{}", r.status());
-        }
-        let reader = BufReader::new(r.into_body().into_reader());
+        let reader = BufReader::new(taken(r)?.into_body().into_reader());
         for line in reader.lines() {
             let line = line?;
             if let Some(data) = line.strip_prefix("data:") {
@@ -113,4 +97,20 @@ impl Client {
         }
         Ok(())
     }
+}
+
+/// The hub's answer, if it took the call; if not, the hub's sentence for why (or the status, when
+/// it gave none) as the error.
+fn taken(mut r: Response<Body>) -> Result<Response<Body>> {
+    let status = r.status();
+    if !status.is_success() {
+        let why = r.body_mut().read_to_string().unwrap_or_default();
+        bail!("{}", if why.is_empty() { status.to_string() } else { why });
+    }
+    Ok(r)
+}
+
+/// What the hub answered with, if it took the call.
+fn read<T: DeserializeOwned>(r: Response<Body>) -> Result<T> {
+    Ok(taken(r)?.body_mut().read_json()?)
 }

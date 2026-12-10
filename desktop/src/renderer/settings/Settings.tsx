@@ -48,7 +48,7 @@ function Segments<T extends string>(props: {
       className="rounded-md border bg-secondary p-0.5"
       spacing={0.5}
       value={[props.value]}
-      onValueChange={(v: string[]) => v[0] && props.onChange(v[0] as T)}
+      onValueChange={(v) => v[0] && props.onChange(v[0])}
     >
       {props.values.map((v) => (
         <ToggleGroupItem
@@ -249,7 +249,12 @@ function ThemeName(props: { name: string; names: string[]; colors: string[] }) {
 /** A text field kept with Return or by leaving it, if it changed. */
 function Field(props: { id: string; value: string; placeholder: string; onCommit: (v: string) => void }) {
   const [text, setText] = useState(props.value)
-  useEffect(() => setText(props.value), [props.value])
+  // The setting changed (here, or in the file): the field shows it, as it's drawn.
+  const [was, setWas] = useState(props.value)
+  if (props.value !== was) {
+    setWas(props.value)
+    setText(props.value)
+  }
   const commit = () => {
     if (text.trim() !== props.value) props.onCommit(text.trim())
   }
@@ -275,6 +280,14 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     void api.updates().then(setStatus)
     return api.onUpdates(setStatus)
   }, [api])
+  // "Up to date, as of 2h ago" moves on by itself: the time, every minute it shows.
+  const [now, setNow] = useState(() => Date.now())
+  const ticking = status.kind === 'upToDate'
+  useEffect(() => {
+    if (!ticking) return
+    const t = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(t)
+  }, [ticking])
   if (!shown) return []
 
   const { app, appearance: a, updates } = shown.settings.config
@@ -342,7 +355,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       words: 'version check update upgrade',
       control: (
         <div className="flex items-center gap-3">
-          <span className="status">{updateLabel(status, Date.now())}</span>
+          <span className="status">{updateLabel(status, now)}</span>
           <Button
             variant="outline"
             data-testid="update"

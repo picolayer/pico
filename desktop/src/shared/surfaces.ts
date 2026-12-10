@@ -16,5 +16,13 @@ export interface IslandShape {
   menuBar: number
 }
 
+/** A rectangle in a window, in points from its top left. */
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 /** On a screen without a notch, the notch the island stands at rest as: as wide as a MacBook's. */
 export const STAND_IN_WIDTH = 185

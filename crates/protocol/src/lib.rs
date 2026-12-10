@@ -59,8 +59,7 @@ pub struct Fact {
     pub tone: Tone,
 }
 
-/// A piece of what a card says, in order. Each has a plain-text form ([`Block::plain`]), so
-/// anything can show it.
+/// A piece of what a card says, in order.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Block {
@@ -70,18 +69,6 @@ pub enum Block {
 
 /// The most facts a Facts block holds.
 pub const MAX_FACTS: usize = 6;
-
-impl Block {
-    /// The block as plain text.
-    pub fn plain(&self) -> String {
-        match self {
-            Block::Text { text } => text.to_string(),
-            Block::Facts { facts } => {
-                facts.iter().map(|f| format!("{}: {}", f.label, f.value)).collect::<Vec<_>>().join("\n")
-            }
-        }
-    }
-}
 
 /// One answer a choice offers (or a next step a note does).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,15 +134,6 @@ impl CardContent {
             return Some(format!("at most {MAX_FACTS} facts in a block, not {n}"));
         }
         None
-    }
-
-    /// The answer Return takes: the suggested option of a choice, Done for a note. A choice
-    /// with no suggestion has none, so it's never taken by a key alone.
-    pub fn primary(&self) -> Option<Answer> {
-        match self.kind {
-            CardKind::Note => Some(Answer::Done),
-            CardKind::Choice => self.suggested.as_ref().map(|id| Answer::Chose { option: id.clone() }),
-        }
     }
 }
 
@@ -239,18 +217,17 @@ pub struct Say {
     pub text: String,
 }
 
-/// Milliseconds since the Unix epoch, now: the one clock everything is stamped with.
-pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
-}
-
 /// Whether the hub is up, and which build.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Health {
     pub ok: bool,
     pub version: String,
+}
+
+/// Where a running hub listens: what it writes to `hub.json` in its folder, for clients.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Listening {
+    pub port: u16,
 }
 
 impl View {
@@ -368,8 +345,5 @@ mod tests {
         assert_eq!(c.problem().as_deref(), Some("the suggestion \"c\" isn't an option"));
         c.suggested = Some("b".into());
         assert_eq!(c.problem(), None);
-        assert_eq!(c.primary(), Some(Answer::Chose { option: "b".into() }));
-        c.suggested = None;
-        assert_eq!(c.primary(), None, "a choice with no suggestion isn't taken by a key");
     }
 }

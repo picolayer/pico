@@ -12,6 +12,7 @@ import { Settings as Gear } from 'lucide-react'
 import {
   type Action,
   type PanelState,
+  type RowState,
   SLOW_MS,
   ids,
   initial,
@@ -262,7 +263,7 @@ const Rows = memo(function Rows(props: {
 /** Something you told Pico: drawn again only when what it shows changes. */
 const RequestRow = memo(function RequestRow(props: {
   text: string
-  kind: 'sending' | 'failed' | 'kept'
+  kind: RowState['kind']
   status: string
   selected: boolean
 }) {

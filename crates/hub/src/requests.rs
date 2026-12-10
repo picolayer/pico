@@ -31,7 +31,12 @@ impl Requests {
     }
 }
 
+/// The key of what you said as event `seq`.
+pub fn key_of(seq: u64) -> String {
+    format!("m{seq}")
+}
+
 /// The request for something you said, as event `seq`.
 pub fn said(seq: u64, at: i64, text: Arc<str>) -> Request {
-    Request { key: format!("m{seq}"), seq, text, at }
+    Request { key: key_of(seq), seq, text, at }
 }

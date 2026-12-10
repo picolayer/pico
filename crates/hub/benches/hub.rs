@@ -18,14 +18,14 @@ fn filled(n: usize) -> (tempfile::TempDir, Hub) {
 }
 
 fn benches(c: &mut Criterion) {
-    let (_dir, hub) = filled(100_000);
+    let (dir, hub) = filled(100_000);
     c.bench_function("say, 100k in the log", |b| b.iter(|| hub.say(black_box("check the deploy")).unwrap()));
     c.bench_function("view, 100k in the log", |b| b.iter(|| black_box(hub.view())));
     c.bench_function("since: the last 50 changes", |b| {
         let cursor = hub.view().cursor - 50;
         b.iter(|| black_box(hub.since(cursor).unwrap()));
     });
-    let path = _dir.path().join("hub.db");
+    let path = dir.path().join("hub.db");
     let mut g = c.benchmark_group("start");
     g.sample_size(10);
     g.bench_function("open: rebuild from 100k events", |b| {

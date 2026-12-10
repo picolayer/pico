@@ -3,7 +3,7 @@
 // with its key: Return the suggested option (a note's Done), ⌘1–⌘9 any. Answered, it folds into
 // one line saying what you did, with Undo, a fuse running down until the answer counts and it goes.
 
-import { type CSSProperties, Fragment, type MouseEvent, memo } from 'react'
+import { type CSSProperties, Fragment, type MouseEvent, memo, useState } from 'react'
 import { CircleHelp, CornerDownLeft, Info } from 'lucide-react'
 import { type Answer, type Card, primary } from '../../shared/protocol'
 import { ago } from '../../shared/time'
@@ -12,11 +12,11 @@ import { Button } from '../components/ui/button'
 /** What you can do with a card, in order, with what each answers: its options, then a note's Done. */
 export function actions(card: Card): { label: string; answer: Answer; primary: boolean }[] {
   const main = primary(card)
-  const same = (a: Answer) => JSON.stringify(a) === JSON.stringify(main)
-  const options = card.options.map((o) => {
-    const answer: Answer = { type: 'chose', option: o.id }
-    return { label: o.label, answer, primary: same(answer) }
-  })
+  const options = card.options.map((o) => ({
+    label: o.label,
+    answer: { type: 'chose', option: o.id } satisfies Answer,
+    primary: main?.type === 'chose' && main.option === o.id,
+  }))
   return card.kind === 'note' ? [...options, { label: 'Done', answer: { type: 'done' }, primary: true }] : options
 }
 
@@ -75,12 +75,7 @@ export const CardRow = memo(function CardRow(props: {
             >
               Undo
             </button>
-            {/* Runs down to the moment the answer counts; drawn by the compositor alone. */}
-            <span
-              key={card.until}
-              className="fuse"
-              style={{ '--hold': `${Math.max(0, card.until - Date.now())}ms` } as CSSProperties}
-            />
+            <Fuse key={card.until} until={card.until} />
           </>
         ) : (
           <>
@@ -95,6 +90,13 @@ export const CardRow = memo(function CardRow(props: {
     </div>
   )
 })
+
+/** Runs down to the moment an answer counts (`until`), drawn by the compositor alone. How long is
+ * read once, as it starts: read again as the row is drawn again (a pick, a tick), it would jump. */
+function Fuse(props: { until: number }) {
+  const [ms] = useState(() => Math.max(0, props.until - Date.now()))
+  return <span className="fuse" style={{ '--hold': `${ms}ms` } as CSSProperties} />
+}
 
 function CardBody(props: { card: Card; problem: string | null; onAnswer: (answer: Answer) => void }) {
   const { card } = props

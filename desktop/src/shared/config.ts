@@ -31,8 +31,8 @@ export const ELEMENTS: Element[] = ['window', 'group', 'row', 'control', 'badge'
 export const DEFAULT_RADII: Record<Element, Radius> = { window: 14, group: 10, row: 8, control: 8, badge: 'full' }
 
 /** How round "full" makes an element that holds more than a line: a pill shape would bulge. */
-export const ROUNDEST_BOX = 24
-export const holdsLines = (el: Element) => el === 'window' || el === 'group'
+const ROUNDEST_BOX = 24
+const holdsLines = (el: Element) => el === 'window' || el === 'group'
 
 export const SYSTEM_FONT = 'system'
 export const FONT_SIZES = { min: 10, max: 24 }
@@ -82,9 +82,25 @@ const SECTIONS: Record<string, string[]> = {
   updates: ['automatic'],
 }
 
-function check<T>(v: unknown, kind: 'string' | 'boolean' | 'number', where: string): T {
+interface Kinds {
+  string: string
+  boolean: boolean
+  number: number
+}
+
+function check<K extends keyof Kinds>(v: unknown, kind: K, where: string): Kinds[K] {
   if (typeof v !== kind) throw new ConfigError(`${where} should be a ${kind}, not ${JSON.stringify(v)}`)
-  return v as T
+  return v as Kinds[K]
+}
+
+/** `v`, if it's one of `values`. */
+function oneOf<T extends string>(v: unknown, values: readonly T[], where: string): T {
+  const s = check(v, 'string', where)
+  const found = values.find((x) => x === s)
+  if (found === undefined) {
+    throw new ConfigError(`${where} is "${s}": use ${values.slice(0, -1).join(', ')} or ${values.at(-1)}`)
+  }
+  return found
 }
 
 /** The settings in `text`, or why they can't be used. */
@@ -130,33 +146,18 @@ export function parse(text: string): Config {
         case 'updates.automatic':
           c.updates.automatic = check(v, 'boolean', where)
           break
-        case 'app.view': {
-          const name = check<string>(v, 'string', where)
-          if (!SURFACES.includes(name as SurfaceName))
-            throw new ConfigError(`${where} is "${name}": use spotlight, window or island`)
-          c.app.view = name as SurfaceName
+        case 'app.view':
+          c.app.view = oneOf(v, SURFACES, where)
           break
-        }
-        case 'app.island_opens': {
-          const how = check<string>(v, 'string', where)
-          if (!ISLAND_OPENS.includes(how as IslandOpens))
-            throw new ConfigError(`${where} is "${how}": use hover or click`)
-          c.app.island_opens = how as IslandOpens
+        case 'app.island_opens':
+          c.app.island_opens = oneOf(v, ISLAND_OPENS, where)
           break
-        }
-        case 'app.without_notch': {
-          const what = check<string>(v, 'string', where)
-          if (!NO_NOTCH.includes(what as NoNotch))
-            throw new ConfigError(`${where} is "${what}": use notch, pill or nothing`)
-          c.app.without_notch = what as NoNotch
+        case 'app.without_notch':
+          c.app.without_notch = oneOf(v, NO_NOTCH, where)
           break
-        }
-        case 'appearance.mode': {
-          const m = check<string>(v, 'string', where)
-          if (!MODES.includes(m as Mode)) throw new ConfigError(`${where} is "${m}": use system, light or dark`)
-          c.appearance.mode = m as Mode
+        case 'appearance.mode':
+          c.appearance.mode = oneOf(v, MODES, where)
           break
-        }
       }
     }
   }

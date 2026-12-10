@@ -28,7 +28,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-dim: var(--pico-dim);
   --radius-sm: max(calc(var(--r-control) - 2px), 0px);
   --radius-md: var(--r-control);
   --radius-lg: var(--r-group);
@@ -398,6 +397,9 @@ body.page-island {
 .why,
 .card-problem {
   font-size: var(--small);
+}
+
+.why {
   color: var(--pico-muted);
 }
 

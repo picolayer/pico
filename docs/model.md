@@ -56,7 +56,7 @@ you on 2026-12-10:
 | No long context, no drift | The trace view's context window and "Compact now" | **Not on the main path.** Short runs make compaction rare; context size shows in developer mode, as a sign a run went on too long. |
 | Learning, not skills | "Standards and practices for your stack" | **Pico's own knowledge, plus what each repo teaches**: rules and guidance per stack and in general ("UI reuses the components there are"), kept by Pico and better over time from outcomes; agents also learn the conventions of the repo they work in. Nothing for you to manage (see Knowledge). |
 | No development environment | The PR page, diffs and logs in Pico | **For deciding, not editing**: review, approve, merge. "Open in editor" stays an escape hatch. |
-| Attention efficiency | Attention events are recorded | **The measure for everything**: time to decide, things read per decision, interruptions and context switches, per story, from attention events. Every feature says which of these it lowers, as the [stories](stories.md) set targets. |
+| Attention efficiency | Attention events are recorded | **The measure for everything**: time to decide, things read per decision, interruptions and context switches, per story, from attention events. Every feature says which of these it lowers, as the stories (the previous app's `docs/stories.md`) set targets. |
 
 ## Why rethink it
 
@@ -103,7 +103,7 @@ monitoring) and **agents** (the work you hand off). It does three jobs:
 2. **Acts**: hands off work, watches it, and does what you approved.
 3. **Asks you** only what needs you, complete, once, and remembers your answer.
 
-The [stories](stories.md) come down to five questions the model must answer fast:
+The stories (the previous app's `docs/stories.md`) come down to five questions the model must answer fast:
 *what needs me* (glance, triage, decide, reply), *what's going on* (check on work), *what happened
 with X* (look back), *do this* (hand off), and *why* (ask before deciding).
 
@@ -776,7 +776,7 @@ set the card's urgency.
 
 ## The stories, through the model
 
-Each story in [stories.md](stories.md), and seven more (what came before this card, a PR merging
+Each story in the previous app's `docs/stories.md`, and seven more (what came before this card, a PR merging
 while its card is up, remind me tomorrow, work asking permission, out of usage, an incident from a
 plugin, someone hostile), traced step by step through the concepts, are in the
 [Pico Model Map](https://claude.ai/artifact/THd6R2j9fSGaVpMRp8nvjS). They changed the first draft

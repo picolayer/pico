@@ -28,7 +28,7 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import type { Category, FromHub, Settings } from '../shared/api'
-import { type Config, type SurfaceName, parse, template } from '../shared/config'
+import { type Config, type SurfaceName, defaults, parse, template } from '../shared/config'
 import { type Setting, set } from '../shared/edit'
 import { accelerator } from '../shared/hotkey'
 import { type Answer, EMPTY_VIEW, type View, apply } from '../shared/protocol'
@@ -40,6 +40,7 @@ import { TEST, load, present, webPreferences } from './pages'
 import { spotlight } from './spotlight'
 import type { Surface } from './surface'
 import { window } from './window'
+
 /** For measuring: where to log how long rows from the hub took to be drawn (PICO_TRACE_FILE). */
 const TRACE_FILE = process.env.PICO_TRACE_FILE
 // Hidden from the Dock from the very start, so a test run doesn't flash an icon.
@@ -115,23 +116,22 @@ function readThemes() {
 function applySettings(): void {
   const read = readConfig()
   const problems: string[] = []
-  const config = typeof read === 'string' ? (problems.push(`config.toml: ${read}`), settings?.config) : read
+  if (typeof read === 'string') problems.push(`config.toml: ${read}`)
   const { themes, problems: themeProblems } = readThemes()
   problems.push(...themeProblems)
-  if (config && typeof read !== 'string') {
-    if (!TEST) {
-      applyDock(config)
-      const hk = setHotkey(config.app.hotkey)
-      if (hk) problems.push(`config.toml: ${hk}`)
-      setMenuBarIcon(config.app.menu_bar_icon)
-    }
+  if (typeof read !== 'string' && !TEST) {
+    applyDock(read)
+    const hk = setHotkey(read.app.hotkey)
+    if (hk) problems.push(`config.toml: ${hk}`)
+    setMenuBarIcon(read.app.menu_bar_icon)
   }
+  // Settings that can't be read keep what's set (the defaults, at first).
+  const config = typeof read === 'string' ? (settings?.config ?? defaults()) : read
   // macOS's own parts in Pico's mode, not the system's: the edge it draws round the window and
   // Settings (a dark mode's round a light window was a dark outline), menus. Only when it changes.
-  const mode = (config ?? parse('')).appearance.mode
-  if (nativeTheme.themeSource !== mode) nativeTheme.themeSource = mode
+  if (nativeTheme.themeSource !== config.appearance.mode) nativeTheme.themeSource = config.appearance.mode
   settings = {
-    config: config ?? parse(''),
+    config,
     themes,
     notice: problems.length ? problems.join(' · ') : null,
     version: app.getVersion(),
@@ -189,7 +189,6 @@ function setHotkey(written: string): string | null {
   return null
 }
 
-/** Watch config.toml and the themes, and apply them again whenever either changes. */
 /** When config.toml and the newest theme file last changed. */
 function stamp(): string {
   const mtime = (p: string) => {
@@ -211,6 +210,7 @@ function stamp(): string {
 /** The files as last applied: the watcher applies them again only when they've changed since. */
 let applied = ''
 
+/** Watch config.toml and the themes, and apply them again whenever either changes. */
 function watch(): void {
   applied = stamp()
   setInterval(() => {
@@ -352,12 +352,8 @@ function menus(): void {
 }
 
 function trayMenu(): Menu {
-  let shortcut: string | undefined
-  try {
-    shortcut = hotkey ? accelerator(hotkey) : undefined
-  } catch {
-    shortcut = undefined
-  }
+  // Only a hotkey that was read and registered is ever kept.
+  const shortcut = hotkey ? accelerator(hotkey) : undefined
   return Menu.buildFromTemplate([
     // The shortcuts are shown, not registered: the hotkey is global already.
     { label: 'Open Pico', accelerator: shortcut, registerAccelerator: false, click: open },
@@ -419,7 +415,10 @@ function restartToUpdate(): void {
 // ── The hub ───────────────────────────────────────────────────────────────────────────────
 
 function relay(m: FromHub): void {
-  for (const wc of followers) if (!wc.isDestroyed()) wc.send('pico:hub', m)
+  for (const wc of followers) {
+    if (wc.isDestroyed()) followers.delete(wc)
+    else wc.send('pico:hub', m)
+  }
 }
 
 async function connect(): Promise<void> {
@@ -467,9 +466,9 @@ function ipc(): void {
   ipcMain.on('pico:open-card', (_, key: string) => void toHub((h) => h.openCard(key)))
   ipcMain.handle('pico:answer', (_, key: string, answer: Answer) => toHub((h) => h.answer(key, answer)))
   ipcMain.handle('pico:undo', (_, key: string) => toHub((h) => h.undo(key)))
+  // A window that goes without unfollowing is dropped at the next relay.
   ipcMain.on('pico:follow', (e) => {
     followers.add(e.sender)
-    e.sender.once('destroyed', () => followers.delete(e.sender))
     e.sender.send('pico:hub', { kind: 'loaded', view } satisfies FromHub)
     if (away) e.sender.send('pico:hub', { kind: 'away', why: away } satisfies FromHub)
   })

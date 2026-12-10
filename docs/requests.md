@@ -124,6 +124,10 @@ Everything asked for, in order, ticked when it's done. The design they come from
   is heard as Pico stops being the app in front (Electron dropped macOS's word that the island lost
   the keyboard), and any other click as the mouse button goes down, not from macOS's count of
   clicks, which comes about every half second.
+- [x] The whole codebase checked: clean, best practice for its stack, no dead code, no comments that
+  only restate the code, clear types. Rust and the desktop app reviewed apart and every change
+  read before keeping it; two real bugs found (a client could miss a change written at the same
+  moment as another; the Undo fuse jumped ahead when its row was drawn again) and fixed.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

@@ -11,18 +11,10 @@
 import { BaseWindow, BrowserWindow, app, screen } from 'electron'
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
-import { ISLAND, type IslandShape } from '../shared/surfaces'
+import { ISLAND, type IslandShape, type Rect } from '../shared/surfaces'
 import { ON_SCREEN, TEST, load, webPreferences } from './pages'
 import { missionControl, pressed, stayPut } from './mac'
 import type { Surface } from './surface'
-
-/** A rectangle in the window, in points from its top left. */
-interface Rect {
-  x: number
-  y: number
-  width: number
-  height: number
-}
 
 interface Notch {
   /** From its screen's left edge, in points. */
@@ -185,7 +177,7 @@ export function island(): Surface {
   let over = false
   w.setIgnoreMouseEvents(true)
   // Opened from the notch (not the hotkey): by a click, or by the pointer resting on it.
-  w.webContents.ipc.on('pico:island-open-by', () => void show())
+  w.webContents.ipc.on('pico:open-island', () => void show())
   w.webContents.ipc.on('pico:island-hot', (_, rect: Rect | null) => {
     hot = rect
   })

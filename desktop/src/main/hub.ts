@@ -5,11 +5,12 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Answer, Card, CardContent, Health, Patch, Request, View } from '../shared/protocol'
+import type { FromHub } from '../shared/api'
+import type { Answer, Card, Health, Patch, Request, View } from '../shared/protocol'
 
 export class HubClient {
   constructor(
-    readonly base: string,
+    private readonly base: string,
     private readonly token: string,
   ) {}
 
@@ -41,11 +42,6 @@ export class HubClient {
 
   private async post<T>(path: string, body: unknown = {}): Promise<T> {
     return (await (await this.call(path, { method: 'POST', body: JSON.stringify(body) })).json()) as T
-  }
-
-  /** Put a card up in the inbox (tests, and whatever stands in for Pico's lead until it's here). */
-  putUp(card: Partial<CardContent> & Pick<CardContent, 'kind' | 'title'>): Promise<Card> {
-    return this.post('/v1/cards', card)
   }
 
   /** You opened card `key`. */
@@ -80,7 +76,7 @@ export class HubClient {
     if (!r.body) throw new Error('the stream has no body')
     const decoder = new TextDecoder()
     let buffer = ''
-    for await (const chunk of r.body as unknown as AsyncIterable<Uint8Array>) {
+    for await (const chunk of r.body) {
       buffer += decoder.decode(chunk, { stream: true })
       let end = buffer.indexOf('\n\n')
       while (end !== -1) {
@@ -149,15 +145,10 @@ export async function startHub(
   throw new Error(`it didn't answer within 5 s (see ${join(dir, 'hub.log')})`)
 }
 
-export type FromHubEvent =
-  | { kind: 'loaded'; view: View }
-  | { kind: 'patch'; patch: Patch }
-  | { kind: 'away'; why: string }
-
 /** Follow the hub: load the view, then every change; when the connection drops, say so, wait
  * (250 ms, doubling to 5 s), and resume from the last cursor. Stops when the returned function is
  * called. */
-export function follow(hub: () => HubClient | null, emit: (e: FromHubEvent) => void): () => void {
+export function follow(hub: () => HubClient | null, emit: (e: FromHub) => void): () => void {
   const stop = new AbortController()
   void (async () => {
     let cursor: number | null = null

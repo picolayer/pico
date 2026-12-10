@@ -19,9 +19,15 @@ export type Setting =
 
 type Value = string | number | boolean
 
+/** `v` written as TOML. A setting comes from a window, so anything else is refused, not written. */
+function toml(v: Value): string {
+  if (typeof v === 'string') return JSON.stringify(v)
+  if (typeof v === 'boolean' || Number.isFinite(v)) return String(v)
+  throw new Error(`${JSON.stringify(v)} isn't a setting's value`)
+}
+
 /** Where `s` lives: its table and key, and its value written as TOML. */
 function place(s: Setting): { table: string; key: string; value: string } {
-  const toml = (v: Value): string => (typeof v === 'string' ? JSON.stringify(v) : String(v))
   switch (s.kind) {
     case 'view':
       return { table: 'app', key: 'view', value: toml(s.value) }

@@ -20,18 +20,14 @@ function useSidebar(): [boolean, () => void] {
       return true
     }
   })
-  const toggle = useCallback(
-    () =>
-      setShown((was) => {
-        try {
-          localStorage.setItem(SIDEBAR, was ? 'hidden' : 'shown')
-        } catch {
-          // Not remembered: it's as you left it until the window closes.
-        }
-        return !was
-      }),
-    [],
-  )
+  const toggle = useCallback(() => setShown((was) => !was), [])
+  useEffect(() => {
+    try {
+      localStorage.setItem(SIDEBAR, shown ? 'shown' : 'hidden')
+    } catch {
+      // Not remembered: it's as you left it until the window closes.
+    }
+  }, [shown])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey && e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {

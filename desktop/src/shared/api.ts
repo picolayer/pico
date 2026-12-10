@@ -4,7 +4,7 @@
 import type { Config } from './config'
 import type { Setting } from './edit'
 import type { Answer, Patch, View } from './protocol'
-import type { IslandShape } from './surfaces'
+import type { IslandShape, Rect } from './surfaces'
 import type { Theme } from './themes'
 import type { UpdateStatus } from './updates'
 
@@ -37,8 +37,8 @@ export interface PicoApi {
   dismiss(): void
   /** Pico was brought up: put the cursor in the prompt. */
   onShown(f: () => void): () => void
-  /** Open the island from the notch: by a click or the pointer resting on it. */
-  openIsland(by: 'click' | 'hover'): void
+  /** Open the island from the notch: a click on it, or the pointer resting on it. */
+  openIsland(): void
   /** The pointer came onto the island (the notch, at rest) or left it. */
   onIslandPointer(f: (inside: boolean) => void): () => void
   /** Where the island opens out of, once the app knows; and whenever that changes. */
@@ -46,7 +46,7 @@ export interface PicoApi {
   onIslandShape(f: (shape: IslandShape) => void): () => void
   /** Where the island is in its window, in points (null: nowhere): the pointer goes through the
    * window everywhere else. */
-  islandHot(rect: { x: number; y: number; width: number; height: number } | null): void
+  islandHot(rect: Rect | null): void
   /** The island is to open out of the notch, `shape`. */
   onIslandOpen(f: (shape: IslandShape) => void): () => void
   /** The island is to go back into the notch. */

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import type { Page as PageName } from '../src/main/pages'
 import type { SurfaceName } from '../src/shared/config'
 import type { Card, CardContent, Request } from '../src/shared/protocol'
 
@@ -39,8 +40,6 @@ export async function launch(
   const view = await page(app, PAGES[opts.view ?? 'spotlight'])
   return { app, view, dir }
 }
-
-export type PageName = 'panel' | 'window' | 'island' | 'settings'
 
 /** The window showing `name`.html, once it's open. */
 export async function page(app: ElectronApplication, name: PageName): Promise<Page> {
@@ -91,7 +90,7 @@ export function islandShown(): { width: number; height: number } {
   const path = getComputedStyle(document.querySelector('.island-shape')!).clipPath
   // Walk it: M x y, H x, V y, A rx ry rotation large sweep x y, Z.
   const tokens = path.match(/[MHVAZ]|-?\d+(\.\d+)?(e-?\d+)?/g) ?? []
-  const take = { M: 2, H: 1, V: 1, A: 7, Z: 0 } as Record<string, number>
+  const take: Record<string, number> = { M: 2, H: 1, V: 1, A: 7, Z: 0 }
   const xs: number[] = []
   const ys: number[] = []
   let ear = 0
@@ -99,8 +98,10 @@ export function islandShown(): { width: number; height: number } {
     const command = tokens[i++]
     const args = tokens.slice(i, i + take[command]).map(Number)
     i += take[command]
-    if (command === 'M') (xs.push(args[0]), ys.push(args[1]))
-    else if (command === 'H') xs.push(args[0])
+    if (command === 'M') {
+      xs.push(args[0])
+      ys.push(args[1])
+    } else if (command === 'H') xs.push(args[0])
     else if (command === 'V') ys.push(args[0])
     else if (command === 'A') {
       ear ||= args[0]

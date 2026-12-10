@@ -1,5 +1,5 @@
 //! Behaviour: what you can count on, written as what you'd do and what you'd see. Each test is a
-//! story; its name says the behaviour. See docs/stories.md.
+//! story; its name says the behaviour.
 
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 

@@ -7,7 +7,7 @@ import { type Look, cssVariables, look as lookOf } from '../shared/look'
 import { useApi } from './api'
 
 /** Whether `family` is installed: text in it measures differently from the fallbacks. */
-export function fontInstalled(family: string): boolean {
+function fontInstalled(family: string): boolean {
   const ctx = document.createElement('canvas').getContext('2d')
   if (!ctx) return true
   const sample = 'mmmmmmmmmmlli1WQ@#'
@@ -38,11 +38,9 @@ export interface Shown {
   notice: string | null
 }
 
-/** The settings, applied to this window. `dark` keeps it dark whatever the mode (the island is
- * black, like the notch it comes out of). */
-export function useSettings(opts: { dark?: boolean } = {}): Shown | null {
+/** The settings, applied to this window. */
+export function useSettings(): Shown | null {
   const api = useApi()
-  const forceDark = opts.dark ?? false
   const [settings, setSettings] = useState<Settings | null>(null)
   const dark = useSystemDark()
   useEffect(() => {
@@ -54,13 +52,12 @@ export function useSettings(opts: { dark?: boolean } = {}): Shown | null {
       off()
     }
   }, [api])
-  const shown = useMemo(() => {
+  const shown = useMemo((): Shown | null => {
     if (!settings) return null
-    const a = settings.config.appearance
-    const { look, problems } = lookOf(forceDark ? { ...a, mode: 'dark' } : a, settings.themes, dark, fontInstalled)
+    const { look, problems } = lookOf(settings.config.appearance, settings.themes, dark, fontInstalled)
     const notice = [settings.notice, ...problems].filter(Boolean).join(' · ') || null
     return { settings, look, notice }
-  }, [settings, dark, forceDark])
+  }, [settings, dark])
   useLayoutEffect(() => {
     if (!shown) return
     const root = document.documentElement

@@ -39,4 +39,9 @@ describe('changing one setting in config.toml', () => {
   it('writes into an empty file', () => {
     expect(parse(set('', { kind: 'automaticUpdates', value: false })).updates.automatic).toBe(false)
   })
+
+  it("refuses a value that isn't the setting's kind, so a window can't write anything else into the file", () => {
+    const sneaky = ['true\n[updates]\nautomatic = false'] as unknown as boolean
+    expect(() => set(start, { kind: 'dockIcon', value: sneaky })).toThrow(/isn't a setting's value/)
+  })
 })

@@ -38,7 +38,15 @@ export interface Trace {
 }
 
 const CATEGORIES = [
-  ...['benchmark', 'cc', 'viz', 'gpu', 'blink', 'toplevel', 'devtools.timeline', 'input', 'latency'],
+  'benchmark',
+  'cc',
+  'viz',
+  'gpu',
+  'blink',
+  'toplevel',
+  'devtools.timeline',
+  'input',
+  'latency',
   'disabled-by-default-devtools.timeline.frame',
 ]
 

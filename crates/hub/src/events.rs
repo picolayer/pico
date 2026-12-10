@@ -42,14 +42,30 @@ pub enum Kind {
     Said { text: Arc<str> },
     /// A card went up: its key is `c` and this event's sequence number.
     CardUp { card: CardContent },
-    /// You opened a card, on some device: it's no longer new anywhere.
-    CardOpened { card: String },
-    /// You answered a card; it's held until `until`, when it closes unless you take it back.
-    CardAnswered { card: String, answer: Answer, until: i64 },
-    /// You took an answer back before it counted: the card is up again.
-    CardUnheld { card: String },
-    /// The card closed with this answer, its hold over.
-    CardClosed { card: String, answer: Answer },
+    // The events about a card name it by its key, kept in the log as `card`.
+    /// You opened card `key`, on some device: it's no longer new anywhere.
+    CardOpened {
+        #[serde(rename = "card")]
+        key: String,
+    },
+    /// You answered card `key`; it's held until `until`, when it closes unless you take it back.
+    CardAnswered {
+        #[serde(rename = "card")]
+        key: String,
+        answer: Answer,
+        until: i64,
+    },
+    /// You took an answer back before it counted: card `key` is up again.
+    CardUnheld {
+        #[serde(rename = "card")]
+        key: String,
+    },
+    /// Card `key` closed with this answer, its hold over.
+    CardClosed {
+        #[serde(rename = "card")]
+        key: String,
+        answer: Answer,
+    },
 }
 
 impl Kind {
@@ -151,5 +167,20 @@ impl Log {
             Ok(Event { seq: u64::try_from(seq)?, id, at, actor: Actor::parse(&actor)?, kind })
         })
         .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used, reason = "tests should fail loudly")]
+
+    use super::*;
+
+    #[test]
+    fn a_card_event_is_kept_naming_its_card_as_logs_already_on_disk_do() {
+        let kind = Kind::CardOpened { key: "c7".into() };
+        let json = serde_json::to_string(&kind).unwrap();
+        assert_eq!(json, r#"{"type":"card_opened","card":"c7"}"#);
+        assert_eq!(serde_json::from_str::<Kind>(&json).unwrap(), kind);
     }
 }

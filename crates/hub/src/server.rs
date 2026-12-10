@@ -29,6 +29,7 @@ use pico_protocol::{Answer, Card, CardContent, Health, Patch, Say, View};
 use serde::Deserialize;
 use std::convert::Infallible;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::watch;
 use tokio_stream::wrappers::BroadcastStream;
 
@@ -42,7 +43,7 @@ struct AppState {
 
 /// The API's routes, for `hub`, accepting `token`; `stopping` is set when a client asks the hub
 /// to stop.
-pub fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
+fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
     let state = AppState { hub, token: token.into(), stopping };
     let authed = Router::new()
         .route("/v1/say", post(say))
@@ -90,11 +91,10 @@ async fn close_held_cards(hub: Arc<Hub>) {
         };
         let wait = u64::try_from(until - hub.now()).unwrap_or(0);
         tokio::select! {
-            () = tokio::time::sleep(std::time::Duration::from_millis(wait)) => {
-                let settled = blocking(&hub, |hub| hub.settle()).await;
-                if !matches!(settled, Ok(Ok(_))) {
-                    tracing::error!("couldn't close the held cards; trying again in a second");
-                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+            () = tokio::time::sleep(Duration::from_millis(wait)) => {
+                if let Err(e) = blocking(&hub, Hub::settle).await.flatten() {
+                    tracing::error!("couldn't close the held cards, trying again in a second: {e:#}");
+                    tokio::time::sleep(Duration::from_secs(1)).await;
                 }
             }
             changed = holds.changed() => if changed.is_err() { return },
@@ -136,12 +136,32 @@ impl From<anyhow::Error> for Failure {
     }
 }
 
+impl From<SayError> for Failure {
+    fn from(e: SayError) -> Failure {
+        let status = match e {
+            SayError::Blank => StatusCode::UNPROCESSABLE_ENTITY,
+            SayError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Failure(status, e.to_string())
+    }
+}
+
+impl From<CardError> for Failure {
+    fn from(e: CardError) -> Failure {
+        let status = match e {
+            CardError::NotFound(_) => StatusCode::NOT_FOUND,
+            CardError::Invalid(_) | CardError::NoSuchOption { .. } => StatusCode::UNPROCESSABLE_ENTITY,
+            CardError::NotUp(_) | CardError::NotHeld(_) => StatusCode::CONFLICT,
+            CardError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Failure(status, e.to_string())
+    }
+}
+
 /// Run `f` with the hub on the blocking pool.
-async fn blocking<T: Send + 'static>(hub: &Arc<Hub>, f: impl FnOnce(&Hub) -> T + Send + 'static) -> Result<T, Failure> {
+async fn blocking<T: Send + 'static>(hub: &Arc<Hub>, f: impl FnOnce(&Hub) -> T + Send + 'static) -> anyhow::Result<T> {
     let hub = Arc::clone(hub);
-    tokio::task::spawn_blocking(move || f(&hub))
-        .await
-        .map_err(|e| Failure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+    Ok(tokio::task::spawn_blocking(move || f(&hub)).await?)
 }
 
 async fn auth(State(s): State<AppState>, req: Request, next: Next) -> Response {
@@ -164,23 +184,7 @@ async fn health() -> Json<Health> {
 }
 
 async fn say(State(s): State<AppState>, Json(body): Json<Say>) -> Result<Json<pico_protocol::Request>, Failure> {
-    match blocking(&s.hub, move |hub| hub.say(&body.text)).await? {
-        Ok(r) => Ok(Json(r)),
-        Err(SayError::Blank) => Err(Failure(StatusCode::UNPROCESSABLE_ENTITY, SayError::Blank.to_string())),
-        Err(e @ SayError::Store(_)) => Err(Failure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())),
-    }
-}
-
-impl From<CardError> for Failure {
-    fn from(e: CardError) -> Failure {
-        let status = match e {
-            CardError::NotFound(_) => StatusCode::NOT_FOUND,
-            CardError::Invalid(_) | CardError::NoSuchOption { .. } => StatusCode::UNPROCESSABLE_ENTITY,
-            CardError::NotUp(_) | CardError::NotHeld(_) => StatusCode::CONFLICT,
-            CardError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
-        };
-        Failure(status, e.to_string())
-    }
+    Ok(Json(blocking(&s.hub, move |hub| hub.say(&body.text)).await??))
 }
 
 async fn put_up(State(s): State<AppState>, Json(card): Json<CardContent>) -> Result<Json<Card>, Failure> {
@@ -203,8 +207,8 @@ async fn undo(State(s): State<AppState>, Path(key): Path<String>) -> Result<Json
     Ok(Json(blocking(&s.hub, move |hub| hub.undo(&key)).await??))
 }
 
-async fn view(State(s): State<AppState>) -> Json<View> {
-    Json(s.hub.view())
+async fn view(State(s): State<AppState>) -> Result<Json<View>, Failure> {
+    Ok(Json(blocking(&s.hub, Hub::view).await?))
 }
 
 #[derive(Deserialize)]

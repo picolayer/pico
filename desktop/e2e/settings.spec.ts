@@ -57,6 +57,8 @@ test('Appearance picks a theme, a mode, a font and its size', async () => {
   await settings.getByTestId('font').click()
   expect(await below('font')).toBe(true)
   await expect(settings.getByTestId('font-search')).toBeFocused()
+  // The fonts are asked of macOS once: on a busy Mac they can take a while to come.
+  await expect(settings.getByRole('option').first()).toBeVisible({ timeout: 20_000 })
   await settings.keyboard.type('menl')
   await expect(settings.getByRole('option')).toHaveText(['Menlo'])
   await settings.keyboard.press('Enter')

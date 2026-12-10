@@ -8,7 +8,7 @@
 
 use anyhow::{Context as _, Result, bail};
 use pico_hub::{HOLD_MS, Hub, default_dir, server};
-use pico_protocol::CardContent;
+use pico_protocol::{CardContent, Listening};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,13 +18,24 @@ const DEFAULT_PORT: u16 = 7610;
 /// The examples `pico-hub demo` puts up.
 const DEMO: &str = include_str!("demo.json");
 
+enum Command {
+    Serve,
+    Card,
+    Demo,
+}
+
 fn main() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with_writer(std::io::stderr)
         .init();
     let mut args = std::env::args().skip(1);
-    let command = args.next().unwrap_or_else(|| "serve".into());
+    let command = match args.next().as_deref() {
+        None | Some("serve") => Command::Serve,
+        Some("card") => Command::Card,
+        Some("demo") => Command::Demo,
+        Some(other) => bail!("unknown command {other}: try `pico-hub serve`, `pico-hub card FILE` or `pico-hub demo`"),
+    };
     let mut dir = default_dir();
     let mut port = DEFAULT_PORT;
     let mut file = None;
@@ -32,19 +43,20 @@ fn main() -> Result<()> {
         match a.as_str() {
             "--dir" => dir = PathBuf::from(args.next().context("--dir needs a folder")?),
             "--port" => port = args.next().context("--port needs a number")?.parse()?,
-            _ if command == "card" && file.is_none() => file = Some(a),
+            _ if matches!(command, Command::Card) && file.is_none() => file = Some(a),
             other => bail!("unknown option {other}"),
         }
     }
-    match command.as_str() {
-        "serve" => tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(serve(&dir, port)),
-        "card" => card(&dir, file.as_deref()),
-        "demo" => demo(&dir),
-        other => bail!("unknown command {other}: try `pico-hub serve`, `pico-hub card FILE` or `pico-hub demo`"),
+    match command {
+        Command::Serve => serve(&dir, port),
+        Command::Card => card(&dir, file.as_deref()),
+        Command::Demo => demo(&dir),
     }
 }
 
-async fn serve(dir: &Path, port: u16) -> Result<()> {
+/// Serve the hub kept in `dir` until it's asked to stop. Opening the hub rebuilds its view from
+/// the whole log: blocking work, so it's done before the async runtime starts.
+fn serve(dir: &Path, port: u16) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     let token = token(dir)?;
     let hold = match std::env::var("PICO_HOLD_MS") {
@@ -52,12 +64,15 @@ async fn serve(dir: &Path, port: u16) -> Result<()> {
         Err(_) => HOLD_MS,
     };
     let hub = Arc::new(Hub::open(&dir.join("hub.db"))?.with_hold(hold));
-    let listener =
-        tokio::net::TcpListener::bind(("127.0.0.1", port)).await.with_context(|| format!("port {port} is taken"))?;
-    let port = listener.local_addr()?.port();
-    std::fs::write(dir.join("hub.json"), serde_json::json!({ "port": port }).to_string())?;
-    tracing::info!(port, dir = %dir.display(), "listening");
-    server::serve(hub, listener, &token).await
+    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(async {
+        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
+            .await
+            .with_context(|| format!("port {port} is taken"))?;
+        let port = listener.local_addr()?.port();
+        std::fs::write(dir.join("hub.json"), serde_json::to_string(&Listening { port })?)?;
+        tracing::info!(port, dir = %dir.display(), "listening");
+        server::serve(hub, listener, &token).await
+    })
 }
 
 /// Put up the card in `file` (`-`: standard input).

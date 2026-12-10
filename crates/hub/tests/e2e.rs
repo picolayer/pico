@@ -4,7 +4,7 @@
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 
 use pico_client::Client;
-use pico_protocol::{Answer, CardContent, CardKind, CardOption, CardState, Item, Priority};
+use pico_protocol::{Answer, CardContent, CardKind, CardOption, CardState, Item, Listening, Priority};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -76,9 +76,9 @@ fn what_you_say_over_the_api_reaches_a_listening_client_and_survives_a_restart()
 fn without_the_token_nothing_is_said_or_seen() {
     let dir = tempfile::tempdir().unwrap();
     let hub = start(dir.path());
-    let port: serde_json::Value =
+    let Listening { port } =
         serde_json::from_str(&std::fs::read_to_string(dir.path().join("hub.json")).unwrap()).unwrap();
-    let stranger = Client::new(format!("http://127.0.0.1:{}", port["port"]), "wrong");
+    let stranger = Client::new(format!("http://127.0.0.1:{port}"), "wrong");
     assert!(stranger.health().is_ok(), "health needs no token");
     assert!(stranger.say("rm -rf /").is_err());
     assert!(stranger.view().is_err());

@@ -1,14 +1,14 @@
 //! Everything clients show, built from the log: what you said and the cards in the inbox. Each
 //! event changes at most one item, named by its key.
 
-use crate::cards::{Cards, key_of};
+use crate::cards::{self, Cards};
 use crate::events::{Event, Kind};
-use crate::requests::Requests;
+use crate::requests::{self, Requests};
 use pico_protocol::{Item, Patch, View};
 
 #[derive(Default)]
 pub struct Model {
-    pub requests: Requests,
+    requests: Requests,
     pub cards: Cards,
     cursor: u64,
 }
@@ -44,13 +44,13 @@ impl Model {
 }
 
 /// The key of what `e` changes, without applying it.
-pub fn touches(e: &Event) -> Option<String> {
+pub fn touches(e: &Event) -> String {
     match &e.kind {
-        Kind::Said { .. } => Some(format!("m{}", e.seq)),
-        Kind::CardUp { .. } => Some(key_of(e.seq)),
-        Kind::CardOpened { card }
-        | Kind::CardAnswered { card, .. }
-        | Kind::CardUnheld { card }
-        | Kind::CardClosed { card, .. } => Some(card.clone()),
+        Kind::Said { .. } => requests::key_of(e.seq),
+        Kind::CardUp { .. } => cards::key_of(e.seq),
+        Kind::CardOpened { key }
+        | Kind::CardAnswered { key, .. }
+        | Kind::CardUnheld { key }
+        | Kind::CardClosed { key, .. } => key.clone(),
     }
 }

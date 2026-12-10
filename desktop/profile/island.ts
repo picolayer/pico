@@ -24,9 +24,9 @@ test('the island opens and closes without dropping a frame', async () => {
 
   const recording = process.env.PICO_RECORD
     ? spawn('ffmpeg', [
-        ...['-hide_banner', '-loglevel', 'error', '-y', '-f', 'avfoundation', '-capture_cursor', '0'],
-        ...['-framerate', '120', '-pixel_format', 'bgr0', '-i', '1:none'],
-        ...['-vf', 'crop=1440:480:(iw-1440)/2:0', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '0'],
+        ...'-hide_banner -loglevel error -y -f avfoundation -capture_cursor 0'.split(' '),
+        ...'-framerate 120 -pixel_format bgr0 -i 1:none'.split(' '),
+        ...'-vf crop=1440:480:(iw-1440)/2:0 -c:v libx264 -preset ultrafast -crf 0'.split(' '),
         process.env.PICO_RECORD,
       ])
     : null
@@ -40,7 +40,13 @@ test('the island opens and closes without dropping a frame', async () => {
     streamFormat: 'json',
     traceConfig: {
       includedCategories: [
-        ...['benchmark', 'cc', 'viz', 'gpu', 'blink', 'toplevel', 'devtools.timeline'],
+        'benchmark',
+        'cc',
+        'viz',
+        'gpu',
+        'blink',
+        'toplevel',
+        'devtools.timeline',
         'disabled-by-default-devtools.timeline.frame',
         'disabled-by-default-cc.debug.scheduler.frames',
       ],
