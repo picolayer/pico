@@ -23,7 +23,13 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   start (and when the theme or the system's appearance changes), and shows once it has drawn
   itself in the theme.
 
+### Added
+- Search at the top of Settings' sidebar (⌘F): it finds settings in every category, under their
+  category's name; Esc clears it.
+
 ### Changed
+- Settings show a label and a control, with no explanation under them (a setting that needs one
+  shouldn't be a setting); where updates stand shows beside Check Now. Mode comes before Theme.
 - Font and size are pickers side by side in Settings: the font from the families installed on
   this Mac (System first), the size from 10 to 24 points.
 - Corners are no longer settings: the defaults look right, and per-element corners can come back

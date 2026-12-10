@@ -44,6 +44,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The switch's knob presses against its track's edges.
 - [x] Font as a scrolling picker of installed fonts, the size as a picker to its right.
 - [x] Corners: keep the defaults, no settings, until more customisation is needed.
+- [x] Mode above Theme; no explanation under any setting; search at the top of Settings' sidebar.
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

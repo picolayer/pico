@@ -1,21 +1,22 @@
-// Settings: categories on the left, their settings on the right. Every change is written into
-// config.toml (keeping your comments), which stays the one place settings live; the app then
-// applies the file, so a change made here or in the file looks the same.
+// Settings: categories on the left, with search above them; settings on the right, each a label
+// and its control, nothing to explain (a setting that needs explaining shouldn't be one). Every
+// change is written into config.toml (keeping your comments), which stays the one place settings
+// live; the app then applies the file, so a change made here or in the file looks the same.
 
-import { Palette, Settings as Gear } from 'lucide-react'
-import { type ReactNode, useEffect, useState } from 'react'
+import { Palette, Search, Settings as Gear } from 'lucide-react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Category } from '../../shared/api'
 import { FONT_SIZES, MODES, type Mode, SYSTEM_FONT } from '../../shared/config'
 import type { Setting } from '../../shared/edit'
 import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
 import { useApi } from '../api'
+import { useFontFamilies } from '../fonts'
 import { type Shown, useSettings } from '../look'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { useFontFamilies } from '../fonts'
 
 const MODE_LABELS: Record<Mode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 
@@ -27,34 +28,95 @@ const CATEGORIES: { id: Category; name: string; icon: ReactNode }[] = [
 /** The sizes offered for text, in points (any other in range can be set in config.toml). */
 const SIZES = [10, 11, 12, 13, 13.5, 14, 15, 16, 17, 18, 20, 22, 24]
 
+/** One setting as Settings shows it, and how search finds it. */
+interface Entry {
+  category: Category
+  /** The section it's in, if its category has more than one. */
+  section: string | null
+  label: string
+  /** Other words people would search for it with. */
+  words: string
+  /** Its control beside the label, or (wide) below it. */
+  control: ReactNode
+  wide?: boolean
+}
+
+/** Whether `e` matches every word of `query`. */
+function matches(e: Entry, query: string): boolean {
+  const category = CATEGORIES.find((c) => c.id === e.category)?.name ?? ''
+  const text = `${e.label} ${e.words} ${e.section ?? ''} ${category}`.toLowerCase()
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => text.includes(w))
+}
+
 export function Settings() {
   const api = useApi()
   const shown = useSettings()
   const [category, setCategory] = useState<Category>('general')
+  const [query, setQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const search = useRef<HTMLInputElement>(null)
   useEffect(() => api.onCategory(setCategory), [api])
   // Once it has drawn itself in the theme, the window can show.
   const ready = shown !== null
   useEffect(() => {
     if (ready) requestAnimationFrame(() => requestAnimationFrame(() => api.painted()))
   }, [api, ready])
+  // ⌘F searches, as in Mac apps.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault()
+        search.current?.focus()
+        search.current?.select()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const write = (s: Setting) => {
     void api.set(s).then(setError)
   }
+  const entries = useEntries(shown, write)
 
   if (!shown) return null
-  const name = CATEGORIES.find((c) => c.id === category)?.name
+  const searching = query.trim() !== ''
+  const found = searching ? entries.filter((e) => matches(e, query)) : entries.filter((e) => e.category === category)
   return (
     <div className="settings">
       <nav className="sidebar">
+        <div className="search">
+          <Search size={13} />
+          <Input
+            ref={search}
+            data-testid="settings-search"
+            aria-label="Search settings"
+            placeholder="Search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault()
+                if (query) setQuery('')
+                else search.current?.blur()
+              }
+            }}
+          />
+        </div>
         {CATEGORIES.map((c) => (
           <button
             type="button"
             key={c.id}
             data-testid={`category-${c.id}`}
-            className={c.id === category ? 'selected' : ''}
-            onClick={() => setCategory(c.id)}
+            className={!searching && c.id === category ? 'selected' : ''}
+            onClick={() => {
+              setQuery('')
+              setCategory(c.id)
+            }}
           >
             {c.icon}
             {c.name}
@@ -62,33 +124,41 @@ export function Settings() {
         ))}
       </nav>
       <main className="content">
-        <h1>{name}</h1>
+        {!searching && <h1>{CATEGORIES.find((c) => c.id === category)?.name}</h1>}
         {(shown.notice ?? error) && <div className="notice">{shown.notice ?? error}</div>}
-        {category === 'general' ? <General shown={shown} write={write} /> : <Appearance shown={shown} write={write} />}
+        {searching && found.length === 0 && <div className="nothing">No settings for “{query.trim()}”.</div>}
+        {CATEGORIES.filter((c) => found.some((e) => e.category === c.id)).map((c) => (
+          <div key={c.id} className="category">
+            {searching && <h1>{c.name}</h1>}
+            {sections(found.filter((e) => e.category === c.id)).map(([section, rows]) => (
+              <section key={section ?? ''}>
+                {section && <h2>{section}</h2>}
+                <div className="group">
+                  {rows.map((e) => (
+                    <div key={e.label} className={`setting${e.wide ? ' wide' : ''}`}>
+                      <div className="label">{e.label}</div>
+                      <div className="control">{e.control}</div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        ))}
       </main>
     </div>
   )
 }
 
-function Group(props: { title?: string; children: ReactNode }) {
-  return (
-    <section>
-      {props.title && <h2>{props.title}</h2>}
-      <div className="group">{props.children}</div>
-    </section>
-  )
-}
-
-function Row(props: { label: string; about: string; children: ReactNode }) {
-  return (
-    <div className="setting">
-      <div className="words">
-        <div className="label">{props.label}</div>
-        <div className="about">{props.about}</div>
-      </div>
-      <div className="control">{props.children}</div>
-    </div>
-  )
+/** `entries` by section, in the order they come. */
+function sections(entries: Entry[]): [string | null, Entry[]][] {
+  const out: [string | null, Entry[]][] = []
+  for (const e of entries) {
+    const last = out[out.length - 1]
+    if (last && last[0] === e.section) last[1].push(e)
+    else out.push([e.section, [e]])
+  }
+  return out
 }
 
 /** A text field kept with Return or by leaving it, if it changed. */
@@ -111,40 +181,67 @@ function Field(props: { id: string; value: string; placeholder: string; onCommit
   )
 }
 
-function General({ shown, write }: { shown: Shown; write: (s: Setting) => void }) {
+/** Every setting, in the order Settings shows them. */
+function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   const api = useApi()
-  const app = shown.settings.config.app
-  const automatic = shown.settings.config.updates.automatic
+  const installed = useFontFamilies()
   const [status, setStatus] = useState<UpdateStatus>({ kind: 'notChecked' })
   useEffect(() => {
     void api.updates().then(setStatus)
     return api.onUpdates(setStatus)
   }, [api])
+  if (!shown) return []
+
+  const { app, appearance: a, updates } = shown.settings.config
   const ready = status.kind === 'ready'
-  return (
-    <>
-      <Group>
-        <Row label="Hotkey" about="Opens the panel from anywhere: modifiers (cmd, ctrl, alt, shift) and a key, joined with +.">
-          <Field
-            id="hotkey"
-            value={app.hotkey}
-            placeholder="alt+space"
-            onCommit={(v) => v && write({ kind: 'hotkey', value: v })}
-          />
-        </Row>
-        <Row label="Dock icon" about="Pico in the Dock; a click opens the panel.">
-          <Switch data-testid="dock-icon" checked={app.dock_icon} onCheckedChange={(on) => write({ kind: 'dockIcon', value: on })} />
-        </Row>
-        <Row label="Menu bar icon" about="Pico in the menu bar: open it, check for updates, Settings, quit.">
-          <Switch
-            data-testid="menu-bar-icon"
-            checked={app.menu_bar_icon}
-            onCheckedChange={(on) => write({ kind: 'menuBarIcon', value: on })}
-          />
-        </Row>
-      </Group>
-      <Group title="Updates">
-        <Row label={`Pico ${shown.settings.version}`} about={updateLabel(status, Date.now())}>
+  // The font set stays in the list even when it isn't installed (Pico says so above).
+  const families = a.font === SYSTEM_FONT || installed.includes(a.font) ? installed : [a.font, ...installed]
+  const fonts = [{ value: SYSTEM_FONT, label: 'System' }, ...families.map((f) => ({ value: f, label: f }))]
+  const sizes = (SIZES.includes(a.font_size) ? SIZES : [...SIZES, a.font_size].sort((x, y) => x - y)).map((n) => ({
+    value: n,
+    label: String(n),
+  }))
+
+  return [
+    {
+      category: 'general',
+      section: null,
+      label: 'Hotkey',
+      words: 'shortcut keyboard open panel',
+      control: (
+        <Field id="hotkey" value={app.hotkey} placeholder="alt+space" onCommit={(v) => v && write({ kind: 'hotkey', value: v })} />
+      ),
+    },
+    {
+      category: 'general',
+      section: null,
+      label: 'Dock icon',
+      words: 'show hide',
+      control: (
+        <Switch data-testid="dock-icon" checked={app.dock_icon} onCheckedChange={(on) => write({ kind: 'dockIcon', value: on })} />
+      ),
+    },
+    {
+      category: 'general',
+      section: null,
+      label: 'Menu bar icon',
+      words: 'status tray show hide',
+      control: (
+        <Switch
+          data-testid="menu-bar-icon"
+          checked={app.menu_bar_icon}
+          onCheckedChange={(on) => write({ kind: 'menuBarIcon', value: on })}
+        />
+      ),
+    },
+    {
+      category: 'general',
+      section: 'Updates',
+      label: `Pico ${shown.settings.version}`,
+      words: 'version check update upgrade',
+      control: (
+        <div className="flex items-center gap-3">
+          <span className="status">{updateLabel(status, Date.now())}</span>
           <Button
             variant="outline"
             data-testid="update"
@@ -153,36 +250,58 @@ function General({ shown, write }: { shown: Shown; write: (s: Setting) => void }
           >
             {ready ? 'Restart to Update' : 'Check Now'}
           </Button>
-        </Row>
-        <Row label="Check automatically" about="Every few hours, downloading in the background; it's installed when you restart.">
-          <Switch
-            data-testid="automatic-updates"
-            checked={automatic}
-            onCheckedChange={(on) => write({ kind: 'automaticUpdates', value: on })}
-          />
-        </Row>
-      </Group>
-    </>
-  )
-}
-
-function Appearance({ shown, write }: { shown: Shown; write: (s: Setting) => void }) {
-  const a = shown.settings.config.appearance
-  const dark = shown.look.dark
-  const installed = useFontFamilies()
-  // The font set stays in the list even when it isn't installed (Pico says so above).
-  const families = a.font === SYSTEM_FONT || installed.includes(a.font) ? installed : [a.font, ...installed]
-  const fonts = [{ value: SYSTEM_FONT, label: 'System' }, ...families.map((f) => ({ value: f, label: f }))]
-  const sizes = (SIZES.includes(a.font_size) ? SIZES : [...SIZES, a.font_size].sort((x, y) => x - y)).map((n) => ({
-    value: n,
-    label: String(n),
-  }))
-  return (
-    <>
-      <Group title="Theme">
+        </div>
+      ),
+    },
+    {
+      category: 'general',
+      section: 'Updates',
+      label: 'Check automatically',
+      words: 'update download background',
+      control: (
+        <Switch
+          data-testid="automatic-updates"
+          checked={updates.automatic}
+          onCheckedChange={(on) => write({ kind: 'automaticUpdates', value: on })}
+        />
+      ),
+    },
+    {
+      category: 'appearance',
+      section: null,
+      label: 'Mode',
+      words: 'dark light system',
+      control: (
+        // One of three: a pressed segment can't be unpressed, only another chosen.
+        <ToggleGroup
+          className="rounded-md border bg-secondary p-0.5"
+          spacing={0.5}
+          value={[a.mode]}
+          onValueChange={(v: string[]) => v[0] && write({ kind: 'mode', value: v[0] as Mode })}
+        >
+          {MODES.map((m, i) => (
+            <ToggleGroupItem
+              key={m}
+              value={m}
+              data-testid={`mode-${i}`}
+              className="h-6 rounded-sm px-3 text-xs text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
+            >
+              {MODE_LABELS[m]}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      ),
+    },
+    {
+      category: 'appearance',
+      section: null,
+      label: 'Theme',
+      words: 'colour color palette',
+      wide: true,
+      control: (
         <div className="themes">
           {shown.settings.themes.map((t) => {
-            const c = dark ? t.dark : t.light
+            const c = shown.look.dark ? t.dark : t.light
             return (
               <button
                 type="button"
@@ -201,61 +320,47 @@ function Appearance({ shown, write }: { shown: Shown; write: (s: Setting) => voi
             )
           })}
         </div>
-        <Row label="Mode" about="Light, dark, or as the system is.">
-          {/* One of three: a pressed segment can't be unpressed, only another chosen. */}
-          <ToggleGroup
-            className="rounded-md border bg-secondary p-0.5"
-            spacing={0.5}
-            value={[a.mode]}
-            onValueChange={(v: string[]) => v[0] && write({ kind: 'mode', value: v[0] as Mode })}
+      ),
+    },
+    {
+      category: 'appearance',
+      section: null,
+      label: 'Font',
+      words: 'text size typeface family',
+      control: (
+        <div className="flex gap-2">
+          <Select items={fonts} value={a.font} onValueChange={(v) => v && write({ kind: 'font', value: v })}>
+            <SelectTrigger data-testid="font" className="w-[220px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {fonts.map((f) => (
+                <SelectItem key={f.value} value={f.value}>
+                  {f.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            items={sizes}
+            value={a.font_size}
+            onValueChange={(v) =>
+              v !== null && write({ kind: 'fontSize', value: Math.min(Math.max(v, FONT_SIZES.min), FONT_SIZES.max) })
+            }
           >
-            {MODES.map((m, i) => (
-              <ToggleGroupItem
-                key={m}
-                value={m}
-                data-testid={`mode-${i}`}
-                className="h-6 rounded-sm px-3 text-xs text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
-              >
-                {MODE_LABELS[m]}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        </Row>
-        <Row label="Font" about="Ordinary text, in points; the prompt follows.">
-          <div className="flex gap-2">
-            <Select items={fonts} value={a.font} onValueChange={(v) => v && write({ kind: 'font', value: v })}>
-              <SelectTrigger data-testid="font" className="w-[220px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {fonts.map((f) => (
-                  <SelectItem key={f.value} value={f.value}>
-                    {f.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              items={sizes}
-              value={a.font_size}
-              onValueChange={(v) =>
-                v !== null && write({ kind: 'fontSize', value: Math.min(Math.max(v, FONT_SIZES.min), FONT_SIZES.max) })
-              }
-            >
-              <SelectTrigger data-testid="font-size" className="w-[84px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {sizes.map((n) => (
-                  <SelectItem key={n.value} value={n.value}>
-                    {n.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </Row>
-      </Group>
-    </>
-  )
+            <SelectTrigger data-testid="font-size" className="w-[84px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {sizes.map((n) => (
+                <SelectItem key={n.value} value={n.value}>
+                  {n.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      ),
+    },
+  ]
 }
