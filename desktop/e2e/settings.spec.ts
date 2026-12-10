@@ -98,10 +98,10 @@ test('the prompt and its caret grow with the text size', async () => {
 test('controls show the arrow, as in Mac apps; only links show the hand', async () => {
   const { app, settings } = await openSettings()
   const cursor = (id: string) => settings.getByTestId(id).evaluate((el) => getComputedStyle(el).cursor)
-  for (const id of ['category-general', 'view-window', 'dock-icon', 'update'])
-    expect(await cursor(id), id).toBe('default')
+  for (const id of ['category-general', 'dock-icon', 'update']) expect(await cursor(id), id).toBe('default')
   await settings.getByTestId('category-appearance').click()
-  for (const id of ['theme', 'mode-light', 'font', 'font-size']) expect(await cursor(id), id).toBe('default')
+  for (const id of ['view-window', 'theme', 'mode-light', 'font', 'font-size'])
+    expect(await cursor(id), id).toBe('default')
   await app.close()
 })
 
@@ -149,5 +149,7 @@ test('settings stay no wider than reads well in a wide window, in its middle', a
   const content = (await settings.locator('.content').boundingBox())!
   expect(group.width).toBe(640)
   expect(Math.abs(group.x + group.width / 2 - (content.x + content.width / 2))).toBeLessThan(1)
+  // The category's name above them, lined up with them.
+  expect((await settings.locator('.content h1').boundingBox())!.x).toBe(group.x)
   await app.close()
 })

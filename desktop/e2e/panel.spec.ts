@@ -83,15 +83,18 @@ test('the caret is 2 points wide, where you type, and gone while text is selecte
       span.remove()
       return el.getBoundingClientRect().left + parseFloat(s.paddingLeft) + width
     }, n)
-  const at = async () => (await caret.boundingBox())!
+  // How far the caret is from there (it's drawn a moment after the text changes), and how wide.
+  const off = async (n: number) => {
+    const box = await caret.boundingBox()
+    return box ? Math.abs(box.x - (await end(n))) : Infinity
+  }
 
   await prompt.fill('hello there')
-  await expect(caret).toHaveCount(1)
-  expect((await at()).width).toBe(2)
-  expect(Math.abs((await at()).x - (await end(11)))).toBeLessThan(1)
+  await expect.poll(() => off(11)).toBeLessThan(1)
+  expect((await caret.boundingBox())?.width).toBe(2)
   await prompt.press('ArrowLeft')
   await prompt.press('ArrowLeft')
-  await expect.poll(async () => Math.abs((await at()).x - (await end(9)))).toBeLessThan(1)
+  await expect.poll(() => off(9)).toBeLessThan(1)
   await prompt.press('Meta+a')
   await expect(caret).toHaveCount(0)
   await prompt.press('ArrowRight')

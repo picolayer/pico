@@ -7,7 +7,7 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
-- Settings → General → View: Pico opens as the spotlight panel, a window or the island, one at a
+- Settings → Appearance → View: Pico opens as the spotlight panel, a window or the island, one at a
   time (`view` in config.toml). The hotkey, the Dock icon and Open Pico all open the one picked.
 - The window: a Mac window with a sidebar like Linear's (the inbox; Settings at the bottom) and
   the inbox beside it. While it's up Pico is a normal app with its menu bar, even with the Dock

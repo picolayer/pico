@@ -277,21 +277,6 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     {
       category: 'general',
       section: null,
-      label: 'View',
-      words: 'spotlight panel window island notch open',
-      control: (
-        <Segments
-          id="view"
-          values={SURFACES}
-          labels={SURFACE_LABELS}
-          value={app.view}
-          onChange={(v) => write({ kind: 'view', value: v })}
-        />
-      ),
-    },
-    {
-      category: 'general',
-      section: null,
       label: 'Hotkey',
       words: 'shortcut keyboard open panel',
       control: (
@@ -358,6 +343,21 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
           data-testid="automatic-updates"
           checked={updates.automatic}
           onCheckedChange={(on) => write({ kind: 'automaticUpdates', value: on })}
+        />
+      ),
+    },
+    {
+      category: 'appearance',
+      section: null,
+      label: 'View',
+      words: 'spotlight panel window island notch open',
+      control: (
+        <Segments
+          id="view"
+          values={SURFACES}
+          labels={SURFACE_LABELS}
+          value={app.view}
+          onChange={(v) => write({ kind: 'view', value: v })}
         />
       ),
     },

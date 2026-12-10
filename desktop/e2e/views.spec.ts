@@ -35,6 +35,7 @@ test("the window's sidebar opens Settings", async () => {
   const { app, view: window } = await launch({ view: 'window' })
   await window.getByTestId('open-settings').click()
   const settings = await page(app, 'settings')
+  await settings.getByTestId('category-appearance').click()
   await expect(settings.getByTestId('view-window')).toHaveAttribute('aria-pressed', 'true')
   await app.close()
 })
@@ -81,6 +82,7 @@ test('picking a view in Settings closes the windows of the one before and opens 
   const open = () => pagesOpen(app).sort()
   await expect.poll(open).toEqual(['panel', 'settings'])
 
+  await settings.getByTestId('category-appearance').click()
   await settings.getByTestId('view-island').click()
   await expect.poll(written).toBe('island')
   await expect.poll(open).toEqual(['island', 'settings'])

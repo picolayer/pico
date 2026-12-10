@@ -57,7 +57,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] A formatter for the app's code; drop the unused `cn` package. (Keep the name "Pico React" for now;
   file size is fine while the code is clean.)
 - [x] Two more views beside the spotlight panel, and a setting to choose between them (Settings →
-  General → View): the window (a sidebar like Linear's, the inbox beside it) and the island (out
+  Appearance → View, at first in General): the window (a sidebar like Linear's, the inbox beside it) and the island (out
   of the notch, at the top of the screen).
 - [x] ⌘W closes Settings.
 - [x] The typing caret 1 point wider (2 points).
