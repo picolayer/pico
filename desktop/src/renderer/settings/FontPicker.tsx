@@ -54,7 +54,8 @@ export function FontPicker(props: {
               />
             </div>
             <Combobox.Empty className="px-3 py-2 text-xs text-muted-foreground empty:p-0">No fonts match.</Combobox.Empty>
-            <Combobox.List className="min-h-0 flex-1 scroll-py-1 overflow-y-auto p-1 empty:p-0">
+            {/* It scrolls without a scrollbar, like the other lists. */}
+            <Combobox.List className="min-h-0 flex-1 scroll-py-1 overflow-y-auto p-1 [scrollbar-width:none] empty:p-0">
               {(font: string) => (
                 <Combobox.Item
                   key={font}

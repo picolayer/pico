@@ -43,7 +43,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   each font's name drawn in that font. It opens with the chosen font in view; typing highlights
   the first match and Return picks it.
 - Every dropdown opens below its button (not over it), its text in line with the button's. The
-  size picker is only as wide as its numbers, and lists scroll with arrows, like a Mac menu.
+  size picker is only as wide as its numbers, and lists scroll without a scrollbar, like a Mac
+  menu (with arrows at the ends, apart from the font list).
 - Settings show a label and a control, with no explanation under them (a setting that needs one
   shouldn't be a setting); where updates stand shows beside Check Now. Mode comes before Theme.
 - Dropdown lists sit inside their popup with room around the highlighted item, its corners

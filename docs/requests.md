@@ -53,6 +53,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The theme picker not so wide, the palette close to the name.
 - [x] Switches centred in their rows, text in line with controls.
 - [x] Dropdowns open below their button; the font list shorter, with search; the size picker narrower.
+- [x] No scrollbar in the font list.
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.
