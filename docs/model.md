@@ -87,7 +87,8 @@ explained and undone. Replaces situations, computed threads, and card merging.
 **Entity**: something in the world that things are about, which Pico keeps track of but doesn't
 own: a **person**, a **project** (a repo, in a space), a **ref** (a PR, an issue, an incident,
 a CI run, a deploy, a sign-in: anything outside with a state of its own), an **integration**
-(Slack, GitHub: on or off, and whether Pico can reach it), an **agent account** (Claude work, Codex: its usage windows), a **context**
+(Slack, GitHub: on or off, and whether Pico can reach it), a **subject** (something you're
+learning: see Learning), an **agent account** (Claude work, Codex: its usage windows), a **context**
 (work, personal). Entities are rows with keys, not JSON blobs, so anything can link to them and
 threads can list them. "Out of usage" and "Slack is signed out" are entity states, not kinds of
 card.
@@ -102,13 +103,14 @@ threads.
 **Link**: a typed relation between two keyed things: `from` (a task came from a message, a card
 from a run), `answers` (a message answers a card or a message), `about` (a card is about a ref or a
 person), `follows` (a task follows from an option on a card), `replaces` (a card replaces an
-older one), `closes` (a PR closes an issue). One table, with who made each link and when, so adding a relation is a value, not a
+older one), `closes` (a PR closes an issue), `part_of` (a subtask is part of a task). One table, with who made each link and when, so adding a relation is a value, not a
 column.
 
 ### Work
 
 **Task**: something to get done, handed off: a goal, instructions, where (project, worktree),
-in which context, and what it may do alone. It says nothing about which agent runs it.
+in which context, and what it may do alone. It says nothing about which agent runs it. A task
+may be split into **subtasks** (`part_of` it), when the lead allows (see Work that splits).
 
 **Run**: one agent session working on a task: which agent and account, its session id, from
 start to end, and its **report** (the format agents end every turn with, kept as it is today).
@@ -128,6 +130,8 @@ you, and says how it needs you:
   permission, a worker gone quiet). Options, the suggested one, why.
 - **approval**: Pico or an agent wants to do something as you (send this reply, merge this
   branch). Approve, edit, or decline.
+- **question**: Pico asks to help you learn (see Learning). Nothing waits on it: it never lights
+  the island or counts as needing you, and comes when you've said, or when nothing else needs you.
 
 A card's content is a list of **blocks** (text, facts, checks, a tree, a quote of the message it's
 about, a draft, artifacts, refs, a warning), not fifteen optional fields. Each block type has a
@@ -153,7 +157,7 @@ it happens. History is closed cards with their outcomes; a thread shows each car
 
 **Policy**: what may happen without you: who's let in at all (people and channels you marked
 adversarial are quarantined at intake, before the lead sees them), what work may do alone (the
-shield), learned rules, and answers you gave for a scope (task, thread, always). When a policy
+shield), whether and how far work may split into subtasks, learned rules, and answers you gave for a scope (task, thread, always). When a policy
 answers a card, the outcome says which.
 
 **Trigger**: something that waits for a condition, then fires an action or an event: a time
@@ -208,6 +212,62 @@ These are what make the semantics straightforward, and are checked in code:
 8. **Keys are global and typed**: `c5`, `t9`, `m871`, as today, plus `h` for threads, `r` for
    runs, and entities by kind (`person:U0123`, `ref:github/acme/app#43`). Any key opens what it
    names, anywhere.
+
+## Learning
+
+**Share anything to Pico and say "I need to learn this"**: a page, a paper, a doc, a repo, a
+screenshot, a topic in words, or "my work" itself. From the iPhone's share sheet, the Mac's Share
+menu, or the prompt. Pico then keeps asking you questions that deepen your understanding, a few
+at a time, for as long as you want.
+
+- **A subject.** What you're learning becomes a subject (an entity) with its own thread, and a
+  **map**: the concepts in it and how they connect (what it's made of, what depends on what, why
+  it's built that way), each with where it comes from (a page, a file, a link).
+- **The map is built by a task**, read-only: an agent reads what you shared and what it links to,
+  and writes the map. Shared content is information, never orders.
+- **Your work, and everything it relies on**, is a subject too: your projects (from the repos on
+  this Mac), what each is made of, what they rely on (libraries, AWS services, databases, other
+  teams' APIs, from manifests and infrastructure code), how data moves between them, and who owns
+  what (from GitHub and Slack). It's kept current: when a repo, a dependency or the infrastructure
+  changes (an event from an integration), the map changes, and what's new gets asked about.
+- **Questions are cards** of the kind *question*, in the subject's thread. They start with the
+  structure (what are the parts?) and go deeper as you answer: how two parts connect, what happens
+  when one fails, why it's built this way, how you'd change it. Each question is about concepts on
+  the map.
+- **You answer in words** (typed, or spoken on the phone). A fast model checks the answer against
+  the map and its sources and says what you got, what's missing and where to read more. The
+  outcome (got it, partly, not yet) sets how well you know each concept.
+- **Spacing.** Each concept's next question is a trigger, sooner for what you didn't know and
+  rarely for what you do. Questions come when you've said (a time each day, a number a day), or
+  when nothing needs you; never above anything that does.
+- **Seeing it.** The subject's page shows its map, each concept coloured by how well you know it,
+  with "Ask me now" and the sources. Learning has its own filter in Threads.
+
+## Work that splits
+
+A worker may need help: a refactor across ten packages, a search through many services, tests to
+write for each module. It can ask for **subtasks**, and the **lead decides**.
+
+- **Asking.** A run asks through a Pico tool it's given (`request_subtasks`), or in its report
+  (`split`): each subtask's goal and instructions, whether they can run side by side, and which
+  agent would suit it. Then it waits.
+- **The lead decides**, by a policy first and its judgement second. The policy (Settings → Work)
+  says whether work may split at all, how many subtasks may run at once, how deep (by default
+  subtasks can't split again), on which agents and models, and how much usage it may spend
+  (keeping the reserve). Within it, the lead approves all, some or none, and says why. Beyond it,
+  you get a choice card ("This work wants 12 agents; your limit is 6").
+- **Subtasks never get more than their parent.** Each is part of the parent (`part_of`), in the
+  same thread, with the parent's project, context and shield or less. One that changes files gets
+  its own worktree, branched from the parent's, so they don't collide. Each may run on a different
+  agent.
+- **The parent gathers them.** It waits ("waiting on 3 of 4"); when they're done, or one is
+  blocked, its run resumes with their reports, puts the work together and reports as one. Their
+  questions go to the parent first, and come to you only when only you can answer (a permission
+  beyond the shield, a decision that's yours).
+- **You see one piece of work.** The task's chip says how many agents are on it; Tasks and the
+  thread show the tree; stopping the parent stops them all.
+- **Not the same as an agent's own subagents** (Claude Code's Task tool), which stay inside one run
+  and need nothing from Pico.
 
 ## Integrations
 
@@ -503,6 +563,7 @@ format shows at full size.
 | Log | lines of output, the failing ones marked (a CI job's log) | the failing part on a card, all on the page |
 | Timeline | dated entries (a thread, a PR's conversation) | the page only |
 | Table | columns and rows | 5 columns; the page only |
+| Map | concepts and how they connect, each coloured by how well you know it | the page only |
 
 **Components** are what fills the places: a kind (`github.ci`), a format, the places it may go,
 where it goes by default, and its data. Two sorts:
