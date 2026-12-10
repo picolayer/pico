@@ -305,7 +305,8 @@ These are what make the semantics straightforward, and are checked in code:
     is asked again only when that stops working.
 11. **Agents are ephemeral, and never watch or wait.** A run does one step, reports, and ends; the
     next step is a new run, handed what it needs. Watching PRs, CI, messages and time is the hub's
-    job, and what it sees becomes events that start new work.
+    job, and what it sees becomes events that start new work. The one exception: a run asking
+    permission to use a tool waits, alive, for your answer (see Ephemeral agents).
 
 ## Learning
 
@@ -416,9 +417,21 @@ Every agent does one step and ends. There is never a long session to compact, an
   (the thread, the plan, knowledge, earlier reports, the files that matter) within a size budget,
   and a Pico tool lets it ask for more, read-only: the thread, a report, the PR's state, a person,
   the project's process.
-- **Answers start a new run.** When a step needs you, it reports and ends; your answer starts a new
-  run with the handover and the answer, instead of resuming a session. (This replaces resuming the
-  worker's session, in design.md.)
+- **Answers start a new run.** When a step needs you to decide something, it reports and ends; your
+  answer starts a new run with the handover and the answer, instead of resuming a session. (This
+  replaces resuming the worker's session, in design.md.)
+- **The one exception: permission, in a tight loop.** When you want close control (the shield set
+  to ask, so every tool call needs your yes), a run asking to use a tool stays alive, paused on that
+  call; your Allow or Deny goes straight back to it, and it carries on. A permission is about one
+  call, not the direction of the work, so ending the run for each would make no sense. As today,
+  these are choice cards built for speed: the exact command or change shown, Return allows, a key
+  denies, and "allow this kind for this run" stops the same question coming back.
+  - A paused run holds its workspace and needs its place to stay up; if the place goes away, the
+    run ends with a handover that names the call it was waiting on, and your answer starts a new
+    run.
+  - If no answer comes for a while (a setting), it does the same: reports, ends, and frees what
+    it held.
+  - Waiting adds nothing to its context, so it doesn't rot while it waits.
 - **Agents never watch or wait.** The hub watches PRs, CI, messages and time; what it sees becomes
   an event, and the lead starts new work from it ("CI failed on #43" starts the fix playbook with
   the log).
