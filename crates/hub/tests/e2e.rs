@@ -1,6 +1,8 @@
 //! End to end: the real `pico-hub` binary, on a free port in a fresh folder, driven only through
 //! its HTTP API by the same client the app uses.
 
+#![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
+
 use pico_client::Client;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
@@ -86,7 +88,7 @@ fn a_stream_resumed_from_a_cursor_sends_only_what_came_after() {
     let mut got = vec![];
     hub.client
         .stream(cursor, |p| {
-            got.push(p.value.unwrap().text);
+            got.push(p.value.unwrap().text.to_string());
             false
         })
         .unwrap();

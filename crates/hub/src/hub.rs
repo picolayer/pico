@@ -1,33 +1,24 @@
-use crate::log::{Actor, Kind, Log};
-use crate::requests::{Requests, patch_for};
+use crate::events::{Actor, Kind, Log};
+use crate::requests::{Requests, patch_for, said};
 use anyhow::Result;
-use pico_protocol::{Patch, Request, View};
+use pico_protocol::{Patch, Request, View, now_ms};
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::broadcast;
 
 /// Why something you said wasn't taken.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum SayError {
-    /// Nothing but spaces.
+    #[error("nothing to say")]
     Blank,
-    Store(anyhow::Error),
+    #[error("couldn't keep it: {0:#}")]
+    Store(#[from] anyhow::Error),
 }
-
-impl std::fmt::Display for SayError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            SayError::Blank => write!(f, "nothing to say"),
-            SayError::Store(e) => write!(f, "couldn't keep it: {e:#}"),
-        }
-    }
-}
-
-impl std::error::Error for SayError {}
 
 type Clock = Box<dyn Fn() -> i64 + Send + Sync>;
 
-/// The hub: the log, and the view built from it. Safe to share between threads.
+/// The hub: the log, and the view built from it. Shared between the API's tasks; every write
+/// goes through one lock, held only for the write itself, never across an `.await`.
 pub struct Hub {
     inner: Mutex<Inner>,
     changes: broadcast::Sender<Patch>,
@@ -53,13 +44,20 @@ impl Hub {
     fn with(log: Log) -> Result<Hub> {
         let requests = Requests::from_events(&log.after(0)?);
         let (changes, _) = broadcast::channel(1024);
-        Ok(Hub { inner: Mutex::new(Inner { log, requests }), changes, clock: Box::new(crate::now_ms) })
+        Ok(Hub { inner: Mutex::new(Inner { log, requests }), changes, clock: Box::new(now_ms) })
     }
 
     /// The same hub with its time from `clock` (tests).
+    #[must_use]
     pub fn with_clock(mut self, clock: impl Fn() -> i64 + Send + Sync + 'static) -> Hub {
         self.clock = Box::new(clock);
         self
+    }
+
+    /// The state, even if a writer panicked while holding it: each write is one append and one
+    /// map insert, so what's there is always whole.
+    fn inner(&self) -> MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// You told Pico `text`: kept in the log, shown, and sent to every client.
@@ -68,26 +66,25 @@ impl Hub {
         if text.is_empty() {
             return Err(SayError::Blank);
         }
-        let mut inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        let event = inner
-            .log
-            .append(Actor::You, Kind::Said { text: text.to_string() }, (self.clock)())
-            .map_err(SayError::Store)?;
-        let patch = inner.requests.apply(&event).expect("what you said is always shown");
+        let text: Arc<str> = text.into();
+        let mut inner = self.inner();
+        let event = inner.log.append(Actor::You, Kind::Said { text: Arc::clone(&text) }, (self.clock)())?;
+        let request = said(event.seq, event.at, text);
+        inner.requests.insert(request.clone());
         drop(inner);
-        let _ = self.changes.send(patch.clone());
-        Ok(patch.value.expect("what you said has a value"))
+        let _ =
+            self.changes.send(Patch { cursor: request.seq, key: request.key.clone(), value: Some(request.clone()) });
+        Ok(request)
     }
 
     /// Everything clients show, now.
     pub fn view(&self) -> View {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).requests.view()
+        self.inner().requests.view()
     }
 
     /// The changes after `cursor`, in order: what a client that was away missed.
     pub fn since(&self, cursor: u64) -> Result<Vec<Patch>> {
-        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        Ok(inner.log.after(cursor)?.iter().filter_map(patch_for).collect())
+        Ok(self.inner().log.after(cursor)?.iter().filter_map(patch_for).collect())
     }
 
     /// Every change from now on.
@@ -97,7 +94,6 @@ impl Hub {
 
     /// The view built again from the whole log, as a new hub would: it must equal [`Hub::view`].
     pub fn rebuilt(&self) -> Result<View> {
-        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
-        Ok(Requests::from_events(&inner.log.after(0)?).view())
+        Ok(Requests::from_events(&self.inner().log.after(0)?).view())
     }
 }

@@ -8,7 +8,7 @@ use gpui_kit::{
     ActivationPolicy, AnyWindowHandle, App, AppContext as _, Bounds, Entity, Global, KeyBinding,
     WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point, px, size,
 };
-use pico_app::spotlight::Spotlight;
+use pico_app::spotlight::{Dismissed, Spotlight};
 use pico_app::theme;
 use pico_client::Client;
 use std::path::{Path, PathBuf};
@@ -46,11 +46,15 @@ struct Native {
 impl Global for Native {}
 
 fn main() {
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
+        .with_writer(std::io::stderr)
+        .init();
     let dir = dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("pico-next");
     let client = match hub(&dir) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("pico: the hub didn't start: {e:#}");
+            tracing::error!("the hub didn't start: {e:#}");
             // The panel still opens, and says it can't reach the hub.
             Client::new("http://127.0.0.1:7610", "")
         }
@@ -65,14 +69,14 @@ fn main() {
         let hotkey = match native(cx, tx) {
             Ok(label) => label,
             Err(e) => {
-                eprintln!("pico: no menu bar icon or hotkey: {e:#}");
+                tracing::error!("no menu bar icon or hotkey: {e:#}");
                 String::new()
             }
         };
         if !hotkey.is_empty() {
-            eprintln!("pico: {hotkey} opens the panel");
+            tracing::info!("{hotkey} opens the panel");
         }
-        open_panel(Arc::new(client), cx);
+        open_panel(client, cx);
         cx.spawn(async move |cx| {
             while let Some(msg) = rx.next().await {
                 cx.update(|cx| match msg {
@@ -122,7 +126,7 @@ fn hub(dir: &Path) -> Result<Client> {
 
 /// The panel: a floating window that doesn't take over the app, on every Space, centred near the
 /// top of the main display like Spotlight.
-fn open_panel(backend: Arc<dyn pico_app::backend::Backend>, cx: &mut App) {
+fn open_panel(client: Client, cx: &mut App) {
     let display = cx.primary_display().map(|d| d.bounds());
     let origin = display.map_or(point(px(200.), px(160.)), |d| {
         point(d.origin.x + (d.size.width - px(PANEL_WIDTH)) / 2., d.origin.y + d.size.height * 0.18)
@@ -140,12 +144,13 @@ fn open_panel(backend: Arc<dyn pico_app::backend::Backend>, cx: &mut App) {
         ..Default::default()
     };
     let opening = gpui_kit::open_window(options, cx, move |window, cx| {
-        let view = cx.new(|cx| Spotlight::new(backend.clone(), window, cx));
-        pico_app::spotlight::follow(backend, view.read(cx).feed());
-        view.update(cx, |v, cx| {
-            v.on_hide(hidden);
-            v.focus_prompt(window, cx);
-        });
+        let view = cx.new(|cx| Spotlight::new(Arc::new(client.clone()), window, cx));
+        if let Err(e) = pico_app::spotlight::follow(client, view.read(cx).feed()) {
+            tracing::error!("can't follow the hub: {e}");
+        }
+        cx.subscribe(&view, |_, _: &Dismissed, cx| hide(cx)).detach();
+        let prompt = view.read(cx).prompt_focus(cx);
+        prompt.focus(window, cx);
         view
     });
     cx.spawn(async move |cx| {
@@ -169,15 +174,6 @@ fn show(cx: &mut App) {
         prompt.focus(window, cx);
     });
     cx.global_mut::<Panel>().shown = true;
-}
-
-/// Hide the panel from inside its own window (Esc, clicking away): the window is already at
-/// hand, and updating it again from here would fail.
-fn hidden(window: &mut gpui_kit::Window, cx: &mut App) {
-    appkit::order_out(window);
-    if cx.has_global::<Panel>() {
-        cx.global_mut::<Panel>().shown = false;
-    }
 }
 
 fn hide(cx: &mut App) {
@@ -248,14 +244,18 @@ fn ring_icon() -> tray_icon::Icon {
     for y in 0..N {
         for x in 0..N {
             let d = ((x as f32 + 0.5 - c).powi(2) + (y as f32 + 0.5 - c).powi(2)).sqrt();
-            let a = ((outer - d).clamp(0., 1.) * (d - inner).clamp(0., 1.) * 255.) as u8;
+            let coverage = (outer - d).clamp(0., 1.) * (d - inner).clamp(0., 1.);
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "coverage is in 0..=1")]
+            let a = (coverage * 255.).round() as u8;
             rgba.extend_from_slice(&[0, 0, 0, a]);
         }
     }
     tray_icon::Icon::from_rgba(rgba, N, N).expect("a 36×36 icon")
 }
 
-/// Showing and hiding the panel's window at once, without closing it.
+/// Showing and hiding the panel's window at once, without closing it: GPUI has no call for it,
+/// so these send AppKit's own messages to the window behind GPUI's.
+#[allow(unsafe_code, reason = "two AppKit messages GPUI doesn't wrap; see the SAFETY notes")]
 mod appkit {
     use gpui_kit::Window;
     use objc2::msg_send;
@@ -265,19 +265,23 @@ mod appkit {
     fn ns_window(window: &Window) -> Option<*mut AnyObject> {
         let handle = HasWindowHandle::window_handle(window).ok()?;
         let RawWindowHandle::AppKit(h) = handle.as_raw() else { return None };
-        let view = h.ns_view.as_ptr() as *mut AnyObject;
+        let view = h.ns_view.as_ptr().cast::<AnyObject>();
+        // SAFETY: `view` is the live NSView GPUI made for this window (the handle borrows the
+        // window), and `-[NSView window]` takes no arguments and returns its NSWindow or nil.
         let w: *mut AnyObject = unsafe { msg_send![view, window] };
         (!w.is_null()).then_some(w)
     }
 
     pub fn order_out(window: &Window) {
         if let Some(w) = ns_window(window) {
+            // SAFETY: `w` is the window's live NSWindow; `-orderOut:` takes a sender, which may be nil.
             let _: () = unsafe { msg_send![w, orderOut: std::ptr::null_mut::<AnyObject>()] };
         }
     }
 
     pub fn order_front(window: &Window) {
         if let Some(w) = ns_window(window) {
+            // SAFETY: as above, for `-makeKeyAndOrderFront:`.
             let _: () = unsafe { msg_send![w, makeKeyAndOrderFront: std::ptr::null_mut::<AnyObject>()] };
         }
     }

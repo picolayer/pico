@@ -4,17 +4,17 @@
 
 use crate::backend::Backend;
 use crate::theme::{self, Colors, radius, space, text};
-use crate::time::{ago, now_ms};
+use crate::time::ago;
 use futures::StreamExt as _;
 use futures::channel::mpsc;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::{
-    App, AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _,
+    IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Subscription, Window, div, prelude::FluentBuilder as _, px,
 };
-use pico_protocol::{Patch, View};
+use pico_protocol::{Patch, View, now_ms};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -31,8 +31,8 @@ pub enum FromHub {
     },
 }
 
-/// What dismissing the panel does.
-type OnHide = Box<dyn Fn(&mut Window, &mut App)>;
+/// You put the panel away: Esc with nothing typed, or a click elsewhere.
+pub struct Dismissed;
 
 /// Something you sent that the hub hasn't confirmed yet.
 #[derive(Clone, Debug)]
@@ -57,9 +57,10 @@ pub struct Spotlight {
     loaded: bool,
     focus: FocusHandle,
     to_self: mpsc::UnboundedSender<FromHub>,
-    on_hide: Option<OnHide>,
     _subscriptions: Vec<Subscription>,
 }
+
+impl EventEmitter<Dismissed> for Spotlight {}
 
 impl Spotlight {
     pub fn new(backend: Arc<dyn Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -71,11 +72,9 @@ impl Spotlight {
                 }
             }),
             // Click anywhere else and it goes, like Spotlight.
-            cx.observe_window_activation(window, |this, window, cx| {
-                if !window.is_window_active()
-                    && let Some(hide) = &this.on_hide
-                {
-                    hide(window, cx);
+            cx.observe_window_activation(window, |_, window, cx| {
+                if !window.is_window_active() {
+                    cx.emit(Dismissed);
                 }
             }),
             // Light or dark, as the system is.
@@ -85,9 +84,9 @@ impl Spotlight {
             }),
         ];
         let (tx, mut rx) = mpsc::unbounded();
-        cx.spawn_in(window, async move |this, cx| {
+        cx.spawn(async move |this, cx| {
             while let Some(msg) = rx.next().await {
-                if this.update_in(cx, |this, window, cx| this.take(msg, window, cx)).is_err() {
+                if this.update(cx, |this, cx| this.take(msg, cx)).is_err() {
                     break;
                 }
             }
@@ -114,7 +113,6 @@ impl Spotlight {
             loaded: false,
             focus: cx.focus_handle(),
             to_self: tx,
-            on_hide: None,
             _subscriptions: subscriptions,
         }
     }
@@ -123,11 +121,6 @@ impl Spotlight {
     /// themselves.
     pub fn feed(&self) -> mpsc::UnboundedSender<FromHub> {
         self.to_self.clone()
-    }
-
-    /// What happens when you dismiss the panel (Esc with nothing typed).
-    pub fn on_hide(&mut self, f: impl Fn(&mut Window, &mut App) + 'static) {
-        self.on_hide = Some(Box::new(f));
     }
 
     /// Put the cursor in the prompt.
@@ -146,11 +139,11 @@ impl Spotlight {
             .iter()
             .rev()
             .map(|p| (p.text.to_string(), true))
-            .chain(self.view.requests.iter().map(|r| (r.text.clone(), false)))
+            .chain(self.view.requests.iter().map(|r| (r.text.to_string(), false)))
             .collect()
     }
 
-    fn take(&mut self, msg: FromHub, _window: &mut Window, cx: &mut Context<Self>) {
+    fn take(&mut self, msg: FromHub, cx: &mut Context<Self>) {
         match msg {
             FromHub::Loaded(view) => {
                 self.view = view;
@@ -191,9 +184,9 @@ impl Spotlight {
         self.input.update(cx, |s, cx| s.set_value("", window, cx));
         let id = self.next_pending;
         self.next_pending += 1;
-        self.pending.push(Pending { id, text: text.clone().into(), key: None, failed: None });
+        self.pending.push(Pending { id, text: SharedString::from(text.clone()), key: None, failed: None });
         self.selected = None;
-        let backend = self.backend.clone();
+        let backend = Arc::clone(&self.backend);
         let tx = self.to_self.clone();
         cx.background_executor()
             .spawn(async move {
@@ -225,8 +218,8 @@ impl Spotlight {
                     self.selected = None;
                 } else if !self.input.read(cx).value().is_empty() {
                     self.input.update(cx, |s, cx| s.set_value("", window, cx));
-                } else if let Some(hide) = &self.on_hide {
-                    hide(window, cx);
+                } else {
+                    cx.emit(Dismissed);
                 }
                 cx.notify();
             }
@@ -246,24 +239,21 @@ impl Spotlight {
 }
 
 /// Follow the hub on a thread of its own: load the view, then send every change to `feed`; when
-/// the connection drops, say so, wait, and resume from the last cursor.
-pub fn follow(backend: Arc<dyn Backend>, feed: mpsc::UnboundedSender<FromHub>) {
-    std::thread::Builder::new()
-        .name("pico-stream".into())
-        .spawn(move || follow_on(backend.as_ref(), &feed))
-        .expect("a thread for the stream");
+/// the connection drops, say so, wait, and resume from the last cursor. The thread ends when the
+/// panel is gone.
+pub fn follow(hub: pico_client::Client, feed: mpsc::UnboundedSender<FromHub>) -> std::io::Result<()> {
+    std::thread::Builder::new().name("pico-stream".into()).spawn(move || follow_on(&hub, &feed)).map(drop)
 }
 
-fn follow_on(backend: &dyn Backend, tx: &mpsc::UnboundedSender<FromHub>) {
+fn follow_on(hub: &pico_client::Client, tx: &mpsc::UnboundedSender<FromHub>) {
+    const FIRST_WAIT: Duration = Duration::from_millis(250);
+    const LONGEST_WAIT: Duration = Duration::from_secs(5);
     let mut cursor = None;
-    let mut wait = Duration::from_millis(250);
-    loop {
-        if tx.is_closed() {
-            return;
-        }
+    let mut wait = FIRST_WAIT;
+    while !tx.is_closed() {
         let from = match cursor {
             Some(c) => c,
-            None => match backend.view() {
+            None => match hub.view() {
                 Ok(v) => {
                     let c = v.cursor;
                     let _ = tx.unbounded_send(FromHub::Loaded(v));
@@ -272,26 +262,25 @@ fn follow_on(backend: &dyn Backend, tx: &mpsc::UnboundedSender<FromHub>) {
                 Err(e) => {
                     let _ = tx.unbounded_send(FromHub::Away(format!("{e:#}")));
                     std::thread::sleep(wait);
-                    wait = (wait * 2).min(Duration::from_secs(5));
+                    wait = (wait * 2).min(LONGEST_WAIT);
                     continue;
                 }
             },
         };
         let mut last = from;
-        let result = backend.stream(from, &mut |p| {
+        let result = hub.stream(from, |p| {
             last = p.cursor;
-            wait = Duration::from_millis(250);
+            wait = FIRST_WAIT;
             tx.unbounded_send(FromHub::Patch(p)).is_ok()
         });
         cursor = Some(last);
-        if tx.is_closed() {
-            return;
-        }
-        if let Err(e) = result {
+        if let Err(e) = result
+            && !tx.is_closed()
+        {
             let _ = tx.unbounded_send(FromHub::Away(format!("{e:#}")));
         }
         std::thread::sleep(wait);
-        wait = (wait * 2).min(Duration::from_secs(5));
+        wait = (wait * 2).min(LONGEST_WAIT);
     }
 }
 
@@ -306,20 +295,16 @@ impl Render for Spotlight {
         let dark = theme::is_dark(window.appearance());
         let k = theme::colors(dark);
         let now = now_ms();
-        let selected = self.selected;
-        let mut rows = vec![];
-        for (i, p) in self.pending.iter().rev().enumerate() {
-            let status = match &p.failed {
-                Some(why) => (SharedString::from(format!("couldn't send: {why}")), k.red),
-                None => ("sending".into(), k.dim),
-            };
-            rows.push(row(&k, i, p.text.clone(), status, selected == Some(i), true));
-        }
-        let offset = self.pending.len();
-        for (i, r) in self.view.requests.iter().enumerate() {
-            let at = SharedString::from(ago(r.at, now));
-            rows.push(row(&k, offset + i, r.text.clone().into(), (at, k.dim), selected == Some(offset + i), false));
-        }
+        let pending = self.pending.iter().rev().map(|p| {
+            let state = p.failed.as_deref().map_or(RowState::Sending, RowState::Failed);
+            (p.text.clone(), state)
+        });
+        let kept = self.view.requests.iter().map(|r| (SharedString::from(Arc::clone(&r.text)), RowState::Kept(r.at)));
+        let rows: Vec<AnyElement> = pending
+            .chain(kept)
+            .enumerate()
+            .map(|(i, (text, state))| row(&k, i, text, &state, self.selected == Some(i), now))
+            .collect();
         let empty = rows.is_empty() && self.loaded;
 
         div()
@@ -374,15 +359,24 @@ impl Render for Spotlight {
     }
 }
 
+/// Where a row stands.
+enum RowState<'a> {
+    /// Sent; the hub hasn't confirmed it yet.
+    Sending,
+    /// The hub didn't take it, and why.
+    Failed(&'a str),
+    /// Kept by the hub, at this time.
+    Kept(i64),
+}
+
 /// One line: a dot, what you said, and how long ago (or how it's going).
-fn row(
-    k: &Colors,
-    i: usize,
-    text_: SharedString,
-    (status, status_color): (SharedString, gpui_kit::Hsla),
-    selected: bool,
-    pending: bool,
-) -> gpui_kit::AnyElement {
+fn row(k: &Colors, i: usize, text_: SharedString, state: &RowState<'_>, selected: bool, now: i64) -> AnyElement {
+    let kept = matches!(state, RowState::Kept(_));
+    let (status, status_color) = match state {
+        RowState::Sending => (SharedString::from("sending"), k.dim),
+        RowState::Failed(why) => (SharedString::from(format!("couldn't send: {why}")), k.red),
+        RowState::Kept(at) => (SharedString::from(ago(*at, now)), k.dim),
+    };
     div()
         .id(("request", i))
         .flex()
@@ -397,8 +391,8 @@ fn row(
                 .size(px(6.))
                 .flex_none()
                 .rounded_full()
-                .when(pending, |el| el.border_1().border_color(k.accent))
-                .when(!pending, |el| el.bg(k.accent)),
+                .when(kept, |el| el.bg(k.accent))
+                .when(!kept, |el| el.border_1().border_color(k.accent)),
         )
         .child(
             div()
@@ -406,7 +400,7 @@ fn row(
                 .min_w_0()
                 .truncate()
                 .text_size(px(text::BODY))
-                .text_color(if pending { k.muted } else { k.text })
+                .text_color(if kept { k.text } else { k.muted })
                 .child(text_),
         )
         .child(div().flex_none().text_size(px(text::SMALL)).text_color(status_color).child(status))

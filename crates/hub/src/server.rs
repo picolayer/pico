@@ -5,6 +5,8 @@
 //! - `GET /v1/view`: everything clients show, with its cursor.
 //! - `GET /v1/stream?after=N`: server-sent events, one patch each: first what was missed after
 //!   `N`, then every change as it happens. Reconnect with the last cursor to resume.
+//!
+//! The hub's calls touch SQLite, so they run on the blocking pool, never on the async threads.
 
 use crate::{Hub, SayError};
 use axum::extract::{Query, Request, State};
@@ -14,8 +16,8 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use futures::stream::{self, Stream, StreamExt};
-use pico_protocol::{Health, Say};
+use futures::stream::{self, StreamExt as _};
+use pico_protocol::{Health, Patch, Say, View};
 use serde::Deserialize;
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -44,29 +46,52 @@ pub async fn serve(hub: Arc<Hub>, listener: tokio::net::TcpListener, token: &str
     Ok(())
 }
 
+/// An error the client sees: a status and a sentence.
+struct Failure(StatusCode, String);
+
+impl IntoResponse for Failure {
+    fn into_response(self) -> Response {
+        (self.0, self.1).into_response()
+    }
+}
+
+impl From<anyhow::Error> for Failure {
+    fn from(e: anyhow::Error) -> Failure {
+        Failure(StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}"))
+    }
+}
+
+/// Run `f` with the hub on the blocking pool.
+async fn blocking<T: Send + 'static>(hub: &Arc<Hub>, f: impl FnOnce(&Hub) -> T + Send + 'static) -> Result<T, Failure> {
+    let hub = Arc::clone(hub);
+    tokio::task::spawn_blocking(move || f(&hub))
+        .await
+        .map_err(|e| Failure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
+}
+
 async fn auth(State(s): State<AppState>, req: Request, next: Next) -> Response {
-    let ok = req
-        .headers()
-        .get(header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-        .is_some_and(|t| t == &*s.token);
-    if ok { next.run(req).await } else { (StatusCode::UNAUTHORIZED, "a token is needed").into_response() }
+    let token =
+        req.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    if token == Some(&*s.token) {
+        next.run(req).await
+    } else {
+        Failure(StatusCode::UNAUTHORIZED, "a token is needed".into()).into_response()
+    }
 }
 
 async fn health() -> Json<Health> {
     Json(Health { ok: true, version: env!("CARGO_PKG_VERSION").into() })
 }
 
-async fn say(State(s): State<AppState>, Json(body): Json<Say>) -> Response {
-    match s.hub.say(&body.text) {
-        Ok(r) => Json(r).into_response(),
-        Err(SayError::Blank) => (StatusCode::UNPROCESSABLE_ENTITY, "nothing to say").into_response(),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+async fn say(State(s): State<AppState>, Json(body): Json<Say>) -> Result<Json<pico_protocol::Request>, Failure> {
+    match blocking(&s.hub, move |hub| hub.say(&body.text)).await? {
+        Ok(r) => Ok(Json(r)),
+        Err(SayError::Blank) => Err(Failure(StatusCode::UNPROCESSABLE_ENTITY, SayError::Blank.to_string())),
+        Err(e @ SayError::Store(_)) => Err(Failure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())),
     }
 }
 
-async fn view(State(s): State<AppState>) -> Json<pico_protocol::View> {
+async fn view(State(s): State<AppState>) -> Json<View> {
     Json(s.hub.view())
 }
 
@@ -76,28 +101,27 @@ struct After {
     after: u64,
 }
 
-async fn stream(State(s): State<AppState>, Query(q): Query<After>) -> Response {
+async fn stream(State(s): State<AppState>, Query(q): Query<After>) -> Result<Response, Failure> {
     // Subscribe before reading what was missed, so nothing falls between the two.
     let live = BroadcastStream::new(s.hub.subscribe());
-    let missed = match s.hub.since(q.after) {
-        Ok(p) => p,
-        Err(e) => return (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
-    };
+    let missed = blocking(&s.hub, move |hub| hub.since(q.after)).await??;
     let last = missed.last().map_or(q.after, |p| p.cursor);
-    let missed = stream::iter(missed.into_iter().map(Ok));
     // A client too slow to keep up is cut off, and resumes from its cursor.
     let live = live
-        .take_while(|r| futures::future::ready(r.is_ok()))
-        .filter_map(move |r| futures::future::ready(r.ok().filter(|p| p.cursor > last).map(Ok)));
-    let events = missed.chain(live).map(|p: Result<pico_protocol::Patch, Infallible>| {
-        let p = p.expect("infallible");
-        Event::default().id(p.cursor.to_string()).json_data(&p).map_err(|_| unreachable!())
-    });
-    Sse::new(events_of(events)).keep_alive(KeepAlive::default()).into_response()
+        .take_while(|r| std::future::ready(r.is_ok()))
+        .filter_map(move |r| std::future::ready(r.ok().filter(|p| p.cursor > last)));
+    let events =
+        stream::iter(missed).chain(live).filter_map(|p| std::future::ready(sse_event(&p).map(Ok::<_, Infallible>)));
+    Ok(Sse::new(events).keep_alive(KeepAlive::default()).into_response())
 }
 
-fn events_of(
-    s: impl Stream<Item = Result<Event, Infallible>> + Send + 'static,
-) -> impl Stream<Item = Result<Event, Infallible>> + Send {
-    s
+/// One patch as a server-sent event, its cursor as the event's id.
+fn sse_event(p: &Patch) -> Option<Event> {
+    match Event::default().id(p.cursor.to_string()).json_data(p) {
+        Ok(e) => Some(e),
+        Err(e) => {
+            tracing::error!(cursor = p.cursor, "a patch that can't be sent: {e}");
+            None
+        }
+    }
 }

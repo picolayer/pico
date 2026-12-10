@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lints]
+workspace = true
+
 [lib]
 path = "src/lib.rs"
 
@@ -24,6 +27,9 @@ tokio-stream = { version = "0.1", features = ["sync"] }
 axum = "0.8"
 futures = "0.3"
 dirs = "6"
+thiserror.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
 
 [dev-dependencies]
 pico-client.workspace = true

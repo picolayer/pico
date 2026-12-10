@@ -2,6 +2,7 @@
 //! to them, and the intents clients send. Nothing here decides anything; the hub does.
 
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 /// Something you said to Pico, as the panel shows it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -10,7 +11,9 @@ pub struct Request {
     pub key: String,
     /// The event's sequence number: what's said later has a larger one.
     pub seq: u64,
-    pub text: String,
+    /// Shared, so every copy of the view (and every frame that draws it) costs a count, not a
+    /// copy of the text.
+    pub text: Arc<str>,
     /// When you said it, in milliseconds since the Unix epoch.
     pub at: i64,
 }
@@ -40,6 +43,13 @@ pub struct Patch {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Say {
     pub text: String,
+}
+
+/// Milliseconds since the Unix epoch, now: the one clock everything is stamped with.
+pub fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// Whether the hub is up, and which build.

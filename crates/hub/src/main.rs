@@ -9,6 +9,10 @@ use std::sync::Arc;
 const DEFAULT_PORT: u16 = 7610;
 
 fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
+        .with_writer(std::io::stderr)
+        .init();
     let mut args = std::env::args().skip(1);
     let mut dir = default_dir();
     let mut port = DEFAULT_PORT;
@@ -34,7 +38,7 @@ async fn serve(dir: &Path, port: u16) -> Result<()> {
         tokio::net::TcpListener::bind(("127.0.0.1", port)).await.with_context(|| format!("port {port} is taken"))?;
     let port = listener.local_addr()?.port();
     std::fs::write(dir.join("hub.json"), serde_json::json!({ "port": port }).to_string())?;
-    eprintln!("pico-hub: listening on 127.0.0.1:{port}, keeping {}", dir.display());
+    tracing::info!(port, dir = %dir.display(), "listening");
     server::serve(hub, listener, &token).await
 }
 
@@ -50,7 +54,7 @@ fn token(dir: &Path) -> Result<String> {
     std::fs::write(&path, &t)?;
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
+        use std::os::unix::fs::PermissionsExt as _;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
     }
     Ok(t)

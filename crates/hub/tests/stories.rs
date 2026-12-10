@@ -1,6 +1,8 @@
 //! Behaviour: what you can count on, written as what you'd do and what you'd see. Each test is a
 //! story; its name says the behaviour. See docs/stories.md.
 
+#![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
+
 use pico_hub::{Hub, SayError};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -12,7 +14,7 @@ fn hub() -> Hub {
 }
 
 fn texts(hub: &Hub) -> Vec<String> {
-    hub.view().requests.into_iter().map(|r| r.text).collect()
+    hub.view().requests.into_iter().map(|r| r.text.to_string()).collect()
 }
 
 #[test]
@@ -34,7 +36,7 @@ fn each_request_has_a_key_that_names_it() {
 #[test]
 fn spaces_around_what_you_say_are_dropped_and_blank_says_nothing() {
     let hub = hub();
-    assert_eq!(hub.say("  fix it \n").unwrap().text, "fix it");
+    assert_eq!(&*hub.say("  fix it \n").unwrap().text, "fix it");
     assert!(matches!(hub.say("   \n "), Err(SayError::Blank)));
     assert_eq!(texts(&hub), ["fix it"]);
 }
@@ -51,7 +53,7 @@ fn everything_is_still_there_after_a_restart() {
     let hub = Hub::open(&path).unwrap();
     assert_eq!(texts(&hub), ["check the deploy", "fix the flaky test"]);
     hub.say("and the docs").unwrap();
-    assert_eq!(hub.view().requests[0].text, "and the docs");
+    assert_eq!(&*hub.view().requests[0].text, "and the docs");
 }
 
 #[test]
@@ -74,7 +76,7 @@ fn a_client_that_was_away_gets_exactly_what_it_missed() {
     for p in hub.since(cursor).unwrap() {
         copy.apply(&p);
     }
-    assert_eq!(copy.requests.iter().map(|r| r.text.as_str()).collect::<Vec<_>>(), ["three", "two"]);
+    assert_eq!(copy.requests.iter().map(|r| &*r.text).collect::<Vec<_>>(), ["three", "two"]);
     assert_eq!(copy.cursor, hub.view().cursor);
 }
 

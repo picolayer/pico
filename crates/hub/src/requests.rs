@@ -1,6 +1,6 @@
 //! What you said, as the panel shows it: built from the log, one event at a time.
 
-use crate::log::{Event, Kind};
+use crate::events::{Event, Kind};
 use pico_protocol::{Patch, Request, VIEW_LIMIT, View};
 use std::collections::BTreeMap;
 
@@ -20,41 +20,39 @@ impl Requests {
         r
     }
 
-    /// Take in one event; the change it makes, if it makes one.
-    pub fn apply(&mut self, e: &Event) -> Option<Patch> {
+    /// Take in one event.
+    pub fn apply(&mut self, e: &Event) {
         self.cursor = self.cursor.max(e.seq);
-        let patch = patch_for(e)?;
-        if let Some(r) = &patch.value {
-            self.by_seq.insert(e.seq, r.clone());
+        if let Some(r) = request_of(e) {
+            self.by_seq.insert(r.seq, r);
         }
-        Some(patch)
+    }
+
+    /// Take in a request made from the event just appended (saves rebuilding it).
+    pub fn insert(&mut self, r: Request) {
+        self.cursor = self.cursor.max(r.seq);
+        self.by_seq.insert(r.seq, r);
     }
 
     /// The newest [`VIEW_LIMIT`], newest first.
     pub fn view(&self) -> View {
         View { cursor: self.cursor, requests: self.by_seq.values().rev().take(VIEW_LIMIT).cloned().collect() }
     }
+}
 
-    /// How many requests there are in all.
-    pub fn len(&self) -> usize {
-        self.by_seq.len()
+/// The request an event makes, if it makes one.
+pub fn request_of(e: &Event) -> Option<Request> {
+    match &e.kind {
+        Kind::Said { text } => Some(said(e.seq, e.at, std::sync::Arc::clone(text))),
     }
+}
 
-    pub fn is_empty(&self) -> bool {
-        self.by_seq.is_empty()
-    }
+/// The request for something you said, as event `seq`.
+pub fn said(seq: u64, at: i64, text: std::sync::Arc<str>) -> Request {
+    Request { key: format!("m{seq}"), seq, text, at }
 }
 
 /// The change an event makes to the view, if any.
 pub fn patch_for(e: &Event) -> Option<Patch> {
-    match &e.kind {
-        Kind::Said { text } => {
-            let key = format!("m{}", e.seq);
-            Some(Patch {
-                cursor: e.seq,
-                key: key.clone(),
-                value: Some(Request { key, seq: e.seq, text: text.clone(), at: e.at }),
-            })
-        }
-    }
+    request_of(e).map(|r| Patch { cursor: e.seq, key: r.key.clone(), value: Some(r) })
 }

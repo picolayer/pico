@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lints]
+workspace = true
+
 [lib]
 name = "pico_app"
 path = "src/lib.rs"
@@ -20,6 +23,8 @@ anyhow.workspace = true
 gpui-kit = "0.13.0"
 futures = "0.3"
 dirs = "6"
+tracing.workspace = true
+tracing-subscriber.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 tray-icon = "0.21"

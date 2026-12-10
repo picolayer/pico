@@ -1,17 +1,32 @@
 //! The event log: every fact, in order, appended and never changed. Everything else is built
 //! from it, so it can be built again as of any moment.
 
-use anyhow::{Context as _, Result};
+use anyhow::{Context as _, Result, bail};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+use std::sync::Arc;
 
 /// Who did it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Actor {
     /// The person using Pico.
     You,
+}
+
+impl Actor {
+    fn as_str(self) -> &'static str {
+        match self {
+            Actor::You => "you",
+        }
+    }
+
+    fn parse(s: &str) -> Result<Actor> {
+        match s {
+            "you" => Ok(Actor::You),
+            other => bail!("unknown actor {other:?}"),
+        }
+    }
 }
 
 /// What happened.
@@ -19,7 +34,7 @@ pub enum Actor {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Kind {
     /// You told Pico something.
-    Said { text: String },
+    Said { text: Arc<str> },
 }
 
 impl Kind {
@@ -83,20 +98,19 @@ impl Log {
     /// Add a fact at the end of the log.
     pub fn append(&mut self, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
         let id = uuid::Uuid::now_v7().to_string();
-        let actor_name = serde_json::to_value(actor)?.as_str().unwrap_or_default().to_string();
-        self.conn.execute(
-            "INSERT INTO events (id, at, actor, kind, body) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![id, at, actor_name, kind.name(), serde_json::to_string(&kind)?],
+        let seq: i64 = self.conn.query_row(
+            "INSERT INTO events (id, at, actor, kind, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING seq",
+            params![id, at, actor.as_str(), kind.name(), serde_json::to_string(&kind)?],
+            |r| r.get(0),
         )?;
-        let seq = self.conn.last_insert_rowid() as u64;
-        Ok(Event { seq, id, at, actor, kind })
+        Ok(Event { seq: u64::try_from(seq)?, id, at, actor, kind })
     }
 
     /// Every fact after `seq`, oldest first.
     pub fn after(&self, seq: u64) -> Result<Vec<Event>> {
         let mut stmt =
             self.conn.prepare_cached("SELECT seq, id, at, actor, body FROM events WHERE seq > ?1 ORDER BY seq")?;
-        let rows = stmt.query_map(params![seq as i64], |r| {
+        let rows = stmt.query_map(params![i64::try_from(seq)?], |r| {
             Ok((
                 r.get::<_, i64>(0)?,
                 r.get::<_, String>(1)?,
@@ -105,13 +119,11 @@ impl Log {
                 r.get::<_, String>(4)?,
             ))
         })?;
-        let mut out = Vec::new();
-        for row in rows {
+        rows.map(|row| {
             let (seq, id, at, actor, body) = row?;
-            let actor: Actor = serde_json::from_value(serde_json::Value::String(actor))?;
-            let kind: Kind = serde_json::from_str(&body).with_context(|| format!("event {seq}"))?;
-            out.push(Event { seq: seq as u64, id, at, actor, kind });
-        }
-        Ok(out)
+            let kind = serde_json::from_str(&body).with_context(|| format!("event {seq}"))?;
+            Ok(Event { seq: u64::try_from(seq)?, id, at, actor: Actor::parse(&actor)?, kind })
+        })
+        .collect()
     }
 }

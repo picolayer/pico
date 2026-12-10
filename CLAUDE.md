@@ -1,0 +1,11 @@
+# Working on Pico
+
+- **The spec** is [docs/model.md](docs/model.md). **How we write Rust** is [docs/rust.md](docs/rust.md): read it
+  before changing code.
+- **One feature at a time.** Build it, hand it over runnable with how to try it, and change it until the user is
+  satisfied; only then propose the next. Don't start the next feature unasked.
+- **Every feature ships with** behaviour tests (stories), end-to-end tests, and budget checks with benchmarks.
+- **Before every commit:** `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --workspace`, and `cargo budgets` when the hub changed.
+- **Commits:** Conventional Commits, a CHANGELOG entry, and every request in docs/requests.md, ticked when done.
+- **The previous app** (`~/Developer/pico`) is the reference for what worked: port its good behaviour, don't lose it.

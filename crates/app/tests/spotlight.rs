@@ -1,50 +1,26 @@
 //! End to end, headless: the real panel in a real (test) window, driven by keyboard input as you
 //! would, against a real hub running in this process. Each test is a story from docs/stories.md.
 
+#![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
+
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, WindowHandle, base::Root, px, size};
 use pico_app::backend::Backend;
-use pico_app::spotlight::{FromHub, Spotlight};
+use pico_app::spotlight::{Dismissed, FromHub, Spotlight};
 use pico_hub::Hub;
-use pico_protocol::{Patch, Request, View};
+use pico_protocol::{Patch, Request};
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::broadcast::{self, error::RecvError};
+use tokio::sync::broadcast;
 
 /// The hub, in this process, behind the same interface the app uses for the real one.
-#[allow(dead_code)]
 struct InProcess(Arc<Hub>);
 
 impl Backend for InProcess {
-    fn view(&self) -> anyhow::Result<View> {
-        Ok(self.0.view())
-    }
     fn say(&self, text: &str) -> anyhow::Result<Request> {
         Ok(self.0.say(text)?)
-    }
-    fn stream(&self, cursor: u64, on_patch: &mut dyn FnMut(Patch) -> bool) -> anyhow::Result<()> {
-        let mut rx = self.0.subscribe();
-        let mut last = cursor;
-        for p in self.0.since(cursor)? {
-            last = p.cursor;
-            if !on_patch(p) {
-                return Ok(());
-            }
-        }
-        loop {
-            match rx.blocking_recv() {
-                Ok(p) if p.cursor > last => {
-                    last = p.cursor;
-                    if !on_patch(p) {
-                        return Ok(());
-                    }
-                }
-                Ok(_) | Err(RecvError::Lagged(_)) => {}
-                Err(RecvError::Closed) => return Ok(()),
-            }
-        }
     }
 }
 
@@ -63,12 +39,12 @@ fn open(cx: &mut TestAppContext) -> Panel {
     let hub = Arc::new(Hub::in_memory().unwrap());
     hub.say("an earlier request").unwrap();
     let hidden = Rc::new(Cell::new(false));
-    let backend = Arc::new(InProcess(hub.clone()));
+    let backend = Arc::new(InProcess(Arc::clone(&hub)));
     let mut view = None;
-    let flag = hidden.clone();
+    let flag = Rc::clone(&hidden);
     let window = cx.open_window(size(px(680.), px(440.)), |window, cx| {
         let v = cx.new(|cx| Spotlight::new(backend, window, cx));
-        v.update(cx, |v, _| v.on_hide(move |_, _| flag.set(true)));
+        cx.subscribe(&v, move |_, _, _: &Dismissed, _| flag.set(true)).detach();
         view = Some(v.clone());
         Root::new(v, window, cx)
     });
@@ -116,7 +92,7 @@ fn what_you_type_and_send_shows_at_once_then_is_kept(cx: &mut TestAppContext) {
     wait_until(cx, &panel, |shown| {
         shown == [("fix the flaky test".into(), false), ("an earlier request".into(), false)]
     });
-    assert_eq!(panel.hub.view().requests[0].text, "fix the flaky test", "the hub kept it");
+    assert_eq!(&*panel.hub.view().requests[0].text, "fix the flaky test", "the hub kept it");
 }
 
 #[gpui_kit::test]
@@ -139,6 +115,7 @@ fn esc_clears_what_you_typed_then_puts_the_panel_away(cx: &mut TestAppContext) {
     .unwrap();
     assert!(!panel.hidden.get(), "the first Esc only clears");
     cx.update_window(panel.window.into(), |_, window, cx| window.press("escape", cx)).unwrap();
+    cx.run_until_parked();
     assert!(panel.hidden.get(), "the second puts it away");
 }
 

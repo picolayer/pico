@@ -9,3 +9,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [ ] Feature 1, the spotlight panel: the hotkey opens a floating panel with the prompt; what you
   type is an event in the new hub's log and shows as your request; it survives a restart; the
   design tokens, theme and keyboard everything else builds on. *Built; waiting on your review.*
+- [x] The Rust follows best practice, with no Java-isms or vibe-coded slop: reviewed against published
+  lists, fixed (clones in rendering, blocking calls in async handlers, impossible-branch panics,
+  boxed callbacks, stringly-typed data, a single-use trait method set, dead test code), written down
+  in docs/rust.md and enforced by workspace lints.

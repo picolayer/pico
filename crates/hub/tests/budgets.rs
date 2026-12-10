@@ -2,6 +2,8 @@
 //! measure, so they run in release on a real-size log: `cargo test -p pico-hub --release --test
 //! budgets -- --ignored`.
 
+#![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
+
 use pico_hub::Hub;
 use std::time::{Duration, Instant};
 
