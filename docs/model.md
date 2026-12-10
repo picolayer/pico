@@ -150,7 +150,8 @@ own: a **person**, a **project** (a repo, in a space), a **ref** (a PR, an issue
 a CI run, a deploy, a sign-in: anything outside with a state of its own), an **integration**
 (Slack, GitHub: on or off, and whether Pico can reach it), a **subject** (something you're
 learning: see Learning), an **agent account** (Claude work, Codex: its usage windows), a **place** (a machine or runner
-where work can run, with the stats it publishes), a **context**
+where work can run, with the stats it publishes), a **workspace** (a worktree, or a copy of a
+project without git, kept by the hub for as long as its work lives), a **context**
 (work, personal). Entities are rows with keys, not JSON blobs, so anything can link to them and
 threads can list them. "Out of usage" and "Slack is signed out" are entity states, not kinds of
 card. Each field of an entity is resolved from **claims**: what each source said, and when (Slack
@@ -176,7 +177,8 @@ in which context, and what it may do alone. It says nothing about which agent ru
 may be split into **subtasks** (`part_of` it), when the lead allows (see Work that splits).
 
 **Run**: one agent session doing one step of a task, in one role (planner, test writer,
-implementer, reviewer, …), and then gone: which agent and account, on which place, its session id,
+implementer, reviewer, …), and then gone: which agent and account, on which place, in which
+workspace, its session id,
 from start to end, and its **report** (the format agents end every turn with, kept as it is today).
 A task has one or more runs: a retry, a resume after usage ran out, a move to another agent each
 add a run, so none overwrites the last. A task's status is its latest run's, and its result is
@@ -423,6 +425,31 @@ Every agent does one step and ends. There is never a long session to compact, an
 - **The cost, and why it's worth it.** A new run reads again what a long session would remember.
   Short, focused context and prompt caching keep that small, and it buys runs that can move
   between places, models and accounts, that never rot, and that are each easy to check.
+
+## Workspaces
+
+Agents are ephemeral; their **workspaces** aren't. A workspace (a git worktree, or a copy for a
+project without git) belongs to the hub, not to a run, and lives as long as its work: its branch,
+its PR, its follow-ups.
+
+- **Reused, warm.** Each step of a playbook, the fix for a failing check, the answer to a review
+  comment and a follow-up from a card all run in the same workspace, with its dependencies
+  installed and its build cache warm, instead of a new one each time. (Follow-ups from a finished
+  task's card already run in its worktree today.)
+- **Keyed by the work, not the run**: a workspace is found by its branch, its PR or its piece of
+  work, so "CI failed on #43" lands in #43's workspace.
+- **Leased.** One run writes in a workspace at a time; others wait their turn or read (a reviewer
+  reads; it doesn't need its own copy). The hub holds the lease, so a run that dies doesn't leave
+  it locked.
+- **Prepared once.** A new workspace is set up by its project's setup (files to copy, a script
+  that readies it), learned and improved over time; a project can keep a ready one in reserve so
+  starting is instant.
+- **On a place.** A workspace lives on the place that made it, and placement prefers that place
+  for its next run. On another place, it's made again from the pushed branch; on Actions, each job
+  starts from the branch, with the CI cache.
+- **Cleaned up by the hub**: when its PR merges or closes, when its work is done and nothing has
+  used it for a while, or when the disk budget says so, never with work not committed or pushed.
+  Today's hourly cleanup becomes this rule.
 
 ## How work is organized, and where it stands
 
