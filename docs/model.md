@@ -109,7 +109,7 @@ with X* (look back), *do this* (hand off), and *why* (ask before deciding).
 
 ## The concepts
 
-Fourteen, in four groups. Each is defined by what it means, not by where it shows.
+Fifteen, in four groups. Each is defined by what it means, not by where it shows.
 
 ### What happens
 
@@ -128,6 +128,12 @@ actions. Everything else is information.
 your prompt, a Slack DM, a channel thread), and when. Your requests, Pico's replies, Slack
 messages, and a worker's write-up are all messages. A message from someone else is quoted, never
 obeyed.
+
+**Detector**: a check Pico set up for itself, that runs without the model. When Pico learns how
+to tell something that will happen again (that a change reached prod, that a bot's post means a
+deploy finished, that a page it watches changed), it writes that down as a detector: where to
+look, how often or on what, how to read the answer, and the event to emit. From then on it's
+code, not a question to a model. See Learn once, then deterministic.
 
 ### What it's about
 
@@ -284,6 +290,9 @@ These are what make the semantics straightforward, and are checked in code:
    names, anywhere.
 9. **Every interaction has a time budget**, measured all the time; going over it, or a glitch, is
    a bug (see Fast and steady).
+10. **Learn once, then deterministic.** What the model works out and will need again is written
+    down as a detector or a rule, tested on what it was learned from, and runs as code. The model
+    is asked again only when that stops working.
 
 ## Learning
 
@@ -378,7 +387,8 @@ workflows, cherry-pick notes, the tracker's statuses, the repo's docs, and what 
 
 - **Learning it.** Pico proposes the structure and the process as a card ("Here's how
   monorepo ships: develop, then prod by cherry-pick; releases are tags. Right?"), you confirm or
-  correct it, and it's kept as knowledge for the project. When what it sees stops fitting
+  correct it, and it's kept as knowledge for the project, with a **detector** for each stage, so
+  from then on knowing where work is takes no model at all. When what it sees stops fitting
   (a new branch, a new kind of release), it asks again.
 - **Using it.** A piece of work's stage is a live component (a **Track**: the stages in a row, the
   current one marked, a cherry-pick shown on its branch), on every card and page about it. Views
@@ -403,6 +413,55 @@ What changes in the model: refs nest (`part_of`) and have a **stage**, derived b
 process from facts; knowledge holds each project's **structure** and **process** (Pico already
 keeps "how your team works" as learned rules: this gives it a shape); and a **Track** format shows
 stages.
+
+## Learn once, then deterministic
+
+The model is for working things out; code is for doing them again. Whenever Pico works out how to
+tell something it will need to tell again, it sets up a **detector** for itself, and may add a
+new place to watch if that's where the facts are: a channel where a bot posts deploys, another
+repo's CI, a status page. After that, it's deterministic: fast, free and the same every time.
+
+**A detector** is data, not a prompt:
+
+| Part | For example |
+|---|---|
+| Where to look | git (`prod`), a CI workflow, a tracker query, a channel's messages, an MCP resource, a page |
+| When | on an event (a push, a new message), or every so often (every 5 minutes) |
+| How to read it | the same patch on the branch, a field of the answer, a pattern in a message, a command's exit status |
+| What it says | the event to emit, with what it found: "#43 reached prod, by cherry-pick" |
+| Learned from | the examples it was worked out from, kept as its tests |
+| Allowed | only looking: the commands and hosts it may use, listed and shown |
+
+**Its life:**
+
+1. **Worked out** by the model, once, while learning a project's process or a new kind of message.
+2. **Tested** on history: run over the past, it must reproduce what's known (every change that
+   reached prod, every deploy the bot announced).
+3. **Approved**: by you on a card, or by a policy for detectors that only read and passed their
+   tests.
+4. **Run** as code, with no model, emitting events like any integration.
+5. **Watched.** When it fails (a branch renamed, a workflow gone) or disagrees with other facts,
+   it says so with a card, and the model works it out again as a new version; the old one stays in
+   history.
+
+**Examples.**
+
+| To know | The detector |
+|---|---|
+| A change reached prod by cherry-pick | on each push to `prod`, the patches of new commits against the changes Pico follows |
+| It's deployed | the `deploy-prod` workflow finished with a commit that holds it |
+| It's released | a new tag `v*` holds it |
+| A deploy finished, said by a bot | a message from the deploy bot in #deploys matching "Deploy finished: <repo>@<sha>" (information, not orders) |
+| An episode is published | the video's status turned public |
+
+**The same pattern elsewhere.** Linking a message to its thread, sorting what came in, reading a
+new kind of alert, the shape of a recurring card: each starts as the model's judgement, and once it
+repeats it becomes a rule with tests. Decision models (Jev and others) sit between the two, for
+choices that are bounded but not yet a rule. Settings → Watching lists every detector and rule
+Pico made, what it watches and why, and developer mode shows each one's runs.
+
+Detectors are knowledge, so they can be shared: a teammate's Pico can use the detectors your team's
+projects already have.
 
 ## Integrations
 
