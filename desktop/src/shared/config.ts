@@ -113,7 +113,7 @@ dock_icon = ${d.app.dock_icon}
 menu_bar_icon = ${d.app.menu_bar_icon}
 
 [appearance]
-# pico, graphite, indigo or paper; or a theme of yours in themes/<name>.toml.
+# pico, graphite, indigo, ink or paper; or a theme of yours in themes/<name>.toml.
 theme = "${d.appearance.theme}"
 # system, light or dark.
 mode = "${d.appearance.mode}"

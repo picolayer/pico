@@ -24,12 +24,16 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   itself in the theme.
 
 ### Added
+- Themes **ink** (a dark slate) and **paper** (a warm paper), after the two sides of sanrok.com;
+  paper replaces the earlier amber one of that name.
 - Search at the top of Settings' sidebar (⌘F): it finds settings in every category, under their
   category's name; Esc clears it.
 
 ### Changed
 - Settings show a label and a control, with no explanation under them (a setting that needs one
   shouldn't be a setting); where updates stand shows beside Check Now. Mode comes before Theme.
+- Dropdown lists sit inside their popup with room around the highlighted item, its corners
+  following the popup's.
 - Font and size are pickers side by side in Settings: the font from the families installed on
   this Mac (System first), the size from 10 to 24 points.
 - Corners are no longer settings: the defaults look right, and per-element corners can come back
