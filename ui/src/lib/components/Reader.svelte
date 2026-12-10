@@ -182,7 +182,9 @@
   })
 
   // A thread, refreshed as the brief changes (a card in it was handled, its work moved on).
-  let shownThread = $state<Thread | null>(null)
+  let loaded = $state<{ key: string; thread: Thread } | null>(null)
+  /** The thread asked for, once it's here (never the one before it while the next loads). */
+  const shownThread = $derived(r?.kind === 'thread' && loaded?.key === r.key ? loaded.thread : null)
   let threadError = $state<string | null>(null)
   $effect(() => {
     if (r?.kind !== 'thread') return
@@ -192,7 +194,7 @@
     let gone = false
     pico.api.thread(key).then(
       (t) => {
-        if (!gone) shownThread = t
+        if (!gone) loaded = { key, thread: t }
       },
       (e: unknown) => {
         if (!gone) threadError = describe(e)
@@ -201,9 +203,6 @@
     return () => {
       gone = true
     }
-  })
-  $effect(() => {
-    if (r?.kind !== 'thread') shownThread = null
   })
 
   /** The file it is, when it's one: to open in your editor (shown or not: too big, not text).

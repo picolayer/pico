@@ -3269,6 +3269,21 @@ describe('threads', () => {
     expect(pressed()).toMatch(/^inbox/)
   })
 
+  test('In that layout threads load ahead of time; until they have, the list says so', async () => {
+    const { api, pico, user } = await open()
+    let release = () => {}
+    const asked = vi.spyOn(api, 'threads').mockImplementation(
+      () => new Promise((done) => (release = () => done([flaky]))),
+    )
+    pico.setLayout('threads', 'mouse')
+    api.brief({ cards: [] })
+    await waitFor(() => expect(asked).toHaveBeenCalled())
+    await user.click(screen.getByRole('button', { name: /^threads/ }))
+    expect(await screen.findByText(/loading threads/)).toBeInTheDocument()
+    release()
+    expect(await screen.findAllByTestId('thread')).toHaveLength(1)
+  })
+
   test('Threads lists them, filtered and found; one opens in full, and a card up in it opens where it is', async () => {
     const { api, pico, user } = await open()
     pico.setLayout('threads', 'mouse')

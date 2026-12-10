@@ -1173,7 +1173,8 @@ export class Pico {
   }
 
   /** Threads, the one with the newest activity first (loaded when you look at them). */
-  threads = $state<ThreadSummary[]>([])
+  /** Null until they've first loaded. */
+  threads = $state<ThreadSummary[] | null>(null)
   /** Which threads are listed. */
   threadFilter = $state<ThreadFilter>('all')
 
@@ -1619,7 +1620,8 @@ export class Pico {
       this.saveBrief()
       // Something was put away or decided: history has it.
       if (this.view === 'history') void this.loadHistory()
-      if (this.view === 'threads') void this.loadThreads()
+      // Threads too, and ahead of time in the layout that has them, so they're there when you look.
+      if (this.view === 'threads' || (this.layout === 'threads' && this.threads === null)) void this.loadThreads()
       this.rememberOpened(ev.data)
       const now = Date.now()
       for (const c of ev.data.needs_you) if (!this.seenAt.has(c.decision_id)) this.seenAt.set(c.decision_id, now)

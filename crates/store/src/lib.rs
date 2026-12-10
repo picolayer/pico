@@ -259,6 +259,7 @@ const MIGRATIONS: [(&str, &str, &str); 25] = [
 const INDEXES: &str = r"
 CREATE INDEX IF NOT EXISTS raw_log_task ON raw_log (task_id, seq);
 CREATE INDEX IF NOT EXISTS raw_log_at ON raw_log (at);
+CREATE INDEX IF NOT EXISTS raw_log_kind ON raw_log (kind, seq);
 ";
 
 /// Timestamps are stored as RFC 3339 text with millisecond precision, always UTC.

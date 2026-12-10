@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Search } from '@lucide/svelte'
+  import { LoaderCircle, Search } from '@lucide/svelte'
   import type { ThreadSummary } from '../api/types/ThreadSummary'
   import { ago } from '../format'
   import type { ThreadFilter } from '../pico.svelte'
@@ -19,7 +19,8 @@
     onopen,
     onlink,
   }: {
-    threads: ThreadSummary[]
+    /** Null until they've loaded. */
+    threads: ThreadSummary[] | null
     filter: ThreadFilter
     now: number
     onfilter: (filter: ThreadFilter) => void
@@ -30,8 +31,9 @@
 
   let query = $state('')
   const words = $derived(query.toLowerCase().split(/\s+/).filter(Boolean))
-  const shown = $derived(threads.filter((t) => listed(t, filter, words)))
-  const counts = $derived(Object.fromEntries(THREAD_FILTERS.map((f) => [f.value, threads.filter((t) => listed(t, f.value)).length])))
+  const all = $derived(threads ?? [])
+  const shown = $derived(all.filter((t) => listed(t, filter, words)))
+  const counts = $derived(Object.fromEntries(THREAD_FILTERS.map((f) => [f.value, all.filter((t) => listed(t, f.value)).length])))
   const STATE = { needs_you: 'needs you', working: 'working', done: 'done' } as const
 </script>
 
@@ -69,7 +71,9 @@
   </label>
 </div>
 
-{#if threads.length === 0}
+{#if threads === null}
+  <div class="empty"><p><LoaderCircle size={12} /> loading threads…</p></div>
+{:else if threads.length === 0}
   <div class="empty"><p>No threads yet. What you ask, and what comes in for you, starts one.</p></div>
 {:else if shown.length === 0}
   <div class="empty">

@@ -531,3 +531,4 @@ live in `design.md` say so.
 - [x] Bug (iPhone): when the Mac's Pico wasn't running, the lock screen's Live Activity kept its face and didn't say it was disconnected. It sleeps and says "Mac disconnected" now: at once when Pico quits on the Mac, after 15 minutes without a word otherwise.
 - [x] Bug: after Undo, deciding the same card again started the timer shorter; it always starts from the beginning now (Mac and iPhone).
 - [x] Threads: what card came before this one, and everything else about the same thing, in one place (Mac and iPhone). And, as an alternative layout in Settings, Now and Threads in place of Inbox, Tasks, History and Chat.
+- [x] Bug: threads were slow to load, the list and each thread. The log had no index for the lookup of what became of each card; added (~120 ms → ~30 ms a call). Loading shows as loading; the list loads ahead of time.

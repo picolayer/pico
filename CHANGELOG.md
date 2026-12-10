@@ -256,6 +256,7 @@ while it changes fast), and commits follow
   through the API) are kept only in developer mode; what went wrong is always kept.
 
 ### Fixed
+- Threads and History were slow to load (about a tenth of a second per thread, nearly a second the first time): finding what became of each card read the whole log. It's indexed now, about 4× faster. Threads show "loading" instead of "No threads yet" until they've come, load ahead of time in the Now and Threads layout, and a thread never shows the one opened before it while it loads.
 - Undo, then sending or deciding the same card again, started its fuse part-way burnt down; a new wait's fuse starts full (Mac and iPhone).
 - The iPhone's Live Activity (Lock Screen and Dynamic Island) kept its face and count when the Mac's Pico stopped. Now Pico falls asleep there and it says "Mac disconnected": at once when Pico quits on the Mac, and after 15 minutes without a word when the Mac sleeps or loses its network (the Mac refreshes it every 10 minutes while it's there).
 - A Slack code block (```…```) shows as one, on its own lines in a box, instead of as inline code with stray backticks; nothing in it is styled (Mac).
