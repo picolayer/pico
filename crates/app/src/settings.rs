@@ -17,6 +17,9 @@ use gpui_kit::{
 };
 use std::path::PathBuf;
 
+/// How round the theme cards' colour strip can be: its end swatches are about 22 points wide.
+const STRIP_ROUNDEST: f32 = 11.;
+
 /// The settings, by what they're about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Category {
@@ -230,6 +233,10 @@ impl Settings {
         let k = &look.colors;
         let size = a.font_size;
         let mode_index = Mode::ALL.iter().position(|m| *m == a.mode).unwrap_or(0);
+        // The colour strip's corners: the controls', but no rounder than its swatches allow, so the
+        // swatches at each end can follow the curve (GPUI clips children to a rectangle).
+        let strip = look.radius(Element::Control);
+        let strip = if strip > px(STRIP_ROUNDEST) { px(STRIP_ROUNDEST) } else { strip };
         let cards = themes
             .iter()
             .map(|t| {
@@ -244,22 +251,22 @@ impl Settings {
                     .flex()
                     .flex_col()
                     .gap(px(space::S))
-                    .rounded(look.radius(Element::Row))
+                    .rounded(look.radius(Element::Group))
                     .border_1()
                     .border_color(if selected { k.accent } else { k.border })
                     .cursor_pointer()
                     .hover(|s| s.bg(k.raised))
                     .on_click(cx.listener(move |this, _, _, cx| this.set(&Setting::Theme(name.clone()), cx)))
-                    .child(
-                        div()
-                            .flex()
-                            .h(px(28.))
-                            .rounded(look.radius(Element::Control))
-                            .overflow_hidden()
-                            .border_1()
-                            .border_color(k.border)
-                            .children([c.bg, c.panel, c.raised, c.text, c.accent].map(|col| div().flex_1().bg(col))),
-                    )
+                    .child(div().flex().h(px(28.)).rounded(strip).border_1().border_color(k.border).children(
+                        [c.bg, c.panel, c.raised, c.text, c.accent].into_iter().enumerate().map(|(i, col)| {
+                            let swatch = div().flex_1().bg(col);
+                            match i {
+                                0 => swatch.rounded_l(ui::inset(strip, 1.)),
+                                4 => swatch.rounded_r(ui::inset(strip, 1.)),
+                                _ => swatch,
+                            }
+                        }),
+                    ))
                     .child(
                         div()
                             .text_size(look.small)
@@ -274,13 +281,27 @@ impl Settings {
             look,
             "Corners",
             "Every element: 0 is square, full is a pill.",
-            radius_control("radius-all", all, Element::Window.default_radius(), look, cx, Setting::Radius),
+            // Unset, each element has its own default; a first step starts from the panel's.
+            radius_control(
+                "radius-all",
+                all,
+                Element::Window.default_radius(),
+                "default".into(),
+                look,
+                cx,
+                Setting::Radius,
+            ),
         )];
         corners.extend(Element::ALL.into_iter().map(|el| {
             let own = a.radii.get(el);
-            let shown = all.unwrap_or_else(|| el.default_radius());
+            let (shown, from) = match all {
+                Some(r) => (r, "all"),
+                None => (el.default_radius(), "default"),
+            };
+            let unset = SharedString::from(format!("{shown} · {from}"));
             let (label, about) = match el {
-                Element::Window => ("Windows", "The panel and Settings."),
+                Element::Window => ("Panel", "The panel. (Settings is a Mac window: macOS draws its corners.)"),
+                Element::Group => ("Boxes", "Groups of settings, and cards."),
                 Element::Row => ("Rows", "Lines in a list."),
                 Element::Control => ("Controls", "Buttons, fields, switches."),
                 Element::Badge => ("Badges", "Small labels and chips."),
@@ -289,9 +310,15 @@ impl Settings {
                 look,
                 label,
                 about,
-                radius_control(SharedString::from(format!("radius-{}", el.key())), own, shown, look, cx, move |r| {
-                    Setting::ElementRadius(el, r)
-                }),
+                radius_control(
+                    SharedString::from(format!("radius-{}", el.key())),
+                    own,
+                    shown,
+                    unset,
+                    look,
+                    cx,
+                    move |r| Setting::ElementRadius(el, r),
+                ),
             )
         }));
         vec![
@@ -349,6 +376,7 @@ fn radius_control(
     id: impl Into<SharedString>,
     own: Option<Radius>,
     otherwise: Radius,
+    unset: SharedString,
     look: &Look,
     cx: &mut Context<Settings>,
     setting: impl Fn(Option<Radius>) -> Setting + Clone + 'static,
@@ -357,7 +385,7 @@ fn radius_control(
     let current = own.unwrap_or(otherwise);
     let label: SharedString = match own {
         Some(r) => r.to_string().into(),
-        None => format!("{otherwise} · default").into(),
+        None => unset,
     };
     let this = cx.entity().downgrade();
     let step = {
@@ -366,21 +394,21 @@ fn radius_control(
             let _ = this.update(cx, |this, cx| this.set(&setting(Some(current.step(up))), cx));
         }
     };
+    // The reset sits left of the stepper, in a place kept for it when there's nothing to reset,
+    // so the steps stay put as you press them and line up from row to row.
+    let reset = if own.is_some() {
+        ui::icon_button(SharedString::from(format!("{id}-reset")), IconName::Undo2, look, move |_, _, cx| {
+            let _ = this.update(cx, |this, cx| this.set(&setting(None), cx));
+        })
+    } else {
+        div().size(px(ui::CONTROL_HEIGHT)).into_any_element()
+    };
     div()
         .flex()
         .items_center()
-        .gap(px(space::XS))
+        .gap(px(space::S))
+        .child(reset)
         .child(ui::stepper(SharedString::from(format!("{id}-step")), label, own.is_none(), look, step))
-        .when(own.is_some(), |el| {
-            el.child(ui::icon_button(
-                SharedString::from(format!("{id}-reset")),
-                IconName::Undo2,
-                look,
-                move |_, _, cx| {
-                    let _ = this.update(cx, |this, cx| this.set(&setting(None), cx));
-                },
-            ))
-        })
         .into_any_element()
 }
 
@@ -397,7 +425,7 @@ fn group(look: &Look, title: Option<&'static str>, rows: Vec<AnyElement>) -> Any
             div()
                 .flex()
                 .flex_col()
-                .rounded(look.radius(Element::Row))
+                .rounded(look.radius(Element::Group))
                 .border_1()
                 .border_color(k.border)
                 .bg(k.panel)

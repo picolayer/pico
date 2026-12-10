@@ -117,3 +117,23 @@ fn updates_turn_off_and_a_check_says_they_start_with_the_first_release(cx: &mut 
     let status = cx.update(|cx| cx.try_global::<Updates>().map(|u| u.status.clone()));
     assert_eq!(status, Some(Status::NotPublished), "this build doesn't know where releases are yet");
 }
+
+#[gpui_kit::test]
+fn steppers_stay_put_as_you_press_them_and_line_up_row_to_row(cx: &mut TestAppContext) {
+    let o = open(cx);
+    click(cx, &o, "category-appearance");
+    let at = |cx: &mut TestAppContext, id: &'static str| {
+        cx.update_window(o.window.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.find(id).bounds()
+        })
+        .unwrap()
+    };
+    let (up, down) = (at(cx, "radius-row-step-up"), at(cx, "radius-row-step-down"));
+    click(cx, &o, "radius-row-step-up");
+    assert_eq!(written(&o).appearance.radii.row, Some(Radius::Points(10.)));
+    assert_eq!(at(cx, "radius-row-step-up"), up, "+ doesn't move when the value changes or reset shows");
+    assert_eq!(at(cx, "radius-row-step-down"), down);
+    assert_eq!(at(cx, "radius-badge-step-up").origin.x, up.origin.x, "every row's + is in one column");
+    assert!(at(cx, "radius-row-reset").origin.x < down.origin.x, "reset is left of the stepper");
+}

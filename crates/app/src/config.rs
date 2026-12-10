@@ -117,8 +117,10 @@ impl Mode {
 /// The parts of the interface whose corners can be set apart.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Element {
-    /// The panel and other windows.
+    /// The panel.
     Window,
+    /// A box of rows, or a card.
+    Group,
     /// A line in a list.
     Row,
     /// Buttons, fields, switches.
@@ -128,12 +130,13 @@ pub enum Element {
 }
 
 impl Element {
-    pub const ALL: [Element; 4] = [Element::Window, Element::Row, Element::Control, Element::Badge];
+    pub const ALL: [Element; 5] = [Element::Window, Element::Group, Element::Row, Element::Control, Element::Badge];
 
     /// Its key under `[appearance.radii]`.
     pub fn key(self) -> &'static str {
         match self {
             Element::Window => "window",
+            Element::Group => "group",
             Element::Row => "row",
             Element::Control => "control",
             Element::Badge => "badge",
@@ -144,17 +147,28 @@ impl Element {
     pub fn default_radius(self) -> Radius {
         match self {
             Element::Window => Radius::Points(14.),
+            Element::Group => Radius::Points(10.),
             Element::Row | Element::Control => Radius::Points(8.),
             Element::Badge => Radius::Full,
         }
     }
+
+    /// Whether it holds more than a line: a pill shape would bulge, so "full" rounds it only as
+    /// far as [`ROUNDEST_BOX`].
+    pub fn holds_lines(self) -> bool {
+        matches!(self, Element::Window | Element::Group)
+    }
 }
+
+/// How round "full" makes an element that holds more than a line, in points.
+pub const ROUNDEST_BOX: f32 = 24.;
 
 /// Corner radii for single elements, over `radius`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Radii {
     pub window: Option<Radius>,
+    pub group: Option<Radius>,
     pub row: Option<Radius>,
     pub control: Option<Radius>,
     pub badge: Option<Radius>,
@@ -164,6 +178,7 @@ impl Radii {
     pub fn get(&self, el: Element) -> Option<Radius> {
         match el {
             Element::Window => self.window,
+            Element::Group => self.group,
             Element::Row => self.row,
             Element::Control => self.control,
             Element::Badge => self.badge,
@@ -337,9 +352,10 @@ mode = "{mode}"
 font = "{font}"
 # Ordinary text, in points ({min} to {max}); the prompt and small text follow from it.
 font_size = {size}
-# Corners, in points: 0 is square, "full" is a pill. One radius for everything:
+# Corners, in points: 0 is square, "full" is a pill (the panel and boxes stop at {roundest}).
+# One radius for everything:
 # radius = 8
-# Or set elements apart (window, row, control, badge):
+# Or set elements apart (window, group, row, control, badge):
 # [appearance.radii]
 # window = 14
 # badge = "full"
@@ -350,6 +366,7 @@ font_size = {size}
 automatic = {automatic}
 "#,
         automatic = u.automatic,
+        roundest = ROUNDEST_BOX,
         dock = d.dock_icon,
         menu = d.menu_bar_icon,
         theme = a.theme,

@@ -2,7 +2,7 @@
 //! window draws with, worked out from the config, the theme and the system's light or dark.
 //! Spacing stays fixed; colour, font, text size and corners come from your settings.
 
-use crate::config::{AppearanceConfig, Config, Element, Mode, Radius, SYSTEM_FONT};
+use crate::config::{AppearanceConfig, Config, Element, Mode, ROUNDEST_BOX, Radius, SYSTEM_FONT};
 use gpui_kit::{App, Global, Hsla, Pixels, SharedString, WindowAppearance, px, rgb};
 use serde::Deserialize;
 use std::path::Path;
@@ -307,6 +307,7 @@ impl Look {
     pub fn radius(&self, el: Element) -> Pixels {
         match self.appearance.radius_of(el) {
             Radius::Points(p) => px(p),
+            Radius::Full if el.holds_lines() => px(ROUNDEST_BOX),
             // Larger than any element: corners round to half the height, a pill.
             Radius::Full => px(9999.),
         }
@@ -371,6 +372,17 @@ mod tests {
 
     fn appearance(toml: &str) -> AppearanceConfig {
         config::parse(toml).unwrap().appearance
+    }
+
+    #[test]
+    fn full_makes_one_line_things_pills_and_stops_boxes_at_the_roundest_box() {
+        let themes = Themes::default();
+        let (look, _) = Look::new(&appearance("[appearance]\nradius = \"full\"\n"), &themes, true, |_| true);
+        assert_eq!(look.radius(Element::Window), px(ROUNDEST_BOX));
+        assert_eq!(look.radius(Element::Group), px(ROUNDEST_BOX));
+        assert!(look.radius(Element::Row) > px(1000.), "a pill: half its height, however tall");
+        let (square, _) = Look::new(&appearance("[appearance]\nradius = 0\n"), &themes, true, |_| true);
+        assert_eq!(square.radius(Element::Window), px(0.));
     }
 
     #[test]

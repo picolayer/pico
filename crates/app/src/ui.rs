@@ -6,13 +6,23 @@ use crate::theme::{Look, space};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    SharedString, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use std::rc::Rc;
 
 /// The height of every control.
 pub const CONTROL_HEIGHT: f32 = 26.;
+
+/// The width a stepper keeps for its value, whatever it says, so its buttons never move.
+const STEPPER_VALUE: f32 = 104.;
+
+/// The corner radius of something set `by` points inside a shape of radius `r`, so the two curves
+/// run alongside each other (concentric).
+pub fn inset(r: Pixels, by: f32) -> Pixels {
+    if r > px(by) { r - px(by) } else { px(0.) }
+}
 
 /// An on/off switch.
 pub fn switch(
@@ -35,7 +45,7 @@ pub fn switch(
         .bg(if on { k.accent } else { k.border_strong })
         .cursor_pointer()
         .on_click(on_click)
-        .child(div().size(px(16.)).rounded(r).bg(k.panel))
+        .child(div().size(px(16.)).rounded(inset(r, 2.)).bg(k.panel))
         .into_any_element()
 }
 
@@ -69,7 +79,8 @@ pub fn segmented(
                 .px(px(space::M))
                 .flex()
                 .items_center()
-                .rounded(r)
+                // Inside a border and 2 points of padding.
+                .rounded(inset(r, 3.))
                 .text_size(look.small)
                 .cursor_pointer()
                 .when(i == selected, |el| el.bg(k.selected).text_color(k.text))
@@ -104,7 +115,7 @@ pub fn stepper(
         .child(step(false, IconName::Minus))
         .child(
             div()
-                .min_w(px(72.))
+                .w(px(STEPPER_VALUE))
                 .flex()
                 .justify_center()
                 .text_size(look.small)
@@ -166,4 +177,16 @@ pub fn button(
         .when(!enabled, |el| el.text_color(k.dim))
         .child(label.into())
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_inset_shape_runs_alongside_its_outer_curve() {
+        assert_eq!(inset(px(8.), 2.), px(6.));
+        assert_eq!(inset(px(1.), 2.), px(0.), "never below square");
+        assert_eq!(inset(px(9999.), 2.), px(9997.), "a pill inside a pill");
+    }
 }

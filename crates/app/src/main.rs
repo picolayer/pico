@@ -14,7 +14,7 @@ use gpui_kit::{
 };
 use pico_app::config::{self, Config, Notice};
 use pico_app::settings::{Category, Settings, Wrote};
-use pico_app::spotlight::{Dismissed, Spotlight};
+use pico_app::spotlight::{Dismissed, SHADOW_ROOM, Spotlight};
 use pico_app::theme::{self, Themes};
 use pico_app::updates::{self, Status, Updates};
 use pico_client::Client;
@@ -484,12 +484,15 @@ fn hub(dir: &Path) -> Result<Client> {
 /// top of the main display like Spotlight.
 fn open_panel(client: Client, cx: &mut App) {
     let display = cx.primary_display().map(|d| d.bounds());
+    // The window holds the panel and, around it, room for its shadow.
+    let room = px(SHADOW_ROOM);
+    let window_size = size(px(PANEL_WIDTH) + room * 2., px(PANEL_HEIGHT) + room * 2.);
     let origin = display.map_or(point(px(200.), px(160.)), |d| {
-        point(d.origin.x + (d.size.width - px(PANEL_WIDTH)) / 2., d.origin.y + d.size.height * 0.18)
+        point(d.origin.x + (d.size.width - window_size.width) / 2., d.origin.y + d.size.height * 0.18 - room)
     });
     let options = WindowOptions {
         titlebar: None,
-        window_bounds: Some(WindowBounds::Windowed(Bounds { origin, size: size(px(PANEL_WIDTH), px(PANEL_HEIGHT)) })),
+        window_bounds: Some(WindowBounds::Windowed(Bounds { origin, size: window_size })),
         kind: WindowKind::PopUp,
         focus: true,
         show: true,
@@ -506,6 +509,7 @@ fn open_panel(client: Client, cx: &mut App) {
         }
         cx.subscribe(&view, |_, _: &Dismissed, cx| hide(cx)).detach();
         appkit::without_animation(window);
+        appkit::borderless(window);
         let prompt = view.read(cx).prompt_focus(cx);
         prompt.focus(window, cx);
         view
@@ -513,6 +517,7 @@ fn open_panel(client: Client, cx: &mut App) {
     cx.spawn(async move |cx| {
         let Ok((window, view)) = opening.await else { return };
         cx.update(|cx| {
+            let _ = window.update(cx, |_, window, cx| transparent_root(window, cx));
             cx.set_global(Panel { window, view, shown: true });
             // What the config said before the panel was there to say it.
             let notice = cx.try_global::<Notice>().and_then(|n| n.0.clone());
@@ -520,6 +525,18 @@ fn open_panel(client: Client, cx: &mut App) {
         });
     })
     .detach();
+}
+
+/// Nothing behind the panel: gpui-component's root fills the window's rectangle with the theme's
+/// background (rounded as macOS rounds windows, which a borderless one isn't), and that rectangle
+/// would show at the panel's corners and in the room for its shadow.
+fn transparent_root(window: &mut gpui_kit::Window, cx: &mut App) {
+    if let Some(Some(root)) = window.root::<gpui_kit::base::Root>() {
+        root.update(cx, |root, cx| {
+            gpui_kit::Styled::style(root).background = Some(gpui_kit::transparent_black().into());
+            cx.notify();
+        });
+    }
 }
 
 fn toggle(cx: &mut App) {
@@ -595,6 +612,26 @@ mod appkit {
         if let Some(w) = ns_window(window) {
             // SAFETY: `w` is the window's live NSWindow; `-setAnimationBehavior:` takes an NSInteger.
             let _: () = unsafe { msg_send![w, setAnimationBehavior: NONE] };
+        }
+    }
+
+    /// No macOS frame or shadow: the panel's shape (its corners), outline and shadow are only what
+    /// Pico draws. GPUI makes pop-ups titled windows, which macOS rounds and outlines its own way,
+    /// and macOS's shadow for a shaped window has a hard dark edge.
+    pub fn borderless(window: &Window) {
+        /// `NSWindowStyleMaskBorderless` (0) with `NSWindowStyleMaskNonactivatingPanel`.
+        const STYLE: usize = 1 << 7;
+        if let Some(w) = ns_window(window) {
+            let color_class = objc2::class!(NSColor);
+            // SAFETY: `w` is the window's live NSWindow; `-setStyleMask:` takes an NSUInteger,
+            // `-setHasShadow:` a BOOL, and `-setBackgroundColor:` an NSColor (`+clearColor` takes
+            // no arguments). GPUI's panel class can still become key when borderless.
+            unsafe {
+                let _: () = msg_send![w, setStyleMask: STYLE];
+                let clear: *mut AnyObject = msg_send![color_class, clearColor];
+                let _: () = msg_send![w, setBackgroundColor: clear];
+                let _: () = msg_send![w, setHasShadow: objc2::runtime::Bool::NO];
+            }
         }
     }
 

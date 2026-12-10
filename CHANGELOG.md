@@ -44,6 +44,16 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   Mac behind a token: the view, what you say, and a live stream of changes that resumes from a
   cursor. Started by the app when it isn't running; it keeps running after the app quits.
 ### Changed
+- The panel is drawn by Pico alone, without macOS's window frame: its corners follow the Panel
+  setting (square to round), there's no dark outline around it in light mode, and its shadow is
+  Pico's own, soft and following its corners.
+- Corners: "full" makes one-line things pills (rows, controls, badges) and rounds the panel and
+  boxes only as far as 24 points, instead of bulging them into ovals. Boxes (groups of settings,
+  cards) are a corner setting of their own. Shapes inside shapes are concentric: a switch's knob
+  follows its track.
+- Settings: a stepper's − and + stay where they are as its value changes, and line up from row
+  to row; reset sits to their left. A corner that follows the one for everything says so
+  ("· all"). The theme cards' colour strips keep inside their rounded ends.
 - The panel shows and goes at once, with no fade.
 - What you send shows as sent straight away; its row says "sending" only if the hub takes over a
   second (before, "sending" flashed for a moment every time).

@@ -11,9 +11,10 @@ use futures::channel::mpsc;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::{
-    AnyElement, App, AppContext as _, Context, Entity, EventEmitter, FocusHandle, Focusable, InteractiveElement as _,
-    IntoElement, KeyDownEvent, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Subscription, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, BoxShadow, Context, Entity, EventEmitter, FocusHandle, Focusable,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Render, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Window, div, hsla, point, prelude::FluentBuilder as _,
+    px,
 };
 use pico_protocol::{Patch, View, now_ms};
 use std::sync::Arc;
@@ -336,14 +337,18 @@ impl Render for Spotlight {
             .collect();
         let empty = rows.is_empty() && self.loaded;
 
-        div()
+        let panel = div()
             .id("spotlight")
             .key_context("Spotlight")
             .track_focus(&self.focus)
             .capture_key_down(cx.listener(Self::on_key))
+            // A click on the panel stays in it; one beside it, in the room for its shadow, puts
+            // it away like a click anywhere else.
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .size_full()
             .flex()
             .flex_col()
+            .shadow(shadow(look.dark))
             .bg(k.panel)
             .text_color(k.text)
             .font_family(look.font.clone())
@@ -395,8 +400,39 @@ impl Render for Spotlight {
                                 .child("What you tell Pico shows here."),
                         )
                     }),
-            )
+            );
+        div()
+            .id("spotlight-room")
+            .size_full()
+            .p(px(SHADOW_ROOM))
+            .on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| cx.emit(Dismissed)))
+            .child(panel)
     }
+}
+
+/// Room around the panel, inside its window, for the shadow it casts. Pico draws the shadow:
+/// macOS's shadow for a shaped window outlines it with a hard dark edge.
+pub const SHADOW_ROOM: f32 = 40.;
+
+/// A soft shadow under the panel, and a close one at its edge; deeper on dark backgrounds.
+fn shadow(dark: bool) -> Vec<BoxShadow> {
+    let (soft, close) = if dark { (0.55, 0.35) } else { (0.16, 0.10) };
+    vec![
+        BoxShadow {
+            color: hsla(0., 0., 0., soft),
+            offset: point(px(0.), px(10.)),
+            blur_radius: px(28.),
+            spread_radius: px(0.),
+            inset: false,
+        },
+        BoxShadow {
+            color: hsla(0., 0., 0., close),
+            offset: point(px(0.), px(1.)),
+            blur_radius: px(4.),
+            spread_radius: px(0.),
+            inset: false,
+        },
+    ]
 }
 
 /// How long a message may wait for the hub before its row says "sending".
