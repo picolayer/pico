@@ -3,6 +3,9 @@
 
 pub mod backend;
 pub mod config;
+pub mod edit;
+pub mod settings;
 pub mod spotlight;
 pub mod theme;
 pub mod time;
+pub mod ui;

@@ -7,6 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- **Settings window** (⌘, from the app menu, or Settings… in the menu bar icon's menu): categories
+  on the left, General and Appearance, their settings on the right. Every change is written into
+  `config.toml`, keeping your comments, and applies at once; a mistake in the file shows at the top.
+- **Themes**: pico, graphite, indigo and paper, each light and dark; `mode` picks light, dark or
+  the system's. Your own go in `themes/<name>.toml`, starting from a built-in one (`base`) and
+  changing only the colours you name; they reload when saved.
+- **Font and size**: `font` (any installed font, or the system's) and `font_size` (10–24 points);
+  the prompt and small text scale with it.
+- **Corners**: from square (0) to a pill (`"full"`), for everything (`radius`) or per element
+  (`[appearance.radii]`: `window`, `row`, `control`, `badge`).
 - **Settings in `config.toml`** (beside the hub's files), written with the defaults and what each
   does the first time Pico starts; edits apply at once, and a mistake shows in the panel while the
   last good settings stay: `hotkey` (e.g. `"alt+shift+space"`), `dock_icon`, `menu_bar_icon`.

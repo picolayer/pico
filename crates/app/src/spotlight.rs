@@ -3,7 +3,8 @@
 //! confirmed when the hub's change arrives.
 
 use crate::backend::Backend;
-use crate::theme::{self, Colors, radius, space, text};
+use crate::config::Element;
+use crate::theme::{self, Look, space};
 use crate::time::ago;
 use futures::StreamExt as _;
 use futures::channel::mpsc;
@@ -83,7 +84,7 @@ impl Spotlight {
             }),
             // Light or dark, as the system is.
             cx.observe_window_appearance(window, |_, window, cx| {
-                theme::apply(theme::is_dark(window.appearance()), cx);
+                theme::refresh(theme::is_dark(window.appearance()), cx);
                 cx.notify();
             }),
         ];
@@ -324,14 +325,14 @@ impl Focusable for Spotlight {
 }
 
 impl Render for Spotlight {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let dark = theme::is_dark(window.appearance());
-        let k = theme::colors(dark);
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let look = cx.try_global::<Look>().cloned().unwrap_or_default();
+        let k = look.colors;
         let now = now_ms();
         let rows: Vec<AnyElement> = self
             .rows(now)
             .enumerate()
-            .map(|(i, (text, state))| row(&k, i, text, &state, self.selected == Some(i), now))
+            .map(|(i, (text, state))| row(&look, i, text, &state, self.selected == Some(i), now))
             .collect();
         let empty = rows.is_empty() && self.loaded;
 
@@ -345,26 +346,32 @@ impl Render for Spotlight {
             .flex_col()
             .bg(k.panel)
             .text_color(k.text)
-            .font_family(theme::FONT)
+            .font_family(look.font.clone())
             .border_1()
             .border_color(k.border_strong)
-            .rounded(px(radius::PANEL))
+            .rounded(look.radius(Element::Window))
             .overflow_hidden()
-            .child(div().px(px(space::L)).py(px(space::M)).text_size(px(text::PROMPT)).child(
-                Input::new(&self.input).id("prompt").aria_label("Tell Pico").appearance(false).cleanable(false).large(),
-            ))
+            .child(
+                div().px(px(space::L)).py(px(space::M)).text_size(look.prompt).child(
+                    Input::new(&self.input)
+                        .id("prompt")
+                        .aria_label("Tell Pico")
+                        .appearance(false)
+                        .cleanable(false)
+                        .large()
+                        .text_size(look.prompt),
+                ),
+            )
             .child(div().h(px(1.)).bg(k.border))
             .when_some(self.notice.clone(), |el, notice| {
-                el.child(
-                    div().px(px(space::L)).py(px(space::S)).text_size(px(text::SMALL)).text_color(k.red).child(notice),
-                )
+                el.child(div().px(px(space::L)).py(px(space::S)).text_size(look.small).text_color(k.red).child(notice))
             })
             .when_some(self.away.as_ref(), |el, why| {
                 el.child(
                     div()
                         .px(px(space::L))
                         .py(px(space::S))
-                        .text_size(px(text::SMALL))
+                        .text_size(look.small)
                         .text_color(k.muted)
                         .child(SharedString::from(format!("○ can't reach the hub, trying again ({why})"))),
                 )
@@ -383,7 +390,7 @@ impl Render for Spotlight {
                         el.child(
                             div()
                                 .p(px(space::M))
-                                .text_size(px(text::BODY))
+                                .text_size(look.body)
                                 .text_color(k.dim)
                                 .child("What you tell Pico shows here."),
                         )
@@ -417,7 +424,8 @@ impl RowState<'_> {
 }
 
 /// One line: a dot, what you said, and how long ago (or how it's going).
-fn row(k: &Colors, i: usize, text_: SharedString, state: &RowState<'_>, selected: bool, now: i64) -> AnyElement {
+fn row(look: &Look, i: usize, text_: SharedString, state: &RowState<'_>, selected: bool, now: i64) -> AnyElement {
+    let k = &look.colors;
     let kept = matches!(state, RowState::Kept(_));
     let status_color = if matches!(state, RowState::Failed(_)) { k.red } else { k.dim };
     let status = state.label(now);
@@ -428,7 +436,7 @@ fn row(k: &Colors, i: usize, text_: SharedString, state: &RowState<'_>, selected
         .gap(px(space::S + 2.))
         .px(px(space::M))
         .py(px(7.))
-        .rounded(px(radius::ROW))
+        .rounded(look.radius(Element::Row))
         .when(selected, |el| el.bg(k.selected))
         .child(
             div()
@@ -443,10 +451,10 @@ fn row(k: &Colors, i: usize, text_: SharedString, state: &RowState<'_>, selected
                 .flex_1()
                 .min_w_0()
                 .truncate()
-                .text_size(px(text::BODY))
+                .text_size(look.body)
                 .text_color(if kept { k.text } else { k.muted })
                 .child(text_),
         )
-        .child(div().flex_none().text_size(px(text::SMALL)).text_color(status_color).child(status))
+        .child(div().flex_none().text_size(look.small).text_color(status_color).child(status))
         .into_any_element()
 }

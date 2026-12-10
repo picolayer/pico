@@ -17,3 +17,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
   config a TOML file; no "sending" flashing after Enter; a Dock icon and a menu bar icon by
   default, each one off in the config.
 - [ ] A GitHub repo for pico-next: not yet (2026-12-10).
+- [x] Font family and size set in the config file.
+- [x] Themes, chosen in the config file, so people can use different ones.
+- [x] Corner radius from square to a full pill, in the config, for every element or per element.
+- [x] A Settings window that changes the config: categories on the left, settings on the right.

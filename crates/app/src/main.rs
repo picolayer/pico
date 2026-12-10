@@ -9,18 +9,20 @@ use global_hotkey::GlobalHotKeyManager;
 use global_hotkey::hotkey::HotKey;
 use gpui_kit::{
     ActivationPolicy, AnyWindowHandle, App, AppContext as _, Bounds, Entity, Global, KeyBinding, Menu, MenuItem,
-    SharedString, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point, px, size,
+    SharedString, TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point, px,
+    size,
 };
-use pico_app::config::{self, Config};
+use pico_app::config::{self, Config, Notice};
+use pico_app::settings::{Category, Settings, Wrote};
 use pico_app::spotlight::{Dismissed, Spotlight};
-use pico_app::theme;
+use pico_app::theme::{self, Themes};
 use pico_client::Client;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-gpui_kit::actions!(pico, [Quit]);
+gpui_kit::actions!(pico, [Quit, OpenSettings]);
 
 const PANEL_WIDTH: f32 = 680.;
 const PANEL_HEIGHT: f32 = 440.;
@@ -34,16 +36,27 @@ struct Panel {
 
 impl Global for Panel {}
 
-/// What the panel should say about the config, kept for when the panel is there to say it.
-#[derive(Default)]
-struct Notice(Option<SharedString>);
+/// Where the settings live.
+struct Paths {
+    config: PathBuf,
+    themes: PathBuf,
+}
 
-impl Global for Notice {}
+impl Global for Paths {}
+
+/// The Settings window, while it's open.
+struct SettingsWindow {
+    window: AnyWindowHandle,
+    view: Entity<Settings>,
+}
+
+impl Global for SettingsWindow {}
 
 /// What the menu bar icon, the hotkey and the config file ask for, from their own callbacks.
 enum Shell {
     Toggle,
     Open,
+    Settings,
     Quit,
     /// `config.toml` changed: its settings, or why they can't be read.
     Config(Result<Config, String>),
@@ -68,6 +81,7 @@ fn main() {
         .init();
     let dir = dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("pico-next");
     let config_path = dir.join("config.toml");
+    let themes_dir = dir.join("themes");
     // Today's Pico has ⌥Space, and macOS would open both: while it's installed, this one starts
     // on ⌥⇧Space.
     let first_hotkey = if Path::new("/Applications/Pico.app").exists() { "alt+shift+space" } else { "alt+space" };
@@ -82,27 +96,42 @@ fn main() {
     app.on_reopen(show);
     app.run(move |cx: &mut App| {
         gpui_kit::init(cx);
-        theme::apply(theme::is_dark(cx.window_appearance()), cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
-        cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
+        cx.on_action(|_: &OpenSettings, cx| open_settings(cx));
+        cx.bind_keys([KeyBinding::new("cmd-q", Quit, None), KeyBinding::new("cmd-,", OpenSettings, None)]);
         cx.set_menus(vec![Menu {
             name: "Pico".into(),
-            items: vec![MenuItem::action("Quit Pico", Quit)],
+            items: vec![
+                MenuItem::action("Settings…", OpenSettings),
+                MenuItem::separator(),
+                MenuItem::action("Quit Pico", Quit),
+            ],
             disabled: false,
         }]);
         cx.set_global(Notice::default());
+        cx.set_global(Paths { config: config_path.clone(), themes: themes_dir.clone() });
         let (tx, mut rx) = mpsc::unbounded();
         if let Err(e) = start_native(cx, &tx) {
             tracing::error!("no hotkey or menu bar icon: {e:#}");
         }
         open_panel(client, cx);
         apply(config, cx);
-        watch(config_path, tx);
+        watch(config_path, themes_dir, tx);
+        // `open "Pico Next.app" --args --settings [appearance]` starts with Settings open.
+        let mut args = std::env::args().skip_while(|a| a != "--settings");
+        if args.next().is_some() {
+            let category = args.next().filter(|c| c == "appearance").map(|_| Category::Appearance);
+            open_settings(cx);
+            if let Some(c) = category {
+                show_category(c, cx);
+            }
+        }
         cx.spawn(async move |cx| {
             while let Some(msg) = rx.next().await {
                 cx.update(|cx| match msg {
                     Shell::Toggle => toggle(cx),
                     Shell::Open => show(cx),
+                    Shell::Settings => open_settings(cx),
                     Shell::Quit => cx.quit(),
                     Shell::Config(c) => apply(c, cx),
                 });
@@ -112,11 +141,13 @@ fn main() {
     });
 }
 
-/// Make the app match `config` (or say why it can't be read, keeping what's set).
+/// Make the app match `config` (or say why it can't be read, keeping what's set), with the themes
+/// as they are now.
 fn apply(config: Result<Config, String>, cx: &mut App) {
-    let notice = match config {
+    let mut notice = match config {
         Err(e) => Some(format!("config.toml: {e}")),
         Ok(c) => {
+            cx.set_global(c.clone());
             cx.set_activation_policy(if c.app.dock_icon {
                 ActivationPolicy::Regular
             } else {
@@ -135,42 +166,120 @@ fn apply(config: Result<Config, String>, cx: &mut App) {
             (!problems.is_empty()).then(|| format!("config.toml: {}", problems.join(" · ")))
         }
     };
+    let (themes, theme_problems) = Themes::load(&cx.global::<Paths>().themes);
+    cx.set_global(themes);
+    let look_problems = theme::refresh(theme::is_dark(cx.window_appearance()), cx);
+    let more: Vec<String> = theme_problems.into_iter().chain(look_problems).collect();
+    if !more.is_empty() {
+        let more = more.join(" · ");
+        notice = Some(notice.map_or(more.clone(), |n| format!("{n} · {more}")));
+    }
     if let Some(n) = &notice {
         tracing::warn!("{n}");
     }
     show_notice(notice.map(SharedString::from), cx);
 }
 
-/// Show `notice` in the panel, or keep it until the panel opens.
+/// Show `notice` in the panel and Settings, or keep it until the panel opens.
 fn show_notice(notice: Option<SharedString>, cx: &mut App) {
     cx.global_mut::<Notice>().0.clone_from(&notice);
+    cx.refresh_windows();
     if let Some(panel) = cx.try_global::<Panel>() {
         let view = panel.view.clone();
         view.update(cx, |v, cx| v.show_notice(notice, cx));
     }
 }
 
-/// Watch `config.toml`, and send its settings whenever it changes.
-fn watch(path: PathBuf, tx: mpsc::UnboundedSender<Shell>) {
-    let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+/// Watch `config.toml` and the themes, and send the settings again whenever either changes.
+fn watch(config: PathBuf, themes: PathBuf, tx: mpsc::UnboundedSender<Shell>) {
     let spawned = std::thread::Builder::new().name("pico-config".into()).spawn(move || {
-        let mut last: Option<SystemTime> = modified(&path);
+        let mut last = stamp(&config, &themes);
         while !tx.is_closed() {
             std::thread::sleep(Duration::from_secs(1));
-            let now = modified(&path);
+            let now = stamp(&config, &themes);
             if now == last {
                 continue;
             }
             last = now;
-            let config = std::fs::read_to_string(&path)
-                .map_err(|e| e.to_string())
-                .and_then(|text| config::parse(&text).map_err(|e| e.to_string()));
-            let _ = tx.unbounded_send(Shell::Config(config));
+            let _ = tx.unbounded_send(Shell::Config(read(&config)));
         }
     });
     if let Err(e) = spawned {
         tracing::error!("can't watch config.toml: {e}");
     }
+}
+
+/// When `config` and the newest theme file last changed.
+fn stamp(config: &Path, themes: &Path) -> (Option<SystemTime>, Option<SystemTime>) {
+    let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let newest_theme = std::fs::read_dir(themes)
+        .ok()
+        .and_then(|dir| dir.filter_map(Result::ok).filter_map(|e| modified(&e.path())).max());
+    (modified(config), newest_theme.max(modified(themes)))
+}
+
+/// The settings in `config.toml`, or why they can't be read.
+fn read(path: &Path) -> Result<Config, String> {
+    std::fs::read_to_string(path)
+        .map_err(|e| e.to_string())
+        .and_then(|text| config::parse(&text).map_err(|e| e.to_string()))
+}
+
+/// Show `category` in Settings once it's open (it opens on a later turn).
+fn show_category(category: Category, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        for _ in 0..50 {
+            let shown = cx.update(|cx| {
+                let Some(view) = cx.try_global::<SettingsWindow>().map(|s| s.view.clone()) else { return false };
+                view.update(cx, |v, cx| v.show(category, cx));
+                true
+            });
+            if shown {
+                return;
+            }
+            cx.background_executor().timer(Duration::from_millis(20)).await;
+        }
+    })
+    .detach();
+}
+
+/// Open Settings, or bring it forward if it's open.
+fn open_settings(cx: &mut App) {
+    cx.activate(true);
+    if let Some(open) = cx.try_global::<SettingsWindow>()
+        && open.window.update(cx, |_, window, _| window.activate_window()).is_ok()
+    {
+        return;
+    }
+    let path = cx.global::<Paths>().config.clone();
+    let window_size = size(px(760.), px(560.));
+    let bounds = cx.primary_display().map_or(Bounds { origin: point(px(200.), px(120.)), size: window_size }, |d| {
+        Bounds::centered_at(d.bounds().center(), window_size)
+    });
+    let options = WindowOptions {
+        titlebar: Some(TitlebarOptions {
+            title: Some("Pico Settings".into()),
+            appears_transparent: true,
+            traffic_light_position: Some(point(px(14.), px(14.))),
+        }),
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_min_size: Some(size(px(620.), px(420.))),
+        focus: true,
+        show: true,
+        ..Default::default()
+    };
+    let opening = gpui_kit::open_window(options, cx, move |window, cx| {
+        let view = cx.new(|cx| Settings::new(path.clone(), window, cx));
+        // Written by Settings: apply it now, not when the watcher next looks.
+        cx.subscribe(&view, move |_, _: &Wrote, cx| apply(read(&path), cx)).detach();
+        view
+    });
+    cx.spawn(async move |cx| {
+        if let Ok((window, view)) = opening.await {
+            cx.update(|cx| cx.set_global(SettingsWindow { window, view }));
+        }
+    })
+    .detach();
 }
 
 /// The hotkey manager and the menu bar icon's menu, with their callbacks; [`apply`] sets which
@@ -186,14 +295,17 @@ fn start_native(cx: &mut App, tx: &mpsc::UnboundedSender<Shell>) -> Result<()> {
         }
     }));
     let open = MenuItem::new("Open Pico", true, None);
+    let settings = MenuItem::new("Settings…", true, None);
     let quit = MenuItem::new("Quit Pico", true, None);
     let menu = Menu::new();
-    menu.append_items(&[&open, &PredefinedMenuItem::separator(), &quit])?;
-    let (open_id, quit_id) = (open.id().clone(), quit.id().clone());
+    menu.append_items(&[&open, &settings, &PredefinedMenuItem::separator(), &quit])?;
+    let (open_id, settings_id, quit_id) = (open.id().clone(), settings.id().clone(), quit.id().clone());
     let to_shell = tx.clone();
     MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
         let msg = if e.id == open_id {
             Shell::Open
+        } else if e.id == settings_id {
+            Shell::Settings
         } else if e.id == quit_id {
             Shell::Quit
         } else {

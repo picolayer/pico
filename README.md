@@ -25,7 +25,14 @@ cargo run -p pico                              # quicker, for development
 
 Both start the hub too, if it isn't running; it keeps running after the app quits. Its files, and
 `config.toml`, are in `~/Library/Application Support/pico-next`. The first hotkey is ⌥⇧Space while
-today's Pico (which has ⌥Space) is installed, ⌥Space otherwise; change it in `config.toml`.
+today's Pico (which has ⌥Space) is installed, ⌥Space otherwise.
+
+Change settings in Settings (⌘, or the menu bar icon) or in `config.toml`; both are the same
+settings and apply at once. Appearance: `theme` (pico, graphite, indigo, paper, or your own in
+`themes/<name>.toml`: `base = "pico"` and only the colours you change, under `[dark]` and
+`[light]`), `mode` (system, light, dark), `font` and `font_size`, and corners: `radius` for
+everything and `[appearance.radii]` for `window`, `row`, `control`, `badge` (points, or `"full"`
+for a pill). `open "target/Pico Next.app" --args --settings` starts with Settings open.
 
 ## Test it
 
@@ -33,7 +40,8 @@ Every feature comes with three kinds of tests:
 
 - **Behaviour**: stories, named for what you can count on (`crates/hub/tests/stories.rs`).
 - **End to end**: the real hub binary over HTTP (`crates/hub/tests/e2e.rs`), and the real panel in
-  a headless window driven by keyboard input (`crates/app/tests/spotlight.rs`).
+  a headless window driven by keyboard input (`crates/app/tests/spotlight.rs`), and Settings
+  driven by clicks and typing, writing a real `config.toml` (`crates/app/tests/settings.rs`).
 - **Benchmarks and budgets**: `cargo bench -p pico-hub` measures; `cargo budgets` fails when a
   time budget breaks, on a log of 100k events.
 

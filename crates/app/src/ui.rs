@@ -1,0 +1,142 @@
+//! Pico's controls, one of each, drawn from the [`Look`] so theme, font and corners apply to them
+//! everywhere (docs/model.md → Design language).
+
+use crate::config::Element;
+use crate::theme::{Look, space};
+use gpui_kit::assets::IconName;
+use gpui_kit::component::Icon;
+use gpui_kit::{
+    AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, SharedString,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, div, prelude::FluentBuilder as _, px,
+};
+use std::rc::Rc;
+
+/// The height of every control.
+pub const CONTROL_HEIGHT: f32 = 26.;
+
+/// An on/off switch.
+pub fn switch(
+    id: impl Into<ElementId>,
+    on: bool,
+    look: &Look,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let k = &look.colors;
+    let r = look.radius(Element::Control);
+    div()
+        .id(id)
+        .test_support()
+        .w(px(34.))
+        .h(px(20.))
+        .p(px(2.))
+        .flex()
+        .when(on, |el| el.justify_end())
+        .rounded(r)
+        .bg(if on { k.accent } else { k.border_strong })
+        .cursor_pointer()
+        .on_click(on_click)
+        .child(div().size(px(16.)).rounded(r).bg(k.panel))
+        .into_any_element()
+}
+
+/// One of a few short choices, side by side.
+pub fn segmented(
+    id: impl Into<SharedString>,
+    options: &[&'static str],
+    selected: usize,
+    look: &Look,
+    on_select: impl Fn(usize, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let k = &look.colors;
+    let r = look.radius(Element::Control);
+    let on_select = Rc::new(on_select);
+    let id: SharedString = id.into();
+    div()
+        .id(id.clone())
+        .flex()
+        .p(px(2.))
+        .gap(px(2.))
+        .rounded(r)
+        .bg(k.raised)
+        .border_1()
+        .border_color(k.border)
+        .children(options.iter().enumerate().map(|(i, label)| {
+            let on_select = Rc::clone(&on_select);
+            div()
+                .id(SharedString::from(format!("{id}-{i}")))
+                .test_support()
+                .h(px(CONTROL_HEIGHT - 6.))
+                .px(px(space::M))
+                .flex()
+                .items_center()
+                .rounded(r)
+                .text_size(look.small)
+                .cursor_pointer()
+                .when(i == selected, |el| el.bg(k.selected).text_color(k.text))
+                .when(i != selected, |el| el.text_color(k.muted))
+                .on_click(move |_, window, cx| on_select(i, window, cx))
+                .child(*label)
+        }))
+        .into_any_element()
+}
+
+/// A value with a step down and a step up.
+pub fn stepper(
+    id: impl Into<SharedString>,
+    value: SharedString,
+    dim: bool,
+    look: &Look,
+    on_step: impl Fn(bool, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let k = &look.colors;
+    let on_step = Rc::new(on_step);
+    let id: SharedString = id.into();
+    let step = |up: bool, icon: IconName| {
+        let on_step = Rc::clone(&on_step);
+        let name = SharedString::from(format!("{id}-{}", if up { "up" } else { "down" }));
+        icon_button(name, icon, look, move |_, window, cx| on_step(up, window, cx))
+    };
+    div()
+        .id(id.clone())
+        .flex()
+        .items_center()
+        .gap(px(space::XS))
+        .child(step(false, IconName::Minus))
+        .child(
+            div()
+                .min_w(px(72.))
+                .flex()
+                .justify_center()
+                .text_size(look.small)
+                .text_color(if dim { k.dim } else { k.text })
+                .child(value),
+        )
+        .child(step(true, IconName::Plus))
+        .into_any_element()
+}
+
+/// A small square button with an icon.
+pub fn icon_button(
+    id: impl Into<ElementId>,
+    icon: IconName,
+    look: &Look,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let k = &look.colors;
+    div()
+        .id(id)
+        .test_support()
+        .size(px(CONTROL_HEIGHT))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(look.radius(Element::Control))
+        .border_1()
+        .border_color(k.border)
+        .text_color(k.muted)
+        .cursor_pointer()
+        .hover(|s| s.bg(k.raised).text_color(k.text))
+        .on_click(on_click)
+        .child(Icon::new(icon).size(px(13.)))
+        .into_any_element()
+}
