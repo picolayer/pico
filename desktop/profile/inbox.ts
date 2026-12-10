@@ -10,6 +10,7 @@ import { expect, test } from '@playwright/test'
 import type { SurfaceName } from '../src/shared/config'
 import { VIEW_LIMIT } from '../src/shared/protocol'
 import { hotkey, launch, sayElsewhere } from '../e2e/app'
+import { save } from './report'
 import { frameWork, frames, late, longTasks, responds, step, traced, vsync } from './trace'
 
 const SAID = ['check the deploy', 'fix the flaky test in the hub', 'reply to Adil about the review', 'is CI green?']
@@ -111,6 +112,22 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
       longTasks: longTasks(t, arriving, 16),
     }
     console.log(JSON.stringify(report, null, 2))
+    const shows = ((report.show as (number | null)[] | undefined) ?? []).map((ms) => ms ?? Infinity)
+    save(
+      `inbox-${view}`,
+      {
+        ...(shows.length ? { showMaxMs: Math.max(...shows) } : {}),
+        typingP95Ms: responds(t, typing, 'keydown').p95 ?? Infinity,
+        arrowsP95Ms: responds(t, arrows, 'keydown').p95 ?? Infinity,
+        arrowsWorkMaxMs: frameWork(t, arrows).max,
+        scrollDropped: scrolled.dropped,
+        glideDropped: glided.dropped,
+        glideLate: late(glided.gapsUs, frame).length,
+        hubToScreenMaxMs: Math.max(...hubToScreen),
+        arrivingWorkMaxMs: frameWork(t, arriving).max,
+      },
+      test.info(),
+    )
     await app.close()
 
     // Hotkey to the panel on screen: 50 ms.

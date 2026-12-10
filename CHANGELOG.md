@@ -49,6 +49,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   scroll into it.
 - `bun run profile` profiles the whole app on screen against the budgets: the inbox in each view
   and Settings, as well as the island.
+- `scripts/release-check`, run before every release: every check, the hub's budgets and the
+  profiles (three times), compared with the last release's numbers; it fails on anything slower.
 - An error dialog ("Cannot read properties of undefined (reading 'config')") when the system's
   appearance changed while Pico was starting. In tests, an error in the app now fails the test
   instead of showing a dialog.

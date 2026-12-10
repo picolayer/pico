@@ -5,6 +5,7 @@
 
 import { expect, test } from '@playwright/test'
 import { launch, page } from '../e2e/app'
+import { save } from './report'
 import { frameWork, frames, late, longTasks, responds, step, traced, vsync } from './trace'
 
 test('Settings: categories, themes, the font list and search within budget', async () => {
@@ -95,6 +96,23 @@ test('Settings: categories, themes, the font list and search within budget', asy
     longTasks: longTasks(t, { from: t.marks[0].ts, to: t.end }, 50),
   }
   console.log(JSON.stringify(report, null, 2))
+  const p95 = (r: { p95: number | null }) => r.p95 ?? Infinity
+  save(
+    'settings',
+    {
+      categoriesP95Ms: p95(report.categories.clickToFrameMs),
+      modeP95Ms: p95(report.mode.clickToFrameMs),
+      themeP95Ms: p95(report.theme.clickToFrameMs),
+      clickWorkMaxMs: Math.max(report.categories.work.max, report.mode.work.max, report.theme.work.max),
+      fontsOpenMs: report.fontsOpen.clickToFrameMs.max ?? Infinity,
+      fontSearchP95Ms: p95(report.fontSearch.keyToFrameMs),
+      searchP95Ms: p95(report.search.keyToFrameMs),
+      fontGlideDropped: report.fontGlide.dropped,
+      fontGlideLate: report.fontGlide.lateMs.length,
+      longTasks: report.longTasks.length,
+    },
+    test.info(),
+  )
   await app.close()
 
   // Every change shows in the frame after the input's (an input waits up to a frame for the next

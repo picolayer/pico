@@ -1,0 +1,28 @@
+#!/bin/bash
+# Everything a release must pass on this Mac before it goes out (docs/releasing.md): the hub's
+# checks and time budgets, the app's checks and end-to-end tests, then the profiles, on screen,
+# three times (Pico opens and closes at the top and middle of the screen for about five minutes,
+# never taking the keyboard), compared with the last release's numbers. It fails on a broken check
+# or budget, or on anything slower than the last release.
+#
+#   scripts/release-check          check
+#   scripts/release-check --save   check, and keep these numbers as the release's baseline
+set -euo pipefail
+cd "$(dirname "$0")/.."
+echo "── the hub"
+cargo fmt --check
+cargo clippy -q --workspace --all-targets -- -D warnings
+cargo test -q --workspace
+mkdir -p desktop/out/profile
+cargo budgets 2>&1 | tee desktop/out/profile/hub-budgets.txt | grep -E "p95"
+echo "── the app"
+cd desktop
+bun run lint
+bun run typecheck
+bun run test
+bun run e2e
+echo "── the profiles, on screen, three times"
+rm -f out/profile/*.json
+node_modules/.bin/playwright test -c playwright.profile.config.ts --repeat-each 3
+echo "── against the last release"
+bun profile/compare.ts --hub out/profile/hub-budgets.txt ${1:+"$1"}

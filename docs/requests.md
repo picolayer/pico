@@ -84,6 +84,11 @@ Everything asked for, in order, ticked when it's done. The design they come from
   sometimes ran a frame late. Now the compositor moves its outline (curves included), nothing
   is dropped or late, and `bun run profile` checks it.
 - [x] The sidebar's button by the window's buttons didn't take clicks.
+- [x] Profile like this before every release, to stamp out performance problems:
+  `scripts/release-check` runs every check, the budgets and the profiles (three times, the
+  median of each), and fails on a broken budget or anything slower than the last release
+  (`desktop/profile/baseline.json`, saved with each release by `--save`). A step of
+  docs/releasing.md.
 - [x] Profile the rest of the app the same way, scrolling long lists included: `bun run profile`
   now covers the inbox in each view (200 requests: shown, typed in, moved through, scrolled by
   wheel and glided end to end, rows arriving) and Settings (categories, mode, theme, the font

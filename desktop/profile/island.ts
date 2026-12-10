@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { hotkey, launch, sayElsewhere } from '../e2e/app'
+import { save } from './report'
 import type { TraceEvent } from './trace'
 
 test('the island opens and closes without dropping a frame', async () => {
@@ -144,7 +145,18 @@ test('the island opens and closes without dropping a frame', async () => {
     pageWorkMs: { p50: work[Math.floor(work.length / 2)], p95: work[Math.floor(work.length * 0.95)], max: work.at(-1) },
   }
   console.log(JSON.stringify(report, null, 2))
-  writeFileSync('out/profile-island.json', JSON.stringify({ report, moves }, null, 2))
+  save(
+    'island',
+    {
+      startMaxMs: Math.max(...perMove.map((m) => m.startsAfterMs ?? Infinity)),
+      droppedWhileMoving: perMove.reduce((n, m) => n + m.droppedWhileMoving, 0),
+      lateWhileMoving: perMove.reduce((n, m) => n + m.lateGapsMs.length, 0),
+      framesWhenStillMax: Math.max(...perMove.map((m) => m.framesWhenStill)),
+      pageWorkP95Ms: report.pageWorkMs.p95 ?? 0,
+      pageWorkMaxMs: report.pageWorkMs.max ?? 0,
+    },
+    test.info(),
+  )
   // The whole trace, to open in Perfetto (ui.perfetto.dev) or chrome://tracing.
   writeFileSync('out/profile-island-trace.json', json)
 

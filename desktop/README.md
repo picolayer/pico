@@ -30,7 +30,8 @@ bun run e2e            # the real app, windows hidden, against a hub of its own 
 bun run profile        # on screen, against the budgets in docs/model.md: the island opening and
                        # closing, the inbox in each view, Settings; every frame from Chromium's
                        # trace (PICO_RECORD=file.mkv also records the notch; PICO_CHROMIUM passes
-                       # Chromium switches to try)
+                       # Chromium switches to try); bun profile/compare.ts compares the numbers
+                       # with the last release's (../scripts/release-check does it all)
 bun run bundle         # dist/mac-arm64/Pico React.app, signed ad hoc
 ```
 
