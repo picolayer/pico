@@ -36,8 +36,10 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Delete the GPUI version; keep the React one.
 - [x] Components: shadcn on Base UI (`base-mira`, as T3 Code), themed by Pico's settings.
 - [x] A white flash when Settings opens and closes.
-- [x] Clicking Settings should make the top-left menu Pico's, and so should the panel when it's
-  focused. (With the Dock icon off, the panel can't without showing a Dock icon: asked.)
+- [x] Clicking Settings should make the top-left menu Pico's (also with the Dock icon off). The
+  panel stays as Spotlight is, leaving the menu bar alone; the menu bar is for Settings and,
+  later, the window.
+- [x] The hand cursor only over links, as in Mac apps; the arrow over everything else.
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

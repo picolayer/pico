@@ -100,3 +100,12 @@ test('the prompt and its caret grow with the text size', async () => {
   await expect.poll(async () => (await height()) - normal, { timeout: 5000 }).toBeGreaterThan(lineGrows * 0.9)
   await app.close()
 })
+
+test('controls show the arrow, as in Mac apps; only links show the hand', async () => {
+  const { app, settings } = await openSettings()
+  const cursor = (id: string) => settings.getByTestId(id).evaluate((el) => getComputedStyle(el).cursor)
+  for (const id of ['category-general', 'dock-icon', 'update']) expect(await cursor(id), id).toBe('default')
+  await settings.getByTestId('category-appearance').click()
+  for (const id of ['theme-pico', 'mode-1', 'font-size-up']) expect(await cursor(id), id).toBe('default')
+  await app.close()
+})

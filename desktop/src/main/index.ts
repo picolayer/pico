@@ -237,22 +237,18 @@ function openPanel(): BrowserWindow {
   return w
 }
 
-/** Show the panel, with Pico the active app: its menu bar shows, ⌘, opens Settings. */
+/** Show the panel as Spotlight shows itself: it takes the keyboard without switching apps, so
+ * the menu bar stays with the app you're in. Settings (and the window, later) get the menu bar. */
 function showPanel(): void {
   if (!panel || TEST) return
-  app.focus({ steal: true })
   panel.show()
   panel.focus()
   panel.webContents.send('pico:shown')
 }
 
-/** Put the panel away. With no other Pico window open, Pico steps back too, so you're where you
- * were before you opened it. */
 function hidePanel(): void {
   testing.dismissed++
-  if (!panel?.isVisible()) return
-  panel.hide()
-  if (!TEST && !settingsWindow?.isVisible()) app.hide()
+  if (panel?.isVisible()) panel.hide()
 }
 
 function togglePanel(): void {

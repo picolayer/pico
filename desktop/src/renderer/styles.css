@@ -68,7 +68,8 @@
     font-size: var(--body);
   }
 
-  button {
+  /* As in Mac apps: the arrow over buttons and controls, the hand only over links. */
+  a[href] {
     cursor: pointer;
   }
 
