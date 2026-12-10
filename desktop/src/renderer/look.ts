@@ -60,9 +60,17 @@ export function useSettings(): Shown | null {
   useLayoutEffect(() => {
     if (!shown) return
     const root = document.documentElement
+    // Everything changes in the same frame: controls that animate their colours would otherwise
+    // trail the rest for a moment (a theme switch would flicker).
+    const still = document.createElement('style')
+    still.textContent = '*, *::before, *::after { transition: none !important; }'
+    document.head.appendChild(still)
     for (const [k, v] of Object.entries(cssVariables(shown.look))) root.style.setProperty(k, v)
     // Light or dark as the settings say, whatever the system is: shadcn's dark: variants follow it.
     root.classList.toggle('dark', shown.look.dark)
+    // Styles computed with transitions off, then transitions back for what you do next.
+    void getComputedStyle(root).color
+    requestAnimationFrame(() => still.remove())
   }, [shown])
   return shown
 }

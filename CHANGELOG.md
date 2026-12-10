@@ -13,6 +13,10 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   showing the panel over full-screen apps. The panel stays as Spotlight is: it takes the keyboard
   without switching apps, so the menu bar stays with the app you're in.
 - The arrow cursor over buttons and controls, as in Mac apps; the hand only over links.
+- No flicker when switching theme or mode: everything changes in the same frame (controls no
+  longer animate their colours behind the rest), a change made in Settings is applied once (the
+  file watcher no longer applies it again), and the window's background is only touched when it
+  changes.
 - No white flash when Settings opens or closes: its window has the theme's background from the
   start (and when the theme or the system's appearance changes), and shows once it has drawn
   itself in the theme.

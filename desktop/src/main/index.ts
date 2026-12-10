@@ -107,7 +107,7 @@ function applySettings(): void {
     }
   }
   settings = { config: config ?? parse(''), themes, notice: problems.length ? problems.join(' · ') : null, version: app.getVersion() }
-  settingsWindow?.setBackgroundColor(windowBackground())
+  updateWindowBackground()
   if (settings.notice) console.warn(settings.notice)
   menus()
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send('pico:settings', settings)
@@ -145,28 +145,33 @@ function setHotkey(written: string): string | null {
 }
 
 /** Watch config.toml and the themes, and apply them again whenever either changes. */
-function watch(): void {
-  const stamp = () => {
-    const mtime = (p: string) => {
-      try {
-        return statSync(p).mtimeMs
-      } catch {
-        return 0
-      }
-    }
-    let newest = mtime(themesDir)
+/** When config.toml and the newest theme file last changed. */
+function stamp(): string {
+  const mtime = (p: string) => {
     try {
-      for (const f of readdirSync(themesDir)) newest = Math.max(newest, mtime(join(themesDir, f)))
+      return statSync(p).mtimeMs
     } catch {
-      // No themes folder.
+      return 0
     }
-    return `${mtime(configPath)}:${newest}`
   }
-  let last = stamp()
+  let newest = mtime(themesDir)
+  try {
+    for (const f of readdirSync(themesDir)) newest = Math.max(newest, mtime(join(themesDir, f)))
+  } catch {
+    // No themes folder.
+  }
+  return `${mtime(configPath)}:${newest}`
+}
+
+/** The files as last applied: the watcher applies them again only when they've changed since. */
+let applied = ''
+
+function watch(): void {
+  applied = stamp()
   setInterval(() => {
     const now = stamp()
-    if (now !== last) {
-      last = now
+    if (now !== applied) {
+      applied = now
       applySettings()
     }
   }, 1000).unref()
@@ -179,7 +184,8 @@ function writeSetting(setting: Setting): string | null {
     const tmp = `${configPath}.tmp`
     writeFileSync(tmp, set(text, setting))
     renameSync(tmp, configPath)
-    // Apply it now, not when the watcher next looks.
+    // Apply it now, not when the watcher next looks; and once, not again when it does.
+    applied = stamp()
     applySettings()
     return null
   } catch (e) {
@@ -277,7 +283,7 @@ function openSettings(category?: Category): void {
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 14 },
     // The theme's colour from the start, so it never shows white while opening or closing.
-    backgroundColor: windowBackground(),
+    backgroundColor: (windowBackgroundNow = windowBackground()),
     show: false,
     webPreferences: webPreferences(),
   })
@@ -313,6 +319,16 @@ function windowBackground(): string {
 }
 
 let showSettings: (() => void) | null = null
+
+/** Give Settings the theme's background, only when it changed: setting it makes the window paint. */
+let windowBackgroundNow = ''
+function updateWindowBackground(): void {
+  if (!settingsWindow || settingsWindow.isDestroyed()) return
+  const color = windowBackground()
+  if (color === windowBackgroundNow) return
+  windowBackgroundNow = color
+  settingsWindow.setBackgroundColor(color)
+}
 
 // ── Menus ─────────────────────────────────────────────────────────────────────────────────
 
@@ -478,7 +494,7 @@ function ipc(): void {
 
 app.setAboutPanelOptions({ applicationName: 'Pico', applicationVersion: app.getVersion() })
 // The system turning light or dark changes the theme's colours when the mode follows it.
-nativeTheme.on('updated', () => settingsWindow?.setBackgroundColor(windowBackground()))
+nativeTheme.on('updated', () => updateWindowBackground())
 
 app.whenReady().then(async () => {
   ipc()
