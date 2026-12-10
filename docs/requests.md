@@ -86,7 +86,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The sidebar's button by the window's buttons didn't take clicks.
 - [x] The island stays at the notch when you switch desktops left and right, as in the previous
   app: its window is in a space of its own above every desktop, and stationary (Mission Control
-  leaves it too). *Waiting on your test: it can't be tried without switching desktops.*
+  leaves it too). *Tried by you: works (2026-12-10).*
 - [x] A setting to open the island on hover (Settings → Appearance → Island opens: On Hover, the
   default, or On Click): resting on the notch for 70 ms opens it, leaving it for 90 ms closes it
   unless you're typing in it, as the previous app's did.
@@ -97,9 +97,10 @@ Everything asked for, in order, ticked when it's done. The design they come from
   the Dock while Settings was open, to have the menu bar, as asked on 2026-12-10; this replaces it.)
 - [x] No scrollbar in the island (it got shorter as the island opened).
 - [x] The island doesn't open while Mission Control is up: the pointer at the notch doesn't count
-  until it has left, the hotkey does nothing, and an open island closes. *Waiting on your test.*
+  until it has left, the hotkey does nothing, and an open island closes. *Tried by you: works.*
 - [x] A setting for screens without a notch (Settings → Appearance → Without a notch): a notch, a
-  pill (the default), or nothing until the pointer touches the top of the screen there.
+  pill (the default), or nothing until the pointer touches the top of the screen there. *Tried by
+  you: works.*
 - [x] A Settings gear in the panel and the island, for when there's no Dock or menu bar icon.
 - [x] The island follows the theme, light or dark: a panel in the theme's colours inside the
   island's black, which stays as its frame.
