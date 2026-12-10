@@ -140,3 +140,30 @@ pub fn icon_button(
         .child(Icon::new(icon).size(px(13.)))
         .into_any_element()
 }
+
+/// A button with words on it; one that isn't `enabled` shows dimmed and does nothing.
+pub fn button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    enabled: bool,
+    look: &Look,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let k = &look.colors;
+    div()
+        .id(id)
+        .test_support()
+        .h(px(CONTROL_HEIGHT))
+        .px(px(space::M))
+        .flex()
+        .items_center()
+        .rounded(look.radius(Element::Control))
+        .border_1()
+        .border_color(k.border_strong)
+        .bg(k.raised)
+        .text_size(look.small)
+        .when(enabled, |el| el.text_color(k.text).cursor_pointer().hover(|s| s.bg(k.selected)).on_click(on_click))
+        .when(!enabled, |el| el.text_color(k.dim))
+        .child(label.into())
+        .into_any_element()
+}

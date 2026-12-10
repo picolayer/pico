@@ -21,6 +21,7 @@ pub enum Setting {
     Radius(Option<Radius>),
     /// One element's radius (`None`: the same as everyone's).
     ElementRadius(Element, Option<Radius>),
+    AutomaticUpdates(bool),
 }
 
 /// Write `setting` into the file at `path` (made if it isn't there).
@@ -50,6 +51,7 @@ fn set(doc: &mut DocumentMut, setting: &Setting) {
         Setting::FontSize(size) => (vec!["appearance", "font_size"], Some(number(*size))),
         Setting::Radius(r) => (vec!["appearance", "radius"], r.map(radius)),
         Setting::ElementRadius(el, r) => (vec!["appearance", "radii", el.key()], r.map(radius)),
+        Setting::AutomaticUpdates(on) => (vec!["updates", "automatic"], Some(Value::from(*on))),
     };
     let Some((key, tables)) = path.split_last() else { return };
     // Down to the table that holds `key`, making any that aren't there (or aren't tables).

@@ -5,6 +5,8 @@
 //! - `GET /v1/view`: everything clients show, with its cursor.
 //! - `GET /v1/stream?after=N`: server-sent events, one patch each: first what was missed after
 //!   `N`, then every change as it happens. Reconnect with the last cursor to resume.
+//! - `POST /v1/stop`: finish what's under way, end the streams and exit; for an app that brings
+//!   a newer hub.
 //!
 //! The hub's calls touch SQLite, so they run on the blocking pool, never on the async threads.
 
@@ -21,29 +23,65 @@ use pico_protocol::{Health, Patch, Say, View};
 use serde::Deserialize;
 use std::convert::Infallible;
 use std::sync::Arc;
+use tokio::sync::watch;
 use tokio_stream::wrappers::BroadcastStream;
 
 #[derive(Clone)]
 struct AppState {
     hub: Arc<Hub>,
     token: Arc<str>,
+    /// Set once the hub is stopping.
+    stopping: watch::Sender<bool>,
 }
 
-/// The API's routes, for `hub`, accepting `token`.
-pub fn router(hub: Arc<Hub>, token: &str) -> Router {
-    let state = AppState { hub, token: token.into() };
+/// The API's routes, for `hub`, accepting `token`; `stopping` is set when a client asks the hub
+/// to stop.
+pub fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
+    let state = AppState { hub, token: token.into(), stopping };
     let authed = Router::new()
         .route("/v1/say", post(say))
         .route("/v1/view", get(view))
         .route("/v1/stream", get(stream))
+        .route("/v1/stop", post(stop))
         .route_layer(middleware::from_fn_with_state(state.clone(), auth));
     Router::new().route("/v1/health", get(health)).merge(authed).with_state(state)
 }
 
-/// Serve the API on `listener` until the process ends.
+/// Serve the API on `listener` until a client asks it to stop or the process is told to (Ctrl-C,
+/// SIGTERM). Requests under way finish and streams end first.
 pub async fn serve(hub: Arc<Hub>, listener: tokio::net::TcpListener, token: &str) -> anyhow::Result<()> {
-    axum::serve(listener, router(hub, token)).await?;
+    let (stopping, mut stopped) = watch::channel(false);
+    let on_signal = stopping.clone();
+    tokio::spawn(async move {
+        signal().await;
+        on_signal.send_replace(true);
+    });
+    axum::serve(listener, router(hub, token, stopping))
+        .with_graceful_shutdown(async move {
+            let _ = stopped.wait_for(|s| *s).await;
+            tracing::info!("stopping");
+        })
+        .await?;
     Ok(())
+}
+
+/// Ctrl-C, or SIGTERM where there is one.
+async fn signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let term = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut s) => {
+                s.recv().await;
+            }
+            Err(_) => std::future::pending().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! { () = ctrl_c => {}, () = term => {} }
 }
 
 /// An error the client sees: a status and a sentence.
@@ -79,6 +117,11 @@ async fn auth(State(s): State<AppState>, req: Request, next: Next) -> Response {
     }
 }
 
+async fn stop(State(s): State<AppState>) -> StatusCode {
+    s.stopping.send_replace(true);
+    StatusCode::ACCEPTED
+}
+
 async fn health() -> Json<Health> {
     Json(Health { ok: true, version: env!("CARGO_PKG_VERSION").into() })
 }
@@ -110,8 +153,14 @@ async fn stream(State(s): State<AppState>, Query(q): Query<After>) -> Result<Res
     let live = live
         .take_while(|r| std::future::ready(r.is_ok()))
         .filter_map(move |r| std::future::ready(r.ok().filter(|p| p.cursor > last)));
-    let events =
-        stream::iter(missed).chain(live).filter_map(|p| std::future::ready(sse_event(&p).map(Ok::<_, Infallible>)));
+    let mut stopping = s.stopping.subscribe();
+    let events = stream::iter(missed)
+        .chain(live)
+        .filter_map(|p| std::future::ready(sse_event(&p).map(Ok::<_, Infallible>)))
+        // A stream would otherwise keep a stopping hub waiting for ever.
+        .take_until(async move {
+            let _ = stopping.wait_for(|s| *s).await;
+        });
     Ok(Sse::new(events).keep_alive(KeepAlive::default()).into_response())
 }
 

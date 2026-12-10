@@ -6,6 +6,7 @@ use crate::config::{Config, Element, FONT_SIZES, Mode, Notice, Radius, SYSTEM_FO
 use crate::edit::{self, Setting};
 use crate::theme::{Look, Themes, space};
 use crate::ui;
+use crate::updates::{self, Status, Updates};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -154,40 +155,74 @@ impl Settings {
         let app = &config.app;
         let dock = app.dock_icon;
         let menu = app.menu_bar_icon;
-        vec![group(
-            look,
-            None,
-            vec![
-                row(
-                    look,
-                    "Hotkey",
-                    "Opens the panel from anywhere: modifiers (cmd, ctrl, alt, shift) and a key, joined with +.",
-                    div().w(px(200.)).child(Input::new(&self.hotkey).id("hotkey")).into_any_element(),
-                ),
-                row(
-                    look,
-                    "Dock icon",
-                    "Pico in the Dock; a click opens the panel.",
-                    ui::switch(
-                        "dock-icon",
-                        dock,
+        vec![
+            group(
+                look,
+                None,
+                vec![
+                    row(
                         look,
-                        cx.listener(move |this, _, _, cx| this.set(&Setting::DockIcon(!dock), cx)),
+                        "Hotkey",
+                        "Opens the panel from anywhere: modifiers (cmd, ctrl, alt, shift) and a key, joined with +.",
+                        div().w(px(200.)).child(Input::new(&self.hotkey).id("hotkey")).into_any_element(),
                     ),
-                ),
+                    row(
+                        look,
+                        "Dock icon",
+                        "Pico in the Dock; a click opens the panel.",
+                        ui::switch(
+                            "dock-icon",
+                            dock,
+                            look,
+                            cx.listener(move |this, _, _, cx| this.set(&Setting::DockIcon(!dock), cx)),
+                        ),
+                    ),
+                    row(
+                        look,
+                        "Menu bar icon",
+                        "Pico in the menu bar: open it, check for updates, Settings, quit.",
+                        ui::switch(
+                            "menu-bar-icon",
+                            menu,
+                            look,
+                            cx.listener(move |this, _, _, cx| this.set(&Setting::MenuBarIcon(!menu), cx)),
+                        ),
+                    ),
+                ],
+            ),
+            self.updates(config, look, cx),
+        ]
+    }
+
+    fn updates(&self, config: &Config, look: &Look, cx: &mut Context<Self>) -> AnyElement {
+        let automatic = config.updates.automatic;
+        let status = cx.try_global::<Updates>().map(|u| u.status.clone()).unwrap_or_default();
+        let ready = matches!(status, Status::Ready(_));
+        let action = ui::button(
+            "update",
+            if ready { "Restart to Update" } else { "Check Now" },
+            !status.busy(),
+            look,
+            move |_, _, cx| if ready { updates::restart(cx) } else { updates::check(cx) },
+        );
+        group(
+            look,
+            Some("Updates"),
+            vec![
+                row(look, format!("Pico {}", updates::version()), status.label(pico_protocol::now_ms()), action),
                 row(
                     look,
-                    "Menu bar icon",
-                    "Pico in the menu bar, with Open, Settings and Quit.",
+                    "Check automatically",
+                    "Every few hours, downloading in the background; it's installed when you restart.",
                     ui::switch(
-                        "menu-bar-icon",
-                        menu,
+                        "automatic-updates",
+                        automatic,
                         look,
-                        cx.listener(move |this, _, _, cx| this.set(&Setting::MenuBarIcon(!menu), cx)),
+                        cx.listener(move |this, _, _, cx| this.set(&Setting::AutomaticUpdates(!automatic), cx)),
                     ),
                 ),
             ],
-        )]
+        )
     }
 
     fn appearance(&self, config: &Config, look: &Look, themes: &Themes, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -376,7 +411,7 @@ fn group(look: &Look, title: Option<&'static str>, rows: Vec<AnyElement>) -> Any
 }
 
 /// A setting: what it is and what it does on the left, its control on the right.
-fn row(look: &Look, label: &'static str, about: &'static str, control: AnyElement) -> AnyElement {
+fn row(look: &Look, label: impl Into<SharedString>, about: impl Into<SharedString>, control: AnyElement) -> AnyElement {
     let k = &look.colors;
     div()
         .flex()
@@ -391,8 +426,8 @@ fn row(look: &Look, label: &'static str, about: &'static str, control: AnyElemen
                 .flex_col()
                 .gap(px(2.))
                 .min_w_0()
-                .child(div().text_size(look.body).text_color(k.text).child(label))
-                .child(div().text_size(look.small).text_color(k.dim).child(about)),
+                .child(div().text_size(look.body).text_color(k.text).child(label.into()))
+                .child(div().text_size(look.small).text_color(k.dim).child(about.into())),
         )
         .child(div().flex_none().child(control))
         .into_any_element()

@@ -9,20 +9,21 @@ use global_hotkey::GlobalHotKeyManager;
 use global_hotkey::hotkey::HotKey;
 use gpui_kit::{
     ActivationPolicy, AnyWindowHandle, App, AppContext as _, Bounds, Entity, Global, KeyBinding, Menu, MenuItem,
-    SharedString, TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions, point, px,
-    size,
+    SharedString, SystemMenuType, TitlebarOptions, WindowBackgroundAppearance, WindowBounds, WindowKind, WindowOptions,
+    point, px, size,
 };
 use pico_app::config::{self, Config, Notice};
 use pico_app::settings::{Category, Settings, Wrote};
 use pico_app::spotlight::{Dismissed, Spotlight};
 use pico_app::theme::{self, Themes};
+use pico_app::updates::{self, Status, Updates};
 use pico_client::Client;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
-gpui_kit::actions!(pico, [Quit, OpenSettings]);
+gpui_kit::actions!(pico, [Quit, OpenSettings, About, CheckForUpdates, RestartToUpdate, Hide, HideOthers, ShowAll]);
 
 const PANEL_WIDTH: f32 = 680.;
 const PANEL_HEIGHT: f32 = 440.;
@@ -57,6 +58,8 @@ enum Shell {
     Toggle,
     Open,
     Settings,
+    /// Restart into the update when one is ready; otherwise look for one.
+    Update,
     Quit,
     /// `config.toml` changed: its settings, or why they can't be read.
     Config(Result<Config, String>),
@@ -67,8 +70,11 @@ struct Native {
     hotkeys: GlobalHotKeyManager,
     /// The hotkey registered, and how the config wrote it.
     hotkey: Option<(HotKey, String)>,
-    /// Open and Quit, for the menu bar icon.
+    /// The menu bar icon's menu, and the items in it that change: Open shows the hotkey, and
+    /// the update item says what it will do.
     menu: tray_icon::menu::Menu,
+    open: tray_icon::menu::MenuItem,
+    update: tray_icon::menu::MenuItem,
     tray: Option<tray_icon::TrayIcon>,
 }
 
@@ -98,16 +104,30 @@ fn main() {
         gpui_kit::init(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.on_action(|_: &OpenSettings, cx| open_settings(cx));
-        cx.bind_keys([KeyBinding::new("cmd-q", Quit, None), KeyBinding::new("cmd-,", OpenSettings, None)]);
-        cx.set_menus(vec![Menu {
-            name: "Pico".into(),
-            items: vec![
-                MenuItem::action("Settings…", OpenSettings),
-                MenuItem::separator(),
-                MenuItem::action("Quit Pico", Quit),
-            ],
-            disabled: false,
-        }]);
+        cx.on_action(|_: &About, cx| {
+            cx.activate(true);
+            appkit::about();
+        });
+        cx.on_action(|_: &CheckForUpdates, cx| check_for_updates(cx));
+        cx.on_action(|_: &RestartToUpdate, cx| updates::restart(cx));
+        cx.on_action(|_: &Hide, cx| cx.hide());
+        cx.on_action(|_: &HideOthers, cx| cx.hide_other_apps());
+        cx.on_action(|_: &ShowAll, cx| cx.unhide_other_apps());
+        cx.bind_keys([
+            KeyBinding::new("cmd-q", Quit, None),
+            KeyBinding::new("cmd-,", OpenSettings, None),
+            KeyBinding::new("cmd-h", Hide, None),
+            KeyBinding::new("alt-cmd-h", HideOthers, None),
+        ]);
+        app_menu(cx);
+        cx.observe_global::<Updates>(|cx| {
+            app_menu(cx);
+            let label = update_label(cx);
+            if let Some(native) = cx.try_global::<Native>() {
+                native.update.set_text(label);
+            }
+        })
+        .detach();
         cx.set_global(Notice::default());
         cx.set_global(Paths { config: config_path.clone(), themes: themes_dir.clone() });
         let (tx, mut rx) = mpsc::unbounded();
@@ -117,6 +137,7 @@ fn main() {
         open_panel(client, cx);
         apply(config, cx);
         watch(config_path, themes_dir, tx);
+        updates::start(cx);
         // `open "Pico Next.app" --args --settings [appearance]` starts with Settings open.
         let mut args = std::env::args().skip_while(|a| a != "--settings");
         if args.next().is_some() {
@@ -132,6 +153,8 @@ fn main() {
                     Shell::Toggle => toggle(cx),
                     Shell::Open => show(cx),
                     Shell::Settings => open_settings(cx),
+                    Shell::Update if ready(cx) => updates::restart(cx),
+                    Shell::Update => check_for_updates(cx),
                     Shell::Quit => cx.quit(),
                     Shell::Config(c) => apply(c, cx),
                 });
@@ -139,6 +162,49 @@ fn main() {
         })
         .detach();
     });
+}
+
+/// The app menu, as Mac apps have it; the update item says what it will do.
+fn app_menu(cx: &mut App) {
+    let update = if ready(cx) {
+        MenuItem::action("Restart to Update", RestartToUpdate)
+    } else {
+        MenuItem::action("Check for Updates…", CheckForUpdates)
+    };
+    cx.set_menus(vec![Menu {
+        name: "Pico".into(),
+        items: vec![
+            MenuItem::action("About Pico", About),
+            update,
+            MenuItem::separator(),
+            MenuItem::action("Settings…", OpenSettings),
+            MenuItem::separator(),
+            MenuItem::os_submenu("Services", SystemMenuType::Services),
+            MenuItem::separator(),
+            MenuItem::action("Hide Pico", Hide),
+            MenuItem::action("Hide Others", HideOthers),
+            MenuItem::action("Show All", ShowAll),
+            MenuItem::separator(),
+            MenuItem::action("Quit Pico", Quit),
+        ],
+        disabled: false,
+    }]);
+}
+
+/// Whether an update is downloaded, waiting for a restart.
+fn ready(cx: &App) -> bool {
+    cx.try_global::<Updates>().is_some_and(|u| matches!(u.status, Status::Ready(_)))
+}
+
+fn update_label(cx: &App) -> &'static str {
+    if ready(cx) { "Restart to Update" } else { "Check for Updates…" }
+}
+
+/// Look for an update, with Settings open where it says how that goes.
+fn check_for_updates(cx: &mut App) {
+    open_settings(cx);
+    show_category(Category::General, cx);
+    updates::check(cx);
 }
 
 /// Make the app match `config` (or say why it can't be read, keeping what's set), with the themes
@@ -286,6 +352,7 @@ fn open_settings(cx: &mut App) {
 /// hotkey and whether the icon shows.
 fn start_native(cx: &mut App, tx: &mpsc::UnboundedSender<Shell>) -> Result<()> {
     use global_hotkey::{GlobalHotKeyEvent, HotKeyState};
+    use tray_icon::menu::accelerator::{Accelerator, Code, Modifiers};
     use tray_icon::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 
     let to_shell = tx.clone();
@@ -294,26 +361,32 @@ fn start_native(cx: &mut App, tx: &mpsc::UnboundedSender<Shell>) -> Result<()> {
             let _ = to_shell.unbounded_send(Shell::Toggle);
         }
     }));
+    // Open shows the hotkey once [`apply`] sets it.
     let open = MenuItem::new("Open Pico", true, None);
-    let settings = MenuItem::new("Settings…", true, None);
-    let quit = MenuItem::new("Quit Pico", true, None);
+    let update = MenuItem::new(update_label(cx), true, None);
+    let settings = MenuItem::new("Settings…", true, Some(Accelerator::new(Some(Modifiers::SUPER), Code::Comma)));
+    let quit = MenuItem::new("Quit Pico", true, Some(Accelerator::new(Some(Modifiers::SUPER), Code::KeyQ)));
     let menu = Menu::new();
-    menu.append_items(&[&open, &settings, &PredefinedMenuItem::separator(), &quit])?;
-    let (open_id, settings_id, quit_id) = (open.id().clone(), settings.id().clone(), quit.id().clone());
+    let separator = PredefinedMenuItem::separator();
+    menu.append_items(&[&open, &separator, &update, &settings, &PredefinedMenuItem::separator(), &quit])?;
+    let ids = (open.id().clone(), update.id().clone(), settings.id().clone(), quit.id().clone());
     let to_shell = tx.clone();
     MenuEvent::set_event_handler(Some(move |e: MenuEvent| {
-        let msg = if e.id == open_id {
+        let (open_id, update_id, settings_id, quit_id) = &ids;
+        let msg = if e.id == *open_id {
             Shell::Open
-        } else if e.id == settings_id {
+        } else if e.id == *update_id {
+            Shell::Update
+        } else if e.id == *settings_id {
             Shell::Settings
-        } else if e.id == quit_id {
+        } else if e.id == *quit_id {
             Shell::Quit
         } else {
             return;
         };
         let _ = to_shell.unbounded_send(msg);
     }));
-    cx.set_global(Native { hotkeys: GlobalHotKeyManager::new()?, hotkey: None, menu, tray: None });
+    cx.set_global(Native { hotkeys: GlobalHotKeyManager::new()?, hotkey: None, menu, open, update, tray: None });
     Ok(())
 }
 
@@ -328,6 +401,10 @@ impl Native {
         self.hotkeys.register(key).map_err(|e| format!("hotkey \"{written}\" can't be used: {e}"))?;
         if let Some((old, _)) = self.hotkey.replace((key, written.to_string())) {
             let _ = self.hotkeys.unregister(old);
+        }
+        // Shown beside Open in the menu bar icon's menu, as macOS writes it (⌥⇧Space).
+        if let Err(e) = self.open.set_accelerator(written.parse().ok()) {
+            tracing::warn!("the menu can't show {written}: {e}");
         }
         let label = self.hotkey.as_ref().map_or(written, |(_, w)| w);
         tracing::info!("{label} opens the panel");
@@ -354,12 +431,28 @@ impl Native {
 }
 
 /// The hub that keeps everything: the one running, or one started now from the same folder as
-/// this app. It keeps running after the app quits.
+/// this app. It keeps running after the app quits; a hub of another version (the one running when
+/// Pico updated) is stopped, and this version's started.
 fn hub(dir: &Path) -> Result<Client> {
     if let Ok(c) = Client::from_dir(dir)
-        && c.health().is_ok()
+        && let Ok(health) = c.health()
     {
-        return Ok(c);
+        if health.version == updates::version() {
+            return Ok(c);
+        }
+        tracing::info!(running = %health.version, "replacing the hub with {}'s", updates::version());
+        if let Err(e) = c.stop() {
+            // A hub from before it could be asked to stop: better the old hub than none.
+            tracing::warn!("keeping the hub of version {}, which can't be stopped: {e:#}", health.version);
+            return Ok(c);
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while c.health().is_ok() {
+            if Instant::now() > deadline {
+                anyhow::bail!("the hub of version {} didn't stop", health.version);
+            }
+            std::thread::sleep(Duration::from_millis(25));
+        }
     }
     std::fs::create_dir_all(dir)?;
     let _ = std::fs::remove_file(dir.join("hub.json"));
@@ -469,9 +562,9 @@ fn ring_icon() -> tray_icon::Icon {
     tray_icon::Icon::from_rgba(rgba, N, N).expect("a 36×36 icon")
 }
 
-/// Showing and hiding the panel's window at once, without closing it: GPUI has no call for it,
-/// so these send AppKit's own messages to the window behind GPUI's.
-#[allow(unsafe_code, reason = "two AppKit messages GPUI doesn't wrap; see the SAFETY notes")]
+/// Showing and hiding the panel's window at once, without closing it, and the About panel: GPUI
+/// has no calls for them, so these send AppKit's own messages.
+#[allow(unsafe_code, reason = "AppKit messages GPUI doesn't wrap; see the SAFETY notes")]
 mod appkit {
     use gpui_kit::Window;
     use objc2::msg_send;
@@ -502,6 +595,18 @@ mod appkit {
         if let Some(w) = ns_window(window) {
             // SAFETY: `w` is the window's live NSWindow; `-setAnimationBehavior:` takes an NSInteger.
             let _: () = unsafe { msg_send![w, setAnimationBehavior: NONE] };
+        }
+    }
+
+    /// The standard About panel: the app's icon, name and version, from its Info.plist.
+    pub fn about() {
+        let app_class = objc2::class!(NSApplication);
+        // SAFETY: `+sharedApplication` takes no arguments and returns the app GPUI made (actions
+        // run on the main thread, after it exists); `-orderFrontStandardAboutPanel:` takes a
+        // sender, which may be nil.
+        unsafe {
+            let app: *mut AnyObject = msg_send![app_class, sharedApplication];
+            let _: () = msg_send![app, orderFrontStandardAboutPanel: std::ptr::null_mut::<AnyObject>()];
         }
     }
 

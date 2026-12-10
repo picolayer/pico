@@ -21,3 +21,9 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Themes, chosen in the config file, so people can use different ones.
 - [x] Corner radius from square to a full pill, in the config, for every element or per element.
 - [x] A Settings window that changes the config: categories on the left, settings on the right.
+- [x] The menu bar icon's menu shows the hotkey beside Open, and has Check for Updates… and
+  Settings… (⌘,).
+- [x] The app menu has About Pico, Check for Updates… and Settings….
+- [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
+  (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
+  update before then.

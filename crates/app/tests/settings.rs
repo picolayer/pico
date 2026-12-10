@@ -7,6 +7,7 @@ use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, Entity, TestAppContext, WindowHandle, base::Root, px, size};
 use pico_app::config::{self, Config, Element, Mode, Radius};
 use pico_app::settings::{Settings, Wrote};
+use pico_app::updates::{Status, Updates};
 use std::path::PathBuf;
 
 struct Open {
@@ -104,4 +105,15 @@ fn corners_step_for_everything_or_one_element_and_reset(cx: &mut TestAppContext)
     let a = written(&o).appearance;
     assert_eq!(a.radii.badge, None);
     assert_eq!(a.radius_of(Element::Badge), Radius::Points(12.), "back to everyone's");
+}
+
+#[gpui_kit::test]
+fn updates_turn_off_and_a_check_says_they_start_with_the_first_release(cx: &mut TestAppContext) {
+    let o = open(cx);
+    assert!(written(&o).updates.automatic, "on unless you turn them off");
+    click(cx, &o, "automatic-updates");
+    assert!(!written(&o).updates.automatic);
+    click(cx, &o, "update");
+    let status = cx.update(|cx| cx.try_global::<Updates>().map(|u| u.status.clone()));
+    assert_eq!(status, Some(Status::NotPublished), "this build doesn't know where releases are yet");
 }

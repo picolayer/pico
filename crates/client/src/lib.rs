@@ -50,6 +50,15 @@ impl Client {
         Ok(r.body_mut().read_json()?)
     }
 
+    /// Ask the hub to stop: it finishes what's under way, ends the streams and exits.
+    pub fn stop(&self) -> Result<()> {
+        let r = self.agent.post(format!("{}/v1/stop", self.base)).header("Authorization", &self.auth()).send_empty()?;
+        if !r.status().is_success() {
+            bail!("{}", r.status());
+        }
+        Ok(())
+    }
+
     pub fn view(&self) -> Result<View> {
         let mut r = self.agent.get(format!("{}/v1/view", self.base)).header("Authorization", &self.auth()).call()?;
         if !r.status().is_success() {

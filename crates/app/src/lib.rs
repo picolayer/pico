@@ -9,3 +9,4 @@ pub mod spotlight;
 pub mod theme;
 pub mod time;
 pub mod ui;
+pub mod updates;

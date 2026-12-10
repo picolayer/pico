@@ -1,6 +1,8 @@
 #!/bin/sh
-# Build "Pico Next.app" in target/: the app and the hub, release builds, signed ad hoc for this
-# Mac. Its own name and bundle id, so it never collides with today's Pico.
+# Build "Pico Next.app" in target/: the app and the hub, release builds. Its own name and bundle
+# id, so it never collides with today's Pico. Signed ad hoc, for this Mac, unless
+# APPLE_SIGNING_IDENTITY names a Developer ID to sign a release with (docs/releasing.md); no other
+# certificate on this Mac is ever used.
 set -eu
 cd "$(dirname "$0")/.."
 cargo build --release -p pico -p pico-hub
@@ -29,5 +31,13 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-codesign --force --deep --sign - "$app"
+identity="${APPLE_SIGNING_IDENTITY:--}"
+if [ "$identity" = "-" ]; then
+  codesign --force --deep --sign - "$app"
+else
+  # Inside out, with the hardened runtime and a timestamp, as notarization needs.
+  for bin in "$app/Contents/MacOS/pico-hub" "$app/Contents/MacOS/pico" "$app"; do
+    codesign --force --options runtime --timestamp --sign "$identity" "$bin"
+  done
+fi
 echo "$app"

@@ -94,3 +94,32 @@ fn a_stream_resumed_from_a_cursor_sends_only_what_came_after() {
         .unwrap();
     assert_eq!(got, ["two"]);
 }
+
+#[test]
+fn asked_to_stop_the_hub_ends_its_streams_and_exits_keeping_what_was_said() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut hub = start(dir.path());
+    hub.client.say("before the update").unwrap();
+
+    // A client still listening must not keep the hub from stopping.
+    let (done, ended) = mpsc::channel();
+    let listener = hub.client.clone();
+    std::thread::spawn(move || {
+        let _ = listener.stream(0, |_| true);
+        let _ = done.send(());
+    });
+    std::thread::sleep(Duration::from_millis(100));
+
+    hub.client.stop().unwrap();
+    ended.recv_timeout(Duration::from_secs(5)).expect("the stream ends");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while hub.child.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline, "the hub didn't exit");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(hub.client.health().is_err(), "nothing answers once it's gone");
+
+    let again = start(dir.path());
+    let texts: Vec<_> = again.client.view().unwrap().requests.iter().map(|r| r.text.to_string()).collect();
+    assert_eq!(texts, ["before the update"]);
+}

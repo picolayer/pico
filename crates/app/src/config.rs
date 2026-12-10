@@ -14,6 +14,7 @@ use std::path::Path;
 pub struct Config {
     pub app: AppConfig,
     pub appearance: AppearanceConfig,
+    pub updates: UpdatesConfig,
 }
 
 impl gpui_kit::Global for Config {}
@@ -40,6 +41,20 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         AppConfig { hotkey: "alt+space".into(), dock_icon: true, menu_bar_icon: true }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct UpdatesConfig {
+    /// Look for a new version every few hours and download it in the background; it's installed
+    /// when you restart Pico.
+    pub automatic: bool,
+}
+
+impl Default for UpdatesConfig {
+    fn default() -> Self {
+        UpdatesConfig { automatic: true }
     }
 }
 
@@ -301,7 +316,7 @@ pub fn load(path: &Path, hotkey: &str) -> Result<Config, ConfigError> {
 
 /// The file Pico writes the first time: every setting at its default, with what it does.
 pub fn template(hotkey: &str) -> String {
-    let (d, a) = (AppConfig::default(), AppearanceConfig::default());
+    let (d, a, u) = (AppConfig::default(), AppearanceConfig::default(), UpdatesConfig::default());
     format!(
         r#"# Pico's settings. Edit and save, or use Settings (⌘,): changes apply at once.
 
@@ -328,7 +343,13 @@ font_size = {size}
 # [appearance.radii]
 # window = 14
 # badge = "full"
+
+[updates]
+# Look for a new version every few hours and download it in the background; it's installed
+# when you restart Pico.
+automatic = {automatic}
 "#,
+        automatic = u.automatic,
         dock = d.dock_icon,
         menu = d.menu_bar_icon,
         theme = a.theme,

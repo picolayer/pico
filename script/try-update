@@ -1,0 +1,38 @@
+#!/bin/sh
+# Try an update before there are releases: builds this version as the installed app and the next
+# patch version as a release, signs the release with a throwaway key, serves it on this Mac, and
+# starts the app pointed at it. Then Check for Updates… (or wait half a minute), Restart to
+# Update, and Pico comes back as the next version. Ctrl-C stops the release server; run
+# script/bundle afterwards to go back to this version.
+set -eu
+cd "$(dirname "$0")/.."
+dir=target/try-update
+port=7699
+current=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+next=$(echo "$current" | awk -F. '{ split($3, p, "-"); print $1 "." $2 "." p[1] + 1 }')
+rm -rf "$dir" && mkdir -p "$dir"
+
+# The release: the next version, built and set aside; Cargo.toml and Cargo.lock put back after.
+cp Cargo.toml "$dir/Cargo.toml" && cp Cargo.lock "$dir/Cargo.lock"
+restore() { cp "$dir/Cargo.toml" Cargo.toml; cp "$dir/Cargo.lock" Cargo.lock; }
+trap restore EXIT
+sed -i '' "s/^version = \"$current\"$/version = \"$next\"/" Cargo.toml
+script/bundle >/dev/null
+mv "target/Pico Next.app" "$dir/Pico Next.app"
+restore
+trap - EXIT
+
+# The installed app: this version.
+script/bundle >/dev/null
+
+export PICO_RELEASE_PASSWORD=try-update
+key=$(cargo run -q -p pico-release -- keygen "$dir/release.key" | sed -n 's/^public key.*: //p')
+cargo run -q -p pico-release -- package "$dir/Pico Next.app" --base-url "http://127.0.0.1:$port" \
+  --key "$dir/release.key" --out "$dir/release" >/dev/null
+echo "Try it: $current installed, $next released at http://127.0.0.1:$port/latest.json"
+
+pkill -f "Pico Next.app/Contents/MacOS/pico( |$)" || true
+sleep 1
+open --env "PICO_UPDATE_FEED=http://127.0.0.1:$port/latest.json" --env "PICO_UPDATE_KEY=$key" \
+  "target/Pico Next.app" --args --settings
+exec python3 -m http.server "$port" --bind 127.0.0.1 --directory "$dir/release"

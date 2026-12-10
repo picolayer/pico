@@ -7,6 +7,19 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- **Menus as Mac apps have them.** The app menu: About Pico, Check for Updates…, Settings… (⌘,),
+  Services, Hide Pico (⌘H), Hide Others, Show All, Quit Pico (⌘Q). The menu bar icon's: Open
+  Pico with its hotkey beside it, Check for Updates…, Settings… (⌘,), Quit Pico (⌘Q).
+- **Updates**, ready for the first release: Check for Updates… looks for a new version (Settings
+  shows how it goes), and while `[updates] automatic` is on (the default) Pico looks every few
+  hours and downloads in the background; Restart to Update installs it. A download is taken only
+  when it's signed with Pico's release key and holds this app at the version announced. Until the
+  first release there's nothing to check, and Pico says so. `script/try-update` tries a whole
+  update on this Mac; docs/releasing.md says how releases are made.
+- `pico-release`: makes the release key, and packages a built app as an update (the zip, its
+  signature and `latest.json`).
+- The hub can be asked to stop (`POST /v1/stop`): it finishes what's under way and ends its
+  streams. An app finding a hub of another version running replaces it with its own.
 - **Settings window** (⌘, from the app menu, or Settings… in the menu bar icon's menu): categories
   on the left, General and Appearance, their settings on the right. Every change is written into
   `config.toml`, keeping your comments, and applies at once; a mistake in the file shows at the top.
