@@ -1,7 +1,7 @@
 // What every window draws with now: the theme's colours for light or dark, the font and its
 // sizes, and each element's corners. Windows apply it as CSS variables.
 
-import { type Config, ELEMENTS, type Element, SYSTEM_FONT, radiusOf, radiusPx } from './config'
+import { type Config, DEFAULT_RADII, ELEMENTS, type Element, SYSTEM_FONT, radiusPx } from './config'
 import type { Colors, Theme } from './themes'
 
 /** The system's own font, as CSS names it. */
@@ -36,7 +36,7 @@ export function look(
     if (installed(a.font)) font = `"${a.font.replace(/"/g, '')}", ${SYSTEM_FONT_FAMILY}`
     else problems.push(`the font "${a.font}" isn't installed: using the system font`)
   }
-  const radii = Object.fromEntries(ELEMENTS.map((el) => [el, radiusPx(radiusOf(a, el), el)])) as Record<Element, number>
+  const radii = Object.fromEntries(ELEMENTS.map((el) => [el, radiusPx(DEFAULT_RADII[el], el)])) as Record<Element, number>
   const body = a.font_size
   return {
     look: { dark, colors: dark ? theme.dark : theme.light, font, body, prompt: Math.round(body * 1.2), small: body * 0.88, radii },

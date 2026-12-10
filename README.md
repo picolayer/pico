@@ -32,10 +32,8 @@ has ⌥Space) is installed, ⌥Space otherwise.
 Change settings in Settings (⌘, or the menu bar icon) or in `config.toml`; both are the same
 settings and apply at once. Appearance: `theme` (pico, graphite, indigo, paper, or your own in
 `themes/<name>.toml`: `base = "pico"` and only the colours you change, under `[dark]` and
-`[light]`), `mode` (system, light, dark), `font` and `font_size`, and corners: `radius` for
-everything and `[appearance.radii]` for `window`, `group`, `row`, `control`, `badge` (points, or
-`"full"` for a pill). `open "dist/mac-arm64/Pico React.app" --args --settings` starts with
-Settings open.
+`[light]`), `mode` (system, light, dark), and `font` (an installed family, or `system`) with
+`font_size`. `open "dist/mac-arm64/Pico React.app" --args --settings` starts with Settings open.
 
 Updates: Check for Updates… is in the app menu and the menu bar icon's; they start with the first
 release (docs/releasing.md).

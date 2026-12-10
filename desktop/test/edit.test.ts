@@ -14,16 +14,12 @@ describe('changing one setting in config.toml', () => {
     expect([c.app.dock_icon, c.appearance.theme, c.app.hotkey]).toEqual([false, 'indigo', 'alt+shift+space'])
   })
 
-  it('adds a setting the file leaves out to its table, and a table that isn\'t there', () => {
-    const after = set(set(start, { kind: 'radius', value: 6 }), { kind: 'elementRadius', element: 'badge', value: 'full' })
-    const a = parse(after).appearance
-    expect([a.radius, a.radii.badge]).toEqual([6, 'full'])
-    expect(after).toContain('[appearance.radii]\nbadge = "full"')
-  })
-
-  it('removes a setting set back to its default', () => {
-    const set6 = set(start, { kind: 'radius', value: 6 })
-    expect(parse(set(set6, { kind: 'radius', value: null })).appearance.radius).toBeNull()
+  it("adds a setting the file leaves out to its table, and a table that isn't there", () => {
+    const noUpdates = start.slice(0, start.indexOf('[updates]'))
+    const after = set(set(noUpdates, { kind: 'automaticUpdates', value: false }), { kind: 'fontSize', value: 15 })
+    expect(after).toContain('[updates]\nautomatic = false')
+    expect(parse(after).updates.automatic).toBe(false)
+    expect(parse(set('[app]\n', { kind: 'font', value: 'Menlo' })).appearance.font).toBe('Menlo')
   })
 
   it('writes numbers, strings and pills as TOML, keeping a comment on the same line', () => {

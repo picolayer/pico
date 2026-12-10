@@ -35,48 +35,23 @@ test('a new hotkey is typed and kept with Return', async () => {
   await app.close()
 })
 
-test('Appearance picks a theme, a mode and a text size', async () => {
+test('Appearance picks a theme, a mode, a font and its size', async () => {
   const { app, settings, written } = await openSettings()
   await settings.getByTestId('category-appearance').click()
   await settings.getByTestId('theme-indigo').click()
   await settings.getByTestId('mode-2').click()
-  await settings.getByTestId('font-size-up').click()
+  await settings.getByTestId('font-size').click()
+  await settings.getByRole('option', { name: '15', exact: true }).click()
+  await expect.poll(() => written().appearance.font_size).toBe(15)
+  await settings.getByTestId('font').click()
+  await settings.getByRole('option', { name: 'Menlo', exact: true }).click()
   await expect
     .poll(() => {
       const a = written().appearance
-      return [a.theme, a.mode, a.font_size]
+      return [a.theme, a.mode, a.font, a.font_size]
     })
-    .toEqual(['indigo', 'dark', 14])
-  await app.close()
-})
-
-test('corners step for everything or one element, and reset', async () => {
-  const { app, settings, written } = await openSettings()
-  await settings.getByTestId('category-appearance').click()
-  await settings.getByTestId('radius-all-step-down').click()
-  await expect.poll(() => written().appearance.radius).toBe(12)
-  await settings.getByTestId('radius-badge-step-down').click()
-  await expect.poll(() => written().appearance.radii.badge).toBe(10)
-  await expect(settings.getByTestId('radius-row-step-down').locator('..')).toContainText('12 · all')
-  await settings.getByTestId('radius-badge-reset').click()
-  await expect.poll(() => written().appearance.radii.badge).toBeUndefined()
-  await app.close()
-})
-
-test('steppers stay put as you press them, and line up row to row', async () => {
-  const { app, settings, written } = await openSettings()
-  await settings.getByTestId('category-appearance').click()
-  const at = (id: string) => settings.getByTestId(id).boundingBox()
-  // In view first, so the click that follows doesn't scroll it.
-  await settings.getByTestId('radius-row-step-up').scrollIntoViewIfNeeded()
-  const [up, down] = [await at('radius-row-step-up'), await at('radius-row-step-down')]
-  await settings.getByTestId('radius-row-step-up').click()
-  await expect.poll(() => written().appearance.radii.row).toBe(10)
-  await expect(settings.getByTestId('radius-row-reset')).toBeVisible()
-  expect(await at('radius-row-step-up')).toEqual(up)
-  expect(await at('radius-row-step-down')).toEqual(down)
-  expect((await at('radius-badge-step-up'))?.x).toBe(up?.x)
-  expect((await at('radius-row-reset'))?.x).toBeLessThan(down?.x ?? 0)
+    .toEqual(['indigo', 'dark', 'Menlo', 15])
+  await expect(settings.getByTestId('font')).toHaveText(/Menlo/)
   await app.close()
 })
 
@@ -106,6 +81,6 @@ test('controls show the arrow, as in Mac apps; only links show the hand', async 
   const cursor = (id: string) => settings.getByTestId(id).evaluate((el) => getComputedStyle(el).cursor)
   for (const id of ['category-general', 'dock-icon', 'update']) expect(await cursor(id), id).toBe('default')
   await settings.getByTestId('category-appearance').click()
-  for (const id of ['theme-pico', 'mode-1', 'font-size-up']) expect(await cursor(id), id).toBe('default')
+  for (const id of ['theme-pico', 'mode-1', 'font', 'font-size']) expect(await cursor(id), id).toBe('default')
   await app.close()
 })

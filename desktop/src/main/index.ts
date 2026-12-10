@@ -13,6 +13,7 @@ import {
   nativeImage,
   nativeTheme,
   screen,
+  session,
   type WebContents,
 } from 'electron'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
@@ -497,6 +498,10 @@ app.setAboutPanelOptions({ applicationName: 'Pico', applicationVersion: app.getV
 nativeTheme.on('updated', () => updateWindowBackground())
 
 app.whenReady().then(async () => {
+  // The windows may list the fonts installed (for the font picker), and nothing else a web page
+  // could ask for.
+  session.defaultSession.setPermissionCheckHandler((_, permission) => permission === 'local-fonts')
+  session.defaultSession.setPermissionRequestHandler((_, permission, done) => done(permission === 'local-fonts'))
   ipc()
   applySettings()
   watch()

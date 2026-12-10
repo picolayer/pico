@@ -24,6 +24,10 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   itself in the theme.
 
 ### Changed
+- Font and size are pickers side by side in Settings: the font from the families installed on
+  this Mac (System first), the size from 10 to 24 points.
+- Corners are no longer settings: the defaults look right, and per-element corners can come back
+  if they're needed (`radius` and `[appearance.radii]` are gone from `config.toml`).
 - The app's controls are shadcn's (the compact `base-mira` style, on Base UI, with Tailwind), as
   T3 Code's are: switches, the Mode choice, buttons, fields. Themes, font and corners still drive
   everything: shadcn's tokens are made from Pico's, the Controls corner rounds its buttons, fields

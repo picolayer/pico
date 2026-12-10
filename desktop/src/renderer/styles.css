@@ -362,32 +362,3 @@ html:has(body.page-settings) {
   flex: 1;
 }
 
-/* ── Controls (shadcn's, in components/ui; these only lay them out) ─────────────────────── */
-
-.stepper {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-/* The value keeps its width, whatever it says, so the steps never move. */
-.stepper .value {
-  width: 104px;
-  text-align: center;
-  font-size: var(--small);
-}
-
-.stepper .value.dim {
-  color: var(--pico-dim);
-}
-
-.resettable {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.reset-slot {
-  width: 1.75rem;
-  height: 1.75rem;
-}

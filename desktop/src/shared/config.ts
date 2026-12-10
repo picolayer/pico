@@ -12,7 +12,8 @@ export type Radius = number | 'full'
 export type Element = 'window' | 'group' | 'row' | 'control' | 'badge'
 export const ELEMENTS: Element[] = ['window', 'group', 'row', 'control', 'badge']
 
-/** Its radius when nothing sets one. */
+/** Each element's corner radius (not a setting: the defaults look right; per-element corners can
+ * come back if they're ever needed). */
 export const DEFAULT_RADII: Record<Element, Radius> = { window: 14, group: 10, row: 8, control: 8, badge: 'full' }
 
 /** How round "full" makes an element that holds more than a line: a pill shape would bulge. */
@@ -29,25 +30,17 @@ export interface Config {
     mode: Mode
     font: string
     font_size: number
-    /** Every element's radius, unless `radii` says otherwise for it. */
-    radius: Radius | null
-    radii: Partial<Record<Element, Radius>>
   }
   updates: { automatic: boolean }
 }
 
 export const defaults = (): Config => ({
   app: { hotkey: 'alt+space', dock_icon: true, menu_bar_icon: true },
-  appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5, radius: null, radii: {} },
+  appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
   updates: { automatic: true },
 })
 
 export class ConfigError extends Error {}
-
-/** `el`'s radius: its own, else everyone's, else its default. */
-export function radiusOf(a: Config['appearance'], el: Element): Radius {
-  return a.radii[el] ?? a.radius ?? DEFAULT_RADII[el]
-}
 
 /** The radius in CSS pixels: "full" is a pill for one-line things, and stops boxes at ROUNDEST_BOX. */
 export function radiusPx(r: Radius, el: Element): number {
@@ -55,34 +48,10 @@ export function radiusPx(r: Radius, el: Element): number {
   return holdsLines(el) ? ROUNDEST_BOX : 9999
 }
 
-export const RADIUS_STEPS: Radius[] = [0, 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 'full']
-
-/** The next radius towards a pill (`up`) or towards square, from wherever `r` is. */
-export function stepRadius(r: Radius, up: boolean): Radius {
-  const at = RADIUS_STEPS.findIndex((s) => s === 'full' || (r !== 'full' && s >= r))
-  const i = at === -1 ? RADIUS_STEPS.length - 1 : at
-  const exact = RADIUS_STEPS[i] === r
-  const next = up ? (exact ? i + 1 : i) : Math.max(0, i - 1)
-  return RADIUS_STEPS[Math.min(next, RADIUS_STEPS.length - 1)]
-}
-
-/** As Settings shows it: "square", "8", "full". */
-export const radiusLabel = (r: Radius) => (r === 0 ? 'square' : String(r))
-
 const SECTIONS: Record<string, string[]> = {
   app: ['hotkey', 'dock_icon', 'menu_bar_icon'],
-  appearance: ['theme', 'mode', 'font', 'font_size', 'radius', 'radii'],
+  appearance: ['theme', 'mode', 'font', 'font_size'],
   updates: ['automatic'],
-}
-
-function radius(v: unknown, where: string): Radius {
-  if (typeof v === 'number') {
-    if (v >= 0 && v <= 1000) return v
-    throw new ConfigError(`${where}: a radius is 0 to 1000 points`)
-  }
-  if (v === 'full' || v === 'pill') return 'full'
-  if (v === 'none' || v === 'square') return 0
-  throw new ConfigError(`${where}: "${String(v)}" isn't a radius: use a number of points or "full"`)
 }
 
 function check<T>(v: unknown, kind: 'string' | 'boolean' | 'number', where: string): T {
@@ -120,16 +89,6 @@ export function parse(text: string): Config {
           c.appearance.mode = m as Mode
           break
         }
-        case 'appearance.radius': c.appearance.radius = radius(v, where); break
-        case 'appearance.radii': {
-          for (const [el, r] of Object.entries(v as Record<string, unknown>)) {
-            if (!ELEMENTS.includes(el as Element)) {
-              throw new ConfigError(`[appearance.radii] has no "${el}" (it has ${ELEMENTS.join(', ')})`)
-            }
-            c.appearance.radii[el as Element] = radius(r, `appearance.radii.${el}`)
-          }
-          break
-        }
       }
     }
   }
@@ -162,13 +121,6 @@ mode = "${d.appearance.mode}"
 font = "${d.appearance.font}"
 # Ordinary text, in points (${FONT_SIZES.min} to ${FONT_SIZES.max}); the prompt and small text follow from it.
 font_size = ${d.appearance.font_size}
-# Corners, in points: 0 is square, "full" is a pill (the panel and boxes stop at ${ROUNDEST_BOX}).
-# One radius for everything:
-# radius = 8
-# Or set elements apart (window, group, row, control, badge):
-# [appearance.radii]
-# window = 14
-# badge = "full"
 
 [updates]
 # Look for a new version every few hours and download it in the background; it's installed

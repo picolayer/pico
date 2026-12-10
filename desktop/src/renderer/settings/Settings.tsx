@@ -5,18 +5,7 @@
 import { Palette, Settings as Gear } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import type { Category } from '../../shared/api'
-import {
-  DEFAULT_RADII,
-  type Element,
-  FONT_SIZES,
-  MODES,
-  type Mode,
-  type Radius,
-  ROUNDEST_BOX,
-  SYSTEM_FONT,
-  radiusLabel,
-  stepRadius,
-} from '../../shared/config'
+import { FONT_SIZES, MODES, type Mode, SYSTEM_FONT } from '../../shared/config'
 import type { Setting } from '../../shared/edit'
 import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
 import { useApi } from '../api'
@@ -24,8 +13,9 @@ import { type Shown, useSettings } from '../look'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { Resettable, Stepper } from '../ui/controls'
+import { useFontFamilies } from '../fonts'
 
 const MODE_LABELS: Record<Mode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 
@@ -34,13 +24,8 @@ const CATEGORIES: { id: Category; name: string; icon: ReactNode }[] = [
   { id: 'appearance', name: 'Appearance', icon: <Palette size={14} /> },
 ]
 
-const ELEMENT_ROWS: { el: Element; label: string; about: string }[] = [
-  { el: 'window', label: 'Panel', about: 'The panel. (Settings is a Mac window: macOS draws its corners.)' },
-  { el: 'group', label: 'Boxes', about: 'Groups of settings, and cards.' },
-  { el: 'row', label: 'Rows', about: 'Lines in a list.' },
-  { el: 'control', label: 'Controls', about: 'Buttons, fields, switches.' },
-  { el: 'badge', label: 'Badges', about: 'Small labels and chips.' },
-]
+/** The sizes offered for text, in points (any other in range can be set in config.toml). */
+const SIZES = [10, 11, 12, 13, 13.5, 14, 15, 16, 17, 18, 20, 22, 24]
 
 export function Settings() {
   const api = useApi()
@@ -184,17 +169,14 @@ function General({ shown, write }: { shown: Shown; write: (s: Setting) => void }
 function Appearance({ shown, write }: { shown: Shown; write: (s: Setting) => void }) {
   const a = shown.settings.config.appearance
   const dark = shown.look.dark
-  const all = a.radius
-  const radius = (id: string, own: Radius | null, otherwise: Radius, unset: string, setting: (r: Radius | null) => Setting) => (
-    <Resettable id={id} set={own !== null} onReset={() => write(setting(null))}>
-      <Stepper
-        id={`${id}-step`}
-        value={own !== null ? radiusLabel(own) : unset}
-        dim={own === null}
-        onStep={(up) => write(setting(stepRadius(own ?? otherwise, up)))}
-      />
-    </Resettable>
-  )
+  const installed = useFontFamilies()
+  // The font set stays in the list even when it isn't installed (Pico says so above).
+  const families = a.font === SYSTEM_FONT || installed.includes(a.font) ? installed : [a.font, ...installed]
+  const fonts = [{ value: SYSTEM_FONT, label: 'System' }, ...families.map((f) => ({ value: f, label: f }))]
+  const sizes = (SIZES.includes(a.font_size) ? SIZES : [...SIZES, a.font_size].sort((x, y) => x - y)).map((n) => ({
+    value: n,
+    label: String(n),
+  }))
   return (
     <>
       <Group title="Theme">
@@ -239,38 +221,40 @@ function Appearance({ shown, write }: { shown: Shown; write: (s: Setting) => voi
             ))}
           </ToggleGroup>
         </Row>
-      </Group>
-      <Group title="Text">
-        <Row label="Font" about="A font installed on this Mac; empty for the system font.">
-          <Field
-            id="font"
-            value={a.font === SYSTEM_FONT ? '' : a.font}
-            placeholder="System"
-            onCommit={(v) => write({ kind: 'font', value: v || SYSTEM_FONT })}
-          />
+        <Row label="Font" about="Ordinary text, in points; the prompt follows.">
+          <div className="flex gap-2">
+            <Select items={fonts} value={a.font} onValueChange={(v) => v && write({ kind: 'font', value: v })}>
+              <SelectTrigger data-testid="font" className="w-[220px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {fonts.map((f) => (
+                  <SelectItem key={f.value} value={f.value}>
+                    {f.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              items={sizes}
+              value={a.font_size}
+              onValueChange={(v) =>
+                v !== null && write({ kind: 'fontSize', value: Math.min(Math.max(v, FONT_SIZES.min), FONT_SIZES.max) })
+              }
+            >
+              <SelectTrigger data-testid="font-size" className="w-[84px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {sizes.map((n) => (
+                  <SelectItem key={n.value} value={n.value}>
+                    {n.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </Row>
-        <Row label="Size" about="Ordinary text, in points; the prompt and small text follow.">
-          <Stepper
-            id="font-size"
-            value={String(a.font_size)}
-            onStep={(up) => write({ kind: 'fontSize', value: Math.min(Math.max(a.font_size + (up ? 0.5 : -0.5), FONT_SIZES.min), FONT_SIZES.max) })}
-          />
-        </Row>
-      </Group>
-      <Group title="Corners">
-        <Row label="Corners" about={`Every element: 0 is square, full is a pill (the panel and boxes stop at ${ROUNDEST_BOX}).`}>
-          {/* Unset, each element has its own default; a first step starts from the panel's. */}
-          {radius('radius-all', all, DEFAULT_RADII.window, 'default', (r) => ({ kind: 'radius', value: r }))}
-        </Row>
-        {ELEMENT_ROWS.map(({ el, label, about }) => {
-          const otherwise = all ?? DEFAULT_RADII[el]
-          const unset = `${radiusLabel(otherwise)} · ${all !== null ? 'all' : 'default'}`
-          return (
-            <Row key={el} label={label} about={about}>
-              {radius(`radius-${el}`, a.radii[el] ?? null, otherwise, unset, (r) => ({ kind: 'elementRadius', element: el, value: r }))}
-            </Row>
-          )
-        })}
       </Group>
     </>
   )
