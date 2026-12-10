@@ -39,6 +39,8 @@ pub struct Dismissed;
 struct Pending {
     id: u64,
     text: SharedString,
+    /// When you sent it: it looks sent at once, and says "sending" only if the hub is slow.
+    at: i64,
     /// The hub's key for it, once it answered: it goes when the change with that key arrives.
     key: Option<String>,
     failed: Option<String>,
@@ -54,6 +56,8 @@ pub struct Spotlight {
     selected: Option<usize>,
     /// Why the hub can't be reached, while it can't.
     away: Option<String>,
+    /// Something to say about Pico itself, such as a mistake in `config.toml`.
+    notice: Option<SharedString>,
     loaded: bool,
     focus: FocusHandle,
     to_self: mpsc::UnboundedSender<FromHub>,
@@ -110,6 +114,7 @@ impl Spotlight {
             next_pending: 1,
             selected: None,
             away: None,
+            notice: None,
             loaded: false,
             focus: cx.focus_handle(),
             to_self: tx,
@@ -133,14 +138,30 @@ impl Spotlight {
         self.input.focus_handle(cx)
     }
 
-    /// The requests shown, as (text, still sending) pairs, newest first (tests).
-    pub fn shown(&self) -> Vec<(String, bool)> {
-        self.pending
-            .iter()
-            .rev()
-            .map(|p| (p.text.to_string(), true))
-            .chain(self.view.requests.iter().map(|r| (r.text.to_string(), false)))
-            .collect()
+    /// Show `notice` above the list, or nothing.
+    pub fn show_notice(&mut self, notice: Option<SharedString>, cx: &mut Context<Self>) {
+        self.notice = notice;
+        cx.notify();
+    }
+
+    /// The rows shown, newest first, as (what you said, what its right side says).
+    pub fn shown(&self) -> Vec<(String, String)> {
+        let now = now_ms();
+        self.rows(now).map(|(text, state)| (text.to_string(), state.label(now).to_string())).collect()
+    }
+
+    /// Every row, newest first: what you sent that isn't confirmed yet, then what the hub kept.
+    fn rows(&self, now: i64) -> impl Iterator<Item = (SharedString, RowState<'_>)> {
+        let pending = self.pending.iter().rev().map(move |p| {
+            let state = match &p.failed {
+                Some(why) => RowState::Failed(why),
+                None if now - p.at < SLOW_MS => RowState::Kept(p.at),
+                None => RowState::Sending,
+            };
+            (p.text.clone(), state)
+        });
+        let kept = self.view.requests.iter().map(|r| (SharedString::from(Arc::clone(&r.text)), RowState::Kept(r.at)));
+        pending.chain(kept)
     }
 
     fn take(&mut self, msg: FromHub, cx: &mut Context<Self>) {
@@ -184,7 +205,13 @@ impl Spotlight {
         self.input.update(cx, |s, cx| s.set_value("", window, cx));
         let id = self.next_pending;
         self.next_pending += 1;
-        self.pending.push(Pending { id, text: SharedString::from(text.clone()), key: None, failed: None });
+        self.pending.push(Pending {
+            id,
+            text: SharedString::from(text.clone()),
+            at: now_ms(),
+            key: None,
+            failed: None,
+        });
         self.selected = None;
         let backend = Arc::clone(&self.backend);
         let tx = self.to_self.clone();
@@ -194,15 +221,21 @@ impl Spotlight {
                 let _ = tx.unbounded_send(FromHub::Sent { pending: id, result });
             })
             .detach();
+        // If it's still not confirmed by then, the row says so.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(SLOW_MS.unsigned_abs() + 50)).await;
+            let _ = this.update(cx, |_, cx| cx.notify());
+        })
+        .detach();
         cx.notify();
     }
 
-    fn rows(&self) -> usize {
+    fn row_count(&self) -> usize {
         self.pending.len() + self.view.requests.len()
     }
 
     fn clamp_selection(&mut self) {
-        let n = self.rows();
+        let n = self.row_count();
         self.selected = self.selected.filter(|_| n > 0).map(|i| i.min(n - 1));
     }
 
@@ -223,9 +256,9 @@ impl Spotlight {
                 }
                 cx.notify();
             }
-            "down" if self.rows() > 0 => {
+            "down" if self.row_count() > 0 => {
                 cx.stop_propagation();
-                self.selected = Some(self.selected.map_or(0, |i| (i + 1).min(self.rows() - 1)));
+                self.selected = Some(self.selected.map_or(0, |i| (i + 1).min(self.row_count() - 1)));
                 cx.notify();
             }
             "up" if self.selected.is_some() => {
@@ -295,13 +328,8 @@ impl Render for Spotlight {
         let dark = theme::is_dark(window.appearance());
         let k = theme::colors(dark);
         let now = now_ms();
-        let pending = self.pending.iter().rev().map(|p| {
-            let state = p.failed.as_deref().map_or(RowState::Sending, RowState::Failed);
-            (p.text.clone(), state)
-        });
-        let kept = self.view.requests.iter().map(|r| (SharedString::from(Arc::clone(&r.text)), RowState::Kept(r.at)));
-        let rows: Vec<AnyElement> = pending
-            .chain(kept)
+        let rows: Vec<AnyElement> = self
+            .rows(now)
             .enumerate()
             .map(|(i, (text, state))| row(&k, i, text, &state, self.selected == Some(i), now))
             .collect();
@@ -326,6 +354,11 @@ impl Render for Spotlight {
                 Input::new(&self.input).id("prompt").aria_label("Tell Pico").appearance(false).cleanable(false).large(),
             ))
             .child(div().h(px(1.)).bg(k.border))
+            .when_some(self.notice.clone(), |el, notice| {
+                el.child(
+                    div().px(px(space::L)).py(px(space::S)).text_size(px(text::SMALL)).text_color(k.red).child(notice),
+                )
+            })
             .when_some(self.away.as_ref(), |el, why| {
                 el.child(
                     div()
@@ -359,6 +392,9 @@ impl Render for Spotlight {
     }
 }
 
+/// How long a message may wait for the hub before its row says "sending".
+const SLOW_MS: i64 = 1000;
+
 /// Where a row stands.
 enum RowState<'a> {
     /// Sent; the hub hasn't confirmed it yet.
@@ -369,14 +405,22 @@ enum RowState<'a> {
     Kept(i64),
 }
 
+impl RowState<'_> {
+    /// What the row's right side says.
+    fn label(&self, now: i64) -> SharedString {
+        match self {
+            RowState::Sending => "sending".into(),
+            RowState::Failed(why) => format!("couldn't send: {why}").into(),
+            RowState::Kept(at) => ago(*at, now).into(),
+        }
+    }
+}
+
 /// One line: a dot, what you said, and how long ago (or how it's going).
 fn row(k: &Colors, i: usize, text_: SharedString, state: &RowState<'_>, selected: bool, now: i64) -> AnyElement {
     let kept = matches!(state, RowState::Kept(_));
-    let (status, status_color) = match state {
-        RowState::Sending => (SharedString::from("sending"), k.dim),
-        RowState::Failed(why) => (SharedString::from(format!("couldn't send: {why}")), k.red),
-        RowState::Kept(at) => (SharedString::from(ago(*at, now)), k.dim),
-    };
+    let status_color = if matches!(state, RowState::Failed(_)) { k.red } else { k.dim };
+    let status = state.label(now);
     div()
         .id(("request", i))
         .flex()

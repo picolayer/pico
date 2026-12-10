@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- **Settings in `config.toml`** (beside the hub's files), written with the defaults and what each
+  does the first time Pico starts; edits apply at once, and a mistake shows in the panel while the
+  last good settings stay: `hotkey` (e.g. `"alt+shift+space"`), `dock_icon`, `menu_bar_icon`.
+- **In the Dock and the menu bar** by default, each one off with a setting; a click on the Dock
+  icon opens the panel. `script/bundle` builds `Pico Next.app` (its own name, icon and bundle id).
 - **The spotlight panel** (feature 1): ⌥⇧Space (⌥Space once today's Pico is gone) opens a floating
   panel over everything, on every Space, with no Dock icon; a menu bar icon opens it or quits.
   What you type and send with Return shows at once and is kept by the hub, newest first, with how
@@ -15,6 +20,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - **The hub**: an append-only event log (SQLite), the view built from it, and an HTTP API on this
   Mac behind a token: the view, what you say, and a live stream of changes that resumes from a
   cursor. Started by the app when it isn't running; it keeps running after the app quits.
+### Changed
+- The panel shows and goes at once, with no fade.
+- What you send shows as sent straight away; its row says "sending" only if the hub takes over a
+  second (before, "sending" flashed for a moment every time).
+
+### Also added
 - How we write Rust (docs/rust.md), enforced by workspace lints: no unwrap outside tests, explicit
   ref-counted clones, no unsafe outside one documented module, tracing instead of prints.
 - Behaviour, end-to-end and budget tests, and benchmarks. On 100k events: saying something takes

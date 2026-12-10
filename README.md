@@ -19,12 +19,13 @@ well, until this one covers it.
 ## Run it
 
 ```sh
-cargo run -p pico        # starts the hub too, if it isn't running
+script/bundle && open "target/Pico Next.app"   # the app as an app: Dock, menu bar, its own name
+cargo run -p pico                              # quicker, for development
 ```
 
-⌥⇧Space opens the panel while today's Pico (which has ⌥Space) is installed; ⌥Space after.
-The hub keeps its files in `~/Library/Application Support/pico-next` and keeps running after the
-app quits.
+Both start the hub too, if it isn't running; it keeps running after the app quits. Its files, and
+`config.toml`, are in `~/Library/Application Support/pico-next`. The first hotkey is ⌥⇧Space while
+today's Pico (which has ⌥Space) is installed, ⌥Space otherwise; change it in `config.toml`.
 
 ## Test it
 

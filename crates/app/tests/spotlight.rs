@@ -52,12 +52,16 @@ fn open(cx: &mut TestAppContext) -> Panel {
     let changes = std::cell::RefCell::new(hub.subscribe());
     let _ = view.read_with(cx, |v, _| v.feed()).unbounded_send(FromHub::Loaded(hub.view()));
     let panel = Panel { window, view, hub, hidden, changes };
-    wait_until(cx, &panel, |shown| shown == [("an earlier request".into(), false)]);
+    wait_until(cx, &panel, |shown| shown == [row("an earlier request", "now")]);
     panel
 }
 
-/// Run the app until `ok` holds for what the panel shows (the stream is on its own thread).
-fn wait_until(cx: &mut TestAppContext, panel: &Panel, ok: impl Fn(Vec<(String, bool)>) -> bool) {
+fn row(text: &str, status: &str) -> (String, String) {
+    (text.into(), status.into())
+}
+
+/// Run the app until `ok` holds for what the panel shows, feeding it the hub's changes.
+fn wait_until(cx: &mut TestAppContext, panel: &Panel, ok: impl Fn(Vec<(String, String)>) -> bool) {
     for _ in 0..300 {
         cx.run_until_parked();
         let feed = panel.view.read_with(cx, |v, _| v.feed());
@@ -83,15 +87,18 @@ fn what_you_type_and_send_shows_at_once_then_is_kept(cx: &mut TestAppContext) {
         window.press("enter", cx);
     })
     .unwrap();
+    assert_eq!(
+        cx.read(|cx| panel.view.read(cx).shown())[0],
+        row("fix the flaky test", "now"),
+        "it shows as sent at once: no \"sending\" flashing before the hub confirms it"
+    );
     cx.run_until_parked();
     cx.update_window(panel.window.into(), |_, window, cx| {
         window.render_frame(cx);
         assert_eq!(window.find("prompt").value(), Some(""), "the prompt is ready for the next");
     })
     .unwrap();
-    wait_until(cx, &panel, |shown| {
-        shown == [("fix the flaky test".into(), false), ("an earlier request".into(), false)]
-    });
+    wait_until(cx, &panel, |shown| shown == [row("fix the flaky test", "now"), row("an earlier request", "now")]);
     assert_eq!(&*panel.hub.view().requests[0].text, "fix the flaky test", "the hub kept it");
 }
 
@@ -130,6 +137,6 @@ fn blank_sends_nothing(cx: &mut TestAppContext) {
     })
     .unwrap();
     cx.run_until_parked();
-    assert_eq!(cx.read(|cx| panel.view.read(cx).shown()), [("an earlier request".to_string(), false)]);
+    assert_eq!(cx.read(|cx| panel.view.read(cx).shown()), [row("an earlier request", "now")]);
     assert_eq!(panel.hub.view().requests.len(), 1);
 }

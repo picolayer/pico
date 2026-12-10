@@ -13,3 +13,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
   lists, fixed (clones in rendering, blocking calls in async handlers, impossible-branch panics,
   boxed callbacks, stringly-typed data, a single-use trait method set, dead test code), written down
   in docs/rust.md and enforced by workspace lints.
+- [x] Feature 1 feedback: no fade when the panel closes; the hotkey set in a config file; the
+  config a TOML file; no "sending" flashing after Enter; a Dock icon and a menu bar icon by
+  default, each one off in the config.
+- [ ] A GitHub repo for pico-next: not yet (2026-12-10).

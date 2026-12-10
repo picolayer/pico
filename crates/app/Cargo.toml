@@ -23,6 +23,9 @@ anyhow.workspace = true
 gpui-kit = "0.13.0"
 futures = "0.3"
 dirs = "6"
+serde.workspace = true
+toml = "0.9"
+thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
@@ -36,3 +39,4 @@ raw-window-handle = "0.6"
 gpui-kit = { version = "0.13.0", features = ["test-support"] }
 pico-hub.workspace = true
 tokio = { version = "1", features = ["sync"] }
+tempfile.workspace = true
