@@ -31,7 +31,7 @@ import type { Category, FromHub, Settings } from '../shared/api'
 import { type Config, type SurfaceName, parse, template } from '../shared/config'
 import { type Setting, set } from '../shared/edit'
 import { accelerator } from '../shared/hotkey'
-import { EMPTY_VIEW, type View, apply } from '../shared/protocol'
+import { type Answer, EMPTY_VIEW, type View, apply } from '../shared/protocol'
 import { withFiles } from '../shared/themes'
 import type { UpdateStatus } from '../shared/updates'
 import { type HubClient, follow, startHub } from './hub'
@@ -454,6 +454,19 @@ function ipc(): void {
       return { error: e instanceof Error ? e.message : String(e) }
     }
   })
+  // What you did with a card: null, or why the hub wouldn't (shown on the card).
+  const toHub = async (f: (hub: HubClient) => Promise<unknown>): Promise<string | null> => {
+    try {
+      if (!hub) throw new Error("can't reach the hub")
+      await f(hub)
+      return null
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e)
+    }
+  }
+  ipcMain.on('pico:open-card', (_, key: string) => void toHub((h) => h.openCard(key)))
+  ipcMain.handle('pico:answer', (_, key: string, answer: Answer) => toHub((h) => h.answer(key, answer)))
+  ipcMain.handle('pico:undo', (_, key: string) => toHub((h) => h.undo(key)))
   ipcMain.on('pico:follow', (e) => {
     followers.add(e.sender)
     e.sender.once('destroyed', () => followers.delete(e.sender))

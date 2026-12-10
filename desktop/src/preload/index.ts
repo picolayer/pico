@@ -4,6 +4,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type { Category, FromHub, PicoApi, Settings } from '../shared/api'
 import type { Setting } from '../shared/edit'
+import type { Answer } from '../shared/protocol'
 import type { IslandShape } from '../shared/surfaces'
 import type { UpdateStatus } from '../shared/updates'
 
@@ -19,6 +20,9 @@ const api: PicoApi = {
   settings: () => ipcRenderer.invoke('pico:settings') as Promise<Settings>,
   onSettings: (f) => on<Settings>('pico:settings', f),
   say: (text) => ipcRenderer.invoke('pico:say', text) as Promise<{ key: string } | { error: string }>,
+  openCard: (key) => ipcRenderer.send('pico:open-card', key),
+  answer: (key, answer: Answer) => ipcRenderer.invoke('pico:answer', key, answer) as Promise<string | null>,
+  undo: (key) => ipcRenderer.invoke('pico:undo', key) as Promise<string | null>,
   follow: (f) => {
     const off = on<FromHub>('pico:hub', f)
     ipcRenderer.send('pico:follow')

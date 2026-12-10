@@ -7,6 +7,18 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Cards: the only things that ask for your attention, above what you've told Pico in the panel,
+  the window and the island. A note is something to know (Done puts it away); a choice waits on
+  your answer (its options, the one Pico suggests, and why). Each has a priority (P0 urgent to P3),
+  a title, a line, and text and facts. Most urgent first, choices before notes, then newest; a dot
+  while it's new, until it's opened on any device.
+- Keys for cards: ↑ ↓ pick, → or Return opens one inline, Return takes its suggestion (a note's
+  Done), ⌘1–⌘9 take any option, ← or Esc closes it. A click opens it, its buttons answer it.
+- An answer is held for 5 s: the card folds into what you did, with Undo (or ⌘Z) and a fuse
+  running down; then it counts, and the card goes. The hub keeps all of it in its log, closes held
+  cards on time (and, after a restart, any whose hold ended meanwhile).
+- The hub's API puts cards up (`POST /v1/cards`) and does with them what you do (`…/open`,
+  `…/answer`, `…/undo`); `pico-hub card FILE` and `pico-hub demo` put cards up from the command line.
 - Settings → Appearance → View: Pico opens as the spotlight panel, a window or the island, one at a
   time (`view` in config.toml). The hotkey, the Dock icon and Open Pico all open the one picked.
 - The window: a Mac window with a sidebar like Linear's (the inbox; Settings' icon at the bottom)

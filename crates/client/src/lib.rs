@@ -2,7 +2,7 @@
 //! calls it.
 
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Health, Patch, Request, Say, View};
+use pico_protocol::{Answer, Card, CardContent, Health, Patch, Request, Say, View};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
@@ -39,15 +39,37 @@ impl Client {
 
     /// Tell Pico `text`.
     pub fn say(&self, text: &str) -> Result<Request> {
-        let mut r = self
-            .agent
-            .post(format!("{}/v1/say", self.base))
-            .header("Authorization", &self.auth())
-            .send_json(Say { text: text.into() })?;
+        self.post("/v1/say", &Say { text: text.into() })
+    }
+
+    /// POST `body` to `path`, and read back what the hub answers with.
+    fn post<T: serde::de::DeserializeOwned>(&self, path: &str, body: &impl serde::Serialize) -> Result<T> {
+        let mut r =
+            self.agent.post(format!("{}{path}", self.base)).header("Authorization", &self.auth()).send_json(body)?;
         if !r.status().is_success() {
             bail!("{}", r.body_mut().read_to_string().unwrap_or_else(|_| r.status().to_string()));
         }
         Ok(r.body_mut().read_json()?)
+    }
+
+    /// Put a card up in the inbox.
+    pub fn put_up(&self, card: &CardContent) -> Result<Card> {
+        self.post("/v1/cards", card)
+    }
+
+    /// You opened card `key`.
+    pub fn open_card(&self, key: &str) -> Result<Card> {
+        self.post(&format!("/v1/cards/{key}/open"), &serde_json::json!({}))
+    }
+
+    /// Answer card `key`: held for a few seconds, then it counts.
+    pub fn answer(&self, key: &str, answer: &Answer) -> Result<Card> {
+        self.post(&format!("/v1/cards/{key}/answer"), answer)
+    }
+
+    /// Take back the answer to card `key` while it's held.
+    pub fn undo(&self, key: &str) -> Result<Card> {
+        self.post(&format!("/v1/cards/{key}/undo"), &serde_json::json!({}))
     }
 
     /// Ask the hub to stop: it finishes what's under way, ends the streams and exits.

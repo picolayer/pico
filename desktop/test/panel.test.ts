@@ -1,31 +1,57 @@
 import { describe, expect, it } from 'vitest'
 import { accelerator } from '../src/shared/hotkey'
-import { SLOW_MS, initial, label, reduce, rows } from '../src/shared/panel'
-import { type Request, VIEW_LIMIT, apply } from '../src/shared/protocol'
+import { SLOW_MS, initial, label, lastHeld, openCard, reduce, rows } from '../src/shared/panel'
+import {
+  type Card,
+  type Item,
+  type Priority,
+  type Request,
+  VIEW_LIMIT,
+  type View,
+  apply,
+  primary,
+} from '../src/shared/protocol'
 import { ago } from '../src/shared/time'
 
 const req = (seq: number, text: string, at = 0): Request => ({ key: `k${seq}`, seq, text, at })
+const asItem = (r: Request): Item => ({ item: 'request', ...r })
+const card = (seq: number, kind: Card['kind'], priority: Priority, more: Partial<Card> = {}): Card =>
+  ({
+    key: `c${seq}`,
+    seq,
+    at: 0,
+    new: true,
+    state: 'up',
+    kind,
+    priority,
+    title: `card ${seq}`,
+    blocks: [],
+    options: kind === 'choice' ? [{ id: 'a', label: 'A' }] : [],
+    ...more,
+  }) as Card
+const up = (c: Card) => ({ cursor: c.seq, key: c.key, value: { item: 'card' as const, ...c } })
 
 describe('the view', () => {
   it('keeps newest first, skips what it has, and drops what goes', () => {
-    let v = { cursor: 0, requests: [] as Request[] }
-    v = apply(v, { cursor: 1, key: 'k1', value: req(1, 'a') })
-    v = apply(v, { cursor: 2, key: 'k2', value: req(2, 'b') })
+    let v: View = { cursor: 0, cards: [], requests: [] }
+    v = apply(v, { cursor: 1, key: 'k1', value: asItem(req(1, 'a')) })
+    v = apply(v, { cursor: 2, key: 'k2', value: asItem(req(2, 'b')) })
     expect(v.requests.map((r) => r.text)).toEqual(['b', 'a'])
-    expect(apply(v, { cursor: 2, key: 'k3', value: req(3, 'c') })).toBe(v)
+    expect(apply(v, { cursor: 2, key: 'k3', value: asItem(req(3, 'c')) })).toBe(v)
     expect(apply(v, { cursor: 3, key: 'k1', value: null }).requests.map((r) => r.text)).toEqual(['b'])
   })
 
   it(`holds at most ${VIEW_LIMIT}`, () => {
-    let v = { cursor: 0, requests: [] as Request[] }
-    for (let i = 1; i <= VIEW_LIMIT + 5; i++) v = apply(v, { cursor: i, key: `k${i}`, value: req(i, `${i}`) })
+    let v: View = { cursor: 0, cards: [], requests: [] }
+    for (let i = 1; i <= VIEW_LIMIT + 5; i++) v = apply(v, { cursor: i, key: `k${i}`, value: asItem(req(i, `${i}`)) })
     expect(v.requests.length).toBe(VIEW_LIMIT)
     expect(v.requests[0].text).toBe(`${VIEW_LIMIT + 5}`)
   })
 })
 
 describe('the panel', () => {
-  const shown = (s: typeof initial, now: number) => rows(s, now).map((r) => [r.text, label(r.state, now)])
+  const shown = (s: typeof initial, now: number) =>
+    rows(s, now).map((r) => (r.kind === 'request' ? [r.text, label(r.state, now)] : [r.card.title]))
 
   it('shows what you send at once as "now", and "sending" only if the hub takes over a second', () => {
     const s = reduce(initial, { type: 'send', text: 'fix the test', at: 1000 })
@@ -36,12 +62,12 @@ describe('the panel', () => {
   it("swaps a send for the hub's request whichever answer comes first", () => {
     let s = reduce(initial, { type: 'send', text: 'a', at: 0 })
     s = reduce(s, { type: 'sent', pending: 1, result: { key: 'k1' } })
-    s = reduce(s, { type: 'patch', patch: { cursor: 1, key: 'k1', value: req(1, 'a') } })
+    s = reduce(s, { type: 'patch', patch: { cursor: 1, key: 'k1', value: asItem(req(1, 'a')) } })
     expect(s.pending).toEqual([])
     expect(s.view.requests.map((r) => r.text)).toEqual(['a'])
 
     let t = reduce(initial, { type: 'send', text: 'b', at: 0 })
-    t = reduce(t, { type: 'patch', patch: { cursor: 1, key: 'k2', value: req(2, 'b') } })
+    t = reduce(t, { type: 'patch', patch: { cursor: 1, key: 'k2', value: asItem(req(2, 'b')) } })
     t = reduce(t, { type: 'sent', pending: 1, result: { key: 'k2' } })
     expect(t.pending).toEqual([])
   })
@@ -53,9 +79,9 @@ describe('the panel', () => {
   })
 
   it('picks rows with up and down, within the rows there are', () => {
-    let s = reduce(initial, { type: 'loaded', view: { cursor: 2, requests: [req(2, 'b'), req(1, 'a')] } })
+    let s = reduce(initial, { type: 'loaded', view: { cursor: 2, cards: [], requests: [req(2, 'b'), req(1, 'a')] } })
     s = reduce(reduce(reduce(s, { type: 'down' }), { type: 'down' }), { type: 'down' })
-    expect(s.selected).toBe(1)
+    expect(s.selected).toBe('k1')
     s = reduce(reduce(s, { type: 'up' }), { type: 'up' })
     expect(s.selected).toBeNull()
   })
@@ -68,6 +94,57 @@ describe('the panel', () => {
       '2h',
       'now',
     ])
+  })
+})
+
+describe('cards', () => {
+  it('show urgent first, then choices, then the newest, as the hub orders them', () => {
+    let v: View = { cursor: 0, cards: [], requests: [] }
+    for (const c of [
+      card(1, 'note', 'p2'),
+      card(2, 'choice', 'p2'),
+      card(3, 'note', 'p0'),
+      card(4, 'choice', 'p2'),
+      card(5, 'note', 'p3'),
+    ])
+      v = apply(v, up(c))
+    expect(v.cards.map((c) => c.key)).toEqual(['c3', 'c4', 'c2', 'c1', 'c5'])
+    expect(apply(v, { cursor: 6, key: 'c4', value: null }).cards.map((c) => c.key)).toEqual(['c3', 'c2', 'c1', 'c5'])
+  })
+
+  it('come before what you said, and a card arriving above never moves your pick', () => {
+    let s = reduce(initial, {
+      type: 'loaded',
+      view: { cursor: 2, cards: [card(2, 'note', 'p2')], requests: [req(1, 'a')] },
+    })
+    expect(rows(s, 0).map((r) => r.id)).toEqual(['c2', 'k1'])
+    s = reduce(reduce(s, { type: 'down' }), { type: 'down' })
+    expect(s.selected).toBe('k1')
+    s = reduce(s, { type: 'patch', patch: up(card(3, 'choice', 'p0')) })
+    expect(s.selected).toBe('k1')
+    s = reduce(s, { type: 'up' })
+    expect(s.selected).toBe('c2')
+  })
+
+  it('open by key, and close once answered or gone; a pick that went keeps its place', () => {
+    let s = reduce(initial, {
+      type: 'loaded',
+      view: { cursor: 2, cards: [card(2, 'choice', 'p1'), card(1, 'note', 'p2')], requests: [] },
+    })
+    s = reduce(s, { type: 'open', key: 'c2' })
+    expect([s.selected, openCard(s)?.key]).toEqual(['c2', 'c2'])
+    const held = { ...card(2, 'choice', 'p1'), state: 'held', answer: { type: 'done' }, until: 5 } as Card
+    s = reduce(s, { type: 'patch', patch: { cursor: 3, key: 'c2', value: { item: 'card', ...held } } })
+    expect([s.selected, s.open, lastHeld(s)?.key]).toEqual(['c2', null, 'c2'])
+    s = reduce(s, { type: 'patch', patch: { cursor: 4, key: 'c2', value: null } })
+    expect(s.selected).toBe('c1')
+    expect(reduce(s, { type: 'open', key: 'c9' })).toBe(s)
+  })
+
+  it('take their suggestion, or a note its Done, by a key; a choice with no suggestion never', () => {
+    expect(primary(card(1, 'note', 'p2'))).toEqual({ type: 'done' })
+    expect(primary(card(2, 'choice', 'p2', { suggested: 'a' }))).toEqual({ type: 'chose', option: 'a' })
+    expect(primary(card(3, 'choice', 'p2'))).toBeNull()
   })
 })
 

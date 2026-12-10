@@ -2,6 +2,11 @@
 //!
 //! - `GET /v1/health`: up, and which build (no token needed).
 //! - `POST /v1/say` `{text}`: tell Pico something; the request as shown.
+//! - `POST /v1/cards` (a card's content): put a card up, as Pico; the card as shown.
+//! - `POST /v1/cards/{key}/open`: you opened it, so it's no longer new.
+//! - `POST /v1/cards/{key}/answer` (`{"type":"chose","option":id}` or `{"type":"done"}`): held for
+//!   a few seconds, then it counts and the card closes.
+//! - `POST /v1/cards/{key}/undo`: take the answer back while it's held; the card is up again.
 //! - `GET /v1/view`: everything clients show, with its cursor.
 //! - `GET /v1/stream?after=N`: server-sent events, one patch each: first what was missed after
 //!   `N`, then every change as it happens. Reconnect with the last cursor to resume.
@@ -9,9 +14,10 @@
 //!   a newer hub.
 //!
 //! The hub's calls touch SQLite, so they run on the blocking pool, never on the async threads.
+//! While the API is served, held cards close as their holds end.
 
-use crate::{Hub, SayError};
-use axum::extract::{Query, Request, State};
+use crate::{CardError, Hub, SayError};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -19,7 +25,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures::stream::{self, StreamExt as _};
-use pico_protocol::{Health, Patch, Say, View};
+use pico_protocol::{Answer, Card, CardContent, Health, Patch, Say, View};
 use serde::Deserialize;
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -40,6 +46,10 @@ pub fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Rout
     let state = AppState { hub, token: token.into(), stopping };
     let authed = Router::new()
         .route("/v1/say", post(say))
+        .route("/v1/cards", post(put_up))
+        .route("/v1/cards/{key}/open", post(open_card))
+        .route("/v1/cards/{key}/answer", post(answer))
+        .route("/v1/cards/{key}/undo", post(undo))
         .route("/v1/view", get(view))
         .route("/v1/stream", get(stream))
         .route("/v1/stop", post(stop))
@@ -56,6 +66,7 @@ pub async fn serve(hub: Arc<Hub>, listener: tokio::net::TcpListener, token: &str
         signal().await;
         on_signal.send_replace(true);
     });
+    tokio::spawn(close_held_cards(Arc::clone(&hub)));
     axum::serve(listener, router(hub, token, stopping))
         .with_graceful_shutdown(async move {
             let _ = stopped.wait_for(|s| *s).await;
@@ -63,6 +74,32 @@ pub async fn serve(hub: Arc<Hub>, listener: tokio::net::TcpListener, token: &str
         })
         .await?;
     Ok(())
+}
+
+/// Close each held card as its hold ends (and, at the start, any whose hold ended while the hub
+/// was stopped: the answer still counts). Waits on the hub's next hold, not on a timer.
+async fn close_held_cards(hub: Arc<Hub>) {
+    let mut holds = hub.holds();
+    loop {
+        let next = *holds.borrow_and_update();
+        let Some(until) = next else {
+            if holds.changed().await.is_err() {
+                return;
+            }
+            continue;
+        };
+        let wait = u64::try_from(until - hub.now()).unwrap_or(0);
+        tokio::select! {
+            () = tokio::time::sleep(std::time::Duration::from_millis(wait)) => {
+                let settled = blocking(&hub, |hub| hub.settle()).await;
+                if !matches!(settled, Ok(Ok(_))) {
+                    tracing::error!("couldn't close the held cards; trying again in a second");
+                    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+                }
+            }
+            changed = holds.changed() => if changed.is_err() { return },
+        }
+    }
 }
 
 /// Ctrl-C, or SIGTERM where there is one.
@@ -132,6 +169,38 @@ async fn say(State(s): State<AppState>, Json(body): Json<Say>) -> Result<Json<pi
         Err(SayError::Blank) => Err(Failure(StatusCode::UNPROCESSABLE_ENTITY, SayError::Blank.to_string())),
         Err(e @ SayError::Store(_)) => Err(Failure(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())),
     }
+}
+
+impl From<CardError> for Failure {
+    fn from(e: CardError) -> Failure {
+        let status = match e {
+            CardError::NotFound(_) => StatusCode::NOT_FOUND,
+            CardError::Invalid(_) | CardError::NoSuchOption { .. } => StatusCode::UNPROCESSABLE_ENTITY,
+            CardError::NotUp(_) | CardError::NotHeld(_) => StatusCode::CONFLICT,
+            CardError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        Failure(status, e.to_string())
+    }
+}
+
+async fn put_up(State(s): State<AppState>, Json(card): Json<CardContent>) -> Result<Json<Card>, Failure> {
+    Ok(Json(blocking(&s.hub, move |hub| hub.put_up(card)).await??))
+}
+
+async fn open_card(State(s): State<AppState>, Path(key): Path<String>) -> Result<Json<Card>, Failure> {
+    Ok(Json(blocking(&s.hub, move |hub| hub.open_card(&key)).await??))
+}
+
+async fn answer(
+    State(s): State<AppState>,
+    Path(key): Path<String>,
+    Json(answer): Json<Answer>,
+) -> Result<Json<Card>, Failure> {
+    Ok(Json(blocking(&s.hub, move |hub| hub.answer(&key, answer)).await??))
+}
+
+async fn undo(State(s): State<AppState>, Path(key): Path<String>) -> Result<Json<Card>, Failure> {
+    Ok(Json(blocking(&s.hub, move |hub| hub.undo(&key)).await??))
 }
 
 async fn view(State(s): State<AppState>) -> Json<View> {

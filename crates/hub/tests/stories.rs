@@ -87,7 +87,7 @@ fn a_client_that_was_away_gets_exactly_what_it_missed() {
     let cursor = hub.view().cursor;
     hub.say("two").unwrap();
     hub.say("three").unwrap();
-    let mut copy = pico_protocol::View { cursor, requests: vec![] };
+    let mut copy = pico_protocol::View { cursor, ..Default::default() };
     for p in hub.since(cursor).unwrap() {
         copy.apply(&p);
     }
@@ -102,7 +102,7 @@ fn every_client_hears_every_change_as_it_happens() {
     let r = hub.say("fix the flaky test").unwrap();
     for rx in [&mut a, &mut b] {
         let p = rx.try_recv().unwrap();
-        assert_eq!((p.key.as_str(), p.value.as_ref()), (r.key.as_str(), Some(&r)));
+        assert_eq!((p.key.as_str(), p.value), (r.key.as_str(), Some(pico_protocol::Item::Request(r.clone()))));
     }
 }
 

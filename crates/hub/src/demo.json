@@ -1,0 +1,106 @@
+[
+  {
+    "kind": "choice",
+    "priority": "p0",
+    "title": "The ingest-api deploy stopped at a migration",
+    "summary": "Lock timeout on migration 0042; nothing was applied",
+    "blocks": [
+      {
+        "type": "facts",
+        "facts": [
+          { "label": "Service", "value": "ingest-api" },
+          { "label": "Step", "value": "migrate 0042_events_index" },
+          { "label": "Error", "value": "lock timeout after 30 s", "tone": "bad" },
+          { "label": "Applied", "value": "nothing", "tone": "ok" }
+        ]
+      },
+      {
+        "type": "text",
+        "text": "The migration waited on a lock held by last night's backfill, which finished at 09:12. A retry now should go through."
+      }
+    ],
+    "options": [
+      { "id": "retry", "label": "Retry the migration" },
+      { "id": "rollback", "label": "Roll back the deploy" },
+      { "id": "leave", "label": "Leave it, I'll look" }
+    ],
+    "suggested": "retry",
+    "why": "The lock is gone and nothing was applied, so a retry is safe."
+  },
+  {
+    "kind": "choice",
+    "priority": "p1",
+    "title": "Sam asks if the auth change can wait until Monday",
+    "summary": "Their app ships Friday, and the new token format breaks its login",
+    "blocks": [
+      {
+        "type": "text",
+        "text": "Sam in #mobile: “Can the auth change land Monday instead? Our release goes out Friday and the new token format breaks login on the current app.”"
+      }
+    ],
+    "options": [
+      { "id": "monday", "label": "Yes, Monday" },
+      { "id": "today", "label": "No, today" },
+      { "id": "flag", "label": "Today, behind a flag" }
+    ],
+    "suggested": "flag",
+    "why": "Friday's release keeps working, and the change still lands today."
+  },
+  {
+    "kind": "note",
+    "priority": "p1",
+    "title": "PR #518 merged: retry jobs with backoff",
+    "summary": "12 of 12 checks passed; on staging now",
+    "blocks": [
+      {
+        "type": "facts",
+        "facts": [
+          { "label": "Checks", "value": "12 of 12 passed", "tone": "ok" },
+          { "label": "Reviews", "value": "2 approvals", "tone": "ok" },
+          { "label": "Staging", "value": "deployed 10:41", "tone": "ok" }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "choice",
+    "priority": "p2",
+    "title": "A name for the new settings section",
+    "summary": "It holds the theme, the font and the view",
+    "options": [
+      { "id": "appearance", "label": "Appearance" },
+      { "id": "look", "label": "Look" },
+      { "id": "display", "label": "Display" }
+    ],
+    "suggested": "appearance",
+    "why": "It's what macOS calls it, so it's where people look."
+  },
+  {
+    "kind": "note",
+    "priority": "p2",
+    "title": "CI on main is green again",
+    "summary": "The flaky ingest test was a time zone bug, fixed in #521",
+    "blocks": [
+      {
+        "type": "text",
+        "text": "The test built its dates in local time and failed only between midnight and 01:00 UTC. #521 builds them in UTC; the last 40 runs passed."
+      }
+    ]
+  },
+  {
+    "kind": "note",
+    "priority": "p3",
+    "title": "Usage this week: 62% of the Claude plan",
+    "summary": "It resets Monday at 09:00",
+    "blocks": [
+      {
+        "type": "facts",
+        "facts": [
+          { "label": "Used", "value": "62%" },
+          { "label": "Resets", "value": "Monday 09:00" },
+          { "label": "Most", "value": "pico-next, 41%" }
+        ]
+      }
+    ]
+  }
+]

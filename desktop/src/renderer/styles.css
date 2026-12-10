@@ -223,6 +223,8 @@ body.page-island {
   flex: none;
   width: 6px;
   height: 6px;
+  /* As wide as a card's icon, so what you said lines up with the cards' titles. */
+  margin: 0 4px;
   border-radius: 50%;
   border: 1px solid var(--pico-accent);
 }
@@ -256,6 +258,195 @@ body.page-island {
 .empty {
   padding: 12px;
   color: var(--pico-dim);
+}
+
+/* ── Cards: above what you've told Pico, most urgent first (inbox/CardRow.tsx) ────────────── */
+
+.card {
+  position: relative;
+  flex: none;
+  border-radius: var(--r-row);
+  /* As a row: out of sight, not laid out or drawn until it scrolls into sight. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 33px;
+}
+
+.card.selected,
+.card.open {
+  background: var(--pico-selected);
+}
+
+.card-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+}
+
+.card .text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.card .summary {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--pico-dim);
+}
+
+.card .status {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--small);
+  color: var(--pico-dim);
+}
+
+/* Its kind (a question mark: a choice; an i: a note) in its urgency's colour. */
+.card .lead {
+  flex: none;
+  color: var(--pico-dim);
+}
+
+.card.p-p0 .lead {
+  color: var(--pico-red);
+}
+
+.card.p-p1 .lead {
+  color: var(--pico-accent);
+}
+
+.card.p-p2 .lead {
+  color: var(--pico-muted);
+}
+
+/* New, never opened anywhere: a dot at its left edge. */
+.card .new {
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  background: var(--pico-accent);
+}
+
+.card-body {
+  padding: 0 12px 12px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-body p {
+  margin: 0;
+  line-height: 1.45;
+  user-select: text;
+}
+
+.card-summary {
+  color: var(--pico-muted);
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px 16px;
+}
+
+.facts dt {
+  color: var(--pico-dim);
+}
+
+.facts dd {
+  margin: 0;
+  user-select: text;
+}
+
+.facts dd.ok {
+  color: var(--pico-accent);
+}
+
+.facts dd.bad {
+  color: var(--pico-red);
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.card-actions kbd {
+  display: inline-flex;
+  align-items: center;
+  font-family: inherit;
+  font-size: 0.85em;
+  opacity: 0.6;
+  margin-left: 4px;
+}
+
+.why,
+.card-problem {
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.card-problem {
+  color: var(--pico-red);
+}
+
+/* Answered: one line saying what you did, Undo, and a fuse running down until it counts. */
+.card.held .text {
+  color: var(--pico-dim);
+  flex: 1 1 auto;
+}
+
+.card .outcome {
+  flex: none;
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.card .undo {
+  flex: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--small);
+  color: var(--pico-accent);
+}
+
+.card .fuse {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--pico-accent);
+  opacity: 0.5;
+  transform-origin: left;
+  animation: fuse var(--hold) linear forwards;
+}
+
+@keyframes fuse {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
 }
 
 /* ── The frame: the window's and Settings' ─────────────────────────────────────────────── */

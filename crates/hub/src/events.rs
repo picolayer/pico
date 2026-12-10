@@ -2,6 +2,7 @@
 //! from it, so it can be built again as of any moment.
 
 use anyhow::{Context as _, Result, bail};
+use pico_protocol::{Answer, CardContent};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -12,18 +13,22 @@ use std::sync::Arc;
 pub enum Actor {
     /// The person using Pico.
     You,
+    /// Pico itself: its code and rules (and, for now, whatever puts cards up through the API).
+    Pico,
 }
 
 impl Actor {
     fn as_str(self) -> &'static str {
         match self {
             Actor::You => "you",
+            Actor::Pico => "pico",
         }
     }
 
     fn parse(s: &str) -> Result<Actor> {
         match s {
             "you" => Ok(Actor::You),
+            "pico" => Ok(Actor::Pico),
             other => bail!("unknown actor {other:?}"),
         }
     }
@@ -35,12 +40,27 @@ impl Actor {
 pub enum Kind {
     /// You told Pico something.
     Said { text: Arc<str> },
+    /// A card went up: its key is `c` and this event's sequence number.
+    CardUp { card: CardContent },
+    /// You opened a card, on some device: it's no longer new anywhere.
+    CardOpened { card: String },
+    /// You answered a card; it's held until `until`, when it closes unless you take it back.
+    CardAnswered { card: String, answer: Answer, until: i64 },
+    /// You took an answer back before it counted: the card is up again.
+    CardUnheld { card: String },
+    /// The card closed with this answer, its hold over.
+    CardClosed { card: String, answer: Answer },
 }
 
 impl Kind {
     fn name(&self) -> &'static str {
         match self {
             Kind::Said { .. } => "said",
+            Kind::CardUp { .. } => "card_up",
+            Kind::CardOpened { .. } => "card_opened",
+            Kind::CardAnswered { .. } => "card_answered",
+            Kind::CardUnheld { .. } => "card_unheld",
+            Kind::CardClosed { .. } => "card_closed",
         }
     }
 }

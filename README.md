@@ -35,6 +35,12 @@ settings and apply at once. Appearance: `theme` (pico, graphite, indigo, ink, pa
 `[light]`), `mode` (system, light, dark), and `font` (an installed family, or `system`) with
 `font_size`. `open "dist/mac-arm64/Pico React.app" --args --settings` starts with Settings open.
 
+Cards: until Pico's lead puts them up, `target/release/pico-hub demo` puts up a few examples in
+the running hub, and `pico-hub card FILE` one of your own (its content as JSON, as in
+`crates/hub/src/demo.json`). In the inbox, ↑ and ↓ pick, → or Return opens, Return takes the
+suggestion (a note's Done), ⌘1–⌘9 take any option, ← or Esc closes, and ⌘Z takes an answer back
+while it's held (5 s).
+
 Updates: Check for Updates… is in the app menu and the menu bar icon's; they start with the first
 release (docs/releasing.md).
 

@@ -5,7 +5,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Health, Patch, Request, View } from '../shared/protocol'
+import type { Answer, Card, CardContent, Health, Patch, Request, View } from '../shared/protocol'
 
 export class HubClient {
   constructor(
@@ -39,8 +39,34 @@ export class HubClient {
     return (await (await this.call('/v1/say', { method: 'POST', body: JSON.stringify({ text }) })).json()) as Request
   }
 
+  private async post<T>(path: string, body: unknown = {}): Promise<T> {
+    return (await (await this.call(path, { method: 'POST', body: JSON.stringify(body) })).json()) as T
+  }
+
+  /** Put a card up in the inbox (tests, and whatever stands in for Pico's lead until it's here). */
+  putUp(card: Partial<CardContent> & Pick<CardContent, 'kind' | 'title'>): Promise<Card> {
+    return this.post('/v1/cards', card)
+  }
+
+  /** You opened card `key`. */
+  openCard(key: string): Promise<Card> {
+    return this.post(`/v1/cards/${encodeURIComponent(key)}/open`)
+  }
+
+  /** Answer card `key`: held a few seconds, then it counts. */
+  answer(key: string, answer: Answer): Promise<Card> {
+    return this.post(`/v1/cards/${encodeURIComponent(key)}/answer`, answer)
+  }
+
+  /** Take back the answer to card `key` while it's held. */
+  undo(key: string): Promise<Card> {
+    return this.post(`/v1/cards/${encodeURIComponent(key)}/undo`)
+  }
+
   async view(): Promise<View> {
-    return (await (await this.call('/v1/view')).json()) as View
+    const view = (await (await this.call('/v1/view')).json()) as View
+    // A hub from before cards has none to show.
+    return { ...view, cards: view.cards ?? [] }
   }
 
   /** Ask the hub to stop: it finishes what's under way, ends its streams and exits. */

@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
 import type { SurfaceName } from '../src/shared/config'
-import type { Request } from '../src/shared/protocol'
+import type { Card, CardContent, Request } from '../src/shared/protocol'
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const hubExe = resolve(desktop, '../target/release/pico-hub')
@@ -54,16 +54,34 @@ export async function page(app: ElectronApplication, name: PageName): Promise<Pa
   }
 }
 
-/** Tell the app's hub `text` directly, as another client would. */
-export async function sayElsewhere(dir: string, text: string): Promise<Request> {
+/** POST `body` to the app's hub at `path`, as another client would. */
+async function toHub<T>(dir: string, path: string, body: unknown): Promise<T> {
   const { port } = JSON.parse(readFileSync(join(dir, 'hub.json'), 'utf8')) as { port: number }
   const token = readFileSync(join(dir, 'token'), 'utf8').trim()
-  const r = await fetch(`http://127.0.0.1:${port}/v1/say`, {
+  const r = await fetch(`http://127.0.0.1:${port}${path}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(body),
   })
-  return (await r.json()) as Request
+  if (!r.ok) throw new Error(await r.text())
+  return (await r.json()) as T
+}
+
+/** Tell the app's hub `text` directly, as another client would. */
+export const sayElsewhere = (dir: string, text: string) => toHub<Request>(dir, '/v1/say', { text })
+
+/** Put a card up in the app's hub, as Pico would. */
+export const putUp = (dir: string, card: Partial<CardContent> & Pick<CardContent, 'kind' | 'title'>) =>
+  toHub<Card>(dir, '/v1/cards', card)
+
+/** The cards a view shows, as (title, state, and "new" while it is). */
+export async function cards(view: Page): Promise<string[][]> {
+  return view.getByTestId('card').evaluateAll((els) =>
+    els.map((el) => {
+      const shown = [el.querySelector('.text')?.textContent ?? '', (el as HTMLElement).dataset.state ?? '']
+      return (el as HTMLElement).dataset.new === undefined ? shown : [...shown, 'new']
+    }),
+  )
 }
 
 /** What shows of the island now, from its outline (it's drawn at its open size all along, and

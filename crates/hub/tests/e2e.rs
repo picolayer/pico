@@ -4,6 +4,7 @@
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 
 use pico_client::Client;
+use pico_protocol::{Answer, CardContent, CardKind, CardOption, CardState, Item, Priority};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -22,9 +23,15 @@ impl Drop for Running {
 
 /// Start the hub in `dir` and wait until it answers.
 fn start(dir: &std::path::Path) -> Running {
+    start_holding(dir, 5_000)
+}
+
+/// Start the hub in `dir`, holding answers for `hold_ms`, and wait until it answers.
+fn start_holding(dir: &std::path::Path, hold_ms: i64) -> Running {
     let _ = std::fs::remove_file(dir.join("hub.json"));
     let child = Command::new(env!("CARGO_BIN_EXE_pico-hub"))
         .args(["serve", "--dir", dir.to_str().unwrap(), "--port", "0"])
+        .env("PICO_HOLD_MS", hold_ms.to_string())
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
@@ -57,7 +64,7 @@ fn what_you_say_over_the_api_reaches_a_listening_client_and_survives_a_restart()
 
     let r = hub.client.say("fix the flaky test").unwrap();
     let heard = rx.recv_timeout(Duration::from_secs(5)).expect("the stream sends the change");
-    assert_eq!(heard.value.as_ref(), Some(&r));
+    assert_eq!(heard.value, Some(Item::Request(r.clone())));
     assert_eq!(hub.client.view().unwrap().requests, vec![r.clone()]);
 
     drop(hub);
@@ -88,7 +95,9 @@ fn a_stream_resumed_from_a_cursor_sends_only_what_came_after() {
     let mut got = vec![];
     hub.client
         .stream(cursor, |p| {
-            got.push(p.value.unwrap().text.to_string());
+            if let Some(Item::Request(r)) = p.value {
+                got.push(r.text.to_string());
+            }
             false
         })
         .unwrap();
@@ -122,4 +131,61 @@ fn asked_to_stop_the_hub_ends_its_streams_and_exits_keeping_what_was_said() {
     let again = start(dir.path());
     let texts: Vec<_> = again.client.view().unwrap().requests.iter().map(|r| r.text.to_string()).collect();
     assert_eq!(texts, ["before the update"]);
+}
+
+#[test]
+fn a_card_put_up_is_answered_and_closes_by_itself_once_its_hold_is_over() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = start_holding(dir.path(), 300);
+    let (tx, rx) = mpsc::channel();
+    let listener = hub.client.clone();
+    std::thread::spawn(move || {
+        let _ = listener.stream(0, |p| tx.send(p).is_ok());
+    });
+    let content = CardContent {
+        kind: CardKind::Choice,
+        priority: Priority::P0,
+        title: "The deploy stopped".into(),
+        summary: None,
+        blocks: vec![],
+        options: vec![CardOption { id: "retry".into(), label: "Retry".into() }],
+        suggested: Some("retry".into()),
+        why: None,
+    };
+    let card = hub.client.put_up(&content).unwrap();
+    assert_eq!(hub.client.view().unwrap().cards, vec![card.clone()]);
+    assert!(!hub.client.open_card(&card.key).unwrap().new);
+    let held = hub.client.answer(&card.key, &Answer::Chose { option: "retry".into() }).unwrap();
+    assert!(matches!(held.state, CardState::Held { .. }));
+    assert!(hub.client.answer(&card.key, &Answer::Done).is_err(), "answered once");
+
+    // Heard on the stream until it's gone: closed by the hub once the hold was over. (A client
+    // that joins late hears the card as it is then, not each step before.)
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let p = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).expect("the card closes");
+        assert_eq!(p.key, card.key);
+        if p.value.is_none() {
+            break;
+        }
+    }
+    assert!(hub.client.view().unwrap().cards.is_empty());
+
+    let bad = CardContent { suggested: Some("nope".into()), ..content };
+    assert!(hub.client.put_up(&bad).unwrap_err().to_string().contains("isn't an option"));
+}
+
+#[test]
+fn pico_hub_demo_puts_example_cards_up_in_the_running_hub() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = start(dir.path());
+    let status = Command::new(env!("CARGO_BIN_EXE_pico-hub"))
+        .args(["demo", "--dir", dir.path().to_str().unwrap()])
+        .stderr(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let cards = hub.client.view().unwrap().cards;
+    assert!(cards.len() >= 5, "{} cards", cards.len());
+    assert_eq!(cards[0].content.priority, Priority::P0, "the most urgent first");
 }

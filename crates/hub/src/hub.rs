@@ -1,10 +1,16 @@
-use crate::events::{Actor, Kind, Log};
-use crate::requests::{Requests, patch_for, said};
+use crate::cards::key_of;
+use crate::events::{Actor, Event, Kind, Log};
+use crate::model::{Model, touches};
+use crate::requests::said;
 use anyhow::Result;
-use pico_protocol::{Patch, Request, View, now_ms};
+use pico_protocol::{Answer, Card, CardContent, CardState, Patch, Request, View, now_ms};
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, watch};
+
+/// How long an answer can be taken back before it counts.
+pub const HOLD_MS: i64 = 5_000;
 
 /// Why something you said wasn't taken.
 #[derive(Debug, thiserror::Error)]
@@ -15,19 +21,39 @@ pub enum SayError {
     Store(#[from] anyhow::Error),
 }
 
+/// Why a card couldn't go up, or be done with as asked.
+#[derive(Debug, thiserror::Error)]
+pub enum CardError {
+    #[error("there's no card {0} in the inbox")]
+    NotFound(String),
+    #[error("{0}")]
+    Invalid(String),
+    #[error("card {0} is already answered")]
+    NotUp(String),
+    #[error("card {0} has no answer to take back")]
+    NotHeld(String),
+    #[error("card {key} has no option {option:?}")]
+    NoSuchOption { key: String, option: String },
+    #[error("couldn't keep it: {0:#}")]
+    Store(#[from] anyhow::Error),
+}
+
 type Clock = Box<dyn Fn() -> i64 + Send + Sync>;
 
 /// The hub: the log, and the view built from it. Shared between the API's tasks; every write
-/// goes through one lock, held only for the write itself, never across an `.await`.
+/// goes through one lock, held for its check and the write together, never across an `.await`.
 pub struct Hub {
     inner: Mutex<Inner>,
     changes: broadcast::Sender<Patch>,
+    /// When the next hold ends (none while nothing is held): what closes held cards waits on it.
+    holds: watch::Sender<Option<i64>>,
     clock: Clock,
+    hold_ms: i64,
 }
 
 struct Inner {
     log: Log,
-    requests: Requests,
+    model: Model,
 }
 
 impl Hub {
@@ -42,9 +68,10 @@ impl Hub {
     }
 
     fn with(log: Log) -> Result<Hub> {
-        let requests = Requests::from_events(&log.after(0)?);
+        let model = Model::from_events(&log.after(0)?);
         let (changes, _) = broadcast::channel(1024);
-        Ok(Hub { inner: Mutex::new(Inner { log, requests }), changes, clock: Box::new(now_ms) })
+        let holds = watch::Sender::new(model.cards.next_hold());
+        Ok(Hub { inner: Mutex::new(Inner { log, model }), changes, holds, clock: Box::new(now_ms), hold_ms: HOLD_MS })
     }
 
     /// The same hub with its time from `clock` (tests).
@@ -54,10 +81,36 @@ impl Hub {
         self
     }
 
+    /// The same hub holding answers for `ms` before they count.
+    #[must_use]
+    pub fn with_hold(mut self, ms: i64) -> Hub {
+        self.hold_ms = ms;
+        self
+    }
+
+    /// Now, by the hub's clock.
+    pub fn now(&self) -> i64 {
+        (self.clock)()
+    }
+
     /// The state, even if a writer panicked while holding it: each write is one append and one
-    /// map insert, so what's there is always whole.
+    /// model change, so what's there is always whole.
     fn inner(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Append `kind` to the log and take it into the view, then tell every client. `inner` has
+    /// been held since whatever was checked before, so nothing changed in between.
+    fn commit(&self, mut inner: MutexGuard<'_, Inner>, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
+        let event = inner.log.append(actor, kind, at)?;
+        let patch = inner.model.apply(&event);
+        let next = inner.model.cards.next_hold();
+        drop(inner);
+        self.holds.send_if_modified(|h| std::mem::replace(h, next) != next);
+        if let Some(p) = patch {
+            let _ = self.changes.send(p);
+        }
+        Ok(event)
     }
 
     /// You told Pico `text`: kept in the log, shown, and sent to every client.
@@ -67,24 +120,101 @@ impl Hub {
             return Err(SayError::Blank);
         }
         let text: Arc<str> = text.into();
-        let mut inner = self.inner();
-        let event = inner.log.append(Actor::You, Kind::Said { text: Arc::clone(&text) }, (self.clock)())?;
-        let request = said(event.seq, event.at, text);
-        inner.requests.insert(request.clone());
-        drop(inner);
-        let _ =
-            self.changes.send(Patch { cursor: request.seq, key: request.key.clone(), value: Some(request.clone()) });
-        Ok(request)
+        let event = self.commit(self.inner(), Actor::You, Kind::Said { text: Arc::clone(&text) }, self.now())?;
+        Ok(said(event.seq, event.at, text))
+    }
+
+    /// Put a card up in the inbox, as Pico.
+    pub fn put_up(&self, card: CardContent) -> Result<Card, CardError> {
+        if let Some(problem) = card.problem() {
+            return Err(CardError::Invalid(problem));
+        }
+        let event = self.commit(self.inner(), Actor::Pico, Kind::CardUp { card }, self.now())?;
+        self.card(&key_of(event.seq))
+    }
+
+    /// You opened card `key`: it's no longer new, on any device.
+    pub fn open_card(&self, key: &str) -> Result<Card, CardError> {
+        let inner = self.inner();
+        let card = inner.model.cards.get(key).ok_or_else(|| CardError::NotFound(key.into()))?;
+        if !card.new {
+            return Ok(card.clone());
+        }
+        self.commit(inner, Actor::You, Kind::CardOpened { card: key.into() }, self.now())?;
+        self.card(key)
+    }
+
+    /// You answered card `key`: held for a while, then it closes unless you take it back.
+    pub fn answer(&self, key: &str, answer: Answer) -> Result<Card, CardError> {
+        let inner = self.inner();
+        let card = inner.model.cards.get(key).ok_or_else(|| CardError::NotFound(key.into()))?;
+        if card.state != CardState::Up {
+            return Err(CardError::NotUp(key.into()));
+        }
+        if let Answer::Chose { option } = &answer
+            && !card.content.options.iter().any(|o| &o.id == option)
+        {
+            return Err(CardError::NoSuchOption { key: key.into(), option: option.clone() });
+        }
+        let now = self.now();
+        let kind = Kind::CardAnswered { card: key.into(), answer, until: now + self.hold_ms };
+        self.commit(inner, Actor::You, kind, now)?;
+        self.card(key)
+    }
+
+    /// You took back your answer to card `key` before it counted: it's up again.
+    pub fn undo(&self, key: &str) -> Result<Card, CardError> {
+        let inner = self.inner();
+        let card = inner.model.cards.get(key).ok_or_else(|| CardError::NotFound(key.into()))?;
+        if !matches!(card.state, CardState::Held { .. }) {
+            return Err(CardError::NotHeld(key.into()));
+        }
+        self.commit(inner, Actor::You, Kind::CardUnheld { card: key.into() }, self.now())?;
+        self.card(key)
+    }
+
+    /// Close every card whose hold is over: its answer counts, and it leaves the inbox. How many.
+    pub fn settle(&self) -> Result<usize> {
+        let mut closed = 0;
+        loop {
+            let inner = self.inner();
+            let now = self.now();
+            let Some((key, answer)) = inner.model.cards.due(now).into_iter().next() else {
+                return Ok(closed);
+            };
+            self.commit(inner, Actor::Pico, Kind::CardClosed { card: key, answer }, now)?;
+            closed += 1;
+        }
+    }
+
+    /// When the next hold ends, from now on.
+    pub fn holds(&self) -> watch::Receiver<Option<i64>> {
+        self.holds.subscribe()
+    }
+
+    fn card(&self, key: &str) -> Result<Card, CardError> {
+        self.inner().model.cards.get(key).cloned().ok_or_else(|| CardError::NotFound(key.into()))
     }
 
     /// Everything clients show, now.
     pub fn view(&self) -> View {
-        self.inner().requests.view()
+        self.inner().model.view()
     }
 
-    /// The changes after `cursor`, in order: what a client that was away missed.
+    /// What changed after `cursor`: each item touched since, as it is now, in the order of its
+    /// last change. Applied to the view as of `cursor`, they give the view now.
     pub fn since(&self, cursor: u64) -> Result<Vec<Patch>> {
-        Ok(self.inner().log.after(cursor)?.iter().filter_map(patch_for).collect())
+        let inner = self.inner();
+        let mut last: HashMap<String, u64> = HashMap::new();
+        for e in inner.log.after(cursor)? {
+            if let Some(key) = touches(&e) {
+                last.insert(key, e.seq);
+            }
+        }
+        let mut patches: Vec<Patch> =
+            last.into_iter().map(|(key, seq)| Patch { cursor: seq, value: inner.model.item(&key), key }).collect();
+        patches.sort_by_key(|p| p.cursor);
+        Ok(patches)
     }
 
     /// Every change from now on.
@@ -94,6 +224,6 @@ impl Hub {
 
     /// The view built again from the whole log, as a new hub would: it must equal [`Hub::view`].
     pub fn rebuilt(&self) -> Result<View> {
-        Ok(Requests::from_events(&self.inner().log.after(0)?).view())
+        Ok(Model::from_events(&self.inner().log.after(0)?).view())
     }
 }

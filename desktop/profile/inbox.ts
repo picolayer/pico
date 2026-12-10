@@ -1,7 +1,8 @@
 // Profiles the inbox as you use it, in each view (the panel, the window, the island), on the
-// screen, with as many requests as it holds: shown by the hotkey, typed into, moved through with ↑
-// and ↓, scrolled from end to end, and with new requests arriving. It fails where the budgets in
-// docs/model.md (Fast and steady) are broken. `bun run profile`.
+// screen, with as many requests as it holds and 50 cards above them: shown by the hotkey, typed
+// into, moved through with ↑ and ↓, scrolled from end to end, cards opened and closed, and new
+// requests arriving. It fails where the budgets in docs/model.md (Fast and steady) are broken.
+// `bun run profile`.
 
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -9,11 +10,17 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import type { SurfaceName } from '../src/shared/config'
 import { VIEW_LIMIT } from '../src/shared/protocol'
-import { hotkey, launch, sayElsewhere } from '../e2e/app'
+import { hotkey, launch, putUp, sayElsewhere } from '../e2e/app'
+import type { CardContent } from '../src/shared/protocol'
 import { save } from './report'
 import { frameWork, frames, late, longTasks, responds, step, traced, vsync } from './trace'
 
 const SAID = ['check the deploy', 'fix the flaky test in the hub', 'reply to Adil about the review', 'is CI green?']
+/** Cards as big as real ones: the examples `pico-hub demo` puts up. */
+const DEMO = JSON.parse(
+  readFileSync(join(import.meta.dirname, '../../crates/hub/src/demo.json'), 'utf8'),
+) as CardContent[]
+const CARDS = 50
 
 for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
   test(`the inbox in the ${view}: shown, typed in, moved through and scrolled within budget`, async () => {
@@ -26,9 +33,14 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
       view,
       env: { PICO_TEST: 'shown', PICO_TRACE_FILE: traceFile, PICO_NOTCH: '' },
     })
-    // As many requests as the inbox holds.
+    // As many requests as the inbox holds, and more cards than anyone should have waiting.
     for (let i = 0; i < VIEW_LIMIT; i++) await sayElsewhere(dir, `${SAID[i % SAID.length]} (${i + 1})`)
+    for (let i = 0; i < CARDS; i++) {
+      const card = DEMO[i % DEMO.length]
+      await putUp(dir, { ...card, title: `${card.title} (${i + 1})` })
+    }
     await expect(page.getByTestId('row')).toHaveCount(VIEW_LIMIT)
+    await expect(page.getByTestId('card')).toHaveCount(CARDS)
     // Up, and every row drawn once, as you'd have it after a while.
     if (view !== 'spotlight') await hotkey(app)
     await page.waitForTimeout(800)
@@ -71,6 +83,17 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
         }, to)
         await page.waitForTimeout(1200)
       }
+      // A card opened and closed, again and again: ↓ to the first, Return, ←.
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('ArrowDown')
+      await page.waitForTimeout(100)
+      await mark('card')
+      for (let i = 0; i < 5; i++) {
+        await page.keyboard.press('Enter')
+        await page.waitForTimeout(150)
+        await page.keyboard.press('ArrowLeft')
+        await page.waitForTimeout(150)
+      }
       await mark('new')
       for (let i = 0; i < 5; i++) {
         await sayElsewhere(dir, `arrived while you looked (${i + 1})`)
@@ -88,6 +111,7 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
     const arrows = step(t, 'arrows')
     const scrolling = step(t, 'scroll')
     const arriving = step(t, 'new')
+    const opening = step(t, 'card')
     const scrolled = frames(t, scrolling)
     // Each way on its own: the pause between them isn't a late frame.
     const ways = ['end', 'start'].map((to) => frames(t, step(t, `glide-${to}`)))
@@ -105,6 +129,7 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
       frameWork: frameWork(t, scrolling),
     }
     report.glide = { frames: glided.drawn, dropped: glided.dropped, lateMs: late(glided.gapsUs, frame) }
+    report.card = { keyToFrameMs: responds(t, opening, 'keydown'), frameWork: frameWork(t, opening) }
     const hubToScreen = readFileSync(traceFile, 'utf8').trim().split('\n').map(Number).slice(-5)
     report.arriving = {
       hubToScreenMs: hubToScreen,
@@ -120,6 +145,8 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
         typingP95Ms: responds(t, typing, 'keydown').p95 ?? Infinity,
         arrowsP95Ms: responds(t, arrows, 'keydown').p95 ?? Infinity,
         arrowsWorkMaxMs: frameWork(t, arrows).max,
+        cardP95Ms: responds(t, opening, 'keydown').p95 ?? Infinity,
+        cardWorkMaxMs: frameWork(t, opening).max,
         scrollDropped: scrolled.dropped,
         glideDropped: glided.dropped,
         glideLate: late(glided.gapsUs, frame).length,
@@ -140,10 +167,12 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
     // Typing and moving between rows show in the frame after the key's (a key waits up to a frame
     // for the next one to start, and that one up to a frame to be drawn: two frames is Chromium's
     // own floor); nothing holds the page up.
-    const keys = [responds(t, typing, 'keydown'), responds(t, arrows, 'keydown')]
+    const keys = [responds(t, typing, 'keydown'), responds(t, arrows, 'keydown'), responds(t, opening, 'keydown')]
     for (const k of keys) expect(k.p95 ?? Infinity).toBeLessThan((frame / 1000) * 2.5)
     expect(longTasks(t, typing, 16)).toEqual([])
     expect(frameWork(t, arrows).max).toBeLessThan(frame / 1000)
+    // Opening a card lays out what it says: within a frame's work too.
+    expect(frameWork(t, opening).max).toBeLessThan(frame / 1000)
     // Something new reaches the screen at once (the budget is a second; it's a frame or two).
     for (const ms of hubToScreen) expect(ms).toBeLessThan(50)
   })

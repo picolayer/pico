@@ -5,6 +5,7 @@
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 
 use pico_hub::Hub;
+use pico_protocol::{Answer, Block, CardContent, CardKind, CardOption, Priority};
 use std::time::{Duration, Instant};
 
 /// The 95th percentile of `n` runs of `f`.
@@ -20,6 +21,26 @@ fn p95(n: usize, mut f: impl FnMut()) -> Duration {
     times[n * 95 / 100]
 }
 
+/// A card as big as a real one: a title, a line, two blocks and three options.
+fn card(i: usize) -> CardContent {
+    CardContent {
+        kind: if i.is_multiple_of(2) { CardKind::Choice } else { CardKind::Note },
+        priority: [Priority::P0, Priority::P1, Priority::P2, Priority::P3][i % 4],
+        title: format!("card {i}: the ingest-api deploy stopped at a migration").into(),
+        summary: Some("lock timeout on migration 0042; nothing was applied".into()),
+        blocks: vec![
+            Block::Text { text: "The migration waited on a lock held by last night's backfill.".into() },
+            Block::Facts { facts: vec![] },
+        ],
+        options: ["retry", "rollback", "leave"]
+            .iter()
+            .map(|id| CardOption { id: (*id).into(), label: format!("{id} it").into() })
+            .collect(),
+        suggested: (i.is_multiple_of(2)).then(|| "retry".into()),
+        why: None,
+    }
+}
+
 #[test]
 #[ignore = "measures; run in release with --ignored"]
 fn the_hub_keeps_its_budgets_with_100k_events() {
@@ -29,8 +50,19 @@ fn the_hub_keeps_its_budgets_with_100k_events() {
     for i in 0..100_000 {
         hub.say(&format!("request number {i}: fix the flaky test in ingest")).unwrap();
     }
+    // A thousand cards waiting: far more than anyone should have.
+    let keys: Vec<String> = (0..1_000).map(|i| hub.put_up(card(i)).unwrap().key).collect();
     let say = p95(200, || {
         hub.say("check the deploy").unwrap();
+    });
+    let mut i = 1_000;
+    let put_up = p95(200, || {
+        i += 1;
+        hub.put_up(card(i)).unwrap();
+    });
+    let mut next = keys.iter();
+    let answer = p95(200, || {
+        hub.answer(next.next().unwrap(), Answer::Done).unwrap();
     });
     let view = p95(200, || {
         std::hint::black_box(hub.view());
@@ -43,10 +75,15 @@ fn the_hub_keeps_its_budgets_with_100k_events() {
     let start = Instant::now();
     let reopened = Hub::open(&path).unwrap();
     let open = start.elapsed();
-    eprintln!("say p95 {say:?} · view p95 {view:?} · since p95 {since:?} · open {open:?}");
+    eprintln!(
+        "say p95 {say:?} · card p95 {put_up:?} · answer p95 {answer:?} · view p95 {view:?} · since p95 {since:?} · open {open:?}"
+    );
     assert!(say < Duration::from_millis(10), "saying something: {say:?} (budget 10 ms, so it shows within 100 ms)");
+    assert!(put_up < Duration::from_millis(10), "putting a card up: {put_up:?} (budget 10 ms)");
+    assert!(answer < Duration::from_millis(10), "answering a card: {answer:?} (budget 10 ms)");
     assert!(view < Duration::from_millis(50), "reading the view: {view:?} (budget 50 ms)");
     assert!(since < Duration::from_millis(50), "catching up: {since:?} (budget 50 ms)");
     assert!(open < Duration::from_secs(1), "starting the hub: {open:?} (budget 1 s)");
     assert_eq!(reopened.view().requests.len(), pico_protocol::VIEW_LIMIT);
+    assert_eq!(reopened.view().cards.len(), 1_200, "every card, held ones too");
 }

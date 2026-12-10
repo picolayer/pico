@@ -1,7 +1,8 @@
-// The panel's state, apart from drawing it: what the hub has, what you've sent that it hasn't
-// confirmed, which row is picked.
+// The inbox's state, apart from drawing it: what the hub has, what you've sent that it hasn't
+// confirmed, which row is picked and which card is open. Rows are picked and opened by key, so a
+// card arriving above never moves your pick, and Return only ever answers the card you opened.
 
-import { EMPTY_VIEW, type Patch, type View, apply } from './protocol'
+import { type Card, EMPTY_VIEW, type Patch, type View, apply } from './protocol'
 import { ago } from './time'
 
 /** How long a message may wait for the hub before its row says "sending". */
@@ -22,7 +23,10 @@ export interface PanelState {
   view: View
   pending: Pending[]
   nextPending: number
-  selected: number | null
+  /** The row picked, by its id (see `ids`). */
+  selected: string | null
+  /** The card open, by key: what Return and ⌘1–⌘9 answer. */
+  open: string | null
   /** Why the hub can't be reached, while it can't. */
   away: string | null
   loaded: boolean
@@ -33,6 +37,7 @@ export const initial: PanelState = {
   pending: [],
   nextPending: 1,
   selected: null,
+  open: null,
   away: null,
   loaded: false,
 }
@@ -47,20 +52,35 @@ export type Action =
   | { type: 'down' }
   | { type: 'up' }
   | { type: 'unselect' }
+  /** Pick the card at `key` and open it. */
+  | { type: 'open'; key: string }
+  /** Open the card at `key`, or close it if it's open (a click on it). */
+  | { type: 'toggle'; key: string }
+  | { type: 'close' }
 
 export type RowState = { kind: 'sending' } | { kind: 'failed'; why: string } | { kind: 'kept'; at: number }
 
-export interface Row {
-  /** Stable across renders: the hub's key, or the pending send's. */
-  id: string
-  text: string
-  state: RowState
+export type Row =
+  | { kind: 'card'; id: string; card: Card }
+  | { kind: 'request'; id: string; text: string; state: RowState }
+
+const pendingId = (p: Pending) => `pending-${p.id}`
+
+/** Every row's id, in order: the cards, what you sent that isn't confirmed yet, then what the hub kept. */
+export function ids(s: PanelState): string[] {
+  return [
+    ...s.view.cards.map((c) => c.key),
+    ...[...s.pending].reverse().map(pendingId),
+    ...s.view.requests.map((r) => r.key),
+  ]
 }
 
-/** Every row, newest first: what you sent that isn't confirmed yet, then what the hub kept. */
+/** Every row, in order: the cards, then what you've told Pico, newest first. */
 export function rows(s: PanelState, now: number): Row[] {
+  const cards = s.view.cards.map((card): Row => ({ kind: 'card', id: card.key, card }))
   const pending = [...s.pending].reverse().map((p): Row => ({
-    id: `pending-${p.id}`,
+    kind: 'request',
+    id: pendingId(p),
     text: p.text,
     state:
       p.failed !== null
@@ -69,11 +89,16 @@ export function rows(s: PanelState, now: number): Row[] {
           ? { kind: 'kept', at: p.at }
           : { kind: 'sending' },
   }))
-  const kept = s.view.requests.map((r): Row => ({ id: r.key, text: r.text, state: { kind: 'kept', at: r.at } }))
-  return [...pending, ...kept]
+  const kept = s.view.requests.map((r): Row => ({
+    kind: 'request',
+    id: r.key,
+    text: r.text,
+    state: { kind: 'kept', at: r.at },
+  }))
+  return [...cards, ...pending, ...kept]
 }
 
-/** What a row's right side says. */
+/** What a request row's right side says. */
 export function label(state: RowState, now: number): string {
   switch (state.kind) {
     case 'sending':
@@ -85,25 +110,52 @@ export function label(state: RowState, now: number): string {
   }
 }
 
-const count = (s: PanelState) => s.pending.length + s.view.requests.length
+/** The card open now, if it's still in the inbox and up (an answered one folds away). */
+export function openCard(s: PanelState): Card | null {
+  const card = s.view.cards.find((c) => c.key === s.open)
+  return card && card.state === 'up' ? card : null
+}
 
-function clamp(s: PanelState): PanelState {
-  const n = count(s)
-  const selected = s.selected === null || n === 0 ? null : Math.min(s.selected, n - 1)
-  return selected === s.selected ? s : { ...s, selected }
+/** The card answered last, while its answer can still be taken back (what ⌘Z takes back). */
+export function lastHeld(s: PanelState): Card | null {
+  let last: Card | null = null
+  for (const c of s.view.cards)
+    if (c.state === 'held' && (!last || (last.state === 'held' && c.until > last.until))) last = c
+  return last
+}
+
+/** After rows changed from `before`: a pick that went keeps its place (the row now there, or the
+ * last), and a card that went or was answered is no longer open. */
+function settle(s: PanelState, before: string[]): PanelState {
+  const now = ids(s)
+  let { selected, open } = s
+  if (selected !== null && !now.includes(selected)) {
+    const at = before.indexOf(selected)
+    selected = now.length === 0 ? null : (now[Math.min(Math.max(at, 0), now.length - 1)] ?? null)
+  }
+  if (open !== null && !openCard(s)) open = null
+  return selected === s.selected && open === s.open ? s : { ...s, selected, open }
 }
 
 export function reduce(s: PanelState, a: Action): PanelState {
   switch (a.type) {
     case 'loaded':
-      return clamp({ ...s, view: a.view, loaded: true, away: null })
-    case 'patch':
-      return clamp({
-        ...s,
-        pending: s.pending.filter((p) => p.key !== a.patch.key),
-        view: apply(s.view, a.patch),
-        away: null,
-      })
+      return settle({ ...s, view: a.view, loaded: true, away: null }, ids(s))
+    case 'patch': {
+      // A send the hub has now kept: its row becomes the hub's, still picked if it was.
+      const confirmed = s.pending.find((p) => p.key === a.patch.key)
+      const selected = confirmed && s.selected === pendingId(confirmed) ? a.patch.key : s.selected
+      return settle(
+        {
+          ...s,
+          selected,
+          pending: s.pending.filter((p) => p.key !== a.patch.key),
+          view: apply(s.view, a.patch),
+          away: null,
+        },
+        ids({ ...s, selected }),
+      )
+    }
     case 'away':
       return { ...s, away: a.why }
     case 'send':
@@ -120,15 +172,28 @@ export function reduce(s: PanelState, a: Action): PanelState {
       }
       // The hub's patch may have come first, and shown it already.
       if (s.view.requests.some((r) => r.key === result.key)) {
-        return clamp({ ...s, pending: s.pending.filter((p) => p.id !== a.pending) })
+        return settle({ ...s, pending: s.pending.filter((p) => p.id !== a.pending) }, ids(s))
       }
       return { ...s, pending: s.pending.map((p) => (p.id === a.pending ? { ...p, key: result.key } : p)) }
     }
-    case 'down':
-      return count(s) === 0 ? s : { ...s, selected: s.selected === null ? 0 : Math.min(s.selected + 1, count(s) - 1) }
-    case 'up':
-      return s.selected === null ? s : { ...s, selected: s.selected === 0 ? null : s.selected - 1 }
+    case 'down': {
+      const all = ids(s)
+      if (all.length === 0) return s
+      const at = s.selected === null ? -1 : all.indexOf(s.selected)
+      return { ...s, selected: all[Math.min(at + 1, all.length - 1)] }
+    }
+    case 'up': {
+      if (s.selected === null) return s
+      const at = ids(s).indexOf(s.selected)
+      return { ...s, selected: at <= 0 ? null : ids(s)[at - 1] }
+    }
     case 'unselect':
       return { ...s, selected: null }
+    case 'open':
+      return s.view.cards.some((c) => c.key === a.key && c.state === 'up') ? { ...s, selected: a.key, open: a.key } : s
+    case 'toggle':
+      return s.open === a.key ? { ...s, open: null } : reduce(s, { type: 'open', key: a.key })
+    case 'close':
+      return s.open === null ? s : { ...s, open: null }
   }
 }

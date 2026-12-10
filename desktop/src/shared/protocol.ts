@@ -9,17 +9,70 @@ export interface Request {
   at: number
 }
 
-/** Everything the panel shows, as of `cursor`, newest first. */
+/** A note is something to know (Done puts it away); a choice waits on your answer. */
+export type CardKind = 'note' | 'choice'
+
+/** How soon a card needs you: p0 is urgent, p3 can wait. */
+export type Priority = 'p0' | 'p1' | 'p2' | 'p3'
+
+export interface Fact {
+  label: string
+  value: string
+  tone?: 'plain' | 'ok' | 'bad'
+}
+
+/** A piece of what a card says, in order. */
+export type Block = { type: 'text'; text: string } | { type: 'facts'; facts: Fact[] }
+
+export interface CardOption {
+  id: string
+  label: string
+}
+
+/** What you did with a card. */
+export type Answer = { type: 'chose'; option: string } | { type: 'done' }
+
+/** Up in the inbox, or answered and held until `until` (ms since the epoch), when it counts. */
+export type CardState = { state: 'up' } | { state: 'held'; answer: Answer; until: number }
+
+export interface CardContent {
+  kind: CardKind
+  priority: Priority
+  title: string
+  summary?: string
+  blocks: Block[]
+  options: CardOption[]
+  /** The option Pico would take: what Return takes. */
+  suggested?: string
+  /** Why that one. */
+  why?: string
+}
+
+/** A card, as the inbox shows it. */
+export type Card = {
+  key: string
+  seq: number
+  /** When it went up, in ms since the epoch. */
+  at: number
+  /** Never opened, on any device. */
+  new: boolean
+} & CardState &
+  CardContent
+
+/** Everything the inbox shows, as of `cursor`: the cards in their order, what you said newest first. */
 export interface View {
   cursor: number
+  cards: Card[]
   requests: Request[]
 }
 
-/** One change: the request at `key` is now `value` (null: it's gone). */
+export type Item = ({ item: 'request' } & Request) | ({ item: 'card' } & Card)
+
+/** One change: what's at `key` is now `value` (null: it's gone). */
 export interface Patch {
   cursor: number
   key: string
-  value: Request | null
+  value: Item | null
 }
 
 export interface Health {
@@ -30,16 +83,37 @@ export interface Health {
 /** The most requests a view holds. */
 export const VIEW_LIMIT = 200
 
-export const EMPTY_VIEW: View = { cursor: 0, requests: [] }
+export const EMPTY_VIEW: View = { cursor: 0, cards: [], requests: [] }
 
-/** `view` with `patch` applied, newest first; a patch at or before the cursor is already in. */
+const RANK: Record<Priority, number> = { p0: 0, p1: 1, p2: 2, p3: 3 }
+
+/** The order cards show in: most urgent first, choices before notes in each level, then newest. */
+export function cardOrder(a: Card, b: Card): number {
+  return (
+    RANK[a.priority] - RANK[b.priority] || Number(a.kind !== 'choice') - Number(b.kind !== 'choice') || b.seq - a.seq
+  )
+}
+
+/** The answer Return takes: a choice's suggestion, a note's Done; none for a choice without one. */
+export function primary(card: Card): Answer | null {
+  if (card.kind === 'note') return { type: 'done' }
+  return card.suggested ? { type: 'chose', option: card.suggested } : null
+}
+
+/** `view` with `patch` applied, each list in its order; a patch at or before the cursor is already in. */
 export function apply(view: View, patch: Patch): View {
   if (patch.cursor <= view.cursor) return view
   const requests = view.requests.filter((r) => r.key !== patch.key)
-  if (patch.value) {
-    const value = patch.value
-    const at = requests.findIndex((x) => x.seq < value.seq)
-    requests.splice(at === -1 ? requests.length : at, 0, value)
+  const cards = view.cards.filter((c) => c.key !== patch.key)
+  const value = patch.value
+  if (value?.item === 'request') {
+    const { item: _, ...r } = value
+    const at = requests.findIndex((x) => x.seq < r.seq)
+    requests.splice(at === -1 ? requests.length : at, 0, r)
+  } else if (value?.item === 'card') {
+    const { item: _, ...c } = value
+    const at = cards.findIndex((x) => cardOrder(x, c) > 0)
+    cards.splice(at === -1 ? cards.length : at, 0, c)
   }
-  return { cursor: patch.cursor, requests: requests.slice(0, VIEW_LIMIT) }
+  return { cursor: patch.cursor, cards, requests: requests.slice(0, VIEW_LIMIT) }
 }

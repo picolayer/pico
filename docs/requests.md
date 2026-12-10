@@ -113,6 +113,13 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Bug: the island opened by a click, closed by a click outside, then opened by a click again,
   stayed open on the next click outside. A click anywhere but on the island now closes it whether or
   not macOS says the island lost the keyboard (also on the menu bar or the Dock).
+- [ ] Feature 2, cards: the only things that ask for your attention, above what you said in every
+  view. A note (something to know; Done) or a choice (options, one suggested, and why), with a
+  priority (P0 urgent to P3), a title, a line, and text and facts. Most urgent first, choices
+  before notes, then newest; new until opened on any device. Opened inline (→ or Return); Return
+  takes the suggestion (a note's Done), ⌘1–⌘9 any option; an answer is held 5 s with Undo (⌘Z) and
+  a fuse, then counts and the card goes. Kept in the hub's log as events; `POST /v1/cards` and
+  `pico-hub card`/`pico-hub demo` put them up until the lead does. *Built; waiting on your review.*
 - [x] Bug: closing on a click outside lagged by half a second. Now at once: a click into another app
   is heard as Pico stops being the app in front (Electron dropped macOS's word that the island lost
   the keyboard), and any other click as the mouse button goes down, not from macOS's count of

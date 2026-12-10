@@ -1,0 +1,131 @@
+// End to end: cards in the real app, from a real hub, done with by keys and clicks as you would.
+// Each test is a story you can count on.
+
+import { expect, test } from '@playwright/test'
+import { cards, launch, putUp, rows, sayElsewhere } from './app'
+
+const deploy = {
+  kind: 'choice' as const,
+  priority: 'p0' as const,
+  title: 'The deploy stopped at a migration',
+  summary: 'nothing was applied',
+  blocks: [
+    { type: 'facts' as const, facts: [{ label: 'Error', value: 'lock timeout', tone: 'bad' as const }] },
+    { type: 'text' as const, text: 'The lock is gone now.' },
+  ],
+  options: [
+    { id: 'retry', label: 'Retry' },
+    { id: 'rollback', label: 'Roll back' },
+  ],
+  suggested: 'retry',
+  why: 'Nothing was applied.',
+}
+const green = { kind: 'note' as const, priority: 'p2' as const, title: 'CI is green again' }
+
+test('cards show above what you said, most urgent first, and stay new until opened, after a restart too', async () => {
+  const { app, view, dir } = await launch()
+  await sayElsewhere(dir, 'check the deploy')
+  await putUp(dir, green)
+  await putUp(dir, { kind: 'note', priority: 'p3', title: 'Usage this week' })
+  await putUp(dir, deploy)
+  await expect
+    .poll(() => cards(view))
+    .toEqual([
+      ['The deploy stopped at a migration', 'up', 'new'],
+      ['CI is green again', 'up', 'new'],
+      ['Usage this week', 'up', 'new'],
+    ])
+  await expect.poll(() => rows(view)).toEqual([['check the deploy', 'now']])
+
+  // ↓ picks the first card, → opens it: what it says, and what you can do.
+  const prompt = view.getByTestId('prompt')
+  await prompt.press('ArrowDown')
+  await prompt.press('ArrowRight')
+  const body = view.getByTestId('card-body')
+  await expect(body).toContainText('lock timeout')
+  await expect(body).toContainText('The lock is gone now.')
+  await expect(body).toContainText('Suggested: Retry. Nothing was applied.')
+  await expect(view.getByTestId('action')).toHaveText(['Retry', 'Roll back⌘2'])
+  await expect(view.getByTestId('action').first().locator('kbd')).toHaveAttribute('aria-label', 'Return')
+  await expect.poll(() => cards(view)).toContainEqual(['The deploy stopped at a migration', 'up'])
+  await app.close()
+
+  const again = await launch({ dir })
+  await expect.poll(() => cards(again.view)).toContainEqual(['The deploy stopped at a migration', 'up'])
+  await expect.poll(() => cards(again.view)).toContainEqual(['CI is green again', 'up', 'new'])
+  await again.app.close()
+})
+
+test('Return opens the card, Return again takes its suggestion; held with Undo, it goes once the answer counts', async () => {
+  const { app, view, dir } = await launch({ env: { PICO_HOLD_MS: '1500' } })
+  await putUp(dir, deploy)
+  await expect.poll(() => cards(view)).toHaveLength(1)
+  const prompt = view.getByTestId('prompt')
+  await prompt.press('ArrowDown')
+  await prompt.press('Enter')
+  await expect(view.getByTestId('card-body')).toBeVisible()
+  await prompt.press('Enter')
+  await expect.poll(() => cards(view)).toEqual([['The deploy stopped at a migration', 'held']])
+  await expect(view.locator('.card .outcome')).toHaveText('Chose “Retry”')
+  await expect(view.getByTestId('undo')).toBeVisible()
+  await expect(view.getByTestId('card-body')).toHaveCount(0)
+  await expect.poll(() => cards(view), { timeout: 5000 }).toEqual([])
+  await app.close()
+})
+
+test('⌘2 takes the second option, and ⌘Z takes the answer back: the card is up again', async () => {
+  const { app, view, dir } = await launch({ env: { PICO_HOLD_MS: '20000' } })
+  await putUp(dir, deploy)
+  await expect.poll(() => cards(view)).toHaveLength(1)
+  const prompt = view.getByTestId('prompt')
+  await prompt.press('ArrowDown')
+  await prompt.press('ArrowRight')
+  await prompt.press('Meta+2')
+  await expect(view.locator('.card .outcome')).toHaveText('Chose “Roll back”')
+  await prompt.press('Meta+z')
+  await expect.poll(() => cards(view)).toEqual([['The deploy stopped at a migration', 'up']])
+  await app.close()
+})
+
+test('a click opens a card and its buttons answer it; Undo takes it back; Done puts a note away', async () => {
+  const { app, view, dir } = await launch({ env: { PICO_HOLD_MS: '20000' } })
+  await putUp(dir, green)
+  await expect.poll(() => cards(view)).toHaveLength(1)
+  await view.locator('.card-head').click()
+  await expect(view.getByTestId('action')).toHaveText(['Done'])
+  await view.getByTestId('action').click()
+  await expect(view.locator('.card .outcome')).toHaveText('Done')
+  await expect(view.getByTestId('prompt')).toBeFocused()
+  await view.getByTestId('undo').click()
+  await expect.poll(() => cards(view)).toEqual([['CI is green again', 'up']])
+  await app.close()
+})
+
+test('a choice with no suggestion is never taken by Return; ← and Esc close a card before anything else', async () => {
+  const { app, view, dir } = await launch()
+  await putUp(dir, { ...deploy, suggested: undefined, why: undefined })
+  await expect.poll(() => cards(view)).toHaveLength(1)
+  const prompt = view.getByTestId('prompt')
+  await prompt.press('ArrowDown')
+  await prompt.press('Enter')
+  await prompt.press('Enter')
+  await expect(view.getByTestId('card-body')).toBeVisible()
+  expect((await cards(view))[0][1]).toBe('up')
+  await expect(view.getByTestId('action')).toHaveText(['Retry⌘1', 'Roll back⌘2'])
+  await prompt.press('ArrowLeft')
+  await expect(view.getByTestId('card-body')).toHaveCount(0)
+  await prompt.press('ArrowRight')
+  await prompt.press('Escape')
+  await expect(view.getByTestId('card-body')).toHaveCount(0)
+  await expect(view.locator('.card.selected')).toHaveCount(1)
+  await app.close()
+})
+
+test('the island and the window show the same cards', async () => {
+  for (const name of ['island', 'window'] as const) {
+    const { app, view, dir } = await launch({ view: name })
+    await putUp(dir, deploy)
+    await expect.poll(() => cards(view)).toEqual([['The deploy stopped at a migration', 'up', 'new']])
+    await app.close()
+  }
+})

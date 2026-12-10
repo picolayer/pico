@@ -2,12 +2,14 @@
 //! changed), builds what clients show from it, and serves them: the current view, and every
 //! change to it as a patch on one live stream. See docs/model.md → Architecture.
 
+pub mod cards;
 pub mod events;
 mod hub;
+pub mod model;
 pub mod requests;
 pub mod server;
 
-pub use hub::{Hub, SayError};
+pub use hub::{CardError, HOLD_MS, Hub, SayError};
 
 use std::path::PathBuf;
 
