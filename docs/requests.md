@@ -36,8 +36,8 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Delete the GPUI version; keep the React one.
 - [x] Components: shadcn on Base UI (`base-mira`, as T3 Code), themed by Pico's settings.
 - [x] A white flash when Settings opens and closes.
-- [ ] The app menu doesn't switch to Pico when the panel opens: by design (a non-activating
-  panel, like Spotlight); asked whether to change it.
+- [x] Clicking Settings should make the top-left menu Pico's, and so should the panel when it's
+  focused. (With the Dock icon off, the panel can't without showing a Dock icon: asked.)
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.

@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Fixed
+- Pico gets the menu bar (top left) when you're in it: opening the panel makes Pico the active
+  app, and putting it away takes you back to the app you were in (unless Settings is open).
+  Clicking Settings makes Pico the app in front even with the Dock icon off: while Settings is
+  open Pico is a normal app, since macOS gives a menu-bar-only app no menu bar. And Electron no
+  longer turns Pico into a menu-bar-only app for showing the panel over full-screen apps.
 - No white flash when Settings opens or closes: its window has the theme's background from the
   start (and when the theme or the system's appearance changes), and shows once it has drawn
   itself in the theme.

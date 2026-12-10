@@ -100,8 +100,7 @@ function applySettings(): void {
   problems.push(...themeProblems)
   if (config && typeof read !== 'string') {
     if (!TEST) {
-      if (config.app.dock_icon) void app.dock?.show()
-      else app.dock?.hide()
+      applyDock(config)
       const hk = setHotkey(config.app.hotkey)
       if (hk) problems.push(`config.toml: ${hk}`)
       setMenuBarIcon(config.app.menu_bar_icon)
@@ -112,6 +111,16 @@ function applySettings(): void {
   if (settings.notice) console.warn(settings.notice)
   menus()
   for (const w of BrowserWindow.getAllWindows()) w.webContents.send('pico:settings', settings)
+}
+
+/** In the Dock (a normal app, with its menu bar when in front) or not (in the menu bar only).
+ * macOS gives a menu-bar-only app no menu bar of its own, so while Settings is open Pico is a
+ * normal app whatever the setting: clicking Settings makes Pico the app in front. */
+function applyDock(config: Config): void {
+  if (TEST) return
+  const settingsOpen = settingsWindow !== null && !settingsWindow.isDestroyed()
+  if (config.app.dock_icon || settingsOpen) void app.dock?.show()
+  else app.dock?.hide()
 }
 
 /** Make `written` the hotkey; if it can't be read or registered, the one before stays, and
@@ -214,7 +223,9 @@ function openPanel(): BrowserWindow {
     backgroundColor: '#00000000',
     webPreferences: webPreferences(),
   })
-  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+  // Over full-screen apps too. Without skipTransformProcessType Electron makes the whole app a
+  // menu-bar-only one for this, and macOS then never gives Pico the menu bar.
+  w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   // Click anywhere else and it goes, like Spotlight.
   w.on('blur', () => hidePanel())
   load(w, 'panel')
@@ -226,16 +237,22 @@ function openPanel(): BrowserWindow {
   return w
 }
 
+/** Show the panel, with Pico the active app: its menu bar shows, ⌘, opens Settings. */
 function showPanel(): void {
   if (!panel || TEST) return
+  app.focus({ steal: true })
   panel.show()
   panel.focus()
   panel.webContents.send('pico:shown')
 }
 
+/** Put the panel away. With no other Pico window open, Pico steps back too, so you're where you
+ * were before you opened it. */
 function hidePanel(): void {
   testing.dismissed++
-  if (panel?.isVisible()) panel.hide()
+  if (!panel?.isVisible()) return
+  panel.hide()
+  if (!TEST && !settingsWindow?.isVisible()) app.hide()
 }
 
 function togglePanel(): void {
@@ -285,8 +302,10 @@ function openSettings(category?: Category): void {
   w.on('closed', () => {
     settingsWindow = null
     showSettings = null
+    applyDock(settings.config)
   })
   settingsWindow = w
+  applyDock(settings.config)
 }
 
 /** The theme's panel colour, as the windows draw their background now. */
