@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaults } from '../src/shared/config'
-import { cssVariables, look } from '../src/shared/look'
+import { legible } from '../src/shared/legible'
+import { type System, cssVariables, look } from '../src/shared/look'
 import { builtIn, withFiles } from '../src/shared/themes'
 
 describe('themes', () => {
@@ -44,17 +45,42 @@ describe('themes', () => {
 
 describe('the look', () => {
   const themes = builtIn()
+  type Asked = Parameters<typeof look>[0]
+  const asked = (
+    appearance: Partial<Asked['appearance']> = {},
+    accessibility: Partial<Asked['accessibility']> = {},
+  ) => ({
+    appearance: { ...defaults().appearance, ...appearance },
+    accessibility: { ...defaults().accessibility, ...accessibility },
+  })
+  const system = (said: Partial<System> = {}): System => ({
+    dark: false,
+    moreContrast: false,
+    reducedMotion: false,
+    ...said,
+  })
 
-  it('follows the theme and mode, and the system when the mode is system', () => {
-    const indigoLight = { ...defaults().appearance, theme: 'indigo', mode: 'light' as const }
-    expect(look(indigoLight, themes, true, () => true).look.colors).toEqual(themes[2].light)
-    expect(look(defaults().appearance, themes, true, () => true).look.dark).toBe(true)
+  it('follows the theme and mode, and the system when the mode is system, drawn legibly', () => {
+    const indigoLight = asked({ theme: 'indigo', mode: 'light' })
+    expect(look(indigoLight, themes, system({ dark: true }), () => true).look.colors).toEqual(
+      legible(themes[2].light, 'standard', 'typical'),
+    )
+    expect(look(asked(), themes, system({ dark: true }), () => true).look.dark).toBe(true)
+  })
+
+  it("follows macOS's Increase Contrast and Reduce Motion unless told otherwise", () => {
+    const said = system({ moreContrast: true, reducedMotion: true })
+    expect(look(asked(), themes, said, () => true).look).toMatchObject({ contrast: 'more', reducedMotion: true })
+    const own = asked({}, { contrast: 'standard', motion: 'full' })
+    expect(look(own, themes, said, () => true).look).toMatchObject({ contrast: 'standard', reducedMotion: false })
+    const more = asked({}, { contrast: 'more', motion: 'reduced', color_vision: 'red-green' })
+    expect(look(more, themes, system(), () => true).look).toMatchObject({ contrast: 'more', reducedMotion: true })
+    expect(look(more, themes, system(), () => true).look.colors).toEqual(legible(themes[0].light, 'more', 'red-green'))
   })
 
   it('falls back to pico and the system font, and says so', () => {
-    const a = { ...defaults().appearance, theme: 'nope', font: 'Nope Sans' }
-    const { look: l, problems } = look(a, themes, false, () => false)
-    expect(l.colors).toEqual(themes[0].light)
+    const { look: l, problems } = look(asked({ theme: 'nope', font: 'Nope Sans' }), themes, system(), () => false)
+    expect(l.colors).toEqual(legible(themes[0].light, 'standard', 'typical'))
     expect(l.font).toContain('system-ui')
     expect(problems).toEqual([
       'no theme "nope": using pico',
@@ -63,11 +89,11 @@ describe('the look', () => {
   })
 
   it('sizes the prompt and small text from the text size, and gives CSS variables', () => {
-    const { look: l } = look({ ...defaults().appearance, font_size: 15 }, themes, false, () => true)
+    const { look: l } = look(asked({ font_size: 15 }), themes, system(), () => true)
     expect([l.body, l.prompt, l.small]).toEqual([15, 18, 13.2])
     const v = cssVariables(l)
-    expect(v['--pico-border-strong']).toBe(themes[0].light.border_strong)
-    expect(v['--primary']).toBe(themes[0].light.accent)
+    expect(v['--pico-border-strong']).toBe(l.colors.border_strong)
+    expect(v['--primary']).toBe(l.colors.accent)
     expect(v['--r-window']).toBe('14px')
   })
 })

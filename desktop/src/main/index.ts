@@ -30,6 +30,7 @@ import { CATEGORIES, type Category, type FromHub, type Settings } from '../share
 import { type Config, type SurfaceName, defaults, parse, template } from '../shared/config'
 import { type Setting, set } from '../shared/edit'
 import { accelerator } from '../shared/hotkey'
+import { colorsOf } from '../shared/look'
 import { EMPTY_VIEW, type View, apply } from '../shared/protocol'
 import { withFiles } from '../shared/themes'
 import type { UpdateStatus } from '../shared/updates'
@@ -289,12 +290,15 @@ function openSettings(category?: Category): void {
   settingsWindow = w
 }
 
-/** The theme's ground, which the window and Settings are framed in (the window's own colour). */
+/** The theme's ground, as its pages draw it, which the window and Settings are framed in (the
+ * window's own colour). */
 function windowBackground(): string {
-  const a = settings.config.appearance
-  const theme = settings.themes.find((t) => t.name === a.theme) ?? settings.themes[0]
-  const dark = a.mode === 'system' ? nativeTheme.shouldUseDarkColors : a.mode === 'dark'
-  return (dark ? theme.dark : theme.light).bg
+  const system = {
+    dark: nativeTheme.shouldUseDarkColors,
+    moreContrast: nativeTheme.shouldUseHighContrastColors,
+    reducedMotion: false,
+  }
+  return colorsOf(settings.config, settings.themes, system).bg
 }
 
 let showSettings: (() => void) | null = null

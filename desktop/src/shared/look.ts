@@ -1,14 +1,28 @@
-// What every window draws with now: the theme's colours for light or dark, the font and its
-// sizes, and each element's corners. Windows apply it as CSS variables.
+// What every window draws with now: the theme's colours for light or dark, made legible for the
+// contrast and colour vision asked for (shared/legible.ts), the font and its sizes, each element's
+// corners, and whether things move. Windows apply it as CSS variables and attributes.
 
 import { type Config, DEFAULT_RADII, ELEMENTS, type Element, SYSTEM_FONT, radiusPx } from './config'
+import { type ContrastLevel, legible } from './legible'
 import type { Colors, Theme } from './themes'
+
+/** What macOS says it's set to: dark, Increase Contrast, Reduce Motion. */
+export interface System {
+  dark: boolean
+  moreContrast: boolean
+  reducedMotion: boolean
+}
+
+type Asked = Pick<Config, 'appearance' | 'accessibility'>
 
 /** The system's own font, as CSS names it. */
 export const SYSTEM_FONT_FAMILY = 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
 
 export interface Look {
   dark: boolean
+  contrast: ContrastLevel
+  /** Nothing moves just to move. */
+  reducedMotion: boolean
   colors: Colors
   font: string
   body: number
@@ -17,20 +31,32 @@ export interface Look {
   radii: Record<Element, number>
 }
 
-/** The look `a` asks for, with what couldn't be honoured (a theme or font that isn't there). */
+/** The colours drawn with: the theme's (Pico's own if it isn't there), for light or dark, made
+ * legible as asked. */
+export function colorsOf(asked: Asked, themes: Theme[], system: System): Colors {
+  const a = asked.appearance
+  const theme = themes.find((t) => t.name === a.theme) ?? themes[0]
+  const dark = a.mode === 'system' ? system.dark : a.mode === 'dark'
+  return legible(dark ? theme.dark : theme.light, contrastOf(asked, system), asked.accessibility.color_vision)
+}
+
+function contrastOf(asked: Asked, system: System): ContrastLevel {
+  const c = asked.accessibility.contrast
+  return c === 'system' ? (system.moreContrast ? 'more' : 'standard') : c
+}
+
+/** The look asked for, with what couldn't be honoured (a theme or font that isn't there). */
 export function look(
-  a: Config['appearance'],
+  asked: Asked,
   themes: Theme[],
-  systemDark: boolean,
+  system: System,
   installed: (font: string) => boolean,
 ): { look: Look; problems: string[] } {
+  const a = asked.appearance
   const problems: string[] = []
-  let theme = themes.find((t) => t.name === a.theme)
-  if (!theme) {
-    problems.push(`no theme "${a.theme}": using pico`)
-    theme = themes[0]
-  }
-  const dark = a.mode === 'system' ? systemDark : a.mode === 'dark'
+  if (!themes.some((t) => t.name === a.theme)) problems.push(`no theme "${a.theme}": using pico`)
+  const dark = a.mode === 'system' ? system.dark : a.mode === 'dark'
+  const motion = asked.accessibility.motion
   let font = SYSTEM_FONT_FAMILY
   if (a.font !== SYSTEM_FONT) {
     if (installed(a.font)) font = `"${a.font.replace(/"/g, '')}", ${SYSTEM_FONT_FAMILY}`
@@ -44,7 +70,9 @@ export function look(
   return {
     look: {
       dark,
-      colors: dark ? theme.dark : theme.light,
+      contrast: contrastOf(asked, system),
+      reducedMotion: motion === 'system' ? system.reducedMotion : motion === 'reduced',
+      colors: colorsOf(asked, themes, system),
       font,
       body,
       prompt: Math.round(body * 1.2),

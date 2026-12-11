@@ -74,4 +74,15 @@ describe('config.toml', () => {
     )
     expect(() => parse('[inbox]\nsort = "new"\n')).toThrow(/\[inbox\] has no "sort"/)
   })
+
+  it('reads contrast, colour vision and motion from [accessibility], following macOS unless told', () => {
+    expect(parse('').accessibility).toEqual({ contrast: 'system', color_vision: 'typical', motion: 'system' })
+    const a = parse(
+      '[accessibility]\ncontrast = "more"\ncolor_vision = "red-green"\nmotion = "reduced"\n',
+    ).accessibility
+    expect(a).toEqual({ contrast: 'more', color_vision: 'red-green', motion: 'reduced' })
+    expect(() => parse('[accessibility]\ncontrast = "high"\n')).toThrow(/system, standard or more/)
+    expect(() => parse('[accessibility]\ncolor_vision = "protanopia"\n')).toThrow(/typical, red-green or blue-yellow/)
+    expect(() => parse('[accessibility]\nmotion = "none"\n')).toThrow(/system, full or reduced/)
+  })
 })

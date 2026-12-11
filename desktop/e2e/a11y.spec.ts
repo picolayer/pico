@@ -1,23 +1,36 @@
 // End to end: Pico as a screen reader finds it, in every view and in Settings. axe checks each
 // window against WCAG's rules; the rest is what VoiceOver would say as you use the inbox.
 
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { type Page, expect, test } from '@playwright/test'
+import { parse } from '../src/shared/config'
+import { builtIn } from '../src/shared/themes'
 import { launch, page, putUp, sayElsewhere } from './app'
 
-/** What axe finds wrong in `p`, as "rule: element" lines (none is right). */
-async function violations(p: Page): Promise<string[]> {
-  // Electron has no new tabs for axe's own runner: it looks at the page in place. Contrast comes
-  // with the themes' own pass at it.
-  const found = await new AxeBuilder({ page: p }).setLegacyMode().disableRules(['color-contrast']).analyze()
-  return found.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`))
+/** What axe finds wrong in `p`, as "rule: element (what)" lines (none is right). */
+async function violations(p: Page, rules?: string[]): Promise<string[]> {
+  // Drawn, popups and all.
+  await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  // Electron has no new tabs for axe's own runner: it looks at the page in place.
+  const axe = new AxeBuilder({ page: p }).setLegacyMode()
+  const found = await (rules ? axe.withRules(rules) : axe).analyze()
+  return found.violations.flatMap((v) =>
+    v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} (${n.failureSummary?.split('\n')[1]?.trim()})`),
+  )
 }
 
 const hotkey = (app: Awaited<ReturnType<typeof launch>>['app']) =>
   app.evaluate(() => (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey())
 
-async function withCards(view: 'spotlight' | 'window' | 'island') {
-  const running = await launch({ view })
+async function withCards(view: 'spotlight' | 'window' | 'island', config = '') {
+  const dir = mkdtempSync(join(tmpdir(), 'pico-a11y-'))
+  // Nothing fading in or out while axe looks: text half faded measures as too faint.
+  const still = '[accessibility]\nmotion = "reduced"\n'
+  writeFileSync(join(dir, 'config.toml'), `[app]\nview = "${view}"\n${config}${still}`)
+  const running = await launch({ dir, view })
   await sayElsewhere(running.dir, 'fix the flaky test')
   await putUp(running.dir, {
     kind: 'choice',
@@ -120,5 +133,44 @@ test('every control in Settings is named by its label', async () => {
   await expect(s.getByRole('switch', { name: 'Show Summary' })).toBeVisible()
   await expect(s.getByRole('button', { name: 'Move Priority' })).toBeVisible()
   expect(await s.title()).toBe('Inbox')
+  await app.close()
+})
+
+test('every theme, light and dark, has text as clear as WCAG AA asks, a card open', async () => {
+  test.setTimeout(120_000)
+  for (const theme of builtIn().map((t) => t.name)) {
+    for (const mode of ['light', 'dark']) {
+      const { app, view: v } = await withCards('spotlight', `[appearance]\ntheme = "${theme}"\nmode = "${mode}"\n`)
+      await v.getByTestId('prompt').press('ArrowDown')
+      await v.getByTestId('prompt').press('ArrowRight')
+      await expect(v.getByTestId('card-body')).toBeVisible()
+      expect((await violations(v, ['color-contrast'])).map((x) => `${theme} ${mode}: ${x}`)).toEqual([])
+      await app.close()
+    }
+  }
+})
+
+test('Settings → Accessibility: contrast, colour blindness and motion reach every view at once', async () => {
+  const { app, dir } = await launch({ args: ['--settings', 'accessibility'] })
+  const settings = await page(app, 'settings')
+  const inbox = await page(app, 'panel')
+  const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).accessibility
+  const root = (name: string) => inbox.evaluate((n) => document.documentElement.dataset[n], name)
+  const red = () => inbox.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--pico-red'))
+
+  await settings.getByTestId('contrast-more').click()
+  await expect.poll(() => written().contrast).toBe('more')
+  await expect.poll(() => root('contrast')).toBe('more')
+  await settings.getByTestId('contrast-standard').click()
+  await expect.poll(() => root('contrast')).toBe('standard')
+
+  const before = await red()
+  await settings.getByTestId('color-vision-red-green').click()
+  await expect.poll(() => written().color_vision).toBe('red-green')
+  await expect.poll(red).not.toBe(before)
+
+  await settings.getByTestId('motion-reduced').click()
+  await expect.poll(() => written().motion).toBe('reduced')
+  await expect.poll(() => root('motion')).toBe('reduced')
   await app.close()
 })

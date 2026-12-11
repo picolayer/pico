@@ -163,7 +163,7 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
           ))}
         </div>
       </div>
-      <div className="parts" data-dragging={drag !== null || undefined}>
+      <div className="part-list" data-dragging={drag !== null || undefined}>
         {order.map((p, i) => (
           <div
             key={p}

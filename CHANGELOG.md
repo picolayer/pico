@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Settings → Accessibility: Contrast (System follows macOS's Increase Contrast; Standard is WCAG
+  AA; More is WCAG AAA, with lines and edges at 3:1, the row picked outlined and a wider focus
+  ring), Color blindness (red–green or blue–yellow: red and the accent take hues it tells apart)
+  and Motion (System follows macOS's Reduce Motion; Full; Reduced). Every theme follows them,
+  your own too; `[accessibility]` in config.toml.
 - Screen readers: the prompt is a combo box over the inbox's list, so VoiceOver says the row ↑ and
   ↓ pick, whole (unread, how soon, type, title, line, how long ago) whatever parts cards show; an
   open card is described by what it says and the key for each action; what happens is said as
@@ -56,6 +61,10 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
+- Every theme meets WCAG AA as it comes: faint text (summaries, ages), and some themes' reds and
+  accents, are drawn a little stronger where they weren't clear enough. Colours change only in
+  lightness, so each theme keeps its look.
+- A card's keys (⌘2) are drawn in their button's colour, not faded.
 - Choice cards are called decisions (in the Type filter, its chip, and grouped by type), each
   marked with a signpost; a note is marked with a scroll of text.
 - With the Dock icon off, Pico is never in the Dock: Settings and the window open without Pico's

@@ -561,8 +561,15 @@ button.icon[data-popup-open] {
 }
 
 .facts dd {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin: 0;
   user-select: text;
+}
+
+.facts .tone {
+  flex: none;
 }
 
 .facts dd.ok {
@@ -580,12 +587,12 @@ button.icon[data-popup-open] {
   margin-top: 2px;
 }
 
+/* Its key, smaller, in the button's own colour: as clear as its label on whatever it's drawn on. */
 .card-actions kbd {
   display: inline-flex;
   align-items: center;
   font-family: inherit;
   font-size: 0.85em;
-  opacity: 0.6;
   margin-left: 4px;
 }
 
@@ -875,13 +882,6 @@ button.icon:hover {
   transition: opacity 180ms linear 40ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .island,
-  .island * {
-    transition: none !important;
-  }
-}
-
 /* ── Settings ──────────────────────────────────────────────────────────────────────────── */
 
 /* A category's settings, in the frame's panel, scrolling inside it. */
@@ -981,7 +981,7 @@ button.icon:hover {
 /* Settings → Inbox → Cards (settings/CardDesigner.tsx): a card as the inbox shows it, above the
    parts that make it, then each type's icon and the way back to how cards first looked. */
 .card-designer > * + *,
-.parts > * + * {
+.part-list > * + * {
   border-top: 1px solid var(--pico-border);
 }
 
@@ -1013,11 +1013,11 @@ button.icon:hover {
   background: var(--pico-panel);
 }
 
-.parts[data-dragging] .part {
+.part-list[data-dragging] .part {
   transition: transform 150ms ease;
 }
 
-.parts .part[data-dragged] {
+.part-list .part[data-dragged] {
   z-index: 1;
   transition: none;
   background: var(--pico-raised);
@@ -1066,4 +1066,28 @@ button.icon:hover {
   height: 5px;
   border-radius: 50%;
   background: var(--pico-accent);
+}
+
+/* ── Accessibility: as Settings or macOS asks (look.ts marks the root) ─────────────────── */
+
+/* Reduced motion: everything is drawn where it ends up, nothing moving just to move. The fuse still
+   runs down: it tells you how long you have to take an answer back. */
+[data-motion='reduced'] *:not(.fuse),
+[data-motion='reduced'] *::before,
+[data-motion='reduced'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* More contrast: the row picked is outlined, not only shaded, and the keyboard's place has a wider
+   ring. */
+[data-contrast='more'] .card.selected,
+[data-contrast='more'] .row.selected {
+  outline: 2px solid var(--pico-accent);
+  outline-offset: -2px;
+}
+
+[data-contrast='more'] :focus-visible {
+  outline-width: 3px;
 }

@@ -179,9 +179,7 @@ function CardBody(props: { card: Card; problem: string | null; onAnswer: (answer
             {a.label}
             {/* Return as a drawing: the system font has no ↵ in this weight, and finding a font
                 that does took 40 ms the first time a card opened. */}
-            <kbd aria-label={a.primary ? 'Return' : `Command ${i + 1}`}>
-              {a.primary ? <CornerDownLeft size={11} /> : `⌘${i + 1}`}
-            </kbd>
+            <kbd>{a.primary ? <CornerDownLeft size={11} /> : `⌘${i + 1}`}</kbd>
           </Button>
         ))}
       </div>

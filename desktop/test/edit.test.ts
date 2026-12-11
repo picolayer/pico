@@ -71,3 +71,16 @@ describe('how cards look, in config.toml', () => {
     expect(() => set(start, { kind: 'cardParts', value: sneaky })).toThrow(/isn't a list of names/)
   })
 })
+
+describe('accessibility, in config.toml', () => {
+  it('writes contrast, colour vision and motion into [accessibility], keeping its comments', () => {
+    const after = [
+      { kind: 'contrast', value: 'more' },
+      { kind: 'colorVision', value: 'blue-yellow' },
+      { kind: 'motion', value: 'reduced' },
+    ].reduce((text, s) => set(text, s as Parameters<typeof set>[1]), start)
+    expect(parse(after).accessibility).toEqual({ contrast: 'more', color_vision: 'blue-yellow', motion: 'reduced' })
+    expect(after).toContain('# Motion: system')
+    expect(after.split('\n').length).toBe(start.split('\n').length)
+  })
+})

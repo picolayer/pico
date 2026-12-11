@@ -169,6 +169,13 @@ Everything asked for, in order, ticked when it's done. The design they come from
     as you find or filter, a send). Every control in Settings is named by its label; the windows
     have landmarks and headings; the island in the notch is hidden from them. A fact's tone has
     a mark, not only a colour. axe (WCAG's rules) finds nothing in any view or in Settings.
+  - [x] Seeing it: Settings → Accessibility. Contrast (System, as macOS's Increase Contrast says;
+    Standard, WCAG AA; More, WCAG AAA with lines and edges at 3:1, the row picked outlined, a
+    wider focus ring), for every theme, yours too: a colour is made lighter or darker only as far
+    as it must be, keeping its hue. Color blindness (None, Red–green, Blue–yellow): red and the
+    accent take hues that kind tells apart (orange and blue; red and cyan), in every theme.
+    Motion (System, as macOS's Reduce Motion says; Full; Reduced). Every theme now meets AA as
+    it comes: faint text, and some reds and accents, are a little stronger.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

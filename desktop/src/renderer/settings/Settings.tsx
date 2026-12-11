@@ -3,11 +3,15 @@
 // change is written into config.toml (keeping your comments), which stays the one place settings
 // live; the app then applies the file, so a change made here or in the file looks the same.
 
-import { Inbox as InboxIcon, Palette, Search, Settings as Gear } from 'lucide-react'
+import { Accessibility, Inbox as InboxIcon, Palette, Search, Settings as Gear } from 'lucide-react'
 import { Activity, Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Category } from '../../shared/api'
 import {
+  CONTRASTS,
+  type Contrast,
   FONT_SIZES,
+  MOTIONS,
+  type Motion,
   ISLAND_OPENS,
   type IslandOpens,
   MODES,
@@ -19,6 +23,7 @@ import {
   SYSTEM_FONT,
 } from '../../shared/config'
 import type { Setting } from '../../shared/edit'
+import { VISIONS, type Vision } from '../../shared/legible'
 import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
 import { useApi } from '../api'
 import { useFontFamilies } from '../fonts'
@@ -35,10 +40,18 @@ const MODE_LABELS: Record<Mode, string> = { system: 'System', light: 'Light', da
 const SURFACE_LABELS: Record<SurfaceName, string> = { spotlight: 'Spotlight', window: 'Window', island: 'Island' }
 const OPENS_LABELS: Record<IslandOpens, string> = { hover: 'On Hover', click: 'On Click' }
 const NO_NOTCH_LABELS: Record<NoNotch, string> = { notch: 'Notch', pill: 'Pill', nothing: 'Nothing' }
+const CONTRAST_LABELS: Record<Contrast, string> = { system: 'System', standard: 'Standard', more: 'More' }
+const VISION_LABELS: Record<Vision, string> = {
+  typical: 'None',
+  'red-green': 'Red–green',
+  'blue-yellow': 'Blue–yellow',
+}
+const MOTION_LABELS: Record<Motion, string> = { system: 'System', full: 'Full', reduced: 'Reduced' }
 
 const CATEGORIES: { id: Category; name: string; icon: ReactNode }[] = [
   { id: 'general', name: 'General', icon: <Gear size={14} /> },
   { id: 'appearance', name: 'Appearance', icon: <Palette size={14} /> },
+  { id: 'accessibility', name: 'Accessibility', icon: <Accessibility size={14} /> },
   { id: 'inbox', name: 'Inbox', icon: <InboxIcon size={14} /> },
 ]
 
@@ -285,7 +298,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   }, [ticking])
   if (!shown) return []
 
-  const { app, appearance: a, updates, inbox } = shown.settings.config
+  const { app, appearance: a, updates, inbox, accessibility } = shown.settings.config
   const ready = status.kind === 'ready'
   // The font set stays in the list even when it isn't installed (Pico says so above).
   const families = a.font === SYSTEM_FONT || installed.includes(a.font) ? installed : [a.font, ...installed]
@@ -516,6 +529,57 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
           },
         ]
       : []),
+    {
+      category: 'accessibility',
+      section: null,
+      id: 'contrast',
+      label: 'Contrast',
+      words: 'increase high legible readable wcag text',
+      control: (
+        <Segments
+          id="contrast"
+          labelledBy="setting-contrast"
+          values={CONTRASTS}
+          labels={CONTRAST_LABELS}
+          value={accessibility.contrast}
+          onChange={(v) => write({ kind: 'contrast', value: v })}
+        />
+      ),
+    },
+    {
+      category: 'accessibility',
+      section: null,
+      id: 'color-vision',
+      label: 'Color blindness',
+      words: 'colour color vision blind protanopia deuteranopia tritanopia daltonism red green blue yellow',
+      control: (
+        <Segments
+          id="color-vision"
+          labelledBy="setting-color-vision"
+          values={VISIONS}
+          labels={VISION_LABELS}
+          value={accessibility.color_vision}
+          onChange={(v) => write({ kind: 'colorVision', value: v })}
+        />
+      ),
+    },
+    {
+      category: 'accessibility',
+      section: null,
+      id: 'motion',
+      label: 'Motion',
+      words: 'reduce animation movement still',
+      control: (
+        <Segments
+          id="motion"
+          labelledBy="setting-motion"
+          values={MOTIONS}
+          labels={MOTION_LABELS}
+          value={accessibility.motion}
+          onChange={(v) => write({ kind: 'motion', value: v })}
+        />
+      ),
+    },
     {
       category: 'inbox',
       section: 'Cards',

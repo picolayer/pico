@@ -3,6 +3,7 @@
 
 import { parse as parseToml } from 'smol-toml'
 import { CARD_ICONS, CARD_PARTS, type CardLook, type CardPart, defaultCardLook } from './cards'
+import { VISIONS, type Vision } from './legible'
 
 export type Mode = 'system' | 'light' | 'dark'
 export const MODES: Mode[] = ['system', 'light', 'dark']
@@ -20,6 +21,14 @@ export const ISLAND_OPENS: IslandOpens[] = ['hover', 'click']
  * until the pointer touches the top of the screen there. */
 export type NoNotch = 'notch' | 'pill' | 'nothing'
 export const NO_NOTCH: NoNotch[] = ['notch', 'pill', 'nothing']
+
+/** How much contrast: as macOS's Increase Contrast says, WCAG AA (standard) or AAA (more). */
+export type Contrast = 'system' | 'standard' | 'more'
+export const CONTRASTS: Contrast[] = ['system', 'standard', 'more']
+
+/** How much moves: as macOS's Reduce Motion says, all of it, or only what tells you something. */
+export type Motion = 'system' | 'full' | 'reduced'
+export const MOTIONS: Motion[] = ['system', 'full', 'reduced']
 
 /** A corner radius: points (0 is square), or "full", a pill. */
 export type Radius = number | 'full'
@@ -55,6 +64,7 @@ export interface Config {
   }
   updates: { automatic: boolean }
   inbox: { cards: CardLook }
+  accessibility: { contrast: Contrast; color_vision: Vision; motion: Motion }
 }
 
 export const defaults = (): Config => ({
@@ -69,6 +79,7 @@ export const defaults = (): Config => ({
   appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
   updates: { automatic: true },
   inbox: { cards: defaultCardLook() },
+  accessibility: { contrast: 'system', color_vision: 'typical', motion: 'system' },
 })
 
 export class ConfigError extends Error {}
@@ -85,6 +96,7 @@ const SECTIONS: Record<string, string[]> = {
   appearance: ['theme', 'mode', 'font', 'font_size'],
   updates: ['automatic'],
   'inbox.cards': ['show', 'decision_icon', 'note_icon'],
+  accessibility: ['contrast', 'color_vision', 'motion'],
 }
 
 const isTable = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -197,6 +209,15 @@ export function parse(text: string): Config {
         case 'appearance.mode':
           c.appearance.mode = oneOf(v, MODES, where)
           break
+        case 'accessibility.contrast':
+          c.accessibility.contrast = oneOf(v, CONTRASTS, where)
+          break
+        case 'accessibility.color_vision':
+          c.accessibility.color_vision = oneOf(v, VISIONS, where)
+          break
+        case 'accessibility.motion':
+          c.accessibility.motion = oneOf(v, MOTIONS, where)
+          break
         case 'inbox.cards.show':
           c.inbox.cards.show = parts(v, where)
           break
@@ -251,6 +272,16 @@ font_size = ${d.appearance.font_size}
 # Look for a new version every few hours and download it in the background; it's installed
 # when you restart Pico.
 automatic = ${d.updates.automatic}
+
+[accessibility]
+# Contrast: system (as macOS's Increase Contrast says), standard (text as clear as WCAG AA asks)
+# or more (as WCAG AAA asks, with clearer lines and edges). Every theme follows it.
+contrast = "${d.accessibility.contrast}"
+# Colours drawn for colour vision: typical, red-green (protanopia, deuteranopia) or blue-yellow
+# (tritanopia). Red and the accent then stay far apart for it, in every theme.
+color_vision = "${d.accessibility.color_vision}"
+# Motion: system (as macOS's Reduce Motion says), full or reduced (nothing moves just to move).
+motion = "${d.accessibility.motion}"
 
 [inbox.cards]
 # What a card shows, left to right: ${CARD_PARTS.join(', ')}. Leave one out and it

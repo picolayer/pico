@@ -112,7 +112,7 @@ export function Island() {
       api.onIslandClose(() => {
         const mine = ++turn.current
         setSettled(false)
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (document.documentElement.dataset.motion === 'reduced') {
           rested()
           return
         }

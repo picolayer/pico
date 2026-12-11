@@ -1,5 +1,7 @@
 // The settings as this window draws them: the look (from the theme, the mode or the system's,
-// the font if it's installed) applied as CSS variables, and what's wrong to show until fixed.
+// contrast, colour vision and motion as asked or as macOS says, the font if it's installed)
+// applied as CSS variables and the root's data-contrast and data-motion, and what's wrong to show
+// until fixed.
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import type { Settings } from '../shared/api'
@@ -19,16 +21,17 @@ function fontInstalled(family: string): boolean {
   })
 }
 
-function useSystemDark(): boolean {
-  const query = useMemo(() => window.matchMedia?.('(prefers-color-scheme: dark)'), [])
-  const [dark, setDark] = useState(() => query?.matches ?? false)
+/** Whether the system matches `media` now, and as it changes. */
+function useMedia(media: string): boolean {
+  const query = useMemo(() => window.matchMedia?.(media), [media])
+  const [matches, setMatches] = useState(() => query?.matches ?? false)
   useEffect(() => {
     if (!query) return
-    const f = (e: MediaQueryListEvent) => setDark(e.matches)
+    const f = (e: MediaQueryListEvent) => setMatches(e.matches)
     query.addEventListener('change', f)
     return () => query.removeEventListener('change', f)
   }, [query])
-  return dark
+  return matches
 }
 
 export interface Shown {
@@ -42,7 +45,9 @@ export interface Shown {
 export function useSettings(): Shown | null {
   const api = useApi()
   const [settings, setSettings] = useState<Settings | null>(null)
-  const dark = useSystemDark()
+  const dark = useMedia('(prefers-color-scheme: dark)')
+  const moreContrast = useMedia('(prefers-contrast: more)')
+  const reducedMotion = useMedia('(prefers-reduced-motion: reduce)')
   useEffect(() => {
     let live = true
     void api.settings().then((s) => live && setSettings(s))
@@ -54,10 +59,11 @@ export function useSettings(): Shown | null {
   }, [api])
   const shown = useMemo((): Shown | null => {
     if (!settings) return null
-    const { look, problems } = lookOf(settings.config.appearance, settings.themes, dark, fontInstalled)
+    const system = { dark, moreContrast, reducedMotion }
+    const { look, problems } = lookOf(settings.config, settings.themes, system, fontInstalled)
     const notice = [settings.notice, ...problems].filter(Boolean).join(' · ') || null
     return { settings, look, notice }
-  }, [settings, dark])
+  }, [settings, dark, moreContrast, reducedMotion])
   useLayoutEffect(() => {
     if (!shown) return
     const root = document.documentElement
@@ -69,6 +75,10 @@ export function useSettings(): Shown | null {
     for (const [k, v] of Object.entries(cssVariables(shown.look))) root.style.setProperty(k, v)
     // Light or dark as the settings say, whatever the system is: shadcn's dark: variants follow it.
     root.classList.toggle('dark', shown.look.dark)
+    // More contrast draws more (a bar on the row picked, a wider focus ring); reduced motion draws
+    // things where they end up (styles.css).
+    root.dataset.contrast = shown.look.contrast
+    root.dataset.motion = shown.look.reducedMotion ? 'reduced' : 'full'
     // Styles computed with transitions off, then transitions back for what you do next.
     void getComputedStyle(root).color
     requestAnimationFrame(() => still.remove())

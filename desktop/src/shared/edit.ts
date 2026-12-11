@@ -2,7 +2,8 @@
 // blank lines and the other settings. Settings uses this; the app then applies the file.
 
 import type { CardIcon, CardLook, CardPart } from './cards'
-import type { IslandOpens, Mode, NoNotch, SurfaceName } from './config'
+import type { Contrast, IslandOpens, Mode, Motion, NoNotch, SurfaceName } from './config'
+import type { Vision } from './legible'
 import type { CardKind } from './protocol'
 
 /** One setting, with its new value. */
@@ -18,6 +19,9 @@ export type Setting =
   | { kind: 'font'; value: string }
   | { kind: 'fontSize'; value: number }
   | { kind: 'automaticUpdates'; value: boolean }
+  | { kind: 'contrast'; value: Contrast }
+  | { kind: 'colorVision'; value: Vision }
+  | { kind: 'motion'; value: Motion }
   | { kind: 'cardParts'; value: CardPart[] }
   | { kind: 'cardIcon'; type: CardKind; value: CardIcon }
   /** How cards look, all of it at once (Restore Defaults). */
@@ -92,6 +96,12 @@ function place(s: Exclude<Setting, { kind: 'cardParts' | 'cardIcon' | 'cardLook'
       return { table: 'appearance', key: 'font_size', value: toml(s.value) }
     case 'automaticUpdates':
       return { table: 'updates', key: 'automatic', value: toml(s.value) }
+    case 'contrast':
+      return { table: 'accessibility', key: 'contrast', value: toml(s.value) }
+    case 'colorVision':
+      return { table: 'accessibility', key: 'color_vision', value: toml(s.value) }
+    case 'motion':
+      return { table: 'accessibility', key: 'motion', value: toml(s.value) }
   }
 }
 

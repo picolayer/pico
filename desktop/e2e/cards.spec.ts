@@ -46,7 +46,10 @@ test('cards show above what you said, most urgent first, and stay new until open
   await expect(body).toContainText('The lock is gone now.')
   await expect(body).toContainText('Suggested: Retry. Nothing was applied.')
   await expect(view.getByTestId('action')).toHaveText(['Retry', 'Roll back⌘2'])
-  await expect(view.getByTestId('action').first().locator('kbd')).toHaveAttribute('aria-label', 'Return')
+  // Each action's key, drawn on its button and said with the card.
+  await expect(view.getByTestId('action').first().locator('kbd svg')).toBeVisible()
+  const picked = view.locator('[role=option][aria-selected=true]')
+  await expect(picked).toHaveAccessibleDescription(/Retry: Return\. Roll back: Command 2\./)
   await expect.poll(() => cards(view)).toContainEqual(['The deploy stopped at a migration', 'up'])
   await app.close()
 
