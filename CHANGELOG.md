@@ -108,6 +108,15 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- Snoozed cards and held answers come back on time after the Mac sleeps (they were late by the
+  time asleep).
+- Settings no longer breaks config.toml when a list in it is written over several lines, and
+  won't write a value that would make it unreadable.
+- Pico finds the hub again if it wasn't running at first or restarted; one that can't run is
+  reported, not a crash. A second hub can't start on the same folder.
+- Clicking Ordering or Grouping in Display options no longer picks a value; clicking Amount in
+  Custom snooze no longer lowers it. ⌘Z works on every keyboard layout.
+- Text in Settings' fields follows the text size; clearing the hotkey field puts it back.
 - A primary button under the pointer kept its label as clear as WCAG AA asks: it faded, and its
   label fell to 3.75:1.
 - Hovering over a card or a menu's item highlights it. Cards had no hover shade, and items in

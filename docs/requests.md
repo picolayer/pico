@@ -248,3 +248,9 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Everything ready for updates, so Check for Updates… works once releases start: the updater
   (signed releases only), the release tool, the steps in docs/releasing.md, and a way to try an
   update before then.
+- [x] Make sure there are no bugs or dead code, the code is well organized and engineered, follows
+  each language's and library's best practices, has no long comments or slop, reimplements
+  nothing a library should do, and has clear central architecture docs. Four reviews (the hub,
+  the main process and shared code, the inbox, Settings and styles); the bugs and clean-ups they
+  found fixed; docs/architecture.md. Bigger refactors listed for you to decide on.
+
