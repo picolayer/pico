@@ -1,0 +1,117 @@
+# Architecture
+
+How the code is laid out and how its parts talk. [model.md](model.md) is the design (what Pico's
+concepts are and why); this is where each part of it lives now. [rust.md](rust.md) is how we write
+Rust.
+
+## The shape
+
+```
+ pico-hub (Rust, its own process)          Pico (Electron)
+ ┌────────────────────────────┐   HTTP    ┌──────────────────────┐   IPC   ┌─────────────────────┐
+ │ events (SQLite, append-only)│ ◀──────── │ main process         │ ◀────── │ windows (React)     │
+ │   │                        │  intents  │  hub client, token   │ intents │  panel / window /   │
+ │   ▼                        │           │  config.toml, themes │         │  island: the inbox  │
+ │ model: cards, requests     │ ────────▶ │  windows, menus,     │ ──────▶ │  settings           │
+ │   │                        │  view +   │  hotkey, telemetry   │ view +  │                     │
+ │   ▼                        │  patches  │                      │ patches │                     │
+ │ API + live stream (SSE)    │  (SSE)    └──────────────────────┘         └─────────────────────┘
+ └────────────────────────────┘
+```
+
+- **The hub is the only writer.** Everything that happens is an event appended to its log; what
+  clients show (the view) is built from the log and can be built again from it.
+- **Clients send intents and draw views.** The app never changes a card itself: it asks the hub
+  (answer, undo, snooze…) and draws the patch that comes back on the stream.
+- **The main process holds everything privileged**: the hub's token, the file system, config.
+  Windows only draw and send, through a typed bridge.
+
+## The hub (`crates/`)
+
+| Crate / file | Does |
+|---|---|
+| `protocol` | What hub and clients say: `View`, `Patch`, `Card`, `CardState` (up, held, later), intents (`Say`, `Answer`, `Snooze`), `Problem` (an error code a client can put in its own words). |
+| `hub/src/events.rs` | The log: an append-only SQLite table (triggers refuse updates and deletes). `Kind` is every event. |
+| `hub/src/model.rs`, `cards.rs`, `requests.rs` | The view, built one event at a time. `Cards::next_due` / `next_time` say which held answer closes or snoozed card wakes next. |
+| `hub/src/hub.rs` | `Hub`: checks an intent, appends its event, applies it, broadcasts the patch — under one lock, so clients hear changes in log order. `settle()` closes held cards and wakes snoozed ones whose time has come. |
+| `hub/src/server.rs` | The axum API behind a bearer token, the SSE stream (resumable from a cursor), and the task that settles cards on time. |
+| `hub/src/main.rs` | `pico-hub serve | card | demo`. |
+| `client` | A blocking Rust client of the API (used by the hub's end-to-end tests). |
+
+Keys: a card is `c<seq>` (the event that put it up), what you said is `m<seq>`. Developer mode
+shows them on rows.
+
+## The desktop app (`desktop/src/`)
+
+### `shared/` — no Electron, used by both sides
+
+| File | Is |
+|---|---|
+| `protocol.ts` | The hub's types, mirrored, and `apply(view, patch)`. |
+| `api.ts`, `ipc.ts` | What a window can ask the app (`window.pico`), and the IPC messages by name, typed both ways. |
+| `config.ts`, `edit.ts` | `config.toml`: parsing and checking it, the template written the first time, and changing one setting while keeping the file's comments and order. |
+| `panel.ts` | The inbox's state as a reducer: the view, sends not yet confirmed, the lens (find, filters, ordering, grouping), which row is picked and which card open. |
+| `snooze.ts`, `cards.ts` | Snooze options (parse, when each ends, menu order, names) and how card rows look. |
+| `look.ts`, `themes.ts`, `legible.ts`, `color.ts` | Themes → CSS variables; contrast and colour-blindness adjustments (WCAG maths in `color.ts`). |
+| `i18n/` | Catalogs (`en.ts`; every other language is typed as English), Intl formatting, the made-up test languages. |
+| `spoken.ts`, `time.ts` | What a screen reader is told; ages. |
+| `developer.ts`, `surfaces.ts`, `hotkey.ts`, `updates.ts` | Developer mode's files, window sizes, hotkey parsing, update states. |
+
+### `main/` — the main process
+
+| File | Does |
+|---|---|
+| `index.ts` | Starts everything: settings (read, watch, apply), the hub connection and relay to windows, Settings window, menus, tray, hotkey, IPC handlers. |
+| `hub.ts` | Finds or starts `pico-hub`, calls its API, follows its stream (reconnecting from the last cursor). |
+| `surface.ts`, `spotlight.ts`, `window.ts`, `island.ts`, `mac.ts` | The three views (one at a time, Settings → View) and the macOS details they need (the notch, panels that don't activate the app). |
+| `pages.ts`, `ipc.ts` | Loading a page; typed `hear` / `respond` / `tell`. |
+| `developer.ts`, `telemetry.ts`, `feedback.ts` | Developer mode: the telemetry log and card feedback (`developer/` in Pico's folder). |
+
+### `preload/index.ts`
+
+The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.ts`.
+
+### `renderer/` — the windows, in React
+
+| Path | Is |
+|---|---|
+| `panel/`, `window/`, `island/`, `settings/` | One page each (`*.html` + `main.tsx`). The first three show the same inbox. |
+| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (the field and its caret), `Announcer.tsx`. |
+| `settings/` | Settings and its pieces (`CardDesigner`, `SnoozeOptions`, `FontPicker`, `IconPicker`, `Developer`). |
+| `components/ui/` | shadcn (`base-mira`, on Base UI) controls, ours to edit; Pico's changes are noted at the top of each. `components/` holds our own (`segments`, `calendar`). |
+| `i18n.tsx`, `developer.tsx`, `look.ts`, `api.ts` | Providers and hooks: the language and direction, developer mode, the theme, `window.pico`. |
+| `styles.css` | Tailwind and Pico's CSS, in sections by part. |
+
+## How things flow
+
+- **Something on the hub changes** → its patch goes out on the stream → `main/hub.ts` `follow` →
+  `index.ts` keeps its own copy of the view and relays the patch to every window following →
+  `panel.ts` `reduce` applies it → the rows that changed draw again (`Rows` and `CardRow` are
+  memoized).
+- **You act on a card** → `Inbox` calls `window.pico.answer` (or `snooze`…) → main calls the hub →
+  the hub's patch comes back the same way as any other change; the call itself only returns why
+  it failed, shown on the card.
+- **A setting changes** (Settings, or `config.toml` by hand) → `edit.ts` writes the file →
+  main reads it again (`applySettings`) and sends the settings to every window → each applies the
+  look and language.
+
+## Rules that hold it together
+
+- The hub's log is never changed; new behaviour is new events, applied in `cards.rs` / `model.rs`,
+  with a test that the view built again from the log is the same.
+- Every user-facing word comes from the catalog (`useT()` / `messages()`); tests in a made-up
+  language fail on any that doesn't.
+- Every control is named for a screen reader; axe runs over each view and popup in the tests.
+- Colours come from the theme's variables, never written in CSS (so contrast and colour-blindness
+  settings reach them).
+- Speed has budgets (`bun run profile`, `scripts/release-check`); a change that misses one isn't
+  done.
+
+## Tests
+
+| Where | What |
+|---|---|
+| `crates/*/tests`, `#[cfg(test)]` | The hub's behaviour as stories, its API end to end, its budgets with 100k events. |
+| `desktop/test` | Unit tests of `shared/` and the main process's pure parts (Vitest). |
+| `desktop/e2e` | The real app and a real hub, windows hidden (Playwright): one spec per feature, plus `a11y` and `i18n` sweeps. |
+| `desktop/profile` | Frame timings on screen, against the budgets. |

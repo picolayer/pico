@@ -9,6 +9,9 @@ well, until this one covers it.
 
 ## What's here
 
+[docs/architecture.md](docs/architecture.md) maps the code: each part, how data flows between
+them, and the rules that hold it together.
+
 | Part | Is |
 |---|---|
 | `crates/hub` | The hub: one per person, the only writer. An append-only event log, views built from it, and an HTTP API with a live stream of changes. Runs as its own process (`pico-hub serve`). |
