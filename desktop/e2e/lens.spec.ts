@@ -186,6 +186,42 @@ test('in the island, a popup reaches past the island and a click beside it close
   await app.close()
 })
 
+test('in the island, a field’s values open to the right of the filter menu, all of them in sight', async () => {
+  const { app, view, dir } = await launch({ view: 'island' })
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+  await app.evaluate(() => (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey())
+  await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
+  for (const field of ['types', 'priorities']) {
+    await view.getByTestId('filter').click()
+    await view.getByTestId(`field-${field}`).click()
+    const values = view.locator('[data-slot=dropdown-menu-sub-content]')
+    await expect(values).toHaveAttribute('data-side', 'right')
+    const box = await values.boundingBox()
+    const width = await view.evaluate(() => innerWidth)
+    expect(box && box.x + box.width).toBeLessThanOrEqual(width)
+    await view.keyboard.press('Escape')
+    await expect(view.getByLabel('Add filter')).toHaveCount(0)
+  }
+  await app.close()
+})
+
+test('a popup’s keys are its own: ↓ moves in it, not in the inbox, and Esc closes it, not the island', async () => {
+  const { app, view, dir } = await launch({ view: 'island' })
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+  await app.evaluate(() => (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey())
+  await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
+  await view.getByTestId('filter').click()
+  await expect(view.getByLabel('Add filter')).toBeFocused()
+  await view.keyboard.press('ArrowDown')
+  await expect(view.getByTestId('field-types')).toHaveAttribute('data-highlighted')
+  await expect(view.locator('.card.selected')).toHaveCount(0)
+  await view.keyboard.press('Escape')
+  await expect(view.getByLabel('Add filter')).toHaveCount(0)
+  await expect(view.getByTestId('prompt')).toBeFocused()
+  await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
+  await app.close()
+})
+
 test('with unread first, an unread card opened stays where it is until it closes', async () => {
   const { app, view } = await filled()
   const prompt = view.getByTestId('prompt')

@@ -91,7 +91,7 @@ const drawn = {
 export function island(): Surface {
   const w = new BrowserWindow({
     ...drawn,
-    width: ISLAND.width + ISLAND.room * 2,
+    width: ISLAND.width + ISLAND.reach * 2,
     height: ISLAND.maxHeight + ISLAND.room,
     transparent: true,
     backgroundColor: '#00000000',
@@ -124,7 +124,7 @@ export function island(): Surface {
   const place = () => {
     if (w.isDestroyed()) return
     const b = screen.getPrimaryDisplay().bounds
-    const width = ISLAND.width + ISLAND.room * 2
+    const width = ISLAND.width + ISLAND.reach * 2
     const centre = notch ? b.x + notch.x + notch.width / 2 : b.x + b.width / 2
     w.setBounds({
       x: Math.round(centre - width / 2),

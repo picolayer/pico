@@ -5,8 +5,10 @@
 export const PANEL = { width: 680, height: 440, room: 28 }
 
 /** The island open: how wide, how tall it may grow with what it shows (below the notch), its
- * corners, and the room around it in its window for its top corners' curves. */
-export const ISLAND = { width: 640, maxHeight: 420, radius: 24, room: 16 }
+ * corners, the room below it in its window, and either side of it there: room for its top
+ * corners' curves and for popups reaching past it (a filter's values open to the right of its
+ * menu, as menus do, not back over it). The pointer goes through all that room. */
+export const ISLAND = { width: 640, maxHeight: 420, radius: 24, room: 16, reach: 160 }
 
 /** Where the island opens out of: the notch, in points, or none (a screen without one), and the
  * menu bar's height (a notch, a pill or nothing stands in for one there, as Settings says, as

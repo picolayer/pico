@@ -64,6 +64,10 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- In the island, a filter's values open to the right of the "Add filter…" menu, as menus do: they
+  opened back over it, on the left, for want of room in the island's window.
+- Esc in a popup (filters, display options) closes only the popup; it also put the island or the
+  panel away. ↓ and ↑ in a menu move in the menu, no longer the pick in the inbox behind it.
 - A popup over the island (display options, filters) closes as the island goes back into the
   notch, or as Pico loses the keyboard: it stayed on screen, and the island's window kept taking
   clicks where it was.

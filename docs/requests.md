@@ -145,6 +145,11 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Bug: the display options stayed on screen after the island went back into the notch (and the
   island's window kept taking clicks there). What's open over the inbox closes as the island
   goes, or as Pico loses the keyboard.
+- [x] A filter's values (Type, Priority) open to the right of the "Add filter…" menu, as menus do,
+  not back over it on the left: the island's window has room past its sides for them now (the
+  pointer still goes through there). The panel and the window end at their edges, so there they
+  still open to the left. Found on the way and fixed: Esc in a popup also put the island (or the
+  panel) away, and ↓ ↑ in a menu moved the pick in the inbox behind it.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

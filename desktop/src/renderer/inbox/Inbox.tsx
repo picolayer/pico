@@ -220,8 +220,9 @@ export function Inbox(props: {
     [api, problem],
   )
 
-  const onKey = (e: KeyboardEvent) => {
-    if (e.nativeEvent.isComposing) return
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    // A popup's keys are its own: React brings them here from its portal, outside the inbox.
+    if (e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return
     const card = openCard(state)
     const picked = state.view.cards.find((c) => c.key === state.selected)
     const pickedCard = picked?.state === 'up' ? picked : null
