@@ -5,7 +5,7 @@
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 
 use pico_hub::Hub;
-use pico_protocol::{Answer, Block, CardContent, CardKind, CardOption, Priority};
+use pico_protocol::{Answer, Block, CardContent, CardKind, CardOption, Key, Priority};
 use std::time::{Duration, Instant};
 
 /// The 95th percentile of `n` runs of `f`.
@@ -51,7 +51,7 @@ fn the_hub_keeps_its_budgets_with_100k_events() {
         hub.say(&format!("request number {i}: fix the flaky test in ingest")).unwrap();
     }
     // A thousand cards waiting: far more than anyone should have.
-    let keys: Vec<String> = (0..1_000).map(|i| hub.put_up(card(i)).unwrap().key).collect();
+    let keys: Vec<Key> = (0..1_000).map(|i| hub.put_up(card(i)).unwrap().key).collect();
     let say = p95(200, || {
         hub.say("check the deploy").unwrap();
     });
@@ -60,7 +60,7 @@ fn the_hub_keeps_its_budgets_with_100k_events() {
         i += 1;
         hub.put_up(card(i)).unwrap();
     });
-    let mut next = keys.iter();
+    let mut next = keys.iter().copied();
     let answer = p95(200, || {
         hub.answer(next.next().unwrap(), Answer::Done).unwrap();
     });

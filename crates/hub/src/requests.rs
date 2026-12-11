@@ -1,7 +1,7 @@
 //! What you said, as the panel shows it: built from the log, one event at a time.
 
 use crate::events::{Event, Kind};
-use pico_protocol::{Request, VIEW_LIMIT};
+use pico_protocol::{Key, Request, VIEW_LIMIT};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -12,17 +12,17 @@ pub struct Requests {
 
 impl Requests {
     /// Take in one event; the key of the request it made, if it made one.
-    pub fn apply(&mut self, e: &Event) -> Option<String> {
+    pub fn apply(&mut self, e: &Event) -> Option<Key> {
         let Kind::Said { text } = &e.kind else { return None };
         let r = said(e.seq, e.at, Arc::clone(text));
-        let key = r.key.clone();
+        let key = r.key;
         self.by_seq.insert(r.seq, r);
         Some(key)
     }
 
-    /// The request at `key` (`m12`).
-    pub fn get(&self, key: &str) -> Option<&Request> {
-        self.by_seq.get(&key.strip_prefix('m')?.parse().ok()?)
+    /// The request said as event `seq`.
+    pub fn get(&self, seq: u64) -> Option<&Request> {
+        self.by_seq.get(&seq)
     }
 
     /// The newest [`VIEW_LIMIT`], newest first.
@@ -31,12 +31,7 @@ impl Requests {
     }
 }
 
-/// The key of what you said as event `seq`.
-pub fn key_of(seq: u64) -> String {
-    format!("m{seq}")
-}
-
 /// The request for something you said, as event `seq`.
 pub fn said(seq: u64, at: i64, text: Arc<str>) -> Request {
-    Request { key: key_of(seq), seq, text, at }
+    Request { key: Key::Request(seq), seq, text, at }
 }

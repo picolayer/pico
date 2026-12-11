@@ -1,9 +1,9 @@
-use crate::cards::{Due, key_of};
+use crate::cards::Due;
 use crate::events::{Actor, Event, Kind, Log};
 use crate::model::{Model, touches};
 use crate::requests::said;
 use anyhow::Result;
-use pico_protocol::{Answer, Card, CardContent, CardState, Patch, Request, View};
+use pico_protocol::{Answer, Card, CardContent, CardState, Key, Patch, Request, View};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -25,19 +25,19 @@ pub enum SayError {
 #[derive(Debug, thiserror::Error)]
 pub enum CardError {
     #[error("there's no card {0} in the inbox")]
-    NotFound(String),
+    NotFound(Key),
     #[error("{0}")]
     Invalid(String),
     #[error("card {0} isn't up: it's answered or snoozed")]
-    NotUp(String),
+    NotUp(Key),
     #[error("card {0} has no answer to take back")]
-    NotHeld(String),
+    NotHeld(Key),
     #[error("card {0} isn't snoozed")]
-    NotLater(String),
+    NotLater(Key),
     #[error("that time has passed")]
     Past,
     #[error("card {key} has no option {option:?}")]
-    NoSuchOption { key: String, option: String },
+    NoSuchOption { key: Key, option: String },
     #[error("couldn't keep it: {0:#}")]
     Store(#[from] anyhow::Error),
 }
@@ -63,8 +63,8 @@ struct Inner {
 
 impl Inner {
     /// The card at `key`, if it's in the inbox.
-    fn card(&self, key: &str) -> Result<&Card, CardError> {
-        self.model.card(key).ok_or_else(|| CardError::NotFound(key.into()))
+    fn card(&self, key: Key) -> Result<&Card, CardError> {
+        self.model.card(key).ok_or(CardError::NotFound(key))
     }
 }
 
@@ -151,68 +151,77 @@ impl Hub {
         }
         let mut inner = self.inner();
         let event = self.commit(&mut inner, Actor::Pico, Kind::CardUp { card }, self.now())?;
-        Ok(inner.card(&key_of(event.seq))?.clone())
+        Ok(inner.card(Key::Card(event.seq))?.clone())
     }
 
     /// You opened card `key`: it's no longer new, on any device.
-    pub fn open_card(&self, key: &str) -> Result<Card, CardError> {
+    pub fn open_card(&self, key: Key) -> Result<Card, CardError> {
         let mut inner = self.inner();
-        if inner.card(key)?.is_new() {
-            self.commit(&mut inner, Actor::You, Kind::CardOpened { key: key.into() }, self.now())?;
+        let card = inner.card(key)?;
+        if card.is_new() {
+            let card = card.seq;
+            self.commit(&mut inner, Actor::You, Kind::CardOpened { card }, self.now())?;
         }
         Ok(inner.card(key)?.clone())
     }
 
     /// You answered card `key`: held for a while, then it closes unless you take it back.
-    pub fn answer(&self, key: &str, answer: Answer) -> Result<Card, CardError> {
+    pub fn answer(&self, key: Key, answer: Answer) -> Result<Card, CardError> {
         let mut inner = self.inner();
         let card = inner.card(key)?;
         if !matches!(card.state, CardState::Up { .. }) {
-            return Err(CardError::NotUp(key.into()));
+            return Err(CardError::NotUp(key));
         }
         if let Answer::Chose { option } = &answer
             && !card.content.options.iter().any(|o| &o.id == option)
         {
-            return Err(CardError::NoSuchOption { key: key.into(), option: option.clone() });
+            return Err(CardError::NoSuchOption { key, option: option.clone() });
         }
+        let card = card.seq;
         let now = self.now();
-        let kind = Kind::CardAnswered { key: key.into(), answer, until: now + self.hold_ms };
+        let kind = Kind::CardAnswered { card, answer, until: now + self.hold_ms };
         self.commit(&mut inner, Actor::You, kind, now)?;
         Ok(inner.card(key)?.clone())
     }
 
     /// You took back your answer to card `key` before it counted: it's up again.
-    pub fn undo(&self, key: &str) -> Result<Card, CardError> {
+    pub fn undo(&self, key: Key) -> Result<Card, CardError> {
         let mut inner = self.inner();
-        if !matches!(inner.card(key)?.state, CardState::Held { .. }) {
-            return Err(CardError::NotHeld(key.into()));
+        let card = inner.card(key)?;
+        if !matches!(card.state, CardState::Held { .. }) {
+            return Err(CardError::NotHeld(key));
         }
-        self.commit(&mut inner, Actor::You, Kind::CardUnheld { key: key.into() }, self.now())?;
+        let card = card.seq;
+        self.commit(&mut inner, Actor::You, Kind::CardUnheld { card }, self.now())?;
         Ok(inner.card(key)?.clone())
     }
 
     /// You snoozed card `key` until `until` (none: until you bring it back): out of sight till
     /// then. A snoozed card can be snoozed again, to another time.
-    pub fn snooze(&self, key: &str, until: Option<i64>) -> Result<Card, CardError> {
+    pub fn snooze(&self, key: Key, until: Option<i64>) -> Result<Card, CardError> {
         let mut inner = self.inner();
-        if !matches!(inner.card(key)?.state, CardState::Up { .. } | CardState::Later { .. }) {
-            return Err(CardError::NotUp(key.into()));
+        let card = inner.card(key)?;
+        if !matches!(card.state, CardState::Up { .. } | CardState::Later { .. }) {
+            return Err(CardError::NotUp(key));
         }
+        let card = card.seq;
         let now = self.now();
         if until.is_some_and(|u| u <= now) {
             return Err(CardError::Past);
         }
-        self.commit(&mut inner, Actor::You, Kind::CardSnoozed { key: key.into(), until }, now)?;
+        self.commit(&mut inner, Actor::You, Kind::CardSnoozed { card, until }, now)?;
         Ok(inner.card(key)?.clone())
     }
 
     /// You brought snoozed card `key` back before its time: it's up again.
-    pub fn unsnooze(&self, key: &str) -> Result<Card, CardError> {
+    pub fn unsnooze(&self, key: Key) -> Result<Card, CardError> {
         let mut inner = self.inner();
-        if !matches!(inner.card(key)?.state, CardState::Later { .. }) {
-            return Err(CardError::NotLater(key.into()));
+        let card = inner.card(key)?;
+        if !matches!(card.state, CardState::Later { .. }) {
+            return Err(CardError::NotLater(key));
         }
-        self.commit(&mut inner, Actor::You, Kind::CardUnsnoozed { key: key.into() }, self.now())?;
+        let card = card.seq;
+        self.commit(&mut inner, Actor::You, Kind::CardUnsnoozed { card }, self.now())?;
         Ok(inner.card(key)?.clone())
     }
 
@@ -225,8 +234,8 @@ impl Hub {
             let now = self.now();
             let kind = match inner.model.next_due(now) {
                 None => return Ok(settled),
-                Some(Due::Close(key, answer)) => Kind::CardClosed { key, answer },
-                Some(Due::Wake(key)) => Kind::CardWoke { key },
+                Some(Due::Close(card, answer)) => Kind::CardClosed { card, answer },
+                Some(Due::Wake(card)) => Kind::CardWoke { card },
             };
             self.commit(&mut inner, Actor::Pico, kind, now)?;
             settled += 1;
@@ -252,12 +261,12 @@ impl Hub {
     /// last change. Applied to the view as of `cursor`, they give the view now.
     pub fn since(&self, cursor: u64) -> Result<Vec<Patch>> {
         let inner = self.inner();
-        let mut last: HashMap<String, u64> = HashMap::new();
+        let mut last: HashMap<Key, u64> = HashMap::new();
         for e in inner.log.after(cursor)? {
             last.insert(touches(&e), e.seq);
         }
         let mut patches: Vec<Patch> =
-            last.into_iter().map(|(key, seq)| Patch { cursor: seq, value: inner.model.item(&key), key }).collect();
+            last.into_iter().map(|(key, seq)| Patch { cursor: seq, value: inner.model.item(key), key }).collect();
         patches.sort_by_key(|p| p.cursor);
         Ok(patches)
     }

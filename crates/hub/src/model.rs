@@ -1,10 +1,10 @@
 //! Everything clients show, built from the log: what you said and the cards in the inbox. Each
 //! event changes at most one item, named by its key.
 
-use crate::cards::{self, Cards, Due};
+use crate::cards::{Cards, Due};
 use crate::events::{Event, Kind};
-use crate::requests::{self, Requests};
-use pico_protocol::{Card, Item, Patch, View};
+use crate::requests::Requests;
+use pico_protocol::{Card, Item, Key, Patch, View};
 
 #[derive(Default)]
 pub struct Model {
@@ -27,19 +27,23 @@ impl Model {
     pub fn apply(&mut self, e: &Event) -> Option<Patch> {
         self.cursor = self.cursor.max(e.seq);
         let key = self.requests.apply(e).or_else(|| self.cards.apply(e))?;
-        Some(Patch { cursor: e.seq, value: self.item(&key), key })
+        Some(Patch { cursor: e.seq, value: self.item(key), key })
     }
 
     /// What's at `key` now (`None`: nothing, or a card that has closed).
-    pub fn item(&self, key: &str) -> Option<Item> {
-        if let Some(r) = self.requests.get(key) {
-            return Some(Item::Request(r.clone()));
+    pub fn item(&self, key: Key) -> Option<Item> {
+        match key {
+            Key::Request(seq) => self.requests.get(seq).map(|r| Item::Request(r.clone())),
+            Key::Card(seq) => self.cards.get(seq).map(|c| Item::Card(c.clone())),
         }
-        self.cards.get(key).map(|c| Item::Card(c.clone()))
     }
 
-    pub fn card(&self, key: &str) -> Option<&Card> {
-        self.cards.get(key)
+    /// The card at `key`, if it's in the inbox.
+    pub fn card(&self, key: Key) -> Option<&Card> {
+        match key {
+            Key::Card(seq) => self.cards.get(seq),
+            Key::Request(_) => None,
+        }
     }
 
     /// When the next card's time comes (a hold ending, a snooze over), if any's will.
@@ -63,16 +67,16 @@ impl Model {
 }
 
 /// The key of what `e` changes, without applying it.
-pub fn touches(e: &Event) -> String {
+pub fn touches(e: &Event) -> Key {
     match &e.kind {
-        Kind::Said { .. } => requests::key_of(e.seq),
-        Kind::CardUp { .. } => cards::key_of(e.seq),
-        Kind::CardOpened { key }
-        | Kind::CardAnswered { key, .. }
-        | Kind::CardUnheld { key }
-        | Kind::CardClosed { key, .. }
-        | Kind::CardSnoozed { key, .. }
-        | Kind::CardWoke { key }
-        | Kind::CardUnsnoozed { key } => key.clone(),
+        Kind::Said { .. } => Key::Request(e.seq),
+        Kind::CardUp { .. } => Key::Card(e.seq),
+        Kind::CardOpened { card }
+        | Kind::CardAnswered { card, .. }
+        | Kind::CardUnheld { card }
+        | Kind::CardClosed { card, .. }
+        | Kind::CardSnoozed { card, .. }
+        | Kind::CardWoke { card }
+        | Kind::CardUnsnoozed { card } => Key::Card(*card),
     }
 }

@@ -21,7 +21,7 @@
 //! their snoozes do.
 
 use crate::{CardError, Hub, SayError};
-use axum::extract::rejection::{JsonRejection, QueryRejection};
+use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
@@ -30,7 +30,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures::stream::{self, StreamExt as _};
-use pico_protocol::{Answer, Card, CardContent, Health, Patch, Problem, Say, Snooze, View};
+use pico_protocol::{Answer, Card, CardContent, Health, Key, Patch, Problem, ProblemCode, Say, Snooze, View};
 use serde::Deserialize;
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -138,38 +138,50 @@ async fn signal() {
 }
 
 /// An error the client sees: a status, and a [`Problem`] (a code, and a sentence) as JSON.
-struct Failure(StatusCode, &'static str, String);
+struct Failure(StatusCode, ProblemCode, String);
 
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
-        (self.0, Json(Problem { code: self.1.into(), message: self.2 })).into_response()
+        (self.0, Json(Problem { code: self.1, message: self.2 })).into_response()
     }
 }
 
 impl From<anyhow::Error> for Failure {
     fn from(e: anyhow::Error) -> Failure {
-        Failure(StatusCode::INTERNAL_SERVER_ERROR, "internal", format!("{e:#}"))
+        Failure(StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Internal, format!("{e:#}"))
     }
 }
 
 // What doesn't parse is refused as any other problem is, not in axum's own words alone.
 impl From<JsonRejection> for Failure {
     fn from(e: JsonRejection) -> Failure {
-        Failure(StatusCode::UNPROCESSABLE_ENTITY, "invalid", e.body_text())
+        Failure(StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid, e.body_text())
     }
 }
 
 impl From<QueryRejection> for Failure {
     fn from(e: QueryRejection) -> Failure {
-        Failure(StatusCode::UNPROCESSABLE_ENTITY, "invalid", e.body_text())
+        Failure(StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid, e.body_text())
+    }
+}
+
+// A path naming something that can't be a key names nothing there is.
+impl From<PathRejection> for Failure {
+    fn from(e: PathRejection) -> Failure {
+        match e {
+            PathRejection::FailedToDeserializePathParams(e) => {
+                Failure(StatusCode::NOT_FOUND, ProblemCode::NotFound, e.body_text())
+            }
+            e => Failure(StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Internal, e.body_text()),
+        }
     }
 }
 
 impl From<SayError> for Failure {
     fn from(e: SayError) -> Failure {
         let (status, code) = match e {
-            SayError::Blank => (StatusCode::UNPROCESSABLE_ENTITY, "blank"),
-            SayError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, "store"),
+            SayError::Blank => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Blank),
+            SayError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Store),
         };
         Failure(status, code, e.to_string())
     }
@@ -178,14 +190,14 @@ impl From<SayError> for Failure {
 impl From<CardError> for Failure {
     fn from(e: CardError) -> Failure {
         let (status, code) = match e {
-            CardError::NotFound(_) => (StatusCode::NOT_FOUND, "not_found"),
-            CardError::Invalid(_) => (StatusCode::UNPROCESSABLE_ENTITY, "invalid"),
-            CardError::NoSuchOption { .. } => (StatusCode::UNPROCESSABLE_ENTITY, "no_such_option"),
-            CardError::NotUp(_) => (StatusCode::CONFLICT, "not_up"),
-            CardError::NotHeld(_) => (StatusCode::CONFLICT, "not_held"),
-            CardError::NotLater(_) => (StatusCode::CONFLICT, "not_later"),
-            CardError::Past => (StatusCode::UNPROCESSABLE_ENTITY, "past"),
-            CardError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, "store"),
+            CardError::NotFound(_) => (StatusCode::NOT_FOUND, ProblemCode::NotFound),
+            CardError::Invalid(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid),
+            CardError::NoSuchOption { .. } => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NoSuchOption),
+            CardError::NotUp(_) => (StatusCode::CONFLICT, ProblemCode::NotUp),
+            CardError::NotHeld(_) => (StatusCode::CONFLICT, ProblemCode::NotHeld),
+            CardError::NotLater(_) => (StatusCode::CONFLICT, ProblemCode::NotLater),
+            CardError::Past => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Past),
+            CardError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Store),
         };
         Failure(status, code, e.to_string())
     }
@@ -203,7 +215,7 @@ async fn auth(State(s): State<AppState>, req: Request, next: Next) -> Response {
     if token == Some(&*s.token) {
         next.run(req).await
     } else {
-        Failure(StatusCode::UNAUTHORIZED, "unauthorized", "a token is needed".into()).into_response()
+        Failure(StatusCode::UNAUTHORIZED, ProblemCode::Unauthorized, "a token is needed".into()).into_response()
     }
 }
 
@@ -232,34 +244,40 @@ async fn put_up(
     Ok(Json(blocking(&s.hub, move |hub| hub.put_up(card)).await??))
 }
 
-async fn open_card(State(s): State<AppState>, Path(key): Path<String>) -> Result<Json<Card>, Failure> {
-    Ok(Json(blocking(&s.hub, move |hub| hub.open_card(&key)).await??))
+/// The key a card's path names.
+type CardKey = Result<Path<Key>, PathRejection>;
+
+async fn open_card(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
+    let Path(key) = key?;
+    Ok(Json(blocking(&s.hub, move |hub| hub.open_card(key)).await??))
 }
 
 async fn answer(
     State(s): State<AppState>,
-    Path(key): Path<String>,
+    key: CardKey,
     answer: Result<Json<Answer>, JsonRejection>,
 ) -> Result<Json<Card>, Failure> {
-    let Json(answer) = answer?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.answer(&key, answer)).await??))
+    let (Path(key), Json(answer)) = (key?, answer?);
+    Ok(Json(blocking(&s.hub, move |hub| hub.answer(key, answer)).await??))
 }
 
-async fn undo(State(s): State<AppState>, Path(key): Path<String>) -> Result<Json<Card>, Failure> {
-    Ok(Json(blocking(&s.hub, move |hub| hub.undo(&key)).await??))
+async fn undo(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
+    let Path(key) = key?;
+    Ok(Json(blocking(&s.hub, move |hub| hub.undo(key)).await??))
 }
 
 async fn snooze(
     State(s): State<AppState>,
-    Path(key): Path<String>,
+    key: CardKey,
     snooze: Result<Json<Snooze>, JsonRejection>,
 ) -> Result<Json<Card>, Failure> {
-    let Json(snooze) = snooze?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.snooze(&key, snooze.until)).await??))
+    let (Path(key), Json(snooze)) = (key?, snooze?);
+    Ok(Json(blocking(&s.hub, move |hub| hub.snooze(key, snooze.until)).await??))
 }
 
-async fn unsnooze(State(s): State<AppState>, Path(key): Path<String>) -> Result<Json<Card>, Failure> {
-    Ok(Json(blocking(&s.hub, move |hub| hub.unsnooze(&key)).await??))
+async fn unsnooze(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
+    let Path(key) = key?;
+    Ok(Json(blocking(&s.hub, move |hub| hub.unsnooze(key)).await??))
 }
 
 async fn view(State(s): State<AppState>) -> Result<Json<View>, Failure> {
@@ -278,7 +296,11 @@ async fn stream(State(s): State<AppState>, q: Result<Query<After>, QueryRejectio
     // The client loads the view again instead.
     let cursor = blocking(&s.hub, Hub::cursor).await?;
     if q.after > cursor {
-        return Err(Failure(StatusCode::CONFLICT, "ahead", format!("the log ends at {cursor}, before {}", q.after)));
+        return Err(Failure(
+            StatusCode::CONFLICT,
+            ProblemCode::Ahead,
+            format!("the log ends at {cursor}, before {}", q.after),
+        ));
     }
     // Subscribe before reading what was missed, so nothing falls between the two.
     let live = BroadcastStream::new(s.hub.subscribe());

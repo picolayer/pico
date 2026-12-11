@@ -1,27 +1,58 @@
-//! `pico-hub serve [--dir DIR] [--port PORT]`: run the hub. It keeps its log in DIR (by default
+//! `pico-hub [serve] [--dir DIR] [--port PORT]`: run the hub. It keeps its log in DIR (by default
 //! Pico's folder in Application Support), and writes its port and token there for clients.
 //!
 //! `pico-hub card [--dir DIR] FILE`: put a card up in the running hub's inbox, its content as
 //! JSON (`-` reads it from standard input). `pico-hub demo [--dir DIR]`: put up a few examples.
 //!
-//! `PICO_HOLD_MS` sets how long an answer can be taken back (5 s unless set; tests set less).
+//! `PICO_HOLD_MS` (or `--hold-ms`) sets how long an answer can be taken back (5 s unless set;
+//! tests set less).
 
-use anyhow::{Context as _, Result, bail};
+use anyhow::{Context as _, Result};
+use clap::{Args, Parser, Subcommand};
 use pico_hub::{HOLD_MS, Hub, default_dir, server};
 use pico_protocol::{CardContent, Listening};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-const DEFAULT_PORT: u16 = 7610;
-
 /// The examples `pico-hub demo` puts up.
 const DEMO: &str = include_str!("demo.json");
 
+/// Pico's hub: the log, the view built from it, and the API clients use.
+#[derive(Parser)]
+#[command(version, args_conflicts_with_subcommands = true)]
+struct Cli {
+    /// Where the hub keeps its log, token and port.
+    #[arg(long, global = true, default_value_os_t = default_dir())]
+    dir: PathBuf,
+    #[command(subcommand)]
+    command: Option<Command>,
+    /// With no command, the hub serves.
+    #[command(flatten)]
+    serve: Serve,
+}
+
+#[derive(Subcommand)]
 enum Command {
-    Serve,
-    Card,
+    /// Run the hub (what `pico-hub` alone does).
+    Serve(Serve),
+    /// Put a card up in the running hub's inbox.
+    Card {
+        /// The card's content, as JSON (`-`: standard input).
+        file: PathBuf,
+    },
+    /// Put up a few example cards.
     Demo,
+}
+
+#[derive(Args)]
+struct Serve {
+    /// The port to listen on, on 127.0.0.1 (0: any free one).
+    #[arg(long, default_value_t = 7610)]
+    port: u16,
+    /// How long an answer can be taken back, in milliseconds (5000 unless set; tests set less).
+    #[arg(long, env = "PICO_HOLD_MS")]
+    hold_ms: Option<u32>,
 }
 
 fn main() -> Result<()> {
@@ -29,44 +60,26 @@ fn main() -> Result<()> {
         .with_env_filter(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with_writer(std::io::stderr)
         .init();
-    let mut args = std::env::args().skip(1);
-    let command = match args.next().as_deref() {
-        None | Some("serve") => Command::Serve,
-        Some("card") => Command::Card,
-        Some("demo") => Command::Demo,
-        Some(other) => bail!("unknown command {other}: try `pico-hub serve`, `pico-hub card FILE` or `pico-hub demo`"),
-    };
-    let mut dir = default_dir();
-    let mut port = DEFAULT_PORT;
-    let mut file = None;
-    while let Some(a) = args.next() {
-        match a.as_str() {
-            "--dir" => dir = PathBuf::from(args.next().context("--dir needs a folder")?),
-            "--port" => port = args.next().context("--port needs a number")?.parse()?,
-            _ if matches!(command, Command::Card) && file.is_none() => file = Some(a),
-            other => bail!("unknown option {other}"),
-        }
-    }
-    match command {
-        Command::Serve => serve(&dir, port),
-        Command::Card => card(&dir, file.as_deref()),
-        Command::Demo => demo(&dir),
+    let cli = Cli::parse();
+    match cli.command {
+        None => serve(&cli.dir, &cli.serve),
+        Some(Command::Serve(serve_args)) => serve(&cli.dir, &serve_args),
+        Some(Command::Card { file }) => card(&cli.dir, &file),
+        Some(Command::Demo) => demo(&cli.dir),
     }
 }
 
 /// Serve the hub kept in `dir` until it's asked to stop. Opening the hub rebuilds its view from
 /// the whole log: blocking work, so it's done before the async runtime starts.
-fn serve(dir: &Path, port: u16) -> Result<()> {
+fn serve(dir: &Path, args: &Serve) -> Result<()> {
+    let port = args.port;
     std::fs::create_dir_all(dir)?;
     // The only writer: a second hub on the same folder would append to the same log with a view
     // of its own. Held until the process ends.
     let lock = std::fs::File::create(dir.join("hub.lock"))?;
     lock.try_lock().map_err(|_| anyhow::anyhow!("a hub is already running for {}", dir.display()))?;
     let token = token(dir)?;
-    let hold = match std::env::var("PICO_HOLD_MS") {
-        Ok(ms) => i64::from(ms.parse::<u32>().context("PICO_HOLD_MS is a number of milliseconds")?),
-        Err(_) => HOLD_MS,
-    };
+    let hold = args.hold_ms.map_or(HOLD_MS, i64::from);
     let hub = Arc::new(Hub::open(&dir.join("hub.db"))?.with_hold(hold));
     let listening = dir.join("hub.json");
     tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(async {
@@ -86,18 +99,17 @@ fn serve(dir: &Path, port: u16) -> Result<()> {
 }
 
 /// Put up the card in `file` (`-`: standard input).
-fn card(dir: &Path, file: Option<&str>) -> Result<()> {
-    let file = file.context("which card? `pico-hub card FILE`, its content as JSON (`-` for standard input)")?;
-    let json = if file == "-" {
+fn card(dir: &Path, file: &Path) -> Result<()> {
+    let json = if file.as_os_str() == "-" {
         let mut s = String::new();
         std::io::stdin().read_to_string(&mut s)?;
         s
     } else {
-        std::fs::read_to_string(file).with_context(|| format!("reading {file}"))?
+        std::fs::read_to_string(file).with_context(|| format!("reading {}", file.display()))?
     };
     let content: CardContent = serde_json::from_str(&json).context("a card's content, as JSON")?;
     let card = pico_client::Client::from_dir(dir)?.put_up(&content)?;
-    tracing::info!(key = card.key, "up: {}", card.content.title);
+    tracing::info!(key = %card.key, "up: {}", card.content.title);
     Ok(())
 }
 
@@ -107,7 +119,7 @@ fn demo(dir: &Path) -> Result<()> {
     let cards: Vec<CardContent> = serde_json::from_str(DEMO).context("the demo cards")?;
     for content in &cards {
         let card = client.put_up(content)?;
-        tracing::info!(key = card.key, "up: {}", card.content.title);
+        tracing::info!(key = %card.key, "up: {}", card.content.title);
     }
     Ok(())
 }

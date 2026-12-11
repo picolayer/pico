@@ -1,15 +1,89 @@
 //! What the hub and its clients say to each other: the view models clients draw, the changes
 //! to them, and the intents clients send. Nothing here decides anything; the hub does.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::cmp::Ordering;
+use std::fmt;
+use std::str::FromStr;
 use std::sync::Arc;
+
+/// What names an item in the view, everywhere (the API's paths, patches, the log): `c` and the
+/// sequence number of the event that put a card up (`c34`), or `m` and that of something you said
+/// (`m12`). Written and read as that string.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Key {
+    Card(u64),
+    Request(u64),
+}
+
+impl fmt::Display for Key {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Key::Card(seq) => write!(f, "c{seq}"),
+            Key::Request(seq) => write!(f, "m{seq}"),
+        }
+    }
+}
+
+/// A string that isn't a [`Key`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NotAKey(pub String);
+
+impl fmt::Display for NotAKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:?} isn't a key: `c` or `m` and a number", self.0)
+    }
+}
+
+impl std::error::Error for NotAKey {}
+
+impl FromStr for Key {
+    type Err = NotAKey;
+
+    /// Only the form [`Key`]'s `Display` writes: `c007` or `c+7` would name `c7` under another
+    /// spelling, and a key is compared as written.
+    fn from_str(s: &str) -> Result<Key, NotAKey> {
+        let not = || NotAKey(s.into());
+        let (kind, digits) = s.split_at_checked(1).ok_or_else(not)?;
+        let canonical = !digits.is_empty()
+            && digits.bytes().all(|b| b.is_ascii_digit())
+            && (digits == "0" || !digits.starts_with('0'));
+        let seq: u64 = if canonical { digits.parse().map_err(|_| not())? } else { return Err(not()) };
+        match kind {
+            "c" => Ok(Key::Card(seq)),
+            "m" => Ok(Key::Request(seq)),
+            _ => Err(not()),
+        }
+    }
+}
+
+impl Serialize for Key {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for Key {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Key, D::Error> {
+        struct Visitor;
+        impl serde::de::Visitor<'_> for Visitor {
+            type Value = Key;
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a key, like \"c34\" or \"m12\"")
+            }
+            fn visit_str<E: serde::de::Error>(self, s: &str) -> Result<Key, E> {
+                s.parse().map_err(E::custom)
+            }
+        }
+        deserializer.deserialize_str(Visitor)
+    }
+}
 
 /// Something you said to Pico, as the panel shows it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Request {
     /// Its key, `m` and the event's sequence number (`m12`): it opens it anywhere.
-    pub key: String,
+    pub key: Key,
     /// The event's sequence number: what's said later has a larger one.
     pub seq: u64,
     /// Shared, so every copy of the view (and every frame that draws it) costs a count, not a
@@ -168,7 +242,7 @@ pub enum CardState {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Card {
     /// `c` and the sequence number of the event that put it up (`c34`).
-    pub key: String,
+    pub key: Key,
     pub seq: u64,
     /// When it went up, in ms since the epoch.
     pub at: i64,
@@ -219,7 +293,7 @@ pub enum Item {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Patch {
     pub cursor: u64,
-    pub key: String,
+    pub key: Key,
     pub value: Option<Item>,
 }
 
@@ -236,13 +310,45 @@ pub struct Snooze {
     pub until: Option<i64>,
 }
 
-/// Why the hub didn't do what it was asked: a code clients can say in their own words (`blank`,
-/// `not_found`, `not_up`, `not_held`, `not_later`, `past`, `no_such_option`, `invalid`, `store`,
-/// `unauthorized`, `internal`), and the hub's own sentence, in English, for what has none.
+/// Why the hub didn't do what it was asked: a code clients can say in their own words, and the
+/// hub's own sentence, in English, for what has none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Problem {
-    pub code: String,
+    pub code: ProblemCode,
     pub message: String,
+}
+
+/// What kind of problem, as clients tell them apart (`not_found`, `not_up`, …).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProblemCode {
+    /// Nothing to say: the text was blank.
+    Blank,
+    /// No such card in the inbox (or no such key at all).
+    NotFound,
+    /// The card isn't up: it's answered or snoozed.
+    NotUp,
+    /// The card has no answer to take back.
+    NotHeld,
+    /// The card isn't snoozed.
+    NotLater,
+    /// The time asked for has passed.
+    Past,
+    /// The answer names an option the card doesn't offer.
+    NoSuchOption,
+    /// What was sent isn't what the call takes.
+    Invalid,
+    /// A stream resumed from past the end of the log: load the view again.
+    Ahead,
+    /// The hub couldn't keep it.
+    Store,
+    /// No token, or the wrong one.
+    Unauthorized,
+    /// Something went wrong in the hub itself.
+    Internal,
+    /// A code this build doesn't know, from a newer hub: its message still says what's wrong.
+    #[serde(other)]
+    Other,
 }
 
 /// Which build of the hub is up (that it answers says it's up).
@@ -288,13 +394,13 @@ mod tests {
 
     use super::*;
 
-    fn req(key: &str, seq: u64) -> Request {
-        Request { key: key.into(), seq, text: key.into(), at: 0 }
+    fn req(seq: u64) -> Request {
+        Request { key: Key::Request(seq), seq, text: "said".into(), at: 0 }
     }
 
     fn card(seq: u64, kind: CardKind, priority: Priority) -> Card {
         Card {
-            key: format!("c{seq}"),
+            key: Key::Card(seq),
             seq,
             at: 0,
             state: CardState::Up { new: true },
@@ -311,22 +417,22 @@ mod tests {
         }
     }
 
-    fn patch(cursor: u64, key: &str, value: Option<Item>) -> Patch {
-        Patch { cursor, key: key.into(), value }
+    fn patch(cursor: u64, key: Key, value: Option<Item>) -> Patch {
+        Patch { cursor, key, value }
     }
 
-    fn keys(v: &View) -> Vec<&str> {
-        v.cards.iter().map(|c| c.key.as_str()).collect()
+    fn keys(v: &View) -> Vec<String> {
+        v.cards.iter().map(|c| c.key.to_string()).collect()
     }
 
     #[test]
     fn patches_keep_newest_first_and_skip_what_is_already_in() {
         let mut v = View::default();
-        v.apply(&patch(1, "m1", Some(Item::Request(req("m1", 1)))));
-        v.apply(&patch(2, "m2", Some(Item::Request(req("m2", 2)))));
-        v.apply(&patch(2, "m2", None));
-        assert_eq!(v.requests.iter().map(|r| r.key.as_str()).collect::<Vec<_>>(), ["m2", "m1"]);
-        v.apply(&patch(3, "m1", None));
+        v.apply(&patch(1, Key::Request(1), Some(Item::Request(req(1)))));
+        v.apply(&patch(2, Key::Request(2), Some(Item::Request(req(2)))));
+        v.apply(&patch(2, Key::Request(2), None));
+        assert_eq!(v.requests.iter().map(|r| r.key).collect::<Vec<_>>(), [Key::Request(2), Key::Request(1)]);
+        v.apply(&patch(3, Key::Request(1), None));
         assert_eq!(v.requests.len(), 1);
         assert_eq!(v.cursor, 3);
     }
@@ -342,10 +448,10 @@ mod tests {
             card(5, CardKind::Note, Priority::P3),
         ];
         for c in &cards {
-            v.apply(&patch(c.seq, &c.key, Some(Item::Card(c.clone()))));
+            v.apply(&patch(c.seq, c.key, Some(Item::Card(c.clone()))));
         }
         assert_eq!(keys(&v), ["c3", "c4", "c2", "c1", "c5"]);
-        v.apply(&patch(6, "c4", None));
+        v.apply(&patch(6, Key::Card(4), None));
         assert_eq!(keys(&v), ["c3", "c2", "c1", "c5"]);
     }
 
@@ -399,5 +505,55 @@ mod tests {
         assert_eq!(c.problem().as_deref(), Some("the suggestion \"c\" isn't an option"));
         c.suggested = Some("b".into());
         assert_eq!(c.problem(), None);
+    }
+
+    #[test]
+    fn a_key_reads_back_as_written_and_only_as_written() {
+        for (key, s) in [(Key::Card(34), "c34"), (Key::Request(12), "m12"), (Key::Card(0), "c0")] {
+            assert_eq!(key.to_string(), s);
+            assert_eq!(s.parse::<Key>().unwrap(), key);
+            assert_eq!(serde_json::to_string(&key).unwrap(), format!("\"{s}\""));
+            assert_eq!(serde_json::from_str::<Key>(&format!("\"{s}\"")).unwrap(), key);
+        }
+        for s in ["", "c", "m", "x3", "c-1", "c+1", "c007", "c 1", "C1", "c1x", "c99999999999999999999", "é1"] {
+            assert_eq!(s.parse::<Key>(), Err(NotAKey(s.into())), "{s:?}");
+        }
+        assert!(serde_json::from_str::<Key>("\"nope\"").unwrap_err().to_string().contains("nope"));
+        assert!(serde_json::from_str::<Key>("34").is_err(), "a key is a string");
+    }
+
+    #[test]
+    fn a_card_and_a_patch_name_their_key_as_the_app_reads_it() {
+        let c = card(34, CardKind::Note, Priority::P2);
+        assert_eq!(serde_json::to_value(&c).unwrap()["key"], "c34");
+        let p = patch(35, Key::Request(35), Some(Item::Request(req(35))));
+        let json = serde_json::to_value(&p).unwrap();
+        assert_eq!((&json["key"], &json["value"]["key"]), (&serde_json::json!("m35"), &serde_json::json!("m35")));
+        assert_eq!(serde_json::from_value::<Patch>(json).unwrap(), p);
+    }
+
+    #[test]
+    fn a_problem_reads_as_its_snake_case_code_and_an_unknown_code_still_reads() {
+        let p = Problem { code: ProblemCode::NoSuchOption, message: "card c3 has no option \"x\"".into() };
+        let json = serde_json::to_value(&p).unwrap();
+        assert_eq!(json, serde_json::json!({"code": "no_such_option", "message": "card c3 has no option \"x\""}));
+        assert_eq!(serde_json::from_value::<Problem>(json).unwrap(), p);
+        for (code, s) in [
+            (ProblemCode::Blank, "blank"),
+            (ProblemCode::NotFound, "not_found"),
+            (ProblemCode::NotUp, "not_up"),
+            (ProblemCode::NotHeld, "not_held"),
+            (ProblemCode::NotLater, "not_later"),
+            (ProblemCode::Past, "past"),
+            (ProblemCode::Invalid, "invalid"),
+            (ProblemCode::Ahead, "ahead"),
+            (ProblemCode::Store, "store"),
+            (ProblemCode::Unauthorized, "unauthorized"),
+            (ProblemCode::Internal, "internal"),
+        ] {
+            assert_eq!(serde_json::to_value(code).unwrap(), s);
+        }
+        let newer: Problem = serde_json::from_str(r#"{"code":"too_many","message":"slow down"}"#).unwrap();
+        assert_eq!(newer.code, ProblemCode::Other);
     }
 }

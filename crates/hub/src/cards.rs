@@ -3,79 +3,75 @@
 //! outcome stays in the log). Snoozed, it's later: out of sight until its time, then up again.
 
 use crate::events::{Event, Kind};
-use pico_protocol::{Answer, Card, CardState, card_order};
+use pico_protocol::{Answer, Card, CardState, Key, card_order};
 use std::collections::HashMap;
 
 #[derive(Default)]
 pub struct Cards {
-    /// Every card not closed yet, by key.
-    open: HashMap<String, Card>,
+    /// Every card not closed yet, by the sequence number of the event that put it up.
+    open: HashMap<u64, Card>,
 }
 
-/// The key of the card put up by event `seq`.
-pub fn key_of(seq: u64) -> String {
-    format!("c{seq}")
-}
-
-/// What's due for a card whose time has come.
+/// What's due for a card whose time has come, named by its sequence number.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Due {
     /// Its hold is over: it closes with this answer.
-    Close(String, Answer),
+    Close(u64, Answer),
     /// Its snooze is over: it's up again.
-    Wake(String),
+    Wake(u64),
 }
 
 impl Cards {
     /// Take in one event; the key of the card it changed, if it changed one.
-    pub fn apply(&mut self, e: &Event) -> Option<String> {
-        match &e.kind {
-            Kind::Said { .. } => None,
+    pub fn apply(&mut self, e: &Event) -> Option<Key> {
+        let card = match &e.kind {
+            Kind::Said { .. } => return None,
             Kind::CardUp { card } => {
-                let key = key_of(e.seq);
                 let up = Card {
-                    key: key.clone(),
+                    key: Key::Card(e.seq),
                     seq: e.seq,
                     at: e.at,
                     state: CardState::Up { new: true },
                     content: card.clone(),
                 };
-                self.open.insert(key.clone(), up);
-                Some(key)
+                self.open.insert(e.seq, up);
+                e.seq
             }
-            Kind::CardOpened { key } => {
-                if let CardState::Up { new } = &mut self.open.get_mut(key)?.state {
+            Kind::CardOpened { card } => {
+                if let CardState::Up { new } = &mut self.open.get_mut(card)?.state {
                     *new = false;
                 }
-                Some(key.clone())
+                *card
             }
-            Kind::CardAnswered { key, answer, until } => {
-                self.open.get_mut(key)?.state = CardState::Held { answer: answer.clone(), until: *until };
-                Some(key.clone())
+            Kind::CardAnswered { card, answer, until } => {
+                self.open.get_mut(card)?.state = CardState::Held { answer: answer.clone(), until: *until };
+                *card
             }
             // Answering it, or bringing it back yourself, was seeing it.
-            Kind::CardUnheld { key } | Kind::CardUnsnoozed { key } => {
-                self.open.get_mut(key)?.state = CardState::Up { new: false };
-                Some(key.clone())
+            Kind::CardUnheld { card } | Kind::CardUnsnoozed { card } => {
+                self.open.get_mut(card)?.state = CardState::Up { new: false };
+                *card
             }
-            Kind::CardClosed { key, .. } => {
-                self.open.remove(key)?;
-                Some(key.clone())
+            Kind::CardClosed { card, .. } => {
+                self.open.remove(card)?;
+                *card
             }
-            Kind::CardSnoozed { key, until } => {
-                self.open.get_mut(key)?.state = CardState::Later { until: *until };
-                Some(key.clone())
+            Kind::CardSnoozed { card, until } => {
+                self.open.get_mut(card)?.state = CardState::Later { until: *until };
+                *card
             }
             // Back as if it had just come: you haven't seen it since.
-            Kind::CardWoke { key } => {
-                self.open.get_mut(key)?.state = CardState::Up { new: true };
-                Some(key.clone())
+            Kind::CardWoke { card } => {
+                self.open.get_mut(card)?.state = CardState::Up { new: true };
+                *card
             }
-        }
+        };
+        Some(Key::Card(card))
     }
 
-    pub fn get(&self, key: &str) -> Option<&Card> {
-        self.open.get(key)
+    /// The card put up by event `seq`, if it's in the inbox.
+    pub fn get(&self, seq: u64) -> Option<&Card> {
+        self.open.get(&seq)
     }
 
     /// Every card in the inbox, in the order it shows them.
@@ -91,11 +87,9 @@ impl Cards {
             .values()
             .filter_map(|c| match &c.state {
                 CardState::Held { answer, until } if *until <= now => {
-                    Some((*until, c.seq, Due::Close(c.key.clone(), answer.clone())))
+                    Some((*until, c.seq, Due::Close(c.seq, answer.clone())))
                 }
-                CardState::Later { until: Some(until) } if *until <= now => {
-                    Some((*until, c.seq, Due::Wake(c.key.clone())))
-                }
+                CardState::Later { until: Some(until) } if *until <= now => Some((*until, c.seq, Due::Wake(c.seq))),
                 _ => None,
             })
             .min_by_key(|&(until, seq, _)| (until, seq))

@@ -2,9 +2,9 @@
 //! from it, so it can be built again as of any moment.
 
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, CardContent};
+use pico_protocol::{Answer, CardContent, Key};
 use rusqlite::{Connection, params};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -42,47 +42,65 @@ pub enum Kind {
     Said { text: Arc<str> },
     /// A card went up: its key is `c` and this event's sequence number.
     CardUp { card: CardContent },
-    // The events about a card name it by its key, kept in the log as `card`.
-    /// You opened card `key`, on some device: it's no longer new anywhere.
+    // The events about a card name it by the sequence number of the event that put it up, kept
+    // in the log as its key (`"card":"c34"`).
+    /// You opened the card, on some device: it's no longer new anywhere.
     CardOpened {
-        #[serde(rename = "card")]
-        key: String,
+        #[serde(with = "card_key")]
+        card: u64,
     },
-    /// You answered card `key`; it's held until `until`, when it closes unless you take it back.
+    /// You answered the card; it's held until `until`, when it closes unless you take it back.
     CardAnswered {
-        #[serde(rename = "card")]
-        key: String,
+        #[serde(with = "card_key")]
+        card: u64,
         answer: Answer,
         until: i64,
     },
-    /// You took an answer back before it counted: card `key` is up again.
+    /// You took an answer back before it counted: the card is up again.
     CardUnheld {
-        #[serde(rename = "card")]
-        key: String,
+        #[serde(with = "card_key")]
+        card: u64,
     },
-    /// Card `key` closed with this answer, its hold over.
+    /// The card closed with this answer, its hold over.
     CardClosed {
-        #[serde(rename = "card")]
-        key: String,
+        #[serde(with = "card_key")]
+        card: u64,
         answer: Answer,
     },
-    /// You snoozed card `key`: out of sight until `until`, or with none until you bring it back.
+    /// You snoozed the card: out of sight until `until`, or with none until you bring it back.
     CardSnoozed {
-        #[serde(rename = "card")]
-        key: String,
+        #[serde(with = "card_key")]
+        card: u64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         until: Option<i64>,
     },
-    /// Card `key`'s snooze was over: it's up again, and new.
+    /// The card's snooze was over: it's up again, and new.
     CardWoke {
-        #[serde(rename = "card")]
-        key: String,
+        #[serde(with = "card_key")]
+        card: u64,
     },
-    /// You brought card `key` back before its snooze was over: it's up again.
+    /// You brought the card back before its snooze was over: it's up again.
     CardUnsnoozed {
-        #[serde(rename = "card")]
-        key: String,
+        #[serde(with = "card_key")]
+        card: u64,
     },
+}
+
+/// A card named in the log by its key, as [`Key::Card`] writes it.
+mod card_key {
+    use super::{Deserialize as _, Deserializer, Key, Serialize as _, Serializer};
+    use serde::de::Error as _;
+
+    pub fn serialize<S: Serializer>(card: &u64, s: S) -> Result<S::Ok, S::Error> {
+        Key::Card(*card).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
+        match Key::deserialize(d)? {
+            Key::Card(card) => Ok(card),
+            other @ Key::Request(_) => Err(D::Error::custom(format!("{other} isn't a card"))),
+        }
+    }
 }
 
 impl Kind {
@@ -198,9 +216,20 @@ mod tests {
 
     #[test]
     fn a_card_event_is_kept_naming_its_card_as_logs_already_on_disk_do() {
-        let kind = Kind::CardOpened { key: "c7".into() };
+        let kind = Kind::CardOpened { card: 7 };
         let json = serde_json::to_string(&kind).unwrap();
         assert_eq!(json, r#"{"type":"card_opened","card":"c7"}"#);
         assert_eq!(serde_json::from_str::<Kind>(&json).unwrap(), kind);
+        let answered = r#"{"type":"card_answered","card":"c12","answer":{"type":"done"},"until":5}"#;
+        let kind = serde_json::from_str::<Kind>(answered).unwrap();
+        assert_eq!(kind, Kind::CardAnswered { card: 12, answer: Answer::Done, until: 5 });
+        assert_eq!(serde_json::to_string(&kind).unwrap(), answered);
+    }
+
+    #[test]
+    fn a_card_event_naming_something_that_isn_t_a_card_is_refused() {
+        for body in [r#"{"type":"card_woke","card":"m7"}"#, r#"{"type":"card_woke","card":"7"}"#] {
+            assert!(serde_json::from_str::<Kind>(body).is_err(), "{body}");
+        }
     }
 }

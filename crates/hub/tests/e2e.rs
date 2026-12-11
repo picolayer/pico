@@ -4,7 +4,7 @@
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 
 use pico_client::Client;
-use pico_protocol::{Answer, CardContent, CardKind, CardOption, CardState, Item, Listening, Priority};
+use pico_protocol::{Answer, CardContent, CardKind, CardOption, CardState, Item, Listening, Priority, ProblemCode};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -28,13 +28,15 @@ fn start(dir: &std::path::Path) -> Running {
 
 /// Start the hub in `dir`, holding answers for `hold_ms`, and wait until it answers.
 fn start_holding(dir: &std::path::Path, hold_ms: i64) -> Running {
+    let mut hub = Command::new(env!("CARGO_BIN_EXE_pico-hub"));
+    hub.args(["serve", "--dir", dir.to_str().unwrap(), "--port", "0"]).env("PICO_HOLD_MS", hold_ms.to_string());
+    start_with(dir, hub)
+}
+
+/// Start the hub `hub` runs, its folder `dir`, and wait until it answers.
+fn start_with(dir: &std::path::Path, mut hub: Command) -> Running {
     let _ = std::fs::remove_file(dir.join("hub.json"));
-    let child = Command::new(env!("CARGO_BIN_EXE_pico-hub"))
-        .args(["serve", "--dir", dir.to_str().unwrap(), "--port", "0"])
-        .env("PICO_HOLD_MS", hold_ms.to_string())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
+    let child = hub.stderr(Stdio::null()).spawn().unwrap();
     // Owned from here, so it's stopped even if the test fails.
     let mut running = Running { child, client: Client::new("http://127.0.0.1:0", "") };
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -48,6 +50,27 @@ fn start_holding(dir: &std::path::Path, hold_ms: i64) -> Running {
         assert!(Instant::now() < deadline, "the hub didn't start");
         std::thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// POST `body` to `path` on the hub in `dir`, with its token, as raw HTTP (so a path the client
+/// wouldn't send can be): the status line, and the body.
+fn post_raw(dir: &std::path::Path, path: &str, body: &str) -> (String, String) {
+    use std::io::{Read as _, Write as _};
+    let Listening { port } = serde_json::from_str(&std::fs::read_to_string(dir.join("hub.json")).unwrap()).unwrap();
+    let token = std::fs::read_to_string(dir.join("token")).unwrap();
+    let mut tcp = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(
+        tcp,
+        "POST {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        token.trim(),
+        body.len()
+    )
+    .unwrap();
+    let mut answer = String::new();
+    tcp.read_to_string(&mut answer).unwrap();
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+    (head.lines().next().unwrap().to_owned(), body.to_owned())
 }
 
 #[test]
@@ -154,10 +177,10 @@ fn a_card_put_up_is_answered_and_closes_by_itself_once_its_hold_is_over() {
     };
     let card = hub.client.put_up(&content).unwrap();
     assert_eq!(hub.client.view().unwrap().cards, vec![card.clone()]);
-    assert!(!hub.client.open_card(&card.key).unwrap().is_new());
-    let held = hub.client.answer(&card.key, &Answer::Chose { option: "retry".into() }).unwrap();
+    assert!(!hub.client.open_card(card.key).unwrap().is_new());
+    let held = hub.client.answer(card.key, &Answer::Chose { option: "retry".into() }).unwrap();
     assert!(matches!(held.state, CardState::Held { .. }));
-    assert!(hub.client.answer(&card.key, &Answer::Done).is_err(), "answered once");
+    assert!(hub.client.answer(card.key, &Answer::Done).is_err(), "answered once");
 
     // Heard on the stream until it's gone: closed by the hub once the hold was over. (A client
     // that joins late hears the card as it is then, not each step before.)
@@ -192,28 +215,18 @@ fn pico_hub_demo_puts_example_cards_up_in_the_running_hub() {
 
 #[test]
 fn a_call_the_hub_refuses_says_why_as_a_code_clients_can_say_in_their_own_words() {
-    use std::io::{Read as _, Write as _};
     let dir = tempfile::tempdir().unwrap();
-    let _hub = start(dir.path());
-    let Listening { port } =
-        serde_json::from_str(&std::fs::read_to_string(dir.path().join("hub.json")).unwrap()).unwrap();
-    let token = std::fs::read_to_string(dir.path().join("token")).unwrap();
-    let body = r#"{"type":"done"}"#;
-    let mut tcp = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
-    write!(
-        tcp,
-        "POST /v1/cards/nope/answer HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\n\
-         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        token.trim(),
-        body.len()
-    )
-    .unwrap();
-    let mut answer = String::new();
-    tcp.read_to_string(&mut answer).unwrap();
-    assert!(answer.starts_with("HTTP/1.1 404"), "{answer}");
-    let problem: pico_protocol::Problem = serde_json::from_str(answer.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(problem.code, "not_found");
-    assert!(problem.message.contains("nope"), "{}", problem.message);
+    let hub = start(dir.path());
+    let said = hub.client.say("fix the flaky test").unwrap();
+    // Not a key at all, a key spelled another way, and a key that names what you said, not a card.
+    for key in ["nope".to_owned(), "c007".to_owned(), said.key.to_string()] {
+        let (status, body) = post_raw(dir.path(), &format!("/v1/cards/{key}/answer"), r#"{"type":"done"}"#);
+        assert_eq!(status, "HTTP/1.1 404 Not Found", "{key}: {body}");
+        let problem: pico_protocol::Problem = serde_json::from_str(&body).unwrap();
+        assert_eq!(problem.code, ProblemCode::NotFound);
+        assert!(problem.message.contains(&key), "{}", problem.message);
+        assert_eq!(serde_json::from_str::<serde_json::Value>(&body).unwrap()["code"], "not_found");
+    }
 }
 
 #[test]
@@ -238,8 +251,8 @@ fn a_card_snoozed_over_the_api_comes_back_by_itself_when_its_time_comes() {
     let card = hub.client.put_up(&content).unwrap();
     let now =
         i64::try_from(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis()).unwrap();
-    assert!(hub.client.snooze(&card.key, Some(now - 1)).unwrap_err().to_string().contains("passed"));
-    let snoozed = hub.client.snooze(&card.key, Some(now + 300)).unwrap();
+    assert!(hub.client.snooze(card.key, Some(now - 1)).unwrap_err().to_string().contains("passed"));
+    let snoozed = hub.client.snooze(card.key, Some(now + 300)).unwrap();
     assert!(matches!(snoozed.state, CardState::Later { until: Some(_) }));
 
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -252,36 +265,21 @@ fn a_card_snoozed_over_the_api_comes_back_by_itself_when_its_time_comes() {
             break;
         }
     }
-    hub.client.snooze(&card.key, None).unwrap();
-    assert_eq!(hub.client.unsnooze(&card.key).unwrap().state, CardState::Up { new: false });
+    hub.client.snooze(card.key, None).unwrap();
+    assert_eq!(hub.client.unsnooze(card.key).unwrap().state, CardState::Up { new: false });
 }
 
 #[test]
 fn a_client_resuming_past_the_log_s_end_is_told_so_and_a_body_that_isn_t_json_is_refused_with_a_code() {
-    use std::io::{Read as _, Write as _};
     let dir = tempfile::tempdir().unwrap();
     let hub = start(dir.path());
     let ahead = hub.client.stream(1_000, |_| true).unwrap_err().to_string();
     assert!(ahead.contains("log ends at"), "{ahead}");
 
-    let Listening { port } =
-        serde_json::from_str(&std::fs::read_to_string(dir.path().join("hub.json")).unwrap()).unwrap();
-    let token = std::fs::read_to_string(dir.path().join("token")).unwrap();
-    let body = "not json";
-    let mut tcp = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
-    write!(
-        tcp,
-        "POST /v1/say HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\n\
-         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        token.trim(),
-        body.len()
-    )
-    .unwrap();
-    let mut answer = String::new();
-    tcp.read_to_string(&mut answer).unwrap();
-    assert!(answer.starts_with("HTTP/1.1 422"), "{answer}");
-    let problem: pico_protocol::Problem = serde_json::from_str(answer.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(problem.code, "invalid");
+    let (status, body) = post_raw(dir.path(), "/v1/say", "not json");
+    assert!(status.starts_with("HTTP/1.1 422"), "{status}");
+    let problem: pico_protocol::Problem = serde_json::from_str(&body).unwrap();
+    assert_eq!(problem.code, ProblemCode::Invalid);
 }
 
 #[test]
@@ -295,4 +293,39 @@ fn a_second_hub_on_the_same_folder_refuses_to_start() {
         .unwrap();
     assert!(!second.status.success());
     assert!(String::from_utf8_lossy(&second.stderr).contains("already running"));
+}
+
+#[test]
+fn pico_hub_with_no_command_serves_holding_answers_as_pico_hold_ms_says() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut alone = Command::new(env!("CARGO_BIN_EXE_pico-hub"));
+    alone.args(["--dir", dir.path().to_str().unwrap(), "--port", "0"]).env("PICO_HOLD_MS", "60000");
+    let hub = start_with(dir.path(), alone);
+    let content = CardContent {
+        kind: CardKind::Note,
+        priority: Priority::P2,
+        title: "CI is green".into(),
+        summary: None,
+        blocks: vec![],
+        options: vec![],
+        suggested: None,
+        why: None,
+    };
+    let card = hub.client.put_up(&content).unwrap();
+    let held = hub.client.answer(card.key, &Answer::Done).unwrap();
+    let CardState::Held { until, .. } = held.state else { panic!("{:?}", held.state) };
+    assert!(until - card.at >= 59_000, "held for a minute, not the default 5 s: {}", until - card.at);
+}
+
+#[test]
+fn a_hold_that_isn_t_a_number_is_refused_before_the_hub_starts() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_pico-hub"))
+        .args(["serve", "--dir", dir.path().to_str().unwrap(), "--port", "0"])
+        .env("PICO_HOLD_MS", "soon")
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("soon"));
+    assert!(!dir.path().join("hub.json").exists(), "it never listened");
 }
