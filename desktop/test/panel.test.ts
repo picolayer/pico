@@ -220,6 +220,42 @@ describe('the lens', () => {
     expect(heads(loaded)).toEqual([])
   })
 
+  it('keeps an unread card opened where it was, unread first, until it closes or another opens', () => {
+    const read = (s: typeof initial, key: string) => {
+      const c = s.view.cards.find((x) => x.key === key)!
+      const patch = {
+        cursor: s.view.cursor + 1,
+        key,
+        value: { item: 'card' as const, ...c, state: 'up' as const, new: false },
+      }
+      return reduce(s, { type: 'patch', patch })
+    }
+    let s = look({ unreadFirst: true, ordering: 'newest' })
+    expect(titles(s).slice(0, 3)).toEqual(['The deploy stopped', 'Pick a name', 'Usage this week'])
+    s = read(reduce(s, { type: 'open', key: 'c3' }), 'c3')
+    expect(titles(s).slice(0, 3)).toEqual(['The deploy stopped', 'Pick a name', 'Usage this week'])
+    s = reduce(s, { type: 'close' })
+    expect(titles(s).slice(0, 3)).toEqual(['The deploy stopped', 'Usage this week', 'check the deploy'])
+    // Opening another lets it go too.
+    s = read(reduce(s, { type: 'open', key: 'c2' }), 'c2')
+    s = reduce(s, { type: 'open', key: 'c4' })
+    expect(titles(s).slice(0, 2)).toEqual(['The deploy stopped', 'check the deploy'])
+  })
+
+  it('shows an unread card opened with unread only until it closes, and ↓ goes on from where it was', () => {
+    let s = look({ unreadOnly: true })
+    s = reduce(s, { type: 'open', key: 'c3' })
+    const c = s.view.cards.find((x) => x.key === 'c3')!
+    s = reduce(s, {
+      type: 'patch',
+      patch: { cursor: 20, key: 'c3', value: { item: 'card', ...c, state: 'up', new: false } },
+    })
+    expect(titles(s)).toEqual(['The deploy stopped', 'Pick a name', 'Usage this week'])
+    s = reduce(s, { type: 'down' })
+    expect([s.selected, s.open]).toEqual(['c2', null])
+    expect(titles(s)).toEqual(['The deploy stopped', 'Usage this week'])
+  })
+
   it('moves the pick and closes the card when the lens hides them, and ↓ goes only through what shows', () => {
     let s = reduce(loaded, { type: 'open', key: 'c3' })
     s = reduce(s, { type: 'lens', lens: { types: ['note'] } })

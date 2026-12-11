@@ -71,6 +71,9 @@ export interface PanelState {
   selected: string | null
   /** The card open, by key: what Return and ⌘1–⌘9 answer. */
   open: string | null
+  /** The card opened while it was new: until it's closed (or another opens) it keeps its place,
+   * and shows with unread only, as if it were still new, so it doesn't move from under you. */
+  stays: string | null
   /** Why the hub can't be reached, while it can't. */
   away: string | null
   loaded: boolean
@@ -83,6 +86,7 @@ export const initial: PanelState = {
   lens: LENS,
   selected: null,
   open: null,
+  stays: null,
   away: null,
   loaded: false,
 }
@@ -159,7 +163,7 @@ function ordered(s: PanelState): { entry: Entry; shows: boolean }[] {
       level: card.priority,
       at: card.at,
       seq: card.seq,
-      fresh: isNew(card),
+      fresh: isNew(card) || card.key === s.stays,
       words: cardWords(card),
       of: { card },
     })),
@@ -274,7 +278,8 @@ function settle(s: PanelState, before: string[]): PanelState {
     selected = now.length === 0 ? null : (now[Math.min(Math.max(at, 0), now.length - 1)] ?? null)
   }
   if (open !== null && (!openCard(s) || !now.includes(open))) open = null
-  return selected === s.selected && open === s.open ? s : { ...s, selected, open }
+  const stays = open === null ? null : s.stays
+  return selected === s.selected && open === s.open && stays === s.stays ? s : { ...s, selected, open, stays }
 }
 
 export function reduce(s: PanelState, a: Action): PanelState {
@@ -316,25 +321,31 @@ export function reduce(s: PanelState, a: Action): PanelState {
       }
       return { ...s, pending: s.pending.map((p) => (p.id === a.pending ? { ...p, key: result.key } : p)) }
     }
+    // Moving on closes the card open, from where it was (not where it goes once it's read).
     case 'down': {
       const all = ids(s)
       if (all.length === 0) return s
       const at = s.selected === null ? -1 : all.indexOf(s.selected)
-      return { ...s, selected: all[Math.min(at + 1, all.length - 1)] }
+      return { ...s, selected: all[Math.min(at + 1, all.length - 1)], open: null, stays: null }
     }
     case 'up': {
       if (s.selected === null) return s
-      const at = ids(s).indexOf(s.selected)
-      return { ...s, selected: at <= 0 ? null : ids(s)[at - 1] }
+      const all = ids(s)
+      const at = all.indexOf(s.selected)
+      return { ...s, selected: at <= 0 ? null : all[at - 1], open: null, stays: null }
     }
     case 'unselect':
       return { ...s, selected: null }
-    case 'open':
-      return s.view.cards.some((c) => c.key === a.key && c.state === 'up') ? { ...s, selected: a.key, open: a.key } : s
+    case 'open': {
+      const card = s.view.cards.find((c) => c.key === a.key && c.state === 'up')
+      if (!card) return s
+      const stays = isNew(card) || s.stays === a.key ? a.key : null
+      return { ...s, selected: a.key, open: a.key, stays }
+    }
     case 'toggle':
-      return s.open === a.key ? { ...s, open: null } : reduce(s, { type: 'open', key: a.key })
+      return s.open === a.key ? { ...s, open: null, stays: null } : reduce(s, { type: 'open', key: a.key })
     case 'close':
-      return s.open === null ? s : { ...s, open: null }
+      return s.open === null ? s : { ...s, open: null, stays: null }
     case 'lens':
       return settle({ ...s, lens: { ...s.lens, ...a.lens } }, ids(s))
   }

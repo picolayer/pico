@@ -185,3 +185,40 @@ test('in the island, a popup reaches past the island and a click beside it close
   await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
   await app.close()
 })
+
+test('with unread first, an unread card opened stays where it is until it closes', async () => {
+  const { app, view } = await filled()
+  const prompt = view.getByTestId('prompt')
+  await prompt.press('Meta+g')
+  await view.getByTestId('unread-first').click()
+  await view.keyboard.press('Escape')
+  const order = ['The deploy stopped', 'Pick a name', 'Usage this week', 'PR #518 merged']
+  await expect.poll(async () => (await shown(view)).slice(0, 4)).toEqual(order)
+  await prompt.press('ArrowDown')
+  await prompt.press('ArrowDown')
+  await prompt.press('ArrowRight')
+  // Opened, it's read (on every device), and still where it was.
+  await expect(view.locator('[data-testid=card][data-new]')).toHaveCount(2)
+  expect((await shown(view)).slice(0, 4)).toEqual(order)
+  await prompt.press('Escape')
+  await expect
+    .poll(async () => (await shown(view)).slice(0, 4))
+    .toEqual(['The deploy stopped', 'Usage this week', 'PR #518 merged', 'Pick a name'])
+  await expect(view.locator('.card.selected .text')).toHaveText('Pick a name')
+  await app.close()
+})
+
+test('a popup over the island closes as the island goes back into the notch', async () => {
+  const { app, view, dir } = await launch({ view: 'island' })
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+  const hotkey = () =>
+    app.evaluate(() => (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey())
+  await hotkey()
+  await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
+  await view.getByTestId('display').click()
+  await expect(view.getByTestId('ordering-priority')).toBeVisible()
+  await hotkey()
+  await expect(view.getByTestId('ordering-priority')).toHaveCount(0)
+  await expect(view.getByTestId('island')).not.toHaveAttribute('data-phase', 'open')
+  await app.close()
+})

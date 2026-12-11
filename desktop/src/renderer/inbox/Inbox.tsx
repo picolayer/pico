@@ -76,6 +76,9 @@ export function Inbox(props: {
   onSettings?: () => void
   /** A popup (filters, display options) opened over the inbox, or closed. */
   onPopup?: (open: boolean) => void
+  /** Shown and in use (unless said otherwise): the island isn't while it goes back into the notch,
+   * and then what's open over the inbox closes, so nothing is left floating where it was. */
+  active?: boolean
 }) {
   const api = useApi()
   const [state, dispatch] = useReducer(reduce, initial, (s) => ({ ...s, lens: storedLens() }))
@@ -90,6 +93,18 @@ export function Inbox(props: {
   /** Find is showing. */
   const [finding, setFinding] = useState(false)
   const [popup, setPopup] = useState<Popup>(null)
+  const active = props.active ?? true
+  const [wasActive, setWasActive] = useState(active)
+  if (active !== wasActive) {
+    setWasActive(active)
+    if (!active) setPopup(null)
+  }
+  // Pico put away, or another app in front: what's open over the inbox closes, as a menu does.
+  useEffect(() => {
+    const close = () => setPopup(null)
+    window.addEventListener('blur', close)
+    return () => window.removeEventListener('blur', close)
+  }, [])
   const { onPopup } = props
   useEffect(() => onPopup?.(popup !== null), [onPopup, popup])
   const setLens = useCallback((lens: Partial<Lens>) => dispatch({ type: 'lens', lens }), [])
@@ -254,11 +269,9 @@ export function Inbox(props: {
       else props.onDismiss?.()
     } else if (e.key === 'ArrowDown' && ids(state).length > 0) {
       e.preventDefault()
-      dispatch({ type: 'close' })
       dispatch({ type: 'down' })
     } else if (e.key === 'ArrowUp' && state.selected !== null) {
       e.preventDefault()
-      dispatch({ type: 'close' })
       dispatch({ type: 'up' })
     } else if (typed || inFind) {
       // Return sends what you typed (the prompt's own); ← and → move in the field.

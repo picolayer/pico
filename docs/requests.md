@@ -140,6 +140,11 @@ Everything asked for, in order, ticked when it's done. The design they come from
   "!" for urgent; dashes for none). Filters for who it's from and which project come once cards
   carry people and projects; Linear's priority inbox (Priority and Other tabs), snoozed cards and
   badge counts once there's Later and a badge. *Built; waiting on your review.*
+- [x] An unread card opened stays where it is (with Show unread first, or Show unread only) until
+  it's closed or another opens, then goes where it belongs; ↓ goes on from where it was.
+- [x] Bug: the display options stayed on screen after the island went back into the notch (and the
+  island's window kept taking clicks there). What's open over the inbox closes as the island
+  goes, or as Pico loses the keyboard.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

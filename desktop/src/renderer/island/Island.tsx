@@ -216,6 +216,7 @@ export function Island() {
                 onDismiss={() => api.dismiss()}
                 onSettings={() => api.openSettings()}
                 onPopup={setPopup}
+                active={open}
               />
             </div>
           </div>

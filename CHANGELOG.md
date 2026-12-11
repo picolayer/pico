@@ -64,6 +64,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- A popup over the island (display options, filters) closes as the island goes back into the
+  notch, or as Pico loses the keyboard: it stayed on screen, and the island's window kept taking
+  clicks where it was.
+- With Show unread first (or unread only), an unread card you open keeps its place until you
+  close it (or open another), instead of moving away as it's read.
 - Two changes written at the same moment could reach a client in the wrong order, and it then
   dropped one; the hub now sends each change while it still holds the log.
 - The Undo fuse jumped ahead when its row was drawn again (a pick, the time moving on).
