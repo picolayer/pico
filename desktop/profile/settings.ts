@@ -1,7 +1,8 @@
-// Profiles Settings as you use it, on the screen: moving between categories, changing the theme
-// and the mode (everything recolours), the font list (every font on this Mac, each in its own
-// typeface) opened, scrolled from end to end and searched, and Settings' own search. It fails
-// where the budgets in docs/model.md (Fast and steady) are broken. `bun run profile`.
+// Profiles Settings as you use it, on the screen: moving between categories (Inbox's cards drawn
+// as the inbox draws them), changing the theme and the mode (everything recolours), the font list
+// (every font on this Mac, each in its own typeface) opened, scrolled from end to end and
+// searched, and Settings' own search. It fails where the budgets in docs/model.md (Fast and
+// steady) are broken. `bun run profile`.
 
 import { expect, test } from '@playwright/test'
 import { launch, page } from '../e2e/app'
@@ -19,10 +20,10 @@ test('Settings: categories, themes, the font list and search within budget', asy
   const t = await traced(app, settings, 'settings', async (mark) => {
     await mark('categories')
     for (let i = 0; i < 3; i++) {
-      await settings.getByTestId('category-appearance').click()
-      await settings.waitForTimeout(150)
-      await settings.getByTestId('category-general').click()
-      await settings.waitForTimeout(150)
+      for (const category of ['appearance', 'inbox', 'general']) {
+        await settings.getByTestId(`category-${category}`).click()
+        await settings.waitForTimeout(150)
+      }
     }
     await settings.getByTestId('category-appearance').click()
     await settings.waitForTimeout(200)

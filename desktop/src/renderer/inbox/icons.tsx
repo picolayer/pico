@@ -1,16 +1,123 @@
 // The inbox's own marks: how soon, as Linear draws it (three dashes for none; one, two or three
-// bars of three for low, medium and high; a filled square with "!" for urgent); each kind of card
-// (a signpost for a decision to make, a scroll of text for a note to know); and the inbox tray
-// with a dot (unread only). In the text's colour, urgent in the theme's red.
+// bars of three for low, medium and high; a filled square with "!" for urgent); each type of card
+// (a signpost for a decision to make and a scroll of text for a note to know, unless Settings says
+// otherwise); and the inbox tray with a dot (unread only). In the text's colour, urgent in the
+// theme's red.
 
-import { type LucideProps, ScrollText, Signpost } from 'lucide-react'
-import type { CardKind } from '../../shared/protocol'
+import {
+  Bell,
+  Bookmark,
+  BookOpen,
+  Circle,
+  CircleAlert,
+  CircleDot,
+  CircleQuestionMark,
+  ClipboardList,
+  Compass,
+  Eye,
+  Feather,
+  FileText,
+  Flag,
+  Flame,
+  Gavel,
+  GitFork,
+  Hand,
+  Hourglass,
+  Inbox,
+  Info,
+  Lightbulb,
+  ListChecks,
+  type LucideIcon,
+  type LucideProps,
+  Mail,
+  Megaphone,
+  MessageCircleQuestionMark,
+  MessageSquare,
+  Milestone,
+  Newspaper,
+  NotebookPen,
+  NotepadText,
+  Pin,
+  Quote,
+  Rocket,
+  Route,
+  Scale,
+  ScrollText,
+  Shuffle,
+  Signpost,
+  SignpostBig,
+  Sparkles,
+  Split,
+  SquareCheck,
+  Star,
+  StickyNote,
+  Tag,
+  Target,
+  ThumbsUp,
+  Vote,
+  Waypoints,
+  Zap,
+} from 'lucide-react'
+import type { CardIcon } from '../../shared/cards'
 import type { Level } from '../../shared/panel'
 
-const KINDS = { choice: Signpost, note: ScrollText } as const satisfies Record<CardKind, unknown>
+/** Every icon a type of card can have (shared/cards.ts names them). */
+export const CARD_ICON_SHAPES: Record<CardIcon, LucideIcon> = {
+  signpost: Signpost,
+  'signpost-big': SignpostBig,
+  split: Split,
+  'git-fork': GitFork,
+  milestone: Milestone,
+  route: Route,
+  waypoints: Waypoints,
+  scale: Scale,
+  'circle-question-mark': CircleQuestionMark,
+  'message-circle-question-mark': MessageCircleQuestionMark,
+  'list-checks': ListChecks,
+  vote: Vote,
+  gavel: Gavel,
+  hand: Hand,
+  target: Target,
+  compass: Compass,
+  lightbulb: Lightbulb,
+  shuffle: Shuffle,
+  'square-check': SquareCheck,
+  'thumbs-up': ThumbsUp,
+  'scroll-text': ScrollText,
+  info: Info,
+  'sticky-note': StickyNote,
+  'file-text': FileText,
+  'notepad-text': NotepadText,
+  'notebook-pen': NotebookPen,
+  newspaper: Newspaper,
+  'book-open': BookOpen,
+  'clipboard-list': ClipboardList,
+  bell: Bell,
+  megaphone: Megaphone,
+  'message-square': MessageSquare,
+  mail: Mail,
+  bookmark: Bookmark,
+  pin: Pin,
+  flag: Flag,
+  eye: Eye,
+  sparkles: Sparkles,
+  star: Star,
+  zap: Zap,
+  'circle-alert': CircleAlert,
+  'circle-dot': CircleDot,
+  circle: Circle,
+  inbox: Inbox,
+  flame: Flame,
+  rocket: Rocket,
+  hourglass: Hourglass,
+  feather: Feather,
+  tag: Tag,
+  quote: Quote,
+}
 
-export function KindIcon({ kind, ...props }: LucideProps & { kind: CardKind }) {
-  const Icon = KINDS[kind]
+/** A type of card's icon. */
+export function TypeIcon({ icon, ...props }: LucideProps & { icon: CardIcon }) {
+  const Icon = CARD_ICON_SHAPES[icon]
   return <Icon {...props} />
 }
 

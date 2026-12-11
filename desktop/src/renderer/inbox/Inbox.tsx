@@ -22,6 +22,7 @@ import {
   useState,
 } from 'react'
 import { Settings as Gear } from 'lucide-react'
+import type { CardLook } from '../../shared/cards'
 import {
   type Action,
   LENS,
@@ -72,6 +73,8 @@ function storedLens(): Lens {
 
 export function Inbox(props: {
   notice: string | null
+  /** How cards look (Settings → Inbox → Cards). */
+  cards: CardLook
   onDismiss?: () => void
   onSettings?: () => void
   /** A popup (filters, display options) opened over the inbox, or closed. */
@@ -303,7 +306,7 @@ export function Inbox(props: {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && send()}
         />
-        <LensButtons lens={lens} set={setLens} popup={popup} onPopup={setPopup} prompt={prompt} />
+        <LensButtons lens={lens} set={setLens} popup={popup} onPopup={setPopup} prompt={prompt} cards={props.cards} />
         {/* Settings, a click away where there may be no Dock or menu bar icon to reach it by. */}
         {props.onSettings && (
           <button
@@ -324,21 +327,31 @@ export function Inbox(props: {
           {finding && (
             <FindBar value={lens.find} onChange={(find) => setLens({ find })} onClose={closeFind} field={find} />
           )}
-          <FilterChips lens={lens} set={setLens} onAdd={() => setPopup('filter')} prompt={prompt} />
+          <FilterChips lens={lens} set={setLens} onAdd={() => setPopup('filter')} prompt={prompt} cards={props.cards} />
         </div>
       )}
       {props.notice && <div className="notice">{props.notice}</div>}
       {state.away && <div className="away">○ can't reach the hub, trying again ({state.away})</div>}
       <div ref={list} className="requests" data-testid="requests">
-        <Rows state={state} now={now} problems={problems} onToggle={toggle} onAnswer={answer} onUndo={undo} />
+        <Rows
+          state={state}
+          look={props.cards}
+          now={now}
+          problems={problems}
+          onToggle={toggle}
+          onAnswer={answer}
+          onUndo={undo}
+        />
       </div>
     </div>
   )
 }
 
-/** Every row: drawn again only when the inbox's state, the time or a card's problem changes. */
+/** Every row: drawn again only when the inbox's state, how cards look, the time or a card's
+ * problem changes. */
 const Rows = memo(function Rows(props: {
   state: PanelState
+  look: CardLook
   now: number
   problems: Record<string, string>
   onToggle: (card: Card) => void
@@ -360,6 +373,7 @@ const Rows = memo(function Rows(props: {
           {r.kind === 'card' ? (
             <CardRow
               card={r.card}
+              look={props.look}
               hidden={!r.shows}
               selected={r.id === state.selected}
               open={r.id === state.open}

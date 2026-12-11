@@ -1,14 +1,16 @@
-// A card in the inbox. Closed, it's one row: how soon it needs you (Linear's marks), its kind, its
-// title, its line, how long it's been up, a dot while it's new. Open, what it says (text, facts) and what you can do, each
-// with its key: Return the suggested option (a note's Done), ⌘1–⌘9 any. Answered, it folds into
-// one line saying what you did, with Undo, a fuse running down until the answer counts and it goes.
+// A card in the inbox. Closed, it's one row of what Settings says it shows, in its order: a dot
+// while it's new, how soon it needs you (Linear's marks), its type's icon, its title, its line,
+// how long it's been up. Open, what it says (text, facts) and what you can do, each with its key:
+// Return the suggested option (a note's Done), ⌘1–⌘9 any. Answered, it folds into one line saying
+// what you did, with Undo, a fuse running down until the answer counts and it goes.
 
-import { type CSSProperties, Fragment, type MouseEvent, memo, useState } from 'react'
+import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
 import { CornerDownLeft } from 'lucide-react'
+import { type CardLook, type CardPart, iconOf } from '../../shared/cards'
 import { type Answer, type Card, isNew, primary } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
-import { KindIcon, PriorityIcon } from './icons'
+import { PriorityIcon, TypeIcon } from './icons'
 
 /** What you can do with a card, in order, with what each answers: its options, then a note's Done. */
 export function actions(card: Card): { label: string; answer: Answer; primary: boolean }[] {
@@ -27,9 +29,11 @@ function said(card: Card, answer: Answer): string {
   return `Chose “${card.options.find((o) => o.id === answer.option)?.label ?? answer.option}”`
 }
 
-/** Drawn again only when what it shows changes: its card, picked or open, the time, a problem. */
+/** Drawn again only when what it shows changes: its card, how cards look, picked or open, the
+ * time, a problem. */
 export const CardRow = memo(function CardRow(props: {
   card: Card
+  look: CardLook
   /** Kept in place while found out or filtered out, so it needn't be drawn anew. */
   hidden: boolean
   selected: boolean
@@ -53,6 +57,53 @@ export const CardRow = memo(function CardRow(props: {
     e.stopPropagation()
     f()
   }
+  const held = card.state === 'held'
+  const summary = !held && !open && card.summary ? card.summary : null
+  const part = (p: CardPart): ReactNode => {
+    switch (p) {
+      case 'unread':
+        return isNew(card) && <span className="new" aria-label="new" />
+      case 'priority':
+        return <PriorityIcon level={card.priority} className="priority" />
+      case 'type':
+        return (
+          <TypeIcon
+            icon={iconOf(props.look, card.kind)}
+            className="lead"
+            size={14}
+            aria-label={card.kind === 'choice' ? 'Decision' : 'Note'}
+          />
+        )
+      case 'title':
+        return (
+          <>
+            <span className="text">{card.title}</span>
+            {card.state === 'held' ? (
+              <>
+                <span className="outcome">{said(card, card.answer)}</span>
+                <button
+                  type="button"
+                  className="undo"
+                  data-testid="undo"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={stop(() => props.onUndo(card))}
+                >
+                  Undo
+                </button>
+                <Fuse key={card.until} until={card.until} />
+              </>
+            ) : (
+              // With no line to take the room left, this does: what follows sits at the end.
+              !summary && <span className="fill" />
+            )}
+          </>
+        )
+      case 'summary':
+        return summary && <span className="summary">{summary}</span>
+      case 'age':
+        return !held && <span className="status">{ago(card.at, props.now)}</span>
+    }
+  }
   return (
     <div
       className={classes.filter(Boolean).join(' ')}
@@ -63,35 +114,9 @@ export const CardRow = memo(function CardRow(props: {
       data-new={isNew(card) || undefined}
     >
       <div className="card-head" onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}>
-        {isNew(card) && <span className="new" aria-label="new" />}
-        <PriorityIcon level={card.priority} className="priority" />
-        <KindIcon
-          kind={card.kind}
-          className="lead"
-          size={14}
-          aria-label={card.kind === 'choice' ? 'Decision' : 'Note'}
-        />
-        <span className="text">{card.title}</span>
-        {card.state === 'held' ? (
-          <>
-            <span className="outcome">{said(card, card.answer)}</span>
-            <button
-              type="button"
-              className="undo"
-              data-testid="undo"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={stop(() => props.onUndo(card))}
-            >
-              Undo
-            </button>
-            <Fuse key={card.until} until={card.until} />
-          </>
-        ) : (
-          <>
-            {card.summary && !open && <span className="summary">{card.summary}</span>}
-            <span className="status">{ago(card.at, props.now)}</span>
-          </>
-        )}
+        {props.look.show.map((p) => (
+          <Fragment key={p}>{part(p)}</Fragment>
+        ))}
       </div>
       {open && card.state === 'up' && (
         <CardBody card={card} problem={props.problem} onAnswer={(a) => props.onAnswer(card, a)} />

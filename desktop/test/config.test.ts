@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { defaultCardLook } from '../src/shared/cards'
 import { defaults, parse, radiusPx, template } from '../src/shared/config'
 
 describe('config.toml', () => {
@@ -53,5 +54,24 @@ describe('config.toml', () => {
     expect(radiusPx('full', 'window')).toBe(24)
     expect(radiusPx('full', 'group')).toBe(24)
     expect(radiusPx(6, 'window')).toBe(6)
+  })
+
+  it("reads how cards look from [inbox.cards]: their parts in order, each type's icon", () => {
+    expect(parse('').inbox.cards).toEqual(defaultCardLook())
+    const c = parse('[inbox.cards]\nshow = ["age", "title"]\ndecision_icon = "scale"\n').inbox.cards
+    expect(c).toEqual({ show: ['age', 'title'], decision_icon: 'scale', note_icon: 'scroll-text' })
+    expect(parse('[inbox]\ncards = { note_icon = "info" }\n').inbox.cards.note_icon).toBe('info')
+  })
+
+  it('says what is wrong with how cards look', () => {
+    expect(() => parse('[inbox.cards]\nshow = ["title", "colour"]\n')).toThrow(/show\[1\] is "colour"/)
+    expect(() => parse('[inbox.cards]\nshow = ["title", "age", "age"]\n')).toThrow(/"age" twice/)
+    expect(() => parse('[inbox.cards]\nshow = ["age"]\n')).toThrow(/needs "title"/)
+    expect(() => parse('[inbox.cards]\nshow = "title"\n')).toThrow(/should be a list/)
+    expect(() => parse('[inbox.cards]\nnote_icon = "unicorn"\n')).toThrow(/note_icon is "unicorn"/)
+    expect(() => parse('[inbox.card]\nshow = ["title"]\n')).toThrow(
+      /\[inbox\] has no "card" \(it has \[inbox.cards\]\)/,
+    )
+    expect(() => parse('[inbox]\nsort = "new"\n')).toThrow(/\[inbox\] has no "sort"/)
   })
 })

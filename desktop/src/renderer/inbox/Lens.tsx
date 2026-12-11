@@ -5,6 +5,7 @@
 // closes.
 
 import { type ReactNode, type RefObject } from 'react'
+import { type CardLook, iconOf } from '../../shared/cards'
 import { ListFilter, Plus, Search, Shapes, SlidersHorizontal, X } from 'lucide-react'
 import {
   type Grouping,
@@ -34,7 +35,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { KindIcon, PriorityIcon, UnreadIcon } from './icons'
+import { PriorityIcon, TypeIcon, UnreadIcon } from './icons'
 import { Prompt } from './Prompt'
 
 /** The popup open over the inbox, if one is. */
@@ -53,20 +54,15 @@ interface Field<V extends string> {
   iconOf: (v: V) => ReactNode
 }
 
-const TYPE_ICONS: Record<RowType, ReactNode> = {
-  choice: <KindIcon kind="choice" size={14} />,
-  note: <KindIcon kind="note" size={14} />,
-  request: <span className="dot kept" />,
-}
-
-const TYPE: Field<RowType> = {
+/** The Type field, its icons as cards show them. */
+const typeField = (cards: CardLook): Field<RowType> => ({
   name: 'Type',
   plural: 'types',
   icon: <Shapes size={14} />,
   values: TYPES,
   label: (t) => TYPE_NAMES[t],
-  iconOf: (t) => TYPE_ICONS[t],
-}
+  iconOf: (t) => (t === 'request' ? <span className="dot kept" /> : <TypeIcon icon={iconOf(cards, t)} size={14} />),
+})
 
 const PRIORITY: Field<Level> = {
   name: 'Priority',
@@ -124,6 +120,7 @@ export function LensButtons(props: {
   onPopup: (p: Popup) => void
   /** Where the keyboard goes back to as a popup closes. */
   prompt: RefObject<HTMLInputElement | null>
+  cards: CardLook
 }) {
   const { lens, set } = props
   const opened = (p: Exclude<Popup, null>) => (open: boolean) => props.onPopup(open ? p : null)
@@ -160,7 +157,7 @@ export function LensButtons(props: {
             </div>
             <DropdownMenuEmpty>No such filter</DropdownMenuEmpty>
             <DropdownMenuList>
-              <FieldMenu field={TYPE} on={lens.types} set={(types) => set({ types })} />
+              <FieldMenu field={typeField(props.cards)} on={lens.types} set={(types) => set({ types })} />
               <FieldMenu field={PRIORITY} on={lens.levels} set={(levels) => set({ levels })} />
             </DropdownMenuList>
           </DropdownMenuContent>
@@ -262,13 +259,14 @@ export function FilterChips(props: {
   set: SetLens
   onAdd: () => void
   prompt: RefObject<HTMLInputElement | null>
+  cards: CardLook
 }) {
   const { lens, set } = props
   if (lens.types.length === 0 && lens.levels.length === 0) return null
   return (
     <div className="chips" data-testid="filters">
       {lens.types.length > 0 && (
-        <Chip field={TYPE} on={lens.types} set={(types) => set({ types })} prompt={props.prompt} />
+        <Chip field={typeField(props.cards)} on={lens.types} set={(types) => set({ types })} prompt={props.prompt} />
       )}
       {lens.levels.length > 0 && (
         <Chip field={PRIORITY} on={lens.levels} set={(levels) => set({ levels })} prompt={props.prompt} />

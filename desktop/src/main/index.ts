@@ -26,7 +26,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import type { Category, FromHub, Settings } from '../shared/api'
+import { CATEGORIES, type Category, type FromHub, type Settings } from '../shared/api'
 import { type Config, type SurfaceName, defaults, parse, template } from '../shared/config'
 import { type Setting, set } from '../shared/edit'
 import { accelerator } from '../shared/hotkey'
@@ -514,9 +514,9 @@ app.whenReady().then(async () => {
   watch()
   await connect()
   setSurface(settings.config.app.view)
-  // `--settings [appearance]` starts with Settings open.
+  // `--settings [category]` starts with Settings open, there.
   const at = process.argv.indexOf('--settings')
-  if (at !== -1) openSettings(process.argv[at + 1] === 'appearance' ? 'appearance' : 'general')
+  if (at !== -1) openSettings(CATEGORIES.find((c) => c === process.argv[at + 1]) ?? 'general')
   // Check soon after starting, then every few hours, while [updates] automatic is on.
   setTimeout(() => {
     const check = () => settings.config.updates.automatic && checkForUpdates(false)

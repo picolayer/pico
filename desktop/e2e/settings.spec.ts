@@ -5,10 +5,12 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { parse } from '../src/shared/config'
-import { launch, page } from './app'
+import type { Page } from '@playwright/test'
+import { defaultCardLook } from '../src/shared/cards'
+import { launch, page, putUp } from './app'
 
-async function openSettings() {
-  const running = await launch({ args: ['--settings'] })
+async function openSettings(category?: string) {
+  const running = await launch({ args: category ? ['--settings', category] : ['--settings'] })
   const settings = await page(running.app, 'settings')
   const written = () => parse(readFileSync(join(running.dir, 'config.toml'), 'utf8'))
   return { ...running, settings, written }
@@ -165,5 +167,104 @@ test("macOS draws Pico's windows in Pico's mode, not the system's", async () => 
   await expect.poll(macos).toBe('light')
   await settings.getByTestId('mode-dark').click()
   await expect.poll(macos).toBe('dark')
+  await app.close()
+})
+
+/** The parts of the first card in `where`, as they come along its row. */
+const partsOf = (where: Page | ReturnType<Page['getByTestId']>) =>
+  where
+    .getByTestId('card')
+    .first()
+    .locator('.card-head > *')
+    .evaluateAll((els) =>
+      els.flatMap((el) => {
+        const names = {
+          new: 'unread',
+          priority: 'priority',
+          lead: 'type',
+          text: 'title',
+          summary: 'summary',
+          status: 'age',
+        }
+        const found = Object.entries(names).find(([c]) => el.classList.contains(c))
+        return found ? [found[1]] : []
+      }),
+    )
+
+test('Inbox → Cards: a part turned off goes from the preview and the inbox; ↑ ↓ on its handle move it', async () => {
+  const { app, settings, written, view, dir } = await openSettings('inbox')
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green', summary: 'all 12 checks passed' })
+  await expect(view.getByTestId('card')).toHaveCount(1)
+  const preview = settings.getByTestId('card-preview')
+  expect(await partsOf(preview)).toEqual(['unread', 'priority', 'type', 'title', 'summary', 'age'])
+  expect(await partsOf(view)).toEqual(['unread', 'priority', 'type', 'title', 'summary', 'age'])
+
+  await settings.getByTestId('show-age').click()
+  await expect.poll(() => written().inbox.cards.show).toEqual(['unread', 'priority', 'type', 'title', 'summary'])
+  await expect.poll(() => partsOf(preview)).toEqual(['unread', 'priority', 'type', 'title', 'summary'])
+  await expect.poll(() => partsOf(view)).toEqual(['unread', 'priority', 'type', 'title', 'summary'])
+
+  const handle = settings.getByTestId('move-priority')
+  await handle.focus()
+  await handle.press('ArrowDown')
+  await handle.press('ArrowDown')
+  await expect.poll(() => written().inbox.cards.show).toEqual(['unread', 'type', 'title', 'priority', 'summary'])
+  await expect(handle).toBeFocused()
+  await expect.poll(() => partsOf(view)).toEqual(['unread', 'type', 'title', 'priority', 'summary'])
+  // Turned on again, it's where it was in the list.
+  await settings.getByTestId('show-age').click()
+  await expect.poll(() => written().inbox.cards.show).toEqual(['unread', 'type', 'title', 'priority', 'summary', 'age'])
+  await app.close()
+})
+
+test('Inbox → Cards: a part dragged by its handle goes where it is dropped, the preview following', async () => {
+  const { app, settings, written } = await openSettings('inbox')
+  const preview = settings.getByTestId('card-preview')
+  const grip = (await settings.getByTestId('move-age').boundingBox())!
+  const top = (await settings.getByTestId('part-unread').boundingBox())!
+  await settings.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await settings.mouse.down()
+  await settings.mouse.move(grip.x + grip.width / 2, top.y + top.height / 2, { steps: 10 })
+  await expect.poll(() => partsOf(preview)).toEqual(['age', 'unread', 'priority', 'type', 'title', 'summary'])
+  await settings.mouse.up()
+  await expect.poll(() => written().inbox.cards.show).toEqual(['age', 'unread', 'priority', 'type', 'title', 'summary'])
+  await expect(settings.locator('.part').first()).toHaveAttribute('data-testid', 'part-age')
+  await app.close()
+})
+
+test("Inbox → Cards: each type's icon is picked from a grid, by search or a click; Restore Defaults undoes it all", async () => {
+  const { app, settings, written, view, dir } = await openSettings('inbox')
+  await settings.getByTestId('decision-icon').click()
+  await expect(settings.getByTestId('decision-icon-search')).toBeFocused()
+  await settings.keyboard.type('scale')
+  await expect(settings.locator('[data-testid^=icon-]')).toHaveCount(1)
+  await settings.keyboard.press('Enter')
+  await expect.poll(() => written().inbox.cards.decision_icon).toBe('scale')
+  await expect(settings.getByTestId('card-preview').locator('svg.lead.lucide-scale')).toHaveCount(1)
+  await settings.getByTestId('note-icon').click()
+  await settings.getByTestId('icon-info').click()
+  await expect.poll(() => written().inbox.cards.note_icon).toBe('info')
+
+  // The inbox, and its Type filter, show them.
+  await putUp(dir, { kind: 'choice', priority: 'p1', title: 'Pick a name', options: [{ id: 'a', label: 'A' }] })
+  await expect(view.locator('[data-testid=card] svg.lead.lucide-scale')).toHaveCount(1)
+  await view.getByTestId('filter').click()
+  await view.getByTestId('field-types').click()
+  await expect(view.getByTestId('check-note').locator('svg')).toHaveClass(/lucide-info/)
+  await view.keyboard.press('Escape')
+
+  await settings.getByTestId('show-summary').click()
+  await expect.poll(() => written().inbox.cards.show).not.toContain('summary')
+  await settings.getByTestId('cards-defaults').click()
+  await expect.poll(() => written().inbox.cards).toEqual(defaultCardLook())
+  await expect(view.locator('[data-testid=card] svg.lead.lucide-signpost')).toHaveCount(1)
+  await app.close()
+})
+
+test('search finds how cards look by what they show', async () => {
+  const { app, settings } = await openSettings()
+  await settings.getByTestId('settings-search').fill('summary')
+  await expect(settings.getByTestId('card-designer')).toBeVisible()
+  await expect(settings.getByRole('heading', { name: 'Inbox' })).toBeVisible()
   await app.close()
 })

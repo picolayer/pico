@@ -1,7 +1,9 @@
 // Changing one setting in config.toml, keeping everything else as you wrote it: comments, order,
 // blank lines and the other settings. Settings uses this; the app then applies the file.
 
+import type { CardIcon, CardLook, CardPart } from './cards'
 import type { IslandOpens, Mode, NoNotch, SurfaceName } from './config'
+import type { CardKind } from './protocol'
 
 /** One setting, with its new value. */
 export type Setting =
@@ -16,6 +18,10 @@ export type Setting =
   | { kind: 'font'; value: string }
   | { kind: 'fontSize'; value: number }
   | { kind: 'automaticUpdates'; value: boolean }
+  | { kind: 'cardParts'; value: CardPart[] }
+  | { kind: 'cardIcon'; type: CardKind; value: CardIcon }
+  /** How cards look, all of it at once (Restore Defaults). */
+  | { kind: 'cardLook'; value: CardLook }
 
 type Value = string | number | boolean
 
@@ -26,8 +32,43 @@ function toml(v: Value): string {
   throw new Error(`${JSON.stringify(v)} isn't a setting's value`)
 }
 
-/** Where `s` lives: its table and key, and its value written as TOML. */
-function place(s: Setting): { table: string; key: string; value: string } {
+/** A list of names written as TOML; anything else is refused, as by `toml`. */
+function tomlList(v: string[]): string {
+  if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) {
+    throw new Error(`${JSON.stringify(v)} isn't a list of names`)
+  }
+  return `[${v.map(toml).join(', ')}]`
+}
+
+interface Place {
+  table: string
+  key: string
+  /** Written as TOML. */
+  value: string
+}
+
+/** Where `s` lives: its table and key, and its value written as TOML (more than one, for a setting
+ * made of several). */
+function places(s: Setting): Place[] {
+  const cards = 'inbox.cards'
+  switch (s.kind) {
+    case 'cardParts':
+      return [{ table: cards, key: 'show', value: tomlList(s.value) }]
+    case 'cardIcon':
+      return [{ table: cards, key: s.type === 'choice' ? 'decision_icon' : 'note_icon', value: toml(s.value) }]
+    case 'cardLook':
+      return [
+        { table: cards, key: 'show', value: tomlList(s.value.show) },
+        { table: cards, key: 'decision_icon', value: toml(s.value.decision_icon) },
+        { table: cards, key: 'note_icon', value: toml(s.value.note_icon) },
+      ]
+    default:
+      return [place(s)]
+  }
+}
+
+/** Where a setting of one value lives. */
+function place(s: Exclude<Setting, { kind: 'cardParts' | 'cardIcon' | 'cardLook' }>): Place {
   switch (s.kind) {
     case 'view':
       return { table: 'app', key: 'view', value: toml(s.value) }
@@ -71,9 +112,12 @@ function commentStart(line: string): number {
   return -1
 }
 
-/** `text` with `s` set: the line changed in place, added to its table, or the table added. */
+/** `text` with `s` set: each line changed in place, added to its table, or the table added. */
 export function set(text: string, s: Setting): string {
-  const { table, key, value } = place(s)
+  return places(s).reduce(setOne, text)
+}
+
+function setOne(text: string, { table, key, value }: Place): string {
   const lines = text.split('\n')
   // The tables, by name: where each starts (its header) and ends (before the next header).
   let start = -1

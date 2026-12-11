@@ -3,8 +3,8 @@
 // change is written into config.toml (keeping your comments), which stays the one place settings
 // live; the app then applies the file, so a change made here or in the file looks the same.
 
-import { Palette, Search, Settings as Gear } from 'lucide-react'
-import { Activity, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Inbox as InboxIcon, Palette, Search, Settings as Gear } from 'lucide-react'
+import { Activity, Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Category } from '../../shared/api'
 import {
   FONT_SIZES,
@@ -22,6 +22,7 @@ import type { Setting } from '../../shared/edit'
 import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
 import { useApi } from '../api'
 import { useFontFamilies } from '../fonts'
+import { CardDesigner } from './CardDesigner'
 import { FontPicker } from './FontPicker'
 import { type Shown, usePainted, useSettings } from '../look'
 import { Button } from '@/components/ui/button'
@@ -38,6 +39,7 @@ const NO_NOTCH_LABELS: Record<NoNotch, string> = { notch: 'Notch', pill: 'Pill',
 const CATEGORIES: { id: Category; name: string; icon: ReactNode }[] = [
   { id: 'general', name: 'General', icon: <Gear size={14} /> },
   { id: 'appearance', name: 'Appearance', icon: <Palette size={14} /> },
+  { id: 'inbox', name: 'Inbox', icon: <InboxIcon size={14} /> },
 ]
 
 /** The sizes offered for text, in points (any other in range can be set in config.toml). */
@@ -51,8 +53,9 @@ interface Entry {
   label: string
   /** Other words people would search for it with. */
   words: string
-  /** Its control, beside the label. */
+  /** Its control, beside the label; or, `wide`, the whole of its rows, with labels of its own. */
   control: ReactNode
+  wide?: boolean
 }
 
 /** Whether `e` matches every word of `query`. */
@@ -151,12 +154,16 @@ export function Settings() {
                   <section key={section ?? ''}>
                     {section && <h2>{section}</h2>}
                     <div className="group">
-                      {sectionRows.map((e) => (
-                        <div key={e.label} className="setting">
-                          <div className="label">{e.label}</div>
-                          <div className="control">{e.control}</div>
-                        </div>
-                      ))}
+                      {sectionRows.map((e) =>
+                        e.wide ? (
+                          <Fragment key={e.label}>{e.control}</Fragment>
+                        ) : (
+                          <div key={e.label} className="setting">
+                            <div className="label">{e.label}</div>
+                            <div className="control">{e.control}</div>
+                          </div>
+                        ),
+                      )}
                     </div>
                   </section>
                 ))}
@@ -261,7 +268,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   }, [ticking])
   if (!shown) return []
 
-  const { app, appearance: a, updates } = shown.settings.config
+  const { app, appearance: a, updates, inbox } = shown.settings.config
   const ready = status.kind === 'ready'
   // The font set stays in the list even when it isn't installed (Pico says so above).
   const families = a.font === SYSTEM_FONT || installed.includes(a.font) ? installed : [a.font, ...installed]
@@ -472,5 +479,14 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
           },
         ]
       : []),
+    {
+      category: 'inbox',
+      section: 'Cards',
+      label: 'Cards',
+      words:
+        'card look design customize arrange order move unread dot priority type icon title summary age decision note restore default',
+      wide: true,
+      control: <CardDesigner look={inbox.cards} write={write} />,
+    },
   ]
 }

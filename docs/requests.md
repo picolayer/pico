@@ -153,6 +153,12 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Decisions (choice cards) are marked with a signpost, on each card and in the Type filter;
   notes with a scroll of text. Choices are called Decisions in the Type filter (its chip, and
   grouped by type).
+- [ ] Settings → Inbox, a new category for everything about the inbox, and in it Cards: how a
+  card looks, as a browser lets you arrange its toolbar. A card as the inbox draws it on top,
+  changing as you do; every part of its row (unread dot, priority, type icon, title, summary,
+  age), each with a switch (the title always shows), dragged by its handle or moved with ↑ ↓ to
+  where it goes; each type's icon from a grid of fifty, searched by name; Restore Defaults. In
+  config.toml as `[inbox.cards]`. *Built; waiting on your review.*
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

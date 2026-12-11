@@ -483,13 +483,16 @@ button.icon[data-popup-open] {
 
 .card .status {
   flex: none;
-  margin-left: auto;
   font-size: var(--small);
   color: var(--pico-dim);
 }
 
-/* How soon (Linear's marks: bars, or a red square for urgent), then its kind (a question mark: a
-   choice; an i: a note). */
+/* What fills the row after the title when there's no line to: what follows sits at the end. */
+.card .fill {
+  flex: 1 1 0;
+}
+
+/* How soon (Linear's marks: bars, or a red square for urgent), and its type's icon. */
 .card .priority,
 .row .no-priority {
   flex: none;
@@ -502,16 +505,20 @@ button.icon[data-popup-open] {
   color: var(--pico-dim);
 }
 
-/* New, never opened anywhere: a dot at its left edge. */
+/* New, never opened anywhere: a dot, at its left edge when it comes first. */
 .card .new {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pico-accent);
+}
+
+.card .new:first-child {
   position: absolute;
   left: 3px;
   top: 50%;
-  width: 5px;
-  height: 5px;
   margin-top: -2.5px;
-  border-radius: 50%;
-  background: var(--pico-accent);
 }
 
 .card-body {
@@ -958,4 +965,94 @@ button.icon:hover {
 
 .swatches span {
   flex: 1;
+}
+
+/* Settings → Inbox → Cards (settings/CardDesigner.tsx): a card as the inbox shows it, above the
+   parts that make it, then each type's icon and the way back to how cards first looked. */
+.card-designer > * + *,
+.parts > * + * {
+  border-top: 1px solid var(--pico-border);
+}
+
+/* Two cards in a panel as the inbox is, on the window's own colour. */
+.card-preview {
+  padding: 16px;
+  background: var(--pico-bg);
+  border-radius: calc(var(--r-group) - 1px) calc(var(--r-group) - 1px) 0 0;
+}
+
+.sample-inbox {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--pico-panel);
+  border: 1px solid var(--pico-border);
+  border-radius: var(--r-group);
+}
+
+/* A part of a card's row: its handle, its mark, its name and its switch. Those it passes make room
+   for the one dragged, which follows the pointer above them. */
+.part {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px 0 6px;
+  background: var(--pico-panel);
+}
+
+.parts[data-dragging] .part {
+  transition: transform 150ms ease;
+}
+
+.parts .part[data-dragged] {
+  z-index: 1;
+  transition: none;
+  background: var(--pico-raised);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.16);
+}
+
+.part .grip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--pico-dim);
+  touch-action: none;
+}
+
+.part .grip:focus-visible {
+  outline: 2px solid var(--pico-accent);
+}
+
+.part .mark {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 16px;
+  color: var(--pico-muted);
+}
+
+.part .name {
+  flex: 1;
+}
+
+/* Hidden from cards: its mark and name fade. */
+.part[data-off] .mark,
+.part[data-off] .name {
+  color: var(--pico-dim);
+}
+
+.part .new-mark {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--pico-accent);
 }

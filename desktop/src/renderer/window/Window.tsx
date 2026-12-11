@@ -6,6 +6,7 @@
 import { Inbox as InboxIcon, PanelLeft, Settings as Gear } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useApi } from '../api'
+import { FIRST_LOOK } from '../../shared/cards'
 import { Inbox } from '../inbox/Inbox'
 import { usePainted, useSettings } from '../look'
 
@@ -86,7 +87,7 @@ export function Window() {
         </nav>
       )}
       <main className="place">
-        <Inbox notice={shown?.notice ?? null} />
+        <Inbox notice={shown?.notice ?? null} cards={shown?.settings.config.inbox.cards ?? FIRST_LOOK} />
       </main>
     </div>
   )

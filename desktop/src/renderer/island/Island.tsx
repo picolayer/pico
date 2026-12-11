@@ -11,6 +11,7 @@ import { type CSSProperties, useCallback, useEffect, useEffectEvent, useLayoutEf
 import { flushSync } from 'react-dom'
 import { ISLAND, type IslandShape, type Rect, STAND_IN_WIDTH } from '../../shared/surfaces'
 import { useApi } from '../api'
+import { FIRST_LOOK } from '../../shared/cards'
 import { Inbox } from '../inbox/Inbox'
 import { usePainted, useSettings } from '../look'
 
@@ -213,6 +214,7 @@ export function Island() {
             <div className="island-panel">
               <Inbox
                 notice={shown?.notice ?? null}
+                cards={shown?.settings.config.inbox.cards ?? FIRST_LOOK}
                 onDismiss={() => api.dismiss()}
                 onSettings={() => api.openSettings()}
                 onPopup={setPopup}

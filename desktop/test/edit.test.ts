@@ -45,3 +45,29 @@ describe('changing one setting in config.toml', () => {
     expect(() => set(start, { kind: 'dockIcon', value: sneaky })).toThrow(/isn't a setting's value/)
   })
 })
+
+describe('how cards look, in config.toml', () => {
+  it('writes the parts a card shows as a list, into [inbox.cards], added if the file has none', () => {
+    const before = start.slice(0, start.indexOf('[inbox.cards]'))
+    const after = set(before, { kind: 'cardParts', value: ['priority', 'title', 'age'] })
+    expect(after).toContain('[inbox.cards]\nshow = ["priority", "title", "age"]\n')
+    expect(parse(after).inbox.cards.show).toEqual(['priority', 'title', 'age'])
+    expect(set(start, { kind: 'cardParts', value: ['title'] })).toContain('\nshow = ["title"]\n')
+  })
+
+  it("sets each type's icon, and all of how cards look at once, keeping the comments", () => {
+    const icons = set(set(start, { kind: 'cardIcon', type: 'choice', value: 'scale' }), {
+      kind: 'cardIcon',
+      type: 'note',
+      value: 'info',
+    })
+    expect(parse(icons).inbox.cards).toMatchObject({ decision_icon: 'scale', note_icon: 'info' })
+    const back = set(icons, { kind: 'cardLook', value: parse(start).inbox.cards })
+    expect(back).toBe(start)
+  })
+
+  it('refuses a list of anything but names', () => {
+    const sneaky = [1, 2] as unknown as ['title']
+    expect(() => set(start, { kind: 'cardParts', value: sneaky })).toThrow(/isn't a list of names/)
+  })
+})

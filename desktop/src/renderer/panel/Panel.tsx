@@ -2,6 +2,7 @@
 // or a click anywhere else.
 
 import { useApi } from '../api'
+import { FIRST_LOOK } from '../../shared/cards'
 import { Inbox } from '../inbox/Inbox'
 import { usePainted, useSettings } from '../look'
 
@@ -13,7 +14,12 @@ export function Panel() {
     // A click beside the panel, in the room for its shadow, puts it away like a click anywhere else.
     <div className="room" onMouseDown={(e) => e.target === e.currentTarget && api.dismiss()}>
       <div className="panel" data-testid="spotlight">
-        <Inbox notice={shown?.notice ?? null} onDismiss={() => api.dismiss()} onSettings={() => api.openSettings()} />
+        <Inbox
+          notice={shown?.notice ?? null}
+          cards={shown?.settings.config.inbox.cards ?? FIRST_LOOK}
+          onDismiss={() => api.dismiss()}
+          onSettings={() => api.openSettings()}
+        />
       </div>
     </div>
   )

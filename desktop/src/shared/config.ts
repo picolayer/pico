@@ -2,6 +2,7 @@
 // misspelt one is an error, so a typo never silently does nothing.
 
 import { parse as parseToml } from 'smol-toml'
+import { CARD_ICONS, CARD_PARTS, type CardLook, type CardPart, defaultCardLook } from './cards'
 
 export type Mode = 'system' | 'light' | 'dark'
 export const MODES: Mode[] = ['system', 'light', 'dark']
@@ -53,6 +54,7 @@ export interface Config {
     font_size: number
   }
   updates: { automatic: boolean }
+  inbox: { cards: CardLook }
 }
 
 export const defaults = (): Config => ({
@@ -66,6 +68,7 @@ export const defaults = (): Config => ({
   },
   appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
   updates: { automatic: true },
+  inbox: { cards: defaultCardLook() },
 })
 
 export class ConfigError extends Error {}
@@ -76,10 +79,53 @@ export function radiusPx(r: Radius, el: Element): number {
   return holdsLines(el) ? ROUNDEST_BOX : 9999
 }
 
+/** Each table and its settings; a dotted name is a table in a table, as `[inbox.cards]`. */
 const SECTIONS: Record<string, string[]> = {
   app: ['view', 'island_opens', 'without_notch', 'hotkey', 'dock_icon', 'menu_bar_icon'],
   appearance: ['theme', 'mode', 'font', 'font_size'],
   updates: ['automatic'],
+  'inbox.cards': ['show', 'decision_icon', 'note_icon'],
+}
+
+const isTable = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** The tables in `raw` by their dotted names, each a table of settings; a table holding only
+ * tables (as `[inbox]` does) stands for those. */
+function tables(raw: Record<string, unknown>): [string, Record<string, unknown>][] {
+  const out: [string, Record<string, unknown>][] = []
+  for (const [name, value] of Object.entries(raw)) {
+    const inner = Object.keys(SECTIONS).filter((s) => s.startsWith(`${name}.`))
+    if (!SECTIONS[name] && inner.length === 0) {
+      throw new ConfigError(
+        `there's no [${name}] (there's ${Object.keys(SECTIONS)
+          .map((s) => `[${s}]`)
+          .join(', ')})`,
+      )
+    }
+    if (!isTable(value)) throw new ConfigError(`${name} should be a table, [${name}]`)
+    if (SECTIONS[name]) {
+      out.push([name, value])
+      continue
+    }
+    for (const [key, v] of Object.entries(value)) {
+      const full = `${name}.${key}`
+      if (!SECTIONS[full])
+        throw new ConfigError(`[${name}] has no "${key}" (it has ${inner.map((s) => `[${s}]`).join(', ')})`)
+      if (!isTable(v)) throw new ConfigError(`${full} should be a table, [${full}]`)
+      out.push([full, v])
+    }
+  }
+  return out
+}
+
+/** What a card shows, in order: known parts, each once, the title among them. */
+function parts(v: unknown, where: string): CardPart[] {
+  if (!Array.isArray(v)) throw new ConfigError(`${where} should be a list, as ["priority", "title"]`)
+  const out = v.map((p, i) => oneOf(p, CARD_PARTS, `${where}[${i}]`))
+  const twice = out.find((p, i) => out.indexOf(p) !== i)
+  if (twice) throw new ConfigError(`${where} has "${twice}" twice`)
+  if (!out.includes('title')) throw new ConfigError(`${where} needs "title": a card always shows its title`)
+  return out
 }
 
 interface Kinds {
@@ -112,15 +158,8 @@ export function parse(text: string): Config {
     throw new ConfigError(e instanceof Error ? e.message.split('\n')[0] : String(e))
   }
   const c = defaults()
-  for (const [section, value] of Object.entries(raw)) {
+  for (const [section, table] of tables(raw)) {
     const keys = SECTIONS[section]
-    if (!keys)
-      throw new ConfigError(
-        `there's no [${section}] (there's ${Object.keys(SECTIONS)
-          .map((s) => `[${s}]`)
-          .join(', ')})`,
-      )
-    const table = value as Record<string, unknown>
     for (const [key, v] of Object.entries(table)) {
       if (!keys.includes(key)) throw new ConfigError(`[${section}] has no "${key}" (it has ${keys.join(', ')})`)
       const where = `${section}.${key}`
@@ -157,6 +196,15 @@ export function parse(text: string): Config {
           break
         case 'appearance.mode':
           c.appearance.mode = oneOf(v, MODES, where)
+          break
+        case 'inbox.cards.show':
+          c.inbox.cards.show = parts(v, where)
+          break
+        case 'inbox.cards.decision_icon':
+          c.inbox.cards.decision_icon = oneOf(v, CARD_ICONS, where)
+          break
+        case 'inbox.cards.note_icon':
+          c.inbox.cards.note_icon = oneOf(v, CARD_ICONS, where)
           break
       }
     }
@@ -203,5 +251,13 @@ font_size = ${d.appearance.font_size}
 # Look for a new version every few hours and download it in the background; it's installed
 # when you restart Pico.
 automatic = ${d.updates.automatic}
+
+[inbox.cards]
+# What a card shows, left to right: ${CARD_PARTS.join(', ')}. Leave one out and it
+# doesn't show; the title always does.
+show = [${d.inbox.cards.show.map((p) => `"${p}"`).join(', ')}]
+# Each type's icon, by its name in Lucide (lucide.dev/icons): one of those Settings offers.
+decision_icon = "${d.inbox.cards.decision_icon}"
+note_icon = "${d.inbox.cards.note_icon}"
 `
 }

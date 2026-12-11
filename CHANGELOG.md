@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Settings → Inbox, for everything about the inbox, and in it Cards: how a card looks. A card as
+  the inbox draws it, changing as you do; every part of its row (unread dot, priority, type icon,
+  title, summary, age) with a switch, dragged by its handle (or ↑ ↓) into any order; each type's
+  icon, from a grid of fifty searched by name; Restore Defaults. Written to config.toml as
+  `[inbox.cards]`; the inbox and its Type filter follow it at once.
 - The inbox's controls, as Linear's, beside the prompt in every view: Show unread only; Filter
   (⇧⌘F), an "Add filter…" menu of fields (Type, Priority), each a submenu of checkboxes, both
   filterable as you type, the filters on shown as chips under the prompt (a click changes one, ×

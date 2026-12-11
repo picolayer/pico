@@ -33,7 +33,10 @@ Change settings in Settings (⌘, or the menu bar icon) or in `config.toml`; bot
 settings and apply at once. Appearance: `theme` (pico, graphite, indigo, ink, paper, nord, or your own in
 `themes/<name>.toml`: `base = "pico"` and only the colours you change, under `[dark]` and
 `[light]`), `mode` (system, light, dark), and `font` (an installed family, or `system`) with
-`font_size`. `open "dist/mac-arm64/Pico React.app" --args --settings` starts with Settings open.
+`font_size`. Inbox → Cards: what a card shows and in what order, `show` under `[inbox.cards]`
+(any of unread, priority, type, title, summary, age; the title always), and each type's icon,
+`decision_icon` and `note_icon` (one of those Settings offers, by Lucide's name).
+`open "dist/mac-arm64/Pico React.app" --args --settings [category]` starts with Settings open.
 
 Cards: until Pico's lead puts them up, `target/release/pico-hub demo` puts up a few examples in
 the running hub, and `pico-hub card FILE` one of your own (its content as JSON, as in
