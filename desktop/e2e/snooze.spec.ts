@@ -163,48 +163,49 @@ test('Settings → Inbox → Snooze: options changed, added and removed are writ
   await expect(rows).toHaveCount(6)
   await expect(s.getByTestId('snooze-defaults')).toBeDisabled()
 
-  await rows.nth(0).getByTestId('snooze-amount').getByRole('textbox').fill('20')
-  await rows.nth(0).getByTestId('snooze-amount').getByRole('textbox').press('Tab')
-  await expect.poll(() => snoozedOptions(dir)[0]).toBe('in 20 minutes')
-  await expect(rows.nth(0).getByTestId('snooze-preview')).toContainText('In 20 minutes')
-
   // Which row says what, in order (the time of day moves Today's to the end once it's passed).
   const names = () =>
     rows.getByTestId('snooze-preview').evaluateAll((ps) => ps.map((p) => p.firstElementChild?.textContent ?? ''))
   const at = async (name: string) => (await names()).indexOf(name)
 
+  // Changed, a row is kept at once but stays where it is until its ✓.
+  const first = rows.nth(0).getByTestId('snooze-amount').getByRole('textbox')
+  await first.fill('150')
+  await first.press('Tab')
+  await expect.poll(() => snoozedOptions(dir)[0]).toBe('in 150 minutes')
+  await expect(rows.nth(0)).toContainText('In 150 minutes')
+  await rows.nth(0).getByTestId('snooze-confirm').click()
+  await expect.poll(async () => (await at('In 150 minutes')) > (await at('In 1 hour'))).toBe(true)
+  expect(await at('In 150 minutes')).toBeLessThan(await at('In 3 hours'))
+  await expect(s.getByTestId('snooze-confirm')).toHaveCount(0)
+
   await rows.filter({ hasText: 'Next week' }).getByTestId('snooze-remove').click()
   await expect(rows).toHaveCount(5)
-  // Added, it goes where it falls, as the menu would list it.
+
+  // Added, it's at the end, not kept (or offered) until it's confirmed; then it goes where it falls.
   await s.getByTestId('snooze-add').click()
   await expect(rows).toHaveCount(6)
-  await expect.poll(() => at('In 30 minutes')).toBe(1)
-  const added = rows.filter({ hasText: 'In 30 minutes' })
+  const added = rows.nth(5)
+  await expect(added).toHaveAttribute('data-draft')
+  await expect(added.getByTestId('snooze-kind')).toBeFocused()
+  await expect(s.getByTestId('snooze-add')).toHaveCount(0)
   await added.getByTestId('snooze-kind').click()
   await s.getByRole('option', { name: 'Tomorrow' }).click()
-  await expect(rows.nth(1)).not.toContainText('In 30 minutes')
-  // Typed, it stays put until it's done, then goes in order: tomorrow at 7:30 before 9:00.
-  // Now two tomorrow at 9:00 (the one added, and the first): either.
-  const tomorrow = rows
-    .filter({ hasText: /^Tomorrow/ })
-    .filter({ hasText: '9:00 AM' })
-    .first()
-  await tomorrow.getByTestId('snooze-time').fill('07:30')
-  await expect(rows.filter({ hasText: '7:30 AM' })).toHaveCount(1)
-  await tomorrow.getByTestId('snooze-time').press('Tab')
+  await added.getByTestId('snooze-time').fill('07:30')
+  await expect(rows.nth(5)).toContainText('7:30 AM')
+  expect(snoozedOptions(dir)).toHaveLength(5)
+  await added.getByTestId('snooze-time').press('Enter')
   await expect
     .poll(() => snoozedOptions(dir).sort())
-    .toEqual(['in 1 hour', 'in 20 minutes', 'in 3 hours', 'today at 18:00', 'tomorrow at 07:30', 'tomorrow at 09:00'])
+    .toEqual(['in 1 hour', 'in 150 minutes', 'in 3 hours', 'today at 18:00', 'tomorrow at 07:30', 'tomorrow at 09:00'])
   const times = () => rows.getByTestId('snooze-time').evaluateAll((ts) => ts.map((t) => (t as HTMLInputElement).value))
   await expect.poll(async () => (await times()).filter((t) => t !== '18:00')).toEqual(['07:30', '09:00'])
 
-  // An amount typed: in place while typing, in order once done.
-  const first = rows.nth(0).getByTestId('snooze-amount').getByRole('textbox')
-  await first.fill('150')
-  await expect(rows.nth(0)).toContainText('In 150 minutes')
-  await first.press('Tab')
-  await expect.poll(async () => (await at('In 150 minutes')) > (await at('In 1 hour'))).toBe(true)
-  expect(await at('In 150 minutes')).toBeLessThan(await at('In 3 hours'))
+  // Added and thrown away: nothing kept.
+  await s.getByTestId('snooze-add').click()
+  await rows.nth(6).getByTestId('snooze-remove').click()
+  await expect(rows).toHaveCount(6)
+  expect(snoozedOptions(dir)).toHaveLength(6)
 
   // The inbox offers them as they are now.
   const green = v.getByTestId('card').nth(1)

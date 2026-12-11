@@ -211,6 +211,9 @@ Everything asked for, in order, ticked when it's done. The design they come from
     the description and the "Menu now" line are gone.
   - [x] The options are in order again once one is added or changed, soonest first as the menu
     lists them (what's typed, once it's done, so a row doesn't move from under the keys).
+  - [x] That jumped too fast: Add option puts a new row at the end to set up, kept (and offered)
+    and put in order once it's confirmed (✓ or Return; × throws it away). A row changed is kept
+    as it changes but stays where it is until its ✓ puts the list in order.
 - [x] Settings has no descriptions under its settings: Developer mode's is gone, and Feedback just
   says how many comments.
 - [ ] Developer mode, turned on in Settings → General → Developer: as much telemetry as we can

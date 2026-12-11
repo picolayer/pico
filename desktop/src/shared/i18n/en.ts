@@ -331,6 +331,10 @@ export const en = {
       time: 'Time',
       add: 'Add option',
       remove: (name: string) => `Remove ${name}`,
+      /** ✓ on an option added or changed: kept, and the list in order. */
+      confirm: (name: string) => `Confirm ${name}`,
+      /** × on an option added and not confirmed. */
+      discard: 'Discard',
       restore: 'Restore default options',
     },
   },

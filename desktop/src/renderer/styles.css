@@ -1397,6 +1397,20 @@ button.icon:hover {
   display: none;
 }
 
+/* What the menu calls it and when, and (added or changed) ✓ to confirm it. */
+.snooze-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.snooze-row .confirm {
+  flex: none;
+  color: var(--pico-accent);
+}
+
 .snooze-preview {
   display: flex;
   justify-content: flex-end;

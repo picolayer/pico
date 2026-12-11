@@ -1,11 +1,13 @@
 // Settings → Inbox → Snooze: what every snooze menu offers. Each option is a row: In an amount of
 // minutes, hours, days or weeks; or Today, Tomorrow or a weekday at a time of day. At its end, what
 // the menu would call it and when that would be now. They're listed as the menu lists them,
-// soonest first: in order again once one is added or changed (what's typed, once it's done, so a
-// row doesn't move from under the keys). Options can be removed, and the first ones restored.
+// soonest first, and nothing moves while you work: Add option puts a new row at the end, kept (and
+// offered) once it's confirmed with ✓ or Return, its × throwing it away; a row changed is kept as
+// it changes, and its ✓ puts the list in order again. Options can be removed, and the first ones
+// restored.
 
-import { useEffect, useRef, useState } from 'react'
-import { Clock, Plus, RotateCcw, X } from 'lucide-react'
+import { type KeyboardEvent, useEffect, useState } from 'react'
+import { Check, Clock, Plus, RotateCcw, X } from 'lucide-react'
 import type { Setting } from '../../shared/edit'
 import {
   MAX_AMOUNT,
@@ -33,7 +35,8 @@ type Kind = 'in' | SnoozeDay
 const same = (a: SnoozeOption[], b: SnoozeOption[]) =>
   a.length === b.length && a.every((o, i) => snoozeText(o) === snoozeText(b[i]))
 
-/** An option as a row: its id keeps the row (and what's focused in it) as the list is sorted. */
+/** An option as a row: its id keeps the row (and what's focused in it) as the list is put in
+ * order. */
 interface Row {
   id: string
   option: SnoozeOption
@@ -43,11 +46,13 @@ interface Row {
 const rowsOf = (options: SnoozeOption[], made: string): Row[] =>
   options.map((option, i) => ({ id: `${made}-${i}`, option }))
 
+const inOrder = (rows: Row[]) => sortedOptions(rows, (r) => r.option, new Date())
+
 export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setting) => void }) {
   const t = useT()
   const st = t.settings.snooze
-  // Changed here at once, and written: config.toml comes back with them a moment later (the same,
-  // so the rows stay; changed elsewhere, they're made anew).
+  // Kept as they change: config.toml comes back with them a moment later (the same, so the rows
+  // stay; changed elsewhere, they're made anew).
   const [made, setMade] = useState(0)
   const [rows, setRows] = useState(() => rowsOf(props.options, 'given-0'))
   const [given, setGiven] = useState(props.options)
@@ -63,37 +68,59 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
       setRows(rowsOf(props.options, `given-${made + 1}`))
     }
   }
-  // The rows as last changed, for a change made at once after another (a key both changes and
-  // commits an amount).
-  const latest = useRef(rows)
-  useEffect(() => {
-    latest.current = rows
-  }, [rows])
-  const added = useRef(0)
-  const options = rows.map((r) => r.option)
+  /** The row added, not kept until it's confirmed. */
+  const [draft, setDraft] = useState<Row | null>(null)
+  /** Rows changed since the list was last put in order. */
+  const [changed, setChanged] = useState<string[]>([])
+  const [added, setAdded] = useState(0)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(timer)
   }, [])
-  /** Change the rows, in order again (`sort`) or as they are, and write them. */
-  const change = (f: (rows: Row[]) => Row[], sort: boolean) => {
-    const next = f(latest.current)
-    const list = sort ? sortedOptions(next, (r) => r.option, new Date()) : next
-    latest.current = list
+
+  const keep = (list: Row[]) => {
     setRows(list)
     props.write({ kind: 'snoozeOptions', value: list.map((r) => r.option) })
   }
-  const set = (id: string, o: SnoozeOption, sort = true) =>
-    change((rs) => rs.map((r) => (r.id === id ? { id, option: o } : r)), sort)
-  const resort = () => change((rs) => rs, true)
+  /** Row `id` is now `o`: the draft's only here; one kept, kept at once, where it is. */
+  const set = (id: string, o: SnoozeOption) => {
+    if (draft?.id === id) {
+      setDraft({ id, option: o })
+      return
+    }
+    keep(rows.map((r) => (r.id === id ? { id, option: o } : r)))
+    if (!changed.includes(id)) setChanged([...changed, id])
+  }
+  /** ✓: the draft kept, and the list in order. */
+  const confirm = () => {
+    keep(inOrder(draft ? [...rows, draft] : rows))
+    setDraft(null)
+    setChanged([])
+  }
+  const remove = (id: string) => {
+    if (draft?.id === id) setDraft(null)
+    else keep(rows.filter((r) => r.id !== id))
+    setChanged(changed.filter((c) => c !== id))
+  }
+  const add = () => {
+    setDraft({ id: `added-${added}`, option: { kind: 'in', amount: 30, unit: 'minutes' } })
+    setAdded(added + 1)
+  }
+  const restore = () => {
+    keep(inOrder(rowsOf(defaultSnoozeOptions(), `restored-${added}`)))
+    setAdded(added + 1)
+    setDraft(null)
+    setChanged([])
+  }
+
   const kinds: { value: Kind; label: string }[] = [
     { value: 'in', label: st.in },
     { value: 'today', label: st.today },
     { value: 'tomorrow', label: st.tomorrow },
     ...WEEKDAYS.map((d, i) => ({ value: d, label: t.snooze.weekday(i + 1) })),
   ]
-  const first = defaultSnoozeOptions()
+  const shown = draft ? [...rows, draft] : rows
   return (
     <div className="snooze-options" data-testid="snooze-options">
       <div className="setting snooze-head">
@@ -106,20 +133,42 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
           data-testid="snooze-defaults"
           aria-label={st.restore}
           title={st.restore}
-          disabled={same(options, first)}
-          onClick={() => change(() => rowsOf(first, `restored-${added.current++}`), true)}
+          disabled={
+            !draft &&
+            same(
+              rows.map((r) => r.option),
+              defaultSnoozeOptions(),
+            )
+          }
+          onClick={restore}
         >
           <RotateCcw size={14} />
         </button>
       </div>
       <ul className="snooze-rows" aria-labelledby="setting-snooze">
-        {rows.map(({ id, option: o }) => {
+        {shown.map(({ id, option: o }) => {
+          const isDraft = draft?.id === id
+          const pending = isDraft || changed.includes(id)
           const name = snoozeName(t, o)
           // As the menu would offer it now: nothing, if it's passed (today, at a time gone).
           const offered = snoozeMenu(t, [o], new Date(now))[0]
           const kind: Kind = o.kind === 'in' ? 'in' : o.day
+          // Return in a field confirms it, as ✓ does.
+          const onKey = (e: KeyboardEvent) => {
+            if (pending && e.key === 'Enter' && e.target instanceof HTMLInputElement) {
+              e.preventDefault()
+              confirm()
+            }
+          }
           return (
-            <li key={id} className="snooze-row" data-testid="snooze-row">
+            <li
+              key={id}
+              className="snooze-row"
+              data-testid="snooze-row"
+              data-draft={isDraft || undefined}
+              data-pending={pending || undefined}
+              onKeyDown={onKey}
+            >
               <Select<Kind>
                 items={kinds}
                 value={kind}
@@ -129,7 +178,12 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
                   else set(id, { kind: 'at', day: k, time: o.kind === 'at' ? o.time : '09:00' })
                 }}
               >
-                <SelectTrigger className="kind" data-testid="snooze-kind" aria-label={`${st.kind}: ${name}`}>
+                <SelectTrigger
+                  className="kind"
+                  data-testid="snooze-kind"
+                  aria-label={`${st.kind}: ${name}`}
+                  autoFocus={isDraft}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -151,8 +205,7 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
                     min={1}
                     max={MAX_AMOUNT}
                     value={o.amount}
-                    onValueChange={(v) => v !== null && v >= 1 && set(id, { ...o, amount: Math.round(v) }, false)}
-                    onValueCommitted={resort}
+                    onValueChange={(v) => v !== null && v >= 1 && set(id, { ...o, amount: Math.round(v) })}
                   />
                   <Select<SnoozeUnit>
                     items={SNOOZE_UNITS.map((u) => ({ value: u, label: t.snooze.units[u](o.amount) }))}
@@ -181,25 +234,38 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
                       aria-label={`${st.time}: ${name}`}
                       required
                       value={o.time}
-                      onChange={(e) => e.target.value && set(id, { ...o, time: e.target.value }, false)}
-                      onBlur={resort}
+                      onChange={(e) => e.target.value && set(id, { ...o, time: e.target.value })}
                     />
                     <Clock size={14} aria-hidden />
                   </span>
                 </>
               )}
               <span className="fill" />
-              <span className="snooze-preview" data-testid="snooze-preview" title={name}>
-                <span>{name}</span>
-                <span className="when">{offered?.when ?? ''}</span>
+              <span className="snooze-end">
+                <span className="snooze-preview" data-testid="snooze-preview" title={name}>
+                  <span>{name}</span>
+                  <span className="when">{offered?.when ?? ''}</span>
+                </span>
+                {pending && (
+                  <button
+                    type="button"
+                    className="icon confirm"
+                    data-testid="snooze-confirm"
+                    aria-label={st.confirm(name)}
+                    title={st.confirm(name)}
+                    onClick={confirm}
+                  >
+                    <Check size={14} />
+                  </button>
+                )}
               </span>
               <button
                 type="button"
                 className="icon"
                 data-testid="snooze-remove"
-                aria-label={st.remove(name)}
-                title={st.remove(name)}
-                onClick={() => change((rs) => rs.filter((r) => r.id !== id), false)}
+                aria-label={isDraft ? st.discard : st.remove(name)}
+                title={isDraft ? st.discard : st.remove(name)}
+                onClick={() => remove(id)}
               >
                 <X size={14} />
               </button>
@@ -207,21 +273,9 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
           )
         })}
       </ul>
-      {options.length < MAX_OPTIONS && (
+      {shown.length < MAX_OPTIONS && !draft && (
         <div className="snooze-foot">
-          <Button
-            variant="ghost"
-            data-testid="snooze-add"
-            onClick={() =>
-              change(
-                (rs) => [
-                  ...rs,
-                  { id: `added-${added.current++}`, option: { kind: 'in', amount: 30, unit: 'minutes' } },
-                ],
-                true,
-              )
-            }
-          >
+          <Button variant="ghost" data-testid="snooze-add" onClick={add}>
             <Plus />
             {st.add}
           </Button>
