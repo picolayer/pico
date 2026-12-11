@@ -2,12 +2,12 @@
 // minutes, hours, days or weeks; or Today, Tomorrow or a weekday at a time of day. At its end, what
 // the menu would call it and when that would be now. They're listed as the menu lists them,
 // soonest first, and nothing moves while you work: Add option puts a new row at the end, kept (and
-// offered) once it's confirmed with ✓ or Return, its × throwing it away; a row changed is kept as
-// it changes, and its ✓ puts the list in order again. Options can be removed, and the first ones
+// offered) once it's confirmed (Confirm, under it, or Return), its × throwing it away; a row
+// changed is kept as it changes, and Confirm puts the list in order again. Options can be removed, and the first ones
 // restored.
 
 import { type KeyboardEvent, useEffect, useState } from 'react'
-import { Check, Clock, Plus, RotateCcw, X } from 'lucide-react'
+import { Clock, Plus, RotateCcw, X } from 'lucide-react'
 import type { Setting } from '../../shared/edit'
 import {
   MAX_AMOUNT,
@@ -92,7 +92,7 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
     keep(rows.map((r) => (r.id === id ? { id, option: o } : r)))
     if (!changed.includes(id)) setChanged([...changed, id])
   }
-  /** ✓: the draft kept, and the list in order. */
+  /** Confirm: the draft kept, and the list in order. */
   const confirm = () => {
     keep(inOrder(draft ? [...rows, draft] : rows))
     setDraft(null)
@@ -153,7 +153,7 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
           // As the menu would offer it now: nothing, if it's passed (today, at a time gone).
           const offered = snoozeMenu(t, [o], new Date(now))[0]
           const kind: Kind = o.kind === 'in' ? 'in' : o.day
-          // Return in a field confirms it, as ✓ does.
+          // Return in a field confirms it, as Confirm does.
           const onKey = (e: KeyboardEvent) => {
             if (pending && e.key === 'Enter' && e.target instanceof HTMLInputElement) {
               e.preventDefault()
@@ -246,18 +246,6 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
                   <span>{name}</span>
                   <span className="when">{offered?.when ?? ''}</span>
                 </span>
-                {pending && (
-                  <button
-                    type="button"
-                    className="icon confirm"
-                    data-testid="snooze-confirm"
-                    aria-label={st.confirm(name)}
-                    title={st.confirm(name)}
-                    onClick={confirm}
-                  >
-                    <Check size={14} />
-                  </button>
-                )}
               </span>
               <button
                 type="button"
@@ -273,13 +261,22 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
           )
         })}
       </ul>
-      {shown.length < MAX_OPTIONS && !draft && (
+      {/* Added or changed: Confirm keeps it and puts the list in order. */}
+      {draft || changed.length > 0 ? (
         <div className="snooze-foot">
-          <Button variant="ghost" data-testid="snooze-add" onClick={add}>
-            <Plus />
-            {st.add}
+          <Button className="snooze-confirm" data-testid="snooze-confirm" onClick={confirm}>
+            {st.confirm}
           </Button>
         </div>
+      ) : (
+        shown.length < MAX_OPTIONS && (
+          <div className="snooze-foot">
+            <Button variant="ghost" data-testid="snooze-add" onClick={add}>
+              <Plus />
+              {st.add}
+            </Button>
+          </div>
+        )
       )}
     </div>
   )

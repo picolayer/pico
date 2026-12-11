@@ -174,7 +174,7 @@ test('Settings → Inbox → Snooze: options changed, added and removed are writ
   await first.press('Tab')
   await expect.poll(() => snoozedOptions(dir)[0]).toBe('in 150 minutes')
   await expect(rows.nth(0)).toContainText('In 150 minutes')
-  await rows.nth(0).getByTestId('snooze-confirm').click()
+  await s.getByTestId('snooze-confirm').click()
   await expect.poll(async () => (await at('In 150 minutes')) > (await at('In 1 hour'))).toBe(true)
   expect(await at('In 150 minutes')).toBeLessThan(await at('In 3 hours'))
   await expect(s.getByTestId('snooze-confirm')).toHaveCount(0)

@@ -1406,6 +1406,23 @@ button.icon:hover {
   min-width: 0;
 }
 
+/* Confirm: dark (the text's colour), not the accent. */
+.snooze-foot .snooze-confirm {
+  background: var(--pico-text);
+  color: var(--pico-panel);
+}
+
+.snooze-foot .snooze-confirm:hover {
+  background: color-mix(in oklch, var(--pico-text), var(--pico-panel) 15%);
+}
+
+/* A row being added, apart from those kept by a line. */
+.snooze-row[data-draft] {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--pico-border);
+}
+
 .snooze-row .confirm {
   flex: none;
   color: var(--pico-accent);
