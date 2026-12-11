@@ -184,7 +184,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
     into Pico's words. Written right to left, the windows turn around (start and end, not left
     and right), and what you or the lead wrote reads its own way. Two made-up languages test it:
     accented and longer (nothing plain may be left anywhere), and right to left.
-  - [ ] Which languages to translate into: waiting on you.
+  - [x] Which languages to translate into: none for now, English only (ready for more when wanted).
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:
