@@ -8,6 +8,7 @@ import type { Settings } from '../shared/api'
 import { messages } from '../shared/i18n'
 import { type Look, cssVariables, look as lookOf } from '../shared/look'
 import { useApi } from './api'
+import { useAppSettings } from './settings-context'
 
 /** Whether `family` is installed: text in it measures differently from the fallbacks. */
 function fontInstalled(family: string): boolean {
@@ -44,20 +45,10 @@ export interface Shown {
 
 /** The settings, applied to this window. */
 export function useSettings(): Shown | null {
-  const api = useApi()
-  const [settings, setSettings] = useState<Settings | null>(null)
+  const settings = useAppSettings()
   const dark = useMedia('(prefers-color-scheme: dark)')
   const moreContrast = useMedia('(prefers-contrast: more)')
   const reducedMotion = useMedia('(prefers-reduced-motion: reduce)')
-  useEffect(() => {
-    let live = true
-    void api.settings().then((s) => live && setSettings(s))
-    const off = api.onSettings(setSettings)
-    return () => {
-      live = false
-      off()
-    }
-  }, [api])
   const shown = useMemo((): Shown | null => {
     if (!settings) return null
     const system = { dark, moreContrast, reducedMotion }

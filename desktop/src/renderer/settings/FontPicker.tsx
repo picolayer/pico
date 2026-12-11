@@ -7,10 +7,11 @@
 // combobox with TanStack Virtual, as its docs do it.
 
 import { Combobox } from '@base-ui/react/combobox'
+import { ComboboxEmpty, ComboboxSearch, ComboboxTrigger } from '@/components/ui/combobox'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { CheckIcon, ChevronDownIcon, SearchIcon } from 'lucide-react'
+import { CheckIcon } from 'lucide-react'
 import { type RefObject, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
-import { selectItemClass, selectPopupClass, selectTriggerClass } from '@/components/ui/select'
+import { selectItemClass, selectPopupClass } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { SYSTEM_FONT } from '../../shared/config'
 import type { Messages } from '../../shared/i18n'
@@ -58,19 +59,13 @@ export function FontPicker(props: {
         }
       }}
     >
-      <Combobox.Trigger
-        data-testid="font"
-        aria-labelledby={props.labelledBy}
-        data-size="default"
-        className={cn(selectTriggerClass, props.className)}
-      >
+      <ComboboxTrigger data-testid="font" aria-labelledby={props.labelledBy} className={props.className}>
         <span className="flex-1 truncate text-start">
           <Combobox.Value>
             {(v: string) => <span translate={v === SYSTEM_FONT ? undefined : 'no'}>{label(t, v)}</span>}
           </Combobox.Value>
         </span>
-        <ChevronDownIcon className="pointer-events-none size-3.5 text-muted-foreground" />
-      </Combobox.Trigger>
+      </ComboboxTrigger>
       <Combobox.Portal>
         <Combobox.Positioner side="bottom" sideOffset={4} align="start" alignOffset={-3} className="isolate z-50">
           <Combobox.Popup
@@ -80,17 +75,8 @@ export function FontPicker(props: {
               'flex max-h-[min(var(--available-height),20rem)] w-(--anchor-width) min-w-64 flex-col overflow-hidden p-0',
             )}
           >
-            <div className="relative flex-none border-b border-border">
-              <SearchIcon className="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Combobox.Input
-                data-testid="font-search"
-                placeholder={t.settings.searchFonts}
-                className="h-8 w-full bg-transparent pe-3 ps-8 text-xs outline-none placeholder:text-muted-foreground"
-              />
-            </div>
-            <Combobox.Empty className="px-3 py-2 text-xs text-muted-foreground empty:p-0">
-              {t.settings.noFonts}
-            </Combobox.Empty>
+            <ComboboxSearch data-testid="font-search" placeholder={t.settings.searchFonts} />
+            <ComboboxEmpty>{t.settings.noFonts}</ComboboxEmpty>
             <Combobox.List className="flex min-h-0 flex-1 flex-col">
               <Fonts open={open} chosen={props.value} all={props.fonts} virtualizer={virtualizer} />
             </Combobox.List>

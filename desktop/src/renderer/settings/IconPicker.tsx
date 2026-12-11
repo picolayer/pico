@@ -4,10 +4,10 @@
 // its English one).
 
 import { Combobox } from '@base-ui/react/combobox'
-import { ChevronDownIcon, SearchIcon } from 'lucide-react'
+import { ComboboxEmpty, ComboboxSearch, ComboboxTrigger } from '@/components/ui/combobox'
 import { CARD_ICONS, type CardIcon } from '../../shared/cards'
 import { type Messages, messages } from '../../shared/i18n'
-import { selectPopupClass, selectTriggerClass } from '@/components/ui/select'
+import { selectPopupClass } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { useT } from '../i18n'
 import { TypeIcon } from '../inbox/icons'
@@ -42,12 +42,7 @@ export function IconPicker(props: {
       filter={(icon: CardIcon, query: string) => named(t, icon, query)}
       autoHighlight
     >
-      <Combobox.Trigger
-        data-testid={props.id}
-        aria-labelledby={props.labelledBy}
-        data-size="default"
-        className={cn(selectTriggerClass, 'w-[180px]')}
-      >
+      <ComboboxTrigger data-testid={props.id} aria-labelledby={props.labelledBy} className="w-[180px]">
         <span className="flex flex-1 items-center gap-2 truncate text-start">
           <Combobox.Value>
             {(v: CardIcon) => (
@@ -58,25 +53,15 @@ export function IconPicker(props: {
             )}
           </Combobox.Value>
         </span>
-        <ChevronDownIcon className="pointer-events-none size-3.5 text-muted-foreground" />
-      </Combobox.Trigger>
+      </ComboboxTrigger>
       <Combobox.Portal>
         <Combobox.Positioner side="bottom" sideOffset={4} align="end" className="isolate z-50">
           <Combobox.Popup
             aria-label={t.designer.icons}
             className={cn(selectPopupClass, 'flex w-auto flex-col overflow-hidden p-0')}
           >
-            <div className="relative flex-none border-b border-border">
-              <SearchIcon className="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Combobox.Input
-                data-testid={`${props.id}-search`}
-                placeholder={t.designer.searchIcons}
-                className="h-8 w-full bg-transparent pe-3 ps-8 text-xs outline-none placeholder:text-muted-foreground"
-              />
-            </div>
-            <Combobox.Empty className="px-3 py-2 text-xs text-muted-foreground empty:p-0">
-              {t.designer.noIcons}
-            </Combobox.Empty>
+            <ComboboxSearch data-testid={`${props.id}-search`} placeholder={t.designer.searchIcons} />
+            <ComboboxEmpty>{t.designer.noIcons}</ComboboxEmpty>
             <Combobox.List className="overflow-y-auto overscroll-contain p-1 [scrollbar-width:none] empty:p-0">
               <Grid />
             </Combobox.List>

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { ApiContext } from './api'
 import { Developing } from './developer'
 import { Speaking } from './i18n'
+import { SettingsProvider } from './settings-context'
 import './styles.css'
 
 export function mount(page: ReactNode): void {
@@ -13,9 +14,11 @@ export function mount(page: ReactNode): void {
   createRoot(root).render(
     <StrictMode>
       <ApiContext value={window.pico}>
-        <Speaking>
-          <Developing>{page}</Developing>
-        </Speaking>
+        <SettingsProvider>
+          <Speaking>
+            <Developing>{page}</Developing>
+          </Speaking>
+        </SettingsProvider>
       </ApiContext>
     </StrictMode>,
   )

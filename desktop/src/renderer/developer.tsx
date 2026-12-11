@@ -6,6 +6,7 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { Feedback } from '../shared/developer'
 import { useApi } from './api'
+import { useAppSettings } from './settings-context'
 
 interface Developer {
   on: boolean
@@ -40,17 +41,8 @@ function keyName(e: KeyboardEvent): string {
 
 export function Developing(props: { children: ReactNode }) {
   const api = useApi()
-  const [on, setOn] = useState(false)
+  const on = useAppSettings()?.config.developer.enabled ?? false
   const [feedback, setFeedback] = useState<Feedback[]>([])
-  useEffect(() => {
-    let live = true
-    void api.settings().then((s) => live && setOn(s.config.developer.enabled))
-    const off = api.onSettings((s) => setOn(s.config.developer.enabled))
-    return () => {
-      live = false
-      off()
-    }
-  }, [api])
   useEffect(() => {
     if (!on) return
     let live = true
