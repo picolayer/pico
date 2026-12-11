@@ -115,3 +115,9 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 | `desktop/test` | Unit tests of `shared/` and the main process's pure parts (Vitest). |
 | `desktop/e2e` | The real app and a real hub, windows hidden (Playwright): one spec per feature, plus `a11y` and `i18n` sweeps. |
 | `desktop/profile` | Frame timings on screen, against the budgets. |
+
+## Checking it
+
+`/check` (in Claude Code, `.claude/skills/check`) reviews all of it against
+[checks.md](checks.md), fixes what's real and lists bigger refactors to decide on. Add rules to
+checks.md as they come up.
