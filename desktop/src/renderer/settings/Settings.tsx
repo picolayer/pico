@@ -2,31 +2,28 @@
 // and its control, nothing to explain (a setting that needs explaining shouldn't be one). Every
 // change is written into config.toml (keeping your comments), which stays the one place settings
 // live; the app then applies the file, so a change made here or in the file looks the same.
+// Search finds a setting by its words in Pico's language, or in English.
 
 import { Accessibility, Inbox as InboxIcon, Palette, Search, Settings as Gear } from 'lucide-react'
 import { Activity, Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Category } from '../../shared/api'
 import {
   CONTRASTS,
-  type Contrast,
   FONT_SIZES,
-  MOTIONS,
-  type Motion,
   ISLAND_OPENS,
-  type IslandOpens,
   MODES,
-  type Mode,
+  MOTIONS,
   NO_NOTCH,
-  type NoNotch,
   SURFACES,
-  type SurfaceName,
   SYSTEM_FONT,
 } from '../../shared/config'
 import type { Setting } from '../../shared/edit'
-import { VISIONS, type Vision } from '../../shared/legible'
+import { LANGUAGES, type Messages, messages } from '../../shared/i18n'
+import { VISIONS } from '../../shared/legible'
 import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
 import { useApi } from '../api'
 import { useFontFamilies } from '../fonts'
+import { useT } from '../i18n'
 import { CardDesigner } from './CardDesigner'
 import { FontPicker } from './FontPicker'
 import { type Shown, usePainted, useSettings } from '../look'
@@ -36,24 +33,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Segments } from '@/components/segments'
 
-const MODE_LABELS: Record<Mode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
-const SURFACE_LABELS: Record<SurfaceName, string> = { spotlight: 'Spotlight', window: 'Window', island: 'Island' }
-const OPENS_LABELS: Record<IslandOpens, string> = { hover: 'On Hover', click: 'On Click' }
-const NO_NOTCH_LABELS: Record<NoNotch, string> = { notch: 'Notch', pill: 'Pill', nothing: 'Nothing' }
-const CONTRAST_LABELS: Record<Contrast, string> = { system: 'System', standard: 'Standard', more: 'More' }
-const VISION_LABELS: Record<Vision, string> = {
-  typical: 'None',
-  'red-green': 'Red–green',
-  'blue-yellow': 'Blue–yellow',
-}
-const MOTION_LABELS: Record<Motion, string> = { system: 'System', full: 'Full', reduced: 'Reduced' }
-
-const CATEGORIES: { id: Category; name: string; icon: ReactNode }[] = [
-  { id: 'general', name: 'General', icon: <Gear size={14} /> },
-  { id: 'appearance', name: 'Appearance', icon: <Palette size={14} /> },
-  { id: 'accessibility', name: 'Accessibility', icon: <Accessibility size={14} /> },
-  { id: 'inbox', name: 'Inbox', icon: <InboxIcon size={14} /> },
+const CATEGORIES: { id: Category; icon: ReactNode }[] = [
+  { id: 'general', icon: <Gear size={14} /> },
+  { id: 'appearance', icon: <Palette size={14} /> },
+  { id: 'accessibility', icon: <Accessibility size={14} /> },
+  { id: 'inbox', icon: <InboxIcon size={14} /> },
 ]
+
+const en = messages('en')
 
 /** The sizes offered for text, in points (any other in range can be set in config.toml). */
 const SIZES = [10, 11, 12, 13, 13.5, 14, 15, 16, 17, 18, 20, 22, 24]
@@ -73,12 +60,12 @@ interface Entry {
   wide?: boolean
 }
 
-/** Whether `e` matches every word of `query`. */
-function matches(e: Entry, query: string): boolean {
-  const category = CATEGORIES.find((c) => c.id === e.category)?.name ?? ''
-  const text = `${e.label} ${e.words} ${e.section ?? ''} ${category}`.toLowerCase()
+/** Whether `e` matches every word of `query`, in `t`'s language or in English. */
+function matches(t: Messages, e: Entry, query: string): boolean {
+  const category = `${t.settings.categories[e.category]} ${en.settings.categories[e.category]}`
+  const text = `${e.label} ${e.words} ${e.section ?? ''} ${category}`.toLocaleLowerCase()
   return query
-    .toLowerCase()
+    .toLocaleLowerCase()
     .split(/\s+/)
     .filter(Boolean)
     .every((w) => text.includes(w))
@@ -86,6 +73,7 @@ function matches(e: Entry, query: string): boolean {
 
 export function Settings() {
   const api = useApi()
+  const t = useT()
   const shown = useSettings()
   const [category, setCategory] = useState<Category>('general')
   const [query, setQuery] = useState('')
@@ -93,7 +81,7 @@ export function Settings() {
   const search = useRef<HTMLInputElement>(null)
   useEffect(() => api.onCategory(setCategory), [api])
   // The window is called what it shows, as a Mac app's settings are: a screen reader says it.
-  const shownName = query.trim() ? 'Search' : (CATEGORIES.find((c) => c.id === category)?.name ?? 'Settings')
+  const shownName = query.trim() ? t.settings.search : t.settings.categories[category]
   useEffect(() => {
     document.title = shownName
   }, [shownName])
@@ -119,7 +107,7 @@ export function Settings() {
 
   if (!shown) return null
   const searching = query.trim() !== ''
-  const found = searching ? entries.filter((e) => matches(e, query)) : entries
+  const found = searching ? entries.filter((e) => matches(t, e, query)) : entries
   return (
     <div className="frame">
       <nav className="sidebar">
@@ -128,8 +116,8 @@ export function Settings() {
           <Input
             ref={search}
             data-testid="settings-search"
-            aria-label="Search settings"
-            placeholder="Search"
+            aria-label={t.settings.searchSettings}
+            placeholder={t.settings.search}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -154,14 +142,14 @@ export function Settings() {
             }}
           >
             {c.icon}
-            {c.name}
+            {t.settings.categories[c.id]}
           </button>
         ))}
       </nav>
       <main className="content">
-        {!searching && <h1>{CATEGORIES.find((c) => c.id === category)?.name}</h1>}
+        {!searching && <h1>{t.settings.categories[category]}</h1>}
         {(shown.notice ?? error) && <div className="notice">{shown.notice ?? error}</div>}
-        {searching && found.length === 0 && <div className="nothing">No settings for “{query.trim()}”.</div>}
+        {searching && found.length === 0 && <div className="nothing">{t.settings.noResults(query.trim())}</div>}
         {CATEGORIES.map((c) => {
           const rows = found.filter((e) => e.category === c.id)
           const visible = searching ? rows.length > 0 : c.id === category
@@ -170,16 +158,16 @@ export function Settings() {
             // do) and only shown or hidden: moving to one is at once, the first time too.
             <Activity key={c.id} mode={visible ? 'visible' : 'hidden'}>
               <div className="category" data-testid={`settings-${c.id}`}>
-                {searching && <h1>{c.name}</h1>}
+                {searching && <h1>{t.settings.categories[c.id]}</h1>}
                 {sections(rows).map(([section, sectionRows]) => (
                   <section key={section ?? ''}>
                     {section && <h2>{section}</h2>}
                     <div className="group">
                       {sectionRows.map((e) =>
                         e.wide ? (
-                          <Fragment key={e.label}>{e.control}</Fragment>
+                          <Fragment key={e.id}>{e.control}</Fragment>
                         ) : (
-                          <div key={e.label} className="setting">
+                          <div key={e.id} className="setting">
                             <div className="label" id={`setting-${e.id}`}>
                               {e.label}
                             </div>
@@ -197,6 +185,11 @@ export function Settings() {
       </main>
     </div>
   )
+}
+
+/** A language by its own name, which isn't translated (System, which is, aside). */
+function Language(props: { value: string; label: string | undefined }) {
+  return <span translate={props.value === 'system' ? undefined : 'no'}>{props.label ?? props.value}</span>
 }
 
 /** `entries` by section, in the order they come. */
@@ -219,7 +212,7 @@ function titled(name: string): string {
  * `shown` visible, so a picker keeps its size whichever is picked, and what follows lines up. */
 function Widest(props: { all: string[]; shown: string }) {
   return (
-    <span className="grid text-left">
+    <span className="grid text-start">
       {props.all.map((t) => (
         <span
           key={t}
@@ -233,10 +226,11 @@ function Widest(props: { all: string[]; shown: string }) {
   )
 }
 
-/** A theme in a list: its name, and its colours as they look now (light or dark), just after it. */
+/** A theme in a list: its name (a name, the same in every language), and its colours as they look
+ * now (light or dark), just after it. */
 function ThemeName(props: { name: string; names: string[]; colors: string[] }) {
   return (
-    <span className="flex items-center gap-2.5">
+    <span className="flex items-center gap-2.5" translate="no">
       <Widest all={props.names.map(titled)} shown={titled(props.name)} />
       <span className="swatches" aria-hidden>
         {props.colors.map((c, i) => (
@@ -280,8 +274,16 @@ function Field(props: {
 }
 
 /** Every setting, in the order Settings shows them. */
+/** The settings that have a label and words to be found by. */
+type Worded = {
+  [K in keyof Messages['settings']]: Messages['settings'][K] extends { label: string; words: string } ? K : never
+}[keyof Messages['settings']]
+
 function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   const api = useApi()
+  const t = useT()
+  // What finds a setting: its words in Pico's language, and its name and words in English.
+  const words = (k: Worded) => `${t.settings[k].words} ${en.settings[k].label} ${en.settings[k].words}`
   const installed = useFontFamilies()
   const [status, setStatus] = useState<UpdateStatus>({ kind: 'notChecked' })
   useEffect(() => {
@@ -293,8 +295,8 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   const ticking = status.kind === 'upToDate'
   useEffect(() => {
     if (!ticking) return
-    const t = setInterval(() => setNow(Date.now()), 60_000)
-    return () => clearInterval(t)
+    const timer = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(timer)
   }, [ticking])
   if (!shown) return []
 
@@ -303,11 +305,11 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   // The font set stays in the list even when it isn't installed (Pico says so above).
   const families = a.font === SYSTEM_FONT || installed.includes(a.font) ? installed : [a.font, ...installed]
   const fonts = [SYSTEM_FONT, ...families]
-  const themes = shown.settings.themes.map((t) => ({ value: t.name, label: titled(t.name) }))
-  const names = themes.map((t) => t.value)
+  const themes = shown.settings.themes.map((theme) => ({ value: theme.name, label: titled(theme.name) }))
+  const names = themes.map((theme) => theme.value)
   const palette = (name: string): string[] => {
-    const t = shown.settings.themes.find((x) => x.name === name)
-    const c = t && (shown.look.dark ? t.dark : t.light)
+    const theme = shown.settings.themes.find((x) => x.name === name)
+    const c = theme && (shown.look.dark ? theme.dark : theme.light)
     return c ? [c.bg, c.panel, c.raised, c.text, c.accent] : []
   }
   const sizes = (SIZES.includes(a.font_size) ? SIZES : [...SIZES, a.font_size].sort((x, y) => x - y)).map((n) => ({
@@ -315,13 +317,21 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     label: String(n),
   }))
 
+  const st = t.settings
+  // Each language by its own name; one set in the file that isn't offered, by its tag.
+  const languages = [
+    { value: 'system', label: st.system },
+    ...LANGUAGES.map((tag) => ({ value: tag, label: messages(tag).name })),
+  ]
+  if (!languages.some((l) => l.value === app.language)) languages.push({ value: app.language, label: app.language })
+
   return [
     {
       category: 'general',
       section: null,
-      label: 'Hotkey',
+      label: st.hotkey.label,
       id: 'hotkey',
-      words: 'shortcut keyboard open panel',
+      words: words('hotkey'),
       control: (
         <Field
           id="hotkey"
@@ -335,9 +345,9 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     {
       category: 'general',
       section: null,
-      label: 'Dock icon',
+      label: st.dockIcon.label,
       id: 'dock-icon',
-      words: 'show hide',
+      words: words('dockIcon'),
       control: (
         <Switch
           aria-labelledby="setting-dock-icon"
@@ -350,9 +360,9 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     {
       category: 'general',
       section: null,
-      label: 'Menu bar icon',
+      label: st.menuBarIcon.label,
       id: 'menu-bar-icon',
-      words: 'status tray show hide',
+      words: words('menuBarIcon'),
       control: (
         <Switch
           aria-labelledby="setting-menu-bar-icon"
@@ -364,30 +374,57 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     },
     {
       category: 'general',
-      section: 'Updates',
-      label: `Pico ${shown.settings.version}`,
+      section: null,
+      label: st.language.label,
+      id: 'language',
+      words: words('language'),
+      control: (
+        <Select
+          items={languages}
+          value={app.language}
+          onValueChange={(v) => v && write({ kind: 'language', value: v })}
+        >
+          <SelectTrigger data-testid="language" aria-labelledby="setting-language">
+            <SelectValue>
+              {(v: string) => <Language value={v} label={languages.find((l) => l.value === v)?.label} />}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            {languages.map((l) => (
+              <SelectItem key={l.value} value={l.value}>
+                <Language value={l.value} label={l.label} />
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      ),
+    },
+    {
+      category: 'general',
+      section: st.updates,
+      label: st.version(shown.settings.version),
       id: 'version',
-      words: 'version check update upgrade',
+      words: `${st.versionWords} ${en.settings.versionWords}`,
       control: (
         <div className="flex items-center gap-3">
-          <span className="status">{updateLabel(status, now)}</span>
+          <span className="status">{updateLabel(t, status, now)}</span>
           <Button
             variant="outline"
             data-testid="update"
             disabled={busy(status)}
             onClick={() => (ready ? api.restartToUpdate() : api.checkForUpdates())}
           >
-            {ready ? 'Restart to Update' : 'Check Now'}
+            {ready ? st.restartToUpdate : st.checkNow}
           </Button>
         </div>
       ),
     },
     {
       category: 'general',
-      section: 'Updates',
-      label: 'Check automatically',
+      section: st.updates,
+      label: st.automaticUpdates.label,
       id: 'automatic-updates',
-      words: 'update download background',
+      words: words('automaticUpdates'),
       control: (
         <Switch
           aria-labelledby="setting-automatic-updates"
@@ -400,15 +437,15 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     {
       category: 'appearance',
       section: null,
-      label: 'View',
+      label: st.view.label,
       id: 'view',
-      words: 'spotlight panel window island notch open',
+      words: words('view'),
       control: (
         <Segments
           id="view"
           labelledBy="setting-view"
           values={SURFACES}
-          labels={SURFACE_LABELS}
+          labels={st.views}
           value={app.view}
           onChange={(v) => write({ kind: 'view', value: v })}
         />
@@ -417,15 +454,15 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     {
       category: 'appearance',
       section: null,
-      label: 'Mode',
+      label: st.mode.label,
       id: 'mode',
-      words: 'dark light system',
+      words: words('mode'),
       control: (
         <Segments
           id="mode"
           labelledBy="setting-mode"
           values={MODES}
-          labels={MODE_LABELS}
+          labels={st.modes}
           value={a.mode}
           onChange={(m) => write({ kind: 'mode', value: m })}
         />
@@ -434,9 +471,9 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     {
       category: 'appearance',
       section: null,
-      label: 'Theme',
+      label: st.theme.label,
       id: 'theme',
-      words: 'colour color palette',
+      words: words('theme'),
       control: (
         <Select items={themes} value={a.theme} onValueChange={(v) => v && write({ kind: 'theme', value: v })}>
           <SelectTrigger data-testid="theme" aria-labelledby="setting-theme">
@@ -457,9 +494,9 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     {
       category: 'appearance',
       section: null,
-      label: 'Font',
+      label: st.font.label,
       id: 'font',
-      words: 'text size typeface family',
+      words: words('font'),
       control: (
         <div className="flex gap-2">
           <FontPicker
@@ -476,7 +513,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
               v !== null && write({ kind: 'fontSize', value: Math.min(Math.max(v, FONT_SIZES.min), FONT_SIZES.max) })
             }
           >
-            <SelectTrigger data-testid="font-size" aria-label="Font size">
+            <SelectTrigger data-testid="font-size" aria-label={st.fontSize}>
               <SelectValue>{(n: number) => <Widest all={sizes.map((s) => s.label)} shown={String(n)} />}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -495,16 +532,16 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       ? [
           {
             category: 'appearance' as const,
-            section: 'Island',
-            label: 'Opens',
+            section: st.island,
+            label: st.islandOpens.label,
             id: 'island-opens',
-            words: 'notch hover click pointer',
+            words: words('islandOpens'),
             control: (
               <Segments
                 id="island-opens"
                 labelledBy="setting-island-opens"
                 values={ISLAND_OPENS}
-                labels={OPENS_LABELS}
+                labels={st.opens}
                 value={app.island_opens}
                 onChange={(v) => write({ kind: 'islandOpens', value: v })}
               />
@@ -512,16 +549,16 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
           },
           {
             category: 'appearance' as const,
-            section: 'Island',
-            label: 'Without a notch',
+            section: st.island,
+            label: st.withoutNotch.label,
             id: 'without-notch',
-            words: 'island pill screen display external hidden',
+            words: words('withoutNotch'),
             control: (
               <Segments
                 id="without-notch"
                 labelledBy="setting-without-notch"
                 values={NO_NOTCH}
-                labels={NO_NOTCH_LABELS}
+                labels={st.noNotch}
                 value={app.without_notch}
                 onChange={(v) => write({ kind: 'withoutNotch', value: v })}
               />
@@ -533,14 +570,14 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'accessibility',
       section: null,
       id: 'contrast',
-      label: 'Contrast',
-      words: 'increase high legible readable wcag text',
+      label: st.contrast.label,
+      words: words('contrast'),
       control: (
         <Segments
           id="contrast"
           labelledBy="setting-contrast"
           values={CONTRASTS}
-          labels={CONTRAST_LABELS}
+          labels={st.contrasts}
           value={accessibility.contrast}
           onChange={(v) => write({ kind: 'contrast', value: v })}
         />
@@ -550,14 +587,14 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'accessibility',
       section: null,
       id: 'color-vision',
-      label: 'Color blindness',
-      words: 'colour color vision blind protanopia deuteranopia tritanopia daltonism red green blue yellow',
+      label: st.colorVision.label,
+      words: words('colorVision'),
       control: (
         <Segments
           id="color-vision"
           labelledBy="setting-color-vision"
           values={VISIONS}
-          labels={VISION_LABELS}
+          labels={st.visions}
           value={accessibility.color_vision}
           onChange={(v) => write({ kind: 'colorVision', value: v })}
         />
@@ -567,14 +604,14 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'accessibility',
       section: null,
       id: 'motion',
-      label: 'Motion',
-      words: 'reduce animation movement still',
+      label: st.motion.label,
+      words: words('motion'),
       control: (
         <Segments
           id="motion"
           labelledBy="setting-motion"
           values={MOTIONS}
-          labels={MOTION_LABELS}
+          labels={st.motions}
           value={accessibility.motion}
           onChange={(v) => write({ kind: 'motion', value: v })}
         />
@@ -582,11 +619,10 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     },
     {
       category: 'inbox',
-      section: 'Cards',
-      label: 'Cards',
+      section: st.cards.label,
+      label: st.cards.label,
       id: 'cards',
-      words:
-        'card look design customize arrange order move unread dot priority type icon title summary age decision note restore default',
+      words: words('cards'),
       wide: true,
       control: <CardDesigner look={inbox.cards} write={write} />,
     },

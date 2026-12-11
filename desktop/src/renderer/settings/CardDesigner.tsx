@@ -7,24 +7,17 @@ import { AlignLeft, Clock, GripVertical, Type as TitleIcon } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { type CardLook, type CardPart, arranged, defaultCardLook } from '../../shared/cards'
 import type { Setting } from '../../shared/edit'
+import type { Messages } from '../../shared/i18n'
 import type { Card } from '../../shared/protocol'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { useT } from '../i18n'
 import { CardRow } from '../inbox/CardRow'
 import { PriorityIcon, TypeIcon } from '../inbox/icons'
 import { IconPicker } from './IconPicker'
 
-const PART_NAMES: Record<CardPart, string> = {
-  unread: 'Unread dot',
-  priority: 'Priority',
-  type: 'Type icon',
-  title: 'Title',
-  summary: 'Summary',
-  age: 'Age',
-}
-
 /** A decision and a note, as they'd come: one new, one read. */
-function samples(now: number): Card[] {
+function samples(t: Messages, now: number): Card[] {
   const card = { state: 'up' as const, blocks: [], options: [] }
   return [
     {
@@ -35,8 +28,7 @@ function samples(now: number): Card[] {
       new: true,
       kind: 'choice',
       priority: 'p1',
-      title: 'The deploy stopped at a migration',
-      summary: 'Retry it, or roll back?',
+      ...t.designer.sample.decision,
     },
     {
       ...card,
@@ -46,8 +38,7 @@ function samples(now: number): Card[] {
       new: false,
       kind: 'note',
       priority: 'p3',
-      title: 'PR #518 merged',
-      summary: '12 of 12 checks passed',
+      ...t.designer.sample.note,
     },
   ]
 }
@@ -73,6 +64,7 @@ interface Drag {
 
 export function CardDesigner(props: { look: CardLook; write: (s: Setting) => void }) {
   const { look, write } = props
+  const t = useT()
   // The parts as you've arranged them, the hidden ones too: ahead of the file while a change is on
   // its way, and kept where you put them. A change made in the file itself starts again from it.
   const isOn = (p: CardPart) => look.show.includes(p)
@@ -145,7 +137,7 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
     <div className="card-designer" data-testid="card-designer">
       <div className="card-preview" data-testid="card-preview" inert>
         <div className="sample-inbox">
-          {samples(now).map((card) => (
+          {samples(t, now).map((card) => (
             <CardRow
               key={card.key}
               id={`sample-${card.key}`}
@@ -176,8 +168,8 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
             <button
               type="button"
               className="grip"
-              aria-label={`Move ${PART_NAMES[p]}`}
-              title="Drag to move, or ↑ ↓"
+              aria-label={t.designer.move(t.designer.parts[p])}
+              title={t.designer.moveHint}
               data-testid={`move-${p}`}
               ref={(el) => {
                 if (el) handles.current.set(p, el)
@@ -198,10 +190,10 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
               <GripVertical size={14} />
             </button>
             <span className="mark">{marks[p]}</span>
-            <span className="name">{PART_NAMES[p]}</span>
+            <span className="name">{t.designer.parts[p]}</span>
             <Switch
               data-testid={`show-${p}`}
-              aria-label={`Show ${PART_NAMES[p]}`}
+              aria-label={t.designer.show(t.designer.parts[p])}
               checked={isOn(p)}
               disabled={p === 'title'}
               onCheckedChange={(on) => toggle(p, on)}
@@ -211,7 +203,7 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
       </div>
       <div className="setting">
         <div className="label" id="setting-decision-icon">
-          Decision icon
+          {t.designer.decisionIcon}
         </div>
         <IconPicker
           id="decision-icon"
@@ -222,7 +214,7 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
       </div>
       <div className="setting">
         <div className="label" id="setting-note-icon">
-          Note icon
+          {t.designer.noteIcon}
         </div>
         <IconPicker
           id="note-icon"
@@ -232,7 +224,7 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
         />
       </div>
       <div className="setting">
-        <div className="label">Default look</div>
+        <div className="label">{t.designer.defaultLook}</div>
         <Button
           variant="outline"
           data-testid="cards-defaults"
@@ -242,7 +234,7 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
             write({ kind: 'cardLook', value: first })
           }}
         >
-          Restore Defaults
+          {t.designer.restoreDefaults}
         </Button>
       </div>
     </div>

@@ -223,6 +223,15 @@ pub struct Say {
     pub text: String,
 }
 
+/// Why the hub didn't do what it was asked: a code clients can say in their own words (`blank`,
+/// `not_found`, `not_up`, `not_held`, `no_such_option`, `invalid`, `store`, `unauthorized`,
+/// `internal`), and the hub's own sentence, in English, for what has none.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Problem {
+    pub code: String,
+    pub message: String,
+}
+
 /// Which build of the hub is up (that it answers says it's up).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Health {

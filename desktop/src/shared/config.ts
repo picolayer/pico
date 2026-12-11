@@ -2,6 +2,7 @@
 // misspelt one is an error, so a typo never silently does nothing.
 
 import { parse as parseToml } from 'smol-toml'
+import { LANGUAGES, SaidError } from './i18n'
 import { CARD_ICONS, CARD_PARTS, type CardLook, type CardPart, defaultCardLook } from './cards'
 import { VISIONS, type Vision } from './legible'
 
@@ -55,6 +56,8 @@ export interface Config {
     hotkey: string
     dock_icon: boolean
     menu_bar_icon: boolean
+    /** A language Pico speaks, by its tag (i18n's LANGUAGES), or "system": macOS's own. */
+    language: string
   }
   appearance: {
     theme: string
@@ -75,6 +78,7 @@ export const defaults = (): Config => ({
     hotkey: 'alt+space',
     dock_icon: true,
     menu_bar_icon: true,
+    language: 'system',
   },
   appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
   updates: { automatic: true },
@@ -82,7 +86,8 @@ export const defaults = (): Config => ({
   accessibility: { contrast: 'system', color_vision: 'typical', motion: 'system' },
 })
 
-export class ConfigError extends Error {}
+/** What's wrong with config.toml, said in any language. */
+export class ConfigError extends SaidError {}
 
 /** The radius in CSS pixels: "full" is a pill for one-line things, and stops boxes at ROUNDEST_BOX. */
 export function radiusPx(r: Radius, el: Element): number {
@@ -92,7 +97,7 @@ export function radiusPx(r: Radius, el: Element): number {
 
 /** Each table and its settings; a dotted name is a table in a table, as `[inbox.cards]`. */
 const SECTIONS: Record<string, string[]> = {
-  app: ['view', 'island_opens', 'without_notch', 'hotkey', 'dock_icon', 'menu_bar_icon'],
+  app: ['view', 'island_opens', 'without_notch', 'hotkey', 'dock_icon', 'menu_bar_icon', 'language'],
   appearance: ['theme', 'mode', 'font', 'font_size'],
   updates: ['automatic'],
   'inbox.cards': ['show', 'decision_icon', 'note_icon'],
@@ -108,13 +113,14 @@ function tables(raw: Record<string, unknown>): [string, Record<string, unknown>]
   for (const [name, value] of Object.entries(raw)) {
     const inner = Object.keys(SECTIONS).filter((s) => s.startsWith(`${name}.`))
     if (!SECTIONS[name] && inner.length === 0) {
-      throw new ConfigError(
-        `there's no [${name}] (there's ${Object.keys(SECTIONS)
-          .map((s) => `[${s}]`)
-          .join(', ')})`,
+      throw new ConfigError((t) =>
+        t.problems.noTable(
+          name,
+          Object.keys(SECTIONS).map((s) => `[${s}]`),
+        ),
       )
     }
-    if (!isTable(value)) throw new ConfigError(`${name} should be a table, [${name}]`)
+    if (!isTable(value)) throw new ConfigError((t) => t.problems.notTable(name))
     if (SECTIONS[name]) {
       out.push([name, value])
       continue
@@ -122,8 +128,14 @@ function tables(raw: Record<string, unknown>): [string, Record<string, unknown>]
     for (const [key, v] of Object.entries(value)) {
       const full = `${name}.${key}`
       if (!SECTIONS[full])
-        throw new ConfigError(`[${name}] has no "${key}" (it has ${inner.map((s) => `[${s}]`).join(', ')})`)
-      if (!isTable(v)) throw new ConfigError(`${full} should be a table, [${full}]`)
+        throw new ConfigError((t) =>
+          t.problems.noKey(
+            name,
+            key,
+            inner.map((s) => `[${s}]`),
+          ),
+        )
+      if (!isTable(v)) throw new ConfigError((t) => t.problems.notTable(full))
       out.push([full, v])
     }
   }
@@ -132,11 +144,11 @@ function tables(raw: Record<string, unknown>): [string, Record<string, unknown>]
 
 /** What a card shows, in order: known parts, each once, the title among them. */
 function parts(v: unknown, where: string): CardPart[] {
-  if (!Array.isArray(v)) throw new ConfigError(`${where} should be a list, as ["priority", "title"]`)
+  if (!Array.isArray(v)) throw new ConfigError((t) => t.problems.notList(where))
   const out = v.map((p, i) => oneOf(p, CARD_PARTS, `${where}[${i}]`))
   const twice = out.find((p, i) => out.indexOf(p) !== i)
-  if (twice) throw new ConfigError(`${where} has "${twice}" twice`)
-  if (!out.includes('title')) throw new ConfigError(`${where} needs "title": a card always shows its title`)
+  if (twice) throw new ConfigError((t) => t.problems.twice(where, twice))
+  if (!out.includes('title')) throw new ConfigError((t) => t.problems.needsTitle(where))
   return out
 }
 
@@ -147,7 +159,7 @@ interface Kinds {
 }
 
 function check<K extends keyof Kinds>(v: unknown, kind: K, where: string): Kinds[K] {
-  if (typeof v !== kind) throw new ConfigError(`${where} should be a ${kind}, not ${JSON.stringify(v)}`)
+  if (typeof v !== kind) throw new ConfigError((t) => t.problems.notKind(where, kind, JSON.stringify(v)))
   return v as Kinds[K]
 }
 
@@ -156,7 +168,7 @@ function oneOf<T extends string>(v: unknown, values: readonly T[], where: string
   const s = check(v, 'string', where)
   const found = values.find((x) => x === s)
   if (found === undefined) {
-    throw new ConfigError(`${where} is "${s}": use ${values.slice(0, -1).join(', ')} or ${values.at(-1)}`)
+    throw new ConfigError((t) => t.problems.notOneOf(where, s, [...values]))
   }
   return found
 }
@@ -167,13 +179,14 @@ export function parse(text: string): Config {
   try {
     raw = parseToml(text) as Record<string, unknown>
   } catch (e) {
-    throw new ConfigError(e instanceof Error ? e.message.split('\n')[0] : String(e))
+    const detail = e instanceof Error ? e.message.split('\n')[0] : String(e)
+    throw new ConfigError((t) => t.problems.notToml(detail))
   }
   const c = defaults()
   for (const [section, table] of tables(raw)) {
     const keys = SECTIONS[section]
     for (const [key, v] of Object.entries(table)) {
-      if (!keys.includes(key)) throw new ConfigError(`[${section}] has no "${key}" (it has ${keys.join(', ')})`)
+      if (!keys.includes(key)) throw new ConfigError((t) => t.problems.noKey(section, key, keys))
       const where = `${section}.${key}`
       switch (where) {
         case 'app.hotkey':
@@ -184,6 +197,9 @@ export function parse(text: string): Config {
           break
         case 'app.menu_bar_icon':
           c.app.menu_bar_icon = check(v, 'boolean', where)
+          break
+        case 'app.language':
+          c.app.language = check(v, 'string', where)
           break
         case 'appearance.theme':
           c.appearance.theme = check(v, 'string', where)
@@ -232,7 +248,7 @@ export function parse(text: string): Config {
   }
   const size = c.appearance.font_size
   if (size < FONT_SIZES.min || size > FONT_SIZES.max) {
-    throw new ConfigError(`font_size is ${size}: it goes from ${FONT_SIZES.min} to ${FONT_SIZES.max}`)
+    throw new ConfigError((t) => t.problems.fontSize(size, FONT_SIZES.min, FONT_SIZES.max))
   }
   return c
 }
@@ -257,6 +273,9 @@ hotkey = "${hotkey}"
 dock_icon = ${d.app.dock_icon}
 # Pico in the menu bar.
 menu_bar_icon = ${d.app.menu_bar_icon}
+# The language Pico speaks: system (the first of macOS's preferred languages Pico has), or one
+# of ${LANGUAGES.join(', ')}.
+language = "${d.app.language}"
 
 [appearance]
 # pico, graphite, indigo, ink, paper or nord; or a theme of yours in themes/<name>.toml.

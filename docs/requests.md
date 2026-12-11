@@ -176,6 +176,15 @@ Everything asked for, in order, ticked when it's done. The design they come from
     accent take hues that kind tells apart (orange and blue; red and cyan), in every theme.
     Motion (System, as macOS's Reduce Motion says; Full; Reduced). Every theme now meets AA as
     it comes: faint text, and some reds and accents, are a little stronger.
+  - [x] Every word translatable. Every word Pico shows or says (the inbox, Settings, the menus,
+    what a screen reader hears, what's wrong with config.toml or a theme) comes from a catalog,
+    one per language, typed as English's (shared/i18n), so a missing one doesn't compile;
+    plurals, times and lists are the platform's (Intl). Settings → General → Language: System
+    (macOS's preferred languages) or one Pico has. The hub says why it refused by a code, put
+    into Pico's words. Written right to left, the windows turn around (start and end, not left
+    and right), and what you or the lead wrote reads its own way. Two made-up languages test it:
+    accented and longer (nothing plain may be left anywhere), and right to left.
+  - [ ] Which languages to translate into: waiting on you.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

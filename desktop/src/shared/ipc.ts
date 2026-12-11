@@ -5,7 +5,7 @@
 
 import type { Category, FromHub, Settings } from './api'
 import type { Setting } from './edit'
-import type { Answer } from './protocol'
+import type { Answer, Problem } from './protocol'
 import type { IslandShape, Rect } from './surfaces'
 import type { UpdateStatus } from './updates'
 
@@ -28,9 +28,9 @@ export interface Sent {
 /** What a window asks the main process, and what the answer is. */
 export interface Calls {
   'pico:settings': { args: []; answer: Settings }
-  'pico:say': { args: [text: string]; answer: { key: string } | { error: string } }
-  'pico:answer': { args: [key: string, answer: Answer]; answer: string | null }
-  'pico:undo': { args: [key: string]; answer: string | null }
+  'pico:say': { args: [text: string]; answer: { key: string } | { error: Problem } }
+  'pico:answer': { args: [key: string, answer: Answer]; answer: Problem | null }
+  'pico:undo': { args: [key: string]; answer: Problem | null }
   'pico:island-shape': { args: []; answer: IslandShape }
   'pico:set': { args: [setting: Setting]; answer: string | null }
   'pico:updates': { args: []; answer: UpdateStatus }

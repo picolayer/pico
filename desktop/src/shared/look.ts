@@ -3,6 +3,7 @@
 // corners, and whether things move. Windows apply it as CSS variables and attributes.
 
 import { type Config, DEFAULT_RADII, ELEMENTS, type Element, SYSTEM_FONT, radiusPx } from './config'
+import type { Said } from './i18n'
 import { type ContrastLevel, legible } from './legible'
 import type { Colors, Theme } from './themes'
 
@@ -51,16 +52,16 @@ export function look(
   themes: Theme[],
   system: System,
   installed: (font: string) => boolean,
-): { look: Look; problems: string[] } {
+): { look: Look; problems: Said[] } {
   const a = asked.appearance
-  const problems: string[] = []
-  if (!themes.some((t) => t.name === a.theme)) problems.push(`no theme "${a.theme}": using pico`)
+  const problems: Said[] = []
+  if (!themes.some((t) => t.name === a.theme)) problems.push((t) => t.problems.noTheme(a.theme))
   const dark = a.mode === 'system' ? system.dark : a.mode === 'dark'
   const motion = asked.accessibility.motion
   let font = SYSTEM_FONT_FAMILY
   if (a.font !== SYSTEM_FONT) {
     if (installed(a.font)) font = `"${a.font.replace(/"/g, '')}", ${SYSTEM_FONT_FAMILY}`
-    else problems.push(`the font "${a.font}" isn't installed: using the system font`)
+    else problems.push((t) => t.problems.noFont(a.font))
   }
   const radii = Object.fromEntries(ELEMENTS.map((el) => [el, radiusPx(DEFAULT_RADII[el], el)])) as Record<
     Element,

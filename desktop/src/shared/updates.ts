@@ -1,6 +1,7 @@
 // Where updates stand, as Settings and the menus show it. Releases aren't published yet, so a
 // check says so; electron-updater takes over with the first release (docs/releasing.md).
 
+import type { Messages } from './i18n'
 import { ago } from './time'
 
 export type UpdateStatus =
@@ -15,25 +16,23 @@ export type UpdateStatus =
 
 export const busy = (s: UpdateStatus) => s.kind === 'checking' || s.kind === 'downloading' || s.kind === 'installing'
 
-export function updateLabel(s: UpdateStatus, now: number): string {
+export function updateLabel(t: Messages, s: UpdateStatus, now: number): string {
   switch (s.kind) {
     case 'notChecked':
-      return 'Not checked yet.'
+      return t.updates.notChecked
     case 'notPublished':
-      return 'Updates start with the first release.'
+      return t.updates.notPublished
     case 'checking':
-      return 'Checking…'
-    case 'upToDate': {
-      const a = ago(s.at, now)
-      return a === 'now' ? 'Up to date.' : `Up to date, as of ${a} ago.`
-    }
+      return t.updates.checking
+    case 'upToDate':
+      return now - s.at < 60_000 ? t.updates.upToDate : t.updates.upToDateAsOf(ago(t, s.at, now))
     case 'downloading':
-      return `Downloading ${s.version}…`
+      return t.updates.downloading(s.version)
     case 'ready':
-      return `${s.version} is ready: restart to update.`
+      return t.updates.ready(s.version)
     case 'installing':
-      return `Installing ${s.version}…`
+      return t.updates.installing(s.version)
     case 'failed':
-      return `Couldn't update: ${s.why}`
+      return t.updates.failed(s.why)
   }
 }

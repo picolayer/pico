@@ -1,0 +1,350 @@
+// English: every word Pico shows or says, as the other languages' catalogs must have them (the
+// same keys, the same arguments). Pico's voice is plain and short; a translation should be too.
+// Each function's arguments are given as they come (a title, a number); plurals follow the
+// language's own forms (index.ts, plural).
+
+import type { CardIcon, CardPart } from '../cards'
+import type { CardKind, Priority } from '../protocol'
+import { ago, plural, short } from './format'
+
+const quoted = (s: string) => `“${s}”`
+/** Something as config.toml writes it. */
+const code = (s: string) => `"${s}"`
+
+export const en = {
+  /** This language's BCP 47 tag, and its name in itself. */
+  tag: 'en',
+  name: 'English',
+
+  /** A button's name with its keys, as a tooltip shows them: "Settings (⌘,)". */
+  withKeys: (label: string, keys: string) => `${label} (${keys})`,
+
+  app: {
+    name: 'Pico',
+    about: 'About Pico',
+    settings: 'Settings…',
+    services: 'Services',
+    hide: 'Hide Pico',
+    hideOthers: 'Hide Others',
+    showAll: 'Show All',
+    quit: 'Quit Pico',
+    open: 'Open Pico',
+    checkForUpdates: 'Check for Updates…',
+    restartToUpdate: 'Restart to Update',
+    file: 'File',
+    closeWindow: 'Close Window',
+    edit: 'Edit',
+    undo: 'Undo',
+    redo: 'Redo',
+    cut: 'Cut',
+    copy: 'Copy',
+    paste: 'Paste',
+    pasteAndMatchStyle: 'Paste and Match Style',
+    delete: 'Delete',
+    selectAll: 'Select All',
+    window: 'Window',
+    minimize: 'Minimize',
+    zoom: 'Zoom',
+    bringAllToFront: 'Bring All to Front',
+  },
+
+  inbox: {
+    heading: 'Inbox',
+    prompt: 'Tell Pico',
+    placeholder: 'Tell Pico…',
+    settings: 'Settings',
+    nothingMatches: 'Nothing here matches.',
+    empty: 'What you tell Pico shows here.',
+    /** The hub can't be reached; `why` is its reason, in a few words. */
+    away: (why: string) => `○ can't reach the hub, trying again (${why})`,
+    hideSidebar: 'Hide Sidebar',
+    showSidebar: 'Show Sidebar',
+  },
+
+  /** What you're shown about each row: its type, and how soon it needs you. */
+  types: { choice: 'Decisions', note: 'Notes', request: 'What you said' },
+  levels: { p0: 'Urgent', p1: 'High', p2: 'Medium', p3: 'Low', none: 'No priority' } satisfies Record<
+    Priority | 'none',
+    string
+  >,
+
+  lens: {
+    showUnreadOnly: 'Show unread only',
+    showAll: 'Show all',
+    filter: 'Filter',
+    addFilter: 'Add filter',
+    addFilterField: 'Add filter…',
+    noSuchFilter: 'No such filter',
+    filterField: 'Filter…',
+    /** The field filter's own search, as "Filter types". */
+    filterValues: (field: string) => `Filter ${field}`,
+    nothingMatches: 'Nothing matches',
+    displayOptions: 'Display options',
+    ordering: 'Ordering',
+    orderings: { priority: 'Priority', newest: 'Newest', oldest: 'Oldest' },
+    grouping: 'Grouping',
+    groupings: { none: 'None', priority: 'Priority', type: 'Type' },
+    unreadFirst: 'Show unread first',
+    /** The fields a filter can be on, by name, and by what a chip says for several. */
+    fields: {
+      types: { name: 'Type', several: (n: number) => plural('en', n, { one: `${n} type`, other: `${n} types` }) },
+      levels: {
+        name: 'Priority',
+        several: (n: number) => plural('en', n, { one: `${n} priority`, other: `${n} priorities` }),
+      },
+    },
+    /** A filter chip's verb: "Type is Notes", "Type is any of 2 types". */
+    is: 'is',
+    isAnyOf: 'is any of',
+    /** A chip's ×: "No type filter". */
+    noFilter: (field: string) => `No ${field.toLowerCase()} filter`,
+    find: 'Find in inbox',
+    findField: 'Find in inbox…',
+    closeFind: 'Close find',
+  },
+
+  cards: {
+    undo: 'Undo',
+    done: 'Done',
+    /** What you did with a card, in a few words. */
+    chose: (option: string) => `Chose ${quoted(option)}`,
+    suggested: (option: string, why: string) => `Suggested: ${option}. ${why}`,
+  },
+
+  /** What a screen reader is told. */
+  spoken: {
+    /** How soon a card needs you, as a word before its type. */
+    priority: { p0: 'Urgent', p1: 'High-priority', p2: 'Medium-priority', p3: 'Low-priority' } satisfies Record<
+      Priority,
+      string
+    >,
+    kind: { choice: 'decision', note: 'note' } satisfies Record<CardKind, string>,
+    /** "Urgent decision", "Low-priority note". */
+    what: (priority: string, kind: string) => `${priority} ${kind}`,
+    unread: (what: string) => `Unread, ${what.toLowerCase()}`,
+    /** A card's row: "Urgent decision: The deploy stopped. Retry, or roll back? 4 minutes ago". */
+    card: (head: string, title: string, summary: string | null, ago: string) =>
+      `${head}: ${title}.${summary ? ` ${summary}` : ''} ${ago}`,
+    held: (title: string, said: string) => `${title}: ${said}. Command Z undoes it.`,
+    request: (text: string, how: string) => `You said ${quoted(text)}, ${how}`,
+    sending: 'sending',
+    couldntSend: (why: string) => `couldn't send: ${why}`,
+    fact: (label: string, value: string) => `${label}: ${value}`,
+    good: ', good',
+    problem: ', a problem',
+    /** An action and its key: "Retry: Return", "Roll back: Command 2". */
+    action: (label: string, key: string) => `${label}: ${key}`,
+    returnKey: 'Return',
+    commandKey: (n: number) => `Command ${n}`,
+    arrived: (what: string, title: string) => `New ${what.toLowerCase()}: ${title}`,
+    arrivedMany: (n: number) => plural('en', n, { one: `${n} new card`, other: `${n} new cards` }),
+    answered: (said: string) => `${said}. Command Z undoes it.`,
+    couldntAnswer: (why: string) => `Couldn't answer: ${why}`,
+    undone: (title: string) => `${title} is back`,
+    couldntUndo: (why: string) => `Couldn't undo: ${why}`,
+    sent: 'Sent',
+    shown: (n: number) => plural('en', n, { one: `${n} shown`, other: `${n} shown` }),
+  },
+
+  time: {
+    /** How long ago, as short as it gets: "now", "4m", "2h", "3d". */
+    now: 'now',
+    short: {
+      minutes: (n: number) => short('en', n, 'minute'),
+      hours: (n: number) => short('en', n, 'hour'),
+      days: (n: number) => short('en', n, 'day'),
+    },
+    /** In words, for a screen reader: "now", "4 minutes ago", "yesterday". */
+    ago: {
+      now: ago('en', 0, 'second'),
+      minutes: (n: number) => ago('en', n, 'minute'),
+      hours: (n: number) => ago('en', n, 'hour'),
+      days: (n: number) => ago('en', n, 'day'),
+    },
+  },
+
+  settings: {
+    title: 'Settings',
+    search: 'Search',
+    searchSettings: 'Search settings',
+    noResults: (query: string) => `No settings for ${quoted(query)}.`,
+    categories: { general: 'General', appearance: 'Appearance', accessibility: 'Accessibility', inbox: 'Inbox' },
+    /** Each setting: its label, and other words someone would search for it by. */
+    hotkey: { label: 'Hotkey', words: 'shortcut keyboard open panel' },
+    dockIcon: { label: 'Dock icon', words: 'show hide' },
+    menuBarIcon: { label: 'Menu bar icon', words: 'status tray show hide' },
+    language: { label: 'Language', words: 'locale translation' },
+    system: 'System',
+    updates: 'Updates',
+    version: (version: string) => `Pico ${version}`,
+    versionWords: 'version check update upgrade',
+    checkNow: 'Check Now',
+    restartToUpdate: 'Restart to Update',
+    automaticUpdates: { label: 'Check automatically', words: 'update download background' },
+    view: { label: 'View', words: 'spotlight panel window island notch open' },
+    views: { spotlight: 'Spotlight', window: 'Window', island: 'Island' },
+    mode: { label: 'Mode', words: 'dark light system' },
+    modes: { system: 'System', light: 'Light', dark: 'Dark' },
+    theme: { label: 'Theme', words: 'colour color palette' },
+    font: { label: 'Font', words: 'text size typeface family' },
+    fontSize: 'Font size',
+    searchFonts: 'Search fonts',
+    noFonts: 'No fonts match.',
+    island: 'Island',
+    islandOpens: { label: 'Opens', words: 'notch hover click pointer' },
+    opens: { hover: 'On Hover', click: 'On Click' },
+    withoutNotch: { label: 'Without a notch', words: 'island pill screen display external hidden' },
+    noNotch: { notch: 'Notch', pill: 'Pill', nothing: 'Nothing' },
+    contrast: { label: 'Contrast', words: 'increase high legible readable wcag text' },
+    contrasts: { system: 'System', standard: 'Standard', more: 'More' },
+    colorVision: {
+      label: 'Color blindness',
+      words: 'colour color vision blind protanopia deuteranopia tritanopia daltonism red green blue yellow',
+    },
+    visions: { typical: 'None', 'red-green': 'Red–green', 'blue-yellow': 'Blue–yellow' },
+    motion: { label: 'Motion', words: 'reduce animation movement still' },
+    motions: { system: 'System', full: 'Full', reduced: 'Reduced' },
+    cards: {
+      label: 'Cards',
+      words:
+        'card look design customize arrange order move unread dot priority type icon title summary age decision note restore default',
+    },
+  },
+
+  updates: {
+    notChecked: 'Not checked yet.',
+    notPublished: 'Updates start with the first release.',
+    checking: 'Checking…',
+    upToDate: 'Up to date.',
+    /** `ago` as the platform says it: "2h". */
+    upToDateAsOf: (ago: string) => `Up to date, as of ${ago} ago.`,
+    downloading: (version: string) => `Downloading ${version}…`,
+    ready: (version: string) => `${version} is ready: restart to update.`,
+    installing: (version: string) => `Installing ${version}…`,
+    failed: (why: string) => `Couldn't update: ${why}`,
+  },
+
+  designer: {
+    parts: {
+      unread: 'Unread dot',
+      priority: 'Priority',
+      type: 'Type icon',
+      title: 'Title',
+      summary: 'Summary',
+      age: 'Age',
+    } satisfies Record<CardPart, string>,
+    move: (part: string) => `Move ${part}`,
+    moveHint: 'Drag to move, or ↑ ↓',
+    show: (part: string) => `Show ${part}`,
+    decisionIcon: 'Decision icon',
+    noteIcon: 'Note icon',
+    defaultLook: 'Default look',
+    restoreDefaults: 'Restore Defaults',
+    icons: 'Icons',
+    searchIcons: 'Search icons',
+    noIcons: 'No icons match.',
+    /** The two cards the preview shows. */
+    sample: {
+      decision: { title: 'The deploy stopped at a migration', summary: 'Retry it, or roll back?' },
+      note: { title: 'PR #518 merged', summary: '12 of 12 checks passed' },
+    },
+  },
+
+  /** Each icon a card can have, by what it shows. */
+  icons: {
+    signpost: 'Signpost',
+    'signpost-big': 'Big signpost',
+    split: 'Split',
+    'git-fork': 'Fork',
+    milestone: 'Milestone',
+    route: 'Route',
+    waypoints: 'Waypoints',
+    scale: 'Scale',
+    'circle-question-mark': 'Question mark',
+    'message-circle-question-mark': 'Question',
+    'list-checks': 'Checklist',
+    vote: 'Vote',
+    gavel: 'Gavel',
+    hand: 'Hand',
+    target: 'Target',
+    compass: 'Compass',
+    lightbulb: 'Light bulb',
+    shuffle: 'Shuffle',
+    'square-check': 'Checked box',
+    'thumbs-up': 'Thumbs up',
+    'scroll-text': 'Scroll',
+    info: 'Info',
+    'sticky-note': 'Sticky note',
+    'file-text': 'Document',
+    'notepad-text': 'Notepad',
+    'notebook-pen': 'Notebook',
+    newspaper: 'Newspaper',
+    'book-open': 'Open book',
+    'clipboard-list': 'Clipboard',
+    bell: 'Bell',
+    megaphone: 'Megaphone',
+    'message-square': 'Message',
+    mail: 'Mail',
+    bookmark: 'Bookmark',
+    pin: 'Pin',
+    flag: 'Flag',
+    eye: 'Eye',
+    sparkles: 'Sparkles',
+    star: 'Star',
+    zap: 'Lightning',
+    'circle-alert': 'Alert',
+    'circle-dot': 'Dot in a circle',
+    circle: 'Circle',
+    inbox: 'Inbox',
+    flame: 'Flame',
+    rocket: 'Rocket',
+    hourglass: 'Hourglass',
+    feather: 'Feather',
+    tag: 'Tag',
+    quote: 'Quote',
+  } satisfies Record<CardIcon, string>,
+
+  /** Why something couldn't be done, from the hub by its code (the hub's own words for others). */
+  hub: {
+    blank: 'there was nothing to say',
+    not_found: 'that card is gone',
+    not_up: 'that card is already answered',
+    not_held: 'that answer can no longer be taken back',
+    no_such_option: "that card doesn't have that option",
+    store: "the hub couldn't keep it",
+    unauthorized: "the hub didn't know Pico",
+    unreachable: "the hub isn't answering",
+  } as Record<string, string>,
+
+  /** What's wrong with your settings or themes, in config.toml's own terms (its names stay as they
+   * are: they're what's written in the file). */
+  problems: {
+    inFile: (file: string, problem: string) => `${file}: ${problem}`,
+    notToml: (detail: string) => `it isn't TOML: ${detail}`,
+    notKind: (where: string, kind: 'string' | 'boolean' | 'number', value: string) =>
+      `${where} should be a ${kind}, not ${value}`,
+    notOneOf: (where: string, value: string, values: string[]) =>
+      `${where} is ${code(value)}: use ${values.slice(0, -1).join(', ')} or ${values.at(-1)}`,
+    noTable: (name: string, tables: string[]) => `there's no [${name}] (there's ${tables.join(', ')})`,
+    notTable: (name: string) => `${name} should be a table, [${name}]`,
+    noKey: (table: string, key: string, keys: string[]) => `[${table}] has no ${code(key)} (it has ${keys.join(', ')})`,
+    notList: (where: string) => `${where} should be a list, as ["priority", "title"]`,
+    twice: (where: string, part: string) => `${where} has ${code(part)} twice`,
+    needsTitle: (where: string) => `${where} needs "title": a card always shows its title`,
+    fontSize: (size: number, min: number, max: number) => `font_size is ${size}: it goes from ${min} to ${max}`,
+    noColour: (table: string, key: string) => `[${table}] has no colour ${code(key)}`,
+    notColour: (key: string, value: string) => `${key} = ${value} isn't a colour: use #rrggbb or #rrggbbaa`,
+    themeKeys: (key: string) => `a theme has base, [dark] and [light], not ${code(key)}`,
+    noBase: (name: string) => `no theme ${code(name)} to start from`,
+    noTheme: (name: string) => `no theme ${code(name)}: using pico`,
+    noFont: (font: string) => `the font ${code(font)} isn't installed: using the system font`,
+    noLanguage: (tag: string) => `Pico doesn't speak ${code(tag)} yet`,
+    notModifier: (hotkey: string, part: string) =>
+      `hotkey ${code(hotkey)} isn't a key: ${code(part)} isn't a modifier (cmd, ctrl, alt, shift)`,
+    noKeyNamed: (hotkey: string, key: string) => `hotkey ${code(hotkey)} isn't a key: no key ${code(key)}`,
+    needsModifier: (hotkey: string) => `hotkey ${code(hotkey)} needs a modifier (cmd, ctrl, alt or shift)`,
+    hotkeyTaken: (hotkey: string) => `hotkey ${code(hotkey)} can't be used`,
+    /** Several at once, one after another. */
+    joined: (problems: string[]) => problems.join(' · '),
+  },
+}

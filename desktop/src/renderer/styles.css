@@ -137,7 +137,7 @@ body.page-island {
 }
 
 .settings-button {
-  margin-right: 10px;
+  margin-inline-end: 10px;
 }
 
 /* Its caret is drawn by Pico (inbox/Prompt.tsx), 2 points wide: Chromium's is 1. */
@@ -283,7 +283,7 @@ body.page-island {
   display: flex;
   align-items: center;
   gap: 2px;
-  margin-right: 6px;
+  margin-inline-end: 6px;
 }
 
 /* On (unread only), or its popup open. */
@@ -358,7 +358,7 @@ button.icon[data-popup-open] {
 }
 
 .chip > * + * {
-  border-left: 1px solid var(--pico-border-strong);
+  border-inline-start: 1px solid var(--pico-border-strong);
 }
 
 .chip .verb {
@@ -404,7 +404,7 @@ button.icon[data-popup-open] {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding-right: 6px;
+  padding-inline-end: 6px;
   margin: -4px -4px 4px;
   border-bottom: 1px solid var(--pico-border);
 }
@@ -527,7 +527,7 @@ button.icon[data-popup-open] {
 
 .card .new:first-child {
   position: absolute;
-  left: 3px;
+  inset-inline-start: 3px;
   top: 50%;
   margin-top: -2.5px;
 }
@@ -593,7 +593,7 @@ button.icon[data-popup-open] {
   align-items: center;
   font-family: inherit;
   font-size: 0.85em;
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 
 .why,
@@ -633,8 +633,7 @@ button.icon[data-popup-open] {
 
 .card .fuse {
   position: absolute;
-  left: 12px;
-  right: 12px;
+  inset-inline: 12px;
   bottom: 2px;
   height: 2px;
   border-radius: 1px;
@@ -642,6 +641,11 @@ button.icon[data-popup-open] {
   opacity: 0.5;
   transform-origin: left;
   animation: fuse var(--hold) linear forwards;
+}
+
+/* Written right to left, it runs down towards the start, as the line reads. */
+[dir='rtl'] .card .fuse {
+  transform-origin: right;
 }
 
 @keyframes fuse {
@@ -699,7 +703,7 @@ html:has(body.page-settings) {
 
 .sidebar .search svg {
   position: absolute;
-  left: 8px;
+  inset-inline-start: 8px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--pico-dim);
@@ -707,7 +711,7 @@ html:has(body.page-settings) {
 }
 
 .sidebar .search input {
-  padding-left: 26px;
+  padding-inline-start: 26px;
 }
 
 .sidebar button {
@@ -719,7 +723,7 @@ html:has(body.page-settings) {
   padding: 0 8px;
   border-radius: var(--r-row);
   color: var(--pico-muted);
-  text-align: left;
+  text-align: start;
 }
 
 .sidebar button:hover {
@@ -1090,4 +1094,15 @@ button.icon:hover {
 
 [data-contrast='more'] :focus-visible {
   outline-width: 3px;
+}
+
+/* Keys read left to right in every language. */
+kbd {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* What's typed reads its own way, whichever way the language is written. */
+.prompt-field input {
+  unicode-bidi: plaintext;
 }

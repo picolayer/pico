@@ -189,3 +189,29 @@ fn pico_hub_demo_puts_example_cards_up_in_the_running_hub() {
     assert!(cards.len() >= 5, "{} cards", cards.len());
     assert_eq!(cards[0].content.priority, Priority::P0, "the most urgent first");
 }
+
+#[test]
+fn a_call_the_hub_refuses_says_why_as_a_code_clients_can_say_in_their_own_words() {
+    use std::io::{Read as _, Write as _};
+    let dir = tempfile::tempdir().unwrap();
+    let _hub = start(dir.path());
+    let Listening { port } =
+        serde_json::from_str(&std::fs::read_to_string(dir.path().join("hub.json")).unwrap()).unwrap();
+    let token = std::fs::read_to_string(dir.path().join("token")).unwrap();
+    let body = r#"{"type":"done"}"#;
+    let mut tcp = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(
+        tcp,
+        "POST /v1/cards/nope/answer HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        token.trim(),
+        body.len()
+    )
+    .unwrap();
+    let mut answer = String::new();
+    tcp.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 404"), "{answer}");
+    let problem: pico_protocol::Problem = serde_json::from_str(answer.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+    assert_eq!(problem.code, "not_found");
+    assert!(problem.message.contains("nope"), "{}", problem.message);
+}

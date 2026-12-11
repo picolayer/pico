@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ApiContext } from '../api'
+import { Speaking } from '../i18n'
 import '../styles.css'
 import { Panel } from './Panel'
 
@@ -9,7 +10,9 @@ if (root) {
   createRoot(root).render(
     <StrictMode>
       <ApiContext value={window.pico}>
-        <Panel />
+        <Speaking>
+          <Panel />
+        </Speaking>
       </ApiContext>
     </StrictMode>,
   )

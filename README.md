@@ -36,6 +36,7 @@ settings and apply at once. Appearance: `theme` (pico, graphite, indigo, ink, pa
 `font_size`. Inbox → Cards: what a card shows and in what order, `show` under `[inbox.cards]`
 (any of unread, priority, type, title, summary, age; the title always), and each type's icon,
 `decision_icon` and `note_icon` (one of those Settings offers, by Lucide's name).
+Language, `language` under `[app]`: system (macOS's preferred languages) or one Pico speaks.
 Accessibility, under `[accessibility]`: `contrast` (system, standard: WCAG AA, more: WCAG AAA),
 `color_vision` (typical, red-green, blue-yellow) and `motion` (system, full, reduced); every theme,
 yours too, is drawn to them.
@@ -67,3 +68,12 @@ Every feature comes with three kinds of tests:
 cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings && cargo budgets
 cd desktop && bun run format && bun run typecheck && bun run lint && bun run test && bun run e2e
 ```
+
+## Adding a language
+
+Every word Pico shows or says is in `desktop/src/shared/i18n/en.ts`. A language is a copy of it
+(`<tag>.ts`, typed `Messages`, so a missing or misshapen word doesn't compile) added to `LANGUAGES`
+and `CATALOGS` in `i18n/index.ts`; its plurals and times use its own tag. `e2e/i18n.spec.ts` runs
+Pico in two made-up languages (en-XA, accented and longer; ar-XB, right to left) and fails on any
+plain English left on screen or said to a screen reader.
+

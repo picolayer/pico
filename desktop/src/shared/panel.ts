@@ -3,7 +3,8 @@
 // which card is open. Rows are picked and opened by key, so a card arriving above never moves your
 // pick, and Return only ever answers the card you opened.
 
-import { type Card, EMPTY_VIEW, type Patch, type Priority, type View, apply, isNew } from './protocol'
+import { type Card, EMPTY_VIEW, type Patch, type Priority, type Problem, type View, apply, isNew } from './protocol'
+import type { Messages } from './i18n'
 import { ago } from './time'
 
 /** How long a message may wait for the hub before its row says "sending". */
@@ -17,7 +18,7 @@ export interface Pending {
   /** The hub's key for it, once it answered. */
   key: string | null
   /** Why it couldn't be sent. */
-  failed: string | null
+  failed: Problem | null
 }
 
 /** What a row is: a card waiting on your answer, one to know, or something you said. */
@@ -52,15 +53,10 @@ export const LENS: Lens = {
 }
 
 export const LEVELS: Level[] = ['p0', 'p1', 'p2', 'p3', 'none']
-export const LEVEL_NAMES: Record<Level, string> = {
-  p0: 'Urgent',
-  p1: 'High',
-  p2: 'Medium',
-  p3: 'Low',
-  none: 'No priority',
-}
 export const TYPES: RowType[] = ['choice', 'note', 'request']
-export const TYPE_NAMES: Record<RowType, string> = { choice: 'Decisions', note: 'Notes', request: 'What you said' }
+
+/** A group the inbox is shown in: a level of priority, or a type (Messages names each). */
+export type Group = Level | RowType
 
 export interface PanelState {
   view: View
@@ -75,7 +71,7 @@ export interface PanelState {
    * and shows with unread only, as if it were still new, so it doesn't move from under you. */
   stays: string | null
   /** Why the hub can't be reached, while it can't. */
-  away: string | null
+  away: Problem | null
   loaded: boolean
 }
 
@@ -94,10 +90,10 @@ export const initial: PanelState = {
 export type Action =
   | { type: 'loaded'; view: View }
   | { type: 'patch'; patch: Patch }
-  | { type: 'away'; why: string }
+  | { type: 'away'; why: Problem }
   /** You sent `text` at `at`: it shows at once, as pending `state.nextPending`. */
   | { type: 'send'; text: string; at: number }
-  | { type: 'sent'; pending: number; result: { key: string } | { error: string } }
+  | { type: 'sent'; pending: number; result: { key: string } | { error: Problem } }
   | { type: 'down' }
   | { type: 'up' }
   | { type: 'unselect' }
@@ -109,15 +105,15 @@ export type Action =
   /** Look at the inbox another way. */
   | { type: 'lens'; lens: Partial<Lens> }
 
-export type RowState = { kind: 'sending' } | { kind: 'failed'; why: string } | { kind: 'kept'; at: number }
+export type RowState = { kind: 'sending' } | { kind: 'failed'; why: Problem } | { kind: 'kept'; at: number }
 
-/** A row, whether it shows (it's found and not filtered out), and the name of the group it
- * starts, if it's the first of one to show. */
+/** A row, whether it shows (it's found and not filtered out), and the group it starts, if it's the
+ * first of one to show. */
 export type Row = (
   | { kind: 'card'; id: string; card: Card }
   | { kind: 'request'; id: string; text: string; state: RowState }
 ) & {
-  heads: string | null
+  heads: Group | null
   shows: boolean
 }
 
@@ -208,10 +204,10 @@ function ordered(s: PanelState): { entry: Entry; shows: boolean }[] {
     .map((entry) => ({ entry, shows: shows(entry) }))
 }
 
-/** The name of the group `e` is in, by the lens's grouping. */
-function groupOf(e: Entry, grouping: Grouping): string | null {
-  if (grouping === 'priority') return LEVEL_NAMES[e.level]
-  if (grouping === 'type') return TYPE_NAMES[e.type]
+/** The group `e` is in, by the lens's grouping. */
+function groupOf(e: Entry, grouping: Grouping): Group | null {
+  if (grouping === 'priority') return e.level
+  if (grouping === 'type') return e.type
   return null
 }
 
@@ -222,7 +218,7 @@ export function ids(s: PanelState): string[] {
 
 /** Every row, in order, whether it shows, and the first that shows of each group saying so. */
 export function rows(s: PanelState, now: number): Row[] {
-  let last: string | null = null
+  let last: Group | null = null
   return ordered(s).map(({ entry: e, shows }): Row => {
     const group = shows ? groupOf(e, s.lens.grouping) : null
     const heads = shows && group !== last ? group : null
@@ -242,15 +238,20 @@ export function rows(s: PanelState, now: number): Row[] {
   })
 }
 
+/** A problem in `t`'s language: the hub's code said its way, or the hub's own words. */
+export function whyOf(t: Messages, p: Problem): string {
+  return t.hub[p.code] ?? p.message
+}
+
 /** What a request row's right side says. */
-export function label(state: RowState, now: number): string {
+export function label(t: Messages, state: RowState, now: number): string {
   switch (state.kind) {
     case 'sending':
-      return 'sending'
+      return t.spoken.sending
     case 'failed':
-      return `couldn't send: ${state.why}`
+      return t.spoken.couldntSend(whyOf(t, state.why))
     case 'kept':
-      return ago(state.at, now)
+      return ago(t, state.at, now)
   }
 }
 

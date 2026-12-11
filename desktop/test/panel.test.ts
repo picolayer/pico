@@ -11,7 +11,10 @@ import {
   apply,
   primary,
 } from '../src/shared/protocol'
+import { messages } from '../src/shared/i18n'
 import { ago } from '../src/shared/time'
+
+const en = messages('en')
 
 const req = (seq: number, text: string, at = 0): Request => ({ key: `k${seq}`, seq, text, at })
 const asItem = (r: Request): Item => ({ item: 'request', ...r })
@@ -51,7 +54,7 @@ describe('the view', () => {
 
 describe('the panel', () => {
   const shown = (s: typeof initial, now: number) =>
-    rows(s, now).map((r) => (r.kind === 'request' ? [r.text, label(r.state, now)] : [r.card.title]))
+    rows(s, now).map((r) => (r.kind === 'request' ? [r.text, label(en, r.state, now)] : [r.card.title]))
 
   it('shows what you send at once as "now", and "sending" only if the hub takes over a second', () => {
     const s = reduce(initial, { type: 'send', text: 'fix the test', at: 1000 })
@@ -74,7 +77,10 @@ describe('the panel', () => {
 
   it('says why a send failed', () => {
     let s = reduce(initial, { type: 'send', text: 'a', at: 0 })
-    s = reduce(s, { type: 'sent', pending: 1, result: { error: 'the hub is gone' } })
+    s = reduce(s, { type: 'sent', pending: 1, result: { error: { code: 'unreachable', message: 'fetch failed' } } })
+    expect(shown(s, 0)).toEqual([['a', "couldn't send: the hub isn't answering"]])
+    // A code Pico has no words for is said in the hub's own.
+    s = reduce(s, { type: 'sent', pending: 1, result: { error: { code: 'new_code', message: 'the hub is gone' } } })
     expect(shown(s, 0)).toEqual([['a', "couldn't send: the hub is gone"]])
   })
 
@@ -88,12 +94,8 @@ describe('the panel', () => {
 
   it('says how long ago in the fewest characters', () => {
     const now = 10_000_000_000
-    expect([ago(now - 5_000, now), ago(now - 240_000, now), ago(now - 7_200_000, now), ago(now + 5_000, now)]).toEqual([
-      'now',
-      '4m',
-      '2h',
-      'now',
-    ])
+    const at = (ms: number) => ago(en, now + ms, now)
+    expect([at(-5_000), at(-240_000), at(-7_200_000), at(5_000)]).toEqual(['now', '4m', '2h', 'now'])
   })
 })
 
@@ -211,8 +213,8 @@ describe('the lens', () => {
 
   it('groups by priority or type, each group headed once, in its order', () => {
     const heads = (s: typeof initial) => rows(s, 0).flatMap((r) => (r.heads === null ? [] : [r.heads]))
-    expect(heads(look({ grouping: 'priority' }))).toEqual(['Urgent', 'High', 'Medium', 'Low', 'No priority'])
-    expect(heads(look({ grouping: 'type' }))).toEqual(['Decisions', 'Notes', 'What you said'])
+    expect(heads(look({ grouping: 'priority' }))).toEqual(['p0', 'p1', 'p2', 'p3', 'none'])
+    expect(heads(look({ grouping: 'type' }))).toEqual(['choice', 'note', 'request'])
     expect(titles(look({ grouping: 'type', ordering: 'oldest' })).slice(0, 2)).toEqual([
       'Pick a name',
       'The deploy stopped',

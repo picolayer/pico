@@ -2,6 +2,7 @@
 // (a base theme and only the colours you change).
 
 import { parse as parseToml } from 'smol-toml'
+import { type Said, SaidError, sayError } from './i18n'
 
 export const COLOR_KEYS = [
   'bg',
@@ -120,9 +121,9 @@ function changed(base: Colors, changes: unknown, where: string): Colors {
   const out = { ...base }
   if (changes === undefined) return out
   for (const [key, v] of Object.entries(changes as Record<string, unknown>)) {
-    if (!COLOR_KEYS.includes(key as ColorKey)) throw new Error(`[${where}] has no colour "${key}"`)
+    if (!COLOR_KEYS.includes(key as ColorKey)) throw new SaidError((t) => t.problems.noColour(where, key))
     if (typeof v !== 'string' || !HEX.test(v)) {
-      throw new Error(`${key} = ${JSON.stringify(v)} isn't a colour: use #rrggbb or #rrggbbaa`)
+      throw new SaidError((t) => t.problems.notColour(key, JSON.stringify(v)))
     }
     out[key as ColorKey] = v
   }
@@ -133,19 +134,19 @@ function changed(base: Colors, changes: unknown, where: string): Colors {
 export function parseTheme(name: string, text: string, known: Theme[]): Theme {
   const file = parseToml(text) as Record<string, unknown>
   for (const key of Object.keys(file)) {
-    if (!['base', 'dark', 'light'].includes(key)) throw new Error(`a theme has base, [dark] and [light], not "${key}"`)
+    if (!['base', 'dark', 'light'].includes(key)) throw new SaidError((t) => t.problems.themeKeys(key))
   }
   const baseName = typeof file.base === 'string' ? file.base : 'pico'
   const base = known.find((t) => t.name === baseName)
-  if (!base) throw new Error(`no theme "${baseName}" to start from`)
+  if (!base) throw new SaidError((t) => t.problems.noBase(baseName))
   return { name, dark: changed(base.dark, file.dark, 'dark'), light: changed(base.light, file.light, 'light') }
 }
 
 /** The built-in themes with `files` (name and text, in name order) added or replacing them, and
  * what was wrong with any that couldn't be read. */
-export function withFiles(files: { name: string; text: string }[]): { themes: Theme[]; problems: string[] } {
+export function withFiles(files: { name: string; text: string }[]): { themes: Theme[]; problems: Said[] } {
   const themes = builtIn()
-  const problems: string[] = []
+  const problems: Said[] = []
   for (const f of [...files].sort((a, b) => a.name.localeCompare(b.name))) {
     try {
       const t = parseTheme(f.name, f.text, themes)
@@ -153,7 +154,8 @@ export function withFiles(files: { name: string; text: string }[]): { themes: Th
       if (i === -1) themes.push(t)
       else themes[i] = t
     } catch (e) {
-      problems.push(`themes/${f.name}.toml: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`)
+      const why = sayError(e)
+      problems.push((t) => t.problems.inFile(`themes/${f.name}.toml`, why(t).split('\n')[0]))
     }
   }
   return { themes, problems }

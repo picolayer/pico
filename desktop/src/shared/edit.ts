@@ -19,6 +19,7 @@ export type Setting =
   | { kind: 'font'; value: string }
   | { kind: 'fontSize'; value: number }
   | { kind: 'automaticUpdates'; value: boolean }
+  | { kind: 'language'; value: string }
   | { kind: 'contrast'; value: Contrast }
   | { kind: 'colorVision'; value: Vision }
   | { kind: 'motion'; value: Motion }
@@ -96,6 +97,8 @@ function place(s: Exclude<Setting, { kind: 'cardParts' | 'cardIcon' | 'cardLook'
       return { table: 'appearance', key: 'font_size', value: toml(s.value) }
     case 'automaticUpdates':
       return { table: 'updates', key: 'automatic', value: toml(s.value) }
+    case 'language':
+      return { table: 'app', key: 'language', value: toml(s.value) }
     case 'contrast':
       return { table: 'accessibility', key: 'contrast', value: toml(s.value) }
     case 'colorVision':

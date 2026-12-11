@@ -74,6 +74,14 @@ export interface Patch {
   value: Item | null
 }
 
+/** Why the hub didn't do what it was asked: a code to say in Pico's language (i18n's `hub`), and
+ * the hub's own sentence for a code that has none. The app's own reasons ("unreachable": the hub
+ * didn't answer) come the same way. */
+export interface Problem {
+  code: string
+  message: string
+}
+
 /** Which build of the hub is up. */
 export interface Health {
   version: string
@@ -103,16 +111,17 @@ export function primary(card: Card): Answer | null {
   return card.suggested ? { type: 'chose', option: card.suggested } : null
 }
 
-/** What you can do with a card, in order, with what each answers: its options, then a note's Done.
- * Each has its key: Return the primary one, ⌘ and its place the others. */
-export function actions(card: Card): { label: string; answer: Answer; primary: boolean }[] {
+/** What you can do with a card, in order, with what each answers: its options, then a note's Done
+ * (called `done`, in the language spoken). Each has its key: Return the primary one, ⌘ and its
+ * place the others. */
+export function actions(card: Card, done: string): { label: string; answer: Answer; primary: boolean }[] {
   const main = primary(card)
   const options = card.options.map((o) => ({
     label: o.label,
     answer: { type: 'chose', option: o.id } satisfies Answer,
     primary: main?.type === 'chose' && main.option === o.id,
   }))
-  return card.kind === 'note' ? [...options, { label: 'Done', answer: { type: 'done' }, primary: true }] : options
+  return card.kind === 'note' ? [...options, { label: done, answer: { type: 'done' }, primary: true }] : options
 }
 
 /** `view` with `patch` applied, each list in its order; a patch at or before the cursor is already in. */

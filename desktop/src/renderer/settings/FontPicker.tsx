@@ -13,11 +13,13 @@ import { type RefObject, useCallback, useImperativeHandle, useLayoutEffect, useR
 import { selectItemClass, selectPopupClass, selectTriggerClass } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { SYSTEM_FONT } from '../../shared/config'
+import type { Messages } from '../../shared/i18n'
+import { useT } from '../i18n'
 
 type Virtualizer = ReturnType<typeof useVirtualizer<HTMLDivElement, Element>>
 
-function label(font: string): string {
-  return font === SYSTEM_FONT ? 'System' : font
+function label(t: Messages, font: string): string {
+  return font === SYSTEM_FONT ? t.settings.system : font
 }
 
 function face(font: string): string {
@@ -32,6 +34,7 @@ export function FontPicker(props: {
   onChange: (font: string) => void
   className?: string
 }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const virtualizer = useRef<Virtualizer | null>(null)
   return (
@@ -42,7 +45,7 @@ export function FontPicker(props: {
       onOpenChange={setOpen}
       value={props.value}
       onValueChange={(v: string | null) => v && props.onChange(v)}
-      itemToStringLabel={label}
+      itemToStringLabel={(font: string) => label(t, font)}
       autoHighlight
       // Highlighted past the fonts made (wrapping from the last to the first, say): bring it in.
       onItemHighlighted={(item, { reason, index }) => {
@@ -61,8 +64,10 @@ export function FontPicker(props: {
         data-size="default"
         className={cn(selectTriggerClass, props.className)}
       >
-        <span className="flex-1 truncate text-left">
-          <Combobox.Value>{(v: string) => label(v)}</Combobox.Value>
+        <span className="flex-1 truncate text-start">
+          <Combobox.Value>
+            {(v: string) => <span translate={v === SYSTEM_FONT ? undefined : 'no'}>{label(t, v)}</span>}
+          </Combobox.Value>
         </span>
         <ChevronDownIcon className="pointer-events-none size-3.5 text-muted-foreground" />
       </Combobox.Trigger>
@@ -76,15 +81,15 @@ export function FontPicker(props: {
             )}
           >
             <div className="relative flex-none border-b border-border">
-              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <SearchIcon className="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Combobox.Input
                 data-testid="font-search"
-                placeholder="Search fonts"
-                className="h-8 w-full bg-transparent pr-3 pl-8 text-xs outline-none placeholder:text-muted-foreground"
+                placeholder={t.settings.searchFonts}
+                className="h-8 w-full bg-transparent pe-3 ps-8 text-xs outline-none placeholder:text-muted-foreground"
               />
             </div>
             <Combobox.Empty className="px-3 py-2 text-xs text-muted-foreground empty:p-0">
-              No fonts match.
+              {t.settings.noFonts}
             </Combobox.Empty>
             <Combobox.List className="flex min-h-0 flex-1 flex-col">
               <Fonts open={open} chosen={props.value} all={props.fonts} virtualizer={virtualizer} />
@@ -98,6 +103,7 @@ export function FontPicker(props: {
 
 /** The fonts the search leaves, made only where they're in sight. */
 function Fonts(props: { open: boolean; chosen: string; all: string[]; virtualizer: RefObject<Virtualizer | null> }) {
+  const t = useT()
   const fonts = Combobox.useFilteredItems<string>()
   const scroller = useRef<HTMLDivElement | null>(null)
   // A row is 1.75rem, and a rem follows the text size.
@@ -164,9 +170,11 @@ function Fonts(props: { open: boolean; chosen: string; all: string[]; virtualize
                 fontFamily: face(font),
               }}
             >
-              <span className="truncate">{label(font)}</span>
+              <span className="truncate" translate={font === SYSTEM_FONT ? undefined : 'no'}>
+                {label(t, font)}
+              </span>
               <Combobox.ItemIndicator
-                render={<span className="pointer-events-none absolute right-2 flex items-center justify-center" />}
+                render={<span className="pointer-events-none absolute end-2 flex items-center justify-center" />}
               >
                 <CheckIcon />
               </Combobox.ItemIndicator>

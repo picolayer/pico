@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { defaults } from '../src/shared/config'
+import { messages } from '../src/shared/i18n'
 import { legible } from '../src/shared/legible'
 import { type System, cssVariables, look } from '../src/shared/look'
 import { builtIn, withFiles } from '../src/shared/themes'
@@ -36,7 +37,7 @@ describe('themes', () => {
       { name: 'orphan', text: 'base = "nope"\n' },
     ])
     expect(themes.map((t) => t.name)).toEqual(['pico', 'graphite', 'indigo', 'ink', 'paper', 'nord'])
-    expect(problems).toEqual([
+    expect(problems.map((said) => said(messages('en')))).toEqual([
       'themes/bad.toml: accent = "pink" isn\'t a colour: use #rrggbb or #rrggbbaa',
       'themes/orphan.toml: no theme "nope" to start from',
     ])
@@ -82,7 +83,7 @@ describe('the look', () => {
     const { look: l, problems } = look(asked({ theme: 'nope', font: 'Nope Sans' }), themes, system(), () => false)
     expect(l.colors).toEqual(legible(themes[0].light, 'standard', 'typical'))
     expect(l.font).toContain('system-ui')
-    expect(problems).toEqual([
+    expect(problems.map((said) => said(messages('en')))).toEqual([
       'no theme "nope": using pico',
       'the font "Nope Sans" isn\'t installed: using the system font',
     ])

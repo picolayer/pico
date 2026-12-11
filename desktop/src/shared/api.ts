@@ -3,7 +3,8 @@
 
 import type { Config } from './config'
 import type { Setting } from './edit'
-import type { Answer, Patch, View } from './protocol'
+import type { Language } from './i18n'
+import type { Answer, Patch, Problem, View } from './protocol'
 import type { IslandShape, Rect } from './surfaces'
 import type { Theme } from './themes'
 import type { UpdateStatus } from './updates'
@@ -14,9 +15,11 @@ export interface Settings {
   themes: Theme[]
   notice: string | null
   version: string
+  /** The language Pico speaks: Settings', or the first of macOS's preferred ones Pico has. */
+  language: Language
 }
 
-export type FromHub = { kind: 'loaded'; view: View } | { kind: 'patch'; patch: Patch } | { kind: 'away'; why: string }
+export type FromHub = { kind: 'loaded'; view: View } | { kind: 'patch'; patch: Patch } | { kind: 'away'; why: Problem }
 
 export type Category = 'general' | 'appearance' | 'accessibility' | 'inbox'
 export const CATEGORIES: Category[] = ['general', 'appearance', 'accessibility', 'inbox']
@@ -25,13 +28,13 @@ export interface PicoApi {
   settings(): Promise<Settings>
   onSettings(f: (s: Settings) => void): () => void
   /** Tell the hub `text`: its key, or why it couldn't. */
-  say(text: string): Promise<{ key: string } | { error: string }>
+  say(text: string): Promise<{ key: string } | { error: Problem }>
   /** You opened card `key`, so it's no longer new anywhere. */
   openCard(key: string): void
   /** Answer card `key` (held a few seconds, then it counts): null, or why it couldn't. */
-  answer(key: string, answer: Answer): Promise<string | null>
+  answer(key: string, answer: Answer): Promise<Problem | null>
   /** Take back the answer to card `key` while it's held: null, or why it couldn't. */
-  undo(key: string): Promise<string | null>
+  undo(key: string): Promise<Problem | null>
   /** The hub's view, then every change, until the returned function is called. */
   follow(f: (m: FromHub) => void): () => void
   /** Put Pico away (Esc in an empty prompt, a click beside it). */

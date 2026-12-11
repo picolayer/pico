@@ -32,6 +32,7 @@ import {
   type Action,
   LENS,
   LEVELS,
+  type Group,
   type Lens,
   type PanelState,
   type RowState,
@@ -44,10 +45,13 @@ import {
   openCard,
   reduce,
   rows,
+  whyOf,
 } from '../../shared/panel'
+import type { Messages } from '../../shared/i18n'
 import { type Answer, type Card, actions, isNew, primary } from '../../shared/protocol'
 import { arrivalSpoken, requestSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
+import { useT } from '../i18n'
 import { useAnnouncer } from './Announcer'
 import { CardRow } from './CardRow'
 import { FilterChips, FindBar, LensButtons, type Popup } from './Lens'
@@ -91,6 +95,7 @@ export function Inbox(props: {
   active?: boolean
 }) {
   const api = useApi()
+  const t = useT()
   const [state, dispatch] = useReducer(reduce, initial, (s) => ({ ...s, lens: storedLens() }))
   const [text, setText] = useState('')
   const [now, setNow] = useState(() => Date.now())
@@ -187,9 +192,9 @@ export function Inbox(props: {
     if (!state.loaded) return
     const arrived = seen.current ? cards.filter((c) => !seen.current?.has(c.key) && isNew(c)) : []
     seen.current = new Set(cards.map((c) => c.key))
-    if (arrived.length === 1) announce(arrivalSpoken(arrived[0]))
-    else if (arrived.length > 1) announce(`${arrived.length} new cards`)
-  }, [announce, cards, state.loaded])
+    if (arrived.length === 1) announce(arrivalSpoken(t, arrived[0]))
+    else if (arrived.length > 1) announce(t.spoken.arrivedMany(arrived.length))
+  }, [announce, cards, state.loaded, t])
   // What's left as you find or filter, once you pause.
   const showing = ids(state).length
   const lensKey = JSON.stringify(lens)
@@ -197,9 +202,9 @@ export function Inbox(props: {
   useEffect(() => {
     if (lensKey === lensWas.current) return
     lensWas.current = lensKey
-    const t = setTimeout(() => announce(showing === 1 ? '1 shown' : `${showing} shown`), 600)
-    return () => clearTimeout(t)
-  }, [announce, lensKey, showing])
+    const timer = setTimeout(() => announce(t.spoken.shown(showing)), 600)
+    return () => clearTimeout(timer)
+  }, [announce, lensKey, showing, t])
 
   const send = () => {
     const said = text.trim()
@@ -213,7 +218,7 @@ export function Inbox(props: {
     setTimeout(() => setNow(Date.now()), SLOW_MS + 50)
     void api.say(said).then((result) => {
       dispatch({ type: 'sent', pending, result })
-      announce('error' in result ? `Couldn't send: ${result.error}` : 'Sent')
+      announce('error' in result ? t.spoken.couldntSend(whyOf(t, result.error)) : t.spoken.sent)
     })
   }
 
@@ -248,19 +253,21 @@ export function Inbox(props: {
     (card: Card, a: Answer) => {
       problem(card.key, null)
       void api.answer(card.key, a).then((why) => {
-        problem(card.key, why)
-        announce(why === null ? `${said(card, a)}. Command Z undoes it.` : `Couldn't answer: ${why}`)
+        const reason = why && whyOf(t, why)
+        problem(card.key, reason)
+        announce(reason === null ? t.spoken.answered(said(t, card, a)) : t.spoken.couldntAnswer(reason))
       })
     },
-    [announce, api, problem],
+    [announce, api, problem, t],
   )
   const undo = useCallback(
     (card: Card) =>
       void api.undo(card.key).then((why) => {
-        problem(card.key, why)
-        announce(why === null ? `${card.title} is back` : `Couldn't undo: ${why}`)
+        const reason = why && whyOf(t, why)
+        problem(card.key, reason)
+        announce(reason === null ? t.spoken.undone(card.title) : t.spoken.couldntUndo(reason))
       }),
-    [announce, api, problem],
+    [announce, api, problem, t],
   )
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -280,7 +287,7 @@ export function Inbox(props: {
         e.preventDefault()
         setPopup('display')
       } else if (card && /^[1-9]$/.test(e.key)) {
-        const a = actions(card)[Number(e.key) - 1]
+        const a = actions(card, t.cards.done)[Number(e.key) - 1]
         if (a) {
           e.preventDefault()
           answer(card, a.answer)
@@ -334,20 +341,20 @@ export function Inbox(props: {
 
   return (
     <div className="inbox" onKeyDownCapture={onKey}>
-      <h1 className="sr-only">Inbox</h1>
+      <h1 className="sr-only">{t.inbox.heading}</h1>
       {region}
       <div className="prompt-row">
         <Prompt
           ref={prompt}
           className="prompt"
           data-testid="prompt"
-          aria-label="Tell Pico"
+          aria-label={t.inbox.prompt}
           role="combobox"
           aria-expanded
           aria-autocomplete="none"
           aria-controls={listId}
           aria-activedescendant={state.selected === null ? undefined : `${listId}-${state.selected}`}
-          placeholder="Tell Pico…"
+          placeholder={t.inbox.placeholder}
           autoFocus
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -360,8 +367,8 @@ export function Inbox(props: {
             type="button"
             className="icon settings-button"
             data-testid="open-settings"
-            aria-label="Settings"
-            title="Settings (⌘,)"
+            aria-label={t.inbox.settings}
+            title={t.withKeys(t.inbox.settings, '⌘,')}
             onClick={props.onSettings}
           >
             <Gear size={15} />
@@ -384,7 +391,7 @@ export function Inbox(props: {
       )}
       {state.away && (
         <div className="away" role="status">
-          ○ can't reach the hub, trying again ({state.away})
+          {t.inbox.away(whyOf(t, state.away))}
         </div>
       )}
       <div ref={list} className="requests" data-testid="requests">
@@ -403,6 +410,11 @@ export function Inbox(props: {
   )
 }
 
+/** A group's name: a level of priority, or a type. */
+function groupName(t: Messages, g: Group): string {
+  return g in t.levels ? t.levels[g as keyof Messages['levels']] : t.types[g as keyof Messages['types']]
+}
+
 /** Every row: drawn again only when the inbox's state, how cards look, the time or a card's
  * problem changes. */
 const Rows = memo(function Rows(props: {
@@ -417,17 +429,18 @@ const Rows = memo(function Rows(props: {
   onUndo: (card: Card) => void
 }) {
   const { state, now } = props
+  const t = useT()
   const all = rows(state, now)
   const anything = all.length > 0
   return (
     <>
-      <div className="rows" role="listbox" id={props.listId} aria-label="Inbox">
+      <div className="rows" role="listbox" id={props.listId} aria-label={t.inbox.heading}>
         {all.map((r) => (
           <Fragment key={r.id}>
             {/* The rows say what a group's head does (priority, type). */}
             {r.heads !== null && (
               <div className="group-head" data-testid="group" aria-hidden>
-                {r.heads}
+                {groupName(t, r.heads)}
               </div>
             )}
             {r.kind === 'card' ? (
@@ -450,8 +463,8 @@ const Rows = memo(function Rows(props: {
                 text={r.text}
                 hidden={!r.shows}
                 kind={r.state.kind}
-                status={label(r.state, now)}
-                spoken={requestSpoken(r.text, r.state, now)}
+                status={label(t, r.state, now)}
+                spoken={requestSpoken(t, r.text, r.state, now)}
                 selected={r.id === state.selected}
               />
             )}
@@ -459,7 +472,7 @@ const Rows = memo(function Rows(props: {
         ))}
       </div>
       {!all.some((r) => r.shows) && state.loaded && (
-        <div className="empty">{anything ? 'Nothing here matches.' : 'What you tell Pico shows here.'}</div>
+        <div className="empty">{anything ? t.inbox.nothingMatches : t.inbox.empty}</div>
       )}
     </>
   )
@@ -491,7 +504,7 @@ const RequestRow = memo(function RequestRow(props: {
       {/* Where a card's priority is: what you said has none. */}
       <span className="no-priority" />
       <span className={`dot${kept ? ' kept' : ''}`} />
-      <span className={`text${kept ? '' : ' unconfirmed'}`} aria-hidden>
+      <span className={`text${kept ? '' : ' unconfirmed'}`} dir="auto" aria-hidden>
         {props.text}
       </span>
       <span className={`status${props.kind === 'failed' ? ' failed' : ''}`} aria-hidden>

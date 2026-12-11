@@ -2,7 +2,7 @@
 //! calls it.
 
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, Card, CardContent, Health, Listening, Patch, Request, Say, View};
+use pico_protocol::{Answer, Card, CardContent, Health, Listening, Patch, Problem, Request, Say, View};
 use serde::de::DeserializeOwned;
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
@@ -99,12 +99,13 @@ impl Client {
     }
 }
 
-/// The hub's answer, if it took the call; if not, the hub's sentence for why (or the status, when
-/// it gave none) as the error.
+/// The hub's answer, if it took the call; if not, the hub's sentence for why (its [`Problem`]'s,
+/// or what it said, or the status, when it gave nothing) as the error.
 fn taken(mut r: Response<Body>) -> Result<Response<Body>> {
     let status = r.status();
     if !status.is_success() {
-        let why = r.body_mut().read_to_string().unwrap_or_default();
+        let body = r.body_mut().read_to_string().unwrap_or_default();
+        let why = serde_json::from_str::<Problem>(&body).map(|p| p.message).unwrap_or(body);
         bail!("{}", if why.is_empty() { status.to_string() } else { why });
     }
     Ok(r)

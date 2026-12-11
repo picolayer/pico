@@ -16,6 +16,7 @@ import { type Answer, type Card, type Fact, actions, isNew } from '../../shared/
 import { cardBodySpoken, cardSpoken, said } from '../../shared/spoken'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
+import { useT } from '../i18n'
 import { PriorityIcon, TypeIcon } from './icons'
 
 /** Drawn again only when what it shows changes: its card, how cards look, picked or open, the
@@ -37,6 +38,7 @@ export const CardRow = memo(function CardRow(props: {
   onUndo: (card: Card) => void
 }) {
   const { card, open } = props
+  const t = useT()
   const classes = [
     'card',
     `p-${card.priority}`,
@@ -61,17 +63,19 @@ export const CardRow = memo(function CardRow(props: {
       case 'title':
         return (
           <>
-            <span className="text">{card.title}</span>
+            <span className="text" dir="auto">
+              {card.title}
+            </span>
             {card.state === 'held' ? (
               <>
-                <span className="outcome">{said(card, card.answer)}</span>
+                <span className="outcome">{said(t, card, card.answer)}</span>
                 <span
                   className="undo"
                   data-testid="undo"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={stop(() => props.onUndo(card))}
                 >
-                  Undo
+                  {t.cards.undo}
                 </span>
                 <Fuse key={card.until} until={card.until} />
               </>
@@ -82,9 +86,15 @@ export const CardRow = memo(function CardRow(props: {
           </>
         )
       case 'summary':
-        return summary && <span className="summary">{summary}</span>
+        return (
+          summary && (
+            <span className="summary" dir="auto">
+              {summary}
+            </span>
+          )
+        )
       case 'age':
-        return !held && <span className="status">{ago(card.at, props.now)}</span>
+        return !held && <span className="status">{ago(t, card.at, props.now)}</span>
     }
   }
   const body = `${props.id}-body`
@@ -107,10 +117,10 @@ export const CardRow = memo(function CardRow(props: {
         aria-describedby={showsBody ? body : undefined}
         onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}
       >
-        <span className="sr-only">{cardSpoken(card, props.now)}</span>
+        <span className="sr-only">{cardSpoken(t, card, props.now)}</span>
         {showsBody && (
           <span id={body} hidden>
-            {cardBodySpoken(card, props.problem)}
+            {cardBodySpoken(t, card, props.problem)}
           </span>
         )}
         <span className="parts" aria-hidden>
@@ -142,21 +152,26 @@ function Tone(props: { tone: Fact['tone'] }) {
  * the card's description instead (shared/spoken.ts), each button's key with it. */
 function CardBody(props: { card: Card; problem: string | null; onAnswer: (answer: Answer) => void }) {
   const { card } = props
+  const t = useT()
   const suggested = card.options.find((o) => o.id === card.suggested)
   return (
     <div className="card-body" data-testid="card-body" aria-hidden>
-      {card.summary && <p className="card-summary">{card.summary}</p>}
+      {card.summary && (
+        <p className="card-summary" dir="auto">
+          {card.summary}
+        </p>
+      )}
       {card.blocks.map((b, i) =>
         b.type === 'text' ? (
-          <p key={i} className="card-text">
+          <p key={i} className="card-text" dir="auto">
             {b.text}
           </p>
         ) : (
           <dl key={i} className="facts">
             {b.facts.map((f, j) => (
               <Fragment key={j}>
-                <dt>{f.label}</dt>
-                <dd className={f.tone && f.tone !== 'plain' ? f.tone : undefined}>
+                <dt dir="auto">{f.label}</dt>
+                <dd className={f.tone && f.tone !== 'plain' ? f.tone : undefined} dir="auto">
                   <Tone tone={f.tone} />
                   {f.value}
                 </dd>
@@ -167,7 +182,7 @@ function CardBody(props: { card: Card; problem: string | null; onAnswer: (answer
       )}
       {/* Clicks here keep the cursor in the prompt, so the keys still work after. */}
       <div className="card-actions" onMouseDown={(e) => e.preventDefault()}>
-        {actions(card).map((a, i) => (
+        {actions(card, t.cards.done).map((a, i) => (
           <Button
             key={i}
             size="sm"
@@ -176,18 +191,14 @@ function CardBody(props: { card: Card; problem: string | null; onAnswer: (answer
             tabIndex={-1}
             onClick={() => props.onAnswer(a.answer)}
           >
-            {a.label}
+            <bdi>{a.label}</bdi>
             {/* Return as a drawing: the system font has no ↵ in this weight, and finding a font
                 that does took 40 ms the first time a card opened. */}
             <kbd>{a.primary ? <CornerDownLeft size={11} /> : `⌘${i + 1}`}</kbd>
           </Button>
         ))}
       </div>
-      {suggested && card.why && (
-        <p className="why">
-          Suggested: {suggested.label}. {card.why}
-        </p>
-      )}
+      {suggested && card.why && <p className="why">{t.cards.suggested(suggested.label, card.why)}</p>}
       {props.problem && <p className="card-problem">{props.problem}</p>}
     </div>
   )

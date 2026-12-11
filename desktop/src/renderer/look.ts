@@ -5,6 +5,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import type { Settings } from '../shared/api'
+import { messages } from '../shared/i18n'
 import { type Look, cssVariables, look as lookOf } from '../shared/look'
 import { useApi } from './api'
 
@@ -61,7 +62,9 @@ export function useSettings(): Shown | null {
     if (!settings) return null
     const system = { dark, moreContrast, reducedMotion }
     const { look, problems } = lookOf(settings.config, settings.themes, system, fontInstalled)
-    const notice = [settings.notice, ...problems].filter(Boolean).join(' · ') || null
+    const t = messages(settings.language)
+    const said = [settings.notice, ...problems.map((p) => p(t))].filter((x): x is string => Boolean(x))
+    const notice = said.length ? t.problems.joined(said) : null
     return { settings, look, notice }
   }, [settings, dark, moreContrast, reducedMotion])
   useLayoutEffect(() => {

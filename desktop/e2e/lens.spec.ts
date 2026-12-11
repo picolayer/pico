@@ -201,7 +201,7 @@ test('in the island, a field’s values open to the right of the filter menu, al
     await view.getByTestId('filter').click()
     await view.getByTestId(`field-${field}`).click()
     const values = view.locator('[data-slot=dropdown-menu-sub-content]')
-    await expect(values).toHaveAttribute('data-side', 'right')
+    await expect(values).toHaveAttribute('data-side', 'inline-end')
     const box = await values.boundingBox()
     const width = await view.evaluate(() => innerWidth)
     expect(box && box.x + box.width).toBeLessThanOrEqual(width)

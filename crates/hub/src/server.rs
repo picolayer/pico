@@ -25,7 +25,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures::stream::{self, StreamExt as _};
-use pico_protocol::{Answer, Card, CardContent, Health, Patch, Say, View};
+use pico_protocol::{Answer, Card, CardContent, Health, Patch, Problem, Say, View};
 use serde::Deserialize;
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -121,40 +121,42 @@ async fn signal() {
     tokio::select! { () = ctrl_c => {}, () = term => {} }
 }
 
-/// An error the client sees: a status and a sentence.
-struct Failure(StatusCode, String);
+/// An error the client sees: a status, and a [`Problem`] (a code, and a sentence) as JSON.
+struct Failure(StatusCode, &'static str, String);
 
 impl IntoResponse for Failure {
     fn into_response(self) -> Response {
-        (self.0, self.1).into_response()
+        (self.0, Json(Problem { code: self.1.into(), message: self.2 })).into_response()
     }
 }
 
 impl From<anyhow::Error> for Failure {
     fn from(e: anyhow::Error) -> Failure {
-        Failure(StatusCode::INTERNAL_SERVER_ERROR, format!("{e:#}"))
+        Failure(StatusCode::INTERNAL_SERVER_ERROR, "internal", format!("{e:#}"))
     }
 }
 
 impl From<SayError> for Failure {
     fn from(e: SayError) -> Failure {
-        let status = match e {
-            SayError::Blank => StatusCode::UNPROCESSABLE_ENTITY,
-            SayError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        let (status, code) = match e {
+            SayError::Blank => (StatusCode::UNPROCESSABLE_ENTITY, "blank"),
+            SayError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, "store"),
         };
-        Failure(status, e.to_string())
+        Failure(status, code, e.to_string())
     }
 }
 
 impl From<CardError> for Failure {
     fn from(e: CardError) -> Failure {
-        let status = match e {
-            CardError::NotFound(_) => StatusCode::NOT_FOUND,
-            CardError::Invalid(_) | CardError::NoSuchOption { .. } => StatusCode::UNPROCESSABLE_ENTITY,
-            CardError::NotUp(_) | CardError::NotHeld(_) => StatusCode::CONFLICT,
-            CardError::Store(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        let (status, code) = match e {
+            CardError::NotFound(_) => (StatusCode::NOT_FOUND, "not_found"),
+            CardError::Invalid(_) => (StatusCode::UNPROCESSABLE_ENTITY, "invalid"),
+            CardError::NoSuchOption { .. } => (StatusCode::UNPROCESSABLE_ENTITY, "no_such_option"),
+            CardError::NotUp(_) => (StatusCode::CONFLICT, "not_up"),
+            CardError::NotHeld(_) => (StatusCode::CONFLICT, "not_held"),
+            CardError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, "store"),
         };
-        Failure(status, e.to_string())
+        Failure(status, code, e.to_string())
     }
 }
 
@@ -170,7 +172,7 @@ async fn auth(State(s): State<AppState>, req: Request, next: Next) -> Response {
     if token == Some(&*s.token) {
         next.run(req).await
     } else {
-        Failure(StatusCode::UNAUTHORIZED, "a token is needed".into()).into_response()
+        Failure(StatusCode::UNAUTHORIZED, "unauthorized", "a token is needed".into()).into_response()
     }
 }
 

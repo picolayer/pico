@@ -30,11 +30,12 @@ import { CATEGORIES, type Category, type FromHub, type Settings } from '../share
 import { type Config, type SurfaceName, defaults, parse, template } from '../shared/config'
 import { type Setting, set } from '../shared/edit'
 import { accelerator } from '../shared/hotkey'
+import { LANGUAGES, type Messages, type Said, TEST_LANGUAGES, messages, resolve, sayError } from '../shared/i18n'
 import { colorsOf } from '../shared/look'
-import { EMPTY_VIEW, type View, apply } from '../shared/protocol'
+import { EMPTY_VIEW, type Problem, type View, apply } from '../shared/protocol'
 import { withFiles } from '../shared/themes'
 import type { UpdateStatus } from '../shared/updates'
-import { type HubClient, follow, startHub } from './hub'
+import { type HubClient, follow, problemOf, startHub } from './hub'
 import { island } from './island'
 import { TEST, load, present, webPreferences } from './pages'
 import { spotlight } from './spotlight'
@@ -73,7 +74,7 @@ let settings: Settings
 let hub: HubClient | null = null
 /** The hub's view, as the windows should show it, and why it can't be reached, if it can't. */
 let view: View = EMPTY_VIEW
-let away: string | null = null
+let away: Problem | null = null
 const followers = new Set<WebContents>()
 /** How Pico opens now (Settings → View); null until the hub is reached. */
 let surface: Surface | null = null
@@ -88,7 +89,7 @@ let launchedInFront = false
 
 /** The settings in config.toml (written from the template the first time), or why they can't
  * be read. */
-function readConfig(): Config | string {
+function readConfig(): Config | Said {
   try {
     if (!existsSync(configPath)) {
       mkdirSync(dir, { recursive: true })
@@ -97,8 +98,22 @@ function readConfig(): Config | string {
     }
     return parse(readFileSync(configPath, 'utf8'))
   } catch (e) {
-    return e instanceof Error ? e.message : String(e)
+    return sayError(e)
   }
+}
+
+/** The words Pico speaks now: its menus' and its notices' (the windows have their own). */
+let t: Messages = messages('en')
+
+/** The language `config` asks for, and whether Pico speaks it (the made-up test languages only
+ * in tests). */
+function languageOf(config: Config) {
+  const asked = config.app.language
+  const known =
+    asked === 'system' ||
+    (LANGUAGES as readonly string[]).includes(asked) ||
+    (TEST && (TEST_LANGUAGES as readonly string[]).includes(asked))
+  return { language: resolve(known ? asked : 'system', app.getPreferredSystemLanguages()), known }
 }
 
 function readThemes() {
@@ -116,26 +131,34 @@ function readThemes() {
 /** Make the app match the settings (or say why they can't be read, keeping what's set). */
 function applySettings(): void {
   const read = readConfig()
-  const problems: string[] = []
-  if (typeof read === 'string') problems.push(`config.toml: ${read}`)
+  const problems: Said[] = []
+  const inFile =
+    (said: Said): Said =>
+    (t) =>
+      t.problems.inFile('config.toml', said(t))
+  if (typeof read === 'function') problems.push(inFile(read))
   const { themes, problems: themeProblems } = readThemes()
   problems.push(...themeProblems)
-  if (typeof read !== 'string' && !TEST) {
+  if (typeof read !== 'function' && !TEST) {
     applyDock(read)
     const hk = setHotkey(read.app.hotkey)
-    if (hk) problems.push(`config.toml: ${hk}`)
+    if (hk) problems.push(inFile(hk))
     setMenuBarIcon(read.app.menu_bar_icon)
   }
   // Settings that can't be read keep what's set (the defaults, at first).
-  const config = typeof read === 'string' ? (settings?.config ?? defaults()) : read
+  const config = typeof read === 'function' ? (settings?.config ?? defaults()) : read
+  const { language, known } = languageOf(config)
+  if (!known) problems.push(inFile((t) => t.problems.noLanguage(config.app.language)))
+  t = messages(language)
   // macOS's own parts in Pico's mode, not the system's: the edge it draws round the window and
   // Settings (a dark mode's round a light window was a dark outline), menus. Only when it changes.
   if (nativeTheme.themeSource !== config.appearance.mode) nativeTheme.themeSource = config.appearance.mode
   settings = {
     config,
     themes,
-    notice: problems.length ? problems.join(' · ') : null,
+    notice: problems.length ? t.problems.joined(problems.map((said) => said(t))) : null,
     version: app.getVersion(),
+    language,
   }
   // The view picked may have changed (there's none to change until the hub is reached).
   if (surface) setSurface(settings.config.app.view)
@@ -170,20 +193,20 @@ const open = () => surface?.show()
 
 /** Make `written` the hotkey; if it can't be read or registered, the one before stays, and
  * the result says why. */
-function setHotkey(written: string): string | null {
+function setHotkey(written: string): Said | null {
   if (written === hotkey) return null
   let accel: string
   try {
     accel = accelerator(written)
   } catch (e) {
-    return e instanceof Error ? e.message : String(e)
+    return sayError(e)
   }
   const previous = hotkey ? accelerator(hotkey) : null
   if (previous) globalShortcut.unregister(previous)
   const toggle = () => surface?.toggle()
   if (!globalShortcut.register(accel, toggle)) {
     if (previous) globalShortcut.register(previous, toggle)
-    return `hotkey "${written}" can't be used`
+    return (t) => t.problems.hotkeyTaken(written)
   }
   hotkey = written
   console.info(`${written} opens Pico`)
@@ -261,7 +284,7 @@ function openSettings(category?: Category): void {
     height: 560,
     minWidth: 620,
     minHeight: 420,
-    title: 'Pico Settings',
+    title: t.settings.title,
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 14 },
     // The theme's colour from the start, so it never shows white while opening or closing.
@@ -318,38 +341,62 @@ function updateWindowBackground(): void {
 
 // ── Menus ─────────────────────────────────────────────────────────────────────────────────
 
-const updateLabel = () => (updates.kind === 'ready' ? 'Restart to Update' : 'Check for Updates…')
+const updateLabel = () => (updates.kind === 'ready' ? t.app.restartToUpdate : t.app.checkForUpdates)
 
 function update(): void {
   if (updates.kind === 'ready') restartToUpdate()
   else checkForUpdates(true)
 }
 
-/** The app menu as Mac apps have it, and the menu bar icon's; the update item says what it does. */
+/** The app menu as Mac apps have it, and the menu bar icon's; the update item says what it does.
+ * Every item is named in Pico's language: Electron names its roles' items in English only. */
 function menus(): void {
+  const m = t.app
   const template: MenuItemConstructorOptions[] = [
     {
       label: app.name,
       submenu: [
-        { label: 'About Pico', role: 'about' },
+        { label: m.about, role: 'about' },
         { label: updateLabel(), click: update },
         { type: 'separator' },
-        { label: 'Settings…', accelerator: 'Command+,', click: () => openSettings() },
+        { label: m.settings, accelerator: 'Command+,', click: () => openSettings() },
         { type: 'separator' },
-        { role: 'services' },
+        { label: m.services, role: 'services' },
         { type: 'separator' },
-        { label: 'Hide Pico', role: 'hide' },
-        { role: 'hideOthers' },
-        { label: 'Show All', role: 'unhide' },
+        { label: m.hide, role: 'hide' },
+        { label: m.hideOthers, role: 'hideOthers' },
+        { label: m.showAll, role: 'unhide' },
         { type: 'separator' },
-        { label: 'Quit Pico', role: 'quit' },
+        { label: m.quit, role: 'quit' },
       ],
     },
     // Close Window (⌘W), as in every Mac app.
-    { role: 'fileMenu' },
+    { label: m.file, submenu: [{ label: m.closeWindow, role: 'close' }] },
     // Copy, paste and undo in text fields come from the Edit menu's roles.
-    { role: 'editMenu' },
-    { role: 'windowMenu' },
+    {
+      label: m.edit,
+      submenu: [
+        { label: m.undo, role: 'undo' },
+        { label: m.redo, role: 'redo' },
+        { type: 'separator' },
+        { label: m.cut, role: 'cut' },
+        { label: m.copy, role: 'copy' },
+        { label: m.paste, role: 'paste' },
+        { label: m.pasteAndMatchStyle, role: 'pasteAndMatchStyle' },
+        { label: m.delete, role: 'delete' },
+        { label: m.selectAll, role: 'selectAll' },
+      ],
+    },
+    {
+      label: m.window,
+      role: 'windowMenu',
+      submenu: [
+        { label: m.minimize, role: 'minimize' },
+        { label: m.zoom, role: 'zoom' },
+        { type: 'separator' },
+        { label: m.bringAllToFront, role: 'front' },
+      ],
+    },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
   if (tray) tray.setContextMenu(trayMenu())
@@ -360,12 +407,12 @@ function trayMenu(): Menu {
   const shortcut = hotkey ? accelerator(hotkey) : undefined
   return Menu.buildFromTemplate([
     // The shortcuts are shown, not registered: the hotkey is global already.
-    { label: 'Open Pico', accelerator: shortcut, registerAccelerator: false, click: open },
+    { label: t.app.open, accelerator: shortcut, registerAccelerator: false, click: open },
     { type: 'separator' },
     { label: updateLabel(), click: update },
-    { label: 'Settings…', accelerator: 'Command+,', registerAccelerator: false, click: () => openSettings() },
+    { label: t.app.settings, accelerator: 'Command+,', registerAccelerator: false, click: () => openSettings() },
     { type: 'separator' },
-    { label: 'Quit Pico', accelerator: 'Command+Q', registerAccelerator: false, click: () => app.quit() },
+    { label: t.app.quit, accelerator: 'Command+Q', registerAccelerator: false, click: () => app.quit() },
   ])
 }
 
@@ -454,17 +501,17 @@ function ipc(): void {
       if (!hub) throw new Error("can't reach the hub")
       return { key: (await hub.say(text)).key }
     } catch (e) {
-      return { error: e instanceof Error ? e.message : String(e) }
+      return { error: problemOf(e) }
     }
   })
   // What you did with a card: null, or why the hub wouldn't (shown on the card).
-  const toHub = async (f: (hub: HubClient) => Promise<unknown>): Promise<string | null> => {
+  const toHub = async (f: (hub: HubClient) => Promise<unknown>): Promise<Problem | null> => {
     try {
       if (!hub) throw new Error("can't reach the hub")
       await f(hub)
       return null
     } catch (e) {
-      return e instanceof Error ? e.message : String(e)
+      return problemOf(e)
     }
   }
   hear('pico:open-card', (_, key) => void toHub((h) => h.openCard(key)))

@@ -4,6 +4,7 @@
 // animation would have the page draw every frame), steady while you type or move it, and gone
 // while text is selected or its window doesn't have the keyboard.
 
+import { useDirection } from '@base-ui/react/direction-provider'
 import { type ComponentProps, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /** Where the caret is, in the field. */
@@ -18,6 +19,14 @@ interface At {
 /** How long the caret is on, then off (a Mac's blinks at about this). */
 const BLINK_MS = 530
 
+/** Whether `text` reads right to left, as its first letter does (null: it has none). */
+function rightToLeft(text: string): boolean | null {
+  const first = /\p{L}/u.exec(text)?.[0]
+  return first === undefined
+    ? null
+    : /[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}]/u.test(first)
+}
+
 let measurer: CanvasRenderingContext2D | null = null
 
 /** How wide `text` is in `font`, measured off the page. */
@@ -28,10 +37,12 @@ function widthOf(text: string, font: string): number {
   return measurer.measureText(text).width
 }
 
-/** What doesn't change as you type: the field's font, where its text starts, how much fits. */
+/** What doesn't change as you type: the field's font, where its text starts (its left edge, or
+ * its right one written right to left), how much fits. */
 interface Fit {
   font: string
   left: number
+  right: number
   top: number
   /** How wide its text can be before it scrolls. */
   room: number
@@ -47,6 +58,7 @@ function fit(el: HTMLInputElement): Fit {
   return {
     font: `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`,
     left: el.offsetLeft + pad,
+    right: el.offsetLeft + el.clientWidth - parseFloat(s.paddingRight),
     top: el.offsetTop,
     room: el.clientWidth - pad - parseFloat(s.paddingRight),
     fieldHeight: el.offsetHeight,
@@ -77,9 +89,17 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
       return
     }
     const f = again || !fits.current ? (fits.current = fit(el)) : fits.current
-    const x = f.left + widthOf(el.value.slice(0, el.selectionStart ?? 0), f.font)
-    // A line too long for the field scrolls it: only then is how far worth asking the page.
-    const scrolled = widthOf(el.value, f.font) > f.room ? el.scrollLeft : 0
+    const before = widthOf(el.value.slice(0, el.selectionStart ?? 0), f.font)
+    const all = widthOf(el.value, f.font)
+    // The field sits at its left edge, or its right one written right to left (as the language
+    // is); what's typed reads its own way (as its first letter does), from its own start.
+    const fieldRtl = el.matches(':dir(rtl)')
+    const textRtl = rightToLeft(el.value) ?? fieldRtl
+    const start = fieldRtl ? (textRtl ? f.right : f.right - all) : textRtl ? f.left + all : f.left
+    const x = textRtl ? start - before : start + before
+    // A line too long for the field scrolls it: only then is how far worth asking the page (written
+    // right to left, Chromium counts it below 0).
+    const scrolled = all > f.room ? el.scrollLeft : 0
     setCaret((c) => ({
       x: x - scrolled,
       y: f.top + (f.fieldHeight - f.caretHeight) / 2,
@@ -114,9 +134,11 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
       el.removeEventListener('blur', moved)
     }
   }, [place])
-  // The text changed, and with it where the caret is; or the font did.
+  // The text changed, and with it where the caret is; or the font did, or the way the language is
+  // written.
+  const direction = useDirection()
   useLayoutEffect(() => place(false), [place, props.value])
-  useLayoutEffect(() => place(true), [place, props.style])
+  useLayoutEffect(() => place(true), [place, props.style, direction])
   return (
     <div className="prompt-field">
       <input {...props} ref={attach} />

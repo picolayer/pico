@@ -6,6 +6,7 @@
 import { Inbox as InboxIcon, PanelLeft, Settings as Gear } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useApi } from '../api'
+import { useT } from '../i18n'
 import { FIRST_LOOK } from '../../shared/cards'
 import { Inbox } from '../inbox/Inbox'
 import { usePainted, useSettings } from '../look'
@@ -44,10 +45,11 @@ function useSidebar(): [boolean, () => void] {
 
 export function Window() {
   const api = useApi()
+  const t = useT()
   const shown = useSettings()
   usePainted(shown !== null)
   const [sidebar, toggleSidebar] = useSidebar()
-  const sidebarLabel = sidebar ? 'Hide Sidebar' : 'Show Sidebar'
+  const sidebarLabel = sidebar ? t.inbox.hideSidebar : t.inbox.showSidebar
   // Beside the window's buttons, in the sidebar's top row or, without it, a strip across the top:
   // in the flow of a part the window moves by, as the sidebar's own buttons are, so clicks reach it.
   const toggle = (
@@ -57,7 +59,7 @@ export function Window() {
         className="icon"
         data-testid="toggle-sidebar"
         aria-label={sidebarLabel}
-        title={`${sidebarLabel} (⌃⌘S)`}
+        title={t.withKeys(sidebarLabel, '⌃⌘S')}
         onClick={toggleSidebar}
       >
         <PanelLeft size={15} />
@@ -72,14 +74,14 @@ export function Window() {
           {toggle}
           <button type="button" className="selected" data-testid="place-inbox">
             <InboxIcon size={14} />
-            Inbox
+            {t.inbox.heading}
           </button>
           <button
             type="button"
             className="icon end"
             data-testid="open-settings"
-            aria-label="Settings"
-            title="Settings (⌘,)"
+            aria-label={t.inbox.settings}
+            title={t.withKeys(t.inbox.settings, '⌘,')}
             onClick={() => api.openSettings()}
           >
             <Gear size={15} />

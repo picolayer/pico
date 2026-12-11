@@ -6,7 +6,32 @@ import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FromHub } from '../shared/api'
-import type { Answer, Card, Health, Patch, Request, View } from '../shared/protocol'
+import type { Answer, Card, Health, Patch, Problem, Request, View } from '../shared/protocol'
+
+/** The hub wouldn't do what it was asked: why, as it says (a code, and its sentence). */
+export class HubError extends Error {
+  constructor(readonly problem: Problem) {
+    super(problem.message)
+  }
+}
+
+/** What a refused call's answer says: the hub's problem, or what it said, or its status. */
+async function problemIn(r: Response): Promise<Problem> {
+  const text = await r.text().catch(() => '')
+  try {
+    const p = JSON.parse(text) as Partial<Problem>
+    if (typeof p.code === 'string' && typeof p.message === 'string') return { code: p.code, message: p.message }
+  } catch {
+    // Not the hub's JSON: an older hub, or something else answering.
+  }
+  return { code: 'internal', message: text || `${r.status} ${r.statusText}` }
+}
+
+/** Why `e` happened, as a problem: the hub's own, or the hub couldn't be reached. */
+export function problemOf(e: unknown): Problem {
+  if (e instanceof HubError) return e.problem
+  return { code: 'unreachable', message: e instanceof Error ? e.message : String(e) }
+}
 
 export class HubClient {
   constructor(
@@ -27,7 +52,7 @@ export class HubClient {
       headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', ...init.headers },
       signal: init.signal ?? AbortSignal.timeout(timeoutMs),
     })
-    if (!r.ok) throw new Error((await r.text().catch(() => '')) || `${r.status} ${r.statusText}`)
+    if (!r.ok) throw new HubError(await problemIn(r))
     return r
   }
 
@@ -170,7 +195,7 @@ export function follow(hub: () => HubClient | null, emit: (e: FromHub) => void):
         throw new Error('the stream ended')
       } catch (e) {
         if (stop.signal.aborted) return
-        emit({ kind: 'away', why: e instanceof Error ? e.message : String(e) })
+        emit({ kind: 'away', why: problemOf(e) })
         await sleep(wait)
         wait = Math.min(wait * 2, 5000)
       }

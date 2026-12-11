@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Every word Pico shows or says comes from a language's catalog (`desktop/src/shared/i18n`): the
+  inbox, Settings, the menus (Electron's own items too), what a screen reader hears, and what's
+  wrong with config.toml or a theme. Settings → General → Language (`[app] language`): System,
+  macOS's preferred languages, or one Pico has. Written right to left, the windows turn around,
+  and what you or the lead wrote reads its own way.
 - Settings → Accessibility: Contrast (System follows macOS's Increase Contrast; Standard is WCAG
   AA; More is WCAG AAA, with lines and edges at 3:1, the row picked outlined and a wider focus
   ring), Color blindness (red–green or blue–yellow: red and the accent take hues it tells apart)
@@ -61,6 +66,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
+- The hub says why it refused a call as JSON, a code and its sentence
+  (`{"code": "not_found", "message": "…"}`), for clients to put in their own words.
 - Every theme meets WCAG AA as it comes: faint text (summaries, ages), and some themes' reds and
   accents, are drawn a little stronger where they weren't clear enough. Colours change only in
   lightness, so each theme keeps its look.
