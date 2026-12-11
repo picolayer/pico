@@ -1,8 +1,8 @@
 // End to end: how you look at the inbox (find, unread only, filters, display options) in the real
 // app, against a real hub. Each test is a story you can count on.
 
-import { type Page, expect, test } from '@playwright/test'
-import { launch, putUp, sayElsewhere } from './app'
+import { type Page, expect } from '@playwright/test'
+import { launch, putUp, sayElsewhere, test } from './app'
 
 /** What the inbox shows, top to bottom: each row's words, and each group's name as "# name". */
 const shown = (view: Page) =>

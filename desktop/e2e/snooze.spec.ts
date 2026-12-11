@@ -4,10 +4,10 @@
 
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type Page, expect, test } from '@playwright/test'
+import { type Page, expect } from '@playwright/test'
 import { parse } from '../src/shared/config'
 import { snoozeText } from '../src/shared/snooze'
-import { launch, page, putUp } from './app'
+import { launch, page, putUp, test } from './app'
 
 const options = (v: Page) =>
   v.getByTestId('snooze-option').evaluateAll((items) => items.map((i) => i.firstElementChild?.textContent ?? ''))

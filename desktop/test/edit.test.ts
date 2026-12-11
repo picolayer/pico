@@ -42,7 +42,7 @@ describe('changing one setting in config.toml', () => {
 
   it("refuses a value that isn't the setting's kind, so a window can't write anything else into the file", () => {
     const sneaky = ['true\n[updates]\nautomatic = false'] as unknown as boolean
-    expect(() => set(start, { kind: 'dockIcon', value: sneaky })).toThrow(/isn't a setting's value/)
+    expect(() => set(start, { kind: 'dockIcon', value: sneaky })).toThrow(/app.dock_icon should be a boolean/)
   })
 })
 
@@ -56,11 +56,7 @@ describe('how cards look, in config.toml', () => {
   })
 
   it("sets each type's icon, and all of how cards look at once, keeping the comments", () => {
-    const icons = set(set(start, { kind: 'cardIcon', type: 'choice', value: 'scale' }), {
-      kind: 'cardIcon',
-      type: 'note',
-      value: 'info',
-    })
+    const icons = set(set(start, { kind: 'decisionIcon', value: 'scale' }), { kind: 'noteIcon', value: 'info' })
     expect(parse(icons).inbox.cards).toMatchObject({ decision_icon: 'scale', note_icon: 'info' })
     const back = set(icons, { kind: 'cardLook', value: parse(start).inbox.cards })
     expect(back).toBe(start)
@@ -68,7 +64,7 @@ describe('how cards look, in config.toml', () => {
 
   it('refuses a list of anything but names', () => {
     const sneaky = [1, 2] as unknown as ['title']
-    expect(() => set(start, { kind: 'cardParts', value: sneaky })).toThrow(/isn't a list of names/)
+    expect(() => set(start, { kind: 'cardParts', value: sneaky })).toThrow(/inbox.cards.show\[0\] should be a string/)
   })
 })
 

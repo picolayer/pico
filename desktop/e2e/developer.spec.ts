@@ -5,9 +5,9 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { parse } from '../src/shared/config'
-import { launch, page, putUp, sayElsewhere } from './app'
+import { launch, page, putUp, sayElsewhere, test } from './app'
 
 type Line = Record<string, unknown> & { event: string }
 const logged = (dir: string): Line[] => {

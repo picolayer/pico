@@ -114,7 +114,7 @@ describe('snooze options, in config.toml', () => {
     expect(() => parse('[inbox.snooze]\noptions = ["in 2 fortnights"]\n')).toThrow(/options\[0\] is "in 2 fortnights"/)
     expect(() => parse(`[inbox.snooze]\noptions = [${'"in 1 hour", '.repeat(13)}]\n`)).toThrow(/more than 12/)
     const sneaky = [{ kind: 'at', day: 'today"]\n[app]\nview = "window', time: '09:00' }] as unknown as SnoozeOption[]
-    expect(() => set(start, { kind: 'snoozeOptions', value: sneaky })).toThrow(/isn't a snooze option/)
+    expect(() => set(start, { kind: 'snoozeOptions', value: sneaky })).toThrow(/inbox.snooze.options\[0\] is/)
   })
 })
 

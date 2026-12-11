@@ -253,4 +253,8 @@ Everything asked for, in order, ticked when it's done. The design they come from
   nothing a library should do, and has clear central architecture docs. Four reviews (the hub,
   the main process and shared code, the inbox, Settings and styles); the bugs and clean-ups they
   found fixed; docs/architecture.md. Bigger refactors listed for you to decide on.
-
+- [x] `/check` (Claude Code), reviewing all the code against docs/checks.md, a list of rules to
+  add to. And the refactors the review found: main/index.ts split; each setting described once
+  (config.ts FIELDS); one settings subscription per window; shared combobox parts; the hub's keys
+  and error codes typed, its CLI on clap; e2e apps always closed; one Pico at a time; the data
+  folder watched, not polled.

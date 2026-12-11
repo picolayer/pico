@@ -6,9 +6,9 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Page, expect, test } from '@playwright/test'
+import { type Page, expect } from '@playwright/test'
 import { parse } from '../src/shared/config'
-import { launch, page, putUp, sayElsewhere } from './app'
+import { launch, page, putUp, sayElsewhere, test } from './app'
 
 /** Every word on `p`, drawn or said, that has a plain (unaccented) Latin letter in it: keys,
  * names and what's marked translate="no" aside. */

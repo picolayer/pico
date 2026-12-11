@@ -49,7 +49,7 @@ shows them on rows.
 |---|---|
 | `protocol.ts` | The hub's types, mirrored, and `apply(view, patch)`. |
 | `api.ts`, `ipc.ts` | What a window can ask the app (`window.pico`), and the IPC messages by name, typed both ways. |
-| `config.ts`, `edit.ts` | `config.toml`: parsing and checking it, the template written the first time, and changing one setting while keeping the file's comments and order. |
+| `config.ts`, `edit.ts` | `config.toml`: `FIELDS`, one entry per setting (its table, key, and how it's read and checked), drives parsing and editing; the template written the first time; changing one setting while keeping the file's comments and order. A new setting is a `Config` field, a `FIELDS` entry and a line in the template. |
 | `panel.ts` | The inbox's state as a reducer: the view, sends not yet confirmed, the lens (find, filters, ordering, grouping), which row is picked and which card open. |
 | `snooze.ts`, `cards.ts` | Snooze options (parse, when each ends, menu order, names) and how card rows look. |
 | `look.ts`, `themes.ts`, `legible.ts`, `color.ts` | Themes → CSS variables; contrast and colour-blindness adjustments (WCAG maths in `color.ts`). |
@@ -116,7 +116,7 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 |---|---|
 | `crates/*/tests`, `#[cfg(test)]` | The hub's behaviour as stories, its API end to end, its budgets with 100k events. |
 | `desktop/test` | Unit tests of `shared/` and the main process's pure parts (Vitest). |
-| `desktop/e2e` | The real app and a real hub, windows hidden (Playwright): one spec per feature, plus `a11y` and `i18n` sweeps. |
+| `desktop/e2e` | The real app and a real hub, windows hidden (Playwright): one spec per feature, plus `a11y` and `i18n` sweeps. Specs take `test` from `e2e/app.ts`, which closes every app a test launched, even when it fails. |
 | `desktop/profile` | Frame timings on screen, against the budgets. |
 
 ## Checking it

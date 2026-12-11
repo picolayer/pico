@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
+import { _electron as electron, type ElectronApplication, type Page, test as base } from '@playwright/test'
 import type { Page as PageName } from '../src/main/pages'
 import type { SurfaceName } from '../src/shared/config'
 import type { Card, CardContent, Request } from '../src/shared/protocol'
@@ -19,6 +19,20 @@ export interface Running {
   view: Page
   dir: string
 }
+
+/** Every app a test launched, closed after it whatever happened (a failed assertion skips the
+ * test's own close): no app, and no hub of its own, left running. */
+const launched: ElectronApplication[] = []
+export const test = base.extend<{ closesApps: void }>({
+  closesApps: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright reads a fixture's needs from this pattern.
+    async ({}, use) => {
+      await use()
+      for (const app of launched.splice(0)) await app.close().catch(() => {})
+    },
+    { auto: true },
+  ],
+})
 
 /** The page each view draws. */
 export const PAGES: Record<SurfaceName, PageName> = { spotlight: 'panel', window: 'window', island: 'island' }
@@ -37,6 +51,7 @@ export async function launch(
     cwd: desktop,
     env: { ...process.env, PICO_TEST: '1', PICO_DIR: dir, PICO_HUB_PORT: '0', PICO_HUB_EXE: hubExe, ...opts.env },
   })
+  launched.push(app)
   const view = await page(app, PAGES[opts.view ?? 'spotlight'])
   return { app, view, dir }
 }

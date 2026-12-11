@@ -210,7 +210,7 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
           id="decision-icon"
           labelledBy="setting-decision-icon"
           value={look.decision_icon}
-          onChange={(icon) => write({ kind: 'cardIcon', type: 'choice', value: icon })}
+          onChange={(icon) => write({ kind: 'decisionIcon', value: icon })}
         />
       </div>
       <div className="setting">
@@ -221,7 +221,7 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
           id="note-icon"
           labelledBy="setting-note-icon"
           value={look.note_icon}
-          onChange={(icon) => write({ kind: 'cardIcon', type: 'note', value: icon })}
+          onChange={(icon) => write({ kind: 'noteIcon', value: icon })}
         />
       </div>
       <div className="setting">

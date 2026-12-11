@@ -1,8 +1,8 @@
 // End to end: the real panel in the real app, driven by keyboard input as you would, against a
 // real hub. Each test is a story you can count on.
 
-import { expect, test } from '@playwright/test'
-import { dismissed, launch, rows, sayElsewhere } from './app'
+import { expect } from '@playwright/test'
+import { dismissed, launch, rows, sayElsewhere, test } from './app'
 
 test('what you send shows at once as "now", is kept by the hub, and is there after a restart', async () => {
   const { app, view: panel, dir } = await launch()

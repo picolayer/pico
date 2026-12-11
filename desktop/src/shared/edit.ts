@@ -1,63 +1,22 @@
 // Changing one setting in config.toml, keeping everything else as you wrote it: comments, order,
 // blank lines and the other settings. Settings uses this; the app then applies the file.
 
-import type { CardIcon, CardLook, CardPart } from './cards'
-import type { Contrast, IslandOpens, Mode, Motion, NoNotch, SurfaceName } from './config'
-import type { Vision } from './legible'
-import type { CardKind } from './protocol'
-import { MAX_OPTIONS, type SnoozeOption, parseSnooze, snoozeText } from './snooze'
+import type { CardLook } from './cards'
+import { FIELDS, type FieldName, type FieldValue } from './config'
 
-/** One setting, with its new value. */
+/** One setting, with its new value: any of config.ts's FIELDS, or how cards look all at once
+ * (Restore Defaults). */
 export type Setting =
-  | { kind: 'view'; value: SurfaceName }
-  | { kind: 'islandOpens'; value: IslandOpens }
-  | { kind: 'withoutNotch'; value: NoNotch }
-  | { kind: 'hotkey'; value: string }
-  | { kind: 'dockIcon'; value: boolean }
-  | { kind: 'menuBarIcon'; value: boolean }
-  | { kind: 'theme'; value: string }
-  | { kind: 'mode'; value: Mode }
-  | { kind: 'font'; value: string }
-  | { kind: 'fontSize'; value: number }
-  | { kind: 'automaticUpdates'; value: boolean }
-  | { kind: 'language'; value: string }
-  | { kind: 'contrast'; value: Contrast }
-  | { kind: 'colorVision'; value: Vision }
-  | { kind: 'motion'; value: Motion }
-  | { kind: 'cardParts'; value: CardPart[] }
-  | { kind: 'cardIcon'; type: CardKind; value: CardIcon }
-  /** How cards look, all of it at once (Restore Defaults). */
+  | { [K in FieldName]: { kind: K; value: FieldValue<K> } }[FieldName]
   | { kind: 'cardLook'; value: CardLook }
-  /** What a snooze menu offers. */
-  | { kind: 'snoozeOptions'; value: SnoozeOption[] }
-  | { kind: 'developerMode'; value: boolean }
 
-type Value = string | number | boolean
-
-/** `v` written as TOML. A setting comes from a window, so anything else is refused, not written. */
-function toml(v: Value): string {
+/** `v` written as TOML: a string, a number, true or false, or a list of strings. */
+function toml(v: unknown): string {
   if (typeof v === 'string') return JSON.stringify(v)
-  if (typeof v === 'boolean' || Number.isFinite(v)) return String(v)
+  if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) return String(v)
+  if (Array.isArray(v) && v.every((x) => typeof x === 'string'))
+    return `[${v.map((x) => JSON.stringify(x)).join(', ')}]`
   throw new Error(`${JSON.stringify(v)} isn't a setting's value`)
-}
-
-/** A list of names written as TOML; anything else is refused, as by `toml`. */
-function tomlList(v: string[]): string {
-  if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) {
-    throw new Error(`${JSON.stringify(v)} isn't a list of names`)
-  }
-  return `[${v.map(toml).join(', ')}]`
-}
-
-/** Snooze options as config.toml writes them; anything that isn't one is refused. */
-function snoozeTexts(v: SnoozeOption[]): string[] {
-  if (!Array.isArray(v) || v.length > MAX_OPTIONS)
-    throw new Error(`${JSON.stringify(v)} isn't a list of snooze options`)
-  return v.map((o) => {
-    const text = typeof o === 'object' && o !== null ? snoozeText(o) : ''
-    if (!parseSnooze(text)) throw new Error(`${JSON.stringify(o)} isn't a snooze option`)
-    return text
-  })
 }
 
 interface Place {
@@ -67,64 +26,36 @@ interface Place {
   value: string
 }
 
-/** Where `s` lives: its table and key, and its value written as TOML (more than one, for a setting
- * made of several). */
-function places(s: Setting): Place[] {
-  const cards = 'inbox.cards'
-  switch (s.kind) {
-    case 'cardParts':
-      return [{ table: cards, key: 'show', value: tomlList(s.value) }]
-    case 'cardIcon':
-      return [{ table: cards, key: s.type === 'choice' ? 'decision_icon' : 'note_icon', value: toml(s.value) }]
-    case 'cardLook':
-      return [
-        { table: cards, key: 'show', value: tomlList(s.value.show) },
-        { table: cards, key: 'decision_icon', value: toml(s.value.decision_icon) },
-        { table: cards, key: 'note_icon', value: toml(s.value.note_icon) },
-      ]
-    case 'snoozeOptions':
-      return [{ table: 'inbox.snooze', key: 'options', value: tomlList(snoozeTexts(s.value)) }]
-    default:
-      return [place(s)]
+/** Where setting `kind` lives, and `value` as it's written there. A setting comes from a window,
+ * so it's read back by its own field first: what isn't one Pico could read is refused, never
+ * written. */
+function place(kind: FieldName, value: unknown): Place {
+  if (!Object.hasOwn(FIELDS, kind)) throw new Error(`there's no setting ${JSON.stringify(kind)}`)
+  const f = FIELDS[kind] as {
+    table: string
+    key: string
+    read: (v: unknown, where: string) => unknown
+    written?: (v: never) => string[]
   }
+  let plain: unknown = value
+  try {
+    if (f.written) plain = f.written(value as never)
+  } catch {
+    throw new Error(`${JSON.stringify(value)} isn't a setting's value`)
+  }
+  f.read(plain, `${f.table}.${f.key}`)
+  return { table: f.table, key: f.key, value: toml(plain) }
 }
 
-/** Where a setting of one value lives. */
-function place(s: Exclude<Setting, { kind: 'cardParts' | 'cardIcon' | 'cardLook' | 'snoozeOptions' }>): Place {
-  switch (s.kind) {
-    case 'view':
-      return { table: 'app', key: 'view', value: toml(s.value) }
-    case 'islandOpens':
-      return { table: 'app', key: 'island_opens', value: toml(s.value) }
-    case 'withoutNotch':
-      return { table: 'app', key: 'without_notch', value: toml(s.value) }
-    case 'hotkey':
-      return { table: 'app', key: 'hotkey', value: toml(s.value) }
-    case 'dockIcon':
-      return { table: 'app', key: 'dock_icon', value: toml(s.value) }
-    case 'menuBarIcon':
-      return { table: 'app', key: 'menu_bar_icon', value: toml(s.value) }
-    case 'theme':
-      return { table: 'appearance', key: 'theme', value: toml(s.value) }
-    case 'mode':
-      return { table: 'appearance', key: 'mode', value: toml(s.value) }
-    case 'font':
-      return { table: 'appearance', key: 'font', value: toml(s.value) }
-    case 'fontSize':
-      return { table: 'appearance', key: 'font_size', value: toml(s.value) }
-    case 'developerMode':
-      return { table: 'developer', key: 'enabled', value: toml(s.value) }
-    case 'automaticUpdates':
-      return { table: 'updates', key: 'automatic', value: toml(s.value) }
-    case 'language':
-      return { table: 'app', key: 'language', value: toml(s.value) }
-    case 'contrast':
-      return { table: 'accessibility', key: 'contrast', value: toml(s.value) }
-    case 'colorVision':
-      return { table: 'accessibility', key: 'color_vision', value: toml(s.value) }
-    case 'motion':
-      return { table: 'accessibility', key: 'motion', value: toml(s.value) }
+function places(s: Setting): Place[] {
+  if (s.kind === 'cardLook') {
+    return [
+      place('cardParts', s.value.show),
+      place('decisionIcon', s.value.decision_icon),
+      place('noteIcon', s.value.note_icon),
+    ]
   }
+  return [place(s.kind, s.value)]
 }
 
 const header = /^\s*\[\s*([A-Za-z0-9_.-]+)\s*\]\s*(#.*)?$/

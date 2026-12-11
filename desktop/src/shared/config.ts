@@ -98,17 +98,6 @@ export function radiusPx(r: Radius, el: Element): number {
   return holdsLines(el) ? ROUNDEST_BOX : 9999
 }
 
-/** Each table and its settings; a dotted name is a table in a table, as `[inbox.cards]`. */
-const SECTIONS: Record<string, string[]> = {
-  app: ['view', 'island_opens', 'without_notch', 'hotkey', 'dock_icon', 'menu_bar_icon', 'language'],
-  appearance: ['theme', 'mode', 'font', 'font_size'],
-  updates: ['automatic'],
-  'inbox.cards': ['show', 'decision_icon', 'note_icon'],
-  'inbox.snooze': ['options'],
-  accessibility: ['contrast', 'color_vision', 'motion'],
-  developer: ['enabled'],
-}
-
 const isTable = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** The tables in `raw` by their dotted names, each a table of settings; a table holding only
@@ -190,6 +179,67 @@ function oneOf<T extends string>(v: unknown, values: readonly T[], where: string
   return found
 }
 
+/** A setting: where config.toml keeps it (its table and key) and how a value there is read,
+ * checked and turned into the setting's (an error, said in any language, if it can't be). */
+interface Field<T> {
+  table: string
+  key: string
+  read: (v: unknown, where: string) => T
+  /** The value as config.toml writes it, when that isn't the value itself. */
+  written?: (value: T) => string[]
+}
+
+const field = <T>(
+  table: string,
+  key: string,
+  read: (v: unknown, where: string) => T,
+  written?: (value: T) => string[],
+): Field<T> => ({ table, key, read, written })
+
+const string = (v: unknown, where: string) => check(v, 'string', where)
+const boolean = (v: unknown, where: string) => check(v, 'boolean', where)
+const among =
+  <T extends string>(values: readonly T[]) =>
+  (v: unknown, where: string) =>
+    oneOf(v, values, where)
+
+/** Every setting, by the name Settings changes it by: the one place each is described. */
+export const FIELDS = {
+  view: field('app', 'view', among(SURFACES)),
+  islandOpens: field('app', 'island_opens', among(ISLAND_OPENS)),
+  withoutNotch: field('app', 'without_notch', among(NO_NOTCH)),
+  hotkey: field('app', 'hotkey', string),
+  dockIcon: field('app', 'dock_icon', boolean),
+  menuBarIcon: field('app', 'menu_bar_icon', boolean),
+  language: field('app', 'language', string),
+  theme: field('appearance', 'theme', string),
+  mode: field('appearance', 'mode', among(MODES)),
+  font: field('appearance', 'font', string),
+  fontSize: field('appearance', 'font_size', (v, where) => {
+    const size = check(v, 'number', where)
+    if (size < FONT_SIZES.min || size > FONT_SIZES.max) {
+      throw new ConfigError((t) => t.problems.fontSize(size, FONT_SIZES.min, FONT_SIZES.max))
+    }
+    return size
+  }),
+  automaticUpdates: field('updates', 'automatic', boolean),
+  cardParts: field('inbox.cards', 'show', parts),
+  decisionIcon: field('inbox.cards', 'decision_icon', among(CARD_ICONS)),
+  noteIcon: field('inbox.cards', 'note_icon', among(CARD_ICONS)),
+  snoozeOptions: field('inbox.snooze', 'options', snoozeOptions, (options) => options.map(snoozeText)),
+  contrast: field('accessibility', 'contrast', among(CONTRASTS)),
+  colorVision: field('accessibility', 'color_vision', among(VISIONS)),
+  motion: field('accessibility', 'motion', among(MOTIONS)),
+  developerMode: field('developer', 'enabled', boolean),
+} as const
+
+export type FieldName = keyof typeof FIELDS
+export type FieldValue<K extends FieldName> = ReturnType<(typeof FIELDS)[K]['read']>
+
+/** Each table and its settings' keys; a dotted name is a table in a table, as `[inbox.cards]`. */
+const SECTIONS: Record<string, string[]> = {}
+for (const f of Object.values(FIELDS)) (SECTIONS[f.table] ??= []).push(f.key)
+
 /** The settings in `text`, or why they can't be used. */
 export function parse(text: string): Config {
   let raw: Record<string, unknown>
@@ -203,75 +253,13 @@ export function parse(text: string): Config {
   for (const [section, table] of tables(raw)) {
     const keys = SECTIONS[section]
     for (const [key, v] of Object.entries(table)) {
-      if (!keys.includes(key)) throw new ConfigError((t) => t.problems.noKey(section, key, keys))
-      const where = `${section}.${key}`
-      switch (where) {
-        case 'app.hotkey':
-          c.app.hotkey = check(v, 'string', where)
-          break
-        case 'app.dock_icon':
-          c.app.dock_icon = check(v, 'boolean', where)
-          break
-        case 'app.menu_bar_icon':
-          c.app.menu_bar_icon = check(v, 'boolean', where)
-          break
-        case 'app.language':
-          c.app.language = check(v, 'string', where)
-          break
-        case 'appearance.theme':
-          c.appearance.theme = check(v, 'string', where)
-          break
-        case 'appearance.font':
-          c.appearance.font = check(v, 'string', where)
-          break
-        case 'appearance.font_size':
-          c.appearance.font_size = check(v, 'number', where)
-          break
-        case 'updates.automatic':
-          c.updates.automatic = check(v, 'boolean', where)
-          break
-        case 'developer.enabled':
-          c.developer.enabled = check(v, 'boolean', where)
-          break
-        case 'app.view':
-          c.app.view = oneOf(v, SURFACES, where)
-          break
-        case 'app.island_opens':
-          c.app.island_opens = oneOf(v, ISLAND_OPENS, where)
-          break
-        case 'app.without_notch':
-          c.app.without_notch = oneOf(v, NO_NOTCH, where)
-          break
-        case 'appearance.mode':
-          c.appearance.mode = oneOf(v, MODES, where)
-          break
-        case 'accessibility.contrast':
-          c.accessibility.contrast = oneOf(v, CONTRASTS, where)
-          break
-        case 'accessibility.color_vision':
-          c.accessibility.color_vision = oneOf(v, VISIONS, where)
-          break
-        case 'accessibility.motion':
-          c.accessibility.motion = oneOf(v, MOTIONS, where)
-          break
-        case 'inbox.cards.show':
-          c.inbox.cards.show = parts(v, where)
-          break
-        case 'inbox.cards.decision_icon':
-          c.inbox.cards.decision_icon = oneOf(v, CARD_ICONS, where)
-          break
-        case 'inbox.cards.note_icon':
-          c.inbox.cards.note_icon = oneOf(v, CARD_ICONS, where)
-          break
-        case 'inbox.snooze.options':
-          c.inbox.snooze.options = snoozeOptions(v, where)
-          break
-      }
+      const f = Object.values(FIELDS).find((x) => x.table === section && x.key === key)
+      if (!f) throw new ConfigError((t) => t.problems.noKey(section, key, keys))
+      // Where it goes in Config: its table's path, then its key.
+      let at = c as unknown as Record<string, Record<string, unknown>>
+      for (const part of section.split('.')) at = at[part] as unknown as Record<string, Record<string, unknown>>
+      ;(at as Record<string, unknown>)[key] = f.read(v, `${section}.${key}`)
     }
-  }
-  const size = c.appearance.font_size
-  if (size < FONT_SIZES.min || size > FONT_SIZES.max) {
-    throw new ConfigError((t) => t.problems.fontSize(size, FONT_SIZES.min, FONT_SIZES.max))
   }
   return c
 }

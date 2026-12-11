@@ -4,10 +4,10 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { parse } from '../src/shared/config'
 import { ISLAND } from '../src/shared/surfaces'
-import { dismissed, hotkey, islandShown, launch, page, pagesOpen, pointer, rows, sayElsewhere } from './app'
+import { dismissed, hotkey, islandShown, launch, page, pagesOpen, pointer, rows, sayElsewhere, test } from './app'
 
 test('the window shows the inbox beside its sidebar, and Esc only clears what you typed', async () => {
   const { app, view: window, dir } = await launch({ view: 'window' })

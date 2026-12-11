@@ -1,8 +1,8 @@
 // End to end: cards in the real app, from a real hub, done with by keys and clicks as you would.
 // Each test is a story you can count on.
 
-import { expect, test } from '@playwright/test'
-import { cards, launch, putUp, rows, sayElsewhere } from './app'
+import { expect } from '@playwright/test'
+import { cards, launch, putUp, rows, sayElsewhere, test } from './app'
 
 const deploy = {
   kind: 'choice' as const,

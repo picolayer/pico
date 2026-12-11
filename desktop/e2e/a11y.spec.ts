@@ -5,10 +5,10 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
-import { type Page, expect, test } from '@playwright/test'
+import { type Page, expect } from '@playwright/test'
 import { parse } from '../src/shared/config'
 import { builtIn } from '../src/shared/themes'
-import { hotkey, launch, page, putUp, sayElsewhere } from './app'
+import { hotkey, launch, page, putUp, sayElsewhere, test } from './app'
 
 /** What axe finds wrong in `p`, as "rule: element (what)" lines (none is right). */
 async function violations(p: Page, rules?: string[]): Promise<string[]> {

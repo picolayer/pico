@@ -4,11 +4,11 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { parse } from '../src/shared/config'
 import type { Page } from '@playwright/test'
 import { defaultCardLook } from '../src/shared/cards'
-import { launch, page, putUp } from './app'
+import { launch, page, putUp, test } from './app'
 
 async function openSettings(category?: string) {
   const running = await launch({ args: category ? ['--settings', category] : ['--settings'] })
