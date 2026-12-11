@@ -25,6 +25,8 @@ function face(font: string): string {
 }
 
 export function FontPicker(props: {
+  /** What names it to a screen reader: its label's element. */
+  labelledBy?: string
   value: string
   fonts: string[]
   onChange: (font: string) => void
@@ -53,7 +55,12 @@ export function FontPicker(props: {
         }
       }}
     >
-      <Combobox.Trigger data-testid="font" data-size="default" className={cn(selectTriggerClass, props.className)}>
+      <Combobox.Trigger
+        data-testid="font"
+        aria-labelledby={props.labelledBy}
+        data-size="default"
+        className={cn(selectTriggerClass, props.className)}
+      >
         <span className="flex-1 truncate text-left">
           <Combobox.Value>{(v: string) => label(v)}</Combobox.Value>
         </span>

@@ -148,6 +148,7 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
           {samples(now).map((card) => (
             <CardRow
               key={card.key}
+              id={`sample-${card.key}`}
               card={card}
               look={preview}
               hidden={false}
@@ -209,17 +210,23 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
         ))}
       </div>
       <div className="setting">
-        <div className="label">Decision icon</div>
+        <div className="label" id="setting-decision-icon">
+          Decision icon
+        </div>
         <IconPicker
           id="decision-icon"
+          labelledBy="setting-decision-icon"
           value={look.decision_icon}
           onChange={(icon) => write({ kind: 'cardIcon', type: 'choice', value: icon })}
         />
       </div>
       <div className="setting">
-        <div className="label">Note icon</div>
+        <div className="label" id="setting-note-icon">
+          Note icon
+        </div>
         <IconPicker
           id="note-icon"
+          labelledBy="setting-note-icon"
           value={look.note_icon}
           onChange={(icon) => write({ kind: 'cardIcon', type: 'note', value: icon })}
         />

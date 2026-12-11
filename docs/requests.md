@@ -159,6 +159,16 @@ Everything asked for, in order, ticked when it's done. The design they come from
   age), each with a switch (the title always shows), dragged by its handle or moved with ↑ ↓ to
   where it goes; each type's icon from a grid of fifty, searched by name; Restore Defaults. In
   config.toml as `[inbox.cards]`. *Built; waiting on your review.*
+- [ ] Accessible and in any language before going on: screen readers work well with Pico; enough
+  visual control (more contrast for every theme, colours for every kind of colour blindness);
+  every word translatable.
+  - [x] Screen readers. The prompt is a combo box over the inbox's list: ↑ ↓ say the row picked
+    whole (unread, how soon, its type, title, line, how long ago), whatever parts cards show; an
+    open card is described by what it says, each fact's tone in words and each action's key;
+    what happens is said as it does (a card arriving, an answer held or taken back, what's left
+    as you find or filter, a send). Every control in Settings is named by its label; the windows
+    have landmarks and headings; the island in the notch is hidden from them. A fact's tone has
+    a mark, not only a colour. axe (WCAG's rules) finds nothing in any view or in Settings.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

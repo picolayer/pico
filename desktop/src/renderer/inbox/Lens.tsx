@@ -177,7 +177,12 @@ export function LensButtons(props: {
         >
           <SlidersHorizontal size={16} />
         </PopoverTrigger>
-        <PopoverContent align="end" className="display-options w-80" finalFocus={props.prompt}>
+        <PopoverContent
+          align="end"
+          className="display-options w-80"
+          finalFocus={props.prompt}
+          aria-label="Display options"
+        >
           <label>
             <span>Ordering</span>
             <Segments<Ordering>

@@ -1,0 +1,124 @@
+// End to end: Pico as a screen reader finds it, in every view and in Settings. axe checks each
+// window against WCAG's rules; the rest is what VoiceOver would say as you use the inbox.
+
+import AxeBuilder from '@axe-core/playwright'
+import { type Page, expect, test } from '@playwright/test'
+import { launch, page, putUp, sayElsewhere } from './app'
+
+/** What axe finds wrong in `p`, as "rule: element" lines (none is right). */
+async function violations(p: Page): Promise<string[]> {
+  // Electron has no new tabs for axe's own runner: it looks at the page in place. Contrast comes
+  // with the themes' own pass at it.
+  const found = await new AxeBuilder({ page: p }).setLegacyMode().disableRules(['color-contrast']).analyze()
+  return found.violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`))
+}
+
+const hotkey = (app: Awaited<ReturnType<typeof launch>>['app']) =>
+  app.evaluate(() => (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey())
+
+async function withCards(view: 'spotlight' | 'window' | 'island') {
+  const running = await launch({ view })
+  await sayElsewhere(running.dir, 'fix the flaky test')
+  await putUp(running.dir, {
+    kind: 'choice',
+    priority: 'p0',
+    title: 'The deploy stopped',
+    summary: 'Retry, or roll back?',
+    options: [
+      { id: 'r', label: 'Retry' },
+      { id: 'b', label: 'Roll back' },
+    ],
+    blocks: [{ type: 'facts', facts: [{ label: 'Step', value: '3 of 5', tone: 'bad' }] }],
+  })
+  await putUp(running.dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+  if (view === 'island') await hotkey(running.app)
+  await expect(running.view.getByTestId('card')).toHaveCount(2)
+  return running
+}
+
+for (const view of ['spotlight', 'window', 'island'] as const) {
+  test(`the inbox in the ${view} breaks none of axe's rules, a card open or a popup over it`, async () => {
+    const { app, view: v } = await withCards(view)
+    const prompt = v.getByTestId('prompt')
+    await prompt.press('ArrowDown')
+    await prompt.press('ArrowRight')
+    expect(await violations(v)).toEqual([])
+    await v.getByTestId('filter').click()
+    await v.getByTestId('field-types').click()
+    expect(await violations(v)).toEqual([])
+    await v.keyboard.press('Escape')
+    await prompt.press('Meta+g')
+    expect(await violations(v)).toEqual([])
+    await app.close()
+  })
+}
+
+test('Settings breaks none of axe’s rules, in each category and its pickers', async () => {
+  const { app } = await launch({ args: ['--settings'] })
+  const s = await page(app, 'settings')
+  for (const c of ['general', 'appearance', 'inbox']) {
+    await s.getByTestId(`category-${c}`).click()
+    await expect(s.getByRole('heading', { level: 1 })).toHaveText(c.charAt(0).toUpperCase() + c.slice(1))
+    expect(await violations(s)).toEqual([])
+  }
+  await s.getByTestId('decision-icon').click()
+  expect(await violations(s)).toEqual([])
+  await app.close()
+})
+
+test('a screen reader hears the inbox: each row whole as ↑ ↓ pick it, an open card described, what happens said', async () => {
+  const { app, view: v, dir } = await withCards('spotlight')
+  const prompt = v.getByRole('combobox', { name: 'Tell Pico' })
+  await expect(prompt).toBeFocused()
+  const list = v.getByRole('listbox', { name: 'Inbox' })
+  const options = list.getByRole('option')
+  const said = [
+    'Unread, urgent decision: The deploy stopped. Retry, or roll back? now',
+    'Unread, medium-priority note: CI is green. now',
+    'You said “fix the flaky test”, now',
+  ]
+  await expect(options).toHaveCount(said.length)
+  for (const [i, name] of said.entries()) await expect(options.nth(i)).toHaveAccessibleName(name)
+  const picked = async () => {
+    const id = await prompt.getAttribute('aria-activedescendant')
+    return id === null ? null : v.locator(`[id="${id}"]`)
+  }
+  expect(await picked()).toBeNull()
+  await prompt.press('ArrowDown')
+  await prompt.press('ArrowDown')
+  await expect((await picked())!).toHaveAccessibleName('Unread, medium-priority note: CI is green. now')
+  await expect((await picked())!).toHaveAttribute('aria-selected', 'true')
+  await prompt.press('ArrowRight')
+  await expect((await picked())!).toHaveAccessibleDescription('Done: Return.')
+  await expect((await picked())!).toHaveAccessibleName('Medium-priority note: CI is green. now')
+  await prompt.press('Enter')
+  await expect(v.getByTestId('announced')).toHaveText('Done. Command Z undoes it.')
+  await prompt.press('Meta+z')
+  await expect(v.getByTestId('announced')).toHaveText('CI is green is back')
+
+  await putUp(dir, { kind: 'note', priority: 'p1', title: 'PR #518 merged' })
+  await expect(v.getByTestId('announced')).toHaveText('New high-priority note: PR #518 merged')
+  await v.getByTestId('unread-only').click()
+  await expect(v.getByTestId('announced')).toHaveText('2 shown')
+  await app.close()
+})
+
+test('every control in Settings is named by its label', async () => {
+  const { app } = await launch({ args: ['--settings'] })
+  const s = await page(app, 'settings')
+  for (const name of ['Dock icon', 'Menu bar icon', 'Check automatically']) {
+    await expect(s.getByRole('switch', { name })).toBeVisible()
+  }
+  await expect(s.getByRole('textbox', { name: 'Hotkey' })).toBeVisible()
+  await s.getByTestId('category-appearance').click()
+  for (const name of ['View', 'Mode']) await expect(s.getByRole('group', { name })).toBeVisible()
+  for (const name of ['Theme', 'Font', 'Font size']) {
+    await expect(s.getByRole('combobox', { name, exact: true })).toBeVisible()
+  }
+  await s.getByTestId('category-inbox').click()
+  for (const name of ['Decision icon', 'Note icon']) await expect(s.getByRole('combobox', { name })).toBeVisible()
+  await expect(s.getByRole('switch', { name: 'Show Summary' })).toBeVisible()
+  await expect(s.getByRole('button', { name: 'Move Priority' })).toBeVisible()
+  expect(await s.title()).toBe('Inbox')
+  await app.close()
+})

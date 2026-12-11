@@ -3,35 +3,26 @@
 // how long it's been up. Open, what it says (text, facts) and what you can do, each with its key:
 // Return the suggested option (a note's Done), ⌘1–⌘9 any. Answered, it folds into one line saying
 // what you did, with Undo, a fuse running down until the answer counts and it goes.
+//
+// To a screen reader its head is an option in the inbox's list, said whole (shared/spoken.ts)
+// whatever parts it shows; open, it's described by what it says and the keys for what you can do.
+// What's drawn (the parts, the body and its buttons, Undo) is for the eyes and the pointer: the
+// keys are in the prompt, and so the list holds nothing a screen reader could get lost in.
 
 import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
-import { CornerDownLeft } from 'lucide-react'
+import { Check, CircleAlert, CornerDownLeft } from 'lucide-react'
 import { type CardLook, type CardPart, iconOf } from '../../shared/cards'
-import { type Answer, type Card, isNew, primary } from '../../shared/protocol'
+import { type Answer, type Card, type Fact, actions, isNew } from '../../shared/protocol'
+import { cardBodySpoken, cardSpoken, said } from '../../shared/spoken'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
 import { PriorityIcon, TypeIcon } from './icons'
 
-/** What you can do with a card, in order, with what each answers: its options, then a note's Done. */
-export function actions(card: Card): { label: string; answer: Answer; primary: boolean }[] {
-  const main = primary(card)
-  const options = card.options.map((o) => ({
-    label: o.label,
-    answer: { type: 'chose', option: o.id } satisfies Answer,
-    primary: main?.type === 'chose' && main.option === o.id,
-  }))
-  return card.kind === 'note' ? [...options, { label: 'Done', answer: { type: 'done' }, primary: true }] : options
-}
-
-/** What you did, in a few words. */
-function said(card: Card, answer: Answer): string {
-  if (answer.type === 'done') return 'Done'
-  return `Chose “${card.options.find((o) => o.id === answer.option)?.label ?? answer.option}”`
-}
-
 /** Drawn again only when what it shows changes: its card, how cards look, picked or open, the
  * time, a problem. */
 export const CardRow = memo(function CardRow(props: {
+  /** Its element's id, for the prompt to say which row is picked. */
+  id: string
   card: Card
   look: CardLook
   /** Kept in place while found out or filtered out, so it needn't be drawn anew. */
@@ -62,18 +53,11 @@ export const CardRow = memo(function CardRow(props: {
   const part = (p: CardPart): ReactNode => {
     switch (p) {
       case 'unread':
-        return isNew(card) && <span className="new" aria-label="new" />
+        return isNew(card) && <span className="new" />
       case 'priority':
         return <PriorityIcon level={card.priority} className="priority" />
       case 'type':
-        return (
-          <TypeIcon
-            icon={iconOf(props.look, card.kind)}
-            className="lead"
-            size={14}
-            aria-label={card.kind === 'choice' ? 'Decision' : 'Note'}
-          />
-        )
+        return <TypeIcon icon={iconOf(props.look, card.kind)} className="lead" size={14} />
       case 'title':
         return (
           <>
@@ -81,15 +65,14 @@ export const CardRow = memo(function CardRow(props: {
             {card.state === 'held' ? (
               <>
                 <span className="outcome">{said(card, card.answer)}</span>
-                <button
-                  type="button"
+                <span
                   className="undo"
                   data-testid="undo"
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={stop(() => props.onUndo(card))}
                 >
                   Undo
-                </button>
+                </span>
                 <Fuse key={card.until} until={card.until} />
               </>
             ) : (
@@ -104,6 +87,8 @@ export const CardRow = memo(function CardRow(props: {
         return !held && <span className="status">{ago(card.at, props.now)}</span>
     }
   }
+  const body = `${props.id}-body`
+  const showsBody = open && card.state === 'up'
   return (
     <div
       className={classes.filter(Boolean).join(' ')}
@@ -112,15 +97,29 @@ export const CardRow = memo(function CardRow(props: {
       data-key={card.key}
       data-state={card.state}
       data-new={isNew(card) || undefined}
+      role="none"
     >
-      <div className="card-head" onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}>
-        {props.look.show.map((p) => (
-          <Fragment key={p}>{part(p)}</Fragment>
-        ))}
+      <div
+        className="card-head"
+        id={props.id}
+        role="option"
+        aria-selected={props.selected}
+        aria-describedby={showsBody ? body : undefined}
+        onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}
+      >
+        <span className="sr-only">{cardSpoken(card, props.now)}</span>
+        {showsBody && (
+          <span id={body} hidden>
+            {cardBodySpoken(card, props.problem)}
+          </span>
+        )}
+        <span className="parts" aria-hidden>
+          {props.look.show.map((p) => (
+            <Fragment key={p}>{part(p)}</Fragment>
+          ))}
+        </span>
       </div>
-      {open && card.state === 'up' && (
-        <CardBody card={card} problem={props.problem} onAnswer={(a) => props.onAnswer(card, a)} />
-      )}
+      {showsBody && <CardBody card={card} problem={props.problem} onAnswer={(a) => props.onAnswer(card, a)} />}
     </div>
   )
 })
@@ -132,11 +131,20 @@ function Fuse(props: { until: number }) {
   return <span className="fuse" style={{ '--hold': `${ms}ms` } as CSSProperties} />
 }
 
+/** A fact's tone, by a mark as well as its colour (a screen reader is told it in words). */
+function Tone(props: { tone: Fact['tone'] }) {
+  if (props.tone === 'ok') return <Check className="tone" size={12} aria-hidden />
+  if (props.tone === 'bad') return <CircleAlert className="tone" size={12} aria-hidden />
+  return null
+}
+
+/** What an open card says, and its buttons for the pointer, drawn: a screen reader is told it as
+ * the card's description instead (shared/spoken.ts), each button's key with it. */
 function CardBody(props: { card: Card; problem: string | null; onAnswer: (answer: Answer) => void }) {
   const { card } = props
   const suggested = card.options.find((o) => o.id === card.suggested)
   return (
-    <div className="card-body" data-testid="card-body">
+    <div className="card-body" data-testid="card-body" aria-hidden>
       {card.summary && <p className="card-summary">{card.summary}</p>}
       {card.blocks.map((b, i) =>
         b.type === 'text' ? (
@@ -148,7 +156,10 @@ function CardBody(props: { card: Card; problem: string | null; onAnswer: (answer
             {b.facts.map((f, j) => (
               <Fragment key={j}>
                 <dt>{f.label}</dt>
-                <dd className={f.tone && f.tone !== 'plain' ? f.tone : undefined}>{f.value}</dd>
+                <dd className={f.tone && f.tone !== 'plain' ? f.tone : undefined}>
+                  <Tone tone={f.tone} />
+                  {f.value}
+                </dd>
               </Fragment>
             ))}
           </dl>
@@ -162,6 +173,7 @@ function CardBody(props: { card: Card; problem: string | null; onAnswer: (answer
             size="sm"
             variant={a.primary ? 'default' : 'outline'}
             data-testid="action"
+            tabIndex={-1}
             onClick={() => props.onAnswer(a.answer)}
           >
             {a.label}

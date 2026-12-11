@@ -50,6 +50,8 @@ interface Entry {
   category: Category
   /** The section it's in, if its category has more than one. */
   section: string | null
+  /** Its label's element is `setting-<id>`: what names its control to a screen reader. */
+  id: string
   label: string
   /** Other words people would search for it with. */
   words: string
@@ -77,6 +79,11 @@ export function Settings() {
   const [error, setError] = useState<string | null>(null)
   const search = useRef<HTMLInputElement>(null)
   useEffect(() => api.onCategory(setCategory), [api])
+  // The window is called what it shows, as a Mac app's settings are: a screen reader says it.
+  const shownName = query.trim() ? 'Search' : (CATEGORIES.find((c) => c.id === category)?.name ?? 'Settings')
+  useEffect(() => {
+    document.title = shownName
+  }, [shownName])
   // Once it has drawn itself in the theme, the window can show.
   usePainted(shown !== null)
   // ⌘F searches, as in Mac apps.
@@ -127,6 +134,7 @@ export function Settings() {
             key={c.id}
             data-testid={`category-${c.id}`}
             className={!searching && c.id === category ? 'selected' : ''}
+            aria-current={!searching && c.id === category ? 'page' : undefined}
             onClick={() => {
               setQuery('')
               setCategory(c.id)
@@ -159,7 +167,9 @@ export function Settings() {
                           <Fragment key={e.label}>{e.control}</Fragment>
                         ) : (
                           <div key={e.label} className="setting">
-                            <div className="label">{e.label}</div>
+                            <div className="label" id={`setting-${e.id}`}>
+                              {e.label}
+                            </div>
                             <div className="control">{e.control}</div>
                           </div>
                         ),
@@ -225,7 +235,13 @@ function ThemeName(props: { name: string; names: string[]; colors: string[] }) {
 }
 
 /** A text field kept with Return or by leaving it, if it changed. */
-function Field(props: { id: string; value: string; placeholder: string; onCommit: (v: string) => void }) {
+function Field(props: {
+  id: string
+  labelledBy: string
+  value: string
+  placeholder: string
+  onCommit: (v: string) => void
+}) {
   const [text, setText] = useState(props.value)
   // The setting changed (here, or in the file): the field shows it, as it's drawn.
   const [was, setWas] = useState(props.value)
@@ -240,6 +256,7 @@ function Field(props: { id: string; value: string; placeholder: string; onCommit
     <Input
       className="w-[200px]"
       data-testid={props.id}
+      aria-labelledby={props.labelledBy}
       value={text}
       placeholder={props.placeholder}
       onChange={(e) => setText(e.target.value)}
@@ -290,10 +307,12 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'general',
       section: null,
       label: 'Hotkey',
+      id: 'hotkey',
       words: 'shortcut keyboard open panel',
       control: (
         <Field
           id="hotkey"
+          labelledBy="setting-hotkey"
           value={app.hotkey}
           placeholder="alt+space"
           onCommit={(v) => v && write({ kind: 'hotkey', value: v })}
@@ -304,9 +323,11 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'general',
       section: null,
       label: 'Dock icon',
+      id: 'dock-icon',
       words: 'show hide',
       control: (
         <Switch
+          aria-labelledby="setting-dock-icon"
           data-testid="dock-icon"
           checked={app.dock_icon}
           onCheckedChange={(on) => write({ kind: 'dockIcon', value: on })}
@@ -317,9 +338,11 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'general',
       section: null,
       label: 'Menu bar icon',
+      id: 'menu-bar-icon',
       words: 'status tray show hide',
       control: (
         <Switch
+          aria-labelledby="setting-menu-bar-icon"
           data-testid="menu-bar-icon"
           checked={app.menu_bar_icon}
           onCheckedChange={(on) => write({ kind: 'menuBarIcon', value: on })}
@@ -330,6 +353,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'general',
       section: 'Updates',
       label: `Pico ${shown.settings.version}`,
+      id: 'version',
       words: 'version check update upgrade',
       control: (
         <div className="flex items-center gap-3">
@@ -349,9 +373,11 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'general',
       section: 'Updates',
       label: 'Check automatically',
+      id: 'automatic-updates',
       words: 'update download background',
       control: (
         <Switch
+          aria-labelledby="setting-automatic-updates"
           data-testid="automatic-updates"
           checked={updates.automatic}
           onCheckedChange={(on) => write({ kind: 'automaticUpdates', value: on })}
@@ -362,10 +388,12 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'appearance',
       section: null,
       label: 'View',
+      id: 'view',
       words: 'spotlight panel window island notch open',
       control: (
         <Segments
           id="view"
+          labelledBy="setting-view"
           values={SURFACES}
           labels={SURFACE_LABELS}
           value={app.view}
@@ -377,10 +405,12 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'appearance',
       section: null,
       label: 'Mode',
+      id: 'mode',
       words: 'dark light system',
       control: (
         <Segments
           id="mode"
+          labelledBy="setting-mode"
           values={MODES}
           labels={MODE_LABELS}
           value={a.mode}
@@ -392,10 +422,11 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'appearance',
       section: null,
       label: 'Theme',
+      id: 'theme',
       words: 'colour color palette',
       control: (
         <Select items={themes} value={a.theme} onValueChange={(v) => v && write({ kind: 'theme', value: v })}>
-          <SelectTrigger data-testid="theme">
+          <SelectTrigger data-testid="theme" aria-labelledby="setting-theme">
             <SelectValue>
               {(name: string) => <ThemeName name={name} names={names} colors={palette(name)} />}
             </SelectValue>
@@ -414,10 +445,12 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'appearance',
       section: null,
       label: 'Font',
+      id: 'font',
       words: 'text size typeface family',
       control: (
         <div className="flex gap-2">
           <FontPicker
+            labelledBy="setting-font"
             value={a.font}
             fonts={fonts}
             onChange={(f) => write({ kind: 'font', value: f })}
@@ -430,7 +463,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
               v !== null && write({ kind: 'fontSize', value: Math.min(Math.max(v, FONT_SIZES.min), FONT_SIZES.max) })
             }
           >
-            <SelectTrigger data-testid="font-size">
+            <SelectTrigger data-testid="font-size" aria-label="Font size">
               <SelectValue>{(n: number) => <Widest all={sizes.map((s) => s.label)} shown={String(n)} />}</SelectValue>
             </SelectTrigger>
             <SelectContent>
@@ -451,10 +484,12 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
             category: 'appearance' as const,
             section: 'Island',
             label: 'Opens',
+            id: 'island-opens',
             words: 'notch hover click pointer',
             control: (
               <Segments
                 id="island-opens"
+                labelledBy="setting-island-opens"
                 values={ISLAND_OPENS}
                 labels={OPENS_LABELS}
                 value={app.island_opens}
@@ -466,10 +501,12 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
             category: 'appearance' as const,
             section: 'Island',
             label: 'Without a notch',
+            id: 'without-notch',
             words: 'island pill screen display external hidden',
             control: (
               <Segments
                 id="without-notch"
+                labelledBy="setting-without-notch"
                 values={NO_NOTCH}
                 labels={NO_NOTCH_LABELS}
                 value={app.without_notch}
@@ -483,6 +520,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       category: 'inbox',
       section: 'Cards',
       label: 'Cards',
+      id: 'cards',
       words:
         'card look design customize arrange order move unread dot priority type icon title summary age decision note restore default',
       wide: true,

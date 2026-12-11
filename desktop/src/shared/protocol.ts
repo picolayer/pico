@@ -103,6 +103,18 @@ export function primary(card: Card): Answer | null {
   return card.suggested ? { type: 'chose', option: card.suggested } : null
 }
 
+/** What you can do with a card, in order, with what each answers: its options, then a note's Done.
+ * Each has its key: Return the primary one, ⌘ and its place the others. */
+export function actions(card: Card): { label: string; answer: Answer; primary: boolean }[] {
+  const main = primary(card)
+  const options = card.options.map((o) => ({
+    label: o.label,
+    answer: { type: 'chose', option: o.id } satisfies Answer,
+    primary: main?.type === 'chose' && main.option === o.id,
+  }))
+  return card.kind === 'note' ? [...options, { label: 'Done', answer: { type: 'done' }, primary: true }] : options
+}
+
 /** `view` with `patch` applied, each list in its order; a patch at or before the cursor is already in. */
 export function apply(view: View, patch: Patch): View {
   if (patch.cursor <= view.cursor) return view

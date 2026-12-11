@@ -175,7 +175,7 @@ const partsOf = (where: Page | ReturnType<Page['getByTestId']>) =>
   where
     .getByTestId('card')
     .first()
-    .locator('.card-head > *')
+    .locator('.card-head .parts > *')
     .evaluateAll((els) =>
       els.flatMap((el) => {
         const names = {

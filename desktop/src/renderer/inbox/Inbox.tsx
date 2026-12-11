@@ -9,6 +9,10 @@
 // held. ⌘F finds, ⇧⌘F adds a filter, ⌘G shows the display options. Esc closes the card, then
 // lets the row go, then clears what you typed, then closes Find, then puts Pico away where it goes
 // away (`onDismiss`). In Find, Return goes to what it found and Esc clears it, then closes it.
+//
+// To a screen reader the prompt is a combo box over the inbox's list: the row picked is said as ↑
+// and ↓ move (each whole, shared/spoken.ts), and what happens is said as it does (a card
+// arriving, an answer held, what's left as you find or filter).
 
 import {
   Fragment,
@@ -16,6 +20,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useReducer,
   useRef,
@@ -40,9 +45,11 @@ import {
   reduce,
   rows,
 } from '../../shared/panel'
-import { type Answer, type Card, isNew, primary } from '../../shared/protocol'
+import { type Answer, type Card, actions, isNew, primary } from '../../shared/protocol'
+import { arrivalSpoken, requestSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
-import { CardRow, actions } from './CardRow'
+import { useAnnouncer } from './Announcer'
+import { CardRow } from './CardRow'
 import { FilterChips, FindBar, LensButtons, type Popup } from './Lens'
 import { Prompt } from './Prompt'
 
@@ -93,6 +100,8 @@ export function Inbox(props: {
   const find = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const traced = useRef<string | null>(null)
+  const listId = useId()
+  const { region, announce } = useAnnouncer()
   /** Find is showing. */
   const [finding, setFinding] = useState(false)
   const [popup, setPopup] = useState<Popup>(null)
@@ -171,6 +180,27 @@ export function Inbox(props: {
     requestAnimationFrame(() => requestAnimationFrame(() => api.trace(Date.now() - newest.at)))
   }, [api, newest, state.loaded])
 
+  // A card arriving is said as it comes (those there when the inbox loaded aren't).
+  const seen = useRef<Set<string> | null>(null)
+  const { cards } = state.view
+  useEffect(() => {
+    if (!state.loaded) return
+    const arrived = seen.current ? cards.filter((c) => !seen.current?.has(c.key) && isNew(c)) : []
+    seen.current = new Set(cards.map((c) => c.key))
+    if (arrived.length === 1) announce(arrivalSpoken(arrived[0]))
+    else if (arrived.length > 1) announce(`${arrived.length} new cards`)
+  }, [announce, cards, state.loaded])
+  // What's left as you find or filter, once you pause.
+  const showing = ids(state).length
+  const lensKey = JSON.stringify(lens)
+  const lensWas = useRef(lensKey)
+  useEffect(() => {
+    if (lensKey === lensWas.current) return
+    lensWas.current = lensKey
+    const t = setTimeout(() => announce(showing === 1 ? '1 shown' : `${showing} shown`), 600)
+    return () => clearTimeout(t)
+  }, [announce, lensKey, showing])
+
   const send = () => {
     const said = text.trim()
     if (!said) return
@@ -181,7 +211,10 @@ export function Inbox(props: {
     setNow(at)
     // If it's still not confirmed by then, the row says so.
     setTimeout(() => setNow(Date.now()), SLOW_MS + 50)
-    void api.say(said).then((result) => dispatch({ type: 'sent', pending, result }))
+    void api.say(said).then((result) => {
+      dispatch({ type: 'sent', pending, result })
+      announce('error' in result ? `Couldn't send: ${result.error}` : 'Sent')
+    })
   }
 
   // What the rows call: the same functions from one render to the next, so a row is drawn again
@@ -214,13 +247,20 @@ export function Inbox(props: {
   const answer = useCallback(
     (card: Card, a: Answer) => {
       problem(card.key, null)
-      void api.answer(card.key, a).then((why) => problem(card.key, why))
+      void api.answer(card.key, a).then((why) => {
+        problem(card.key, why)
+        announce(why === null ? `${said(card, a)}. Command Z undoes it.` : `Couldn't answer: ${why}`)
+      })
     },
-    [api, problem],
+    [announce, api, problem],
   )
   const undo = useCallback(
-    (card: Card) => void api.undo(card.key).then((why) => problem(card.key, why)),
-    [api, problem],
+    (card: Card) =>
+      void api.undo(card.key).then((why) => {
+        problem(card.key, why)
+        announce(why === null ? `${card.title} is back` : `Couldn't undo: ${why}`)
+      }),
+    [announce, api, problem],
   )
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -294,12 +334,19 @@ export function Inbox(props: {
 
   return (
     <div className="inbox" onKeyDownCapture={onKey}>
+      <h1 className="sr-only">Inbox</h1>
+      {region}
       <div className="prompt-row">
         <Prompt
           ref={prompt}
           className="prompt"
           data-testid="prompt"
           aria-label="Tell Pico"
+          role="combobox"
+          aria-expanded
+          aria-autocomplete="none"
+          aria-controls={listId}
+          aria-activedescendant={state.selected === null ? undefined : `${listId}-${state.selected}`}
           placeholder="Tell Pico…"
           autoFocus
           value={text}
@@ -330,10 +377,19 @@ export function Inbox(props: {
           <FilterChips lens={lens} set={setLens} onAdd={() => setPopup('filter')} prompt={prompt} cards={props.cards} />
         </div>
       )}
-      {props.notice && <div className="notice">{props.notice}</div>}
-      {state.away && <div className="away">○ can't reach the hub, trying again ({state.away})</div>}
+      {props.notice && (
+        <div className="notice" role="alert">
+          {props.notice}
+        </div>
+      )}
+      {state.away && (
+        <div className="away" role="status">
+          ○ can't reach the hub, trying again ({state.away})
+        </div>
+      )}
       <div ref={list} className="requests" data-testid="requests">
         <Rows
+          listId={listId}
           state={state}
           look={props.cards}
           now={now}
@@ -350,6 +406,8 @@ export function Inbox(props: {
 /** Every row: drawn again only when the inbox's state, how cards look, the time or a card's
  * problem changes. */
 const Rows = memo(function Rows(props: {
+  /** The list's id, and so each row's (with its key). */
+  listId: string
   state: PanelState
   look: CardLook
   now: number
@@ -363,37 +421,43 @@ const Rows = memo(function Rows(props: {
   const anything = all.length > 0
   return (
     <>
-      {all.map((r) => (
-        <Fragment key={r.id}>
-          {r.heads !== null && (
-            <div className="group-head" data-testid="group">
-              {r.heads}
-            </div>
-          )}
-          {r.kind === 'card' ? (
-            <CardRow
-              card={r.card}
-              look={props.look}
-              hidden={!r.shows}
-              selected={r.id === state.selected}
-              open={r.id === state.open}
-              now={now}
-              problem={props.problems[r.id] ?? null}
-              onToggle={props.onToggle}
-              onAnswer={props.onAnswer}
-              onUndo={props.onUndo}
-            />
-          ) : (
-            <RequestRow
-              text={r.text}
-              hidden={!r.shows}
-              kind={r.state.kind}
-              status={label(r.state, now)}
-              selected={r.id === state.selected}
-            />
-          )}
-        </Fragment>
-      ))}
+      <div className="rows" role="listbox" id={props.listId} aria-label="Inbox">
+        {all.map((r) => (
+          <Fragment key={r.id}>
+            {/* The rows say what a group's head does (priority, type). */}
+            {r.heads !== null && (
+              <div className="group-head" data-testid="group" aria-hidden>
+                {r.heads}
+              </div>
+            )}
+            {r.kind === 'card' ? (
+              <CardRow
+                id={`${props.listId}-${r.id}`}
+                card={r.card}
+                look={props.look}
+                hidden={!r.shows}
+                selected={r.id === state.selected}
+                open={r.id === state.open}
+                now={now}
+                problem={props.problems[r.id] ?? null}
+                onToggle={props.onToggle}
+                onAnswer={props.onAnswer}
+                onUndo={props.onUndo}
+              />
+            ) : (
+              <RequestRow
+                id={`${props.listId}-${r.id}`}
+                text={r.text}
+                hidden={!r.shows}
+                kind={r.state.kind}
+                status={label(r.state, now)}
+                spoken={requestSpoken(r.text, r.state, now)}
+                selected={r.id === state.selected}
+              />
+            )}
+          </Fragment>
+        ))}
+      </div>
       {!all.some((r) => r.shows) && state.loaded && (
         <div className="empty">{anything ? 'Nothing here matches.' : 'What you tell Pico shows here.'}</div>
       )}
@@ -403,21 +467,36 @@ const Rows = memo(function Rows(props: {
 
 /** Something you told Pico: drawn again only when what it shows changes. */
 const RequestRow = memo(function RequestRow(props: {
+  id: string
   text: string
   /** Kept in place while found out or filtered out, so it needn't be drawn anew. */
   hidden: boolean
   kind: RowState['kind']
   status: string
+  /** What a screen reader says for it. */
+  spoken: string
   selected: boolean
 }) {
   const kept = props.kind === 'kept'
   return (
-    <div className={`row${props.selected ? ' selected' : ''}`} data-testid="row" hidden={props.hidden}>
+    <div
+      className={`row${props.selected ? ' selected' : ''}`}
+      data-testid="row"
+      hidden={props.hidden}
+      id={props.id}
+      role="option"
+      aria-selected={props.selected}
+    >
+      <span className="sr-only">{props.spoken}</span>
       {/* Where a card's priority is: what you said has none. */}
       <span className="no-priority" />
       <span className={`dot${kept ? ' kept' : ''}`} />
-      <span className={`text${kept ? '' : ' unconfirmed'}`}>{props.text}</span>
-      <span className={`status${props.kind === 'failed' ? ' failed' : ''}`}>{props.status}</span>
+      <span className={`text${kept ? '' : ' unconfirmed'}`} aria-hidden>
+        {props.text}
+      </span>
+      <span className={`status${props.kind === 'failed' ? ' failed' : ''}`} aria-hidden>
+        {props.status}
+      </span>
     </div>
   )
 })

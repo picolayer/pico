@@ -63,6 +63,10 @@ test("the window's sidebar opens Settings", async () => {
 test('the island shows the inbox; Esc clears what you typed, then puts it away', async () => {
   const { app, view: island, dir } = await launch({ view: 'island' })
   await expect(island.getByTestId('island')).toHaveAttribute('data-phase', 'rest')
+  // At rest a screen reader doesn't find it: it's with the app you're in.
+  await expect(island.locator('.island-panel')).toHaveAttribute('aria-hidden', 'true')
+  await hotkey(app)
+  await expect(island.getByTestId('island')).toHaveAttribute('data-phase', 'open')
   const prompt = island.getByTestId('prompt')
   await prompt.fill('is the deploy done?')
   await prompt.press('Enter')
@@ -321,7 +325,8 @@ test('a click on the notch again puts the open island back, as Esc does; a click
   const { app, view: island } = await launch({ view: 'island', env: { PICO_NOTCH: '185x32' } })
   const shape = island.getByTestId('island')
   await hotkey(app)
-  await expect(shape).toHaveAttribute('data-phase', 'open')
+  // Done growing: before then, below the notch is still beside it.
+  await expect(shape).toHaveAttribute('data-settled', 'true')
   const middle = (await island.evaluate(() => innerWidth)) / 2
   // In it: the prompt, just below the notch.
   await island.mouse.click(middle, 60)

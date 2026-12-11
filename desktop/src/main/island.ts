@@ -167,10 +167,14 @@ export function island(): Surface {
     notch: notch && { width: notch.width, height: notch.height },
     menuBar: menuBar(),
   })
-  // Its page asks for the notch once it's loaded (it may have missed it).
+  // Its page asks for the notch once it's loaded (it may have missed it), and it's then listening:
+  // until it is, what it's told is lost, and an island opened at once would stay in the notch.
+  let listening = (): void => {}
+  const listens = new Promise<void>((done) => (listening = done))
   respond(
     'pico:island-shape',
     async () => {
+      listening()
       await measured
       return shape()
     },
@@ -233,7 +237,7 @@ export function island(): Surface {
   const show = async () => {
     if (w.isDestroyed() || desktops()) return
     clearTimeout(resting)
-    await measured
+    await Promise.all([measured, listens])
     if (w.isDestroyed()) return
     if (!open) {
       open = true

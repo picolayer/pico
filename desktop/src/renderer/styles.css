@@ -265,6 +265,17 @@ body.page-island {
   color: var(--pico-dim);
 }
 
+/* The rows' list, for a screen reader: laid out as if its rows were the scroller's own. */
+.rows {
+  display: contents;
+}
+
+/* What a card shows, drawn for the eyes (a screen reader is told the card whole): laid out as the
+   row's own. */
+.card-head .parts {
+  display: contents;
+}
+
 /* ── How you look at the inbox: unread only, filters, display options, find (inbox/Lens.tsx) ── */
 
 .lens-buttons {

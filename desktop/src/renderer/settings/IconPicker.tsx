@@ -17,7 +17,13 @@ export function iconName(icon: CardIcon): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-export function IconPicker(props: { id: string; value: CardIcon; onChange: (icon: CardIcon) => void }) {
+export function IconPicker(props: {
+  id: string
+  /** What names it to a screen reader: its label's element. */
+  labelledBy: string
+  value: CardIcon
+  onChange: (icon: CardIcon) => void
+}) {
   return (
     <Combobox.Root
       grid
@@ -27,7 +33,12 @@ export function IconPicker(props: { id: string; value: CardIcon; onChange: (icon
       itemToStringLabel={iconName}
       autoHighlight
     >
-      <Combobox.Trigger data-testid={props.id} data-size="default" className={cn(selectTriggerClass, 'w-[180px]')}>
+      <Combobox.Trigger
+        data-testid={props.id}
+        aria-labelledby={props.labelledBy}
+        data-size="default"
+        className={cn(selectTriggerClass, 'w-[180px]')}
+      >
         <span className="flex flex-1 items-center gap-2 truncate text-left">
           <Combobox.Value>
             {(v: CardIcon) => (
@@ -42,7 +53,10 @@ export function IconPicker(props: { id: string; value: CardIcon; onChange: (icon
       </Combobox.Trigger>
       <Combobox.Portal>
         <Combobox.Positioner side="bottom" sideOffset={4} align="end" className="isolate z-50">
-          <Combobox.Popup className={cn(selectPopupClass, 'flex w-auto flex-col overflow-hidden p-0')}>
+          <Combobox.Popup
+            aria-label="Icons"
+            className={cn(selectPopupClass, 'flex w-auto flex-col overflow-hidden p-0')}
+          >
             <div className="relative flex-none border-b border-border">
               <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Combobox.Input

@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Screen readers: the prompt is a combo box over the inbox's list, so VoiceOver says the row ↑ and
+  ↓ pick, whole (unread, how soon, type, title, line, how long ago) whatever parts cards show; an
+  open card is described by what it says and the key for each action; what happens is said as
+  it does (a card arriving, an answer held or undone, how many rows show as you find or filter,
+  a send). Settings names every control by its label, and its window by the category shown.
+- A fact's tone shows by a mark (✓ good, ! a problem) as well as by its colour.
 - Settings → Inbox, for everything about the inbox, and in it Cards: how a card looks. A card as
   the inbox draws it, changing as you do; every part of its row (unread dot, priority, type icon,
   title, summary, age) with a switch, dragged by its handle (or ↑ ↓) into any order; each type's
@@ -71,6 +77,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- The island, opened by the hotkey just as Pico started, could stay in the notch: its page
+  wasn't listening yet. Pico now waits for it.
 - In the island, a filter's values open to the right of the "Add filter…" menu, as menus do: they
   opened back over it, on the left, for want of room in the island's window.
 - Esc in a popup (filters, display options) closes only the popup; it also put the island or the

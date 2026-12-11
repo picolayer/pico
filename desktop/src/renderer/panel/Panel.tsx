@@ -13,14 +13,14 @@ export function Panel() {
   return (
     // A click beside the panel, in the room for its shadow, puts it away like a click anywhere else.
     <div className="room" onMouseDown={(e) => e.target === e.currentTarget && api.dismiss()}>
-      <div className="panel" data-testid="spotlight">
+      <main className="panel" data-testid="spotlight">
         <Inbox
           notice={shown?.notice ?? null}
           cards={shown?.settings.config.inbox.cards ?? FIRST_LOOK}
           onDismiss={() => api.dismiss()}
           onSettings={() => api.openSettings()}
         />
-      </div>
+      </main>
     </div>
   )
 }

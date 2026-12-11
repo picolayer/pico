@@ -211,7 +211,9 @@ export function Island() {
           }}
         >
           <div className="island-body" ref={body}>
-            <div className="island-panel">
+            {/* In the notch, it isn't there for a screen reader either (the keyboard can't reach
+                it: its window isn't the one in front). */}
+            <main className="island-panel" aria-hidden={phase === 'rest' || undefined}>
               <Inbox
                 notice={shown?.notice ?? null}
                 cards={shown?.settings.config.inbox.cards ?? FIRST_LOOK}
@@ -220,7 +222,7 @@ export function Island() {
                 onPopup={setPopup}
                 active={open}
               />
-            </div>
+            </main>
           </div>
         </div>
       </div>

@@ -3,6 +3,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 /** One of a few, side by side: a pressed segment can't be unpressed, only another chosen. */
 export function Segments<T extends string>(props: {
   id: string
+  /** What names the group to a screen reader: its label's element. */
+  labelledBy?: string
   values: T[]
   labels: Record<T, string>
   value: T
@@ -10,6 +12,7 @@ export function Segments<T extends string>(props: {
 }) {
   return (
     <ToggleGroup
+      aria-labelledby={props.labelledBy}
       className="rounded-md border bg-secondary p-0.5"
       spacing={0.5}
       value={[props.value]}
