@@ -192,6 +192,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
   snoozed (display options) shows snoozed cards, faint, with when they come back, and Unsnooze
   brings one back; the hub keeps a snoozed card later and brings it back new on time.
   *Built; waiting on your review.*
+  - [x] The menu was too wide: it's as wide as what it says now.
 - [x] Bug: hovering over cards and menus didn't highlight them. A card a click would open is shaded
   as the pointer goes over it (half the picked one's shade); a menu's or list's item is shaded as
   it's highlighted, by the pointer or ↑/↓ (it was shaded only while focused, and the pointer

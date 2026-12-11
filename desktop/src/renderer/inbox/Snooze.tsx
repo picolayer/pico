@@ -77,7 +77,7 @@ export function SnoozeMenu(props: {
     >
       <DropdownMenuContent
         align="end"
-        className="snooze-menu w-64"
+        className="snooze-menu w-max"
         finalFocus={props.prompt}
         aria-label={t.snooze.snooze}
         data-testid="snooze-menu"
