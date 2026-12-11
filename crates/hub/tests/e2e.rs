@@ -255,3 +255,44 @@ fn a_card_snoozed_over_the_api_comes_back_by_itself_when_its_time_comes() {
     hub.client.snooze(&card.key, None).unwrap();
     assert_eq!(hub.client.unsnooze(&card.key).unwrap().state, CardState::Up { new: false });
 }
+
+#[test]
+fn a_client_resuming_past_the_log_s_end_is_told_so_and_a_body_that_isn_t_json_is_refused_with_a_code() {
+    use std::io::{Read as _, Write as _};
+    let dir = tempfile::tempdir().unwrap();
+    let hub = start(dir.path());
+    let ahead = hub.client.stream(1_000, |_| true).unwrap_err().to_string();
+    assert!(ahead.contains("log ends at"), "{ahead}");
+
+    let Listening { port } =
+        serde_json::from_str(&std::fs::read_to_string(dir.path().join("hub.json")).unwrap()).unwrap();
+    let token = std::fs::read_to_string(dir.path().join("token")).unwrap();
+    let body = "not json";
+    let mut tcp = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
+    write!(
+        tcp,
+        "POST /v1/say HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        token.trim(),
+        body.len()
+    )
+    .unwrap();
+    let mut answer = String::new();
+    tcp.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 422"), "{answer}");
+    let problem: pico_protocol::Problem = serde_json::from_str(answer.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+    assert_eq!(problem.code, "invalid");
+}
+
+#[test]
+fn a_second_hub_on_the_same_folder_refuses_to_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let _first = start(dir.path());
+    let second = Command::new(env!("CARGO_BIN_EXE_pico-hub"))
+        .args(["serve", "--dir", dir.path().to_str().unwrap(), "--port", "0"])
+        .stderr(Stdio::piped())
+        .output()
+        .unwrap();
+    assert!(!second.status.success());
+    assert!(String::from_utf8_lossy(&second.stderr).contains("already running"));
+}

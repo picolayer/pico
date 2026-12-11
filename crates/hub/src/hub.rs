@@ -28,7 +28,7 @@ pub enum CardError {
     NotFound(String),
     #[error("{0}")]
     Invalid(String),
-    #[error("card {0} is already answered")]
+    #[error("card {0} isn't up: it's answered or snoozed")]
     NotUp(String),
     #[error("card {0} has no answer to take back")]
     NotHeld(String),
@@ -64,7 +64,7 @@ struct Inner {
 impl Inner {
     /// The card at `key`, if it's in the inbox.
     fn card(&self, key: &str) -> Result<&Card, CardError> {
-        self.model.cards.get(key).ok_or_else(|| CardError::NotFound(key.into()))
+        self.model.card(key).ok_or_else(|| CardError::NotFound(key.into()))
     }
 }
 
@@ -89,7 +89,7 @@ impl Hub {
     fn with(log: Log) -> Result<Hub> {
         let model = Model::from_events(&log.after(0)?);
         let (changes, _) = broadcast::channel(1024);
-        let due = watch::Sender::new(model.cards.next_time());
+        let due = watch::Sender::new(model.next_time());
         Ok(Hub { inner: Mutex::new(Inner { log, model }), changes, due, clock: Box::new(now_ms), hold_ms: HOLD_MS })
     }
 
@@ -112,8 +112,9 @@ impl Hub {
         (self.clock)()
     }
 
-    /// The state, even if a writer panicked while holding it: each write is one append and one
-    /// model change, so what's there is always whole.
+    /// The state, even if a writer panicked while holding it. A panic between an append and its
+    /// model change would leave the view one event behind the log until the hub restarts (which
+    /// builds it again from the log); carrying on beats refusing every call after.
     fn inner(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -124,7 +125,7 @@ impl Hub {
     fn commit(&self, inner: &mut Inner, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
         let event = inner.log.append(actor, kind, at)?;
         let patch = inner.model.apply(&event);
-        let next = inner.model.cards.next_time();
+        let next = inner.model.next_time();
         self.due.send_if_modified(|d| std::mem::replace(d, next) != next);
         if let Some(p) = patch {
             let _ = self.changes.send(p);
@@ -222,7 +223,7 @@ impl Hub {
         loop {
             let mut inner = self.inner();
             let now = self.now();
-            let kind = match inner.model.cards.next_due(now) {
+            let kind = match inner.model.next_due(now) {
                 None => return Ok(settled),
                 Some(Due::Close(key, answer)) => Kind::CardClosed { key, answer },
                 Some(Due::Wake(key)) => Kind::CardWoke { key },
@@ -235,6 +236,11 @@ impl Hub {
     /// When the next card's time comes, from now on.
     pub fn due(&self) -> watch::Receiver<Option<i64>> {
         self.due.subscribe()
+    }
+
+    /// The last event in the log.
+    pub fn cursor(&self) -> u64 {
+        self.inner().model.cursor()
     }
 
     /// Everything clients show, now.

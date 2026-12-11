@@ -21,6 +21,7 @@
 //! their snoozes do.
 
 use crate::{CardError, Hub, SayError};
+use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
@@ -97,9 +98,11 @@ async fn settle_cards(hub: Arc<Hub>) {
             }
             continue;
         };
-        let wait = u64::try_from(until - hub.now()).unwrap_or(0);
+        // Looked at again at least every 30 s: tokio's clock stops while the Mac sleeps, so a long
+        // wait would come back late by the time asleep. Settling early settles nothing.
+        let wait = Duration::from_millis(u64::try_from(until - hub.now()).unwrap_or(0)).min(MAX_WAIT);
         tokio::select! {
-            () = tokio::time::sleep(Duration::from_millis(wait)) => {
+            () = tokio::time::sleep(wait) => {
                 if let Err(e) = blocking(&hub, Hub::settle).await.flatten() {
                     tracing::error!("couldn't settle the cards due, trying again in a second: {e:#}");
                     tokio::time::sleep(Duration::from_secs(1)).await;
@@ -110,10 +113,15 @@ async fn settle_cards(hub: Arc<Hub>) {
     }
 }
 
+/// The longest the settling task sleeps before looking at the clock again.
+const MAX_WAIT: Duration = Duration::from_secs(30);
+
 /// Ctrl-C, or SIGTERM where there is one.
 async fn signal() {
     let ctrl_c = async {
-        let _ = tokio::signal::ctrl_c().await;
+        if tokio::signal::ctrl_c().await.is_err() {
+            std::future::pending::<()>().await;
+        }
     };
     #[cfg(unix)]
     let term = async {
@@ -141,6 +149,19 @@ impl IntoResponse for Failure {
 impl From<anyhow::Error> for Failure {
     fn from(e: anyhow::Error) -> Failure {
         Failure(StatusCode::INTERNAL_SERVER_ERROR, "internal", format!("{e:#}"))
+    }
+}
+
+// What doesn't parse is refused as any other problem is, not in axum's own words alone.
+impl From<JsonRejection> for Failure {
+    fn from(e: JsonRejection) -> Failure {
+        Failure(StatusCode::UNPROCESSABLE_ENTITY, "invalid", e.body_text())
+    }
+}
+
+impl From<QueryRejection> for Failure {
+    fn from(e: QueryRejection) -> Failure {
+        Failure(StatusCode::UNPROCESSABLE_ENTITY, "invalid", e.body_text())
     }
 }
 
@@ -195,11 +216,19 @@ async fn health() -> Json<Health> {
     Json(Health { version: env!("CARGO_PKG_VERSION").into() })
 }
 
-async fn say(State(s): State<AppState>, Json(body): Json<Say>) -> Result<Json<pico_protocol::Request>, Failure> {
+async fn say(
+    State(s): State<AppState>,
+    body: Result<Json<Say>, JsonRejection>,
+) -> Result<Json<pico_protocol::Request>, Failure> {
+    let Json(body) = body?;
     Ok(Json(blocking(&s.hub, move |hub| hub.say(&body.text)).await??))
 }
 
-async fn put_up(State(s): State<AppState>, Json(card): Json<CardContent>) -> Result<Json<Card>, Failure> {
+async fn put_up(
+    State(s): State<AppState>,
+    card: Result<Json<CardContent>, JsonRejection>,
+) -> Result<Json<Card>, Failure> {
+    let Json(card) = card?;
     Ok(Json(blocking(&s.hub, move |hub| hub.put_up(card)).await??))
 }
 
@@ -210,8 +239,9 @@ async fn open_card(State(s): State<AppState>, Path(key): Path<String>) -> Result
 async fn answer(
     State(s): State<AppState>,
     Path(key): Path<String>,
-    Json(answer): Json<Answer>,
+    answer: Result<Json<Answer>, JsonRejection>,
 ) -> Result<Json<Card>, Failure> {
+    let Json(answer) = answer?;
     Ok(Json(blocking(&s.hub, move |hub| hub.answer(&key, answer)).await??))
 }
 
@@ -222,8 +252,9 @@ async fn undo(State(s): State<AppState>, Path(key): Path<String>) -> Result<Json
 async fn snooze(
     State(s): State<AppState>,
     Path(key): Path<String>,
-    Json(snooze): Json<Snooze>,
+    snooze: Result<Json<Snooze>, JsonRejection>,
 ) -> Result<Json<Card>, Failure> {
+    let Json(snooze) = snooze?;
     Ok(Json(blocking(&s.hub, move |hub| hub.snooze(&key, snooze.until)).await??))
 }
 
@@ -241,7 +272,14 @@ struct After {
     after: u64,
 }
 
-async fn stream(State(s): State<AppState>, Query(q): Query<After>) -> Result<Response, Failure> {
+async fn stream(State(s): State<AppState>, q: Result<Query<After>, QueryRejection>) -> Result<Response, Failure> {
+    let Query(q) = q?;
+    // Resuming from past the log's end (another log, one started anew): nothing would ever come.
+    // The client loads the view again instead.
+    let cursor = blocking(&s.hub, Hub::cursor).await?;
+    if q.after > cursor {
+        return Err(Failure(StatusCode::CONFLICT, "ahead", format!("the log ends at {cursor}, before {}", q.after)));
+    }
     // Subscribe before reading what was missed, so nothing falls between the two.
     let live = BroadcastStream::new(s.hub.subscribe());
     let missed = blocking(&s.hub, move |hub| hub.since(q.after)).await??;

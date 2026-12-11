@@ -41,6 +41,11 @@ impl Client {
         read(self.post("/v1/say").send_json(Say { text: text.into() })?)
     }
 
+    /// A GET of `path`, with the token.
+    fn get(&self, path: &str) -> ureq::RequestBuilder<ureq::typestate::WithoutBody> {
+        self.agent.get(format!("{}{path}", self.base)).header("Authorization", &self.authorization)
+    }
+
     /// A POST to `path`, with the token.
     fn post(&self, path: &str) -> ureq::RequestBuilder<WithBody> {
         self.agent.post(format!("{}{path}", self.base)).header("Authorization", &self.authorization)
@@ -83,18 +88,13 @@ impl Client {
     }
 
     pub fn view(&self) -> Result<View> {
-        read(self.agent.get(format!("{}/v1/view", self.base)).header("Authorization", &self.authorization).call()?)
+        read(self.get("/v1/view").call()?)
     }
 
     /// Read the live stream from after `cursor`, calling `on_patch` for each change, until it
     /// returns false or the connection ends (then call again with the last cursor).
     pub fn stream(&self, cursor: u64, mut on_patch: impl FnMut(Patch) -> bool) -> Result<()> {
-        let r = self
-            .agent
-            .get(format!("{}/v1/stream?after={cursor}", self.base))
-            .header("Authorization", &self.authorization)
-            .header("Accept", "text/event-stream")
-            .call()?;
+        let r = self.get(&format!("/v1/stream?after={cursor}")).header("Accept", "text/event-stream").call()?;
         let reader = BufReader::new(taken(r)?.into_body().into_reader());
         for line in reader.lines() {
             let line = line?;

@@ -1,15 +1,15 @@
 //! Everything clients show, built from the log: what you said and the cards in the inbox. Each
 //! event changes at most one item, named by its key.
 
-use crate::cards::{self, Cards};
+use crate::cards::{self, Cards, Due};
 use crate::events::{Event, Kind};
 use crate::requests::{self, Requests};
-use pico_protocol::{Item, Patch, View};
+use pico_protocol::{Card, Item, Patch, View};
 
 #[derive(Default)]
 pub struct Model {
     requests: Requests,
-    pub cards: Cards,
+    cards: Cards,
     cursor: u64,
 }
 
@@ -36,6 +36,25 @@ impl Model {
             return Some(Item::Request(r.clone()));
         }
         self.cards.get(key).map(|c| Item::Card(c.clone()))
+    }
+
+    pub fn card(&self, key: &str) -> Option<&Card> {
+        self.cards.get(key)
+    }
+
+    /// When the next card's time comes (a hold ending, a snooze over), if any's will.
+    pub fn next_time(&self) -> Option<i64> {
+        self.cards.next_time()
+    }
+
+    /// The card whose time came first, if one's has come by `now`.
+    pub fn next_due(&self, now: i64) -> Option<Due> {
+        self.cards.next_due(now)
+    }
+
+    /// The last event taken in.
+    pub fn cursor(&self) -> u64 {
+        self.cursor
     }
 
     pub fn view(&self) -> View {

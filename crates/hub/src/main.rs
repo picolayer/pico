@@ -58,20 +58,30 @@ fn main() -> Result<()> {
 /// the whole log: blocking work, so it's done before the async runtime starts.
 fn serve(dir: &Path, port: u16) -> Result<()> {
     std::fs::create_dir_all(dir)?;
+    // The only writer: a second hub on the same folder would append to the same log with a view
+    // of its own. Held until the process ends.
+    let lock = std::fs::File::create(dir.join("hub.lock"))?;
+    lock.try_lock().map_err(|_| anyhow::anyhow!("a hub is already running for {}", dir.display()))?;
     let token = token(dir)?;
     let hold = match std::env::var("PICO_HOLD_MS") {
-        Ok(ms) => ms.parse().context("PICO_HOLD_MS is a number of milliseconds")?,
+        Ok(ms) => i64::from(ms.parse::<u32>().context("PICO_HOLD_MS is a number of milliseconds")?),
         Err(_) => HOLD_MS,
     };
     let hub = Arc::new(Hub::open(&dir.join("hub.db"))?.with_hold(hold));
+    let listening = dir.join("hub.json");
     tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(async {
         let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
             .await
-            .with_context(|| format!("port {port} is taken"))?;
+            .with_context(|| format!("listening on 127.0.0.1:{port}"))?;
         let port = listener.local_addr()?.port();
-        std::fs::write(dir.join("hub.json"), serde_json::to_string(&Listening { port })?)?;
+        // Whole or not at all, for a client reading it as it's written.
+        let tmp = dir.join("hub.json.tmp");
+        std::fs::write(&tmp, serde_json::to_string(&Listening { port })?)?;
+        std::fs::rename(&tmp, &listening)?;
         tracing::info!(port, dir = %dir.display(), "listening");
-        server::serve(hub, listener, &token).await
+        let served = server::serve(hub, listener, &token).await;
+        let _ = std::fs::remove_file(&listening);
+        served
     })
 }
 
@@ -108,14 +118,19 @@ fn token(dir: &Path) -> Result<String> {
     if let Ok(t) = std::fs::read_to_string(&path)
         && !t.trim().is_empty()
     {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+        }
         return Ok(t.trim().to_string());
     }
     let t = uuid::Uuid::new_v4().simple().to_string();
-    std::fs::write(&path, &t)?;
+    let mut file = std::fs::OpenOptions::new();
+    file.write(true).create(true).truncate(true);
+    // Readable only by you from the moment it exists.
     #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
-    }
+    std::os::unix::fs::OpenOptionsExt::mode(&mut file, 0o600);
+    std::io::Write::write_all(&mut file.open(&path)?, t.as_bytes())?;
     Ok(t)
 }

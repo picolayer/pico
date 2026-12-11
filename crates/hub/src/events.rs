@@ -106,7 +106,7 @@ impl Kind {
 pub struct Event {
     /// Its place in the log: 1, 2, 3, … with no gaps.
     pub seq: u64,
-    /// A unique id, so a fact sent twice is kept once.
+    /// A unique id of its own (UUID v7), for referring to it from elsewhere.
     pub id: String,
     /// When, in milliseconds since the Unix epoch.
     pub at: i64,
