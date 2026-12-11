@@ -1,8 +1,18 @@
-// The inbox's own marks, as Linear draws them: how soon (three dashes for none; one, two or three
-// bars of three for low, medium and high; a filled square with "!" for urgent), and the inbox
-// tray with a dot (unread only). In the text's colour, urgent in the theme's red.
+// The inbox's own marks: how soon, as Linear draws it (three dashes for none; one, two or three
+// bars of three for low, medium and high; a filled square with "!" for urgent); each kind of card
+// (a signpost for a decision to make, an i for a note to know); and the inbox tray with a dot
+// (unread only). In the text's colour, urgent in the theme's red.
 
+import { Info, type LucideProps, Signpost } from 'lucide-react'
+import type { CardKind } from '../../shared/protocol'
 import type { Level } from '../../shared/panel'
+
+const KINDS = { choice: Signpost, note: Info } as const satisfies Record<CardKind, unknown>
+
+export function KindIcon({ kind, ...props }: LucideProps & { kind: CardKind }) {
+  const Icon = KINDS[kind]
+  return <Icon {...props} />
+}
 
 const BARS = { p1: 3, p2: 2, p3: 1 } as const
 

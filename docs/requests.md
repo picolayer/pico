@@ -150,6 +150,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
   pointer still goes through there). The panel and the window end at their edges, so there they
   still open to the left. Found on the way and fixed: Esc in a popup also put the island (or the
   panel) away, and ↓ ↑ in a menu moved the pick in the inbox behind it.
+- [x] Decisions (choice cards) are marked with a signpost, on each card and in the Type filter.
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

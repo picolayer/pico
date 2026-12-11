@@ -4,11 +4,11 @@
 // one line saying what you did, with Undo, a fuse running down until the answer counts and it goes.
 
 import { type CSSProperties, Fragment, type MouseEvent, memo, useState } from 'react'
-import { CircleHelp, CornerDownLeft, Info } from 'lucide-react'
+import { CornerDownLeft } from 'lucide-react'
 import { type Answer, type Card, isNew, primary } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
-import { PriorityIcon } from './icons'
+import { KindIcon, PriorityIcon } from './icons'
 
 /** What you can do with a card, in order, with what each answers: its options, then a note's Done. */
 export function actions(card: Card): { label: string; answer: Answer; primary: boolean }[] {
@@ -42,7 +42,6 @@ export const CardRow = memo(function CardRow(props: {
   onUndo: (card: Card) => void
 }) {
   const { card, open } = props
-  const Lead = card.kind === 'choice' ? CircleHelp : Info
   const classes = [
     'card',
     `p-${card.priority}`,
@@ -66,7 +65,7 @@ export const CardRow = memo(function CardRow(props: {
       <div className="card-head" onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}>
         {isNew(card) && <span className="new" aria-label="new" />}
         <PriorityIcon level={card.priority} className="priority" />
-        <Lead className="lead" size={14} aria-label={card.kind} />
+        <KindIcon kind={card.kind} className="lead" size={14} aria-label={card.kind} />
         <span className="text">{card.title}</span>
         {card.state === 'held' ? (
           <>

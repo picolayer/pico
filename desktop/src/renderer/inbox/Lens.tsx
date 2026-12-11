@@ -5,7 +5,7 @@
 // closes.
 
 import { type ReactNode, type RefObject } from 'react'
-import { CircleHelp, Info, ListFilter, Plus, Search, Shapes, SlidersHorizontal, X } from 'lucide-react'
+import { ListFilter, Plus, Search, Shapes, SlidersHorizontal, X } from 'lucide-react'
 import {
   type Grouping,
   LEVELS,
@@ -34,7 +34,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { PriorityIcon, UnreadIcon } from './icons'
+import { KindIcon, PriorityIcon, UnreadIcon } from './icons'
 import { Prompt } from './Prompt'
 
 /** The popup open over the inbox, if one is. */
@@ -54,8 +54,8 @@ interface Field<V extends string> {
 }
 
 const TYPE_ICONS: Record<RowType, ReactNode> = {
-  choice: <CircleHelp size={14} />,
-  note: <Info size={14} />,
+  choice: <KindIcon kind="choice" size={14} />,
+  note: <KindIcon kind="note" size={14} />,
   request: <span className="dot kept" />,
 }
 
