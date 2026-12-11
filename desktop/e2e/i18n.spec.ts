@@ -163,6 +163,28 @@ test('Settings → General → Language: System or a language by its own name, w
   await app.close()
 })
 
+test("developer mode says nothing that isn't in its language's catalog (ids aside: they're the hub's)", async () => {
+  const { app, view: v } = await speaking('en-XA', 'window', '[developer]\nenabled = true\n')
+  const prompt = v.getByTestId('prompt')
+  await prompt.press('ArrowDown')
+  await prompt.press('ArrowRight')
+  await expect(v.getByTestId('dev-details')).toBeVisible()
+  expect(await untranslated(v)).toEqual([])
+  const card = v.getByTestId('card').nth(1)
+  await card.hover()
+  await card.getByTestId('feedback').click()
+  await expect(v.getByTestId('feedback-popup')).toBeVisible()
+  expect(await untranslated(v)).toEqual([])
+  await v.keyboard.press('Escape')
+  await v.evaluate(() =>
+    (window as unknown as { pico: { openSettings(c: string): void } }).pico.openSettings('general'),
+  )
+  const s = await page(app, 'settings')
+  await expect(s.getByTestId('show-feedback')).toBeVisible()
+  expect(await untranslated(s)).toEqual([])
+  await app.close()
+})
+
 test("the app's menus say nothing that isn't in its language's catalog", async () => {
   const { app } = await speaking('en-XA', 'spotlight')
   const labels = await app.evaluate(({ Menu }) => {

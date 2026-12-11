@@ -33,6 +33,25 @@ export function problemOf(e: unknown): Problem {
   return { code: 'unreachable', message: e instanceof Error ? e.message : String(e) }
 }
 
+/** One call to the hub, as developer mode's telemetry logs it. */
+export interface HubCall {
+  method: string
+  path: string
+  /** What was sent, cut to 2,000 characters. */
+  body?: string
+  /** Its HTTP status, or null if the hub wasn't reached. */
+  status: number | null
+  ms: number
+  problem?: Problem
+}
+
+let observer: ((call: HubCall) => void) | null = null
+
+/** Hear every call to the hub as it ends (null: stop). */
+export function observeHub(f: ((call: HubCall) => void) | null): void {
+  observer = f
+}
+
 export class HubClient {
   constructor(
     private readonly base: string,
@@ -47,12 +66,33 @@ export class HubClient {
   }
 
   private async call(path: string, init: RequestInit = {}, timeoutMs = 5000): Promise<Response> {
-    const r = await fetch(`${this.base}${path}`, {
-      ...init,
-      headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', ...init.headers },
-      signal: init.signal ?? AbortSignal.timeout(timeoutMs),
-    })
-    if (!r.ok) throw new HubError(await problemIn(r))
+    const started = performance.now()
+    const heard = (status: number | null, problem?: Problem) =>
+      observer?.({
+        method: init.method ?? 'GET',
+        path,
+        ...(typeof init.body === 'string' ? { body: init.body.slice(0, 2000) } : {}),
+        status,
+        ms: Math.round((performance.now() - started) * 10) / 10,
+        ...(problem ? { problem } : {}),
+      })
+    let r: Response
+    try {
+      r = await fetch(`${this.base}${path}`, {
+        ...init,
+        headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', ...init.headers },
+        signal: init.signal ?? AbortSignal.timeout(timeoutMs),
+      })
+    } catch (e) {
+      heard(null, problemOf(e))
+      throw e
+    }
+    if (!r.ok) {
+      const problem = await problemIn(r)
+      heard(r.status, problem)
+      throw new HubError(problem)
+    }
+    heard(r.status)
     return r
   }
 

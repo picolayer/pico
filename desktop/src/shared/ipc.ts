@@ -4,6 +4,7 @@
 // carrying the wrong thing, doesn't compile.
 
 import type { Category, FromHub, Settings } from './api'
+import type { DeveloperFile, Feedback } from './developer'
 import type { Setting } from './edit'
 import type { Answer, Problem } from './protocol'
 import type { IslandShape, Rect } from './surfaces'
@@ -23,6 +24,8 @@ export interface Sent {
   'pico:restart-update': []
   'pico:painted': []
   'pico:trace': [ms: number]
+  'pico:telemetry': [event: string, data: Record<string, unknown>]
+  'pico:show-developer-file': [file: DeveloperFile]
 }
 
 /** What a window asks the main process, and what the answer is. */
@@ -36,6 +39,8 @@ export interface Calls {
   'pico:island-shape': { args: []; answer: IslandShape }
   'pico:set': { args: [setting: Setting]; answer: string | null }
   'pico:updates': { args: []; answer: UpdateStatus }
+  'pico:feedback': { args: []; answer: Feedback[] }
+  'pico:add-feedback': { args: [key: string, comment: string]; answer: string | null }
 }
 
 /** What the main process tells a window. */
@@ -49,4 +54,5 @@ export interface Told {
   'pico:island-close': []
   'pico:category': [category: Category, section?: string]
   'pico:updates': [status: UpdateStatus]
+  'pico:feedback': [all: Feedback[]]
 }

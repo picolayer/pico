@@ -2,6 +2,7 @@
 // as `window.pico`, so the hub's token and the file system stay in the main process.
 
 import type { Config } from './config'
+import type { DeveloperFile, Feedback } from './developer'
 import type { Setting } from './edit'
 import type { Language } from './i18n'
 import type { Answer, Patch, Problem, View } from './protocol'
@@ -75,6 +76,15 @@ export interface PicoApi {
   painted(): void
   /** For measuring: a row from the hub was drawn `ms` after it was said. */
   trace(ms: number): void
+  /** Developer mode: something that happened here (`event`, with what it's about), for the log. */
+  telemetry(event: string, data: Record<string, unknown>): void
+  /** Developer mode: the feedback left on cards, and whenever it changes. */
+  feedback(): Promise<Feedback[]>
+  onFeedback(f: (all: Feedback[]) => void): () => void
+  /** Developer mode: leave `comment` on card `key`; null, or why it couldn't be kept. */
+  addFeedback(key: string, comment: string): Promise<string | null>
+  /** Developer mode: show its file in the Finder. */
+  showDeveloperFile(file: DeveloperFile): void
 }
 
 declare global {

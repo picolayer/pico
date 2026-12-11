@@ -204,6 +204,15 @@ Everything asked for, in order, ticked when it's done. The design they come from
     the menu was placed by) went at once while the menu faded out. The menu stays where its
     button last was.
   - [x] Indefinitely has an infinity sign where the others have their time.
+- [ ] Developer mode, turned on in Settings → General → Developer: as much telemetry as we can
+  get, to debug and improve the app; ids on what's shown, so a screenshot lets an AI agent find
+  the exact card in the db; and a feedback button beside Snooze for comments to go over later,
+  never used by the AI agent in the app. Built: ids on every row (and an open card's seq, time and
+  state); developer/telemetry.jsonl (hub calls and changes, keys and their latency, clicks,
+  popups, card actions, slow frames, errors from every window and process, process metrics; what's
+  typed only as "char"); developer/feedback.jsonl, each comment with the card as it was, outside
+  hub.db. All on this Mac. README → Developer mode says how to read them.
+  *Built; waiting on your review.*
 - [x] Bug: hovering over cards and menus didn't highlight them. A card a click would open is shaded
   as the pointer goes over it (half the picked one's shade); a menu's or list's item is shaded as
   it's highlighted, by the pointer or ↑/↓ (it was shaded only while focused, and the pointer

@@ -94,3 +94,8 @@ export function firstDay(language: string): number {
     }
   })
 }
+
+/** A date and time to the second, short: "12/11/26, 12:12:58 PM". */
+export function dateTime(language: string, at: number): string {
+  return dates(language, 'date time', { dateStyle: 'short', timeStyle: 'medium' }).format(at)
+}

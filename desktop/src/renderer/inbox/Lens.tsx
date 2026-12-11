@@ -31,8 +31,8 @@ import { PriorityIcon, TypeIcon, UnreadIcon } from './icons'
 import { Prompt } from './Prompt'
 
 /** The popup open over the inbox, if one is: the filters, the display options, a card's snooze
- * menu or Custom snooze. */
-export type Popup = 'filter' | 'display' | 'snooze' | 'custom' | null
+ * menu, Custom snooze, or (developer mode) a card's feedback. */
+export type Popup = 'filter' | 'display' | 'snooze' | 'custom' | 'feedback' | null
 
 type SetLens = (lens: Partial<Lens>) => void
 

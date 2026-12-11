@@ -87,6 +87,21 @@ for (const view of ['spotlight', 'window', 'island'] as const) {
   })
 }
 
+test('developer mode breaks none of axe’s rules: ids on the rows, an open card’s details, feedback', async () => {
+  const { app, view: v } = await withCards('window', '[developer]\nenabled = true\n')
+  const prompt = v.getByTestId('prompt')
+  await prompt.press('ArrowDown')
+  await prompt.press('ArrowRight')
+  await expect(v.getByTestId('dev-details')).toBeVisible()
+  expect(await violations(v)).toEqual([])
+  const card = v.getByTestId('card').nth(1)
+  await card.hover()
+  await card.getByTestId('feedback').click()
+  await expect(v.getByTestId('feedback-popup')).toBeVisible()
+  expect(await violations(v)).toEqual([])
+  await app.close()
+})
+
 test('Settings breaks none of axe’s rules, in each category and its pickers', async () => {
   const { app } = await launch({ args: ['--settings'] })
   const s = await page(app, 'settings')

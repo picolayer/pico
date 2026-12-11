@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Developer mode (Settings → General → Developer, `[developer] enabled`): every row shows its id
+  (`c34`: the card hub.db's event 34 put up), and an open card its seq, when it went up and where
+  it stands; a log of what Pico does (`developer/telemetry.jsonl`: hub calls and changes, keys
+  and how soon they showed, clicks, popups, card actions, slow frames, errors from every window
+  and process, process metrics); and feedback on cards beside Snooze (`developer/feedback.jsonl`,
+  with the card as it was), kept apart from what Pico's lead reads. All of it stays on the Mac.
 - Snooze: the pointer over a card shows a button at its end (⌘S for the card picked) whose menu
   offers when it comes back, soonest first, each with its time (In 15 minutes, In 1 hour, In 3
   hours, This evening, Tomorrow, Next week), then Indefinitely and Custom…: a day from a calendar

@@ -26,6 +26,7 @@ import { useFontFamilies } from '../fonts'
 import { useT } from '../i18n'
 import { CardDesigner } from './CardDesigner'
 import { SnoozeOptions } from './SnoozeOptions'
+import { DeveloperSettings } from './Developer'
 import { FontPicker } from './FontPicker'
 import { type Shown, usePainted, useSettings } from '../look'
 import { Button } from '@/components/ui/button'
@@ -448,6 +449,15 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
           onCheckedChange={(on) => write({ kind: 'automaticUpdates', value: on })}
         />
       ),
+    },
+    {
+      category: 'general',
+      section: st.developer.section,
+      label: st.developer.label,
+      id: 'developer-mode',
+      words: words('developer'),
+      wide: true,
+      control: <DeveloperSettings enabled={shown.settings.config.developer.enabled} write={write} />,
     },
     {
       category: 'appearance',

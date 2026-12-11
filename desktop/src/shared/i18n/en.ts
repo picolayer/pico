@@ -5,7 +5,7 @@
 
 import type { CardIcon, CardPart } from '../cards'
 import type { CardKind, Priority } from '../protocol'
-import { ago, clock, date, dateClock, dayClock, fullDate, monthYear, plural, short, weekday } from './format'
+import { ago, clock, date, dateClock, dateTime, dayClock, fullDate, monthYear, plural, short, weekday } from './format'
 
 const quoted = (s: string) => `“${s}”`
 /** Something as config.toml writes it. */
@@ -189,6 +189,33 @@ export const en = {
     },
   },
 
+  /** Developer mode (shared/developer.ts). */
+  developer: {
+    /** The button beside Snooze, and its popup's title: "Feedback on c34". */
+    feedback: 'Feedback',
+    feedbackOn: (key: string) => `Feedback on ${key}`,
+    placeholder: 'What should Pico have done differently?',
+    comment: 'Comment',
+    earlier: 'Left before',
+    save: 'Save',
+    cancel: 'Cancel',
+    saved: 'Feedback saved',
+    off: 'developer mode is off',
+    empty: 'there was nothing to keep',
+    tooLong: (most: number) => `it's longer than ${most} characters`,
+    couldntSave: (why: string) => `couldn't keep it: ${why}`,
+    /** A card, open, as developer mode shows what it is: "seq 34 · put up 12:04:05 PM · up, new". */
+    seq: (seq: number) => `seq ${seq}`,
+    putUp: (at: number) => `put up ${dateTime('en', at)}`,
+    /** Settings → General → Developer. */
+    hint: 'Shows each card’s and row’s id, keeps a log of what Pico does, and lets you leave feedback on cards for making Pico better. All of it stays on this Mac; Pico’s lead never reads the feedback.',
+    telemetry: 'Telemetry',
+    telemetryHint: 'What Pico does, its errors and how fast it answers, a line each',
+    feedbackHint: (n: number) =>
+      plural('en', n, { one: `${n} comment left on cards`, other: `${n} comments left on cards` }),
+    showInFinder: 'Show in Finder',
+  },
+
   /** What a screen reader is told. */
   spoken: {
     /** How soon a card needs you, as a word before its type. */
@@ -286,6 +313,11 @@ export const en = {
       label: 'Cards',
       words:
         'card look design customize arrange order move unread dot priority type icon title summary age decision note restore default',
+    },
+    developer: {
+      section: 'Developer',
+      label: 'Developer mode',
+      words: 'developer debug telemetry log logging diagnostics feedback comment id ids',
     },
     snooze: {
       section: 'Snooze',

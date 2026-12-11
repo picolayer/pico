@@ -55,6 +55,11 @@ const api: PicoApi = {
   onCategory: (f) => on('pico:category', f),
   painted: () => send('pico:painted'),
   trace: (ms) => send('pico:trace', ms),
+  telemetry: (event, data) => send('pico:telemetry', event, data),
+  feedback: () => call('pico:feedback'),
+  onFeedback: (f) => on('pico:feedback', f),
+  addFeedback: (key, comment) => call('pico:add-feedback', key, comment),
+  showDeveloperFile: (file) => send('pico:show-developer-file', file),
 }
 
 contextBridge.exposeInMainWorld('pico', api)

@@ -69,6 +69,7 @@ export interface Config {
   updates: { automatic: boolean }
   inbox: { cards: CardLook; snooze: { options: SnoozeOption[] } }
   accessibility: { contrast: Contrast; color_vision: Vision; motion: Motion }
+  developer: { enabled: boolean }
 }
 
 export const defaults = (): Config => ({
@@ -85,6 +86,7 @@ export const defaults = (): Config => ({
   updates: { automatic: true },
   inbox: { cards: defaultCardLook(), snooze: { options: defaultSnoozeOptions() } },
   accessibility: { contrast: 'system', color_vision: 'typical', motion: 'system' },
+  developer: { enabled: false },
 })
 
 /** What's wrong with config.toml, said in any language. */
@@ -104,6 +106,7 @@ const SECTIONS: Record<string, string[]> = {
   'inbox.cards': ['show', 'decision_icon', 'note_icon'],
   'inbox.snooze': ['options'],
   accessibility: ['contrast', 'color_vision', 'motion'],
+  developer: ['enabled'],
 }
 
 const isTable = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -227,6 +230,9 @@ export function parse(text: string): Config {
         case 'updates.automatic':
           c.updates.automatic = check(v, 'boolean', where)
           break
+        case 'developer.enabled':
+          c.developer.enabled = check(v, 'boolean', where)
+          break
         case 'app.view':
           c.app.view = oneOf(v, SURFACES, where)
           break
@@ -332,5 +338,11 @@ note_icon = "${d.inbox.cards.note_icon}"
 # or today, tomorrow or a weekday (the next one after today) "at" a time of day, 24-hour. At most
 # ${MAX_OPTIONS}; Indefinitely and Custom… are always there.
 options = [${d.inbox.snooze.options.map((o) => `"${snoozeText(o)}"`).join(', ')}]
+
+[developer]
+# Developer mode: each card and row shows its id (c34: the card hub.db's event 34 put up), Pico
+# keeps a log of what it does (developer/telemetry.jsonl), and cards take feedback for going over
+# later (developer/feedback.jsonl), never read by Pico's lead. All of it stays on this Mac.
+enabled = ${d.developer.enabled}
 `
 }

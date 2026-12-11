@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ApiContext } from '../api'
+import { Developing } from '../developer'
 import { Speaking } from '../i18n'
 import '../styles.css'
 import { Settings } from './Settings'
@@ -11,7 +12,9 @@ if (root) {
     <StrictMode>
       <ApiContext value={window.pico}>
         <Speaking>
-          <Settings />
+          <Developing>
+            <Settings />
+          </Developing>
         </Speaking>
       </ApiContext>
     </StrictMode>,

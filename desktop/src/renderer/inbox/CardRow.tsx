@@ -4,7 +4,9 @@
 // Return the suggested option (a note's Done), ⌘1–⌘9 any. Answered, it folds into one line saying
 // what you did, with Undo, a fuse running down until the answer counts and it goes. Under the
 // pointer, a button at its end snoozes it (Snooze.tsx); snoozed (with Show snoozed), it's faint
-// and says when it comes back where its age was.
+// and says when it comes back where its age was. In developer mode its id leads the row (c34: what
+// hub.db's event 34 put up), with how much feedback it has had; a button beside Snooze leaves
+// more (Feedback.tsx); open, it says its seq, when it went up and where it stands.
 //
 // To a screen reader its head is an option in the inbox's list, said whole (shared/spoken.ts)
 // whatever parts it shows; open, it's described by what it says and the keys for what you can do.
@@ -12,7 +14,7 @@
 // keys are in the prompt, and so the list holds nothing a screen reader could get lost in.
 
 import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
-import { AlarmClock, Check, CircleAlert, CornerDownLeft } from 'lucide-react'
+import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare } from 'lucide-react'
 import { type CardLook, type CardPart, iconOf } from '../../shared/cards'
 import { type Answer, type Card, type Fact, actions, isNew } from '../../shared/protocol'
 import { whenText } from '../../shared/snooze'
@@ -20,6 +22,7 @@ import { cardBodySpoken, cardSpoken, said } from '../../shared/spoken'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
 import { useT } from '../i18n'
+import { FeedbackButton } from './Feedback'
 import { PriorityIcon, TypeIcon } from './icons'
 import { SnoozeButton } from './Snooze'
 
@@ -37,6 +40,9 @@ export const CardRow = memo(function CardRow(props: {
   now: number
   /** Why the last thing you did with it didn't take. */
   problem: string | null
+  /** Developer mode: its id shows, and how much feedback it has had. */
+  developer?: boolean
+  feedback?: number
   onToggle: (card: Card) => void
   onAnswer: (card: Card, answer: Answer) => void
   onUndo: (card: Card) => void
@@ -139,6 +145,17 @@ export const CardRow = memo(function CardRow(props: {
             </span>
           )}
           <span className="parts" aria-hidden>
+            {props.developer && (
+              <code className="dev-id" data-testid="dev-id" translate="no">
+                {card.key}
+                {(props.feedback ?? 0) > 0 && (
+                  <span className="dev-feedback" data-testid="dev-feedback">
+                    <MessageSquare size={10} />
+                    {props.feedback}
+                  </span>
+                )}
+              </code>
+            )}
             {props.look.show.map((p) => (
               <Fragment key={p}>{part(p)}</Fragment>
             ))}
@@ -147,8 +164,16 @@ export const CardRow = memo(function CardRow(props: {
         {/* Beside its option, not in it: an option holds nothing else a screen reader could reach
           (⌘S is said with the card). */}
         {!held && <SnoozeButton cardKey={card.key} />}
+        {props.developer && <FeedbackButton cardKey={card.key} />}
       </div>
-      {showsBody && <CardBody card={card} problem={props.problem} onAnswer={(a) => props.onAnswer(card, a)} />}
+      {showsBody && (
+        <CardBody
+          card={card}
+          problem={props.problem}
+          developer={props.developer ?? false}
+          onAnswer={(a) => props.onAnswer(card, a)}
+        />
+      )}
     </div>
   )
 })
@@ -169,7 +194,12 @@ function Tone(props: { tone: Fact['tone'] }) {
 
 /** What an open card says, and its buttons for the pointer, drawn: a screen reader is told it as
  * the card's description instead (shared/spoken.ts), each button's key with it. */
-function CardBody(props: { card: Card; problem: string | null; onAnswer: (answer: Answer) => void }) {
+function CardBody(props: {
+  card: Card
+  problem: string | null
+  developer: boolean
+  onAnswer: (answer: Answer) => void
+}) {
   const { card } = props
   const t = useT()
   const suggested = card.options.find((o) => o.id === card.suggested)
@@ -219,6 +249,17 @@ function CardBody(props: { card: Card; problem: string | null; onAnswer: (answer
       </div>
       {suggested && card.why && <p className="why">{t.cards.suggested(suggested.label, card.why)}</p>}
       {props.problem && <p className="card-problem">{props.problem}</p>}
+      {props.developer && (
+        <p className="dev-details" data-testid="dev-details">
+          <code translate="no">{card.key}</code>
+          {' · '}
+          {t.developer.seq(card.seq)}
+          {' · '}
+          {t.developer.putUp(card.at)}
+          {' · '}
+          <code translate="no">{card.state === 'up' ? (card.new ? 'up, new' : 'up') : card.state}</code>
+        </p>
+      )}
     </div>
   )
 }

@@ -30,6 +30,7 @@ export type Setting =
   | { kind: 'cardLook'; value: CardLook }
   /** What a snooze menu offers. */
   | { kind: 'snoozeOptions'; value: SnoozeOption[] }
+  | { kind: 'developerMode'; value: boolean }
 
 type Value = string | number | boolean
 
@@ -111,6 +112,8 @@ function place(s: Exclude<Setting, { kind: 'cardParts' | 'cardIcon' | 'cardLook'
       return { table: 'appearance', key: 'font', value: toml(s.value) }
     case 'fontSize':
       return { table: 'appearance', key: 'font_size', value: toml(s.value) }
+    case 'developerMode':
+      return { table: 'developer', key: 'enabled', value: toml(s.value) }
     case 'automaticUpdates':
       return { table: 'updates', key: 'automatic', value: toml(s.value) }
     case 'language':

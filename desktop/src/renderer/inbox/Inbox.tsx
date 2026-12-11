@@ -23,6 +23,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useReducer,
   useRef,
   useState,
@@ -53,10 +54,12 @@ import { type Answer, type Card, actions, isNew, primary } from '../../shared/pr
 import { type SnoozeOption, whenText } from '../../shared/snooze'
 import { arrivalSpoken, requestSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
+import { useDeveloper } from '../developer'
 import { useT } from '../i18n'
 import { useAnnouncer } from './Announcer'
 import { CardRow } from './CardRow'
 import { CustomSnooze } from './CustomSnooze'
+import { FeedbackPopup } from './Feedback'
 import { FilterChips, FindBar, LensButtons, type Popup } from './Lens'
 import { Prompt } from './Prompt'
 import { SnoozeMenu } from './Snooze'
@@ -103,6 +106,8 @@ export function Inbox(props: {
 }) {
   const api = useApi()
   const t = useT()
+  const dev = useDeveloper()
+  const { record } = dev
   const [state, dispatch] = useReducer(reduce, initial, (s) => ({ ...s, lens: storedLens() }))
   const [text, setText] = useState('')
   const [now, setNow] = useState(() => Date.now())
@@ -119,6 +124,14 @@ export function Inbox(props: {
   const [popup, setPopup] = useState<Popup>(null)
   /** The card being snoozed (its menu, or Custom snooze), and when that started. */
   const [snoozing, setSnoozing] = useState<{ key: string; at: number } | null>(null)
+  /** Developer mode: the card whose feedback is open. */
+  const [feedbackFor, setFeedbackFor] = useState<string | null>(null)
+  /** Developer mode: how much feedback each card has had. */
+  const feedbackCounts = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const f of dev.feedback) counts[f.card] = (counts[f.card] ?? 0) + 1
+    return counts
+  }, [dev.feedback])
   const active = props.active ?? true
   const [wasActive, setWasActive] = useState(active)
   if (active !== wasActive) {
@@ -133,8 +146,10 @@ export function Inbox(props: {
   }, [])
   const { onPopup } = props
   useEffect(() => onPopup?.(popup !== null), [onPopup, popup])
+  useEffect(() => record('popup', { popup }), [record, popup])
   const setLens = useCallback((lens: Partial<Lens>) => dispatch({ type: 'lens', lens }), [])
   const { lens } = state
+  useEffect(() => record('lens', { ...lens, find: lens.find.length }), [record, lens])
   useEffect(() => {
     try {
       localStorage.setItem(LENS_KEY, JSON.stringify({ ...lens, find: undefined }))
@@ -222,6 +237,7 @@ export function Inbox(props: {
     const pending = state.nextPending
     const at = Date.now()
     dispatch({ type: 'send', text: said, at })
+    record('send', { chars: said.length })
     setNow(at)
     // If it's still not confirmed by then, the row says so.
     setTimeout(() => setNow(Date.now()), SLOW_MS + 50)
@@ -245,38 +261,42 @@ export function Inbox(props: {
   )
   const open = useCallback(
     (card: Card) => {
+      record('card.open', { card: card.key, new: isNew(card) })
       dispatch({ type: 'open', key: card.key })
       if (isNew(card)) api.openCard(card.key)
     },
-    [api],
+    [api, record],
   )
   const toggle = useCallback(
     (card: Card) => {
+      record('card.click', { card: card.key, new: isNew(card) })
       dispatch({ type: 'toggle', key: card.key })
       if (isNew(card)) api.openCard(card.key)
       prompt.current?.focus()
     },
-    [api],
+    [api, record],
   )
   const answer = useCallback(
     (card: Card, a: Answer) => {
       problem(card.key, null)
       void api.answer(card.key, a).then((why) => {
+        record('card.answer', { card: card.key, answer: a, problem: why })
         const reason = why && whyOf(t, why)
         problem(card.key, reason)
         announce(reason === null ? t.spoken.answered(said(t, card, a)) : t.spoken.couldntAnswer(reason))
       })
     },
-    [announce, api, problem, t],
+    [announce, api, problem, record, t],
   )
   const undo = useCallback(
     (card: Card) =>
       void api.undo(card.key).then((why) => {
+        record('card.undo', { card: card.key, problem: why })
         const reason = why && whyOf(t, why)
         problem(card.key, reason)
         announce(reason === null ? t.spoken.undone(card.title) : t.spoken.couldntUndo(reason))
       }),
-    [announce, api, problem, t],
+    [announce, api, problem, record, t],
   )
   /** The snooze menu, for card `key`. */
   const openSnooze = (key: string) => {
@@ -287,6 +307,7 @@ export function Inbox(props: {
     setPopup(null)
     problem(card.key, null)
     void api.snooze(card.key, until).then((why) => {
+      record('card.snooze', { card: card.key, until, problem: why })
       const reason = why && whyOf(t, why)
       problem(card.key, reason)
       announce(
@@ -301,6 +322,7 @@ export function Inbox(props: {
   const unsnooze = (card: Card) => {
     setPopup(null)
     void api.unsnooze(card.key).then((why) => {
+      record('card.unsnooze', { card: card.key, problem: why })
       const reason = why && whyOf(t, why)
       problem(card.key, reason)
       announce(reason === null ? t.snooze.spoken.unsnoozed(card.title) : t.snooze.spoken.couldntUnsnooze(reason))
@@ -309,6 +331,7 @@ export function Inbox(props: {
   const snoozed = snoozing && state.view.cards.find((c) => c.key === snoozing.key && c.state !== 'held')
   // The card went (answered elsewhere, closed) while its menu or Custom snooze was open: they go too.
   if ((popup === 'snooze' || popup === 'custom') && !snoozed) setPopup(null)
+  if (popup === 'feedback' && (!dev.on || !state.view.cards.some((c) => c.key === feedbackFor))) setPopup(null)
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     // A popup's keys are its own: React brings them here from its portal, outside the inbox.
@@ -444,11 +467,31 @@ export function Inbox(props: {
           look={props.cards}
           now={now}
           problems={problems}
+          developer={dev.on}
+          feedback={feedbackCounts}
           onToggle={toggle}
           onAnswer={answer}
           onUndo={undo}
         />
       </div>
+      {dev.on && (
+        <FeedbackPopup
+          open={popup === 'feedback'}
+          cardKey={feedbackFor}
+          now={now}
+          onOpenChange={(open, key) => {
+            if (open && key) {
+              setFeedbackFor(key)
+              setPopup('feedback')
+            } else if (!open) setPopup((p) => (p === 'feedback' ? null : p))
+          }}
+          onSaved={() => {
+            setPopup(null)
+            announce(t.developer.saved)
+          }}
+          prompt={prompt}
+        />
+      )}
       <SnoozeMenu
         open={popup === 'snooze'}
         card={snoozed ?? null}
@@ -499,6 +542,9 @@ const Rows = memo(function Rows(props: {
   look: CardLook
   now: number
   problems: Record<string, string>
+  /** Developer mode: each row's id shows, and each card's feedback (how much, by key). */
+  developer: boolean
+  feedback: Record<string, number>
   onToggle: (card: Card) => void
   onAnswer: (card: Card, answer: Answer) => void
   onUndo: (card: Card) => void
@@ -528,6 +574,8 @@ const Rows = memo(function Rows(props: {
                 open={r.id === state.open}
                 now={now}
                 problem={props.problems[r.id] ?? null}
+                developer={props.developer}
+                feedback={props.feedback[r.id] ?? 0}
                 onToggle={props.onToggle}
                 onAnswer={props.onAnswer}
                 onUndo={props.onUndo}
@@ -541,6 +589,7 @@ const Rows = memo(function Rows(props: {
                 status={label(t, r.state, now)}
                 spoken={requestSpoken(t, r.text, r.state, now)}
                 selected={r.id === state.selected}
+                devId={props.developer ? r.id : null}
               />
             )}
           </Fragment>
@@ -564,6 +613,8 @@ const RequestRow = memo(function RequestRow(props: {
   /** What a screen reader says for it. */
   spoken: string
   selected: boolean
+  /** Developer mode: its id, shown. */
+  devId: string | null
 }) {
   const kept = props.kind === 'kept'
   return (
@@ -576,6 +627,11 @@ const RequestRow = memo(function RequestRow(props: {
       aria-selected={props.selected}
     >
       <span className="sr-only">{props.spoken}</span>
+      {props.devId && (
+        <code className="dev-id" data-testid="dev-id" translate="no" aria-hidden>
+          {props.devId}
+        </code>
+      )}
       {/* Where a card's priority is: what you said has none. */}
       <span className="no-priority" />
       <span className={`dot${kept ? ' kept' : ''}`} />

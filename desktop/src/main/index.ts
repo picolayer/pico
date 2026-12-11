@@ -35,6 +35,7 @@ import { colorsOf } from '../shared/look'
 import { EMPTY_VIEW, type Problem, type View, apply } from '../shared/protocol'
 import { withFiles } from '../shared/themes'
 import type { UpdateStatus } from '../shared/updates'
+import { developerMode } from './developer'
 import { type HubClient, follow, problemOf, startHub } from './hub'
 import { island } from './island'
 import { TEST, load, present, webPreferences } from './pages'
@@ -84,6 +85,8 @@ let hotkey: string | null = null
 let updates: UpdateStatus = { kind: 'notChecked' }
 let ready = false
 let launchedInFront = false
+/** Developer mode: its telemetry and feedback (on as Settings says). */
+const developer = developerMode({ dir, view: () => view, words: () => t })
 
 // ── Settings ──────────────────────────────────────────────────────────────────────────────
 
@@ -164,6 +167,7 @@ function applySettings(): void {
   if (surface) setSurface(settings.config.app.view)
   updateWindowBackground()
   if (settings.notice) console.warn(settings.notice)
+  developer.apply(config, settings.notice)
   menus()
   for (const w of BrowserWindow.getAllWindows()) tell(w.webContents, 'pico:settings', settings)
 }
@@ -189,7 +193,10 @@ function setSurface(name: SurfaceName): void {
 }
 
 /** Open Pico as the view picked. */
-const open = () => surface?.show()
+const open = () => {
+  developer.record('view.open', { view: settings?.config.app.view })
+  surface?.show()
+}
 
 /** Make `written` the hotkey; if it can't be read or registered, the one before stays, and
  * the result says why. */
@@ -203,7 +210,10 @@ function setHotkey(written: string): Said | null {
   }
   const previous = hotkey ? accelerator(hotkey) : null
   if (previous) globalShortcut.unregister(previous)
-  const toggle = () => surface?.toggle()
+  const toggle = () => {
+    developer.record('hotkey', { view: settings?.config.app.view })
+    surface?.toggle()
+  }
   if (!globalShortcut.register(accel, toggle)) {
     if (previous) globalShortcut.register(previous, toggle)
     return (t) => t.problems.hotkeyTaken(written)
@@ -259,9 +269,12 @@ function writeSetting(setting: Setting): string | null {
     // Apply it now, not when the watcher next looks; and once, not again when it does.
     applied = stamp()
     applySettings()
+    developer.record('settings.set', { setting })
     return null
   } catch (e) {
-    return e instanceof Error ? e.message : String(e)
+    const why = e instanceof Error ? e.message : String(e)
+    developer.record('settings.set', { setting, problem: why })
+    return why
   }
 }
 
@@ -307,7 +320,9 @@ function openSettings(category?: Category, section?: string): void {
   // Shown once it has painted in the theme (pico:painted), or after a second whatever happens.
   w.webContents.once('did-finish-load', () => setTimeout(show, 1000))
   showSettings = show
+  developer.record('settings.open', { category, section })
   w.on('closed', () => {
+    developer.record('settings.closed')
     settingsWindow = null
     showSettings = null
   })
@@ -449,6 +464,7 @@ function ringIcon() {
 
 function setUpdates(s: UpdateStatus): void {
   updates = s
+  developer.record('updates', { status: s })
   menus()
   for (const w of BrowserWindow.getAllWindows()) tell(w.webContents, 'pico:updates', s)
 }
@@ -490,6 +506,7 @@ async function connect(): Promise<void> {
         view = apply(view, e.patch)
         away = null
       } else away = e.why
+      developer.hub(e)
       relay(e)
     },
   )
@@ -529,6 +546,7 @@ function ipc(): void {
   hear('pico:unfollow', (e) => followers.delete(e.sender))
   hear('pico:dismiss', () => {
     testing.dismissed++
+    developer.record('view.dismiss', { view: settings?.config.app.view })
     surface?.dismiss()
   })
   hear('pico:closed', (e) => {
@@ -554,6 +572,7 @@ function ipc(): void {
   hear('pico:restart-update', () => restartToUpdate())
   hear('pico:trace', (_, ms) => {
     if (TRACE_FILE) appendFileSync(TRACE_FILE, `${ms}\n`)
+    developer.record('inbox.hub-to-screen', { ms })
   })
 }
 
@@ -596,6 +615,7 @@ app.once('did-become-active', () => {
 app.on('window-all-closed', () => {})
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
+  developer.quit()
   // A test's hub is its own; the real one keeps running for the next launch.
   if (TEST && hub) void hub.stop().catch(() => {})
 })

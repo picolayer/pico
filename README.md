@@ -75,6 +75,31 @@ cargo test --workspace && cargo clippy --workspace --all-targets -- -D warnings 
 cd desktop && bun run format && bun run typecheck && bun run lint && bun run test && bun run e2e
 ```
 
+## Developer mode
+
+Settings → General → Developer (or `enabled = true` under `[developer]`) turns it on, for
+debugging and making Pico better. Everything it keeps is in Pico's folder
+(`~/Library/Application Support/pico-next`) and never leaves the Mac.
+
+- **Ids**: every row starts with its id. `c34` is the card event 34 put up in `hub.db`, `m12` what
+  you said in event 12; an open card also says its seq, when it went up and where it stands. So a
+  screenshot names the exact card:
+  `sqlite3 hub.db "select seq, at, actor, kind, body from events where seq = 34 or body like '%\"card\":\"c34\"%'"`
+  is its whole story (put up, opened, answered, snoozed…).
+- **Telemetry**, `developer/telemetry.jsonl`: one JSON object a line, `{"at", "event", "page", …}`.
+  `telemetry.started` (versions, the Mac, its screens), `settings.applied` and `settings.set`,
+  `hub.call` (method, path, what was sent, status, ms), `hub.loaded`, `hub.patch`, `hub.away`,
+  `view.open` / `view.dismiss` / `hotkey`, `key` (the key's name, "char" for what's typed, and the
+  ms until a frame showed it), `click`, `popup`, `lens`, `send`, `card.open` / `card.answer` /
+  `card.undo` / `card.snooze` / `card.unsnooze`, `long-task`, `error`, `window.console`,
+  `window.gone`, `process.gone`, `app.metrics` (each process's CPU and memory, every minute),
+  `feedback.added`, `app.quit`. Past 20 MB it starts again, the one before kept as
+  `telemetry.1.jsonl`. The hub's own log is `hub.log`.
+- **Feedback**, `developer/feedback.jsonl`: the button beside Snooze on a card leaves a comment
+  (⌘Return keeps it). A line each: `{"id", "at", "card", "comment", "page", "version",
+  "snapshot"}`, the snapshot being the card as it was. It's for going over later: it's kept out of
+  `hub.db`, so Pico's lead never reads it.
+
 ## Adding a language
 
 Every word Pico shows or says is in `desktop/src/shared/i18n/en.ts`. A language is a copy of it

@@ -4,13 +4,16 @@ import * as React from 'react'
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import { cn } from '@/lib/utils'
 
-function Popover({ ...props }: PopoverPrimitive.Root.Props) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+function Popover<Payload = unknown>({ ...props }: PopoverPrimitive.Root.Props<Payload>) {
+  return <PopoverPrimitive.Root<Payload> data-slot="popover" {...props} />
 }
 
-function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+function PopoverTrigger<Payload = unknown>({ ...props }: PopoverPrimitive.Trigger.Props<Payload>) {
+  return <PopoverPrimitive.Trigger<Payload> data-slot="popover-trigger" {...props} />
 }
+
+/** For a popover opened from triggers elsewhere (each card's, for one popover). */
+const createPopoverHandle = PopoverPrimitive.createHandle
 
 function PopoverContent({
   className,
@@ -63,4 +66,4 @@ function PopoverDescription({ className, ...props }: PopoverPrimitive.Descriptio
   )
 }
 
-export { Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger }
+export { createPopoverHandle, Popover, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle, PopoverTrigger }

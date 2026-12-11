@@ -519,6 +519,152 @@ button.icon[data-popup-open] {
   }
 }
 
+/* Developer mode (inbox/Feedback.tsx): beside Snooze, a button to leave feedback on the card (at
+   the end, a held card having no Snooze). */
+.feedback-button {
+  display: flex;
+  visibility: hidden;
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 34px;
+  translate: 0 -50%;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--pico-muted);
+}
+
+.card.held .feedback-button {
+  inset-inline-end: 8px;
+}
+
+.feedback-button:hover,
+.feedback-button[data-popup-open] {
+  color: var(--pico-text);
+  background: color-mix(in oklab, var(--pico-text) 10%, transparent);
+}
+
+.feedback-button[data-popup-open] {
+  visibility: visible;
+}
+
+@media (hover: hover) {
+  .card:hover .feedback-button {
+    visibility: visible;
+  }
+}
+
+/* Developer mode: a row's id first in it, in the system's monospace (c34, m12), with how much
+   feedback a card has had. Outlined, not shaded: its text on the row's own colour stays as clear
+   as the row's. */
+.dev-id {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: 1px solid var(--pico-border-strong);
+  border-radius: 4px;
+  color: var(--pico-muted);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 10.5px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.dev-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dev-details {
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.dev-details code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+.feedback-popup {
+  gap: 8px;
+}
+
+.feedback-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.feedback-earlier {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 120px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--small);
+}
+
+.feedback-earlier li {
+  display: flex;
+  gap: 6px;
+}
+
+.feedback-earlier .when {
+  flex: none;
+  color: var(--pico-muted);
+}
+
+.feedback-comment {
+  width: 100%;
+  resize: vertical;
+  padding: 6px 8px;
+  border: 1px solid var(--input);
+  border-radius: var(--r-control);
+  background: color-mix(in oklab, var(--input) 30%, transparent);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.feedback-comment:focus-visible {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 30%, transparent);
+}
+
+.feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.feedback-actions kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+/* Settings → General → Developer: each with a line saying what it is. */
+.developer-setting > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.developer-setting code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
 /* Snoozed (shown with Show snoozed): fainter, saying when it comes back where its age was. */
 .card.later .text,
 .card.later .lead,
