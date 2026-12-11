@@ -214,7 +214,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
   - [x] That jumped too fast: Add option puts a new row at the end to set up, kept (and offered)
     and put in order once it's confirmed (✓ or Return; × throws it away). A row changed is kept
     as it changes but stays where it is until its ✓ puts the list in order.
-  - [x] Confirm is a dark button that says Confirm, at the bottom left under the row added (in
+  - [x] Confirm is a button (the standard primary, as a card's suggested action) that says Confirm, at the bottom left under the row added (in
     place of Add option); a line sets the row being added apart from those kept.
 - [x] Settings has no descriptions under its settings: Developer mode's is gone, and Feedback just
   says how many comments.

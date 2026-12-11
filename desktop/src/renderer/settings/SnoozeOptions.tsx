@@ -264,7 +264,7 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
       {/* Added or changed: Confirm keeps it and puts the list in order. */}
       {draft || changed.length > 0 ? (
         <div className="snooze-foot">
-          <Button className="snooze-confirm" data-testid="snooze-confirm" onClick={confirm}>
+          <Button data-testid="snooze-confirm" onClick={confirm}>
             {st.confirm}
           </Button>
         </div>
