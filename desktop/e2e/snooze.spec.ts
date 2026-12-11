@@ -193,3 +193,23 @@ test('Settings → Inbox → Snooze: options changed, added and removed are writ
   await expect(rows).toHaveCount(6)
   await app.close()
 })
+
+test('a card going while its menu is open (snoozed by it) leaves the menu where it was, not in the window’s corner', async () => {
+  const { app, view: v } = await twoCards()
+  const green = v.getByTestId('card').nth(1)
+  await green.hover()
+  await green.getByTestId('snooze').click()
+  const menu = v.getByTestId('snooze-menu')
+  await expect(menu).toBeVisible()
+  // Grown in.
+  await expect.poll(() => menu.evaluate((el) => el.getAnimations().length)).toBe(0)
+  const before = (await menu.boundingBox())!
+  // As snoozing it does: the card (and its button) leaves the list while the menu fades out.
+  await green.evaluate((el) => {
+    ;(el as HTMLElement).hidden = true
+  })
+  await v.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const after = (await menu.boundingBox())!
+  expect([Math.round(after.x), Math.round(after.y)]).toEqual([Math.round(before.x), Math.round(before.y)])
+  await app.close()
+})

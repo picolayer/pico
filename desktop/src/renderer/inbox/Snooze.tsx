@@ -4,8 +4,8 @@
 // and Custom… for any time (CustomSnooze.tsx). A snoozed card (shown with Show snoozed) can be
 // brought back from it too.
 
-import { type RefObject, memo } from 'react'
-import { AlarmClock, AlarmClockOff } from 'lucide-react'
+import { type RefObject, memo, useMemo, useRef } from 'react'
+import { AlarmClock, AlarmClockOff, Infinity as Forever } from 'lucide-react'
 import type { Card } from '../../shared/protocol'
 import { type SnoozeOption, snoozeMenu } from '../../shared/snooze'
 import {
@@ -66,6 +66,7 @@ export function SnoozeMenu(props: {
   const t = useT()
   const { card } = props
   const choices = props.open ? snoozeMenu(t, props.options, new Date(props.at)) : []
+  const anchor = useLastPlace(card?.key ?? null)
   return (
     <DropdownMenu<string>
       handle={snoozeHandle}
@@ -76,6 +77,7 @@ export function SnoozeMenu(props: {
       }
     >
       <DropdownMenuContent
+        anchor={anchor}
         align="end"
         className="snooze-menu w-max"
         finalFocus={props.prompt}
@@ -101,7 +103,11 @@ export function SnoozeMenu(props: {
         {card && (
           <>
             <DropdownMenuItem data-testid="snooze-indefinitely" onClick={() => props.onSnooze(card, null)}>
-              {t.snooze.indefinitely}
+              <span>{t.snooze.indefinitely}</span>
+              {/* Where the others say when: never, until it's brought back. */}
+              <DropdownMenuShortcut>
+                <Forever size={14} />
+              </DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem data-testid="snooze-custom" onClick={() => props.onCustom(card)}>
@@ -112,4 +118,24 @@ export function SnoozeMenu(props: {
       </DropdownMenuContent>
     </DropdownMenu>
   )
+}
+
+/** Card `key`'s button, as the menu is placed by it: where it is, or where it last was once it's
+ * gone. A card snoozed goes from the inbox at once, its button with it, while the menu is still
+ * fading out; placed by nothing, the menu would flash in the window's corner. */
+function useLastPlace(key: string | null) {
+  const last = useRef<{ key: string; rect: DOMRect } | null>(null)
+  return useMemo(() => {
+    const button = () => (key === null ? null : document.getElementById(snoozeTriggerId(key)))
+    return {
+      getBoundingClientRect: () => {
+        const r = button()?.getBoundingClientRect()
+        if (key !== null && r && (r.width > 0 || r.height > 0)) last.current = { key, rect: r }
+        return (last.current?.key === key ? last.current.rect : r) ?? new DOMRect()
+      },
+      get contextElement() {
+        return button() ?? undefined
+      },
+    }
+  }, [key])
 }
