@@ -122,29 +122,32 @@ export const CardRow = memo(function CardRow(props: {
       data-new={isNew(card) || undefined}
       role="none"
     >
-      <div
-        className="card-head"
-        id={props.id}
-        role="option"
-        aria-selected={props.selected}
-        aria-describedby={showsBody ? body : undefined}
-        onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}
-      >
-        <span className="sr-only">{cardSpoken(t, card, props.now)}</span>
-        {showsBody && (
-          <span id={body} hidden>
-            {cardBodySpoken(t, card, props.problem)}
+      {/* Its first row: the head, and the snooze button over the head's end, centred on it. */}
+      <div className="card-top" role="none">
+        <div
+          className="card-head"
+          id={props.id}
+          role="option"
+          aria-selected={props.selected}
+          aria-describedby={showsBody ? body : undefined}
+          onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}
+        >
+          <span className="sr-only">{cardSpoken(t, card, props.now)}</span>
+          {showsBody && (
+            <span id={body} hidden>
+              {cardBodySpoken(t, card, props.problem)}
+            </span>
+          )}
+          <span className="parts" aria-hidden>
+            {props.look.show.map((p) => (
+              <Fragment key={p}>{part(p)}</Fragment>
+            ))}
           </span>
-        )}
-        <span className="parts" aria-hidden>
-          {props.look.show.map((p) => (
-            <Fragment key={p}>{part(p)}</Fragment>
-          ))}
-        </span>
-      </div>
-      {/* Beside its option, not in it: an option holds nothing else a screen reader could reach
+        </div>
+        {/* Beside its option, not in it: an option holds nothing else a screen reader could reach
           (⌘S is said with the card). */}
-      {!held && <SnoozeButton cardKey={card.key} />}
+        {!held && <SnoozeButton cardKey={card.key} />}
+      </div>
       {showsBody && <CardBody card={card} problem={props.problem} onAnswer={(a) => props.onAnswer(card, a)} />}
     </div>
   )

@@ -193,6 +193,13 @@ Everything asked for, in order, ticked when it's done. The design they come from
   brings one back; the hub keeps a snoozed card later and brings it back new on time.
   *Built; waiting on your review.*
   - [x] The menu was too wide: it's as wide as what it says now.
+  - [x] Custom… opened glitchily, a small window in the top left first: the closing menu lost its
+    place (the card's button vanished under it) and the dialog was centred by a translate its
+    opening animation fought. The button keeps its place hidden; a viewport centres the dialog.
+  - [x] Settings → Inbox → Snooze: the rows' controls didn't line up; they're columns now, and in a
+    narrow window what the menu calls each one sits over when.
+  - [x] The snooze button wasn't in the middle of the card's row (at a larger text size): it's
+    centred on the row now.
 - [x] Bug: hovering over cards and menus didn't highlight them. A card a click would open is shaded
   as the pointer goes over it (half the picked one's shade); a menu's or list's item is shaded as
   it's highlighted, by the pointer or ↑/↓ (it was shaded only while focused, and the pointer

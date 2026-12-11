@@ -475,12 +475,15 @@ button.icon[data-popup-open] {
 }
 
 /* Snoozing (inbox/Snooze.tsx): a button over the end of the card's first row, where its age was,
-   while the pointer is over the card or its menu is open. */
+   while the pointer is over the card or its menu is open. Hidden, it keeps its place: its menu is
+   placed by it, closing too (gone, the menu would jump to the window's corner as it fades). */
 .snooze-button {
-  display: none;
+  display: flex;
+  visibility: hidden;
   position: absolute;
-  top: 5px;
+  top: 50%;
   inset-inline-end: 8px;
+  translate: 0 -50%;
   align-items: center;
   justify-content: center;
   width: 22px;
@@ -499,7 +502,7 @@ button.icon[data-popup-open] {
 }
 
 .snooze-button[data-popup-open] {
-  display: flex;
+  visibility: visible;
 }
 
 .card:has(.snooze-button[data-popup-open]) .status {
@@ -508,7 +511,7 @@ button.icon[data-popup-open] {
 
 @media (hover: hover) {
   .card:hover .snooze-button {
-    display: flex;
+    visibility: visible;
   }
 
   .card:hover .status {
@@ -690,6 +693,10 @@ button.icon[data-popup-open] {
 .calendar td button:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
+}
+
+.card-top {
+  position: relative;
 }
 
 .card-head {
@@ -1232,51 +1239,76 @@ button.icon:hover {
   list-style: none;
 }
 
+/* Columns, the same in every row whatever it says: what it is (In, or a day), how many or "at",
+   the unit or the time, what the menu calls it and when, and ×. */
+.snooze-options {
+  container-type: inline-size;
+}
+
 .snooze-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 6.5rem 5.25rem 7rem minmax(0, 1fr) 24px;
   align-items: center;
   gap: 8px;
 }
 
-.snooze-row .kind {
-  width: 120px;
-}
-
-.snooze-row .amount {
-  width: 96px;
-}
-
-.snooze-row .unit {
-  width: 100px;
+.snooze-row > .kind,
+.snooze-row > .amount,
+.snooze-row > .unit,
+.snooze-row > .time-field {
+  width: 100%;
+  min-width: 0;
 }
 
 .snooze-row .at {
-  width: 96px;
   text-align: center;
   font-size: var(--small);
   color: var(--pico-muted);
 }
 
-.snooze-row .time-field {
-  width: 100px;
-}
-
 .snooze-row .fill {
-  flex: 1;
+  display: none;
 }
 
 .snooze-preview {
   display: flex;
+  justify-content: flex-end;
   gap: 8px;
+  min-width: 0;
   white-space: nowrap;
   font-size: 12px;
 }
 
+.snooze-preview > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .snooze-preview .when {
-  min-width: 72px;
+  flex: none;
+  min-width: 4.5rem;
   color: var(--pico-muted);
   font-variant-numeric: tabular-nums;
   text-align: end;
+}
+
+/* Narrow (Settings at its first size): what the menu calls it over when, at the row's end. */
+@container (width < 36rem) {
+  .snooze-preview {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    font-size: var(--small);
+    line-height: 1.25;
+  }
+
+  .snooze-preview > * {
+    max-width: 100%;
+  }
+
+  .snooze-preview .when {
+    min-width: 0;
+  }
 }
 
 .snooze-row button.icon {

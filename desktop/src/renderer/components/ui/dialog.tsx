@@ -1,5 +1,7 @@
 // Pico: a dialog over the window it's in, without a backdrop (the island's window is mostly
-// see-through, so a backdrop would dim a box around it), centred where the window is.
+// see-through, so a backdrop would dim a box around it), centred where the window is: by a
+// viewport the size of the window, not by moving the dialog half its size back, which its growing
+// in as it opens would fight with for a frame.
 
 import * as React from 'react'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
@@ -21,23 +23,25 @@ function DialogContent({
 }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Popup
-        data-slot="dialog-content"
-        className={cn(
-          'fixed top-1/2 left-1/2 z-50 flex w-[26rem] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-xl bg-popover p-4 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
-          className,
-        )}
-        {...props}
-      >
-        {children}
-        <DialogPrimitive.Close
-          className="absolute end-3 top-3 flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
-          aria-label={close}
-          data-testid="dialog-close"
+      <DialogPrimitive.Viewport className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
+        <DialogPrimitive.Popup
+          data-slot="dialog-content"
+          className={cn(
+            'pointer-events-auto relative flex w-[26rem] max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-xl bg-popover p-4 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+            className,
+          )}
+          {...props}
         >
-          <X size={14} />
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Popup>
+          {children}
+          <DialogPrimitive.Close
+            className="absolute end-3 top-3 flex size-6 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30"
+            aria-label={close}
+            data-testid="dialog-close"
+          >
+            <X size={14} />
+          </DialogPrimitive.Close>
+        </DialogPrimitive.Popup>
+      </DialogPrimitive.Viewport>
     </DialogPrimitive.Portal>
   )
 }

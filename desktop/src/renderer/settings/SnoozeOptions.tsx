@@ -158,7 +158,7 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
                 </>
               )}
               <span className="fill" />
-              <span className="snooze-preview" data-testid="snooze-preview">
+              <span className="snooze-preview" data-testid="snooze-preview" title={name}>
                 <span>{name}</span>
                 <span className="when">{offered?.when ?? ''}</span>
               </span>

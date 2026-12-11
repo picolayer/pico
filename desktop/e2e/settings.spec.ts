@@ -196,7 +196,8 @@ test('Inbox â†’ Cards: a part turned off goes from the preview and the inbox; â†
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green', summary: 'all 12 checks passed' })
   await expect(view.getByTestId('card')).toHaveCount(1)
   const preview = settings.getByTestId('card-preview')
-  expect(await partsOf(preview)).toEqual(['unread', 'priority', 'type', 'title', 'summary', 'age'])
+  // Drawn once Settings has its settings (the Inbox category is the last made).
+  await expect.poll(() => partsOf(preview)).toEqual(['unread', 'priority', 'type', 'title', 'summary', 'age'])
   expect(await partsOf(view)).toEqual(['unread', 'priority', 'type', 'title', 'summary', 'age'])
 
   await settings.getByTestId('show-age').click()
