@@ -249,7 +249,7 @@ export function rows(s: PanelState, now: number): Row[] {
 
 /** A problem in `t`'s language: the hub's code said its way, or the hub's own words. */
 export function whyOf(t: Messages, p: Problem): string {
-  return t.hub[p.code] ?? p.message
+  return (Object.hasOwn(t.hub, p.code) ? t.hub[p.code] : undefined) ?? p.message
 }
 
 /** What a request row's right side says. */

@@ -6,10 +6,9 @@
 // Keys, with the cursor in the prompt: Return sends what you typed. With nothing typed, ↑ and ↓
 // pick a row, → or Return opens the card picked, Return again takes its suggestion (a note's
 // Done), ⌘1–⌘9 take any of its options, ← closes it, and ⌘Z takes back the last answer while it's
-// held. ⌘S snoozes the card picked (Snooze.tsx), as its button does under the pointer. ⌘F finds,
-// ⇧⌘F adds a filter, ⌘G shows the display options. Esc closes the card, then
-// lets the row go, then clears what you typed, then closes Find, then puts Pico away where it goes
-// away (`onDismiss`). In Find, Return goes to what it found and Esc clears it, then closes it.
+// held. ⌘S snoozes the card picked (Snooze.tsx). ⌘F finds, ⇧⌘F adds a filter, ⌘G shows the
+// display options. Esc closes the card, then lets the row go, then clears what you typed, then
+// closes Find, then puts Pico away where it goes away (`onDismiss`). In Find, Return goes to what it found and Esc clears it, then closes it.
 //
 // To a screen reader the prompt is a combo box over the inbox's list: the row picked is said as ↑
 // and ↓ move (each whole, shared/spoken.ts), and what happens is said as it does (a card
@@ -21,6 +20,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useMemo,
@@ -50,7 +50,7 @@ import {
   whyOf,
 } from '../../shared/panel'
 import type { Messages } from '../../shared/i18n'
-import { type Answer, type Card, actions, isNew, primary } from '../../shared/protocol'
+import { type Answer, type Card, type Problem, actions, isNew, primary } from '../../shared/protocol'
 import { type SnoozeOption, whenText } from '../../shared/snooze'
 import { arrivalSpoken, requestSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
@@ -98,8 +98,10 @@ export function Inbox(props: {
   snooze: SnoozeOption[]
   onDismiss?: () => void
   onSettings?: () => void
-  /** A popup (filters, display options) opened over the inbox, or closed. */
+  /** Something opened over the inbox (a menu, a popover, a dialog), or closed. */
   onPopup?: (open: boolean) => void
+  /** Something's typed in the prompt, or not any more. */
+  onTyping?: (typing: boolean) => void
   /** Shown and in use (unless said otherwise): the island isn't while it goes back into the notch,
    * and then what's open over the inbox closes, so nothing is left floating where it was. */
   active?: boolean
@@ -144,8 +146,10 @@ export function Inbox(props: {
     window.addEventListener('blur', close)
     return () => window.removeEventListener('blur', close)
   }, [])
-  const { onPopup } = props
+  const { onPopup, onTyping } = props
   useEffect(() => onPopup?.(popup !== null), [onPopup, popup])
+  const typing = text.trim() !== ''
+  useEffect(() => onTyping?.(typing), [onTyping, typing])
   useEffect(() => record('popup', { popup }), [record, popup])
   const setLens = useCallback((lens: Partial<Lens>) => dispatch({ type: 'lens', lens }), [])
   const { lens } = state
@@ -220,15 +224,17 @@ export function Inbox(props: {
     else if (arrived.length > 1) announce(t.spoken.arrivedMany(arrived.length))
   }, [announce, cards, state.loaded, t])
   // What's left as you find or filter, once you pause.
-  const showing = ids(state).length
+  const shown = useMemo(() => ids(state), [state])
   const lensKey = JSON.stringify(lens)
   const lensWas = useRef(lensKey)
+  // Said as it is when the pause ends, whatever arrived meanwhile.
+  const sayShown = useEffectEvent(() => announce(t.spoken.shown(shown.length)))
   useEffect(() => {
     if (lensKey === lensWas.current) return
     lensWas.current = lensKey
-    const timer = setTimeout(() => announce(t.spoken.shown(showing)), 600)
+    const timer = setTimeout(sayShown, 600)
     return () => clearTimeout(timer)
-  }, [announce, lensKey, showing, t])
+  }, [lensKey])
 
   const send = () => {
     const said = text.trim()
@@ -276,27 +282,42 @@ export function Inbox(props: {
     },
     [api, record],
   )
-  const answer = useCallback(
-    (card: Card, a: Answer) => {
+  /** Something asked of the hub for `card` (`asked`): logged as `event`, why it didn't take shown
+   * on the card, and said (`done`, or `failed` why). */
+  const act = useCallback(
+    (
+      card: Card,
+      event: string,
+      data: Record<string, unknown>,
+      asked: Promise<Problem | null>,
+      done: string,
+      failed: (why: string) => string,
+    ) => {
       problem(card.key, null)
-      void api.answer(card.key, a).then((why) => {
-        record('card.answer', { card: card.key, answer: a, problem: why })
+      void asked.then((why) => {
+        record(event, { card: card.key, ...data, problem: why })
         const reason = why && whyOf(t, why)
         problem(card.key, reason)
-        announce(reason === null ? t.spoken.answered(said(t, card, a)) : t.spoken.couldntAnswer(reason))
+        announce(reason === null ? done : failed(reason))
       })
     },
-    [announce, api, problem, record, t],
+    [announce, problem, record, t],
+  )
+  const answer = useCallback(
+    (card: Card, a: Answer) =>
+      act(
+        card,
+        'card.answer',
+        { answer: a },
+        api.answer(card.key, a),
+        t.spoken.answered(said(t, card, a)),
+        t.spoken.couldntAnswer,
+      ),
+    [act, api, t],
   )
   const undo = useCallback(
-    (card: Card) =>
-      void api.undo(card.key).then((why) => {
-        record('card.undo', { card: card.key, problem: why })
-        const reason = why && whyOf(t, why)
-        problem(card.key, reason)
-        announce(reason === null ? t.spoken.undone(card.title) : t.spoken.couldntUndo(reason))
-      }),
-    [announce, api, problem, record, t],
+    (card: Card) => act(card, 'card.undo', {}, api.undo(card.key), t.spoken.undone(card.title), t.spoken.couldntUndo),
+    [act, api, t],
   )
   /** The snooze menu, for card `key`. */
   const openSnooze = (key: string) => {
@@ -305,28 +326,27 @@ export function Inbox(props: {
   }
   const snooze = (card: Card, until: number | null) => {
     setPopup(null)
-    problem(card.key, null)
-    void api.snooze(card.key, until).then((why) => {
-      record('card.snooze', { card: card.key, until, problem: why })
-      const reason = why && whyOf(t, why)
-      problem(card.key, reason)
-      announce(
-        reason !== null
-          ? t.snooze.spoken.couldnt(reason)
-          : until === null
-            ? t.snooze.spoken.snoozedSomeday(card.title)
-            : t.snooze.spoken.snoozed(card.title, whenText(t, until, new Date())),
-      )
-    })
+    act(
+      card,
+      'card.snooze',
+      { until },
+      api.snooze(card.key, until),
+      until === null
+        ? t.snooze.spoken.snoozedSomeday(card.title)
+        : t.snooze.spoken.snoozed(card.title, whenText(t, until, new Date())),
+      t.snooze.spoken.couldnt,
+    )
   }
   const unsnooze = (card: Card) => {
     setPopup(null)
-    void api.unsnooze(card.key).then((why) => {
-      record('card.unsnooze', { card: card.key, problem: why })
-      const reason = why && whyOf(t, why)
-      problem(card.key, reason)
-      announce(reason === null ? t.snooze.spoken.unsnoozed(card.title) : t.snooze.spoken.couldntUnsnooze(reason))
-    })
+    act(
+      card,
+      'card.unsnooze',
+      {},
+      api.unsnooze(card.key),
+      t.snooze.spoken.unsnoozed(card.title),
+      t.snooze.spoken.couldntUnsnooze,
+    )
   }
   const snoozed = snoozing && state.view.cards.find((c) => c.key === snoozing.key && c.state !== 'held')
   // The card went (answered elsewhere, closed) while its menu or Custom snooze was open: they go too.
@@ -358,7 +378,7 @@ export function Inbox(props: {
           e.preventDefault()
           answer(card, a.answer)
         }
-      } else if (e.key === 'z' && !e.shiftKey && !typed) {
+      } else if (e.code === 'KeyZ' && !e.shiftKey && !typed) {
         const held = lastHeld(state)
         if (held) {
           e.preventDefault()
@@ -384,7 +404,7 @@ export function Inbox(props: {
       else if (typed) setText('')
       else if (finding) closeFind()
       else props.onDismiss?.()
-    } else if (e.key === 'ArrowDown' && ids(state).length > 0) {
+    } else if (e.key === 'ArrowDown' && shown.length > 0) {
       e.preventDefault()
       dispatch({ type: 'down' })
     } else if (e.key === 'ArrowUp' && state.selected !== null) {
@@ -558,7 +578,7 @@ const Rows = memo(function Rows(props: {
       <div className="rows" role="listbox" id={props.listId} aria-label={t.inbox.heading}>
         {all.map((r) => (
           <Fragment key={r.id}>
-            {/* The rows say what a group's head does (priority, type). */}
+            {/* Hidden from screen readers: each row already says its priority and type. */}
             {r.heads !== null && (
               <div className="group-head" data-testid="group" aria-hidden>
                 {groupName(t, r.heads)}

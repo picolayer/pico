@@ -84,3 +84,16 @@ describe('accessibility, in config.toml', () => {
     expect(after.split('\n').length).toBe(start.split('\n').length)
   })
 })
+
+describe('a setting written over several lines', () => {
+  it('is changed whole, keeping the comment after it', () => {
+    const text =
+      '[inbox.snooze]\n# What a menu offers.\noptions = [\n  "in 15 minutes", # soon\n  "tomorrow at 09:00",\n] # mine\nother = 1\n'
+    const after = set(text.replace('other = 1\n', ''), {
+      kind: 'snoozeOptions',
+      value: [{ kind: 'in', amount: 5, unit: 'minutes' }],
+    })
+    expect(after).toBe('[inbox.snooze]\n# What a menu offers.\noptions = ["in 5 minutes"] # mine\n')
+    expect(parse(after).inbox.snooze.options).toEqual([{ kind: 'in', amount: 5, unit: 'minutes' }])
+  })
+})

@@ -73,7 +73,7 @@ export function Window() {
       {sidebar && (
         <nav className="sidebar">
           {toggle}
-          <button type="button" className="selected" data-testid="place-inbox">
+          <button type="button" className="selected" aria-current="page" data-testid="place-inbox">
             <InboxIcon size={14} />
             {t.inbox.heading}
           </button>

@@ -52,7 +52,7 @@ export function messages(language: Language): Messages {
   return m
 }
 
-const isLanguage = (tag: string): tag is Language => tag in CATALOGS
+const isLanguage = (tag: string): tag is Language => Object.hasOwn(CATALOGS, tag)
 
 /** The language to speak: `asked` (a tag, or "system"), else the first of `preferred` (macOS's,
  * most preferred first) Pico has, matched by the language alone if not by region too. */

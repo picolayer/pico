@@ -144,6 +144,36 @@ function commentStart(line: string): number {
   return -1
 }
 
+/** The last line of the value set on line `i`: a list, a table or a string may run on over more. */
+function valueEnd(lines: string[], i: number): number {
+  let depth = 0
+  let long: string | null = null
+  for (let j = i; j < lines.length; j++) {
+    const line = j === i ? lines[j].slice(lines[j].indexOf('=') + 1) : lines[j]
+    let quote: string | null = null
+    for (let k = 0; k < line.length; k++) {
+      const c = line[k]
+      if (long) {
+        if (line.startsWith(long, k)) {
+          long = null
+          k += 2
+        }
+      } else if (quote) {
+        if (c === '\\' && quote === '"') k++
+        else if (c === quote) quote = null
+      } else if (line.startsWith('"""', k) || line.startsWith("'''", k)) {
+        long = line.slice(k, k + 3)
+        k += 2
+      } else if (c === '"' || c === "'") quote = c
+      else if (c === '#') break
+      else if (c === '[' || c === '{') depth++
+      else if (c === ']' || c === '}') depth--
+    }
+    if (depth <= 0 && !long) return j
+  }
+  return lines.length - 1
+}
+
 /** `text` with `s` set: each line changed in place, added to its table, or the table added. */
 export function set(text: string, s: Setting): string {
   return places(s).reduce(setOne, text)
@@ -170,9 +200,12 @@ function setOne(text: string, { table, key, value }: Place): string {
     for (let i = start + 1; i < end; i++) {
       const m = isKey.exec(lines[i])
       if (!m) continue
-      const at = commentStart(lines[i])
-      const comment = at === -1 ? '' : ` ${lines[i].slice(at)}`
-      lines[i] = `${m[1]}${key} = ${value}${comment}`
+      // Its whole value, however many lines it ran over, becomes the one line; what's after it
+      // (a comment) stays.
+      const last = valueEnd(lines, i)
+      const at = commentStart(lines[last])
+      const comment = at === -1 ? '' : ` ${lines[last].slice(at)}`
+      lines.splice(i, last - i + 1, `${m[1]}${key} = ${value}${comment}`)
       return lines.join('\n')
     }
     // After the table's last setting, so it doesn't land under the next table's comments.

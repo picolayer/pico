@@ -179,6 +179,7 @@ export function CardDesigner(props: { look: CardLook; write: (s: Setting) => voi
               onPointerMove={follow}
               onPointerUp={drop}
               onPointerCancel={() => setDrag(null)}
+              onLostPointerCapture={() => setDrag(null)}
               onKeyDown={(e) => {
                 const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1
                 if (to < 0 || to >= order.length) return

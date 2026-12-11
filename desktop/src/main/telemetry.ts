@@ -39,7 +39,8 @@ export class Telemetry {
     const at = new Date().toISOString()
     let line: string
     try {
-      line = JSON.stringify({ at, event, ...data })
+      // When and what first in the line, and never what `data` says they are.
+      line = JSON.stringify(Object.assign({ at, event, ...data }, { at, event }))
     } catch (e) {
       line = JSON.stringify({ at, event, unwritable: String(e) })
     }

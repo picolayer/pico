@@ -14,7 +14,7 @@ import { useT } from '../i18n'
 /** The popup every card's button opens, telling it which card (by key). */
 const feedbackHandle = createPopoverHandle<string>()
 
-export const feedbackTriggerId = (key: string) => `feedback-${key}`
+const feedbackTriggerId = (key: string) => `feedback-${key}`
 
 /** A card's button (the pointer's: the keyboard's way is the card's id, in a screenshot). */
 export const FeedbackButton = memo(function FeedbackButton(props: { cardKey: string }) {
@@ -22,7 +22,6 @@ export const FeedbackButton = memo(function FeedbackButton(props: { cardKey: str
   return (
     <PopoverTrigger<string>
       handle={feedbackHandle}
-      payload={props.cardKey}
       id={feedbackTriggerId(props.cardKey)}
       data-card={props.cardKey}
       className="feedback-button"
@@ -44,7 +43,7 @@ export function FeedbackPopup(props: {
   now: number
   onOpenChange: (open: boolean, key: string | null) => void
   /** Kept: say so. */
-  onSaved: (key: string) => void
+  onSaved: () => void
   prompt: RefObject<HTMLInputElement | null>
 }) {
   const t = useT()
@@ -68,7 +67,7 @@ export function FeedbackPopup(props: {
       setProblem(why)
       if (why === null) {
         setText('')
-        props.onSaved(key)
+        props.onSaved()
       }
     })
   }

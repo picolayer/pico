@@ -22,8 +22,7 @@ type Phase = 'rest' | 'open' | 'closing'
 /** How long it takes to go back into the notch (styles.css, .island). */
 const CLOSING_MS = 200
 
-/** The pointer resting on the notch this long opens it; off the island this long, it closes (as
- * the previous Pico did). */
+/** The pointer resting on the notch this long opens it; off the island this long, it closes. */
 const HOVER_OPEN_MS = 70
 const HOVER_CLOSE_MS = 90
 
@@ -55,8 +54,10 @@ export function Island() {
   const [shape, setShape] = useState<IslandShape>({ notch: null, menuBar: 24 })
   /** The pointer is on it (at rest: where the notch is, or would be). */
   const [pointerOn, setPointerOn] = useState(false)
-  /** A popup (filters, display options) is open over the inbox: it may reach past the island. */
+  /** Something is open over the inbox (a menu, a dialog): it may reach past the island. */
   const [popup, setPopup] = useState(false)
+  /** Something's typed in the prompt: leaving the island doesn't close it then. */
+  const typed = useRef(false)
   const [phase, setPhase] = useState<Phase>('rest')
   /** Open and done growing: its height follows what it shows at once, never cut off on the way. */
   const [settled, setSettled] = useState(false)
@@ -66,8 +67,13 @@ export function Island() {
   const [bodyHeight, setBodyHeight] = useState(0)
 
   useEffect(() => {
-    void api.islandShape().then(setShape)
-    return api.onIslandShape(setShape)
+    // The first answer, unless a newer shape came first.
+    let heard = false
+    void api.islandShape().then((s) => !heard && setShape(s))
+    return api.onIslandShape((s) => {
+      heard = true
+      setShape(s)
+    })
   }, [api])
   const opens = shown?.settings.config.app.island_opens ?? 'hover'
   // Opening on hover: the pointer resting on the notch opens it; leaving the island closes it,
@@ -77,7 +83,7 @@ export function Island() {
     setPointerOn(inside)
     clearTimeout(hovering.current)
     if (opens !== 'hover') return
-    const typing = (document.querySelector<HTMLInputElement>('[data-testid=prompt]')?.value ?? '').trim() !== ''
+    const typing = typed.current
     if (inside && phase !== 'open') hovering.current = window.setTimeout(() => api.openIsland(), HOVER_OPEN_MS)
     else if (!inside && phase === 'open' && !typing) {
       hovering.current = window.setTimeout(() => api.dismiss(), HOVER_CLOSE_MS)
@@ -222,6 +228,9 @@ export function Island() {
                 onDismiss={() => api.dismiss()}
                 onSettings={() => api.openSettings()}
                 onPopup={setPopup}
+                onTyping={(on) => {
+                  typed.current = on
+                }}
                 active={open}
               />
             </main>

@@ -48,7 +48,7 @@ export function DeveloperSettings(props: { enabled: boolean; write: (s: Setting)
             <div className="label" id="setting-feedback">
               {t.developer.feedback}
             </div>
-            <div className="control gap-3">
+            <div className="control">
               <span className="status" data-testid="feedback-count">
                 {t.developer.comments(dev.feedback.length)}
               </span>

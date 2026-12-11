@@ -3,7 +3,7 @@
 // followed for as long as the app runs, reconnecting from the last cursor when it drops.
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FromHub } from '../shared/api'
 import type { Answer, Card, Health, Patch, Problem, Request, View } from '../shared/protocol'
@@ -212,8 +212,15 @@ export async function startHub(
     detached,
     stdio: ['ignore', 'ignore', log],
   })
+  closeSync(log)
+  // One that exists but can't run (not executable, another architecture) says so here.
+  let failed: Error | null = null
+  child.once('error', (e) => {
+    failed = e
+  })
   if (detached) child.unref()
   for (const until = Date.now() + 5000; Date.now() < until; await sleep(25)) {
+    if (failed) throw new Error(`it couldn't run: ${String(failed)}`)
     const c = await answers(dir)
     if (c) return c
   }
@@ -223,7 +230,12 @@ export async function startHub(
 /** Follow the hub: load the view, then every change; when the connection drops, say so, wait
  * (250 ms, doubling to 5 s), and resume from the last cursor. Stops when the returned function is
  * called. */
-export function follow(hub: () => HubClient | null, emit: (e: FromHub) => void): () => void {
+export function follow(
+  hub: () => HubClient | null,
+  emit: (e: FromHub) => void,
+  /** The hub couldn't be reached, or didn't know the token: find it again before the next try. */
+  lost: () => void = () => {},
+): () => void {
   const stop = new AbortController()
   void (async () => {
     let cursor: number | null = null
@@ -245,7 +257,15 @@ export function follow(hub: () => HubClient | null, emit: (e: FromHub) => void):
         throw new Error('the stream ended')
       } catch (e) {
         if (stop.signal.aborted) return
-        emit({ kind: 'away', why: problemOf(e) })
+        // The hub's log ends before where we were (it's another, or started anew): load its view
+        // again rather than wait for what will never come.
+        if (problemOf(e).code === 'ahead') {
+          cursor = null
+          continue
+        }
+        const why = problemOf(e)
+        if (why.code === 'unreachable' || why.code === 'unauthorized') lost()
+        emit({ kind: 'away', why })
         await sleep(wait)
         wait = Math.min(wait * 2, 5000)
       }

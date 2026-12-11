@@ -10,7 +10,7 @@ import { useT } from '../i18n'
 
 const before = (a: Day, b: Day) => dateOf(a).getTime() < dateOf(b).getTime()
 
-export function Calendar(props: { value: Day; onChange: (day: Day) => void; min?: Day }) {
+export function Calendar(props: { value: Day; onChange: (day: Day) => void; min?: Day; today?: Day }) {
   const t = useT()
   const [focused, setFocused] = useState(props.value)
   const [moved, setMoved] = useState(false)
@@ -94,7 +94,7 @@ export function Calendar(props: { value: Day; onChange: (day: Day) => void; min?
                       tabIndex={sameDay(d, focused) ? 0 : -1}
                       data-outside={d.month !== month || undefined}
                       data-picked={picked || undefined}
-                      data-today={(props.min && sameDay(d, props.min)) || undefined}
+                      data-today={(props.today && sameDay(d, props.today)) || undefined}
                       aria-label={t.snooze.calendar.day(dateOf(d).getTime())}
                       disabled={out}
                       onClick={() => {

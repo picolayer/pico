@@ -37,7 +37,7 @@ import { SETTINGS, settingsMinWidth } from '../shared/surfaces'
 import { withFiles } from '../shared/themes'
 import type { UpdateStatus } from '../shared/updates'
 import { developerMode } from './developer'
-import { type HubClient, follow, problemOf, startHub } from './hub'
+import { HubClient, follow, problemOf, startHub } from './hub'
 import { island } from './island'
 import { TEST, load, present, webPreferences } from './pages'
 import { spotlight } from './spotlight'
@@ -271,6 +271,18 @@ function writeSetting(setting: Setting): string | null {
     const next = set(text, setting)
     // Already so: nothing to write or apply.
     if (next === text) return null
+    // A file Pico could read stays one it can (a value out of range would leave every setting
+    // unread until it was fixed by hand).
+    const unreadable = (toml: string) => {
+      try {
+        parse(toml)
+        return null
+      } catch (e) {
+        return e
+      }
+    }
+    const broken = unreadable(text) === null ? unreadable(next) : null
+    if (broken !== null) return sayError(broken)(t)
     const tmp = `${configPath}.tmp`
     writeFileSync(tmp, next)
     renameSync(tmp, configPath)
@@ -300,7 +312,6 @@ function openSettings(category?: Category, section?: string): void {
     if (category) tell(settingsWindow.webContents, 'pico:category', category, section)
     return
   }
-  windowBackgroundNow = windowBackground()
   const minWidth = settingsMinWidth(settings.config.appearance.font_size)
   const w = new BrowserWindow({
     width: minWidth,
@@ -506,7 +517,18 @@ async function connect(): Promise<void> {
     console.error(`the hub didn't start: ${String(e)}`)
   }
   follow(
-    () => hub,
+    // The hub as it was found; lost (or never found), as its folder says it is now: one started
+    // late, or again with another port or token.
+    () => {
+      if (!hub) {
+        try {
+          hub = HubClient.fromDir(dir)
+        } catch {
+          // Not running yet: tried again with the next try.
+        }
+      }
+      return hub
+    },
     (e) => {
       if (e.kind === 'loaded') {
         view = e.view
@@ -517,6 +539,9 @@ async function connect(): Promise<void> {
       } else away = e.why
       developer.hub(e)
       relay(e)
+    },
+    () => {
+      hub = null
     },
   )
 }

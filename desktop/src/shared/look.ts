@@ -113,7 +113,7 @@ export function cssVariables(l: Look): Record<string, string> {
     '--input': c.border_strong,
     '--ring': c.accent,
   }
-  for (const [k, v] of Object.entries(c)) vars[`--pico-${k.replace('_', '-')}`] = v
+  for (const [k, v] of Object.entries(c)) vars[`--pico-${k.replaceAll('_', '-')}`] = v
   for (const [el, r] of Object.entries(l.radii)) vars[`--r-${el}`] = `${r}px`
   return vars
 }

@@ -62,7 +62,7 @@ import type { CardIcon } from '../../shared/cards'
 import type { Level } from '../../shared/panel'
 
 /** Every icon a type of card can have (shared/cards.ts names them). */
-export const CARD_ICON_SHAPES: Record<CardIcon, LucideIcon> = {
+const CARD_ICON_SHAPES: Record<CardIcon, LucideIcon> = {
   signpost: Signpost,
   'signpost-big': SignpostBig,
   split: Split,

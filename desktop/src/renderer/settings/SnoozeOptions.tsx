@@ -1,10 +1,6 @@
-// Settings → Inbox → Snooze: what every snooze menu offers. Each option is a row: In an amount of
-// minutes, hours, days or weeks; or Today, Tomorrow or a weekday at a time of day. At its end, what
-// the menu would call it and when that would be now. They're listed as the menu lists them,
-// soonest first, and nothing moves while you work: Add option puts a new row at the end, kept (and
-// offered) once it's confirmed (Confirm, under it, or Return), its × throwing it away; a row
-// changed is kept as it changes, and Confirm puts the list in order again. Options can be removed, and the first ones
-// restored.
+// Settings → Inbox → Snooze: what every snooze menu offers, a row each (In an amount of time, or a
+// day at a time), with what the menu calls it and when that is now. Rows don't move while you
+// work: an added one waits at the end, and Confirm keeps it and puts the list in order.
 
 import { type KeyboardEvent, useEffect, useState } from 'react'
 import { Clock, Plus, RotateCcw, X } from 'lucide-react'
@@ -240,7 +236,6 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
                   </span>
                 </>
               )}
-              <span className="fill" />
               <span className="snooze-end">
                 <span className="snooze-preview" data-testid="snooze-preview" title={name}>
                   <span>{name}</span>

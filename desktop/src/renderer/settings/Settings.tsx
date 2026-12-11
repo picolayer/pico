@@ -273,7 +273,10 @@ function Field(props: {
     setText(props.value)
   }
   const commit = () => {
-    if (text.trim() !== props.value) props.onCommit(text.trim())
+    const typed = text.trim()
+    // Left empty: the hotkey stays as it was, and so does the field.
+    if (!typed) setText(props.value)
+    else if (typed !== props.value) props.onCommit(typed)
   }
   return (
     <Input
@@ -289,12 +292,12 @@ function Field(props: {
   )
 }
 
-/** Every setting, in the order Settings shows them. */
 /** The settings that have a label and words to be found by. */
 type Worded = {
   [K in keyof Messages['settings']]: Messages['settings'][K] extends { label: string; words: string } ? K : never
 }[keyof Messages['settings']]
 
+/** Every setting, in the order Settings shows them. */
 function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   const api = useApi()
   const t = useT()
@@ -422,7 +425,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       id: 'version',
       words: `${st.versionWords} ${en.settings.versionWords}`,
       control: (
-        <div className="flex items-center gap-3">
+        <>
           <span className="status">{updateLabel(t, status, now)}</span>
           <Button
             variant="outline"
@@ -432,7 +435,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
           >
             {ready ? st.restartToUpdate : st.checkNow}
           </Button>
-        </div>
+        </>
       ),
     },
     {
@@ -507,9 +510,9 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {themes.map((t) => (
-              <SelectItem key={t.value} value={t.value}>
-                <ThemeName name={t.value} names={names} colors={palette(t.value)} />
+            {themes.map((theme) => (
+              <SelectItem key={theme.value} value={theme.value}>
+                <ThemeName name={theme.value} names={names} colors={palette(theme.value)} />
               </SelectItem>
             ))}
           </SelectContent>

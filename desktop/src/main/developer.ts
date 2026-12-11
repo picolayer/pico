@@ -1,11 +1,5 @@
-// Developer mode, in the main process (shared/developer.ts says what it is). While it's on, the
-// telemetry log gets: the app starting and quitting (versions, the Mac, its screens), settings
-// applied and set, every call to the hub (what was sent, its status, how long it took), the hub's
-// stream (loaded, each change, away), the views shown and put away, errors anywhere (this
-// process's, each window's console and uncaught errors, processes that went), the app's processes
-// every minute (CPU, memory), and what each window says happened (keys and how soon they showed,
-// clicks, slow frames, cards opened, answered, snoozed). Feedback left on cards is kept with the
-// card as it was. Nothing leaves this Mac.
+// Developer mode in the main process (shared/developer.ts): the telemetry log and feedback on
+// cards. README → Developer mode lists what's logged. Nothing leaves this Mac.
 
 import { BrowserWindow, type WebContents, app, screen, shell } from 'electron'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -80,7 +74,7 @@ export function developerMode(o: { dir: string; view: () => View; words: () => M
 
   hear('pico:telemetry', (e, event, data) => {
     if (typeof event !== 'string' || event.length > 100) return
-    record(event, { page: pageOf(e.sender), ...(typeof data === 'object' && data !== null ? data : {}) })
+    record(event, { ...(typeof data === 'object' && data !== null ? data : {}), page: pageOf(e.sender) })
   })
   respond('pico:feedback', () => (on ? feedback.list() : []))
   respond('pico:add-feedback', (e, key, comment) => {
@@ -105,7 +99,7 @@ export function developerMode(o: { dir: string; view: () => View; words: () => M
     }
   })
   hear('pico:show-developer-file', (_, file) => {
-    const path = join(o.dir, DEVELOPER_FILES[file] ?? DEVELOPER_FILES.telemetry)
+    const path = join(o.dir, Object.hasOwn(DEVELOPER_FILES, file) ? DEVELOPER_FILES[file] : DEVELOPER_FILES.telemetry)
     void telemetry.flush().then(() => {
       if (existsSync(path)) shell.showItemInFolder(path)
       else {

@@ -415,7 +415,7 @@ button.icon[data-popup-open] {
   font-size: 0.65rem;
   color: var(--pico-muted);
   border: 1px solid var(--pico-border-strong);
-  border-radius: 4px;
+  border-radius: calc(var(--r-control) / 2);
   padding: 1px 4px;
 }
 
@@ -425,14 +425,16 @@ button.icon[data-popup-open] {
   gap: 10px;
 }
 
-.display-options label {
+.display-options label,
+.display-options .option {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
-.display-options label > span {
+.display-options label > span,
+.display-options .option > span {
   color: var(--pico-muted);
 }
 
@@ -569,10 +571,10 @@ button.icon[data-popup-open] {
   gap: 4px;
   padding: 0 4px;
   border: 1px solid var(--pico-border-strong);
-  border-radius: 4px;
+  border-radius: calc(var(--r-control) / 2);
   color: var(--pico-muted);
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-  font-size: 10.5px;
+  font-size: 0.656rem;
   line-height: 14px;
   white-space: nowrap;
 }
@@ -600,7 +602,7 @@ button.icon[data-popup-open] {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -634,7 +636,7 @@ button.icon[data-popup-open] {
   border-radius: var(--r-control);
   background: color-mix(in oklab, var(--input) 30%, transparent);
   font: inherit;
-  font-size: 12px;
+  font-size: 0.75rem;
   outline: none;
 }
 
@@ -689,14 +691,16 @@ button.icon[data-popup-open] {
   gap: 12px;
 }
 
-.custom-snooze-form label {
+.custom-snooze-form label,
+.custom-snooze-form .field {
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
 }
 
-.custom-snooze-form label > span:first-child {
+.custom-snooze-form label > span:first-child,
+.custom-snooze-form .field > span:first-child {
   font-size: var(--small);
   color: var(--pico-muted);
 }
@@ -713,33 +717,6 @@ button.icon[data-popup-open] {
 
 .snooze-when.passed {
   color: var(--pico-red);
-}
-
-/* A button that looks like a field: the date, opening a calendar. */
-.field-button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--input);
-  border-radius: var(--r-control);
-  background: color-mix(in oklab, var(--input) 30%, transparent);
-  font-size: 12px;
-  text-align: start;
-}
-
-.field-button > svg,
-.time-field > svg {
-  flex: none;
-  color: var(--pico-muted);
-}
-
-.field-button:focus-visible {
-  outline: none;
-  border-color: var(--ring);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 30%, transparent);
 }
 
 /* A time typed (Chromium's field), with a clock drawn where its own picker would open: that
@@ -762,6 +739,7 @@ button.icon[data-popup-open] {
 .time-field > svg {
   position: absolute;
   inset-inline-end: 8px;
+  color: var(--pico-muted);
   pointer-events: none;
 }
 
@@ -771,7 +749,7 @@ button.icon[data-popup-open] {
   align-items: center;
   justify-content: space-between;
   padding-bottom: 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
 }
 
@@ -787,7 +765,7 @@ button.icon[data-popup-open] {
 .calendar th {
   width: 30px;
   height: 24px;
-  font-size: 10.5px;
+  font-size: 0.656rem;
   font-weight: 400;
   color: var(--pico-muted);
 }
@@ -797,9 +775,9 @@ button.icon[data-popup-open] {
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1328,6 +1306,7 @@ button.icon:hover {
   flex: none;
   display: flex;
   align-items: center;
+  gap: 12px;
 }
 
 /* Where an update stands, beside the button that checks or restarts. */
@@ -1344,7 +1323,7 @@ button.icon:hover {
   height: 14px;
   overflow: hidden;
   border: 1px solid var(--pico-border);
-  border-radius: 4px;
+  border-radius: calc(var(--r-control) / 2);
 }
 
 .swatches span {
@@ -1393,11 +1372,7 @@ button.icon:hover {
   color: var(--pico-muted);
 }
 
-.snooze-row .fill {
-  display: none;
-}
-
-/* What the menu calls it and when, and (added or changed) ✓ to confirm it. */
+/* What the menu calls it, and when. */
 .snooze-end {
   display: flex;
   align-items: center;
@@ -1413,18 +1388,13 @@ button.icon:hover {
   border-top: 1px solid var(--pico-border);
 }
 
-.snooze-row .confirm {
-  flex: none;
-  color: var(--pico-accent);
-}
-
 .snooze-preview {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
   min-width: 0;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .snooze-preview > * {
@@ -1524,7 +1494,7 @@ button.icon:hover {
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--pico-dim);
   touch-action: none;

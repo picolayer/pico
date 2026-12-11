@@ -31,7 +31,7 @@ export function Speaking(props: { children: ReactNode }) {
 }
 
 /** `children`, speaking `language`. */
-export function Localized(props: { language: Language; children: ReactNode }) {
+function Localized(props: { language: Language; children: ReactNode }) {
   const dir = direction(props.language)
   // Before anything in it is measured (layout effects run children first): the prompt places its
   // caret by which way the page reads.

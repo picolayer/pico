@@ -1,4 +1,4 @@
-// Themes: the four that come with Pico, each light and dark, and yours in themes/<name>.toml
+// Themes: the six that come with Pico, each light and dark, and yours in themes/<name>.toml
 // (a base theme and only the colours you change).
 
 import { parse as parseToml } from 'smol-toml'

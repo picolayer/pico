@@ -51,7 +51,6 @@ export const CardRow = memo(function CardRow(props: {
   const t = useT()
   const classes = [
     'card',
-    `p-${card.priority}`,
     props.selected && 'selected',
     open && 'open',
     card.state === 'held' && 'held',
@@ -212,7 +211,7 @@ function CardBody(props: {
       )}
       {card.blocks.map((b, i) =>
         b.type === 'text' ? (
-          <p key={i} className="card-text" dir="auto">
+          <p key={i} dir="auto">
             {b.text}
           </p>
         ) : (

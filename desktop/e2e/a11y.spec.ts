@@ -8,7 +8,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { type Page, expect, test } from '@playwright/test'
 import { parse } from '../src/shared/config'
 import { builtIn } from '../src/shared/themes'
-import { launch, page, putUp, sayElsewhere } from './app'
+import { hotkey, launch, page, putUp, sayElsewhere } from './app'
 
 /** What axe finds wrong in `p`, as "rule: element (what)" lines (none is right). */
 async function violations(p: Page, rules?: string[]): Promise<string[]> {
@@ -31,9 +31,6 @@ async function violations(p: Page, rules?: string[]): Promise<string[]> {
     v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} (${n.failureSummary?.split('\n')[1]?.trim()})`),
   )
 }
-
-const hotkey = (app: Awaited<ReturnType<typeof launch>>['app']) =>
-  app.evaluate(() => (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey())
 
 async function withCards(view: 'spotlight' | 'window' | 'island', config = '') {
   const dir = mkdtempSync(join(tmpdir(), 'pico-a11y-'))

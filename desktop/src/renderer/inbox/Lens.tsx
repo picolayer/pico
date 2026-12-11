@@ -191,26 +191,29 @@ export function LensButtons(props: {
           finalFocus={props.prompt}
           aria-label={t.lens.displayOptions}
         >
-          <label>
-            <span>{t.lens.ordering}</span>
+          {/* Not labels: a click on the name would pick the first segment. */}
+          <div className="option">
+            <span id="ordering-label">{t.lens.ordering}</span>
             <Segments<Ordering>
               id="ordering"
+              labelledBy="ordering-label"
               values={['priority', 'newest', 'oldest']}
               labels={t.lens.orderings}
               value={lens.ordering}
               onChange={(ordering) => set({ ordering })}
             />
-          </label>
-          <label>
-            <span>{t.lens.grouping}</span>
+          </div>
+          <div className="option">
+            <span id="grouping-label">{t.lens.grouping}</span>
             <Segments<Grouping>
               id="grouping"
+              labelledBy="grouping-label"
               values={['none', 'priority', 'type']}
               labels={t.lens.groupings}
               value={lens.grouping}
               onChange={(grouping) => set({ grouping })}
             />
-          </label>
+          </div>
           <hr />
           <label>
             <span>{t.lens.unreadFirst}</span>
@@ -248,7 +251,7 @@ function Chip<V extends string>(props: {
       <span>{field.name}</span>
       <span className="verb">{on.length === 1 ? t.lens.is : t.lens.isAnyOf}</span>
       <DropdownMenu>
-        <DropdownMenuTrigger render={<button type="button" className="value" data-testid={`chip-${field.id}-value`} />}>
+        <DropdownMenuTrigger render={<button type="button" data-testid={`chip-${field.id}-value`} />}>
           {on.slice(0, 3).map((v) => (
             <span key={v} className="menu-icon">
               {field.iconOf(v)}

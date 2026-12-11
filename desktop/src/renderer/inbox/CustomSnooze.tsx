@@ -30,7 +30,15 @@ import {
 import { Input } from '@/components/ui/input'
 import { NumberField } from '@/components/ui/number-field'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  selectTriggerClass,
+} from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 import { useT } from '../i18n'
 
 type Way = 'date' | 'duration'
@@ -62,7 +70,8 @@ export function CustomSnooze(props: {
   const passed = until !== null && until <= props.at
   const ok = until !== null && !passed && props.card !== null
   const snooze = () => {
-    if (!ok || !props.card) return
+    // A time that passed while the dialog was open isn't one to snooze until.
+    if (!ok || !props.card || (way === 'date' && until <= new Date().getTime())) return
     // A while from now is from when it's snoozed, not from when the dialog opened.
     props.onSnooze(props.card, way === 'date' ? until : after(new Date(), amount, unit))
   }
@@ -81,14 +90,14 @@ export function CustomSnooze(props: {
           <Segments<Way> id="snooze-way" values={['date', 'duration']} labels={d.ways} value={way} onChange={setWay} />
           {way === 'date' ? (
             <div className="fields">
-              <label>
+              <div className="field">
                 <span>{d.date}</span>
                 <Popover open={picking} onOpenChange={setPicking}>
                   <PopoverTrigger
                     render={
                       <button
                         type="button"
-                        className="field-button"
+                        className={cn(selectTriggerClass, 'h-7 w-full [&>svg]:text-muted-foreground')}
                         data-testid="snooze-date"
                         aria-label={`${d.date}: ${t.snooze.calendar.date(dateOf(date).getTime())}`}
                       />
@@ -101,6 +110,7 @@ export function CustomSnooze(props: {
                     <Calendar
                       value={date}
                       min={dayOf(opened)}
+                      today={dayOf(opened)}
                       onChange={(day) => {
                         setDate(day)
                         setPicking(false)
@@ -108,7 +118,7 @@ export function CustomSnooze(props: {
                     />
                   </PopoverContent>
                 </Popover>
-              </label>
+              </div>
               <label>
                 <span>{d.time}</span>
                 <span className="time-field">
@@ -125,7 +135,7 @@ export function CustomSnooze(props: {
             </div>
           ) : (
             <div className="fields">
-              <label>
+              <div className="field">
                 <span>{d.amount}</span>
                 <NumberField
                   data-testid="snooze-amount"
@@ -137,8 +147,8 @@ export function CustomSnooze(props: {
                   value={amount}
                   onValueChange={(v) => v !== null && setAmount(Math.round(v))}
                 />
-              </label>
-              <label>
+              </div>
+              <div className="field">
                 <span id="snooze-unit">{d.unit}</span>
                 <Select<SnoozeUnit>
                   items={SNOOZE_UNITS.map((u) => ({ value: u, label: t.snooze.units[u](amount) }))}
@@ -156,7 +166,7 @@ export function CustomSnooze(props: {
                     ))}
                   </SelectContent>
                 </Select>
-              </label>
+              </div>
             </div>
           )}
           <p className={passed ? 'snooze-when passed' : 'snooze-when'} data-testid="snooze-when" aria-live="polite">

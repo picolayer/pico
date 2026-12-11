@@ -1,8 +1,7 @@
 // What Electron can't do on macOS, done by calling the system directly (koffi): the island's
 // window kept where it is when you switch desktops and in Mission Control, whether Mission
-// Control is up, and whether a mouse button is down. The previous Pico made the same calls (SkyLight's are
-// private, as notch apps use them). Each does nothing if the system won't (none is essential),
-// and nothing at all in tests.
+// Control is up, and whether a mouse button is down (SkyLight's calls are private, as notch apps
+// use them). Each does nothing if the system won't (none is essential), and nothing in tests.
 
 import koffi from 'koffi'
 

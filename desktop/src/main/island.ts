@@ -5,8 +5,7 @@
 //
 // Its window never hides, so it never shows a stale frame or waits for its page to wake: it stays
 // over the top of the screen, see-through, letting the pointer through everywhere but over the
-// island (its page says where that is; the pointer is looked at every 25 ms, as the previous Pico
-// did).
+// island (its page says where that is; the pointer is looked at every 25 ms).
 
 import { BaseWindow, BrowserWindow, app, screen } from 'electron'
 import { execFile } from 'node:child_process'

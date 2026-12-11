@@ -9,8 +9,8 @@ const PLAIN = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 const ACCENTED = 'åƀçðéƒĝĥîĵķļɱñöþǫŕšţûṽŵẋýžÅƁÇÐÉƑĜĤÎĴĶĻṀÑÖÞǪŔŠŢÛṼŴẊÝŽ'.split('')
 
 /** Marks an argument's place while what's around it is made up, so it's left as it is. */
-const OPEN = ''
-const CLOSE = ''
+const OPEN = '\ue000'
+const CLOSE = '\ue001'
 
 function fake(s: string): string {
   let out = ''

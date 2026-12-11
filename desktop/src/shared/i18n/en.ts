@@ -114,8 +114,6 @@ export const en = {
 
   snooze: {
     snooze: 'Snooze',
-    /** The button on a card, with its key. */
-    snoozeCard: 'Snooze…',
     unsnooze: 'Unsnooze',
     indefinitely: 'Indefinitely',
     custom: 'Custom…',
@@ -191,9 +189,8 @@ export const en = {
 
   /** Developer mode (shared/developer.ts). */
   developer: {
-    /** The button beside Snooze, and its popup's title: "Feedback on c34". */
+    /** The button beside Snooze, and its popup's title. */
     feedback: 'Feedback',
-    feedbackOn: (key: string) => `Feedback on ${key}`,
     placeholder: 'What should Pico have done differently?',
     comment: 'Comment',
     earlier: 'Left before',
@@ -436,7 +433,7 @@ export const en = {
   hub: {
     blank: 'there was nothing to say',
     not_found: 'that card is gone',
-    not_up: 'that card is already answered',
+    not_up: 'that card is already answered or snoozed',
     not_held: 'that answer can no longer be taken back',
     not_later: "that card isn't snoozed",
     past: 'that time has passed',

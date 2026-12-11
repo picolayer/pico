@@ -23,7 +23,7 @@ import { useT } from '../i18n'
 const snoozeHandle = createDropdownMenuHandle<string>()
 
 /** The id of card `key`'s button: what the menu opens from. */
-export const snoozeTriggerId = (key: string) => `snooze-${key}`
+const snoozeTriggerId = (key: string) => `snooze-${key}`
 
 /** A card's button: the pointer's way to snooze it (the keyboard's is ⌘S, said with the card).
  * Drawn again only for another card: its row is drawn again whenever the time moves on. */
@@ -32,7 +32,6 @@ export const SnoozeButton = memo(function SnoozeButton(props: { cardKey: string 
   return (
     <DropdownMenuTrigger<string>
       handle={snoozeHandle}
-      payload={props.cardKey}
       id={snoozeTriggerId(props.cardKey)}
       data-card={props.cardKey}
       className="snooze-button"
@@ -59,7 +58,7 @@ export function SnoozeMenu(props: {
   onOpenChange: (open: boolean, key: string | null) => void
   onSnooze: (card: Card, until: number | null) => void
   onUnsnooze: (card: Card) => void
-  onCustom: (card: Card) => void
+  onCustom: () => void
   /** Where the keyboard goes back to as it closes. */
   prompt: RefObject<HTMLInputElement | null>
 }) {
@@ -110,7 +109,7 @@ export function SnoozeMenu(props: {
               </DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem data-testid="snooze-custom" onClick={() => props.onCustom(card)}>
+            <DropdownMenuItem data-testid="snooze-custom" onClick={props.onCustom}>
               {t.snooze.custom}
             </DropdownMenuItem>
           </>
