@@ -65,7 +65,12 @@ export const CardRow = memo(function CardRow(props: {
       <div className="card-head" onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}>
         {isNew(card) && <span className="new" aria-label="new" />}
         <PriorityIcon level={card.priority} className="priority" />
-        <KindIcon kind={card.kind} className="lead" size={14} aria-label={card.kind} />
+        <KindIcon
+          kind={card.kind}
+          className="lead"
+          size={14}
+          aria-label={card.kind === 'choice' ? 'Decision' : 'Note'}
+        />
         <span className="text">{card.title}</span>
         {card.state === 'held' ? (
           <>

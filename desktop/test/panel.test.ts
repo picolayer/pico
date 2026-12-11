@@ -98,7 +98,7 @@ describe('the panel', () => {
 })
 
 describe('cards', () => {
-  it('show urgent first, then choices, then the newest, as the hub orders them', () => {
+  it('show urgent first, then decisions, then the newest, as the hub orders them', () => {
     let v: View = { cursor: 0, cards: [], requests: [] }
     for (const c of [
       card(1, 'note', 'p2'),
@@ -212,7 +212,7 @@ describe('the lens', () => {
   it('groups by priority or type, each group headed once, in its order', () => {
     const heads = (s: typeof initial) => rows(s, 0).flatMap((r) => (r.heads === null ? [] : [r.heads]))
     expect(heads(look({ grouping: 'priority' }))).toEqual(['Urgent', 'High', 'Medium', 'Low', 'No priority'])
-    expect(heads(look({ grouping: 'type' }))).toEqual(['Choices', 'Notes', 'What you said'])
+    expect(heads(look({ grouping: 'type' }))).toEqual(['Decisions', 'Notes', 'What you said'])
     expect(titles(look({ grouping: 'type', ordering: 'oldest' })).slice(0, 2)).toEqual([
       'Pick a name',
       'The deploy stopped',

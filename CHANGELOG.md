@@ -45,7 +45,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
-- A decision (a choice card) is marked with a signpost, on the card and in the Type filter.
+- Choice cards are called decisions (in the Type filter, its chip, and grouped by type), each
+  marked with a signpost; a note is marked with a scroll of text.
 - With the Dock icon off, Pico is never in the Dock: Settings and the window open without Pico's
   menu bar (before, it showed in the Dock while either was open, to have the menu bar).
 - The typing caret is 2 points wide (Chromium's is 1; the prompt draws its own), in the accent

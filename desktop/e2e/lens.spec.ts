@@ -139,7 +139,7 @@ test('display options order and group the inbox, and the lens is kept after a re
   await expect
     .poll(() => shown(view))
     .toEqual([
-      '# Choices',
+      '# Decisions',
       'Pick a name',
       'The deploy stopped',
       '# Notes',
@@ -160,7 +160,7 @@ test('display options order and group the inbox, and the lens is kept after a re
   await again.app.close()
 })
 
-test('each card leads with how soon it needs you, as Linear marks it, then its kind: a signpost for a decision', async () => {
+test('each card leads with how soon it needs you, as Linear marks it, then its kind: a signpost for a decision, a scroll for a note', async () => {
   const { app, view } = await filled()
   const urgent = view.locator('[data-testid=card]', { hasText: 'The deploy stopped' }).locator('svg.priority')
   await expect(urgent).toHaveClass(/urgent/)
@@ -172,7 +172,7 @@ test('each card leads with how soon it needs you, as Linear marks it, then its k
   expect([await bars('PR #518 merged'), await bars('Pick a name'), await bars('Usage this week')]).toEqual([3, 2, 1])
   const kind = (title: string) => view.locator('[data-testid=card]', { hasText: title }).locator('svg.lead')
   await expect(kind('Pick a name')).toHaveClass(/lucide-signpost/)
-  await expect(kind('PR #518 merged')).toHaveClass(/lucide-info/)
+  await expect(kind('PR #518 merged')).toHaveClass(/lucide-scroll-text/)
   await view.getByTestId('filter').click()
   await view.getByTestId('field-types').click()
   await expect(view.getByTestId('check-choice').locator('svg')).toHaveClass(/lucide-signpost/)

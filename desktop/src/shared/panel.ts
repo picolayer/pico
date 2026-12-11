@@ -60,7 +60,7 @@ export const LEVEL_NAMES: Record<Level, string> = {
   none: 'No priority',
 }
 export const TYPES: RowType[] = ['choice', 'note', 'request']
-export const TYPE_NAMES: Record<RowType, string> = { choice: 'Choices', note: 'Notes', request: 'What you said' }
+export const TYPE_NAMES: Record<RowType, string> = { choice: 'Decisions', note: 'Notes', request: 'What you said' }
 
 export interface PanelState {
   view: View
