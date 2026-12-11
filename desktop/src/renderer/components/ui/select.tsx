@@ -1,7 +1,8 @@
 // Pico: the list sits 4 points inside its popup, so the highlighted item has room around it, its
 // corners the popup's minus that (concentric). The list opens below its button, not over it, from
 // its left edge (so their text lines up), at least as wide as the button and wider if its items
-// need it; an item keeps room for its check.
+// need it; an item keeps room for its check, and is shaded while highlighted (the pointer over it,
+// or ↑/↓), not while focused: the pointer highlights without focusing.
 // Like a Mac menu it scrolls with arrows, not a scrollbar. The classes are shared with the font
 // picker (a combobox), so the two look the same.
 
@@ -17,7 +18,7 @@ export const selectPopupClass =
   'relative isolate z-50 max-h-(--available-height) w-auto min-w-(--anchor-width) [scrollbar-width:none] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[align-trigger=true]:animate-none data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95'
 
 export const selectItemClass =
-  "relative flex min-h-7 w-full cursor-default items-center gap-2 rounded-[max(calc(var(--radius-lg)-0.25rem),0px)] py-1 pe-7 ps-2 text-xs/relaxed outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
+  "relative flex min-h-7 w-full cursor-default items-center gap-2 rounded-[max(calc(var(--radius-lg)-0.25rem),0px)] py-1 pe-7 ps-2 text-xs/relaxed outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground not-data-[variant=destructive]:data-highlighted:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2"
 
 const Select = SelectPrimitive.Root
 

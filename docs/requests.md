@@ -185,6 +185,10 @@ Everything asked for, in order, ticked when it's done. The design they come from
     and right), and what you or the lead wrote reads its own way. Two made-up languages test it:
     accented and longer (nothing plain may be left anywhere), and right to left.
   - [x] Which languages to translate into: none for now, English only (ready for more when wanted).
+- [x] Bug: hovering over cards and menus didn't highlight them. A card a click would open is shaded
+  as the pointer goes over it (half the picked one's shade); a menu's or list's item is shaded as
+  it's highlighted, by the pointer or ↑/↓ (it was shaded only while focused, and the pointer
+  doesn't focus it).
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

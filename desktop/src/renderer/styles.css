@@ -467,6 +467,13 @@ button.icon[data-popup-open] {
   background: var(--pico-selected);
 }
 
+/* The pointer over a card a click would open: half the picked one's shade. */
+@media (hover: hover) {
+  .card[data-state='up']:not(.selected, .open):hover {
+    background: color-mix(in oklab, var(--pico-selected) 50%, transparent);
+  }
+}
+
 .card-head {
   position: relative;
   display: flex;

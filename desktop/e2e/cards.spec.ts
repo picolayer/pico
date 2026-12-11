@@ -132,3 +132,26 @@ test('the island and the window show the same cards', async () => {
     await app.close()
   }
 })
+
+test('the pointer shades what a click would take: a card, and a menu’s item', async () => {
+  const { app, view, dir } = await launch()
+  await putUp(dir, green)
+  await putUp(dir, { kind: 'note', priority: 'p3', title: 'Usage this week' })
+  await expect(view.getByTestId('card')).toHaveCount(2)
+  const shade = (l: ReturnType<typeof view.locator>) => l.evaluate((e) => getComputedStyle(e).backgroundColor)
+  const clear = 'rgba(0, 0, 0, 0)'
+  const second = view.getByTestId('card').nth(1)
+  expect(await shade(second)).toBe(clear)
+  await second.hover()
+  expect(await shade(second)).not.toBe(clear)
+  await view.getByTestId('prompt').hover()
+  expect(await shade(second)).toBe(clear)
+
+  await view.getByTestId('filter').click()
+  await view.getByTestId('field-priorities').click()
+  const p2 = view.getByTestId('check-p2')
+  await p2.hover()
+  await expect(p2).toHaveAttribute('data-highlighted')
+  expect(await shade(p2)).not.toBe(clear)
+  await app.close()
+})

@@ -93,6 +93,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- Hovering over a card or a menu's item highlights it. Cards had no hover shade, and items in
+  menus and lists were shaded only while focused, which the pointer doesn't do.
 - The island, opened by the hotkey just as Pico started, could stay in the notch: its page
   wasn't listening yet. Pico now waits for it.
 - In the island, a filter's values open to the right of the "Add filter…" menu, as menus do: they
