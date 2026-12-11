@@ -1,7 +1,7 @@
 // End to end: the real Settings window, driven by clicks and typing as you would, writing a real
 // config.toml. Each test is something you'd do in Settings.
 
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -308,4 +308,23 @@ test('Settings can’t be made narrower than it lays out at, wider with larger t
       .toHaveLength(0)
     await app.close()
   }
+})
+
+test('config.toml and a theme changed by hand apply at once, Settings showing them', async () => {
+  const { app, settings, dir } = await openSettings('appearance')
+  const shown = () =>
+    settings.evaluate(() =>
+      (
+        window as unknown as {
+          pico: { settings(): Promise<{ config: { appearance: { theme: string } }; themes: { name: string }[] }> }
+        }
+      ).pico.settings(),
+    )
+  mkdirSync(join(dir, 'themes'), { recursive: true })
+  writeFileSync(join(dir, 'themes', 'mine.toml'), 'base = "ink"\n')
+  await expect.poll(async () => (await shown()).themes.map((t) => t.name)).toContain('mine')
+  const text = readFileSync(join(dir, 'config.toml'), 'utf8')
+  writeFileSync(join(dir, 'config.toml'), text.replace(/theme = "[a-z]+"/, 'theme = "mine"'))
+  await expect.poll(async () => (await shown()).config.appearance.theme).toBe('mine')
+  await app.close()
 })

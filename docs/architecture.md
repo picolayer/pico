@@ -61,8 +61,11 @@ shows them on rows.
 
 | File | Does |
 |---|---|
-| `index.ts` | Starts everything: settings (read, watch, apply), the hub connection and relay to windows, Settings window, menus, tray, hotkey, IPC handlers. |
-| `hub.ts` | Finds or starts `pico-hub`, calls its API, follows its stream (reconnecting from the last cursor). |
+| `index.ts` | Wires the parts: applies the settings (language, Dock, hotkey, view, look), updates, the windows' remaining IPC, the app's lifecycle (one instance at a time). |
+| `settings-files.ts` | `config.toml` and the themes folder: read, written a setting at a time (refusing a write that would make a readable file unreadable), watched. |
+| `settings-window.ts`, `menus.ts` | The Settings window; the app menu and the menu bar icon. |
+| `hub-link.ts` | The link to the hub: started or found, followed (its view kept and relayed to the windows), and the windows' requests (say, answer, snooze…) passed on. |
+| `hub.ts` | Finds or starts `pico-hub`, calls its API, follows its stream (reconnecting from the last cursor, and finding the hub again if it moved). |
 | `surface.ts`, `spotlight.ts`, `window.ts`, `island.ts`, `mac.ts` | The three views (one at a time, Settings → View) and the macOS details they need (the notch, panels that don't activate the app). |
 | `pages.ts`, `ipc.ts` | Loading a page; typed `hear` / `respond` / `tell`. |
 | `developer.ts`, `telemetry.ts`, `feedback.ts` | Developer mode: the telemetry log and card feedback (`developer/` in Pico's folder). |
