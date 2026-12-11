@@ -474,6 +474,224 @@ button.icon[data-popup-open] {
   }
 }
 
+/* Snoozing (inbox/Snooze.tsx): a button over the end of the card's first row, where its age was,
+   while the pointer is over the card or its menu is open. */
+.snooze-button {
+  display: none;
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 8px;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--pico-muted);
+}
+
+.snooze-button:hover,
+.snooze-button[data-popup-open] {
+  color: var(--pico-text);
+  background: color-mix(in oklab, var(--pico-text) 10%, transparent);
+}
+
+.snooze-button[data-popup-open] {
+  display: flex;
+}
+
+.card:has(.snooze-button[data-popup-open]) .status {
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .card:hover .snooze-button {
+    display: flex;
+  }
+
+  .card:hover .status {
+    visibility: hidden;
+  }
+}
+
+/* Snoozed (shown with Show snoozed): fainter, saying when it comes back where its age was. */
+.card.later .text,
+.card.later .lead,
+.card.later .summary {
+  color: var(--pico-muted);
+}
+
+.card .status > svg {
+  display: inline;
+  margin-inline-end: 4px;
+  vertical-align: -1px;
+}
+
+/* A time beside each choice, as a shortcut sits. */
+.snooze-menu [data-slot='dropdown-menu-shortcut'] {
+  padding-inline-start: 16px;
+  font-size: var(--small);
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom snooze (inbox/CustomSnooze.tsx). */
+.custom-snooze-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.custom-snooze-form .fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.custom-snooze-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.custom-snooze-form label > span:first-child {
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.custom-snooze-form .fill {
+  flex: 1;
+}
+
+.snooze-when {
+  min-height: 1lh;
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.snooze-when.passed {
+  color: var(--pico-red);
+}
+
+/* A button that looks like a field: the date, opening a calendar. */
+.field-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--input);
+  border-radius: var(--r-control);
+  background: color-mix(in oklab, var(--input) 30%, transparent);
+  font-size: 12px;
+  text-align: start;
+}
+
+.field-button > svg,
+.time-field > svg {
+  flex: none;
+  color: var(--pico-muted);
+}
+
+.field-button:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 30%, transparent);
+}
+
+/* A time typed (Chromium's field), with a clock drawn where its own picker would open: that
+   picker is a window of its own, out of the app's look. */
+.time-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.time-field input {
+  padding-inline-end: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-field input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.time-field > svg {
+  position: absolute;
+  inset-inline-end: 8px;
+  pointer-events: none;
+}
+
+/* A month to pick a day from (components/calendar.tsx). */
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.calendar-head button.icon {
+  width: 24px;
+  height: 24px;
+}
+
+.calendar table {
+  border-collapse: collapse;
+}
+
+.calendar th {
+  width: 30px;
+  height: 24px;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--pico-muted);
+}
+
+.calendar td button {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar td button:hover:not(:disabled) {
+  background: var(--accent);
+}
+
+.calendar td button[data-outside] {
+  color: var(--pico-muted);
+}
+
+.calendar td button[data-today] {
+  font-weight: 600;
+  color: var(--pico-accent);
+}
+
+.calendar td button[data-picked] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.calendar td button:disabled {
+  color: var(--pico-dim);
+  opacity: 0.6;
+}
+
+.calendar td button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
 .card-head {
   position: relative;
   display: flex;
@@ -987,6 +1205,91 @@ button.icon:hover {
 
 .swatches span {
   flex: 1;
+}
+
+/* Settings → Inbox → Snooze (settings/SnoozeOptions.tsx): each option a row of what it is, then
+   what the menu calls it and when that is now. */
+.snooze-options > * + * {
+  border-top: 1px solid var(--pico-border);
+}
+
+.snooze-head {
+  align-items: flex-start;
+}
+
+.setting-hint {
+  margin-top: 2px;
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.snooze-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+}
+
+.snooze-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.snooze-row .kind {
+  width: 120px;
+}
+
+.snooze-row .amount {
+  width: 96px;
+}
+
+.snooze-row .unit {
+  width: 100px;
+}
+
+.snooze-row .at {
+  width: 96px;
+  text-align: center;
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.snooze-row .time-field {
+  width: 100px;
+}
+
+.snooze-row .fill {
+  flex: 1;
+}
+
+.snooze-preview {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.snooze-preview .when {
+  min-width: 72px;
+  color: var(--pico-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.snooze-row button.icon {
+  width: 24px;
+  height: 24px;
+}
+
+.snooze-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 12px 10px;
 }
 
 /* Settings → Inbox → Cards (settings/CardDesigner.tsx): a card as the inbox shows it, above the

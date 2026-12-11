@@ -6,7 +6,8 @@
 // Keys, with the cursor in the prompt: Return sends what you typed. With nothing typed, ↑ and ↓
 // pick a row, → or Return opens the card picked, Return again takes its suggestion (a note's
 // Done), ⌘1–⌘9 take any of its options, ← closes it, and ⌘Z takes back the last answer while it's
-// held. ⌘F finds, ⇧⌘F adds a filter, ⌘G shows the display options. Esc closes the card, then
+// held. ⌘S snoozes the card picked (Snooze.tsx), as its button does under the pointer. ⌘F finds,
+// ⇧⌘F adds a filter, ⌘G shows the display options. Esc closes the card, then
 // lets the row go, then clears what you typed, then closes Find, then puts Pico away where it goes
 // away (`onDismiss`). In Find, Return goes to what it found and Esc clears it, then closes it.
 //
@@ -49,13 +50,16 @@ import {
 } from '../../shared/panel'
 import type { Messages } from '../../shared/i18n'
 import { type Answer, type Card, actions, isNew, primary } from '../../shared/protocol'
+import { type SnoozeOption, whenText } from '../../shared/snooze'
 import { arrivalSpoken, requestSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
 import { useT } from '../i18n'
 import { useAnnouncer } from './Announcer'
 import { CardRow } from './CardRow'
+import { CustomSnooze } from './CustomSnooze'
 import { FilterChips, FindBar, LensButtons, type Popup } from './Lens'
 import { Prompt } from './Prompt'
+import { SnoozeMenu } from './Snooze'
 
 /** Where the lens is kept on this Mac (what you were finding isn't). */
 const LENS_KEY = 'pico.inbox.lens'
@@ -76,6 +80,7 @@ function storedLens(): Lens {
       ordering: oneOf(kept.ordering, ['priority', 'newest', 'oldest'] as const, LENS.ordering),
       grouping: oneOf(kept.grouping, ['none', 'priority', 'type'] as const, LENS.grouping),
       unreadFirst: kept.unreadFirst === true,
+      showSnoozed: kept.showSnoozed === true,
     }
   } catch {
     return LENS
@@ -86,6 +91,8 @@ export function Inbox(props: {
   notice: string | null
   /** How cards look (Settings → Inbox → Cards). */
   cards: CardLook
+  /** What a snooze menu offers (Settings → Inbox → Snooze). */
+  snooze: SnoozeOption[]
   onDismiss?: () => void
   onSettings?: () => void
   /** A popup (filters, display options) opened over the inbox, or closed. */
@@ -110,6 +117,8 @@ export function Inbox(props: {
   /** Find is showing. */
   const [finding, setFinding] = useState(false)
   const [popup, setPopup] = useState<Popup>(null)
+  /** The card being snoozed (its menu, or Custom snooze), and when that started. */
+  const [snoozing, setSnoozing] = useState<{ key: string; at: number } | null>(null)
   const active = props.active ?? true
   const [wasActive, setWasActive] = useState(active)
   if (active !== wasActive) {
@@ -269,6 +278,37 @@ export function Inbox(props: {
       }),
     [announce, api, problem, t],
   )
+  /** The snooze menu, for card `key`. */
+  const openSnooze = (key: string) => {
+    setSnoozing({ key, at: Date.now() })
+    setPopup('snooze')
+  }
+  const snooze = (card: Card, until: number | null) => {
+    setPopup(null)
+    problem(card.key, null)
+    void api.snooze(card.key, until).then((why) => {
+      const reason = why && whyOf(t, why)
+      problem(card.key, reason)
+      announce(
+        reason !== null
+          ? t.snooze.spoken.couldnt(reason)
+          : until === null
+            ? t.snooze.spoken.snoozedSomeday(card.title)
+            : t.snooze.spoken.snoozed(card.title, whenText(t, until, new Date())),
+      )
+    })
+  }
+  const unsnooze = (card: Card) => {
+    setPopup(null)
+    void api.unsnooze(card.key).then((why) => {
+      const reason = why && whyOf(t, why)
+      problem(card.key, reason)
+      announce(reason === null ? t.snooze.spoken.unsnoozed(card.title) : t.snooze.spoken.couldntUnsnooze(reason))
+    })
+  }
+  const snoozed = snoozing && state.view.cards.find((c) => c.key === snoozing.key && c.state !== 'held')
+  // The card went (answered elsewhere, closed) while its menu or Custom snooze was open: they go too.
+  if ((popup === 'snooze' || popup === 'custom') && !snoozed) setPopup(null)
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     // A popup's keys are its own: React brings them here from its portal, outside the inbox.
@@ -286,6 +326,9 @@ export function Inbox(props: {
       } else if (e.code === 'KeyG' && !e.shiftKey) {
         e.preventDefault()
         setPopup('display')
+      } else if (e.code === 'KeyS' && !e.shiftKey && picked && picked.state !== 'held') {
+        e.preventDefault()
+        openSnooze(picked.key)
       } else if (card && /^[1-9]$/.test(e.key)) {
         const a = actions(card, t.cards.done)[Number(e.key) - 1]
         if (a) {
@@ -406,6 +449,38 @@ export function Inbox(props: {
           onUndo={undo}
         />
       </div>
+      <SnoozeMenu
+        open={popup === 'snooze'}
+        card={snoozed ?? null}
+        at={snoozing?.at ?? 0}
+        options={props.snooze}
+        onOpenChange={(open, key) => {
+          if (open && key) openSnooze(key)
+          // Closed by what was picked in it, perhaps Custom… (which is open now).
+          else if (!open) setPopup((p) => (p === 'snooze' ? null : p))
+        }}
+        onSnooze={snooze}
+        onUnsnooze={unsnooze}
+        onCustom={() => setPopup('custom')}
+        prompt={prompt}
+      />
+      {snoozing && (
+        <CustomSnooze
+          key={snoozing.at}
+          open={popup === 'custom'}
+          card={snoozed ?? null}
+          at={snoozing.at}
+          onOpenChange={(open) => {
+            if (!open) setPopup((p) => (p === 'custom' ? null : p))
+          }}
+          onSnooze={snooze}
+          prompt={prompt}
+          onEditOptions={() => {
+            setPopup(null)
+            api.openSettings('inbox', 'snooze')
+          }}
+        />
+      )}
     </div>
   )
 }

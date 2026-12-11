@@ -32,9 +32,13 @@ export interface CardOption {
 /** What you did with a card. */
 export type Answer = { type: 'chose'; option: string } | { type: 'done' }
 
-/** Up in the inbox (new until it's opened, on any device), or answered and held until `until` (ms
- * since the epoch), when it counts. */
-export type CardState = { state: 'up'; new: boolean } | { state: 'held'; answer: Answer; until: number }
+/** Up in the inbox (new until it's opened, on any device); answered and held until `until` (ms
+ * since the epoch), when it closes unless it's taken back; or snoozed (later), out of sight until
+ * `until`, when it's up again and new (with no `until`, until it's brought back). */
+export type CardState =
+  | { state: 'up'; new: boolean }
+  | { state: 'held'; answer: Answer; until: number }
+  | { state: 'later'; until?: number }
 
 export interface CardContent {
   kind: CardKind

@@ -35,7 +35,10 @@ settings and apply at once. Appearance: `theme` (pico, graphite, indigo, ink, pa
 `[light]`), `mode` (system, light, dark), and `font` (an installed family, or `system`) with
 `font_size`. Inbox → Cards: what a card shows and in what order, `show` under `[inbox.cards]`
 (any of unread, priority, type, title, summary, age; the title always), and each type's icon,
-`decision_icon` and `note_icon` (one of those Settings offers, by Lucide's name).
+`decision_icon` and `note_icon` (one of those Settings offers, by Lucide's name). Inbox →
+Snooze: what every snooze menu offers, `options` under `[inbox.snooze]`, each "in" an amount of
+minutes, hours, days or weeks (`"in 15 minutes"`) or a day at a time (`"tomorrow at 09:00"`,
+`"monday at 09:00"`: a weekday is the next one after today), at most 12.
 Language, `language` under `[app]`: system (macOS's preferred languages) or one Pico speaks.
 Accessibility, under `[accessibility]`: `contrast` (system, standard: WCAG AA, more: WCAG AAA),
 `color_vision` (typical, red-green, blue-yellow) and `motion` (system, full, reduced); every theme,
@@ -46,8 +49,11 @@ Cards: until Pico's lead puts them up, `target/release/pico-hub demo` puts up a 
 the running hub, and `pico-hub card FILE` one of your own (its content as JSON, as in
 `crates/hub/src/demo.json`). In the inbox, ↑ and ↓ pick, → or Return opens, Return takes the
 suggestion (a note's Done), ⌘1–⌘9 take any option, ← or Esc closes, and ⌘Z takes an answer back
-while it's held (5 s). ⌘F finds, ⇧⌘F adds a filter, ⌘G shows the display options (ordering,
-grouping, unread first); the buttons beside the prompt do the same, and Show unread only.
+while it's held (5 s). ⌘S snoozes the card picked, as the button at a card's end does under the
+pointer: a time from the menu (soonest first), Indefinitely, or Custom… (a day and time, or a
+while from now); it's out of sight until then, and comes back new. ⌘F finds, ⇧⌘F adds a filter,
+⌘G shows the display options (ordering, grouping, unread first, show snoozed: where a snoozed
+card's menu can bring it back); the buttons beside the prompt do the same, and Show unread only.
 
 Updates: Check for Updates… is in the app menu and the menu bar icon's; they start with the first
 release (docs/releasing.md).

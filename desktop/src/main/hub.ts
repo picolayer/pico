@@ -84,6 +84,16 @@ export class HubClient {
     return this.post(`/v1/cards/${encodeURIComponent(key)}/undo`)
   }
 
+  /** Snooze card `key` until `until` (ms since the epoch; null: until it's brought back). */
+  snooze(key: string, until: number | null): Promise<Card> {
+    return this.post(`/v1/cards/${encodeURIComponent(key)}/snooze`, { until })
+  }
+
+  /** Bring snoozed card `key` back now. */
+  unsnooze(key: string): Promise<Card> {
+    return this.post(`/v1/cards/${encodeURIComponent(key)}/unsnooze`)
+  }
+
   async view(): Promise<View> {
     const view = (await (await this.call('/v1/view')).json()) as View
     // A hub from before cards has none to show.

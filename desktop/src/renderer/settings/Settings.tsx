@@ -25,6 +25,7 @@ import { useApi } from '../api'
 import { useFontFamilies } from '../fonts'
 import { useT } from '../i18n'
 import { CardDesigner } from './CardDesigner'
+import { SnoozeOptions } from './SnoozeOptions'
 import { FontPicker } from './FontPicker'
 import { type Shown, usePainted, useSettings } from '../look'
 import { Button } from '@/components/ui/button'
@@ -79,7 +80,21 @@ export function Settings() {
   const [query, setQuery] = useState('')
   const [error, setError] = useState<string | null>(null)
   const search = useRef<HTMLInputElement>(null)
-  useEffect(() => api.onCategory(setCategory), [api])
+  // Opened at a category (and a section in it: Edit snooze options).
+  // A new one each time, so it's brought into sight each time it's asked for.
+  const [sought, setSought] = useState<{ section: string } | null>(null)
+  useEffect(
+    () =>
+      api.onCategory((c, section) => {
+        setQuery('')
+        setCategory(c)
+        setSought(section ? { section } : null)
+      }),
+    [api],
+  )
+  useEffect(() => {
+    if (sought) document.getElementById(`setting-${sought.section}`)?.scrollIntoView({ block: 'start' })
+  }, [sought])
   // The window is called what it shows, as a Mac app's settings are: a screen reader says it.
   const shownName = query.trim() ? t.settings.search : t.settings.categories[category]
   useEffect(() => {
@@ -625,6 +640,15 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       words: words('cards'),
       wide: true,
       control: <CardDesigner look={inbox.cards} write={write} />,
+    },
+    {
+      category: 'inbox',
+      section: st.snooze.section,
+      label: st.snooze.label,
+      id: 'snooze',
+      words: words('snooze'),
+      wide: true,
+      control: <SnoozeOptions options={inbox.snooze.options} write={write} />,
     },
   ]
 }

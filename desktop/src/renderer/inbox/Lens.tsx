@@ -30,8 +30,9 @@ import { useT } from '../i18n'
 import { PriorityIcon, TypeIcon, UnreadIcon } from './icons'
 import { Prompt } from './Prompt'
 
-/** The popup open over the inbox, if one is. */
-export type Popup = 'filter' | 'display' | null
+/** The popup open over the inbox, if one is: the filters, the display options, a card's snooze
+ * menu or Custom snooze. */
+export type Popup = 'filter' | 'display' | 'snooze' | 'custom' | null
 
 type SetLens = (lens: Partial<Lens>) => void
 
@@ -217,6 +218,14 @@ export function LensButtons(props: {
               data-testid="unread-first"
               checked={lens.unreadFirst}
               onCheckedChange={(unreadFirst) => set({ unreadFirst })}
+            />
+          </label>
+          <label>
+            <span>{t.lens.showSnoozed}</span>
+            <Switch
+              data-testid="show-snoozed"
+              checked={lens.showSnoozed}
+              onCheckedChange={(showSnoozed) => set({ showSnoozed })}
             />
           </label>
         </PopoverContent>

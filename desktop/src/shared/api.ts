@@ -35,6 +35,11 @@ export interface PicoApi {
   answer(key: string, answer: Answer): Promise<Problem | null>
   /** Take back the answer to card `key` while it's held: null, or why it couldn't. */
   undo(key: string): Promise<Problem | null>
+  /** Snooze card `key` until `until` (ms since the epoch; null: until it's brought back): null, or
+   * why it couldn't. */
+  snooze(key: string, until: number | null): Promise<Problem | null>
+  /** Bring snoozed card `key` back now: null, or why it couldn't. */
+  unsnooze(key: string): Promise<Problem | null>
   /** The hub's view, then every change, until the returned function is called. */
   follow(f: (m: FromHub) => void): () => void
   /** Put Pico away (Esc in an empty prompt, a click beside it). */
@@ -57,14 +62,15 @@ export interface PicoApi {
   onIslandClose(f: () => void): () => void
   /** The island is back in the notch: its window can go. */
   closed(): void
-  openSettings(): void
+  /** Open Settings: where it was, or at `category`, `section` in sight (its id). */
+  openSettings(category?: Category, section?: string): void
   /** Write `setting` into config.toml: null, or why it couldn't. */
   set(setting: Setting): Promise<string | null>
   updates(): Promise<UpdateStatus>
   onUpdates(f: (s: UpdateStatus) => void): () => void
   checkForUpdates(): void
   restartToUpdate(): void
-  onCategory(f: (c: Category) => void): () => void
+  onCategory(f: (c: Category, section?: string) => void): () => void
   /** The window has drawn itself in the theme: it can be shown without a flash. */
   painted(): void
   /** For measuring: a row from the hub was drawn `ms` after it was said. */

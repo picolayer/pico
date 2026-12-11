@@ -7,6 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Snooze: the pointer over a card shows a button at its end (⌘S for the card picked) whose menu
+  offers when it comes back, soonest first, each with its time (In 15 minutes, In 1 hour, In 3
+  hours, This evening, Tomorrow, Next week), then Indefinitely and Custom…: a day from a calendar
+  at a time, or a while from now. Snoozed, a card is out of sight until then and comes back new;
+  Show snoozed (display options) shows them, faint, with when, and Unsnooze brings one back. The
+  hub keeps it (`later`, as docs/model.md has it) and brings it back on time, after a restart too.
+- Settings → Inbox → Snooze: the options every snooze menu offers, `[inbox.snooze] options`: each
+  in an amount of time or a day at a time of day, with what the menu calls it and when that would
+  be now; add, remove, restore the first ones.
 - Every word Pico shows or says comes from a language's catalog (`desktop/src/shared/i18n`): the
   inbox, Settings, the menus (Electron's own items too), what a screen reader hears, and what's
   wrong with config.toml or a theme. Settings → General → Language (`[app] language`): System,
@@ -93,6 +102,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- A primary button under the pointer kept its label as clear as WCAG AA asks: it faded, and its
+  label fell to 3.75:1.
 - Hovering over a card or a menu's item highlights it. Cards had no hover shade, and items in
   menus and lists were shaded only while focused, which the pointer doesn't do.
 - The island, opened by the hotkey just as Pico started, could stay in the notch: its page

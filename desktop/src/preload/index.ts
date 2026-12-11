@@ -26,6 +26,8 @@ const api: PicoApi = {
   openCard: (key) => send('pico:open-card', key),
   answer: (key, answer) => call('pico:answer', key, answer),
   undo: (key) => call('pico:undo', key),
+  snooze: (key, until) => call('pico:snooze', key, until),
+  unsnooze: (key) => call('pico:unsnooze', key),
   follow: (f) => {
     const off = on('pico:hub', f)
     send('pico:follow')
@@ -44,7 +46,7 @@ const api: PicoApi = {
   onIslandOpen: (f) => on('pico:island-open', f),
   onIslandClose: (f) => on('pico:island-close', f),
   closed: () => send('pico:closed'),
-  openSettings: () => send('pico:open-settings'),
+  openSettings: (category, section) => send('pico:open-settings', category, section),
   set: (setting) => call('pico:set', setting),
   updates: () => call('pico:updates'),
   onUpdates: (f) => on('pico:updates', f),

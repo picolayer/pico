@@ -66,6 +66,23 @@ pub enum Kind {
         key: String,
         answer: Answer,
     },
+    /// You snoozed card `key`: out of sight until `until`, or with none until you bring it back.
+    CardSnoozed {
+        #[serde(rename = "card")]
+        key: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        until: Option<i64>,
+    },
+    /// Card `key`'s snooze was over: it's up again, and new.
+    CardWoke {
+        #[serde(rename = "card")]
+        key: String,
+    },
+    /// You brought card `key` back before its snooze was over: it's up again.
+    CardUnsnoozed {
+        #[serde(rename = "card")]
+        key: String,
+    },
 }
 
 impl Kind {
@@ -77,6 +94,9 @@ impl Kind {
             Kind::CardAnswered { .. } => "card_answered",
             Kind::CardUnheld { .. } => "card_unheld",
             Kind::CardClosed { .. } => "card_closed",
+            Kind::CardSnoozed { .. } => "card_snoozed",
+            Kind::CardWoke { .. } => "card_woke",
+            Kind::CardUnsnoozed { .. } => "card_unsnoozed",
         }
     }
 }

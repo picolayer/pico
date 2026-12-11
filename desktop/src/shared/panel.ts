@@ -40,6 +40,8 @@ export interface Lens {
   ordering: Ordering
   grouping: Grouping
   unreadFirst: boolean
+  /** Snoozed cards too (out of sight until their time otherwise). */
+  showSnoozed: boolean
 }
 
 export const LENS: Lens = {
@@ -50,6 +52,7 @@ export const LENS: Lens = {
   ordering: 'priority',
   grouping: 'none',
   unreadFirst: false,
+  showSnoozed: false,
 }
 
 export const LEVELS: Level[] = ['p0', 'p1', 'p2', 'p3', 'none']
@@ -128,6 +131,8 @@ interface Entry {
   /** The hub's order of events, for what came in the same millisecond (a send not kept yet: last). */
   seq: number
   fresh: boolean
+  /** A snoozed card: shown only when the lens asks. */
+  snoozed: boolean
   /** Everything it says, in lower case, for finding. */
   words: string
   of: { card: Card } | { pending: Pending } | { text: string; at: number }
@@ -160,6 +165,7 @@ function ordered(s: PanelState): { entry: Entry; shows: boolean }[] {
       at: card.at,
       seq: card.seq,
       fresh: isNew(card) || card.key === s.stays,
+      snoozed: card.state === 'later',
       words: cardWords(card),
       of: { card },
     })),
@@ -170,6 +176,7 @@ function ordered(s: PanelState): { entry: Entry; shows: boolean }[] {
       at: p.at,
       seq: Number.MAX_SAFE_INTEGER,
       fresh: false,
+      snoozed: false,
       words: p.text.toLowerCase(),
       of: { pending: p },
     })),
@@ -180,12 +187,14 @@ function ordered(s: PanelState): { entry: Entry; shows: boolean }[] {
       at: r.at,
       seq: r.seq,
       fresh: false,
+      snoozed: false,
       words: r.text.toLowerCase(),
       of: { text: r.text, at: r.at },
     })),
   ]
   const terms = lens.find.toLowerCase().split(/\s+/).filter(Boolean)
   const shows = (e: Entry) =>
+    (!e.snoozed || lens.showSnoozed) &&
     (!lens.unreadOnly || e.fresh) &&
     (lens.types.length === 0 || lens.types.includes(e.type)) &&
     (lens.levels.length === 0 || lens.levels.includes(e.level)) &&

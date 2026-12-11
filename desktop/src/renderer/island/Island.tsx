@@ -12,6 +12,7 @@ import { flushSync } from 'react-dom'
 import { ISLAND, type IslandShape, type Rect, STAND_IN_WIDTH } from '../../shared/surfaces'
 import { useApi } from '../api'
 import { FIRST_LOOK } from '../../shared/cards'
+import { FIRST_SNOOZE } from '../../shared/snooze'
 import { Inbox } from '../inbox/Inbox'
 import { usePainted, useSettings } from '../look'
 
@@ -217,6 +218,7 @@ export function Island() {
               <Inbox
                 notice={shown?.notice ?? null}
                 cards={shown?.settings.config.inbox.cards ?? FIRST_LOOK}
+                snooze={shown?.settings.config.inbox.snooze.options ?? FIRST_SNOOZE}
                 onDismiss={() => api.dismiss()}
                 onSettings={() => api.openSettings()}
                 onPopup={setPopup}

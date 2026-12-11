@@ -185,6 +185,13 @@ Everything asked for, in order, ticked when it's done. The design they come from
     and right), and what you or the lead wrote reads its own way. Two made-up languages test it:
     accented and longer (nothing plain may be left anywhere), and right to left.
   - [x] Which languages to translate into: none for now, English only (ready for more when wanted).
+- [ ] Snooze: the pointer over a card shows a Snooze button at its end; its menu offers In 15
+  minutes, In 1 hour, In 3 hours, This evening, Tomorrow, Next week (each with its time),
+  Indefinitely and Custom… (a dialog: date and time, or a duration; Edit snooze options). The
+  options are changed in Settings → Inbox → Snooze. Built: ⌘S snoozes the card picked; Show
+  snoozed (display options) shows snoozed cards, faint, with when they come back, and Unsnooze
+  brings one back; the hub keeps a snoozed card later and brings it back new on time.
+  *Built; waiting on your review.*
 - [x] Bug: hovering over cards and menus didn't highlight them. A card a click would open is shaded
   as the pointer goes over it (half the picked one's shade); a menu's or list's item is shaded as
   it's highlighted, by the pointer or ↑/↓ (it was shaded only while focused, and the pointer

@@ -7,6 +7,9 @@
 //! - `POST /v1/cards/{key}/answer` (`{"type":"chose","option":id}` or `{"type":"done"}`): held for
 //!   a few seconds, then it counts and the card closes.
 //! - `POST /v1/cards/{key}/undo`: take the answer back while it's held; the card is up again.
+//! - `POST /v1/cards/{key}/snooze` `{until}` (ms since the epoch, or none): out of sight until
+//!   then, when it's up again and new; with no time, until it's brought back.
+//! - `POST /v1/cards/{key}/unsnooze`: bring a snoozed card back now.
 //! - `GET /v1/view`: everything clients show, with its cursor.
 //! - `GET /v1/stream?after=N`: server-sent events, one patch each: first what was missed after
 //!   `N`, then every change as it happens. Reconnect with the last cursor to resume.
@@ -14,7 +17,8 @@
 //!   a newer hub.
 //!
 //! The hub's calls touch SQLite, so they run on the blocking pool, never on the async threads.
-//! While the API is served, held cards close as their holds end.
+//! While the API is served, held cards close as their holds end, and snoozed ones come back as
+//! their snoozes do.
 
 use crate::{CardError, Hub, SayError};
 use axum::extract::{Path, Query, Request, State};
@@ -25,7 +29,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures::stream::{self, StreamExt as _};
-use pico_protocol::{Answer, Card, CardContent, Health, Patch, Problem, Say, View};
+use pico_protocol::{Answer, Card, CardContent, Health, Patch, Problem, Say, Snooze, View};
 use serde::Deserialize;
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -51,6 +55,8 @@ fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
         .route("/v1/cards/{key}/open", post(open_card))
         .route("/v1/cards/{key}/answer", post(answer))
         .route("/v1/cards/{key}/undo", post(undo))
+        .route("/v1/cards/{key}/snooze", post(snooze))
+        .route("/v1/cards/{key}/unsnooze", post(unsnooze))
         .route("/v1/view", get(view))
         .route("/v1/stream", get(stream))
         .route("/v1/stop", post(stop))
@@ -67,7 +73,7 @@ pub async fn serve(hub: Arc<Hub>, listener: tokio::net::TcpListener, token: &str
         signal().await;
         on_signal.send_replace(true);
     });
-    tokio::spawn(close_held_cards(Arc::clone(&hub)));
+    tokio::spawn(settle_cards(Arc::clone(&hub)));
     axum::serve(listener, router(hub, token, stopping))
         .with_graceful_shutdown(async move {
             let _ = stopped.wait_for(|s| *s).await;
@@ -77,14 +83,16 @@ pub async fn serve(hub: Arc<Hub>, listener: tokio::net::TcpListener, token: &str
     Ok(())
 }
 
-/// Close each held card as its hold ends (and, at the start, any whose hold ended while the hub
-/// was stopped: the answer still counts). Waits on the hub's next hold, not on a timer.
-async fn close_held_cards(hub: Arc<Hub>) {
-    let mut holds = hub.holds();
+/// Settle each card as its time comes: a held one closes as its hold ends, a snoozed one comes
+/// back as its snooze does (and, at the start, any whose time came while the hub was stopped:
+/// the answer still counts, the card still comes back). Waits on the hub's next time, not on a
+/// timer.
+async fn settle_cards(hub: Arc<Hub>) {
+    let mut due = hub.due();
     loop {
-        let next = *holds.borrow_and_update();
+        let next = *due.borrow_and_update();
         let Some(until) = next else {
-            if holds.changed().await.is_err() {
+            if due.changed().await.is_err() {
                 return;
             }
             continue;
@@ -93,11 +101,11 @@ async fn close_held_cards(hub: Arc<Hub>) {
         tokio::select! {
             () = tokio::time::sleep(Duration::from_millis(wait)) => {
                 if let Err(e) = blocking(&hub, Hub::settle).await.flatten() {
-                    tracing::error!("couldn't close the held cards, trying again in a second: {e:#}");
+                    tracing::error!("couldn't settle the cards due, trying again in a second: {e:#}");
                     tokio::time::sleep(Duration::from_secs(1)).await;
                 }
             }
-            changed = holds.changed() => if changed.is_err() { return },
+            changed = due.changed() => if changed.is_err() { return },
         }
     }
 }
@@ -154,6 +162,8 @@ impl From<CardError> for Failure {
             CardError::NoSuchOption { .. } => (StatusCode::UNPROCESSABLE_ENTITY, "no_such_option"),
             CardError::NotUp(_) => (StatusCode::CONFLICT, "not_up"),
             CardError::NotHeld(_) => (StatusCode::CONFLICT, "not_held"),
+            CardError::NotLater(_) => (StatusCode::CONFLICT, "not_later"),
+            CardError::Past => (StatusCode::UNPROCESSABLE_ENTITY, "past"),
             CardError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, "store"),
         };
         Failure(status, code, e.to_string())
@@ -207,6 +217,18 @@ async fn answer(
 
 async fn undo(State(s): State<AppState>, Path(key): Path<String>) -> Result<Json<Card>, Failure> {
     Ok(Json(blocking(&s.hub, move |hub| hub.undo(&key)).await??))
+}
+
+async fn snooze(
+    State(s): State<AppState>,
+    Path(key): Path<String>,
+    Json(snooze): Json<Snooze>,
+) -> Result<Json<Card>, Failure> {
+    Ok(Json(blocking(&s.hub, move |hub| hub.snooze(&key, snooze.until)).await??))
+}
+
+async fn unsnooze(State(s): State<AppState>, Path(key): Path<String>) -> Result<Json<Card>, Failure> {
+    Ok(Json(blocking(&s.hub, move |hub| hub.unsnooze(&key)).await??))
 }
 
 async fn view(State(s): State<AppState>) -> Result<Json<View>, Failure> {

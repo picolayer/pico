@@ -164,7 +164,7 @@ fn held_answers_count_in_the_order_they_were_given() {
 #[test]
 fn the_next_hold_to_end_is_known_so_it_closes_on_time() {
     let (hub, t) = hub();
-    let holds = hub.holds();
+    let holds = hub.due();
     assert_eq!(*holds.borrow(), None);
     let card = hub.put_up(note("CI is green", Priority::P2)).unwrap();
     hub.answer(&card.key, Answer::Done).unwrap();
@@ -196,7 +196,7 @@ fn after_a_restart_cards_are_where_they_were_and_a_hold_that_ended_meanwhile_cou
     let view = hub.view();
     assert_eq!(view.cards.len(), 2);
     assert!(!view.cards.iter().find(|c| c.key == up.key).unwrap().is_new());
-    assert_eq!(*hub.holds().borrow(), Some(1_005_000), "the hold that ended while it was stopped is due");
+    assert_eq!(*hub.due().borrow(), Some(1_005_000), "the hold that ended while it was stopped is due");
     hub.settle().unwrap();
     assert_eq!(titles(&hub.view()), ["CI is green"]);
     assert!(hub.view().cards.iter().all(|c| c.key != held.key));
@@ -263,4 +263,77 @@ fn a_copy_kept_from_live_changes_matches_the_hub() {
         copy.apply(&p);
     }
     assert_eq!(copy, hub.view());
+}
+
+#[test]
+fn a_snoozed_card_is_later_until_its_time_then_up_again_and_new() {
+    let (hub, t) = hub();
+    let card = hub.put_up(choice("The deploy stopped", Priority::P1)).unwrap();
+    hub.open_card(&card.key).unwrap();
+    let snoozed = hub.snooze(&card.key, Some(1_060_000)).unwrap();
+    assert_eq!(snoozed.state, CardState::Later { until: Some(1_060_000) });
+    assert_eq!(*hub.due().borrow(), Some(1_060_000), "its time is known, so it comes back on time");
+    assert!(hub.answer(&card.key, chose("retry")).is_err(), "a snoozed card waits");
+    later(&t, 59_999);
+    hub.settle().unwrap();
+    assert!(matches!(hub.view().cards[0].state, CardState::Later { .. }));
+    later(&t, 1);
+    assert_eq!(hub.settle().unwrap(), 1);
+    assert_eq!(hub.view().cards[0].state, CardState::Up { new: true }, "back as if it had just come");
+    assert_eq!(*hub.due().borrow(), None);
+}
+
+#[test]
+fn snoozed_with_no_time_a_card_waits_until_you_bring_it_back() {
+    let (hub, t) = hub();
+    let card = hub.put_up(note("Usage this week", Priority::P3)).unwrap();
+    assert!(hub.unsnooze(&card.key).is_err_and(|e| matches!(e, CardError::NotLater(_))));
+    hub.snooze(&card.key, None).unwrap();
+    assert_eq!(*hub.due().borrow(), None);
+    later(&t, 365 * 24 * 3_600_000);
+    assert_eq!(hub.settle().unwrap(), 0);
+    let back = hub.unsnooze(&card.key).unwrap();
+    assert_eq!(back.state, CardState::Up { new: false }, "bringing it back was seeing it");
+}
+
+#[test]
+fn a_snooze_can_move_but_never_into_the_past_and_an_answered_card_cant_snooze() {
+    let (hub, t) = hub();
+    let card = hub.put_up(note("CI is green", Priority::P2)).unwrap();
+    assert!(matches!(hub.snooze(&card.key, Some(1_000_000)), Err(CardError::Past)));
+    hub.snooze(&card.key, Some(1_100_000)).unwrap();
+    hub.snooze(&card.key, Some(1_010_000)).unwrap();
+    assert_eq!(*hub.due().borrow(), Some(1_010_000), "moved sooner");
+    later(&t, 10_000);
+    hub.settle().unwrap();
+    hub.answer(&card.key, Answer::Done).unwrap();
+    assert!(matches!(hub.snooze(&card.key, None), Err(CardError::NotUp(_))));
+    assert!(matches!(hub.snooze("c999", None), Err(CardError::NotFound(_))));
+}
+
+#[test]
+fn after_a_restart_a_card_whose_snooze_ended_meanwhile_comes_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("hub.db");
+    let t = Arc::new(AtomicI64::new(1_000_000));
+    let open = |t: &Arc<AtomicI64>| {
+        let clock = Arc::clone(t);
+        Hub::open(&path).unwrap().with_clock(move || clock.load(Ordering::SeqCst))
+    };
+    let (soon, someday) = {
+        let hub = open(&t);
+        let soon = hub.put_up(note("CI is green", Priority::P2)).unwrap();
+        let someday = hub.put_up(note("Usage this week", Priority::P3)).unwrap();
+        hub.snooze(&soon.key, Some(1_060_000)).unwrap();
+        hub.snooze(&someday.key, None).unwrap();
+        (soon, someday)
+    };
+    later(&t, 3_600_000);
+    let hub = open(&t);
+    assert_eq!(*hub.due().borrow(), Some(1_060_000));
+    hub.settle().unwrap();
+    let state = |key: &str| hub.view().cards.into_iter().find(|c| c.key == key).unwrap().state;
+    assert_eq!(state(&soon.key), CardState::Up { new: true });
+    assert_eq!(state(&someday.key), CardState::Later { until: None });
+    assert_eq!(hub.rebuilt().unwrap(), hub.view());
 }

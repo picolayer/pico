@@ -51,6 +51,9 @@ pub fn touches(e: &Event) -> String {
         Kind::CardOpened { key }
         | Kind::CardAnswered { key, .. }
         | Kind::CardUnheld { key }
-        | Kind::CardClosed { key, .. } => key.clone(),
+        | Kind::CardClosed { key, .. }
+        | Kind::CardSnoozed { key, .. }
+        | Kind::CardWoke { key }
+        | Kind::CardUnsnoozed { key } => key.clone(),
     }
 }

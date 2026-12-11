@@ -267,15 +267,16 @@ function writeSetting(setting: Setting): string | null {
 
 // ── Settings window ───────────────────────────────────────────────────────────────────────
 
-/** Open Settings at `category` (or where it was), or bring it forward if it's open. */
-function openSettings(category?: Category): void {
+/** Open Settings at `category` (or where it was), `section` in sight, or bring it forward if it's
+ * open. */
+function openSettings(category?: Category, section?: string): void {
   if (settingsWindow && !settingsWindow.isDestroyed()) {
     const w = settingsWindow
     present(w, () => {
       app.focus({ steal: true })
       w.show()
     })
-    if (category) tell(settingsWindow.webContents, 'pico:category', category)
+    if (category) tell(settingsWindow.webContents, 'pico:category', category, section)
     return
   }
   windowBackgroundNow = windowBackground()
@@ -297,7 +298,7 @@ function openSettings(category?: Category): void {
   const show = () => {
     if (shown || w.isDestroyed()) return
     shown = true
-    if (category) tell(w.webContents, 'pico:category', category)
+    if (category) tell(w.webContents, 'pico:category', category, section)
     present(w, () => {
       app.focus({ steal: true })
       w.show()
@@ -517,6 +518,8 @@ function ipc(): void {
   hear('pico:open-card', (_, key) => void toHub((h) => h.openCard(key)))
   respond('pico:answer', (_, key, answer) => toHub((h) => h.answer(key, answer)))
   respond('pico:undo', (_, key) => toHub((h) => h.undo(key)))
+  respond('pico:snooze', (_, key, until) => toHub((h) => h.snooze(key, until)))
+  respond('pico:unsnooze', (_, key) => toHub((h) => h.unsnooze(key)))
   // A window that goes without unfollowing is dropped at the next relay.
   hear('pico:follow', (e) => {
     followers.add(e.sender)
@@ -531,7 +534,12 @@ function ipc(): void {
   hear('pico:closed', (e) => {
     if (surface?.owns(e.sender)) surface.closed()
   })
-  hear('pico:open-settings', () => openSettings())
+  hear('pico:open-settings', (_, category, section) =>
+    openSettings(
+      CATEGORIES.find((c) => c === category),
+      typeof section === 'string' ? section : undefined,
+    ),
+  )
   hear('pico:painted', (e) => {
     if (settingsWindow && e.sender === settingsWindow.webContents) showSettings?.()
     else if (surface?.owns(e.sender) && !ready) {

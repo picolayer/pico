@@ -156,6 +156,12 @@ pub enum CardState {
     Up { new: bool },
     /// Answered; taken back if you undo before `until` (ms since the epoch), else then it closes.
     Held { answer: Answer, until: i64 },
+    /// Snoozed: out of sight until `until` (ms since the epoch), when it's up again and new; with
+    /// no time, until you bring it back.
+    Later {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        until: Option<i64>,
+    },
 }
 
 /// A card, as the inbox shows it.
@@ -193,7 +199,7 @@ pub const VIEW_LIMIT: usize = 200;
 pub struct View {
     /// The last event this view includes: a stream resumes after it.
     pub cursor: u64,
-    /// The cards in the inbox (up or held), in [`card_order`].
+    /// The cards in the inbox (up, held or snoozed), in [`card_order`].
     #[serde(default)]
     pub cards: Vec<Card>,
     /// What you said, newest first, at most [`VIEW_LIMIT`].
@@ -223,9 +229,16 @@ pub struct Say {
     pub text: String,
 }
 
+/// Put a card off until `until` (ms since the epoch), or, with no time, until you bring it back.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Snooze {
+    #[serde(default)]
+    pub until: Option<i64>,
+}
+
 /// Why the hub didn't do what it was asked: a code clients can say in their own words (`blank`,
-/// `not_found`, `not_up`, `not_held`, `no_such_option`, `invalid`, `store`, `unauthorized`,
-/// `internal`), and the hub's own sentence, in English, for what has none.
+/// `not_found`, `not_up`, `not_held`, `not_later`, `past`, `no_such_option`, `invalid`, `store`,
+/// `unauthorized`, `internal`), and the hub's own sentence, in English, for what has none.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Problem {
     pub code: String,
@@ -357,6 +370,21 @@ mod tests {
         assert_eq!(held["state"], "held");
         assert!(held.get("new").is_none(), "an answered card has been seen");
         assert!(!c.is_new());
+    }
+
+    #[test]
+    fn a_snoozed_card_reads_back_as_written_with_or_without_a_time() {
+        let mut c = card(7, CardKind::Note, Priority::P2);
+        c.state = CardState::Later { until: Some(5) };
+        let json = serde_json::to_value(&c).unwrap();
+        assert_eq!((&json["state"], &json["until"]), (&serde_json::json!("later"), &serde_json::json!(5)));
+        assert_eq!(serde_json::from_value::<Card>(json).unwrap(), c);
+        c.state = CardState::Later { until: None };
+        let json = serde_json::to_value(&c).unwrap();
+        assert!(json.get("until").is_none(), "until you bring it back");
+        assert_eq!(serde_json::from_value::<Card>(json).unwrap(), c);
+        assert!(!c.is_new());
+        assert_eq!(serde_json::from_str::<Snooze>("{}").unwrap(), Snooze { until: None });
     }
 
     #[test]

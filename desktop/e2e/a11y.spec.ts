@@ -15,9 +15,19 @@ async function violations(p: Page, rules?: string[]): Promise<string[]> {
   // Drawn, popups and all.
   await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   // Electron has no new tabs for axe's own runner: it looks at the page in place.
-  const axe = new AxeBuilder({ page: p }).setLegacyMode()
-  const found = await (rules ? axe.withRules(rules) : axe).analyze()
-  return found.violations.flatMap((v) =>
+  const axe = () => new AxeBuilder({ page: p }).setLegacyMode()
+  const runs = rules
+    ? [axe().withRules(rules)]
+    : [
+        axe().disableRules(['region']),
+        // A popup menu or list stands apart from the page's landmarks as a dialog does (which axe
+        // allows): it opens over the page, from the control it belongs to, and goes.
+        axe().withRules(['region']).exclude('[role=menu]').exclude('[role=listbox]'),
+      ]
+  const found = []
+  // One at a time: axe runs once at a time in a page.
+  for (const run of runs) found.push(...(await run.analyze()).violations)
+  return found.flatMap((v) =>
     v.nodes.map((n) => `${v.id}: ${n.target.join(' ')} (${n.failureSummary?.split('\n')[1]?.trim()})`),
   )
 }
@@ -62,6 +72,17 @@ for (const view of ['spotlight', 'window', 'island'] as const) {
     await v.keyboard.press('Escape')
     await prompt.press('Meta+g')
     expect(await violations(v)).toEqual([])
+    await v.keyboard.press('Escape')
+    // Snoozing: the menu, Custom snooze, and its calendar.
+    await prompt.press('Meta+s')
+    await expect(v.getByTestId('snooze-menu')).toBeVisible()
+    expect(await violations(v)).toEqual([])
+    await v.getByTestId('snooze-custom').click()
+    await expect(v.getByTestId('custom-snooze')).toBeVisible()
+    expect(await violations(v)).toEqual([])
+    await v.getByTestId('snooze-date').click()
+    await expect(v.getByTestId('calendar')).toBeVisible()
+    expect(await violations(v)).toEqual([])
     await app.close()
   })
 }
@@ -102,7 +123,7 @@ test('a screen reader hears the inbox: each row whole as ↑ ↓ pick it, an ope
   await expect((await picked())!).toHaveAccessibleName('Unread, medium-priority note: CI is green. now')
   await expect((await picked())!).toHaveAttribute('aria-selected', 'true')
   await prompt.press('ArrowRight')
-  await expect((await picked())!).toHaveAccessibleDescription('Done: Return.')
+  await expect((await picked())!).toHaveAccessibleDescription('Done: Return. Command S snoozes it.')
   await expect((await picked())!).toHaveAccessibleName('Medium-priority note: CI is green. now')
   await prompt.press('Enter')
   await expect(v.getByTestId('announced')).toHaveText('Done. Command Z undoes it.')

@@ -2,7 +2,7 @@
 //! calls it.
 
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, Card, CardContent, Health, Listening, Patch, Problem, Request, Say, View};
+use pico_protocol::{Answer, Card, CardContent, Health, Listening, Patch, Problem, Request, Say, Snooze, View};
 use serde::de::DeserializeOwned;
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
@@ -64,6 +64,16 @@ impl Client {
     /// Take back the answer to card `key` while it's held.
     pub fn undo(&self, key: &str) -> Result<Card> {
         read(self.post(&format!("/v1/cards/{key}/undo")).send_empty()?)
+    }
+
+    /// Snooze card `key` until `until` (ms since the epoch), or with none until it's brought back.
+    pub fn snooze(&self, key: &str, until: Option<i64>) -> Result<Card> {
+        read(self.post(&format!("/v1/cards/{key}/snooze")).send_json(Snooze { until })?)
+    }
+
+    /// Bring snoozed card `key` back now.
+    pub fn unsnooze(&self, key: &str) -> Result<Card> {
+        read(self.post(&format!("/v1/cards/{key}/unsnooze")).send_empty()?)
     }
 
     /// Ask the hub to stop: it finishes what's under way, ends the streams and exits.

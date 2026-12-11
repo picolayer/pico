@@ -5,7 +5,7 @@
 
 import type { CardIcon, CardPart } from '../cards'
 import type { CardKind, Priority } from '../protocol'
-import { ago, plural, short } from './format'
+import { ago, clock, date, dateClock, dayClock, fullDate, monthYear, plural, short, weekday } from './format'
 
 const quoted = (s: string) => `“${s}”`
 /** Something as config.toml writes it. */
@@ -85,6 +85,7 @@ export const en = {
     grouping: 'Grouping',
     groupings: { none: 'None', priority: 'Priority', type: 'Type' },
     unreadFirst: 'Show unread first',
+    showSnoozed: 'Show snoozed',
     /** The fields a filter can be on, by name, and by what a chip says for several. */
     fields: {
       types: { name: 'Type', several: (n: number) => plural('en', n, { one: `${n} type`, other: `${n} types` }) },
@@ -109,6 +110,83 @@ export const en = {
     /** What you did with a card, in a few words. */
     chose: (option: string) => `Chose ${quoted(option)}`,
     suggested: (option: string, why: string) => `Suggested: ${option}. ${why}`,
+  },
+
+  snooze: {
+    snooze: 'Snooze',
+    /** The button on a card, with its key. */
+    snoozeCard: 'Snooze…',
+    unsnooze: 'Unsnooze',
+    indefinitely: 'Indefinitely',
+    custom: 'Custom…',
+    /** A number field's − and +. */
+    fewer: 'Fewer',
+    more: 'More',
+    /** Each option's name, as you'd say it. */
+    in: {
+      minutes: (n: number) => plural('en', n, { one: `In ${n} minute`, other: `In ${n} minutes` }),
+      hours: (n: number) => plural('en', n, { one: `In ${n} hour`, other: `In ${n} hours` }),
+      days: (n: number) => plural('en', n, { one: `In ${n} day`, other: `In ${n} days` }),
+      weeks: (n: number) => plural('en', n, { one: `In ${n} week`, other: `In ${n} weeks` }),
+    },
+    today: { morning: 'This morning', afternoon: 'This afternoon', evening: 'This evening' },
+    tomorrow: { morning: 'Tomorrow', afternoon: 'Tomorrow afternoon', evening: 'Tomorrow evening' },
+    nextWeek: 'Next week',
+    thisWeekend: 'This weekend',
+    /** A weekday by its number, 1 Monday … 7 Sunday: "Friday". */
+    weekday: (day: number) => weekday('en', day),
+    /** When it ends: "11:24 AM", "Mon 9:00 AM", "Dec 20, 9:00 AM". */
+    clock: (at: number) => clock('en', at),
+    dayClock: (at: number) => dayClock('en', at),
+    dateClock: (at: number) => dateClock('en', at),
+    /** A snoozed card's row, with no time to come back at. */
+    someday: 'Snoozed',
+    /** What a screen reader hears. */
+    spoken: {
+      until: (when: string) => `Snoozed until ${when}`,
+      someday: 'Snoozed until you bring it back',
+      snoozed: (title: string, when: string) => `Snoozed ${quoted(title)} until ${when}`,
+      snoozedSomeday: (title: string) => `Snoozed ${quoted(title)}`,
+      unsnoozed: (title: string) => `${title} is back`,
+      couldnt: (why: string) => `Couldn't snooze: ${why}`,
+      couldntUnsnooze: (why: string) => `Couldn't unsnooze: ${why}`,
+      key: 'Command S snoozes it.',
+    },
+    /** Choosing any time (Custom…). */
+    dialog: {
+      title: 'Custom snooze',
+      description: 'Choose when this card comes back to your inbox.',
+      ways: { date: 'Date and time', duration: 'Duration' },
+      date: 'Date',
+      time: 'Time',
+      amount: 'How long',
+      unit: 'Unit',
+      /** When it would come back: "Back Mon 9:00 AM". */
+      back: (when: string) => `Back ${when}`,
+      passed: 'That time has passed.',
+      editOptions: 'Edit snooze options',
+      cancel: 'Cancel',
+    },
+    /** Units of time, as many as `n`: "minutes". */
+    units: {
+      minutes: (n: number) => plural('en', n, { one: 'minute', other: 'minutes' }),
+      hours: (n: number) => plural('en', n, { one: 'hour', other: 'hours' }),
+      days: (n: number) => plural('en', n, { one: 'day', other: 'days' }),
+      weeks: (n: number) => plural('en', n, { one: 'week', other: 'weeks' }),
+    },
+    calendar: {
+      previous: 'Previous month',
+      next: 'Next month',
+      /** Its heading: "December 2026". */
+      month: (at: number) => monthYear('en', at),
+      /** A weekday as the calendar heads its column: "Mon". */
+      weekday: (day: number) => weekday('en', day, 'short'),
+      /** The date picked, on its button: "Dec 11, 2026". */
+      date: (at: number) => date('en', at),
+      /** A day, as a screen reader says it: "Friday, December 11, 2026". */
+      day: (at: number) => fullDate('en', at),
+      choose: 'Choose a date',
+    },
   },
 
   /** What a screen reader is told. */
@@ -208,6 +286,26 @@ export const en = {
       label: 'Cards',
       words:
         'card look design customize arrange order move unread dot priority type icon title summary age decision note restore default',
+    },
+    snooze: {
+      section: 'Snooze',
+      label: 'Snooze options',
+      words: 'snooze later remind time minutes hours tomorrow evening next week weekday custom menu restore default',
+      description: 'Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.',
+      /** The menu they make, as it would show now. */
+      menuNow: (names: string) => `Menu now: ${names}`,
+      /** An option's day, or In (an amount of time). */
+      in: 'In',
+      today: 'Today',
+      tomorrow: 'Tomorrow',
+      at: 'at',
+      kind: 'When',
+      amount: 'How many',
+      unit: 'Unit',
+      time: 'Time',
+      add: 'Add option',
+      remove: (name: string) => `Remove ${name}`,
+      restore: 'Restore default options',
     },
   },
 
@@ -310,6 +408,8 @@ export const en = {
     not_found: 'that card is gone',
     not_up: 'that card is already answered',
     not_held: 'that answer can no longer be taken back',
+    not_later: "that card isn't snoozed",
+    past: 'that time has passed',
     no_such_option: "that card doesn't have that option",
     store: "the hub couldn't keep it",
     unauthorized: "the hub didn't know Pico",
@@ -344,6 +444,9 @@ export const en = {
     noKeyNamed: (hotkey: string, key: string) => `hotkey ${code(hotkey)} isn't a key: no key ${code(key)}`,
     needsModifier: (hotkey: string) => `hotkey ${code(hotkey)} needs a modifier (cmd, ctrl, alt or shift)`,
     hotkeyTaken: (hotkey: string) => `hotkey ${code(hotkey)} can't be used`,
+    notSnooze: (where: string, value: string) =>
+      `${where} is ${code(value)}: write it as ${code('in 15 minutes')}, ${code('today at 18:00')} or ${code('monday at 09:00')}`,
+    tooMany: (where: string, most: number) => `${where} has more than ${most}`,
     /** Several at once, one after another. */
     joined: (problems: string[]) => problems.join(' · '),
   },

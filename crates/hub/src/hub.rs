@@ -1,4 +1,4 @@
-use crate::cards::key_of;
+use crate::cards::{Due, key_of};
 use crate::events::{Actor, Event, Kind, Log};
 use crate::model::{Model, touches};
 use crate::requests::said;
@@ -32,6 +32,10 @@ pub enum CardError {
     NotUp(String),
     #[error("card {0} has no answer to take back")]
     NotHeld(String),
+    #[error("card {0} isn't snoozed")]
+    NotLater(String),
+    #[error("that time has passed")]
+    Past,
     #[error("card {key} has no option {option:?}")]
     NoSuchOption { key: String, option: String },
     #[error("couldn't keep it: {0:#}")]
@@ -45,8 +49,9 @@ type Clock = Box<dyn Fn() -> i64 + Send + Sync>;
 pub struct Hub {
     inner: Mutex<Inner>,
     changes: broadcast::Sender<Patch>,
-    /// When the next hold ends (none while nothing is held): what closes held cards waits on it.
-    holds: watch::Sender<Option<i64>>,
+    /// When the next card's time comes (a hold ending, a snooze over; none while no card waits on
+    /// a time): what settles them waits on it.
+    due: watch::Sender<Option<i64>>,
     clock: Clock,
     hold_ms: i64,
 }
@@ -84,8 +89,8 @@ impl Hub {
     fn with(log: Log) -> Result<Hub> {
         let model = Model::from_events(&log.after(0)?);
         let (changes, _) = broadcast::channel(1024);
-        let holds = watch::Sender::new(model.cards.next_hold());
-        Ok(Hub { inner: Mutex::new(Inner { log, model }), changes, holds, clock: Box::new(now_ms), hold_ms: HOLD_MS })
+        let due = watch::Sender::new(model.cards.next_time());
+        Ok(Hub { inner: Mutex::new(Inner { log, model }), changes, due, clock: Box::new(now_ms), hold_ms: HOLD_MS })
     }
 
     /// The same hub with its time from `clock` (tests).
@@ -119,8 +124,8 @@ impl Hub {
     fn commit(&self, inner: &mut Inner, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
         let event = inner.log.append(actor, kind, at)?;
         let patch = inner.model.apply(&event);
-        let next = inner.model.cards.next_hold();
-        self.holds.send_if_modified(|h| std::mem::replace(h, next) != next);
+        let next = inner.model.cards.next_time();
+        self.due.send_if_modified(|d| std::mem::replace(d, next) != next);
         if let Some(p) = patch {
             let _ = self.changes.send(p);
         }
@@ -185,23 +190,51 @@ impl Hub {
         Ok(inner.card(key)?.clone())
     }
 
-    /// Close every card whose hold is over: its answer counts, and it leaves the inbox. How many.
+    /// You snoozed card `key` until `until` (none: until you bring it back): out of sight till
+    /// then. A snoozed card can be snoozed again, to another time.
+    pub fn snooze(&self, key: &str, until: Option<i64>) -> Result<Card, CardError> {
+        let mut inner = self.inner();
+        if !matches!(inner.card(key)?.state, CardState::Up { .. } | CardState::Later { .. }) {
+            return Err(CardError::NotUp(key.into()));
+        }
+        let now = self.now();
+        if until.is_some_and(|u| u <= now) {
+            return Err(CardError::Past);
+        }
+        self.commit(&mut inner, Actor::You, Kind::CardSnoozed { key: key.into(), until }, now)?;
+        Ok(inner.card(key)?.clone())
+    }
+
+    /// You brought snoozed card `key` back before its time: it's up again.
+    pub fn unsnooze(&self, key: &str) -> Result<Card, CardError> {
+        let mut inner = self.inner();
+        if !matches!(inner.card(key)?.state, CardState::Later { .. }) {
+            return Err(CardError::NotLater(key.into()));
+        }
+        self.commit(&mut inner, Actor::You, Kind::CardUnsnoozed { key: key.into() }, self.now())?;
+        Ok(inner.card(key)?.clone())
+    }
+
+    /// Settle every card whose time has come, in the order it came: a held answer counts and its
+    /// card leaves the inbox; a snoozed card is up again, new. How many.
     pub fn settle(&self) -> Result<usize> {
-        let mut closed = 0;
+        let mut settled = 0;
         loop {
             let mut inner = self.inner();
             let now = self.now();
-            let Some((key, answer)) = inner.model.cards.next_due(now) else {
-                return Ok(closed);
+            let kind = match inner.model.cards.next_due(now) {
+                None => return Ok(settled),
+                Some(Due::Close(key, answer)) => Kind::CardClosed { key, answer },
+                Some(Due::Wake(key)) => Kind::CardWoke { key },
             };
-            self.commit(&mut inner, Actor::Pico, Kind::CardClosed { key, answer }, now)?;
-            closed += 1;
+            self.commit(&mut inner, Actor::Pico, kind, now)?;
+            settled += 1;
         }
     }
 
-    /// When the next hold ends, from now on.
-    pub fn holds(&self) -> watch::Receiver<Option<i64>> {
-        self.holds.subscribe()
+    /// When the next card's time comes, from now on.
+    pub fn due(&self) -> watch::Receiver<Option<i64>> {
+        self.due.subscribe()
     }
 
     /// Everything clients show, now.

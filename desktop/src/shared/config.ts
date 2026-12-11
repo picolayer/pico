@@ -4,6 +4,7 @@
 import { parse as parseToml } from 'smol-toml'
 import { LANGUAGES, SaidError } from './i18n'
 import { CARD_ICONS, CARD_PARTS, type CardLook, type CardPart, defaultCardLook } from './cards'
+import { MAX_OPTIONS, type SnoozeOption, defaultSnoozeOptions, parseSnooze, snoozeText } from './snooze'
 import { VISIONS, type Vision } from './legible'
 
 export type Mode = 'system' | 'light' | 'dark'
@@ -66,7 +67,7 @@ export interface Config {
     font_size: number
   }
   updates: { automatic: boolean }
-  inbox: { cards: CardLook }
+  inbox: { cards: CardLook; snooze: { options: SnoozeOption[] } }
   accessibility: { contrast: Contrast; color_vision: Vision; motion: Motion }
 }
 
@@ -82,7 +83,7 @@ export const defaults = (): Config => ({
   },
   appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
   updates: { automatic: true },
-  inbox: { cards: defaultCardLook() },
+  inbox: { cards: defaultCardLook(), snooze: { options: defaultSnoozeOptions() } },
   accessibility: { contrast: 'system', color_vision: 'typical', motion: 'system' },
 })
 
@@ -101,6 +102,7 @@ const SECTIONS: Record<string, string[]> = {
   appearance: ['theme', 'mode', 'font', 'font_size'],
   updates: ['automatic'],
   'inbox.cards': ['show', 'decision_icon', 'note_icon'],
+  'inbox.snooze': ['options'],
   accessibility: ['contrast', 'color_vision', 'motion'],
 }
 
@@ -150,6 +152,18 @@ function parts(v: unknown, where: string): CardPart[] {
   if (twice) throw new ConfigError((t) => t.problems.twice(where, twice))
   if (!out.includes('title')) throw new ConfigError((t) => t.problems.needsTitle(where))
   return out
+}
+
+/** The times a snooze menu offers, each as `snoozeText` writes it, at most MAX_OPTIONS. */
+function snoozeOptions(v: unknown, where: string): SnoozeOption[] {
+  if (!Array.isArray(v)) throw new ConfigError((t) => t.problems.notList(where))
+  if (v.length > MAX_OPTIONS) throw new ConfigError((t) => t.problems.tooMany(where, MAX_OPTIONS))
+  return v.map((s, i) => {
+    const text = check(s, 'string', `${where}[${i}]`)
+    const option = parseSnooze(text)
+    if (!option) throw new ConfigError((t) => t.problems.notSnooze(`${where}[${i}]`, text))
+    return option
+  })
 }
 
 interface Kinds {
@@ -243,6 +257,9 @@ export function parse(text: string): Config {
         case 'inbox.cards.note_icon':
           c.inbox.cards.note_icon = oneOf(v, CARD_ICONS, where)
           break
+        case 'inbox.snooze.options':
+          c.inbox.snooze.options = snoozeOptions(v, where)
+          break
       }
     }
   }
@@ -309,5 +326,11 @@ show = [${d.inbox.cards.show.map((p) => `"${p}"`).join(', ')}]
 # Each type's icon, by its name in Lucide (lucide.dev/icons): one of those Settings offers.
 decision_icon = "${d.inbox.cards.decision_icon}"
 note_icon = "${d.inbox.cards.note_icon}"
+
+[inbox.snooze]
+# What a snooze menu offers, listed soonest first: "in" an amount of minutes, hours, days or weeks,
+# or today, tomorrow or a weekday (the next one after today) "at" a time of day, 24-hour. At most
+# ${MAX_OPTIONS}; Indefinitely and Custom… are always there.
+options = [${d.inbox.snooze.options.map((o) => `"${snoozeText(o)}"`).join(', ')}]
 `
 }

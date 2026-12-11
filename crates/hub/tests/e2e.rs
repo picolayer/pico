@@ -215,3 +215,43 @@ fn a_call_the_hub_refuses_says_why_as_a_code_clients_can_say_in_their_own_words(
     assert_eq!(problem.code, "not_found");
     assert!(problem.message.contains("nope"), "{}", problem.message);
 }
+
+#[test]
+fn a_card_snoozed_over_the_api_comes_back_by_itself_when_its_time_comes() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = start(dir.path());
+    let (tx, rx) = mpsc::channel();
+    let listener = hub.client.clone();
+    std::thread::spawn(move || {
+        let _ = listener.stream(0, |p| tx.send(p).is_ok());
+    });
+    let content = CardContent {
+        kind: CardKind::Note,
+        priority: Priority::P2,
+        title: "CI is green".into(),
+        summary: None,
+        blocks: vec![],
+        options: vec![],
+        suggested: None,
+        why: None,
+    };
+    let card = hub.client.put_up(&content).unwrap();
+    let now =
+        i64::try_from(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis()).unwrap();
+    assert!(hub.client.snooze(&card.key, Some(now - 1)).unwrap_err().to_string().contains("passed"));
+    let snoozed = hub.client.snooze(&card.key, Some(now + 300)).unwrap();
+    assert!(matches!(snoozed.state, CardState::Later { until: Some(_) }));
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let p = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).expect("the card comes back");
+        if let Some(Item::Card(c)) = p.value
+            && c.state == (CardState::Up { new: true })
+            && p.cursor > snoozed.seq + 1
+        {
+            break;
+        }
+    }
+    hub.client.snooze(&card.key, None).unwrap();
+    assert_eq!(hub.client.unsnooze(&card.key).unwrap().state, CardState::Up { new: false });
+}

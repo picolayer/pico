@@ -2,7 +2,9 @@
 // while it's new, how soon it needs you (Linear's marks), its type's icon, its title, its line,
 // how long it's been up. Open, what it says (text, facts) and what you can do, each with its key:
 // Return the suggested option (a note's Done), ⌘1–⌘9 any. Answered, it folds into one line saying
-// what you did, with Undo, a fuse running down until the answer counts and it goes.
+// what you did, with Undo, a fuse running down until the answer counts and it goes. Under the
+// pointer, a button at its end snoozes it (Snooze.tsx); snoozed (with Show snoozed), it's faint
+// and says when it comes back where its age was.
 //
 // To a screen reader its head is an option in the inbox's list, said whole (shared/spoken.ts)
 // whatever parts it shows; open, it's described by what it says and the keys for what you can do.
@@ -10,14 +12,16 @@
 // keys are in the prompt, and so the list holds nothing a screen reader could get lost in.
 
 import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
-import { Check, CircleAlert, CornerDownLeft } from 'lucide-react'
+import { AlarmClock, Check, CircleAlert, CornerDownLeft } from 'lucide-react'
 import { type CardLook, type CardPart, iconOf } from '../../shared/cards'
 import { type Answer, type Card, type Fact, actions, isNew } from '../../shared/protocol'
+import { whenText } from '../../shared/snooze'
 import { cardBodySpoken, cardSpoken, said } from '../../shared/spoken'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
 import { useT } from '../i18n'
 import { PriorityIcon, TypeIcon } from './icons'
+import { SnoozeButton } from './Snooze'
 
 /** Drawn again only when what it shows changes: its card, how cards look, picked or open, the
  * time, a problem. */
@@ -45,6 +49,7 @@ export const CardRow = memo(function CardRow(props: {
     props.selected && 'selected',
     open && 'open',
     card.state === 'held' && 'held',
+    card.state === 'later' && 'later',
   ]
   const stop = (f: () => void) => (e: MouseEvent) => {
     e.stopPropagation()
@@ -94,6 +99,14 @@ export const CardRow = memo(function CardRow(props: {
           )
         )
       case 'age':
+        if (card.state === 'later') {
+          return (
+            <span className="status" data-testid="snoozed-until">
+              <AlarmClock size={11} />
+              {card.until === undefined ? t.snooze.someday : whenText(t, card.until, new Date(props.now))}
+            </span>
+          )
+        }
         return !held && <span className="status">{ago(t, card.at, props.now)}</span>
     }
   }
@@ -129,6 +142,9 @@ export const CardRow = memo(function CardRow(props: {
           ))}
         </span>
       </div>
+      {/* Beside its option, not in it: an option holds nothing else a screen reader could reach
+          (⌘S is said with the card). */}
+      {!held && <SnoozeButton cardKey={card.key} />}
       {showsBody && <CardBody card={card} problem={props.problem} onAnswer={(a) => props.onAnswer(card, a)} />}
     </div>
   )

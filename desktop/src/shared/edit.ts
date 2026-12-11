@@ -5,6 +5,7 @@ import type { CardIcon, CardLook, CardPart } from './cards'
 import type { Contrast, IslandOpens, Mode, Motion, NoNotch, SurfaceName } from './config'
 import type { Vision } from './legible'
 import type { CardKind } from './protocol'
+import { MAX_OPTIONS, type SnoozeOption, parseSnooze, snoozeText } from './snooze'
 
 /** One setting, with its new value. */
 export type Setting =
@@ -27,6 +28,8 @@ export type Setting =
   | { kind: 'cardIcon'; type: CardKind; value: CardIcon }
   /** How cards look, all of it at once (Restore Defaults). */
   | { kind: 'cardLook'; value: CardLook }
+  /** What a snooze menu offers. */
+  | { kind: 'snoozeOptions'; value: SnoozeOption[] }
 
 type Value = string | number | boolean
 
@@ -43,6 +46,17 @@ function tomlList(v: string[]): string {
     throw new Error(`${JSON.stringify(v)} isn't a list of names`)
   }
   return `[${v.map(toml).join(', ')}]`
+}
+
+/** Snooze options as config.toml writes them; anything that isn't one is refused. */
+function snoozeTexts(v: SnoozeOption[]): string[] {
+  if (!Array.isArray(v) || v.length > MAX_OPTIONS)
+    throw new Error(`${JSON.stringify(v)} isn't a list of snooze options`)
+  return v.map((o) => {
+    const text = typeof o === 'object' && o !== null ? snoozeText(o) : ''
+    if (!parseSnooze(text)) throw new Error(`${JSON.stringify(o)} isn't a snooze option`)
+    return text
+  })
 }
 
 interface Place {
@@ -67,13 +81,15 @@ function places(s: Setting): Place[] {
         { table: cards, key: 'decision_icon', value: toml(s.value.decision_icon) },
         { table: cards, key: 'note_icon', value: toml(s.value.note_icon) },
       ]
+    case 'snoozeOptions':
+      return [{ table: 'inbox.snooze', key: 'options', value: tomlList(snoozeTexts(s.value)) }]
     default:
       return [place(s)]
   }
 }
 
 /** Where a setting of one value lives. */
-function place(s: Exclude<Setting, { kind: 'cardParts' | 'cardIcon' | 'cardLook' }>): Place {
+function place(s: Exclude<Setting, { kind: 'cardParts' | 'cardIcon' | 'cardLook' | 'snoozeOptions' }>): Place {
   switch (s.kind) {
     case 'view':
       return { table: 'app', key: 'view', value: toml(s.value) }

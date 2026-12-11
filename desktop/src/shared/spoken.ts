@@ -5,6 +5,7 @@
 import type { Messages } from './i18n'
 import { type RowState, whyOf } from './panel'
 import { type Answer, type Card, actions, isNew } from './protocol'
+import { whenText } from './snooze'
 import { agoSpoken } from './time'
 
 /** What you did, in a few words: Done, or Chose “Retry”. */
@@ -21,7 +22,11 @@ export function cardSpoken(t: Messages, card: Card, now: number): string {
   if (card.state === 'held') return t.spoken.held(card.title, said(t, card, card.answer))
   const what = t.spoken.what(t.spoken.priority[card.priority], t.spoken.kind[card.kind])
   const head = isNew(card) ? t.spoken.unread(what) : what
-  return t.spoken.card(head, card.title, card.summary ? sentence(card.summary) : null, agoSpoken(t, card.at, now))
+  const row = t.spoken.card(head, card.title, card.summary ? sentence(card.summary) : null, agoSpoken(t, card.at, now))
+  if (card.state !== 'later') return row
+  const until =
+    card.until === undefined ? t.snooze.spoken.someday : t.snooze.spoken.until(whenText(t, card.until, new Date(now)))
+  return `${sentence(until)} ${row}`
 }
 
 /** An open card, as its description is said: what it says, each fact and its tone, then what
@@ -38,6 +43,7 @@ export function cardBodySpoken(t: Messages, card: Card, problem: string | null):
     ...actions(card, t.cards.done).map((a, i) =>
       t.spoken.action(a.label, a.primary ? t.spoken.returnKey : t.spoken.commandKey(i + 1)),
     ),
+    t.snooze.spoken.key,
   ]
   const suggested = card.options.find((o) => o.id === card.suggested)
   if (suggested && card.why) parts.push(t.cards.suggested(suggested.label, card.why))

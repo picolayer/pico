@@ -37,3 +37,60 @@ export function ago(language: string, n: number, unit: TimeUnit | 'second'): str
     unit,
   )
 }
+
+const dates = (language: string, name: string, options: Intl.DateTimeFormatOptions) =>
+  once(`date ${language} ${name}`, () => new Intl.DateTimeFormat(real(language), options))
+
+/** A time of day, as `language` writes it: "11:24 AM". */
+export function clock(language: string, at: number): string {
+  return dates(language, 'clock', { hour: 'numeric', minute: '2-digit' }).format(at)
+}
+
+/** A weekday and time of day: "Mon 9:00 AM". */
+export function dayClock(language: string, at: number): string {
+  return dates(language, 'day clock', { weekday: 'short', hour: 'numeric', minute: '2-digit' }).format(at)
+}
+
+/** A date and time of day: "Dec 20, 9:00 AM". */
+export function dateClock(language: string, at: number): string {
+  return dates(language, 'date clock', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(
+    at,
+  )
+}
+
+/** A date: "Dec 11, 2026". */
+export function date(language: string, at: number): string {
+  return dates(language, 'date', { dateStyle: 'medium' }).format(at)
+}
+
+/** A date in full, as a screen reader says a day in a calendar: "Friday, December 11, 2026". */
+export function fullDate(language: string, at: number): string {
+  return dates(language, 'full date', { dateStyle: 'full' }).format(at)
+}
+
+/** A month and its year, a calendar's heading: "December 2026". */
+export function monthYear(language: string, at: number): string {
+  return dates(language, 'month year', { month: 'long', year: 'numeric' }).format(at)
+}
+
+/** A weekday by its ISO number (1 Monday … 7 Sunday), `long` ("Friday") or `narrow` as a
+ * calendar's heading has it. 2024-01-01 was a Monday. */
+export function weekday(language: string, day: number, width: 'long' | 'short' = 'long'): string {
+  const name = dates(language, `weekday ${width}`, { weekday: width }).format(new Date(2024, 0, day))
+  return name.charAt(0).toLocaleUpperCase(real(language)) + name.slice(1)
+}
+
+/** The day `language`'s weeks start on: 1 Monday … 7 Sunday. */
+export function firstDay(language: string): number {
+  return once(`first day ${language}`, () => {
+    try {
+      const l = new Intl.Locale(real(language)) as Intl.Locale & {
+        getWeekInfo?: () => { firstDay: number }
+        weekInfo?: { firstDay: number }
+      }
+      return (l.getWeekInfo?.() ?? l.weekInfo)?.firstDay ?? 1
+    } catch {
+      return 1
+    }
+  })
+}

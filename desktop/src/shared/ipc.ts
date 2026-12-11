@@ -18,7 +18,7 @@ export interface Sent {
   'pico:open-island': []
   'pico:island-hot': [rect: Rect | null]
   'pico:closed': []
-  'pico:open-settings': []
+  'pico:open-settings': [category?: Category, section?: string]
   'pico:check-updates': []
   'pico:restart-update': []
   'pico:painted': []
@@ -31,6 +31,8 @@ export interface Calls {
   'pico:say': { args: [text: string]; answer: { key: string } | { error: Problem } }
   'pico:answer': { args: [key: string, answer: Answer]; answer: Problem | null }
   'pico:undo': { args: [key: string]; answer: Problem | null }
+  'pico:snooze': { args: [key: string, until: number | null]; answer: Problem | null }
+  'pico:unsnooze': { args: [key: string]; answer: Problem | null }
   'pico:island-shape': { args: []; answer: IslandShape }
   'pico:set': { args: [setting: Setting]; answer: string | null }
   'pico:updates': { args: []; answer: UpdateStatus }
@@ -45,6 +47,6 @@ export interface Told {
   'pico:island-pointer': [inside: boolean]
   'pico:island-open': [shape: IslandShape]
   'pico:island-close': []
-  'pico:category': [category: Category]
+  'pico:category': [category: Category, section?: string]
   'pico:updates': [status: UpdateStatus]
 }

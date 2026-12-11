@@ -43,6 +43,15 @@ describe('what a screen reader says for the inbox', () => {
     )
   })
 
+  it('says a snoozed card as snoozed first, and until when', () => {
+    const until = new Date(NOW + 3 * 3_600_000)
+    const later = cardSpoken(en, card({ state: 'later', until: until.getTime() } as Partial<Card>), NOW)
+    expect(later).toMatch(/^Snoozed until .*\d:\d\d.*\. Urgent decision: The deploy stopped\. /)
+    expect(cardSpoken(en, card({ state: 'later' } as Partial<Card>), NOW)).toBe(
+      'Snoozed until you bring it back. Urgent decision: The deploy stopped. Retry, or roll back? 4 minutes ago',
+    )
+  })
+
   it('says what you did with an answered card, and that ⌘Z takes it back', () => {
     const held = card({ state: 'held', answer: { type: 'chose', option: 'b' }, until: NOW + 5000 } as Partial<Card>)
     expect(cardSpoken(en, held, NOW)).toBe('The deploy stopped: Chose “Roll back”. Command Z undoes it.')
@@ -65,10 +74,10 @@ describe('what a screen reader says for the inbox', () => {
     })
     expect(cardBodySpoken(en, open, null)).toBe(
       'Retry, or roll back? Step 3 failed on a lock. Step: 3 of 5, a problem. Tests: passed, good. Retry: Return. ' +
-        'Roll back: Command 2. Suggested: Retry. The migration is idempotent.',
+        'Roll back: Command 2. Command S snoozes it. Suggested: Retry. The migration is idempotent.',
     )
     expect(cardBodySpoken(en, card({ kind: 'note', summary: undefined, options: [] }), 'The hub is away')).toBe(
-      'Done: Return. The hub is away.',
+      'Done: Return. Command S snoozes it. The hub is away.',
     )
   })
 

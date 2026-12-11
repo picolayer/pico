@@ -1,6 +1,6 @@
 //! The cards in the inbox: built from the log, one event at a time. A card is up until you
 //! answer it, held while the answer can be taken back, then closed and gone from the inbox (its
-//! outcome stays in the log).
+//! outcome stays in the log). Snoozed, it's later: out of sight until its time, then up again.
 
 use crate::events::{Event, Kind};
 use pico_protocol::{Answer, Card, CardState, card_order};
@@ -15,6 +15,15 @@ pub struct Cards {
 /// The key of the card put up by event `seq`.
 pub fn key_of(seq: u64) -> String {
     format!("c{seq}")
+}
+
+/// What's due for a card whose time has come.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Due {
+    /// Its hold is over: it closes with this answer.
+    Close(String, Answer),
+    /// Its snooze is over: it's up again.
+    Wake(String),
 }
 
 impl Cards {
@@ -44,13 +53,22 @@ impl Cards {
                 self.open.get_mut(key)?.state = CardState::Held { answer: answer.clone(), until: *until };
                 Some(key.clone())
             }
-            Kind::CardUnheld { key } => {
-                // Answering it was seeing it.
+            // Answering it, or bringing it back yourself, was seeing it.
+            Kind::CardUnheld { key } | Kind::CardUnsnoozed { key } => {
                 self.open.get_mut(key)?.state = CardState::Up { new: false };
                 Some(key.clone())
             }
             Kind::CardClosed { key, .. } => {
                 self.open.remove(key)?;
+                Some(key.clone())
+            }
+            Kind::CardSnoozed { key, until } => {
+                self.open.get_mut(key)?.state = CardState::Later { until: *until };
+                Some(key.clone())
+            }
+            // Back as if it had just come: you haven't seen it since.
+            Kind::CardWoke { key } => {
+                self.open.get_mut(key)?.state = CardState::Up { new: true };
                 Some(key.clone())
             }
         }
@@ -67,25 +85,30 @@ impl Cards {
         all
     }
 
-    /// The held card whose hold ended first, if one is over at `now`, with its answer.
-    pub fn next_due(&self, now: i64) -> Option<(String, Answer)> {
+    /// The card whose time came first, if one's has come by `now`: a hold over, or a snooze.
+    pub fn next_due(&self, now: i64) -> Option<Due> {
         self.open
             .values()
             .filter_map(|c| match &c.state {
-                CardState::Held { answer, until } if *until <= now => Some((*until, c.seq, &c.key, answer)),
+                CardState::Held { answer, until } if *until <= now => {
+                    Some((*until, c.seq, Due::Close(c.key.clone(), answer.clone())))
+                }
+                CardState::Later { until: Some(until) } if *until <= now => {
+                    Some((*until, c.seq, Due::Wake(c.key.clone())))
+                }
                 _ => None,
             })
-            .min_by_key(|&(until, seq, ..)| (until, seq))
-            .map(|(.., key, answer)| (key.clone(), answer.clone()))
+            .min_by_key(|&(until, seq, _)| (until, seq))
+            .map(|(.., due)| due)
     }
 
-    /// When the next hold ends, if any card is held.
-    pub fn next_hold(&self) -> Option<i64> {
+    /// When the next card's time comes (a hold ending, a snooze over), if any's will.
+    pub fn next_time(&self) -> Option<i64> {
         self.open
             .values()
             .filter_map(|c| match c.state {
-                CardState::Held { until, .. } => Some(until),
-                CardState::Up { .. } => None,
+                CardState::Held { until, .. } | CardState::Later { until: Some(until) } => Some(until),
+                CardState::Up { .. } | CardState::Later { until: None } => None,
             })
             .min()
     }
