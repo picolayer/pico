@@ -1,7 +1,8 @@
 // End to end: the real Settings window, driven by clicks and typing as you would, writing a real
 // config.toml. Each test is something you'd do in Settings.
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { parse } from '../src/shared/config'
@@ -268,4 +269,34 @@ test('search finds how cards look by what they show', async () => {
   await expect(settings.getByTestId('card-designer')).toBeVisible()
   await expect(settings.getByRole('heading', { name: 'Inbox' })).toBeVisible()
   await app.close()
+})
+
+test('Settings can’t be made narrower than it lays out at: the snooze options’ rows never run into their ×, at any text size', async () => {
+  for (const size of [13.5, 20]) {
+    const dir = mkdtempSync(join(tmpdir(), 'pico-e2e-'))
+    writeFileSync(join(dir, 'config.toml'), `[appearance]\nfont_size = ${size}\n`)
+    const { app } = await launch({ dir, args: ['--settings', 'inbox'] })
+    const s = await page(app, 'settings')
+    await expect(s.getByTestId('snooze-options')).toBeVisible()
+    const width = await app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('settings'))!
+      w.setSize(500, 600)
+      return w.getSize()[0]
+    })
+    expect(width).toBe(760)
+    await expect
+      .poll(() =>
+        s.getByTestId('snooze-row').evaluateAll((rows) =>
+          rows.filter((row) => {
+            const x = row.querySelector('[data-testid=snooze-remove]')!.getBoundingClientRect()
+            return [...row.querySelectorAll('[data-testid=snooze-preview] > *')].some((c) => {
+              const p = c.getBoundingClientRect()
+              return p.top < x.bottom && p.bottom > x.top && p.right > x.left
+            })
+          }),
+        ),
+      )
+      .toHaveLength(0)
+    await app.close()
+  }
 })

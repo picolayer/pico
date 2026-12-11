@@ -1393,7 +1393,7 @@ button.icon:hover {
 
 .snooze-row {
   display: grid;
-  grid-template-columns: 6.5rem 5.25rem 7rem minmax(0, 1fr) 24px;
+  grid-template-columns: 6.5rem 5.25rem 7rem minmax(5.5rem, 1fr) 24px;
   align-items: center;
   gap: 8px;
 }
@@ -1425,7 +1425,7 @@ button.icon:hover {
   font-size: 12px;
 }
 
-.snooze-preview > :first-child {
+.snooze-preview > * {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -1454,6 +1454,36 @@ button.icon:hover {
 
   .snooze-preview .when {
     min-width: 0;
+  }
+}
+
+/* Narrower still (larger text): what the menu calls it, and when, on a line of its own under the
+   controls, so nothing ever runs into the ×. */
+@container (width < 29rem) {
+  .snooze-row {
+    grid-template-columns: 6.5rem 5.25rem minmax(0, 7rem) minmax(0, 1fr) 24px;
+  }
+
+  .snooze-preview {
+    grid-row: 2;
+    grid-column: 1 / 5;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .snooze-row > button.icon {
+    grid-row: 1;
+    grid-column: 5;
+  }
+
+  /* The time's room is the time's: no clock drawn beside it. */
+  .snooze-row .time-field > svg {
+    display: none;
+  }
+
+  .snooze-row .time-field input {
+    padding-inline-end: 8px;
   }
 }
 

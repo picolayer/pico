@@ -296,7 +296,8 @@ function openSettings(category?: Category, section?: string): void {
   const w = new BrowserWindow({
     width: 760,
     height: 560,
-    minWidth: 620,
+    // As narrow as every category still lays out at (the snooze options' rows are the widest).
+    minWidth: 760,
     minHeight: 420,
     title: t.settings.title,
     titleBarStyle: 'hiddenInset',

@@ -204,6 +204,9 @@ Everything asked for, in order, ticked when it's done. The design they come from
     the menu was placed by) went at once while the menu faded out. The menu stays where its
     button last was.
   - [x] Indefinitely has an infinity sign where the others have their time.
+  - [x] Settings could be made narrow enough to break the snooze rows (what the menu calls an
+    option ran into its ×): Settings is at least 760 points wide now, as wide as every category
+    lays out at; and with larger text, what the menu calls each one goes under its controls.
 - [ ] Developer mode, turned on in Settings → General → Developer: as much telemetry as we can
   get, to debug and improve the app; ids on what's shown, so a screenshot lets an AI agent find
   the exact card in the db; and a feedback button beside Snooze for comments to go over later,
