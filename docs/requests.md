@@ -132,6 +132,14 @@ Everything asked for, in order, ticked when it's done. The design they come from
   seen, so it can't be); the hub's health says only its version; the messages between the app's
   windows and its main process typed by one map, so a misspelled name doesn't compile; the caret
   drawn as its own component, its blinking drawing only itself.
+- [ ] The inbox's controls, as Linear's: ⌘F Find in inbox; Show unread only; filters from an "Add
+  filter…" menu (⇧⌘F, each field a submenu of checkboxes, both filterable), shown as chips (a
+  click changes one, × takes it off, + adds another); display options (⌘G): ordering (priority,
+  newest, oldest), grouping (none, priority, type), show unread first; kept on this Mac, but what
+  was found. Linear's priority marks on each card (bars for low, medium, high; a red square with
+  "!" for urgent; dashes for none). Filters for who it's from and which project come once cards
+  carry people and projects; Linear's priority inbox (Priority and Other tabs), snoozed cards and
+  badge counts once there's Later and a badge. *Built; waiting on your review.*
 - [x] Not wanted: choosing the screen with the notch (the main screen is right), and keeping the
   island open for screenshots.
 - [x] Profile like this before every release, to stamp out performance problems:

@@ -7,6 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- The inbox's controls, as Linear's, beside the prompt in every view: Show unread only; Filter
+  (⇧⌘F), an "Add filter…" menu of fields (Type, Priority), each a submenu of checkboxes, both
+  filterable as you type, the filters on shown as chips under the prompt (a click changes one, ×
+  takes it off, + adds another); and Display options (⌘G): ordering by priority, newest or
+  oldest, grouping by priority or type, unread first. Kept on this Mac.
+- Find in inbox (⌘F): every word typed narrows the inbox, in what cards say too; Return goes to
+  what it found, Esc clears it, then closes it.
+- Linear's priority marks lead each card: one, two or three bars for low, medium and high, a red
+  square with "!" for urgent.
 - Cards: the only things that ask for your attention, above what you've told Pico in the panel,
   the window and the island. A note is something to know (Done puts it away); a choice waits on
   your answer (its options, the one Pico suggests, and why). Each has a priority (P0 urgent to P3),
@@ -51,6 +60,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   (`src/shared/ipc.ts`): a name spelled differently on the two sides doesn't compile.
 - The caret blinks by itself: its blinking no longer draws the prompt's field again (typing on
   screen: 6 ms at the 95th percentile, from 7 to 10).
+- The caret no longer has the page laid out on every key: the field is measured when its size or
+  style may have changed, and each key measures only the text.
 
 ### Fixed
 - Two changes written at the same moment could reach a client in the wrong order, and it then

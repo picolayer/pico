@@ -1,19 +1,36 @@
-// The inbox, as every view shows it: the prompt; below it the cards, most urgent first; then what
-// you've told Pico, newest first, with how long ago.
+// The inbox, as every view shows it: the prompt, with how you're looking at the inbox beside it
+// (unread only, filters, display options) and what you're finding below it; then the cards, most
+// urgent first, and what you've told Pico, newest first (or as the display options order and
+// group them).
 //
 // Keys, with the cursor in the prompt: Return sends what you typed. With nothing typed, ↑ and ↓
 // pick a row, → or Return opens the card picked, Return again takes its suggestion (a note's
 // Done), ⌘1–⌘9 take any of its options, ← closes it, and ⌘Z takes back the last answer while it's
-// held. Esc closes the card, then lets the row go, then clears what you typed, then puts Pico away
-// where it goes away (`onDismiss`).
+// held. ⌘F finds, ⇧⌘F adds a filter, ⌘G shows the display options. Esc closes the card, then
+// lets the row go, then clears what you typed, then closes Find, then puts Pico away where it goes
+// away (`onDismiss`). In Find, Return goes to what it found and Esc clears it, then closes it.
 
-import { type KeyboardEvent, memo, useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import {
+  Fragment,
+  type KeyboardEvent,
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
 import { Settings as Gear } from 'lucide-react'
 import {
   type Action,
+  LENS,
+  LEVELS,
+  type Lens,
   type PanelState,
   type RowState,
   SLOW_MS,
+  TYPES,
   ids,
   initial,
   label,
@@ -25,18 +42,77 @@ import {
 import { type Answer, type Card, isNew, primary } from '../../shared/protocol'
 import { useApi } from '../api'
 import { CardRow, actions } from './CardRow'
+import { FilterChips, FindBar, LensButtons, type Popup } from './Lens'
 import { Prompt } from './Prompt'
 
-export function Inbox(props: { notice: string | null; onDismiss?: () => void; onSettings?: () => void }) {
+/** Where the lens is kept on this Mac (what you were finding isn't). */
+const LENS_KEY = 'pico.inbox.lens'
+
+/** The lens as you left it, with anything it doesn't know dropped. */
+function storedLens(): Lens {
+  try {
+    const kept = JSON.parse(localStorage.getItem(LENS_KEY) ?? '{}') as Partial<Record<keyof Lens, unknown>>
+    const oneOf = <T extends string>(v: unknown, values: readonly T[], fallback: T): T =>
+      values.find((x) => x === v) ?? fallback
+    const some = <T extends string>(v: unknown, values: readonly T[]): T[] =>
+      Array.isArray(v) ? values.filter((x) => v.includes(x)) : []
+    return {
+      find: '',
+      unreadOnly: kept.unreadOnly === true,
+      types: some(kept.types, TYPES),
+      levels: some(kept.levels, LEVELS),
+      ordering: oneOf(kept.ordering, ['priority', 'newest', 'oldest'] as const, LENS.ordering),
+      grouping: oneOf(kept.grouping, ['none', 'priority', 'type'] as const, LENS.grouping),
+      unreadFirst: kept.unreadFirst === true,
+    }
+  } catch {
+    return LENS
+  }
+}
+
+export function Inbox(props: {
+  notice: string | null
+  onDismiss?: () => void
+  onSettings?: () => void
+  /** A popup (filters, display options) opened over the inbox, or closed. */
+  onPopup?: (open: boolean) => void
+}) {
   const api = useApi()
-  const [state, dispatch] = useReducer(reduce, initial)
+  const [state, dispatch] = useReducer(reduce, initial, (s) => ({ ...s, lens: storedLens() }))
   const [text, setText] = useState('')
   const [now, setNow] = useState(() => Date.now())
   /** Why the last thing done with a card didn't take, by its key. */
   const [problems, setProblems] = useState<Record<string, string>>({})
   const prompt = useRef<HTMLInputElement>(null)
+  const find = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const traced = useRef<string | null>(null)
+  /** Find is showing. */
+  const [finding, setFinding] = useState(false)
+  const [popup, setPopup] = useState<Popup>(null)
+  const { onPopup } = props
+  useEffect(() => onPopup?.(popup !== null), [onPopup, popup])
+  const setLens = useCallback((lens: Partial<Lens>) => dispatch({ type: 'lens', lens }), [])
+  const { lens } = state
+  useEffect(() => {
+    try {
+      localStorage.setItem(LENS_KEY, JSON.stringify({ ...lens, find: undefined }))
+    } catch {
+      // Not kept: it's as you left it until the window closes.
+    }
+  }, [lens])
+  const showFind = () => {
+    setFinding(true)
+    find.current?.focus()
+  }
+  const closeFind = () => {
+    setFinding(false)
+    setLens({ find: '' })
+    prompt.current?.focus()
+  }
+  useLayoutEffect(() => {
+    if (finding) find.current?.focus()
+  }, [finding])
 
   useEffect(
     () =>
@@ -134,9 +210,17 @@ export function Inbox(props: { notice: string | null; onDismiss?: () => void; on
     const card = openCard(state)
     const picked = state.view.cards.find((c) => c.key === state.selected)
     const pickedCard = picked?.state === 'up' ? picked : null
-    const typed = text !== ''
+    const inFind = e.target === find.current
+    const typed = (inFind ? lens.find : text) !== ''
     if (e.metaKey && !e.ctrlKey && !e.altKey) {
-      if (card && /^[1-9]$/.test(e.key)) {
+      if (e.code === 'KeyF') {
+        e.preventDefault()
+        if (e.shiftKey) setPopup('filter')
+        else showFind()
+      } else if (e.code === 'KeyG' && !e.shiftKey) {
+        e.preventDefault()
+        setPopup('display')
+      } else if (card && /^[1-9]$/.test(e.key)) {
         const a = actions(card)[Number(e.key) - 1]
         if (a) {
           e.preventDefault()
@@ -152,11 +236,21 @@ export function Inbox(props: { notice: string | null; onDismiss?: () => void; on
       return
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return
-    if (e.key === 'Escape') {
+    if (inFind && e.key === 'Escape') {
+      e.preventDefault()
+      if (typed) setLens({ find: '' })
+      else closeFind()
+    } else if (inFind && e.key === 'Enter') {
+      // To what it found: the first, unless one is picked.
+      e.preventDefault()
+      if (state.selected === null) dispatch({ type: 'down' })
+      prompt.current?.focus()
+    } else if (e.key === 'Escape') {
       e.preventDefault()
       if (state.open !== null) dispatch({ type: 'close' })
       else if (state.selected !== null) dispatch({ type: 'unselect' })
       else if (typed) setText('')
+      else if (finding) closeFind()
       else props.onDismiss?.()
     } else if (e.key === 'ArrowDown' && ids(state).length > 0) {
       e.preventDefault()
@@ -166,8 +260,8 @@ export function Inbox(props: { notice: string | null; onDismiss?: () => void; on
       e.preventDefault()
       dispatch({ type: 'close' })
       dispatch({ type: 'up' })
-    } else if (typed) {
-      // Return sends what you typed (the prompt's own); ← and → move in it.
+    } else if (typed || inFind) {
+      // Return sends what you typed (the prompt's own); ← and → move in the field.
     } else if (e.key === 'ArrowRight' && pickedCard && !card) {
       e.preventDefault()
       open(pickedCard)
@@ -195,6 +289,7 @@ export function Inbox(props: { notice: string | null; onDismiss?: () => void; on
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && send()}
         />
+        <LensButtons lens={lens} set={setLens} popup={popup} onPopup={setPopup} prompt={prompt} />
         {/* Settings, a click away where there may be no Dock or menu bar icon to reach it by. */}
         {props.onSettings && (
           <button
@@ -210,6 +305,14 @@ export function Inbox(props: { notice: string | null; onDismiss?: () => void; on
         )}
       </div>
       <div className="divider" />
+      {(finding || lens.types.length > 0 || lens.levels.length > 0) && (
+        <div className="lens-bar">
+          {finding && (
+            <FindBar value={lens.find} onChange={(find) => setLens({ find })} onClose={closeFind} field={find} />
+          )}
+          <FilterChips lens={lens} set={setLens} onAdd={() => setPopup('filter')} prompt={prompt} />
+        </div>
+      )}
       {props.notice && <div className="notice">{props.notice}</div>}
       {state.away && <div className="away">○ can't reach the hub, trying again ({state.away})</div>}
       <div ref={list} className="requests" data-testid="requests">
@@ -230,32 +333,42 @@ const Rows = memo(function Rows(props: {
 }) {
   const { state, now } = props
   const all = rows(state, now)
+  const anything = all.length > 0
   return (
     <>
-      {all.map((r) =>
-        r.kind === 'card' ? (
-          <CardRow
-            key={r.id}
-            card={r.card}
-            selected={r.id === state.selected}
-            open={r.id === state.open}
-            now={now}
-            problem={props.problems[r.id] ?? null}
-            onToggle={props.onToggle}
-            onAnswer={props.onAnswer}
-            onUndo={props.onUndo}
-          />
-        ) : (
-          <RequestRow
-            key={r.id}
-            text={r.text}
-            kind={r.state.kind}
-            status={label(r.state, now)}
-            selected={r.id === state.selected}
-          />
-        ),
+      {all.map((r) => (
+        <Fragment key={r.id}>
+          {r.heads !== null && (
+            <div className="group-head" data-testid="group">
+              {r.heads}
+            </div>
+          )}
+          {r.kind === 'card' ? (
+            <CardRow
+              card={r.card}
+              hidden={!r.shows}
+              selected={r.id === state.selected}
+              open={r.id === state.open}
+              now={now}
+              problem={props.problems[r.id] ?? null}
+              onToggle={props.onToggle}
+              onAnswer={props.onAnswer}
+              onUndo={props.onUndo}
+            />
+          ) : (
+            <RequestRow
+              text={r.text}
+              hidden={!r.shows}
+              kind={r.state.kind}
+              status={label(r.state, now)}
+              selected={r.id === state.selected}
+            />
+          )}
+        </Fragment>
+      ))}
+      {!all.some((r) => r.shows) && state.loaded && (
+        <div className="empty">{anything ? 'Nothing here matches.' : 'What you tell Pico shows here.'}</div>
       )}
-      {all.length === 0 && state.loaded && <div className="empty">What you tell Pico shows here.</div>}
     </>
   )
 })
@@ -263,13 +376,17 @@ const Rows = memo(function Rows(props: {
 /** Something you told Pico: drawn again only when what it shows changes. */
 const RequestRow = memo(function RequestRow(props: {
   text: string
+  /** Kept in place while found out or filtered out, so it needn't be drawn anew. */
+  hidden: boolean
   kind: RowState['kind']
   status: string
   selected: boolean
 }) {
   const kept = props.kind === 'kept'
   return (
-    <div className={`row${props.selected ? ' selected' : ''}`} data-testid="row">
+    <div className={`row${props.selected ? ' selected' : ''}`} data-testid="row" hidden={props.hidden}>
+      {/* Where a card's priority is: what you said has none. */}
+      <span className="no-priority" />
       <span className={`dot${kept ? ' kept' : ''}`} />
       <span className={`text${kept ? '' : ' unconfirmed'}`}>{props.text}</span>
       <span className={`status${props.kind === 'failed' ? ' failed' : ''}`}>{props.status}</span>

@@ -214,6 +214,12 @@ body.page-island {
   contain-intrinsic-size: auto 33px;
 }
 
+/* Found out or filtered out (they keep their place, hidden). */
+.row[hidden],
+.card[hidden] {
+  display: none;
+}
+
 .row.selected {
   background: var(--pico-selected);
 }
@@ -257,6 +263,181 @@ body.page-island {
 .empty {
   padding: 12px;
   color: var(--pico-dim);
+}
+
+/* ── How you look at the inbox: unread only, filters, display options, find (inbox/Lens.tsx) ── */
+
+.lens-buttons {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 6px;
+}
+
+/* On (unread only), or its popup open. */
+button.icon[aria-pressed='true'],
+button.icon[data-popup-open] {
+  background: var(--pico-selected);
+  color: var(--pico-text);
+}
+
+.lens-bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 8px 0;
+}
+
+.find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--pico-accent);
+  border-radius: var(--r-control);
+  color: var(--pico-muted);
+}
+
+.find .prompt-field {
+  flex: 1;
+}
+
+.find-field {
+  width: 100%;
+  padding: 6px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--pico-text);
+  line-height: var(--field-line);
+  caret-color: transparent;
+}
+
+.find-field::placeholder {
+  color: var(--pico-dim);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--r-group);
+  background: var(--pico-raised);
+}
+
+.chip {
+  display: flex;
+  align-items: stretch;
+  height: 26px;
+  border: 1px solid var(--pico-border-strong);
+  border-radius: var(--r-control);
+  font-size: var(--small);
+  overflow: hidden;
+}
+
+.chip > * {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+}
+
+.chip > * + * {
+  border-left: 1px solid var(--pico-border-strong);
+}
+
+.chip .verb {
+  color: var(--pico-muted);
+}
+
+.chip button {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+
+.chip button:hover {
+  background: var(--pico-selected);
+}
+
+.chip .clear {
+  padding: 0 6px;
+  color: var(--pico-muted);
+}
+
+.chips .add {
+  width: 26px;
+  height: 26px;
+}
+
+/* An icon before a menu item's or a chip's words. */
+.menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  color: var(--pico-muted);
+}
+
+.menu-icon .dot {
+  margin: 0;
+}
+
+/* A menu's filter field, with its key on the right. */
+.menu-search {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 6px;
+  margin: -4px -4px 4px;
+  border-bottom: 1px solid var(--pico-border);
+}
+
+.menu-search kbd {
+  flex: none;
+  font-family: inherit;
+  font-size: 0.65rem;
+  color: var(--pico-muted);
+  border: 1px solid var(--pico-border-strong);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.display-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.display-options label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.display-options label > span {
+  color: var(--pico-muted);
+}
+
+.display-options hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--pico-border);
+}
+
+/* Above the first row of each group, when grouped. */
+.group-head {
+  flex: none;
+  padding: 10px 12px 4px;
+  font-size: var(--small);
+  color: var(--pico-muted);
 }
 
 /* ── Cards: above what you've told Pico, most urgent first (inbox/CardRow.tsx) ────────────── */
@@ -307,22 +488,18 @@ body.page-island {
   color: var(--pico-dim);
 }
 
-/* Its kind (a question mark: a choice; an i: a note) in its urgency's colour. */
+/* How soon (Linear's marks: bars, or a red square for urgent), then its kind (a question mark: a
+   choice; an i: a note). */
+.card .priority,
+.row .no-priority {
+  flex: none;
+  width: 14px;
+  color: var(--pico-muted);
+}
+
 .card .lead {
   flex: none;
   color: var(--pico-dim);
-}
-
-.card.p-p0 .lead {
-  color: var(--pico-red);
-}
-
-.card.p-p1 .lead {
-  color: var(--pico-accent);
-}
-
-.card.p-p2 .lead {
-  color: var(--pico-muted);
 }
 
 /* New, never opened anywhere: a dot at its left edge. */

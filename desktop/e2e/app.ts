@@ -73,9 +73,10 @@ export const sayElsewhere = (dir: string, text: string) => toHub<Request>(dir, '
 export const putUp = (dir: string, card: Partial<CardContent> & Pick<CardContent, 'kind' | 'title'>) =>
   toHub<Card>(dir, '/v1/cards', card)
 
-/** The cards a view shows, as (title, state, and "new" while it is). */
+/** The cards a view shows (not those found out or filtered out), as (title, state, and "new" while
+ * it is). */
 export async function cards(view: Page): Promise<string[][]> {
-  return view.getByTestId('card').evaluateAll((els) =>
+  return view.locator('[data-testid=card]:not([hidden])').evaluateAll((els) =>
     els.map((el) => {
       const shown = [el.querySelector('.text')?.textContent ?? '', (el as HTMLElement).dataset.state ?? '']
       return (el as HTMLElement).dataset.new === undefined ? shown : [...shown, 'new']
@@ -117,10 +118,10 @@ export function islandShown(): { width: number; height: number } {
 export const pagesOpen = (app: ElectronApplication) =>
   app.windows().map((w) => /([a-z]+)\.html/.exec(w.url())?.[1] ?? w.url())
 
-/** The rows a view shows, as (text, what its right side says). */
+/** The rows a view shows (not those found out or filtered out), as (text, what its right side says). */
 export async function rows(panel: Page): Promise<string[][]> {
   return panel
-    .getByTestId('row')
+    .locator('[data-testid=row]:not([hidden])')
     .evaluateAll((els) =>
       els.map((el) => [el.querySelector('.text')?.textContent ?? '', el.querySelector('.status')?.textContent ?? '']),
     )

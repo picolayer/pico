@@ -1,7 +1,7 @@
 // Profiles the inbox as you use it, in each view (the panel, the window, the island), on the
 // screen, with as many requests as it holds and 50 cards above them: shown by the hotkey, typed
-// into, moved through with ↑ and ↓, scrolled from end to end, cards opened and closed, and new
-// requests arriving. It fails where the budgets in docs/model.md (Fast and steady) are broken.
+// into, moved through with ↑ and ↓, scrolled from end to end, found in (⌘F), cards opened and
+// closed, and new requests arriving. It fails where the budgets in docs/model.md (Fast and steady) are broken.
 // `bun run profile`.
 
 import { mkdtempSync, readFileSync } from 'node:fs'
@@ -82,6 +82,14 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
         }, to)
         await page.waitForTimeout(1200)
       }
+      // Found as you type (⌘F): every key narrows the list, then Esc twice brings it all back.
+      await mark('find')
+      await page.keyboard.press('Meta+f')
+      await page.keyboard.type('deploy flaky', { delay: 40 })
+      await page.waitForTimeout(150)
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(150)
       // A card opened and closed, again and again: ↓ to the first, Return, ←. Picking it is a
       // step of its own, so its keys don't count as the glide's frames.
       await mark('pick')
@@ -113,6 +121,7 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
     const scrolling = step(t, 'scroll')
     const arriving = step(t, 'new')
     const opening = step(t, 'card')
+    const finding = step(t, 'find')
     const scrolled = frames(t, scrolling)
     // Each way on its own: the pause between them isn't a late frame.
     const ways = ['end', 'start'].map((to) => frames(t, step(t, `glide-${to}`)))
@@ -131,6 +140,7 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
     }
     report.glide = { frames: glided.drawn, dropped: glided.dropped, lateMs: late(glided.gapsUs, frame) }
     report.card = { keyToFrameMs: responds(t, opening, 'keydown'), frameWork: frameWork(t, opening) }
+    report.find = { keyToFrameMs: responds(t, finding, 'keydown'), frameWork: frameWork(t, finding) }
     const hubToScreen = readFileSync(traceFile, 'utf8').trim().split('\n').map(Number).slice(-5)
     report.arriving = {
       hubToScreenMs: hubToScreen,
@@ -148,6 +158,8 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
         arrowsWorkMaxMs: frameWork(t, arrows).max,
         cardP95Ms: responds(t, opening, 'keydown').p95 ?? Infinity,
         cardWorkMaxMs: frameWork(t, opening).max,
+        findP95Ms: responds(t, finding, 'keydown').p95 ?? Infinity,
+        findWorkMaxMs: frameWork(t, finding).max,
         scrollDropped: scrolled.dropped,
         glideDropped: glided.dropped,
         glideLate: late(glided.gapsUs, frame).length,
@@ -168,7 +180,12 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
     // Typing and moving between rows show in the frame after the key's (a key waits up to a frame
     // for the next one to start, and that one up to a frame to be drawn: two frames is Chromium's
     // own floor); nothing holds the page up.
-    const keys = [responds(t, typing, 'keydown'), responds(t, arrows, 'keydown'), responds(t, opening, 'keydown')]
+    const keys = [
+      responds(t, typing, 'keydown'),
+      responds(t, arrows, 'keydown'),
+      responds(t, opening, 'keydown'),
+      responds(t, finding, 'keydown'),
+    ]
     for (const k of keys) expect(k.p95 ?? Infinity).toBeLessThan((frame / 1000) * 2.5)
     expect(longTasks(t, typing, 16)).toEqual([])
     expect(frameWork(t, arrows).max).toBeLessThan(frame / 1000)

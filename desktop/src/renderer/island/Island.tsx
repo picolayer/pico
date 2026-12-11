@@ -53,6 +53,8 @@ export function Island() {
   const [shape, setShape] = useState<IslandShape>({ notch: null, menuBar: 24 })
   /** The pointer is on it (at rest: where the notch is, or would be). */
   const [pointerOn, setPointerOn] = useState(false)
+  /** A popup (filters, display options) is open over the inbox: it may reach past the island. */
+  const [popup, setPopup] = useState(false)
   const [phase, setPhase] = useState<Phase>('rest')
   /** Open and done growing: its height follows what it shows at once, never cut off on the way. */
   const [settled, setSettled] = useState(false)
@@ -147,7 +149,13 @@ export function Island() {
   // Where the island is, for the app: the pointer goes through everywhere else. At rest, the
   // notch, or where it would be (resting there, or a click, opens it).
   const centred = (width: number, height: number): Rect => ({ x: (innerWidth - width) / 2, y: 0, width, height })
-  const hot = open ? centred(ISLAND.width + EAR * 2, bodyHeight) : centred(notchLike.width + EAR * 2, top)
+  // With a popup open, the whole window: a click on the popup, or beside it to close it, is the
+  // page's.
+  const hot = popup
+    ? { x: 0, y: 0, width: innerWidth, height: innerHeight }
+    : open
+      ? centred(ISLAND.width + EAR * 2, bodyHeight)
+      : centred(notchLike.width + EAR * 2, top)
   const hotKey = JSON.stringify(hot)
   useEffect(() => api.islandHot(JSON.parse(hotKey) as Rect), [api, hotKey])
 
@@ -172,8 +180,8 @@ export function Island() {
 
   return (
     // A click beside the island, in the room for its top corners' curves, puts it away like a
-    // click anywhere else.
-    <div className="island-room" onMouseDown={(e) => e.target === e.currentTarget && api.dismiss()}>
+    // click anywhere else (with a popup open, it closes the popup instead).
+    <div className="island-room" onMouseDown={(e) => e.target === e.currentTarget && !popup && api.dismiss()}>
       <div
         ref={island}
         className="island"
@@ -207,6 +215,7 @@ export function Island() {
                 notice={shown?.notice ?? null}
                 onDismiss={() => api.dismiss()}
                 onSettings={() => api.openSettings()}
+                onPopup={setPopup}
               />
             </div>
           </div>

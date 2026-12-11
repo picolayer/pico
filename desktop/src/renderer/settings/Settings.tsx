@@ -28,41 +28,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Segments } from '@/components/segments'
 
 const MODE_LABELS: Record<Mode, string> = { system: 'System', light: 'Light', dark: 'Dark' }
 const SURFACE_LABELS: Record<SurfaceName, string> = { spotlight: 'Spotlight', window: 'Window', island: 'Island' }
 const OPENS_LABELS: Record<IslandOpens, string> = { hover: 'On Hover', click: 'On Click' }
 const NO_NOTCH_LABELS: Record<NoNotch, string> = { notch: 'Notch', pill: 'Pill', nothing: 'Nothing' }
-
-/** One of a few, side by side: a pressed segment can't be unpressed, only another chosen. */
-function Segments<T extends string>(props: {
-  id: string
-  values: T[]
-  labels: Record<T, string>
-  value: T
-  onChange: (v: T) => void
-}) {
-  return (
-    <ToggleGroup
-      className="rounded-md border bg-secondary p-0.5"
-      spacing={0.5}
-      value={[props.value]}
-      onValueChange={(v) => v[0] && props.onChange(v[0])}
-    >
-      {props.values.map((v) => (
-        <ToggleGroupItem
-          key={v}
-          value={v}
-          data-testid={`${props.id}-${v}`}
-          className="h-6 rounded-sm px-3 text-xs text-muted-foreground hover:bg-transparent aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs"
-        >
-          {props.labels[v]}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  )
-}
 
 const CATEGORIES: { id: Category; name: string; icon: ReactNode }[] = [
   { id: 'general', name: 'General', icon: <Gear size={14} /> },

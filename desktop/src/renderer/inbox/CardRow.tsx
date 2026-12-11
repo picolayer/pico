@@ -1,5 +1,5 @@
-// A card in the inbox. Closed, it's one row: its kind and urgency, its title, its line, how long
-// it's been up, a dot while it's new. Open, what it says (text, facts) and what you can do, each
+// A card in the inbox. Closed, it's one row: how soon it needs you (Linear's marks), its kind, its
+// title, its line, how long it's been up, a dot while it's new. Open, what it says (text, facts) and what you can do, each
 // with its key: Return the suggested option (a note's Done), ⌘1–⌘9 any. Answered, it folds into
 // one line saying what you did, with Undo, a fuse running down until the answer counts and it goes.
 
@@ -8,6 +8,7 @@ import { CircleHelp, CornerDownLeft, Info } from 'lucide-react'
 import { type Answer, type Card, isNew, primary } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
+import { PriorityIcon } from './icons'
 
 /** What you can do with a card, in order, with what each answers: its options, then a note's Done. */
 export function actions(card: Card): { label: string; answer: Answer; primary: boolean }[] {
@@ -29,6 +30,8 @@ function said(card: Card, answer: Answer): string {
 /** Drawn again only when what it shows changes: its card, picked or open, the time, a problem. */
 export const CardRow = memo(function CardRow(props: {
   card: Card
+  /** Kept in place while found out or filtered out, so it needn't be drawn anew. */
+  hidden: boolean
   selected: boolean
   open: boolean
   now: number
@@ -55,12 +58,14 @@ export const CardRow = memo(function CardRow(props: {
     <div
       className={classes.filter(Boolean).join(' ')}
       data-testid="card"
+      hidden={props.hidden}
       data-key={card.key}
       data-state={card.state}
       data-new={isNew(card) || undefined}
     >
       <div className="card-head" onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}>
         {isNew(card) && <span className="new" aria-label="new" />}
+        <PriorityIcon level={card.priority} className="priority" />
         <Lead className="lead" size={14} aria-label={card.kind} />
         <span className="text">{card.title}</span>
         {card.state === 'held' ? (

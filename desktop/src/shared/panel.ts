@@ -1,8 +1,9 @@
 // The inbox's state, apart from drawing it: what the hub has, what you've sent that it hasn't
-// confirmed, which row is picked and which card is open. Rows are picked and opened by key, so a
-// card arriving above never moves your pick, and Return only ever answers the card you opened.
+// confirmed, how you're looking at it (found, filtered, ordered, grouped), which row is picked and
+// which card is open. Rows are picked and opened by key, so a card arriving above never moves your
+// pick, and Return only ever answers the card you opened.
 
-import { type Card, EMPTY_VIEW, type Patch, type View, apply } from './protocol'
+import { type Card, EMPTY_VIEW, type Patch, type Priority, type View, apply, isNew } from './protocol'
 import { ago } from './time'
 
 /** How long a message may wait for the hub before its row says "sending". */
@@ -19,10 +20,53 @@ export interface Pending {
   failed: string | null
 }
 
+/** What a row is: a card waiting on your answer, one to know, or something you said. */
+export type RowType = 'choice' | 'note' | 'request'
+/** How soon a row needs you: its card's priority, or none (what you said). */
+export type Level = Priority | 'none'
+export type Ordering = 'priority' | 'newest' | 'oldest'
+export type Grouping = 'none' | 'priority' | 'type'
+
+/** How you look at the inbox: what you're finding, what's filtered out, in what order and groups. */
+export interface Lens {
+  /** Words every row shown has (any case, in any order). */
+  find: string
+  /** Only cards you haven't opened. */
+  unreadOnly: boolean
+  /** Only these types, and only these levels (none picked: all). */
+  types: RowType[]
+  levels: Level[]
+  ordering: Ordering
+  grouping: Grouping
+  unreadFirst: boolean
+}
+
+export const LENS: Lens = {
+  find: '',
+  unreadOnly: false,
+  types: [],
+  levels: [],
+  ordering: 'priority',
+  grouping: 'none',
+  unreadFirst: false,
+}
+
+export const LEVELS: Level[] = ['p0', 'p1', 'p2', 'p3', 'none']
+export const LEVEL_NAMES: Record<Level, string> = {
+  p0: 'Urgent',
+  p1: 'High',
+  p2: 'Medium',
+  p3: 'Low',
+  none: 'No priority',
+}
+export const TYPES: RowType[] = ['choice', 'note', 'request']
+export const TYPE_NAMES: Record<RowType, string> = { choice: 'Choices', note: 'Notes', request: 'What you said' }
+
 export interface PanelState {
   view: View
   pending: Pending[]
   nextPending: number
+  lens: Lens
   /** The row picked, by its id (see `ids`). */
   selected: string | null
   /** The card open, by key: what Return and ⌘1–⌘9 answer. */
@@ -36,6 +80,7 @@ export const initial: PanelState = {
   view: EMPTY_VIEW,
   pending: [],
   nextPending: 1,
+  lens: LENS,
   selected: null,
   open: null,
   away: null,
@@ -57,45 +102,140 @@ export type Action =
   /** Open the card at `key`, or close it if it's open (a click on it). */
   | { type: 'toggle'; key: string }
   | { type: 'close' }
+  /** Look at the inbox another way. */
+  | { type: 'lens'; lens: Partial<Lens> }
 
 export type RowState = { kind: 'sending' } | { kind: 'failed'; why: string } | { kind: 'kept'; at: number }
 
-export type Row =
+/** A row, whether it shows (it's found and not filtered out), and the name of the group it
+ * starts, if it's the first of one to show. */
+export type Row = (
   | { kind: 'card'; id: string; card: Card }
   | { kind: 'request'; id: string; text: string; state: RowState }
+) & {
+  heads: string | null
+  shows: boolean
+}
 
 const pendingId = (p: Pending) => `pending-${p.id}`
 
-/** Every row's id, in order: the cards, what you sent that isn't confirmed yet, then what the hub kept. */
-export function ids(s: PanelState): string[] {
-  return [
-    ...s.view.cards.map((c) => c.key),
-    ...[...s.pending].reverse().map(pendingId),
-    ...s.view.requests.map((r) => r.key),
-  ]
+/** Something the inbox could show, with what the lens looks at. */
+interface Entry {
+  id: string
+  type: RowType
+  level: Level
+  at: number
+  /** The hub's order of events, for what came in the same millisecond (a send not kept yet: last). */
+  seq: number
+  fresh: boolean
+  /** Everything it says, in lower case, for finding. */
+  words: string
+  of: { card: Card } | { pending: Pending } | { text: string; at: number }
 }
 
-/** Every row, in order: the cards, then what you've told Pico, newest first. */
+const cardWords = (c: Card) =>
+  [
+    c.title,
+    c.summary ?? '',
+    ...c.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : b.facts.flatMap((f) => [f.label, f.value]))),
+    ...c.options.map((o) => o.label),
+  ]
+    .join(' ')
+    .toLowerCase()
+
+const RANK: Record<Level, number> = { p0: 0, p1: 1, p2: 2, p3: 3, none: 4 }
+const TYPE_RANK: Record<RowType, number> = { choice: 0, note: 1, request: 2 }
+
+/** Everything in the inbox in the lens's order (in groups if asked, unread first if asked), each
+ * with whether it shows: found, and not filtered out. What doesn't show stays in place, hidden, so
+ * finding and filtering only show and hide rows; bringing 250 back was a fifth of a second's
+ * worth of drawing them anew. */
+function ordered(s: PanelState): { entry: Entry; shows: boolean }[] {
+  const { lens } = s
+  const all: Entry[] = [
+    ...s.view.cards.map((card): Entry => ({
+      id: card.key,
+      type: card.kind,
+      level: card.priority,
+      at: card.at,
+      seq: card.seq,
+      fresh: isNew(card),
+      words: cardWords(card),
+      of: { card },
+    })),
+    ...s.pending.map((p): Entry => ({
+      id: pendingId(p),
+      type: 'request',
+      level: 'none',
+      at: p.at,
+      seq: Number.MAX_SAFE_INTEGER,
+      fresh: false,
+      words: p.text.toLowerCase(),
+      of: { pending: p },
+    })),
+    ...s.view.requests.map((r): Entry => ({
+      id: r.key,
+      type: 'request',
+      level: 'none',
+      at: r.at,
+      seq: r.seq,
+      fresh: false,
+      words: r.text.toLowerCase(),
+      of: { text: r.text, at: r.at },
+    })),
+  ]
+  const terms = lens.find.toLowerCase().split(/\s+/).filter(Boolean)
+  const shows = (e: Entry) =>
+    (!lens.unreadOnly || e.fresh) &&
+    (lens.types.length === 0 || lens.types.includes(e.type)) &&
+    (lens.levels.length === 0 || lens.levels.includes(e.level)) &&
+    terms.every((t) => e.words.includes(t))
+  const group = (e: Entry) =>
+    lens.grouping === 'priority' ? RANK[e.level] : lens.grouping === 'type' ? TYPE_RANK[e.type] : 0
+  const newest = (a: Entry, b: Entry) => b.at - a.at || b.seq - a.seq
+  const order = (a: Entry, b: Entry) =>
+    lens.ordering === 'newest'
+      ? newest(a, b)
+      : lens.ordering === 'oldest'
+        ? newest(b, a)
+        : RANK[a.level] - RANK[b.level] || TYPE_RANK[a.type] - TYPE_RANK[b.type] || newest(a, b)
+  return all
+    .sort((a, b) => group(a) - group(b) || (lens.unreadFirst ? Number(b.fresh) - Number(a.fresh) : 0) || order(a, b))
+    .map((entry) => ({ entry, shows: shows(entry) }))
+}
+
+/** The name of the group `e` is in, by the lens's grouping. */
+function groupOf(e: Entry, grouping: Grouping): string | null {
+  if (grouping === 'priority') return LEVEL_NAMES[e.level]
+  if (grouping === 'type') return TYPE_NAMES[e.type]
+  return null
+}
+
+/** Every row that shows, by id, in order: what ↑ and ↓ move through. */
+export function ids(s: PanelState): string[] {
+  return ordered(s).flatMap(({ entry, shows }) => (shows ? [entry.id] : []))
+}
+
+/** Every row, in order, whether it shows, and the first that shows of each group saying so. */
 export function rows(s: PanelState, now: number): Row[] {
-  const cards = s.view.cards.map((card): Row => ({ kind: 'card', id: card.key, card }))
-  const pending = [...s.pending].reverse().map((p): Row => ({
-    kind: 'request',
-    id: pendingId(p),
-    text: p.text,
-    state:
-      p.failed !== null
-        ? { kind: 'failed', why: p.failed }
-        : now - p.at < SLOW_MS
-          ? { kind: 'kept', at: p.at }
-          : { kind: 'sending' },
-  }))
-  const kept = s.view.requests.map((r): Row => ({
-    kind: 'request',
-    id: r.key,
-    text: r.text,
-    state: { kind: 'kept', at: r.at },
-  }))
-  return [...cards, ...pending, ...kept]
+  let last: string | null = null
+  return ordered(s).map(({ entry: e, shows }): Row => {
+    const group = shows ? groupOf(e, s.lens.grouping) : null
+    const heads = shows && group !== last ? group : null
+    if (shows) last = group
+    if ('card' in e.of) return { kind: 'card', id: e.id, card: e.of.card, heads, shows }
+    if ('pending' in e.of) {
+      const p = e.of.pending
+      const state: RowState =
+        p.failed !== null
+          ? { kind: 'failed', why: p.failed }
+          : now - p.at < SLOW_MS
+            ? { kind: 'kept', at: p.at }
+            : { kind: 'sending' }
+      return { kind: 'request', id: e.id, text: p.text, state, heads, shows }
+    }
+    return { kind: 'request', id: e.id, text: e.of.text, state: { kind: 'kept', at: e.of.at }, heads, shows }
+  })
 }
 
 /** What a request row's right side says. */
@@ -125,7 +265,7 @@ export function lastHeld(s: PanelState): Card | null {
 }
 
 /** After rows changed from `before`: a pick that went keeps its place (the row now there, or the
- * last), and a card that went or was answered is no longer open. */
+ * last), and a card that went, was answered or isn't shown any more is no longer open. */
 function settle(s: PanelState, before: string[]): PanelState {
   const now = ids(s)
   let { selected, open } = s
@@ -133,7 +273,7 @@ function settle(s: PanelState, before: string[]): PanelState {
     const at = before.indexOf(selected)
     selected = now.length === 0 ? null : (now[Math.min(Math.max(at, 0), now.length - 1)] ?? null)
   }
-  if (open !== null && !openCard(s)) open = null
+  if (open !== null && (!openCard(s) || !now.includes(open))) open = null
   return selected === s.selected && open === s.open ? s : { ...s, selected, open }
 }
 
@@ -195,5 +335,7 @@ export function reduce(s: PanelState, a: Action): PanelState {
       return s.open === a.key ? { ...s, open: null } : reduce(s, { type: 'open', key: a.key })
     case 'close':
       return s.open === null ? s : { ...s, open: null }
+    case 'lens':
+      return settle({ ...s, lens: { ...s.lens, ...a.lens } }, ids(s))
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { accelerator } from '../src/shared/hotkey'
-import { SLOW_MS, initial, label, lastHeld, openCard, reduce, rows } from '../src/shared/panel'
+import { SLOW_MS, ids, initial, label, lastHeld, openCard, reduce, rows } from '../src/shared/panel'
 import {
   type Card,
   type Item,
@@ -145,6 +145,89 @@ describe('cards', () => {
     expect(primary(card(1, 'note', 'p2'))).toEqual({ type: 'done' })
     expect(primary(card(2, 'choice', 'p2', { suggested: 'a' }))).toEqual({ type: 'chose', option: 'a' })
     expect(primary(card(3, 'choice', 'p2'))).toBeNull()
+  })
+})
+
+describe('the lens', () => {
+  const view: View = {
+    cursor: 9,
+    cards: [
+      card(5, 'choice', 'p0', { title: 'The deploy stopped', at: 500 }),
+      card(4, 'note', 'p1', { title: 'PR merged', at: 400, state: 'up', new: false } as Partial<Card>),
+      card(3, 'choice', 'p2', { title: 'Pick a name', at: 300 }),
+      card(2, 'note', 'p3', { title: 'Usage this week', at: 200, summary: 'resets Monday' }),
+    ],
+    requests: [req(9, 'check the deploy', 900), req(1, 'fix the flaky test', 100)],
+  }
+  const loaded = reduce(initial, { type: 'loaded', view })
+  const look = (lens: Partial<typeof initial.lens>) => reduce(loaded, { type: 'lens', lens })
+  const titles = (s: typeof initial) =>
+    rows(s, 0).flatMap((r) => (r.shows ? [r.kind === 'card' ? r.card.title : r.text] : []))
+
+  it('shows everything by priority until told otherwise: cards most urgent first, then what you said', () => {
+    expect(titles(loaded)).toEqual([
+      'The deploy stopped',
+      'PR merged',
+      'Pick a name',
+      'Usage this week',
+      'check the deploy',
+      'fix the flaky test',
+    ])
+  })
+
+  it('finds rows with every word typed, in any case, in what a card says too', () => {
+    expect(titles(look({ find: 'DEPLOY' }))).toEqual(['The deploy stopped', 'check the deploy'])
+    expect(titles(look({ find: 'deploy check' }))).toEqual(['check the deploy'])
+    expect(titles(look({ find: 'monday' }))).toEqual(['Usage this week'])
+  })
+
+  it('shows only cards not opened yet, unread only', () => {
+    expect(titles(look({ unreadOnly: true }))).toEqual(['The deploy stopped', 'Pick a name', 'Usage this week'])
+  })
+
+  it('filters by type and by priority, any of the values picked in each, both at once', () => {
+    expect(titles(look({ types: ['choice'] }))).toEqual(['The deploy stopped', 'Pick a name'])
+    expect(titles(look({ levels: ['p0', 'p1'] }))).toEqual(['The deploy stopped', 'PR merged'])
+    expect(titles(look({ types: ['note'], levels: ['p0', 'p1'] }))).toEqual(['PR merged'])
+    expect(titles(look({ levels: ['none'] }))).toEqual(['check the deploy', 'fix the flaky test'])
+  })
+
+  it('orders newest or oldest first across cards and what you said, and puts unread first if asked', () => {
+    expect(titles(look({ ordering: 'newest' }))[0]).toBe('check the deploy')
+    expect(titles(look({ ordering: 'oldest' }))).toEqual([
+      'fix the flaky test',
+      'Usage this week',
+      'Pick a name',
+      'PR merged',
+      'The deploy stopped',
+      'check the deploy',
+    ])
+    expect(titles(look({ ordering: 'newest', unreadFirst: true })).slice(0, 3)).toEqual([
+      'The deploy stopped',
+      'Pick a name',
+      'Usage this week',
+    ])
+  })
+
+  it('groups by priority or type, each group headed once, in its order', () => {
+    const heads = (s: typeof initial) => rows(s, 0).flatMap((r) => (r.heads === null ? [] : [r.heads]))
+    expect(heads(look({ grouping: 'priority' }))).toEqual(['Urgent', 'High', 'Medium', 'Low', 'No priority'])
+    expect(heads(look({ grouping: 'type' }))).toEqual(['Choices', 'Notes', 'What you said'])
+    expect(titles(look({ grouping: 'type', ordering: 'oldest' })).slice(0, 2)).toEqual([
+      'Pick a name',
+      'The deploy stopped',
+    ])
+    expect(heads(loaded)).toEqual([])
+  })
+
+  it('moves the pick and closes the card when the lens hides them, and ↓ goes only through what shows', () => {
+    let s = reduce(loaded, { type: 'open', key: 'c3' })
+    s = reduce(s, { type: 'lens', lens: { types: ['note'] } })
+    expect(s.open).toBeNull()
+    expect(s.selected).toBe('c2')
+    s = reduce(reduce(s, { type: 'down' }), { type: 'down' })
+    expect(s.selected).toBe('c2')
+    expect(ids(s)).toEqual(['c4', 'c2'])
   })
 })
 

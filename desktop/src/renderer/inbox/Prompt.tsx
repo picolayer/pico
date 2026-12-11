@@ -20,13 +20,38 @@ const BLINK_MS = 530
 
 let measurer: CanvasRenderingContext2D | null = null
 
-/** How wide `text` is in `field`'s font. */
-function widthOf(text: string, field: HTMLInputElement): number {
+/** How wide `text` is in `font`, measured off the page. */
+function widthOf(text: string, font: string): number {
   measurer ??= document.createElement('canvas').getContext('2d')
   if (!measurer) return 0
-  const s = getComputedStyle(field)
-  measurer.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+  measurer.font = font
   return measurer.measureText(text).width
+}
+
+/** What doesn't change as you type: the field's font, where its text starts, how much fits. */
+interface Fit {
+  font: string
+  left: number
+  top: number
+  /** How wide its text can be before it scrolls. */
+  room: number
+  fieldHeight: number
+  caretHeight: number
+}
+
+/** Read from the page, which lays it out first: done when the field's size or style may have
+ * changed, never per key (with 250 rows coming back into view, a key spent 4 ms on it). */
+function fit(el: HTMLInputElement): Fit {
+  const s = getComputedStyle(el)
+  const pad = parseFloat(s.paddingLeft)
+  return {
+    font: `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`,
+    left: el.offsetLeft + pad,
+    top: el.offsetTop,
+    room: el.clientWidth - pad - parseFloat(s.paddingRight),
+    fieldHeight: el.offsetHeight,
+    caretHeight: Math.round(parseFloat(s.fontSize) * 1.2),
+  }
 }
 
 export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<HTMLInputElement> }) {
@@ -42,49 +67,56 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
     [ref],
   )
   const [caret, setCaret] = useState<At | null>(null)
+  const fits = useRef<Fit | null>(null)
 
-  const place = useCallback(() => {
+  /** Put the caret where the selection is; `again`, measuring the field anew first. */
+  const place = useCallback((again: boolean) => {
     const el = field.current
     if (!el || !document.hasFocus() || document.activeElement !== el || el.selectionStart !== el.selectionEnd) {
       setCaret(null)
       return
     }
-    const s = getComputedStyle(el)
-    const size = parseFloat(s.fontSize)
-    const height = Math.round(size * 1.2)
-    const x = el.offsetLeft + parseFloat(s.paddingLeft) + widthOf(el.value.slice(0, el.selectionStart ?? 0), el)
+    const f = again || !fits.current ? (fits.current = fit(el)) : fits.current
+    const x = f.left + widthOf(el.value.slice(0, el.selectionStart ?? 0), f.font)
+    // A line too long for the field scrolls it: only then is how far worth asking the page.
+    const scrolled = widthOf(el.value, f.font) > f.room ? el.scrollLeft : 0
     setCaret((c) => ({
-      x: x - el.scrollLeft,
-      y: el.offsetTop + (el.offsetHeight - height) / 2,
-      height,
+      x: x - scrolled,
+      y: f.top + (f.fieldHeight - f.caretHeight) / 2,
+      height: f.caretHeight,
       moved: (c?.moved ?? 0) + 1,
     }))
   }, [])
 
   // Typing, arrows, clicks and ⌘A all move the selection; scrolling a long line moves the text.
+  // A new size, or the keyboard coming back (the font may have changed in Settings meanwhile),
+  // measures the field anew.
   useEffect(() => {
     const el = field.current
     if (!el) return
-    const observer = new ResizeObserver(place)
+    const moved = () => place(false)
+    const measured = () => place(true)
+    const observer = new ResizeObserver(measured)
     observer.observe(el)
-    document.addEventListener('selectionchange', place)
-    el.addEventListener('scroll', place)
-    el.addEventListener('focus', place)
-    el.addEventListener('blur', place)
-    window.addEventListener('focus', place)
-    window.addEventListener('blur', place)
+    document.addEventListener('selectionchange', moved)
+    el.addEventListener('scroll', moved)
+    el.addEventListener('focus', measured)
+    el.addEventListener('blur', moved)
+    window.addEventListener('focus', measured)
+    window.addEventListener('blur', moved)
     return () => {
       observer.disconnect()
-      window.removeEventListener('focus', place)
-      window.removeEventListener('blur', place)
-      document.removeEventListener('selectionchange', place)
-      el.removeEventListener('scroll', place)
-      el.removeEventListener('focus', place)
-      el.removeEventListener('blur', place)
+      window.removeEventListener('focus', measured)
+      window.removeEventListener('blur', moved)
+      document.removeEventListener('selectionchange', moved)
+      el.removeEventListener('scroll', moved)
+      el.removeEventListener('focus', measured)
+      el.removeEventListener('blur', moved)
     }
   }, [place])
-  // The text changed (and with it where the caret is), or the font did.
-  useLayoutEffect(place, [place, props.value, props.style])
+  // The text changed, and with it where the caret is; or the font did.
+  useLayoutEffect(() => place(false), [place, props.value])
+  useLayoutEffect(() => place(true), [place, props.style])
   return (
     <div className="prompt-field">
       <input {...props} ref={attach} />
