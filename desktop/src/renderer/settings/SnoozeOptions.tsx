@@ -1,7 +1,7 @@
 // Settings → Inbox → Snooze: what every snooze menu offers. Each option is a row: In an amount of
-// minutes, hours, days or weeks; or Today, Tomorrow or a weekday at a time of day. Beside it, what
-// the menu would call it and when that would be now; under them, the menu as it would show now.
-// Options can be added (up to a dozen) and removed, and the first ones restored.
+// minutes, hours, days or weeks; or Today, Tomorrow or a weekday at a time of day. At its end, what
+// the menu would call it and when that would be now. Options can be added (up to a dozen) and
+// removed, and the first ones restored.
 
 import { useEffect, useState } from 'react'
 import { Clock, Plus, RotateCcw, X } from 'lucide-react'
@@ -57,18 +57,12 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
     { value: 'tomorrow', label: st.tomorrow },
     ...WEEKDAYS.map((d, i) => ({ value: d, label: t.snooze.weekday(i + 1) })),
   ]
-  const menu = snoozeMenu(t, options, new Date(now))
-    .map((c) => c.name)
-    .concat(t.snooze.indefinitely)
   const first = defaultSnoozeOptions()
   return (
     <div className="snooze-options" data-testid="snooze-options">
       <div className="setting snooze-head">
-        <div>
-          <div className="label" id="setting-snooze">
-            {st.label}
-          </div>
-          <p className="setting-hint">{st.description}</p>
+        <div className="label" id="setting-snooze">
+          {st.label}
         </div>
         <button
           type="button"
@@ -176,11 +170,8 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
           )
         })}
       </ul>
-      <div className="snooze-foot">
-        <p className="setting-hint" data-testid="snooze-menu-now">
-          {st.menuNow(menu.join(' · '))}
-        </p>
-        {options.length < MAX_OPTIONS && (
+      {options.length < MAX_OPTIONS && (
+        <div className="snooze-foot">
           <Button
             variant="ghost"
             data-testid="snooze-add"
@@ -189,8 +180,8 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
             <Plus />
             {st.add}
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

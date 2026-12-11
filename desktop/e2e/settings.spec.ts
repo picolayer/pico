@@ -271,8 +271,11 @@ test('search finds how cards look by what they show', async () => {
   await app.close()
 })
 
-test('Settings can’t be made narrower than it lays out at: the snooze options’ rows never run into their ×, at any text size', async () => {
-  for (const size of [13.5, 20]) {
+test('Settings can’t be made narrower than it lays out at, wider with larger text: the snooze options’ rows always fit', async () => {
+  for (const [size, least] of [
+    [13.5, 760],
+    [20, 949],
+  ]) {
     const dir = mkdtempSync(join(tmpdir(), 'pico-e2e-'))
     writeFileSync(join(dir, 'config.toml'), `[appearance]\nfont_size = ${size}\n`)
     const { app } = await launch({ dir, args: ['--settings', 'inbox'] })
@@ -283,16 +286,22 @@ test('Settings can’t be made narrower than it lays out at: the snooze options�
       w.setSize(500, 600)
       return w.getSize()[0]
     })
-    expect(width).toBe(760)
+    expect(width).toBe(least)
     await expect
       .poll(() =>
         s.getByTestId('snooze-row').evaluateAll((rows) =>
           rows.filter((row) => {
             const x = row.querySelector('[data-testid=snooze-remove]')!.getBoundingClientRect()
-            return [...row.querySelectorAll('[data-testid=snooze-preview] > *')].some((c) => {
-              const p = c.getBoundingClientRect()
-              return p.top < x.bottom && p.bottom > x.top && p.right > x.left
-            })
+            const cut = [...row.querySelectorAll('[data-testid=snooze-preview] > *, [data-testid=snooze-time]')].some(
+              (e) => (e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 1,
+            )
+            return (
+              cut ||
+              [...row.querySelectorAll('[data-testid=snooze-preview] > *')].some((c) => {
+                const p = c.getBoundingClientRect()
+                return p.top < x.bottom && p.bottom > x.top && p.right > x.left
+              })
+            )
           }),
         ),
       )

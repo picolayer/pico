@@ -655,16 +655,6 @@ button.icon[data-popup-open] {
   gap: 1px;
 }
 
-/* Settings → General → Developer: each with a line saying what it is. */
-.developer-setting > div:first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.developer-setting code {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-}
-
 /* Snoozed (shown with Show snoozed): fainter, saying when it comes back where its age was. */
 .card.later .text,
 .card.later .lead,
@@ -1291,10 +1281,11 @@ button.icon:hover {
   color: var(--pico-dim);
 }
 
-/* What's in a category, no wider than reads well, in the middle of a wide window. */
+/* What's in a category, no wider than reads well, in the middle of a wide window: 640 points at
+   the first text size, wider with larger text (its rows have more to hold). */
 .content > * {
   width: 100%;
-  max-width: 640px;
+  max-width: max(640px, calc(var(--body) * 47.4));
   margin-inline: auto;
 }
 
@@ -1364,16 +1355,6 @@ button.icon:hover {
    what the menu calls it and when that is now. */
 .snooze-options > * + * {
   border-top: 1px solid var(--pico-border);
-}
-
-.snooze-head {
-  align-items: flex-start;
-}
-
-.setting-hint {
-  margin-top: 2px;
-  font-size: var(--small);
-  color: var(--pico-muted);
 }
 
 .snooze-rows {
@@ -1457,36 +1438,6 @@ button.icon:hover {
   }
 }
 
-/* Narrower still (larger text): what the menu calls it, and when, on a line of its own under the
-   controls, so nothing ever runs into the ×. */
-@container (width < 29rem) {
-  .snooze-row {
-    grid-template-columns: 6.5rem 5.25rem minmax(0, 7rem) minmax(0, 1fr) 24px;
-  }
-
-  .snooze-preview {
-    grid-row: 2;
-    grid-column: 1 / 5;
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 8px;
-  }
-
-  .snooze-row > button.icon {
-    grid-row: 1;
-    grid-column: 5;
-  }
-
-  /* The time's room is the time's: no clock drawn beside it. */
-  .snooze-row .time-field > svg {
-    display: none;
-  }
-
-  .snooze-row .time-field input {
-    padding-inline-end: 8px;
-  }
-}
-
 .snooze-row button.icon {
   width: 24px;
   height: 24px;
@@ -1494,10 +1445,7 @@ button.icon:hover {
 
 .snooze-foot {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 8px 12px 10px;
+  padding: 6px 12px;
 }
 
 /* Settings → Inbox → Cards (settings/CardDesigner.tsx): a card as the inbox shows it, above the

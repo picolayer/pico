@@ -178,7 +178,7 @@ test('Settings → Inbox → Snooze: options changed, added and removed are writ
   await expect
     .poll(() => snoozedOptions(dir))
     .toEqual(['in 20 minutes', 'in 1 hour', 'in 3 hours', 'today at 18:00', 'tomorrow at 09:00', 'tomorrow at 07:30'])
-  await expect(s.getByTestId('snooze-menu-now')).toContainText('In 20 minutes · In 1 hour')
+  await expect(rows.nth(5).getByTestId('snooze-preview')).toContainText(/^Tomorrow( afternoon| evening)?/)
 
   // The inbox offers them as they are now.
   const green = v.getByTestId('card').nth(1)

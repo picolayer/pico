@@ -47,7 +47,7 @@ test('Settings → General → Developer turns developer mode on and off: every 
   await s.getByTestId('developer-mode').click()
   await expect.poll(() => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).developer.enabled).toBe(true)
   await expect(s.getByTestId('show-telemetry')).toBeVisible()
-  await expect(s.getByTestId('feedback-count')).toContainText('0 comments left on cards')
+  await expect(s.getByTestId('feedback-count')).toHaveText('0 comments')
   await expect(v.getByTestId('card').getByTestId('dev-id')).toHaveText(/^c\d+$/)
   await expect.poll(() => events(dir)).toContain('telemetry.started')
   await s.getByTestId('developer-mode').click()
@@ -133,7 +133,7 @@ test('feedback beside Snooze is kept with the card as it was; the row and Settin
     (window as unknown as { pico: { openSettings(c: string): void } }).pico.openSettings('general'),
   )
   const s = await page(app, 'settings')
-  await expect(s.getByTestId('feedback-count')).toContainText('1 comment left on cards')
+  await expect(s.getByTestId('feedback-count')).toHaveText('1 comment')
   await app.close()
 })
 

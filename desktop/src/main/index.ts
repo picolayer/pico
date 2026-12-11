@@ -33,6 +33,7 @@ import { accelerator } from '../shared/hotkey'
 import { LANGUAGES, type Messages, type Said, TEST_LANGUAGES, messages, resolve, sayError } from '../shared/i18n'
 import { colorsOf } from '../shared/look'
 import { EMPTY_VIEW, type Problem, type View, apply } from '../shared/protocol'
+import { SETTINGS, settingsMinWidth } from '../shared/surfaces'
 import { withFiles } from '../shared/themes'
 import type { UpdateStatus } from '../shared/updates'
 import { developerMode } from './developer'
@@ -167,6 +168,13 @@ function applySettings(): void {
   if (surface) setSurface(settings.config.app.view)
   updateWindowBackground()
   if (settings.notice) console.warn(settings.notice)
+  // Larger text needs a wider Settings: never narrower than it lays out at.
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    const min = settingsMinWidth(config.appearance.font_size)
+    settingsWindow.setMinimumSize(min, SETTINGS.minHeight)
+    const [width, height] = settingsWindow.getSize()
+    if (width < min) settingsWindow.setSize(min, height)
+  }
   developer.apply(config, settings.notice)
   menus()
   for (const w of BrowserWindow.getAllWindows()) tell(w.webContents, 'pico:settings', settings)
@@ -293,12 +301,12 @@ function openSettings(category?: Category, section?: string): void {
     return
   }
   windowBackgroundNow = windowBackground()
+  const minWidth = settingsMinWidth(settings.config.appearance.font_size)
   const w = new BrowserWindow({
-    width: 760,
-    height: 560,
-    // As narrow as every category still lays out at (the snooze options' rows are the widest).
-    minWidth: 760,
-    minHeight: 420,
+    width: minWidth,
+    height: SETTINGS.height,
+    minWidth,
+    minHeight: SETTINGS.minHeight,
     title: t.settings.title,
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 14, y: 14 },

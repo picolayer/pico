@@ -1,8 +1,7 @@
-// Settings → General → Developer: developer mode, said in a line, and while it's on where its
-// telemetry and feedback are (shared/developer.ts).
+// Settings → General → Developer: developer mode, and while it's on its telemetry and feedback, each
+// a click from the Finder (shared/developer.ts; README → Developer mode says what's in them).
 
 import type { Setting } from '../../shared/edit'
-import { DEVELOPER_FILES } from '../../shared/developer'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useApi } from '../api'
@@ -15,12 +14,9 @@ export function DeveloperSettings(props: { enabled: boolean; write: (s: Setting)
   const dev = useDeveloper()
   return (
     <>
-      <div className="setting developer-setting">
-        <div>
-          <div className="label" id="setting-developer-mode">
-            {t.settings.developer.label}
-          </div>
-          <p className="setting-hint">{t.developer.hint}</p>
+      <div className="setting">
+        <div className="label" id="setting-developer-mode">
+          {t.settings.developer.label}
         </div>
         <div className="control">
           <Switch
@@ -33,14 +29,9 @@ export function DeveloperSettings(props: { enabled: boolean; write: (s: Setting)
       </div>
       {props.enabled && (
         <>
-          <div className="setting developer-setting">
-            <div>
-              <div className="label" id="setting-telemetry">
-                {t.developer.telemetry}
-              </div>
-              <p className="setting-hint">
-                {t.developer.telemetryHint}: <code translate="no">{DEVELOPER_FILES.telemetry}</code>
-              </p>
+          <div className="setting">
+            <div className="label" id="setting-telemetry">
+              {t.developer.telemetry}
             </div>
             <div className="control">
               <Button
@@ -53,16 +44,14 @@ export function DeveloperSettings(props: { enabled: boolean; write: (s: Setting)
               </Button>
             </div>
           </div>
-          <div className="setting developer-setting">
-            <div>
-              <div className="label" id="setting-feedback">
-                {t.developer.feedback}
-              </div>
-              <p className="setting-hint" data-testid="feedback-count">
-                {t.developer.feedbackHint(dev.feedback.length)}: <code translate="no">{DEVELOPER_FILES.feedback}</code>
-              </p>
+          <div className="setting">
+            <div className="label" id="setting-feedback">
+              {t.developer.feedback}
             </div>
-            <div className="control">
+            <div className="control gap-3">
+              <span className="status" data-testid="feedback-count">
+                {t.developer.comments(dev.feedback.length)}
+              </span>
               <Button
                 variant="outline"
                 data-testid="show-feedback"

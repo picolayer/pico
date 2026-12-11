@@ -208,11 +208,8 @@ export const en = {
     seq: (seq: number) => `seq ${seq}`,
     putUp: (at: number) => `put up ${dateTime('en', at)}`,
     /** Settings → General → Developer. */
-    hint: 'Shows each card’s and row’s id, keeps a log of what Pico does, and lets you leave feedback on cards for making Pico better. All of it stays on this Mac; Pico’s lead never reads the feedback.',
     telemetry: 'Telemetry',
-    telemetryHint: 'What Pico does, its errors and how fast it answers, a line each',
-    feedbackHint: (n: number) =>
-      plural('en', n, { one: `${n} comment left on cards`, other: `${n} comments left on cards` }),
+    comments: (n: number) => plural('en', n, { one: `${n} comment`, other: `${n} comments` }),
     showInFinder: 'Show in Finder',
   },
 
@@ -323,9 +320,6 @@ export const en = {
       section: 'Snooze',
       label: 'Snooze options',
       words: 'snooze later remind time minutes hours tomorrow evening next week weekday custom menu restore default',
-      description: 'Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.',
-      /** The menu they make, as it would show now. */
-      menuNow: (names: string) => `Menu now: ${names}`,
       /** An option's day, or In (an amount of time). */
       in: 'In',
       today: 'Today',
