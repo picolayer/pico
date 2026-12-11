@@ -168,23 +168,49 @@ test('Settings → Inbox → Snooze: options changed, added and removed are writ
   await expect.poll(() => snoozedOptions(dir)[0]).toBe('in 20 minutes')
   await expect(rows.nth(0).getByTestId('snooze-preview')).toContainText('In 20 minutes')
 
-  await rows.nth(5).getByTestId('snooze-remove').click()
+  // Which row says what, in order (the time of day moves Today's to the end once it's passed).
+  const names = () =>
+    rows.getByTestId('snooze-preview').evaluateAll((ps) => ps.map((p) => p.firstElementChild?.textContent ?? ''))
+  const at = async (name: string) => (await names()).indexOf(name)
+
+  await rows.filter({ hasText: 'Next week' }).getByTestId('snooze-remove').click()
   await expect(rows).toHaveCount(5)
+  // Added, it goes where it falls, as the menu would list it.
   await s.getByTestId('snooze-add').click()
   await expect(rows).toHaveCount(6)
-  await rows.nth(5).getByTestId('snooze-kind').click()
+  await expect.poll(() => at('In 30 minutes')).toBe(1)
+  const added = rows.filter({ hasText: 'In 30 minutes' })
+  await added.getByTestId('snooze-kind').click()
   await s.getByRole('option', { name: 'Tomorrow' }).click()
-  await rows.nth(5).getByTestId('snooze-time').fill('07:30')
+  await expect(rows.nth(1)).not.toContainText('In 30 minutes')
+  // Typed, it stays put until it's done, then goes in order: tomorrow at 7:30 before 9:00.
+  // Now two tomorrow at 9:00 (the one added, and the first): either.
+  const tomorrow = rows
+    .filter({ hasText: /^Tomorrow/ })
+    .filter({ hasText: '9:00 AM' })
+    .first()
+  await tomorrow.getByTestId('snooze-time').fill('07:30')
+  await expect(rows.filter({ hasText: '7:30 AM' })).toHaveCount(1)
+  await tomorrow.getByTestId('snooze-time').press('Tab')
   await expect
-    .poll(() => snoozedOptions(dir))
-    .toEqual(['in 20 minutes', 'in 1 hour', 'in 3 hours', 'today at 18:00', 'tomorrow at 09:00', 'tomorrow at 07:30'])
-  await expect(rows.nth(5).getByTestId('snooze-preview')).toContainText(/^Tomorrow( afternoon| evening)?/)
+    .poll(() => snoozedOptions(dir).sort())
+    .toEqual(['in 1 hour', 'in 20 minutes', 'in 3 hours', 'today at 18:00', 'tomorrow at 07:30', 'tomorrow at 09:00'])
+  const times = () => rows.getByTestId('snooze-time').evaluateAll((ts) => ts.map((t) => (t as HTMLInputElement).value))
+  await expect.poll(async () => (await times()).filter((t) => t !== '18:00')).toEqual(['07:30', '09:00'])
+
+  // An amount typed: in place while typing, in order once done.
+  const first = rows.nth(0).getByTestId('snooze-amount').getByRole('textbox')
+  await first.fill('150')
+  await expect(rows.nth(0)).toContainText('In 150 minutes')
+  await first.press('Tab')
+  await expect.poll(async () => (await at('In 150 minutes')) > (await at('In 1 hour'))).toBe(true)
+  expect(await at('In 150 minutes')).toBeLessThan(await at('In 3 hours'))
 
   // The inbox offers them as they are now.
   const green = v.getByTestId('card').nth(1)
   await green.hover()
   await green.getByTestId('snooze').click()
-  await expect.poll(() => options(v)).toContain('In 20 minutes')
+  await expect.poll(() => options(v)).toContain('In 150 minutes')
   expect(await options(v)).not.toContain('Next week')
   await v.keyboard.press('Escape')
 

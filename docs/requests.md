@@ -209,6 +209,8 @@ Everything asked for, in order, ticked when it's done. The design they come from
     first text size and wider with larger text (as is what's in it).
   - [x] What the menu calls an option stays at its row's end, never dropping under its controls;
     the description and the "Menu now" line are gone.
+  - [x] The options are in order again once one is added or changed, soonest first as the menu
+    lists them (what's typed, once it's done, so a row doesn't move from under the keys).
 - [x] Settings has no descriptions under its settings: Developer mode's is gone, and Feedback just
   says how many comments.
 - [ ] Developer mode, turned on in Settings → General → Developer: as much telemetry as we can

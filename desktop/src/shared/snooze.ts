@@ -148,6 +148,16 @@ export function snoozeMenu(t: Messages, options: SnoozeOption[], now: Date): Sno
   return choices.sort((a, b) => a.until - b.until)
 }
 
+/** `options` in the order a menu lists them at `now`, soonest first; any passed (today, at a time
+ * gone) after the rest, in the order they were. */
+export function sortedOptions<T>(items: T[], option: (item: T) => SnoozeOption, now: Date): T[] {
+  const until = (item: T) => snoozeUntil(option(item), now) ?? Number.POSITIVE_INFINITY
+  return items
+    .map((item, i) => ({ item, i, at: until(item) }))
+    .sort((a, b) => a.at - b.at || a.i - b.i)
+    .map(({ item }) => item)
+}
+
 /** A date (`year`, `month` 0–11, `day`) at "HH:MM", in ms; null if the time isn't one. */
 export function at(date: { year: number; month: number; day: number }, time: string): number | null {
   const clock = clockOf(time)

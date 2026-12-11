@@ -11,6 +11,7 @@ import {
   snoozeName,
   snoozeText,
   snoozeUntil,
+  sortedOptions,
 } from '../src/shared/snooze'
 
 const en = messages('en')
@@ -126,5 +127,28 @@ describe('a month, as a calendar shows it', () => {
     const sundays = monthWeeks(2026, 11, 7)
     expect(sundays[0][0]).toEqual({ year: 2026, month: 10, day: 29 })
     expect(sundays.flat().filter((d) => d.month === 11)).toHaveLength(31)
+  })
+})
+
+describe('snooze options, as Settings lists them', () => {
+  it('lists them soonest first, as the menu does; one gone today after the rest', () => {
+    const o = (s: string) => parseSnooze(s)!
+    const list = [
+      'monday at 09:00',
+      'in 30 minutes',
+      'today at 09:00',
+      'tomorrow at 09:00',
+      'in 15 minutes',
+      'today at 18:00',
+    ]
+    const sorted = sortedOptions(list, o, NOW)
+    expect(sorted).toEqual([
+      'in 15 minutes',
+      'in 30 minutes',
+      'today at 18:00',
+      'tomorrow at 09:00',
+      'monday at 09:00',
+      'today at 09:00',
+    ])
   })
 })
