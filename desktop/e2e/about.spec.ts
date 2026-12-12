@@ -108,6 +108,17 @@ test('a PR claimed again (merged) changes on the card as it happens', async () =
   await app.close()
 })
 
+test('on a card of two lines, Snooze sits beside the first, not between them', async () => {
+  const { app, view } = await aboutAuth()
+  const card = view.getByTestId('card')
+  await card.hover()
+  const button = (await card.getByTestId('snooze').boundingBox())!
+  const first = (await card.locator('.parts').first().boundingBox())!
+  const middle = (b: { y: number; height: number }) => b.y + b.height / 2
+  expect(Math.abs(middle(button) - middle(first))).toBeLessThan(2)
+  await app.close()
+})
+
 test('a card about nothing shows one line, as before', async () => {
   const { app, view, dir } = await launch()
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })

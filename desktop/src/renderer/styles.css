@@ -485,14 +485,15 @@ button.icon[data-popup-open] {
   }
 }
 
-/* Snoozing (inbox/Snooze.tsx): a button over the end of the card's first row, where its age was,
+/* Snoozing (inbox/Snooze.tsx): a button over the end of the card's first line, where its age was,
    while the pointer is over the card or its menu is open. Hidden, it keeps its place: its menu is
    placed by it, closing too (gone, the menu would jump to the window's corner as it fades). */
 .snooze-button {
   display: flex;
   visibility: hidden;
   position: absolute;
-  top: 50%;
+  /* Beside the card's first line, however many it has. */
+  top: calc(7px + 0.5lh);
   inset-inline-end: 8px;
   translate: 0 -50%;
   align-items: center;
@@ -536,7 +537,8 @@ button.icon[data-popup-open] {
   display: flex;
   visibility: hidden;
   position: absolute;
-  top: 50%;
+  /* Beside the card's first line, however many it has. */
+  top: calc(7px + 0.5lh);
   inset-inline-end: 34px;
   translate: 0 -50%;
   align-items: center;
