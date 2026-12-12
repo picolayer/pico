@@ -28,25 +28,28 @@ test('a new hotkey is typed and kept with Return', async () => {
 
 test('Appearance picks a theme, a mode, a font and its size', async () => {
   const { settings, written } = await openSettings()
-  // Each list opens below its picker, not over it.
-  const below = async (id: string) => {
+  // Each list opens beside its picker, not over it: below it, or above it where there's no room
+  // below. Opened once the last list has gone (it fades out), measured once this one has come in.
+  const beside = async (id: string) => {
+    await expect(settings.getByRole('listbox')).toHaveCount(0)
+    await settings.getByTestId(id).click()
     const button = (await settings.getByTestId(id).boundingBox())!
-    await expect(settings.getByRole('listbox')).toHaveCount(1) // the last one has faded out
-    const list = (await settings.getByRole('listbox').boundingBox())!
-    return list.y >= button.y + button.height
+    await expect
+      .poll(async () => {
+        const list = await settings.getByRole('listbox').boundingBox()
+        return list !== null && (list.y >= button.y + button.height || list.y + list.height <= button.y)
+      })
+      .toBe(true)
   }
   await settings.getByTestId('category-appearance').click()
-  await settings.getByTestId('theme').click()
-  expect(await below('theme')).toBe(true)
+  await beside('theme')
   await settings.getByRole('option', { name: 'Indigo', exact: true }).click()
   await settings.getByTestId('mode-dark').click()
-  await settings.getByTestId('font-size').click()
-  expect(await below('font-size')).toBe(true)
+  await beside('font-size')
   await settings.getByRole('option', { name: '15', exact: true }).click()
   await expect.poll(() => written().appearance.font_size).toBe(15)
-  // The font list opens below the picker, its search field ready: typing narrows it, Return picks.
-  await settings.getByTestId('font').click()
-  expect(await below('font')).toBe(true)
+  // The font list opens beside the picker, its search field ready: typing narrows it, Return picks.
+  await beside('font')
   await expect(settings.getByTestId('font-search')).toBeFocused()
   // The fonts are asked of macOS once: on a busy Mac they can take a while to come.
   await expect(settings.getByRole('option').first()).toBeVisible({ timeout: 20_000 })

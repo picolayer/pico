@@ -1,15 +1,10 @@
 // Everything grows with the text size (Settings → Appearance), icons too.
 
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import { launch, test } from './app'
 
 const gear = async (size?: number) => {
-  const dir = mkdtempSync(join(tmpdir(), 'pico-e2e-'))
-  if (size) writeFileSync(join(dir, 'config.toml'), `[appearance]\nfont_size = ${size}\n`)
-  const { view } = await launch({ dir })
+  const { view } = await launch(size ? { config: `[appearance]\nfont_size = ${size}\n` } : {})
   const icon = view.getByTestId('open-settings').locator('svg')
   await expect(icon).toBeVisible()
   return (await icon.boundingBox())?.width ?? 0
