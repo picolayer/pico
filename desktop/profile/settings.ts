@@ -5,13 +5,12 @@
 // steady) are broken. `bun run profile`.
 
 import { expect } from '@playwright/test'
-import { launch, page, test } from '../e2e/app'
+import { openSettings, test } from '../e2e/app'
 import { save } from './report'
 import { frameWork, frames, late, longTasks, responds, step, traced, vsync } from './trace'
 
 test('Settings: categories, themes, the font list and search within budget', async () => {
-  const { app } = await launch({ args: ['--settings'], env: { PICO_TEST: 'shown' } })
-  const settings = await page(app, 'settings')
+  const { app, settings } = await openSettings({ env: { PICO_TEST: 'shown' } })
   await settings.getByTestId('category-general').waitFor()
   await settings.waitForTimeout(800)
   const fonts = settings.getByRole('option')

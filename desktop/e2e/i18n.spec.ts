@@ -3,12 +3,8 @@
 // written right to left (ar-XB), the windows turn around. What's put up is in Greek, so it can't
 // be mistaken for a word of Pico's.
 
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { type Page, expect } from '@playwright/test'
-import { parse } from '../src/shared/config'
-import { launch, page, putUp, sayElsewhere, test } from './app'
+import { launch, openSettings, page, putUp, sayElsewhere, test } from './app'
 
 /** Every word on `p`, drawn or said, that has a plain (unaccented) Latin letter in it: keys,
  * names and what's marked translate="no" aside. */
@@ -36,9 +32,8 @@ const untranslated = (p: Page) =>
   })
 
 async function speaking(language: string, view: 'spotlight' | 'window' | 'island', more = '') {
-  const dir = mkdtempSync(join(tmpdir(), 'pico-i18n-'))
-  writeFileSync(join(dir, 'config.toml'), `[app]\nview = "${view}"\nlanguage = "${language}"\n${more}`)
-  const running = await launch({ dir, view })
+  const running = await launch({ view, config: `language = "${language}"\n${more}` })
+  const { dir } = running
   await sayElsewhere(dir, 'φτιάξε το τεστ')
   await putUp(dir, {
     kind: 'choice',
@@ -65,7 +60,7 @@ async function speaking(language: string, view: 'spotlight' | 'window' | 'island
 
 for (const view of ['spotlight', 'window', 'island'] as const) {
   test(`the inbox in the ${view} says nothing that isn't in its language's catalog`, async () => {
-    const { app, view: v } = await speaking('en-XA', view)
+    const { view: v } = await speaking('en-XA', view)
     const prompt = v.getByTestId('prompt')
     await prompt.press('ArrowDown')
     await prompt.press('ArrowRight')
@@ -105,15 +100,11 @@ for (const view of ['spotlight', 'window', 'island'] as const) {
     await prompt.press('Enter')
     await expect(v.locator('[data-testid=card][data-state=held]')).toHaveCount(1)
     expect(await untranslated(v)).toEqual([])
-    await app.close()
   })
 }
 
 test("Settings says nothing that isn't in its language's catalog, in any category or picker", async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pico-i18n-'))
-  writeFileSync(join(dir, 'config.toml'), '[app]\nlanguage = "en-XA"\n')
-  const { app } = await launch({ dir, args: ['--settings'] })
-  const s = await page(app, 'settings')
+  const { settings: s } = await openSettings({ config: '[app]\nlanguage = "en-XA"\n' })
   for (const c of ['general', 'appearance', 'inbox']) {
     await s.getByTestId(`category-${c}`).click()
     await expect(s.getByTestId(`settings-${c}`)).toBeVisible()
@@ -124,12 +115,11 @@ test("Settings says nothing that isn't in its language's catalog, in any categor
   await s.keyboard.press('Escape')
   await s.getByTestId('settings-search').fill('ĉöñţŕåšţ')
   expect(await untranslated(s)).toEqual([])
-  await app.close()
 })
 
 test('written right to left, the windows turn around: the buttons before the prompt, submenus opening leftwards', async () => {
   // In the island, which has room for a submenu past either side.
-  const { app, view: v } = await speaking('ar-XB', 'island')
+  const { view: v } = await speaking('ar-XB', 'island')
   expect(await v.evaluate(() => document.documentElement.dir)).toBe('rtl')
   const prompt = (await v.getByTestId('prompt').boundingBox())!
   const filter = (await v.getByTestId('filter').boundingBox())!
@@ -149,18 +139,15 @@ test('written right to left, the windows turn around: the buttons before the pro
   const values = v.locator('[data-slot=dropdown-menu-sub-content]')
   await expect(values).toHaveAttribute('data-side', 'inline-end')
   expect((await values.boundingBox())!.x).toBeLessThan(menu.x)
-  await app.close()
 })
 
 test('Settings → General → Language: System or a language by its own name, written to config.toml', async () => {
-  const { app, dir } = await launch({ args: ['--settings'] })
-  const s = await page(app, 'settings')
+  const { settings: s, written } = await openSettings()
   await s.getByTestId('language').click()
   await expect(s.getByRole('option')).toHaveText(['System', 'English'])
   await s.getByRole('option', { name: 'English' }).click()
-  await expect.poll(() => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).app.language).toBe('en')
+  await expect.poll(() => written().app.language).toBe('en')
   await expect(s.locator('html')).toHaveAttribute('lang', 'en')
-  await app.close()
 })
 
 test("developer mode says nothing that isn't in its language's catalog (ids aside: they're the hub's)", async () => {
@@ -182,7 +169,6 @@ test("developer mode says nothing that isn't in its language's catalog (ids asid
   const s = await page(app, 'settings')
   await expect(s.getByTestId('show-feedback')).toBeVisible()
   expect(await untranslated(s)).toEqual([])
-  await app.close()
 })
 
 test("the app's menus say nothing that isn't in its language's catalog", async () => {
@@ -201,5 +187,4 @@ test("the app's menus say nothing that isn't in its language's catalog", async (
   })
   expect(labels.length).toBeGreaterThan(15)
   expect(labels.filter((l) => /[A-Za-z]/.test(l))).toEqual([])
-  await app.close()
 })

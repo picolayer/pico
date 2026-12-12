@@ -11,10 +11,10 @@ import { expect } from '@playwright/test'
 import type { SurfaceName } from '../src/shared/config'
 import { type CardContent, VIEW_LIMIT } from '../src/shared/protocol'
 import { hotkey, launch, putUp, sayElsewhere, test } from '../e2e/app'
+import { SAID } from './fixtures'
 import { save } from './report'
 import { frameWork, frames, late, longTasks, responds, step, traced, vsync } from './trace'
 
-const SAID = ['check the deploy', 'fix the flaky test in the hub', 'reply to Adil about the review', 'is CI green?']
 /** Cards as big as real ones: the examples `pico-hub demo` puts up. */
 const DEMO = JSON.parse(
   readFileSync(join(import.meta.dirname, '../../crates/hub/src/demo.json'), 'utf8'),

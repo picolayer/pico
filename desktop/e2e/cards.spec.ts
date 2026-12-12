@@ -56,11 +56,10 @@ test('cards show above what you said, most urgent first, and stay new until open
   const again = await launch({ dir })
   await expect.poll(() => cards(again.view)).toContainEqual(['The deploy stopped at a migration', 'up'])
   await expect.poll(() => cards(again.view)).toContainEqual(['CI is green again', 'up', 'new'])
-  await again.app.close()
 })
 
 test('Return opens the card, Return again takes its suggestion; held with Undo, it goes once the answer counts', async () => {
-  const { app, view, dir } = await launch({ env: { PICO_HOLD_MS: '1500' } })
+  const { view, dir } = await launch({ env: { PICO_HOLD_MS: '1500' } })
   await putUp(dir, deploy)
   await expect.poll(() => cards(view)).toHaveLength(1)
   const prompt = view.getByTestId('prompt')
@@ -73,11 +72,10 @@ test('Return opens the card, Return again takes its suggestion; held with Undo, 
   await expect(view.getByTestId('undo')).toBeVisible()
   await expect(view.getByTestId('card-body')).toHaveCount(0)
   await expect.poll(() => cards(view), { timeout: 5000 }).toEqual([])
-  await app.close()
 })
 
 test('⌘2 takes the second option, and ⌘Z takes the answer back: the card is up again', async () => {
-  const { app, view, dir } = await launch({ env: { PICO_HOLD_MS: '20000' } })
+  const { view, dir } = await launch({ env: { PICO_HOLD_MS: '20000' } })
   await putUp(dir, deploy)
   await expect.poll(() => cards(view)).toHaveLength(1)
   const prompt = view.getByTestId('prompt')
@@ -87,11 +85,10 @@ test('⌘2 takes the second option, and ⌘Z takes the answer back: the card is 
   await expect(view.locator('.card .outcome')).toHaveText('Chose “Roll back”')
   await prompt.press('Meta+z')
   await expect.poll(() => cards(view)).toEqual([['The deploy stopped at a migration', 'up']])
-  await app.close()
 })
 
 test('a click opens a card and its buttons answer it; Undo takes it back; Done puts a note away', async () => {
-  const { app, view, dir } = await launch({ env: { PICO_HOLD_MS: '20000' } })
+  const { view, dir } = await launch({ env: { PICO_HOLD_MS: '20000' } })
   await putUp(dir, green)
   await expect.poll(() => cards(view)).toHaveLength(1)
   await view.locator('.card-head').click()
@@ -101,11 +98,10 @@ test('a click opens a card and its buttons answer it; Undo takes it back; Done p
   await expect(view.getByTestId('prompt')).toBeFocused()
   await view.getByTestId('undo').click()
   await expect.poll(() => cards(view)).toEqual([['CI is green again', 'up']])
-  await app.close()
 })
 
 test('a choice with no suggestion is never taken by Return; ← and Esc close a card before anything else', async () => {
-  const { app, view, dir } = await launch()
+  const { view, dir } = await launch()
   await putUp(dir, { ...deploy, suggested: undefined, why: undefined })
   await expect.poll(() => cards(view)).toHaveLength(1)
   const prompt = view.getByTestId('prompt')
@@ -124,7 +120,6 @@ test('a choice with no suggestion is never taken by Return; ← and Esc close a 
   await expect(view.locator('.card.selected')).toHaveCount(0)
   await prompt.press('ArrowDown')
   await expect(view.locator('.card.selected')).toHaveCount(1)
-  await app.close()
 })
 
 test('the island and the window show the same cards', async () => {
@@ -137,7 +132,7 @@ test('the island and the window show the same cards', async () => {
 })
 
 test('the pointer shades what a click would take: a card, and a menu’s item', async () => {
-  const { app, view, dir } = await launch()
+  const { view, dir } = await launch()
   await putUp(dir, green)
   await putUp(dir, { kind: 'note', priority: 'p3', title: 'Usage this week' })
   await expect(view.getByTestId('card')).toHaveCount(2)
@@ -156,11 +151,10 @@ test('the pointer shades what a click would take: a card, and a menu’s item', 
   await p2.hover()
   await expect(p2).toHaveAttribute('data-highlighted')
   expect(await shade(p2)).not.toBe(clear)
-  await app.close()
 })
 
 test("a card opening taller than the list doesn't move it: its top stays where it was, and after it closes", async () => {
-  const { app, view, dir } = await launch()
+  const { view, dir } = await launch()
   const long = Array.from({ length: 30 }, (_, i) => ({
     type: 'text' as const,
     text: `Line ${i + 1} of what happened.`,
@@ -179,11 +173,10 @@ test("a card opening taller than the list doesn't move it: its top stays where i
   await prompt.press('Escape')
   await expect(view.getByTestId('card-body')).toHaveCount(0)
   expect(await top()).toBe(before)
-  await app.close()
 })
 
 test('a card further down opens where it is: the list doesn’t scroll to it', async () => {
-  const { app, view, dir } = await launch()
+  const { view, dir } = await launch()
   const long = Array.from({ length: 30 }, (_, i) => ({
     type: 'text' as const,
     text: `Line ${i + 1} of what happened.`,
@@ -201,11 +194,10 @@ test('a card further down opens where it is: the list doesn’t scroll to it', a
   await view.getByTestId('prompt').press('Escape')
   await expect(view.getByTestId('card-body')).toHaveCount(0)
   expect(await top()).toBe(before)
-  await app.close()
 })
 
 test('the rightmost button puts a card away, nothing more to do: a note Done, a decision dismissed; Undo takes it back', async () => {
-  const { app, view, dir } = await launch({ env: { PICO_HOLD_MS: '20000' } })
+  const { view, dir } = await launch({ env: { PICO_HOLD_MS: '20000' } })
   await putUp(dir, deploy)
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green again' })
   await expect.poll(() => cards(view)).toHaveLength(2)
@@ -224,5 +216,4 @@ test('the rightmost button puts a card away, nothing more to do: a note Done, a 
   await expect(note.getByTestId('finish')).toHaveAttribute('title', 'Done')
   await note.getByTestId('finish').click()
   await expect.poll(async () => (await cards(view))[1][1]).toBe('held')
-  await app.close()
 })

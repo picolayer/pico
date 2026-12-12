@@ -1,13 +1,21 @@
 // End to end: Pico opening as the window or the island instead of the spotlight panel, and
 // switching between them in Settings. Each test is a story you can count on.
 
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { expect } from '@playwright/test'
-import { parse } from '../src/shared/config'
 import { ISLAND } from '../src/shared/surfaces'
-import { dismissed, hotkey, islandShown, launch, page, pagesOpen, pointer, rows, sayElsewhere, test } from './app'
+import {
+  dismissed,
+  hotkey,
+  islandShown,
+  launch,
+  openSettings,
+  page,
+  pagesOpen,
+  pointer,
+  rows,
+  sayElsewhere,
+  test,
+} from './app'
 
 test('the window shows the inbox beside its sidebar, and Esc only clears what you typed', async () => {
   const { app, view: window, dir } = await launch({ view: 'window' })
@@ -29,7 +37,6 @@ test('the window shows the inbox beside its sidebar, and Esc only clears what yo
   await expect(prompt).toHaveValue('')
   await prompt.press('Escape')
   expect(await dismissed(app)).toBe(before)
-  await app.close()
 })
 
 test('the sidebar hides with its button or ⌃⌘S, and is still hidden after a restart', async () => {
@@ -48,7 +55,6 @@ test('the sidebar hides with its button or ⌃⌘S, and is still hidden after a 
   const again = await launch({ dir, view: 'window' })
   await expect(again.view.getByTestId('prompt')).toBeAttached()
   await expect(again.view.locator('nav.sidebar')).toHaveCount(0)
-  await again.app.close()
 })
 
 test("the window's sidebar opens Settings", async () => {
@@ -57,7 +63,6 @@ test("the window's sidebar opens Settings", async () => {
   const settings = await page(app, 'settings')
   await settings.getByTestId('category-appearance').click()
   await expect(settings.getByTestId('view-window')).toHaveAttribute('aria-pressed', 'true')
-  await app.close()
 })
 
 test('the island shows the inbox; Esc clears what you typed, then puts it away', async () => {
@@ -82,7 +87,6 @@ test('the island shows the inbox; Esc clears what you typed, then puts it away',
   await app.close()
   const again = await launch({ dir, view: 'island' })
   await expect.poll(() => rows(again.view)).toEqual([['is the deploy done?', 'now']])
-  await again.app.close()
 })
 
 test('the island hangs from the top edge of the main screen, over the menu bar, centred', async () => {
@@ -96,31 +100,27 @@ test('the island hangs from the top edge of the main screen, over the menu bar, 
     })
   await expect.poll(placed).toEqual({ top: 0, centre: expect.any(Number) })
   expect((await placed())!.centre).toBeLessThan(2)
-  await app.close()
 })
 
 test('picking a view in Settings closes the windows of the one before and opens its own', async () => {
-  const { app, dir } = await launch({ args: ['--settings'] })
-  const settings = await page(app, 'settings')
-  const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).app.view
+  const { app, settings, written } = await openSettings()
   const open = () => pagesOpen(app).sort()
   await expect.poll(open).toEqual(['panel', 'settings'])
 
   await settings.getByTestId('category-appearance').click()
   await settings.getByTestId('view-island').click()
-  await expect.poll(written).toBe('island')
+  await expect.poll(() => written().app.view).toBe('island')
   await expect.poll(open).toEqual(['island', 'settings'])
   const island = await page(app, 'island')
   await expect(island.getByTestId('prompt')).toBeAttached()
 
   await settings.getByTestId('view-window').click()
-  await expect.poll(written).toBe('window')
+  await expect.poll(() => written().app.view).toBe('window')
   await expect.poll(open).toEqual(['settings', 'window'])
 
   await settings.getByTestId('view-spotlight').click()
-  await expect.poll(written).toBe('spotlight')
+  await expect.poll(() => written().app.view).toBe('spotlight')
   await expect.poll(open).toEqual(['panel', 'settings'])
-  await app.close()
 })
 
 test('the hotkey opens the island out of the notch, the prompt below it, and Esc puts it back', async () => {
@@ -149,15 +149,7 @@ test('the hotkey opens the island out of the notch, the prompt below it, and Esc
   await expect(shape).toHaveAttribute('data-phase', 'open')
   await hotkey(app)
   await expect(shape).toHaveAttribute('data-phase', 'rest')
-  await app.close()
 })
-
-/** The island over a fresh data folder whose config.toml says `config`. */
-async function islandWith(config: string, env: Record<string, string> = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'pico-e2e-'))
-  writeFileSync(join(dir, 'config.toml'), `[app]\nview = "island"\n${config}`)
-  return launch({ dir, view: 'island', env })
-}
 
 test('without a notch, a pill stands where it would be, and the island opens out of it, below it', async () => {
   const { app, view: island } = await launch({ view: 'island' })
@@ -174,11 +166,13 @@ test('without a notch, a pill stands where it would be, and the island opens out
   await island.getByTestId('prompt').press('Escape')
   await expect(shape).toHaveAttribute('data-phase', 'rest')
   expect((await island.evaluate(islandShown)).height).toBe(menuBar)
-  await app.close()
 })
 
 test('set to nothing where there is no notch, it shows only while the pointer touches the top there', async () => {
-  const { app, view: island } = await islandWith('island_opens = "click"\nwithout_notch = "nothing"\n')
+  const { app, view: island } = await launch({
+    view: 'island',
+    config: 'island_opens = "click"\nwithout_notch = "nothing"\n',
+  })
   await island.getByTestId('prompt').waitFor({ state: 'attached' })
   const shown = async () => (await island.evaluate(islandShown)).height
   await expect.poll(shown).toBe(0)
@@ -186,12 +180,13 @@ test('set to nothing where there is no notch, it shows only while the pointer to
   await expect.poll(shown).toBeGreaterThan(0)
   await pointer(app, false)
   await expect.poll(shown).toBe(0)
-  await app.close()
 })
 
 test("the island is the theme's panel in a black frame, and its list has no scrollbar", async () => {
-  const { app, view: island } = await islandWith('[appearance]\nmode = "light"\ntheme = "paper"\n', {
-    PICO_NOTCH: '185x32',
+  const { view: island } = await launch({
+    view: 'island',
+    config: '[appearance]\nmode = "light"\ntheme = "paper"\n',
+    env: { PICO_NOTCH: '185x32' },
   })
   await island.getByTestId('prompt').waitFor({ state: 'attached' })
   const looks = await island.evaluate(() => ({
@@ -212,7 +207,6 @@ test("the island is the theme's panel in a black frame, and its list has no scro
   }, looks.theme)
   expect(looks.panel).toBe(toRgb)
   expect(looks.scrollbar).toBe('none')
-  await app.close()
 })
 
 test("Settings' gear in the panel and the island opens Settings", async () => {
@@ -260,18 +254,13 @@ test('the island grows out of the notch in about a quarter of a second, never pa
   const close = await closing
   expect(steady(close, false)).toBe(true)
   expect(done(close, 185)).toBeLessThan(300)
-  await app.close()
 })
 
 test('the pointer resting on the notch opens the island; leaving closes it, unless you are typing', async () => {
   const { app, view: island } = await launch({ view: 'island', env: { PICO_NOTCH: '185x32' } })
   const shape = island.getByTestId('island')
   await island.getByTestId('prompt').waitFor({ state: 'attached' })
-  // Passing over it doesn't: it has to rest there a moment.
-  await pointer(app, true)
-  await pointer(app, false)
-  await island.waitForTimeout(150)
-  await expect(shape).toHaveAttribute('data-phase', 'rest')
+  // Resting there opens it. (That passing over doesn't, and how long each waits: test/hover.test.ts.)
   await pointer(app, true)
   await expect(shape).toHaveAttribute('data-phase', 'open')
   await pointer(app, false)
@@ -281,27 +270,29 @@ test('the pointer resting on the notch opens the island; leaving closes it, unle
   await expect(shape).toHaveAttribute('data-phase', 'open')
   await island.getByTestId('prompt').fill('half a thought')
   await pointer(app, false)
-  await island.waitForTimeout(300)
+  // It has heard the pointer go, and stays open (that nothing closes it later: test/hover.test.ts).
+  await expect(shape).not.toHaveAttribute('data-pointer')
   await expect(shape).toHaveAttribute('data-phase', 'open')
-  await app.close()
 })
 
 test('set to open on a click, the island ignores the pointer and opens when the notch is clicked', async () => {
-  const { app, view: island } = await islandWith('island_opens = "click"\n', { PICO_NOTCH: '185x32' })
+  const { app, view: island } = await launch({
+    view: 'island',
+    config: 'island_opens = "click"\n',
+    env: { PICO_NOTCH: '185x32' },
+  })
   const shape = island.getByTestId('island')
   await island.getByTestId('prompt').waitFor({ state: 'attached' })
   await pointer(app, true)
-  await island.waitForTimeout(300)
+  // It has heard the pointer come, and stays at rest (set to a click, it sets no timer to open).
+  await expect(shape).toHaveAttribute('data-pointer', 'true')
   await expect(shape).toHaveAttribute('data-phase', 'rest')
   await island.locator('.island-shape').dispatchEvent('mousedown')
   await expect(shape).toHaveAttribute('data-phase', 'open')
-  await app.close()
 })
 
 test('Settings offers how the island opens, and what stands in without a notch, only for the island', async () => {
-  const { app, dir } = await launch({ args: ['--settings'] })
-  const settings = await page(app, 'settings')
-  const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).app
+  const { settings, written } = await openSettings()
   await settings.getByTestId('category-appearance').click()
   const island = settings.getByTestId('settings-appearance').locator('h2', { hasText: /^Island$/ })
   await expect(settings.getByTestId('island-opens-click')).toHaveCount(0)
@@ -313,12 +304,11 @@ test('Settings offers how the island opens, and what stands in without a notch, 
   const section = settings.locator('section', { has: settings.locator('h2', { hasText: /^Island$/ }) })
   await expect(section.locator('.setting .label')).toHaveText(['Opens', 'Without a notch'])
   await settings.getByTestId('island-opens-click').click()
-  await expect.poll(() => written().island_opens).toBe('click')
+  await expect.poll(() => written().app.island_opens).toBe('click')
   await settings.getByTestId('island-opens-hover').click()
-  await expect.poll(() => written().island_opens).toBe('hover')
+  await expect.poll(() => written().app.island_opens).toBe('hover')
   await settings.getByTestId('without-notch-nothing').click()
-  await expect.poll(() => written().without_notch).toBe('nothing')
-  await app.close()
+  await expect.poll(() => written().app.without_notch).toBe('nothing')
 })
 
 test('a click on the notch again puts the open island back, as Esc does; a click in it does not', async () => {
@@ -328,12 +318,14 @@ test('a click on the notch again puts the open island back, as Esc does; a click
   // Done growing: before then, below the notch is still beside it.
   await expect(shape).toHaveAttribute('data-settled', 'true')
   const middle = (await island.evaluate(() => innerWidth)) / 2
+  const before = await dismissed(app)
   // In it: the prompt, just below the notch.
   await island.mouse.click(middle, 60)
-  await island.waitForTimeout(300)
   await expect(shape).toHaveAttribute('data-phase', 'open')
   // On the notch.
   await island.mouse.click(middle, 10)
   await expect(shape).toHaveAttribute('data-phase', 'rest')
-  await app.close()
+  // Put away once, by the second click: the app hears the island's clicks in order, so had the
+  // first put it away too, it would have counted first.
+  expect(await dismissed(app)).toBe(before + 1)
 })

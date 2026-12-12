@@ -1,14 +1,10 @@
 // End to end: Pico as a screen reader finds it, in every view and in Settings. axe checks each
 // window against WCAG's rules; the rest is what VoiceOver would say as you use the inbox.
 
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 import { type Page, expect } from '@playwright/test'
-import { parse } from '../src/shared/config'
 import { builtIn } from '../src/shared/themes'
-import { claim, hear, hotkey, launch, page, putUp, sayElsewhere, test } from './app'
+import { claim, hear, hotkey, launch, openSettings, putUp, sayElsewhere, test } from './app'
 
 /** What axe finds wrong in `p`, as "rule: element (what)" lines (none is right). */
 async function violations(p: Page, rules?: string[]): Promise<string[]> {
@@ -33,11 +29,9 @@ async function violations(p: Page, rules?: string[]): Promise<string[]> {
 }
 
 async function withCards(view: 'spotlight' | 'window' | 'island', config = '') {
-  const dir = mkdtempSync(join(tmpdir(), 'pico-a11y-'))
   // Nothing fading in or out while axe looks: text half faded measures as too faint.
   const still = '[accessibility]\nmotion = "reduced"\n'
-  writeFileSync(join(dir, 'config.toml'), `[app]\nview = "${view}"\n${config}${still}`)
-  const running = await launch({ dir, view })
+  const running = await launch({ view, config: `${config}${still}` })
   await sayElsewhere(running.dir, 'fix the flaky test')
   // What the first card is about, and where it came from: its second line, and open, all of it.
   await claim(running.dir, { key: 'context:work', type: 'context', name: 'Work' })
@@ -80,7 +74,7 @@ async function withCards(view: 'spotlight' | 'window' | 'island', config = '') {
 }
 
 test("a person's popup and card break none of axe's rules", async () => {
-  const { app, view } = await withCards('window')
+  const { view } = await withCards('window')
   const ana = view.getByTestId('card').first().locator('[data-preview="person:ana"]')
   await ana.hover()
   await expect(view.getByTestId('preview')).toBeVisible()
@@ -88,12 +82,11 @@ test("a person's popup and card break none of axe's rules", async () => {
   await ana.click()
   await expect(view.getByTestId('person-dialog')).toBeVisible()
   expect(await violations(view)).toEqual([])
-  await app.close()
 })
 
 for (const view of ['spotlight', 'window', 'island'] as const) {
   test(`the inbox in the ${view} breaks none of axe's rules, a card open or a popup over it`, async () => {
-    const { app, view: v } = await withCards(view)
+    const { view: v } = await withCards(view)
     const prompt = v.getByTestId('prompt')
     await prompt.press('ArrowDown')
     await prompt.press('ArrowRight')
@@ -115,12 +108,11 @@ for (const view of ['spotlight', 'window', 'island'] as const) {
     await v.getByTestId('snooze-date').click()
     await expect(v.getByTestId('calendar')).toBeVisible()
     expect(await violations(v)).toEqual([])
-    await app.close()
   })
 }
 
 test('developer mode breaks none of axe’s rules: ids on the rows, an open card’s details, feedback', async () => {
-  const { app, view: v } = await withCards('window', '[developer]\nenabled = true\n')
+  const { view: v } = await withCards('window', '[developer]\nenabled = true\n')
   const prompt = v.getByTestId('prompt')
   await prompt.press('ArrowDown')
   await prompt.press('ArrowRight')
@@ -131,12 +123,10 @@ test('developer mode breaks none of axe’s rules: ids on the rows, an open card
   await card.getByTestId('feedback').click()
   await expect(v.getByTestId('feedback-popup')).toBeVisible()
   expect(await violations(v)).toEqual([])
-  await app.close()
 })
 
 test('Settings breaks none of axe’s rules, in each category and its pickers', async () => {
-  const { app } = await launch({ args: ['--settings'] })
-  const s = await page(app, 'settings')
+  const { settings: s } = await openSettings()
   for (const c of ['general', 'appearance', 'inbox']) {
     await s.getByTestId(`category-${c}`).click()
     await expect(s.getByRole('heading', { level: 1 })).toHaveText(c.charAt(0).toUpperCase() + c.slice(1))
@@ -144,11 +134,10 @@ test('Settings breaks none of axe’s rules, in each category and its pickers', 
   }
   await s.getByTestId('decision-icon').click()
   expect(await violations(s)).toEqual([])
-  await app.close()
 })
 
 test('a screen reader hears the inbox: each row whole as ↑ ↓ pick it, an open card described, what happens said', async () => {
-  const { app, view: v, dir } = await withCards('spotlight')
+  const { view: v, dir } = await withCards('spotlight')
   const prompt = v.getByRole('combobox', { name: 'Tell Pico' })
   await expect(prompt).toBeFocused()
   const list = v.getByRole('listbox', { name: 'Inbox' })
@@ -181,12 +170,10 @@ test('a screen reader hears the inbox: each row whole as ↑ ↓ pick it, an ope
   await expect(v.getByTestId('announced')).toHaveText('New high-priority note: PR #518 merged')
   await v.getByTestId('unread-only').click()
   await expect(v.getByTestId('announced')).toHaveText('2 shown')
-  await app.close()
 })
 
 test('every control in Settings is named by its label', async () => {
-  const { app } = await launch({ args: ['--settings'] })
-  const s = await page(app, 'settings')
+  const { settings: s } = await openSettings()
   for (const name of ['Dock icon', 'Menu bar icon', 'Check automatically']) {
     await expect(s.getByRole('switch', { name })).toBeVisible()
   }
@@ -201,7 +188,6 @@ test('every control in Settings is named by its label', async () => {
   await expect(s.getByRole('switch', { name: 'Show Summary' })).toBeVisible()
   await expect(s.getByRole('button', { name: 'Move Priority' })).toBeVisible()
   expect(await s.title()).toBe('Inbox')
-  await app.close()
 })
 
 test('every theme, light and dark, has text as clear as WCAG AA asks, a card open', async () => {
@@ -219,26 +205,22 @@ test('every theme, light and dark, has text as clear as WCAG AA asks, a card ope
 })
 
 test('Settings → Appearance → Accessibility: contrast, colour blindness and motion reach every view at once', async () => {
-  const { app, dir } = await launch({ args: ['--settings', 'appearance'] })
-  const settings = await page(app, 'settings')
-  const inbox = await page(app, 'panel')
-  const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).accessibility
+  const { settings, view: inbox, written } = await openSettings({ category: 'appearance' })
   const root = (name: string) => inbox.evaluate((n) => document.documentElement.dataset[n], name)
   const red = () => inbox.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--pico-red'))
 
   await settings.getByTestId('contrast-more').click()
-  await expect.poll(() => written().contrast).toBe('more')
+  await expect.poll(() => written().accessibility.contrast).toBe('more')
   await expect.poll(() => root('contrast')).toBe('more')
   await settings.getByTestId('contrast-standard').click()
   await expect.poll(() => root('contrast')).toBe('standard')
 
   const before = await red()
   await settings.getByTestId('color-vision-red-green').click()
-  await expect.poll(() => written().color_vision).toBe('red-green')
+  await expect.poll(() => written().accessibility.color_vision).toBe('red-green')
   await expect.poll(red).not.toBe(before)
 
   await settings.getByTestId('motion-reduced').click()
-  await expect.poll(() => written().motion).toBe('reduced')
+  await expect.poll(() => written().accessibility.motion).toBe('reduced')
   await expect.poll(() => root('motion')).toBe('reduced')
-  await app.close()
 })

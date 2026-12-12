@@ -14,15 +14,13 @@ test('what you send shows at once as "now", is kept by the hub, and is there aft
 
   const again = await launch({ dir })
   await expect.poll(() => rows(again.view)).toEqual([['fix the flaky test', 'now']])
-  await again.app.close()
 })
 
 test('what someone else tells the hub shows up live', async () => {
-  const { app, view: panel, dir } = await launch()
+  const { view: panel, dir } = await launch()
   await expect(panel.getByText('What you tell Pico shows here.')).toBeVisible()
   await sayElsewhere(dir, 'from the phone')
   await expect.poll(() => rows(panel)).toEqual([['from the phone', 'now']])
-  await app.close()
 })
 
 test('Esc clears what you typed, then puts the panel away', async () => {
@@ -35,16 +33,14 @@ test('Esc clears what you typed, then puts the panel away', async () => {
   expect(await dismissed(app)).toBe(before)
   await prompt.press('Escape')
   await expect.poll(() => dismissed(app)).toBe(before + 1)
-  await app.close()
 })
 
 test('a blank prompt sends nothing', async () => {
-  const { app, view: panel } = await launch()
+  const { view: panel } = await launch()
   await panel.getByTestId('prompt').fill('   ')
   await panel.getByTestId('prompt').press('Enter')
   await expect(panel.getByText('What you tell Pico shows here.')).toBeVisible()
   expect(await rows(panel)).toEqual([])
-  await app.close()
 })
 
 test('↑ and ↓ pick a row, and Esc lets it go before anything else', async () => {
@@ -62,11 +58,10 @@ test('↑ and ↓ pick a row, and Esc lets it go before anything else', async ()
   await prompt.press('Escape')
   await expect(panel.locator('.row.selected')).toHaveCount(0)
   expect(await dismissed(app)).toBe(before)
-  await app.close()
 })
 
 test('the caret is 2 points wide, where you type, and gone while text is selected', async () => {
-  const { app, view: panel } = await launch()
+  const { view: panel } = await launch()
   const prompt = panel.getByTestId('prompt')
   const caret = panel.locator('.caret')
   // Where the text up to `n` characters ends, measured as the page lays out text, not as the caret does.
@@ -99,15 +94,13 @@ test('the caret is 2 points wide, where you type, and gone while text is selecte
   await expect(caret).toHaveCount(0)
   await prompt.press('ArrowRight')
   await expect(caret).toHaveCount(1)
-  await app.close()
 })
 
 test('the row picked with ↓ stays in sight as it moves past the bottom of the list', async () => {
-  const { app, view: panel, dir } = await launch()
+  const { view: panel, dir } = await launch()
   for (let i = 0; i < 30; i++) await sayElsewhere(dir, `request ${i + 1}`)
   await expect.poll(() => rows(panel)).toHaveLength(30)
   for (let i = 0; i < 25; i++) await panel.getByTestId('prompt').press('ArrowDown')
   await expect(panel.locator('.row.selected .text')).toHaveText('request 6')
   await expect(panel.locator('.row.selected')).toBeInViewport()
-  await app.close()
 })

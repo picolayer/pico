@@ -72,7 +72,7 @@ Logs from before keep their texts whole, as strings, and still load.
 | `look.ts`, `themes.ts`, `legible.ts`, `color.ts` | Themes → CSS variables; contrast and colour-blindness adjustments (WCAG maths in `color.ts`). |
 | `i18n/` | Catalogs (`en.ts`; every other language is typed as English), Intl formatting, the made-up test languages. |
 | `spoken.ts`, `time.ts` | What a screen reader is told; ages. |
-| `developer.ts`, `surfaces.ts`, `hotkey.ts`, `updates.ts` | Developer mode's files, window sizes, hotkey parsing, update states. |
+| `developer.ts`, `surfaces.ts`, `hover.ts`, `hotkey.ts`, `updates.ts` | Developer mode's files, window sizes, the island opening on hover, hotkey parsing, update states. |
 
 ### `main/` — the main process
 
@@ -132,8 +132,8 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 | Where | What |
 |---|---|
 | `crates/*/tests`, `#[cfg(test)]` | The hub's behaviour as stories, its API end to end, its budgets with 100k events. |
-| `desktop/test` | Unit tests of `shared/` and the main process's pure parts (Vitest). |
-| `desktop/e2e` | The real app and a real hub, windows hidden (Playwright): one spec per feature, plus `a11y` and `i18n` sweeps. Specs take `test` from `e2e/app.ts`, which closes every app a test launched, even when it fails. |
+| `desktop/test` | Unit tests of `shared/` and the main process's pure parts (Vitest); what they build views from in `fixtures.ts`. |
+| `desktop/e2e` | The real app and a real hub, windows hidden (Playwright): one spec per feature, plus `a11y` and `i18n` sweeps. Specs take `test` from `e2e/app.ts`, which closes every app a test launched, even when it fails, and its helpers: `launch` (with a `config.toml` to start from), `openSettings`, `written` (config.toml as written now). |
 | `desktop/profile` | Frame timings on screen, against the budgets. |
 
 ## Checking it

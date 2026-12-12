@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { hotkey, launch, sayElsewhere, test } from '../e2e/app'
+import { SAID } from './fixtures'
 import { save } from './report'
 import type { TraceEvent } from './trace'
 
@@ -16,8 +17,7 @@ test('the island opens and closes without dropping a frame', async () => {
   const { app, view: island, dir } = await launch({ view: 'island', env: { PICO_TEST: 'shown' } })
   await island.getByTestId('prompt').waitFor({ state: 'attached' })
   // As full as it is in use: rows of what you've told Pico.
-  const said = ['check the deploy', 'fix the flaky test in the hub', 'reply to Adil about the review', 'is CI green?']
-  for (const text of [...said, ...said]) await sayElsewhere(dir, text)
+  for (const text of [...SAID, ...SAID]) await sayElsewhere(dir, text)
   await island.getByTestId('row').nth(7).waitFor({ state: 'attached' })
   // Placed over the notch and drawn at rest.
   await island.waitForTimeout(1500)

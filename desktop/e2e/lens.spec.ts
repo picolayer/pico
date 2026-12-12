@@ -42,7 +42,7 @@ async function filled() {
 }
 
 test('⌘F finds what has every word typed; Return goes to it; Esc clears, then closes', async () => {
-  const { app, view } = await filled()
+  const { view } = await filled()
   const prompt = view.getByTestId('prompt')
   await prompt.press('Meta+f')
   const find = view.getByTestId('find')
@@ -61,22 +61,20 @@ test('⌘F finds what has every word typed; Return goes to it; Esc clears, then 
   await find.press('Escape')
   await expect(view.getByTestId('find-bar')).toHaveCount(0)
   await expect(prompt).toBeFocused()
-  await app.close()
 })
 
 test('Show unread only shows the cards not opened yet, and says so on its button', async () => {
-  const { app, view } = await filled()
+  const { view } = await filled()
   const unread = view.getByTestId('unread-only')
   await unread.click()
   await expect(unread).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => shown(view)).toEqual(['The deploy stopped', 'Pick a name', 'Usage this week'])
   await unread.click()
   await expect.poll(() => shown(view)).toHaveLength(6)
-  await app.close()
 })
 
 test('Add filter… finds a field, ticks its values, and the filter shows as a chip that changes or goes', async () => {
-  const { app, view } = await filled()
+  const { view } = await filled()
   await view.getByTestId('filter').click()
   await expect(view.getByLabel('Add filter')).toBeFocused()
   await view.keyboard.type('prio')
@@ -100,11 +98,10 @@ test('Add filter… finds a field, ticks its values, and the filter shows as a c
   await view.getByTestId('chip-priorities-clear').click()
   await expect(view.getByTestId('filters')).toHaveCount(0)
   await expect.poll(() => shown(view)).toHaveLength(6)
-  await app.close()
 })
 
 test('⇧⌘F opens Add filter…; nothing matching says so; a type filter keeps what you said apart', async () => {
-  const { app, view } = await filled()
+  const { view } = await filled()
   await view.getByTestId('prompt').press('Meta+Shift+f')
   await expect(view.getByLabel('Add filter')).toBeFocused()
   await view.keyboard.type('zzz')
@@ -117,7 +114,6 @@ test('⇧⌘F opens Add filter…; nothing matching says so; a type filter keeps
   await view.keyboard.press('Escape')
   await view.keyboard.press('Escape')
   await expect(view.getByTestId('chip-types')).toHaveText(/Typeis.*What you said/)
-  await app.close()
 })
 
 test('display options order and group the inbox, and the lens is kept after a restart, but not what was found', async () => {
@@ -157,11 +153,10 @@ test('display options order and group the inbox, and the lens is kept after a re
   const again = await launch({ dir })
   await expect.poll(() => shown(again.view)).toHaveLength(9)
   await expect(again.view.getByTestId('find-bar')).toHaveCount(0)
-  await again.app.close()
 })
 
 test('each card leads with how soon it needs you, as Linear marks it, then its kind: a signpost for a decision, a scroll for a note', async () => {
-  const { app, view } = await filled()
+  const { view } = await filled()
   const urgent = view.locator('[data-testid=card]', { hasText: 'The deploy stopped' }).locator('svg.priority')
   await expect(urgent).toHaveClass(/urgent/)
   const bars = (title: string) =>
@@ -176,7 +171,6 @@ test('each card leads with how soon it needs you, as Linear marks it, then its k
   await view.getByTestId('filter').click()
   await view.getByTestId('field-types').click()
   await expect(view.getByTestId('check-choice').locator('svg')).toHaveClass(/lucide-signpost/)
-  await app.close()
 })
 
 test('in the island, a popup reaches past the island and a click beside it closes the popup, not the island', async () => {
@@ -189,7 +183,6 @@ test('in the island, a popup reaches past the island and a click beside it close
   await view.mouse.click(5, 300)
   await expect(view.getByLabel('Add filter')).toHaveCount(0)
   await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
-  await app.close()
 })
 
 test('in the island, a field’s values open to the right of the filter menu, all of them in sight', async () => {
@@ -208,7 +201,6 @@ test('in the island, a field’s values open to the right of the filter menu, al
     await view.keyboard.press('Escape')
     await expect(view.getByLabel('Add filter')).toHaveCount(0)
   }
-  await app.close()
 })
 
 test('a popup’s keys are its own: ↓ moves in it, not in the inbox, and Esc closes it, not the island', async () => {
@@ -225,11 +217,10 @@ test('a popup’s keys are its own: ↓ moves in it, not in the inbox, and Esc c
   await expect(view.getByLabel('Add filter')).toHaveCount(0)
   await expect(view.getByTestId('prompt')).toBeFocused()
   await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
-  await app.close()
 })
 
 test('with unread first, an unread card opened stays where it is until it closes', async () => {
-  const { app, view } = await filled()
+  const { view } = await filled()
   const prompt = view.getByTestId('prompt')
   await prompt.press('Meta+g')
   await view.getByTestId('unread-first').click()
@@ -249,7 +240,6 @@ test('with unread first, an unread card opened stays where it is until it closes
   await expect(view.locator('.card.selected')).toHaveCount(0)
   await prompt.press('ArrowDown')
   await expect(view.locator('.card.selected .text')).toHaveText('Pick a name')
-  await app.close()
 })
 
 test('a popup over the island closes as the island goes back into the notch', async () => {
@@ -264,5 +254,4 @@ test('a popup over the island closes as the island goes back into the notch', as
   await hotkey()
   await expect(view.getByTestId('ordering-priority')).toHaveCount(0)
   await expect(view.getByTestId('island')).not.toHaveAttribute('data-phase', 'open')
-  await app.close()
 })

@@ -1,24 +1,14 @@
 // End to end: the real Settings window, driven by clicks and typing as you would, writing a real
 // config.toml. Each test is something you'd do in Settings.
 
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect } from '@playwright/test'
-import { parse } from '../src/shared/config'
-import type { Page } from '@playwright/test'
+import { type Page, expect } from '@playwright/test'
 import { defaultCardLook } from '../src/shared/cards'
-import { launch, page, putUp, test } from './app'
-
-async function openSettings(category?: string) {
-  const running = await launch({ args: category ? ['--settings', category] : ['--settings'] })
-  const settings = await page(running.app, 'settings')
-  const written = () => parse(readFileSync(join(running.dir, 'config.toml'), 'utf8'))
-  return { ...running, settings, written }
-}
+import { launch, openSettings, putUp, test } from './app'
 
 test('switches turn the Dock and menu bar icons off and on, keeping your comments', async () => {
-  const { app, settings, written, dir } = await openSettings()
+  const { settings, written, dir } = await openSettings()
   await settings.getByTestId('dock-icon').click()
   await expect.poll(() => written().app.dock_icon).toBe(false)
   await settings.getByTestId('menu-bar-icon').click()
@@ -26,20 +16,18 @@ test('switches turn the Dock and menu bar icons off and on, keeping your comment
   await settings.getByTestId('dock-icon').click()
   await expect.poll(() => written().app.dock_icon).toBe(true)
   expect(readFileSync(join(dir, 'config.toml'), 'utf8')).toContain('# Pico in the Dock.')
-  await app.close()
 })
 
 test('a new hotkey is typed and kept with Return', async () => {
-  const { app, settings, written } = await openSettings()
+  const { settings, written } = await openSettings()
   const field = settings.getByTestId('hotkey')
   await field.fill('cmd+shift+p')
   await field.press('Enter')
   await expect.poll(() => written().app.hotkey).toBe('cmd+shift+p')
-  await app.close()
 })
 
 test('Appearance picks a theme, a mode, a font and its size', async () => {
-  const { app, settings, written } = await openSettings()
+  const { settings, written } = await openSettings()
   // Each list opens below its picker, not over it.
   const below = async (id: string) => {
     const button = (await settings.getByTestId(id).boundingBox())!
@@ -76,20 +64,18 @@ test('Appearance picks a theme, a mode, a font and its size', async () => {
   await settings.getByTestId('font').click()
   await expect(settings.getByRole('option', { name: 'Menlo', exact: true })).toBeInViewport()
   await settings.keyboard.press('Escape')
-  await app.close()
 })
 
 test('updates turn off, and a check says they start with the first release', async () => {
-  const { app, settings, written } = await openSettings()
+  const { settings, written } = await openSettings()
   await settings.getByTestId('automatic-updates').click()
   await expect.poll(() => written().updates.automatic).toBe(false)
   await settings.getByTestId('update').click()
   await expect(settings.getByText('Updates start with the first release.')).toBeVisible()
-  await app.close()
 })
 
 test('the prompt and its caret grow with the text size', async () => {
-  const { app, view: panel, dir } = await launch()
+  const { view: panel, dir } = await launch()
   const height = async () => (await panel.getByTestId('prompt').boundingBox())?.height ?? 0
   const normal = await height()
   const config = join(dir, 'config.toml')
@@ -97,21 +83,19 @@ test('the prompt and its caret grow with the text size', async () => {
   // The prompt's text is 1.2 times the size, and its line 1.3 times that; the padding stays.
   const lineGrows = (24 - 13.5) * 1.2 * 1.3
   await expect.poll(async () => (await height()) - normal, { timeout: 5000 }).toBeGreaterThan(lineGrows * 0.9)
-  await app.close()
 })
 
 test('controls show the arrow, as in Mac apps; only links show the hand', async () => {
-  const { app, settings } = await openSettings()
+  const { settings } = await openSettings()
   const cursor = (id: string) => settings.getByTestId(id).evaluate((el) => getComputedStyle(el).cursor)
   for (const id of ['category-general', 'dock-icon', 'update']) expect(await cursor(id), id).toBe('default')
   await settings.getByTestId('category-appearance').click()
   for (const id of ['view-window', 'theme', 'mode-light', 'font', 'font-size'])
     expect(await cursor(id), id).toBe('default')
-  await app.close()
 })
 
 test('search finds settings in any category; Esc clears it; ⌘F goes to it', async () => {
-  const { app, settings } = await openSettings()
+  const { settings } = await openSettings()
   const search = settings.getByTestId('settings-search')
   const label = (text: string) => settings.locator('.setting .label', { hasText: new RegExp(`^${text}$`) })
   await search.fill('dock')
@@ -129,7 +113,6 @@ test('search finds settings in any category; Esc clears it; ⌘F goes to it', as
   await settings.getByTestId('dock-icon').focus()
   await settings.keyboard.press('Meta+f')
   await expect(search).toBeFocused()
-  await app.close()
 })
 
 test('⌘W closes Settings, as in every Mac app', async () => {
@@ -140,7 +123,6 @@ test('⌘W closes Settings, as in every Mac app', async () => {
     return item && { label: item.label, accelerator: item.accelerator }
   })
   expect(close).toEqual({ label: 'Close Window', accelerator: 'CommandOrControl+W' })
-  await app.close()
 })
 
 test('settings stay no wider than reads well in a wide window, in its middle', async () => {
@@ -156,7 +138,6 @@ test('settings stay no wider than reads well in a wide window, in its middle', a
   expect(Math.abs(group.x + group.width / 2 - (content.x + content.width / 2))).toBeLessThan(1)
   // The category's name above them, lined up with them.
   expect((await settings.locator('.content h1').boundingBox())!.x).toBe(group.x)
-  await app.close()
 })
 
 test("macOS draws Pico's windows in Pico's mode, not the system's", async () => {
@@ -168,7 +149,6 @@ test("macOS draws Pico's windows in Pico's mode, not the system's", async () => 
   await expect.poll(macos).toBe('light')
   await settings.getByTestId('mode-dark').click()
   await expect.poll(macos).toBe('dark')
-  await app.close()
 })
 
 /** The parts of the first card in `where`, as they come along its first line. */
@@ -197,7 +177,7 @@ const SECOND = ['context', 'project', 'refs', 'source', 'people']
 const FIRST = ['id', 'unread', 'priority', 'type', 'title', 'summary', 'spacer', 'age']
 
 test('Inbox → Cards: a part turned off goes from the preview and the inbox; ↑ ↓ on its handle move it', async () => {
-  const { app, settings, written, view, dir } = await openSettings('inbox')
+  const { settings, written, view, dir } = await openSettings({ category: 'inbox' })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green', summary: 'all 12 checks passed' })
   await expect(view.getByTestId('card')).toHaveCount(1)
   const preview = settings.getByTestId('card-preview')
@@ -226,11 +206,10 @@ test('Inbox → Cards: a part turned off goes from the preview and the inbox; �
   await expect
     .poll(() => written().inbox.cards.show)
     .toEqual([['id', 'unread', 'type', 'title', 'priority', 'summary', 'spacer', 'age'], SECOND])
-  await app.close()
 })
 
 test('Inbox → Cards: a part dragged by its handle goes where it is dropped, the preview following', async () => {
-  const { app, settings, written } = await openSettings('inbox')
+  const { settings, written } = await openSettings({ category: 'inbox' })
   const preview = settings.getByTestId('card-preview')
   await settings.getByTestId('move-age').scrollIntoViewIfNeeded()
   const grip = (await settings.getByTestId('move-age').boundingBox())!
@@ -244,11 +223,10 @@ test('Inbox → Cards: a part dragged by its handle goes where it is dropped, th
     .poll(() => written().inbox.cards.show)
     .toEqual([['id', 'age', 'unread', 'priority', 'type', 'title', 'summary', 'spacer'], SECOND])
   await expect(settings.locator('.part').first()).toHaveAttribute('data-testid', 'part-age')
-  await app.close()
 })
 
 test('Inbox → Cards: one to three lines; a part moves onto another line past where it starts', async () => {
-  const { app, settings, written, view, dir } = await openSettings('inbox')
+  const { settings, written, view, dir } = await openSettings({ category: 'inbox' })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
   await expect(settings.getByTestId('card-lines-2')).toHaveAttribute('aria-pressed', 'true')
   await expect(settings.getByTestId('line-start-2')).toHaveText('Line 2')
@@ -274,11 +252,10 @@ test('Inbox → Cards: one to three lines; a part moves onto another line past w
   await expect(handle).toBeFocused()
   // The inbox's cards have it too: the title's line stays, an empty line takes no room.
   await expect(view.getByTestId('card').locator('.parts')).toHaveCount(1)
-  await app.close()
 })
 
 test('Inbox → Cards: a spacer sends what follows it to the end of the line, a space moves it by a cell; each is removed by its ×', async () => {
-  const { app, settings, written, view, dir } = await openSettings('inbox')
+  const { settings, written, view, dir } = await openSettings({ category: 'inbox' })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
   const card = view.getByTestId('card')
   const right = async (sel: string) => {
@@ -321,11 +298,10 @@ test('Inbox → Cards: a spacer sends what follows it to the end of the line, a 
     .poll(() => written().inbox.cards.show[0])
     .toEqual(['id', 'unread', 'priority', 'type', 'title', 'summary', 'space', 'spacer', 'age'])
   await expect.poll(async () => (await head()) - (await right('.status'))).toBeLessThan(14)
-  await app.close()
 })
 
 test("Inbox → Icons: each type's icon is picked from a grid, by search or a click; each section's ↺ restores its own", async () => {
-  const { app, settings, written, view, dir } = await openSettings('inbox')
+  const { settings, written, view, dir } = await openSettings({ category: 'inbox' })
   await settings.getByTestId('decision-icon').click()
   await expect(settings.getByTestId('decision-icon-search')).toBeFocused()
   await settings.keyboard.type('scale')
@@ -359,15 +335,13 @@ test("Inbox → Icons: each type's icon is picked from a grid, by search or a cl
   await expect.poll(() => written().inbox.cards).toEqual(first)
   await expect(view.locator('[data-testid=card] svg.lead.lucide-signpost')).toHaveCount(1)
   await expect(settings.getByTestId('icons-defaults')).toBeHidden()
-  await app.close()
 })
 
 test('search finds how cards look by what they show', async () => {
-  const { app, settings } = await openSettings()
+  const { settings } = await openSettings()
   await settings.getByTestId('settings-search').fill('summary')
   await expect(settings.getByTestId('card-designer')).toBeVisible()
   await expect(settings.getByRole('heading', { name: 'Inbox' })).toBeVisible()
-  await app.close()
 })
 
 test('Settings can’t be made narrower than it lays out at, wider with larger text: the snooze options’ rows always fit', async () => {
@@ -375,10 +349,10 @@ test('Settings can’t be made narrower than it lays out at, wider with larger t
     [13.5, 760],
     [20, 949],
   ]) {
-    const dir = mkdtempSync(join(tmpdir(), 'pico-e2e-'))
-    writeFileSync(join(dir, 'config.toml'), `[appearance]\nfont_size = ${size}\n`)
-    const { app } = await launch({ dir, args: ['--settings', 'inbox'] })
-    const s = await page(app, 'settings')
+    const { app, settings: s } = await openSettings({
+      category: 'inbox',
+      config: `[appearance]\nfont_size = ${size}\n`,
+    })
     await expect(s.getByTestId('snooze-options')).toBeVisible()
     const width = await app.evaluate(({ BrowserWindow }) => {
       const w = BrowserWindow.getAllWindows().find((b) => b.webContents.getURL().includes('settings'))!
@@ -410,7 +384,7 @@ test('Settings can’t be made narrower than it lays out at, wider with larger t
 })
 
 test('config.toml and a theme changed by hand apply at once, Settings showing them', async () => {
-  const { app, settings, dir } = await openSettings('appearance')
+  const { settings, dir } = await openSettings({ category: 'appearance' })
   const shown = () =>
     settings.evaluate(() =>
       (
@@ -425,11 +399,10 @@ test('config.toml and a theme changed by hand apply at once, Settings showing th
   const text = readFileSync(join(dir, 'config.toml'), 'utf8')
   writeFileSync(join(dir, 'config.toml'), text.replace(/theme = "[a-z]+"/, 'theme = "mine"'))
   await expect.poll(async () => (await shown()).config.appearance.theme).toBe('mine')
-  await app.close()
 })
 
 test('Inbox → Scrollbar off: the inbox still scrolls, with no scrollbar drawn', async () => {
-  const { app, settings, written, view } = await openSettings('inbox')
+  const { settings, written, view } = await openSettings({ category: 'inbox' })
   const list = view.getByTestId('requests')
   await expect(list).toHaveCSS('scrollbar-width', 'thin')
   await settings.getByTestId('scrollbar').click()
@@ -438,5 +411,4 @@ test('Inbox → Scrollbar off: the inbox still scrolls, with no scrollbar drawn'
   await expect(list).toHaveCSS('overflow-y', 'auto')
   await settings.getByTestId('scrollbar').click()
   await expect(list).toHaveCSS('scrollbar-width', 'thin')
-  await app.close()
 })
