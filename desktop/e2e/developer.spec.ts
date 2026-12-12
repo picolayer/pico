@@ -109,6 +109,11 @@ test('feedback beside Snooze is kept with the card as it was; the row and Settin
   await expect(v.getByTestId('feedback-popup')).toBeVisible()
   await expect(v.getByTestId('feedback-comment')).toBeFocused()
   await expect(v.getByTestId('feedback-save')).toBeDisabled()
+  // Dragged smaller (as its corner does), it stays as tall as it opened.
+  const comment = v.getByTestId('feedback-comment')
+  const opened = (await comment.boundingBox())!.height
+  await comment.evaluate((el) => (el.style.height = '4px'))
+  expect((await comment.boundingBox())!.height).toBeCloseTo(opened, 0)
   await v.keyboard.type('Green, but the flaky test was skipped, not fixed.')
   await v.keyboard.press('Meta+Enter')
   await expect(v.getByTestId('feedback-popup')).toBeHidden()

@@ -631,6 +631,9 @@ button.icon[data-popup-open] {
 .feedback-comment {
   width: 100%;
   resize: vertical;
+  /* Dragged smaller, never below the four lines it opens with (padding and border besides). */
+  min-height: calc(4lh + 14px);
+  max-height: 60vh;
   padding: 6px 8px;
   border: 1px solid var(--input);
   border-radius: var(--r-control);

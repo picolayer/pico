@@ -258,3 +258,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
   (config.ts FIELDS); one settings subscription per window; shared combobox parts; the hub's keys
   and error codes typed, its CLI on clap; e2e apps always closed; one Pico at a time; the data
   folder watched, not polled.
+- [x] The feedback field can get too small: it stays at least four lines tall.
