@@ -517,8 +517,22 @@ button.icon[data-popup-open] {
   visibility: visible;
 }
 
-.card:has(.snooze-button[data-popup-open]) .status {
+/* While the buttons show: the age gives them its place when it ends the first line; when
+   something else does, the line makes room for them instead of going under them. */
+.card {
+  --buttons-room: 26px;
+}
+
+.card:has(.snooze-button):has(.feedback-button) {
+  --buttons-room: 52px;
+}
+
+.card:has([data-popup-open]) .parts:not(.more-line) > .status:last-child {
   visibility: hidden;
+}
+
+.card:has([data-popup-open]) .parts:not(.more-line):not(:has(> .status:last-child)) {
+  padding-inline-end: var(--buttons-room);
 }
 
 @media (hover: hover) {
@@ -526,8 +540,12 @@ button.icon[data-popup-open] {
     visibility: visible;
   }
 
-  .card:hover .status {
+  .card:hover .parts:not(.more-line) > .status:last-child {
     visibility: hidden;
+  }
+
+  .card:hover .parts:not(.more-line):not(:has(> .status:last-child)) {
+    padding-inline-end: var(--buttons-room);
   }
 }
 

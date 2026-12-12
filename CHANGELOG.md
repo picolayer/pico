@@ -121,6 +121,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- Under the pointer, a card's age gives way to Snooze only when it ends the first line; when
+  something else does, the line makes room for the buttons instead.
 - On a card of two or three lines, Snooze and Feedback sit beside its first line, not between lines.
 - The feedback field can't be dragged smaller than the four lines it opens with.
 - The feedback popup stays under its button as its comment grows, no taller than the room there,

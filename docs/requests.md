@@ -266,3 +266,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
   arranged in Settings like a shell prompt, on 1, 2 or 3 lines. Stored as entities and links
   (docs/model.md), the message quoted with a link to it.
 - [x] Keep the card's buttons (Feedback, Snooze) at the top, beside its first line.
+- [x] The age no longer disappears on hover when the buttons aren't where it is.

@@ -3,6 +3,9 @@
 // a card's row shows them on its second line, and open, it shows them in full: the message quoted,
 // with a link to where it was said, each PR and issue with how it stands, the people by name.
 
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import type { Entity } from '../src/shared/protocol'
 import { claim, hear, launch, putUp, test } from './app'
@@ -117,6 +120,27 @@ test('on a card of two lines, Snooze sits beside the first, not between them', a
   const middle = (b: { y: number; height: number }) => b.y + b.height / 2
   expect(Math.abs(middle(button) - middle(first))).toBeLessThan(2)
   await app.close()
+})
+
+test('under the pointer the age gives way to Snooze only when it ends the line; else the line makes room', async () => {
+  for (const [show, hides] of [
+    ['["unread", "type", "title", "age"]', true],
+    ['["type", "title", "age", "id"]', false],
+  ] as const) {
+    const dir = mkdtempSync(join(tmpdir(), 'pico-about-'))
+    writeFileSync(join(dir, 'config.toml'), `[inbox.cards]\nshow = ${show}\n[developer]\nenabled = true\n`)
+    const { app, view } = await launch({ dir })
+    await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+    const card = view.getByTestId('card')
+    await card.hover()
+    await expect(card.getByTestId('snooze')).toBeVisible()
+    await expect(card.locator('.status')).toBeVisible({ visible: !hides })
+    // Nothing still shown is under the buttons.
+    const feedback = (await card.getByTestId('feedback').boundingBox())!
+    const last = (await card.locator('.parts > *:not(.fill)').last().boundingBox())!
+    if (!hides) expect(last.x + last.width).toBeLessThanOrEqual(feedback.x)
+    await app.close()
+  }
 })
 
 test('a card about nothing shows one line, as before', async () => {
