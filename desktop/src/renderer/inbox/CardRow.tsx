@@ -36,6 +36,7 @@ import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
 import { useNow } from '../clock'
 import { useT } from '../i18n'
+import { LongText } from './LongText'
 import { cardButton } from './card-button'
 import { AboutDetails, ExtFields, aboutPart, extPart } from './About'
 import { FeedbackButton } from './Feedback'
@@ -316,7 +317,7 @@ function CardBody(props: {
       {card.blocks.map((b, i) =>
         b.type === 'text' ? (
           <p key={i} dir="auto">
-            {b.text}
+            <LongText text={b.text} />
           </p>
         ) : (
           <dl key={i} className="facts">

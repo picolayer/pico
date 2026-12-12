@@ -21,10 +21,18 @@ import {
 import { type About, refName, refsOf, sourceName } from '../../shared/about'
 import type { CardPart, ExtPart, PeopleStyle } from '../../shared/cards'
 import type { Messages } from '../../shared/i18n'
-import type { Card, Entity, EntityOf, FieldStyle, FieldValue, Message } from '../../shared/protocol'
+import {
+  type Card,
+  type Entity,
+  type EntityOf,
+  type FieldStyle,
+  type FieldValue,
+  type Message,
+} from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { useT } from '../i18n'
 import { LinkOut } from './LinkOut'
+import { LongText } from './LongText'
 import { Initials, PersonTrigger } from './People'
 import { PreviewTrigger } from './Preview'
 
@@ -166,7 +174,9 @@ function Said(props: { m: Message; now: number }) {
           {m.at !== undefined && ` · ${ago(t, m.at, props.now)}`}
         </span>
       </figcaption>
-      <blockquote dir="auto">{m.text}</blockquote>
+      <blockquote dir="auto">
+        <LongText text={m.text} />
+      </blockquote>
       <LinkOut url={m.url} testId="said-link" orNothing>
         {t.about.openIn(source)}
       </LinkOut>

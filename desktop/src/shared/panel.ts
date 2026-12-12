@@ -3,7 +3,17 @@
 // which card is open. Rows are picked and opened by key, so a card arriving above never moves your
 // pick, and Return only ever answers the card you opened.
 
-import { type Card, EMPTY_VIEW, type Patch, type Priority, type Problem, type View, apply, isNew } from './protocol'
+import {
+  type Card,
+  EMPTY_VIEW,
+  type Patch,
+  type Priority,
+  type Problem,
+  type View,
+  apply,
+  isNew,
+  preview,
+} from './protocol'
 import type { Messages } from './i18n'
 import { ago } from './time'
 
@@ -146,7 +156,7 @@ const cardWords = (c: Card) =>
   [
     c.title,
     c.summary ?? '',
-    ...c.blocks.flatMap((b) => (b.type === 'text' ? [b.text] : b.facts.flatMap((f) => [f.label, f.value]))),
+    ...c.blocks.flatMap((b) => (b.type === 'text' ? [preview(b.text)] : b.facts.flatMap((f) => [f.label, f.value]))),
     ...c.options.map((o) => o.label),
   ]
     .join(' ')
@@ -192,8 +202,8 @@ function ordered(s: PanelState): { entry: Entry; shows: boolean }[] {
       seq: r.seq,
       fresh: false,
       snoozed: false,
-      words: r.text.toLowerCase(),
-      of: { text: r.text, at: r.at },
+      words: preview(r.text).toLowerCase(),
+      of: { text: preview(r.text), at: r.at },
     })),
   ]
   const terms = lens.find.toLowerCase().split(/\s+/).filter(Boolean)

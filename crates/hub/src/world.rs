@@ -4,7 +4,6 @@
 use crate::events::{Event, Kind};
 use pico_protocol::{Entity, EntityBody, EntityKey, Heard, Key, Message};
 use std::collections::{BTreeMap, HashMap};
-use std::sync::Arc;
 
 #[derive(Default)]
 pub struct World {
@@ -25,17 +24,17 @@ impl World {
                     conversation: None,
                     name: "you".into(),
                     person: None,
-                    text: Arc::clone(text),
+                    text: text.clone(),
                     at: Some(e.at),
                     url: None,
                 };
-                self.messages.insert(e.seq, Message { key: Key::Request(e.seq), heard });
+                self.messages.insert(e.seq, Message { key: Key::Message(e.seq), heard });
                 None
             }
             Kind::Heard { message } => {
                 let mut heard = message.clone();
                 heard.at = heard.at.or(Some(e.at));
-                self.messages.insert(e.seq, Message { key: Key::Request(e.seq), heard });
+                self.messages.insert(e.seq, Message { key: Key::Message(e.seq), heard });
                 None
             }
             Kind::Claimed { entity } => {

@@ -2,7 +2,7 @@
 //! from it, so it can be built again as of any moment.
 
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, CardContent, Entity, EntityKey, FieldValue, Heard, Key};
+use pico_protocol::{Answer, CardContent, Entity, EntityKey, FieldValue, Heard, Key, Text};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::path::Path;
@@ -38,8 +38,8 @@ impl Actor {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Kind {
-    /// You told Pico something.
-    Said { text: Arc<str> },
+    /// You told Pico something (long, kept as a file: its start, and its hash).
+    Said { text: Text },
     /// Someone said something elsewhere (Slack, GitHub): a message, `m` and this event's number.
     Heard { message: Heard },
     /// What's known of an entity now, all of it: it replaces what was said before.
@@ -117,7 +117,7 @@ mod card_key {
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
         match Key::deserialize(d)? {
             Key::Card(card) => Ok(card),
-            other @ (Key::Request(_) | Key::Entity(_)) => Err(D::Error::custom(format!("{other} isn't a card"))),
+            other @ (Key::Message(_) | Key::Entity(_)) => Err(D::Error::custom(format!("{other} isn't a card"))),
         }
     }
 }

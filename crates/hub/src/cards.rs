@@ -38,7 +38,7 @@ impl Cards {
                 let sources = card
                     .from
                     .iter()
-                    .filter_map(|k| if let Key::Request(seq) = k { world.message(*seq).cloned() } else { None })
+                    .filter_map(|k| if let Key::Message(seq) = k { world.message(*seq).cloned() } else { None })
                     .collect();
                 let up = Card {
                     key: Key::Card(e.seq),

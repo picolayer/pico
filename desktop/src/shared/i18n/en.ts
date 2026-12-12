@@ -126,6 +126,9 @@ export const en = {
 
   /** What a card is about, and where it came from. */
   about: {
+    /** After the start of a long text, the way to the rest. */
+    showAll: 'Show all',
+    couldntShowAll: (why: string) => `Couldn't show all: ${why}`,
     /** A source's name: Slack, GitHub; one without a name here is shown as it's called. */
     sources: { slack: 'Slack', github: 'GitHub', pico: 'Pico', email: 'Email' } as Record<string, string>,
     openIn: (source: string) => `Open in ${source}`,

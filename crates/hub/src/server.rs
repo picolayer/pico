@@ -17,18 +17,26 @@
 //!   extension, replacing what was.
 //! - `POST /v1/heard` (a message): something said elsewhere (Slack…), for cards to come from.
 //! - `GET /v1/view`: everything clients show, with its cursor.
+//! - `GET /v1/texts/{hash}`: the whole of a long text, as `text/plain`. Free text (what you say, a
+//!   message's text, a card's paragraph) is up to 1 MB, sent whole; past 4 KB the hub keeps it as
+//!   a file named by its SHA-256, and events and views carry `{preview, hash, bytes}` instead of
+//!   the string.
 //! - `GET /v1/stream?after=N`: server-sent events, one patch each: first what was missed after
 //!   `N`, then every change as it happens. Reconnect with the last cursor to resume.
 //! - `POST /v1/stop`: finish what's under way, end the streams and exit; for an app that brings
 //!   a newer hub.
 //!
+//! Names, titles, ids and links are one line each, within their limits (`pico_protocol::check`):
+//! past them, or holding a control or direction character, what's sent is refused (422,
+//! `invalid`, naming the field).
+//!
 //! The hub's calls touch SQLite, so they run on the blocking pool, never on the async threads.
 //! While the API is served, held cards close as their holds end, and snoozed ones come back as
 //! their snoozes do.
 
-use crate::{CardError, Hub, SayError};
+use crate::{Hub, Refused, SayError};
 use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
@@ -38,7 +46,7 @@ use axum::{Json, Router};
 use futures::stream::{self, StreamExt as _};
 use pico_protocol::{
     Answer, Card, CardContent, Entity, Health, Heard, Key, Message, Patch, Problem, ProblemCode, Say, SetField, Snooze,
-    View,
+    TextHash, View,
 };
 use serde::Deserialize;
 use std::convert::Infallible;
@@ -70,12 +78,18 @@ fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
         .route("/v1/cards/{key}/snooze", post(snooze))
         .route("/v1/cards/{key}/unsnooze", post(unsnooze))
         .route("/v1/cards/{key}/fields", post(set_field))
+        .route("/v1/texts/{hash}", get(text))
         .route("/v1/view", get(view))
         .route("/v1/stream", get(stream))
         .route("/v1/stop", post(stop))
-        .route_layer(middleware::from_fn_with_state(state.clone(), auth));
+        .route_layer(middleware::from_fn_with_state(state.clone(), auth))
+        // Room for a text of 1 MB however much of it JSON escapes.
+        .layer(DefaultBodyLimit::max(MAX_BODY));
     Router::new().route("/v1/health", get(health)).merge(authed).with_state(state)
 }
+
+/// The most a call's body holds, in bytes.
+const MAX_BODY: usize = 8 << 20;
 
 /// Serve the API on `listener` until a client asks it to stop or the process is told to (Ctrl-C,
 /// SIGTERM). Requests under way finish and streams end first.
@@ -193,24 +207,25 @@ impl From<SayError> for Failure {
     fn from(e: SayError) -> Failure {
         let (status, code) = match e {
             SayError::Blank => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Blank),
+            SayError::Invalid(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid),
             SayError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Store),
         };
         Failure(status, code, e.to_string())
     }
 }
 
-impl From<CardError> for Failure {
-    fn from(e: CardError) -> Failure {
+impl From<Refused> for Failure {
+    fn from(e: Refused) -> Failure {
         let (status, code) = match e {
-            CardError::NotFound(_) => (StatusCode::NOT_FOUND, ProblemCode::NotFound),
-            CardError::Unknown(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NotFound),
-            CardError::Invalid(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid),
-            CardError::NoSuchOption { .. } => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NoSuchOption),
-            CardError::NotUp(_) => (StatusCode::CONFLICT, ProblemCode::NotUp),
-            CardError::NotHeld(_) => (StatusCode::CONFLICT, ProblemCode::NotHeld),
-            CardError::NotLater(_) => (StatusCode::CONFLICT, ProblemCode::NotLater),
-            CardError::Past => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Past),
-            CardError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Store),
+            Refused::NotFound(_) => (StatusCode::NOT_FOUND, ProblemCode::NotFound),
+            Refused::Unknown(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NotFound),
+            Refused::Invalid(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid),
+            Refused::NoSuchOption { .. } => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NoSuchOption),
+            Refused::NotUp(_) => (StatusCode::CONFLICT, ProblemCode::NotUp),
+            Refused::NotHeld(_) => (StatusCode::CONFLICT, ProblemCode::NotHeld),
+            Refused::NotLater(_) => (StatusCode::CONFLICT, ProblemCode::NotLater),
+            Refused::Past => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Past),
+            Refused::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Store),
         };
         Failure(status, code, e.to_string())
     }
@@ -317,6 +332,15 @@ async fn snooze(
 async fn unsnooze(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
     let Path(key) = key?;
     Ok(Json(blocking(&s.hub, move |hub| hub.unsnooze(&key)).await??))
+}
+
+async fn text(State(s): State<AppState>, hash: Result<Path<TextHash>, PathRejection>) -> Result<Response, Failure> {
+    let Path(hash) = hash?;
+    let name = hash.to_string();
+    match blocking(&s.hub, move |hub| hub.text(&hash)).await?? {
+        Some(text) => Ok(([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response()),
+        None => Err(Failure(StatusCode::NOT_FOUND, ProblemCode::NotFound, format!("there's no text {name}"))),
+    }
 }
 
 async fn view(State(s): State<AppState>) -> Result<Json<View>, Failure> {

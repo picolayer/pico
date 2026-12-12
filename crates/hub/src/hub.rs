@@ -2,14 +2,15 @@ use crate::cards::Due;
 use crate::events::{Actor, Event, Kind, Log};
 use crate::model::{Model, touches};
 use crate::requests::said;
+use crate::texts::Texts;
 use anyhow::Result;
 use pico_protocol::{
-    Answer, Card, CardContent, CardState, Entity, EntityBody, FieldStyle, Heard, Key, Message, Patch, Request,
-    SetField, View,
+    Answer, Block, Card, CardContent, CardState, Entity, EntityBody, FieldStyle, Heard, Key, Message, Patch, Request,
+    SetField, Text, TextHash, View, check,
 };
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard};
 use tokio::sync::{broadcast, watch};
 
 /// How long an answer can be taken back before it counts.
@@ -20,13 +21,16 @@ pub const HOLD_MS: i64 = 5_000;
 pub enum SayError {
     #[error("nothing to say")]
     Blank,
+    #[error("{0}")]
+    Invalid(String),
     #[error("couldn't keep it: {0:#}")]
     Store(#[from] anyhow::Error),
 }
 
-/// Why a card couldn't go up, or be done with as asked.
+/// Why the hub refused what it was sent: a card, a message heard, an entity, an extension's
+/// field, or something done with a card.
 #[derive(Debug, thiserror::Error)]
-pub enum CardError {
+pub enum Refused {
     #[error("there's no card {0} in the inbox")]
     NotFound(Key),
     #[error("Pico knows nothing of {0}")]
@@ -59,6 +63,8 @@ pub struct Hub {
     due: watch::Sender<Option<i64>>,
     clock: Clock,
     hold_ms: i64,
+    /// Long texts, each kept as a file the log names by its hash.
+    texts: Texts,
 }
 
 struct Inner {
@@ -68,8 +74,8 @@ struct Inner {
 
 impl Inner {
     /// The card at `key`, if it's in the inbox.
-    fn card(&self, key: &Key) -> Result<&Card, CardError> {
-        self.model.card(key).ok_or_else(|| CardError::NotFound(key.clone()))
+    fn card(&self, key: &Key) -> Result<&Card, Refused> {
+        self.model.card(key).ok_or_else(|| Refused::NotFound(key.clone()))
     }
 }
 
@@ -82,20 +88,29 @@ fn now_ms() -> i64 {
 
 impl Hub {
     /// The hub whose log is at `path`, its view rebuilt from the log.
+    /// Its long texts are in `texts/` beside the log.
     pub fn open(path: &Path) -> Result<Hub> {
-        Hub::with(Log::open(path)?)
+        let dir = path.parent().unwrap_or_else(|| Path::new(""));
+        Hub::with(Log::open(path)?, Texts::Folder(dir.join("texts")))
     }
 
     /// A hub kept only in memory (tests).
     pub fn in_memory() -> Result<Hub> {
-        Hub::with(Log::in_memory()?)
+        Hub::with(Log::in_memory()?, Texts::Memory(Mutex::default()))
     }
 
-    fn with(log: Log) -> Result<Hub> {
+    fn with(log: Log, texts: Texts) -> Result<Hub> {
         let model = Model::from_events(&log.after(0)?);
         let (changes, _) = broadcast::channel(1024);
         let due = watch::Sender::new(model.next_time());
-        Ok(Hub { inner: Mutex::new(Inner { log, model }), changes, due, clock: Box::new(now_ms), hold_ms: HOLD_MS })
+        Ok(Hub {
+            inner: Mutex::new(Inner { log, model }),
+            changes,
+            due,
+            clock: Box::new(now_ms),
+            hold_ms: HOLD_MS,
+            texts,
+        })
     }
 
     /// The same hub with its time from `clock` (tests).
@@ -152,51 +167,63 @@ impl Hub {
     }
 
     /// You told Pico `text`: kept in the log, shown, and sent to every client.
+    /// Long, it's kept as a file, its start shown.
     pub fn say(&self, text: &str) -> Result<Request, SayError> {
         let text = text.trim();
         if text.is_empty() {
             return Err(SayError::Blank);
         }
-        let text: Arc<str> = text.into();
-        let event = self.commit(&mut self.inner(), Actor::You, Kind::Said { text: Arc::clone(&text) }, self.now())?;
+        let mut text = Text::from(text);
+        check::body("what you say", &text).map_err(SayError::Invalid)?;
+        let mut inner = self.inner();
+        self.texts.keep(&mut text)?;
+        let event = self.commit(&mut inner, Actor::You, Kind::Said { text: text.clone() }, self.now())?;
         Ok(said(event.seq, event.at, text))
     }
 
     /// Put a card up in the inbox, as Pico. What it's about must be known, and what it came
     /// from said or heard, first.
-    pub fn put_up(&self, card: CardContent) -> Result<Card, CardError> {
+    /// Its long paragraphs are kept as files, their start shown.
+    pub fn put_up(&self, mut card: CardContent) -> Result<Card, Refused> {
         if let Some(problem) = card.problem() {
-            return Err(CardError::Invalid(problem));
+            return Err(Refused::Invalid(problem));
         }
         let mut inner = self.inner();
         if let Some(k) = card.about.iter().find(|k| inner.model.entity(k).is_none()) {
-            return Err(CardError::Unknown(Key::Entity(k.clone())));
+            return Err(Refused::Unknown(Key::Entity(k.clone())));
         }
         if let Some(k) = card.from.iter().find(|k| inner.model.message(k).is_none()) {
-            return Err(CardError::Unknown(k.clone()));
+            return Err(Refused::Unknown(k.clone()));
+        }
+        for block in &mut card.blocks {
+            if let Block::Text { text } = block {
+                self.texts.keep(text)?;
+            }
         }
         let event = self.commit(&mut inner, Actor::Pico, Kind::CardUp { card }, self.now())?;
         Ok(inner.card(&Key::Card(event.seq))?.clone())
     }
 
-    /// Pico heard `message` said elsewhere: kept as it was, for cards to come from.
-    pub fn hear(&self, message: Heard) -> Result<Message, CardError> {
+    /// Pico heard `message` said elsewhere: kept as it was, for cards to come from. Long, its text
+    /// is kept as a file, its start shown.
+    pub fn hear(&self, mut message: Heard) -> Result<Message, Refused> {
         if let Some(problem) = message.problem() {
-            return Err(CardError::Invalid(problem));
+            return Err(Refused::Invalid(problem));
         }
         let mut inner = self.inner();
         if let Some(p) = message.person.as_ref().filter(|p| inner.model.entity(p).is_none()) {
-            return Err(CardError::Unknown(Key::Entity(p.clone())));
+            return Err(Refused::Unknown(Key::Entity(p.clone())));
         }
+        self.texts.keep(&mut message.text)?;
         let event = self.commit(&mut inner, Actor::Pico, Kind::Heard { message }, self.now())?;
-        inner.model.message(&Key::Request(event.seq)).cloned().ok_or(CardError::NotFound(Key::Request(event.seq)))
+        inner.model.message(&Key::Message(event.seq)).cloned().ok_or(Refused::NotFound(Key::Message(event.seq)))
     }
 
     /// What's known of an entity now (all of it, replacing what was), as Pico. A subproject's
     /// project, and the issues a PR closes, must be known first.
-    pub fn claim(&self, mut entity: Entity) -> Result<Entity, CardError> {
+    pub fn claim(&self, mut entity: Entity) -> Result<Entity, Refused> {
         if let Some(problem) = entity.problem() {
-            return Err(CardError::Invalid(problem));
+            return Err(Refused::Invalid(problem));
         }
         let mut inner = self.inner();
         let names: Vec<&pico_protocol::EntityKey> = match &entity.body {
@@ -205,7 +232,7 @@ impl Hub {
             _ => vec![],
         };
         if let Some(k) = names.into_iter().find(|k| inner.model.entity(k).is_none()) {
-            return Err(CardError::Unknown(Key::Entity(k.clone())));
+            return Err(Refused::Unknown(Key::Entity(k.clone())));
         }
         // A person's count of reports is the hub's, whatever the claim says.
         if let EntityBody::Person { reported, .. } = &mut entity.body {
@@ -221,7 +248,7 @@ impl Hub {
     }
 
     /// You opened card `key`: it's no longer new, on any device.
-    pub fn open_card(&self, key: &Key) -> Result<Card, CardError> {
+    pub fn open_card(&self, key: &Key) -> Result<Card, Refused> {
         let mut inner = self.inner();
         let card = inner.card(key)?;
         if card.is_new() {
@@ -232,16 +259,16 @@ impl Hub {
     }
 
     /// You answered card `key`: held for a while, then it closes unless you take it back.
-    pub fn answer(&self, key: &Key, answer: Answer) -> Result<Card, CardError> {
+    pub fn answer(&self, key: &Key, answer: Answer) -> Result<Card, Refused> {
         let mut inner = self.inner();
         let card = inner.card(key)?;
         if !matches!(card.state, CardState::Up { .. }) {
-            return Err(CardError::NotUp(key.clone()));
+            return Err(Refused::NotUp(key.clone()));
         }
         if let Answer::Chose { option } = &answer
             && !card.content.options.iter().any(|o| &o.id == option)
         {
-            return Err(CardError::NoSuchOption { key: key.clone(), option: option.clone() });
+            return Err(Refused::NoSuchOption { key: key.clone(), option: option.clone() });
         }
         let card = card.seq;
         let now = self.now();
@@ -251,11 +278,11 @@ impl Hub {
     }
 
     /// You took back your answer to card `key` before it counted: it's up again.
-    pub fn undo(&self, key: &Key) -> Result<Card, CardError> {
+    pub fn undo(&self, key: &Key) -> Result<Card, Refused> {
         let mut inner = self.inner();
         let card = inner.card(key)?;
         if !matches!(card.state, CardState::Held { .. }) {
-            return Err(CardError::NotHeld(key.clone()));
+            return Err(Refused::NotHeld(key.clone()));
         }
         let card = card.seq;
         self.commit(&mut inner, Actor::You, Kind::CardUnheld { card }, self.now())?;
@@ -264,16 +291,16 @@ impl Hub {
 
     /// You snoozed card `key` until `until` (none: until you bring it back): out of sight till
     /// then. A snoozed card can be snoozed again, to another time.
-    pub fn snooze(&self, key: &Key, until: Option<i64>) -> Result<Card, CardError> {
+    pub fn snooze(&self, key: &Key, until: Option<i64>) -> Result<Card, Refused> {
         let mut inner = self.inner();
         let card = inner.card(key)?;
         if !matches!(card.state, CardState::Up { .. } | CardState::Later { .. }) {
-            return Err(CardError::NotUp(key.clone()));
+            return Err(Refused::NotUp(key.clone()));
         }
         let card = card.seq;
         let now = self.now();
         if until.is_some_and(|u| u <= now) {
-            return Err(CardError::Past);
+            return Err(Refused::Past);
         }
         self.commit(&mut inner, Actor::You, Kind::CardSnoozed { card, until }, now)?;
         Ok(inner.card(key)?.clone())
@@ -281,25 +308,25 @@ impl Hub {
 
     /// An extension set one of its fields on card `key` (any card in the inbox), or cleared it. The
     /// extension must be known, offering that field.
-    pub fn set_field(&self, key: &Key, set: SetField) -> Result<Card, CardError> {
+    pub fn set_field(&self, key: &Key, set: SetField) -> Result<Card, Refused> {
         if let Some(problem) = set.value.as_ref().and_then(pico_protocol::FieldValue::problem) {
-            return Err(CardError::Invalid(problem));
+            return Err(Refused::Invalid(problem));
         }
         let mut inner = self.inner();
         let card = inner.card(key)?.seq;
         let spec = match inner.model.entity(&set.extension).map(|e| &e.body) {
             Some(EntityBody::Extension { fields, .. }) => fields.iter().find(|f| f.id == set.field),
-            Some(_) => return Err(CardError::Invalid(format!("{} isn't an extension", set.extension))),
-            None => return Err(CardError::Unknown(Key::Entity(set.extension))),
+            Some(_) => return Err(Refused::Invalid(format!("{} isn't an extension", set.extension))),
+            None => return Err(Refused::Unknown(Key::Entity(set.extension))),
         };
         let Some(spec) = spec else {
-            return Err(CardError::Invalid(format!("{} offers no field {:?}", set.extension, set.field)));
+            return Err(Refused::Invalid(format!("{} offers no field {:?}", set.extension, set.field)));
         };
         // A bar has a progress; a tag or text has none.
         if let Some(v) = &set.value
             && v.progress.is_some() != (spec.style == FieldStyle::Progress)
         {
-            return Err(CardError::Invalid(format!("{} is drawn as {:?}", set.field, spec.style)));
+            return Err(Refused::Invalid(format!("{} is drawn as {:?}", set.field, spec.style)));
         }
         let kind = Kind::CardField { card, extension: set.extension, field: set.field, value: set.value };
         self.commit(&mut inner, Actor::Pico, kind, self.now())?;
@@ -307,11 +334,11 @@ impl Hub {
     }
 
     /// You brought snoozed card `key` back before its time: it's up again.
-    pub fn unsnooze(&self, key: &Key) -> Result<Card, CardError> {
+    pub fn unsnooze(&self, key: &Key) -> Result<Card, Refused> {
         let mut inner = self.inner();
         let card = inner.card(key)?;
         if !matches!(card.state, CardState::Later { .. }) {
-            return Err(CardError::NotLater(key.clone()));
+            return Err(Refused::NotLater(key.clone()));
         }
         let card = card.seq;
         self.commit(&mut inner, Actor::You, Kind::CardUnsnoozed { card }, self.now())?;
@@ -346,6 +373,12 @@ impl Hub {
             self.commit_all(&mut inner, events, now)?;
             settled += 1;
         }
+    }
+
+    /// The whole of a long text, kept as `hash` (none: no such text). Read from its file, outside
+    /// the hub's lock.
+    pub fn text(&self, hash: &TextHash) -> Result<Option<String>> {
+        self.texts.get(hash)
     }
 
     /// When the next card's time comes, from now on.

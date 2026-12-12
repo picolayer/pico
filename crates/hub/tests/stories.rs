@@ -14,7 +14,7 @@ fn hub() -> Hub {
 }
 
 fn texts(hub: &Hub) -> Vec<String> {
-    hub.view().requests.into_iter().map(|r| r.text.to_string()).collect()
+    hub.view().requests.into_iter().map(|r| r.text.preview().to_string()).collect()
 }
 
 #[test]
@@ -29,7 +29,7 @@ fn what_you_say_is_kept_and_shown_newest_first() {
 fn each_request_has_a_key_that_names_it() {
     let hub = hub();
     let r = hub.say("fix the flaky test").unwrap();
-    assert_eq!(r.key.clone(), pico_protocol::Key::Request(r.seq));
+    assert_eq!(r.key.clone(), pico_protocol::Key::Message(r.seq));
     assert_eq!(serde_json::to_value(&r).unwrap()["key"], format!("m{}", r.seq));
     assert_eq!(hub.view().requests[0], r);
 }
@@ -37,7 +37,7 @@ fn each_request_has_a_key_that_names_it() {
 #[test]
 fn spaces_around_what_you_say_are_dropped_and_blank_says_nothing() {
     let hub = hub();
-    assert_eq!(&*hub.say("  fix it \n").unwrap().text, "fix it");
+    assert_eq!(hub.say("  fix it \n").unwrap().text.preview(), "fix it");
     assert!(matches!(hub.say("   \n "), Err(SayError::Blank)));
     assert_eq!(texts(&hub), ["fix it"]);
 }
@@ -54,7 +54,7 @@ fn everything_is_still_there_after_a_restart() {
     let hub = Hub::open(&path).unwrap();
     assert_eq!(texts(&hub), ["check the deploy", "fix the flaky test"]);
     hub.say("and the docs").unwrap();
-    assert_eq!(&*hub.view().requests[0].text, "and the docs");
+    assert_eq!(hub.view().requests[0].text.preview(), "and the docs");
 }
 
 #[test]
@@ -92,7 +92,7 @@ fn a_client_that_was_away_gets_exactly_what_it_missed() {
     for p in hub.since(cursor).unwrap() {
         copy.apply(&p);
     }
-    assert_eq!(copy.requests.iter().map(|r| &*r.text).collect::<Vec<_>>(), ["three", "two"]);
+    assert_eq!(copy.requests.iter().map(|r| r.text.preview()).collect::<Vec<_>>(), ["three", "two"]);
     assert_eq!(copy.cursor, hub.view().cursor);
 }
 

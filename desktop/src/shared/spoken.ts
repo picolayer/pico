@@ -5,7 +5,7 @@
 import { type About, refName, refsOf, sourceName } from './about'
 import type { Messages } from './i18n'
 import { type RowState, whyOf } from './panel'
-import { type Answer, type Card, actions, isNew } from './protocol'
+import { type Answer, type Card, actions, isNew, preview } from './protocol'
 import { whenText } from './snooze'
 import { agoSpoken } from './time'
 
@@ -39,7 +39,7 @@ export function cardBodySpoken(t: Messages, card: Card, about: About, problem: s
   const parts = [
     ...(where ? [t.about.spokenWhere(where)] : []),
     ...about.sources.map((m) =>
-      t.about.spokenFrom(t.about.by(m.name, m.conversation), sourceName(t, m.source), m.text),
+      t.about.spokenFrom(t.about.by(m.name, m.conversation), sourceName(t, m.source), preview(m.text)),
     ),
     ...about.refs
       .flatMap(refsOf)
@@ -48,7 +48,7 @@ export function cardBodySpoken(t: Messages, card: Card, about: About, problem: s
     ...(card.summary ? [card.summary] : []),
     ...card.blocks.flatMap((b) =>
       b.type === 'text'
-        ? [b.text]
+        ? [preview(b.text)]
         : b.facts.map((f) => `${t.spoken.fact(f.label, f.value)}${tones[f.tone ?? 'plain']}`),
     ),
     ...actions(card, t.cards.done).map((a, i) =>

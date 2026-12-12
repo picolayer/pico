@@ -30,6 +30,8 @@ export interface PicoApi {
   onSettings(f: (s: Settings) => void): () => void
   /** Tell the hub `text`: its key, or why it couldn't. */
   say(text: string): Promise<{ key: string } | { error: Problem }>
+  /** The whole of a long text the view shows the start of (a `Text`'s `hash`), or why it couldn't. */
+  fullText(hash: string): Promise<{ text: string } | { error: Problem }>
   /** You opened card `key`, so it's no longer new anywhere. */
   openCard(key: string): void
   /** Answer card `key` (held a few seconds, then it counts): null, or why it couldn't. */

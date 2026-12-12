@@ -4,7 +4,7 @@
 use anyhow::{Context as _, Result, bail};
 use pico_protocol::{
     Answer, Card, CardContent, Entity, Health, Heard, Key, Listening, Message, Patch, Problem, Request, Say, SetField,
-    Snooze, View,
+    Snooze, TextHash, View,
 };
 use serde::de::DeserializeOwned;
 use std::io::{BufRead as _, BufReader};
@@ -110,6 +110,11 @@ impl Client {
     pub fn stop(&self) -> Result<()> {
         taken(self.post("/v1/stop").send_empty()?)?;
         Ok(())
+    }
+
+    /// The whole of a long text the view names by `hash` (it shows its start).
+    pub fn text(&self, hash: &TextHash) -> Result<String> {
+        Ok(taken(self.get(&format!("/v1/texts/{hash}")).call()?)?.body_mut().read_to_string()?)
     }
 
     pub fn view(&self) -> Result<View> {

@@ -33,6 +33,7 @@ export interface Sent {
 export interface Calls {
   'pico:settings': { args: []; answer: Settings }
   'pico:say': { args: [text: string]; answer: { key: string } | { error: Problem } }
+  'pico:full-text': { args: [hash: string]; answer: { text: string } | { error: Problem } }
   'pico:answer': { args: [key: string, answer: Answer]; answer: Problem | null }
   'pico:undo': { args: [key: string]; answer: Problem | null }
   'pico:snooze': { args: [key: string, until: number | null]; answer: Problem | null }

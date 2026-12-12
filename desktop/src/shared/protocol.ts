@@ -1,10 +1,18 @@
 // What the hub and its clients say to each other: the same shapes as crates/protocol.
 
+/** Free text that can be long: whole, or (past 4 KB) kept by the hub as a file, the view carrying
+ * its first 1,000 characters, the file's `hash` (its whole from `fullText`) and its length in
+ * bytes. */
+export type Text = string | { preview: string; hash: string; bytes: number }
+
+/** What the view shows of `text`: all of it, or the start of a kept one. */
+export const preview = (text: Text): string => (typeof text === 'string' ? text : text.preview)
+
 /** What you told Pico, as the hub keeps it. */
 export interface Request {
   key: string
   seq: number
-  text: string
+  text: Text
   /** When it was said, in ms since the epoch. */
   at: number
 }
@@ -22,7 +30,7 @@ export interface Fact {
 }
 
 /** A piece of what a card says, in order. */
-export type Block = { type: 'text'; text: string } | { type: 'facts'; facts: Fact[] }
+export type Block = { type: 'text'; text: Text } | { type: 'facts'; facts: Fact[] }
 
 export interface CardOption {
   id: string
@@ -108,7 +116,7 @@ export interface Message {
   /** Who said it, as they're named there; `person` if Pico knows them. */
   name: string
   person?: string
-  text: string
+  text: Text
   at?: number
   url?: string
 }

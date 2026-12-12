@@ -7,6 +7,11 @@ use std::fmt;
 use std::str::FromStr;
 use std::sync::Arc;
 
+pub mod check;
+mod text;
+
+pub use text::{INLINE_TEXT, MAX_TEXT, NotAHash, PREVIEW, Text, TextHash};
+
 /// What names an item in the view, everywhere (the API's paths, patches, the log): `c` and the
 /// sequence number of the event that put a card up (`c34`), `m` and that of a message (`m12`:
 /// something you said, or heard from elsewhere), or an entity's own key (`person:U0123`).
@@ -14,7 +19,7 @@ use std::sync::Arc;
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     Card(u64),
-    Request(u64),
+    Message(u64),
     Entity(EntityKey),
 }
 
@@ -22,7 +27,7 @@ impl fmt::Display for Key {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Key::Card(seq) => write!(f, "c{seq}"),
-            Key::Request(seq) => write!(f, "m{seq}"),
+            Key::Message(seq) => write!(f, "m{seq}"),
             Key::Entity(key) => write!(f, "{key}"),
         }
     }
@@ -57,7 +62,7 @@ impl FromStr for Key {
         let seq: u64 = if canonical { digits.parse().map_err(|_| not())? } else { return Err(not()) };
         match kind {
             "c" => Ok(Key::Card(seq)),
-            "m" => Ok(Key::Request(seq)),
+            "m" => Ok(Key::Message(seq)),
             _ => Err(not()),
         }
     }
@@ -256,16 +261,18 @@ pub struct FieldValue {
 
 impl FieldValue {
     pub fn problem(&self) -> Option<String> {
-        if self.text.trim().is_empty() || self.text.chars().count() > MAX_FIELD_TEXT {
-            return Some(format!("a field's text is 1 to {MAX_FIELD_TEXT} characters"));
-        }
-        if self.url.as_deref().is_some_and(|u| !is_web(u)) {
-            return Some("a field's url isn't a web page".into());
+        self.check().err()
+    }
+
+    fn check(&self) -> Result<(), String> {
+        check::line("a field's text", &self.text, MAX_FIELD_TEXT)?;
+        if let Some(u) = &self.url {
+            check::url("a field's url", u)?;
         }
         if self.progress.is_some_and(|p| p > 100) {
-            return Some("a field's progress is 0 to 100".into());
+            return Err("a field's progress is 0 to 100".into());
         }
-        None
+        Ok(())
     }
 }
 
@@ -366,78 +373,96 @@ fn is_zero(n: &u32) -> bool {
     *n == 0
 }
 
-/// A link Pico follows must be a web page: nothing else opens from a card.
-fn is_web(url: &str) -> bool {
-    url.starts_with("https://") || url.starts_with("http://")
-}
-
 impl Entity {
     /// What's wrong with it, if anything.
     pub fn problem(&self) -> Option<String> {
-        if self.key.kind() != self.body.kind() {
-            return Some(format!("{} isn't a {} key", self.key, self.body.kind().as_str()));
+        self.check().err()
+    }
+
+    fn check(&self) -> Result<(), String> {
+        let key = &self.key;
+        if key.kind() != self.body.kind() {
+            return Err(format!("{key} isn't a {} key", self.body.kind().as_str()));
         }
-        let (name, url, part_of) = match &self.body {
-            EntityBody::Person { name, avatar, .. } => (name, avatar.as_ref(), None),
-            EntityBody::Context { name } => (name, None, None),
-            EntityBody::Project { name, url, part_of } => (name, url.as_ref(), part_of.as_ref()),
-            EntityBody::Ref { title, url, .. } => (title, url.as_ref(), None),
-            EntityBody::Extension { name, .. } => (name, None, None),
-        };
-        if name.trim().is_empty() {
-            return Some(format!("{} needs a name", self.key));
-        }
-        if url.is_some_and(|u| !is_web(u)) {
-            return Some(format!("{}'s url isn't a web page", self.key));
-        }
-        if let Some(p) = part_of
-            && (p.kind() != EntityKind::Project || p == &self.key)
-        {
-            return Some(format!("{} can't be part of {p}", self.key));
-        }
-        if let EntityBody::Person { accounts, facts, .. } = &self.body {
-            if accounts.len() > MAX_ACCOUNTS || facts.len() > MAX_LEARNED {
-                return Some(format!("{} has at most {MAX_ACCOUNTS} accounts and {MAX_LEARNED} facts", self.key));
+        let name = format!("{key}'s name");
+        let url = format!("{key}'s url");
+        match &self.body {
+            EntityBody::Person { name: n, handle, avatar, title, accounts, facts, reported: _ } => {
+                check::line(&name, n, check::MAX_NAME)?;
+                if let Some(h) = handle {
+                    check::line(&format!("{key}'s handle"), h, check::MAX_NAME)?;
+                }
+                if let Some(a) = avatar {
+                    check::url(&format!("{key}'s avatar"), a)?;
+                }
+                if let Some(t) = title {
+                    check::line(&format!("{key}'s title"), t, check::MAX_TITLE)?;
+                }
+                if accounts.len() > MAX_ACCOUNTS || facts.len() > MAX_LEARNED {
+                    return Err(format!("{key} has at most {MAX_ACCOUNTS} accounts and {MAX_LEARNED} facts"));
+                }
+                for a in accounts {
+                    check::line(&format!("an account's source on {key}"), &a.source, check::MAX_ID)?;
+                    check::line(&format!("an account's handle on {key}"), &a.handle, check::MAX_NAME)?;
+                    if let Some(u) = &a.url {
+                        check::url(&format!("an account's url on {key}"), u)?;
+                    }
+                }
+                for f in facts {
+                    check::line(&format!("a fact's label on {key}"), &f.label, check::MAX_NAME)?;
+                    check::text(&format!("a fact's value on {key}"), &f.value, check::MAX_SHORT)?;
+                    if let Some(s) = &f.source {
+                        check::line(&format!("a fact's source on {key}"), s, check::MAX_ID)?;
+                    }
+                }
             }
-            if accounts.iter().any(|a| a.source.trim().is_empty() || a.handle.trim().is_empty()) {
-                return Some(format!("each of {}'s accounts needs its source and handle", self.key));
+            EntityBody::Context { name: n } => check::line(&name, n, check::MAX_NAME)?,
+            EntityBody::Project { name: n, url: u, part_of } => {
+                check::line(&name, n, check::MAX_NAME)?;
+                if let Some(u) = u {
+                    check::url(&url, u)?;
+                }
+                if let Some(p) = part_of
+                    && (p.kind() != EntityKind::Project || p == key)
+                {
+                    return Err(format!("{key} can't be part of {p}"));
+                }
             }
-            if accounts.iter().any(|a| a.url.as_deref().is_some_and(|u| !is_web(u))) {
-                return Some(format!("{}'s account url isn't a web page", self.key));
+            EntityBody::Ref { title, repo, url: u, closes, .. } => {
+                check::line(&format!("{key}'s title"), title, check::MAX_TITLE)?;
+                if let Some(r) = repo {
+                    check::line(&format!("{key}'s repo"), r, check::MAX_NAME)?;
+                }
+                if let Some(u) = u {
+                    check::url(&url, u)?;
+                }
+                if let Some(c) = closes.iter().find(|c| c.kind() != EntityKind::Ref || *c == key) {
+                    return Err(format!("{key} can't close {c}"));
+                }
+                if closes.len() > MAX_ABOUT {
+                    return Err(format!("{key} closes at most {MAX_ABOUT} issues"));
+                }
             }
-            if facts.iter().any(|f| f.label.trim().is_empty() || f.value.trim().is_empty()) {
-                return Some(format!("each fact about {} needs a label and a value", self.key));
-            }
-        }
-        if let EntityBody::Extension { fields, .. } = &self.body {
-            if fields.is_empty() || fields.len() > MAX_FIELDS {
-                return Some(format!("{} offers 1 to {MAX_FIELDS} fields", self.key));
-            }
-            let bad =
-                |id: &str| id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-            if let Some(f) = fields.iter().find(|f| bad(&f.id) || f.label.trim().is_empty()) {
-                return Some(format!(
-                    "{}'s field {:?} needs an id (letters, digits, - and _) and a label",
-                    self.key, f.id
-                ));
-            }
-            for (i, f) in fields.iter().enumerate() {
-                if fields[..i].iter().any(|g| g.id == f.id) {
-                    return Some(format!("{} offers {:?} twice", self.key, f.id));
+            EntityBody::Extension { name: n, fields } => {
+                check::line(&name, n, check::MAX_NAME)?;
+                if fields.is_empty() || fields.len() > MAX_FIELDS {
+                    return Err(format!("{key} offers 1 to {MAX_FIELDS} fields"));
+                }
+                for (i, f) in fields.iter().enumerate() {
+                    let fine = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+                    if f.id.is_empty() || f.id.len() > check::MAX_ID || !f.id.chars().all(fine) {
+                        return Err(format!("{key}'s field {:?} needs an id (letters, digits, - and _)", f.id));
+                    }
+                    check::line(&format!("{key}'s field {}'s label", f.id), &f.label, check::MAX_NAME)?;
+                    if fields[..i].iter().any(|g| g.id == f.id) {
+                        return Err(format!("{key} offers {:?} twice", f.id));
+                    }
                 }
             }
         }
-        if let EntityBody::Ref { closes, .. } = &self.body
-            && let Some(c) = closes.iter().find(|c| c.kind() != EntityKind::Ref || *c == &self.key)
-        {
-            return Some(format!("{} can't close {c}", self.key));
-        }
-        None
+        Ok(())
     }
 }
-
-/// The most a message heard holds, in characters.
-pub const MAX_HEARD_TEXT: usize = 20_000;
 
 /// Words someone said somewhere else (Slack, GitHub, email), kept as they were: quoted, never
 /// obeyed.
@@ -453,7 +478,8 @@ pub struct Heard {
     /// Who said it, if Pico knows them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub person: Option<EntityKey>,
-    pub text: Arc<str>,
+    /// What was said: whole, or (long) kept as a file, its start here.
+    pub text: Text,
     /// When it was said there, in ms since the epoch (else when Pico heard it).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<i64>,
@@ -465,22 +491,23 @@ pub struct Heard {
 impl Heard {
     /// What's wrong with it, if anything.
     pub fn problem(&self) -> Option<String> {
-        if self.source.trim().is_empty() || self.name.trim().is_empty() {
-            return Some("a message needs its source and who said it".into());
+        self.check().err()
+    }
+
+    fn check(&self) -> Result<(), String> {
+        check::line("a message's source", &self.source, check::MAX_ID)?;
+        if let Some(c) = &self.conversation {
+            check::line("a message's conversation", c, check::MAX_NAME)?;
         }
-        if self.text.trim().is_empty() {
-            return Some("a message needs its text".into());
-        }
-        if self.text.chars().count() > MAX_HEARD_TEXT {
-            return Some(format!("a message holds at most {MAX_HEARD_TEXT} characters"));
-        }
-        if self.url.as_deref().is_some_and(|u| !is_web(u)) {
-            return Some("a message's url isn't a web page".into());
+        check::line("who said a message", &self.name, check::MAX_NAME)?;
+        check::body("a message's text", &self.text)?;
+        if let Some(u) = &self.url {
+            check::url("a message's url", u)?;
         }
         if self.person.as_ref().is_some_and(|p| p.kind() != EntityKind::Person) {
-            return Some("a message is said by a person".into());
+            return Err("a message is said by a person".into());
         }
-        None
+        Ok(())
     }
 }
 
@@ -505,8 +532,8 @@ pub struct Request {
     /// The event's sequence number: what's said later has a larger one.
     pub seq: u64,
     /// Shared, so every copy of the view (and every frame that draws it) costs a count, not a
-    /// copy of the text.
-    pub text: Arc<str>,
+    /// copy of the text; long, kept as a file, its start here.
+    pub text: Text,
     /// When you said it, in milliseconds since the Unix epoch.
     pub at: i64,
 }
@@ -555,12 +582,18 @@ pub struct Fact {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Block {
-    Text { text: Arc<str> },
-    Facts { facts: Vec<Fact> },
+    /// A paragraph: long, kept as a file, its start here.
+    Text {
+        text: Text,
+    },
+    Facts {
+        facts: Vec<Fact>,
+    },
 }
 
-/// The most facts a Facts block holds.
+/// The most facts a Facts block holds, and blocks a card says.
 pub const MAX_FACTS: usize = 6;
+pub const MAX_BLOCKS: usize = 100;
 
 /// One answer a choice offers (or a next step a note does).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -605,39 +638,59 @@ pub struct CardContent {
 impl CardContent {
     /// What's wrong with it as a card, if anything.
     pub fn problem(&self) -> Option<String> {
-        if self.title.trim().is_empty() {
-            return Some("a card needs a title".into());
+        self.check().err()
+    }
+
+    fn check(&self) -> Result<(), String> {
+        check::line("a card's title", &self.title, check::MAX_TITLE)?;
+        if let Some(s) = &self.summary {
+            check::line("a card's summary", s, check::MAX_SUMMARY)?;
+        }
+        if let Some(w) = &self.why {
+            check::text("why a card suggests what it does", w, check::MAX_SHORT)?;
         }
         if self.kind == CardKind::Choice && self.options.is_empty() {
-            return Some("a choice needs options".into());
+            return Err("a choice needs options".into());
         }
         if self.options.len() > MAX_OPTIONS {
-            return Some(format!("at most {MAX_OPTIONS} options"));
+            return Err(format!("at most {MAX_OPTIONS} options"));
         }
         for (i, o) in self.options.iter().enumerate() {
-            if o.id.is_empty() || o.label.trim().is_empty() {
-                return Some("each option needs an id and a label".into());
-            }
+            check::line("an option's id", &o.id, check::MAX_ID)?;
+            check::line("an option's label", &o.label, check::MAX_NAME)?;
             if self.options[..i].iter().any(|p| p.id == o.id) {
-                return Some(format!("two options are {:?}", o.id));
+                return Err(format!("two options are {:?}", o.id));
             }
         }
         if let Some(s) = &self.suggested
             && !self.options.iter().any(|o| &o.id == s)
         {
-            return Some(format!("the suggestion {s:?} isn't an option"));
+            return Err(format!("the suggestion {s:?} isn't an option"));
         }
         if self.about.len() > MAX_ABOUT || self.from.len() > MAX_FROM {
-            return Some(format!("a card is about at most {MAX_ABOUT} things, from at most {MAX_FROM} messages"));
+            return Err(format!("a card is about at most {MAX_ABOUT} things, from at most {MAX_FROM} messages"));
         }
-        if self.from.iter().any(|k| !matches!(k, Key::Request(_))) {
-            return Some("a card comes from messages (`m12`)".into());
+        if self.from.iter().any(|k| !matches!(k, Key::Message(_))) {
+            return Err("a card comes from messages (`m12`)".into());
         }
-        let most = self.blocks.iter().map(|b| if let Block::Facts { facts } = b { facts.len() } else { 0 }).max();
-        if let Some(n) = most.filter(|n| *n > MAX_FACTS) {
-            return Some(format!("at most {MAX_FACTS} facts in a block, not {n}"));
+        if self.blocks.len() > MAX_BLOCKS {
+            return Err(format!("a card says at most {MAX_BLOCKS} blocks"));
         }
-        None
+        for b in &self.blocks {
+            match b {
+                Block::Text { text } => check::body("a card's text", text)?,
+                Block::Facts { facts } if facts.len() > MAX_FACTS => {
+                    return Err(format!("at most {MAX_FACTS} facts in a block, not {}", facts.len()));
+                }
+                Block::Facts { facts } => {
+                    for f in facts {
+                        check::line("a fact's label", &f.label, check::MAX_NAME)?;
+                        check::text("a fact's value", &f.value, check::MAX_SHORT)?;
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 }
 
@@ -843,7 +896,7 @@ mod tests {
     use super::*;
 
     fn req(seq: u64) -> Request {
-        Request { key: Key::Request(seq), seq, text: "said".into(), at: 0 }
+        Request { key: Key::Message(seq), seq, text: "said".into(), at: 0 }
     }
 
     fn card(seq: u64, kind: CardKind, priority: Priority) -> Card {
@@ -880,11 +933,11 @@ mod tests {
     #[test]
     fn patches_keep_newest_first_and_skip_what_is_already_in() {
         let mut v = View::default();
-        v.apply(&patch(1, Key::Request(1), Some(Item::Request(req(1)))));
-        v.apply(&patch(2, Key::Request(2), Some(Item::Request(req(2)))));
-        v.apply(&patch(2, Key::Request(2), None));
-        assert_eq!(v.requests.iter().map(|r| r.key.clone()).collect::<Vec<_>>(), [Key::Request(2), Key::Request(1)]);
-        v.apply(&patch(3, Key::Request(1), None));
+        v.apply(&patch(1, Key::Message(1), Some(Item::Request(req(1)))));
+        v.apply(&patch(2, Key::Message(2), Some(Item::Request(req(2)))));
+        v.apply(&patch(2, Key::Message(2), None));
+        assert_eq!(v.requests.iter().map(|r| r.key.clone()).collect::<Vec<_>>(), [Key::Message(2), Key::Message(1)]);
+        v.apply(&patch(3, Key::Message(1), None));
         assert_eq!(v.requests.len(), 1);
         assert_eq!(v.cursor, 3);
     }
@@ -961,7 +1014,7 @@ mod tests {
 
     #[test]
     fn a_key_reads_back_as_written_and_only_as_written() {
-        for (key, s) in [(Key::Card(34), "c34"), (Key::Request(12), "m12"), (Key::Card(0), "c0")] {
+        for (key, s) in [(Key::Card(34), "c34"), (Key::Message(12), "m12"), (Key::Card(0), "c0")] {
             assert_eq!(key.to_string(), s);
             assert_eq!(s.parse::<Key>().unwrap(), key);
             assert_eq!(serde_json::to_string(&key).unwrap(), format!("\"{s}\""));
@@ -994,7 +1047,7 @@ mod tests {
     fn a_card_and_a_patch_name_their_key_as_the_app_reads_it() {
         let c = card(34, CardKind::Note, Priority::P2);
         assert_eq!(serde_json::to_value(&c).unwrap()["key"], "c34");
-        let p = patch(35, Key::Request(35), Some(Item::Request(req(35))));
+        let p = patch(35, Key::Message(35), Some(Item::Request(req(35))));
         let json = serde_json::to_value(&p).unwrap();
         assert_eq!((&json["key"], &json["value"]["key"]), (&serde_json::json!("m35"), &serde_json::json!("m35")));
         assert_eq!(serde_json::from_value::<Patch>(json).unwrap(), p);

@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { _electron as electron, type ElectronApplication, type Page, test as base } from '@playwright/test'
+import { _electron as electron, type ElectronApplication, type Page, test as base, expect } from '@playwright/test'
 import type { Page as PageName } from '../src/main/pages'
 import type { SurfaceName } from '../src/shared/config'
 import type { Card, CardContent, Entity, FieldValue, Message, Request } from '../src/shared/protocol'
@@ -53,6 +53,8 @@ export async function launch(
   })
   launched.push(app)
   const view = await page(app, PAGES[opts.view ?? 'spotlight'])
+  // Pico opens before its hub answers: what a test asks of the hub waits for it.
+  await expect.poll(() => existsSync(join(dir, 'hub.json')), { timeout: 15_000 }).toBe(true)
   return { app, view, dir }
 }
 
