@@ -334,7 +334,7 @@ function Field(props: {
   }
   return (
     <Input
-      className="w-[200px]"
+      className="w-50"
       data-testid={props.id}
       aria-labelledby={props.labelledBy}
       value={text}
@@ -589,7 +589,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
             value={a.font}
             fonts={fonts}
             onChange={(f) => write({ kind: 'font', value: f })}
-            className="w-[220px]"
+            className="w-55"
           />
           <Select
             items={sizes}
