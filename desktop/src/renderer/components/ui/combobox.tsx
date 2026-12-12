@@ -9,7 +9,7 @@ import { selectTriggerClass } from './select'
 
 function ComboboxTrigger({ className, children, ...props }: Combobox.Trigger.Props) {
   return (
-    <Combobox.Trigger data-size="default" className={cn(selectTriggerClass, className)} {...props}>
+    <Combobox.Trigger className={cn(selectTriggerClass, className)} {...props}>
       {children}
       <ChevronDownIcon className="pointer-events-none size-3.5 text-muted-foreground" />
     </Combobox.Trigger>
