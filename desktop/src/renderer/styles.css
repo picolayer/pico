@@ -593,7 +593,8 @@ button.icon[data-popup-open] {
 /* Developer mode: a row's id first in it, in the system's monospace (c34, m12), with how much
    feedback a card has had. Outlined, not shaded: its text on the row's own colour stays as clear
    as the row's. */
-.dev-id {
+.dev-id,
+.card .tag {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -602,10 +603,15 @@ button.icon[data-popup-open] {
   border: 1px solid var(--pico-border-strong);
   border-radius: calc(var(--r-control) / 2);
   color: var(--pico-muted);
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
   font-size: 0.656rem;
   line-height: 14px;
   white-space: nowrap;
+}
+
+/* The id is code: monospaced. The other tags (inbox/About.tsx) are names, in the text's font at
+   the same size. */
+.dev-id {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
 .dev-feedback {
@@ -941,32 +947,18 @@ button.icon[data-popup-open] {
   text-overflow: ellipsis;
 }
 
-.card .context {
-  padding: 0 5px;
-  border: 1px solid var(--pico-border-strong);
-  border-radius: var(--radius-sm);
-  line-height: 1.35;
-}
-
 .card .refs {
   gap: 8px;
 }
 
-/* How a PR or an issue stands: open in the accent, closed in red, merged and drafts quieter; its
-   mark says it too. */
-.card .ref.open,
-.card-about .ref.open svg {
+/* How a PR or an issue stands, on its mark (its shape says it too): open in the accent, closed in
+   red, merged and drafts as the text around them. */
+.card .ref.open svg {
   color: var(--pico-accent);
 }
 
-.card .ref.closed,
-.card-about .ref.closed svg {
+.card .ref.closed svg {
   color: var(--pico-red);
-}
-
-.card .ref.merged,
-.card .ref.draft {
-  color: var(--pico-muted);
 }
 
 .card .people {

@@ -92,6 +92,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
+- A card's context, PRs and issues and source are tags drawn as its id is: one size, outlined,
+  in the quieter text colour; a PR or issue's state shows on its mark only.
 - In developer mode the card id is one of a card's parts (Settings → Inbox → Cards, `"id"` in
   `[inbox.cards] show`): moved or hidden like the others. Outside developer mode it isn't listed.
 - The hub says why it refused a call as JSON, a code and its sentence

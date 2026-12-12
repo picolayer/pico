@@ -267,3 +267,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
   (docs/model.md), the message quoted with a link to it.
 - [x] Keep the card's buttons (Feedback, Snooze) at the top, beside its first line.
 - [x] The age no longer disappears on hover when the buttons aren't where it is.
+- [x] Fewer font styles on cards: context, PRs and issues and Slack names as tags like the card id.

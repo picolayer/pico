@@ -67,7 +67,7 @@ function Initials(props: { name: string }) {
 export function aboutPart(p: CardPart, about: About, t: Messages): ReactNode {
   switch (p) {
     case 'context':
-      return about.context && <span className="context">{about.context.name}</span>
+      return about.context && <span className="tag context">{about.context.name}</span>
     case 'project':
       return (
         about.project.length > 0 && (
@@ -82,8 +82,8 @@ export function aboutPart(p: CardPart, about: About, t: Messages): ReactNode {
         about.refs.length > 0 && (
           <span className="refs">
             {about.refs.slice(0, ROW_MOST).map((r) => (
-              <span key={r.key} className={`ref ${r.state}`} title={`${r.title}: ${t.about.states[r.state]}`}>
-                <RefIcon r={r} />
+              <span key={r.key} className={`tag ref ${r.state}`} title={`${r.title}: ${t.about.states[r.state]}`}>
+                <RefIcon r={r} size={10} />
                 <bdi>{refName(r)}</bdi>
               </span>
             ))}
@@ -95,8 +95,8 @@ export function aboutPart(p: CardPart, about: About, t: Messages): ReactNode {
       const m = about.sources[0]
       if (!m) return null
       return (
-        <span className="source" title={`${t.about.by(m.name, m.conversation)} · ${sourceName(t, m.source)}`}>
-          <MessageSquareQuote size={12} />
+        <span className="tag source" title={`${t.about.by(m.name, m.conversation)} · ${sourceName(t, m.source)}`}>
+          <MessageSquareQuote size={10} />
           <bdi>{m.conversation ?? sourceName(t, m.source)}</bdi>
         </span>
       )
