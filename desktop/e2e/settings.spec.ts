@@ -202,7 +202,7 @@ test('Inbox â†’ Cards: a part turned off goes from the preview and the inbox; â†
   expect(await partsOf(view)).toEqual(['unread', 'priority', 'type', 'title', 'summary', 'age'])
 
   await settings.getByTestId('show-age').click()
-  await expect.poll(() => written().inbox.cards.show).toEqual(['unread', 'priority', 'type', 'title', 'summary'])
+  await expect.poll(() => written().inbox.cards.show).toEqual(['id', 'unread', 'priority', 'type', 'title', 'summary'])
   await expect.poll(() => partsOf(preview)).toEqual(['unread', 'priority', 'type', 'title', 'summary'])
   await expect.poll(() => partsOf(view)).toEqual(['unread', 'priority', 'type', 'title', 'summary'])
 
@@ -210,12 +210,14 @@ test('Inbox â†’ Cards: a part turned off goes from the preview and the inbox; â†
   await handle.focus()
   await handle.press('ArrowDown')
   await handle.press('ArrowDown')
-  await expect.poll(() => written().inbox.cards.show).toEqual(['unread', 'type', 'title', 'priority', 'summary'])
+  await expect.poll(() => written().inbox.cards.show).toEqual(['id', 'unread', 'type', 'title', 'priority', 'summary'])
   await expect(handle).toBeFocused()
   await expect.poll(() => partsOf(view)).toEqual(['unread', 'type', 'title', 'priority', 'summary'])
   // Turned on again, it's where it was in the list.
   await settings.getByTestId('show-age').click()
-  await expect.poll(() => written().inbox.cards.show).toEqual(['unread', 'type', 'title', 'priority', 'summary', 'age'])
+  await expect
+    .poll(() => written().inbox.cards.show)
+    .toEqual(['id', 'unread', 'type', 'title', 'priority', 'summary', 'age'])
   await app.close()
 })
 
@@ -229,7 +231,9 @@ test('Inbox â†’ Cards: a part dragged by its handle goes where it is dropped, th
   await settings.mouse.move(grip.x + grip.width / 2, top.y + top.height / 2, { steps: 10 })
   await expect.poll(() => partsOf(preview)).toEqual(['age', 'unread', 'priority', 'type', 'title', 'summary'])
   await settings.mouse.up()
-  await expect.poll(() => written().inbox.cards.show).toEqual(['age', 'unread', 'priority', 'type', 'title', 'summary'])
+  await expect
+    .poll(() => written().inbox.cards.show)
+    .toEqual(['id', 'age', 'unread', 'priority', 'type', 'title', 'summary'])
   await expect(settings.locator('.part').first()).toHaveAttribute('data-testid', 'part-age')
   await app.close()
 })

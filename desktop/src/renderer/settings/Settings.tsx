@@ -652,7 +652,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       id: 'cards',
       words: words('cards'),
       wide: true,
-      control: <CardDesigner look={inbox.cards} write={write} />,
+      control: <CardDesigner look={inbox.cards} developer={shown.settings.config.developer.enabled} write={write} />,
     },
     {
       category: 'inbox',

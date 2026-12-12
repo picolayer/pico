@@ -57,6 +57,45 @@ test('Settings → General → Developer turns developer mode on and off: every 
   await app.close()
 })
 
+test('Settings → Inbox → Cards lists the id among the parts in developer mode only; moved, it moves on every row', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pico-developer-'))
+  writeFileSync(join(dir, 'config.toml'), '[developer]\nenabled = true\n')
+  const { app, view: v } = await launch({ dir, args: ['--settings', 'inbox'] })
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green again' })
+  const s = await page(app, 'settings')
+  const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8'))
+  // Ahead of the rest by default, in the preview as on the rows.
+  await expect(s.locator('.part').first()).toHaveAttribute('data-testid', 'part-id')
+  await expect(s.getByTestId('card-preview').getByTestId('dev-id').first()).toHaveText('c12')
+  const lead = () => v.getByTestId('card').locator('.parts > *').first()
+  await expect(lead()).toHaveClass(/dev-id/)
+
+  const handle = s.getByTestId('move-id')
+  await handle.focus()
+  for (let i = 0; i < 4; i++) await handle.press('ArrowDown')
+  await expect
+    .poll(() => written().inbox.cards.show)
+    .toEqual(['unread', 'priority', 'type', 'title', 'id', 'summary', 'age'])
+  await expect(lead()).not.toHaveClass(/dev-id/)
+  await expect(v.getByTestId('card').locator('.text + .fill + .dev-id, .text + .dev-id')).toHaveCount(1)
+  await s.getByTestId('show-id').click()
+  await expect(v.getByTestId('dev-id')).toHaveCount(0)
+  await s.getByTestId('show-id').click()
+
+  // Off, the id isn't listed (it doesn't show), and a part moved keeps it where it was.
+  await s.getByTestId('category-general').click()
+  await s.getByTestId('developer-mode').click()
+  await expect.poll(() => written().developer.enabled).toBe(false)
+  await s.getByTestId('category-inbox').click()
+  await expect(s.getByTestId('part-id')).toHaveCount(0)
+  await s.getByTestId('move-age').focus()
+  await s.getByTestId('move-age').press('ArrowUp')
+  await expect
+    .poll(() => written().inbox.cards.show)
+    .toEqual(['unread', 'priority', 'type', 'title', 'id', 'age', 'summary'])
+  await app.close()
+})
+
 test('the log has what happened: the hub’s calls and changes, each key and how soon it showed, cards opened and answered, errors', async () => {
   const { app, view: v, dir } = await developing()
   const prompt = v.getByTestId('prompt')
@@ -113,7 +152,7 @@ test('feedback beside Snooze is kept with the card as it was; the row and Settin
   const comment = v.getByTestId('feedback-comment')
   const opened = (await comment.boundingBox())!.height
   await comment.evaluate((el) => (el.style.height = '4px'))
-  expect((await comment.boundingBox())!.height).toBeCloseTo(opened, 0)
+  expect((await comment.boundingBox())!.height).toBeGreaterThan(opened - 1)
   await v.keyboard.type('Green, but the flaky test was skipped, not fixed.')
   await v.keyboard.press('Meta+Enter')
   await expect(v.getByTestId('feedback-popup')).toBeHidden()

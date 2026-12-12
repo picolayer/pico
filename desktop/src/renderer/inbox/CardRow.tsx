@@ -4,7 +4,7 @@
 // Return the suggested option (a note's Done), ⌘1–⌘9 any. Answered, it folds into one line saying
 // what you did, with Undo, a fuse running down until the answer counts and it goes. Under the
 // pointer, a button at its end snoozes it (Snooze.tsx); snoozed (with Show snoozed), it's faint
-// and says when it comes back where its age was. In developer mode its id leads the row (c34: what
+// and says when it comes back where its age was. In developer mode its id is one of its parts (c34: what
 // hub.db's event 34 put up), with how much feedback it has had; a button beside Snooze leaves
 // more (Feedback.tsx); open, it says its seq, when it went up and where it stands.
 //
@@ -64,6 +64,20 @@ export const CardRow = memo(function CardRow(props: {
   const summary = !held && !open && card.summary ? card.summary : null
   const part = (p: CardPart): ReactNode => {
     switch (p) {
+      case 'id':
+        return (
+          props.developer && (
+            <code className="dev-id" data-testid="dev-id" translate="no">
+              {card.key}
+              {(props.feedback ?? 0) > 0 && (
+                <span className="dev-feedback" data-testid="dev-feedback">
+                  <MessageSquare size={10} />
+                  {props.feedback}
+                </span>
+              )}
+            </code>
+          )
+        )
       case 'unread':
         return isNew(card) && <span className="new" />
       case 'priority':
@@ -144,17 +158,6 @@ export const CardRow = memo(function CardRow(props: {
             </span>
           )}
           <span className="parts" aria-hidden>
-            {props.developer && (
-              <code className="dev-id" data-testid="dev-id" translate="no">
-                {card.key}
-                {(props.feedback ?? 0) > 0 && (
-                  <span className="dev-feedback" data-testid="dev-feedback">
-                    <MessageSquare size={10} />
-                    {props.feedback}
-                  </span>
-                )}
-              </code>
-            )}
             {props.look.show.map((p) => (
               <Fragment key={p}>{part(p)}</Fragment>
             ))}

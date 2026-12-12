@@ -315,7 +315,7 @@ motion = "${d.accessibility.motion}"
 
 [inbox.cards]
 # What a card shows, left to right: ${CARD_PARTS.join(', ')}. Leave one out and it
-# doesn't show; the title always does.
+# doesn't show; the title always does. The id shows in developer mode only.
 show = [${d.inbox.cards.show.map((p) => `"${p}"`).join(', ')}]
 # Each type's icon, by its name in Lucide (lucide.dev/icons): one of those Settings offers.
 decision_icon = "${d.inbox.cards.decision_icon}"

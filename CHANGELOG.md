@@ -81,6 +81,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
+- In developer mode the card id is one of a card's parts (Settings → Inbox → Cards, `"id"` in
+  `[inbox.cards] show`): moved or hidden like the others. Outside developer mode it isn't listed.
 - The hub says why it refused a call as JSON, a code and its sentence
   (`{"code": "not_found", "message": "…"}`), for clients to put in their own words.
 - Every theme meets WCAG AA as it comes: faint text (summaries, ages), and some themes' reds and

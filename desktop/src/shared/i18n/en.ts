@@ -351,6 +351,7 @@ export const en = {
 
   designer: {
     parts: {
+      id: 'Card id',
       unread: 'Unread dot',
       priority: 'Priority',
       type: 'Type icon',

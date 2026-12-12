@@ -1,11 +1,11 @@
 // How a card looks in the inbox (Settings → Inbox → Cards): the parts of its row, in order, left to
 // right, and each type's icon, one of a set picked to read well at the size of a row. The title
-// always shows; every other part can go.
+// always shows; every other part can go. The card's id (c34) shows in developer mode only.
 
 import type { CardKind } from './protocol'
 
-export type CardPart = 'unread' | 'priority' | 'type' | 'title' | 'summary' | 'age'
-export const CARD_PARTS: CardPart[] = ['unread', 'priority', 'type', 'title', 'summary', 'age']
+export type CardPart = 'id' | 'unread' | 'priority' | 'type' | 'title' | 'summary' | 'age'
+export const CARD_PARTS: CardPart[] = ['id', 'unread', 'priority', 'type', 'title', 'summary', 'age']
 
 /** The icons a type of card can have, by their names in Lucide. */
 export const CARD_ICONS = [

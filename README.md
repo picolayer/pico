@@ -84,7 +84,7 @@ Settings → General → Developer (or `enabled = true` under `[developer]`) tur
 debugging and making Pico better. Everything it keeps is in Pico's folder
 (`~/Library/Application Support/pico-next`) and never leaves the Mac.
 
-- **Ids**: every row starts with its id. `c34` is the card event 34 put up in `hub.db`, `m12` what
+- **Ids**: every row shows its id, first unless you move it (Settings → Inbox → Cards). `c34` is the card event 34 put up in `hub.db`, `m12` what
   you said in event 12; an open card also says its seq, when it went up and where it stands. So a
   screenshot names the exact card:
   `sqlite3 hub.db "select seq, at, actor, kind, body from events where seq = 34 or body like '%\"card\":\"c34\"%'"`
