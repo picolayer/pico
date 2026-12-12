@@ -517,22 +517,15 @@ button.icon[data-popup-open] {
   visibility: visible;
 }
 
-/* While the buttons show: the age gives them its place when it ends the first line; when
-   something else does, the line makes room for them instead of going under them. */
-.card {
-  --buttons-room: 26px;
+/* While the buttons show, the first line keeps clear of them: what they'd cover is taken out (the
+   title and summary shorten instead), and nothing else moves (CardRow measures it as the pointer
+   comes over the card). */
+.card:has([data-popup-open]) .parts:not(.more-line) {
+  padding-inline-end: var(--buttons-room, 0);
 }
 
-.card:has(.snooze-button):has(.feedback-button) {
-  --buttons-room: 52px;
-}
-
-.card:has([data-popup-open]) .parts:not(.more-line) > .status:last-child {
-  visibility: hidden;
-}
-
-.card:has([data-popup-open]) .parts:not(.more-line):not(:has(> .status:last-child)) {
-  padding-inline-end: var(--buttons-room);
+.card:has([data-popup-open]) .parts:not(.more-line) > [data-covered] {
+  display: none;
 }
 
 @media (hover: hover) {
@@ -540,12 +533,12 @@ button.icon[data-popup-open] {
     visibility: visible;
   }
 
-  .card:hover .parts:not(.more-line) > .status:last-child {
-    visibility: hidden;
+  .card:hover .parts:not(.more-line) {
+    padding-inline-end: var(--buttons-room, 0);
   }
 
-  .card:hover .parts:not(.more-line):not(:has(> .status:last-child)) {
-    padding-inline-end: var(--buttons-room);
+  .card:hover .parts:not(.more-line) > [data-covered] {
+    display: none;
   }
 }
 

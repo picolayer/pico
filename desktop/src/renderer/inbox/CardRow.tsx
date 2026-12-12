@@ -158,7 +158,7 @@ export const CardRow = memo(function CardRow(props: {
       role="none"
     >
       {/* Its first row: the head, and the snooze button over the head's end, centred on it. */}
-      <div className="card-top" role="none">
+      <div className="card-top" role="none" onPointerEnter={(e) => markCovered(e.currentTarget)}>
         <div
           className="card-head"
           id={props.id}
@@ -200,6 +200,31 @@ export const CardRow = memo(function CardRow(props: {
     </div>
   )
 })
+
+/** Mark the parts of a card's first line its buttons (Snooze, Feedback) would cover: they're
+ * taken out while the buttons show, and the line keeps clear of the buttons, so the title (never
+ * taken out) and the summary end before them. Measured as the pointer comes over the card, the
+ * buttons being laid out (if hidden) all along. */
+function markCovered(top: HTMLElement) {
+  const buttons = [...top.querySelectorAll(':scope > .snooze-button, :scope > .feedback-button')].map((b) =>
+    b.getBoundingClientRect(),
+  )
+  const line = top.querySelector<HTMLElement>('.parts:not(.more-line)')
+  if (!line || buttons.length === 0) return
+  // A little either side, so nothing touches them.
+  const left = Math.min(...buttons.map((r) => r.left)) - 4
+  const right = Math.max(...buttons.map((r) => r.right)) + 4
+  // Measured as the line is without the buttons: nothing taken out, no room kept.
+  line.style.removeProperty('--buttons-room')
+  for (const part of line.children) part.removeAttribute('data-covered')
+  const covered = [...line.children].filter((part) => {
+    const r = part.getBoundingClientRect()
+    // Spacing has nothing to hide; the title and summary shorten instead.
+    return !part.matches('.spacer, .space, .text, .summary') && r.width > 0 && r.right > left && r.left < right
+  })
+  line.style.setProperty('--buttons-room', `${Math.max(line.getBoundingClientRect().right - left, 0)}px`)
+  for (const part of covered) part.setAttribute('data-covered', '')
+}
 
 /** Runs down to the moment an answer counts (`until`), drawn by the compositor alone. How long is
  * read once, as it starts: read again as the row is drawn again (a pick, a tick), it would jump. */

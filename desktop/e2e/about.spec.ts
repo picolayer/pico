@@ -155,23 +155,39 @@ test('on a card of two lines, Snooze sits beside the first, not between them', a
   await app.close()
 })
 
-test('under the pointer the age gives way to Snooze only when it ends the line; else the line makes room', async () => {
-  for (const [show, hides] of [
-    ['["unread", "type", "title", "age"]', true],
-    ['["type", "title", "age", "id"]', false],
+test('under the pointer, what the buttons would cover on the first line is taken out, the title shortening instead', async () => {
+  // A long title pushes what follows it to the end of the line, as in a narrow panel; a short one
+  // with no spacer leaves it by the title, nowhere near the buttons.
+  const long = 'CI is green '.repeat(12).trim()
+  for (const [show, title, hidden] of [
+    ['["unread", "type", "title", "spacer", "age"]', 'CI is green', ['status']],
+    ['["type", "title", "priority", "spacer", "age", "id"]', long, ['status', 'dev-id']],
+    ['["type", "title", "age"]', long, ['status']],
+    ['["type", "title", "age"]', 'CI is green', []],
   ] as const) {
     const dir = mkdtempSync(join(tmpdir(), 'pico-about-'))
     writeFileSync(join(dir, 'config.toml'), `[inbox.cards]\nshow = ${show}\n[developer]\nenabled = true\n`)
     const { app, view } = await launch({ dir })
-    await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+    await putUp(dir, { kind: 'note', priority: 'p0', title })
     const card = view.getByTestId('card')
     await card.hover()
     await expect(card.getByTestId('snooze')).toBeVisible()
-    await expect(card.locator('.status')).toBeVisible({ visible: !hides })
-    // Nothing still shown is under the buttons.
-    const feedback = (await card.getByTestId('feedback').boundingBox())!
-    const last = (await card.locator('.parts > *:not(.spacer, .space)').last().boundingBox())!
-    if (!hides) expect(last.x + last.width).toBeLessThanOrEqual(feedback.x)
+    const line = card.locator('.parts').first()
+    const gone = await line
+      .locator(':scope > *')
+      .evaluateAll((els) => els.filter((el) => getComputedStyle(el).display === 'none').map((el) => el.classList[0]))
+    expect(gone, show).toEqual(hidden)
+    // Nothing still shown is under them; the title always is.
+    const buttons = (await card.getByTestId('feedback').boundingBox())!.x
+    const shown = await line
+      .locator(':scope > *')
+      .evaluateAll((els) =>
+        els
+          .filter((el) => getComputedStyle(el).display !== 'none' && !el.matches('.spacer, .space'))
+          .map((el) => el.getBoundingClientRect().right),
+      )
+    expect(Math.max(...shown), show).toBeLessThanOrEqual(buttons)
+    await expect(card.locator('.text')).toBeVisible()
     await app.close()
   }
 })
