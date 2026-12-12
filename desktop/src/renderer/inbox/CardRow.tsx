@@ -228,7 +228,7 @@ export const CardRow = memo(function CardRow(props: {
                 props.onAnswer(card, { type: 'done' })
               }}
             >
-              <CircleCheckBig size={14} />
+              <Check size={14} />
             </button>
           )}
         </div>

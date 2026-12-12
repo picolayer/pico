@@ -11,7 +11,7 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   what it closes or what closes it, a link), the message it came from (who said it where and when,
   quoted, a link), its project (path, parts, how many cards are about it, a link) and its context.
   One popup for every card, each kind drawn by its own part, to be made its own as it grows.
-- A card's rightmost button (a big circled check) puts it away, nothing more to do: a note's Done, a decision dismissed
+- A card's rightmost button (a check) puts it away, nothing more to do: a note's Done, a decision dismissed
   without choosing (held for Undo like any answer). The buttons are one row: Feedback, Report,
   Snooze, Done, each there only when it applies.
 - Settings → Inbox → Scrollbar (`[inbox] scrollbar`): off, the inbox still scrolls, with no

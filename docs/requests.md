@@ -289,3 +289,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] A rightmost button on a card: done, nothing more to do (Done for a note, Dismiss for a decision).
 - [x] Popups like a person's for PRs, issues, messages (Slack threads, DMs), projects and contexts; each kind's look its own, to customize later.
 - [x] Done uses circle-check-big; ⌘ and ↵ on Save aligned.
+- [x] Done uses a plain check.
