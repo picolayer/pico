@@ -167,6 +167,12 @@ test('feedback beside Snooze is kept with the card as it was; the row and Settin
   await expect(v.getByTestId('feedback-save')).toBeInViewport()
   await comment.evaluate((el) => (el.style.height = ''))
   await v.keyboard.type('Green, but the flaky test was skipped, not fixed.')
+  // ⌘ and ↵ on Save, centred alike.
+  const centres = await v
+    .getByTestId('feedback-save')
+    .locator('kbd svg')
+    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))
+  expect(centres[0]).toBeCloseTo(centres[1], 0)
   await v.keyboard.press('Meta+Enter')
   await expect(v.getByTestId('feedback-popup')).toBeHidden()
   await expect(v.getByTestId('announced')).toHaveText('Feedback saved')

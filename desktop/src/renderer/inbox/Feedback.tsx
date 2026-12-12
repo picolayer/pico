@@ -3,7 +3,7 @@
 // the card as it was, apart from what Pico's lead reads (main/feedback.ts).
 
 import { type RefObject, memo, useRef, useState } from 'react'
-import { CornerDownLeft, MessageSquarePlus } from 'lucide-react'
+import { Command, CornerDownLeft, MessageSquarePlus } from 'lucide-react'
 import { ago } from '../../shared/time'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger, createPopoverHandle } from '@/components/ui/popover'
@@ -133,8 +133,10 @@ export function FeedbackPopup(props: {
           </Button>
           <Button size="sm" data-testid="feedback-save" disabled={!text.trim()} onClick={save}>
             {t.developer.save}
+            {/* Both drawn, so they centre alike: ⌘ as text sits on the baseline, above the ↵. */}
             <kbd>
-              ⌘<CornerDownLeft size={11} />
+              <Command size={10} />
+              <CornerDownLeft size={11} />
             </kbd>
           </Button>
         </div>

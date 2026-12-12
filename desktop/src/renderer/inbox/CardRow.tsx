@@ -17,7 +17,15 @@
 
 import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
 import { type About, aboutOf } from '../../shared/about'
-import { AlarmClock, Check, CircleAlert, CircleCheck, CornerDownLeft, MessageSquare, ShieldAlert } from 'lucide-react'
+import {
+  AlarmClock,
+  Check,
+  CircleAlert,
+  CircleCheckBig,
+  CornerDownLeft,
+  MessageSquare,
+  ShieldAlert,
+} from 'lucide-react'
 import { type CardLook, type LinePart, iconOf, isExt, isFiller } from '../../shared/cards'
 import { type Answer, type Card, type Entity, type Fact, actions, isNew } from '../../shared/protocol'
 import { whenText } from '../../shared/snooze'
@@ -220,7 +228,7 @@ export const CardRow = memo(function CardRow(props: {
                 props.onAnswer(card, { type: 'done' })
               }}
             >
-              <CircleCheck size={14} />
+              <CircleCheckBig size={14} />
             </button>
           )}
         </div>
