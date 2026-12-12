@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- A person on a card, under the pointer, says who they are (their circle, name and role, and who
+  they are on Slack, GitHub…, each a link); More about them, or a click, opens their own card: all
+  Pico and its agents have learned of them, each fact with where and when it came from, and the
+  cards in the inbox about them, any of which it opens. People in the hub can carry a `title`,
+  `accounts` and `facts`.
 - Spacers and spaces on cards (Settings → Inbox → Cards → Add spacer, Add space): a spacer sends
   what follows it to the end of its line, a space moves it by a cell; as many of each as you like,
   moved like parts and removed by their ×. Nothing goes to the end by itself any more: cards first

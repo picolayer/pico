@@ -3,7 +3,7 @@
 // the messages it came from, quoted, each with a link to where it was said; each PR and issue
 // with how it stands; the people by name. Someone else's words are only ever shown as text.
 
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 import {
   Check,
   CircleCheck,
@@ -18,19 +18,17 @@ import {
   MessageSquareQuote,
   X,
 } from 'lucide-react'
-import { type About, initials, isWeb, refName, refsOf } from '../../shared/about'
+import { type About, isWeb, refName, refsOf } from '../../shared/about'
 import type { CardPart, PeopleStyle } from '../../shared/cards'
 import type { Messages } from '../../shared/i18n'
 import type { EntityOf, Message } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { useApi } from '../api'
 import { useT } from '../i18n'
+import { Initials, PersonTrigger, sourceName } from './People'
 
 /** How many PRs and issues, and people, a row shows before "+2". */
 const ROW_MOST = 3
-
-/** A source as it's called: Slack, GitHub, or its own name. */
-export const sourceName = (t: Messages, source: string): string => t.about.sources[source] ?? source
 
 /** A PR or an issue's mark, by what it is and how it stands (its colour says it again). */
 export function RefIcon(props: { r: EntityOf<'ref'>; size?: number }) {
@@ -55,27 +53,16 @@ function More(props: { n: number }) {
   return props.n > 0 ? <span className="more">{t.about.more(props.n)}</span> : null
 }
 
-/** A person's circle: their picture, or their initials while it loads or if there's none (or it
- * won't load); their name under the pointer. */
-function Initials(props: { person: EntityOf<'person'> }) {
-  const { person } = props
-  // The picture that wouldn't load: a new one is tried.
-  const [broken, setBroken] = useState<string | null>(null)
-  return (
-    <span className="initials" title={person.name}>
-      {initials(person.name)}
-      {isWeb(person.avatar) && person.avatar !== broken && (
-        <img src={person.avatar} alt="" referrerPolicy="no-referrer" onError={() => setBroken(person.avatar ?? null)} />
-      )}
-    </span>
-  )
-}
-
 /** A person as `style` says: a circle, or a tag with their username (their full name if they have
  * none), full name or first name, their circle in it or not. */
 function Person(props: { person: EntityOf<'person'>; style: PeopleStyle }) {
   const { person, style } = props
-  if (style === 'circle') return <Initials person={person} />
+  if (style === 'circle')
+    return (
+      <PersonTrigger person={person}>
+        <Initials person={person} />
+      </PersonTrigger>
+    )
   const named = style.replace('circle-', '')
   const text =
     named === 'username' && person.handle
@@ -84,10 +71,12 @@ function Person(props: { person: EntityOf<'person'>; style: PeopleStyle }) {
         ? person.name.trim().split(/\s+/)[0]
         : person.name
   return (
-    <span className="tag person" title={person.name}>
-      {style.startsWith('circle-') && <Initials person={person} />}
-      <bdi>{text}</bdi>
-    </span>
+    <PersonTrigger person={person}>
+      <span className="tag person">
+        {style.startsWith('circle-') && <Initials person={person} />}
+        <bdi>{text}</bdi>
+      </span>
+    </PersonTrigger>
   )
 }
 
@@ -248,8 +237,10 @@ export function AboutDetails(props: { about: About; now: number }) {
         <ul className="people-list" aria-label={t.about.people}>
           {about.people.map((p) => (
             <li key={p.key}>
-              <Initials person={p} />
-              <bdi>{p.name}</bdi>
+              <PersonTrigger person={p}>
+                <Initials person={p} />
+                <bdi>{p.name}</bdi>
+              </PersonTrigger>
             </li>
           ))}
         </ul>

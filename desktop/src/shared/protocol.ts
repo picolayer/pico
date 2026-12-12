@@ -49,7 +49,18 @@ export type Checks = 'pending' | 'passing' | 'failing'
 /** Something cards are about, as last said of it: a person, a project (a subproject is `part_of`
  * one), a context (work, personal), a PR or an issue. */
 export type Entity = { key: string } & (
-  | { type: 'person'; name: string; handle?: string; avatar?: string }
+  | {
+      type: 'person'
+      name: string
+      handle?: string
+      avatar?: string
+      /** What they do: "Lead Platform Engineer". */
+      title?: string
+      /** Who they are on each source. */
+      accounts?: { source: string; handle: string; url?: string }[]
+      /** What Pico and its agents have learned of them, each from where and when. */
+      facts?: { label: string; value: string; source?: string; at?: number }[]
+    }
   | { type: 'project'; name: string; part_of?: string; url?: string }
   | { type: 'context'; name: string }
   | {

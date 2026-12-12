@@ -14,7 +14,18 @@ const WORLD: Entity[] = [
   { key: 'context:work', type: 'context', name: 'Work' },
   { key: 'project:acme/platform', type: 'project', name: 'platform' },
   { key: 'project:acme/platform/auth', type: 'project', name: 'auth', part_of: 'project:acme/platform' },
-  { key: 'person:sam', type: 'person', name: 'Sam Ortiz', handle: 'sam' },
+  {
+    key: 'person:sam',
+    type: 'person',
+    name: 'Sam Ortiz',
+    handle: 'sam',
+    title: 'Mobile Lead',
+    accounts: [{ source: 'slack', handle: 'sam', url: 'https://acme.slack.com/team/U0SAM' }],
+    facts: [
+      { label: 'Works on', value: "The mobile app's login", source: 'slack' },
+      { label: 'Prefers', value: 'A heads-up a week ahead', source: 'you' },
+    ],
+  },
   { key: 'person:ana', type: 'person', name: 'Ana Kovač' },
   {
     key: 'ref:github/acme/platform#527',
@@ -172,7 +183,7 @@ test('people show as Settings says: circles, or tags with their username, full o
   // Ana has no username: her name stands in.
   writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "username"\n')
   await expect(people()).toHaveText(['Ana Kovač', '@sam'])
-  await expect(people().first()).toHaveClass(/tag/)
+  await expect(people().first().locator('.tag')).toHaveCount(1)
   writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "name"\n')
   await expect(people()).toHaveText(['Ana Kovač', 'Sam Ortiz'])
   writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "first-name"\n')
@@ -207,6 +218,46 @@ test("a person's picture shows in their circle, their initials while it can't", 
   }, png.toString('base64'))
   await claim(dir, { key: 'person:ana', type: 'person', name: 'Ana Kovač', avatar: 'https://avatars.example/ana.png' })
   await expect(ana.locator('img')).toHaveJSProperty('naturalWidth', 1)
+  await app.close()
+})
+
+test('a person under the pointer says who they are; More about them, or a click, opens all Pico knows of them', async () => {
+  const { app, view } = await aboutAuth()
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as { opened?: string[] }
+    g.opened = []
+    shell.openExternal = async (url: string) => void g.opened?.push(url)
+  })
+  const sam = view.getByTestId('card').locator('[data-person="person:sam"]')
+  await sam.hover()
+  const preview = view.getByTestId('person-preview')
+  await expect(preview).toBeVisible()
+  await expect(preview.locator('.who')).toHaveText('SOSam OrtizMobile Lead')
+  await expect(preview.locator('.accounts')).toHaveText('Slack@sam')
+  await preview.locator('.accounts .link').click()
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened))
+    .toEqual(['https://acme.slack.com/team/U0SAM'])
+
+  await view.getByTestId('person-more').click()
+  const dialog = view.getByTestId('person-dialog')
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByTestId('learned')).toHaveText(
+    "Works onThe mobile app's loginSlackPrefersA heads-up a week aheadyou",
+  )
+  // The cards about them: one opens, the person's card closing.
+  await expect(dialog.getByTestId('person-card')).toHaveText(['Sam asks if the auth change can wait'])
+  await dialog.getByTestId('person-card').click()
+  await expect(dialog).toBeHidden()
+  await expect(view.getByTestId('card-body')).toBeVisible()
+  await expect(view.getByTestId('prompt')).toBeFocused()
+
+  // A click on someone opens their card at once; one Pico knows little of says so.
+  await view.getByTestId('card-about').locator('[data-person="person:ana"]').click()
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toContainText("Pico hasn't learned more about Ana yet.")
+  await view.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
   await app.close()
 })
 

@@ -186,6 +186,32 @@ pub enum Checks {
     Failing,
 }
 
+/// Who someone is on a source: `@ana` on Slack, and their page there.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Account {
+    pub source: Arc<str>,
+    pub handle: Arc<str>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// Something learned of someone: "Works on: the ingest pipeline", from where and when.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Learned {
+    pub label: Arc<str>,
+    pub value: Arc<str>,
+    /// Where it was learned: `slack`, `github`, `you`, an agent's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Arc<str>>,
+    /// When, in ms since the epoch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<i64>,
+}
+
+/// The most accounts and facts a person has.
+pub const MAX_ACCOUNTS: usize = 12;
+pub const MAX_LEARNED: usize = 64;
+
 /// What Pico knows of an entity, by kind.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -198,6 +224,15 @@ pub enum EntityBody {
         /// Their picture, a web page's image (Slack's, GitHub's).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         avatar: Option<String>,
+        /// What they do: "Lead Platform Engineer".
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        title: Option<Arc<str>>,
+        /// Who they are on each source: Slack, GitHub, email.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        accounts: Vec<Account>,
+        /// What Pico and its agents have learned of them, each from where.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        facts: Vec<Learned>,
     },
     Project {
         name: Arc<str>,
@@ -277,6 +312,20 @@ impl Entity {
             && (p.kind() != EntityKind::Project || p == &self.key)
         {
             return Some(format!("{} can't be part of {p}", self.key));
+        }
+        if let EntityBody::Person { accounts, facts, .. } = &self.body {
+            if accounts.len() > MAX_ACCOUNTS || facts.len() > MAX_LEARNED {
+                return Some(format!("{} has at most {MAX_ACCOUNTS} accounts and {MAX_LEARNED} facts", self.key));
+            }
+            if accounts.iter().any(|a| a.source.trim().is_empty() || a.handle.trim().is_empty()) {
+                return Some(format!("each of {}'s accounts needs its source and handle", self.key));
+            }
+            if accounts.iter().any(|a| a.url.as_deref().is_some_and(|u| !is_web(u))) {
+                return Some(format!("{}'s account url isn't a web page", self.key));
+            }
+            if facts.iter().any(|f| f.label.trim().is_empty() || f.value.trim().is_empty()) {
+                return Some(format!("each fact about {} needs a label and a value", self.key));
+            }
         }
         if let EntityBody::Ref { closes, .. } = &self.body
             && let Some(c) = closes.iter().find(|c| c.kind() != EntityKind::Ref || *c == &self.key)

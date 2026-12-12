@@ -50,7 +50,7 @@ import {
   whyOf,
 } from '../../shared/panel'
 import type { Messages } from '../../shared/i18n'
-import { type Answer, type Card, type Problem, actions, isNew, primary } from '../../shared/protocol'
+import { type Answer, type Card, type Entity, type Problem, actions, isNew, primary } from '../../shared/protocol'
 import { type SnoozeOption, whenText } from '../../shared/snooze'
 import { arrivalSpoken, requestSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
@@ -61,6 +61,7 @@ import { CardRow } from './CardRow'
 import { CustomSnooze } from './CustomSnooze'
 import { FeedbackPopup } from './Feedback'
 import { FilterChips, FindBar, LensButtons, type Popup } from './Lens'
+import { PeopleContext, PersonDialog, PersonPreview } from './People'
 import { Prompt } from './Prompt'
 import { SnoozeMenu } from './Snooze'
 
@@ -116,6 +117,17 @@ export function Inbox(props: {
   /** Why the last thing done with a card didn't take, by its key. */
   const [problems, setProblems] = useState<Record<string, string>>({})
   const prompt = useRef<HTMLInputElement>(null)
+  // Looked up by key, made again only when an entity changes (so rows stay drawn otherwise).
+  const entities = useMemo(() => new Map(state.view.entities.map((e) => [e.key, e])), [state.view.entities])
+  /** The person whose card is open, by key. */
+  const [person, setPerson] = useState<string | null>(null)
+  const found = person ? entities.get(person) : undefined
+  const shownPerson = found?.type === 'person' ? found : undefined
+  const personCards = shownPerson
+    ? state.view.cards.filter(
+        (c) => c.about?.includes(shownPerson.key) || c.sources?.some((m) => m.person === shownPerson.key),
+      )
+    : []
   const find = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const traced = useRef<string | null>(null)
@@ -426,125 +438,146 @@ export function Inbox(props: {
   }
 
   return (
-    <div className="inbox" onKeyDownCapture={onKey}>
-      <h1 className="sr-only">{t.inbox.heading}</h1>
-      {region}
-      <div className="prompt-row">
-        <Prompt
-          ref={prompt}
-          className="prompt"
-          data-testid="prompt"
-          aria-label={t.inbox.prompt}
-          role="combobox"
-          aria-expanded
-          aria-autocomplete="none"
-          aria-controls={listId}
-          aria-activedescendant={state.selected === null ? undefined : `${listId}-${state.selected}`}
-          placeholder={t.inbox.placeholder}
-          autoFocus
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && send()}
-        />
-        <LensButtons lens={lens} set={setLens} popup={popup} onPopup={setPopup} prompt={prompt} cards={props.cards} />
-        {/* Settings, a click away where there may be no Dock or menu bar icon to reach it by. */}
-        {props.onSettings && (
-          <button
-            type="button"
-            className="icon settings-button"
-            data-testid="open-settings"
-            aria-label={t.inbox.settings}
-            title={t.withKeys(t.inbox.settings, '⌘,')}
-            onClick={props.onSettings}
-          >
-            <Gear size={15} />
-          </button>
-        )}
-      </div>
-      <div className="divider" />
-      {(finding || lens.types.length > 0 || lens.levels.length > 0) && (
-        <div className="lens-bar">
-          {finding && (
-            <FindBar value={lens.find} onChange={(find) => setLens({ find })} onClose={closeFind} field={find} />
+    <PeopleContext value={setPerson}>
+      <div className="inbox" onKeyDownCapture={onKey}>
+        <h1 className="sr-only">{t.inbox.heading}</h1>
+        {region}
+        <div className="prompt-row">
+          <Prompt
+            ref={prompt}
+            className="prompt"
+            data-testid="prompt"
+            aria-label={t.inbox.prompt}
+            role="combobox"
+            aria-expanded
+            aria-autocomplete="none"
+            aria-controls={listId}
+            aria-activedescendant={state.selected === null ? undefined : `${listId}-${state.selected}`}
+            placeholder={t.inbox.placeholder}
+            autoFocus
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && send()}
+          />
+          <LensButtons lens={lens} set={setLens} popup={popup} onPopup={setPopup} prompt={prompt} cards={props.cards} />
+          {/* Settings, a click away where there may be no Dock or menu bar icon to reach it by. */}
+          {props.onSettings && (
+            <button
+              type="button"
+              className="icon settings-button"
+              data-testid="open-settings"
+              aria-label={t.inbox.settings}
+              title={t.withKeys(t.inbox.settings, '⌘,')}
+              onClick={props.onSettings}
+            >
+              <Gear size={15} />
+            </button>
           )}
-          <FilterChips lens={lens} set={setLens} onAdd={() => setPopup('filter')} prompt={prompt} cards={props.cards} />
         </div>
-      )}
-      {props.notice && (
-        <div className="notice" role="alert">
-          {props.notice}
+        <div className="divider" />
+        {(finding || lens.types.length > 0 || lens.levels.length > 0) && (
+          <div className="lens-bar">
+            {finding && (
+              <FindBar value={lens.find} onChange={(find) => setLens({ find })} onClose={closeFind} field={find} />
+            )}
+            <FilterChips
+              lens={lens}
+              set={setLens}
+              onAdd={() => setPopup('filter')}
+              prompt={prompt}
+              cards={props.cards}
+            />
+          </div>
+        )}
+        {props.notice && (
+          <div className="notice" role="alert">
+            {props.notice}
+          </div>
+        )}
+        {state.away && (
+          <div className="away" role="status">
+            {t.inbox.away(whyOf(t, state.away))}
+          </div>
+        )}
+        <div ref={list} className="requests" data-testid="requests">
+          <Rows
+            listId={listId}
+            state={state}
+            look={props.cards}
+            entities={entities}
+            now={now}
+            problems={problems}
+            developer={dev.on}
+            feedback={feedbackCounts}
+            onToggle={toggle}
+            onAnswer={answer}
+            onUndo={undo}
+          />
         </div>
-      )}
-      {state.away && (
-        <div className="away" role="status">
-          {t.inbox.away(whyOf(t, state.away))}
-        </div>
-      )}
-      <div ref={list} className="requests" data-testid="requests">
-        <Rows
-          listId={listId}
-          state={state}
-          look={props.cards}
-          now={now}
-          problems={problems}
-          developer={dev.on}
-          feedback={feedbackCounts}
-          onToggle={toggle}
-          onAnswer={answer}
-          onUndo={undo}
-        />
-      </div>
-      {dev.on && (
-        <FeedbackPopup
-          open={popup === 'feedback'}
-          cardKey={feedbackFor}
-          now={now}
-          onOpenChange={(open, key) => {
-            if (open && key) {
-              setFeedbackFor(key)
-              setPopup('feedback')
-            } else if (!open) setPopup((p) => (p === 'feedback' ? null : p))
-          }}
-          onSaved={() => {
-            setPopup(null)
-            announce(t.developer.saved)
-          }}
-          prompt={prompt}
-        />
-      )}
-      <SnoozeMenu
-        open={popup === 'snooze'}
-        card={snoozed ?? null}
-        at={snoozing?.at ?? 0}
-        options={props.snooze}
-        onOpenChange={(open, key) => {
-          if (open && key) openSnooze(key)
-          // Closed by what was picked in it, perhaps Custom… (which is open now).
-          else if (!open) setPopup((p) => (p === 'snooze' ? null : p))
-        }}
-        onSnooze={snooze}
-        onUnsnooze={unsnooze}
-        onCustom={() => setPopup('custom')}
-        prompt={prompt}
-      />
-      {snoozing && (
-        <CustomSnooze
-          key={snoozing.at}
-          open={popup === 'custom'}
+        {dev.on && (
+          <FeedbackPopup
+            open={popup === 'feedback'}
+            cardKey={feedbackFor}
+            now={now}
+            onOpenChange={(open, key) => {
+              if (open && key) {
+                setFeedbackFor(key)
+                setPopup('feedback')
+              } else if (!open) setPopup((p) => (p === 'feedback' ? null : p))
+            }}
+            onSaved={() => {
+              setPopup(null)
+              announce(t.developer.saved)
+            }}
+            prompt={prompt}
+          />
+        )}
+        <SnoozeMenu
+          open={popup === 'snooze'}
           card={snoozed ?? null}
-          at={snoozing.at}
-          onOpenChange={(open) => {
-            if (!open) setPopup((p) => (p === 'custom' ? null : p))
+          at={snoozing?.at ?? 0}
+          options={props.snooze}
+          onOpenChange={(open, key) => {
+            if (open && key) openSnooze(key)
+            // Closed by what was picked in it, perhaps Custom… (which is open now).
+            else if (!open) setPopup((p) => (p === 'snooze' ? null : p))
           }}
           onSnooze={snooze}
+          onUnsnooze={unsnooze}
+          onCustom={() => setPopup('custom')}
           prompt={prompt}
-          onEditOptions={() => {
-            setPopup(null)
-            api.openSettings('inbox', 'snooze')
-          }}
         />
-      )}
-    </div>
+        {snoozing && (
+          <CustomSnooze
+            key={snoozing.at}
+            open={popup === 'custom'}
+            card={snoozed ?? null}
+            at={snoozing.at}
+            onOpenChange={(open) => {
+              if (!open) setPopup((p) => (p === 'custom' ? null : p))
+            }}
+            onSnooze={snooze}
+            prompt={prompt}
+            onEditOptions={() => {
+              setPopup(null)
+              api.openSettings('inbox', 'snooze')
+            }}
+          />
+        )}
+        <PersonPreview entities={entities} onMore={setPerson} />
+        <PersonDialog
+          person={shownPerson ?? null}
+          cards={personCards}
+          now={now}
+          onClose={() => setPerson(null)}
+          onOpenCard={(key) => {
+            setPerson(null)
+            dispatch({ type: 'open', key })
+          }}
+          finalFocus={prompt}
+        />
+      </div>
+    </PeopleContext>
   )
 }
 
@@ -560,6 +593,8 @@ const Rows = memo(function Rows(props: {
   listId: string
   state: PanelState
   look: CardLook
+  /** What cards are about, by key. */
+  entities: ReadonlyMap<string, Entity>
   now: number
   problems: Record<string, string>
   /** Developer mode: each row's id shows, and each card's feedback (how much, by key). */
@@ -572,8 +607,6 @@ const Rows = memo(function Rows(props: {
   const { state, now } = props
   const t = useT()
   const all = rows(state, now)
-  // Looked up by key, made again only when an entity changes (so rows stay drawn otherwise).
-  const entities = useMemo(() => new Map(state.view.entities.map((e) => [e.key, e])), [state.view.entities])
   const anything = all.length > 0
   return (
     <>
@@ -591,7 +624,7 @@ const Rows = memo(function Rows(props: {
                 id={`${props.listId}-${r.id}`}
                 card={r.card}
                 look={props.look}
-                entities={entities}
+                entities={props.entities}
                 hidden={!r.shows}
                 selected={r.id === state.selected}
                 open={r.id === state.open}

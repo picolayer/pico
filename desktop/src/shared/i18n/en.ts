@@ -104,6 +104,15 @@ export const en = {
     closeFind: 'Close find',
   },
 
+  /** A person on a card, close up. */
+  person: {
+    more: (first: string) => `More about ${first}`,
+    close: 'Close',
+    learned: 'What Pico knows',
+    nothingYet: (first: string) => `Pico hasn't learned more about ${first} yet.`,
+    cards: 'Cards',
+  },
+
   /** What a card is about, and where it came from. */
   about: {
     from: 'From',

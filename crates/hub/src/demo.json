@@ -49,19 +49,89 @@
       "key": "person:sam",
       "type": "person",
       "name": "Sam Ortiz",
-      "handle": "sam"
+      "handle": "sam",
+      "title": "Mobile Lead",
+      "accounts": [
+        {
+          "source": "slack",
+          "handle": "sam",
+          "url": "https://acme.slack.com/team/U0SAM"
+        },
+        {
+          "source": "github",
+          "handle": "sam-ortiz",
+          "url": "https://github.com/sam-ortiz"
+        }
+      ],
+      "facts": [
+        {
+          "label": "Works on",
+          "value": "The mobile app's login and releases",
+          "source": "slack"
+        },
+        {
+          "label": "Ships",
+          "value": "Fridays, every two weeks",
+          "source": "slack"
+        },
+        {
+          "label": "Prefers",
+          "value": "A heads-up a week before breaking changes",
+          "source": "you"
+        }
+      ]
     },
     {
       "key": "person:ana",
       "type": "person",
       "name": "Ana Kovač",
-      "handle": "ana"
+      "handle": "ana",
+      "title": "Staff Engineer, Platform",
+      "accounts": [
+        {
+          "source": "slack",
+          "handle": "ana",
+          "url": "https://acme.slack.com/team/U0ANA"
+        },
+        {
+          "source": "github",
+          "handle": "anakovac",
+          "url": "https://github.com/anakovac"
+        }
+      ],
+      "facts": [
+        {
+          "label": "Works on",
+          "value": "Jobs, retries and the auth service",
+          "source": "github"
+        },
+        {
+          "label": "Reviews",
+          "value": "Most PRs to acme/platform",
+          "source": "github"
+        }
+      ]
     },
     {
       "key": "person:jo",
       "type": "person",
       "name": "Jo Baker",
-      "handle": "jo"
+      "handle": "jo",
+      "title": "SRE",
+      "accounts": [
+        {
+          "source": "slack",
+          "handle": "jo",
+          "url": "https://acme.slack.com/team/U0JO"
+        }
+      ],
+      "facts": [
+        {
+          "label": "On call",
+          "value": "This week, for ingest",
+          "source": "slack"
+        }
+      ]
     },
     {
       "key": "ref:github/acme/platform#512",

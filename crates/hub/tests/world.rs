@@ -158,6 +158,9 @@ fn an_entity_or_message_that_makes_no_sense_is_refused() {
         serde_json::json!({"key": "project:a", "type": "project", "name": "a", "part_of": "person:sam"}),
         serde_json::json!({"key": "ref:x#1", "type": "ref", "kind": "pull", "title": "x", "closes": ["person:sam"]}),
         serde_json::json!({"key": "person:x", "type": "person", "name": "X", "avatar": "file:///etc/passwd"}),
+        serde_json::json!({"key": "person:x", "type": "person", "name": "X", "accounts": [{"source": "slack", "handle": " "}]}),
+        serde_json::json!({"key": "person:x", "type": "person", "name": "X", "accounts": [{"source": "slack", "handle": "x", "url": "javascript:1"}]}),
+        serde_json::json!({"key": "person:x", "type": "person", "name": "X", "facts": [{"label": "Works on", "value": ""}]}),
         serde_json::json!({"key": "ref:x#1", "type": "ref", "kind": "pull", "title": "x", "closes": ["ref:x#1"]}),
     ];
     for json in bad {
