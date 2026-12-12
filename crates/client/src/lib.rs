@@ -9,6 +9,7 @@ use pico_protocol::{
 use serde::de::DeserializeOwned;
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
+use std::time::Duration;
 use ureq::Body;
 use ureq::http::Response;
 use ureq::typestate::WithBody;
@@ -23,7 +24,13 @@ pub struct Client {
 
 impl Client {
     pub fn new(base: impl Into<String>, token: &str) -> Client {
-        let agent = ureq::Agent::config_builder().http_status_as_error(false).build().into();
+        // A hub that hangs is an error, not a wait forever; a stream's body may take its time.
+        let agent = ureq::Agent::config_builder()
+            .http_status_as_error(false)
+            .timeout_connect(Some(Duration::from_secs(5)))
+            .timeout_recv_response(Some(Duration::from_secs(30)))
+            .build()
+            .into();
         Client { base: base.into(), authorization: format!("Bearer {token}"), agent }
     }
 

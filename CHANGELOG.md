@@ -163,6 +163,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- The hub: telling it again what it knows of a person reported as a threat no longer logs them
+  anew each time, and answers with its own count; a threat's close and its reports are logged
+  together or not at all; an extension's field is refused if its value doesn't fit how it's drawn
+  (a bar without its progress), or if what set it isn't an extension. A hub that hangs no longer
+  blocks `pico-hub card` and `demo` forever.
 - ⌘ and ↵ on the feedback popup's Save line up (both drawn as icons).
 - A card opens where it is: the list no longer scrolls to bring an opened card into view (↑ and ↓
   still keep the picked card's first row in sight).

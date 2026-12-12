@@ -77,25 +77,29 @@ fn serve(dir: &Path, args: &Serve) -> Result<()> {
     // The only writer: a second hub on the same folder would append to the same log with a view
     // of its own. Held until the process ends.
     let lock = std::fs::File::create(dir.join("hub.lock"))?;
-    lock.try_lock().map_err(|_| anyhow::anyhow!("a hub is already running for {}", dir.display()))?;
+    lock.try_lock().map_err(|e| match e {
+        std::fs::TryLockError::WouldBlock => anyhow::anyhow!("a hub is already running for {}", dir.display()),
+        std::fs::TryLockError::Error(e) => anyhow::Error::new(e).context("locking hub.lock"),
+    })?;
     let token = token(dir)?;
     let hold = args.hold_ms.map_or(HOLD_MS, i64::from);
     let hub = Arc::new(Hub::open(&dir.join("hub.db"))?.with_hold(hold));
     let listening = dir.join("hub.json");
-    tokio::runtime::Builder::new_multi_thread().enable_all().build()?.block_on(async {
-        let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
-            .await
-            .with_context(|| format!("listening on 127.0.0.1:{port}"))?;
-        let port = listener.local_addr()?.port();
-        // Whole or not at all, for a client reading it as it's written.
-        let tmp = dir.join("hub.json.tmp");
-        std::fs::write(&tmp, serde_json::to_string(&Listening { port })?)?;
-        std::fs::rename(&tmp, &listening)?;
-        tracing::info!(port, dir = %dir.display(), "listening");
-        let served = server::serve(hub, listener, &token).await;
-        let _ = std::fs::remove_file(&listening);
-        served
-    })
+    let listener =
+        std::net::TcpListener::bind(("127.0.0.1", port)).with_context(|| format!("listening on 127.0.0.1:{port}"))?;
+    listener.set_nonblocking(true)?;
+    let port = listener.local_addr()?.port();
+    // Whole or not at all, for a client reading it as it's written.
+    let tmp = dir.join("hub.json.tmp");
+    std::fs::write(&tmp, serde_json::to_string(&Listening { port })?)?;
+    std::fs::rename(&tmp, &listening)?;
+    tracing::info!(port, dir = %dir.display(), "listening");
+    let served = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(async { server::serve(hub, tokio::net::TcpListener::from_std(listener)?, &token).await });
+    let _ = std::fs::remove_file(&listening);
+    served
 }
 
 /// Put up the card in `file` (`-`: standard input).

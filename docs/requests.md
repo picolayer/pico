@@ -290,3 +290,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Popups like a person's for PRs, issues, messages (Slack threads, DMs), projects and contexts; each kind's look its own, to customize later.
 - [x] Done uses circle-check-big; ⌘ and ↵ on Save aligned.
 - [x] Done uses a plain check.
+- [x] /check: the codebase reviewed against docs/checks.md, real problems fixed.

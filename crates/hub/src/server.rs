@@ -4,12 +4,18 @@
 //! - `POST /v1/say` `{text}`: tell Pico something; the request as shown.
 //! - `POST /v1/cards` (a card's content): put a card up, as Pico; the card as shown.
 //! - `POST /v1/cards/{key}/open`: you opened it, so it's no longer new.
-//! - `POST /v1/cards/{key}/answer` (`{"type":"chose","option":id}` or `{"type":"done"}`): held for
-//!   a few seconds, then it counts and the card closes.
+//! - `POST /v1/cards/{key}/answer` (`{"type":"chose","option":id}`, `{"type":"done"}` or
+//!   `{"type":"threat"}`): held for a few seconds, then it counts and the card closes (a threat
+//!   reports whoever said what the card came from).
 //! - `POST /v1/cards/{key}/undo`: take the answer back while it's held; the card is up again.
 //! - `POST /v1/cards/{key}/snooze` `{until}` (ms since the epoch, or none): out of sight until
 //!   then, when it's up again and new; with no time, until it's brought back.
 //! - `POST /v1/cards/{key}/unsnooze`: bring a snoozed card back now.
+//! - `POST /v1/cards/{key}/fields` `{extension, field, value}`: an extension sets one of its fields
+//!   on a card (no value clears it).
+//! - `POST /v1/entities` (an entity): what's known of a person, project, context, PR or issue, or
+//!   extension, replacing what was.
+//! - `POST /v1/heard` (a message): something said elsewhere (Slack…), for cards to come from.
 //! - `GET /v1/view`: everything clients show, with its cursor.
 //! - `GET /v1/stream?after=N`: server-sent events, one patch each: first what was missed after
 //!   `N`, then every change as it happens. Reconnect with the last cursor to resume.

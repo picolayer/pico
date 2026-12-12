@@ -4,11 +4,11 @@
 
 use crate::events::{Event, Kind};
 use crate::world::World;
-use pico_protocol::{Answer, Card, CardState, Key, card_order};
-use std::collections::HashMap;
+use pico_protocol::{Answer, Card, CardState, EntityKey, Key, card_order};
+use std::collections::{BTreeMap, HashMap};
 
 /// A field's name on a card: its extension's id and its own (`ci/status`).
-pub fn field_name(extension: &pico_protocol::EntityKey, field: &str) -> String {
+fn field_name(extension: &EntityKey, field: &str) -> String {
     let id = extension.to_string();
     format!("{}/{field}", id.strip_prefix("extension:").unwrap_or(&id))
 }
@@ -47,7 +47,7 @@ impl Cards {
                     state: CardState::Up { new: true },
                     content: card.clone(),
                     sources,
-                    fields: std::collections::BTreeMap::new(),
+                    fields: BTreeMap::new(),
                 };
                 self.open.insert(e.seq, up);
                 e.seq

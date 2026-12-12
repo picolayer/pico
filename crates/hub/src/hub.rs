@@ -4,9 +4,10 @@ use crate::model::{Model, touches};
 use crate::requests::said;
 use anyhow::Result;
 use pico_protocol::{
-    Answer, Card, CardContent, CardState, Entity, EntityBody, Heard, Key, Message, Patch, Request, SetField, View,
+    Answer, Card, CardContent, CardState, Entity, EntityBody, FieldStyle, Heard, Key, Message, Patch, Request,
+    SetField, View,
 };
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::{broadcast, watch};
@@ -128,13 +129,26 @@ impl Hub {
     /// changes in the order of the log (a patch heard after a later one would be skipped).
     fn commit(&self, inner: &mut Inner, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
         let event = inner.log.append(actor, kind, at)?;
-        let patch = inner.model.apply(&event);
+        self.take_in(inner, &event);
+        Ok(event)
+    }
+
+    /// [`commit`](Self::commit) several facts that stand or fall together: all in the log, or none.
+    fn commit_all(&self, inner: &mut Inner, facts: Vec<(Actor, Kind)>, at: i64) -> Result<()> {
+        for event in inner.log.append_all(facts, at)? {
+            self.take_in(inner, &event);
+        }
+        Ok(())
+    }
+
+    /// An event just appended, into the view and out to every client.
+    fn take_in(&self, inner: &mut Inner, event: &Event) {
+        let patch = inner.model.apply(event);
         let next = inner.model.next_time();
         self.due.send_if_modified(|d| std::mem::replace(d, next) != next);
         if let Some(p) = patch {
             let _ = self.changes.send(p);
         }
-        Ok(event)
     }
 
     /// You told Pico `text`: kept in the log, shown, and sent to every client.
@@ -180,7 +194,7 @@ impl Hub {
 
     /// What's known of an entity now (all of it, replacing what was), as Pico. A subproject's
     /// project, and the issues a PR closes, must be known first.
-    pub fn claim(&self, entity: Entity) -> Result<Entity, CardError> {
+    pub fn claim(&self, mut entity: Entity) -> Result<Entity, CardError> {
         if let Some(problem) = entity.problem() {
             return Err(CardError::Invalid(problem));
         }
@@ -193,11 +207,16 @@ impl Hub {
         if let Some(k) = names.into_iter().find(|k| inner.model.entity(k).is_none()) {
             return Err(CardError::Unknown(Key::Entity(k.clone())));
         }
-        if inner.model.entity(&entity.key) == Some(&entity) {
-            return Ok(entity);
+        // A person's count of reports is the hub's, whatever the claim says.
+        if let EntityBody::Person { reported, .. } = &mut entity.body {
+            *reported = match inner.model.entity(&entity.key).map(|e| &e.body) {
+                Some(EntityBody::Person { reported, .. }) => *reported,
+                _ => 0,
+            };
         }
-        let event = self.commit(&mut inner, Actor::Pico, Kind::Claimed { entity }, self.now())?;
-        let Kind::Claimed { entity } = event.kind else { unreachable!("just claimed") };
+        if inner.model.entity(&entity.key) != Some(&entity) {
+            self.commit(&mut inner, Actor::Pico, Kind::Claimed { entity: entity.clone() }, self.now())?;
+        }
         Ok(entity)
     }
 
@@ -268,12 +287,19 @@ impl Hub {
         }
         let mut inner = self.inner();
         let card = inner.card(key)?.seq;
-        let offered = match inner.model.entity(&set.extension).map(|e| &e.body) {
-            Some(EntityBody::Extension { fields, .. }) => fields.iter().any(|f| f.id == set.field),
-            _ => return Err(CardError::Unknown(Key::Entity(set.extension))),
+        let spec = match inner.model.entity(&set.extension).map(|e| &e.body) {
+            Some(EntityBody::Extension { fields, .. }) => fields.iter().find(|f| f.id == set.field),
+            Some(_) => return Err(CardError::Invalid(format!("{} isn't an extension", set.extension))),
+            None => return Err(CardError::Unknown(Key::Entity(set.extension))),
         };
-        if !offered {
+        let Some(spec) = spec else {
             return Err(CardError::Invalid(format!("{} offers no field {:?}", set.extension, set.field)));
+        };
+        // A bar has a progress; a tag or text has none.
+        if let Some(v) = &set.value
+            && v.progress.is_some() != (spec.style == FieldStyle::Progress)
+        {
+            return Err(CardError::Invalid(format!("{} is drawn as {:?}", set.field, spec.style)));
         }
         let kind = Kind::CardField { card, extension: set.extension, field: set.field, value: set.value };
         self.commit(&mut inner, Actor::Pico, kind, self.now())?;
@@ -300,31 +326,24 @@ impl Hub {
             let mut inner = self.inner();
             let now = self.now();
             let due = inner.model.next_due(now);
-            // A threat closing: whoever said what it came from is reported, each once.
-            let reported: Vec<_> = match &due {
-                Some(Due::Close(card, Answer::Threat)) => {
-                    let mut people: Vec<_> = inner
-                        .model
-                        .card(&Key::Card(*card))
-                        .into_iter()
-                        .flat_map(|c| c.sources.iter().filter_map(|m| m.heard.person.clone()))
-                        .filter(|p| inner.model.entity(p).is_some())
-                        .collect();
-                    let mut seen = std::collections::HashSet::new();
-                    people.retain(|p| seen.insert(p.clone()));
-                    people.into_iter().map(|person| Kind::Reported { person, card: *card }).collect()
-                }
-                _ => vec![],
-            };
-            let kind = match due {
+            let kind = match &due {
                 None => return Ok(settled),
-                Some(Due::Close(card, answer)) => Kind::CardClosed { card, answer },
-                Some(Due::Wake(card)) => Kind::CardWoke { card },
+                Some(Due::Close(card, answer)) => Kind::CardClosed { card: *card, answer: answer.clone() },
+                Some(Due::Wake(card)) => Kind::CardWoke { card: *card },
             };
-            self.commit(&mut inner, Actor::Pico, kind, now)?;
-            for kind in reported {
-                self.commit(&mut inner, Actor::You, kind, now)?;
+            let mut events = vec![(Actor::Pico, kind)];
+            // A threat closing: whoever said what it came from is reported, each once, by you (it
+            // was your answer), with the close or not at all.
+            if let Some(Due::Close(card, Answer::Threat)) = due {
+                let people: BTreeSet<_> = inner
+                    .model
+                    .card(&Key::Card(card))
+                    .into_iter()
+                    .flat_map(|c| c.sources.iter().filter_map(|m| m.heard.person.clone()))
+                    .collect();
+                events.extend(people.into_iter().map(|person| (Actor::You, Kind::Reported { person, card })));
             }
+            self.commit_all(&mut inner, events, now)?;
             settled += 1;
         }
     }

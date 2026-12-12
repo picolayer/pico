@@ -135,12 +135,16 @@ fn asked_to_stop_the_hub_ends_its_streams_and_exits_keeping_what_was_said() {
 
     // A client still listening must not keep the hub from stopping.
     let (done, ended) = mpsc::channel();
+    let (heard, listening) = mpsc::channel();
     let listener = hub.client.clone();
     std::thread::spawn(move || {
-        let _ = listener.stream(0, |_| true);
+        let _ = listener.stream(0, |_| {
+            let _ = heard.send(());
+            true
+        });
         let _ = done.send(());
     });
-    std::thread::sleep(Duration::from_millis(100));
+    listening.recv_timeout(Duration::from_secs(5)).expect("the stream catches up");
 
     hub.client.stop().unwrap();
     ended.recv_timeout(Duration::from_secs(5)).expect("the stream ends");

@@ -13,7 +13,7 @@ use std::sync::Arc;
 pub enum Actor {
     /// The person using Pico.
     You,
-    /// Pico itself: its code and rules (and, for now, whatever puts cards up through the API).
+    /// Pico itself: its code and rules, and whatever puts cards up through the API.
     Pico,
 }
 
@@ -200,13 +200,15 @@ impl Log {
 
     /// Add a fact at the end of the log.
     pub fn append(&mut self, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
-        let id = uuid::Uuid::now_v7().to_string();
-        let seq: i64 = self.conn.query_row(
-            "INSERT INTO events (id, at, actor, kind, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING seq",
-            params![id, at, actor.as_str(), kind.name(), serde_json::to_string(&kind)?],
-            |r| r.get(0),
-        )?;
-        Ok(Event { seq: u64::try_from(seq)?, id, at, actor, kind })
+        insert(&self.conn, actor, kind, at)
+    }
+
+    /// Add facts at the end of the log, all of them or (if one fails) none.
+    pub fn append_all(&mut self, facts: Vec<(Actor, Kind)>, at: i64) -> Result<Vec<Event>> {
+        let tx = self.conn.transaction()?;
+        let events = facts.into_iter().map(|(actor, kind)| insert(&tx, actor, kind, at)).collect::<Result<_>>()?;
+        tx.commit()?;
+        Ok(events)
     }
 
     /// Every fact after `seq`, oldest first.
@@ -229,6 +231,16 @@ impl Log {
         })
         .collect()
     }
+}
+
+fn insert(conn: &Connection, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
+    let id = uuid::Uuid::now_v7().to_string();
+    let seq: i64 = conn.query_row(
+        "INSERT INTO events (id, at, actor, kind, body) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING seq",
+        params![id, at, actor.as_str(), kind.name(), serde_json::to_string(&kind)?],
+        |r| r.get(0),
+    )?;
+    Ok(Event { seq: u64::try_from(seq)?, id, at, actor, kind })
 }
 
 #[cfg(test)]

@@ -44,8 +44,9 @@ impl World {
                 if let EntityBody::Person { reported, .. } = &mut entity.body {
                     *reported = self.reported.get(&entity.key).copied().unwrap_or(0);
                 }
-                self.entities.insert(entity.key.clone(), entity.clone());
-                Some(Key::Entity(entity.key))
+                let key = entity.key.clone();
+                self.entities.insert(key.clone(), entity);
+                Some(Key::Entity(key))
             }
             Kind::Reported { person, .. } => {
                 let n = self.reported.entry(person.clone()).or_default();
