@@ -7,8 +7,18 @@
 // Its window is always there, see-through: this page tells the app where the island is, and the
 // pointer goes through everywhere else.
 
-import { type CSSProperties, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { flushSync } from 'react-dom'
+import { hovering } from '../../shared/hover'
 import { ISLAND, type IslandShape, type Rect, STAND_IN_WIDTH } from '../../shared/surfaces'
 import { useApi } from '../api'
 import { FIRST_LOOK } from '../../shared/cards'
@@ -21,10 +31,6 @@ type Phase = 'rest' | 'open' | 'closing'
 
 /** How long it takes to go back into the notch (styles.css, .island). */
 const CLOSING_MS = 200
-
-/** The pointer resting on the notch this long opens it; off the island this long, it closes. */
-const HOVER_OPEN_MS = 70
-const HOVER_CLOSE_MS = 90
 
 /** How far its sides curve out into the top edge (styles.css, .island-shape's room for them). */
 const EAR = 10
@@ -80,18 +86,21 @@ export function Island() {
   }, [api])
   const opens = shown?.settings.config.app.island_opens ?? 'hover'
   // Opening on hover: the pointer resting on the notch opens it; leaving the island closes it,
-  // unless you've started typing in it.
-  const hovering = useRef<number | undefined>(undefined)
+  // unless you've started typing in it (shared/hover.ts).
+  const hover = useMemo(
+    () =>
+      hovering(
+        () => api.openIsland(),
+        () => api.dismiss(),
+      ),
+    [api],
+  )
   const onPointer = useEffectEvent((inside: boolean) => {
     setPointerOn(inside)
-    clearTimeout(hovering.current)
-    if (opens !== 'hover') return
-    const typing = typed.current
-    if (inside && phase !== 'open') hovering.current = window.setTimeout(() => api.openIsland(), HOVER_OPEN_MS)
-    else if (!inside && phase === 'open' && !typing) {
-      hovering.current = window.setTimeout(() => api.dismiss(), HOVER_CLOSE_MS)
-    }
+    if (opens === 'hover') hover.pointer(inside, { open: phase === 'open', typing: typed.current })
+    else hover.cancel()
   })
+  useEffect(() => hover.cancel, [hover])
   useEffect(() => api.onIslandPointer((inside) => onPointer(inside)), [api])
   const island = useRef<HTMLDivElement>(null)
   const onOpen = useEffectEvent((s: IslandShape) => {
@@ -198,6 +207,7 @@ export function Island() {
         className="island"
         data-testid="island"
         data-phase={phase}
+        data-pointer={pointerOn || undefined}
         data-settled={settled || undefined}
         data-width={width}
         data-height={height}

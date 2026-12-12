@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron, type ElectronApplication, type Page, test as base } from '@playwright/test'
 import type { Page as PageName } from '../src/main/pages'
-import type { SurfaceName } from '../src/shared/config'
+import { type Config, parse, type SurfaceName } from '../src/shared/config'
 import type { Card, CardContent, Entity, FieldValue, Message, Request } from '../src/shared/protocol'
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -20,8 +20,10 @@ export interface Running {
   dir: string
 }
 
-/** Every app a test launched, closed after it whatever happened (a failed assertion skips the
- * test's own close): no app, and no hub of its own, left running. */
+/** Every app a test launched, closed after it whatever happened: no app, and no hub of its own,
+ * left running. Tests leave closing to it (closing one themselves only to launch again). It has
+ * its own time for that, not the test's: with Settings open, an app can take seconds to quit on a
+ * busy machine. */
 const launched: ElectronApplication[] = []
 export const test = base.extend<{ closesApps: void }>({
   closesApps: [
@@ -30,21 +32,33 @@ export const test = base.extend<{ closesApps: void }>({
       await use()
       for (const app of launched.splice(0)) await app.close().catch(() => {})
     },
-    { auto: true },
+    { auto: true, timeout: 60_000 },
   ],
 })
 
 /** The page each view draws. */
 export const PAGES: Record<SurfaceName, PageName> = { spotlight: 'panel', window: 'window', island: 'island' }
 
-/** The app over the data in `dir` (a fresh folder unless given), with `args`, opening as `view`
- * (written into a fresh folder's config.toml; the spotlight panel unless given). */
-export async function launch(
-  opts: { dir?: string; args?: string[]; view?: SurfaceName; env?: Record<string, string> } = {},
-): Promise<Running> {
+export interface LaunchOptions {
+  /** The data folder: a fresh one unless given. */
+  dir?: string
+  args?: string[]
+  /** The view Pico opens as (the spotlight panel unless given): written into config.toml as
+   * `[app] view`. */
+  view?: SurfaceName
+  /** More of config.toml, after the view's line (so it can go on with `[app]`'s keys). Neither is
+   * written over a config.toml already there. */
+  config?: string
+  env?: Record<string, string>
+}
+
+/** The app over the data in `dir`, with `args`, opening as `view`. */
+export async function launch(opts: LaunchOptions = {}): Promise<Running> {
   const dir = opts.dir ?? mkdtempSync(join(tmpdir(), 'pico-e2e-'))
   const config = join(dir, 'config.toml')
-  if (opts.view && !existsSync(config)) writeFileSync(config, `[app]\nview = "${opts.view}"\n`)
+  if ((opts.view || opts.config) && !existsSync(config)) {
+    writeFileSync(config, `${opts.view ? `[app]\nview = "${opts.view}"\n` : ''}${opts.config ?? ''}`)
+  }
   const app = await electron.launch({
     // PICO_CHROMIUM: Chromium switches to try (say, a GPU backend), in profiles.
     args: ['.', ...(opts.args ?? []), ...(process.env.PICO_CHROMIUM?.split(' ').filter(Boolean) ?? [])],
@@ -55,6 +69,17 @@ export async function launch(
   const view = await page(app, PAGES[opts.view ?? 'spotlight'])
   return { app, view, dir }
 }
+
+/** The app opened on Settings (at `category`, or where Settings opens), and config.toml as it's
+ * written now. */
+export async function openSettings(opts: Omit<LaunchOptions, 'args'> & { category?: string } = {}) {
+  const running = await launch({ ...opts, args: ['--settings', ...(opts.category ? [opts.category] : [])] })
+  const settings = await page(running.app, 'settings')
+  return { ...running, settings, written: () => written(running.dir) }
+}
+
+/** config.toml in `dir`, as written now. */
+export const written = (dir: string): Config => parse(readFileSync(join(dir, 'config.toml'), 'utf8'))
 
 /** The window showing `name`.html, once it's open. */
 export async function page(app: ElectronApplication, name: PageName): Promise<Page> {

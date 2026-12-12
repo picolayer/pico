@@ -3,11 +3,8 @@
 // Inbox → Cards, off until you place it, and all of them on a card opened. No extension's code runs
 // in Pico.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { expect } from '@playwright/test'
-import { parse } from '../src/shared/config'
-import { claim, launch, page, putUp, setField, test } from './app'
+import { claim, openSettings, putUp, setField, test } from './app'
 
 const CI = {
   key: 'extension:ci',
@@ -20,14 +17,12 @@ const CI = {
 }
 
 test("an extension's fields are parts to place in Settings; placed, a card shows them as set, and open, all of them", async () => {
-  const { app, view, dir } = await launch({ args: ['--settings', 'inbox'] })
+  const { app, view, dir, settings, written } = await openSettings({ category: 'inbox' })
   await app.evaluate(({ shell }) => {
     const g = globalThis as { opened?: string[] }
     g.opened = []
     shell.openExternal = async (url: string) => void g.opened?.push(url)
   })
-  const settings = await page(app, 'settings')
-  const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8'))
   const card = await putUp(dir, { kind: 'note', priority: 'p2', title: 'The deploy stopped' })
 
   // Declared while Settings is open: its fields come into the list, off.
@@ -71,5 +66,4 @@ test("an extension's fields are parts to place in Settings; placed, a card shows
   // Cleared, it's gone.
   await setField(dir, card.key, 'extension:ci', 'status', null)
   await expect(row.locator('.tag.ext')).toHaveCount(0)
-  await app.close()
 })

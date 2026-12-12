@@ -2,17 +2,13 @@
 // keyboard, Custom snooze (a day from the calendar at a time, or a while from now), Show snoozed
 // and Unsnooze, and Settings → Inbox → Snooze changing what every menu offers.
 
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { type Page, expect } from '@playwright/test'
-import { parse } from '../src/shared/config'
 import { snoozeText } from '../src/shared/snooze'
-import { launch, page, putUp, test } from './app'
+import { launch, page, putUp, test, written } from './app'
 
 const options = (v: Page) =>
   v.getByTestId('snooze-option').evaluateAll((items) => items.map((i) => i.firstElementChild?.textContent ?? ''))
-const snoozedOptions = (dir: string) =>
-  parse(readFileSync(join(dir, 'config.toml'), 'utf8')).inbox.snooze.options.map(snoozeText)
+const snoozedOptions = (dir: string) => written(dir).inbox.snooze.options.map(snoozeText)
 
 async function twoCards() {
   const running = await launch()
@@ -28,7 +24,7 @@ async function twoCards() {
 }
 
 test('under the pointer a card shows its snooze button; the menu offers what Settings says, soonest first, and a pick puts the card out of sight', async () => {
-  const { app, view: v } = await twoCards()
+  const { view: v } = await twoCards()
   const [deploy, green] = [v.getByTestId('card').nth(0), v.getByTestId('card').nth(1)]
   await expect(deploy.getByTestId('snooze')).toBeHidden()
   await green.hover()
@@ -66,11 +62,10 @@ test('under the pointer a card shows its snooze button; the menu offers what Set
   await v.getByTestId('unsnooze').click()
   await expect(green).toHaveAttribute('data-state', 'up')
   await expect(v.getByTestId('announced')).toHaveText('CI is green again is back')
-  await app.close()
 })
 
 test('⌘S snoozes the card picked from the keyboard, open or not; Indefinitely keeps it until it’s brought back', async () => {
-  const { app, view: v } = await twoCards()
+  const { view: v } = await twoCards()
   const prompt = v.getByTestId('prompt')
   await prompt.press('ArrowDown')
   await prompt.press('ArrowRight')
@@ -96,7 +91,6 @@ test('⌘S snoozes the card picked from the keyboard, open or not; Indefinitely 
   await v.getByTestId('show-snoozed').click()
   await v.keyboard.press('Escape')
   await expect(deploy.getByTestId('snoozed-until')).toHaveText('Snoozed')
-  await app.close()
 })
 
 test('Custom snooze: a day from the calendar at a time typed, or a while from now; a time gone can’t be had', async () => {
@@ -156,7 +150,6 @@ test('Custom snooze: a day from the calendar at a time typed, or a while from no
   await expect(v.getByTestId('custom-snooze')).toBeHidden()
   const s = await page(app, 'settings')
   await expect(s.getByTestId('snooze-options')).toBeInViewport()
-  await app.close()
 })
 
 test('Settings → Inbox → Snooze: options changed, added and removed are written to config.toml and every menu offers them', async () => {
@@ -222,11 +215,10 @@ test('Settings → Inbox → Snooze: options changed, added and removed are writ
   await s.getByTestId('snooze-defaults').click()
   await expect.poll(() => snoozedOptions(dir)[0]).toBe('in 15 minutes')
   await expect(rows).toHaveCount(6)
-  await app.close()
 })
 
 test('a card going while its menu is open (snoozed by it) leaves the menu where it was, not in the window’s corner', async () => {
-  const { app, view: v } = await twoCards()
+  const { view: v } = await twoCards()
   const green = v.getByTestId('card').nth(1)
   await green.hover()
   await green.getByTestId('snooze').click()
@@ -242,5 +234,4 @@ test('a card going while its menu is open (snoozed by it) leaves the menu where 
   await v.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   const after = (await menu.boundingBox())!
   expect([Math.round(after.x), Math.round(after.y)]).toEqual([Math.round(before.x), Math.round(before.y)])
-  await app.close()
 })

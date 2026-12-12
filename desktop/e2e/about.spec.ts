@@ -3,8 +3,7 @@
 // a card's row shows them on its second line, and open, it shows them in full: the message quoted,
 // with a link to where it was said, each PR and issue with how it stands, the people by name.
 
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import type { Entity } from '../src/shared/protocol'
@@ -76,7 +75,7 @@ async function aboutAuth(env: Record<string, string> = {}) {
 }
 
 test("a card's second line says what it's about: context, project path, PRs, where it came from, people", async () => {
-  const { app, view } = await aboutAuth()
+  const { view } = await aboutAuth()
   const second = view.getByTestId('card').locator('.more-line')
   await expect(second.locator('.context')).toHaveText('Work')
   await expect(second.locator('.project')).toHaveText('platform › auth')
@@ -88,7 +87,6 @@ test("a card's second line says what it's about: context, project path, PRs, whe
   // Those it names, then whoever said what it came from.
   await expect(second.locator('.initials')).toHaveText(['AK', 'SO'])
   await expect(second.locator('.initials').first()).toHaveAttribute('title', 'Ana Kovač')
-  await app.close()
 })
 
 test('open, a card shows the message it came from quoted, its PRs with how they stand, and the people; links open in the browser', async () => {
@@ -130,29 +128,26 @@ test('open, a card shows the message it came from quoted, its PRs with how they 
   // The click kept the cursor in the prompt, and the card open.
   await expect(prompt).toBeFocused()
   await expect(about).toBeVisible()
-  await app.close()
 })
 
 test('a PR claimed again (merged) changes on the card as it happens', async () => {
-  const { app, view, dir } = await aboutAuth()
+  const { view, dir } = await aboutAuth()
   const ref = view.getByTestId('card').locator('.more-line .ref').last()
   await expect(ref).toHaveClass(/open/)
   const pr = WORLD.find((e) => e.key === 'ref:github/acme/platform#530')!
   await claim(dir, { ...pr, state: 'merged', checks: 'passing' } as Entity)
   await expect(ref).toHaveClass(/merged/)
   await expect(ref.locator('svg')).toHaveClass(/lucide-git-merge/)
-  await app.close()
 })
 
 test('on a card of two lines, Snooze sits beside the first, not between them', async () => {
-  const { app, view } = await aboutAuth()
+  const { view } = await aboutAuth()
   const card = view.getByTestId('card')
   await card.hover()
   const button = (await card.getByTestId('snooze').boundingBox())!
   const first = (await card.locator('.parts').first().boundingBox())!
   const middle = (b: { y: number; height: number }) => b.y + b.height / 2
   expect(Math.abs(middle(button) - middle(first))).toBeLessThan(2)
-  await app.close()
 })
 
 test('under the pointer, what the buttons would cover on the first line is taken out, the title shortening instead', async () => {
@@ -165,9 +160,7 @@ test('under the pointer, what the buttons would cover on the first line is taken
     ['["type", "title", "age"]', long, ['status']],
     ['["type", "title", "age"]', 'CI is green', []],
   ] as const) {
-    const dir = mkdtempSync(join(tmpdir(), 'pico-about-'))
-    writeFileSync(join(dir, 'config.toml'), `[inbox.cards]\nshow = ${show}\n[developer]\nenabled = true\n`)
-    const { app, view } = await launch({ dir })
+    const { app, view, dir } = await launch({ config: `[inbox.cards]\nshow = ${show}\n[developer]\nenabled = true\n` })
     await putUp(dir, { kind: 'note', priority: 'p0', title })
     const card = view.getByTestId('card')
     await card.hover()
@@ -193,7 +186,7 @@ test('under the pointer, what the buttons would cover on the first line is taken
 })
 
 test('people show as Settings says: avatars, or tags with their username, full or first name, their avatar in it or not', async () => {
-  const { app, view, dir } = await aboutAuth()
+  const { view, dir } = await aboutAuth()
   const people = () => view.getByTestId('card').locator('.more-line .people > *')
   await expect(people()).toHaveText(['AK', 'SO'])
   // Ana has no username: her name stands in.
@@ -210,7 +203,6 @@ test('people show as Settings says: avatars, or tags with their username, full o
   await expect(people().locator('.initials')).toHaveCount(2)
   writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "avatar-first-name"\n')
   await expect(people()).toHaveText(['AKAna', 'SOSam'])
-  await app.close()
 })
 
 test("a person's picture shows as their avatar, their initials while it can't", async () => {
@@ -234,7 +226,6 @@ test("a person's picture shows as their avatar, their initials while it can't", 
   }, png.toString('base64'))
   await claim(dir, { key: 'person:ana', type: 'person', name: 'Ana Kovač', avatar: 'https://avatars.example/ana.png' })
   await expect(ana.locator('img')).toHaveJSProperty('naturalWidth', 1)
-  await app.close()
 })
 
 test('a person under the pointer says who they are; More about them, or a click, opens all Pico knows of them', async () => {
@@ -276,19 +267,17 @@ test('a person under the pointer says who they are; More about them, or a click,
   await expect(dialog).toContainText("Pico hasn't learned more about Ana yet.")
   await view.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
-  await app.close()
 })
 
 test('a card about nothing shows one line, as before', async () => {
-  const { app, view, dir } = await launch()
+  const { view, dir } = await launch()
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
   await expect(view.getByTestId('card')).toHaveCount(1)
   await expect(view.getByTestId('card').locator('.parts')).toHaveCount(1)
-  await app.close()
 })
 
 test('a card reported as a threat goes (Undo takes it back); whoever said what it came from is reported', async () => {
-  const { app, view, dir } = await aboutAuth({ PICO_HOLD_MS: '1500' })
+  const { view, dir } = await aboutAuth({ PICO_HOLD_MS: '1500' })
   // Another card about Sam, to see the report on.
   await putUp(dir, { kind: 'note', priority: 'p3', title: 'Sam shipped 2.4', about: ['person:sam'] })
   const reported = () =>
@@ -309,13 +298,10 @@ test('a card reported as a threat goes (Undo takes it back); whoever said what i
   await expect(reported()).toHaveClass(/reported/)
   await reported().hover()
   await expect(view.getByTestId('preview').getByTestId('reported')).toHaveText('Reported as a threat')
-  await app.close()
 })
 
 test("a card's buttons, under the pointer, from the right: Done, Snooze, Report, then developer mode's Feedback", async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pico-about-'))
-  writeFileSync(join(dir, 'config.toml'), '[developer]\nenabled = true\n')
-  const { app, view } = await launch({ dir })
+  const { view, dir } = await launch({ config: '[developer]\nenabled = true\n' })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
   const card = view.getByTestId('card')
   await card.hover()
@@ -329,7 +315,6 @@ test("a card's buttons, under the pointer, from the right: Done, Snooze, Report,
   expect(feedback).toBeLessThan(threat)
   expect(threat).toBeLessThan(snooze)
   expect(snooze).toBeLessThan(finish)
-  await app.close()
 })
 
 test('under the pointer, a PR, an issue, the message, the project and the context each say more about themselves', async () => {
@@ -373,5 +358,4 @@ test('under the pointer, a PR, an issue, the message, the project and the contex
   await expect(preview).toContainText('1 card in the inbox')
   await show('context:work')
   await expect(preview.locator('.peek-head')).toHaveText('Work')
-  await app.close()
 })

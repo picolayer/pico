@@ -4,6 +4,7 @@ import type { Card, Entity } from '../src/shared/protocol'
 import { messages } from '../src/shared/i18n'
 import { arrivalSpoken, cardBodySpoken, cardSpoken, requestSpoken } from '../src/shared/spoken'
 import { agoSpoken } from '../src/shared/time'
+import { card as aCard } from './fixtures'
 
 const en = messages('en')
 
@@ -11,24 +12,7 @@ const NOW = 1_800_000_000_000
 /** A card about nothing, from nothing. */
 const NOTHING: About = { project: [], refs: [], people: [], sources: [] }
 
-const card = (over: Partial<Card> = {}): Card =>
-  ({
-    key: 'c1',
-    seq: 1,
-    at: NOW - 4 * 60_000,
-    state: 'up',
-    new: true,
-    kind: 'choice',
-    priority: 'p0',
-    title: 'The deploy stopped',
-    summary: 'Retry, or roll back?',
-    blocks: [],
-    options: [
-      { id: 'r', label: 'Retry' },
-      { id: 'b', label: 'Roll back' },
-    ],
-    ...over,
-  }) as Card
+const card = (over: Partial<Card> = {}) => aCard({ at: NOW - 4 * 60_000, ...over })
 
 describe('what a screen reader says for the inbox', () => {
   it('says how long ago in words', () => {

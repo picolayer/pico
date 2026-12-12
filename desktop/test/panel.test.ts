@@ -13,25 +13,22 @@ import {
 } from '../src/shared/protocol'
 import { messages } from '../src/shared/i18n'
 import { ago } from '../src/shared/time'
+import { card as aCard } from './fixtures'
 
 const en = messages('en')
 
 const req = (seq: number, text: string, at = 0): Request => ({ key: `k${seq}`, seq, text, at })
 const asItem = (r: Request): Item => ({ item: 'request', ...r })
 const card = (seq: number, kind: Card['kind'], priority: Priority, more: Partial<Card> = {}): Card =>
-  ({
-    key: `c${seq}`,
+  aCard({
     seq,
-    at: 0,
-    new: true,
-    state: 'up',
     kind,
     priority,
     title: `card ${seq}`,
-    blocks: [],
+    summary: undefined,
     options: kind === 'choice' ? [{ id: 'a', label: 'A' }] : [],
     ...more,
-  }) as Card
+  })
 const up = (c: Card) => ({ cursor: c.seq, key: c.key, value: { item: 'card' as const, ...c } })
 
 describe('the view', () => {

@@ -2,12 +2,10 @@
 // Pico logs what it does (developer/telemetry.jsonl), and cards take feedback beside Snooze
 // (developer/feedback.jsonl), kept with the card as it was; off, none of it.
 
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
-import { parse } from '../src/shared/config'
-import { launch, page, putUp, sayElsewhere, test } from './app'
+import { launch, openSettings, page, putUp, sayElsewhere, test } from './app'
 
 type Line = Record<string, unknown> & { event: string }
 const logged = (dir: string): Line[] => {
@@ -22,9 +20,8 @@ const logged = (dir: string): Line[] => {
 const events = (dir: string) => logged(dir).map((l) => l.event)
 
 async function developing() {
-  const dir = mkdtempSync(join(tmpdir(), 'pico-developer-'))
-  writeFileSync(join(dir, 'config.toml'), '[developer]\nenabled = true\n')
-  const running = await launch({ dir })
+  const running = await launch({ config: '[developer]\nenabled = true\n' })
+  const { dir } = running
   await sayElsewhere(dir, 'check the deploy')
   await putUp(dir, {
     kind: 'choice',
@@ -39,13 +36,12 @@ async function developing() {
 }
 
 test('Settings → General → Developer turns developer mode on and off: every row shows its id', async () => {
-  const { app, view: v, dir } = await launch({ args: ['--settings', 'general'] })
+  const { view: v, settings: s, dir, written } = await openSettings({ category: 'general' })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green again' })
   await expect(v.getByTestId('card')).toHaveCount(1)
   await expect(v.getByTestId('dev-id')).toHaveCount(0)
-  const s = await page(app, 'settings')
   await s.getByTestId('developer-mode').click()
-  await expect.poll(() => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).developer.enabled).toBe(true)
+  await expect.poll(() => written().developer.enabled).toBe(true)
   await expect(s.getByTestId('show-telemetry')).toBeVisible()
   await expect(s.getByTestId('feedback-count')).toHaveText('0 comments')
   await expect(v.getByTestId('card').getByTestId('dev-id')).toHaveText(/^c\d+$/)
@@ -54,19 +50,22 @@ test('Settings → General → Developer turns developer mode on and off: every 
   await expect(v.getByTestId('dev-id')).toHaveCount(0)
   await expect(s.getByTestId('show-telemetry')).toBeHidden()
   await expect.poll(() => events(dir)).toContain('telemetry.stopped')
-  await app.close()
 })
 
 /** The second line, as cards first look. */
 const SECOND = ['context', 'project', 'refs', 'source', 'people']
 
 test('Settings → Inbox → Cards lists the id among the parts in developer mode only; moved, it moves on every row', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pico-developer-'))
-  writeFileSync(join(dir, 'config.toml'), '[developer]\nenabled = true\n')
-  const { app, view: v } = await launch({ dir, args: ['--settings', 'inbox'] })
+  const {
+    view: v,
+    settings: s,
+    dir,
+    written,
+  } = await openSettings({
+    category: 'inbox',
+    config: '[developer]\nenabled = true\n',
+  })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green again' })
-  const s = await page(app, 'settings')
-  const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8'))
   // Ahead of the rest by default, in the preview as on the rows.
   await expect(s.locator('.part').first()).toHaveAttribute('data-testid', 'part-id')
   await expect(s.getByTestId('card-preview').getByTestId('dev-id').first()).toHaveText('c12')
@@ -97,7 +96,6 @@ test('Settings → Inbox → Cards lists the id among the parts in developer mod
   await expect
     .poll(() => written().inbox.cards.show)
     .toEqual([['unread', 'priority', 'type', 'title', 'id', 'age', 'summary', 'spacer'], SECOND])
-  await app.close()
 })
 
 test('the log has what happened: the hub’s calls and changes, each key and how soon it showed, cards opened and answered, errors', async () => {
@@ -197,7 +195,6 @@ test('feedback beside Snooze is kept with the card as it was; the row and Settin
   )
   const s = await page(app, 'settings')
   await expect(s.getByTestId('feedback-count')).toHaveText('1 comment')
-  await app.close()
 })
 
 test('with developer mode off nothing is logged, and rows have no ids or feedback', async () => {
