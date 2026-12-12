@@ -205,11 +205,12 @@ export function CardDesigner(props: {
   }, [order])
 
   const grab = (e: ReactPointerEvent<HTMLButtonElement>, from: number) => {
-    if (e.button !== 0) return
+    // Rows move by a part's height as drawn (--part-height: it follows the text size).
+    const part = e.currentTarget.closest('.part')
+    if (e.button !== 0 || !part) return
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
-    const row = e.currentTarget.closest('.part')?.getBoundingClientRect().height ?? 40
-    setDrag({ from, to: from, y: e.clientY, dy: 0, row })
+    setDrag({ from, to: from, y: e.clientY, dy: 0, row: part.getBoundingClientRect().height })
   }
   const follow = (e: ReactPointerEvent) => {
     if (!drag) return
