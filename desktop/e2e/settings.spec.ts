@@ -276,7 +276,7 @@ test('Inbox → Cards: one to three lines; a part moves onto another line past w
   await app.close()
 })
 
-test("Inbox → Cards: each type's icon is picked from a grid, by search or a click; Restore Defaults undoes it all", async () => {
+test("Inbox → Icons: each type's icon is picked from a grid, by search or a click; each section's ↺ restores its own", async () => {
   const { app, settings, written, view, dir } = await openSettings('inbox')
   await settings.getByTestId('decision-icon').click()
   await expect(settings.getByTestId('decision-icon-search')).toBeFocused()
@@ -297,11 +297,19 @@ test("Inbox → Cards: each type's icon is picked from a grid, by search or a cl
   await expect(view.getByTestId('check-note').locator('svg')).toHaveClass(/lucide-info/)
   await view.keyboard.press('Escape')
 
+  // Each section's ↺ shows only once it has something to restore, and restores only its own.
+  const first = defaultCardLook()
+  await expect(settings.getByTestId('cards-defaults')).toBeHidden()
   await settings.getByTestId('show-summary').click()
-  await expect.poll(() => written().inbox.cards.show).not.toContain('summary')
+  await settings.getByTestId('people-name').click()
+  await expect.poll(() => written().inbox.cards.people).toBe('name')
   await settings.getByTestId('cards-defaults').click()
-  await expect.poll(() => written().inbox.cards).toEqual(defaultCardLook())
+  await expect.poll(() => written().inbox.cards).toEqual({ ...first, decision_icon: 'scale', note_icon: 'info' })
+  await expect(settings.getByTestId('cards-defaults')).toBeHidden()
+  await settings.getByTestId('icons-defaults').click()
+  await expect.poll(() => written().inbox.cards).toEqual(first)
   await expect(view.locator('[data-testid=card] svg.lead.lucide-signpost')).toHaveCount(1)
+  await expect(settings.getByTestId('icons-defaults')).toBeHidden()
   await app.close()
 })
 

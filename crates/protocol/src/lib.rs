@@ -195,6 +195,9 @@ pub enum EntityBody {
         /// Their handle where they're from (`ana` on Slack or GitHub).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         handle: Option<Arc<str>>,
+        /// Their picture, a web page's image (Slack's, GitHub's).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        avatar: Option<String>,
     },
     Project {
         name: Arc<str>,
@@ -259,7 +262,8 @@ impl Entity {
             return Some(format!("{} isn't a {} key", self.key, self.body.kind().as_str()));
         }
         let (name, url, part_of) = match &self.body {
-            EntityBody::Person { name, .. } | EntityBody::Context { name } => (name, None, None),
+            EntityBody::Person { name, avatar, .. } => (name, avatar.as_ref(), None),
+            EntityBody::Context { name } => (name, None, None),
             EntityBody::Project { name, url, part_of } => (name, url.as_ref(), part_of.as_ref()),
             EntityBody::Ref { title, url, .. } => (title, url.as_ref(), None),
         };

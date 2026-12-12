@@ -3,7 +3,7 @@
 // the messages it came from, quoted, each with a link to where it was said; each PR and issue
 // with how it stands; the people by name. Someone else's words are only ever shown as text.
 
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import {
   Check,
   CircleCheck,
@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react'
 import { type About, initials, isWeb, refName, refsOf } from '../../shared/about'
-import type { CardPart } from '../../shared/cards'
+import type { CardPart, PeopleStyle } from '../../shared/cards'
 import type { Messages } from '../../shared/i18n'
 import type { EntityOf, Message } from '../../shared/protocol'
 import { ago } from '../../shared/time'
@@ -55,17 +55,37 @@ function More(props: { n: number }) {
   return props.n > 0 ? <span className="more">{t.about.more(props.n)}</span> : null
 }
 
-/** A person's mark: their initials, their name under the pointer. */
-function Initials(props: { name: string }) {
+/** A person's circle: their picture, or their initials while it loads or if there's none (or it
+ * won't load); their name under the pointer. */
+function Initials(props: { person: EntityOf<'person'> }) {
+  const { person } = props
+  // The picture that wouldn't load: a new one is tried.
+  const [broken, setBroken] = useState<string | null>(null)
   return (
-    <span className="initials" title={props.name}>
-      {initials(props.name)}
+    <span className="initials" title={person.name}>
+      {initials(person.name)}
+      {isWeb(person.avatar) && person.avatar !== broken && (
+        <img src={person.avatar} alt="" referrerPolicy="no-referrer" onError={() => setBroken(person.avatar ?? null)} />
+      )}
+    </span>
+  )
+}
+
+/** A person as `style` says: a circle, or a tag with their username (their name if they have
+ * none) or full name. */
+function Person(props: { person: EntityOf<'person'>; style: PeopleStyle }) {
+  const { person } = props
+  if (props.style === 'circle') return <Initials person={person} />
+  const text = props.style === 'username' && person.handle ? `@${person.handle}` : person.name
+  return (
+    <span className="tag person" title={person.name}>
+      <bdi>{text}</bdi>
     </span>
   )
 }
 
 /** One of a row's parts about what the card is about, or nothing if the card has none of it. */
-export function aboutPart(p: CardPart, about: About, t: Messages): ReactNode {
+export function aboutPart(p: CardPart, about: About, people: PeopleStyle, t: Messages): ReactNode {
   switch (p) {
     case 'context':
       return about.context && <span className="tag context">{about.context.name}</span>
@@ -110,9 +130,9 @@ export function aboutPart(p: CardPart, about: About, t: Messages): ReactNode {
     case 'people':
       return (
         about.people.length > 0 && (
-          <span className="people">
+          <span className={`people ${people}`}>
             {about.people.slice(0, ROW_MOST).map((p) => (
-              <Initials key={p.key} name={p.name} />
+              <Person key={p.key} person={p} style={people} />
             ))}
             <More n={about.people.length - ROW_MOST} />
           </span>
@@ -221,7 +241,7 @@ export function AboutDetails(props: { about: About; now: number }) {
         <ul className="people-list" aria-label={t.about.people}>
           {about.people.map((p) => (
             <li key={p.key}>
-              <Initials name={p.name} />
+              <Initials person={p} />
               <bdi>{p.name}</bdi>
             </li>
           ))}

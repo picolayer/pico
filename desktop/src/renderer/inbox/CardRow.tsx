@@ -135,7 +135,7 @@ export const CardRow = memo(function CardRow(props: {
         }
         return !held && <span className="status">{ago(t, card.at, props.now)}</span>
       default:
-        return aboutPart(p, about, t)
+        return aboutPart(p, about, props.look.people, t)
     }
   }
   // Each line's parts that have something to show, and the lines that have any (the title's

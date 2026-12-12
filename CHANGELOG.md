@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- People on a card show as circles (their picture, `avatar` on a person, or their initials), or
+  as tags with their username or full name: Settings → Inbox → Cards → People
+  (`[inbox.cards] people`).
 - Related PRs and issues show together: a PR names the issues it closes (`closes` on a ref), and a
   card shows each issue with every PR that closes it, in one tag on its row and, open, the issue
   with its PRs under it, whether the card names the issue, the PR or both.
@@ -95,6 +98,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
+- Settings: Accessibility is a section of Appearance; the card icons are their own section of
+  Inbox (Icons); and a section's way back to its defaults is a small ↺ by its name (Cards, Icons,
+  Snooze), shown when there's something to restore, each restoring only its own.
 - A card's context, PRs and issues and source are tags drawn as its id is: one size, outlined,
   in the quieter text colour; a PR or issue's state shows on its mark only.
 - In developer mode the card id is one of a card's parts (Settings → Inbox → Cards, `"id"` in

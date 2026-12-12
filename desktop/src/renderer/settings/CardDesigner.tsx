@@ -2,8 +2,9 @@
 // shows it on top, drawn as you change it; how many lines it has (one to three); under it every
 // part, in order, each with a switch (the title always shows), and where each line after the first
 // starts: drag a part by its handle to move it, onto another line too, or move it with ↑ and ↓
-// from its handle; then each type's icon, and a way back to how cards first looked. The card's id
-// is among the parts in developer mode only, as it only shows then.
+// from its handle. (How people show, each type's icon and the way back to how cards first looked
+// are Settings' own rows and sections.) The card's id is among the parts in developer mode only,
+// as it only shows then.
 
 import {
   AlignLeft,
@@ -31,7 +32,6 @@ import {
   MAX_LINES,
   type Slot,
   arranged,
-  defaultCardLook,
   isPart,
   linesOf,
   withLines,
@@ -40,12 +40,10 @@ import type { Setting } from '../../shared/edit'
 import type { Messages } from '../../shared/i18n'
 import type { Card, Entity } from '../../shared/protocol'
 import { Segments } from '../components/segments'
-import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useT } from '../i18n'
 import { CardRow } from '../inbox/CardRow'
 import { PriorityIcon, TypeIcon } from '../inbox/icons'
-import { IconPicker } from './IconPicker'
 
 /** What the sample cards are about, by key. */
 function sampleEntities(t: Messages): Map<string, Entity> {
@@ -309,42 +307,6 @@ export function CardDesigner(props: { look: CardLook; developer: boolean; write:
             </div>
           ),
         )}
-      </div>
-      <div className="setting">
-        <div className="label" id="setting-decision-icon">
-          {t.designer.decisionIcon}
-        </div>
-        <IconPicker
-          id="decision-icon"
-          labelledBy="setting-decision-icon"
-          value={look.decision_icon}
-          onChange={(icon) => write({ kind: 'decisionIcon', value: icon })}
-        />
-      </div>
-      <div className="setting">
-        <div className="label" id="setting-note-icon">
-          {t.designer.noteIcon}
-        </div>
-        <IconPicker
-          id="note-icon"
-          labelledBy="setting-note-icon"
-          value={look.note_icon}
-          onChange={(icon) => write({ kind: 'noteIcon', value: icon })}
-        />
-      </div>
-      <div className="setting">
-        <div className="label">{t.designer.defaultLook}</div>
-        <Button
-          variant="outline"
-          data-testid="cards-defaults"
-          onClick={() => {
-            const first = defaultCardLook()
-            setOrder(arranged(first.show))
-            write({ kind: 'cardLook', value: first })
-          }}
-        >
-          {t.designer.restoreDefaults}
-        </Button>
       </div>
     </div>
   )

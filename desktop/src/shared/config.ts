@@ -3,7 +3,15 @@
 
 import { parse as parseToml } from 'smol-toml'
 import { LANGUAGES, SaidError } from './i18n'
-import { CARD_ICONS, CARD_PARTS, type CardLines, type CardLook, MAX_LINES, defaultCardLook } from './cards'
+import {
+  CARD_ICONS,
+  CARD_PARTS,
+  type CardLines,
+  type CardLook,
+  MAX_LINES,
+  PEOPLE_STYLES,
+  defaultCardLook,
+} from './cards'
 import { MAX_OPTIONS, type SnoozeOption, defaultSnoozeOptions, parseSnooze, snoozeText } from './snooze'
 import { VISIONS, type Vision } from './legible'
 
@@ -237,6 +245,7 @@ export const FIELDS = {
   cardParts: field('inbox.cards', 'show', parts, writtenLines),
   decisionIcon: field('inbox.cards', 'decision_icon', among(CARD_ICONS)),
   noteIcon: field('inbox.cards', 'note_icon', among(CARD_ICONS)),
+  cardPeople: field('inbox.cards', 'people', among(PEOPLE_STYLES)),
   snoozeOptions: field('inbox.snooze', 'options', snoozeOptions, (options) => options.map(snoozeText)),
   contrast: field('accessibility', 'contrast', among(CONTRASTS)),
   colorVision: field('accessibility', 'color_vision', among(VISIONS)),
@@ -332,6 +341,9 @@ show = [${d.inbox.cards.show.map((line) => `[${line.map((p) => `"${p}"`).join(',
 # Each type's icon, by its name in Lucide (lucide.dev/icons): one of those Settings offers.
 decision_icon = "${d.inbox.cards.decision_icon}"
 note_icon = "${d.inbox.cards.note_icon}"
+# How a card shows its people: ${PEOPLE_STYLES.join(', ')} (a circle with their picture or
+# initials, or a tag with their username or full name).
+people = "${d.inbox.cards.people}"
 
 [inbox.snooze]
 # What a snooze menu offers, listed soonest first: "in" an amount of minutes, hours, days or weeks,

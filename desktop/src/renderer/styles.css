@@ -990,6 +990,8 @@ button.icon[data-popup-open] {
 }
 
 .card .initials {
+  position: relative;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1001,6 +1003,20 @@ button.icon[data-popup-open] {
   font-size: 9px;
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+/* A picture, over the initials it replaces once it has loaded. */
+.card .initials img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.card .people.username,
+.card .people.name {
+  gap: 4px;
 }
 
 .card .more {
@@ -1478,6 +1494,28 @@ button.icon:hover {
   font-size: var(--small);
   font-weight: 400;
   color: var(--pico-dim);
+}
+
+/* A section's name, and its ↺ back to the defaults beside it, small and quiet. */
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 8px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.section-head button.restore {
+  width: 20px;
+  height: 20px;
+  color: var(--pico-dim);
+}
+
+.section-head button.restore:disabled {
+  visibility: hidden;
 }
 
 /* What's in a category, no wider than reads well, in the middle of a wide window: 640 points at

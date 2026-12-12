@@ -95,11 +95,17 @@ export const CARD_ICONS = [
 ] as const
 export type CardIcon = (typeof CARD_ICONS)[number]
 
+/** How a card shows its people: each a circle (their picture, or their initials), or a tag with
+ * their username, or with their full name. */
+export type PeopleStyle = 'circle' | 'username' | 'name'
+export const PEOPLE_STYLES: PeopleStyle[] = ['circle', 'username', 'name']
+
 export interface CardLook {
   /** What a card shows, line by line, each left to right: the title always. */
   show: CardLines
   decision_icon: CardIcon
   note_icon: CardIcon
+  people: PeopleStyle
 }
 
 export const defaultCardLook = (): CardLook => ({
@@ -109,6 +115,7 @@ export const defaultCardLook = (): CardLook => ({
   ],
   decision_icon: 'signpost',
   note_icon: 'scroll-text',
+  people: 'circle',
 })
 
 /** The look before the settings have come (a window's first frame). */

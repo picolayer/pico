@@ -293,7 +293,10 @@ export const en = {
     search: 'Search',
     searchSettings: 'Search settings',
     noResults: (query: string) => `No settings for ${quoted(query)}.`,
-    categories: { general: 'General', appearance: 'Appearance', accessibility: 'Accessibility', inbox: 'Inbox' },
+    categories: { general: 'General', appearance: 'Appearance', inbox: 'Inbox' },
+    accessibility: 'Accessibility',
+    /** A section's ↺, and what it says under the pointer: "Restore Cards' defaults". */
+    restore: (section: string) => `Restore ${section} defaults`,
     /** Each setting: its label, and other words someone would search for it by. */
     hotkey: { label: 'Hotkey', words: 'shortcut keyboard open panel' },
     dockIcon: { label: 'Dock icon', words: 'show hide' },
@@ -332,8 +335,11 @@ export const en = {
     cards: {
       label: 'Cards',
       words:
-        'card look design customize arrange order move unread dot priority type icon title summary age decision note restore default',
+        'card look design customize arrange order move lines unread dot priority type icon title summary age context project pr issue source people restore default',
     },
+    people: { label: 'People', words: 'person avatar picture initials username handle name circle' },
+    peopleStyles: { circle: 'Circle', username: 'Username', name: 'Full name' },
+    icons: { label: 'Icons', words: 'card type decision note icon symbol restore default' },
     developer: {
       section: 'Developer',
       label: 'Developer mode',
@@ -358,7 +364,6 @@ export const en = {
       confirm: 'Confirm',
       /** × on an option added and not confirmed. */
       discard: 'Discard',
-      restore: 'Restore default options',
     },
   },
 
@@ -397,8 +402,6 @@ export const en = {
     show: (part: string) => `Show ${part}`,
     decisionIcon: 'Decision icon',
     noteIcon: 'Note icon',
-    defaultLook: 'Default look',
-    restoreDefaults: 'Restore Defaults',
     icons: 'Icons',
     searchIcons: 'Search icons',
     noIcons: 'No icons match.',

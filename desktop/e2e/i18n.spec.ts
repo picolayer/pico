@@ -114,7 +114,7 @@ test("Settings says nothing that isn't in its language's catalog, in any categor
   writeFileSync(join(dir, 'config.toml'), '[app]\nlanguage = "en-XA"\n')
   const { app } = await launch({ dir, args: ['--settings'] })
   const s = await page(app, 'settings')
-  for (const c of ['general', 'appearance', 'accessibility', 'inbox']) {
+  for (const c of ['general', 'appearance', 'inbox']) {
     await s.getByTestId(`category-${c}`).click()
     await expect(s.getByTestId(`settings-${c}`)).toBeVisible()
     expect(await untranslated(s)).toEqual([])

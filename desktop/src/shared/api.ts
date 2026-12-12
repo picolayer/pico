@@ -22,8 +22,8 @@ export interface Settings {
 
 export type FromHub = { kind: 'loaded'; view: View } | { kind: 'patch'; patch: Patch } | { kind: 'away'; why: Problem }
 
-export type Category = 'general' | 'appearance' | 'accessibility' | 'inbox'
-export const CATEGORIES: Category[] = ['general', 'appearance', 'accessibility', 'inbox']
+export type Category = 'general' | 'appearance' | 'inbox'
+export const CATEGORIES: Category[] = ['general', 'appearance', 'inbox']
 
 export interface PicoApi {
   settings(): Promise<Settings>

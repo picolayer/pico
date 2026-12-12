@@ -206,8 +206,8 @@ test('every theme, light and dark, has text as clear as WCAG AA asks, a card ope
   }
 })
 
-test('Settings → Accessibility: contrast, colour blindness and motion reach every view at once', async () => {
-  const { app, dir } = await launch({ args: ['--settings', 'accessibility'] })
+test('Settings → Appearance → Accessibility: contrast, colour blindness and motion reach every view at once', async () => {
+  const { app, dir } = await launch({ args: ['--settings', 'appearance'] })
   const settings = await page(app, 'settings')
   const inbox = await page(app, 'panel')
   const written = () => parse(readFileSync(join(dir, 'config.toml'), 'utf8')).accessibility

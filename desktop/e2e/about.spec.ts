@@ -165,6 +165,43 @@ test('under the pointer the age gives way to Snooze only when it ends the line; 
   }
 })
 
+test('people show as Settings says: circles, or tags with their username or full name', async () => {
+  const { app, view, dir } = await aboutAuth()
+  const people = () => view.getByTestId('card').locator('.more-line .people > *')
+  await expect(people()).toHaveText(['AK', 'SO'])
+  // Ana has no username: her name stands in.
+  writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "username"\n')
+  await expect(people()).toHaveText(['Ana Kovač', '@sam'])
+  await expect(people().first()).toHaveClass(/tag/)
+  writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "name"\n')
+  await expect(people()).toHaveText(['Ana Kovač', 'Sam Ortiz'])
+  await app.close()
+})
+
+test("a person's picture shows in their circle, their initials while it can't", async () => {
+  const { app, view, dir } = await aboutAuth()
+  // A picture that won't load: the initials stay.
+  await claim(dir, { key: 'person:ana', type: 'person', name: 'Ana Kovač', avatar: 'https://127.0.0.1:9/ana.png' })
+  const ana = view.getByTestId('card').locator('.more-line .initials').first()
+  await expect(ana).toHaveText('AK')
+  await expect(ana.locator('img')).toHaveCount(0)
+  // One that loads (answered here, as Slack's server would): it covers the initials.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64',
+  )
+  await app.evaluate(({ session }, bytes) => {
+    const body = Buffer.from(bytes, 'base64')
+    session.defaultSession.protocol.handle(
+      'https',
+      () => new Response(body, { headers: { 'content-type': 'image/png' } }),
+    )
+  }, png.toString('base64'))
+  await claim(dir, { key: 'person:ana', type: 'person', name: 'Ana Kovač', avatar: 'https://avatars.example/ana.png' })
+  await expect(ana.locator('img')).toHaveJSProperty('naturalWidth', 1)
+  await app.close()
+})
+
 test('a card about nothing shows one line, as before', async () => {
   const { app, view, dir } = await launch()
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })

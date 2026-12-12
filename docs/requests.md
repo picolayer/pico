@@ -269,3 +269,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The age no longer disappears on hover when the buttons aren't where it is.
 - [x] Fewer font styles on cards: context, PRs and issues and Slack names as tags like the card id.
 - [x] See related PRs and issues together (an issue with the PRs that close it).
+- [x] People on cards: circle (stored avatar or initials), pill with username, or pill with full name.
+- [x] Accessibility as a section under Appearance in Settings.
+- [x] Icons as their own section under Inbox, not part of Cards.
+- [x] Restore defaults as a small undo-2 icon next to the section name, everywhere.

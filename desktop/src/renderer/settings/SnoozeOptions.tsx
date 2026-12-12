@@ -3,7 +3,7 @@
 // work: an added one waits at the end, and Confirm keeps it and puts the list in order.
 
 import { type KeyboardEvent, useEffect, useState } from 'react'
-import { Clock, Plus, RotateCcw, X } from 'lucide-react'
+import { Clock, Plus, X } from 'lucide-react'
 import type { Setting } from '../../shared/edit'
 import {
   MAX_AMOUNT,
@@ -13,7 +13,6 @@ import {
   type SnoozeOption,
   type SnoozeUnit,
   WEEKDAYS,
-  defaultSnoozeOptions,
   snoozeMenu,
   snoozeName,
   snoozeText,
@@ -49,6 +48,10 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
   const st = t.settings.snooze
   // Kept as they change: config.toml comes back with them a moment later (the same, so the rows
   // stay; changed elsewhere, they're made anew).
+  /** The row added, not kept until it's confirmed. */
+  const [draft, setDraft] = useState<Row | null>(null)
+  /** Rows changed since the list was last put in order. */
+  const [changed, setChanged] = useState<string[]>([])
   const [made, setMade] = useState(0)
   const [rows, setRows] = useState(() => rowsOf(props.options, 'given-0'))
   const [given, setGiven] = useState(props.options)
@@ -62,12 +65,11 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
     ) {
       setMade(made + 1)
       setRows(rowsOf(props.options, `given-${made + 1}`))
+      // Changed elsewhere (restored, say): an option being added or changed is gone with them.
+      setDraft(null)
+      setChanged([])
     }
   }
-  /** The row added, not kept until it's confirmed. */
-  const [draft, setDraft] = useState<Row | null>(null)
-  /** Rows changed since the list was last put in order. */
-  const [changed, setChanged] = useState<string[]>([])
   const [added, setAdded] = useState(0)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -103,12 +105,6 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
     setDraft({ id: `added-${added}`, option: { kind: 'in', amount: 30, unit: 'minutes' } })
     setAdded(added + 1)
   }
-  const restore = () => {
-    keep(inOrder(rowsOf(defaultSnoozeOptions(), `restored-${added}`)))
-    setAdded(added + 1)
-    setDraft(null)
-    setChanged([])
-  }
 
   const kinds: { value: Kind; label: string }[] = [
     { value: 'in', label: st.in },
@@ -123,23 +119,6 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
         <div className="label" id="setting-snooze">
           {st.label}
         </div>
-        <button
-          type="button"
-          className="icon"
-          data-testid="snooze-defaults"
-          aria-label={st.restore}
-          title={st.restore}
-          disabled={
-            !draft &&
-            same(
-              rows.map((r) => r.option),
-              defaultSnoozeOptions(),
-            )
-          }
-          onClick={restore}
-        >
-          <RotateCcw size={14} />
-        </button>
       </div>
       <ul className="snooze-rows" aria-labelledby="setting-snooze">
         {shown.map(({ id, option: o }) => {

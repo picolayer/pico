@@ -41,13 +41,15 @@ order, as a shell prompt is arranged: `show` under `[inbox.cards]`, a list of pa
 or a list of lines (any of id, unread, priority, type, title, summary, age, context, project,
 refs, source, people; the title always; a line with nothing to show for a card takes no room).
 Opened, a card shows all of what it's about: the messages it came from, quoted, with a link to
-where they were said; each PR and issue and how it stands; the people. And each type's icon,
-`decision_icon` and `note_icon` (one of those Settings offers, by Lucide's name). Inbox →
+where they were said; each PR and issue and how it stands; the people. How people show,
+`people`: circle (their picture, or their initials), username or name (a tag). Inbox → Icons: each
+type's icon, `decision_icon` and `note_icon` (one of those Settings offers, by Lucide's name).
+A section that can go back to how it first was has ↺ by its name. Inbox →
 Snooze: what every snooze menu offers, `options` under `[inbox.snooze]`, each "in" an amount of
 minutes, hours, days or weeks (`"in 15 minutes"`) or a day at a time (`"tomorrow at 09:00"`,
 `"monday at 09:00"`: a weekday is the next one after today), at most 12.
 Language, `language` under `[app]`: system (macOS's preferred languages) or one Pico speaks.
-Accessibility, under `[accessibility]`: `contrast` (system, standard: WCAG AA, more: WCAG AAA),
+Appearance → Accessibility, under `[accessibility]`: `contrast` (system, standard: WCAG AA, more: WCAG AAA),
 `color_vision` (typical, red-green, blue-yellow) and `motion` (system, full, reduced); every theme,
 yours too, is drawn to them.
 `open "dist/mac-arm64/Pico React.app" --args --settings [category]` starts with Settings open.

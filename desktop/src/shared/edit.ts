@@ -4,11 +4,11 @@
 import type { CardLook } from './cards'
 import { FIELDS, type FieldName, type FieldValue } from './config'
 
-/** One setting, with its new value: any of config.ts's FIELDS, or how cards look all at once
- * (Restore Defaults). */
+/** One setting, with its new value: any of config.ts's FIELDS, or several of how cards look at
+ * once (a section's restore). */
 export type Setting =
   | { [K in FieldName]: { kind: K; value: FieldValue<K> } }[FieldName]
-  | { kind: 'cardLook'; value: CardLook }
+  | { kind: 'cardLook'; value: Partial<CardLook> }
 
 /** `v` written as TOML: a string, a number, true or false, or a list of strings (or of lists of
  * them). */
@@ -52,10 +52,12 @@ function place(kind: FieldName, value: unknown): Place {
 
 function places(s: Setting): Place[] {
   if (s.kind === 'cardLook') {
+    const v = s.value
     return [
-      place('cardParts', s.value.show),
-      place('decisionIcon', s.value.decision_icon),
-      place('noteIcon', s.value.note_icon),
+      ...(v.show ? [place('cardParts', v.show)] : []),
+      ...(v.decision_icon ? [place('decisionIcon', v.decision_icon)] : []),
+      ...(v.note_icon ? [place('noteIcon', v.note_icon)] : []),
+      ...(v.people ? [place('cardPeople', v.people)] : []),
     ]
   }
   return [place(s.kind, s.value)]

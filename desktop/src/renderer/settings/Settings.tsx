@@ -4,7 +4,7 @@
 // live; the app then applies the file, so a change made here or in the file looks the same.
 // Search finds a setting by its words in Pico's language, or in English.
 
-import { Accessibility, Inbox as InboxIcon, Palette, Search, Settings as Gear } from 'lucide-react'
+import { Inbox as InboxIcon, Palette, Search, Settings as Gear, Undo2 } from 'lucide-react'
 import { Activity, Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { Category } from '../../shared/api'
 import {
@@ -24,7 +24,10 @@ import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
 import { useApi } from '../api'
 import { useFontFamilies } from '../fonts'
 import { useT } from '../i18n'
+import { PEOPLE_STYLES, defaultCardLook } from '../../shared/cards'
+import { defaultSnoozeOptions } from '../../shared/snooze'
 import { CardDesigner } from './CardDesigner'
+import { IconPicker } from './IconPicker'
 import { SnoozeOptions } from './SnoozeOptions'
 import { DeveloperSettings } from './Developer'
 import { FontPicker } from './FontPicker'
@@ -38,7 +41,6 @@ import { Segments } from '@/components/segments'
 const CATEGORIES: { id: Category; icon: ReactNode }[] = [
   { id: 'general', icon: <Gear size={14} /> },
   { id: 'appearance', icon: <Palette size={14} /> },
-  { id: 'accessibility', icon: <Accessibility size={14} /> },
   { id: 'inbox', icon: <InboxIcon size={14} /> },
 ]
 
@@ -60,6 +62,15 @@ interface Entry {
   /** Its control, beside the label; or, `wide`, the whole of its rows, with labels of its own. */
   control: ReactNode
   wide?: boolean
+  /** Its section's way back to the defaults, as ↺ by the section's name (one entry says it). */
+  restore?: Restore
+}
+
+interface Restore {
+  id: string
+  /** Already as they first were: nothing to restore. */
+  done: boolean
+  run: () => void
 }
 
 /** Whether `e` matches every word of `query`, in `t`'s language or in English. */
@@ -177,7 +188,7 @@ export function Settings() {
                 {searching && <h1>{t.settings.categories[c.id]}</h1>}
                 {sections(rows).map(([section, sectionRows]) => (
                   <section key={section ?? ''}>
-                    {section && <h2>{section}</h2>}
+                    {section && <SectionHead name={section} restore={sectionRows.find((e) => e.restore)?.restore} />}
                     <div className="group">
                       {sectionRows.map((e) =>
                         e.wide ? (
@@ -202,6 +213,33 @@ export function Settings() {
     </div>
   )
 }
+
+/** A section's name, and its ↺ back to the defaults if it has one. */
+function SectionHead(props: { name: string; restore?: Restore }) {
+  const t = useT()
+  const { restore } = props
+  return (
+    <div className="section-head">
+      <h2>{props.name}</h2>
+      {restore && (
+        <button
+          type="button"
+          className="icon restore"
+          data-testid={`${restore.id}-defaults`}
+          aria-label={t.settings.restore(props.name)}
+          title={t.settings.restore(props.name)}
+          disabled={restore.done}
+          onClick={restore.run}
+        >
+          <Undo2 size={13} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** The same values, as JSON says. */
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** A language by its own name, which isn't translated (System, which is, aside). */
 function Language(props: { value: string; label: string | undefined }) {
@@ -337,6 +375,8 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   }))
 
   const st = t.settings
+  /** How cards first look, for the restores. */
+  const first = defaultCardLook()
   // Each language by its own name; one set in the file that isn't offered, by its tag.
   const languages = [
     { value: 'system', label: st.system },
@@ -595,8 +635,8 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
         ]
       : []),
     {
-      category: 'accessibility',
-      section: null,
+      category: 'appearance',
+      section: t.settings.accessibility,
       id: 'contrast',
       label: st.contrast.label,
       words: words('contrast'),
@@ -612,8 +652,8 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       ),
     },
     {
-      category: 'accessibility',
-      section: null,
+      category: 'appearance',
+      section: t.settings.accessibility,
       id: 'color-vision',
       label: st.colorVision.label,
       words: words('colorVision'),
@@ -629,8 +669,8 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       ),
     },
     {
-      category: 'accessibility',
-      section: null,
+      category: 'appearance',
+      section: t.settings.accessibility,
       id: 'motion',
       label: st.motion.label,
       words: words('motion'),
@@ -653,6 +693,64 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       words: words('cards'),
       wide: true,
       control: <CardDesigner look={inbox.cards} developer={shown.settings.config.developer.enabled} write={write} />,
+      restore: {
+        id: 'cards',
+        done: same(inbox.cards.show, first.show) && inbox.cards.people === first.people,
+        run: () => write({ kind: 'cardLook', value: { show: first.show, people: first.people } }),
+      },
+    },
+    {
+      category: 'inbox',
+      section: st.cards.label,
+      label: st.people.label,
+      id: 'people',
+      words: words('people'),
+      control: (
+        <Segments
+          id="people"
+          labelledBy="setting-people"
+          values={PEOPLE_STYLES}
+          labels={st.peopleStyles}
+          value={inbox.cards.people}
+          onChange={(v) => write({ kind: 'cardPeople', value: v })}
+        />
+      ),
+    },
+    {
+      category: 'inbox',
+      section: st.icons.label,
+      label: t.designer.decisionIcon,
+      id: 'decision-icon',
+      words: words('icons'),
+      control: (
+        <IconPicker
+          id="decision-icon"
+          labelledBy="setting-decision-icon"
+          value={inbox.cards.decision_icon}
+          onChange={(icon) => write({ kind: 'decisionIcon', value: icon })}
+        />
+      ),
+      restore: {
+        id: 'icons',
+        done: inbox.cards.decision_icon === first.decision_icon && inbox.cards.note_icon === first.note_icon,
+        run: () =>
+          write({ kind: 'cardLook', value: { decision_icon: first.decision_icon, note_icon: first.note_icon } }),
+      },
+    },
+    {
+      category: 'inbox',
+      section: st.icons.label,
+      label: t.designer.noteIcon,
+      id: 'note-icon',
+      words: words('icons'),
+      control: (
+        <IconPicker
+          id="note-icon"
+          labelledBy="setting-note-icon"
+          value={inbox.cards.note_icon}
+          onChange={(icon) => write({ kind: 'noteIcon', value: icon })}
+        />
+      ),
     },
     {
       category: 'inbox',
@@ -662,6 +760,11 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       words: words('snooze'),
       wide: true,
       control: <SnoozeOptions options={inbox.snooze.options} write={write} />,
+      restore: {
+        id: 'snooze',
+        done: same(inbox.snooze.options, defaultSnoozeOptions()),
+        run: () => write({ kind: 'snoozeOptions', value: defaultSnoozeOptions() }),
+      },
     },
   ]
 }
