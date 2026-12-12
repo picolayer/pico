@@ -23,6 +23,7 @@ const api: PicoApi = {
   settings: () => call('pico:settings'),
   onSettings: (f) => on('pico:settings', f),
   say: (text) => call('pico:say', text),
+  fullText: (hash) => call('pico:full-text', hash),
   openCard: (key) => send('pico:open-card', key),
   answer: (key, answer) => call('pico:answer', key, answer),
   undo: (key) => call('pico:undo', key),

@@ -134,6 +134,13 @@ export class HubClient {
     return this.post(`/v1/cards/${encodeURIComponent(key)}/unsnooze`)
   }
 
+  /** The whole of a long text the view names by `hash` (it shows its start). */
+  async fullText(hash: string): Promise<string> {
+    // Only a hash names a text: nothing else reaches the path.
+    if (!/^[0-9a-f]{64}$/.test(hash)) throw new HubError({ code: 'not_found', message: `there's no text ${hash}` })
+    return (await this.call(`/v1/texts/${hash}`)).text()
+  }
+
   async view(): Promise<View> {
     const view = (await (await this.call('/v1/view')).json()) as View
     // A hub from before cards has none to show.

@@ -29,7 +29,7 @@ import {
 import { type About, aboutOf } from '../../shared/about'
 import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare, ShieldAlert } from 'lucide-react'
 import { type CardLook, type LinePart, iconOf, isExt, isFiller } from '../../shared/cards'
-import { type Answer, type Card, type Entity, type Fact, actions, isNew } from '../../shared/protocol'
+import { type Answer, type Card, type Entity, type Fact, actions, isNew, preview } from '../../shared/protocol'
 import { whenText } from '../../shared/snooze'
 import { cardBodySpoken, cardSpoken, said } from '../../shared/spoken'
 import { ago } from '../../shared/time'
@@ -321,7 +321,7 @@ function CardBody(props: {
       {card.blocks.map((b, i) =>
         b.type === 'text' ? (
           <p key={i} dir="auto">
-            {b.text}
+            {preview(b.text)}
           </p>
         ) : (
           <dl key={i} className="facts">

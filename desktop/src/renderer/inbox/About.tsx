@@ -21,7 +21,15 @@ import {
 import { type About, isWeb, refName, refsOf, sourceName } from '../../shared/about'
 import type { CardPart, ExtPart, PeopleStyle } from '../../shared/cards'
 import type { Messages } from '../../shared/i18n'
-import type { Card, Entity, EntityOf, FieldStyle, FieldValue, Message } from '../../shared/protocol'
+import {
+  type Card,
+  type Entity,
+  type EntityOf,
+  type FieldStyle,
+  type FieldValue,
+  type Message,
+  preview,
+} from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { useApi } from '../api'
 import { useT } from '../i18n'
@@ -188,7 +196,7 @@ function Said(props: { m: Message; now: number }) {
           {m.at !== undefined && ` · ${ago(t, m.at, props.now)}`}
         </span>
       </figcaption>
-      <blockquote dir="auto">{m.text}</blockquote>
+      <blockquote dir="auto">{preview(m.text)}</blockquote>
       {isWeb(m.url) && (
         <Link url={m.url} testId="said-link">
           {t.about.openIn(source)}

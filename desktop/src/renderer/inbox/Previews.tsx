@@ -8,7 +8,7 @@ import { PreviewCard } from '@base-ui/react/preview-card'
 import { Briefcase, FolderGit2, MessageSquareQuote } from 'lucide-react'
 import { isWeb, refName, sourceName } from '../../shared/about'
 import type { Messages } from '../../shared/i18n'
-import type { Card, Entity, EntityOf, Message } from '../../shared/protocol'
+import { type Card, type Entity, type EntityOf, type Message, preview } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { useApi } from '../api'
 import { useT } from '../i18n'
@@ -162,7 +162,7 @@ function MessagePeek(props: { m: Message; world: World }) {
         {m.at !== undefined && ` · ${ago(t, m.at, world.now)}`}
       </div>
       <blockquote className="peek-quote" dir="auto">
-        {m.text}
+        {preview(m.text)}
       </blockquote>
       <Out url={m.url}>{t.about.openIn(source)}</Out>
     </>

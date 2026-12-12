@@ -9,6 +9,7 @@ import {
   VIEW_LIMIT,
   type View,
   apply,
+  preview,
   primary,
 } from '../src/shared/protocol'
 import { messages } from '../src/shared/i18n'
@@ -202,6 +203,24 @@ describe('cards', () => {
     expect(primary(card(1, 'note', 'p2'))).toEqual({ type: 'done' })
     expect(primary(card(2, 'choice', 'p2', { suggested: 'a' }))).toEqual({ type: 'chose', option: 'a' })
     expect(primary(card(3, 'choice', 'p2'))).toBeNull()
+  })
+})
+
+describe('long texts', () => {
+  it('show and are found by their start, a kept one as much as a whole one', () => {
+    const kept = { preview: 'the backfill held the lock', hash: 'ab'.repeat(32), bytes: 90_000 }
+    expect([preview('whole'), preview(kept)]).toEqual(['whole', 'the backfill held the lock'])
+    const view: View = {
+      cursor: 2,
+      entities: [],
+      cards: [card(2, 'note', 'p2', { blocks: [{ type: 'text', text: kept }] })],
+      requests: [{ key: 'm1', seq: 1, text: kept, at: 0 }],
+    }
+    const s = reduce(reduce(initial, { type: 'loaded', view }), { type: 'lens', lens: { find: 'backfill' } })
+    expect(rows(s, 0).flatMap((r) => (r.shows ? [r.kind === 'card' ? r.card.key : r.text] : []))).toEqual([
+      'c2',
+      'the backfill held the lock',
+    ])
   })
 })
 
