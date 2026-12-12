@@ -596,6 +596,8 @@ button.icon[data-popup-open] {
 
 .feedback-popup {
   gap: 8px;
+  /* No taller than the room under its button: the comment gives way (to its four lines). */
+  max-height: calc(var(--available-height) - 8px);
 }
 
 .feedback-title {
@@ -633,7 +635,7 @@ button.icon[data-popup-open] {
   resize: vertical;
   /* Dragged smaller, never below the four lines it opens with (padding and border besides). */
   min-height: calc(4lh + 14px);
-  max-height: 60vh;
+  flex-shrink: 1;
   padding: 6px 8px;
   border: 1px solid var(--input);
   border-radius: var(--r-control);

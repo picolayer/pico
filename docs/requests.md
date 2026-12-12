@@ -260,3 +260,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
   folder watched, not polled.
 - [x] The feedback field can get too small: it stays at least four lines tall.
 - [x] Choose where the card id shows (Settings → Inbox → Cards, in developer mode).
+- [x] The feedback popup stays below its button when the comment gets longer (no jump to the left).

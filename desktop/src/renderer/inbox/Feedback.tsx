@@ -82,6 +82,8 @@ export function FeedbackPopup(props: {
     >
       <PopoverContent
         align="end"
+        // Under its button whatever its size: a longer comment fills the room there, never flips it.
+        collisionAvoidance={{ side: 'none', align: 'shift', fallbackAxisSide: 'none' }}
         className="feedback-popup w-80"
         data-testid="feedback-popup"
         initialFocus={field}

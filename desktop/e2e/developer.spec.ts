@@ -153,6 +153,15 @@ test('feedback beside Snooze is kept with the card as it was; the row and Settin
   const opened = (await comment.boundingBox())!.height
   await comment.evaluate((el) => (el.style.height = '4px'))
   expect((await comment.boundingBox())!.height).toBeGreaterThan(opened - 1)
+  // Dragged taller than there's room for, it fills the room under the button and stays there.
+  const button = (await green.getByTestId('feedback').boundingBox())!
+  await comment.evaluate((el) => (el.style.height = '3000px'))
+  await expect(v.getByTestId('feedback-popup')).toHaveAttribute('data-side', 'bottom')
+  const popup = (await v.getByTestId('feedback-popup').boundingBox())!
+  expect(popup.y).toBeGreaterThan(button.y + button.height)
+  expect(popup.y + popup.height).toBeLessThanOrEqual(await v.evaluate(() => innerHeight))
+  await expect(v.getByTestId('feedback-save')).toBeInViewport()
+  await comment.evaluate((el) => (el.style.height = ''))
   await v.keyboard.type('Green, but the flaky test was skipped, not fixed.')
   await v.keyboard.press('Meta+Enter')
   await expect(v.getByTestId('feedback-popup')).toBeHidden()

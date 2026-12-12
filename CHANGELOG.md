@@ -111,6 +111,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 
 ### Fixed
 - The feedback field can't be dragged smaller than the four lines it opens with.
+- The feedback popup stays under its button as its comment grows, no taller than the room there,
+  instead of jumping to the side.
 - Snoozed cards and held answers come back on time after the Mac sleeps (they were late by the
   time asleep).
 - Settings no longer breaks config.toml when a list in it is written over several lines, and
