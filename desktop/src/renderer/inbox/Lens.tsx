@@ -8,7 +8,16 @@ import { type ReactNode, type RefObject } from 'react'
 import { type CardLook, iconOf } from '../../shared/cards'
 import { ListFilter, Plus, Search, Shapes, SlidersHorizontal, X } from 'lucide-react'
 import type { Messages } from '../../shared/i18n'
-import { type Grouping, LEVELS, type Lens, type Level, type Ordering, type RowType, TYPES } from '../../shared/panel'
+import {
+  type Grouping,
+  LENS,
+  LEVELS,
+  type Lens,
+  type Level,
+  type Ordering,
+  type RowType,
+  TYPES,
+} from '../../shared/panel'
 import { Segments } from '@/components/segments'
 import {
   DropdownMenu,
@@ -327,4 +336,39 @@ export function FindBar(props: {
       </button>
     </div>
   )
+}
+
+/** Where the lens is kept on this Mac (what you were finding isn't). */
+const LENS_KEY = 'pico.inbox.lens'
+
+/** The lens as you left it, with anything it doesn't know dropped. */
+export function storedLens(): Lens {
+  try {
+    const kept = JSON.parse(localStorage.getItem(LENS_KEY) ?? '{}') as Partial<Record<keyof Lens, unknown>>
+    const oneOf = <T extends string>(v: unknown, values: readonly T[], fallback: T): T =>
+      values.find((x) => x === v) ?? fallback
+    const some = <T extends string>(v: unknown, values: readonly T[]): T[] =>
+      Array.isArray(v) ? values.filter((x) => v.includes(x)) : []
+    return {
+      find: '',
+      unreadOnly: kept.unreadOnly === true,
+      types: some(kept.types, TYPES),
+      levels: some(kept.levels, LEVELS),
+      ordering: oneOf(kept.ordering, ['priority', 'newest', 'oldest'] as const, LENS.ordering),
+      grouping: oneOf(kept.grouping, ['none', 'priority', 'type'] as const, LENS.grouping),
+      unreadFirst: kept.unreadFirst === true,
+      showSnoozed: kept.showSnoozed === true,
+    }
+  } catch {
+    return LENS
+  }
+}
+
+/** Keep the lens as it is now (not what you were finding). */
+export function storeLens(lens: Lens): void {
+  try {
+    localStorage.setItem(LENS_KEY, JSON.stringify({ ...lens, find: undefined }))
+  } catch {
+    // Not kept: it's as you left it until the window closes.
+  }
 }

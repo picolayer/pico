@@ -3,8 +3,8 @@
 // urgent first, and what you've told Pico, newest first (or as the display options order and
 // group them).
 //
-// Keys, with the cursor in the prompt: Return sends what you typed. With nothing typed, ↑ and ↓
-// pick a row, → or Return opens the card picked, Return again takes its suggestion (a note's
+// Keys, with the cursor in the prompt: Return sends what you typed. ↑ and ↓ pick a row (typed or
+// not). With nothing typed, → or Return opens the card picked, Return again takes its suggestion (a note's
 // Done), ⌘1–⌘9 take any of its options, ← closes it, and ⌘Z takes back the last answer while it's
 // held. ⌘S snoozes the card picked (Snooze.tsx). ⌘F finds, ⇧⌘F adds a filter, ⌘G shows the
 // display options. Esc closes the card, then lets the row go, then clears what you typed, then
@@ -15,9 +15,7 @@
 // arriving, an answer held, what's left as you find or filter).
 
 import {
-  Fragment,
   type KeyboardEvent,
-  memo,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -30,70 +28,26 @@ import {
 } from 'react'
 import { Settings as Gear } from 'lucide-react'
 import type { CardLook } from '../../shared/cards'
-import {
-  type Action,
-  LENS,
-  LEVELS,
-  type Group,
-  type Lens,
-  type PanelState,
-  type RowState,
-  SLOW_MS,
-  TYPES,
-  ids,
-  initial,
-  label,
-  lastHeld,
-  openCard,
-  reduce,
-  rows,
-  whyOf,
-} from '../../shared/panel'
-import type { Messages } from '../../shared/i18n'
-import { type Answer, type Card, type Entity, type Problem, actions, isNew, primary } from '../../shared/protocol'
+import { type Action, type Lens, SLOW_MS, ids, initial, reduce, whyOf } from '../../shared/panel'
+import { type Answer, type Card, type Problem, isNew } from '../../shared/protocol'
 import { type SnoozeOption, whenText } from '../../shared/snooze'
-import { arrivalSpoken, requestSpoken, said } from '../../shared/spoken'
+import { arrivalSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
 import { useDeveloper } from '../developer'
 import { useT } from '../i18n'
 import { tick, useNow } from '../clock'
 import { useAppSettings } from '../settings-context'
 import { useAnnouncer } from './Announcer'
-import { CardRow } from './CardRow'
 import { CustomSnooze } from './CustomSnooze'
 import { FeedbackPopup } from './Feedback'
-import { FilterChips, FindBar, LensButtons, type Popup } from './Lens'
+import { FilterChips, FindBar, LensButtons, type Popup, storeLens, storedLens } from './Lens'
+import { inboxKey } from './keys'
+import { Rows } from './Rows'
 import { PeopleContext, PersonDialog } from './People'
 import { PreviewsOn } from './Preview'
 import { Previews } from './Previews'
 import { Prompt } from './Prompt'
 import { SnoozeMenu } from './Snooze'
-
-/** Where the lens is kept on this Mac (what you were finding isn't). */
-const LENS_KEY = 'pico.inbox.lens'
-
-/** The lens as you left it, with anything it doesn't know dropped. */
-function storedLens(): Lens {
-  try {
-    const kept = JSON.parse(localStorage.getItem(LENS_KEY) ?? '{}') as Partial<Record<keyof Lens, unknown>>
-    const oneOf = <T extends string>(v: unknown, values: readonly T[], fallback: T): T =>
-      values.find((x) => x === v) ?? fallback
-    const some = <T extends string>(v: unknown, values: readonly T[]): T[] =>
-      Array.isArray(v) ? values.filter((x) => v.includes(x)) : []
-    return {
-      find: '',
-      unreadOnly: kept.unreadOnly === true,
-      types: some(kept.types, TYPES),
-      levels: some(kept.levels, LEVELS),
-      ordering: oneOf(kept.ordering, ['priority', 'newest', 'oldest'] as const, LENS.ordering),
-      grouping: oneOf(kept.grouping, ['none', 'priority', 'type'] as const, LENS.grouping),
-      unreadFirst: kept.unreadFirst === true,
-      showSnoozed: kept.showSnoozed === true,
-    }
-  } catch {
-    return LENS
-  }
-}
 
 export function Inbox(props: {
   notice: string | null
@@ -187,13 +141,7 @@ export function Inbox(props: {
   const setLens = useCallback((lens: Partial<Lens>) => dispatch({ type: 'lens', lens }), [])
   const { lens } = state
   useEffect(() => record('lens', { ...lens, find: lens.find.length }), [record, lens])
-  useEffect(() => {
-    try {
-      localStorage.setItem(LENS_KEY, JSON.stringify({ ...lens, find: undefined }))
-    } catch {
-      // Not kept: it's as you left it until the window closes.
-    }
-  }, [lens])
+  useEffect(() => storeLens(lens), [lens])
   const showFind = () => {
     setFinding(true)
     find.current?.focus()
@@ -386,78 +334,27 @@ export function Inbox(props: {
   if (popup === 'person' && !shownPerson) setPopup(null)
   if (popup === 'feedback' && (!dev.on || !state.view.cards.some((c) => c.key === feedbackFor))) setPopup(null)
 
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    // A popup's keys are its own: React brings them here from its portal, outside the inbox.
-    if (e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return
-    const card = openCard(state)
-    const picked = state.view.cards.find((c) => c.key === state.selected)
-    const pickedCard = picked?.state === 'up' ? picked : null
-    const inFind = e.target === find.current
-    const typed = (inFind ? lens.find : text) !== ''
-    if (e.metaKey && !e.ctrlKey && !e.altKey) {
-      if (e.code === 'KeyF') {
-        e.preventDefault()
-        if (e.shiftKey) setPopup('filter')
-        else showFind()
-      } else if (e.code === 'KeyG' && !e.shiftKey) {
-        e.preventDefault()
-        setPopup('display')
-      } else if (e.code === 'KeyS' && !e.shiftKey && picked && picked.state !== 'held') {
-        e.preventDefault()
-        openSnooze(picked.key)
-      } else if (card && /^Digit[1-9]$/.test(e.code)) {
-        // By the key's place, as ⌘S is: an AZERTY's 1 is typed with Shift.
-        const a = actions(card, t.cards.done)[Number(e.code.slice(5)) - 1]
-        if (a) {
-          e.preventDefault()
-          answer(card, a.answer)
-        }
-      } else if (e.code === 'KeyZ' && !e.shiftKey && !typed) {
-        const held = lastHeld(state)
-        if (held) {
-          e.preventDefault()
-          undo(held)
-        }
-      }
-      return
-    }
-    if (e.metaKey || e.ctrlKey || e.altKey) return
-    if (inFind && e.key === 'Escape') {
-      e.preventDefault()
-      if (typed) setLens({ find: '' })
-      else closeFind()
-    } else if (inFind && e.key === 'Enter') {
-      // To what it found: the first, unless one is picked.
-      e.preventDefault()
-      if (state.selected === null) dispatch({ type: 'down' })
-      prompt.current?.focus()
-    } else if (e.key === 'Escape') {
-      e.preventDefault()
-      if (state.open !== null) dispatch({ type: 'close' })
-      else if (state.selected !== null || state.last !== null) dispatch({ type: 'unselect' })
-      else if (typed) setText('')
-      else if (finding) closeFind()
-      else props.onDismiss?.()
-    } else if (e.key === 'ArrowDown' && shown.length > 0) {
-      e.preventDefault()
-      dispatch({ type: 'down' })
-    } else if (e.key === 'ArrowUp' && (state.selected !== null || state.last !== null)) {
-      e.preventDefault()
-      dispatch({ type: 'up' })
-    } else if (typed || inFind) {
-      // Return sends what you typed (the prompt's own); ← and → move in the field.
-    } else if (e.key === 'ArrowRight' && pickedCard && !card) {
-      e.preventDefault()
-      open(pickedCard)
-    } else if (e.key === 'ArrowLeft' && state.open !== null) {
-      e.preventDefault()
-      dispatch({ type: 'close' })
-    } else if (e.key === 'Enter') {
-      const main = card && primary(card)
-      if (card && main) answer(card, main)
-      else if (pickedCard && !card) open(pickedCard)
-    }
-  }
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) =>
+    inboxKey(e, {
+      state,
+      text,
+      finding,
+      shown: shown.length,
+      find: find.current,
+      prompt: prompt.current,
+      t,
+      dispatch,
+      setPopup,
+      showFind,
+      closeFind,
+      setLens,
+      setText,
+      openSnooze,
+      answer,
+      undo,
+      open,
+      dismiss: props.onDismiss,
+    })
 
   return (
     <PreviewsOn value>
@@ -619,122 +516,3 @@ export function Inbox(props: {
     </PreviewsOn>
   )
 }
-
-/** A group's name: a level of priority, or a type. */
-function groupName(t: Messages, g: Group): string {
-  return g in t.levels ? t.levels[g as keyof Messages['levels']] : t.types[g as keyof Messages['types']]
-}
-
-/** Every row: drawn again only when the inbox's state, how cards look, the time or a card's
- * problem changes. */
-const Rows = memo(function Rows(props: {
-  /** The list's id, and so each row's (with its key). */
-  listId: string
-  state: PanelState
-  look: CardLook
-  /** What cards are about, by key. */
-  entities: ReadonlyMap<string, Entity>
-  now: number
-  problems: Record<string, string>
-  /** Developer mode: each row's id shows, and each card's feedback (how much, by key). */
-  developer: boolean
-  feedback: Record<string, number>
-  onToggle: (card: Card) => void
-  onAnswer: (card: Card, answer: Answer) => void
-  onUndo: (card: Card) => void
-}) {
-  const { state, now } = props
-  const t = useT()
-  const all = rows(state, now)
-  const anything = all.length > 0
-  return (
-    <>
-      <div className="rows" role="listbox" id={props.listId} aria-label={t.inbox.heading}>
-        {all.map((r) => (
-          <Fragment key={r.id}>
-            {/* Hidden from screen readers: each row already says its priority and type. */}
-            {r.heads !== null && (
-              <div className="group-head" data-testid="group" aria-hidden>
-                {groupName(t, r.heads)}
-              </div>
-            )}
-            {r.kind === 'card' ? (
-              <CardRow
-                id={`${props.listId}-${r.id}`}
-                card={r.card}
-                look={props.look}
-                entities={props.entities}
-                hidden={!r.shows}
-                selected={r.id === state.selected}
-                open={r.id === state.open}
-                problem={props.problems[r.id] ?? null}
-                developer={props.developer}
-                feedback={props.feedback[r.id] ?? 0}
-                onToggle={props.onToggle}
-                onAnswer={props.onAnswer}
-                onUndo={props.onUndo}
-              />
-            ) : (
-              <RequestRow
-                id={`${props.listId}-${r.id}`}
-                text={r.text}
-                hidden={!r.shows}
-                kind={r.state.kind}
-                status={label(t, r.state, now)}
-                spoken={requestSpoken(t, r.text, r.state, now)}
-                selected={r.id === state.selected}
-                devId={props.developer ? r.id : null}
-              />
-            )}
-          </Fragment>
-        ))}
-      </div>
-      {!all.some((r) => r.shows) && state.loaded && (
-        <div className="empty">{anything ? t.inbox.nothingMatches : t.inbox.empty}</div>
-      )}
-    </>
-  )
-})
-
-/** Something you told Pico: drawn again only when what it shows changes. */
-const RequestRow = memo(function RequestRow(props: {
-  id: string
-  text: string
-  /** Kept in place while found out or filtered out, so it needn't be drawn anew. */
-  hidden: boolean
-  kind: RowState['kind']
-  status: string
-  /** What a screen reader says for it. */
-  spoken: string
-  selected: boolean
-  /** Developer mode: its id, shown. */
-  devId: string | null
-}) {
-  const kept = props.kind === 'kept'
-  return (
-    <div
-      className={`row${props.selected ? ' selected' : ''}`}
-      data-testid="row"
-      hidden={props.hidden}
-      id={props.id}
-      role="option"
-      aria-selected={props.selected}
-    >
-      <span className="sr-only">{props.spoken}</span>
-      {props.devId && (
-        <code className="dev-id" data-testid="dev-id" translate="no" aria-hidden>
-          {props.devId}
-        </code>
-      )}
-      {/* Where a card's priority is: what you said has none. */}
-      <span className="no-priority" />
-      <span className={`dot${kept ? ' kept' : ''}`} />
-      <span className={`text${kept ? '' : ' unconfirmed'}`} dir="auto" aria-hidden>
-        {props.text}
-      </span>
-      <span className={`status${props.kind === 'failed' ? ' failed' : ''}`} aria-hidden>
-        {props.status}
-      </span>
-    </div>
-  )
-})
