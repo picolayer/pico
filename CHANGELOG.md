@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Long texts: a message, something you said or a card's paragraph past 4 KB is kept by the hub as
+  a file (`texts/` in its folder, `GET /v1/texts/{hash}`), and cards show its start with Show
+  all, which brings the rest. Names, titles, ids and links have limits, and refuse control and
+  direction-changing characters; a text past 1 MB is refused.
+- Pico adapts to the text size and zoom throughout: sizes are in rem from one scale, icons grow
+  with the text, and every side is start or end, so right to left turns it all around.
 - Popups for everything on a card, as for people: a PR or an issue (how it stands, its checks,
   what it closes or what closes it, a link), the message it came from (who said it where and when,
   quoted, a link), its project (path, parts, how many cards are about it, a link) and its context.
@@ -163,6 +169,16 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- In the island, a person's card and a popup over a card take every click while they show:
+  none goes through to the app underneath. A person's card closes with the other popups, when
+  Pico goes away or the island folds back.
+- A hub that dies is started again, and the inbox fills in again; Pico opens at once, without
+  waiting for its hub to start.
+- The spotlight panel opens on the screen the pointer is on, placed afresh each time, so a screen
+  unplugged or rearranged never leaves it out of sight.
+- A hub change draws again only the cards it changed, not every card (each row reads the time
+  itself).
+- A PR's failing checks show red, not green.
 - The app: a hotkey or table named like a JavaScript built-in (`alt+constructor`, `[constructor]`)
   in config.toml is refused with the usual message instead of breaking the settings; config.toml
   unreadable at launch no longer leaves Pico without its hotkey and menu bar icon; a message sent

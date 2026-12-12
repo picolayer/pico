@@ -291,3 +291,10 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Done uses circle-check-big; ⌘ and ↵ on Save aligned.
 - [x] Done uses a plain check.
 - [x] /check: the codebase reviewed against docs/checks.md, real problems fixed.
+- [x] Rows redraw only what changed; the hub does the work and tells the app when (a shared clock for ages).
+- [x] Never pass clicks through the island: a person's card and card popups take every click.
+- [x] A hub that dies is started again; Pico opens before the hub answers.
+- [x] Super long text kept as files with a reference (Show all); limits on short fields.
+- [x] The spotlight panel opens on the pointer's screen, placed each time.
+- [x] Adapt to screens, text size and zoom: sizes in rem, icons scale, logical sides.
+- [x] Cleanups: LinkOut and card-button shared, the inbox split, e2e helpers shared, unused shadcn removed, Key::Message.
