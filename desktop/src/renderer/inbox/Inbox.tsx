@@ -131,7 +131,7 @@ export function Inbox(props: {
     () => new Map(state.view.cards.flatMap((c) => c.sources ?? []).map((m) => [m.key, m])),
     [state.view.cards],
   )
-  /** The person whose card is open, by key. */
+  /** The person whose card is open (while the popup is theirs), by key. */
   const [person, setPerson] = useState<string | null>(null)
   const found = person ? entities.get(person) : undefined
   const shownPerson = found?.type === 'person' ? found : undefined
@@ -148,6 +148,14 @@ export function Inbox(props: {
   /** Find is showing. */
   const [finding, setFinding] = useState(false)
   const [popup, setPopup] = useState<Popup>(null)
+  /** A popup over something on a card is showing (Previews). */
+  const [previewing, setPreviewing] = useState(false)
+  // A person's card is a popup like any other: it closes with the rest, and while it's open the
+  // island takes every click.
+  const showPerson = useCallback((key: string) => {
+    setPerson(key)
+    setPopup('person')
+  }, [])
   /** The card being snoozed (its menu, or Custom snooze), and when that started. */
   const [snoozing, setSnoozing] = useState<{ key: string; at: number } | null>(null)
   /** Developer mode: the card whose feedback is open. */
@@ -171,7 +179,7 @@ export function Inbox(props: {
     return () => window.removeEventListener('blur', close)
   }, [])
   const { onPopup, onTyping } = props
-  useEffect(() => onPopup?.(popup !== null), [onPopup, popup])
+  useEffect(() => onPopup?.(popup !== null || previewing), [onPopup, popup, previewing])
   const typing = text.trim() !== ''
   useEffect(() => onTyping?.(typing), [onTyping, typing])
   useEffect(() => record('popup', { popup }), [record, popup])
@@ -380,6 +388,7 @@ export function Inbox(props: {
   const snoozed = snoozing && state.view.cards.find((c) => c.key === snoozing.key && c.state !== 'held')
   // The card went (answered elsewhere, closed) while its menu or Custom snooze was open: they go too.
   if ((popup === 'snooze' || popup === 'custom') && !snoozed) setPopup(null)
+  if (popup === 'person' && !shownPerson) setPopup(null)
   if (popup === 'feedback' && (!dev.on || !state.view.cards.some((c) => c.key === feedbackFor))) setPopup(null)
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -457,7 +466,7 @@ export function Inbox(props: {
 
   return (
     <PreviewsOn value>
-      <PeopleContext value={setPerson}>
+      <PeopleContext value={showPerson}>
         <div className="inbox" onKeyDownCapture={onKey}>
           <h1 className="sr-only">{t.inbox.heading}</h1>
           {region}
@@ -590,14 +599,14 @@ export function Inbox(props: {
               }}
             />
           )}
-          <Previews entities={entities} messages={messages} cards={state.view.cards} now={now} onPerson={setPerson} />
+          <Previews entities={entities} messages={messages} cards={state.view.cards} now={now} onPerson={showPerson} onOpenChange={setPreviewing} />
           <PersonDialog
-            person={shownPerson ?? null}
+            person={popup === 'person' ? (shownPerson ?? null) : null}
             cards={personCards}
             now={now}
-            onClose={() => setPerson(null)}
+            onClose={() => setPopup((p) => (p === 'person' ? null : p))}
             onOpenCard={(key) => {
-              setPerson(null)
+              setPopup(null)
               const card = state.view.cards.find((c) => c.key === key)
               if (card) open(card)
             }}

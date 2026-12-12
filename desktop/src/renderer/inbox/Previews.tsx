@@ -189,10 +189,10 @@ function peek(key: string, world: World, t: Messages): { label: string; body: Re
 }
 
 /** The popup, over whichever trigger the pointer rests on. */
-export function Previews(props: World) {
+export function Previews(props: World & { onOpenChange: (open: boolean) => void }) {
   const t = useT()
   return (
-    <PreviewCard.Root handle={previewHandle}>
+    <PreviewCard.Root handle={previewHandle} onOpenChange={props.onOpenChange}>
       {({ payload }) => {
         const shown = payload ? peek(payload, props, t) : null
         if (!shown) return null
