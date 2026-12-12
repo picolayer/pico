@@ -2056,3 +2056,88 @@ kbd {
   flex-direction: column;
   gap: 3px;
 }
+
+/* ── Extensions' fields on a card (inbox/About.tsx): a tag, text or a bar, in a tone ── */
+
+.card .ext-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--small);
+  color: var(--pico-dim);
+}
+
+.card .tag.ext.ok,
+.card .ext-text.ok {
+  color: var(--pico-accent);
+}
+
+.card .tag.ext.bad,
+.card .ext-text.bad {
+  color: var(--pico-red);
+}
+
+.card .ext-progress {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--small);
+  color: var(--pico-dim);
+}
+
+.card .ext-progress .bar {
+  width: 40px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--pico-selected);
+  overflow: hidden;
+}
+
+.card .ext-progress .bar > span {
+  display: block;
+  height: 100%;
+  background: var(--pico-muted);
+}
+
+.card .ext-progress.ok .bar > span {
+  background: var(--pico-accent);
+}
+
+.card .ext-progress.bad .bar > span {
+  background: var(--pico-red);
+}
+
+.card .ext-link {
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.card .ext-link:hover .tag,
+.card .ext-link:hover .ext-text {
+  text-decoration: underline;
+}
+
+.ext-fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px 16px;
+  font-size: var(--small);
+}
+
+.ext-fields > div {
+  display: contents;
+}
+
+.ext-fields dt {
+  color: var(--pico-dim);
+}
+
+.ext-fields dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+}

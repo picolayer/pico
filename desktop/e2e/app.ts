@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { _electron as electron, type ElectronApplication, type Page, test as base } from '@playwright/test'
 import type { Page as PageName } from '../src/main/pages'
 import type { SurfaceName } from '../src/shared/config'
-import type { Card, CardContent, Entity, Message, Request } from '../src/shared/protocol'
+import type { Card, CardContent, Entity, FieldValue, Message, Request } from '../src/shared/protocol'
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const hubExe = resolve(desktop, '../target/release/pico-hub')
@@ -93,6 +93,10 @@ export const claim = (dir: string, entity: Entity) => toHub<Entity>(dir, '/v1/en
 
 /** A message Pico heard elsewhere (Slack, GitHub), for cards to come from. */
 export const hear = (dir: string, message: Omit<Message, 'key'>) => toHub<Message>(dir, '/v1/heard', message)
+
+/** An extension sets (or, with no value, clears) its field on card `key`. */
+export const setField = (dir: string, key: string, extension: string, field: string, value: FieldValue | null) =>
+  toHub<Card>(dir, `/v1/cards/${key}/fields`, { extension, field, value })
 
 /** The cards a view shows (not those found out or filtered out), as (title, state, and "new" while
  * it is). */

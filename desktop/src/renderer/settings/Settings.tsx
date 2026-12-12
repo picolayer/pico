@@ -5,7 +5,7 @@
 // Search finds a setting by its words in Pico's language, or in English.
 
 import { Inbox as InboxIcon, Palette, Search, Settings as Gear, Undo2 } from 'lucide-react'
-import { Activity, Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Activity, Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import type { Category } from '../../shared/api'
 import {
   CONTRASTS,
@@ -18,6 +18,7 @@ import {
   SYSTEM_FONT,
 } from '../../shared/config'
 import type { Setting } from '../../shared/edit'
+import { EMPTY_VIEW, type EntityOf, type View, apply } from '../../shared/protocol'
 import { LANGUAGES, type Messages, messages } from '../../shared/i18n'
 import { VISIONS } from '../../shared/legible'
 import { type UpdateStatus, busy, updateLabel } from '../../shared/updates'
@@ -238,6 +239,21 @@ function SectionHead(props: { name: string; restore?: Restore }) {
   )
 }
 
+/** The extensions the hub knows, as they change: their fields are parts cards can show. */
+function useExtensions(): EntityOf<'extension'>[] {
+  const api = useApi()
+  const [view, setView] = useState<View>(EMPTY_VIEW)
+  useEffect(
+    () =>
+      api.follow((m) => {
+        if (m.kind === 'loaded') setView(m.view)
+        else if (m.kind === 'patch') setView((v) => apply(v, m.patch))
+      }),
+    [api],
+  )
+  return useMemo(() => view.entities.filter((e): e is EntityOf<'extension'> => e.type === 'extension'), [view.entities])
+}
+
 /** The same values, as JSON says. */
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -342,6 +358,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   // What finds a setting: its words in Pico's language, and its name and words in English.
   const words = (k: Worded) => `${t.settings[k].words} ${en.settings[k].label} ${en.settings[k].words}`
   const installed = useFontFamilies()
+  const extensions = useExtensions()
   const [status, setStatus] = useState<UpdateStatus>({ kind: 'notChecked' })
   useEffect(() => {
     void api.updates().then(setStatus)
@@ -692,7 +709,14 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       id: 'cards',
       words: words('cards'),
       wide: true,
-      control: <CardDesigner look={inbox.cards} developer={shown.settings.config.developer.enabled} write={write} />,
+      control: (
+        <CardDesigner
+          look={inbox.cards}
+          developer={shown.settings.config.developer.enabled}
+          extensions={extensions}
+          write={write}
+        />
+      ),
       restore: {
         id: 'cards',
         done: same(inbox.cards.show, first.show) && inbox.cards.people === first.people,

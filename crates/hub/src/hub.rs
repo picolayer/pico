@@ -3,7 +3,9 @@ use crate::events::{Actor, Event, Kind, Log};
 use crate::model::{Model, touches};
 use crate::requests::said;
 use anyhow::Result;
-use pico_protocol::{Answer, Card, CardContent, CardState, Entity, Heard, Key, Message, Patch, Request, View};
+use pico_protocol::{
+    Answer, Card, CardContent, CardState, Entity, EntityBody, Heard, Key, Message, Patch, Request, SetField, View,
+};
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -184,8 +186,8 @@ impl Hub {
         }
         let mut inner = self.inner();
         let names: Vec<&pico_protocol::EntityKey> = match &entity.body {
-            pico_protocol::EntityBody::Project { part_of: Some(p), .. } => vec![p],
-            pico_protocol::EntityBody::Ref { closes, .. } => closes.iter().collect(),
+            EntityBody::Project { part_of: Some(p), .. } => vec![p],
+            EntityBody::Ref { closes, .. } => closes.iter().collect(),
             _ => vec![],
         };
         if let Some(k) = names.into_iter().find(|k| inner.model.entity(k).is_none()) {
@@ -255,6 +257,26 @@ impl Hub {
             return Err(CardError::Past);
         }
         self.commit(&mut inner, Actor::You, Kind::CardSnoozed { card, until }, now)?;
+        Ok(inner.card(key)?.clone())
+    }
+
+    /// An extension set one of its fields on card `key` (any card in the inbox), or cleared it. The
+    /// extension must be known, offering that field.
+    pub fn set_field(&self, key: &Key, set: SetField) -> Result<Card, CardError> {
+        if let Some(problem) = set.value.as_ref().and_then(pico_protocol::FieldValue::problem) {
+            return Err(CardError::Invalid(problem));
+        }
+        let mut inner = self.inner();
+        let card = inner.card(key)?.seq;
+        let offered = match inner.model.entity(&set.extension).map(|e| &e.body) {
+            Some(EntityBody::Extension { fields, .. }) => fields.iter().any(|f| f.id == set.field),
+            _ => return Err(CardError::Unknown(Key::Entity(set.extension))),
+        };
+        if !offered {
+            return Err(CardError::Invalid(format!("{} offers no field {:?}", set.extension, set.field)));
+        }
+        let kind = Kind::CardField { card, extension: set.extension, field: set.field, value: set.value };
+        self.commit(&mut inner, Actor::Pico, kind, self.now())?;
         Ok(inner.card(key)?.clone())
     }
 

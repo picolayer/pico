@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Extensions: a program tells the hub what it is and the fields it offers (an `extension:` entity,
+  each field a tag, text or a progress bar) and sets them on cards (`POST /v1/cards/{key}/fields`,
+  with a tone and a link). Each field is a part in Settings → Inbox → Cards, off until you place
+  it on a line; an open card lists every field. No extension's code runs in Pico. The demo has a
+  CI extension.
 - A person on a card, under the pointer, says who they are (their circle, name and role, and who
   they are on Slack, GitHub…, each a link); More about them, or a click, opens their own card: all
   Pico and its agents have learned of them, each fact with where and when it came from, and the

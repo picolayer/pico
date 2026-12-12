@@ -174,3 +174,53 @@ fn an_entity_or_message_that_makes_no_sense_is_refused() {
     assert!(matches!(hub.hear(message).unwrap_err(), CardError::Invalid(_)));
     assert!(matches!(hub.hear(slack("  ")).unwrap_err(), CardError::Invalid(_)));
 }
+
+fn ci() -> Entity {
+    entity(serde_json::json!({
+        "key": "extension:ci", "type": "extension", "name": "CI",
+        "fields": [{"id": "status", "label": "Status"}, {"id": "coverage", "label": "Coverage", "style": "progress"}]
+    }))
+}
+
+fn field(name: &str, text: Option<&str>) -> pico_protocol::SetField {
+    let value = text.map(|t| pico_protocol::FieldValue {
+        text: t.into(),
+        tone: pico_protocol::Tone::Bad,
+        url: None,
+        progress: None,
+    });
+    pico_protocol::SetField { extension: key("extension:ci"), field: name.into(), value }
+}
+
+#[test]
+fn an_extension_sets_its_fields_on_a_card_and_clears_them_and_the_log_keeps_them() {
+    let hub = known();
+    hub.claim(ci()).unwrap();
+    let card = hub.put_up(note(&[], vec![])).unwrap();
+    let set = hub.set_field(&card.key, field("status", Some("failing"))).unwrap();
+    assert_eq!(&*set.fields["ci/status"].text, "failing");
+    assert_eq!(hub.rebuilt().unwrap(), hub.view(), "the log alone builds the same view");
+    let cleared = hub.set_field(&card.key, field("status", None)).unwrap();
+    assert!(cleared.fields.is_empty());
+}
+
+#[test]
+fn a_field_no_extension_offers_or_that_makes_no_sense_is_refused() {
+    let hub = known();
+    let card = hub.put_up(note(&[], vec![])).unwrap();
+    assert!(
+        matches!(hub.set_field(&card.key, field("status", Some("x"))).unwrap_err(), CardError::Unknown(_)),
+        "its extension first"
+    );
+    hub.claim(ci()).unwrap();
+    assert!(matches!(hub.set_field(&card.key, field("speed", Some("x"))).unwrap_err(), CardError::Invalid(_)));
+    assert!(matches!(hub.set_field(&card.key, field("status", Some(" "))).unwrap_err(), CardError::Invalid(_)));
+    assert!(matches!(hub.set_field(&Key::Card(999), field("status", Some("x"))).unwrap_err(), CardError::NotFound(_)));
+    for bad in [
+        serde_json::json!({"key": "extension:x", "type": "extension", "name": "X", "fields": []}),
+        serde_json::json!({"key": "extension:x", "type": "extension", "name": "X", "fields": [{"id": "a b", "label": "A"}]}),
+        serde_json::json!({"key": "extension:x", "type": "extension", "name": "X", "fields": [{"id": "a", "label": "A"}, {"id": "a", "label": "B"}]}),
+    ] {
+        assert!(matches!(hub.claim(entity(bad.clone())).unwrap_err(), CardError::Invalid(_)), "{bad}");
+    }
+}

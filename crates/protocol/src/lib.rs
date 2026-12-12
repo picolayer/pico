@@ -96,10 +96,13 @@ pub enum EntityKind {
     Context,
     /// Something outside with a state of its own: a PR, an issue.
     Ref,
+    /// A program that adds its own fields to cards (CI's status, an estimate), for you to place.
+    Extension,
 }
 
 impl EntityKind {
-    const ALL: [EntityKind; 4] = [EntityKind::Person, EntityKind::Project, EntityKind::Context, EntityKind::Ref];
+    const ALL: [EntityKind; 5] =
+        [EntityKind::Person, EntityKind::Project, EntityKind::Context, EntityKind::Ref, EntityKind::Extension];
 
     pub fn as_str(self) -> &'static str {
         match self {
@@ -107,6 +110,7 @@ impl EntityKind {
             EntityKind::Project => "project",
             EntityKind::Context => "context",
             EntityKind::Ref => "ref",
+            EntityKind::Extension => "extension",
         }
     }
 }
@@ -212,6 +216,69 @@ pub struct Learned {
 pub const MAX_ACCOUNTS: usize = 12;
 pub const MAX_LEARNED: usize = 64;
 
+/// How an extension's field is drawn on a card: a tag (as a card's context is), plain text, or a
+/// bar filling as its value goes from 0 to 100.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FieldStyle {
+    #[default]
+    Tag,
+    Text,
+    Progress,
+}
+
+/// A field an extension offers: its id, its name in Settings, how it's drawn.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldSpec {
+    pub id: Arc<str>,
+    pub label: Arc<str>,
+    #[serde(default)]
+    pub style: FieldStyle,
+}
+
+/// The most fields an extension offers, and the longest a field's text.
+pub const MAX_FIELDS: usize = 16;
+pub const MAX_FIELD_TEXT: usize = 120;
+
+/// An extension's field on one card, now.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FieldValue {
+    pub text: Arc<str>,
+    #[serde(default)]
+    pub tone: Tone,
+    /// Where it links, a web page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// For a bar: how full, 0 to 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<u8>,
+}
+
+impl FieldValue {
+    pub fn problem(&self) -> Option<String> {
+        if self.text.trim().is_empty() || self.text.chars().count() > MAX_FIELD_TEXT {
+            return Some(format!("a field's text is 1 to {MAX_FIELD_TEXT} characters"));
+        }
+        if self.url.as_deref().is_some_and(|u| !is_web(u)) {
+            return Some("a field's url isn't a web page".into());
+        }
+        if self.progress.is_some_and(|p| p > 100) {
+            return Some("a field's progress is 0 to 100".into());
+        }
+        None
+    }
+}
+
+/// Set (or, with no value, clear) an extension's field on a card.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetField {
+    /// The extension, by its key (`extension:ci`).
+    pub extension: EntityKey,
+    pub field: Arc<str>,
+    #[serde(default)]
+    pub value: Option<FieldValue>,
+}
+
 /// What Pico knows of an entity, by kind.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -263,6 +330,10 @@ pub enum EntityBody {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         closes: Vec<EntityKey>,
     },
+    Extension {
+        name: Arc<str>,
+        fields: Vec<FieldSpec>,
+    },
 }
 
 impl EntityBody {
@@ -272,6 +343,7 @@ impl EntityBody {
             EntityBody::Project { .. } => EntityKind::Project,
             EntityBody::Context { .. } => EntityKind::Context,
             EntityBody::Ref { .. } => EntityKind::Ref,
+            EntityBody::Extension { .. } => EntityKind::Extension,
         }
     }
 }
@@ -301,6 +373,7 @@ impl Entity {
             EntityBody::Context { name } => (name, None, None),
             EntityBody::Project { name, url, part_of } => (name, url.as_ref(), part_of.as_ref()),
             EntityBody::Ref { title, url, .. } => (title, url.as_ref(), None),
+            EntityBody::Extension { name, .. } => (name, None, None),
         };
         if name.trim().is_empty() {
             return Some(format!("{} needs a name", self.key));
@@ -325,6 +398,24 @@ impl Entity {
             }
             if facts.iter().any(|f| f.label.trim().is_empty() || f.value.trim().is_empty()) {
                 return Some(format!("each fact about {} needs a label and a value", self.key));
+            }
+        }
+        if let EntityBody::Extension { fields, .. } = &self.body {
+            if fields.is_empty() || fields.len() > MAX_FIELDS {
+                return Some(format!("{} offers 1 to {MAX_FIELDS} fields", self.key));
+            }
+            let bad =
+                |id: &str| id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+            if let Some(f) = fields.iter().find(|f| bad(&f.id) || f.label.trim().is_empty()) {
+                return Some(format!(
+                    "{}'s field {:?} needs an id (letters, digits, - and _) and a label",
+                    self.key, f.id
+                ));
+            }
+            for (i, f) in fields.iter().enumerate() {
+                if fields[..i].iter().any(|g| g.id == f.id) {
+                    return Some(format!("{} offers {:?} twice", self.key, f.id));
+                }
             }
         }
         if let EntityBody::Ref { closes, .. } = &self.body
@@ -583,6 +674,9 @@ pub struct Card {
     /// The messages in `from`, as they were said.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sources: Vec<Message>,
+    /// Extensions' fields on it, by `extension/field` (`ci/status`).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub fields: std::collections::BTreeMap<String, FieldValue>,
 }
 
 impl Card {
@@ -759,6 +853,7 @@ mod tests {
                 from: vec![],
             },
             sources: vec![],
+            fields: std::collections::BTreeMap::new(),
         }
     }
 

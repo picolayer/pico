@@ -191,6 +191,23 @@
       "closes": [
         "ref:github/acme/platform#527"
       ]
+    },
+    {
+      "key": "extension:ci",
+      "type": "extension",
+      "name": "CI",
+      "fields": [
+        {
+          "id": "status",
+          "label": "Status",
+          "style": "tag"
+        },
+        {
+          "id": "coverage",
+          "label": "Coverage",
+          "style": "progress"
+        }
+      ]
     }
   ],
   "heard": [
@@ -280,7 +297,14 @@
       ],
       "from": [
         "deploy"
-      ]
+      ],
+      "fields": {
+        "ci/status": {
+          "text": "failing",
+          "tone": "bad",
+          "url": "https://ci.acme.dev/runs/8812"
+        }
+      }
     },
     {
       "kind": "choice",
@@ -355,7 +379,17 @@
       ],
       "from": [
         "merged"
-      ]
+      ],
+      "fields": {
+        "ci/status": {
+          "text": "passing",
+          "tone": "ok"
+        },
+        "ci/coverage": {
+          "text": "84%",
+          "progress": 84
+        }
+      }
     },
     {
       "kind": "choice",
@@ -399,7 +433,17 @@
         "project:acme/platform",
         "ref:github/acme/platform#521",
         "person:jo"
-      ]
+      ],
+      "fields": {
+        "ci/status": {
+          "text": "passing",
+          "tone": "ok"
+        },
+        "ci/coverage": {
+          "text": "81%",
+          "progress": 81
+        }
+      }
     },
     {
       "kind": "note",

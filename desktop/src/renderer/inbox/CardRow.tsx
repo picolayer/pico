@@ -18,14 +18,14 @@
 import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
 import { type About, aboutOf } from '../../shared/about'
 import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare } from 'lucide-react'
-import { type CardLook, type LinePart, iconOf, isFiller } from '../../shared/cards'
+import { type CardLook, type LinePart, iconOf, isExt, isFiller } from '../../shared/cards'
 import { type Answer, type Card, type Entity, type Fact, actions, isNew } from '../../shared/protocol'
 import { whenText } from '../../shared/snooze'
 import { cardBodySpoken, cardSpoken, said } from '../../shared/spoken'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
 import { useT } from '../i18n'
-import { AboutDetails, aboutPart } from './About'
+import { AboutDetails, ExtFields, aboutPart, extPart } from './About'
 import { FeedbackButton } from './Feedback'
 import { PriorityIcon, TypeIcon } from './icons'
 import { SnoozeButton } from './Snooze'
@@ -136,7 +136,7 @@ export const CardRow = memo(function CardRow(props: {
         }
         return !held && <span className="status">{ago(t, card.at, props.now)}</span>
       default:
-        return aboutPart(p, about, props.look.people, t)
+        return isExt(p) ? extPart(p, card, props.entities) : aboutPart(p, about, props.look.people, t)
     }
   }
   // Each line's parts that have something to show, and the lines that have any part to (spacing
@@ -190,6 +190,7 @@ export const CardRow = memo(function CardRow(props: {
         <CardBody
           card={card}
           about={about}
+          entities={props.entities}
           now={props.now}
           problem={props.problem}
           developer={props.developer ?? false}
@@ -219,6 +220,7 @@ function Tone(props: { tone: Fact['tone'] }) {
 function CardBody(props: {
   card: Card
   about: About
+  entities: ReadonlyMap<string, Entity>
   now: number
   problem: string | null
   developer: boolean
@@ -230,6 +232,7 @@ function CardBody(props: {
   return (
     <div className="card-body" data-testid="card-body" aria-hidden>
       <AboutDetails about={props.about} now={props.now} />
+      <ExtFields card={card} entities={props.entities} />
       {card.summary && (
         <p className="card-summary" dir="auto">
           {card.summary}

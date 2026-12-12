@@ -97,6 +97,7 @@ pub fn touches(e: &Event) -> Option<Key> {
         | Kind::CardClosed { card, .. }
         | Kind::CardSnoozed { card, .. }
         | Kind::CardWoke { card }
-        | Kind::CardUnsnoozed { card } => Key::Card(*card),
+        | Kind::CardUnsnoozed { card }
+        | Kind::CardField { card, .. } => Key::Card(*card),
     })
 }

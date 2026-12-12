@@ -6,6 +6,8 @@ import { LANGUAGES, SaidError } from './i18n'
 import {
   CARD_ICONS,
   CARD_PARTS,
+  EXT_PART,
+  type ExtPart,
   FILLERS,
   type CardLines,
   type CardLook,
@@ -155,7 +157,10 @@ function parts(v: unknown, where: string): CardLines {
   const lines = (nested ? (v as unknown[][]) : [v]).map((line, l) => {
     const at = nested ? `${where}[${l}]` : where
     if (!Array.isArray(line)) throw new ConfigError((t) => t.problems.notList(at))
-    return line.map((p, i) => oneOf(p, [...CARD_PARTS, ...FILLERS], `${at}[${i}]`))
+    // An extension's part by its name (it shows once the extension sets it), or one of Pico's.
+    return line.map((p, i) =>
+      typeof p === 'string' && EXT_PART.test(p) ? (p as ExtPart) : oneOf(p, [...CARD_PARTS, ...FILLERS], `${at}[${i}]`),
+    )
   })
   // Fillers as often as you like; each part once.
   const all = lines.flat().filter((p) => !isFiller(p))

@@ -10,7 +10,7 @@
 use anyhow::{Context as _, Result};
 use clap::{Args, Parser, Subcommand};
 use pico_hub::{HOLD_MS, Hub, default_dir, server};
-use pico_protocol::{CardContent, Entity, Heard, Listening};
+use pico_protocol::{CardContent, Entity, Heard, Listening, SetField};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -147,8 +147,19 @@ fn demo(dir: &Path) -> Result<()> {
                 *id = key.clone().into();
             }
         }
+        // Fields its extensions set, by `extension/field`, after it's up.
+        let fields = card.as_object_mut().and_then(|c| c.remove("fields"));
         let content: CardContent = serde_json::from_value(card).context("a demo card")?;
         let card = client.put_up(&content)?;
+        for (name, value) in fields.as_ref().and_then(|f| f.as_object()).into_iter().flatten() {
+            let (extension, field) = name.split_once('/').context("a demo field is extension/field")?;
+            let set = SetField {
+                extension: format!("extension:{extension}").parse()?,
+                field: field.into(),
+                value: Some(serde_json::from_value(value.clone()).context("a demo field's value")?),
+            };
+            client.set_field(&card.key, &set)?;
+        }
         tracing::info!(key = %card.key, "up: {}", card.content.title);
     }
     Ok(())

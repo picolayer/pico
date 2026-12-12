@@ -41,7 +41,8 @@ order, as a shell prompt is arranged: `show` under `[inbox.cards]`, a list of pa
 or a list of lines (any of id, unread, priority, type, title, summary, age, context, project,
 refs, source, people; the title always; a line with nothing to show for a card takes no room;
 and `spacer`, which sends what follows to the end of the line, and `space`, one cell, as often as
-you like).
+you like). An extension's field is a part too, `ext:<extension>/<field>`, listed once the
+extension has told the hub about itself.
 Opened, a card shows all of what it's about: the messages it came from, quoted, with a link to
 where they were said; each PR and issue and how it stands; the people. How people show,
 `people`: circle (their picture, or their initials), username, name or first-name (a tag), or

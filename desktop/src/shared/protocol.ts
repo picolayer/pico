@@ -41,7 +41,7 @@ export type CardState =
   | { state: 'later'; until?: number }
 
 /** What kind of thing an entity is: the start of its key (`person:U0123`). */
-export type EntityKind = 'person' | 'project' | 'context' | 'ref'
+export type EntityKind = 'person' | 'project' | 'context' | 'ref' | 'extension'
 
 export type RefState = 'open' | 'draft' | 'merged' | 'closed'
 export type Checks = 'pending' | 'passing' | 'failing'
@@ -75,9 +75,26 @@ export type Entity = { key: string } & (
       /** The issues it closes (a PR's "fixes #512"). */
       closes?: string[]
     }
+  | {
+      /** A program that adds its own fields to cards, for you to place. */
+      type: 'extension'
+      name: string
+      fields: { id: string; label: string; style?: FieldStyle }[]
+    }
 )
 
 export type EntityOf<T extends EntityKind> = Extract<Entity, { type: T }>
+
+/** How an extension's field is drawn: a tag, plain text, or a bar filling from 0 to 100. */
+export type FieldStyle = 'tag' | 'text' | 'progress'
+
+/** An extension's field on a card, now. */
+export interface FieldValue {
+  text: string
+  tone?: 'plain' | 'ok' | 'bad'
+  url?: string
+  progress?: number
+}
 
 /** A message a card came from, as it was said: in Pico (`source` "pico"), or heard elsewhere
  * (Slack, GitHub). Someone else's words: shown as a quote, never acted on. */
@@ -119,6 +136,8 @@ export type Card = {
   at: number
   /** The messages in `from`, as they were said. */
   sources?: Message[]
+  /** Extensions' fields on it, by `extension/field`. */
+  fields?: Record<string, FieldValue>
 } & CardState &
   CardContent
 

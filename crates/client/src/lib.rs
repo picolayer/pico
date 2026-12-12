@@ -3,8 +3,8 @@
 
 use anyhow::{Context as _, Result, bail};
 use pico_protocol::{
-    Answer, Card, CardContent, Entity, Health, Heard, Key, Listening, Message, Patch, Problem, Request, Say, Snooze,
-    View,
+    Answer, Card, CardContent, Entity, Health, Heard, Key, Listening, Message, Patch, Problem, Request, Say, SetField,
+    Snooze, View,
 };
 use serde::de::DeserializeOwned;
 use std::io::{BufRead as _, BufReader};
@@ -67,6 +67,11 @@ impl Client {
     /// A message heard elsewhere, for cards to come from.
     pub fn hear(&self, message: &Heard) -> Result<Message> {
         read(self.post("/v1/heard").send_json(message)?)
+    }
+
+    /// Set (or clear) an extension's field on card `key`.
+    pub fn set_field(&self, key: &Key, set: &SetField) -> Result<Card> {
+        read(self.post(&format!("/v1/cards/{key}/fields")).send_json(set)?)
     }
 
     /// You opened card `key`.

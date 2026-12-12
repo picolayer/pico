@@ -31,7 +31,8 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures::stream::{self, StreamExt as _};
 use pico_protocol::{
-    Answer, Card, CardContent, Entity, Health, Heard, Key, Message, Patch, Problem, ProblemCode, Say, Snooze, View,
+    Answer, Card, CardContent, Entity, Health, Heard, Key, Message, Patch, Problem, ProblemCode, Say, SetField, Snooze,
+    View,
 };
 use serde::Deserialize;
 use std::convert::Infallible;
@@ -62,6 +63,7 @@ fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
         .route("/v1/cards/{key}/undo", post(undo))
         .route("/v1/cards/{key}/snooze", post(snooze))
         .route("/v1/cards/{key}/unsnooze", post(unsnooze))
+        .route("/v1/cards/{key}/fields", post(set_field))
         .route("/v1/view", get(view))
         .route("/v1/stream", get(stream))
         .route("/v1/stop", post(stop))
@@ -263,6 +265,16 @@ async fn hear(
 ) -> Result<Json<Message>, Failure> {
     let Json(message) = message?;
     Ok(Json(blocking(&s.hub, move |hub| hub.hear(message)).await??))
+}
+
+async fn set_field(
+    State(s): State<AppState>,
+    key: CardKey,
+    set: Result<Json<SetField>, JsonRejection>,
+) -> Result<Json<Card>, Failure> {
+    let Path(key) = key?;
+    let Json(set) = set?;
+    Ok(Json(blocking(&s.hub, move |hub| hub.set_field(&key, set)).await??))
 }
 
 /// The key a card's path names.

@@ -41,8 +41,14 @@ export type Filler = 'spacer' | 'space'
 export const FILLERS: Filler[] = ['spacer', 'space']
 export const isFiller = (p: string): p is Filler => p === 'spacer' || p === 'space'
 
-/** One thing on a line: a part, or what spaces them out. */
-export type LinePart = CardPart | Filler
+/** An extension's field, as a part: `ext:` and the extension's id and the field's (`ext:ci/status`). */
+export type ExtPart = `ext:${string}`
+export const isExt = (p: string): p is ExtPart => p.startsWith('ext:')
+/** What an extension part may be called. */
+export const EXT_PART = /^ext:[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+$/
+
+/** One thing on a line: a part (Pico's or an extension's), or what spaces them out. */
+export type LinePart = CardPart | ExtPart | Filler
 
 /** The most lines a card has. */
 export const MAX_LINES = 3
@@ -157,9 +163,11 @@ export const isPart = (s: Slot): s is LinePart => !s.startsWith('line')
 
 /** Every part, in the order Settings lists them, each line after the first marked where it starts:
  * those shown as `show` has them, and each hidden one back after the part it follows by default
- * (first, if none does), so turned on again it's where it was. */
-export function arranged(show: CardLines): Slot[] {
+ * (first, if none does), so turned on again it's where it was; then the extensions' parts not
+ * shown (`offered`), at the end. */
+export function arranged(show: CardLines, offered: ExtPart[] = []): Slot[] {
   const out: Slot[] = show.flatMap((line, i) => (i === 0 ? line : [`line${i + 1}` as Slot, ...line]))
+  for (const p of offered) if (!out.includes(p)) out.push(p)
   for (const part of CARD_PARTS) {
     if (out.includes(part)) continue
     const before = CARD_PARTS.slice(0, CARD_PARTS.indexOf(part)).findLast((p) => out.includes(p))
@@ -171,7 +179,7 @@ export function arranged(show: CardLines): Slot[] {
 /** The lines `slots` make, of the parts `on` says are shown. */
 /** The lines `slots` make, of the parts `on` says are shown (and every filler: one that's there
  * shows). */
-export function linesOf(slots: Slot[], on: (p: CardPart) => boolean): CardLines {
+export function linesOf(slots: Slot[], on: (p: CardPart | ExtPart) => boolean): CardLines {
   const lines: CardLines = [[]]
   for (const s of slots) {
     if (!isPart(s)) lines.push([])

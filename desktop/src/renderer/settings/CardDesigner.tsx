@@ -16,6 +16,7 @@ import {
   Hash,
   MessageSquareQuote,
   MoveHorizontal,
+  Puzzle,
   Plus,
   Space,
   X,
@@ -36,8 +37,10 @@ import {
   MAX_LINES,
   type Slot,
   arranged,
+  type ExtPart,
   type Filler,
   type LinePart,
+  isExt,
   isFiller,
   isPart,
   linesOf,
@@ -45,7 +48,7 @@ import {
 } from '../../shared/cards'
 import type { Setting } from '../../shared/edit'
 import type { Messages } from '../../shared/i18n'
-import type { Card, Entity } from '../../shared/protocol'
+import type { Card, Entity, EntityOf } from '../../shared/protocol'
 import { Segments } from '../components/segments'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -69,7 +72,15 @@ function sampleEntities(t: Messages): Map<string, Entity> {
 }
 
 /** A decision and a note, as they'd come: one new, one read. */
-function samples(t: Messages, now: number): Card[] {
+function samples(t: Messages, now: number, offered: ExtPart[], extensions: EntityOf<'extension'>[]): Card[] {
+  // Each extension's field, on the sample cards, says what it is.
+  const fields = Object.fromEntries(
+    offered.map((p) => {
+      const [id, field] = p.slice(4).split('/')
+      const spec = extensions.find((e) => e.key === `extension:${id}`)?.fields.find((f) => f.id === field)
+      return [p.slice(4), { text: spec?.label ?? field, progress: 60 }]
+    }),
+  )
   const card = { state: 'up' as const, blocks: [], options: [] }
   return [
     {
@@ -81,6 +92,7 @@ function samples(t: Messages, now: number): Card[] {
       kind: 'choice',
       priority: 'p1',
       about: ['context:work', 'project:platform/ingest', 'ref:512', 'person:jo'],
+      fields,
       sources: [
         {
           key: 'm1',
@@ -125,21 +137,37 @@ interface Drag {
   row: number
 }
 
-export function CardDesigner(props: { look: CardLook; developer: boolean; write: (s: Setting) => void }) {
+export function CardDesigner(props: {
+  look: CardLook
+  developer: boolean
+  /** The extensions the hub knows: each of their fields is a part. */
+  extensions: EntityOf<'extension'>[]
+  write: (s: Setting) => void
+}) {
   const { look, write } = props
   const t = useT()
+  const offered = props.extensions.flatMap((e) =>
+    e.fields.map((f) => `ext:${e.key.slice('extension:'.length)}/${f.id}` as ExtPart),
+  )
   // The parts as you've arranged them, the hidden ones too: ahead of the file while a change is on
   // its way, and kept where you put them. A change made in the file itself starts again from it.
-  const isOn = (p: CardPart) => look.show.some((line) => line.includes(p))
-  const [order, setOrder] = useState(() => arranged(look.show))
+  const isOn = (p: CardPart | ExtPart) => look.show.some((line) => line.includes(p))
+  const [order, setOrder] = useState(() => arranged(look.show, offered))
   const [was, setWas] = useState(look.show)
   if (look.show !== was) {
     setWas(look.show)
-    if (JSON.stringify(linesOf(order, isOn)) !== JSON.stringify(look.show)) setOrder(arranged(look.show))
+    if (JSON.stringify(linesOf(order, isOn)) !== JSON.stringify(look.show)) setOrder(arranged(look.show, offered))
   }
+  // An extension that's come since: its parts at the end, off.
+  const missing = offered.filter((p) => !order.includes(p))
+  if (missing.length > 0) setOrder([...order, ...missing])
   const [drag, setDrag] = useState<Drag | null>(null)
   const [now] = useState(() => Date.now())
-  const entities = useMemo(() => sampleEntities(t), [t])
+  const entities = useMemo(() => {
+    const all = sampleEntities(t)
+    for (const e of props.extensions) all.set(e.key, e)
+    return all
+  }, [t, props.extensions])
   const lineCount = order.filter((s) => !isPart(s)).length + 1
 
   // The rows listed: every part but the id, outside developer mode. A move among them keeps the id
@@ -159,7 +187,7 @@ export function CardDesigner(props: { look: CardLook; developer: boolean; write:
     setOrder(all)
     write({ kind: 'cardParts', value: linesOf(all, isOn) })
   }
-  const toggle = (p: CardPart, on: boolean) =>
+  const toggle = (p: CardPart | ExtPart, on: boolean) =>
     write({ kind: 'cardParts', value: linesOf(order, (x) => (x === p ? on : isOn(x))) })
   const setLines = (n: number) => {
     const next = withLines(order, n)
@@ -205,7 +233,13 @@ export function CardDesigner(props: { look: CardLook; developer: boolean; write:
     return 0
   }
 
-  const nameOf = (p: LinePart) => (isFiller(p) ? t.designer.fillers[p] : t.designer.parts[p])
+  const nameOf = (p: LinePart) => {
+    if (isFiller(p)) return t.designer.fillers[p]
+    if (!isExt(p)) return t.designer.parts[p]
+    const [id, field] = p.slice(4).split('/')
+    const e = props.extensions.find((x) => x.key === `extension:${id}`)
+    return `${e?.name ?? id} · ${e?.fields.find((f) => f.id === field)?.label ?? field}`
+  }
   const fillerMarks: Record<Filler, ReactNode> = {
     spacer: <MoveHorizontal size={14} />,
     space: <Space size={14} />,
@@ -229,7 +263,7 @@ export function CardDesigner(props: { look: CardLook; developer: boolean; write:
     <div className="card-designer" data-testid="card-designer">
       <div className="card-preview" data-testid="card-preview" inert>
         <div className="sample-inbox">
-          {samples(t, now).map((card) => (
+          {samples(t, now, offered, props.extensions).map((card) => (
             <CardRow
               key={card.key}
               id={`sample-${card.key}`}
@@ -299,7 +333,7 @@ export function CardDesigner(props: { look: CardLook; developer: boolean; write:
               >
                 <GripVertical size={14} />
               </button>
-              <span className="mark">{isFiller(p) ? fillerMarks[p] : marks[p]}</span>
+              <span className="mark">{isFiller(p) ? fillerMarks[p] : isExt(p) ? <Puzzle size={14} /> : marks[p]}</span>
               <span className="name">{nameOf(p)}</span>
               {isFiller(p) ? (
                 // A filler is there or not: taken out, not hidden.

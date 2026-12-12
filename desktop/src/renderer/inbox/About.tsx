@@ -19,9 +19,9 @@ import {
   X,
 } from 'lucide-react'
 import { type About, isWeb, refName, refsOf } from '../../shared/about'
-import type { CardPart, PeopleStyle } from '../../shared/cards'
+import type { CardPart, ExtPart, PeopleStyle } from '../../shared/cards'
 import type { Messages } from '../../shared/i18n'
-import type { EntityOf, Message } from '../../shared/protocol'
+import type { Card, Entity, EntityOf, FieldStyle, FieldValue, Message } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { useApi } from '../api'
 import { useT } from '../i18n'
@@ -246,5 +246,81 @@ export function AboutDetails(props: { about: About; now: number }) {
         </ul>
       )}
     </div>
+  )
+}
+
+/** An extension's field on a card, as its extension says it's drawn: a tag, text, or a bar; a link
+ * if it has one. Named, under the pointer, by its extension and field. */
+function ExtField(props: { value: FieldValue; style: FieldStyle; name: string }) {
+  const { value } = props
+  const api = useApi()
+  const tone = value.tone && value.tone !== 'plain' ? value.tone : ''
+  const drawn =
+    props.style === 'progress' ? (
+      <span className={`ext-progress ${tone}`} title={props.name}>
+        <span className="bar">
+          <span style={{ width: `${Math.min(Math.max(value.progress ?? 0, 0), 100)}%` }} />
+        </span>
+        <bdi>{value.text}</bdi>
+      </span>
+    ) : (
+      <span className={`${props.style === 'tag' ? 'tag ext' : 'ext-text'} ${tone}`} title={props.name}>
+        <bdi>{value.text}</bdi>
+      </span>
+    )
+  if (!isWeb(value.url)) return drawn
+  const url = value.url
+  return (
+    <span
+      className="ext-link"
+      data-testid="ext-link"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={(e) => {
+        e.stopPropagation()
+        api.openLink(url)
+      }}
+    >
+      {drawn}
+    </span>
+  )
+}
+
+/** What an extension calls its field `name` (`ci/status`), and how it draws it. */
+function specOf(name: string, entities: ReadonlyMap<string, Entity>): { label: string; style: FieldStyle } {
+  const [id, field] = name.split('/')
+  const e = entities.get(`extension:${id}`)
+  const spec = e?.type === 'extension' ? e.fields.find((f) => f.id === field) : undefined
+  return { label: `${e?.type === 'extension' ? e.name : id} · ${spec?.label ?? field}`, style: spec?.style ?? 'tag' }
+}
+
+/** An extension's part on a card's row: its field there, if it has set one. */
+export function extPart(p: ExtPart, card: Card, entities: ReadonlyMap<string, Entity>): ReactNode {
+  const name = p.slice(4)
+  const value = card.fields?.[name]
+  if (!value) return null
+  const spec = specOf(name, entities)
+  return <ExtField value={value} style={spec.style} name={spec.label} />
+}
+
+/** Every extension's field on an open card, each named. */
+export function ExtFields(props: { card: Card; entities: ReadonlyMap<string, Entity> }) {
+  const fields = Object.entries(props.card.fields ?? {})
+  if (fields.length === 0) return null
+  return (
+    <dl className="ext-fields" data-testid="ext-fields">
+      {fields.map(([name, value]) => {
+        const spec = specOf(name, props.entities)
+        return (
+          <div key={name}>
+            <dt>
+              <bdi>{spec.label}</bdi>
+            </dt>
+            <dd>
+              <ExtField value={value} style={spec.style} name={spec.label} />
+            </dd>
+          </div>
+        )
+      })}
+    </dl>
   )
 }

@@ -2,7 +2,7 @@
 //! from it, so it can be built again as of any moment.
 
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, CardContent, Entity, Heard, Key};
+use pico_protocol::{Answer, CardContent, Entity, EntityKey, FieldValue, Heard, Key};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::path::Path;
@@ -88,6 +88,15 @@ pub enum Kind {
         #[serde(with = "card_key")]
         card: u64,
     },
+    /// An extension set one of its fields on the card (or, with no value, cleared it).
+    CardField {
+        #[serde(with = "card_key")]
+        card: u64,
+        extension: EntityKey,
+        field: Arc<str>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        value: Option<FieldValue>,
+    },
 }
 
 /// A card named in the log by its key, as [`Key::Card`] writes it.
@@ -121,6 +130,7 @@ impl Kind {
             Kind::CardSnoozed { .. } => "card_snoozed",
             Kind::CardWoke { .. } => "card_woke",
             Kind::CardUnsnoozed { .. } => "card_unsnoozed",
+            Kind::CardField { .. } => "card_field",
         }
     }
 }

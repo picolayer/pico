@@ -7,6 +7,12 @@ use crate::world::World;
 use pico_protocol::{Answer, Card, CardState, Key, card_order};
 use std::collections::HashMap;
 
+/// A field's name on a card: its extension's id and its own (`ci/status`).
+pub fn field_name(extension: &pico_protocol::EntityKey, field: &str) -> String {
+    let id = extension.to_string();
+    format!("{}/{field}", id.strip_prefix("extension:").unwrap_or(&id))
+}
+
 #[derive(Default)]
 pub struct Cards {
     /// Every card not closed yet, by the sequence number of the event that put it up.
@@ -41,6 +47,7 @@ impl Cards {
                     state: CardState::Up { new: true },
                     content: card.clone(),
                     sources,
+                    fields: std::collections::BTreeMap::new(),
                 };
                 self.open.insert(e.seq, up);
                 e.seq
@@ -66,6 +73,15 @@ impl Cards {
             }
             Kind::CardSnoozed { card, until } => {
                 self.open.get_mut(card)?.state = CardState::Later { until: *until };
+                *card
+            }
+            Kind::CardField { card, extension, field, value } => {
+                let fields = &mut self.open.get_mut(card)?.fields;
+                let name = field_name(extension, field);
+                match value {
+                    Some(v) => fields.insert(name, v.clone()),
+                    None => fields.remove(&name),
+                };
                 *card
             }
             // Back as if it had just come: you haven't seen it since.
