@@ -17,15 +17,7 @@
 
 import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
 import { type About, aboutOf } from '../../shared/about'
-import {
-  AlarmClock,
-  Check,
-  CircleAlert,
-  CircleCheckBig,
-  CornerDownLeft,
-  MessageSquare,
-  ShieldAlert,
-} from 'lucide-react'
+import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare, ShieldAlert } from 'lucide-react'
 import { type CardLook, type LinePart, iconOf, isExt, isFiller } from '../../shared/cards'
 import { type Answer, type Card, type Entity, type Fact, actions, isNew } from '../../shared/protocol'
 import { whenText } from '../../shared/snooze'
