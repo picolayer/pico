@@ -70,6 +70,9 @@ export interface PanelState {
   selected: string | null
   /** The card open, by key: what Return and ⌘1–⌘9 answer. */
   open: string | null
+  /** The card last closed: no longer picked (nothing is), but ↑ or ↓ picks it again first, so
+   * the keys go on from where you were. */
+  last: string | null
   /** The card opened while it was new: until it's closed (or another opens) it keeps its place,
    * and shows with unread only, as if it were still new, so it doesn't move from under you. */
   stays: string | null
@@ -85,6 +88,7 @@ export const initial: PanelState = {
   lens: LENS,
   selected: null,
   open: null,
+  last: null,
   stays: null,
   away: null,
   loaded: false,
@@ -335,27 +339,35 @@ export function reduce(s: PanelState, a: Action): PanelState {
     case 'down': {
       const all = ids(s)
       if (all.length === 0) return s
+      if (s.selected === null && s.last !== null && all.includes(s.last))
+        return { ...s, selected: s.last, last: null, open: null, stays: null }
       const at = s.selected === null ? -1 : all.indexOf(s.selected)
-      return { ...s, selected: all[Math.min(at + 1, all.length - 1)], open: null, stays: null }
+      return { ...s, selected: all[Math.min(at + 1, all.length - 1)], last: null, open: null, stays: null }
     }
     case 'up': {
+      if (s.selected === null && s.last !== null && ids(s).includes(s.last))
+        return { ...s, selected: s.last, last: null, open: null, stays: null }
       if (s.selected === null) return s
       const all = ids(s)
       const at = all.indexOf(s.selected)
       return { ...s, selected: at <= 0 ? null : all[at - 1], open: null, stays: null }
     }
+    // Nothing picked, nor to go on from.
     case 'unselect':
-      return { ...s, selected: null }
+      return { ...s, selected: null, last: null }
     case 'open': {
       const card = s.view.cards.find((c) => c.key === a.key && c.state === 'up')
       if (!card) return s
       const stays = isNew(card) || s.stays === a.key ? a.key : null
-      return { ...s, selected: a.key, open: a.key, stays }
+      return { ...s, selected: a.key, open: a.key, last: null, stays }
     }
+    // Closed, a card is no longer picked either: nothing stays shaded.
     case 'toggle':
-      return s.open === a.key ? { ...s, open: null, stays: null } : reduce(s, { type: 'open', key: a.key })
+      return s.open === a.key
+        ? { ...s, selected: null, last: a.key, open: null, stays: null }
+        : reduce(s, { type: 'open', key: a.key })
     case 'close':
-      return s.open === null ? s : { ...s, open: null, stays: null }
+      return s.open === null ? s : { ...s, selected: null, last: s.open, open: null, stays: null }
     case 'lens':
       return settle({ ...s, lens: { ...s.lens, ...a.lens } }, ids(s))
   }

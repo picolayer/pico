@@ -154,6 +154,26 @@ describe('cards', () => {
     expect(s.selected).toBe('c2')
   })
 
+  it('closed, a card is no longer picked; ↑ or ↓ then picks it again, the keys going on from it', () => {
+    const view = {
+      cursor: 3,
+      cards: [card(3, 'note', 'p1'), card(2, 'note', 'p2'), card(1, 'note', 'p3')],
+      requests: [],
+      entities: [],
+    }
+    let s = reduce(initial, { type: 'loaded', view })
+    s = reduce(s, { type: 'open', key: 'c2' })
+    s = reduce(s, { type: 'close' })
+    expect([s.selected, s.open]).toEqual([null, null])
+    expect(reduce(s, { type: 'down' }).selected).toBe('c2')
+    expect(reduce(s, { type: 'up' }).selected).toBe('c2')
+    expect(reduce(reduce(s, { type: 'down' }), { type: 'down' }).selected).toBe('c1')
+    // A click on the open card closes it the same way.
+    s = reduce(reduce(s, { type: 'toggle', key: 'c3' }), { type: 'toggle', key: 'c3' })
+    expect(s.selected).toBe(null)
+    expect(reduce(s, { type: 'down' }).selected).toBe('c3')
+  })
+
   it('open by key, and close once answered or gone; a pick that went keeps its place', () => {
     let s = reduce(initial, {
       type: 'loaded',

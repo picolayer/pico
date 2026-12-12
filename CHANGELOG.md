@@ -148,6 +148,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- A card closed is no longer left picked (shaded); ↑ or ↓ then picks it again, so the keys go on
+  from where you were, and Esc forgets it.
 - Under the pointer, a card's age gives way to Snooze only when it ends the first line; when
   something else does, the line makes room for the buttons instead.
 - On a card of two or three lines, Snooze and Feedback sit beside its first line, not between lines.

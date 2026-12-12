@@ -246,6 +246,8 @@ test('with unread first, an unread card opened stays where it is until it closes
   await expect
     .poll(async () => (await shown(view)).slice(0, 4))
     .toEqual(['The deploy stopped', 'Usage this week', 'PR #518 merged', 'Pick a name'])
+  await expect(view.locator('.card.selected')).toHaveCount(0)
+  await prompt.press('ArrowDown')
   await expect(view.locator('.card.selected .text')).toHaveText('Pick a name')
   await app.close()
 })

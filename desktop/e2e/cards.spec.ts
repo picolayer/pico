@@ -120,6 +120,9 @@ test('a choice with no suggestion is never taken by Return; ← and Esc close a 
   await prompt.press('ArrowRight')
   await prompt.press('Escape')
   await expect(view.getByTestId('card-body')).toHaveCount(0)
+  // Closed, nothing stays picked; ↓ picks it again.
+  await expect(view.locator('.card.selected')).toHaveCount(0)
+  await prompt.press('ArrowDown')
   await expect(view.locator('.card.selected')).toHaveCount(1)
   await app.close()
 })

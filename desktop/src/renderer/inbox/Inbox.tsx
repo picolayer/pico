@@ -412,14 +412,14 @@ export function Inbox(props: {
     } else if (e.key === 'Escape') {
       e.preventDefault()
       if (state.open !== null) dispatch({ type: 'close' })
-      else if (state.selected !== null) dispatch({ type: 'unselect' })
+      else if (state.selected !== null || state.last !== null) dispatch({ type: 'unselect' })
       else if (typed) setText('')
       else if (finding) closeFind()
       else props.onDismiss?.()
     } else if (e.key === 'ArrowDown' && shown.length > 0) {
       e.preventDefault()
       dispatch({ type: 'down' })
-    } else if (e.key === 'ArrowUp' && state.selected !== null) {
+    } else if (e.key === 'ArrowUp' && (state.selected !== null || state.last !== null)) {
       e.preventDefault()
       dispatch({ type: 'up' })
     } else if (typed || inFind) {
