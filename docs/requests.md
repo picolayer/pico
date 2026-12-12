@@ -278,3 +278,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] People also as circle + username, circle + full name, first name, circle + first name.
 - [x] Hover a person for more about them, and open a bigger card with all Pico knows of them.
 - [x] Extensions add their own elements (data through the hub) that you enable and place on cards.
+- [x] Rename the people style "circle" to "avatar".

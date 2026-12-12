@@ -1019,9 +1019,9 @@ button.icon[data-popup-open] {
   object-fit: cover;
 }
 
-/* People as tags: a little apart; one with their circle in it, the circle small, at the tag's
+/* People as tags: a little apart; one with their avatar in it, the avatar small, at the tag's
    start. */
-.card .people:not(.circle) {
+.card .people:not(.avatar) {
   gap: 4px;
 }
 

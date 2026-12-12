@@ -59,7 +59,7 @@ describe('config.toml', () => {
   it("reads how cards look from [inbox.cards]: their parts in order, each type's icon", () => {
     expect(parse('').inbox.cards).toEqual(defaultCardLook())
     const c = parse('[inbox.cards]\nshow = ["age", "title"]\ndecision_icon = "scale"\n').inbox.cards
-    expect(c).toEqual({ show: [['age', 'title']], decision_icon: 'scale', note_icon: 'scroll-text', people: 'circle' })
+    expect(c).toEqual({ show: [['age', 'title']], decision_icon: 'scale', note_icon: 'scroll-text', people: 'avatar' })
     const lines = parse('[inbox.cards]\nshow = [["title"], ["project", "people"]]\n').inbox.cards.show
     expect(lines).toEqual([['title'], ['project', 'people']])
     // Spacers and spaces as often as you like; parts once.

@@ -176,7 +176,7 @@ test('under the pointer the age gives way to Snooze only when it ends the line; 
   }
 })
 
-test('people show as Settings says: circles, or tags with their username, full or first name, their circle in it or not', async () => {
+test('people show as Settings says: avatars, or tags with their username, full or first name, their avatar in it or not', async () => {
   const { app, view, dir } = await aboutAuth()
   const people = () => view.getByTestId('card').locator('.more-line .people > *')
   await expect(people()).toHaveText(['AK', 'SO'])
@@ -188,16 +188,16 @@ test('people show as Settings says: circles, or tags with their username, full o
   await expect(people()).toHaveText(['Ana Kovač', 'Sam Ortiz'])
   writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "first-name"\n')
   await expect(people()).toHaveText(['Ana', 'Sam'])
-  // With their circle in the tag.
-  writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "circle-username"\n')
+  // With their avatar in the tag.
+  writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "avatar-username"\n')
   await expect(people()).toHaveText(['AKAna Kovač', 'SO@sam'])
   await expect(people().locator('.initials')).toHaveCount(2)
-  writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "circle-first-name"\n')
+  writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "avatar-first-name"\n')
   await expect(people()).toHaveText(['AKAna', 'SOSam'])
   await app.close()
 })
 
-test("a person's picture shows in their circle, their initials while it can't", async () => {
+test("a person's picture shows as their avatar, their initials while it can't", async () => {
   const { app, view, dir } = await aboutAuth()
   // A picture that won't load: the initials stay.
   await claim(dir, { key: 'person:ana', type: 'person', name: 'Ana Kovač', avatar: 'https://127.0.0.1:9/ana.png' })

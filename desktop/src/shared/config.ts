@@ -350,7 +350,7 @@ show = [${d.inbox.cards.show.map((line) => `[${line.map((p) => `"${p}"`).join(',
 # Each type's icon, by its name in Lucide (lucide.dev/icons): one of those Settings offers.
 decision_icon = "${d.inbox.cards.decision_icon}"
 note_icon = "${d.inbox.cards.note_icon}"
-# How a card shows its people: ${PEOPLE_STYLES.join(', ')} (a circle with their picture or
+# How a card shows its people: ${PEOPLE_STYLES.join(', ')} (their avatar, a picture or
 # initials, or a tag with their username or full name).
 people = "${d.inbox.cards.people}"
 

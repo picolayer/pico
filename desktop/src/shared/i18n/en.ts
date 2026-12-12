@@ -346,15 +346,15 @@ export const en = {
       words:
         'card look design customize arrange order move lines unread dot priority type icon title summary age context project pr issue source people restore default',
     },
-    people: { label: 'People', words: 'person avatar picture initials username handle name circle' },
+    people: { label: 'People', words: 'person avatar picture initials username handle name' },
     peopleStyles: {
-      circle: 'Circle',
+      avatar: 'Avatar',
       username: 'Username',
       name: 'Full name',
       'first-name': 'First name',
-      'circle-username': 'Circle and username',
-      'circle-name': 'Circle and full name',
-      'circle-first-name': 'Circle and first name',
+      'avatar-username': 'Avatar and username',
+      'avatar-name': 'Avatar and full name',
+      'avatar-first-name': 'Avatar and first name',
     } satisfies Record<PeopleStyle, string>,
     icons: { label: 'Icons', words: 'card type decision note icon symbol restore default' },
     developer: {

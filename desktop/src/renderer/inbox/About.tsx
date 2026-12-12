@@ -53,17 +53,17 @@ function More(props: { n: number }) {
   return props.n > 0 ? <span className="more">{t.about.more(props.n)}</span> : null
 }
 
-/** A person as `style` says: a circle, or a tag with their username (their full name if they have
- * none), full name or first name, their circle in it or not. */
+/** A person as `style` says: their avatar, or a tag with their username (their full name if they
+ * have none), full name or first name, their avatar in it or not. */
 function Person(props: { person: EntityOf<'person'>; style: PeopleStyle }) {
   const { person, style } = props
-  if (style === 'circle')
+  if (style === 'avatar')
     return (
       <PersonTrigger person={person}>
         <Initials person={person} />
       </PersonTrigger>
     )
-  const named = style.replace('circle-', '')
+  const named = style.replace('avatar-', '')
   const text =
     named === 'username' && person.handle
       ? `@${person.handle}`
@@ -73,7 +73,7 @@ function Person(props: { person: EntityOf<'person'>; style: PeopleStyle }) {
   return (
     <PersonTrigger person={person}>
       <span className="tag person">
-        {style.startsWith('circle-') && <Initials person={person} />}
+        {style.startsWith('avatar-') && <Initials person={person} />}
         <bdi>{text}</bdi>
       </span>
     </PersonTrigger>

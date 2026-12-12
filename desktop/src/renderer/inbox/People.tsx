@@ -1,5 +1,5 @@
 // A person on a card, close up. Under the pointer for a moment, a popup says who they are: their
-// circle, name and role, who they are on each source, and a way to more. Clicked (or More about
+// avatar, name and role, who they are on each source, and a way to more. Clicked (or More about
 // them), a card of its own: all Pico and its agents have learned of them, each fact with where it
 // came from and when, and the cards in the inbox about them, any of which it opens.
 
@@ -19,7 +19,7 @@ type Person = EntityOf<'person'>
 /** A source as it's called: Slack, GitHub, or its own name. */
 export const sourceName = (t: Messages, source: string): string => t.about.sources[source] ?? source
 
-/** A person's circle: their picture, or their initials while it loads or if there's none (or it
+/** A person's avatar: their picture, or their initials while it loads or if there's none (or it
  * won't load); their name under the pointer. */
 export function Initials(props: { person: Person }) {
   const { person } = props
