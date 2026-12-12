@@ -12,6 +12,7 @@ import { agoSpoken } from './time'
 /** What you did, in a few words: Done, or Chose “Retry”. */
 export function said(t: Messages, card: Card, answer: Answer): string {
   if (answer.type === 'done') return t.cards.done
+  if (answer.type === 'threat') return t.cards.reported
   return t.cards.chose(card.options.find((o) => o.id === answer.option)?.label ?? answer.option)
 }
 

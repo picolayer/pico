@@ -2,7 +2,7 @@
 //! projects, contexts, PRs and issues), each as last claimed, and the messages, as they were said.
 
 use crate::events::{Event, Kind};
-use pico_protocol::{Entity, EntityKey, Heard, Key, Message};
+use pico_protocol::{Entity, EntityBody, EntityKey, Heard, Key, Message};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -11,6 +11,8 @@ pub struct World {
     entities: BTreeMap<EntityKey, Entity>,
     /// Every message, by the number of the event that said or heard it.
     messages: HashMap<u64, Message>,
+    /// How many times each person has been reported as a threat.
+    reported: HashMap<EntityKey, u32>,
 }
 
 impl World {
@@ -37,8 +39,21 @@ impl World {
                 None
             }
             Kind::Claimed { entity } => {
+                let mut entity = entity.clone();
+                // The count is the hub's, whatever the claim says.
+                if let EntityBody::Person { reported, .. } = &mut entity.body {
+                    *reported = self.reported.get(&entity.key).copied().unwrap_or(0);
+                }
                 self.entities.insert(entity.key.clone(), entity.clone());
-                Some(Key::Entity(entity.key.clone()))
+                Some(Key::Entity(entity.key))
+            }
+            Kind::Reported { person, .. } => {
+                let n = self.reported.entry(person.clone()).or_default();
+                *n += 1;
+                if let Some(EntityBody::Person { reported, .. }) = self.entities.get_mut(person).map(|e| &mut e.body) {
+                    *reported = *n;
+                }
+                Some(Key::Entity(person.clone()))
             }
             _ => None,
         }

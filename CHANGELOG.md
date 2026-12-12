@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Report as a threat: a shield beside a card's buttons, under the pointer, for what someone said
+  to steer Pico (a prompt injection, say). The card is answered as a threat (Undo takes it back
+  while it's held) and goes; whoever said what it came from is reported, by the hub's own count:
+  their avatar is ringed in red on every card, and their popup and card say so.
 - Extensions: a program tells the hub what it is and the fields it offers (an `extension:` entity,
   each field a tag, text or a progress bar) and sets them on cards (`POST /v1/cards/{key}/fields`,
   with a tone and a link). Each field is a part in Settings → Inbox → Cards, off until you place

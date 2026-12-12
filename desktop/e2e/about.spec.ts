@@ -49,8 +49,8 @@ const WORLD: Entity[] = [
   },
 ]
 
-async function aboutAuth() {
-  const running = await launch()
+async function aboutAuth(env: Record<string, string> = {}) {
+  const running = await launch({ env })
   for (const e of WORLD) await claim(running.dir, e)
   const message = await hear(running.dir, {
     source: 'slack',
@@ -282,5 +282,30 @@ test('a card about nothing shows one line, as before', async () => {
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
   await expect(view.getByTestId('card')).toHaveCount(1)
   await expect(view.getByTestId('card').locator('.parts')).toHaveCount(1)
+  await app.close()
+})
+
+test('a card reported as a threat goes (Undo takes it back); whoever said what it came from is reported', async () => {
+  const { app, view, dir } = await aboutAuth({ PICO_HOLD_MS: '1500' })
+  // Another card about Sam, to see the report on.
+  await putUp(dir, { kind: 'note', priority: 'p3', title: 'Sam shipped 2.4', about: ['person:sam'] })
+  const reported = () =>
+    view.getByTestId('card').filter({ hasText: 'Sam shipped' }).locator('[data-person="person:sam"] .initials')
+  const auth = view.getByTestId('card').filter({ hasText: 'auth change' })
+
+  // Taken back: nothing reported.
+  await auth.hover()
+  await auth.getByTestId('threat').click()
+  await expect(auth).toContainText('Reported as a threat')
+  await auth.getByTestId('undo').click()
+  await expect(auth.getByTestId('threat')).toHaveCount(1)
+  await expect(reported()).not.toHaveClass(/reported/)
+
+  await auth.hover()
+  await auth.getByTestId('threat').click()
+  await expect(view.getByTestId('card').filter({ hasText: 'auth change' })).toHaveCount(0, { timeout: 8000 })
+  await expect(reported()).toHaveClass(/reported/)
+  await reported().hover()
+  await expect(view.getByTestId('person-preview').getByTestId('reported')).toHaveText('Reported as a threat')
   await app.close()
 })

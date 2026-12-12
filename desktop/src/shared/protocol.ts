@@ -30,7 +30,7 @@ export interface CardOption {
 }
 
 /** What you did with a card. */
-export type Answer = { type: 'chose'; option: string } | { type: 'done' }
+export type Answer = { type: 'chose'; option: string } | { type: 'done' } | { type: 'threat' }
 
 /** Up in the inbox (new until it's opened, on any device); answered and held until `until` (ms
  * since the epoch), when it closes unless it's taken back; or snoozed (later), out of sight until
@@ -60,6 +60,8 @@ export type Entity = { key: string } & (
       accounts?: { source: string; handle: string; url?: string }[]
       /** What Pico and its agents have learned of them, each from where and when. */
       facts?: { label: string; value: string; source?: string; at?: number }[]
+      /** How many times something they said was reported as a threat. */
+      reported?: number
     }
   | { type: 'project'; name: string; part_of?: string; url?: string }
   | { type: 'context'; name: string }

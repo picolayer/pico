@@ -88,6 +88,12 @@ pub enum Kind {
         #[serde(with = "card_key")]
         card: u64,
     },
+    /// Someone was reported: something they said, that a card came from, was a threat.
+    Reported {
+        person: EntityKey,
+        #[serde(with = "card_key")]
+        card: u64,
+    },
     /// An extension set one of its fields on the card (or, with no value, cleared it).
     CardField {
         #[serde(with = "card_key")]
@@ -131,6 +137,7 @@ impl Kind {
             Kind::CardWoke { .. } => "card_woke",
             Kind::CardUnsnoozed { .. } => "card_unsnoozed",
             Kind::CardField { .. } => "card_field",
+            Kind::Reported { .. } => "reported",
         }
     }
 }

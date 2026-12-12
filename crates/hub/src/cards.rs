@@ -32,7 +32,7 @@ impl Cards {
     /// Take in one event (`world` as of it); the key of the card it changed, if it changed one.
     pub fn apply(&mut self, e: &Event, world: &World) -> Option<Key> {
         let card = match &e.kind {
-            Kind::Said { .. } | Kind::Heard { .. } | Kind::Claimed { .. } => return None,
+            Kind::Said { .. } | Kind::Heard { .. } | Kind::Claimed { .. } | Kind::Reported { .. } => return None,
             Kind::CardUp { card } => {
                 // Its messages as they were said: they never change.
                 let sources = card

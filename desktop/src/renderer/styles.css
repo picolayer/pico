@@ -586,6 +586,40 @@ button.icon[data-popup-open] {
   }
 }
 
+/* Report as a threat (CardRow): beside the others, before them, red under the pointer. */
+.threat-button {
+  display: flex;
+  visibility: hidden;
+  position: absolute;
+  top: calc(7px + 0.5lh);
+  inset-inline-end: 34px;
+  translate: 0 -50%;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--pico-muted);
+}
+
+.card-top:has(.feedback-button) .threat-button {
+  inset-inline-end: 60px;
+}
+
+.threat-button:hover {
+  color: var(--pico-red);
+  background: color-mix(in oklab, var(--pico-red) 12%, transparent);
+}
+
+@media (hover: hover) {
+  .card:hover .threat-button {
+    visibility: visible;
+  }
+}
+
 /* Developer mode: a row's id first in it, in the system's monospace (c34, m12), with how much
    feedback a card has had. Outlined, not shaded: its text on the row's own colour stays as clear
    as the row's. */
@@ -2136,4 +2170,18 @@ kbd {
   margin: 0;
   display: flex;
   align-items: center;
+}
+
+/* Someone reported as a threat: their avatar ringed in red, wherever it is, and a line saying so
+   in their popup and card. */
+.initials.reported {
+  box-shadow: 0 0 0 1.5px var(--pico-red);
+}
+
+.reported-note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--pico-red);
+  font-size: var(--small);
 }

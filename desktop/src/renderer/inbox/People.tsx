@@ -5,7 +5,7 @@
 
 import { type ReactNode, createContext, useContext, useRef, useState } from 'react'
 import { PreviewCard } from '@base-ui/react/preview-card'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, ShieldAlert } from 'lucide-react'
 import { initials, isWeb } from '../../shared/about'
 import type { Messages } from '../../shared/i18n'
 import type { Card, Entity, EntityOf } from '../../shared/protocol'
@@ -26,7 +26,7 @@ export function Initials(props: { person: Person }) {
   // The picture that wouldn't load: a new one is tried.
   const [broken, setBroken] = useState<string | null>(null)
   return (
-    <span className="initials" title={person.name}>
+    <span className={person.reported ? 'initials reported' : 'initials'} title={person.name}>
       {initials(person.name)}
       {isWeb(person.avatar) && person.avatar !== broken && (
         <img src={person.avatar} alt="" referrerPolicy="no-referrer" onError={() => setBroken(person.avatar ?? null)} />
@@ -95,6 +95,17 @@ function Accounts(props: { person: Person }) {
   )
 }
 
+/** That they've been reported as a threat, and how often. */
+function Reported(props: { n: number }) {
+  const t = useT()
+  return (
+    <div className="reported-note" data-testid="reported">
+      <ShieldAlert size={12} />
+      {t.person.reported(props.n)}
+    </div>
+  )
+}
+
 function Who(props: { person: Person; large?: boolean }) {
   const { person } = props
   return (
@@ -109,6 +120,7 @@ function Who(props: { person: Person; large?: boolean }) {
             <bdi>{person.title}</bdi>
           </div>
         )}
+        {!!person.reported && <Reported n={person.reported} />}
       </div>
     </div>
   )

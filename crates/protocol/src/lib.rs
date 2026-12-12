@@ -300,6 +300,10 @@ pub enum EntityBody {
         /// What Pico and its agents have learned of them, each from where.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         facts: Vec<Learned>,
+        /// How many times you've reported something they said as a threat. The hub's own count:
+        /// what a claim says of it is ignored.
+        #[serde(default, skip_serializing_if = "is_zero")]
+        reported: u32,
     },
     Project {
         name: Arc<str>,
@@ -355,6 +359,11 @@ pub struct Entity {
     pub key: EntityKey,
     #[serde(flatten)]
     pub body: EntityBody,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref, reason = "serde's skip_serializing_if passes a reference")]
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 /// A link Pico follows must be a web page: nothing else opens from a card.
@@ -640,6 +649,9 @@ pub enum Answer {
     Chose { option: String },
     /// Done with it: a note read, or a card put away.
     Done,
+    /// What it came from was hostile (someone trying to steer Pico, a prompt injection): put away,
+    /// and whoever said it reported.
+    Threat,
 }
 
 /// Where a card is.

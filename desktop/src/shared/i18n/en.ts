@@ -111,6 +111,7 @@ export const en = {
     learned: 'What Pico knows',
     nothingYet: (first: string) => `Pico hasn't learned more about ${first} yet.`,
     cards: 'Cards',
+    reported: (n: number) => plural('en', n, { one: 'Reported as a threat', other: `Reported as a threat ${n} times` }),
   },
 
   /** What a card is about, and where it came from. */
@@ -144,6 +145,9 @@ export const en = {
     done: 'Done',
     /** What you did with a card, in a few words. */
     chose: (option: string) => `Chose ${quoted(option)}`,
+    reported: 'Reported as a threat',
+    /** The button under the pointer that reports what a card came from. */
+    report: 'Report as a threat',
     suggested: (option: string, why: string) => `Suggested: ${option}. ${why}`,
   },
 

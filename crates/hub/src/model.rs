@@ -90,6 +90,7 @@ pub fn touches(e: &Event) -> Option<Key> {
         Kind::Said { .. } => Key::Request(e.seq),
         Kind::Heard { .. } => return None,
         Kind::Claimed { entity } => Key::Entity(entity.key.clone()),
+        Kind::Reported { person, .. } => Key::Entity(person.clone()),
         Kind::CardUp { .. } => Key::Card(e.seq),
         Kind::CardOpened { card }
         | Kind::CardAnswered { card, .. }

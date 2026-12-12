@@ -17,7 +17,7 @@
 
 import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
 import { type About, aboutOf } from '../../shared/about'
-import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare } from 'lucide-react'
+import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare, ShieldAlert } from 'lucide-react'
 import { type CardLook, type LinePart, iconOf, isExt, isFiller } from '../../shared/cards'
 import { type Answer, type Card, type Entity, type Fact, actions, isNew } from '../../shared/protocol'
 import { whenText } from '../../shared/snooze'
@@ -185,6 +185,25 @@ export const CardRow = memo(function CardRow(props: {
           (⌘S is said with the card). */}
         {!held && <SnoozeButton cardKey={card.key} />}
         {props.developer && <FeedbackButton cardKey={card.key} />}
+        {card.state === 'up' && (
+          // Someone trying to steer Pico through what they said (a prompt injection, say): the
+          // card goes, held a moment for Undo, and whoever said it is reported.
+          <button
+            type="button"
+            className="threat-button"
+            data-testid="threat"
+            tabIndex={-1}
+            aria-hidden
+            title={t.cards.report}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation()
+              props.onAnswer(card, { type: 'threat' })
+            }}
+          >
+            <ShieldAlert size={14} />
+          </button>
+        )}
       </div>
       {showsBody && (
         <CardBody
@@ -206,9 +225,9 @@ export const CardRow = memo(function CardRow(props: {
  * taken out) and the summary end before them. Measured as the pointer comes over the card, the
  * buttons being laid out (if hidden) all along. */
 function markCovered(top: HTMLElement) {
-  const buttons = [...top.querySelectorAll(':scope > .snooze-button, :scope > .feedback-button')].map((b) =>
-    b.getBoundingClientRect(),
-  )
+  const buttons = [
+    ...top.querySelectorAll(':scope > .snooze-button, :scope > .feedback-button, :scope > .threat-button'),
+  ].map((b) => b.getBoundingClientRect())
   const line = top.querySelector<HTMLElement>('.parts:not(.more-line)')
   if (!line || buttons.length === 0) return
   // A little either side, so nothing touches them.

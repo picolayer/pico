@@ -299,12 +299,32 @@ impl Hub {
         loop {
             let mut inner = self.inner();
             let now = self.now();
-            let kind = match inner.model.next_due(now) {
+            let due = inner.model.next_due(now);
+            // A threat closing: whoever said what it came from is reported, each once.
+            let reported: Vec<_> = match &due {
+                Some(Due::Close(card, Answer::Threat)) => {
+                    let mut people: Vec<_> = inner
+                        .model
+                        .card(&Key::Card(*card))
+                        .into_iter()
+                        .flat_map(|c| c.sources.iter().filter_map(|m| m.heard.person.clone()))
+                        .filter(|p| inner.model.entity(p).is_some())
+                        .collect();
+                    let mut seen = std::collections::HashSet::new();
+                    people.retain(|p| seen.insert(p.clone()));
+                    people.into_iter().map(|person| Kind::Reported { person, card: *card }).collect()
+                }
+                _ => vec![],
+            };
+            let kind = match due {
                 None => return Ok(settled),
                 Some(Due::Close(card, answer)) => Kind::CardClosed { card, answer },
                 Some(Due::Wake(card)) => Kind::CardWoke { card },
             };
             self.commit(&mut inner, Actor::Pico, kind, now)?;
+            for kind in reported {
+                self.commit(&mut inner, Actor::You, kind, now)?;
+            }
             settled += 1;
         }
     }
