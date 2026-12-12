@@ -36,7 +36,7 @@ impl Model {
     /// What's at `key` now (`None`: nothing, or a card that has closed).
     pub fn item(&self, key: &Key) -> Option<Item> {
         match key {
-            Key::Request(seq) => self.requests.get(*seq).map(|r| Item::Request(r.clone())),
+            Key::Message(seq) => self.requests.get(*seq).map(|r| Item::Request(r.clone())),
             Key::Card(seq) => self.cards.get(*seq).map(|c| Item::Card(c.clone())),
             Key::Entity(k) => self.world.entity(k).map(|e| Item::Entity(e.clone())),
         }
@@ -46,7 +46,7 @@ impl Model {
     pub fn card(&self, key: &Key) -> Option<&Card> {
         match key {
             Key::Card(seq) => self.cards.get(*seq),
-            Key::Request(_) | Key::Entity(_) => None,
+            Key::Message(_) | Key::Entity(_) => None,
         }
     }
 
@@ -56,7 +56,7 @@ impl Model {
 
     /// The message at `key`: something said or heard.
     pub fn message(&self, key: &Key) -> Option<&Message> {
-        if let Key::Request(seq) = key { self.world.message(*seq) } else { None }
+        if let Key::Message(seq) = key { self.world.message(*seq) } else { None }
     }
 
     /// When the next card's time comes (a hold ending, a snooze over), if any's will.
@@ -87,7 +87,7 @@ impl Model {
 /// The key of what `e` changes in the view, if anything, without applying it.
 pub fn touches(e: &Event) -> Option<Key> {
     Some(match &e.kind {
-        Kind::Said { .. } => Key::Request(e.seq),
+        Kind::Said { .. } => Key::Message(e.seq),
         Kind::Heard { .. } => return None,
         Kind::Claimed { entity } => Key::Entity(entity.key.clone()),
         Kind::Reported { person, .. } => Key::Entity(person.clone()),

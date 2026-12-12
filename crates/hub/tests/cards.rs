@@ -3,7 +3,7 @@
 
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 
-use pico_hub::{CardError, Hub};
+use pico_hub::{Hub, Refused};
 use pico_protocol::{Answer, Block, CardContent, CardKind, CardOption, CardState, Item, Key, Priority, View};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -75,11 +75,11 @@ fn a_card_that_makes_no_sense_never_goes_up() {
     let (hub, _) = hub();
     let mut c = choice("Pick", Priority::P2);
     c.suggested = Some("nope".into());
-    assert!(matches!(hub.put_up(c), Err(CardError::Invalid(_))));
+    assert!(matches!(hub.put_up(c), Err(Refused::Invalid(_))));
     let mut c = choice("Pick", Priority::P2);
     c.options.clear();
-    assert!(matches!(hub.put_up(c), Err(CardError::Invalid(_))));
-    assert!(matches!(hub.put_up(note("  ", Priority::P2)), Err(CardError::Invalid(_))));
+    assert!(matches!(hub.put_up(c), Err(Refused::Invalid(_))));
+    assert!(matches!(hub.put_up(note("  ", Priority::P2)), Err(Refused::Invalid(_))));
     assert!(hub.view().cards.is_empty());
 }
 
@@ -108,7 +108,7 @@ fn an_answer_is_held_so_you_can_take_it_back_then_it_counts_and_the_card_goes() 
     later(&t, 1);
     assert_eq!(hub.settle().unwrap(), 1);
     assert!(hub.view().cards.is_empty(), "it counted, and the card is gone");
-    assert!(matches!(hub.undo(&card.key), Err(CardError::NotFound(_))), "too late to take it back");
+    assert!(matches!(hub.undo(&card.key), Err(Refused::NotFound(_))), "too late to take it back");
 }
 
 #[test]
@@ -131,12 +131,12 @@ fn taken_back_in_time_the_card_is_up_again_and_can_be_answered_anew() {
 fn a_card_answers_once_and_only_with_what_it_offers() {
     let (hub, _) = hub();
     let card = hub.put_up(choice("The deploy stopped", Priority::P0)).unwrap();
-    assert!(matches!(hub.answer(&card.key, chose("panic")), Err(CardError::NoSuchOption { .. })));
+    assert!(matches!(hub.answer(&card.key, chose("panic")), Err(Refused::NoSuchOption { .. })));
     hub.answer(&card.key, chose("retry")).unwrap();
-    assert!(matches!(hub.answer(&card.key, chose("rollback")), Err(CardError::NotUp(_))));
-    assert!(matches!(hub.answer(&Key::Card(999), Answer::Done), Err(CardError::NotFound(_))));
+    assert!(matches!(hub.answer(&card.key, chose("rollback")), Err(Refused::NotUp(_))));
+    assert!(matches!(hub.answer(&Key::Card(999), Answer::Done), Err(Refused::NotFound(_))));
     let up = hub.put_up(note("CI is green", Priority::P2)).unwrap();
-    assert!(matches!(hub.undo(&up.key), Err(CardError::NotHeld(_))), "nothing to take back");
+    assert!(matches!(hub.undo(&up.key), Err(Refused::NotHeld(_))), "nothing to take back");
 }
 
 #[test]
@@ -290,7 +290,7 @@ fn a_snoozed_card_is_later_until_its_time_then_up_again_and_new() {
 fn snoozed_with_no_time_a_card_waits_until_you_bring_it_back() {
     let (hub, t) = hub();
     let card = hub.put_up(note("Usage this week", Priority::P3)).unwrap();
-    assert!(hub.unsnooze(&card.key).is_err_and(|e| matches!(e, CardError::NotLater(_))));
+    assert!(hub.unsnooze(&card.key).is_err_and(|e| matches!(e, Refused::NotLater(_))));
     hub.snooze(&card.key, None).unwrap();
     assert_eq!(*hub.due().borrow(), None);
     later(&t, 365 * 24 * 3_600_000);
@@ -303,15 +303,15 @@ fn snoozed_with_no_time_a_card_waits_until_you_bring_it_back() {
 fn a_snooze_can_move_but_never_into_the_past_and_an_answered_card_cant_snooze() {
     let (hub, t) = hub();
     let card = hub.put_up(note("CI is green", Priority::P2)).unwrap();
-    assert!(matches!(hub.snooze(&card.key, Some(1_000_000)), Err(CardError::Past)));
+    assert!(matches!(hub.snooze(&card.key, Some(1_000_000)), Err(Refused::Past)));
     hub.snooze(&card.key, Some(1_100_000)).unwrap();
     hub.snooze(&card.key, Some(1_010_000)).unwrap();
     assert_eq!(*hub.due().borrow(), Some(1_010_000), "moved sooner");
     later(&t, 10_000);
     hub.settle().unwrap();
     hub.answer(&card.key, Answer::Done).unwrap();
-    assert!(matches!(hub.snooze(&card.key, None), Err(CardError::NotUp(_))));
-    assert!(matches!(hub.snooze(&Key::Card(999), None), Err(CardError::NotFound(_))));
+    assert!(matches!(hub.snooze(&card.key, None), Err(Refused::NotUp(_))));
+    assert!(matches!(hub.snooze(&Key::Card(999), None), Err(Refused::NotFound(_))));
 }
 
 #[test]

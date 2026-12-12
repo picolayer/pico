@@ -30,9 +30,10 @@ Rust.
 
 | Crate / file | Does |
 |---|---|
-| `protocol` | What hub and clients say: `View`, `Patch`, `Card`, `CardState` (up, held, later), `Entity` (person, project, context, ref), `Heard` / `Message`, intents (`Say`, `Answer`, `Snooze`), `Problem` (an error code a client can put in its own words). |
+| `protocol` | What hub and clients say: `View`, `Patch`, `Card`, `CardState` (up, held, later), `Entity` (person, project, context, ref), `Heard` / `Message`, `Text` (free text: whole, or kept as a file), intents (`Say`, `Answer`, `Snooze`), `Problem` (an error code a client can put in its own words). `check`: the limits on what clients send, used by every `problem()`. |
 | `hub/src/events.rs` | The log: an append-only SQLite table (triggers refuse updates and deletes). `Kind` is every event. |
 | `hub/src/model.rs`, `cards.rs`, `requests.rs`, `world.rs` | The view, built one event at a time. `Cards::next_due` / `next_time` say which held answer closes or snoozed card wakes next. `World` keeps the entities (each as last claimed) and every message, said or heard. |
+| `hub/src/texts.rs` | Long texts, each a file in `texts/` beside the log, named by its SHA-256, written once and never changed. |
 | `hub/src/hub.rs` | `Hub`: checks an intent, appends its event, applies it, broadcasts the patch — under one lock, so clients hear changes in log order. `settle()` closes held cards and wakes snoozed ones whose time has come. |
 | `hub/src/server.rs` | The axum API behind a bearer token, the SSE stream (resumable from a cursor), and the task that settles cards on time. |
 | `hub/src/main.rs` | `pico-hub serve | card | demo`. |
@@ -45,6 +46,17 @@ replaces what was known). A card names what it's `about` (entities) and what it 
 (messages); both must be known first, and the view carries the card's messages with it
 (`sources`: they never change) and every entity once (`entities`: they do, a PR merging say). A PR's `closes` names the issues it fixes; the app shows each issue with every PR that closes it (`about.ts`). An extension is an entity too (`extension:ci`: its name and the fields it offers, each a tag, text or a progress bar); it sets its fields on cards with `POST /v1/cards/{key}/fields` (the card's `fields`, by `ci/status`), and the app draws them with its own components, each an `ext:ci/status` part to place in Settings. Extensions never run code in the app: what they give is data, drawn as text. A card answered `threat` reports, as it closes, each person whose message it came from (a `reported` event; a person's `reported` is the hub's count, never a claim's).
 Developer mode shows card keys on rows.
+
+What clients send is checked before anything is kept (`pico_protocol::check`), and refused (422,
+`invalid`, naming the field) past its limit. Names, titles, ids and links are one line each — at
+most 200, 300, 100 and 2,048 characters, with no control characters and none that turn the text's
+direction (U+202A–U+202E, U+2066–U+2069), which would make a name or link read as something else.
+A card's summary is a line of at most 500; why it suggests what it does, and a fact's value, a few
+lines of at most 2,000. Free text — what you say, a message's text, a card's paragraph — is a
+`Text`, up to 1 MB: past 4 KB the hub writes it to `texts/<sha256>.txt` (whole, then renamed into
+place) and the log and the view carry `{preview, hash, bytes}` instead of the string (its first
+1,000 characters). `GET /v1/texts/{hash}` gives the whole text (`window.pico.fullText` in the app).
+Logs from before keep their texts whole, as strings, and still load.
 
 ## The desktop app (`desktop/src/`)
 

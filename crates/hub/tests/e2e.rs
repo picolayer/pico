@@ -55,13 +55,23 @@ fn start_with(dir: &std::path::Path, mut hub: Command) -> Running {
 /// POST `body` to `path` on the hub in `dir`, with its token, as raw HTTP (so a path the client
 /// wouldn't send can be): the status line, and the body.
 fn post_raw(dir: &std::path::Path, path: &str, body: &str) -> (String, String) {
+    raw(dir, &format!("POST {path}"), body)
+}
+
+/// GET `path` on the hub in `dir`, with its token, as raw HTTP: the status line, and the body.
+fn get_raw(dir: &std::path::Path, path: &str) -> (String, String) {
+    raw(dir, &format!("GET {path}"), "")
+}
+
+/// `request` (a method and a path) with `body`, to the hub in `dir`, with its token.
+fn raw(dir: &std::path::Path, request: &str, body: &str) -> (String, String) {
     use std::io::{Read as _, Write as _};
     let Listening { port } = serde_json::from_str(&std::fs::read_to_string(dir.join("hub.json")).unwrap()).unwrap();
     let token = std::fs::read_to_string(dir.join("token")).unwrap();
     let mut tcp = std::net::TcpStream::connect(("127.0.0.1", port)).unwrap();
     write!(
         tcp,
-        "POST {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\n\
+        "{request} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer {}\r\n\
          Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         token.trim(),
         body.len()
@@ -119,7 +129,7 @@ fn a_stream_resumed_from_a_cursor_sends_only_what_came_after() {
     hub.client
         .stream(cursor, |p| {
             if let Some(Item::Request(r)) = p.value {
-                got.push(r.text.to_string());
+                got.push(r.text.preview().to_string());
             }
             false
         })
@@ -156,7 +166,7 @@ fn asked_to_stop_the_hub_ends_its_streams_and_exits_keeping_what_was_said() {
     assert!(hub.client.health().is_err(), "nothing answers once it's gone");
 
     let again = start(dir.path());
-    let texts: Vec<_> = again.client.view().unwrap().requests.iter().map(|r| r.text.to_string()).collect();
+    let texts: Vec<_> = again.client.view().unwrap().requests.iter().map(|r| r.text.preview().to_string()).collect();
     assert_eq!(texts, ["before the update"]);
 }
 
@@ -238,6 +248,41 @@ fn a_call_the_hub_refuses_says_why_as_a_code_clients_can_say_in_their_own_words(
         assert!(problem.message.contains(&key), "{}", problem.message);
         assert_eq!(serde_json::from_str::<serde_json::Value>(&body).unwrap()["code"], "not_found");
     }
+}
+
+#[test]
+fn a_long_text_heard_over_the_api_is_fetched_whole_by_its_hash_and_a_name_too_long_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = start(dir.path());
+    let whole = "The backfill held the lock. ".repeat(1_000);
+    let heard: pico_protocol::Heard = serde_json::from_value(serde_json::json!({
+        "source": "slack", "name": "Sam Ortiz", "text": whole,
+    }))
+    .unwrap();
+    let message = hub.client.hear(&heard).unwrap();
+    let pico_protocol::Text::Kept { hash, bytes, .. } = &message.heard.text else { panic!("kept whole") };
+    assert_eq!(*bytes, whole.len());
+    assert_eq!(hub.client.text(hash).unwrap(), whole);
+    // Behind the token, and only a text's hash names one.
+    let unknown = "0".repeat(64).parse().unwrap();
+    assert!(hub.client.text(&unknown).unwrap_err().to_string().contains("no text"));
+    let Listening { port } =
+        serde_json::from_str(&std::fs::read_to_string(dir.path().join("hub.json")).unwrap()).unwrap();
+    let no_token = Client::new(format!("http://127.0.0.1:{port}"), "wrong");
+    assert!(no_token.text(hash).is_err());
+    let (status, _) = get_raw(dir.path(), "/v1/texts/..%2Fhub.db");
+    assert_eq!(status, "HTTP/1.1 404 Not Found");
+    // A name past 200 characters, refused with the code for what isn't what the call takes.
+    let mut long_name = heard;
+    long_name.name = "a".repeat(201).into();
+    let (status, body) = post_raw(dir.path(), "/v1/heard", &serde_json::to_string(&long_name).unwrap());
+    assert_eq!(status, "HTTP/1.1 422 Unprocessable Entity", "{body}");
+    let problem: pico_protocol::Problem = serde_json::from_str(&body).unwrap();
+    assert_eq!((problem.code, &*problem.message), (ProblemCode::Invalid, "who said a message is 1 to 200 characters"));
+    // After a restart, the view still names it and the text is still there.
+    drop(hub);
+    let again = start(dir.path());
+    assert_eq!(again.client.text(hash).unwrap(), whole);
 }
 
 #[test]

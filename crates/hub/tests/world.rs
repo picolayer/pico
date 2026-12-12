@@ -3,7 +3,7 @@
 
 #![allow(clippy::unwrap_used, reason = "tests should fail loudly")]
 
-use pico_hub::{CardError, Hub};
+use pico_hub::{Hub, Refused};
 use pico_protocol::{
     CardContent, CardKind, Checks, Entity, EntityBody, EntityKey, Heard, Item, Key, Priority, RefKind, RefState,
 };
@@ -80,12 +80,12 @@ fn known() -> Hub {
 fn a_card_is_about_what_pico_knows_and_shows_the_message_it_came_from_as_it_was_said() {
     let hub = known();
     let heard = hub.hear(slack("Can the auth change land Monday?")).unwrap();
-    assert!(matches!(heard.key, Key::Request(_)));
+    assert!(matches!(heard.key, Key::Message(_)));
     let about = ["context:work", "project:acme/app/ingest", "ref:github/acme/app#518", "person:sam"];
     let card = hub.put_up(note(&about, vec![heard.key.clone()])).unwrap();
     assert_eq!(card.content.about.len(), 4);
     assert_eq!(card.sources, vec![heard]);
-    assert_eq!(&*card.sources[0].heard.text, "Can the auth change land Monday?");
+    assert_eq!(card.sources[0].heard.text.preview(), "Can the auth change land Monday?");
 
     let view = hub.view();
     let keys: Vec<String> = view.entities.iter().map(|e| e.key.to_string()).collect();
@@ -102,7 +102,10 @@ fn a_card_can_come_from_what_you_said_in_pico() {
     let said = hub.say("check the deploy").unwrap();
     let card = hub.put_up(note(&[], vec![said.key])).unwrap();
     let source = &card.sources[0];
-    assert_eq!((&*source.heard.source, &*source.heard.name, &*source.heard.text), ("pico", "you", "check the deploy"));
+    assert_eq!(
+        (&*source.heard.source, &*source.heard.name, source.heard.text.preview()),
+        ("pico", "you", "check the deploy")
+    );
 }
 
 #[test]
@@ -126,23 +129,23 @@ fn a_pr_claimed_again_changes_on_every_card_about_it_and_a_client_hears_only_tha
 fn what_pico_knows_nothing_of_is_refused_naming_it() {
     let hub = known();
     let unknown = hub.put_up(note(&["person:nobody"], vec![])).unwrap_err();
-    assert!(matches!(&unknown, CardError::Unknown(Key::Entity(k)) if k.to_string() == "person:nobody"));
-    assert!(matches!(hub.put_up(note(&[], vec![Key::Request(99)])).unwrap_err(), CardError::Unknown(Key::Request(99))));
+    assert!(matches!(&unknown, Refused::Unknown(Key::Entity(k)) if k.to_string() == "person:nobody"));
+    assert!(matches!(hub.put_up(note(&[], vec![Key::Message(99)])).unwrap_err(), Refused::Unknown(Key::Message(99))));
     let card = hub.put_up(note(&[], vec![])).unwrap();
     assert!(
-        matches!(hub.put_up(note(&[], vec![card.key])).unwrap_err(), CardError::Invalid(_)),
+        matches!(hub.put_up(note(&[], vec![card.key])).unwrap_err(), Refused::Invalid(_)),
         "a card isn't a message"
     );
     let mut stranger = slack("hi");
     stranger.person = Some(key("person:nobody"));
-    assert!(matches!(hub.hear(stranger).unwrap_err(), CardError::Unknown(_)));
+    assert!(matches!(hub.hear(stranger).unwrap_err(), Refused::Unknown(_)));
     let orphan =
         entity(serde_json::json!({"key": "project:x/y", "type": "project", "name": "y", "part_of": "project:x"}));
-    assert!(matches!(hub.claim(orphan).unwrap_err(), CardError::Unknown(_)), "its project first");
+    assert!(matches!(hub.claim(orphan).unwrap_err(), Refused::Unknown(_)), "its project first");
     let fix = entity(
         serde_json::json!({"key": "ref:x#2", "type": "ref", "kind": "pull", "title": "Fix", "closes": ["ref:x#1"]}),
     );
-    assert!(matches!(hub.claim(fix.clone()).unwrap_err(), CardError::Unknown(_)), "the issue first");
+    assert!(matches!(hub.claim(fix.clone()).unwrap_err(), Refused::Unknown(_)), "the issue first");
     hub.claim(entity(serde_json::json!({"key": "ref:x#1", "type": "ref", "kind": "issue", "title": "Bug"}))).unwrap();
     assert_eq!(hub.claim(fix.clone()).unwrap(), fix);
 }
@@ -164,15 +167,15 @@ fn an_entity_or_message_that_makes_no_sense_is_refused() {
         serde_json::json!({"key": "ref:x#1", "type": "ref", "kind": "pull", "title": "x", "closes": ["ref:x#1"]}),
     ];
     for json in bad {
-        assert!(matches!(hub.claim(entity(json.clone())).unwrap_err(), CardError::Invalid(_)), "{json}");
+        assert!(matches!(hub.claim(entity(json.clone())).unwrap_err(), Refused::Invalid(_)), "{json}");
     }
     for k in ["person:", "team:x", "person:a b", "nokind"] {
         assert!(k.parse::<EntityKey>().is_err(), "{k}");
     }
     let mut message = slack("hi");
     message.url = Some("javascript:alert(1)".into());
-    assert!(matches!(hub.hear(message).unwrap_err(), CardError::Invalid(_)));
-    assert!(matches!(hub.hear(slack("  ")).unwrap_err(), CardError::Invalid(_)));
+    assert!(matches!(hub.hear(message).unwrap_err(), Refused::Invalid(_)));
+    assert!(matches!(hub.hear(slack("  ")).unwrap_err(), Refused::Invalid(_)));
 }
 
 fn ci() -> Entity {
@@ -209,28 +212,28 @@ fn a_field_no_extension_offers_or_that_makes_no_sense_is_refused() {
     let hub = known();
     let card = hub.put_up(note(&[], vec![])).unwrap();
     assert!(
-        matches!(hub.set_field(&card.key, field("status", Some("x"))).unwrap_err(), CardError::Unknown(_)),
+        matches!(hub.set_field(&card.key, field("status", Some("x"))).unwrap_err(), Refused::Unknown(_)),
         "its extension first"
     );
     hub.claim(ci()).unwrap();
-    assert!(matches!(hub.set_field(&card.key, field("speed", Some("x"))).unwrap_err(), CardError::Invalid(_)));
-    assert!(matches!(hub.set_field(&card.key, field("status", Some(" "))).unwrap_err(), CardError::Invalid(_)));
-    assert!(matches!(hub.set_field(&Key::Card(999), field("status", Some("x"))).unwrap_err(), CardError::NotFound(_)));
+    assert!(matches!(hub.set_field(&card.key, field("speed", Some("x"))).unwrap_err(), Refused::Invalid(_)));
+    assert!(matches!(hub.set_field(&card.key, field("status", Some(" "))).unwrap_err(), Refused::Invalid(_)));
+    assert!(matches!(hub.set_field(&Key::Card(999), field("status", Some("x"))).unwrap_err(), Refused::NotFound(_)));
     // A bar needs its progress; a tag has none.
-    assert!(matches!(hub.set_field(&card.key, field("coverage", Some("84%"))).unwrap_err(), CardError::Invalid(_)));
+    assert!(matches!(hub.set_field(&card.key, field("coverage", Some("84%"))).unwrap_err(), Refused::Invalid(_)));
     let mut tagged = field("status", Some("ok"));
     tagged.value.as_mut().unwrap().progress = Some(50);
-    assert!(matches!(hub.set_field(&card.key, tagged).unwrap_err(), CardError::Invalid(_)));
+    assert!(matches!(hub.set_field(&card.key, tagged).unwrap_err(), Refused::Invalid(_)));
     // Someone who isn't an extension sets nothing.
     let mut not_one = field("status", Some("x"));
     not_one.extension = key("person:sam");
-    assert!(matches!(hub.set_field(&card.key, not_one).unwrap_err(), CardError::Invalid(_)));
+    assert!(matches!(hub.set_field(&card.key, not_one).unwrap_err(), Refused::Invalid(_)));
     for bad in [
         serde_json::json!({"key": "extension:x", "type": "extension", "name": "X", "fields": []}),
         serde_json::json!({"key": "extension:x", "type": "extension", "name": "X", "fields": [{"id": "a b", "label": "A"}]}),
         serde_json::json!({"key": "extension:x", "type": "extension", "name": "X", "fields": [{"id": "a", "label": "A"}, {"id": "a", "label": "B"}]}),
     ] {
-        assert!(matches!(hub.claim(entity(bad.clone())).unwrap_err(), CardError::Invalid(_)), "{bad}");
+        assert!(matches!(hub.claim(entity(bad.clone())).unwrap_err(), Refused::Invalid(_)), "{bad}");
     }
 }
 
