@@ -16,6 +16,8 @@ import { RefIcon } from './About'
 import { LinkOut } from './LinkOut'
 import { Initials, PersonPeek } from './People'
 import { previewHandle } from './Preview'
+import { LinkPeek, UploadPeek } from './composer/peeks'
+import { attaching } from './composer/uploads'
 
 /** What a popup has to go on. */
 interface World {
@@ -160,6 +162,13 @@ function MessagePeek(props: { m: Message; world: World }) {
 
 /** Each kind's popup, by what it is, and what names it to a screen reader. */
 function peek(key: string, world: World, t: Messages): { label: string; body: ReactNode } | null {
+  // The prompt's own chips: a file attached, a link.
+  if (key.startsWith('upload:')) {
+    const a = attaching(key.slice('upload:'.length))
+    return a ? { label: a.name, body: <UploadPeek id={a.id} /> } : null
+  }
+  if (key.startsWith('link:'))
+    return { label: key.slice('link:'.length), body: <LinkPeek url={key.slice('link:'.length)} /> }
   const m = world.messages.get(key)
   if (m) return { label: t.about.by(m.name, m.conversation), body: <MessagePeek m={m} world={world} /> }
   const e = world.entities.get(key)

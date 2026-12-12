@@ -79,7 +79,7 @@ export interface Config {
     font_size: number
   }
   updates: { automatic: boolean }
-  inbox: { scrollbar: boolean; cards: CardLook; snooze: { options: SnoozeOption[] } }
+  inbox: { scrollbar: boolean; dictation: string; cards: CardLook; snooze: { options: SnoozeOption[] } }
   accessibility: { contrast: Contrast; color_vision: Vision; motion: Motion }
   developer: { enabled: boolean }
 }
@@ -96,7 +96,7 @@ export const defaults = (): Config => ({
   },
   appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
   updates: { automatic: true },
-  inbox: { scrollbar: true, cards: defaultCardLook(), snooze: { options: defaultSnoozeOptions() } },
+  inbox: { scrollbar: true, dictation: 'macos', cards: defaultCardLook(), snooze: { options: defaultSnoozeOptions() } },
   accessibility: { contrast: 'system', color_vision: 'typical', motion: 'system' },
   developer: { enabled: false },
 })
@@ -256,6 +256,7 @@ export const FIELDS = {
   }),
   automaticUpdates: field('updates', 'automatic', boolean),
   scrollbar: field('inbox', 'scrollbar', boolean),
+  dictation: field('inbox', 'dictation', string),
   cardParts: field('inbox.cards', 'show', parts, writtenLines),
   decisionIcon: field('inbox.cards', 'decision_icon', among(CARD_ICONS)),
   noteIcon: field('inbox.cards', 'note_icon', among(CARD_ICONS)),
@@ -357,6 +358,9 @@ motion = "${d.accessibility.motion}"
 [inbox]
 # The inbox's scrollbar, beside its cards: true or false (it still scrolls).
 scrollbar = ${d.inbox.scrollbar}
+# How the prompt's microphone dictates: "macos", or one installed in the data folder's dictation/
+# (its file's name, as "whisper" for dictation/whisper.toml).
+dictation = "${d.inbox.dictation}"
 
 [inbox.cards]
 # What a card shows, left to right: ${CARD_PARTS.join(', ')}. Leave one out and it

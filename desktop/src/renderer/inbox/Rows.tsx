@@ -9,6 +9,7 @@ import type { Answer, Card, Entity } from '../../shared/protocol'
 import { requestSpoken } from '../../shared/spoken'
 import { useT } from '../i18n'
 import { CardRow } from './CardRow'
+import { KindIcon } from './composer/nodes'
 
 /** A group's name: a level of priority, or a type. */
 function groupName(t: Messages, g: Group): string {
@@ -68,10 +69,11 @@ export const Rows = memo(function Rows(props: {
               <RequestRow
                 id={`${props.listId}-${r.id}`}
                 text={r.text}
+                files={r.files}
                 hidden={!r.shows}
                 kind={r.state.kind}
                 status={label(t, r.state, now)}
-                spoken={requestSpoken(t, r.text, r.state, now)}
+                spoken={requestSpoken(t, [r.text, ...r.files].filter(Boolean).join(', '), r.state, now)}
                 selected={r.id === state.selected}
                 devId={props.developer ? r.id : null}
               />
@@ -90,6 +92,8 @@ export const Rows = memo(function Rows(props: {
 const RequestRow = memo(function RequestRow(props: {
   id: string
   text: string
+  /** The names of files that went with it. */
+  files: string[]
   /** Kept in place while found out or filtered out, so it needn't be drawn anew. */
   hidden: boolean
   kind: RowState['kind']
@@ -121,6 +125,12 @@ const RequestRow = memo(function RequestRow(props: {
       <span className={`dot${kept ? ' kept' : ''}`} />
       <span className={`text${kept ? '' : ' unconfirmed'}`} dir="auto" aria-hidden>
         {props.text}
+        {props.files.map((name, i) => (
+          <span key={i} className="token upload sent" data-testid="sent-file">
+            <KindIcon type="" name={name} size={12} />
+            <span className="chip-name">{name}</span>
+          </span>
+        ))}
       </span>
       <span className={`status${props.kind === 'failed' ? ' failed' : ''}`} aria-hidden>
         {props.status}

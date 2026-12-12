@@ -54,7 +54,7 @@ export function SnoozeMenu(props: {
   onUnsnooze: (card: Card) => void
   onCustom: () => void
   /** Where the keyboard goes back to as it closes. */
-  prompt: RefObject<HTMLInputElement | null>
+  prompt: RefObject<HTMLElement | null>
 }) {
   const t = useT()
   const { card } = props

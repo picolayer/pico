@@ -5,7 +5,7 @@ import type { Config } from './config'
 import type { DeveloperFile, Feedback } from './developer'
 import type { Setting } from './edit'
 import type { Language } from './i18n'
-import type { Answer, Patch, Problem, View } from './protocol'
+import type { Answer, Attachment, Patch, Problem, View } from './protocol'
 import type { IslandShape, Rect } from './surfaces'
 import type { Theme } from './themes'
 import type { UpdateStatus } from './updates'
@@ -22,14 +22,65 @@ export interface Settings {
 
 export type FromHub = { kind: 'loaded'; view: View } | { kind: 'patch'; patch: Patch } | { kind: 'away'; why: Problem }
 
+/** A file to attach: one on this Mac, by its path, or bytes made here (a picture pasted, a long
+ * paste) with a name and media type. */
+export type Upload = { path: string } | { name: string; type: string; bytes: Uint8Array }
+
+/** A file on this Mac found by its name (`@` in the prompt). */
+export interface FoundFile {
+  path: string
+  name: string
+  bytes: number
+  /** When it last changed, in ms since the epoch. */
+  modified: number
+}
+
+/** What a page says of itself, for its link's chip in the prompt. */
+export interface LinkPreview {
+  url: string
+  title: string
+  site: string
+  description: string | null
+  /** Its icon, as a data URL. */
+  icon: string | null
+}
+
+/** A way to turn speech into text: macOS's own, or one installed (main/dictation.ts). */
+export interface Dictator {
+  id: string
+  name: string
+}
+
 export type Category = 'general' | 'appearance' | 'inbox'
 export const CATEGORIES: Category[] = ['general', 'appearance', 'inbox']
 
 export interface PicoApi {
   settings(): Promise<Settings>
   onSettings(f: (s: Settings) => void): () => void
-  /** Tell the hub `text`: its key, or why it couldn't. */
-  say(text: string): Promise<{ key: string } | { error: Problem }>
+  /** Tell the hub `text`, with files attached and who or what you mentioned (entity keys): its
+   * key, or why it couldn't. */
+  say(text: string, files?: Attachment[], about?: string[]): Promise<{ key: string } | { error: Problem }>
+  /** Give the hub a file to attach to what you'll say: as the hub keeps it, or why it couldn't. */
+  upload(file: Upload): Promise<{ file: Attachment } | { error: Problem }>
+  /** Where a file dropped or pasted is on this Mac ('' for one that isn't a file there). */
+  pathOf(file: File): string
+  /** Pick files in macOS's file picker: their paths (none if cancelled). */
+  pickFiles(): Promise<string[]>
+  /** Take part of the screen with macOS's tool: the picture or recording's path, or null if you
+   * didn't. */
+  capture(kind: 'screenshot' | 'recording'): Promise<string | null>
+  /** Files in your home folder named with `query` in them (for `@`), newest first. */
+  findFiles(query: string): Promise<FoundFile[]>
+  /** A picture of a file as the Finder shows it, `size` points across (a data URL), or null. */
+  thumbnail(path: string, size: number): Promise<string | null>
+  /** What a link's page says of itself, or null if it can't be read. */
+  linkPreview(url: string): Promise<LinkPreview | null>
+  /** Every way to dictate: macOS's, then those installed. */
+  dictators(): Promise<Dictator[]>
+  /** Start macOS's dictation in the field with the keyboard. */
+  startDictation(): void
+  /** What was said in `wav` (16 kHz mono WAV), by dictation `id`: its text, or why not. */
+  transcribe(id: string, wav: Uint8Array): Promise<{ text: string } | { error: string }>
   /** The whole of a long text the view shows the start of (a `Text`'s `hash`), or why it couldn't. */
   fullText(hash: string): Promise<{ text: string } | { error: Problem }>
   /** You opened card `key`, so it's no longer new anywhere. */

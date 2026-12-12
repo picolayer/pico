@@ -4,26 +4,30 @@ import type { KeyboardEvent } from 'react'
 import type { Messages } from '../../shared/i18n'
 import { type Action, type Lens, type PanelState, lastHeld, openCard } from '../../shared/panel'
 import { type Answer, type Card, actions, primary } from '../../shared/protocol'
+import type { ComposerHandle } from './composer/Composer'
 import type { Popup } from './Lens'
 
 /** What a key in the inbox can see and do. */
 export interface InboxKeys {
   state: PanelState
-  /** What's typed in the prompt. */
-  text: string
+  /** Something's in the prompt (text, or a chip). */
+  typed: boolean
+  /** The prompt, to ask where its caret is and whether `@`'s suggestions are showing. */
+  composer: ComposerHandle | null
   /** Find is showing. */
   finding: boolean
   /** How many rows are left as you find or filter. */
   shown: number
   find: HTMLInputElement | null
-  prompt: HTMLInputElement | null
+  prompt: HTMLElement | null
   t: Messages
   dispatch: (a: Action) => void
   setPopup: (p: Popup) => void
   showFind: () => void
   closeFind: () => void
   setLens: (lens: Partial<Lens>) => void
-  setText: (text: string) => void
+  /** Empty the prompt. */
+  clearPrompt: () => void
   openSnooze: (key: string) => void
   answer: (card: Card, answer: Answer) => void
   undo: (card: Card) => void
@@ -39,7 +43,10 @@ export function inboxKey(e: KeyboardEvent<HTMLDivElement>, c: InboxKeys): void {
   const picked = c.state.view.cards.find((x) => x.key === c.state.selected)
   const pickedCard = picked?.state === 'up' ? picked : null
   const inFind = e.target === c.find
-  const typed = (inFind ? c.state.lens.find : c.text) !== ''
+  const inPrompt = !inFind && c.composer !== null
+  // `@`'s suggestions take ↑, ↓, Return, Tab and Esc while they show.
+  if (inPrompt && c.composer?.suggesting()) return
+  const typed = inFind ? c.state.lens.find !== '' : c.typed
   if (e.metaKey && !e.ctrlKey && !e.altKey) {
     if (e.code === 'KeyF') {
       e.preventDefault()
@@ -81,13 +88,17 @@ export function inboxKey(e: KeyboardEvent<HTMLDivElement>, c: InboxKeys): void {
     e.preventDefault()
     if (c.state.open !== null) c.dispatch({ type: 'close' })
     else if (c.state.selected !== null || c.state.last !== null) c.dispatch({ type: 'unselect' })
-    else if (typed) c.setText('')
+    else if (typed) c.clearPrompt()
     else if (c.finding) c.closeFind()
     else c.dismiss?.()
-  } else if (e.key === 'ArrowDown' && c.shown > 0) {
+  } else if (e.key === 'ArrowDown' && c.shown > 0 && (!inPrompt || c.composer?.atEdge(false))) {
     e.preventDefault()
     c.dispatch({ type: 'down' })
-  } else if (e.key === 'ArrowUp' && (c.state.selected !== null || c.state.last !== null)) {
+  } else if (
+    e.key === 'ArrowUp' &&
+    (c.state.selected !== null || c.state.last !== null) &&
+    (!inPrompt || c.composer?.atEdge(true))
+  ) {
     e.preventDefault()
     c.dispatch({ type: 'up' })
   } else if (typed || inFind) {

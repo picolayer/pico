@@ -88,7 +88,7 @@ describe('config.toml', () => {
     expect(() => parse('[inbox.cards]\nshow = "title"\n')).toThrow(/should be a list/)
     expect(() => parse('[inbox.cards]\nnote_icon = "unicorn"\n')).toThrow(/note_icon is "unicorn"/)
     expect(() => parse('[inbox.card]\nshow = ["title"]\n')).toThrow(
-      /\[inbox\] has no "card" \(it has scrollbar, \[inbox.cards\], \[inbox.snooze\]\)/,
+      /\[inbox\] has no "card" \(it has scrollbar, dictation, \[inbox.cards\], \[inbox.snooze\]\)/,
     )
     expect(() => parse('[inbox]\nsort = "new"\n')).toThrow(/\[inbox\] has no "sort"/)
   })

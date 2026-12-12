@@ -127,7 +127,7 @@ export function LensButtons(props: {
   popup: Popup
   onPopup: (p: Popup) => void
   /** Where the keyboard goes back to as a popup closes. */
-  prompt: RefObject<HTMLInputElement | null>
+  prompt: RefObject<HTMLElement | null>
   cards: CardLook
 }) {
   const { lens, set } = props
@@ -251,7 +251,7 @@ function Chip<V extends string>(props: {
   field: Field<V>
   on: V[]
   set: (on: V[]) => void
-  prompt: RefObject<HTMLInputElement | null>
+  prompt: RefObject<HTMLElement | null>
 }) {
   const { field, on } = props
   const t = useT()
@@ -290,7 +290,7 @@ export function FilterChips(props: {
   lens: Lens
   set: SetLens
   onAdd: () => void
-  prompt: RefObject<HTMLInputElement | null>
+  prompt: RefObject<HTMLElement | null>
   cards: CardLook
 }) {
   const { lens, set } = props

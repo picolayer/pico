@@ -125,12 +125,13 @@ test('written right to left, the windows turn around: the buttons before the pro
   const filter = (await v.getByTestId('filter').boundingBox())!
   expect(filter.x).toBeLessThan(prompt.x)
   // The caret starts at the field's right edge, and moves left as you type.
-  const caret = async () => (await v.locator('.caret').boundingBox())!.x
+  // Drawn anew as it moves: where it is once it's there.
+  const caret = async () => (await v.locator('.caret').boundingBox())?.x ?? Number.NaN
   await expect(v.locator('.caret')).toBeVisible()
   const empty = await caret()
   expect(empty).toBeGreaterThan(prompt.x + prompt.width - 40)
   await v.keyboard.type('مرحبا')
-  expect(await caret()).toBeLessThan(empty - 20)
+  await expect.poll(caret).toBeLessThan(empty - 20)
   await v.keyboard.press('Meta+a')
   await v.keyboard.press('Backspace')
   await v.getByTestId('filter').click()

@@ -24,6 +24,8 @@ export const SLOW_MS = 1000
 export interface Pending {
   id: number
   text: string
+  /** The names of the files going with it. */
+  files: string[]
   at: number
   /** The hub's key for it, once it answered. */
   key: string | null
@@ -109,7 +111,7 @@ export type Action =
   | { type: 'patch'; patch: Patch }
   | { type: 'away'; why: Problem }
   /** You sent `text` at `at`: it shows at once, as pending `state.nextPending`. */
-  | { type: 'send'; text: string; at: number }
+  | { type: 'send'; text: string; files?: string[]; at: number }
   | { type: 'sent'; pending: number; result: { key: string } | { error: Problem } }
   | { type: 'down' }
   | { type: 'up' }
@@ -128,7 +130,7 @@ export type RowState = { kind: 'sending' } | { kind: 'failed'; why: Problem } | 
  * first of one to show. */
 export type Row = (
   | { kind: 'card'; id: string; card: Card }
-  | { kind: 'request'; id: string; text: string; state: RowState }
+  | { kind: 'request'; id: string; text: string; files: string[]; state: RowState }
 ) & {
   heads: Group | null
   shows: boolean
@@ -149,7 +151,7 @@ interface Entry {
   snoozed: boolean
   /** Everything it says, in lower case, for finding. */
   words: string
-  of: { card: Card } | { pending: Pending } | { text: string; at: number }
+  of: { card: Card } | { pending: Pending } | { text: string; files: string[]; at: number }
 }
 
 const cardWords = (c: Card) =>
@@ -191,7 +193,7 @@ function ordered(s: PanelState): { entry: Entry; shows: boolean }[] {
       seq: Number.MAX_SAFE_INTEGER,
       fresh: false,
       snoozed: false,
-      words: p.text.toLowerCase(),
+      words: [p.text, ...p.files].join(' ').toLowerCase(),
       of: { pending: p },
     })),
     ...s.view.requests.map((r): Entry => ({
@@ -202,8 +204,8 @@ function ordered(s: PanelState): { entry: Entry; shows: boolean }[] {
       seq: r.seq,
       fresh: false,
       snoozed: false,
-      words: preview(r.text).toLowerCase(),
-      of: { text: preview(r.text), at: r.at },
+      words: [preview(r.text), ...(r.files ?? []).map((f) => f.name)].join(' ').toLowerCase(),
+      of: { text: preview(r.text), files: (r.files ?? []).map((f) => f.name), at: r.at },
     })),
   ]
   const terms = lens.find.toLowerCase().split(/\s+/).filter(Boolean)
@@ -255,9 +257,17 @@ export function rows(s: PanelState, now: number): Row[] {
           : now - p.at < SLOW_MS
             ? { kind: 'kept', at: p.at }
             : { kind: 'sending' }
-      return { kind: 'request', id: e.id, text: p.text, state, heads, shows }
+      return { kind: 'request', id: e.id, text: p.text, files: p.files, state, heads, shows }
     }
-    return { kind: 'request', id: e.id, text: e.of.text, state: { kind: 'kept', at: e.of.at }, heads, shows }
+    return {
+      kind: 'request',
+      id: e.id,
+      text: e.of.text,
+      files: e.of.files,
+      state: { kind: 'kept', at: e.of.at },
+      heads,
+      shows,
+    }
   })
 }
 
@@ -335,7 +345,10 @@ export function reduce(s: PanelState, a: Action): PanelState {
     case 'send':
       return {
         ...s,
-        pending: [...s.pending, { id: s.nextPending, text: a.text, at: a.at, key: null, failed: null }],
+        pending: [
+          ...s.pending,
+          { id: s.nextPending, text: a.text, files: a.files ?? [], at: a.at, key: null, failed: null },
+        ],
         nextPending: s.nextPending + 1,
         selected: null,
       }

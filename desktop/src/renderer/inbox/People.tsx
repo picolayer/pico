@@ -129,7 +129,7 @@ export function PersonDialog(props: {
   now: number
   onClose: () => void
   onOpenCard: (key: string) => void
-  finalFocus: RefObject<HTMLInputElement | null>
+  finalFocus: RefObject<HTMLElement | null>
 }) {
   const t = useT()
   const { person } = props

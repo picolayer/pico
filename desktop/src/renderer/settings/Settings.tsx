@@ -6,7 +6,7 @@
 
 import { Inbox as InboxIcon, Palette, Search, Settings as Gear, Undo2 } from 'lucide-react'
 import { Activity, Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import type { Category } from '../../shared/api'
+import type { Category, Dictator } from '../../shared/api'
 import {
   CONTRASTS,
   FONT_SIZES,
@@ -254,6 +254,20 @@ function useExtensions(): EntityOf<'extension'>[] {
   return useMemo(() => view.entities.filter((e): e is EntityOf<'extension'> => e.type === 'extension'), [view.entities])
 }
 
+/** Every way to dictate (macOS's, then those installed), asked again whenever Settings comes to
+ * the front (one may have been installed meanwhile); the one set, even if it's gone, so it shows. */
+function useDictators(current: string): Dictator[] {
+  const api = useApi()
+  const [all, setAll] = useState<Dictator[]>([{ id: 'macos', name: 'macOS' }])
+  useEffect(() => {
+    const ask = () => void api.dictators().then(setAll)
+    ask()
+    window.addEventListener('focus', ask)
+    return () => window.removeEventListener('focus', ask)
+  }, [api])
+  return all.some((d) => d.id === current) ? all : [...all, { id: current, name: current }]
+}
+
 /** The same values, as JSON says. */
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -359,6 +373,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   const words = (k: Worded) => `${t.settings[k].words} ${en.settings[k].label} ${en.settings[k].words}`
   const installed = useFontFamilies()
   const extensions = useExtensions()
+  const dictators = useDictators(shown?.settings.config.inbox.dictation ?? 'macos')
   const [status, setStatus] = useState<UpdateStatus>({ kind: 'notChecked' })
   useEffect(() => {
     void api.updates().then(setStatus)
@@ -715,6 +730,32 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
           checked={inbox.scrollbar}
           onCheckedChange={(value) => write({ kind: 'scrollbar', value })}
         />
+      ),
+    },
+    {
+      category: 'inbox',
+      section: null,
+      label: st.dictation.label,
+      id: 'dictation',
+      words: words('dictation'),
+      control: (
+        <Select
+          items={dictators.map((d) => ({ value: d.id, label: d.id === 'macos' ? st.dictation.macos : d.name }))}
+          value={inbox.dictation}
+          onValueChange={(v) => v && write({ kind: 'dictation', value: v })}
+        >
+          <SelectTrigger data-testid="dictation" aria-labelledby="setting-dictation">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {dictators.map((d) => (
+              <SelectItem key={d.id} value={d.id} data-testid={`dictation-${d.id}`}>
+                {/* One installed is named by its own file, in no language of Pico's. */}
+                {d.id === 'macos' ? st.dictation.macos : <span translate="no">{d.name}</span>}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       ),
     },
     {

@@ -1,7 +1,7 @@
 // What Electron can't do on macOS, done by calling the system directly (koffi): the island's
 // window kept where it is when you switch desktops and in Mission Control, whether Mission
-// Control is up, and whether a mouse button is down (SkyLight's calls are private, as notch apps
-// use them). Each does nothing if the system won't (none is essential), and nothing in tests.
+// Control is up, whether a mouse button is down (SkyLight's calls are private, as notch apps
+// use them), and macOS dictation started. Each does nothing if the system won't (none is essential), and nothing in tests.
 
 import koffi from 'koffi'
 
@@ -17,6 +17,8 @@ interface Native {
   missionControl(width: number): boolean
   /** A mouse button is down now, anywhere on screen. */
   pressed(): boolean
+  /** macOS dictation into the field being typed in: what Edit → Start Dictation sends. */
+  dictate(): void
 }
 
 let native: Native | null | undefined
@@ -37,6 +39,7 @@ function load(): Native | null {
   const sendInteger = objc.func('objc_msgSend', 'int64', ['void*', 'void*'])
   const sendDouble = objc.func('objc_msgSend', 'double', ['void*', 'void*'])
   const sendString = objc.func('objc_msgSend', 'const char*', ['void*', 'void*'])
+  const sendAction = objc.func('objc_msgSend', 'bool', ['void*', 'void*', 'void*', 'void*', 'void*'])
   const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
   const windowList = cg.func('void* CGWindowListCopyWindowInfo(uint32, uint32)')
   const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
@@ -114,6 +117,15 @@ function load(): Native | null {
         release(list)
       }
     },
+    // [NSApp sendAction:@selector(startDictation:) to:nil from:nil]: up the responder chain from
+    // the field with the keyboard, as the Edit menu's item does (macOS asks to turn dictation on,
+    // the first time).
+    dictate: () => {
+      const app = send(cls('NSApplication'), sel('sharedApplication'))
+      if (!sendAction(app, sel('sendAction:to:from:'), sel('startDictation:'), null, null)) {
+        throw new Error('nothing took startDictation:')
+      }
+    },
     // [NSEvent pressedMouseButtons]: as the mouse is now, whichever app it's clicking in.
     pressed: () => Number(sendCount(cls('NSEvent'), sel('pressedMouseButtons'))) !== 0,
     stationary: (view) => {
@@ -164,6 +176,11 @@ export function pressed(): boolean {
     down = m.pressed()
   })
   return down
+}
+
+/** Start macOS dictation into the field being typed in (nothing if it can't). */
+export function dictate(): void {
+  attempt('dictation', (n) => n.dictate())
 }
 
 /** Keep window `w`'s place at the top of the screen whatever desktop you're on: its own space,

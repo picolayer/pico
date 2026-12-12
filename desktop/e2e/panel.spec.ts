@@ -9,7 +9,7 @@ test('what you send shows at once as "now", is kept by the hub, and is there aft
   await panel.getByTestId('prompt').fill('fix the flaky test')
   await panel.getByTestId('prompt').press('Enter')
   await expect.poll(() => rows(panel)).toEqual([['fix the flaky test', 'now']])
-  await expect(panel.getByTestId('prompt')).toHaveValue('')
+  await expect(panel.getByTestId('prompt')).toHaveText('')
   await app.close()
 
   const again = await launch({ dir })
@@ -29,7 +29,7 @@ test('Esc clears what you typed, then puts the panel away', async () => {
   await prompt.fill('half a thought')
   const before = await dismissed(app)
   await prompt.press('Escape')
-  await expect(prompt).toHaveValue('')
+  await expect(prompt).toHaveText('')
   expect(await dismissed(app)).toBe(before)
   await prompt.press('Escape')
   await expect.poll(() => dismissed(app)).toBe(before + 1)
@@ -66,17 +66,12 @@ test('the caret is 2 points wide, where you type, and gone while text is selecte
   const caret = panel.locator('.caret')
   // Where the text up to `n` characters ends, measured as the page lays out text, not as the caret does.
   const end = (n: number) =>
-    prompt.evaluate((el: HTMLInputElement, n) => {
-      const s = getComputedStyle(el)
-      const span = document.createElement('span')
-      span.style.font = s.font
-      span.style.whiteSpace = 'pre'
-      span.style.position = 'absolute'
-      span.textContent = el.value.slice(0, n)
-      document.body.append(span)
-      const width = span.getBoundingClientRect().width
-      span.remove()
-      return el.getBoundingClientRect().left + parseFloat(s.paddingLeft) + width
+    prompt.evaluate((el: HTMLElement, n) => {
+      const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode() as Text
+      const range = document.createRange()
+      range.setStart(text, 0)
+      range.setEnd(text, n)
+      return range.getBoundingClientRect().right
     }, n)
   // How far the caret is from there (it's drawn a moment after the text changes), and how wide.
   const off = async (n: number) => {

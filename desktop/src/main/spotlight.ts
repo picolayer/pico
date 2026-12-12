@@ -4,6 +4,7 @@
 import { BrowserWindow, screen } from 'electron'
 import { PANEL } from '../shared/surfaces'
 import { TEST, load, present, webPreferences } from './pages'
+import { held } from './hold'
 import type { Surface } from './surface'
 import { tell } from './ipc'
 
@@ -43,7 +44,7 @@ export function spotlight(): Surface {
   // menu-bar-only one for this, and macOS then never gives Pico the menu bar.
   w.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
   // Click anywhere else and it goes, like Spotlight.
-  w.on('blur', () => hide())
+  w.on('blur', () => held() || hide())
   load(w, 'panel')
 
   // Shown as Spotlight shows itself: it takes the keyboard without switching apps, so the menu

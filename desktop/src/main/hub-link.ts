@@ -4,7 +4,7 @@
 
 import type { WebContents } from 'electron'
 import type { FromHub } from '../shared/api'
-import { EMPTY_VIEW, type Problem, type View, apply } from '../shared/protocol'
+import { type Attachment, EMPTY_VIEW, type Problem, type View, apply } from '../shared/protocol'
 import { HubClient, follow, problemOf, startHub } from './hub'
 import { hear, respond, tell } from './ipc'
 
@@ -45,12 +45,19 @@ export function hubLink(o: {
     }
   }
 
-  respond('pico:say', async (_, text) => {
+  respond('pico:say', async (_, text, files, about) => {
     let key = ''
     const error = await toHub(async (h) => {
-      key = (await h.say(text)).key
+      key = (await h.say(String(text), files, about)).key
     })
     return error ? { error } : { key }
+  })
+  respond('pico:upload', async (_, file) => {
+    let kept: Attachment | null = null
+    const error = await toHub(async (h) => {
+      kept = 'path' in file ? await h.upload(String(file.path)) : await h.uploadBytes(file.name, file.type, file.bytes)
+    })
+    return error || !kept ? { error: error ?? problemOf(new Error('nothing kept')) } : { file: kept }
   })
   respond('pico:full-text', async (_, hash) => {
     try {

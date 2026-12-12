@@ -39,7 +39,7 @@ export function FeedbackPopup(props: {
   onOpenChange: (open: boolean, key: string | null) => void
   /** Kept: say so. */
   onSaved: () => void
-  prompt: RefObject<HTMLInputElement | null>
+  prompt: RefObject<HTMLElement | null>
 }) {
   const t = useT()
   const api = useApi()

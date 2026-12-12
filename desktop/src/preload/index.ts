@@ -1,7 +1,7 @@
 // What each window may ask of the app, as `window.pico`: the hub's token, the files and the
 // system stay in the main process.
 
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent, webUtils } from 'electron'
 import type { PicoApi } from '../shared/api'
 import type { Calls, Sent, Told } from '../shared/ipc'
 
@@ -22,7 +22,23 @@ function on<K extends keyof Told>(channel: K, f: (...args: Told[K]) => void): ()
 const api: PicoApi = {
   settings: () => call('pico:settings'),
   onSettings: (f) => on('pico:settings', f),
-  say: (text) => call('pico:say', text),
+  say: (text, files = [], about = []) => call('pico:say', text, files, about),
+  upload: (file) => call('pico:upload', file),
+  pathOf: (file) => {
+    try {
+      return webUtils.getPathForFile(file)
+    } catch {
+      return ''
+    }
+  },
+  pickFiles: () => call('pico:pick-files'),
+  capture: (kind) => call('pico:capture', kind),
+  findFiles: (query) => call('pico:find-files', query),
+  thumbnail: (path, size) => call('pico:thumbnail', path, size),
+  linkPreview: (url) => call('pico:link-preview', url),
+  dictators: () => call('pico:dictators'),
+  startDictation: () => send('pico:start-dictation'),
+  transcribe: (id, wav) => call('pico:transcribe', id, wav),
   fullText: (hash) => call('pico:full-text', hash),
   openCard: (key) => send('pico:open-card', key),
   answer: (key, answer) => call('pico:answer', key, answer),

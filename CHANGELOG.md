@@ -7,6 +7,28 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- The prompt takes more than a line: ⇧Return starts another (Return sends), and it grows to about
+  ten lines, then scrolls; ↑ and ↓ move through its lines before the rows.
+- Files go with what you say: by the paperclip (a file picker), dropped anywhere on Pico, pasted,
+  or with `@` and part of their name (Spotlight, in your home folder, newest first). Each is a chip
+  in the prompt, with a picture of it under the pointer, and goes to the hub as it's attached
+  (`PUT /v1/files`, kept in `files/` by its SHA-256, up to 1 GB; `GET /v1/files/{hash}`). What you
+  said shows its files. Something said with files can be only the files.
+- A screenshot and a screen recording by the prompt's camera and video buttons, with macOS's own
+  tool (part of the screen or a window; the recording stops from the menu bar), attached when
+  done. Pico stays where it is meanwhile.
+- `@` and a name suggests people (by any of their words, any case or accent) with their card
+  beside the list, then files; Tab or Return takes one. A person taken is a mention: their name in
+  what's sent, and who's meant (`about`) with it.
+- A long paste (20 lines, or 2,000 characters) goes along as a text file rather than into what you
+  say.
+- A link pasted is a chip with its page's icon and title (read without cookies; a PR or issue
+  Pico knows, by its own name), its page under the pointer; it's sent as its address.
+- Dictation by the microphone: macOS's own, or one you install, since better models keep coming. A
+  file in the data folder's `dictation/` (`whisper.toml`: a name, and the command that turns a
+  16 kHz WAV, `{audio}`, into text) adds one; Settings → Inbox → Dictation (`[inbox] dictation`)
+  picks it. Pico then records until the button's clicked again (Esc drops it) and puts what was
+  said where the caret is.
 - Long texts: a message, something you said or a card's paragraph past 4 KB is kept by the hub as
   a file (`texts/` in its folder, `GET /v1/texts/{hash}`), and cards show its start with Show
   all, which brings the rest. Names, titles, ids and links have limits, and refuse control and

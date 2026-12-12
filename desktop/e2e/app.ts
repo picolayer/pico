@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { _electron as electron, type ElectronApplication, type Page, test as base, expect } from '@playwright/test'
 import type { Page as PageName } from '../src/main/pages'
 import { type Config, parse, type SurfaceName } from '../src/shared/config'
-import type { Card, CardContent, Entity, FieldValue, Message, Request } from '../src/shared/protocol'
+import type { Card, CardContent, Entity, FieldValue, Message, Request, View } from '../src/shared/protocol'
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const hubExe = resolve(desktop, '../target/release/pico-hub')
@@ -93,6 +93,15 @@ export async function page(app: ElectronApplication, name: PageName): Promise<Pa
     }
     await app.waitForEvent('window')
   }
+}
+
+/** The hub's view, as another client would see it. */
+export async function hubView(dir: string): Promise<View> {
+  const { port } = JSON.parse(readFileSync(join(dir, 'hub.json'), 'utf8')) as { port: number }
+  const token = readFileSync(join(dir, 'token'), 'utf8').trim()
+  const r = await fetch(`http://127.0.0.1:${port}/v1/view`, { headers: { authorization: `Bearer ${token}` } })
+  if (!r.ok) throw new Error(await r.text())
+  return (await r.json()) as View
 }
 
 /** POST `body` to the app's hub at `path`, as another client would. */

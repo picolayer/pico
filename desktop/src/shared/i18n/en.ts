@@ -61,6 +61,34 @@ export const en = {
     showSidebar: 'Show Sidebar',
   },
 
+  /** The prompt's own: its buttons, what `@` suggests, files attached, dictation. */
+  prompt: {
+    attach: 'Attach Files',
+    screenshot: 'Take a Screenshot',
+    record: 'Record the Screen',
+    dictate: 'Dictate',
+    stopDictating: 'Stop Dictating',
+    suggestions: 'People and files',
+    attaching: 'Attaching',
+    couldntAttach: (name: string) => `Couldn't attach ${name}`,
+    /** Why what you said wasn't sent: a file couldn't go with it. */
+    notAttached: (name: string, why: string) => `couldn't attach ${name} (${why})`,
+    noMicrophone: "Pico can't hear you: allow it the microphone in System Settings → Privacy & Security",
+    couldntDictate: (why: string) => `Couldn't dictate: ${why}`,
+    /** A file's size, in bytes, KB, MB or GB. */
+    fileSize: (bytes: number) =>
+      bytes < 1000
+        ? `${bytes} bytes`
+        : bytes < 1e6
+          ? `${Math.round(bytes / 1e3)} KB`
+          : bytes < 1e9
+            ? `${(bytes / 1e6).toFixed(1)} MB`
+            : `${(bytes / 1e9).toFixed(1)} GB`,
+    /** How many lines a long paste has, in its popup. */
+    lines: (n: number) => (n === 1 ? '1 line' : `${n} lines`),
+    openFile: 'Open',
+  },
+
   /** What you're shown about each row: its type, and how soon it needs you. */
   types: { choice: 'Decisions', note: 'Notes', request: 'What you said' },
   levels: { p0: 'Urgent', p1: 'High', p2: 'Medium', p3: 'Low', none: 'No priority' } satisfies Record<
@@ -365,6 +393,7 @@ export const en = {
         'card look design customize arrange order move lines unread dot priority type icon title summary age context project pr issue source people restore default',
     },
     scrollbar: { label: 'Scrollbar', words: 'scroll bar list inbox hide show' },
+    dictation: { label: 'Dictation', words: 'dictate speech voice microphone whisper transcribe talk', macos: 'macOS' },
     people: { label: 'People', words: 'person avatar picture initials username handle name' },
     peopleStyles: {
       avatar: 'Avatar',
@@ -530,6 +559,7 @@ export const en = {
     past: 'that time has passed',
     no_such_option: "that card doesn't have that option",
     store: "the hub couldn't keep it",
+    too_big: 'it was too big for the hub',
     unauthorized: "the hub didn't know Pico",
     unreachable: "the hub isn't answering",
   } as Record<string, string>,

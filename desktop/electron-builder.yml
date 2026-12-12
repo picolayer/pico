@@ -19,3 +19,7 @@ mac:
   category: public.app-category.productivity
   # Never a certificate found on this Mac: scripts/bundle signs it ad hoc, for this Mac only.
   identity: null
+  extendInfo:
+    # Dictation installed in Pico records what you say (main/dictation.ts); macOS asks first.
+    NSMicrophoneUsageDescription: Pico records what you dictate into the prompt and turns it into text.
+    NSSpeechRecognitionUsageDescription: Pico turns what you dictate into text.

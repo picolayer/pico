@@ -298,3 +298,13 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The spotlight panel opens on the pointer's screen, placed each time.
 - [x] Adapt to screens, text size and zoom: sizes in rem, icons scale, logical sides.
 - [x] Cleanups: LinkOut and card-button shared, the inbox split, e2e helpers shared, unused shadcn removed, Key::Message.
+- [x] Multi-line input in the prompt.
+- [x] Add files to the prompt.
+- [x] Add screenshots to the prompt (pasted, dropped, or taken).
+- [x] Dictation, by extensions people install (better dictation models keep coming), or macOS's own.
+- [x] @ suggests people, their card showing; the same for adding a file with @.
+- [x] An icon to take a screenshot and attach it to the prompt.
+- [x] An icon to record the screen and attach it to the prompt.
+- [x] Drag and drop a file to attach it.
+- [x] A large paste in the prompt turns into a file.
+- [x] Link previews in the prompt, as Notion has.

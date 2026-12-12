@@ -46,7 +46,9 @@ import { Rows } from './Rows'
 import { PeopleContext, PersonDialog } from './People'
 import { PreviewsOn } from './Preview'
 import { Previews } from './Previews'
-import { Prompt } from './Prompt'
+import { Composer, type ComposerHandle, type Draft, uploadsOf } from './composer/Composer'
+import { Tools } from './composer/Tools'
+import { attaching, settled } from './composer/uploads'
 import { SnoozeMenu } from './Snooze'
 
 export function Inbox(props: {
@@ -70,11 +72,13 @@ export function Inbox(props: {
   const dev = useDeveloper()
   const { record } = dev
   const [state, dispatch] = useReducer(reduce, initial, (s) => ({ ...s, lens: storedLens() }))
-  const [text, setText] = useState('')
+  /** Something's in the prompt: text, or a chip. */
+  const [typed, setTyped] = useState(false)
   const now = useNow()
   /** Why the last thing done with a card didn't take, by its key. */
   const [problems, setProblems] = useState<Record<string, string>>({})
-  const prompt = useRef<HTMLInputElement>(null)
+  const prompt = useRef<HTMLDivElement>(null)
+  const composer = useRef<ComposerHandle>(null)
   /** When to say a send is slow. */
   const slow = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(slow.current), [])
@@ -105,6 +109,8 @@ export function Inbox(props: {
   const [popup, setPopup] = useState<Popup>(null)
   /** A popup over something on a card is showing (Previews). */
   const [previewing, setPreviewing] = useState(false)
+  /** `@`'s suggestions are showing in the prompt. */
+  const [suggesting, setSuggesting] = useState(false)
   // A person's card is a popup like any other: it closes with the rest, and while it's open the
   // island takes every click.
   const showPerson = useCallback((key: string) => {
@@ -134,9 +140,8 @@ export function Inbox(props: {
     return () => window.removeEventListener('blur', close)
   }, [])
   const { onPopup, onTyping } = props
-  useEffect(() => onPopup?.(popup !== null || previewing), [onPopup, popup, previewing])
-  const typing = text.trim() !== ''
-  useEffect(() => onTyping?.(typing), [onTyping, typing])
+  useEffect(() => onPopup?.(popup !== null || previewing || suggesting), [onPopup, popup, previewing, suggesting])
+  useEffect(() => onTyping?.(typed), [onTyping, typed])
   useEffect(() => record('popup', { popup }), [record, popup])
   const setLens = useCallback((lens: Partial<Lens>) => dispatch({ type: 'lens', lens }), [])
   const { lens } = state
@@ -213,22 +218,34 @@ export function Inbox(props: {
     return () => clearTimeout(timer)
   }, [lensKey])
 
-  const send = () => {
-    const said = text.trim()
-    if (!said) return
-    setText('')
+  /** Send what's in the prompt: shown at once, sent once its files are with the hub. */
+  const send = (draft: Draft) => {
     const pending = state.nextPending
     const at = Date.now()
-    dispatch({ type: 'send', text: said, at })
-    record('send', { chars: said.length })
+    dispatch({ type: 'send', text: draft.text, files: draft.uploads.map((id) => attaching(id)?.name ?? id), at })
+    record('send', { chars: draft.text.length, files: draft.uploads.length, mentions: draft.about.length })
     tick()
     // If it's still not confirmed by then, the row says so.
     window.clearTimeout(slow.current)
     slow.current = window.setTimeout(tick, SLOW_MS + 50)
-    void api.say(said).then((result) => {
+    void (async () => {
+      const files = await settled(draft.uploads)
+      const failed = files.find((f) => !f.file)
+      const result = failed
+        ? {
+            error: {
+              code: 'store',
+              message: t.prompt.notAttached(failed.name, failed.error ? whyOf(t, failed.error) : ''),
+            } as Problem,
+          }
+        : await api.say(
+            draft.text,
+            files.flatMap((f) => f.file ?? []),
+            draft.about,
+          )
       dispatch({ type: 'sent', pending, result })
       announce('error' in result ? t.spoken.couldntSend(whyOf(t, result.error)) : t.spoken.sent)
-    })
+    })()
   }
 
   // What the rows call: the same functions from one render to the next, so a row is drawn again
@@ -337,7 +354,8 @@ export function Inbox(props: {
   const onKey = (e: KeyboardEvent<HTMLDivElement>) =>
     inboxKey(e, {
       state,
-      text,
+      typed,
+      composer: composer.current,
       finding,
       shown: shown.length,
       find: find.current,
@@ -348,7 +366,7 @@ export function Inbox(props: {
       showFind,
       closeFind,
       setLens,
-      setText,
+      clearPrompt: () => composer.current?.clear(),
       openSnooze,
       answer,
       undo,
@@ -359,26 +377,39 @@ export function Inbox(props: {
   return (
     <PreviewsOn value>
       <PeopleContext value={showPerson}>
-        <div className="inbox" onKeyDownCapture={onKey}>
+        <div
+          className="inbox"
+          onKeyDownCapture={onKey}
+          // Files dropped anywhere on Pico are attached to what you'll say.
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+          }}
+          onDrop={(e) => {
+            const files = [...e.dataTransfer.files]
+            if (e.defaultPrevented || files.length === 0) return
+            e.preventDefault()
+            void uploadsOf(api, files).then((u) => {
+              composer.current?.attach(u)
+              composer.current?.focus()
+            })
+          }}
+        >
           <h1 className="sr-only">{t.inbox.heading}</h1>
           {region}
           <div className="prompt-row">
-            <Prompt
-              ref={prompt}
-              className="prompt"
-              data-testid="prompt"
-              aria-label={t.inbox.prompt}
-              role="combobox"
-              aria-expanded
-              aria-autocomplete="none"
-              aria-controls={listId}
-              aria-activedescendant={state.selected === null ? undefined : `${listId}-${state.selected}`}
+            <Composer
+              ref={composer}
+              field={prompt}
+              entities={entities}
+              label={t.inbox.prompt}
               placeholder={t.inbox.placeholder}
-              autoFocus
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && send()}
+              controls={listId}
+              activeDescendant={state.selected === null ? undefined : `${listId}-${state.selected}`}
+              onTyped={setTyped}
+              onSend={send}
+              onSuggesting={setSuggesting}
             />
+            <Tools composer={composer} announce={announce} />
             <LensButtons
               lens={lens}
               set={setLens}

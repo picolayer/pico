@@ -34,6 +34,7 @@ Rust.
 | `hub/src/events.rs` | The log: an append-only SQLite table (triggers refuse updates and deletes). `Kind` is every event. |
 | `hub/src/model.rs`, `cards.rs`, `requests.rs`, `world.rs` | The view, built one event at a time. `Cards::next_due` / `next_time` say which held answer closes or snoozed card wakes next. `World` keeps the entities (each as last claimed) and every message, said or heard. |
 | `hub/src/texts.rs` | Long texts, each a file in `texts/` beside the log, named by its SHA-256, written once and never changed. |
+| `hub/src/files.rs` | Files attached to what you say, each in `files/` beside the log, named by its SHA-256: streamed to a temporary file while hashed, then renamed (the same bytes are kept once). |
 | `hub/src/hub.rs` | `Hub`: checks an intent, appends its event, applies it, broadcasts the patch — under one lock, so clients hear changes in log order. `settle()` closes held cards and wakes snoozed ones whose time has come. |
 | `hub/src/server.rs` | The axum API behind a bearer token, the SSE stream (resumable from a cursor), and the task that settles cards on time. |
 | `hub/src/main.rs` | `pico-hub serve | card | demo`. |

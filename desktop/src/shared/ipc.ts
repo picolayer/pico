@@ -3,10 +3,10 @@
 // (src/main/ipc.ts, the preload), so a name spelled differently on the two sides, or a message
 // carrying the wrong thing, doesn't compile.
 
-import type { Category, FromHub, Settings } from './api'
+import type { Category, Dictator, FoundFile, FromHub, LinkPreview, Settings, Upload } from './api'
 import type { DeveloperFile, Feedback } from './developer'
 import type { Setting } from './edit'
-import type { Answer, Problem } from './protocol'
+import type { Answer, Attachment, Problem } from './protocol'
 import type { IslandShape, Rect } from './surfaces'
 import type { UpdateStatus } from './updates'
 
@@ -27,12 +27,24 @@ export interface Sent {
   'pico:telemetry': [event: string, data: Record<string, unknown>]
   'pico:show-developer-file': [file: DeveloperFile]
   'pico:open-link': [url: string]
+  'pico:start-dictation': []
 }
 
 /** What a window asks the main process, and what the answer is. */
 export interface Calls {
   'pico:settings': { args: []; answer: Settings }
-  'pico:say': { args: [text: string]; answer: { key: string } | { error: Problem } }
+  'pico:say': {
+    args: [text: string, files: Attachment[], about: string[]]
+    answer: { key: string } | { error: Problem }
+  }
+  'pico:upload': { args: [file: Upload]; answer: { file: Attachment } | { error: Problem } }
+  'pico:pick-files': { args: []; answer: string[] }
+  'pico:capture': { args: [kind: 'screenshot' | 'recording']; answer: string | null }
+  'pico:find-files': { args: [query: string]; answer: FoundFile[] }
+  'pico:thumbnail': { args: [path: string, size: number]; answer: string | null }
+  'pico:link-preview': { args: [url: string]; answer: LinkPreview | null }
+  'pico:dictators': { args: []; answer: Dictator[] }
+  'pico:transcribe': { args: [id: string, wav: Uint8Array]; answer: { text: string } | { error: string } }
   'pico:full-text': { args: [hash: string]; answer: { text: string } | { error: Problem } }
   'pico:answer': { args: [key: string, answer: Answer]; answer: Problem | null }
   'pico:undo': { args: [key: string]; answer: Problem | null }

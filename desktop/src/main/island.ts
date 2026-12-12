@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { ISLAND, type IslandShape, type Rect } from '../shared/surfaces'
 import { ON_SCREEN, TEST, load, webPreferences } from './pages'
 import { missionControl, pressed, stayPut } from './mac'
+import { held } from './hold'
 import type { Surface } from './surface'
 import { hear, respond, tell } from './ipc'
 
@@ -104,8 +105,8 @@ export function island(): Surface {
   // island lost the keyboard, but Electron drops that while Pico still looks in front (as if a menu
   // bar extra were clicked), so the click into the other app is what's heard. A click that leaves
   // Pico in front (the menu bar, the Dock) is seen below; one in another of Pico's windows is a blur.
-  w.on('blur', () => close())
-  const resigned = () => close()
+  w.on('blur', () => held() || close())
+  const resigned = () => held() || close()
   app.on('did-resign-active', resigned)
   load(w, 'island')
 

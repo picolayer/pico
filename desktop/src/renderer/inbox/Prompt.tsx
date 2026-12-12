@@ -8,7 +8,7 @@ import { useDirection } from '@base-ui/react/direction-provider'
 import { type ComponentProps, type Ref, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /** Where the caret is, in the field. */
-interface At {
+export interface At {
   x: number
   y: number
   height: number
@@ -149,7 +149,7 @@ export function Prompt({ ref, ...props }: ComponentProps<'input'> & { ref?: Ref<
 
 /** The caret at `at`: on as it's drawn (anew each time it moves), then off and on until it moves
  * again. Its blinking draws only itself, not the field. */
-function Caret(props: { at: At }) {
+export function Caret(props: { at: At }) {
   const [on, setOn] = useState(true)
   useEffect(() => {
     const t = setInterval(() => setOn((o) => !o), BLINK_MS)

@@ -54,7 +54,7 @@ export function CustomSnooze(props: {
   onSnooze: (card: Card, until: number) => void
   onEditOptions: () => void
   /** Where the keyboard goes back to as it closes. */
-  prompt: RefObject<HTMLInputElement | null>
+  prompt: RefObject<HTMLElement | null>
 }) {
   const t = useT()
   const d = t.snooze.dialog

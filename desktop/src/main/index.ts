@@ -15,7 +15,9 @@ import { accelerator } from '../shared/hotkey'
 import { LANGUAGES, type Messages, type Said, TEST_LANGUAGES, messages, resolve, sayError } from '../shared/i18n'
 import { colorsOf } from '../shared/look'
 import type { UpdateStatus } from '../shared/updates'
+import { capture, findFiles, forgetCaptures, linkPreview, pickFiles, thumbnail } from './attach'
 import { developerMode } from './developer'
+import { dictators, startDictation, transcribe } from './dictation'
 import { hubLink } from './hub-link'
 import { hear, respond, tell } from './ipc'
 import { island } from './island'
@@ -285,6 +287,24 @@ function ipc(): void {
   hear('pico:open-link', (_, url) => {
     if (typeof url === 'string' && isWeb(url)) void shell.openExternal(url)
   })
+  // What the prompt attaches: macOS's tool and file picker held Pico where it was; it comes back
+  // in front, the cursor in the prompt.
+  respond('pico:pick-files', async (e) => {
+    const paths = await pickFiles(BrowserWindow.fromWebContents(e.sender))
+    surface?.show()
+    return paths
+  })
+  respond('pico:capture', async (_, kind) => {
+    const file = await capture(kind === 'recording' ? 'recording' : 'screenshot')
+    surface?.show()
+    return file
+  })
+  respond('pico:find-files', (_, query) => findFiles(String(query)))
+  respond('pico:thumbnail', (_, path, size) => thumbnail(String(path), Math.min(Math.max(Number(size) || 64, 16), 512)))
+  respond('pico:link-preview', (_, url) => linkPreview(String(url)))
+  respond('pico:dictators', () => dictators(dir))
+  hear('pico:start-dictation', () => startDictation())
+  respond('pico:transcribe', (_, id, wav) => transcribe(dir, String(id), wav))
   hear('pico:check-updates', () => checkForUpdates(false))
   hear('pico:restart-update', () => restartToUpdate())
   hear('pico:trace', (_, ms) => {
@@ -302,8 +322,16 @@ nativeTheme.on('updated', () => updateWindowBackground())
 app.whenReady().then(async () => {
   // The windows may list the fonts installed (for the font picker), and nothing else a web page
   // could ask for.
-  session.defaultSession.setPermissionCheckHandler((_, permission) => permission === 'local-fonts')
-  session.defaultSession.setPermissionRequestHandler((_, permission, done) => done(permission === 'local-fonts'))
+  // Fonts for Settings' font picker; the microphone for dictation installed in Pico (macOS asks
+  // you first), never the camera or the screen.
+  const allowed = (permission: string, media?: string[]) =>
+    permission === 'local-fonts' || (permission === 'media' && (media ?? []).every((m) => m === 'audio'))
+  session.defaultSession.setPermissionCheckHandler((_, permission, __, details) =>
+    allowed(permission, 'mediaType' in details && details.mediaType ? [details.mediaType] : undefined),
+  )
+  session.defaultSession.setPermissionRequestHandler((_, permission, done, details) =>
+    done(allowed(permission, 'mediaTypes' in details ? details.mediaTypes : undefined)),
+  )
   ipc()
   applySettings()
   files.watch(applySettings)
@@ -335,6 +363,7 @@ app.on('window-all-closed', () => {})
 app.on('will-quit', () => {
   globalShortcut.unregisterAll()
   developer.quit()
+  void forgetCaptures()
   // A test's hub is its own; the real one keeps running for the next launch.
   if (TEST) link.stop()
 })
