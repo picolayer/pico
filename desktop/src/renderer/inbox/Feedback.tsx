@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger, createPopoverHan
 import { useApi } from '../api'
 import { useDeveloper } from '../developer'
 import { useT } from '../i18n'
+import { cardButton } from './card-button'
 
 /** The popup every card's button opens, telling it which card (by key). */
 const feedbackHandle = createPopoverHandle<string>()
@@ -24,13 +25,7 @@ export const FeedbackButton = memo(function FeedbackButton(props: { cardKey: str
       handle={feedbackHandle}
       id={feedbackTriggerId(props.cardKey)}
       data-card={props.cardKey}
-      className="feedback-button"
-      data-testid="feedback"
-      tabIndex={-1}
-      aria-hidden
-      title={t.developer.feedback}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => e.stopPropagation()}
+      {...cardButton({ className: 'feedback-button', testId: 'feedback', title: t.developer.feedback })}
     >
       <MessageSquarePlus size={14} />
     </PopoverTrigger>

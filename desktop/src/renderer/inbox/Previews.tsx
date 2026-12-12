@@ -6,13 +6,13 @@
 import type { ReactNode } from 'react'
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Briefcase, FolderGit2, MessageSquareQuote } from 'lucide-react'
-import { isWeb, refName, sourceName } from '../../shared/about'
+import { refName, sourceName } from '../../shared/about'
 import type { Messages } from '../../shared/i18n'
 import type { Card, Entity, EntityOf, Message } from '../../shared/protocol'
 import { ago } from '../../shared/time'
-import { useApi } from '../api'
 import { useT } from '../i18n'
 import { RefIcon } from './About'
+import { LinkOut } from './LinkOut'
 import { Initials, PersonPeek } from './People'
 import { previewHandle } from './Preview'
 
@@ -25,24 +25,6 @@ interface World {
   now: number
   /** Open a person's card. */
   onPerson: (key: string) => void
-}
-
-/** A link out, in a popup: a web page, opened in your browser. */
-function Out(props: { url: string | undefined; children: ReactNode }) {
-  const api = useApi()
-  if (!isWeb(props.url)) return null
-  const url = props.url
-  return (
-    <button
-      type="button"
-      className="link"
-      data-testid="preview-link"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={() => api.openLink(url)}
-    >
-      {props.children}
-    </button>
-  )
 }
 
 const about = (cards: Card[], key: string) => cards.filter((c) => c.about?.includes(key)).length
@@ -93,7 +75,9 @@ function RefPeek(props: { r: EntityOf<'ref'>; world: World }) {
       </div>
       {line(t.preview.closes, closes)}
       {line(t.preview.closedBy, closedBy)}
-      <Out url={r.url}>{t.preview.openOn(site(t, r.url))}</Out>
+      <LinkOut url={r.url} orNothing testId="preview-link">
+        {t.preview.openOn(site(t, r.url))}
+      </LinkOut>
     </>
   )
 }
@@ -124,7 +108,9 @@ function ProjectPeek(props: { p: EntityOf<'project'>; world: World }) {
         </div>
       )}
       <div className="peek-row dim">{t.preview.cards(about(world.cards, p.key))}</div>
-      <Out url={p.url}>{t.preview.openOn(site(t, p.url))}</Out>
+      <LinkOut url={p.url} orNothing testId="preview-link">
+        {t.preview.openOn(site(t, p.url))}
+      </LinkOut>
     </>
   )
 }
@@ -164,7 +150,9 @@ function MessagePeek(props: { m: Message; world: World }) {
       <blockquote className="peek-quote" dir="auto">
         {m.text}
       </blockquote>
-      <Out url={m.url}>{t.about.openIn(source)}</Out>
+      <LinkOut url={m.url} orNothing testId="preview-link">
+        {t.about.openIn(source)}
+      </LinkOut>
     </>
   )
 }

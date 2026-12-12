@@ -18,13 +18,13 @@ import {
   MessageSquareQuote,
   X,
 } from 'lucide-react'
-import { type About, isWeb, refName, refsOf, sourceName } from '../../shared/about'
+import { type About, refName, refsOf, sourceName } from '../../shared/about'
 import type { CardPart, ExtPart, PeopleStyle } from '../../shared/cards'
 import type { Messages } from '../../shared/i18n'
 import type { Card, Entity, EntityOf, FieldStyle, FieldValue, Message } from '../../shared/protocol'
 import { ago } from '../../shared/time'
-import { useApi } from '../api'
 import { useT } from '../i18n'
+import { LinkOut } from './LinkOut'
 import { Initials, PersonTrigger } from './People'
 import { PreviewTrigger } from './Preview'
 
@@ -152,28 +152,6 @@ export function aboutPart(p: CardPart, about: About, people: PeopleStyle, t: Mes
   }
 }
 
-/** A link from a card: a web page, opened in your browser. Clicks keep the cursor in the prompt. */
-function Link(props: { url: string | undefined; children: ReactNode; testId?: string }) {
-  const api = useApi()
-  if (!isWeb(props.url)) return <>{props.children}</>
-  const url = props.url
-  return (
-    <button
-      type="button"
-      className="link"
-      tabIndex={-1}
-      data-testid={props.testId}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => {
-        e.stopPropagation()
-        api.openLink(url)
-      }}
-    >
-      {props.children}
-    </button>
-  )
-}
-
 function Said(props: { m: Message; now: number }) {
   const { m } = props
   const t = useT()
@@ -189,11 +167,9 @@ function Said(props: { m: Message; now: number }) {
         </span>
       </figcaption>
       <blockquote dir="auto">{m.text}</blockquote>
-      {isWeb(m.url) && (
-        <Link url={m.url} testId="said-link">
-          {t.about.openIn(source)}
-        </Link>
-      )}
+      <LinkOut url={m.url} testId="said-link" orNothing>
+        {t.about.openIn(source)}
+      </LinkOut>
     </figure>
   )
 }
@@ -210,9 +186,9 @@ export function AboutDetails(props: { about: About; now: number }) {
       {where.length > 0 && (
         <p className="where">
           {leaf ? <FolderGit2 size={12} /> : <Briefcase size={12} />}
-          <Link url={leaf?.url}>
+          <LinkOut url={leaf?.url}>
             <bdi>{where.join(' · ')}</bdi>
-          </Link>
+          </LinkOut>
         </p>
       )}
       {about.sources.map((m) => (
@@ -230,9 +206,9 @@ export function AboutDetails(props: { about: About; now: number }) {
                   data-testid="ref"
                 >
                   <RefIcon r={r} size={13} />
-                  <Link url={r.url}>
+                  <LinkOut url={r.url}>
                     <bdi>{refName(r)}</bdi>
-                  </Link>
+                  </LinkOut>
                   <bdi className="ref-title">{r.title}</bdi>
                   <span className="state">{t.about.states[r.state]}</span>
                   {r.checks && (
@@ -266,7 +242,6 @@ export function AboutDetails(props: { about: About; now: number }) {
  * if it has one. Named, under the pointer, by its extension and field. */
 function ExtField(props: { value: FieldValue; style: FieldStyle; name: string }) {
   const { value } = props
-  const api = useApi()
   const tone = value.tone && value.tone !== 'plain' ? value.tone : ''
   const drawn =
     props.style === 'progress' ? (
@@ -281,20 +256,10 @@ function ExtField(props: { value: FieldValue; style: FieldStyle; name: string })
         <bdi>{value.text}</bdi>
       </span>
     )
-  if (!isWeb(value.url)) return drawn
-  const url = value.url
   return (
-    <span
-      className="ext-link"
-      data-testid="ext-link"
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => {
-        e.stopPropagation()
-        api.openLink(url)
-      }}
-    >
+    <LinkOut url={value.url} span className="ext-link" testId="ext-link">
       {drawn}
-    </span>
+    </LinkOut>
   )
 }
 

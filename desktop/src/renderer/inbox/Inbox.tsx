@@ -56,6 +56,7 @@ import { arrivalSpoken, requestSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
 import { useDeveloper } from '../developer'
 import { useT } from '../i18n'
+import { tick, useNow } from '../clock'
 import { useAppSettings } from '../settings-context'
 import { useAnnouncer } from './Announcer'
 import { CardRow } from './CardRow'
@@ -116,7 +117,7 @@ export function Inbox(props: {
   const { record } = dev
   const [state, dispatch] = useReducer(reduce, initial, (s) => ({ ...s, lens: storedLens() }))
   const [text, setText] = useState('')
-  const [now, setNow] = useState(() => Date.now())
+  const now = useNow()
   /** Why the last thing done with a card didn't take, by its key. */
   const [problems, setProblems] = useState<Record<string, string>>({})
   const prompt = useRef<HTMLInputElement>(null)
@@ -216,7 +217,6 @@ export function Inbox(props: {
               ? { type: 'patch', patch: m.patch }
               : { type: 'away', why: m.why }
         dispatch(action)
-        setNow(Date.now())
       }),
     [api],
   )
@@ -228,11 +228,6 @@ export function Inbox(props: {
     const picked = list.current?.querySelector('.selected')
     ;(picked?.querySelector(':scope > .card-top') ?? picked)?.scrollIntoView({ block: 'nearest' })
   }, [state.selected])
-  // Ages ("now", "2m") move on without anything happening.
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000)
-    return () => clearInterval(t)
-  }, [])
   // For measuring (PICO_TRACE_FILE): how long after the hub kept a request its row was drawn. The
   // second frame starts once the first, with the row, has been drawn.
   const newest = state.view.requests[0]
@@ -278,10 +273,10 @@ export function Inbox(props: {
     const at = Date.now()
     dispatch({ type: 'send', text: said, at })
     record('send', { chars: said.length })
-    setNow(at)
+    tick()
     // If it's still not confirmed by then, the row says so.
     window.clearTimeout(slow.current)
-    slow.current = window.setTimeout(() => setNow(Date.now()), SLOW_MS + 50)
+    slow.current = window.setTimeout(tick, SLOW_MS + 50)
     void api.say(said).then((result) => {
       dispatch({ type: 'sent', pending, result })
       announce('error' in result ? t.spoken.couldntSend(whyOf(t, result.error)) : t.spoken.sent)
@@ -599,7 +594,14 @@ export function Inbox(props: {
               }}
             />
           )}
-          <Previews entities={entities} messages={messages} cards={state.view.cards} now={now} onPerson={showPerson} onOpenChange={setPreviewing} />
+          <Previews
+            entities={entities}
+            messages={messages}
+            cards={state.view.cards}
+            now={now}
+            onPerson={showPerson}
+            onOpenChange={setPreviewing}
+          />
           <PersonDialog
             person={popup === 'person' ? (shownPerson ?? null) : null}
             cards={personCards}
@@ -665,7 +667,6 @@ const Rows = memo(function Rows(props: {
                 hidden={!r.shows}
                 selected={r.id === state.selected}
                 open={r.id === state.open}
-                now={now}
                 problem={props.problems[r.id] ?? null}
                 developer={props.developer}
                 feedback={props.feedback[r.id] ?? 0}

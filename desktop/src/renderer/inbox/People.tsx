@@ -9,8 +9,8 @@ import { initials, isWeb, sourceName } from '../../shared/about'
 import type { Card, EntityOf } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { useApi } from '../api'
 import { useT } from '../i18n'
+import { LinkOut } from './LinkOut'
 import { PreviewTrigger } from './Preview'
 
 type Person = EntityOf<'person'>
@@ -53,7 +53,6 @@ const firstName = (p: Person) => p.name.trim().split(/\s+/)[0]
 /** Who they are on each source, each a link to their page there. */
 function Accounts(props: { person: Person; focusable?: boolean }) {
   const t = useT()
-  const api = useApi()
   const accounts = props.person.accounts ?? []
   if (accounts.length === 0) return null
   return (
@@ -61,20 +60,9 @@ function Accounts(props: { person: Person; focusable?: boolean }) {
       {accounts.map((a) => (
         <li key={`${a.source}:${a.handle}`}>
           <span className="dim">{sourceName(t, a.source)}</span>
-          {isWeb(a.url) ? (
-            <button
-              type="button"
-              className="link"
-              // On a card the keyboard stays in the prompt; in a person's own card, it's there.
-              tabIndex={props.focusable ? undefined : -1}
-              onMouseDown={props.focusable ? undefined : (e) => e.preventDefault()}
-              onClick={() => api.openLink(a.url as string)}
-            >
-              <bdi>@{a.handle}</bdi>
-            </button>
-          ) : (
+          <LinkOut url={a.url} focusable={props.focusable}>
             <bdi>@{a.handle}</bdi>
-          )}
+          </LinkOut>
         </li>
       ))}
     </ul>

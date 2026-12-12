@@ -52,6 +52,7 @@ import type { Card, Entity, EntityOf } from '../../shared/protocol'
 import { Segments } from '../components/segments'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { useNow } from '../clock'
 import { useT } from '../i18n'
 import { CardRow } from '../inbox/CardRow'
 import { PriorityIcon, TypeIcon } from '../inbox/icons'
@@ -162,7 +163,8 @@ export function CardDesigner(props: {
   const missing = offered.filter((p) => !order.includes(p))
   if (missing.length > 0) setOrder([...order, ...missing])
   const [drag, setDrag] = useState<Drag | null>(null)
-  const [now] = useState(() => Date.now())
+  // The samples' ages, from the clock their rows read.
+  const now = useNow()
   const entities = useMemo(() => {
     const all = sampleEntities(t)
     for (const e of props.extensions) all.set(e.key, e)
@@ -273,7 +275,6 @@ export function CardDesigner(props: {
               hidden={false}
               selected={false}
               open={false}
-              now={now}
               developer={props.developer}
               problem={null}
               onToggle={nothing}

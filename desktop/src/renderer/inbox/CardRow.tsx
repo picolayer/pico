@@ -34,7 +34,9 @@ import { whenText } from '../../shared/snooze'
 import { cardBodySpoken, cardSpoken, said } from '../../shared/spoken'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
+import { useNow } from '../clock'
 import { useT } from '../i18n'
+import { cardButton } from './card-button'
 import { AboutDetails, ExtFields, aboutPart, extPart } from './About'
 import { FeedbackButton } from './Feedback'
 import { PriorityIcon, TypeIcon } from './icons'
@@ -53,7 +55,6 @@ export const CardRow = memo(function CardRow(props: {
   hidden: boolean
   selected: boolean
   open: boolean
-  now: number
   /** Why the last thing you did with it didn't take. */
   problem: string | null
   /** Developer mode: its id shows, and how much feedback it has had. */
@@ -65,6 +66,8 @@ export const CardRow = memo(function CardRow(props: {
 }) {
   const { card, open } = props
   const t = useT()
+  // Its own clock, not the inbox's: a row is drawn again as its age moves on, not as others change.
+  const now = useNow()
   // The picked card's buttons can open from the keyboard (⌘S), without the pointer: measured then too.
   const top = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
@@ -145,11 +148,11 @@ export const CardRow = memo(function CardRow(props: {
           return (
             <span className="status" data-testid="snoozed-until">
               <AlarmClock size={11} />
-              {card.until === undefined ? t.snooze.someday : whenText(t, card.until, new Date(props.now))}
+              {card.until === undefined ? t.snooze.someday : whenText(t, card.until, new Date(now))}
             </span>
           )
         }
-        return !held && <span className="status">{ago(t, card.at, props.now)}</span>
+        return !held && <span className="status">{ago(t, card.at, now)}</span>
       default:
         return isExt(p) ? extPart(p, card, props.entities) : aboutPart(p, about, props.look.people, t)
     }
@@ -182,7 +185,7 @@ export const CardRow = memo(function CardRow(props: {
           aria-describedby={showsBody ? body : undefined}
           onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}
         >
-          <span className="sr-only">{cardSpoken(t, card, props.now)}</span>
+          <span className="sr-only">{cardSpoken(t, card, now)}</span>
           {showsBody && (
             <span id={body} hidden>
               {cardBodySpoken(t, card, about, props.problem)}
@@ -205,16 +208,12 @@ export const CardRow = memo(function CardRow(props: {
             // card goes, held a moment for Undo, and whoever said it is reported.
             <button
               type="button"
-              className="threat-button"
-              data-testid="threat"
-              tabIndex={-1}
-              aria-hidden
-              title={t.cards.report}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.stopPropagation()
-                props.onAnswer(card, { type: 'threat' })
-              }}
+              {...cardButton({
+                className: 'threat-button',
+                testId: 'threat',
+                title: t.cards.report,
+                onClick: () => props.onAnswer(card, { type: 'threat' }),
+              })}
             >
               <ShieldAlert size={14} />
             </button>
@@ -224,16 +223,12 @@ export const CardRow = memo(function CardRow(props: {
             // Nothing more to do: a note's Done, a decision put away without choosing.
             <button
               type="button"
-              className="done-button"
-              data-testid="finish"
-              tabIndex={-1}
-              aria-hidden
-              title={card.kind === 'choice' ? t.cards.dismiss : t.cards.done}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={(e) => {
-                e.stopPropagation()
-                props.onAnswer(card, { type: 'done' })
-              }}
+              {...cardButton({
+                className: 'done-button',
+                testId: 'finish',
+                title: card.kind === 'choice' ? t.cards.dismiss : t.cards.done,
+                onClick: () => props.onAnswer(card, { type: 'done' }),
+              })}
             >
               <Check size={14} />
             </button>
@@ -245,7 +240,7 @@ export const CardRow = memo(function CardRow(props: {
           card={card}
           about={about}
           entities={props.entities}
-          now={props.now}
+          now={now}
           problem={props.problem}
           developer={props.developer ?? false}
           onAnswer={(a) => props.onAnswer(card, a)}

@@ -18,6 +18,7 @@ import {
   createDropdownMenuHandle,
 } from '@/components/ui/dropdown-menu'
 import { useT } from '../i18n'
+import { cardButton } from './card-button'
 
 /** The menu every card's button opens, telling it which card (by key). */
 const snoozeHandle = createDropdownMenuHandle<string>()
@@ -34,14 +35,7 @@ export const SnoozeButton = memo(function SnoozeButton(props: { cardKey: string 
       handle={snoozeHandle}
       id={snoozeTriggerId(props.cardKey)}
       data-card={props.cardKey}
-      className="snooze-button"
-      data-testid="snooze"
-      tabIndex={-1}
-      aria-hidden
-      title={t.withKeys(t.snooze.snooze, '⌘S')}
-      // A click on it isn't one on its card, which would open it; and the cursor stays in the prompt.
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => e.stopPropagation()}
+      {...cardButton({ className: 'snooze-button', testId: 'snooze', title: t.withKeys(t.snooze.snooze, '⌘S') })}
     >
       <AlarmClock size={14} />
     </DropdownMenuTrigger>
