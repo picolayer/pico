@@ -190,6 +190,11 @@ body.page-island {
   color: var(--pico-muted);
 }
 
+/* Settings → Inbox → Scrollbar off: it still scrolls, with nothing drawn for it. */
+.requests:not([data-scrollbar]) {
+  scrollbar-width: none;
+}
+
 .requests {
   flex: 1;
   min-height: 0;
@@ -488,17 +493,55 @@ button.icon[data-popup-open] {
   }
 }
 
+/* A card's buttons, under the pointer (or while one's popup is open), in a row over the end of its
+   first line, however many lines it has: Feedback (developer mode's), Report as a threat, Snooze,
+   Done, rightmost. Each is there only when it applies, the rest closing up. */
+.card-buttons {
+  position: absolute;
+  top: calc(7px + 0.5lh);
+  inset-inline-end: 8px;
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.card-buttons > * {
+  pointer-events: auto;
+}
+
+.done-button {
+  display: flex;
+  visibility: hidden;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--pico-muted);
+}
+
+.done-button:hover {
+  color: var(--pico-accent);
+  background: color-mix(in oklab, var(--pico-accent) 12%, transparent);
+}
+
+@media (hover: hover) {
+  .card:hover .done-button {
+    visibility: visible;
+  }
+}
+
 /* Snoozing (inbox/Snooze.tsx): a button over the end of the card's first line, where its age was,
    while the pointer is over the card or its menu is open. Hidden, it keeps its place: its menu is
    placed by it, closing too (gone, the menu would jump to the window's corner as it fades). */
 .snooze-button {
   display: flex;
   visibility: hidden;
-  position: absolute;
-  /* Beside the card's first line, however many it has. */
-  top: calc(7px + 0.5lh);
-  inset-inline-end: 8px;
-  translate: 0 -50%;
   align-items: center;
   justify-content: center;
   width: 22px;
@@ -550,11 +593,6 @@ button.icon[data-popup-open] {
 .feedback-button {
   display: flex;
   visibility: hidden;
-  position: absolute;
-  /* Beside the card's first line, however many it has. */
-  top: calc(7px + 0.5lh);
-  inset-inline-end: 34px;
-  translate: 0 -50%;
   align-items: center;
   justify-content: center;
   width: 22px;
@@ -564,15 +602,6 @@ button.icon[data-popup-open] {
   border-radius: 5px;
   background: none;
   color: var(--pico-muted);
-}
-
-.card.held .feedback-button {
-  inset-inline-end: 8px;
-}
-
-/* Feedback, developer mode's own, leftmost: past Report when the card has it. */
-.card-top:has(.threat-button) .feedback-button {
-  inset-inline-end: 60px;
 }
 
 .feedback-button:hover,
@@ -595,10 +624,6 @@ button.icon[data-popup-open] {
 .threat-button {
   display: flex;
   visibility: hidden;
-  position: absolute;
-  top: calc(7px + 0.5lh);
-  inset-inline-end: 34px;
-  translate: 0 -50%;
   align-items: center;
   justify-content: center;
   width: 22px;

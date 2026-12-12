@@ -56,6 +56,7 @@ import { arrivalSpoken, requestSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
 import { useDeveloper } from '../developer'
 import { useT } from '../i18n'
+import { useSettings } from '../look'
 import { useAnnouncer } from './Announcer'
 import { CardRow } from './CardRow'
 import { CustomSnooze } from './CustomSnooze'
@@ -117,6 +118,7 @@ export function Inbox(props: {
   /** Why the last thing done with a card didn't take, by its key. */
   const [problems, setProblems] = useState<Record<string, string>>({})
   const prompt = useRef<HTMLInputElement>(null)
+  const settings = useSettings()
   // Looked up by key, made again only when an entity changes (so rows stay drawn otherwise).
   const entities = useMemo(() => new Map(state.view.entities.map((e) => [e.key, e])), [state.view.entities])
   /** The person whose card is open, by key. */
@@ -501,7 +503,12 @@ export function Inbox(props: {
             {t.inbox.away(whyOf(t, state.away))}
           </div>
         )}
-        <div ref={list} className="requests" data-testid="requests">
+        <div
+          ref={list}
+          className="requests"
+          data-testid="requests"
+          data-scrollbar={(settings?.settings.config.inbox.scrollbar ?? true) || undefined}
+        >
           <Rows
             listId={listId}
             state={state}

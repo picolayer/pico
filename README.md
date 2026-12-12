@@ -46,7 +46,8 @@ extension has told the hub about itself.
 Opened, a card shows all of what it's about: the messages it came from, quoted, with a link to
 where they were said; each PR and issue and how it stands; the people. How people show,
 `people`: avatar (their picture, or their initials), username, name or first-name (a tag), or
-avatar-username, avatar-name or avatar-first-name (the tag with their avatar). Inbox → Icons: each
+avatar-username, avatar-name or avatar-first-name (the tag with their avatar). Inbox → Scrollbar, `scrollbar` under `[inbox]`: off, the inbox scrolls with no scrollbar drawn.
+Inbox → Icons: each
 type's icon, `decision_icon` and `note_icon` (one of those Settings offers, by Lucide's name).
 A section that can go back to how it first was has ↺ by its name. Inbox →
 Snooze: what every snooze menu offers, `options` under `[inbox.snooze]`, each "in" an amount of

@@ -427,3 +427,16 @@ test('config.toml and a theme changed by hand apply at once, Settings showing th
   await expect.poll(async () => (await shown()).config.appearance.theme).toBe('mine')
   await app.close()
 })
+
+test('Inbox → Scrollbar off: the inbox still scrolls, with no scrollbar drawn', async () => {
+  const { app, settings, written, view } = await openSettings('inbox')
+  const list = view.getByTestId('requests')
+  await expect(list).toHaveCSS('scrollbar-width', 'thin')
+  await settings.getByTestId('scrollbar').click()
+  await expect.poll(() => written().inbox.scrollbar).toBe(false)
+  await expect(list).toHaveCSS('scrollbar-width', 'none')
+  await expect(list).toHaveCSS('overflow-y', 'auto')
+  await settings.getByTestId('scrollbar').click()
+  await expect(list).toHaveCSS('scrollbar-width', 'thin')
+  await app.close()
+})

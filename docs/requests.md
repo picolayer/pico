@@ -285,3 +285,5 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] A card opens in place; the list doesn't move up to show it.
 - [x] An action on a card to treat what it came from as a threat (prompt injection): the card goes, its sender is reported.
 - [x] Feedback leftmost of a card's buttons.
+- [x] Settings → Inbox: an option to hide the scrollbar.
+- [x] A rightmost button on a card: done, nothing more to do (Done for a note, Dismiss for a decision).

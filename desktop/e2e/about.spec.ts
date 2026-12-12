@@ -161,7 +161,7 @@ test('under the pointer, what the buttons would cover on the first line is taken
   const long = 'CI is green '.repeat(12).trim()
   for (const [show, title, hidden] of [
     ['["unread", "type", "title", "spacer", "age"]', 'CI is green', ['status']],
-    ['["type", "title", "priority", "spacer", "age", "id"]', long, ['status', 'dev-id']],
+    ['["type", "title", "priority", "spacer", "age", "id"]', long, ['priority', 'status', 'dev-id']],
     ['["type", "title", "age"]', long, ['status']],
     ['["type", "title", "age"]', 'CI is green', []],
   ] as const) {
@@ -310,7 +310,7 @@ test('a card reported as a threat goes (Undo takes it back); whoever said what i
   await app.close()
 })
 
-test("a card's buttons, under the pointer, from the right: Snooze, Report, then developer mode's Feedback", async () => {
+test("a card's buttons, under the pointer, from the right: Done, Snooze, Report, then developer mode's Feedback", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pico-about-'))
   writeFileSync(join(dir, 'config.toml'), '[developer]\nenabled = true\n')
   const { app, view } = await launch({ dir })
@@ -318,8 +318,14 @@ test("a card's buttons, under the pointer, from the right: Snooze, Report, then 
   const card = view.getByTestId('card')
   await card.hover()
   const x = async (id: string) => (await card.getByTestId(id).boundingBox())!.x
-  const [feedback, threat, snooze] = [await x('feedback'), await x('threat'), await x('snooze')]
+  const [feedback, threat, snooze, finish] = [
+    await x('feedback'),
+    await x('threat'),
+    await x('snooze'),
+    await x('finish'),
+  ]
   expect(feedback).toBeLessThan(threat)
   expect(threat).toBeLessThan(snooze)
+  expect(snooze).toBeLessThan(finish)
   await app.close()
 })

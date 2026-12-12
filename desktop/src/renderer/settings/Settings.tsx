@@ -704,6 +704,21 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
     },
     {
       category: 'inbox',
+      section: null,
+      label: st.scrollbar.label,
+      id: 'scrollbar',
+      words: words('scrollbar'),
+      control: (
+        <Switch
+          data-testid="scrollbar"
+          aria-labelledby="setting-scrollbar"
+          checked={inbox.scrollbar}
+          onCheckedChange={(value) => write({ kind: 'scrollbar', value })}
+        />
+      ),
+    },
+    {
+      category: 'inbox',
       section: st.cards.label,
       label: st.cards.label,
       id: 'cards',

@@ -146,6 +146,8 @@ export const en = {
     /** What you did with a card, in a few words. */
     chose: (option: string) => `Chose ${quoted(option)}`,
     reported: 'Reported as a threat',
+    /** A decision put away without choosing: nothing more to do. */
+    dismiss: 'Dismiss: nothing more to do',
     /** The button under the pointer that reports what a card came from. */
     report: 'Report as a threat',
     suggested: (option: string, why: string) => `Suggested: ${option}. ${why}`,
@@ -350,6 +352,7 @@ export const en = {
       words:
         'card look design customize arrange order move lines unread dot priority type icon title summary age context project pr issue source people restore default',
     },
+    scrollbar: { label: 'Scrollbar', words: 'scroll bar list inbox hide show' },
     people: { label: 'People', words: 'person avatar picture initials username handle name' },
     peopleStyles: {
       avatar: 'Avatar',

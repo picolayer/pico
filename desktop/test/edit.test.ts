@@ -70,6 +70,16 @@ describe('how cards look, in config.toml', () => {
   })
 })
 
+describe('the inbox, in config.toml', () => {
+  it('writes the scrollbar into [inbox], made if the file has only the tables in it', () => {
+    const only = '[inbox.cards]\nshow = ["title"]\n'
+    const after = set(only, { kind: 'scrollbar', value: false })
+    expect(parse(after).inbox).toMatchObject({ scrollbar: false, cards: { show: [['title']] } })
+    expect(set(start, { kind: 'scrollbar', value: false })).toContain('[inbox]\n# The inbox')
+    expect(parse(set(start, { kind: 'scrollbar', value: false })).inbox.scrollbar).toBe(false)
+  })
+})
+
 describe('accessibility, in config.toml', () => {
   it('writes contrast, colour vision and motion into [accessibility], keeping its comments', () => {
     const after = [

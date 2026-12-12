@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- A card's rightmost button puts it away, nothing more to do: a note's Done, a decision dismissed
+  without choosing (held for Undo like any answer). The buttons are one row: Feedback, Report,
+  Snooze, Done, each there only when it applies.
+- Settings → Inbox → Scrollbar (`[inbox] scrollbar`): off, the inbox still scrolls, with no
+  scrollbar drawn.
 - Report as a threat: a shield beside a card's buttons, under the pointer, for what someone said
   to steer Pico (a prompt injection, say). The card is answered as a threat (Undo takes it back
   while it's held) and goes; whoever said what it came from is reported, by the hub's own count:

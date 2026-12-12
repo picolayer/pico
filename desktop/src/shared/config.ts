@@ -79,7 +79,7 @@ export interface Config {
     font_size: number
   }
   updates: { automatic: boolean }
-  inbox: { cards: CardLook; snooze: { options: SnoozeOption[] } }
+  inbox: { scrollbar: boolean; cards: CardLook; snooze: { options: SnoozeOption[] } }
   accessibility: { contrast: Contrast; color_vision: Vision; motion: Motion }
   developer: { enabled: boolean }
 }
@@ -96,7 +96,7 @@ export const defaults = (): Config => ({
   },
   appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
   updates: { automatic: true },
-  inbox: { cards: defaultCardLook(), snooze: { options: defaultSnoozeOptions() } },
+  inbox: { scrollbar: true, cards: defaultCardLook(), snooze: { options: defaultSnoozeOptions() } },
   accessibility: { contrast: 'system', color_vision: 'typical', motion: 'system' },
   developer: { enabled: false },
 })
@@ -127,13 +127,17 @@ function tables(raw: Record<string, unknown>): [string, Record<string, unknown>]
       )
     }
     if (!isTable(value)) throw new ConfigError((t) => t.problems.notTable(name))
-    if (SECTIONS[name]) {
-      out.push([name, value])
-      continue
-    }
+    // A table's own settings, and the tables in it (`[inbox]`'s scrollbar, and `[inbox.cards]`).
+    const own: Record<string, unknown> = {}
+    const nested: [string, Record<string, unknown>][] = []
     for (const [key, v] of Object.entries(value)) {
       const full = `${name}.${key}`
-      if (!SECTIONS[full])
+      if (SECTIONS[full]) {
+        if (!isTable(v)) throw new ConfigError((t) => t.problems.notTable(full))
+        nested.push([full, v])
+      } else if (SECTIONS[name]) {
+        own[key] = v
+      } else {
         throw new ConfigError((t) =>
           t.problems.noKey(
             name,
@@ -141,9 +145,10 @@ function tables(raw: Record<string, unknown>): [string, Record<string, unknown>]
             inner.map((s) => `[${s}]`),
           ),
         )
-      if (!isTable(v)) throw new ConfigError((t) => t.problems.notTable(full))
-      out.push([full, v])
+      }
     }
+    if (SECTIONS[name]) out.push([name, own])
+    out.push(...nested)
   }
   return out
 }
@@ -250,6 +255,7 @@ export const FIELDS = {
     return size
   }),
   automaticUpdates: field('updates', 'automatic', boolean),
+  scrollbar: field('inbox', 'scrollbar', boolean),
   cardParts: field('inbox.cards', 'show', parts, writtenLines),
   decisionIcon: field('inbox.cards', 'decision_icon', among(CARD_ICONS)),
   noteIcon: field('inbox.cards', 'note_icon', among(CARD_ICONS)),
@@ -279,7 +285,13 @@ export function parse(text: string): Config {
   }
   const c = defaults()
   for (const [section, table] of tables(raw)) {
-    const keys = SECTIONS[section]
+    // What it has: its settings, and the tables in it.
+    const keys = [
+      ...SECTIONS[section],
+      ...Object.keys(SECTIONS)
+        .filter((s) => s.startsWith(`${section}.`))
+        .map((s) => `[${s}]`),
+    ]
     for (const [key, v] of Object.entries(table)) {
       const f = Object.values(FIELDS).find((x) => x.table === section && x.key === key)
       if (!f) throw new ConfigError((t) => t.problems.noKey(section, key, keys))
@@ -340,6 +352,10 @@ contrast = "${d.accessibility.contrast}"
 color_vision = "${d.accessibility.color_vision}"
 # Motion: system (as macOS's Reduce Motion says), full or reduced (nothing moves just to move).
 motion = "${d.accessibility.motion}"
+
+[inbox]
+# The inbox's scrollbar, beside its cards: true or false (it still scrolls).
+scrollbar = ${d.inbox.scrollbar}
 
 [inbox.cards]
 # What a card shows, left to right: ${CARD_PARTS.join(', ')}. Leave one out and it
