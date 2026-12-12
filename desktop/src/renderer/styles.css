@@ -39,6 +39,7 @@
   :root {
     --font: system-ui, -apple-system, sans-serif;
     --body: 13.5px;
+    --scale: 1;
     --prompt: 16px;
     --small: 11.9px;
     /* A field's line, relative to its text, so fields and their caret grow with the text size. */
@@ -77,6 +78,12 @@
 
     --sidebar-width: 12.5rem;
     --preview-width: 16.25rem;
+  }
+
+  /* Icons are sized in points where they're drawn (lucide's size): they grow with the text size
+     as everything in rem does. */
+  svg.lucide {
+    zoom: var(--scale);
   }
 
   * {

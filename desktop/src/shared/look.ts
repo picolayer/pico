@@ -91,6 +91,8 @@ export function cssVariables(l: Look): Record<string, string> {
   const vars: Record<string, string> = {
     '--font': l.font,
     '--body': `${l.body}px`,
+    // How much bigger than the default text size (13.5) it is: what icons, sized in points, grow by.
+    '--scale': String(l.body / 13.5),
     '--prompt': `${l.prompt}px`,
     '--small': `${l.small}px`,
     'color-scheme': l.dark ? 'dark' : 'light',
