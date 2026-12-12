@@ -309,3 +309,17 @@ test('a card reported as a threat goes (Undo takes it back); whoever said what i
   await expect(view.getByTestId('person-preview').getByTestId('reported')).toHaveText('Reported as a threat')
   await app.close()
 })
+
+test("a card's buttons, under the pointer, from the right: Snooze, Report, then developer mode's Feedback", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pico-about-'))
+  writeFileSync(join(dir, 'config.toml'), '[developer]\nenabled = true\n')
+  const { app, view } = await launch({ dir })
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+  const card = view.getByTestId('card')
+  await card.hover()
+  const x = async (id: string) => (await card.getByTestId(id).boundingBox())!.x
+  const [feedback, threat, snooze] = [await x('feedback'), await x('threat'), await x('snooze')]
+  expect(feedback).toBeLessThan(threat)
+  expect(threat).toBeLessThan(snooze)
+  await app.close()
+})

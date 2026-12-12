@@ -118,6 +118,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
+- A card's buttons, from the right: Snooze, Report as a threat, then Feedback (developer mode's),
+  leftmost.
 - Settings: Accessibility is a section of Appearance; the card icons are their own section of
   Inbox (Icons); and a section's way back to its defaults is a small ↺ by its name (Cards, Icons,
   Snooze), shown when there's something to restore, each restoring only its own.

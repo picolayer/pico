@@ -545,7 +545,7 @@ button.icon[data-popup-open] {
   }
 }
 
-/* Developer mode (inbox/Feedback.tsx): beside Snooze, a button to leave feedback on the card (at
+/* Developer mode (inbox/Feedback.tsx): left of the card's other buttons, a button to leave feedback on it (at
    the end, a held card having no Snooze). */
 .feedback-button {
   display: flex;
@@ -570,6 +570,11 @@ button.icon[data-popup-open] {
   inset-inline-end: 8px;
 }
 
+/* Feedback, developer mode's own, leftmost: past Report when the card has it. */
+.card-top:has(.threat-button) .feedback-button {
+  inset-inline-end: 60px;
+}
+
 .feedback-button:hover,
 .feedback-button[data-popup-open] {
   color: var(--pico-text);
@@ -586,7 +591,7 @@ button.icon[data-popup-open] {
   }
 }
 
-/* Report as a threat (CardRow): beside the others, before them, red under the pointer. */
+/* Report as a threat (CardRow): beside Snooze, red under the pointer. */
 .threat-button {
   display: flex;
   visibility: hidden;
@@ -603,10 +608,6 @@ button.icon[data-popup-open] {
   border-radius: 5px;
   background: none;
   color: var(--pico-muted);
-}
-
-.card-top:has(.feedback-button) .threat-button {
-  inset-inline-end: 60px;
 }
 
 .threat-button:hover {
