@@ -593,7 +593,7 @@ pub enum Block {
 
 /// The most facts a Facts block holds, and blocks a card says.
 pub const MAX_FACTS: usize = 6;
-pub const MAX_BLOCKS: usize = 24;
+pub const MAX_BLOCKS: usize = 100;
 
 /// One answer a choice offers (or a next step a note does).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
