@@ -8,13 +8,28 @@ export type Text = string | { preview: string; hash: string; bytes: number }
 /** What the view shows of `text`: all of it, or the start of a kept one. */
 export const preview = (text: Text): string => (typeof text === 'string' ? text : text.preview)
 
+/** A file attached to what you say: uploaded first (`HubClient.upload`), kept by the hub as the
+ * file named by its SHA-256 `hash`, its whole from `HubClient.file`. `type` is its media type
+ * (`image/png`; `application/octet-stream` when not known). */
+export interface Attachment {
+  hash: string
+  name: string
+  bytes: number
+  type: string
+}
+
 /** What you told Pico, as the hub keeps it. */
 export interface Request {
   key: string
   seq: number
+  /** Blank when you said only files. */
   text: Text
   /** When it was said, in ms since the epoch. */
   at: number
+  /** The files you attached (none: absent). */
+  files?: Attachment[]
+  /** The people and things you mentioned, by entity key (none: absent). */
+  about?: string[]
 }
 
 /** A note is something to know (Done puts it away); a choice waits on your answer. */

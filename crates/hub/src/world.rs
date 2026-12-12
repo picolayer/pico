@@ -18,7 +18,7 @@ impl World {
     /// Take in one event; the key of the entity it changed, if it changed one.
     pub fn apply(&mut self, e: &Event) -> Option<Key> {
         match &e.kind {
-            Kind::Said { text } => {
+            Kind::Said { text, .. } => {
                 let heard = Heard {
                     source: "pico".into(),
                     conversation: None,

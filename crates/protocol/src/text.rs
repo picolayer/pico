@@ -75,13 +75,13 @@ impl From<Arc<str>> for Text {
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TextHash(Arc<str>);
 
-/// A string that isn't a [`TextHash`].
+/// A string that isn't a [`TextHash`] or a [`FileHash`](crate::FileHash).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NotAHash(pub String);
 
 impl fmt::Display for NotAHash {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?} isn't a text's hash: 64 lowercase hex digits", self.0)
+        write!(f, "{:?} isn't a hash: 64 lowercase hex digits", self.0)
     }
 }
 
@@ -91,12 +91,14 @@ impl FromStr for TextHash {
     type Err = NotAHash;
 
     fn from_str(s: &str) -> Result<TextHash, NotAHash> {
-        if s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
-            Ok(TextHash(s.into()))
-        } else {
-            Err(NotAHash(s.into()))
-        }
+        if is_sha256(s) { Ok(TextHash(s.into())) } else { Err(NotAHash(s.into())) }
     }
+}
+
+/// A SHA-256 as the hub writes it: 64 lowercase hex digits. Nothing else, so a hash is safe as a
+/// file's name and in a path.
+pub(crate) fn is_sha256(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 impl fmt::Display for TextHash {

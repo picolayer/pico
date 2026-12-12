@@ -5,7 +5,8 @@
 //! JSON (`-` reads it from standard input). `pico-hub demo [--dir DIR]`: put up a few examples.
 //!
 //! `PICO_HOLD_MS` (or `--hold-ms`) sets how long an answer can be taken back (5 s unless set;
-//! tests set less).
+//! tests set less). `PICO_MAX_FILE` (or `--max-file`) the largest file it keeps, in bytes (1 GiB
+//! unless set; tests set less).
 
 use anyhow::{Context as _, Result};
 use clap::{Args, Parser, Subcommand};
@@ -53,6 +54,9 @@ struct Serve {
     /// How long an answer can be taken back, in milliseconds (5000 unless set; tests set less).
     #[arg(long, env = "PICO_HOLD_MS")]
     hold_ms: Option<u32>,
+    /// The largest file it keeps, in bytes (1 GiB unless set; tests set less).
+    #[arg(long, env = "PICO_MAX_FILE")]
+    max_file: Option<u64>,
 }
 
 fn main() -> Result<()> {
@@ -83,7 +87,8 @@ fn serve(dir: &Path, args: &Serve) -> Result<()> {
     })?;
     let token = token(dir)?;
     let hold = args.hold_ms.map_or(HOLD_MS, i64::from);
-    let hub = Arc::new(Hub::open(&dir.join("hub.db"))?.with_hold(hold));
+    let max_file = args.max_file.unwrap_or(pico_protocol::MAX_FILE);
+    let hub = Arc::new(Hub::open(&dir.join("hub.db"))?.with_hold(hold).with_max_file(max_file));
     let listening = dir.join("hub.json");
     let listener =
         std::net::TcpListener::bind(("127.0.0.1", port)).with_context(|| format!("listening on 127.0.0.1:{port}"))?;

@@ -1,7 +1,16 @@
 //! The hub's HTTP API, on this machine only, behind a token:
 //!
 //! - `GET /v1/health`: up, and which build (no token needed).
-//! - `POST /v1/say` `{text}`: tell Pico something; the request as shown.
+//! - `POST /v1/say` `{text, files?, about?}`: tell Pico something, with files uploaded first and the
+//!   people and things you mentioned (entity keys, each known); the request as shown. The text
+//!   may be blank when there's a file. At most 20 files and 20 mentions; one named twice counts
+//!   once. A file not uploaded, or whose `bytes` aren't its own, is refused.
+//! - `PUT /v1/files?name=NAME` (the file's bytes; its `Content-Type`, its media type): keep a
+//!   file, up to 1 GB, for what you say to attach; `{hash, name, bytes, type}` back, to send as
+//!   one of `files`. Named by its SHA-256: the same bytes twice are one file. Past 1 GB it's
+//!   refused (413, `too_big`); a name that's a path, or a type that isn't one, too (422).
+//! - `GET /v1/files/{hash}`: a kept file's bytes, as an attachment to save (never shown as what
+//!   its type says).
 //! - `POST /v1/cards` (a card's content): put a card up, as Pico; the card as shown.
 //! - `POST /v1/cards/{key}/open`: you opened it, so it's no longer new.
 //! - `POST /v1/cards/{key}/answer` (`{"type":"chose","option":id}`, `{"type":"done"}` or
@@ -34,19 +43,20 @@
 //! While the API is served, held cards close as their holds end, and snoozed ones come back as
 //! their snoozes do.
 
-use crate::{Hub, Refused, SayError};
+use crate::{Hub, Kept, Refused, SayError};
+use axum::body::Body;
 use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use futures::stream::{self, StreamExt as _};
 use pico_protocol::{
-    Answer, Card, CardContent, Entity, Health, Heard, Key, Message, Patch, Problem, ProblemCode, Say, SetField, Snooze,
-    TextHash, View,
+    Answer, Attachment, Card, CardContent, Entity, FileHash, Health, Heard, Key, Message, Patch, Problem, ProblemCode,
+    Say, SetField, Snooze, TextHash, View,
 };
 use serde::Deserialize;
 use std::convert::Infallible;
@@ -79,6 +89,9 @@ fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
         .route("/v1/cards/{key}/unsnooze", post(unsnooze))
         .route("/v1/cards/{key}/fields", post(set_field))
         .route("/v1/texts/{hash}", get(text))
+        // A file is streamed to disk as it comes, and checked against the hub's own limit.
+        .route("/v1/files", put(upload).layer(DefaultBodyLimit::disable()))
+        .route("/v1/files/{hash}", get(file))
         .route("/v1/view", get(view))
         .route("/v1/stream", get(stream))
         .route("/v1/stop", post(stop))
@@ -208,6 +221,7 @@ impl From<SayError> for Failure {
         let (status, code) = match e {
             SayError::Blank => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Blank),
             SayError::Invalid(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid),
+            SayError::Unknown(_) | SayError::NoFile(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NotFound),
             SayError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Store),
         };
         Failure(status, code, e.to_string())
@@ -225,6 +239,7 @@ impl From<Refused> for Failure {
             Refused::NotHeld(_) => (StatusCode::CONFLICT, ProblemCode::NotHeld),
             Refused::NotLater(_) => (StatusCode::CONFLICT, ProblemCode::NotLater),
             Refused::Past => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Past),
+            Refused::TooBig { .. } => (StatusCode::PAYLOAD_TOO_LARGE, ProblemCode::TooBig),
             Refused::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Store),
         };
         Failure(status, code, e.to_string())
@@ -261,7 +276,57 @@ async fn say(
     body: Result<Json<Say>, JsonRejection>,
 ) -> Result<Json<pico_protocol::Request>, Failure> {
     let Json(body) = body?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.say(&body.text)).await??))
+    Ok(Json(blocking(&s.hub, move |hub| hub.tell(body)).await??))
+}
+
+#[derive(Deserialize)]
+struct Upload {
+    name: String,
+}
+
+async fn upload(
+    State(s): State<AppState>,
+    q: Result<Query<Upload>, QueryRejection>,
+    headers: HeaderMap,
+    body: Body,
+) -> Result<Json<Attachment>, Failure> {
+    let Query(Upload { name }) = q?;
+    let kind = match headers.get(header::CONTENT_TYPE).map(|v| v.to_str()) {
+        None => None,
+        Some(Ok(v)) => Some(v.to_owned()),
+        Some(Err(_)) => return Err(Refused::Invalid("a file's type isn't a media type".into()).into()),
+    };
+    // Said to be too big: refused before a byte is read.
+    let max = s.hub.max_file();
+    let length = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<u64>().ok());
+    if length.is_some_and(|l| l > max) {
+        return Err(Refused::TooBig { max }.into());
+    }
+    let stream = body.into_data_stream().map(|chunk| chunk.map_err(std::io::Error::other));
+    // Read on the blocking pool, as it's written there.
+    let from = tokio_util::io::SyncIoBridge::new(tokio_util::io::StreamReader::new(stream));
+    Ok(Json(blocking(&s.hub, move |hub| hub.upload(&name, kind.as_deref(), from)).await??))
+}
+
+async fn file(State(s): State<AppState>, hash: Result<Path<FileHash>, PathRejection>) -> Result<Response, Failure> {
+    let Path(hash) = hash?;
+    let name = hash.to_string();
+    let kept = blocking(&s.hub, move |hub| hub.file(&hash)).await??;
+    let (body, length) = match kept {
+        Some(Kept::File(f, len)) => {
+            (Body::from_stream(tokio_util::io::ReaderStream::new(tokio::fs::File::from_std(f))), len)
+        }
+        Some(Kept::Bytes(b)) => (Body::from(b.to_vec()), b.len() as u64),
+        None => return Err(Failure(StatusCode::NOT_FOUND, ProblemCode::NotFound, format!("there's no file {name}"))),
+    };
+    // Bytes to save, never a page or a script to run, whatever the file is.
+    let headers = [
+        (header::CONTENT_TYPE, "application/octet-stream".to_owned()),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+        (header::CONTENT_DISPOSITION, "attachment".to_owned()),
+        (header::CONTENT_LENGTH, length.to_string()),
+    ];
+    Ok((headers, body).into_response())
 }
 
 async fn put_up(

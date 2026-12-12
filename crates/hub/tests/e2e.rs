@@ -4,7 +4,9 @@
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 
 use pico_client::Client;
-use pico_protocol::{Answer, CardContent, CardKind, CardOption, CardState, Item, Listening, Priority, ProblemCode};
+use pico_protocol::{
+    Answer, CardContent, CardKind, CardOption, CardState, Item, Listening, Priority, ProblemCode, Say,
+};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
@@ -65,6 +67,12 @@ fn get_raw(dir: &std::path::Path, path: &str) -> (String, String) {
 
 /// `request` (a method and a path) with `body`, to the hub in `dir`, with its token.
 fn raw(dir: &std::path::Path, request: &str, body: &str) -> (String, String) {
+    let (head, body) = exchange(dir, request, body);
+    (head.lines().next().unwrap().to_owned(), body)
+}
+
+/// `request` with `body`, to the hub in `dir`, with its token: the whole head, and the body.
+fn exchange(dir: &std::path::Path, request: &str, body: &str) -> (String, String) {
     use std::io::{Read as _, Write as _};
     let Listening { port } = serde_json::from_str(&std::fs::read_to_string(dir.join("hub.json")).unwrap()).unwrap();
     let token = std::fs::read_to_string(dir.join("token")).unwrap();
@@ -77,10 +85,12 @@ fn raw(dir: &std::path::Path, request: &str, body: &str) -> (String, String) {
         body.len()
     )
     .unwrap();
-    let mut answer = String::new();
-    tcp.read_to_string(&mut answer).unwrap();
+    let mut answer = vec![];
+    tcp.read_to_end(&mut answer).unwrap();
+    // A file's bytes needn't be text.
+    let answer = String::from_utf8_lossy(&answer);
     let (head, body) = answer.split_once("\r\n\r\n").unwrap();
-    (head.lines().next().unwrap().to_owned(), body.to_owned())
+    (head.to_owned(), body.to_owned())
 }
 
 #[test]
@@ -388,4 +398,85 @@ fn a_hold_that_isn_t_a_number_is_refused_before_the_hub_starts() {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("soon"));
     assert!(!dir.path().join("hub.json").exists(), "it never listened");
+}
+
+#[test]
+fn a_file_uploaded_over_the_api_is_said_with_a_mention_and_fetched_back_as_bytes_to_save() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = start(dir.path());
+    let files = tempfile::tempdir().unwrap();
+    let path = files.path().join("Shot.PNG");
+    let png: Vec<u8> = (0..200_000u32).map(|i| (i % 251) as u8).collect();
+    std::fs::write(&path, &png).unwrap();
+
+    let shot = hub.client.upload(&path, None).unwrap();
+    assert_eq!((&*shot.name, shot.bytes, &*shot.kind), ("Shot.PNG", png.len() as u64, "image/png"));
+    assert_eq!(hub.client.upload(&path, Some("image/png")).unwrap().hash, shot.hash, "the same bytes, one file");
+    assert_eq!(std::fs::read_dir(dir.path().join("files")).unwrap().count(), 1);
+
+    let ana = serde_json::json!({"key": "person:ana", "type": "person", "name": "Ana"});
+    hub.client.claim(&serde_json::from_value(ana).unwrap()).unwrap();
+    let say = Say { text: String::new(), files: vec![shot.clone()], about: vec!["person:ana".parse().unwrap()] };
+    let r = hub.client.tell(&say).unwrap();
+    assert_eq!((&r.files, &r.about), (&say.files, &say.about));
+    assert_eq!(hub.client.view().unwrap().requests, [r]);
+
+    let mut back = vec![];
+    assert_eq!(hub.client.file(&shot.hash, &mut back).unwrap(), png.len() as u64);
+    assert_eq!(back, png);
+    let (head, _) = exchange(dir.path(), &format!("GET /v1/files/{}", shot.hash), "");
+    let head = head.to_ascii_lowercase();
+    for line in
+        ["content-type: application/octet-stream", "x-content-type-options: nosniff", "content-disposition: attachment"]
+    {
+        assert!(head.contains(line), "{line} in {head}");
+    }
+}
+
+#[test]
+fn a_file_hash_that_isn_t_one_a_file_too_big_or_one_never_uploaded_is_refused_with_a_code() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut small = Command::new(env!("CARGO_BIN_EXE_pico-hub"));
+    small.args(["serve", "--dir", dir.path().to_str().unwrap(), "--port", "0"]).env("PICO_MAX_FILE", "100");
+    let hub = start_with(dir.path(), small);
+    for path in ["/v1/files/..%2Fhub.db", "/v1/files/ABC", &format!("/v1/files/{}", "A".repeat(64))] {
+        let (status, body) = get_raw(dir.path(), path);
+        assert_eq!(status, "HTTP/1.1 404 Not Found", "{path}: {body}");
+    }
+    let (status, body) = get_raw(dir.path(), &format!("/v1/files/{}", "0".repeat(64)));
+    assert_eq!(status, "HTTP/1.1 404 Not Found");
+    assert!(body.contains("no file"), "{body}");
+
+    let files = tempfile::tempdir().unwrap();
+    let big = files.path().join("big.bin");
+    std::fs::write(&big, vec![0u8; 101]).unwrap();
+    assert!(hub.client.upload(&big, None).unwrap_err().to_string().contains("at most"));
+    let (status, body) = raw(dir.path(), "PUT /v1/files?name=big.bin", &"x".repeat(101));
+    assert_eq!(status, "HTTP/1.1 413 Payload Too Large", "{body}");
+    let problem: pico_protocol::Problem = serde_json::from_str(&body).unwrap();
+    assert_eq!(problem.code, ProblemCode::TooBig);
+    let (status, body) = raw(dir.path(), "PUT /v1/files?name=..%2Fhub.db", "x");
+    assert_eq!(status, "HTTP/1.1 422 Unprocessable Entity", "{body}");
+    assert!(!dir.path().join("files").exists() || std::fs::read_dir(dir.path().join("files")).unwrap().count() == 0);
+
+    let unknown = pico_protocol::Attachment {
+        hash: "0".repeat(64).parse().unwrap(),
+        name: "a.txt".into(),
+        bytes: 1,
+        kind: "text/plain".into(),
+    };
+    let (status, body) = post_raw(
+        dir.path(),
+        "/v1/say",
+        &serde_json::to_string(&Say { files: vec![unknown], ..Say::from("look") }).unwrap(),
+    );
+    assert_eq!(status, "HTTP/1.1 422 Unprocessable Entity", "{body}");
+    assert_eq!(serde_json::from_str::<pico_protocol::Problem>(&body).unwrap().code, ProblemCode::NotFound);
+
+    let Listening { port } =
+        serde_json::from_str(&std::fs::read_to_string(dir.path().join("hub.json")).unwrap()).unwrap();
+    let stranger = Client::new(format!("http://127.0.0.1:{port}"), "wrong");
+    let small = files.path().join("a.txt");
+    std::fs::write(&small, "hi").unwrap();
+    assert!(stranger.upload(&small, None).is_err(), "behind the token");
 }

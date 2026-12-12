@@ -1,14 +1,16 @@
 use crate::cards::Due;
 use crate::events::{Actor, Event, Kind, Log};
+use crate::files::{Files, KeepError, Kept};
 use crate::model::{Model, touches};
 use crate::requests::said;
 use crate::texts::Texts;
 use anyhow::Result;
 use pico_protocol::{
-    Answer, Block, Card, CardContent, CardState, Entity, EntityBody, FieldStyle, Heard, Key, Message, Patch, Request,
-    SetField, Text, TextHash, View, check,
+    Answer, Attachment, Block, Card, CardContent, CardState, Entity, EntityBody, FieldStyle, FileHash, Heard, Key,
+    MAX_FILE, MAX_FILES, MAX_MENTIONS, Message, Patch, Request, Say, SetField, Text, TextHash, View, check, media_type,
 };
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::io::Read;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
 use tokio::sync::{broadcast, watch};
@@ -23,6 +25,10 @@ pub enum SayError {
     Blank,
     #[error("{0}")]
     Invalid(String),
+    #[error("Pico knows nothing of {0}")]
+    Unknown(Key),
+    #[error("there's no file {0}: upload it first")]
+    NoFile(FileHash),
     #[error("couldn't keep it: {0:#}")]
     Store(#[from] anyhow::Error),
 }
@@ -45,6 +51,8 @@ pub enum Refused {
     NotLater(Key),
     #[error("that time has passed")]
     Past,
+    #[error("a file is at most {} MB", max >> 20)]
+    TooBig { max: u64 },
     #[error("card {key} has no option {option:?}")]
     NoSuchOption { key: Key, option: String },
     #[error("couldn't keep it: {0:#}")]
@@ -65,6 +73,10 @@ pub struct Hub {
     hold_ms: i64,
     /// Long texts, each kept as a file the log names by its hash.
     texts: Texts,
+    /// Files attached to what you say, each named by its hash.
+    files: Files,
+    /// The largest file taken, in bytes.
+    max_file: u64,
 }
 
 struct Inner {
@@ -88,18 +100,18 @@ fn now_ms() -> i64 {
 
 impl Hub {
     /// The hub whose log is at `path`, its view rebuilt from the log.
-    /// Its long texts are in `texts/` beside the log.
+    /// Its long texts are in `texts/` beside the log, and attached files in `files/`.
     pub fn open(path: &Path) -> Result<Hub> {
         let dir = path.parent().unwrap_or_else(|| Path::new(""));
-        Hub::with(Log::open(path)?, Texts::Folder(dir.join("texts")))
+        Hub::with(Log::open(path)?, Texts::Folder(dir.join("texts")), Files::Folder(dir.join("files")))
     }
 
     /// A hub kept only in memory (tests).
     pub fn in_memory() -> Result<Hub> {
-        Hub::with(Log::in_memory()?, Texts::Memory(Mutex::default()))
+        Hub::with(Log::in_memory()?, Texts::Memory(Mutex::default()), Files::Memory(Mutex::default()))
     }
 
-    fn with(log: Log, texts: Texts) -> Result<Hub> {
+    fn with(log: Log, texts: Texts, files: Files) -> Result<Hub> {
         let model = Model::from_events(&log.after(0)?);
         let (changes, _) = broadcast::channel(1024);
         let due = watch::Sender::new(model.next_time());
@@ -110,7 +122,21 @@ impl Hub {
             clock: Box::new(now_ms),
             hold_ms: HOLD_MS,
             texts,
+            files,
+            max_file: MAX_FILE,
         })
+    }
+
+    /// The same hub taking files of at most `bytes` (tests).
+    #[must_use]
+    pub fn with_max_file(mut self, bytes: u64) -> Hub {
+        self.max_file = bytes;
+        self
+    }
+
+    /// The largest file it takes, in bytes.
+    pub fn max_file(&self) -> u64 {
+        self.max_file
     }
 
     /// The same hub with its time from `clock` (tests).
@@ -166,19 +192,71 @@ impl Hub {
         }
     }
 
-    /// You told Pico `text`: kept in the log, shown, and sent to every client.
-    /// Long, it's kept as a file, its start shown.
+    /// You told Pico `text`, with no files or mentions.
     pub fn say(&self, text: &str) -> Result<Request, SayError> {
+        self.tell(Say::from(text))
+    }
+
+    /// You told Pico something: kept in the log, shown, and sent to every client. Long, its text is
+    /// kept as a file, its start shown. Its files must be uploaded first, and what it mentions
+    /// known; a file or a mention named twice counts once.
+    pub fn tell(&self, what: Say) -> Result<Request, SayError> {
+        let Say { text, mut files, mut about } = what;
         let text = text.trim();
-        if text.is_empty() {
+        if text.is_empty() && files.is_empty() {
             return Err(SayError::Blank);
         }
+        if files.len() > MAX_FILES || about.len() > MAX_MENTIONS {
+            return Err(SayError::Invalid(format!(
+                "what you say has at most {MAX_FILES} files and {MAX_MENTIONS} mentions"
+            )));
+        }
         let mut text = Text::from(text);
-        check::body("what you say", &text).map_err(SayError::Invalid)?;
+        if !text.preview().is_empty() {
+            check::body("what you say", &text).map_err(SayError::Invalid)?;
+        }
+        if let Some(problem) = files.iter().find_map(Attachment::problem) {
+            return Err(SayError::Invalid(problem));
+        }
+        let mut seen = HashSet::new();
+        files.retain(|f| seen.insert(f.hash.clone()));
+        let mut seen = HashSet::new();
+        about.retain(|k| seen.insert(k.clone()));
+        // Files are never changed or removed once kept, so what's checked here holds at the commit.
+        for f in &files {
+            match self.files.size(&f.hash)? {
+                None => return Err(SayError::NoFile(f.hash.clone())),
+                Some(bytes) if bytes != f.bytes => {
+                    return Err(SayError::Invalid(format!("file {} is {bytes} bytes, not {}", f.hash, f.bytes)));
+                }
+                Some(_) => {}
+            }
+        }
         let mut inner = self.inner();
+        if let Some(k) = about.iter().find(|k| inner.model.entity(k).is_none()) {
+            return Err(SayError::Unknown(Key::Entity(k.clone())));
+        }
         self.texts.keep(&mut text)?;
-        let event = self.commit(&mut inner, Actor::You, Kind::Said { text: text.clone() }, self.now())?;
-        Ok(said(event.seq, event.at, text))
+        let kind = Kind::Said { text: text.clone(), files: files.clone(), about: about.clone() };
+        let event = self.commit(&mut inner, Actor::You, kind, self.now())?;
+        Ok(said(event.seq, event.at, text, files, about))
+    }
+
+    /// Keep the file `from` reads, called `name`, of media type `kind` (a `Content-Type`; none:
+    /// not known), for what you say to attach. The same bytes kept twice are one file.
+    pub fn upload(&self, name: &str, kind: Option<&str>, from: impl Read) -> Result<Attachment, Refused> {
+        check::file_name("a file's name", name).map_err(Refused::Invalid)?;
+        let kind = media_type(kind).map_err(Refused::Invalid)?;
+        let (hash, bytes) = self.files.keep(from, self.max_file).map_err(|e| match e {
+            KeepError::TooBig { max } => Refused::TooBig { max },
+            KeepError::Store(e) => Refused::Store(e),
+        })?;
+        Ok(Attachment { hash, name: name.into(), bytes, kind })
+    }
+
+    /// The file kept as `hash`, to send (none: no such file). Read outside the hub's lock.
+    pub fn file(&self, hash: &FileHash) -> Result<Option<Kept>> {
+        self.files.get(hash)
     }
 
     /// Put a card up in the inbox, as Pico. What it's about must be known, and what it came

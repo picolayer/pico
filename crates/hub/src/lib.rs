@@ -4,6 +4,7 @@
 
 mod cards;
 mod events;
+mod files;
 mod hub;
 mod model;
 mod requests;
@@ -11,6 +12,7 @@ pub mod server;
 mod texts;
 mod world;
 
+pub use files::Kept;
 pub use hub::{HOLD_MS, Hub, Refused, SayError};
 
 use std::path::PathBuf;

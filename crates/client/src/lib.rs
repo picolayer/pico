@@ -3,8 +3,8 @@
 
 use anyhow::{Context as _, Result, bail};
 use pico_protocol::{
-    Answer, Card, CardContent, Entity, Health, Heard, Key, Listening, Message, Patch, Problem, Request, Say, SetField,
-    Snooze, TextHash, View,
+    Answer, Attachment, Card, CardContent, Entity, Health, Heard, Key, Listening, Message, Patch, Problem, Request,
+    Say, SetField, Snooze, TextHash, View,
 };
 use serde::de::DeserializeOwned;
 use std::io::{BufRead as _, BufReader};
@@ -48,7 +48,34 @@ impl Client {
 
     /// Tell Pico `text`.
     pub fn say(&self, text: &str) -> Result<Request> {
-        read(self.post("/v1/say").send_json(Say { text: text.into() })?)
+        self.tell(&Say::from(text))
+    }
+
+    /// Tell Pico something, with files (uploaded first) and the people and things it mentions.
+    pub fn tell(&self, said: &Say) -> Result<Request> {
+        read(self.post("/v1/say").send_json(said)?)
+    }
+
+    /// Upload the file at `path`, streamed from disk, for what you say to attach: named by its
+    /// file name, of media type `kind` (none: guessed from its extension).
+    pub fn upload(&self, path: &Path, kind: Option<&str>) -> Result<Attachment> {
+        let name = path.file_name().and_then(|n| n.to_str()).context("a file to upload has a name in UTF-8")?;
+        let kind = kind.unwrap_or_else(|| media_type_of(path));
+        let file = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
+        let r = self
+            .agent
+            .put(format!("{}/v1/files", self.base))
+            .header("Authorization", &self.authorization)
+            .header("Content-Type", kind)
+            .query("name", name)
+            .send(file)?;
+        read(r)
+    }
+
+    /// The file the view names by `hash`, written to `into`, streamed: how many bytes.
+    pub fn file(&self, hash: &pico_protocol::FileHash, into: &mut impl std::io::Write) -> Result<u64> {
+        let r = taken(self.get(&format!("/v1/files/{hash}")).call()?)?;
+        Ok(std::io::copy(&mut r.into_body().into_reader(), into)?)
     }
 
     /// A GET of `path`, with the token.
@@ -139,6 +166,28 @@ impl Client {
     }
 }
 
+/// The media type of a file named `path`, by its extension, for the common kinds;
+/// `application/octet-stream` for any other.
+pub fn media_type_of(path: &Path) -> &'static str {
+    let ext = path.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase);
+    match ext.as_deref() {
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("heic") => "image/heic",
+        Some("mov") => "video/quicktime",
+        Some("mp4") => "video/mp4",
+        Some("pdf") => "application/pdf",
+        Some("txt") => "text/plain",
+        Some("md") => "text/markdown",
+        Some("json") => "application/json",
+        Some("csv") => "text/csv",
+        Some("zip") => "application/zip",
+        _ => pico_protocol::OCTET_STREAM,
+    }
+}
+
 /// The hub's answer, if it took the call; if not, the hub's sentence for why (its [`Problem`]'s,
 /// or what it said, or the status, when it gave nothing) as the error.
 fn taken(mut r: Response<Body>) -> Result<Response<Body>> {
@@ -154,4 +203,18 @@ fn taken(mut r: Response<Body>) -> Result<Response<Body>> {
 /// What the hub answered with, if it took the call.
 fn read<T: DeserializeOwned>(r: Response<Body>) -> Result<T> {
     Ok(taken(r)?.body_mut().read_json()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_s_media_type_is_guessed_from_its_extension_whatever_its_case() {
+        assert_eq!(media_type_of(Path::new("/tmp/Shot.PNG")), "image/png");
+        assert_eq!(media_type_of(Path::new("clip.mov")), "video/quicktime");
+        assert_eq!(media_type_of(Path::new("notes.md")), "text/markdown");
+        assert_eq!(media_type_of(Path::new("Makefile")), "application/octet-stream");
+        assert_eq!(media_type_of(Path::new("a.exe")), "application/octet-stream");
+    }
 }

@@ -39,6 +39,16 @@ pub fn url(field: &str, value: &str) -> Result<(), String> {
     }
 }
 
+/// A file's name, without its folder: one line of at most [`MAX_FILE_NAME`](crate::MAX_FILE_NAME)
+/// characters, no `/` or `\`, and not `.` or `..`. A dotfile (`.env`) is a name like any other.
+pub fn file_name(field: &str, value: &str) -> Result<(), String> {
+    line(field, value, crate::MAX_FILE_NAME)?;
+    if value.contains(['/', '\\']) || value.chars().all(|c| c == '.') {
+        return Err(format!("{field} is a name, not a path"));
+    }
+    Ok(())
+}
+
 /// Free text of any length up to [`MAX_TEXT`] bytes, sent whole (the hub keeps what's long as a
 /// file and sends a preview of it), and not blank. Kept as it was: quoted, so not checked for
 /// what it holds.

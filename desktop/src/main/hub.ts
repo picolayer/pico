@@ -3,10 +3,12 @@
 // followed for as long as the app runs, reconnecting from the last cursor when it drops.
 
 import { spawn } from 'node:child_process'
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { closeSync, createReadStream, existsSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { Readable } from 'node:stream'
 import type { FromHub } from '../shared/api'
-import type { Answer, Card, Health, Patch, Problem, Request, View } from '../shared/protocol'
+import { mediaTypeOf } from '../shared/media'
+import type { Answer, Attachment, Card, Health, Patch, Problem, Request, View } from '../shared/protocol'
 
 /** The hub wouldn't do what it was asked: why, as it says (a code, and its sentence). */
 export class HubError extends Error {
@@ -46,6 +48,12 @@ export interface HubCall {
 }
 
 let observer: ((call: HubCall) => void) | null = null
+
+/** How long a file may take to go up or come down: a screen recording can be large. */
+const FILE_MS = 10 * 60_000
+
+/** Only a hash names a kept text or file: nothing else reaches the path. */
+const isHash = (hash: string) => /^[0-9a-f]{64}$/.test(hash)
 
 /** Hear every call to the hub as it ends (null: stop). */
 export function observeHub(f: ((call: HubCall) => void) | null): void {
@@ -100,9 +108,40 @@ export class HubClient {
     return (await (await this.call('/v1/health', {}, 1000)).json()) as Health
   }
 
-  /** Tell Pico `text`. */
-  async say(text: string): Promise<Request> {
-    return (await (await this.call('/v1/say', { method: 'POST', body: JSON.stringify({ text }) })).json()) as Request
+  /** Tell Pico `text`, with `files` (uploaded first; then `text` may be blank) and the entity keys
+   * of the people and things it mentions. */
+  async say(text: string, files: Attachment[] = [], about: string[] = []): Promise<Request> {
+    const body = JSON.stringify({ text, ...(files.length ? { files } : {}), ...(about.length ? { about } : {}) })
+    return (await (await this.call('/v1/say', { method: 'POST', body })).json()) as Request
+  }
+
+  /** Upload the file at `path`, streamed from disk, for what you say to attach: named by its file
+   * name, of media type `type` (by default guessed from its extension). */
+  upload(path: string, type?: string): Promise<Attachment> {
+    const name = basename(path)
+    return this.putFile(name, type ?? mediaTypeOf(name), Readable.toWeb(createReadStream(path)) as ReadableStream)
+  }
+
+  /** Upload `bytes` (a pasted image, long pasted text) as a file called `name`, of media type `type`. */
+  uploadBytes(name: string, type: string, bytes: Uint8Array): Promise<Attachment> {
+    return this.putFile(name, type, bytes)
+  }
+
+  private async putFile(name: string, type: string, body: ReadableStream | Uint8Array): Promise<Attachment> {
+    const init = {
+      method: 'PUT',
+      body,
+      headers: { 'content-type': type },
+      // A stream is sent as it's read.
+      duplex: 'half',
+    } as RequestInit
+    return (await (await this.call(`/v1/files?name=${encodeURIComponent(name)}`, init, FILE_MS)).json()) as Attachment
+  }
+
+  /** The whole of a file attached to what was said, by its `hash`. */
+  async file(hash: string): Promise<Buffer> {
+    if (!isHash(hash)) throw new HubError({ code: 'not_found', message: `there's no file ${hash}` })
+    return Buffer.from(await (await this.call(`/v1/files/${hash}`, {}, FILE_MS)).arrayBuffer())
   }
 
   private async post<T>(path: string, body: unknown = {}): Promise<T> {
@@ -136,8 +175,7 @@ export class HubClient {
 
   /** The whole of a long text the view names by `hash` (it shows its start). */
   async fullText(hash: string): Promise<string> {
-    // Only a hash names a text: nothing else reaches the path.
-    if (!/^[0-9a-f]{64}$/.test(hash)) throw new HubError({ code: 'not_found', message: `there's no text ${hash}` })
+    if (!isHash(hash)) throw new HubError({ code: 'not_found', message: `there's no text ${hash}` })
     return (await this.call(`/v1/texts/${hash}`)).text()
   }
 

@@ -8,8 +8,10 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 pub mod check;
+mod file;
 mod text;
 
+pub use file::{Attachment, FileHash, MAX_FILE, MAX_FILE_NAME, MAX_FILES, MAX_MENTIONS, OCTET_STREAM, media_type};
 pub use text::{INLINE_TEXT, MAX_TEXT, NotAHash, PREVIEW, Text, TextHash};
 
 /// What names an item in the view, everywhere (the API's paths, patches, the log): `c` and the
@@ -533,9 +535,16 @@ pub struct Request {
     pub seq: u64,
     /// Shared, so every copy of the view (and every frame that draws it) costs a count, not a
     /// copy of the text; long, kept as a file, its start here.
+    /// Blank when you said only files.
     pub text: Text,
     /// When you said it, in milliseconds since the Unix epoch.
     pub at: i64,
+    /// The files you attached, each fetched whole from `GET /v1/files/{hash}`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<Attachment>,
+    /// The people and things you mentioned (`@Ana`), by key.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub about: Vec<EntityKey>,
 }
 
 /// What a card asks of you (docs/model.md → Card).
@@ -793,10 +802,21 @@ pub struct Patch {
     pub value: Option<Item>,
 }
 
-/// Tell Pico something.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Tell Pico something: words, files uploaded first (`PUT /v1/files`), the people and things
+/// you mentioned. The text may be blank when there's a file.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Say {
     pub text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<Attachment>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub about: Vec<EntityKey>,
+}
+
+impl From<&str> for Say {
+    fn from(text: &str) -> Say {
+        Say { text: text.into(), ..Say::default() }
+    }
 }
 
 /// Put a card off until `until` (ms since the epoch), or, with no time, until you bring it back.
@@ -832,6 +852,8 @@ pub enum ProblemCode {
     Past,
     /// The answer names an option the card doesn't offer.
     NoSuchOption,
+    /// The file is larger than the hub takes ([`MAX_FILE`]).
+    TooBig,
     /// What was sent isn't what the call takes.
     Invalid,
     /// A stream resumed from past the end of the log: load the view again.
@@ -896,7 +918,7 @@ mod tests {
     use super::*;
 
     fn req(seq: u64) -> Request {
-        Request { key: Key::Message(seq), seq, text: "said".into(), at: 0 }
+        Request { key: Key::Message(seq), seq, text: "said".into(), at: 0, files: vec![], about: vec![] }
     }
 
     fn card(seq: u64, kind: CardKind, priority: Priority) -> Card {
@@ -1067,6 +1089,7 @@ mod tests {
             (ProblemCode::NotLater, "not_later"),
             (ProblemCode::Past, "past"),
             (ProblemCode::Invalid, "invalid"),
+            (ProblemCode::TooBig, "too_big"),
             (ProblemCode::Ahead, "ahead"),
             (ProblemCode::Store, "store"),
             (ProblemCode::Unauthorized, "unauthorized"),
@@ -1076,5 +1099,17 @@ mod tests {
         }
         let newer: Problem = serde_json::from_str(r#"{"code":"too_many","message":"slow down"}"#).unwrap();
         assert_eq!(newer.code, ProblemCode::Other);
+        assert_eq!(
+            serde_json::from_str::<Say>(r#"{"text":"hi"}"#).unwrap(),
+            Say::from("hi"),
+            "files and mentions are optional"
+        );
+    }
+
+    #[test]
+    fn a_request_without_files_or_mentions_reads_and_writes_as_before() {
+        let json = serde_json::to_value(req(3)).unwrap();
+        assert_eq!(json, serde_json::json!({"key": "m3", "seq": 3, "text": "said", "at": 0}));
+        assert_eq!(serde_json::from_value::<Request>(json).unwrap(), req(3));
     }
 }

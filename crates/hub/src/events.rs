@@ -2,7 +2,7 @@
 //! from it, so it can be built again as of any moment.
 
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, CardContent, Entity, EntityKey, FieldValue, Heard, Key, Text};
+use pico_protocol::{Answer, Attachment, CardContent, Entity, EntityKey, FieldValue, Heard, Key, Text};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::path::Path;
@@ -38,8 +38,15 @@ impl Actor {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Kind {
-    /// You told Pico something (long, kept as a file: its start, and its hash).
-    Said { text: Text },
+    /// You told Pico something (long, kept as a file: its start, and its hash), with the files you
+    /// attached and the people and things you mentioned.
+    Said {
+        text: Text,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        files: Vec<Attachment>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        about: Vec<EntityKey>,
+    },
     /// Someone said something elsewhere (Slack, GitHub): a message, `m` and this event's number.
     Heard { message: Heard },
     /// What's known of an entity now, all of it: it replaces what was said before.
@@ -259,6 +266,14 @@ mod tests {
         let kind = serde_json::from_str::<Kind>(answered).unwrap();
         assert_eq!(kind, Kind::CardAnswered { card: 12, answer: Answer::Done, until: 5 });
         assert_eq!(serde_json::to_string(&kind).unwrap(), answered);
+    }
+
+    #[test]
+    fn what_you_said_before_files_and_mentions_loads_as_it_was_and_is_written_so_again() {
+        let old = r#"{"type":"said","text":"fix the flaky test"}"#;
+        let kind = serde_json::from_str::<Kind>(old).unwrap();
+        assert_eq!(kind, Kind::Said { text: "fix the flaky test".into(), files: vec![], about: vec![] });
+        assert_eq!(serde_json::to_string(&kind).unwrap(), old);
     }
 
     #[test]
