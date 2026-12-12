@@ -4,7 +4,7 @@
 // token and relays to the windows, which only draw and send. This file wires the parts together
 // (docs/architecture.md).
 
-import { BrowserWindow, app, globalShortcut, nativeTheme, session } from 'electron'
+import { BrowserWindow, app, globalShortcut, nativeTheme, session, shell } from 'electron'
 import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { CATEGORIES, type Settings } from '../shared/api'
@@ -279,6 +279,11 @@ function ipc(): void {
   })
   respond('pico:set', (_, setting) => writeSetting(setting))
   respond('pico:updates', () => updates)
+  // Only a web page opens: a link comes from what someone else said, and a file: or app: URL could
+  // run something.
+  hear('pico:open-link', (_, url) => {
+    if (typeof url === 'string' && /^https?:\/\//i.test(url)) void shell.openExternal(url)
+  })
   hear('pico:check-updates', () => checkForUpdates(false))
   hear('pico:restart-update', () => restartToUpdate())
   hear('pico:trace', (_, ms) => {

@@ -171,12 +171,12 @@ test("macOS draws Pico's windows in Pico's mode, not the system's", async () => 
   await app.close()
 })
 
-/** The parts of the first card in `where`, as they come along its row. */
+/** The parts of the first card in `where`, as they come along its first line. */
 const partsOf = (where: Page | ReturnType<Page['getByTestId']>) =>
   where
     .getByTestId('card')
     .first()
-    .locator('.card-head .parts > *')
+    .locator('.card-head .parts:not(.more-line) > *')
     .evaluateAll((els) =>
       els.flatMap((el) => {
         const names = {
@@ -192,6 +192,10 @@ const partsOf = (where: Page | ReturnType<Page['getByTestId']>) =>
       }),
     )
 
+/** The second line, as cards first look. */
+const SECOND = ['context', 'project', 'refs', 'source', 'people']
+const FIRST = ['id', 'unread', 'priority', 'type', 'title', 'summary', 'age']
+
 test('Inbox → Cards: a part turned off goes from the preview and the inbox; ↑ ↓ on its handle move it', async () => {
   const { app, settings, written, view, dir } = await openSettings('inbox')
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green', summary: 'all 12 checks passed' })
@@ -202,7 +206,9 @@ test('Inbox → Cards: a part turned off goes from the preview and the inbox; �
   expect(await partsOf(view)).toEqual(['unread', 'priority', 'type', 'title', 'summary', 'age'])
 
   await settings.getByTestId('show-age').click()
-  await expect.poll(() => written().inbox.cards.show).toEqual(['id', 'unread', 'priority', 'type', 'title', 'summary'])
+  await expect
+    .poll(() => written().inbox.cards.show)
+    .toEqual([['id', 'unread', 'priority', 'type', 'title', 'summary'], SECOND])
   await expect.poll(() => partsOf(preview)).toEqual(['unread', 'priority', 'type', 'title', 'summary'])
   await expect.poll(() => partsOf(view)).toEqual(['unread', 'priority', 'type', 'title', 'summary'])
 
@@ -210,14 +216,16 @@ test('Inbox → Cards: a part turned off goes from the preview and the inbox; �
   await handle.focus()
   await handle.press('ArrowDown')
   await handle.press('ArrowDown')
-  await expect.poll(() => written().inbox.cards.show).toEqual(['id', 'unread', 'type', 'title', 'priority', 'summary'])
+  await expect
+    .poll(() => written().inbox.cards.show)
+    .toEqual([['id', 'unread', 'type', 'title', 'priority', 'summary'], SECOND])
   await expect(handle).toBeFocused()
   await expect.poll(() => partsOf(view)).toEqual(['unread', 'type', 'title', 'priority', 'summary'])
   // Turned on again, it's where it was in the list.
   await settings.getByTestId('show-age').click()
   await expect
     .poll(() => written().inbox.cards.show)
-    .toEqual(['id', 'unread', 'type', 'title', 'priority', 'summary', 'age'])
+    .toEqual([['id', 'unread', 'type', 'title', 'priority', 'summary', 'age'], SECOND])
   await app.close()
 })
 
@@ -233,8 +241,38 @@ test('Inbox → Cards: a part dragged by its handle goes where it is dropped, th
   await settings.mouse.up()
   await expect
     .poll(() => written().inbox.cards.show)
-    .toEqual(['id', 'age', 'unread', 'priority', 'type', 'title', 'summary'])
+    .toEqual([['id', 'age', 'unread', 'priority', 'type', 'title', 'summary'], SECOND])
   await expect(settings.locator('.part').first()).toHaveAttribute('data-testid', 'part-age')
+  await app.close()
+})
+
+test('Inbox → Cards: one to three lines; a part moves onto another line past where it starts', async () => {
+  const { app, settings, written, view, dir } = await openSettings('inbox')
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+  await expect(settings.getByTestId('card-lines-2')).toHaveAttribute('aria-pressed', 'true')
+  await expect(settings.getByTestId('line-start-2')).toHaveText('Line 2')
+  // The preview's second line shows what its samples are about.
+  const second = settings.getByTestId('card-preview').getByTestId('card').first().locator('.more-line')
+  await expect(second.locator('.context')).toHaveText('Work')
+  await expect(second.locator('.project')).toHaveText('platform › ingest-api')
+
+  await settings.getByTestId('card-lines-1').click()
+  await expect.poll(() => written().inbox.cards.show).toEqual([[...FIRST, ...SECOND]])
+  expect(readFileSync(join(dir, 'config.toml'), 'utf8')).toMatch(/^show = \["id", .*"people"\]$/m)
+  await expect(settings.getByTestId('line-start-2')).toHaveCount(0)
+
+  await settings.getByTestId('card-lines-3').click()
+  await expect.poll(() => written().inbox.cards.show).toEqual([[...FIRST, ...SECOND], [], []])
+  // People, moved down past where line 2 starts, is on line 2; once more, on line 3.
+  const handle = settings.getByTestId('move-people')
+  await handle.focus()
+  await handle.press('ArrowDown')
+  await expect.poll(() => written().inbox.cards.show).toEqual([[...FIRST, ...SECOND.slice(0, -1)], ['people'], []])
+  await handle.press('ArrowDown')
+  await expect.poll(() => written().inbox.cards.show).toEqual([[...FIRST, ...SECOND.slice(0, -1)], [], ['people']])
+  await expect(handle).toBeFocused()
+  // The inbox's cards have it too: the title's line stays, an empty line takes no room.
+  await expect(view.getByTestId('card').locator('.parts')).toHaveCount(1)
   await app.close()
 })
 

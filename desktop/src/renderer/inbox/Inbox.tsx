@@ -572,6 +572,8 @@ const Rows = memo(function Rows(props: {
   const { state, now } = props
   const t = useT()
   const all = rows(state, now)
+  // Looked up by key, made again only when an entity changes (so rows stay drawn otherwise).
+  const entities = useMemo(() => new Map(state.view.entities.map((e) => [e.key, e])), [state.view.entities])
   const anything = all.length > 0
   return (
     <>
@@ -589,6 +591,7 @@ const Rows = memo(function Rows(props: {
                 id={`${props.listId}-${r.id}`}
                 card={r.card}
                 look={props.look}
+                entities={entities}
                 hidden={!r.shows}
                 selected={r.id === state.selected}
                 open={r.id === state.open}

@@ -85,6 +85,8 @@ export interface PicoApi {
   addFeedback(key: string, comment: string): Promise<string | null>
   /** Developer mode: show its file in the Finder. */
   showDeveloperFile(file: DeveloperFile): void
+  /** Open a web page a card links to (a PR, the message it came from) in your browser. */
+  openLink(url: string): void
 }
 
 declare global {

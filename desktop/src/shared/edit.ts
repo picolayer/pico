@@ -10,12 +10,15 @@ export type Setting =
   | { [K in FieldName]: { kind: K; value: FieldValue<K> } }[FieldName]
   | { kind: 'cardLook'; value: CardLook }
 
-/** `v` written as TOML: a string, a number, true or false, or a list of strings. */
+/** `v` written as TOML: a string, a number, true or false, or a list of strings (or of lists of
+ * them). */
 function toml(v: unknown): string {
   if (typeof v === 'string') return JSON.stringify(v)
   if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) return String(v)
   if (Array.isArray(v) && v.every((x) => typeof x === 'string'))
     return `[${v.map((x) => JSON.stringify(x)).join(', ')}]`
+  if (Array.isArray(v) && v.every((x) => Array.isArray(x) && x.every((y) => typeof y === 'string')))
+    return `[${v.map(toml).join(', ')}]`
   throw new Error(`${JSON.stringify(v)} isn't a setting's value`)
 }
 
@@ -35,7 +38,7 @@ function place(kind: FieldName, value: unknown): Place {
     table: string
     key: string
     read: (v: unknown, where: string) => unknown
-    written?: (v: never) => string[]
+    written?: (v: never) => unknown
   }
   let plain: unknown = value
   try {

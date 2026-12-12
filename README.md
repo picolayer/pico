@@ -36,8 +36,12 @@ Change settings in Settings (⌘, or the menu bar icon) or in `config.toml`; bot
 settings and apply at once. Appearance: `theme` (pico, graphite, indigo, ink, paper, nord, or your own in
 `themes/<name>.toml`: `base = "pico"` and only the colours you change, under `[dark]` and
 `[light]`), `mode` (system, light, dark), and `font` (an installed family, or `system`) with
-`font_size`. Inbox → Cards: what a card shows and in what order, `show` under `[inbox.cards]`
-(any of unread, priority, type, title, summary, age; the title always), and each type's icon,
+`font_size`. Inbox → Cards: what a card shows, on how many lines (one to three) and in what
+order, as a shell prompt is arranged: `show` under `[inbox.cards]`, a list of parts for one line
+or a list of lines (any of id, unread, priority, type, title, summary, age, context, project,
+refs, source, people; the title always; a line with nothing to show for a card takes no room).
+Opened, a card shows all of what it's about: the messages it came from, quoted, with a link to
+where they were said; each PR and issue and how it stands; the people. And each type's icon,
 `decision_icon` and `note_icon` (one of those Settings offers, by Lucide's name). Inbox →
 Snooze: what every snooze menu offers, `options` under `[inbox.snooze]`, each "in" an amount of
 minutes, hours, days or weeks (`"in 15 minutes"`) or a day at a time (`"tomorrow at 09:00"`,

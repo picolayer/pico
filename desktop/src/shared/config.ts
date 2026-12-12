@@ -3,7 +3,7 @@
 
 import { parse as parseToml } from 'smol-toml'
 import { LANGUAGES, SaidError } from './i18n'
-import { CARD_ICONS, CARD_PARTS, type CardLook, type CardPart, defaultCardLook } from './cards'
+import { CARD_ICONS, CARD_PARTS, type CardLines, type CardLook, MAX_LINES, defaultCardLook } from './cards'
 import { MAX_OPTIONS, type SnoozeOption, defaultSnoozeOptions, parseSnooze, snoozeText } from './snooze'
 import { VISIONS, type Vision } from './legible'
 
@@ -136,15 +136,26 @@ function tables(raw: Record<string, unknown>): [string, Record<string, unknown>]
   return out
 }
 
-/** What a card shows, in order: known parts, each once, the title among them. */
-function parts(v: unknown, where: string): CardPart[] {
+/** What a card shows: one line of parts (a list of them), or up to MAX_LINES (a list of lists).
+ * Known parts, each once, the title among them. */
+function parts(v: unknown, where: string): CardLines {
   if (!Array.isArray(v)) throw new ConfigError((t) => t.problems.notList(where))
-  const out = v.map((p, i) => oneOf(p, CARD_PARTS, `${where}[${i}]`))
-  const twice = out.find((p, i) => out.indexOf(p) !== i)
+  const nested = v.length > 0 && v.every(Array.isArray)
+  if (nested && v.length > MAX_LINES) throw new ConfigError((t) => t.problems.tooMany(where, MAX_LINES))
+  const lines = (nested ? (v as unknown[][]) : [v]).map((line, l) => {
+    const at = nested ? `${where}[${l}]` : where
+    if (!Array.isArray(line)) throw new ConfigError((t) => t.problems.notList(at))
+    return line.map((p, i) => oneOf(p, CARD_PARTS, `${at}[${i}]`))
+  })
+  const all = lines.flat()
+  const twice = all.find((p, i) => all.indexOf(p) !== i)
   if (twice) throw new ConfigError((t) => t.problems.twice(where, twice))
-  if (!out.includes('title')) throw new ConfigError((t) => t.problems.needsTitle(where))
-  return out
+  if (!all.includes('title')) throw new ConfigError((t) => t.problems.needsTitle(where))
+  return lines
 }
+
+/** Lines as config.toml writes them: one line as a plain list. */
+const writtenLines = (lines: CardLines): string[] | string[][] => (lines.length === 1 ? lines[0] : lines)
 
 /** The times a snooze menu offers, each as `snoozeText` writes it, at most MAX_OPTIONS. */
 function snoozeOptions(v: unknown, where: string): SnoozeOption[] {
@@ -186,14 +197,14 @@ interface Field<T> {
   key: string
   read: (v: unknown, where: string) => T
   /** The value as config.toml writes it, when that isn't the value itself. */
-  written?: (value: T) => string[]
+  written?: (value: T) => unknown
 }
 
 const field = <T>(
   table: string,
   key: string,
   read: (v: unknown, where: string) => T,
-  written?: (value: T) => string[],
+  written?: (value: T) => unknown,
 ): Field<T> => ({ table, key, read, written })
 
 const string = (v: unknown, where: string) => check(v, 'string', where)
@@ -223,7 +234,7 @@ export const FIELDS = {
     return size
   }),
   automaticUpdates: field('updates', 'automatic', boolean),
-  cardParts: field('inbox.cards', 'show', parts),
+  cardParts: field('inbox.cards', 'show', parts, writtenLines),
   decisionIcon: field('inbox.cards', 'decision_icon', among(CARD_ICONS)),
   noteIcon: field('inbox.cards', 'note_icon', among(CARD_ICONS)),
   snoozeOptions: field('inbox.snooze', 'options', snoozeOptions, (options) => options.map(snoozeText)),
@@ -315,8 +326,9 @@ motion = "${d.accessibility.motion}"
 
 [inbox.cards]
 # What a card shows, left to right: ${CARD_PARTS.join(', ')}. Leave one out and it
-# doesn't show; the title always does. The id shows in developer mode only.
-show = [${d.inbox.cards.show.map((p) => `"${p}"`).join(', ')}]
+# doesn't show; the title always does. The id shows in developer mode only. One line is a list
+# of parts; up to ${MAX_LINES} lines are a list of them, as here.
+show = [${d.inbox.cards.show.map((line) => `[${line.map((p) => `"${p}"`).join(', ')}]`).join(', ')}]
 # Each type's icon, by its name in Lucide (lucide.dev/icons): one of those Settings offers.
 decision_icon = "${d.inbox.cards.decision_icon}"
 note_icon = "${d.inbox.cards.note_icon}"

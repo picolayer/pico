@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { _electron as electron, type ElectronApplication, type Page, test as base } from '@playwright/test'
 import type { Page as PageName } from '../src/main/pages'
 import type { SurfaceName } from '../src/shared/config'
-import type { Card, CardContent, Request } from '../src/shared/protocol'
+import type { Card, CardContent, Entity, Message, Request } from '../src/shared/protocol'
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const hubExe = resolve(desktop, '../target/release/pico-hub')
@@ -87,6 +87,12 @@ export const sayElsewhere = (dir: string, text: string) => toHub<Request>(dir, '
 /** Put a card up in the app's hub, as Pico would. */
 export const putUp = (dir: string, card: Partial<CardContent> & Pick<CardContent, 'kind' | 'title'>) =>
   toHub<Card>(dir, '/v1/cards', card)
+
+/** Tell the app's hub what's known of an entity (a person, a project, a PR…), as Pico would. */
+export const claim = (dir: string, entity: Entity) => toHub<Entity>(dir, '/v1/entities', entity)
+
+/** A message Pico heard elsewhere (Slack, GitHub), for cards to come from. */
+export const hear = (dir: string, message: Omit<Message, 'key'>) => toHub<Message>(dir, '/v1/heard', message)
 
 /** The cards a view shows (not those found out or filtered out), as (title, state, and "new" while
  * it is). */

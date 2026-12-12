@@ -47,12 +47,14 @@ describe('changing one setting in config.toml', () => {
 })
 
 describe('how cards look, in config.toml', () => {
-  it('writes the parts a card shows as a list, into [inbox.cards], added if the file has none', () => {
+  it('writes one line of parts as a list, more as a list of lines, into [inbox.cards], added if the file has none', () => {
     const before = start.slice(0, start.indexOf('[inbox.cards]'))
-    const after = set(before, { kind: 'cardParts', value: ['priority', 'title', 'age'] })
+    const after = set(before, { kind: 'cardParts', value: [['priority', 'title', 'age']] })
     expect(after).toContain('[inbox.cards]\nshow = ["priority", "title", "age"]\n')
-    expect(parse(after).inbox.cards.show).toEqual(['priority', 'title', 'age'])
-    expect(set(start, { kind: 'cardParts', value: ['title'] })).toContain('\nshow = ["title"]\n')
+    expect(parse(after).inbox.cards.show).toEqual([['priority', 'title', 'age']])
+    const two = set(start, { kind: 'cardParts', value: [['title'], ['project', 'people']] })
+    expect(two).toContain('\nshow = [["title"], ["project", "people"]]\n')
+    expect(parse(two).inbox.cards.show).toEqual([['title'], ['project', 'people']])
   })
 
   it("sets each type's icon, and all of how cards look at once, keeping the comments", () => {
@@ -63,7 +65,7 @@ describe('how cards look, in config.toml', () => {
   })
 
   it('refuses a list of anything but names', () => {
-    const sneaky = [1, 2] as unknown as ['title']
+    const sneaky = [[1, 2]] as unknown as [['title']]
     expect(() => set(start, { kind: 'cardParts', value: sneaky })).toThrow(/inbox.cards.show\[0\] should be a string/)
   })
 })

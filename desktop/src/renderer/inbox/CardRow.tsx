@@ -1,6 +1,8 @@
-// A card in the inbox. Closed, it's one row of what Settings says it shows, in its order: a dot
-// while it's new, how soon it needs you (Linear's marks), its type's icon, its title, its line,
-// how long it's been up. Open, what it says (text, facts) and what you can do, each with its key:
+// A card in the inbox. Closed, it's one to three lines of what Settings says it shows, in its
+// order: a dot while it's new, how soon it needs you (Linear's marks), its type's icon, its title,
+// its line, how long it's been up; what it's about (its context and project, PRs and issues, where
+// it came from, the people: About.tsx). A line with nothing to show takes no room. Open, what it's
+// about in full, what it says (text, facts) and what you can do, each with its key:
 // Return the suggested option (a note's Done), ⌘1–⌘9 any. Answered, it folds into one line saying
 // what you did, with Undo, a fuse running down until the answer counts and it goes. Under the
 // pointer, a button at its end snoozes it (Snooze.tsx); snoozed (with Show snoozed), it's faint
@@ -14,14 +16,16 @@
 // keys are in the prompt, and so the list holds nothing a screen reader could get lost in.
 
 import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
+import { type About, aboutOf } from '../../shared/about'
 import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare } from 'lucide-react'
 import { type CardLook, type CardPart, iconOf } from '../../shared/cards'
-import { type Answer, type Card, type Fact, actions, isNew } from '../../shared/protocol'
+import { type Answer, type Card, type Entity, type Fact, actions, isNew } from '../../shared/protocol'
 import { whenText } from '../../shared/snooze'
 import { cardBodySpoken, cardSpoken, said } from '../../shared/spoken'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
 import { useT } from '../i18n'
+import { AboutDetails, aboutPart } from './About'
 import { FeedbackButton } from './Feedback'
 import { PriorityIcon, TypeIcon } from './icons'
 import { SnoozeButton } from './Snooze'
@@ -33,6 +37,8 @@ export const CardRow = memo(function CardRow(props: {
   id: string
   card: Card
   look: CardLook
+  /** What cards are about, by key (the view's entities). */
+  entities: ReadonlyMap<string, Entity>
   /** Kept in place while found out or filtered out, so it needn't be drawn anew. */
   hidden: boolean
   selected: boolean
@@ -62,6 +68,7 @@ export const CardRow = memo(function CardRow(props: {
   }
   const held = card.state === 'held'
   const summary = !held && !open && card.summary ? card.summary : null
+  const about = aboutOf(card, props.entities)
   const part = (p: CardPart): ReactNode => {
     switch (p) {
       case 'id':
@@ -127,8 +134,16 @@ export const CardRow = memo(function CardRow(props: {
           )
         }
         return !held && <span className="status">{ago(t, card.at, props.now)}</span>
+      default:
+        return aboutPart(p, about, t)
     }
   }
+  // Each line's parts that have something to show, and the lines that have any (the title's
+  // always does).
+  const shows = (node: ReactNode) => node !== null && node !== false && node !== undefined
+  const lines = props.look.show
+    .map((line) => line.map((p) => [p, part(p)] as const).filter(([, node]) => shows(node)))
+    .filter((line) => line.length > 0)
   const body = `${props.id}-body`
   const showsBody = open && card.state === 'up'
   return (
@@ -154,14 +169,16 @@ export const CardRow = memo(function CardRow(props: {
           <span className="sr-only">{cardSpoken(t, card, props.now)}</span>
           {showsBody && (
             <span id={body} hidden>
-              {cardBodySpoken(t, card, props.problem)}
+              {cardBodySpoken(t, card, about, props.problem)}
             </span>
           )}
-          <span className="parts" aria-hidden>
-            {props.look.show.map((p) => (
-              <Fragment key={p}>{part(p)}</Fragment>
-            ))}
-          </span>
+          {lines.map((line, i) => (
+            <span key={i} className={i === 0 ? 'parts' : 'parts more-line'} aria-hidden>
+              {line.map(([p, node]) => (
+                <Fragment key={p}>{node}</Fragment>
+              ))}
+            </span>
+          ))}
         </div>
         {/* Beside its option, not in it: an option holds nothing else a screen reader could reach
           (⌘S is said with the card). */}
@@ -171,6 +188,8 @@ export const CardRow = memo(function CardRow(props: {
       {showsBody && (
         <CardBody
           card={card}
+          about={about}
+          now={props.now}
           problem={props.problem}
           developer={props.developer ?? false}
           onAnswer={(a) => props.onAnswer(card, a)}
@@ -198,6 +217,8 @@ function Tone(props: { tone: Fact['tone'] }) {
  * the card's description instead (shared/spoken.ts), each button's key with it. */
 function CardBody(props: {
   card: Card
+  about: About
+  now: number
   problem: string | null
   developer: boolean
   onAnswer: (answer: Answer) => void
@@ -207,6 +228,7 @@ function CardBody(props: {
   const suggested = card.options.find((o) => o.id === card.suggested)
   return (
     <div className="card-body" data-testid="card-body" aria-hidden>
+      <AboutDetails about={props.about} now={props.now} />
       {card.summary && (
         <p className="card-summary" dir="auto">
           {card.summary}

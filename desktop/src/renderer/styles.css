@@ -270,10 +270,19 @@ body.page-island {
   display: contents;
 }
 
-/* What a card shows, drawn for the eyes (a screen reader is told the card whole): laid out as the
-   row's own. */
+/* What a card shows, drawn for the eyes (a screen reader is told the card whole): a line of its
+   parts, and under the first, any more, smaller (inbox/About.tsx). */
 .card-head .parts {
-  display: contents;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.card-head .more-line {
+  gap: 12px;
+  font-size: var(--small);
+  color: var(--pico-dim);
 }
 
 /* ── How you look at the inbox: unread only, filters, display options, find (inbox/Lens.tsx) ── */
@@ -821,8 +830,8 @@ button.icon[data-popup-open] {
 .card-head {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  gap: 3px;
   padding: 7px 12px;
 }
 
@@ -876,11 +885,182 @@ button.icon[data-popup-open] {
   background: var(--pico-accent);
 }
 
-.card .new:first-child {
+.card .parts:not(.more-line) > .new:first-child {
   position: absolute;
   inset-inline-start: 3px;
-  top: 50%;
+  /* Beside the first line, however many there are. */
+  top: calc(7px + 0.5lh);
   margin-top: -2.5px;
+}
+
+/* ── What a card is about (inbox/About.tsx): on its row, then in full when it's open ── */
+
+.card .context,
+.card .project,
+.card .source,
+.card .refs,
+.card .ref,
+.card .people {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.card .project,
+.card .source {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.card .project bdi,
+.card .source bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card .context {
+  padding: 0 5px;
+  border: 1px solid var(--pico-border-strong);
+  border-radius: var(--radius-sm);
+  line-height: 1.35;
+}
+
+.card .refs {
+  gap: 8px;
+}
+
+/* How a PR or an issue stands: open in the accent, closed in red, merged and drafts quieter; its
+   mark says it too. */
+.card .ref.open,
+.card-about .ref.open svg {
+  color: var(--pico-accent);
+}
+
+.card .ref.closed,
+.card-about .ref.closed svg {
+  color: var(--pico-red);
+}
+
+.card .ref.merged,
+.card .ref.draft {
+  color: var(--pico-muted);
+}
+
+.card .people {
+  gap: 2px;
+}
+
+.card .initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--pico-selected);
+  color: var(--pico-text);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.card .more {
+  color: var(--pico-dim);
+}
+
+.card-about {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--small);
+}
+
+.card-about .where,
+.card-about figcaption,
+.card-about li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.card-about .where,
+.card-about .dim,
+.card-about .state {
+  color: var(--pico-dim);
+}
+
+.card-about figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* Someone else's words, quoted. */
+.card-about blockquote {
+  margin: 0;
+  padding: 2px 0 2px 10px;
+  border-inline-start: 2px solid var(--pico-border-strong);
+  color: var(--pico-muted);
+  font-size: var(--body);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.card-about ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-about .people-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.card-about .ref-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--pico-text);
+}
+
+.card-about .checks.passing {
+  color: var(--pico-accent);
+}
+
+.card-about .checks.failing {
+  color: var(--pico-red);
+}
+
+/* A link out of a card: plain text, underlined, that opens in your browser. */
+.card .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--pico-border-strong);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.card .link:hover {
+  color: var(--pico-text);
+  text-decoration-color: currentColor;
 }
 
 .card-body {
@@ -1519,6 +1699,23 @@ button.icon:hover {
 
 .part .name {
   flex: 1;
+}
+
+/* Where a line of a card after the first starts: as tall as a part, so parts dragged past it move
+   by rows. */
+.line-start {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--pico-bg);
+  color: var(--pico-dim);
+  font-size: var(--small);
+  font-weight: 500;
+}
+
+.part-list[data-dragging] .line-start {
+  transition: transform 150ms ease;
 }
 
 /* Hidden from cards: its mark and name fade. */

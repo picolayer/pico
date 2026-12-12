@@ -4,7 +4,7 @@
 // language's own forms (index.ts, plural).
 
 import type { CardIcon, CardPart } from '../cards'
-import type { CardKind, Priority } from '../protocol'
+import type { CardKind, Checks, Priority, RefState } from '../protocol'
 import { ago, clock, date, dateClock, dateTime, dayClock, fullDate, monthYear, plural, short, weekday } from './format'
 
 const quoted = (s: string) => `“${s}”`
@@ -102,6 +102,32 @@ export const en = {
     find: 'Find in inbox',
     findField: 'Find in inbox…',
     closeFind: 'Close find',
+  },
+
+  /** What a card is about, and where it came from. */
+  about: {
+    from: 'From',
+    /** A source's name: Slack, GitHub; one without a name here is shown as it's called. */
+    sources: { slack: 'Slack', github: 'GitHub', pico: 'Pico', email: 'Email' } as Record<string, string>,
+    openIn: (source: string) => `Open in ${source}`,
+    open: 'Open',
+    /** Who said it and where: "Sam Ortiz in #mobile". */
+    by: (name: string, where: string | undefined) => (where ? `${name} in ${where}` : name),
+    refs: 'PRs and issues',
+    people: 'People',
+    project: 'Project',
+    states: { open: 'Open', draft: 'Draft', merged: 'Merged', closed: 'Closed' } satisfies Record<RefState, string>,
+    checks: { pending: 'Checks running', passing: 'Checks passed', failing: 'Checks failed' } satisfies Record<
+      Checks,
+      string
+    >,
+    kinds: { pull: 'Pull request', issue: 'Issue' } satisfies Record<'pull' | 'issue', string>,
+    more: (n: number) => `+${n}`,
+    /** Said of a card: "In Work, platform › ingest-api. From Sam Ortiz in #mobile on Slack: “…”." */
+    spokenWhere: (path: string) => `In ${path}.`,
+    spokenFrom: (who: string, source: string, text: string) => `From ${who} on ${source}: ${quoted(text)}.`,
+    spokenRef: (kind: string, name: string, title: string, state: string) => `${kind} ${name}, ${title}: ${state}.`,
+    spokenPeople: (names: string) => `People: ${names}.`,
   },
 
   cards: {
@@ -358,7 +384,14 @@ export const en = {
       title: 'Title',
       summary: 'Summary',
       age: 'Age',
+      context: 'Context',
+      project: 'Project',
+      refs: 'PRs and issues',
+      source: 'Source',
+      people: 'People',
     } satisfies Record<CardPart, string>,
+    lines: 'Lines',
+    line: (n: number) => `Line ${n}`,
     move: (part: string) => `Move ${part}`,
     moveHint: 'Drag to move, or ↑ ↓',
     show: (part: string) => `Show ${part}`,
@@ -373,6 +406,16 @@ export const en = {
     sample: {
       decision: { title: 'The deploy stopped at a migration', summary: 'Retry it, or roll back?' },
       note: { title: 'PR #518 merged', summary: '12 of 12 checks passed' },
+      /** What they're about, and where the decision came from. */
+      context: 'Work',
+      project: 'platform',
+      subproject: 'ingest-api',
+      issue: 'Migrations time out',
+      pull: 'Retry jobs with backoff',
+      jo: 'Jo Baker',
+      ana: 'Ana Kovač',
+      channel: '#deploys',
+      bot: 'deploy-bot',
     },
   },
 

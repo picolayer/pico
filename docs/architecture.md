@@ -56,7 +56,7 @@ Developer mode shows card keys on rows.
 | `api.ts`, `ipc.ts` | What a window can ask the app (`window.pico`), and the IPC messages by name, typed both ways. |
 | `config.ts`, `edit.ts` | `config.toml`: `FIELDS`, one entry per setting (its table, key, and how it's read and checked), drives parsing and editing; the template written the first time; changing one setting while keeping the file's comments and order. A new setting is a `Config` field, a `FIELDS` entry and a line in the template. |
 | `panel.ts` | The inbox's state as a reducer: the view, sends not yet confirmed, the lens (find, filters, ordering, grouping), which row is picked and which card open. |
-| `snooze.ts`, `cards.ts` | Snooze options (parse, when each ends, menu order, names) and how card rows look. |
+| `snooze.ts`, `cards.ts`, `about.ts` | Snooze options (parse, when each ends, menu order, names); how cards look (their lines of parts, and `arranged` / `linesOf` / `withLines` for Settings' list, where `line2` / `line3` mark where a line starts); what a card is about, looked up in the view's entities (`aboutOf`: context, project path, refs, people, sources). |
 | `look.ts`, `themes.ts`, `legible.ts`, `color.ts` | Themes → CSS variables; contrast and colour-blindness adjustments (WCAG maths in `color.ts`). |
 | `i18n/` | Catalogs (`en.ts`; every other language is typed as English), Intl formatting, the made-up test languages. |
 | `spoken.ts`, `time.ts` | What a screen reader is told; ages. |
@@ -84,7 +84,7 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 | Path | Is |
 |---|---|
 | `panel/`, `window/`, `island/`, `settings/` | One page each (`*.html` + `main.tsx`). The first three show the same inbox. |
-| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (the field and its caret), `Announcer.tsx`. |
+| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (the field and its caret), `Announcer.tsx`. |
 | `settings/` | Settings and its pieces (`CardDesigner`, `SnoozeOptions`, `FontPicker`, `IconPicker`, `Developer`). |
 | `components/ui/` | shadcn (`base-mira`, on Base UI) controls, ours to edit; Pico's changes are noted at the top of each. `components/` holds our own (`segments`, `calendar`). |
 | `i18n.tsx`, `developer.tsx`, `look.ts`, `api.ts` | Providers and hooks: the language and direction, developer mode, the theme, `window.pico`. |

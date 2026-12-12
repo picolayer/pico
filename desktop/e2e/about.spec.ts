@@ -1,0 +1,117 @@
+// End to end: what a card is about, and where it came from. The hub knows the people, projects
+// (a subproject under its project), contexts, PRs and issues, and the messages heard elsewhere;
+// a card's row shows them on its second line, and open, it shows them in full: the message quoted,
+// with a link to where it was said, each PR and issue with how it stands, the people by name.
+
+import { expect } from '@playwright/test'
+import type { Entity } from '../src/shared/protocol'
+import { claim, hear, launch, putUp, test } from './app'
+
+const WORLD: Entity[] = [
+  { key: 'context:work', type: 'context', name: 'Work' },
+  { key: 'project:acme/platform', type: 'project', name: 'platform' },
+  { key: 'project:acme/platform/auth', type: 'project', name: 'auth', part_of: 'project:acme/platform' },
+  { key: 'person:sam', type: 'person', name: 'Sam Ortiz', handle: 'sam' },
+  { key: 'person:ana', type: 'person', name: 'Ana Kovač' },
+  {
+    key: 'ref:github/acme/platform#530',
+    type: 'ref',
+    kind: 'pull',
+    title: 'New token format',
+    state: 'open',
+    repo: 'acme/platform',
+    number: 530,
+    checks: 'failing',
+    url: 'https://github.com/acme/platform/pull/530',
+  },
+]
+
+async function aboutAuth() {
+  const running = await launch()
+  for (const e of WORLD) await claim(running.dir, e)
+  const message = await hear(running.dir, {
+    source: 'slack',
+    conversation: '#mobile',
+    name: 'Sam Ortiz',
+    person: 'person:sam',
+    text: 'Can the auth change land Monday instead?\nOur release goes out Friday.',
+    url: 'https://acme.slack.com/archives/C1/p1',
+  })
+  await putUp(running.dir, {
+    kind: 'choice',
+    priority: 'p1',
+    title: 'Sam asks if the auth change can wait',
+    options: [
+      { id: 'yes', label: 'Wait until Monday' },
+      { id: 'no', label: 'Ship it now' },
+    ],
+    about: ['context:work', 'project:acme/platform/auth', 'ref:github/acme/platform#530', 'person:ana'],
+    from: [message.key],
+  })
+  await expect(running.view.getByTestId('card')).toHaveCount(1)
+  return running
+}
+
+test("a card's second line says what it's about: context, project path, PRs, where it came from, people", async () => {
+  const { app, view } = await aboutAuth()
+  const second = view.getByTestId('card').locator('.more-line')
+  await expect(second.locator('.context')).toHaveText('Work')
+  await expect(second.locator('.project')).toHaveText('platform › auth')
+  await expect(second.locator('.ref')).toHaveText('#530')
+  await expect(second.locator('.ref')).toHaveClass(/open/)
+  await expect(second.locator('.source')).toHaveText('#mobile')
+  // Those it names, then whoever said what it came from.
+  await expect(second.locator('.initials')).toHaveText(['AK', 'SO'])
+  await expect(second.locator('.initials').first()).toHaveAttribute('title', 'Ana Kovač')
+  await app.close()
+})
+
+test('open, a card shows the message it came from quoted, its PRs with how they stand, and the people; links open in the browser', async () => {
+  const { app, view } = await aboutAuth()
+  // What the browser would be asked to open, instead of opening it.
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as { opened?: string[] }
+    g.opened = []
+    shell.openExternal = async (url: string) => void g.opened?.push(url)
+  })
+  const prompt = view.getByTestId('prompt')
+  await prompt.press('ArrowDown')
+  await prompt.press('ArrowRight')
+  const about = view.getByTestId('card-about')
+  await expect(about.locator('.where')).toHaveText('Work · platform › auth')
+  await expect(about.getByTestId('said').locator('figcaption')).toContainText('Sam Ortiz in #mobile')
+  await expect(about.locator('blockquote')).toHaveText(
+    'Can the auth change land Monday instead?\nOur release goes out Friday.',
+  )
+  await expect(about.getByTestId('ref')).toContainText('#530New token formatOpen')
+  await expect(about.locator('.checks.failing')).toHaveCount(1)
+  await expect(about.locator('.people-list li')).toHaveText(['AKAna Kovač', 'SOSam Ortiz'])
+
+  await about.getByTestId('said-link').click()
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened))
+    .toEqual(['https://acme.slack.com/archives/C1/p1'])
+  // The click kept the cursor in the prompt, and the card open.
+  await expect(prompt).toBeFocused()
+  await expect(about).toBeVisible()
+  await app.close()
+})
+
+test('a PR claimed again (merged) changes on the card as it happens', async () => {
+  const { app, view, dir } = await aboutAuth()
+  const ref = view.getByTestId('card').locator('.more-line .ref')
+  await expect(ref).toHaveClass(/open/)
+  const pr = WORLD.find((e) => e.key === 'ref:github/acme/platform#530')!
+  await claim(dir, { ...pr, state: 'merged', checks: 'passing' } as Entity)
+  await expect(ref).toHaveClass(/merged/)
+  await expect(ref.locator('svg')).toHaveClass(/lucide-git-merge/)
+  await app.close()
+})
+
+test('a card about nothing shows one line, as before', async () => {
+  const { app, view, dir } = await launch()
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+  await expect(view.getByTestId('card')).toHaveCount(1)
+  await expect(view.getByTestId('card').locator('.parts')).toHaveCount(1)
+  await app.close()
+})

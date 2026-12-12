@@ -57,6 +57,9 @@ test('Settings → General → Developer turns developer mode on and off: every 
   await app.close()
 })
 
+/** The second line, as cards first look. */
+const SECOND = ['context', 'project', 'refs', 'source', 'people']
+
 test('Settings → Inbox → Cards lists the id among the parts in developer mode only; moved, it moves on every row', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'pico-developer-'))
   writeFileSync(join(dir, 'config.toml'), '[developer]\nenabled = true\n')
@@ -75,7 +78,7 @@ test('Settings → Inbox → Cards lists the id among the parts in developer mod
   for (let i = 0; i < 4; i++) await handle.press('ArrowDown')
   await expect
     .poll(() => written().inbox.cards.show)
-    .toEqual(['unread', 'priority', 'type', 'title', 'id', 'summary', 'age'])
+    .toEqual([['unread', 'priority', 'type', 'title', 'id', 'summary', 'age'], SECOND])
   await expect(lead()).not.toHaveClass(/dev-id/)
   await expect(v.getByTestId('card').locator('.text + .fill + .dev-id, .text + .dev-id')).toHaveCount(1)
   await s.getByTestId('show-id').click()
@@ -92,7 +95,7 @@ test('Settings → Inbox → Cards lists the id among the parts in developer mod
   await s.getByTestId('move-age').press('ArrowUp')
   await expect
     .poll(() => written().inbox.cards.show)
-    .toEqual(['unread', 'priority', 'type', 'title', 'id', 'age', 'summary'])
+    .toEqual([['unread', 'priority', 'type', 'title', 'id', 'age', 'summary'], SECOND])
   await app.close()
 })
 

@@ -60,6 +60,7 @@ const api: PicoApi = {
   onFeedback: (f) => on('pico:feedback', f),
   addFeedback: (key, comment) => call('pico:add-feedback', key, comment),
   showDeveloperFile: (file) => send('pico:show-developer-file', file),
+  openLink: (url) => send('pico:open-link', url),
 }
 
 contextBridge.exposeInMainWorld('pico', api)

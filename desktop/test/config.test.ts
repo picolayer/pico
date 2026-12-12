@@ -59,7 +59,9 @@ describe('config.toml', () => {
   it("reads how cards look from [inbox.cards]: their parts in order, each type's icon", () => {
     expect(parse('').inbox.cards).toEqual(defaultCardLook())
     const c = parse('[inbox.cards]\nshow = ["age", "title"]\ndecision_icon = "scale"\n').inbox.cards
-    expect(c).toEqual({ show: ['age', 'title'], decision_icon: 'scale', note_icon: 'scroll-text' })
+    expect(c).toEqual({ show: [['age', 'title']], decision_icon: 'scale', note_icon: 'scroll-text' })
+    const lines = parse('[inbox.cards]\nshow = [["title"], ["project", "people"]]\n').inbox.cards.show
+    expect(lines).toEqual([['title'], ['project', 'people']])
     expect(parse('[inbox]\ncards = { note_icon = "info" }\n').inbox.cards.note_icon).toBe('info')
   })
 
@@ -67,6 +69,10 @@ describe('config.toml', () => {
     expect(() => parse('[inbox.cards]\nshow = ["title", "colour"]\n')).toThrow(/show\[1\] is "colour"/)
     expect(() => parse('[inbox.cards]\nshow = ["title", "age", "age"]\n')).toThrow(/"age" twice/)
     expect(() => parse('[inbox.cards]\nshow = ["age"]\n')).toThrow(/needs "title"/)
+    expect(() => parse('[inbox.cards]\nshow = [["title"], ["age"], ["refs"], ["people"]]\n')).toThrow(
+      /show has more than 3/,
+    )
+    expect(() => parse('[inbox.cards]\nshow = [["title", "age"], ["age"]]\n')).toThrow(/"age" twice/)
     expect(() => parse('[inbox.cards]\nshow = "title"\n')).toThrow(/should be a list/)
     expect(() => parse('[inbox.cards]\nnote_icon = "unicorn"\n')).toThrow(/note_icon is "unicorn"/)
     expect(() => parse('[inbox.card]\nshow = ["title"]\n')).toThrow(

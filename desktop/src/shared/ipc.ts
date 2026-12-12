@@ -26,6 +26,7 @@ export interface Sent {
   'pico:trace': [ms: number]
   'pico:telemetry': [event: string, data: Record<string, unknown>]
   'pico:show-developer-file': [file: DeveloperFile]
+  'pico:open-link': [url: string]
 }
 
 /** What a window asks the main process, and what the answer is. */

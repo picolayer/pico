@@ -261,3 +261,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The feedback field can get too small: it stays at least four lines tall.
 - [x] Choose where the card id shows (Settings → Inbox → Cards, in developer mode).
 - [x] The feedback popup stays below its button when the comment gets longer (no jump to the left).
+- [x] Show more on a card, ahead of the agents: project, context, subproject; related GitHub
+  issues and PRs; the Slack (or other) messages that started it; the people. All on the row,
+  arranged in Settings like a shell prompt, on 1, 2 or 3 lines. Stored as entities and links
+  (docs/model.md), the message quoted with a link to it.

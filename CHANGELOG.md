@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Cards show what they're about: their context, project (a subproject as a path, platform ›
+  auth), PRs and issues with how they stand, where they came from (a Slack channel, say), and the
+  people. Opened, a card quotes the messages it came from, with a link to where each was said, and
+  lists its PRs and issues and the people in full; links open in your browser (web pages only).
+- Cards have one to three lines, arranged in Settings → Inbox → Cards as a shell prompt is: how
+  many, and which parts go on each (drag a part, or ↑ ↓ on its handle, past where a line starts).
+  New cards look as before on the first line, with what they're about on a second.
 - The hub keeps what cards are about: people, projects and their subprojects, contexts (work,
   personal), PRs and issues, each under its own key (`POST /v1/entities`), and the messages cards
   came from, as they were said (`POST /v1/heard`, or what you said in Pico). A card names them in

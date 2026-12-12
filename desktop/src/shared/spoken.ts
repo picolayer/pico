@@ -2,6 +2,7 @@
 // parts the cards show), how long ago in words, and what you did with a card. Kept apart from
 // what's drawn, so a row's look and what is said for it never depend on each other.
 
+import { type About, refName } from './about'
 import type { Messages } from './i18n'
 import { type RowState, whyOf } from './panel'
 import { type Answer, type Card, actions, isNew } from './protocol'
@@ -31,9 +32,16 @@ export function cardSpoken(t: Messages, card: Card, now: number): string {
 
 /** An open card, as its description is said: what it says, each fact and its tone, then what
  * you can do, each with its key; why Pico suggests one; why the last answer didn't take. */
-export function cardBodySpoken(t: Messages, card: Card, problem: string | null): string {
+export function cardBodySpoken(t: Messages, card: Card, about: About, problem: string | null): string {
   const tones = { ok: t.spoken.good, bad: t.spoken.problem, plain: '' }
+  const where = [about.context?.name, about.project.map((p) => p.name).join(' › ')].filter(Boolean).join(', ')
   const parts = [
+    ...(where ? [t.about.spokenWhere(where)] : []),
+    ...about.sources.map((m) =>
+      t.about.spokenFrom(t.about.by(m.name, m.conversation), t.about.sources[m.source] ?? m.source, m.text),
+    ),
+    ...about.refs.map((r) => t.about.spokenRef(t.about.kinds[r.kind], refName(r), r.title, t.about.states[r.state])),
+    ...(about.people.length ? [t.about.spokenPeople(about.people.map((p) => p.name).join(', '))] : []),
     ...(card.summary ? [card.summary] : []),
     ...card.blocks.flatMap((b) =>
       b.type === 'text'

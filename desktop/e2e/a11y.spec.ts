@@ -8,7 +8,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { type Page, expect } from '@playwright/test'
 import { parse } from '../src/shared/config'
 import { builtIn } from '../src/shared/themes'
-import { hotkey, launch, page, putUp, sayElsewhere, test } from './app'
+import { claim, hear, hotkey, launch, page, putUp, sayElsewhere, test } from './app'
 
 /** What axe finds wrong in `p`, as "rule: element (what)" lines (none is right). */
 async function violations(p: Page, rules?: string[]): Promise<string[]> {
@@ -39,10 +39,33 @@ async function withCards(view: 'spotlight' | 'window' | 'island', config = '') {
   writeFileSync(join(dir, 'config.toml'), `[app]\nview = "${view}"\n${config}${still}`)
   const running = await launch({ dir, view })
   await sayElsewhere(running.dir, 'fix the flaky test')
+  // What the first card is about, and where it came from: its second line, and open, all of it.
+  await claim(running.dir, { key: 'context:work', type: 'context', name: 'Work' })
+  await claim(running.dir, { key: 'project:app', type: 'project', name: 'app', url: 'https://example.com/app' })
+  await claim(running.dir, { key: 'person:ana', type: 'person', name: 'Ana Kovač' })
+  await claim(running.dir, {
+    key: 'ref:github/acme/app#43',
+    type: 'ref',
+    kind: 'pull',
+    title: 'Fix the lock',
+    state: 'open',
+    number: 43,
+    checks: 'pending',
+    url: 'https://example.com/pull/43',
+  })
+  const heard = await hear(running.dir, {
+    source: 'slack',
+    conversation: '#deploys',
+    name: 'deploy-bot',
+    text: 'migrate 0042 failed: lock timeout',
+    url: 'https://example.com/m/1',
+  })
   await putUp(running.dir, {
     kind: 'choice',
     priority: 'p0',
     title: 'The deploy stopped',
+    about: ['context:work', 'project:app', 'ref:github/acme/app#43', 'person:ana'],
+    from: [heard.key],
     summary: 'Retry, or roll back?',
     options: [
       { id: 'r', label: 'Retry' },
