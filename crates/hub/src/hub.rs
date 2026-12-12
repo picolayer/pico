@@ -177,16 +177,19 @@ impl Hub {
     }
 
     /// What's known of an entity now (all of it, replacing what was), as Pico. A subproject's
-    /// project must be known first.
+    /// project, and the issues a PR closes, must be known first.
     pub fn claim(&self, entity: Entity) -> Result<Entity, CardError> {
         if let Some(problem) = entity.problem() {
             return Err(CardError::Invalid(problem));
         }
         let mut inner = self.inner();
-        if let pico_protocol::EntityBody::Project { part_of: Some(p), .. } = &entity.body
-            && inner.model.entity(p).is_none()
-        {
-            return Err(CardError::Unknown(Key::Entity(p.clone())));
+        let names: Vec<&pico_protocol::EntityKey> = match &entity.body {
+            pico_protocol::EntityBody::Project { part_of: Some(p), .. } => vec![p],
+            pico_protocol::EntityBody::Ref { closes, .. } => closes.iter().collect(),
+            _ => vec![],
+        };
+        if let Some(k) = names.into_iter().find(|k| inner.model.entity(k).is_none()) {
+            return Err(CardError::Unknown(Key::Entity(k.clone())));
         }
         if inner.model.entity(&entity.key) == Some(&entity) {
             return Ok(entity);

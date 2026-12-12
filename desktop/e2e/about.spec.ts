@@ -17,6 +17,14 @@ const WORLD: Entity[] = [
   { key: 'person:sam', type: 'person', name: 'Sam Ortiz', handle: 'sam' },
   { key: 'person:ana', type: 'person', name: 'Ana Kovač' },
   {
+    key: 'ref:github/acme/platform#527',
+    type: 'ref',
+    kind: 'issue',
+    title: "Tokens can't carry the tenant",
+    state: 'open',
+    number: 527,
+  },
+  {
     key: 'ref:github/acme/platform#530',
     type: 'ref',
     kind: 'pull',
@@ -26,6 +34,7 @@ const WORLD: Entity[] = [
     number: 530,
     checks: 'failing',
     url: 'https://github.com/acme/platform/pull/530',
+    closes: ['ref:github/acme/platform#527'],
   },
 ]
 
@@ -60,8 +69,10 @@ test("a card's second line says what it's about: context, project path, PRs, whe
   const second = view.getByTestId('card').locator('.more-line')
   await expect(second.locator('.context')).toHaveText('Work')
   await expect(second.locator('.project')).toHaveText('platform › auth')
-  await expect(second.locator('.ref')).toHaveText('#530')
-  await expect(second.locator('.ref')).toHaveClass(/open/)
+  // The PR with the issue it closes (the card names only the PR), in one tag, the issue first.
+  await expect(second.locator('.ref-group')).toHaveCount(1)
+  await expect(second.locator('.ref-group .ref')).toHaveText(['#527', '#530'])
+  await expect(second.locator('.ref-group .ref').last()).toHaveClass(/open/)
   await expect(second.locator('.source')).toHaveText('#mobile')
   // Those it names, then whoever said what it came from.
   await expect(second.locator('.initials')).toHaveText(['AK', 'SO'])
@@ -86,7 +97,18 @@ test('open, a card shows the message it came from quoted, its PRs with how they 
   await expect(about.locator('blockquote')).toHaveText(
     'Can the auth change land Monday instead?\nOur release goes out Friday.',
   )
-  await expect(about.getByTestId('ref')).toContainText('#530New token formatOpen')
+  await expect(about.getByTestId('ref')).toHaveText([
+    "#527Tokens can't carry the tenantOpen",
+    '#530New token formatOpen',
+  ])
+  await expect(about.getByTestId('ref').last()).toHaveClass(/closes/)
+  // The issue starts where the rest does; its PR a step in from it.
+  const [issue, pull] = await about
+    .getByTestId('ref')
+    .evaluateAll((els) => els.map((el) => el.querySelector('svg')!.getBoundingClientRect().left))
+  const where = await about.locator('.where svg').evaluate((el) => el.getBoundingClientRect().left)
+  expect(issue).toBe(where)
+  expect(pull).toBeGreaterThan(issue)
   await expect(about.locator('.checks.failing')).toHaveCount(1)
   await expect(about.locator('.people-list li')).toHaveText(['AKAna Kovač', 'SOSam Ortiz'])
 
@@ -102,7 +124,7 @@ test('open, a card shows the message it came from quoted, its PRs with how they 
 
 test('a PR claimed again (merged) changes on the card as it happens', async () => {
   const { app, view, dir } = await aboutAuth()
-  const ref = view.getByTestId('card').locator('.more-line .ref')
+  const ref = view.getByTestId('card').locator('.more-line .ref').last()
   await expect(ref).toHaveClass(/open/)
   const pr = WORLD.find((e) => e.key === 'ref:github/acme/platform#530')!
   await claim(dir, { ...pr, state: 'merged', checks: 'passing' } as Entity)

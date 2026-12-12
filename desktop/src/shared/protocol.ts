@@ -61,6 +61,8 @@ export type Entity = { key: string } & (
       number?: number
       checks?: Checks
       url?: string
+      /** The issues it closes (a PR's "fixes #512"). */
+      closes?: string[]
     }
 )
 

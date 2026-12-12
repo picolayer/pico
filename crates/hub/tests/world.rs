@@ -27,6 +27,7 @@ fn pr(state: RefState) -> Entity {
             number: Some(518),
             checks: Some(Checks::Passing),
             url: Some("https://github.com/acme/app/pull/518".into()),
+            closes: vec![],
         },
     }
 }
@@ -138,6 +139,12 @@ fn what_pico_knows_nothing_of_is_refused_naming_it() {
     let orphan =
         entity(serde_json::json!({"key": "project:x/y", "type": "project", "name": "y", "part_of": "project:x"}));
     assert!(matches!(hub.claim(orphan).unwrap_err(), CardError::Unknown(_)), "its project first");
+    let fix = entity(
+        serde_json::json!({"key": "ref:x#2", "type": "ref", "kind": "pull", "title": "Fix", "closes": ["ref:x#1"]}),
+    );
+    assert!(matches!(hub.claim(fix.clone()).unwrap_err(), CardError::Unknown(_)), "the issue first");
+    hub.claim(entity(serde_json::json!({"key": "ref:x#1", "type": "ref", "kind": "issue", "title": "Bug"}))).unwrap();
+    assert_eq!(hub.claim(fix.clone()).unwrap(), fix);
 }
 
 #[test]
@@ -149,6 +156,8 @@ fn an_entity_or_message_that_makes_no_sense_is_refused() {
         serde_json::json!({"key": "project:a", "type": "project", "name": "a", "url": "file:///etc/passwd"}),
         serde_json::json!({"key": "project:a", "type": "project", "name": "a", "part_of": "project:a"}),
         serde_json::json!({"key": "project:a", "type": "project", "name": "a", "part_of": "person:sam"}),
+        serde_json::json!({"key": "ref:x#1", "type": "ref", "kind": "pull", "title": "x", "closes": ["person:sam"]}),
+        serde_json::json!({"key": "ref:x#1", "type": "ref", "kind": "pull", "title": "x", "closes": ["ref:x#1"]}),
     ];
     for json in bad {
         assert!(matches!(hub.claim(entity(json.clone())).unwrap_err(), CardError::Invalid(_)), "{json}");

@@ -951,6 +951,30 @@ button.icon[data-popup-open] {
   gap: 8px;
 }
 
+/* An issue and the PRs that close it, in one tag. */
+.card .ref-group {
+  gap: 6px;
+}
+
+.card-about .ref-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+}
+
+.card-about .ref {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* A PR under the issue it closes. */
+.card-about .ref.closes {
+  padding-inline-start: 19px;
+}
+
 /* How a PR or an issue stands, on its mark (its shape says it too): open in the accent, closed in
    red, merged and drafts as the text around them. */
 .card .ref.open svg {

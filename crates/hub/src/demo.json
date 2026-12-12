@@ -82,7 +82,10 @@
       "repo": "acme/platform",
       "number": 518,
       "checks": "passing",
-      "url": "https://github.com/acme/platform/pull/518"
+      "url": "https://github.com/acme/platform/pull/518",
+      "closes": [
+        "ref:github/acme/platform#512"
+      ]
     },
     {
       "key": "ref:github/acme/platform#521",
@@ -96,6 +99,16 @@
       "url": "https://github.com/acme/platform/pull/521"
     },
     {
+      "key": "ref:github/acme/platform#527",
+      "type": "ref",
+      "kind": "issue",
+      "title": "Tokens can't carry the tenant",
+      "state": "open",
+      "repo": "acme/platform",
+      "number": 527,
+      "url": "https://github.com/acme/platform/issues/527"
+    },
+    {
       "key": "ref:github/acme/platform#530",
       "type": "ref",
       "kind": "pull",
@@ -104,7 +117,10 @@
       "repo": "acme/platform",
       "number": 530,
       "checks": "failing",
-      "url": "https://github.com/acme/platform/pull/530"
+      "url": "https://github.com/acme/platform/pull/530",
+      "closes": [
+        "ref:github/acme/platform#527"
+      ]
     }
   ],
   "heard": [

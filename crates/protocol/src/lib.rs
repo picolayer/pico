@@ -221,6 +221,9 @@ pub enum EntityBody {
         checks: Option<Checks>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         url: Option<String>,
+        /// The issues it closes (a PR's "fixes #512"): shown together with them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        closes: Vec<EntityKey>,
     },
 }
 
@@ -270,6 +273,11 @@ impl Entity {
             && (p.kind() != EntityKind::Project || p == &self.key)
         {
             return Some(format!("{} can't be part of {p}", self.key));
+        }
+        if let EntityBody::Ref { closes, .. } = &self.body
+            && let Some(c) = closes.iter().find(|c| c.kind() != EntityKind::Ref || *c == &self.key)
+        {
+            return Some(format!("{} can't close {c}", self.key));
         }
         None
     }

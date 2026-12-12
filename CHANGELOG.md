@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Related PRs and issues show together: a PR names the issues it closes (`closes` on a ref), and a
+  card shows each issue with every PR that closes it, in one tag on its row and, open, the issue
+  with its PRs under it, whether the card names the issue, the PR or both.
 - Cards show what they're about: their context, project (a subproject as a path, platform ›
   auth), PRs and issues with how they stand, where they came from (a Slack channel, say), and the
   people. Opened, a card quotes the messages it came from, with a link to where each was said, and

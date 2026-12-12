@@ -9,6 +9,7 @@ import {
   CircleCheck,
   CircleDashed,
   CircleDot,
+  Briefcase,
   FolderGit2,
   GitMerge,
   GitPullRequest,
@@ -17,7 +18,7 @@ import {
   MessageSquareQuote,
   X,
 } from 'lucide-react'
-import { type About, initials, isWeb, refName } from '../../shared/about'
+import { type About, initials, isWeb, refName, refsOf } from '../../shared/about'
 import type { CardPart } from '../../shared/cards'
 import type { Messages } from '../../shared/i18n'
 import type { EntityOf, Message } from '../../shared/protocol'
@@ -81,10 +82,15 @@ export function aboutPart(p: CardPart, about: About, t: Messages): ReactNode {
       return (
         about.refs.length > 0 && (
           <span className="refs">
-            {about.refs.slice(0, ROW_MOST).map((r) => (
-              <span key={r.key} className={`tag ref ${r.state}`} title={`${r.title}: ${t.about.states[r.state]}`}>
-                <RefIcon r={r} size={10} />
-                <bdi>{refName(r)}</bdi>
+            {/* An issue and the PRs that close it, together in one tag. */}
+            {about.refs.slice(0, ROW_MOST).map((g) => (
+              <span key={refsOf(g)[0].key} className="tag ref-group">
+                {refsOf(g).map((r) => (
+                  <span key={r.key} className={`ref ${r.state}`} title={`${r.title}: ${t.about.states[r.state]}`}>
+                    <RefIcon r={r} size={10} />
+                    <bdi>{refName(r)}</bdi>
+                  </span>
+                ))}
               </span>
             ))}
             <More n={about.refs.length - ROW_MOST} />
@@ -174,7 +180,7 @@ export function AboutDetails(props: { about: About; now: number }) {
     <div className="card-about" data-testid="card-about">
       {where.length > 0 && (
         <p className="where">
-          <FolderGit2 size={12} />
+          {leaf ? <FolderGit2 size={12} /> : <Briefcase size={12} />}
           <Link url={leaf?.url}>
             <bdi>{where.join(' · ')}</bdi>
           </Link>
@@ -185,19 +191,28 @@ export function AboutDetails(props: { about: About; now: number }) {
       ))}
       {about.refs.length > 0 && (
         <ul className="ref-list" aria-label={t.about.refs}>
-          {about.refs.map((r) => (
-            <li key={r.key} className={`ref ${r.state}`} data-testid="ref">
-              <RefIcon r={r} size={13} />
-              <Link url={r.url}>
-                <bdi>{refName(r)}</bdi>
-              </Link>
-              <bdi className="ref-title">{r.title}</bdi>
-              <span className="state">{t.about.states[r.state]}</span>
-              {r.checks && (
-                <span className="dim" title={t.about.checks[r.checks]}>
-                  <ChecksIcon checks={r.checks} />
-                </span>
-              )}
+          {about.refs.map((g) => (
+            <li key={refsOf(g)[0].key} className="ref-group" data-testid="ref-group">
+              {/* The issue, and under it the PRs that close it. */}
+              {refsOf(g).map((r) => (
+                <div
+                  key={r.key}
+                  className={`ref ${r.state}${g.issue && r !== g.issue ? ' closes' : ''}`}
+                  data-testid="ref"
+                >
+                  <RefIcon r={r} size={13} />
+                  <Link url={r.url}>
+                    <bdi>{refName(r)}</bdi>
+                  </Link>
+                  <bdi className="ref-title">{r.title}</bdi>
+                  <span className="state">{t.about.states[r.state]}</span>
+                  {r.checks && (
+                    <span className="dim" title={t.about.checks[r.checks]}>
+                      <ChecksIcon checks={r.checks} />
+                    </span>
+                  )}
+                </div>
+              ))}
             </li>
           ))}
         </ul>
