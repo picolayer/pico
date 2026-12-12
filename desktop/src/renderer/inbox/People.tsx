@@ -1,18 +1,18 @@
-// A person on a card, close up. Under the pointer for a moment, a popup says who they are: their
-// avatar, name and role, who they are on each source, and a way to more. Clicked (or More about
+// A person on a card, close up. Under the pointer for a moment, a popup (Preview.tsx) says who
+// they are: their avatar, name and role, who they are on each source, and a way to more. Clicked (or More about
 // them), a card of its own: all Pico and its agents have learned of them, each fact with where it
 // came from and when, and the cards in the inbox about them, any of which it opens.
 
 import { type ReactNode, createContext, useContext, useRef, useState } from 'react'
-import { PreviewCard } from '@base-ui/react/preview-card'
 import { ChevronRight, ShieldAlert } from 'lucide-react'
 import { initials, isWeb } from '../../shared/about'
 import type { Messages } from '../../shared/i18n'
-import type { Card, Entity, EntityOf } from '../../shared/protocol'
+import type { Card, EntityOf } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useApi } from '../api'
 import { useT } from '../i18n'
+import { PreviewTrigger } from './Preview'
 
 type Person = EntityOf<'person'>
 
@@ -35,31 +35,20 @@ export function Initials(props: { person: Person }) {
   )
 }
 
-/** The one popup every person on every card opens, told which person (by key). */
-const personHandle = PreviewCard.createHandle<string>()
-
-/** What a person on a card can do, where the inbox has given it: open their card. Without it (the
- * preview in Settings) a person is only drawn. */
+/** What a person on a card can do, where the inbox has given it: open their card. */
 export const PeopleContext = createContext<((key: string) => void) | null>(null)
 
 /** `children`, a person on a card: their popup under the pointer, their card when clicked. */
 export function PersonTrigger(props: { person: Person; children: ReactNode }) {
   const show = useContext(PeopleContext)
-  if (!show) return props.children
   return (
-    <PreviewCard.Trigger
-      handle={personHandle}
-      payload={props.person.key}
-      delay={350}
-      render={<span className="person-trigger" data-testid="person" data-person={props.person.key} />}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => {
-        e.stopPropagation()
-        show(props.person.key)
-      }}
+    <PreviewTrigger
+      target={props.person.key}
+      className="person-trigger"
+      onClick={show ? () => show(props.person.key) : undefined}
     >
       {props.children}
-    </PreviewCard.Trigger>
+    </PreviewTrigger>
   )
 }
 
@@ -126,41 +115,25 @@ function Who(props: { person: Person; large?: boolean }) {
   )
 }
 
-/** The popup over a person, under the pointer. */
-export function PersonPreview(props: { entities: ReadonlyMap<string, Entity>; onMore: (key: string) => void }) {
+/** A person's popup: who they are, who they are on each source, and the way to their card. */
+export function PersonPeek(props: { person: Person; onMore: (key: string) => void }) {
   const t = useT()
+  const { person } = props
   return (
-    <PreviewCard.Root handle={personHandle}>
-      {({ payload }) => {
-        const person = payload ? props.entities.get(payload) : undefined
-        if (person?.type !== 'person') return null
-        return (
-          <PreviewCard.Portal>
-            <PreviewCard.Positioner side="bottom" align="start" sideOffset={6} className="isolate z-50">
-              <PreviewCard.Popup
-                className="person-preview"
-                data-testid="person-preview"
-                role="dialog"
-                aria-label={person.name}
-              >
-                <Who person={person} />
-                <Accounts person={person} />
-                <button
-                  type="button"
-                  className="more-about"
-                  data-testid="person-more"
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => props.onMore(person.key)}
-                >
-                  {t.person.more(firstName(person))}
-                  <ChevronRight size={12} />
-                </button>
-              </PreviewCard.Popup>
-            </PreviewCard.Positioner>
-          </PreviewCard.Portal>
-        )
-      }}
-    </PreviewCard.Root>
+    <>
+      <Who person={person} />
+      <Accounts person={person} />
+      <button
+        type="button"
+        className="more-about"
+        data-testid="person-more"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => props.onMore(person.key)}
+      >
+        {t.person.more(firstName(person))}
+        <ChevronRight size={12} />
+      </button>
+    </>
   )
 }
 

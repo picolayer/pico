@@ -26,6 +26,7 @@ import { ago } from '../../shared/time'
 import { useApi } from '../api'
 import { useT } from '../i18n'
 import { Initials, PersonTrigger, sourceName } from './People'
+import { PreviewTrigger } from './Preview'
 
 /** How many PRs and issues, and people, a row shows before "+2". */
 const ROW_MOST = 3
@@ -84,14 +85,22 @@ function Person(props: { person: EntityOf<'person'>; style: PeopleStyle }) {
 export function aboutPart(p: CardPart, about: About, people: PeopleStyle, t: Messages): ReactNode {
   switch (p) {
     case 'context':
-      return about.context && <span className="tag context">{about.context.name}</span>
+      return (
+        about.context && (
+          <PreviewTrigger target={about.context.key}>
+            <span className="tag context">{about.context.name}</span>
+          </PreviewTrigger>
+        )
+      )
     case 'project':
       return (
         about.project.length > 0 && (
-          <span className="project" title={about.project.map((x) => x.name).join(' › ')}>
-            <FolderGit2 size={12} />
-            <bdi>{about.project.map((x) => x.name).join(' › ')}</bdi>
-          </span>
+          <PreviewTrigger target={about.project[about.project.length - 1].key} className="preview-trigger shrinks">
+            <span className="project">
+              <FolderGit2 size={12} />
+              <bdi>{about.project.map((x) => x.name).join(' › ')}</bdi>
+            </span>
+          </PreviewTrigger>
         )
       )
     case 'refs':
@@ -102,10 +111,12 @@ export function aboutPart(p: CardPart, about: About, people: PeopleStyle, t: Mes
             {about.refs.slice(0, ROW_MOST).map((g) => (
               <span key={refsOf(g)[0].key} className="tag ref-group">
                 {refsOf(g).map((r) => (
-                  <span key={r.key} className={`ref ${r.state}`} title={`${r.title}: ${t.about.states[r.state]}`}>
-                    <RefIcon r={r} size={10} />
-                    <bdi>{refName(r)}</bdi>
-                  </span>
+                  <PreviewTrigger key={r.key} target={r.key}>
+                    <span className={`ref ${r.state}`}>
+                      <RefIcon r={r} size={10} />
+                      <bdi>{refName(r)}</bdi>
+                    </span>
+                  </PreviewTrigger>
                 ))}
               </span>
             ))}
@@ -117,10 +128,12 @@ export function aboutPart(p: CardPart, about: About, people: PeopleStyle, t: Mes
       const m = about.sources[0]
       if (!m) return null
       return (
-        <span className="tag source" title={`${t.about.by(m.name, m.conversation)} · ${sourceName(t, m.source)}`}>
-          <MessageSquareQuote size={10} />
-          <bdi>{m.conversation ?? sourceName(t, m.source)}</bdi>
-        </span>
+        <PreviewTrigger target={m.key} className="preview-trigger shrinks">
+          <span className="tag source">
+            <MessageSquareQuote size={10} />
+            <bdi>{m.conversation ?? sourceName(t, m.source)}</bdi>
+          </span>
+        </PreviewTrigger>
       )
     }
     case 'people':

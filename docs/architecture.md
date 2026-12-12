@@ -84,7 +84,7 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 | Path | Is |
 |---|---|
 | `panel/`, `window/`, `island/`, `settings/` | One page each (`*.html` + `main.tsx`). The first three show the same inbox. |
-| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `People.tsx` (a person's popup under the pointer, one for every row, and their own card), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (the field and its caret), `Announcer.tsx`. |
+| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `Preview.tsx` + `Previews.tsx` (the popup over anything on a card, one for every row: `PreviewTrigger` around a part, and each kind's look in `peek()`), `People.tsx` (a person's popup content and their own card), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (the field and its caret), `Announcer.tsx`. |
 | `settings/` | Settings and its pieces (`CardDesigner`, `SnoozeOptions`, `FontPicker`, `IconPicker`, `Developer`). |
 | `components/ui/` | shadcn (`base-mira`, on Base UI) controls, ours to edit; Pico's changes are noted at the top of each. `components/` holds our own (`segments`, `calendar`). |
 | `i18n.tsx`, `developer.tsx`, `look.ts`, `api.ts` | Providers and hooks: the language and direction, developer mode, the theme, `window.pico`. |

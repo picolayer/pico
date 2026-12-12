@@ -1932,7 +1932,82 @@ kbd {
   cursor: default;
 }
 
-.person-preview {
+/* Something on a card with a popup (inbox/Preview.tsx): laid out as what it holds; a long one (a
+   project's path, a source) shortens with it. */
+.preview-trigger {
+  flex: none;
+  display: inline-flex;
+  min-width: 0;
+}
+
+.preview-trigger.shrinks {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+/* A popup's own parts (inbox/Previews.tsx): what it is, a line about it, a quote. */
+.peek-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.peek-head .name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.peek-head .initials {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+}
+
+.peek-head.ref.open svg,
+.preview .ref.open svg {
+  color: var(--pico-accent);
+}
+
+.peek-head.ref.closed svg,
+.preview .ref.closed svg {
+  color: var(--pico-red);
+}
+
+.peek-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: var(--small);
+}
+
+.peek-row.dim,
+.peek-row .dim {
+  color: var(--pico-dim);
+}
+
+.preview .ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.peek-quote {
+  margin: 0;
+  padding: 2px 0 2px 10px;
+  border-inline-start: 2px solid var(--pico-border-strong);
+  color: var(--pico-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.preview {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1981,7 +2056,7 @@ kbd {
 }
 
 /* Circles outside a card's row look as they do in it. */
-.person-preview .initials,
+.preview .initials,
 .person-dialog .initials {
   position: relative;
   overflow: hidden;
@@ -1994,7 +2069,7 @@ kbd {
   font-weight: 600;
 }
 
-.person-preview .initials img,
+.preview .initials img,
 .person-dialog .initials img {
   position: absolute;
   inset: 0;
@@ -2021,7 +2096,7 @@ kbd {
   min-width: 48px;
 }
 
-.person-preview .link,
+.preview .link,
 .person-dialog .link {
   padding: 0;
   border: 0;
@@ -2032,7 +2107,7 @@ kbd {
   cursor: pointer;
 }
 
-.person-preview .link:hover,
+.preview .link:hover,
 .person-dialog .link:hover {
   text-decoration: underline;
 }

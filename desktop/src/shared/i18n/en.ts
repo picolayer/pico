@@ -104,6 +104,16 @@ export const en = {
     closeFind: 'Close find',
   },
 
+  /** Something on a card, close up, in its popup. */
+  preview: {
+    openOn: (site: string) => (site ? `Open on ${site}` : 'Open'),
+    closes: 'Closes',
+    closedBy: 'Closed by',
+    parts: 'Parts',
+    cards: (n: number) =>
+      plural('en', n, { one: '1 card in the inbox', other: `${n === 0 ? 'No' : n} cards in the inbox` }),
+  },
+
   /** A person on a card, close up. */
   person: {
     more: (first: string) => `More about ${first}`,

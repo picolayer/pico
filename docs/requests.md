@@ -287,3 +287,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Feedback leftmost of a card's buttons.
 - [x] Settings → Inbox: an option to hide the scrollbar.
 - [x] A rightmost button on a card: done, nothing more to do (Done for a note, Dismiss for a decision).
+- [x] Popups like a person's for PRs, issues, messages (Slack threads, DMs), projects and contexts; each kind's look its own, to customize later.

@@ -244,9 +244,9 @@ test('a person under the pointer says who they are; More about them, or a click,
     g.opened = []
     shell.openExternal = async (url: string) => void g.opened?.push(url)
   })
-  const sam = view.getByTestId('card').locator('[data-person="person:sam"]')
+  const sam = view.getByTestId('card').locator('[data-preview="person:sam"]')
   await sam.hover()
-  const preview = view.getByTestId('person-preview')
+  const preview = view.getByTestId('preview')
   await expect(preview).toBeVisible()
   await expect(preview.locator('.who')).toHaveText('SOSam OrtizMobile Lead')
   await expect(preview.locator('.accounts')).toHaveText('Slack@sam')
@@ -269,7 +269,7 @@ test('a person under the pointer says who they are; More about them, or a click,
   await expect(view.getByTestId('prompt')).toBeFocused()
 
   // A click on someone opens their card at once; one Pico knows little of says so.
-  await view.getByTestId('card-about').locator('[data-person="person:ana"]').click()
+  await view.getByTestId('card-about').locator('[data-preview="person:ana"]').click()
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText("Pico hasn't learned more about Ana yet.")
   await view.keyboard.press('Escape')
@@ -290,7 +290,7 @@ test('a card reported as a threat goes (Undo takes it back); whoever said what i
   // Another card about Sam, to see the report on.
   await putUp(dir, { kind: 'note', priority: 'p3', title: 'Sam shipped 2.4', about: ['person:sam'] })
   const reported = () =>
-    view.getByTestId('card').filter({ hasText: 'Sam shipped' }).locator('[data-person="person:sam"] .initials')
+    view.getByTestId('card').filter({ hasText: 'Sam shipped' }).locator('[data-preview="person:sam"] .initials')
   const auth = view.getByTestId('card').filter({ hasText: 'auth change' })
 
   // Taken back: nothing reported.
@@ -306,7 +306,7 @@ test('a card reported as a threat goes (Undo takes it back); whoever said what i
   await expect(view.getByTestId('card').filter({ hasText: 'auth change' })).toHaveCount(0, { timeout: 8000 })
   await expect(reported()).toHaveClass(/reported/)
   await reported().hover()
-  await expect(view.getByTestId('person-preview').getByTestId('reported')).toHaveText('Reported as a threat')
+  await expect(view.getByTestId('preview').getByTestId('reported')).toHaveText('Reported as a threat')
   await app.close()
 })
 
@@ -327,5 +327,49 @@ test("a card's buttons, under the pointer, from the right: Done, Snooze, Report,
   expect(feedback).toBeLessThan(threat)
   expect(threat).toBeLessThan(snooze)
   expect(snooze).toBeLessThan(finish)
+  await app.close()
+})
+
+test('under the pointer, a PR, an issue, the message, the project and the context each say more about themselves', async () => {
+  const { app, view } = await aboutAuth()
+  await app.evaluate(({ shell }) => {
+    const g = globalThis as { opened?: string[] }
+    g.opened = []
+    shell.openExternal = async (url: string) => void g.opened?.push(url)
+  })
+  const card = view.getByTestId('card')
+  const preview = view.getByTestId('preview')
+  const show = async (target: string) => {
+    await view.mouse.move(0, 0)
+    await expect(preview).toBeHidden()
+    await card.locator(`[data-preview="${target}"]`).hover()
+    await expect(preview).toBeVisible()
+  }
+
+  // The PR: how it stands, what it closes, a link to it.
+  await show('ref:github/acme/platform#530')
+  await expect(preview.locator('.peek-head')).toHaveText('New token format')
+  await expect(preview).toContainText('acme/platform #530OpenChecks failed')
+  await expect(preview).toContainText('Closes#527')
+  await preview.getByTestId('preview-link').click()
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened))
+    .toEqual(['https://github.com/acme/platform/pull/530'])
+  // The issue: what closes it.
+  await show('ref:github/acme/platform#527')
+  await expect(preview).toContainText('Closed by#530')
+
+  // The message: who said it where, quoted.
+  const message = await card.locator('.source').locator('xpath=..').getAttribute('data-preview')
+  await show(message!)
+  await expect(preview.locator('.peek-head')).toHaveText('SOSam Ortiz in #mobile')
+  await expect(preview.locator('.peek-quote')).toContainText('Can the auth change land Monday instead?')
+
+  // The project: its path; the context: what's in it.
+  await show('project:acme/platform/auth')
+  await expect(preview.locator('.peek-head')).toHaveText('platform › auth')
+  await expect(preview).toContainText('1 card in the inbox')
+  await show('context:work')
+  await expect(preview.locator('.peek-head')).toHaveText('Work')
   await app.close()
 })

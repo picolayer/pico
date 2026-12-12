@@ -81,9 +81,9 @@ async function withCards(view: 'spotlight' | 'window' | 'island', config = '') {
 
 test("a person's popup and card break none of axe's rules", async () => {
   const { app, view } = await withCards('window')
-  const ana = view.getByTestId('card').first().locator('[data-person="person:ana"]')
+  const ana = view.getByTestId('card').first().locator('[data-preview="person:ana"]')
   await ana.hover()
-  await expect(view.getByTestId('person-preview')).toBeVisible()
+  await expect(view.getByTestId('preview')).toBeVisible()
   expect(await violations(view)).toEqual([])
   await ana.click()
   await expect(view.getByTestId('person-dialog')).toBeVisible()
