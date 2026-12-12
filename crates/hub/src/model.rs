@@ -1,15 +1,17 @@
-//! Everything clients show, built from the log: what you said and the cards in the inbox. Each
-//! event changes at most one item, named by its key.
+//! Everything clients show, built from the log: what you said, the cards in the inbox, and the
+//! entities they're about. Each event changes at most one item, named by its key.
 
 use crate::cards::{Cards, Due};
 use crate::events::{Event, Kind};
 use crate::requests::Requests;
-use pico_protocol::{Card, Item, Key, Patch, View};
+use crate::world::World;
+use pico_protocol::{Card, Entity, EntityKey, Item, Key, Message, Patch, View};
 
 #[derive(Default)]
 pub struct Model {
     requests: Requests,
     cards: Cards,
+    world: World,
     cursor: u64,
 }
 
@@ -26,24 +28,35 @@ impl Model {
     /// Take in one event: the change it makes to the view, if any.
     pub fn apply(&mut self, e: &Event) -> Option<Patch> {
         self.cursor = self.cursor.max(e.seq);
-        let key = self.requests.apply(e).or_else(|| self.cards.apply(e))?;
-        Some(Patch { cursor: e.seq, value: self.item(key), key })
+        let changed = self.world.apply(e);
+        let key = self.requests.apply(e).or(changed).or_else(|| self.cards.apply(e, &self.world))?;
+        Some(Patch { cursor: e.seq, value: self.item(&key), key })
     }
 
     /// What's at `key` now (`None`: nothing, or a card that has closed).
-    pub fn item(&self, key: Key) -> Option<Item> {
+    pub fn item(&self, key: &Key) -> Option<Item> {
         match key {
-            Key::Request(seq) => self.requests.get(seq).map(|r| Item::Request(r.clone())),
-            Key::Card(seq) => self.cards.get(seq).map(|c| Item::Card(c.clone())),
+            Key::Request(seq) => self.requests.get(*seq).map(|r| Item::Request(r.clone())),
+            Key::Card(seq) => self.cards.get(*seq).map(|c| Item::Card(c.clone())),
+            Key::Entity(k) => self.world.entity(k).map(|e| Item::Entity(e.clone())),
         }
     }
 
     /// The card at `key`, if it's in the inbox.
-    pub fn card(&self, key: Key) -> Option<&Card> {
+    pub fn card(&self, key: &Key) -> Option<&Card> {
         match key {
-            Key::Card(seq) => self.cards.get(seq),
-            Key::Request(_) => None,
+            Key::Card(seq) => self.cards.get(*seq),
+            Key::Request(_) | Key::Entity(_) => None,
         }
+    }
+
+    pub fn entity(&self, key: &EntityKey) -> Option<&Entity> {
+        self.world.entity(key)
+    }
+
+    /// The message at `key`: something said or heard.
+    pub fn message(&self, key: &Key) -> Option<&Message> {
+        if let Key::Request(seq) = key { self.world.message(*seq) } else { None }
     }
 
     /// When the next card's time comes (a hold ending, a snooze over), if any's will.
@@ -62,14 +75,21 @@ impl Model {
     }
 
     pub fn view(&self) -> View {
-        View { cursor: self.cursor, cards: self.cards.all(), requests: self.requests.newest() }
+        View {
+            cursor: self.cursor,
+            cards: self.cards.all(),
+            requests: self.requests.newest(),
+            entities: self.world.entities(),
+        }
     }
 }
 
-/// The key of what `e` changes, without applying it.
-pub fn touches(e: &Event) -> Key {
-    match &e.kind {
+/// The key of what `e` changes in the view, if anything, without applying it.
+pub fn touches(e: &Event) -> Option<Key> {
+    Some(match &e.kind {
         Kind::Said { .. } => Key::Request(e.seq),
+        Kind::Heard { .. } => return None,
+        Kind::Claimed { entity } => Key::Entity(entity.key.clone()),
         Kind::CardUp { .. } => Key::Card(e.seq),
         Kind::CardOpened { card }
         | Kind::CardAnswered { card, .. }
@@ -78,5 +98,5 @@ pub fn touches(e: &Event) -> Key {
         | Kind::CardSnoozed { card, .. }
         | Kind::CardWoke { card }
         | Kind::CardUnsnoozed { card } => Key::Card(*card),
-    }
+    })
 }

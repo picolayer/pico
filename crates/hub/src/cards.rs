@@ -3,6 +3,7 @@
 //! outcome stays in the log). Snoozed, it's later: out of sight until its time, then up again.
 
 use crate::events::{Event, Kind};
+use crate::world::World;
 use pico_protocol::{Answer, Card, CardState, Key, card_order};
 use std::collections::HashMap;
 
@@ -22,17 +23,24 @@ pub enum Due {
 }
 
 impl Cards {
-    /// Take in one event; the key of the card it changed, if it changed one.
-    pub fn apply(&mut self, e: &Event) -> Option<Key> {
+    /// Take in one event (`world` as of it); the key of the card it changed, if it changed one.
+    pub fn apply(&mut self, e: &Event, world: &World) -> Option<Key> {
         let card = match &e.kind {
-            Kind::Said { .. } => return None,
+            Kind::Said { .. } | Kind::Heard { .. } | Kind::Claimed { .. } => return None,
             Kind::CardUp { card } => {
+                // Its messages as they were said: they never change.
+                let sources = card
+                    .from
+                    .iter()
+                    .filter_map(|k| if let Key::Request(seq) = k { world.message(*seq).cloned() } else { None })
+                    .collect();
                 let up = Card {
                     key: Key::Card(e.seq),
                     seq: e.seq,
                     at: e.at,
                     state: CardState::Up { new: true },
                     content: card.clone(),
+                    sources,
                 };
                 self.open.insert(e.seq, up);
                 e.seq

@@ -29,7 +29,7 @@ fn what_you_say_is_kept_and_shown_newest_first() {
 fn each_request_has_a_key_that_names_it() {
     let hub = hub();
     let r = hub.say("fix the flaky test").unwrap();
-    assert_eq!(r.key, pico_protocol::Key::Request(r.seq));
+    assert_eq!(r.key.clone(), pico_protocol::Key::Request(r.seq));
     assert_eq!(serde_json::to_value(&r).unwrap()["key"], format!("m{}", r.seq));
     assert_eq!(hub.view().requests[0], r);
 }
@@ -103,7 +103,7 @@ fn every_client_hears_every_change_as_it_happens() {
     let r = hub.say("fix the flaky test").unwrap();
     for rx in [&mut a, &mut b] {
         let p = rx.try_recv().unwrap();
-        assert_eq!((p.key, p.value), (r.key, Some(pico_protocol::Item::Request(r.clone()))));
+        assert_eq!((p.key.clone(), p.value), (r.key.clone(), Some(pico_protocol::Item::Request(r.clone()))));
     }
 }
 

@@ -1,0 +1,163 @@
+//! Behaviour: what cards are about (people, projects and their subprojects, contexts, PRs and
+//! issues) and the messages they came from. Each test is a story; its name says the behaviour.
+
+#![allow(clippy::unwrap_used, reason = "tests should fail loudly")]
+
+use pico_hub::{CardError, Hub};
+use pico_protocol::{
+    CardContent, CardKind, Checks, Entity, EntityBody, EntityKey, Heard, Item, Key, Priority, RefKind, RefState,
+};
+
+fn key(s: &str) -> EntityKey {
+    s.parse().unwrap()
+}
+
+fn entity(json: serde_json::Value) -> Entity {
+    serde_json::from_value(json).unwrap()
+}
+
+fn pr(state: RefState) -> Entity {
+    Entity {
+        key: key("ref:github/acme/app#518"),
+        body: EntityBody::Ref {
+            kind: RefKind::Pull,
+            title: "Retry jobs with backoff".into(),
+            state,
+            repo: Some("acme/app".into()),
+            number: Some(518),
+            checks: Some(Checks::Passing),
+            url: Some("https://github.com/acme/app/pull/518".into()),
+        },
+    }
+}
+
+fn slack(text: &str) -> Heard {
+    Heard {
+        source: "slack".into(),
+        conversation: Some("#mobile".into()),
+        name: "Sam Ortiz".into(),
+        person: Some(key("person:sam")),
+        text: text.into(),
+        at: Some(5),
+        url: Some("https://acme.slack.com/archives/C1/p1".into()),
+    }
+}
+
+fn note(about: &[&str], from: Vec<Key>) -> CardContent {
+    CardContent {
+        kind: CardKind::Note,
+        priority: Priority::P2,
+        title: "PR #518 merged".into(),
+        summary: None,
+        blocks: vec![],
+        options: vec![],
+        suggested: None,
+        why: None,
+        about: about.iter().map(|k| key(k)).collect(),
+        from,
+    }
+}
+
+/// A hub knowing Sam, the app and its ingest part, work, and PR 518, open.
+fn known() -> Hub {
+    let hub = Hub::in_memory().unwrap();
+    for e in [
+        entity(serde_json::json!({"key": "person:sam", "type": "person", "name": "Sam Ortiz", "handle": "sam"})),
+        entity(serde_json::json!({"key": "project:acme/app", "type": "project", "name": "app"})),
+        entity(
+            serde_json::json!({"key": "project:acme/app/ingest", "type": "project", "name": "ingest", "part_of": "project:acme/app"}),
+        ),
+        entity(serde_json::json!({"key": "context:work", "type": "context", "name": "Work"})),
+        pr(RefState::Open),
+    ] {
+        hub.claim(e).unwrap();
+    }
+    hub
+}
+
+#[test]
+fn a_card_is_about_what_pico_knows_and_shows_the_message_it_came_from_as_it_was_said() {
+    let hub = known();
+    let heard = hub.hear(slack("Can the auth change land Monday?")).unwrap();
+    assert!(matches!(heard.key, Key::Request(_)));
+    let about = ["context:work", "project:acme/app/ingest", "ref:github/acme/app#518", "person:sam"];
+    let card = hub.put_up(note(&about, vec![heard.key.clone()])).unwrap();
+    assert_eq!(card.content.about.len(), 4);
+    assert_eq!(card.sources, vec![heard]);
+    assert_eq!(&*card.sources[0].heard.text, "Can the auth change land Monday?");
+
+    let view = hub.view();
+    let keys: Vec<String> = view.entities.iter().map(|e| e.key.to_string()).collect();
+    assert_eq!(
+        keys,
+        ["context:work", "person:sam", "project:acme/app", "project:acme/app/ingest", "ref:github/acme/app#518"]
+    );
+    assert_eq!(hub.rebuilt().unwrap(), view, "the log alone builds the same view");
+}
+
+#[test]
+fn a_card_can_come_from_what_you_said_in_pico() {
+    let hub = known();
+    let said = hub.say("check the deploy").unwrap();
+    let card = hub.put_up(note(&[], vec![said.key])).unwrap();
+    let source = &card.sources[0];
+    assert_eq!((&*source.heard.source, &*source.heard.name, &*source.heard.text), ("pico", "you", "check the deploy"));
+}
+
+#[test]
+fn a_pr_claimed_again_changes_on_every_card_about_it_and_a_client_hears_only_that() {
+    let hub = known();
+    hub.put_up(note(&["ref:github/acme/app#518"], vec![])).unwrap();
+    let cursor = hub.cursor();
+    let mut changes = hub.subscribe();
+    hub.claim(pr(RefState::Merged)).unwrap();
+    let patch = changes.try_recv().unwrap();
+    assert_eq!(patch.key, Key::Entity(key("ref:github/acme/app#518")));
+    let Some(Item::Entity(Entity { body: EntityBody::Ref { state, .. }, .. })) = patch.value else { panic!() };
+    assert_eq!(state, RefState::Merged);
+    assert_eq!(hub.since(cursor).unwrap(), vec![patch]);
+    // The same again changes nothing, and isn't written.
+    hub.claim(pr(RefState::Merged)).unwrap();
+    assert_eq!(hub.cursor(), cursor + 1);
+}
+
+#[test]
+fn what_pico_knows_nothing_of_is_refused_naming_it() {
+    let hub = known();
+    let unknown = hub.put_up(note(&["person:nobody"], vec![])).unwrap_err();
+    assert!(matches!(&unknown, CardError::Unknown(Key::Entity(k)) if k.to_string() == "person:nobody"));
+    assert!(matches!(hub.put_up(note(&[], vec![Key::Request(99)])).unwrap_err(), CardError::Unknown(Key::Request(99))));
+    let card = hub.put_up(note(&[], vec![])).unwrap();
+    assert!(
+        matches!(hub.put_up(note(&[], vec![card.key])).unwrap_err(), CardError::Invalid(_)),
+        "a card isn't a message"
+    );
+    let mut stranger = slack("hi");
+    stranger.person = Some(key("person:nobody"));
+    assert!(matches!(hub.hear(stranger).unwrap_err(), CardError::Unknown(_)));
+    let orphan =
+        entity(serde_json::json!({"key": "project:x/y", "type": "project", "name": "y", "part_of": "project:x"}));
+    assert!(matches!(hub.claim(orphan).unwrap_err(), CardError::Unknown(_)), "its project first");
+}
+
+#[test]
+fn an_entity_or_message_that_makes_no_sense_is_refused() {
+    let hub = known();
+    let bad = [
+        serde_json::json!({"key": "person:sam", "type": "project", "name": "sam"}),
+        serde_json::json!({"key": "context:work", "type": "context", "name": " "}),
+        serde_json::json!({"key": "project:a", "type": "project", "name": "a", "url": "file:///etc/passwd"}),
+        serde_json::json!({"key": "project:a", "type": "project", "name": "a", "part_of": "project:a"}),
+        serde_json::json!({"key": "project:a", "type": "project", "name": "a", "part_of": "person:sam"}),
+    ];
+    for json in bad {
+        assert!(matches!(hub.claim(entity(json.clone())).unwrap_err(), CardError::Invalid(_)), "{json}");
+    }
+    for k in ["person:", "team:x", "person:a b", "nokind"] {
+        assert!(k.parse::<EntityKey>().is_err(), "{k}");
+    }
+    let mut message = slack("hi");
+    message.url = Some("javascript:alert(1)".into());
+    assert!(matches!(hub.hear(message).unwrap_err(), CardError::Invalid(_)));
+    assert!(matches!(hub.hear(slack("  ")).unwrap_err(), CardError::Invalid(_)));
+}

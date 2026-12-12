@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- The hub keeps what cards are about: people, projects and their subprojects, contexts (work,
+  personal), PRs and issues, each under its own key (`POST /v1/entities`), and the messages cards
+  came from, as they were said (`POST /v1/heard`, or what you said in Pico). A card names them in
+  `about` and `from`; a PR claimed again (merged, say) changes on every card about it.
 - Developer mode (Settings → General → Developer, `[developer] enabled`): every row shows its id
   (`c34`: the card hub.db's event 34 put up), and an open card its seq, when it went up and where
   it stands; a log of what Pico does (`developer/telemetry.jsonl`: hub calls and changes, keys

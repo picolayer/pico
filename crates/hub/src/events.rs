@@ -2,7 +2,7 @@
 //! from it, so it can be built again as of any moment.
 
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, CardContent, Key};
+use pico_protocol::{Answer, CardContent, Entity, Heard, Key};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::path::Path;
@@ -40,6 +40,10 @@ impl Actor {
 pub enum Kind {
     /// You told Pico something.
     Said { text: Arc<str> },
+    /// Someone said something elsewhere (Slack, GitHub): a message, `m` and this event's number.
+    Heard { message: Heard },
+    /// What's known of an entity now, all of it: it replaces what was said before.
+    Claimed { entity: Entity },
     /// A card went up: its key is `c` and this event's sequence number.
     CardUp { card: CardContent },
     // The events about a card name it by the sequence number of the event that put it up, kept
@@ -98,7 +102,7 @@ mod card_key {
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
         match Key::deserialize(d)? {
             Key::Card(card) => Ok(card),
-            other @ Key::Request(_) => Err(D::Error::custom(format!("{other} isn't a card"))),
+            other @ (Key::Request(_) | Key::Entity(_)) => Err(D::Error::custom(format!("{other} isn't a card"))),
         }
     }
 }
@@ -107,6 +111,8 @@ impl Kind {
     fn name(&self) -> &'static str {
         match self {
             Kind::Said { .. } => "said",
+            Kind::Heard { .. } => "heard",
+            Kind::Claimed { .. } => "claimed",
             Kind::CardUp { .. } => "card_up",
             Kind::CardOpened { .. } => "card_opened",
             Kind::CardAnswered { .. } => "card_answered",

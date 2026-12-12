@@ -8,12 +8,14 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 /// What names an item in the view, everywhere (the API's paths, patches, the log): `c` and the
-/// sequence number of the event that put a card up (`c34`), or `m` and that of something you said
-/// (`m12`). Written and read as that string.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// sequence number of the event that put a card up (`c34`), `m` and that of a message (`m12`:
+/// something you said, or heard from elsewhere), or an entity's own key (`person:U0123`).
+/// Written and read as that string.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     Card(u64),
     Request(u64),
+    Entity(EntityKey),
 }
 
 impl fmt::Display for Key {
@@ -21,6 +23,7 @@ impl fmt::Display for Key {
         match self {
             Key::Card(seq) => write!(f, "c{seq}"),
             Key::Request(seq) => write!(f, "m{seq}"),
+            Key::Entity(key) => write!(f, "{key}"),
         }
     }
 }
@@ -31,7 +34,7 @@ pub struct NotAKey(pub String);
 
 impl fmt::Display for NotAKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?} isn't a key: `c` or `m` and a number", self.0)
+        write!(f, "{:?} isn't a key: `c` or `m` and a number, or an entity's (`person:…`)", self.0)
     }
 }
 
@@ -44,6 +47,9 @@ impl FromStr for Key {
     /// spelling, and a key is compared as written.
     fn from_str(s: &str) -> Result<Key, NotAKey> {
         let not = || NotAKey(s.into());
+        if s.contains(':') {
+            return s.parse::<EntityKey>().map(Key::Entity);
+        }
         let (kind, digits) = s.split_at_checked(1).ok_or_else(not)?;
         let canonical = !digits.is_empty()
             && digits.bytes().all(|b| b.is_ascii_digit())
@@ -69,7 +75,7 @@ impl<'de> Deserialize<'de> for Key {
         impl serde::de::Visitor<'_> for Visitor {
             type Value = Key;
             fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("a key, like \"c34\" or \"m12\"")
+                f.write_str("a key, like \"c34\", \"m12\" or \"person:U0123\"")
             }
             fn visit_str<E: serde::de::Error>(self, s: &str) -> Result<Key, E> {
                 s.parse().map_err(E::custom)
@@ -78,6 +84,257 @@ impl<'de> Deserialize<'de> for Key {
         deserializer.deserialize_str(Visitor)
     }
 }
+
+/// What kind of thing an entity is: the start of its key (`person:U0123`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EntityKind {
+    Person,
+    /// A repo, or a part of one (a subproject is `part_of` its project).
+    Project,
+    /// Where work belongs in your life: work, personal.
+    Context,
+    /// Something outside with a state of its own: a PR, an issue.
+    Ref,
+}
+
+impl EntityKind {
+    const ALL: [EntityKind; 4] = [EntityKind::Person, EntityKind::Project, EntityKind::Context, EntityKind::Ref];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            EntityKind::Person => "person",
+            EntityKind::Project => "project",
+            EntityKind::Context => "context",
+            EntityKind::Ref => "ref",
+        }
+    }
+}
+
+/// The most an entity key's id holds, in bytes.
+pub const MAX_ENTITY_ID: usize = 200;
+
+/// An entity's key: its kind, `:`, and an id that's its own wherever it's from (`person:U0123`,
+/// `ref:github/acme/app#43`, `project:pico/desktop`). No spaces.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct EntityKey(Arc<str>);
+
+impl EntityKey {
+    pub fn kind(&self) -> EntityKind {
+        let prefix = self.0.split(':').next().unwrap_or_default();
+        EntityKind::ALL.into_iter().find(|k| k.as_str() == prefix).unwrap_or(EntityKind::Ref)
+    }
+}
+
+impl fmt::Display for EntityKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl FromStr for EntityKey {
+    type Err = NotAKey;
+
+    fn from_str(s: &str) -> Result<EntityKey, NotAKey> {
+        let (kind, id) = s.split_once(':').ok_or_else(|| NotAKey(s.into()))?;
+        let fine = EntityKind::ALL.iter().any(|k| k.as_str() == kind)
+            && !id.is_empty()
+            && id.len() <= MAX_ENTITY_ID
+            && !id.chars().any(|c| c.is_whitespace() || c.is_control());
+        if fine { Ok(EntityKey(s.into())) } else { Err(NotAKey(s.into())) }
+    }
+}
+
+impl Serialize for EntityKey {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.0)
+    }
+}
+
+impl<'de> Deserialize<'de> for EntityKey {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<EntityKey, D::Error> {
+        let s = String::deserialize(deserializer)?;
+        s.parse().map_err(serde::de::Error::custom)
+    }
+}
+
+/// A PR or an issue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RefKind {
+    Pull,
+    Issue,
+}
+
+/// Where a PR or an issue stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RefState {
+    #[default]
+    Open,
+    Draft,
+    Merged,
+    Closed,
+}
+
+/// How a PR's checks went.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Checks {
+    Pending,
+    Passing,
+    Failing,
+}
+
+/// What Pico knows of an entity, by kind.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum EntityBody {
+    Person {
+        name: Arc<str>,
+        /// Their handle where they're from (`ana` on Slack or GitHub).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        handle: Option<Arc<str>>,
+    },
+    Project {
+        name: Arc<str>,
+        /// The project it's part of: a subproject's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        part_of: Option<EntityKey>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        url: Option<String>,
+    },
+    Context {
+        name: Arc<str>,
+    },
+    Ref {
+        kind: RefKind,
+        title: Arc<str>,
+        #[serde(default)]
+        state: RefState,
+        /// Where it lives (`acme/app`), and its number there.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repo: Option<Arc<str>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        number: Option<u64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        checks: Option<Checks>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        url: Option<String>,
+    },
+}
+
+impl EntityBody {
+    pub fn kind(&self) -> EntityKind {
+        match self {
+            EntityBody::Person { .. } => EntityKind::Person,
+            EntityBody::Project { .. } => EntityKind::Project,
+            EntityBody::Context { .. } => EntityKind::Context,
+            EntityBody::Ref { .. } => EntityKind::Ref,
+        }
+    }
+}
+
+/// Something in the world that cards are about, which Pico keeps track of but doesn't own (a
+/// person, a project, a context, a PR or an issue), as last said of it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Entity {
+    pub key: EntityKey,
+    #[serde(flatten)]
+    pub body: EntityBody,
+}
+
+/// A link Pico follows must be a web page: nothing else opens from a card.
+fn is_web(url: &str) -> bool {
+    url.starts_with("https://") || url.starts_with("http://")
+}
+
+impl Entity {
+    /// What's wrong with it, if anything.
+    pub fn problem(&self) -> Option<String> {
+        if self.key.kind() != self.body.kind() {
+            return Some(format!("{} isn't a {} key", self.key, self.body.kind().as_str()));
+        }
+        let (name, url, part_of) = match &self.body {
+            EntityBody::Person { name, .. } | EntityBody::Context { name } => (name, None, None),
+            EntityBody::Project { name, url, part_of } => (name, url.as_ref(), part_of.as_ref()),
+            EntityBody::Ref { title, url, .. } => (title, url.as_ref(), None),
+        };
+        if name.trim().is_empty() {
+            return Some(format!("{} needs a name", self.key));
+        }
+        if url.is_some_and(|u| !is_web(u)) {
+            return Some(format!("{}'s url isn't a web page", self.key));
+        }
+        if let Some(p) = part_of
+            && (p.kind() != EntityKind::Project || p == &self.key)
+        {
+            return Some(format!("{} can't be part of {p}", self.key));
+        }
+        None
+    }
+}
+
+/// The most a message heard holds, in characters.
+pub const MAX_HEARD_TEXT: usize = 20_000;
+
+/// Words someone said somewhere else (Slack, GitHub, email), kept as they were: quoted, never
+/// obeyed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Heard {
+    /// Where from: `slack`, `github`, `email`, ….
+    pub source: Arc<str>,
+    /// The conversation there (`#pico-dev`, a DM, an issue's thread).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversation: Option<Arc<str>>,
+    /// Who said it, as they're named there.
+    pub name: Arc<str>,
+    /// Who said it, if Pico knows them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person: Option<EntityKey>,
+    pub text: Arc<str>,
+    /// When it was said there, in ms since the epoch (else when Pico heard it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<i64>,
+    /// The message where it was said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+impl Heard {
+    /// What's wrong with it, if anything.
+    pub fn problem(&self) -> Option<String> {
+        if self.source.trim().is_empty() || self.name.trim().is_empty() {
+            return Some("a message needs its source and who said it".into());
+        }
+        if self.text.trim().is_empty() {
+            return Some("a message needs its text".into());
+        }
+        if self.text.chars().count() > MAX_HEARD_TEXT {
+            return Some(format!("a message holds at most {MAX_HEARD_TEXT} characters"));
+        }
+        if self.url.as_deref().is_some_and(|u| !is_web(u)) {
+            return Some("a message's url isn't a web page".into());
+        }
+        if self.person.as_ref().is_some_and(|p| p.kind() != EntityKind::Person) {
+            return Some("a message is said by a person".into());
+        }
+        None
+    }
+}
+
+/// A message a card came from, as the card shows it: something you said in Pico (`source` is
+/// `pico`), or heard elsewhere.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Message {
+    pub key: Key,
+    #[serde(flatten)]
+    pub heard: Heard,
+}
+
+/// The most entities a card is about, and messages it comes from.
+pub const MAX_ABOUT: usize = 24;
+pub const MAX_FROM: usize = 8;
 
 /// Something you said to Pico, as the panel shows it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -176,6 +433,12 @@ pub struct CardContent {
     /// Why that one, said under it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<Arc<str>>,
+    /// What it's about: its project and context, the PRs and issues, the people.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub about: Vec<EntityKey>,
+    /// The messages it came from, by key (`m12`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub from: Vec<Key>,
 }
 
 impl CardContent {
@@ -202,6 +465,12 @@ impl CardContent {
             && !self.options.iter().any(|o| &o.id == s)
         {
             return Some(format!("the suggestion {s:?} isn't an option"));
+        }
+        if self.about.len() > MAX_ABOUT || self.from.len() > MAX_FROM {
+            return Some(format!("a card is about at most {MAX_ABOUT} things, from at most {MAX_FROM} messages"));
+        }
+        if self.from.iter().any(|k| !matches!(k, Key::Request(_))) {
+            return Some("a card comes from messages (`m12`)".into());
         }
         let most = self.blocks.iter().map(|b| if let Block::Facts { facts } = b { facts.len() } else { 0 }).max();
         if let Some(n) = most.filter(|n| *n > MAX_FACTS) {
@@ -250,6 +519,9 @@ pub struct Card {
     pub state: CardState,
     #[serde(flatten)]
     pub content: CardContent,
+    /// The messages in `from`, as they were said.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<Message>,
 }
 
 impl Card {
@@ -278,6 +550,9 @@ pub struct View {
     pub cards: Vec<Card>,
     /// What you said, newest first, at most [`VIEW_LIMIT`].
     pub requests: Vec<Request>,
+    /// Every entity, by key.
+    #[serde(default)]
+    pub entities: Vec<Entity>,
 }
 
 /// What a patch puts in the view.
@@ -286,6 +561,7 @@ pub struct View {
 pub enum Item {
     Request(Request),
     Card(Card),
+    Entity(Entity),
 }
 
 /// One change to the view: what's at `key` is now `value` (`None`: it's gone). Applied in order
@@ -324,7 +600,7 @@ pub struct Problem {
 pub enum ProblemCode {
     /// Nothing to say: the text was blank.
     Blank,
-    /// No such card in the inbox (or no such key at all).
+    /// No such card in the inbox, entity or message (or no such key at all).
     NotFound,
     /// The card isn't up: it's answered or snoozed.
     NotUp,
@@ -373,6 +649,7 @@ impl View {
         self.cursor = patch.cursor;
         self.requests.retain(|r| r.key != patch.key);
         self.cards.retain(|c| c.key != patch.key);
+        self.entities.retain(|e| !matches!(&patch.key, Key::Entity(k) if *k == e.key));
         match &patch.value {
             Some(Item::Request(r)) => {
                 let at = self.requests.iter().position(|x| x.seq < r.seq).unwrap_or(self.requests.len());
@@ -382,6 +659,10 @@ impl View {
             Some(Item::Card(c)) => {
                 let at = self.cards.partition_point(|x| card_order(x, c) == Ordering::Less);
                 self.cards.insert(at, c.clone());
+            }
+            Some(Item::Entity(e)) => {
+                let at = self.entities.partition_point(|x| x.key < e.key);
+                self.entities.insert(at, e.clone());
             }
             None => {}
         }
@@ -413,7 +694,10 @@ mod tests {
                 options: vec![],
                 suggested: None,
                 why: None,
+                about: vec![],
+                from: vec![],
             },
+            sources: vec![],
         }
     }
 
@@ -431,7 +715,7 @@ mod tests {
         v.apply(&patch(1, Key::Request(1), Some(Item::Request(req(1)))));
         v.apply(&patch(2, Key::Request(2), Some(Item::Request(req(2)))));
         v.apply(&patch(2, Key::Request(2), None));
-        assert_eq!(v.requests.iter().map(|r| r.key).collect::<Vec<_>>(), [Key::Request(2), Key::Request(1)]);
+        assert_eq!(v.requests.iter().map(|r| r.key.clone()).collect::<Vec<_>>(), [Key::Request(2), Key::Request(1)]);
         v.apply(&patch(3, Key::Request(1), None));
         assert_eq!(v.requests.len(), 1);
         assert_eq!(v.cursor, 3);
@@ -448,7 +732,7 @@ mod tests {
             card(5, CardKind::Note, Priority::P3),
         ];
         for c in &cards {
-            v.apply(&patch(c.seq, c.key, Some(Item::Card(c.clone()))));
+            v.apply(&patch(c.seq, c.key.clone(), Some(Item::Card(c.clone()))));
         }
         assert_eq!(keys(&v), ["c3", "c4", "c2", "c1", "c5"]);
         v.apply(&patch(6, Key::Card(4), None));
@@ -520,6 +804,22 @@ mod tests {
         }
         assert!(serde_json::from_str::<Key>("\"nope\"").unwrap_err().to_string().contains("nope"));
         assert!(serde_json::from_str::<Key>("34").is_err(), "a key is a string");
+    }
+
+    #[test]
+    fn an_entity_key_reads_back_as_written_and_says_its_kind() {
+        for (s, kind) in [
+            ("person:U0123", EntityKind::Person),
+            ("ref:github/acme/app#43", EntityKind::Ref),
+            ("project:pico/desktop", EntityKind::Project),
+            ("context:work", EntityKind::Context),
+        ] {
+            let key: Key = s.parse().unwrap();
+            let Key::Entity(entity) = &key else { panic!("{s}") };
+            assert_eq!(entity.kind(), kind);
+            assert_eq!(key.to_string(), s);
+            assert_eq!(serde_json::from_str::<Key>(&format!("\"{s}\"")).unwrap(), key);
+        }
     }
 
     #[test]

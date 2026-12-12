@@ -36,7 +36,7 @@ const up = (c: Card) => ({ cursor: c.seq, key: c.key, value: { item: 'card' as c
 
 describe('the view', () => {
   it('keeps newest first, skips what it has, and drops what goes', () => {
-    let v: View = { cursor: 0, cards: [], requests: [] }
+    let v: View = { cursor: 0, cards: [], requests: [], entities: [] }
     v = apply(v, { cursor: 1, key: 'k1', value: asItem(req(1, 'a')) })
     v = apply(v, { cursor: 2, key: 'k2', value: asItem(req(2, 'b')) })
     expect(v.requests.map((r) => r.text)).toEqual(['b', 'a'])
@@ -44,8 +44,31 @@ describe('the view', () => {
     expect(apply(v, { cursor: 3, key: 'k1', value: null }).requests.map((r) => r.text)).toEqual(['b'])
   })
 
+  it('keeps entities by key, an entity changed replacing what was, the cards untouched', () => {
+    let v: View = { cursor: 0, cards: [], requests: [], entities: [] }
+    const pr = (state: 'open' | 'merged'): Item => ({
+      item: 'entity',
+      key: 'ref:github/acme/app#518',
+      type: 'ref',
+      kind: 'pull',
+      title: 'Retry jobs',
+      state,
+    })
+    v = apply(v, { cursor: 1, key: 'ref:github/acme/app#518', value: pr('open') })
+    v = apply(v, {
+      cursor: 2,
+      key: 'person:ana',
+      value: { item: 'entity', key: 'person:ana', type: 'person', name: 'Ana' },
+    })
+    const cards = v.cards
+    v = apply(v, { cursor: 3, key: 'ref:github/acme/app#518', value: pr('merged') })
+    expect(v.entities.map((e) => e.key)).toEqual(['person:ana', 'ref:github/acme/app#518'])
+    expect(v.entities[1]).toMatchObject({ state: 'merged' })
+    expect(v.cards).toBe(cards)
+  })
+
   it(`holds at most ${VIEW_LIMIT}`, () => {
-    let v: View = { cursor: 0, cards: [], requests: [] }
+    let v: View = { cursor: 0, cards: [], requests: [], entities: [] }
     for (let i = 1; i <= VIEW_LIMIT + 5; i++) v = apply(v, { cursor: i, key: `k${i}`, value: asItem(req(i, `${i}`)) })
     expect(v.requests.length).toBe(VIEW_LIMIT)
     expect(v.requests[0].text).toBe(`${VIEW_LIMIT + 5}`)
@@ -85,7 +108,10 @@ describe('the panel', () => {
   })
 
   it('picks rows with up and down, within the rows there are', () => {
-    let s = reduce(initial, { type: 'loaded', view: { cursor: 2, cards: [], requests: [req(2, 'b'), req(1, 'a')] } })
+    let s = reduce(initial, {
+      type: 'loaded',
+      view: { cursor: 2, cards: [], requests: [req(2, 'b'), req(1, 'a')], entities: [] },
+    })
     s = reduce(reduce(reduce(s, { type: 'down' }), { type: 'down' }), { type: 'down' })
     expect(s.selected).toBe('k1')
     s = reduce(reduce(s, { type: 'up' }), { type: 'up' })
@@ -101,7 +127,7 @@ describe('the panel', () => {
 
 describe('cards', () => {
   it('show urgent first, then decisions, then the newest, as the hub orders them', () => {
-    let v: View = { cursor: 0, cards: [], requests: [] }
+    let v: View = { cursor: 0, cards: [], requests: [], entities: [] }
     for (const c of [
       card(1, 'note', 'p2'),
       card(2, 'choice', 'p2'),
@@ -117,7 +143,7 @@ describe('cards', () => {
   it('come before what you said, and a card arriving above never moves your pick', () => {
     let s = reduce(initial, {
       type: 'loaded',
-      view: { cursor: 2, cards: [card(2, 'note', 'p2')], requests: [req(1, 'a')] },
+      view: { cursor: 2, cards: [card(2, 'note', 'p2')], requests: [req(1, 'a')], entities: [] },
     })
     expect(rows(s, 0).map((r) => r.id)).toEqual(['c2', 'k1'])
     s = reduce(reduce(s, { type: 'down' }), { type: 'down' })
@@ -131,7 +157,7 @@ describe('cards', () => {
   it('open by key, and close once answered or gone; a pick that went keeps its place', () => {
     let s = reduce(initial, {
       type: 'loaded',
-      view: { cursor: 2, cards: [card(2, 'choice', 'p1'), card(1, 'note', 'p2')], requests: [] },
+      view: { cursor: 2, cards: [card(2, 'choice', 'p1'), card(1, 'note', 'p2')], requests: [], entities: [] },
     })
     s = reduce(s, { type: 'open', key: 'c2' })
     expect([s.selected, openCard(s)?.key]).toEqual(['c2', 'c2'])
@@ -153,6 +179,7 @@ describe('cards', () => {
 describe('the lens', () => {
   const view: View = {
     cursor: 9,
+    entities: [],
     cards: [
       card(5, 'choice', 'p0', { title: 'The deploy stopped', at: 500 }),
       card(4, 'note', 'p1', { title: 'PR merged', at: 400, state: 'up', new: false } as Partial<Card>),

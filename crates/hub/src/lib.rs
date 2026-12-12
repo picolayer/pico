@@ -8,6 +8,7 @@ mod hub;
 mod model;
 mod requests;
 pub mod server;
+mod world;
 
 pub use hub::{CardError, HOLD_MS, Hub, SayError};
 

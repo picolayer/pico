@@ -1,106 +1,347 @@
-[
-  {
-    "kind": "choice",
-    "priority": "p0",
-    "title": "The ingest-api deploy stopped at a migration",
-    "summary": "Lock timeout on migration 0042; nothing was applied",
-    "blocks": [
-      {
-        "type": "facts",
-        "facts": [
-          { "label": "Service", "value": "ingest-api" },
-          { "label": "Step", "value": "migrate 0042_events_index" },
-          { "label": "Error", "value": "lock timeout after 30 s", "tone": "bad" },
-          { "label": "Applied", "value": "nothing", "tone": "ok" }
-        ]
-      },
-      {
-        "type": "text",
-        "text": "The migration waited on a lock held by last night's backfill, which finished at 09:12. A retry now should go through."
-      }
-    ],
-    "options": [
-      { "id": "retry", "label": "Retry the migration" },
-      { "id": "rollback", "label": "Roll back the deploy" },
-      { "id": "leave", "label": "Leave it, I'll look" }
-    ],
-    "suggested": "retry",
-    "why": "The lock is gone and nothing was applied, so a retry is safe."
-  },
-  {
-    "kind": "choice",
-    "priority": "p1",
-    "title": "Sam asks if the auth change can wait until Monday",
-    "summary": "Their app ships Friday, and the new token format breaks its login",
-    "blocks": [
-      {
-        "type": "text",
-        "text": "Sam in #mobile: “Can the auth change land Monday instead? Our release goes out Friday and the new token format breaks login on the current app.”"
-      }
-    ],
-    "options": [
-      { "id": "monday", "label": "Yes, Monday" },
-      { "id": "today", "label": "No, today" },
-      { "id": "flag", "label": "Today, behind a flag" }
-    ],
-    "suggested": "flag",
-    "why": "Friday's release keeps working, and the change still lands today."
-  },
-  {
-    "kind": "note",
-    "priority": "p1",
-    "title": "PR #518 merged: retry jobs with backoff",
-    "summary": "12 of 12 checks passed; on staging now",
-    "blocks": [
-      {
-        "type": "facts",
-        "facts": [
-          { "label": "Checks", "value": "12 of 12 passed", "tone": "ok" },
-          { "label": "Reviews", "value": "2 approvals", "tone": "ok" },
-          { "label": "Staging", "value": "deployed 10:41", "tone": "ok" }
-        ]
-      }
-    ]
-  },
-  {
-    "kind": "choice",
-    "priority": "p2",
-    "title": "A name for the new settings section",
-    "summary": "It holds the theme, the font and the view",
-    "options": [
-      { "id": "appearance", "label": "Appearance" },
-      { "id": "look", "label": "Look" },
-      { "id": "display", "label": "Display" }
-    ],
-    "suggested": "appearance",
-    "why": "It's what macOS calls it, so it's where people look."
-  },
-  {
-    "kind": "note",
-    "priority": "p2",
-    "title": "CI on main is green again",
-    "summary": "The flaky ingest test was a time zone bug, fixed in #521",
-    "blocks": [
-      {
-        "type": "text",
-        "text": "The test built its dates in local time and failed only between midnight and 01:00 UTC. #521 builds them in UTC; the last 40 runs passed."
-      }
-    ]
-  },
-  {
-    "kind": "note",
-    "priority": "p3",
-    "title": "Usage this week: 62% of the Claude plan",
-    "summary": "It resets Monday at 09:00",
-    "blocks": [
-      {
-        "type": "facts",
-        "facts": [
-          { "label": "Used", "value": "62%" },
-          { "label": "Resets", "value": "Monday 09:00" },
-          { "label": "Most", "value": "pico-next, 41%" }
-        ]
-      }
-    ]
-  }
-]
+{
+  "entities": [
+    {
+      "key": "context:work",
+      "type": "context",
+      "name": "Work"
+    },
+    {
+      "key": "context:personal",
+      "type": "context",
+      "name": "Personal"
+    },
+    {
+      "key": "project:acme/platform",
+      "type": "project",
+      "name": "platform",
+      "url": "https://github.com/acme/platform"
+    },
+    {
+      "key": "project:acme/platform/ingest-api",
+      "type": "project",
+      "name": "ingest-api",
+      "part_of": "project:acme/platform"
+    },
+    {
+      "key": "project:acme/platform/auth",
+      "type": "project",
+      "name": "auth",
+      "part_of": "project:acme/platform"
+    },
+    {
+      "key": "project:acme/mobile",
+      "type": "project",
+      "name": "mobile",
+      "url": "https://github.com/acme/mobile"
+    },
+    {
+      "key": "project:pico",
+      "type": "project",
+      "name": "pico"
+    },
+    {
+      "key": "project:pico/desktop",
+      "type": "project",
+      "name": "desktop",
+      "part_of": "project:pico"
+    },
+    {
+      "key": "person:sam",
+      "type": "person",
+      "name": "Sam Ortiz",
+      "handle": "sam"
+    },
+    {
+      "key": "person:ana",
+      "type": "person",
+      "name": "Ana Kovač",
+      "handle": "ana"
+    },
+    {
+      "key": "person:jo",
+      "type": "person",
+      "name": "Jo Baker",
+      "handle": "jo"
+    },
+    {
+      "key": "ref:github/acme/platform#512",
+      "type": "ref",
+      "kind": "issue",
+      "title": "Migrations time out behind the backfill",
+      "state": "open",
+      "repo": "acme/platform",
+      "number": 512,
+      "url": "https://github.com/acme/platform/issues/512"
+    },
+    {
+      "key": "ref:github/acme/platform#518",
+      "type": "ref",
+      "kind": "pull",
+      "title": "Retry jobs with backoff",
+      "state": "merged",
+      "repo": "acme/platform",
+      "number": 518,
+      "checks": "passing",
+      "url": "https://github.com/acme/platform/pull/518"
+    },
+    {
+      "key": "ref:github/acme/platform#521",
+      "type": "ref",
+      "kind": "pull",
+      "title": "Fix the time zone in the ingest test",
+      "state": "merged",
+      "repo": "acme/platform",
+      "number": 521,
+      "checks": "passing",
+      "url": "https://github.com/acme/platform/pull/521"
+    },
+    {
+      "key": "ref:github/acme/platform#530",
+      "type": "ref",
+      "kind": "pull",
+      "title": "New token format",
+      "state": "open",
+      "repo": "acme/platform",
+      "number": 530,
+      "checks": "failing",
+      "url": "https://github.com/acme/platform/pull/530"
+    }
+  ],
+  "heard": [
+    {
+      "id": "deploy",
+      "source": "slack",
+      "conversation": "#deploys",
+      "name": "deploy-bot",
+      "text": "ingest-api deploy 2026.12.11-3 failed at migrate 0042_events_index: lock timeout after 30s",
+      "url": "https://acme.slack.com/archives/C0DEPLOY/p1765440000"
+    },
+    {
+      "id": "sam",
+      "source": "slack",
+      "conversation": "#mobile",
+      "name": "Sam Ortiz",
+      "person": "person:sam",
+      "text": "Can the auth change land Monday instead? Our release goes out Friday and the new token format breaks login on the current app.",
+      "url": "https://acme.slack.com/archives/C0MOBILE/p1765441000"
+    },
+    {
+      "id": "merged",
+      "source": "github",
+      "conversation": "acme/platform#518",
+      "name": "Ana Kovač",
+      "person": "person:ana",
+      "text": "Merging: all checks are green and staging looks good.",
+      "url": "https://github.com/acme/platform/pull/518#issuecomment-1"
+    }
+  ],
+  "cards": [
+    {
+      "kind": "choice",
+      "priority": "p0",
+      "title": "The ingest-api deploy stopped at a migration",
+      "summary": "Lock timeout on migration 0042; nothing was applied",
+      "blocks": [
+        {
+          "type": "facts",
+          "facts": [
+            {
+              "label": "Service",
+              "value": "ingest-api"
+            },
+            {
+              "label": "Step",
+              "value": "migrate 0042_events_index"
+            },
+            {
+              "label": "Error",
+              "value": "lock timeout after 30 s",
+              "tone": "bad"
+            },
+            {
+              "label": "Applied",
+              "value": "nothing",
+              "tone": "ok"
+            }
+          ]
+        },
+        {
+          "type": "text",
+          "text": "The migration waited on a lock held by last night's backfill, which finished at 09:12. A retry now should go through."
+        }
+      ],
+      "options": [
+        {
+          "id": "retry",
+          "label": "Retry the migration"
+        },
+        {
+          "id": "rollback",
+          "label": "Roll back the deploy"
+        },
+        {
+          "id": "leave",
+          "label": "Leave it, I'll look"
+        }
+      ],
+      "suggested": "retry",
+      "why": "The lock is gone and nothing was applied, so a retry is safe.",
+      "about": [
+        "context:work",
+        "project:acme/platform/ingest-api",
+        "ref:github/acme/platform#512",
+        "person:jo"
+      ],
+      "from": [
+        "deploy"
+      ]
+    },
+    {
+      "kind": "choice",
+      "priority": "p1",
+      "title": "Sam asks if the auth change can wait until Monday",
+      "summary": "Their app ships Friday, and the new token format breaks its login",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "Sam in #mobile: “Can the auth change land Monday instead? Our release goes out Friday and the new token format breaks login on the current app.”"
+        }
+      ],
+      "options": [
+        {
+          "id": "monday",
+          "label": "Yes, Monday"
+        },
+        {
+          "id": "today",
+          "label": "No, today"
+        },
+        {
+          "id": "flag",
+          "label": "Today, behind a flag"
+        }
+      ],
+      "suggested": "flag",
+      "why": "Friday's release keeps working, and the change still lands today.",
+      "about": [
+        "context:work",
+        "project:acme/platform/auth",
+        "ref:github/acme/platform#530",
+        "person:sam",
+        "person:ana"
+      ],
+      "from": [
+        "sam"
+      ]
+    },
+    {
+      "kind": "note",
+      "priority": "p1",
+      "title": "PR #518 merged: retry jobs with backoff",
+      "summary": "12 of 12 checks passed; on staging now",
+      "blocks": [
+        {
+          "type": "facts",
+          "facts": [
+            {
+              "label": "Checks",
+              "value": "12 of 12 passed",
+              "tone": "ok"
+            },
+            {
+              "label": "Reviews",
+              "value": "2 approvals",
+              "tone": "ok"
+            },
+            {
+              "label": "Staging",
+              "value": "deployed 10:41",
+              "tone": "ok"
+            }
+          ]
+        }
+      ],
+      "about": [
+        "context:work",
+        "project:acme/platform",
+        "ref:github/acme/platform#518",
+        "person:ana"
+      ],
+      "from": [
+        "merged"
+      ]
+    },
+    {
+      "kind": "choice",
+      "priority": "p2",
+      "title": "A name for the new settings section",
+      "summary": "It holds the theme, the font and the view",
+      "options": [
+        {
+          "id": "appearance",
+          "label": "Appearance"
+        },
+        {
+          "id": "look",
+          "label": "Look"
+        },
+        {
+          "id": "display",
+          "label": "Display"
+        }
+      ],
+      "suggested": "appearance",
+      "why": "It's what macOS calls it, so it's where people look.",
+      "about": [
+        "context:work",
+        "project:pico/desktop"
+      ]
+    },
+    {
+      "kind": "note",
+      "priority": "p2",
+      "title": "CI on main is green again",
+      "summary": "The flaky ingest test was a time zone bug, fixed in #521",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "The test built its dates in local time and failed only between midnight and 01:00 UTC. #521 builds them in UTC; the last 40 runs passed."
+        }
+      ],
+      "about": [
+        "context:work",
+        "project:acme/platform",
+        "ref:github/acme/platform#521",
+        "person:jo"
+      ]
+    },
+    {
+      "kind": "note",
+      "priority": "p3",
+      "title": "Usage this week: 62% of the Claude plan",
+      "summary": "It resets Monday at 09:00",
+      "blocks": [
+        {
+          "type": "facts",
+          "facts": [
+            {
+              "label": "Used",
+              "value": "62%"
+            },
+            {
+              "label": "Resets",
+              "value": "Monday 09:00"
+            },
+            {
+              "label": "Most",
+              "value": "pico-next, 41%"
+            }
+          ]
+        }
+      ],
+      "about": [
+        "context:personal"
+      ]
+    }
+  ]
+}

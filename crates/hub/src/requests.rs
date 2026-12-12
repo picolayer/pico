@@ -15,7 +15,7 @@ impl Requests {
     pub fn apply(&mut self, e: &Event) -> Option<Key> {
         let Kind::Said { text } = &e.kind else { return None };
         let r = said(e.seq, e.at, Arc::clone(text));
-        let key = r.key;
+        let key = r.key.clone();
         self.by_seq.insert(r.seq, r);
         Some(key)
     }

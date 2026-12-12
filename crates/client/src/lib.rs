@@ -2,7 +2,10 @@
 //! calls it.
 
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, Card, CardContent, Health, Key, Listening, Patch, Problem, Request, Say, Snooze, View};
+use pico_protocol::{
+    Answer, Card, CardContent, Entity, Health, Heard, Key, Listening, Message, Patch, Problem, Request, Say, Snooze,
+    View,
+};
 use serde::de::DeserializeOwned;
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
@@ -56,28 +59,38 @@ impl Client {
         read(self.post("/v1/cards").send_json(card)?)
     }
 
+    /// What's known of an entity now (all of it).
+    pub fn claim(&self, entity: &Entity) -> Result<Entity> {
+        read(self.post("/v1/entities").send_json(entity)?)
+    }
+
+    /// A message heard elsewhere, for cards to come from.
+    pub fn hear(&self, message: &Heard) -> Result<Message> {
+        read(self.post("/v1/heard").send_json(message)?)
+    }
+
     /// You opened card `key`.
-    pub fn open_card(&self, key: Key) -> Result<Card> {
+    pub fn open_card(&self, key: &Key) -> Result<Card> {
         read(self.post(&format!("/v1/cards/{key}/open")).send_empty()?)
     }
 
     /// Answer card `key`: held for a few seconds, then it counts.
-    pub fn answer(&self, key: Key, answer: &Answer) -> Result<Card> {
+    pub fn answer(&self, key: &Key, answer: &Answer) -> Result<Card> {
         read(self.post(&format!("/v1/cards/{key}/answer")).send_json(answer)?)
     }
 
     /// Take back the answer to card `key` while it's held.
-    pub fn undo(&self, key: Key) -> Result<Card> {
+    pub fn undo(&self, key: &Key) -> Result<Card> {
         read(self.post(&format!("/v1/cards/{key}/undo")).send_empty()?)
     }
 
     /// Snooze card `key` until `until` (ms since the epoch), or with none until it's brought back.
-    pub fn snooze(&self, key: Key, until: Option<i64>) -> Result<Card> {
+    pub fn snooze(&self, key: &Key, until: Option<i64>) -> Result<Card> {
         read(self.post(&format!("/v1/cards/{key}/snooze")).send_json(Snooze { until })?)
     }
 
     /// Bring snoozed card `key` back now.
-    pub fn unsnooze(&self, key: Key) -> Result<Card> {
+    pub fn unsnooze(&self, key: &Key) -> Result<Card> {
         read(self.post(&format!("/v1/cards/{key}/unsnooze")).send_empty()?)
     }
 

@@ -40,6 +40,47 @@ export type CardState =
   | { state: 'held'; answer: Answer; until: number }
   | { state: 'later'; until?: number }
 
+/** What kind of thing an entity is: the start of its key (`person:U0123`). */
+export type EntityKind = 'person' | 'project' | 'context' | 'ref'
+
+export type RefState = 'open' | 'draft' | 'merged' | 'closed'
+export type Checks = 'pending' | 'passing' | 'failing'
+
+/** Something cards are about, as last said of it: a person, a project (a subproject is `part_of`
+ * one), a context (work, personal), a PR or an issue. */
+export type Entity = { key: string } & (
+  | { type: 'person'; name: string; handle?: string }
+  | { type: 'project'; name: string; part_of?: string; url?: string }
+  | { type: 'context'; name: string }
+  | {
+      type: 'ref'
+      kind: 'pull' | 'issue'
+      title: string
+      state: RefState
+      repo?: string
+      number?: number
+      checks?: Checks
+      url?: string
+    }
+)
+
+export type EntityOf<T extends EntityKind> = Extract<Entity, { type: T }>
+
+/** A message a card came from, as it was said: in Pico (`source` "pico"), or heard elsewhere
+ * (Slack, GitHub). Someone else's words: shown as a quote, never acted on. */
+export interface Message {
+  key: string
+  source: string
+  /** Where there: `#pico-dev`, a DM, an issue's thread. */
+  conversation?: string
+  /** Who said it, as they're named there; `person` if Pico knows them. */
+  name: string
+  person?: string
+  text: string
+  at?: number
+  url?: string
+}
+
 export interface CardContent {
   kind: CardKind
   priority: Priority
@@ -51,6 +92,10 @@ export interface CardContent {
   suggested?: string
   /** Why that one. */
   why?: string
+  /** What it's about, by key: its project and context, PRs and issues, people. */
+  about?: string[]
+  /** The messages it came from, by key. */
+  from?: string[]
 }
 
 /** A card, as the inbox shows it. */
@@ -59,6 +104,8 @@ export type Card = {
   seq: number
   /** When it went up, in ms since the epoch. */
   at: number
+  /** The messages in `from`, as they were said. */
+  sources?: Message[]
 } & CardState &
   CardContent
 
@@ -67,9 +114,11 @@ export interface View {
   cursor: number
   cards: Card[]
   requests: Request[]
+  /** Every entity, by key. */
+  entities: Entity[]
 }
 
-export type Item = ({ item: 'request' } & Request) | ({ item: 'card' } & Card)
+export type Item = ({ item: 'request' } & Request) | ({ item: 'card' } & Card) | ({ item: 'entity' } & Entity)
 
 /** One change: what's at `key` is now `value` (null: it's gone). */
 export interface Patch {
@@ -94,7 +143,7 @@ export interface Health {
 /** The most requests a view holds. */
 export const VIEW_LIMIT = 200
 
-export const EMPTY_VIEW: View = { cursor: 0, cards: [], requests: [] }
+export const EMPTY_VIEW: View = { cursor: 0, cards: [], requests: [], entities: [] }
 
 const RANK: Record<Priority, number> = { p0: 0, p1: 1, p2: 2, p3: 3 }
 
@@ -133,6 +182,16 @@ export function apply(view: View, patch: Patch): View {
   if (patch.cursor <= view.cursor) return view
   const requests = view.requests.filter((r) => r.key !== patch.key)
   const cards = view.cards.filter((c) => c.key !== patch.key)
+  // An entity's patch changes only the entities: the rest stay the same lists.
+  if (patch.key.includes(':')) {
+    const entities = (view.entities ?? []).filter((e) => e.key !== patch.key)
+    if (patch.value?.item === 'entity') {
+      const { item: _, ...e } = patch.value
+      const at = entities.findIndex((x) => x.key > e.key)
+      entities.splice(at === -1 ? entities.length : at, 0, e as Entity)
+    }
+    return { ...view, cursor: patch.cursor, entities }
+  }
   const value = patch.value
   if (value?.item === 'request') {
     const { item: _, ...r } = value
@@ -143,5 +202,5 @@ export function apply(view: View, patch: Patch): View {
     const at = cards.findIndex((x) => cardOrder(x, c) > 0)
     cards.splice(at === -1 ? cards.length : at, 0, c)
   }
-  return { cursor: patch.cursor, cards, requests: requests.slice(0, VIEW_LIMIT) }
+  return { ...view, cursor: patch.cursor, cards, requests: requests.slice(0, VIEW_LIMIT) }
 }

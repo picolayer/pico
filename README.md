@@ -50,7 +50,8 @@ yours too, is drawn to them.
 
 Cards: until Pico's lead puts them up, `target/release/pico-hub demo` puts up a few examples in
 the running hub, and `pico-hub card FILE` one of your own (its content as JSON, as in
-`crates/hub/src/demo.json`). In the inbox, ↑ and ↓ pick, → or Return opens, Return takes the
+`crates/hub/src/demo.json`, which also has the people, projects, PRs and messages its cards are
+about and came from). In the inbox, ↑ and ↓ pick, → or Return opens, Return takes the
 suggestion (a note's Done), ⌘1–⌘9 take any option, ← or Esc closes, and ⌘Z takes an answer back
 while it's held (5 s). ⌘S snoozes the card picked, as the button at a card's end does under the
 pointer: a time from the menu (soonest first), Indefinitely, or Custom… (a day and time, or a

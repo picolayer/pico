@@ -10,7 +10,7 @@
 use anyhow::{Context as _, Result};
 use clap::{Args, Parser, Subcommand};
 use pico_hub::{HOLD_MS, Hub, default_dir, server};
-use pico_protocol::{CardContent, Listening};
+use pico_protocol::{CardContent, Entity, Heard, Listening};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -113,12 +113,42 @@ fn card(dir: &Path, file: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The examples: what they're about, the messages they came from (each named in `demo.json` by a
+/// local id, `from` naming them so), and the cards.
+#[derive(serde::Deserialize)]
+struct Demo {
+    entities: Vec<Entity>,
+    heard: Vec<DemoHeard>,
+    cards: Vec<serde_json::Value>,
+}
+
+#[derive(serde::Deserialize)]
+struct DemoHeard {
+    id: String,
+    #[serde(flatten)]
+    message: Heard,
+}
+
 /// Put up the examples, as the hub running for `dir` would show real ones.
 fn demo(dir: &Path) -> Result<()> {
     let client = pico_client::Client::from_dir(dir)?;
-    let cards: Vec<CardContent> = serde_json::from_str(DEMO).context("the demo cards")?;
-    for content in &cards {
-        let card = client.put_up(content)?;
+    let demo: Demo = serde_json::from_str(DEMO).context("the demo")?;
+    for entity in &demo.entities {
+        client.claim(entity)?;
+    }
+    let mut heard = std::collections::HashMap::new();
+    for h in &demo.heard {
+        heard.insert(h.id.as_str(), client.hear(&h.message)?.key.to_string());
+    }
+    for mut card in demo.cards {
+        if let Some(from) = card.get_mut("from").and_then(|f| f.as_array_mut()) {
+            for id in from.iter_mut() {
+                let key = id.as_str().and_then(|i| heard.get(i)).context("a demo card names a message it hasn't")?;
+                *id = key.clone().into();
+            }
+        }
+        let content: CardContent = serde_json::from_value(card).context("a demo card")?;
+        let card = client.put_up(&content)?;
         tracing::info!(key = %card.key, "up: {}", card.content.title);
     }
     Ok(())

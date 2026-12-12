@@ -174,20 +174,22 @@ fn a_card_put_up_is_answered_and_closes_by_itself_once_its_hold_is_over() {
         options: vec![CardOption { id: "retry".into(), label: "Retry".into() }],
         suggested: Some("retry".into()),
         why: None,
+        about: vec![],
+        from: vec![],
     };
     let card = hub.client.put_up(&content).unwrap();
     assert_eq!(hub.client.view().unwrap().cards, vec![card.clone()]);
-    assert!(!hub.client.open_card(card.key).unwrap().is_new());
-    let held = hub.client.answer(card.key, &Answer::Chose { option: "retry".into() }).unwrap();
+    assert!(!hub.client.open_card(&card.key).unwrap().is_new());
+    let held = hub.client.answer(&card.key, &Answer::Chose { option: "retry".into() }).unwrap();
     assert!(matches!(held.state, CardState::Held { .. }));
-    assert!(hub.client.answer(card.key, &Answer::Done).is_err(), "answered once");
+    assert!(hub.client.answer(&card.key, &Answer::Done).is_err(), "answered once");
 
     // Heard on the stream until it's gone: closed by the hub once the hold was over. (A client
     // that joins late hears the card as it is then, not each step before.)
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {
         let p = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).expect("the card closes");
-        assert_eq!(p.key, card.key);
+        assert_eq!(p.key, card.key.clone());
         if p.value.is_none() {
             break;
         }
@@ -208,9 +210,14 @@ fn pico_hub_demo_puts_example_cards_up_in_the_running_hub() {
         .status()
         .unwrap();
     assert!(status.success());
-    let cards = hub.client.view().unwrap().cards;
+    let view = hub.client.view().unwrap();
+    let cards = view.cards;
     assert!(cards.len() >= 5, "{} cards", cards.len());
     assert_eq!(cards[0].content.priority, Priority::P0, "the most urgent first");
+    // What they're about, and where they came from, over the API.
+    assert!(view.entities.len() >= 10, "{} entities", view.entities.len());
+    assert!(cards.iter().all(|c| !c.content.about.is_empty()), "each is about something");
+    assert_eq!(&*cards[0].sources[0].heard.source, "slack");
 }
 
 #[test]
@@ -247,12 +254,14 @@ fn a_card_snoozed_over_the_api_comes_back_by_itself_when_its_time_comes() {
         options: vec![],
         suggested: None,
         why: None,
+        about: vec![],
+        from: vec![],
     };
     let card = hub.client.put_up(&content).unwrap();
     let now =
         i64::try_from(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis()).unwrap();
-    assert!(hub.client.snooze(card.key, Some(now - 1)).unwrap_err().to_string().contains("passed"));
-    let snoozed = hub.client.snooze(card.key, Some(now + 300)).unwrap();
+    assert!(hub.client.snooze(&card.key, Some(now - 1)).unwrap_err().to_string().contains("passed"));
+    let snoozed = hub.client.snooze(&card.key, Some(now + 300)).unwrap();
     assert!(matches!(snoozed.state, CardState::Later { until: Some(_) }));
 
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -265,8 +274,8 @@ fn a_card_snoozed_over_the_api_comes_back_by_itself_when_its_time_comes() {
             break;
         }
     }
-    hub.client.snooze(card.key, None).unwrap();
-    assert_eq!(hub.client.unsnooze(card.key).unwrap().state, CardState::Up { new: false });
+    hub.client.snooze(&card.key, None).unwrap();
+    assert_eq!(hub.client.unsnooze(&card.key).unwrap().state, CardState::Up { new: false });
 }
 
 #[test]
@@ -310,9 +319,11 @@ fn pico_hub_with_no_command_serves_holding_answers_as_pico_hold_ms_says() {
         options: vec![],
         suggested: None,
         why: None,
+        about: vec![],
+        from: vec![],
     };
     let card = hub.client.put_up(&content).unwrap();
-    let held = hub.client.answer(card.key, &Answer::Done).unwrap();
+    let held = hub.client.answer(&card.key, &Answer::Done).unwrap();
     let CardState::Held { until, .. } = held.state else { panic!("{:?}", held.state) };
     assert!(until - card.at >= 59_000, "held for a minute, not the default 5 s: {}", until - card.at);
 }

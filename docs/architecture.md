@@ -30,16 +30,21 @@ Rust.
 
 | Crate / file | Does |
 |---|---|
-| `protocol` | What hub and clients say: `View`, `Patch`, `Card`, `CardState` (up, held, later), intents (`Say`, `Answer`, `Snooze`), `Problem` (an error code a client can put in its own words). |
+| `protocol` | What hub and clients say: `View`, `Patch`, `Card`, `CardState` (up, held, later), `Entity` (person, project, context, ref), `Heard` / `Message`, intents (`Say`, `Answer`, `Snooze`), `Problem` (an error code a client can put in its own words). |
 | `hub/src/events.rs` | The log: an append-only SQLite table (triggers refuse updates and deletes). `Kind` is every event. |
-| `hub/src/model.rs`, `cards.rs`, `requests.rs` | The view, built one event at a time. `Cards::next_due` / `next_time` say which held answer closes or snoozed card wakes next. |
+| `hub/src/model.rs`, `cards.rs`, `requests.rs`, `world.rs` | The view, built one event at a time. `Cards::next_due` / `next_time` say which held answer closes or snoozed card wakes next. `World` keeps the entities (each as last claimed) and every message, said or heard. |
 | `hub/src/hub.rs` | `Hub`: checks an intent, appends its event, applies it, broadcasts the patch — under one lock, so clients hear changes in log order. `settle()` closes held cards and wakes snoozed ones whose time has come. |
 | `hub/src/server.rs` | The axum API behind a bearer token, the SSE stream (resumable from a cursor), and the task that settles cards on time. |
 | `hub/src/main.rs` | `pico-hub serve | card | demo`. |
 | `client` | A blocking Rust client of the API (used by the hub's end-to-end tests). |
 
-Keys: a card is `c<seq>` (the event that put it up), what you said is `m<seq>`. Developer mode
-shows them on rows.
+Keys: a card is `c<seq>` (the event that put it up), a message `m<seq>` (what you said, or what
+Pico heard elsewhere: `POST /v1/heard`), and an entity its own key, `kind:id` (`person:U0123`,
+`project:acme/app/ingest`, `ref:github/acme/app#43`, `context:work`: `POST /v1/entities`, which
+replaces what was known). A card names what it's `about` (entities) and what it came `from`
+(messages); both must be known first, and the view carries the card's messages with it
+(`sources`: they never change) and every entity once (`entities`: they do, a PR merging say).
+Developer mode shows card keys on rows.
 
 ## The desktop app (`desktop/src/`)
 

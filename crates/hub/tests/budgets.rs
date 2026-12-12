@@ -38,6 +38,8 @@ fn card(i: usize) -> CardContent {
             .collect(),
         suggested: (i.is_multiple_of(2)).then(|| "retry".into()),
         why: None,
+        about: vec![],
+        from: vec![],
     }
 }
 
@@ -60,9 +62,9 @@ fn the_hub_keeps_its_budgets_with_100k_events() {
         i += 1;
         hub.put_up(card(i)).unwrap();
     });
-    let mut next = keys.iter().copied();
+    let mut next = keys.iter().cloned();
     let answer = p95(200, || {
-        hub.answer(next.next().unwrap(), Answer::Done).unwrap();
+        hub.answer(&next.next().unwrap(), Answer::Done).unwrap();
     });
     let view = p95(200, || {
         std::hint::black_box(hub.view());

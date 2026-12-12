@@ -30,7 +30,9 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use futures::stream::{self, StreamExt as _};
-use pico_protocol::{Answer, Card, CardContent, Health, Key, Patch, Problem, ProblemCode, Say, Snooze, View};
+use pico_protocol::{
+    Answer, Card, CardContent, Entity, Health, Heard, Key, Message, Patch, Problem, ProblemCode, Say, Snooze, View,
+};
 use serde::Deserialize;
 use std::convert::Infallible;
 use std::sync::Arc;
@@ -53,6 +55,8 @@ fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
     let authed = Router::new()
         .route("/v1/say", post(say))
         .route("/v1/cards", post(put_up))
+        .route("/v1/entities", post(claim))
+        .route("/v1/heard", post(hear))
         .route("/v1/cards/{key}/open", post(open_card))
         .route("/v1/cards/{key}/answer", post(answer))
         .route("/v1/cards/{key}/undo", post(undo))
@@ -191,6 +195,7 @@ impl From<CardError> for Failure {
     fn from(e: CardError) -> Failure {
         let (status, code) = match e {
             CardError::NotFound(_) => (StatusCode::NOT_FOUND, ProblemCode::NotFound),
+            CardError::Unknown(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NotFound),
             CardError::Invalid(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid),
             CardError::NoSuchOption { .. } => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NoSuchOption),
             CardError::NotUp(_) => (StatusCode::CONFLICT, ProblemCode::NotUp),
@@ -244,12 +249,28 @@ async fn put_up(
     Ok(Json(blocking(&s.hub, move |hub| hub.put_up(card)).await??))
 }
 
+async fn claim(
+    State(s): State<AppState>,
+    entity: Result<Json<Entity>, JsonRejection>,
+) -> Result<Json<Entity>, Failure> {
+    let Json(entity) = entity?;
+    Ok(Json(blocking(&s.hub, move |hub| hub.claim(entity)).await??))
+}
+
+async fn hear(
+    State(s): State<AppState>,
+    message: Result<Json<Heard>, JsonRejection>,
+) -> Result<Json<Message>, Failure> {
+    let Json(message) = message?;
+    Ok(Json(blocking(&s.hub, move |hub| hub.hear(message)).await??))
+}
+
 /// The key a card's path names.
 type CardKey = Result<Path<Key>, PathRejection>;
 
 async fn open_card(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
     let Path(key) = key?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.open_card(key)).await??))
+    Ok(Json(blocking(&s.hub, move |hub| hub.open_card(&key)).await??))
 }
 
 async fn answer(
@@ -258,12 +279,12 @@ async fn answer(
     answer: Result<Json<Answer>, JsonRejection>,
 ) -> Result<Json<Card>, Failure> {
     let (Path(key), Json(answer)) = (key?, answer?);
-    Ok(Json(blocking(&s.hub, move |hub| hub.answer(key, answer)).await??))
+    Ok(Json(blocking(&s.hub, move |hub| hub.answer(&key, answer)).await??))
 }
 
 async fn undo(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
     let Path(key) = key?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.undo(key)).await??))
+    Ok(Json(blocking(&s.hub, move |hub| hub.undo(&key)).await??))
 }
 
 async fn snooze(
@@ -272,12 +293,12 @@ async fn snooze(
     snooze: Result<Json<Snooze>, JsonRejection>,
 ) -> Result<Json<Card>, Failure> {
     let (Path(key), Json(snooze)) = (key?, snooze?);
-    Ok(Json(blocking(&s.hub, move |hub| hub.snooze(key, snooze.until)).await??))
+    Ok(Json(blocking(&s.hub, move |hub| hub.snooze(&key, snooze.until)).await??))
 }
 
 async fn unsnooze(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
     let Path(key) = key?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.unsnooze(key)).await??))
+    Ok(Json(blocking(&s.hub, move |hub| hub.unsnooze(&key)).await??))
 }
 
 async fn view(State(s): State<AppState>) -> Result<Json<View>, Failure> {
