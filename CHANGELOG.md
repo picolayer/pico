@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Spacers and spaces on cards (Settings → Inbox → Cards → Add spacer, Add space): a spacer sends
+  what follows it to the end of its line, a space moves it by a cell; as many of each as you like,
+  moved like parts and removed by their ×. Nothing goes to the end by itself any more: cards first
+  look as before, with a spacer before the age.
+- People can also show by first name, and with their circle in the tag (circle and username, full
+  name or first name).
 - People on a card show as circles (their picture, `avatar` on a person, or their initials), or
   as tags with their username or full name: Settings → Inbox → Cards → People
   (`[inbox.cards] people`).

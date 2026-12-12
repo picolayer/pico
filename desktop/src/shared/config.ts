@@ -6,11 +6,13 @@ import { LANGUAGES, SaidError } from './i18n'
 import {
   CARD_ICONS,
   CARD_PARTS,
+  FILLERS,
   type CardLines,
   type CardLook,
   MAX_LINES,
   PEOPLE_STYLES,
   defaultCardLook,
+  isFiller,
 } from './cards'
 import { MAX_OPTIONS, type SnoozeOption, defaultSnoozeOptions, parseSnooze, snoozeText } from './snooze'
 import { VISIONS, type Vision } from './legible'
@@ -153,9 +155,10 @@ function parts(v: unknown, where: string): CardLines {
   const lines = (nested ? (v as unknown[][]) : [v]).map((line, l) => {
     const at = nested ? `${where}[${l}]` : where
     if (!Array.isArray(line)) throw new ConfigError((t) => t.problems.notList(at))
-    return line.map((p, i) => oneOf(p, CARD_PARTS, `${at}[${i}]`))
+    return line.map((p, i) => oneOf(p, [...CARD_PARTS, ...FILLERS], `${at}[${i}]`))
   })
-  const all = lines.flat()
+  // Fillers as often as you like; each part once.
+  const all = lines.flat().filter((p) => !isFiller(p))
   const twice = all.find((p, i) => all.indexOf(p) !== i)
   if (twice) throw new ConfigError((t) => t.problems.twice(where, twice))
   if (!all.includes('title')) throw new ConfigError((t) => t.problems.needsTitle(where))
@@ -335,8 +338,9 @@ motion = "${d.accessibility.motion}"
 
 [inbox.cards]
 # What a card shows, left to right: ${CARD_PARTS.join(', ')}. Leave one out and it
-# doesn't show; the title always does. The id shows in developer mode only. One line is a list
-# of parts; up to ${MAX_LINES} lines are a list of them, as here.
+# doesn't show; the title always does. The id shows in developer mode only. "spacer" takes the
+# room left (what follows goes to the end of the line), "space" is one cell; each as often as you
+# like. One line is a list of parts; up to ${MAX_LINES} lines are a list of them, as here.
 show = [${d.inbox.cards.show.map((line) => `[${line.map((p) => `"${p}"`).join(', ')}]`).join(', ')}]
 # Each type's icon, by its name in Lucide (lucide.dev/icons): one of those Settings offers.
 decision_icon = "${d.inbox.cards.decision_icon}"

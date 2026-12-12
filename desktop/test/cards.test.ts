@@ -39,6 +39,11 @@ describe('the parts of a card, as Settings lists them', () => {
     const slots = arranged([['title', 'age'], ['project'], ['people']])
     const on = (p: string) => ['title', 'age', 'project', 'people'].includes(p)
     expect(linesOf(slots, on)).toEqual([['title', 'age'], ['project'], ['people']])
+    // A filler that's there shows, whatever the switches say.
+    expect(linesOf(['title', 'spacer', 'age', 'line2', 'space'], (p) => p === 'title')).toEqual([
+      ['title', 'spacer'],
+      ['space'],
+    ])
     expect(linesOf(withLines(slots, 2), on)).toEqual([
       ['title', 'age'],
       ['project', 'people'],

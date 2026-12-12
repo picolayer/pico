@@ -159,13 +159,13 @@ test('under the pointer the age gives way to Snooze only when it ends the line; 
     await expect(card.locator('.status')).toBeVisible({ visible: !hides })
     // Nothing still shown is under the buttons.
     const feedback = (await card.getByTestId('feedback').boundingBox())!
-    const last = (await card.locator('.parts > *:not(.fill)').last().boundingBox())!
+    const last = (await card.locator('.parts > *:not(.spacer, .space)').last().boundingBox())!
     if (!hides) expect(last.x + last.width).toBeLessThanOrEqual(feedback.x)
     await app.close()
   }
 })
 
-test('people show as Settings says: circles, or tags with their username or full name', async () => {
+test('people show as Settings says: circles, or tags with their username, full or first name, their circle in it or not', async () => {
   const { app, view, dir } = await aboutAuth()
   const people = () => view.getByTestId('card').locator('.more-line .people > *')
   await expect(people()).toHaveText(['AK', 'SO'])
@@ -175,6 +175,14 @@ test('people show as Settings says: circles, or tags with their username or full
   await expect(people().first()).toHaveClass(/tag/)
   writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "name"\n')
   await expect(people()).toHaveText(['Ana Kovač', 'Sam Ortiz'])
+  writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "first-name"\n')
+  await expect(people()).toHaveText(['Ana', 'Sam'])
+  // With their circle in the tag.
+  writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "circle-username"\n')
+  await expect(people()).toHaveText(['AKAna Kovač', 'SO@sam'])
+  await expect(people().locator('.initials')).toHaveCount(2)
+  writeFileSync(join(dir, 'config.toml'), '[inbox.cards]\npeople = "circle-first-name"\n')
+  await expect(people()).toHaveText(['AKAna', 'SOSam'])
   await app.close()
 })
 

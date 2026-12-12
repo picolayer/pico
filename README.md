@@ -39,10 +39,13 @@ settings and apply at once. Appearance: `theme` (pico, graphite, indigo, ink, pa
 `font_size`. Inbox → Cards: what a card shows, on how many lines (one to three) and in what
 order, as a shell prompt is arranged: `show` under `[inbox.cards]`, a list of parts for one line
 or a list of lines (any of id, unread, priority, type, title, summary, age, context, project,
-refs, source, people; the title always; a line with nothing to show for a card takes no room).
+refs, source, people; the title always; a line with nothing to show for a card takes no room;
+and `spacer`, which sends what follows to the end of the line, and `space`, one cell, as often as
+you like).
 Opened, a card shows all of what it's about: the messages it came from, quoted, with a link to
 where they were said; each PR and issue and how it stands; the people. How people show,
-`people`: circle (their picture, or their initials), username or name (a tag). Inbox → Icons: each
+`people`: circle (their picture, or their initials), username, name or first-name (a tag), or
+circle-username, circle-name or circle-first-name (the tag with their circle). Inbox → Icons: each
 type's icon, `decision_icon` and `note_icon` (one of those Settings offers, by Lucide's name).
 A section that can go back to how it first was has ↺ by its name. Inbox →
 Snooze: what every snooze menu offers, `options` under `[inbox.snooze]`, each "in" an amount of

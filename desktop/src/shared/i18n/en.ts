@@ -3,7 +3,7 @@
 // Each function's arguments are given as they come (a title, a number); plurals follow the
 // language's own forms (index.ts, plural).
 
-import type { CardIcon, CardPart } from '../cards'
+import type { CardIcon, CardPart, Filler, PeopleStyle } from '../cards'
 import type { CardKind, Checks, Priority, RefState } from '../protocol'
 import { ago, clock, date, dateClock, dateTime, dayClock, fullDate, monthYear, plural, short, weekday } from './format'
 
@@ -338,7 +338,15 @@ export const en = {
         'card look design customize arrange order move lines unread dot priority type icon title summary age context project pr issue source people restore default',
     },
     people: { label: 'People', words: 'person avatar picture initials username handle name circle' },
-    peopleStyles: { circle: 'Circle', username: 'Username', name: 'Full name' },
+    peopleStyles: {
+      circle: 'Circle',
+      username: 'Username',
+      name: 'Full name',
+      'first-name': 'First name',
+      'circle-username': 'Circle and username',
+      'circle-name': 'Circle and full name',
+      'circle-first-name': 'Circle and first name',
+    } satisfies Record<PeopleStyle, string>,
     icons: { label: 'Icons', words: 'card type decision note icon symbol restore default' },
     developer: {
       section: 'Developer',
@@ -395,6 +403,10 @@ export const en = {
       source: 'Source',
       people: 'People',
     } satisfies Record<CardPart, string>,
+    fillers: { spacer: 'Spacer', space: 'Space' } satisfies Record<Filler, string>,
+    addSpacer: 'Add spacer',
+    addSpace: 'Add space',
+    remove: (part: string) => `Remove ${part}`,
     lines: 'Lines',
     line: (n: number) => `Line ${n}`,
     move: (part: string) => `Move ${part}`,

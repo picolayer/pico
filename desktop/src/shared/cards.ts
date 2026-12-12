@@ -34,11 +34,21 @@ export const CARD_PARTS: CardPart[] = [
   'people',
 ]
 
+/** What spaces a line's parts out, as many as you like of each: a spacer takes all the room left
+ * (what follows it goes to the end of the line, shared with any other spacer on it); a space is
+ * one cell wide. */
+export type Filler = 'spacer' | 'space'
+export const FILLERS: Filler[] = ['spacer', 'space']
+export const isFiller = (p: string): p is Filler => p === 'spacer' || p === 'space'
+
+/** One thing on a line: a part, or what spaces them out. */
+export type LinePart = CardPart | Filler
+
 /** The most lines a card has. */
 export const MAX_LINES = 3
 
 /** What a card shows: its lines, each the parts on it, in order. */
-export type CardLines = CardPart[][]
+export type CardLines = LinePart[][]
 
 /** The icons a type of card can have, by their names in Lucide. */
 export const CARD_ICONS = [
@@ -96,9 +106,24 @@ export const CARD_ICONS = [
 export type CardIcon = (typeof CARD_ICONS)[number]
 
 /** How a card shows its people: each a circle (their picture, or their initials), or a tag with
- * their username, or with their full name. */
-export type PeopleStyle = 'circle' | 'username' | 'name'
-export const PEOPLE_STYLES: PeopleStyle[] = ['circle', 'username', 'name']
+ * their username, full name or first name, that circle in it or not. */
+export type PeopleStyle =
+  | 'circle'
+  | 'username'
+  | 'name'
+  | 'first-name'
+  | 'circle-username'
+  | 'circle-name'
+  | 'circle-first-name'
+export const PEOPLE_STYLES: PeopleStyle[] = [
+  'circle',
+  'username',
+  'name',
+  'first-name',
+  'circle-username',
+  'circle-name',
+  'circle-first-name',
+]
 
 export interface CardLook {
   /** What a card shows, line by line, each left to right: the title always. */
@@ -110,7 +135,7 @@ export interface CardLook {
 
 export const defaultCardLook = (): CardLook => ({
   show: [
-    ['id', 'unread', 'priority', 'type', 'title', 'summary', 'age'],
+    ['id', 'unread', 'priority', 'type', 'title', 'summary', 'spacer', 'age'],
     ['context', 'project', 'refs', 'source', 'people'],
   ],
   decision_icon: 'signpost',
@@ -125,10 +150,10 @@ export function iconOf(look: CardLook, kind: CardKind): CardIcon {
   return kind === 'choice' ? look.decision_icon : look.note_icon
 }
 
-/** A row of Settings' list of parts: a part, or where a line after the first starts. */
-export type Slot = CardPart | `line${2 | 3}`
+/** A row of Settings' list of parts: a part or a filler, or where a line after the first starts. */
+export type Slot = LinePart | `line${2 | 3}`
 
-export const isPart = (s: Slot): s is CardPart => !s.startsWith('line')
+export const isPart = (s: Slot): s is LinePart => !s.startsWith('line')
 
 /** Every part, in the order Settings lists them, each line after the first marked where it starts:
  * those shown as `show` has them, and each hidden one back after the part it follows by default
@@ -144,11 +169,13 @@ export function arranged(show: CardLines): Slot[] {
 }
 
 /** The lines `slots` make, of the parts `on` says are shown. */
+/** The lines `slots` make, of the parts `on` says are shown (and every filler: one that's there
+ * shows). */
 export function linesOf(slots: Slot[], on: (p: CardPart) => boolean): CardLines {
   const lines: CardLines = [[]]
   for (const s of slots) {
     if (!isPart(s)) lines.push([])
-    else if (on(s)) lines[lines.length - 1].push(s)
+    else if (isFiller(s) || on(s)) lines[lines.length - 1].push(s)
   }
   return lines
 }

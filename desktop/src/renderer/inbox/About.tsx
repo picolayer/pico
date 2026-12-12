@@ -71,14 +71,21 @@ function Initials(props: { person: EntityOf<'person'> }) {
   )
 }
 
-/** A person as `style` says: a circle, or a tag with their username (their name if they have
- * none) or full name. */
+/** A person as `style` says: a circle, or a tag with their username (their full name if they have
+ * none), full name or first name, their circle in it or not. */
 function Person(props: { person: EntityOf<'person'>; style: PeopleStyle }) {
-  const { person } = props
-  if (props.style === 'circle') return <Initials person={person} />
-  const text = props.style === 'username' && person.handle ? `@${person.handle}` : person.name
+  const { person, style } = props
+  if (style === 'circle') return <Initials person={person} />
+  const named = style.replace('circle-', '')
+  const text =
+    named === 'username' && person.handle
+      ? `@${person.handle}`
+      : named === 'first-name'
+        ? person.name.trim().split(/\s+/)[0]
+        : person.name
   return (
     <span className="tag person" title={person.name}>
+      {style.startsWith('circle-') && <Initials person={person} />}
       <bdi>{text}</bdi>
     </span>
   )

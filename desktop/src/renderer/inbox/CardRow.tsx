@@ -18,7 +18,7 @@
 import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
 import { type About, aboutOf } from '../../shared/about'
 import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare } from 'lucide-react'
-import { type CardLook, type CardPart, iconOf } from '../../shared/cards'
+import { type CardLook, type LinePart, iconOf, isFiller } from '../../shared/cards'
 import { type Answer, type Card, type Entity, type Fact, actions, isNew } from '../../shared/protocol'
 import { whenText } from '../../shared/snooze'
 import { cardBodySpoken, cardSpoken, said } from '../../shared/spoken'
@@ -69,8 +69,12 @@ export const CardRow = memo(function CardRow(props: {
   const held = card.state === 'held'
   const summary = !held && !open && card.summary ? card.summary : null
   const about = aboutOf(card, props.entities)
-  const part = (p: CardPart): ReactNode => {
+  const part = (p: LinePart): ReactNode => {
     switch (p) {
+      case 'spacer':
+        return <span className="spacer" />
+      case 'space':
+        return <span className="space" />
       case 'id':
         return (
           props.developer && (
@@ -110,10 +114,7 @@ export const CardRow = memo(function CardRow(props: {
                 </span>
                 <Fuse key={card.until} until={card.until} />
               </>
-            ) : (
-              // With no line to take the room left, this does: what follows sits at the end.
-              !summary && <span className="fill" />
-            )}
+            ) : null}
           </>
         )
       case 'summary':
@@ -138,12 +139,12 @@ export const CardRow = memo(function CardRow(props: {
         return aboutPart(p, about, props.look.people, t)
     }
   }
-  // Each line's parts that have something to show, and the lines that have any (the title's
-  // always does).
+  // Each line's parts that have something to show, and the lines that have any part to (spacing
+  // alone isn't something; the title's line always has).
   const shows = (node: ReactNode) => node !== null && node !== false && node !== undefined
   const lines = props.look.show
-    .map((line) => line.map((p) => [p, part(p)] as const).filter(([, node]) => shows(node)))
-    .filter((line) => line.length > 0)
+    .map((line) => line.map((p, i) => [`${p}-${i}`, p, part(p)] as const).filter(([, , node]) => shows(node)))
+    .filter((line) => line.some(([, p]) => !isFiller(p)))
   const body = `${props.id}-body`
   const showsBody = open && card.state === 'up'
   return (
@@ -174,8 +175,8 @@ export const CardRow = memo(function CardRow(props: {
           )}
           {lines.map((line, i) => (
             <span key={i} className={i === 0 ? 'parts' : 'parts more-line'} aria-hidden>
-              {line.map(([p, node]) => (
-                <Fragment key={p}>{node}</Fragment>
+              {line.map(([key, , node]) => (
+                <Fragment key={key}>{node}</Fragment>
               ))}
             </span>
           ))}

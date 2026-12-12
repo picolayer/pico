@@ -52,7 +52,7 @@ test('under the pointer a card shows its snooze button; the menu offers what Set
   await v.getByTestId('snooze-option').filter({ hasText: 'In 1 hour' }).click()
   await expect(green).toHaveAttribute('data-state', 'later')
   await expect(green).toBeHidden()
-  await expect(v.getByTestId('announced')).toHaveText(/^Snoozed “CI is green again” until \d/)
+  await expect(v.getByTestId('announced')).toHaveText(/^Snoozed “CI is green again” until (\p{L}+ )?\d/u)
   await expect(v.getByTestId('prompt')).toBeFocused()
 
   // Show snoozed: there, faint, saying when it's back; its menu brings it back now.
@@ -109,7 +109,11 @@ test('Custom snooze: a day from the calendar at a time typed, or a while from no
     await expect(v.getByTestId('custom-snooze')).toBeVisible()
   }
   await custom()
-  await expect(v.getByTestId('snooze-when')).toHaveText(/^Back \d/)
+  await expect(v.getByTestId('snooze-when')).toHaveText(/^Back (\p{L}+ )?\d/u)
+  // Today at midnight: gone. (Today picked: late in the evening the dialog starts on tomorrow.)
+  await v.getByTestId('snooze-date').click()
+  await v.getByRole('button', { name: new Intl.DateTimeFormat('en', { dateStyle: 'full' }).format(new Date()) }).click()
+  await expect(v.getByTestId('calendar')).toBeHidden()
   await v.getByTestId('snooze-time').fill('00:00')
   await expect(v.getByTestId('snooze-when')).toHaveText('That time has passed.')
   await expect(v.getByTestId('snooze-submit')).toBeDisabled()

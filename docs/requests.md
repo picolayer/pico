@@ -273,3 +273,8 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Accessibility as a section under Appearance in Settings.
 - [x] Icons as their own section under Inbox, not part of Cards.
 - [x] Restore defaults as a small undo-2 icon next to the section name, everywhere.
+- [x] Card spacers: a dynamic spacer (what follows goes to the end) and a one-cell space; no part
+  goes to the end by itself.
+- [x] People also as circle + username, circle + full name, first name, circle + first name.
+- [ ] Hover a person for more about them, and open a bigger card with all Pico knows of them.
+- [ ] Extensions add their own elements (data through the hub) that you enable and place on cards.

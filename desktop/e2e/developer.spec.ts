@@ -78,9 +78,9 @@ test('Settings → Inbox → Cards lists the id among the parts in developer mod
   for (let i = 0; i < 4; i++) await handle.press('ArrowDown')
   await expect
     .poll(() => written().inbox.cards.show)
-    .toEqual([['unread', 'priority', 'type', 'title', 'id', 'summary', 'age'], SECOND])
+    .toEqual([['unread', 'priority', 'type', 'title', 'id', 'summary', 'spacer', 'age'], SECOND])
   await expect(lead()).not.toHaveClass(/dev-id/)
-  await expect(v.getByTestId('card').locator('.text + .fill + .dev-id, .text + .dev-id')).toHaveCount(1)
+  await expect(v.getByTestId('card').locator('.text + .dev-id')).toHaveCount(1)
   await s.getByTestId('show-id').click()
   await expect(v.getByTestId('dev-id')).toHaveCount(0)
   await s.getByTestId('show-id').click()
@@ -93,9 +93,10 @@ test('Settings → Inbox → Cards lists the id among the parts in developer mod
   await expect(s.getByTestId('part-id')).toHaveCount(0)
   await s.getByTestId('move-age').focus()
   await s.getByTestId('move-age').press('ArrowUp')
+  await s.getByTestId('move-age').press('ArrowUp')
   await expect
     .poll(() => written().inbox.cards.show)
-    .toEqual([['unread', 'priority', 'type', 'title', 'id', 'age', 'summary'], SECOND])
+    .toEqual([['unread', 'priority', 'type', 'title', 'id', 'age', 'summary', 'spacer'], SECOND])
   await app.close()
 })
 

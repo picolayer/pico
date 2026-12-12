@@ -706,14 +706,22 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       id: 'people',
       words: words('people'),
       control: (
-        <Segments
-          id="people"
-          labelledBy="setting-people"
-          values={PEOPLE_STYLES}
-          labels={st.peopleStyles}
+        <Select
+          items={PEOPLE_STYLES.map((v) => ({ value: v, label: st.peopleStyles[v] }))}
           value={inbox.cards.people}
-          onChange={(v) => write({ kind: 'cardPeople', value: v })}
-        />
+          onValueChange={(v) => v && write({ kind: 'cardPeople', value: v })}
+        >
+          <SelectTrigger data-testid="people" aria-labelledby="setting-people">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PEOPLE_STYLES.map((v) => (
+              <SelectItem key={v} value={v} data-testid={`people-${v}`}>
+                {st.peopleStyles[v]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       ),
     },
     {

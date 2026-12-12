@@ -194,7 +194,7 @@ const partsOf = (where: Page | ReturnType<Page['getByTestId']>) =>
 
 /** The second line, as cards first look. */
 const SECOND = ['context', 'project', 'refs', 'source', 'people']
-const FIRST = ['id', 'unread', 'priority', 'type', 'title', 'summary', 'age']
+const FIRST = ['id', 'unread', 'priority', 'type', 'title', 'summary', 'spacer', 'age']
 
 test('Inbox → Cards: a part turned off goes from the preview and the inbox; ↑ ↓ on its handle move it', async () => {
   const { app, settings, written, view, dir } = await openSettings('inbox')
@@ -208,7 +208,7 @@ test('Inbox → Cards: a part turned off goes from the preview and the inbox; �
   await settings.getByTestId('show-age').click()
   await expect
     .poll(() => written().inbox.cards.show)
-    .toEqual([['id', 'unread', 'priority', 'type', 'title', 'summary'], SECOND])
+    .toEqual([['id', 'unread', 'priority', 'type', 'title', 'summary', 'spacer'], SECOND])
   await expect.poll(() => partsOf(preview)).toEqual(['unread', 'priority', 'type', 'title', 'summary'])
   await expect.poll(() => partsOf(view)).toEqual(['unread', 'priority', 'type', 'title', 'summary'])
 
@@ -218,20 +218,21 @@ test('Inbox → Cards: a part turned off goes from the preview and the inbox; �
   await handle.press('ArrowDown')
   await expect
     .poll(() => written().inbox.cards.show)
-    .toEqual([['id', 'unread', 'type', 'title', 'priority', 'summary'], SECOND])
+    .toEqual([['id', 'unread', 'type', 'title', 'priority', 'summary', 'spacer'], SECOND])
   await expect(handle).toBeFocused()
   await expect.poll(() => partsOf(view)).toEqual(['unread', 'type', 'title', 'priority', 'summary'])
   // Turned on again, it's where it was in the list.
   await settings.getByTestId('show-age').click()
   await expect
     .poll(() => written().inbox.cards.show)
-    .toEqual([['id', 'unread', 'type', 'title', 'priority', 'summary', 'age'], SECOND])
+    .toEqual([['id', 'unread', 'type', 'title', 'priority', 'summary', 'spacer', 'age'], SECOND])
   await app.close()
 })
 
 test('Inbox → Cards: a part dragged by its handle goes where it is dropped, the preview following', async () => {
   const { app, settings, written } = await openSettings('inbox')
   const preview = settings.getByTestId('card-preview')
+  await settings.getByTestId('move-age').scrollIntoViewIfNeeded()
   const grip = (await settings.getByTestId('move-age').boundingBox())!
   const top = (await settings.getByTestId('part-unread').boundingBox())!
   await settings.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
@@ -241,7 +242,7 @@ test('Inbox → Cards: a part dragged by its handle goes where it is dropped, th
   await settings.mouse.up()
   await expect
     .poll(() => written().inbox.cards.show)
-    .toEqual([['id', 'age', 'unread', 'priority', 'type', 'title', 'summary'], SECOND])
+    .toEqual([['id', 'age', 'unread', 'priority', 'type', 'title', 'summary', 'spacer'], SECOND])
   await expect(settings.locator('.part').first()).toHaveAttribute('data-testid', 'part-age')
   await app.close()
 })
@@ -276,6 +277,53 @@ test('Inbox → Cards: one to three lines; a part moves onto another line past w
   await app.close()
 })
 
+test('Inbox → Cards: a spacer sends what follows it to the end of the line, a space moves it by a cell; each is removed by its ×', async () => {
+  const { app, settings, written, view, dir } = await openSettings('inbox')
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+  const card = view.getByTestId('card')
+  const right = async (sel: string) => {
+    const b = (await card.locator(sel).first().boundingBox())!
+    return b.x + b.width
+  }
+  const head = async () => {
+    const b = (await card.locator('.card-head').boundingBox())!
+    return b.x + b.width
+  }
+  // As cards first look: the spacer before the age, so the age is at the end.
+  expect(await head()).toBeGreaterThan((await right('.status')) - 1)
+  expect(await head()).toBeLessThan((await right('.status')) + 14)
+  // Taken out, the age comes along after the title.
+  await settings.getByTestId('remove-spacer-0').click()
+  await expect
+    .poll(() => written().inbox.cards.show[0])
+    .toEqual(['id', 'unread', 'priority', 'type', 'title', 'summary', 'age'])
+  await expect.poll(async () => (await head()) - (await right('.status'))).toBeGreaterThan(100)
+  const near = await right('.status')
+
+  // A space added (at the end of the last line), moved up before the age: the age a cell further.
+  await settings.getByTestId('add-space').click()
+  await expect(settings.getByTestId('part-space-0')).toBeVisible()
+  const space = settings.getByTestId('move-space-0')
+  await space.focus()
+  for (let i = 0; i < 7; i++) await space.press('ArrowUp')
+  await expect
+    .poll(() => written().inbox.cards.show[0])
+    .toEqual(['id', 'unread', 'priority', 'type', 'title', 'summary', 'space', 'age'])
+  await expect(space).toBeFocused()
+  await expect.poll(async () => (await right('.status')) - near).toBeGreaterThan(18)
+
+  // And a spacer: the age at the end again.
+  await settings.getByTestId('add-spacer').click()
+  const spacer = settings.getByTestId('move-spacer-0')
+  await spacer.focus()
+  for (let i = 0; i < 7; i++) await spacer.press('ArrowUp')
+  await expect
+    .poll(() => written().inbox.cards.show[0])
+    .toEqual(['id', 'unread', 'priority', 'type', 'title', 'summary', 'space', 'spacer', 'age'])
+  await expect.poll(async () => (await head()) - (await right('.status'))).toBeLessThan(14)
+  await app.close()
+})
+
 test("Inbox → Icons: each type's icon is picked from a grid, by search or a click; each section's ↺ restores its own", async () => {
   const { app, settings, written, view, dir } = await openSettings('inbox')
   await settings.getByTestId('decision-icon').click()
@@ -301,6 +349,7 @@ test("Inbox → Icons: each type's icon is picked from a grid, by search or a cl
   const first = defaultCardLook()
   await expect(settings.getByTestId('cards-defaults')).toBeHidden()
   await settings.getByTestId('show-summary').click()
+  await settings.getByTestId('people').click()
   await settings.getByTestId('people-name').click()
   await expect.poll(() => written().inbox.cards.people).toBe('name')
   await settings.getByTestId('cards-defaults').click()

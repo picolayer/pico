@@ -870,7 +870,7 @@ button.icon[data-popup-open] {
 }
 
 .card .summary {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -884,9 +884,14 @@ button.icon[data-popup-open] {
   color: var(--pico-dim);
 }
 
-/* What fills the row after the title when there's no line to: what follows sits at the end. */
-.card .fill {
+/* A spacer takes the room left on its line (what follows sits at its end); a space is one cell. */
+.card .spacer {
   flex: 1 1 0;
+}
+
+.card .space {
+  flex: none;
+  width: 1em;
 }
 
 /* How soon (Linear's marks: bars, or a red square for urgent), and its type's icon. */
@@ -1014,9 +1019,17 @@ button.icon[data-popup-open] {
   object-fit: cover;
 }
 
-.card .people.username,
-.card .people.name {
+/* People as tags: a little apart; one with their circle in it, the circle small, at the tag's
+   start. */
+.card .people:not(.circle) {
   gap: 4px;
+}
+
+.card .tag.person .initials {
+  width: 12px;
+  height: 12px;
+  margin-inline-start: -2px;
+  font-size: 6px;
 }
 
 .card .more {
@@ -1790,6 +1803,19 @@ button.icon:hover {
 
 .part-list[data-dragging] .line-start {
   transition: transform 150ms ease;
+}
+
+/* Under the parts: a spacer or a space to add (at the end, then moved where it's wanted). */
+.part-add {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-top: 1px solid var(--pico-border);
+}
+
+.part button.remove {
+  width: 24px;
+  height: 24px;
 }
 
 /* Hidden from cards: its mark and name fade. */

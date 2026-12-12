@@ -15,6 +15,10 @@ import {
   GripVertical,
   Hash,
   MessageSquareQuote,
+  MoveHorizontal,
+  Plus,
+  Space,
+  X,
   Type as TitleIcon,
   Users,
 } from 'lucide-react'
@@ -32,6 +36,9 @@ import {
   MAX_LINES,
   type Slot,
   arranged,
+  type Filler,
+  type LinePart,
+  isFiller,
   isPart,
   linesOf,
   withLines,
@@ -40,6 +47,7 @@ import type { Setting } from '../../shared/edit'
 import type { Messages } from '../../shared/i18n'
 import type { Card, Entity } from '../../shared/protocol'
 import { Segments } from '../components/segments'
+import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useT } from '../i18n'
 import { CardRow } from '../inbox/CardRow'
@@ -160,8 +168,8 @@ export function CardDesigner(props: { look: CardLook; developer: boolean; write:
   }
 
   // Moved with the keys, the handle keeps the keyboard where its row has gone.
-  const handles = useRef(new Map<CardPart, HTMLButtonElement>())
-  const refocus = useRef<CardPart | null>(null)
+  const handles = useRef(new Map<string, HTMLButtonElement>())
+  const refocus = useRef<string | null>(null)
   const LINE_COUNTS = Array.from({ length: MAX_LINES }, (_, i) => String(i + 1))
   useLayoutEffect(() => {
     if (refocus.current) handles.current.get(refocus.current)?.focus()
@@ -197,6 +205,11 @@ export function CardDesigner(props: { look: CardLook; developer: boolean; write:
     return 0
   }
 
+  const nameOf = (p: LinePart) => (isFiller(p) ? t.designer.fillers[p] : t.designer.parts[p])
+  const fillerMarks: Record<Filler, ReactNode> = {
+    spacer: <MoveHorizontal size={14} />,
+    space: <Space size={14} />,
+  }
   const marks: Record<CardPart, ReactNode> = {
     id: <Hash size={14} />,
     unread: <span className="new-mark" />,
@@ -253,22 +266,22 @@ export function CardDesigner(props: { look: CardLook; developer: boolean; write:
         {listed.map((p, i) =>
           isPart(p) ? (
             <div
-              key={p}
+              key={keyOf(listed, i)}
               className="part"
-              data-testid={`part-${p}`}
-              data-off={!isOn(p) || undefined}
+              data-testid={`part-${keyOf(listed, i)}`}
+              data-off={(!isFiller(p) && !isOn(p)) || undefined}
               data-dragged={drag?.from === i || undefined}
               style={{ transform: offset(i) ? `translateY(${offset(i)}px)` : undefined }}
             >
               <button
                 type="button"
                 className="grip"
-                aria-label={t.designer.move(t.designer.parts[p])}
+                aria-label={t.designer.move(nameOf(p))}
                 title={t.designer.moveHint}
-                data-testid={`move-${p}`}
+                data-testid={`move-${keyOf(listed, i)}`}
                 ref={(el) => {
-                  if (el) handles.current.set(p, el)
-                  else handles.current.delete(p)
+                  if (el) handles.current.set(keyOf(listed, i), el)
+                  else handles.current.delete(keyOf(listed, i))
                 }}
                 onPointerDown={(e) => grab(e, i)}
                 onPointerMove={follow}
@@ -279,21 +292,36 @@ export function CardDesigner(props: { look: CardLook; developer: boolean; write:
                   const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : -1
                   if (to < 0 || to >= listed.length) return
                   e.preventDefault()
-                  refocus.current = p
-                  commit(moved(listed, i, to))
+                  const next = moved(listed, i, to)
+                  refocus.current = keyOf(next, to)
+                  commit(next)
                 }}
               >
                 <GripVertical size={14} />
               </button>
-              <span className="mark">{marks[p]}</span>
-              <span className="name">{t.designer.parts[p]}</span>
-              <Switch
-                data-testid={`show-${p}`}
-                aria-label={t.designer.show(t.designer.parts[p])}
-                checked={isOn(p)}
-                disabled={p === 'title'}
-                onCheckedChange={(on) => toggle(p, on)}
-              />
+              <span className="mark">{isFiller(p) ? fillerMarks[p] : marks[p]}</span>
+              <span className="name">{nameOf(p)}</span>
+              {isFiller(p) ? (
+                // A filler is there or not: taken out, not hidden.
+                <button
+                  type="button"
+                  className="icon remove"
+                  data-testid={`remove-${keyOf(listed, i)}`}
+                  aria-label={t.designer.remove(nameOf(p))}
+                  title={t.designer.remove(nameOf(p))}
+                  onClick={() => commit(listed.filter((_, j) => j !== i))}
+                >
+                  <X size={14} />
+                </button>
+              ) : (
+                <Switch
+                  data-testid={`show-${p}`}
+                  aria-label={t.designer.show(nameOf(p))}
+                  checked={isOn(p)}
+                  disabled={p === 'title'}
+                  onCheckedChange={(on) => toggle(p, on)}
+                />
+              )}
             </div>
           ) : (
             // Where a line starts: parts move past it, onto that line or off it.
@@ -308,6 +336,24 @@ export function CardDesigner(props: { look: CardLook; developer: boolean; write:
           ),
         )}
       </div>
+      {/* Added at the end of the last line, to be moved where they're wanted. */}
+      <div className="part-add">
+        <Button variant="ghost" data-testid="add-spacer" onClick={() => commit([...listed, 'spacer'])}>
+          <Plus />
+          {t.designer.addSpacer}
+        </Button>
+        <Button variant="ghost" data-testid="add-space" onClick={() => commit([...listed, 'space'])}>
+          <Plus />
+          {t.designer.addSpace}
+        </Button>
+      </div>
     </div>
   )
+}
+
+/** A row's own name among `slots`: a part's, or a filler's with how many like it come before
+ * (`spacer-1`), there being any number of them. */
+function keyOf(slots: Slot[], i: number): string {
+  const s = slots[i]
+  return isFiller(s) ? `${s}-${slots.slice(0, i).filter((x) => x === s).length}` : s
 }

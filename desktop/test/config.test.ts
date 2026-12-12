@@ -62,6 +62,9 @@ describe('config.toml', () => {
     expect(c).toEqual({ show: [['age', 'title']], decision_icon: 'scale', note_icon: 'scroll-text', people: 'circle' })
     const lines = parse('[inbox.cards]\nshow = [["title"], ["project", "people"]]\n').inbox.cards.show
     expect(lines).toEqual([['title'], ['project', 'people']])
+    // Spacers and spaces as often as you like; parts once.
+    const spaced = parse('[inbox.cards]\nshow = ["spacer", "title", "space", "space", "spacer", "age"]\n').inbox.cards
+    expect(spaced.show).toEqual([['spacer', 'title', 'space', 'space', 'spacer', 'age']])
     expect(parse('[inbox]\ncards = { note_icon = "info" }\n').inbox.cards.note_icon).toBe('info')
   })
 
