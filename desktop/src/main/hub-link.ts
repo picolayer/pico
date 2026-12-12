@@ -19,6 +19,12 @@ export function hubLink(o: {
 }) {
   let hub: HubClient | null = null
   let view: View = EMPTY_VIEW
+  /** A view has come from the hub (till then, windows are told nothing has loaded). */
+  let loaded = false
+  /** The hub being started (or found), while it is. */
+  let starting: Promise<void> | null = null
+  /** Tries in a row the hub didn't answer: past a few, it's started again. */
+  let missed = 0
   let away: Problem | null = null
   const followers = new Set<WebContents>()
 
@@ -40,12 +46,11 @@ export function hubLink(o: {
   }
 
   respond('pico:say', async (_, text) => {
-    try {
-      if (!hub) throw new Error("can't reach the hub")
-      return { key: (await hub.say(text)).key }
-    } catch (e) {
-      return { error: problemOf(e) }
-    }
+    let key = ''
+    const error = await toHub(async (h) => {
+      key = (await h.say(text)).key
+    })
+    return error ? { error } : { key }
   })
   hear('pico:open-card', (_, key) => void toHub((h) => h.openCard(key)))
   respond('pico:answer', (_, key, answer) => toHub((h) => h.answer(key, answer)))
@@ -55,7 +60,7 @@ export function hubLink(o: {
   // A window that goes without unfollowing is dropped at the next relay.
   hear('pico:follow', (e) => {
     followers.add(e.sender)
-    tell(e.sender, 'pico:hub', { kind: 'loaded', view })
+    if (loaded) tell(e.sender, 'pico:hub', { kind: 'loaded', view })
     if (away) tell(e.sender, 'pico:hub', { kind: 'away', why: away })
   })
   hear('pico:unfollow', (e) => followers.delete(e.sender))
@@ -64,40 +69,56 @@ export function hubLink(o: {
     /** The hub's view as the windows should show it. */
     view: () => view,
 
-    /** Start (or find) the hub, then follow it for as long as the app runs. */
-    async connect(): Promise<void> {
-      try {
-        hub = await startHub(o.dir, o.version, o.exe, o.port, o.detached)
-      } catch (e) {
-        console.error(`the hub didn't start: ${String(e)}`)
-      }
-      follow(
-        // The hub as it was found; lost (or never found), as its folder says it is now: one started
-        // late, or again with another port or token.
-        () => {
-          if (!hub) {
-            try {
-              hub = HubClient.fromDir(o.dir)
-            } catch {
-              // Not running yet: tried again with the next try.
+    /** Start (or find) the hub, and follow it for as long as the app runs; one that stops
+     * answering (it crashed, say) is started again. Returns at once: until the hub answers, the
+     * windows say they're waiting for it. */
+    connect(): void {
+      const start = (): Promise<void> =>
+        (starting ??= startHub(o.dir, o.version, o.exe, o.port, o.detached)
+          .then((h) => {
+            hub = h
+          })
+          .catch((e: unknown) => console.error(`the hub didn't start: ${String(e)}`))
+          .finally(() => {
+            starting = null
+          }))
+      // Followed once it's first started (or not): before that, nothing to say but that it's coming.
+      void start().then(() =>
+        follow(
+          // The hub as it was found; lost (or never found), as its folder says it is now: one started
+          // late, or again with another port or token.
+          () => {
+            if (!hub && !starting) {
+              try {
+                hub = HubClient.fromDir(o.dir)
+              } catch {
+                // Not running yet: tried again with the next try.
+              }
             }
-          }
-          return hub
-        },
-        (e) => {
-          if (e.kind === 'loaded') {
-            view = e.view
-            away = null
-          } else if (e.kind === 'patch') {
-            view = apply(view, e.patch)
-            away = null
-          } else away = e.why
-          o.heard(e)
-          relay(e)
-        },
-        () => {
-          hub = null
-        },
+            return hub
+          },
+          (e) => {
+            if (e.kind !== 'away') missed = 0
+            if (e.kind === 'loaded') {
+              view = e.view
+              loaded = true
+              away = null
+            } else if (e.kind === 'patch') {
+              view = apply(view, e.patch)
+              away = null
+            } else away = e.why
+            o.heard(e)
+            relay(e)
+          },
+          () => {
+            hub = null
+            // Gone for several tries in a row (some seconds): it isn't coming back by itself.
+            if (++missed >= 5 && !starting) {
+              missed = 0
+              void start()
+            }
+          },
+        ),
       )
     },
 

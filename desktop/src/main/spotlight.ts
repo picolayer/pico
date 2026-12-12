@@ -8,14 +8,21 @@ import type { Surface } from './surface'
 import { tell } from './ipc'
 
 export function spotlight(): Surface {
-  const d = screen.getPrimaryDisplay().bounds
   const width = PANEL.width + PANEL.room * 2
   const height = PANEL.height + PANEL.room * 2
+  /** Where it opens: centred on the screen the pointer is on, a little below its top, as
+   * Spotlight does; worked out each time, as screens come, go and change. */
+  const place = () => {
+    const d = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds
+    return {
+      x: Math.round(d.x + (d.width - width) / 2),
+      y: Math.round(d.y + d.height * 0.18 - PANEL.room),
+    }
+  }
   const w = new BrowserWindow({
     width,
     height,
-    x: Math.round(d.x + (d.width - width) / 2),
-    y: Math.round(d.y + d.height * 0.18 - PANEL.room),
+    ...place(),
     type: 'panel',
     frame: false,
     transparent: true,
@@ -43,6 +50,8 @@ export function spotlight(): Surface {
   // bar stays with the app you're in.
   const show = () => {
     if (w.isDestroyed()) return
+    const { x, y } = place()
+    w.setBounds({ x, y, width, height })
     present(w, () => {
       w.show()
       w.focus()

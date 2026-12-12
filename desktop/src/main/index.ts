@@ -307,7 +307,8 @@ app.whenReady().then(async () => {
   ipc()
   applySettings()
   files.watch(applySettings)
-  await link.connect()
+  // Pico opens at once; the hub, started or found meanwhile, fills it in.
+  link.connect()
   setSurface(settings.config.app.view)
   // `--settings [category]` starts with Settings open, there.
   const at = process.argv.indexOf('--settings')
