@@ -238,7 +238,7 @@ export function CardDesigner(props: {
     if (!isExt(p)) return t.designer.parts[p]
     const [id, field] = p.slice(4).split('/')
     const e = props.extensions.find((x) => x.key === `extension:${id}`)
-    return `${e?.name ?? id} · ${e?.fields.find((f) => f.id === field)?.label ?? field}`
+    return t.designer.extPart(e?.name ?? id, e?.fields.find((f) => f.id === field)?.label ?? field)
   }
   const fillerMarks: Record<Filler, ReactNode> = {
     spacer: <MoveHorizontal size={14} />,

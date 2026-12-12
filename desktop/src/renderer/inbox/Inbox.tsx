@@ -56,7 +56,7 @@ import { arrivalSpoken, requestSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
 import { useDeveloper } from '../developer'
 import { useT } from '../i18n'
-import { useSettings } from '../look'
+import { useAppSettings } from '../settings-context'
 import { useAnnouncer } from './Announcer'
 import { CardRow } from './CardRow'
 import { CustomSnooze } from './CustomSnooze'
@@ -120,7 +120,10 @@ export function Inbox(props: {
   /** Why the last thing done with a card didn't take, by its key. */
   const [problems, setProblems] = useState<Record<string, string>>({})
   const prompt = useRef<HTMLInputElement>(null)
-  const settings = useSettings()
+  /** When to say a send is slow. */
+  const slow = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(slow.current), [])
+  const scrollbar = useAppSettings()?.config.inbox.scrollbar ?? true
   // Looked up by key, made again only when an entity changes (so rows stay drawn otherwise).
   const entities = useMemo(() => new Map(state.view.entities.map((e) => [e.key, e])), [state.view.entities])
   // Every message a card came from, by key, for its popup.
@@ -269,7 +272,8 @@ export function Inbox(props: {
     record('send', { chars: said.length })
     setNow(at)
     // If it's still not confirmed by then, the row says so.
-    setTimeout(() => setNow(Date.now()), SLOW_MS + 50)
+    window.clearTimeout(slow.current)
+    slow.current = window.setTimeout(() => setNow(Date.now()), SLOW_MS + 50)
     void api.say(said).then((result) => {
       dispatch({ type: 'sent', pending, result })
       announce('error' in result ? t.spoken.couldntSend(whyOf(t, result.error)) : t.spoken.sent)
@@ -281,6 +285,8 @@ export function Inbox(props: {
   const problem = useCallback(
     (key: string, why: string | null) =>
       setProblems((all) => {
+        // Nothing to clear: the same object, so no row is drawn again.
+        if (why === null && !Object.hasOwn(all, key)) return all
         const next = { ...all }
         if (why === null) delete next[key]
         else next[key] = why
@@ -395,8 +401,9 @@ export function Inbox(props: {
       } else if (e.code === 'KeyS' && !e.shiftKey && picked && picked.state !== 'held') {
         e.preventDefault()
         openSnooze(picked.key)
-      } else if (card && /^[1-9]$/.test(e.key)) {
-        const a = actions(card, t.cards.done)[Number(e.key) - 1]
+      } else if (card && /^Digit[1-9]$/.test(e.code)) {
+        // By the key's place, as ⌘S is: an AZERTY's 1 is typed with Shift.
+        const a = actions(card, t.cards.done)[Number(e.code.slice(5)) - 1]
         if (a) {
           e.preventDefault()
           answer(card, a.answer)
@@ -518,12 +525,7 @@ export function Inbox(props: {
               {t.inbox.away(whyOf(t, state.away))}
             </div>
           )}
-          <div
-            ref={list}
-            className="requests"
-            data-testid="requests"
-            data-scrollbar={(settings?.settings.config.inbox.scrollbar ?? true) || undefined}
-          >
+          <div ref={list} className="requests" data-testid="requests" data-scrollbar={scrollbar || undefined}>
             <Rows
               listId={listId}
               state={state}
@@ -596,7 +598,8 @@ export function Inbox(props: {
             onClose={() => setPerson(null)}
             onOpenCard={(key) => {
               setPerson(null)
-              dispatch({ type: 'open', key })
+              const card = state.view.cards.find((c) => c.key === key)
+              if (card) open(card)
             }}
             finalFocus={prompt}
           />

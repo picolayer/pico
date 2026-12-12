@@ -123,8 +123,8 @@ export function TypeIcon({ icon, ...props }: LucideProps & { icon: CardIcon }) {
 
 const BARS = { p1: 3, p2: 2, p3: 1 } as const
 
-export function PriorityIcon(props: { level: Level; size?: number; className?: string }) {
-  const size = props.size ?? 14
+export function PriorityIcon(props: { level: Level; className?: string }) {
+  const size = 14
   const svg = { width: size, height: size, viewBox: '0 0 16 16', className: props.className, 'aria-hidden': true }
   if (props.level === 'none') {
     return (
@@ -159,8 +159,8 @@ export function PriorityIcon(props: { level: Level; size?: number; className?: s
 }
 
 /** The inbox tray, and a dot: what's new. */
-export function UnreadIcon(props: { size?: number }) {
-  const size = props.size ?? 16
+export function UnreadIcon() {
+  const size = 16
   return (
     <svg
       width={size}

@@ -33,7 +33,7 @@ function useSidebar(): [boolean, () => void] {
   }, [shown])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+      if (e.ctrlKey && e.metaKey && !e.altKey && !e.shiftKey && e.code === 'KeyS') {
         e.preventDefault()
         toggle()
       }

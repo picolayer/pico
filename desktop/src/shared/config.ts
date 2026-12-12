@@ -271,7 +271,8 @@ export type FieldName = keyof typeof FIELDS
 export type FieldValue<K extends FieldName> = ReturnType<(typeof FIELDS)[K]['read']>
 
 /** Each table and its settings' keys; a dotted name is a table in a table, as `[inbox.cards]`. */
-const SECTIONS: Record<string, string[]> = {}
+// No prototype: a table named `constructor` in config.toml is no table of Pico's.
+const SECTIONS: Record<string, string[]> = Object.create(null)
 for (const f of Object.values(FIELDS)) (SECTIONS[f.table] ??= []).push(f.key)
 
 /** The settings in `text`, or why they can't be used. */

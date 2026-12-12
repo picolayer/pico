@@ -13,7 +13,7 @@ interface Native {
   stationary(view: bigint): void
   /** Mission Control is up (macOS showing your desktops): its shield over the screen, or the bar
    * of desktops along the top, is on screen. By name where macOS tells it, else by owner, level
-   * and spanning a screen `width` wide (as the previous Pico looked for it, on macOS 27). */
+   * and spanning a screen `width` wide. */
   missionControl(width: number): boolean
   /** A mouse button is down now, anywhere on screen. */
   pressed(): boolean

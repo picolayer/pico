@@ -176,7 +176,6 @@ export function arranged(show: CardLines, offered: ExtPart[] = []): Slot[] {
   return out
 }
 
-/** The lines `slots` make, of the parts `on` says are shown. */
 /** The lines `slots` make, of the parts `on` says are shown (and every filler: one that's there
  * shows). */
 export function linesOf(slots: Slot[], on: (p: CardPart | ExtPart) => boolean): CardLines {

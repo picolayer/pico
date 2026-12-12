@@ -18,14 +18,14 @@ import {
   MessageSquareQuote,
   X,
 } from 'lucide-react'
-import { type About, isWeb, refName, refsOf } from '../../shared/about'
+import { type About, isWeb, refName, refsOf, sourceName } from '../../shared/about'
 import type { CardPart, ExtPart, PeopleStyle } from '../../shared/cards'
 import type { Messages } from '../../shared/i18n'
 import type { Card, Entity, EntityOf, FieldStyle, FieldValue, Message } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { useApi } from '../api'
 import { useT } from '../i18n'
-import { Initials, PersonTrigger, sourceName } from './People'
+import { Initials, PersonTrigger } from './People'
 import { PreviewTrigger } from './Preview'
 
 /** How many PRs and issues, and people, a row shows before "+2". */
@@ -309,7 +309,7 @@ function specOf(name: string, entities: ReadonlyMap<string, Entity>): { label: s
 /** An extension's part on a card's row: its field there, if it has set one. */
 export function extPart(p: ExtPart, card: Card, entities: ReadonlyMap<string, Entity>): ReactNode {
   const name = p.slice(4)
-  const value = card.fields?.[name]
+  const value = card.fields && Object.hasOwn(card.fields, name) ? card.fields[name] : undefined
   if (!value) return null
   const spec = specOf(name, entities)
   return <ExtField value={value} style={spec.style} name={spec.label} />

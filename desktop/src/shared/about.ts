@@ -4,6 +4,7 @@
 // messages it came from). Looked up in the view's entities by key; what isn't there is left out.
 
 import type { Card, Entity, EntityOf, Message } from './protocol'
+import type { Messages } from './i18n'
 
 type Ref = EntityOf<'ref'>
 
@@ -100,3 +101,8 @@ export const refName = (r: EntityOf<'ref'>): string => (r.number === undefined ?
 
 /** Only web pages open from a card. */
 export const isWeb = (url: string | undefined): url is string => !!url && /^https?:\/\//i.test(url)
+
+/** A source as it's called: Slack, GitHub, or its own name (it comes from elsewhere, so only
+ * the catalog's own names count). */
+export const sourceName = (t: Messages, source: string): string =>
+  Object.hasOwn(t.about.sources, source) ? t.about.sources[source] : source

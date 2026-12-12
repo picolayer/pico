@@ -36,8 +36,9 @@ export function DeveloperSettings(props: { enabled: boolean; write: (s: Setting)
             <div className="control">
               <Button
                 variant="outline"
+                id="show-telemetry"
                 data-testid="show-telemetry"
-                aria-describedby="setting-telemetry"
+                aria-labelledby="show-telemetry setting-telemetry"
                 onClick={() => api.showDeveloperFile('telemetry')}
               >
                 {t.developer.showInFinder}
@@ -54,8 +55,9 @@ export function DeveloperSettings(props: { enabled: boolean; write: (s: Setting)
               </span>
               <Button
                 variant="outline"
+                id="show-feedback"
                 data-testid="show-feedback"
-                aria-describedby="setting-feedback"
+                aria-labelledby="show-feedback setting-feedback"
                 onClick={() => api.showDeveloperFile('feedback')}
               >
                 {t.developer.showInFinder}

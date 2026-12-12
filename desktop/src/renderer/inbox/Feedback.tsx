@@ -2,7 +2,7 @@
 // for every card: what was left on it before, and a comment to leave (⌘Return keeps it). Kept with
 // the card as it was, apart from what Pico's lead reads (main/feedback.ts).
 
-import { type RefObject, memo, useRef, useState } from 'react'
+import { type RefObject, memo, useLayoutEffect, useRef, useState } from 'react'
 import { Command, CornerDownLeft, MessageSquarePlus } from 'lucide-react'
 import { ago } from '../../shared/time'
 import { Button } from '@/components/ui/button'
@@ -52,6 +52,12 @@ export function FeedbackPopup(props: {
   const field = useRef<HTMLTextAreaElement>(null)
   const [text, setText] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  // The card the popup is for now: a save that comes back for another is said nowhere.
+  const current = useRef(props.cardKey)
+  useLayoutEffect(() => {
+    current.current = props.cardKey
+  })
   // Another card's: a comment of its own.
   const [forKey, setForKey] = useState(props.cardKey)
   if (props.cardKey !== forKey) {
@@ -62,8 +68,11 @@ export function FeedbackPopup(props: {
   const key = props.cardKey
   const earlier = dev.feedback.filter((f) => f.card === key)
   const save = () => {
-    if (!key || !text.trim()) return
+    if (!key || !text.trim() || saving) return
+    setSaving(true)
     void api.addFeedback(key, text).then((why) => {
+      setSaving(false)
+      if (current.current !== key) return
       setProblem(why)
       if (why === null) {
         setText('')

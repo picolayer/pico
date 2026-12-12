@@ -4,8 +4,8 @@
 // searched, and Settings' own search. It fails where the budgets in docs/model.md (Fast and
 // steady) are broken. `bun run profile`.
 
-import { expect, test } from '@playwright/test'
-import { launch, page } from '../e2e/app'
+import { expect } from '@playwright/test'
+import { launch, page, test } from '../e2e/app'
 import { save } from './report'
 import { frameWork, frames, late, longTasks, responds, step, traced, vsync } from './trace'
 

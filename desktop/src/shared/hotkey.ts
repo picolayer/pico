@@ -46,11 +46,11 @@ export function accelerator(written: string): string {
   const parts = written.split('+').map((p) => p.trim().toLowerCase())
   const key = parts.pop() ?? ''
   const mods = parts.map((p) => {
-    const m = MODIFIERS[p]
+    const m = Object.hasOwn(MODIFIERS, p) ? MODIFIERS[p] : undefined
     if (!m) throw new SaidError((t) => t.problems.notModifier(written, p))
     return m
   })
-  let k = KEYS[key]
+  let k = Object.hasOwn(KEYS, key) ? KEYS[key] : undefined
   if (!k && /^[a-z0-9]$/.test(key)) k = key.toUpperCase()
   if (!k && /^f([1-9]|1[0-9]|2[0-4])$/.test(key)) k = key.toUpperCase()
   if (!k && key.length === 1 && /[,./;'`\-=[\]\\]/.test(key)) k = key

@@ -95,7 +95,7 @@ export function menus(a: MenuActions) {
     setIcon(on: boolean, t: Messages): void {
       if (on && !tray) {
         tray = new Tray(ringIcon())
-        tray.setToolTip('Pico')
+        tray.setToolTip(t.app.name)
         tray.setContextMenu(trayMenu(t))
       } else if (!on && tray) {
         tray.destroy()

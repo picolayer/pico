@@ -298,8 +298,13 @@ function settle(s: PanelState, before: string[]): PanelState {
 
 export function reduce(s: PanelState, a: Action): PanelState {
   switch (a.type) {
-    case 'loaded':
-      return settle({ ...s, view: a.view, loaded: true, away: null }, ids(s))
+    case 'loaded': {
+      // A send the hub kept is in the view now, or the hub lost it (restarted): pending no more.
+      const kept = s.pending.find((p) => p.key !== null && s.selected === pendingId(p))
+      const pending = s.pending.filter((p) => p.key === null)
+      const selected = kept?.key ?? s.selected
+      return settle({ ...s, view: a.view, loaded: true, away: null, pending, selected }, ids(s))
+    }
     case 'patch': {
       // A send the hub has now kept: its row becomes the hub's, still picked if it was.
       const confirmed = s.pending.find((p) => p.key === a.patch.key)

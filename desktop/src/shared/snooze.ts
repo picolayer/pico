@@ -11,7 +11,6 @@ export const SNOOZE_UNITS = ['minutes', 'hours', 'days', 'weeks'] as const
 export type SnoozeUnit = (typeof SNOOZE_UNITS)[number]
 
 export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const
-export type Weekday = (typeof WEEKDAYS)[number]
 
 export const SNOOZE_DAYS = ['today', 'tomorrow', ...WEEKDAYS] as const
 export type SnoozeDay = (typeof SNOOZE_DAYS)[number]

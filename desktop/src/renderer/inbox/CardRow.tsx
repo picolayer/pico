@@ -5,17 +5,27 @@
 // about in full, what it says (text, facts) and what you can do, each with its key:
 // Return the suggested option (a note's Done), ⌘1–⌘9 any. Answered, it folds into one line saying
 // what you did, with Undo, a fuse running down until the answer counts and it goes. Under the
-// pointer, a button at its end snoozes it (Snooze.tsx); snoozed (with Show snoozed), it's faint
-// and says when it comes back where its age was. In developer mode its id is one of its parts (c34: what
-// hub.db's event 34 put up), with how much feedback it has had; a button beside Snooze leaves
-// more (Feedback.tsx); open, it says its seq, when it went up and where it stands.
+// pointer, buttons at its end: report it as a threat, snooze it (Snooze.tsx), done with it;
+// snoozed (with Show snoozed), it's faint and says when it comes back where its age was. In
+// developer mode its id is one of its parts (c34: what hub.db's event 34 put up), with how much
+// feedback it has had; a button first among the others leaves more (Feedback.tsx); open, it says
+// its seq, when it went up and where it stands.
 //
 // To a screen reader its head is an option in the inbox's list, said whole (shared/spoken.ts)
 // whatever parts it shows; open, it's described by what it says and the keys for what you can do.
 // What's drawn (the parts, the body and its buttons, Undo) is for the eyes and the pointer: the
 // keys are in the prompt, and so the list holds nothing a screen reader could get lost in.
 
-import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, memo, useState } from 'react'
+import {
+  type CSSProperties,
+  Fragment,
+  type MouseEvent,
+  type ReactNode,
+  memo,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { type About, aboutOf } from '../../shared/about'
 import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare, ShieldAlert } from 'lucide-react'
 import { type CardLook, type LinePart, iconOf, isExt, isFiller } from '../../shared/cards'
@@ -55,6 +65,11 @@ export const CardRow = memo(function CardRow(props: {
 }) {
   const { card, open } = props
   const t = useT()
+  // The picked card's buttons can open from the keyboard (⌘S), without the pointer: measured then too.
+  const top = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (props.selected && top.current) markCovered(top.current)
+  }, [props.selected])
   const classes = [
     'card',
     props.selected && 'selected',
@@ -157,8 +172,8 @@ export const CardRow = memo(function CardRow(props: {
       data-new={isNew(card) || undefined}
       role="none"
     >
-      {/* Its first row: the head, and the snooze button over the head's end, centred on it. */}
-      <div className="card-top" role="none" onPointerEnter={(e) => markCovered(e.currentTarget)}>
+      {/* Its first row: the head, and its buttons over the head's end, centred on it. */}
+      <div ref={top} className="card-top" role="none" onPointerEnter={(e) => markCovered(e.currentTarget)}>
         <div
           className="card-head"
           id={props.id}
@@ -240,10 +255,10 @@ export const CardRow = memo(function CardRow(props: {
   )
 })
 
-/** Mark the parts of a card's first line its buttons (Snooze, Feedback) would cover: they're
- * taken out while the buttons show, and the line keeps clear of the buttons, so the title (never
- * taken out) and the summary end before them. Measured as the pointer comes over the card, the
- * buttons being laid out (if hidden) all along. */
+/** Mark the parts of a card's first line its buttons (Feedback, Report, Snooze, Done) would cover:
+ * they're taken out while the buttons show, and the line keeps clear of the buttons, so the title
+ * (never taken out) and the summary end before them. Measured as the pointer comes over the card
+ * (and as it's picked), the buttons being laid out (if hidden) all along. */
 function markCovered(top: HTMLElement) {
   const buttons = [...top.querySelectorAll('.card-buttons > *')].map((b) => b.getBoundingClientRect())
   const line = top.querySelector<HTMLElement>('.parts:not(.more-line)')
@@ -259,7 +274,10 @@ function markCovered(top: HTMLElement) {
     // Spacing has nothing to hide; the title and summary shorten instead.
     return !part.matches('.spacer, .space, .text, .summary') && r.width > 0 && r.right > left && r.left < right
   })
-  line.style.setProperty('--buttons-room', `${Math.max(line.getBoundingClientRect().right - left, 0)}px`)
+  // The buttons are at the line's end: its right, or right to left its left.
+  const box = line.getBoundingClientRect()
+  const room = line.matches(':dir(rtl)') ? right - box.left : box.right - left
+  line.style.setProperty('--buttons-room', `${Math.max(room, 0)}px`)
   for (const part of covered) part.setAttribute('data-covered', '')
 }
 

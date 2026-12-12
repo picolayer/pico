@@ -18,6 +18,7 @@ describe('config.toml', () => {
   it('says which setting is misspelt, so a typo never silently does nothing', () => {
     expect(() => parse('[app]\ndock_ikon = false\n')).toThrow(/dock_ikon/)
     expect(() => parse('[apperance]\n')).toThrow(/apperance/)
+    expect(() => parse('[constructor]\n')).toThrow(/constructor.*\[app\]/)
     expect(() => parse('[appearance]\nfont_sise = 3\n')).toThrow(/font_sise/)
   })
 

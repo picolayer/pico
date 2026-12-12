@@ -7,8 +7,8 @@
 
 import { spawn } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
-import { expect, test } from '@playwright/test'
-import { hotkey, launch, sayElsewhere } from '../e2e/app'
+import { expect } from '@playwright/test'
+import { hotkey, launch, sayElsewhere, test } from '../e2e/app'
 import { save } from './report'
 import type { TraceEvent } from './trace'
 

@@ -87,13 +87,13 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 | `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `Preview.tsx` + `Previews.tsx` (the popup over anything on a card, one for every row: `PreviewTrigger` around a part, and each kind's look in `peek()`), `People.tsx` (a person's popup content and their own card), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (the field and its caret), `Announcer.tsx`. |
 | `settings/` | Settings and its pieces (`CardDesigner`, `SnoozeOptions`, `FontPicker`, `IconPicker`, `Developer`). |
 | `components/ui/` | shadcn (`base-mira`, on Base UI) controls, ours to edit; Pico's changes are noted at the top of each. `components/` holds our own (`segments`, `calendar`). |
-| `i18n.tsx`, `developer.tsx`, `look.ts`, `api.ts` | Providers and hooks: the language and direction, developer mode, the theme, `window.pico`. |
+| `i18n.tsx`, `developer.tsx`, `look.ts`, `settings-context.tsx`, `fonts.ts`, `api.ts`, `mount.tsx` | Providers and hooks: the language and direction, developer mode, the theme, the settings, the fonts installed, `window.pico`; mounting a page. `lib/utils.ts` is shadcn's `cn`. |
 | `styles.css` | Tailwind and Pico's CSS, in sections by part. |
 
 ## How things flow
 
 - **Something on the hub changes** → its patch goes out on the stream → `main/hub.ts` `follow` →
-  `index.ts` keeps its own copy of the view and relays the patch to every window following →
+  `hub-link.ts` keeps its own copy of the view and relays the patch to every window following →
   `panel.ts` `reduce` applies it → the rows that changed draw again (`Rows` and `CardRow` are
   memoized).
 - **You act on a card** → `Inbox` calls `window.pico.answer` (or `snooze`…) → main calls the hub →

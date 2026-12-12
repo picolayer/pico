@@ -7,10 +7,10 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import type { SurfaceName } from '../src/shared/config'
 import { type CardContent, VIEW_LIMIT } from '../src/shared/protocol'
-import { hotkey, launch, putUp, sayElsewhere } from '../e2e/app'
+import { hotkey, launch, putUp, sayElsewhere, test } from '../e2e/app'
 import { save } from './report'
 import { frameWork, frames, late, longTasks, responds, step, traced, vsync } from './trace'
 

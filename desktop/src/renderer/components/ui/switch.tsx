@@ -3,7 +3,8 @@ import { cn } from '@/lib/utils'
 
 // Pico: the thumb sits 2 points inside the track all round (0.125rem), its corners the track's
 // minus that (rounded-sm against rounded-md, both from the Controls corner setting), so the two
-// shapes are concentric from square to pill. Sizes in rem follow the text size.
+// shapes are concentric from square to pill. Sizes in rem follow the text size. Right to left,
+// the thumb moves the other way.
 function Switch({
   className,
   size = 'default',
@@ -23,7 +24,7 @@ function Switch({
     >
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="pointer-events-none block rounded-sm bg-background shadow-xs ring-0 transition-transform group-data-[size=default]/switch:size-[0.875rem] group-data-[size=sm]/switch:size-[0.625rem] group-data-[size=default]/switch:data-checked:translate-x-[0.75rem] group-data-[size=sm]/switch:data-checked:translate-x-[0.625rem] data-unchecked:translate-x-0 dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground"
+        className="pointer-events-none block rounded-sm bg-background shadow-xs ring-0 transition-transform group-data-[size=default]/switch:size-[0.875rem] group-data-[size=sm]/switch:size-[0.625rem] group-data-[size=default]/switch:data-checked:translate-x-[0.75rem] group-data-[size=sm]/switch:data-checked:translate-x-[0.625rem] rtl:group-data-[size=default]/switch:data-checked:-translate-x-[0.75rem] rtl:group-data-[size=sm]/switch:data-checked:-translate-x-[0.625rem] data-unchecked:translate-x-0 dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground"
       />
     </SwitchPrimitive.Root>
   )

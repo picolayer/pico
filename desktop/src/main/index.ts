@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { CATEGORIES, type Settings } from '../shared/api'
 import { type Config, type SurfaceName, defaults } from '../shared/config'
 import type { Setting } from '../shared/edit'
+import { isWeb } from '../shared/about'
 import { accelerator } from '../shared/hotkey'
 import { LANGUAGES, type Messages, type Said, TEST_LANGUAGES, messages, resolve, sayError } from '../shared/i18n'
 import { colorsOf } from '../shared/look'
@@ -118,11 +119,11 @@ function applySettings(): void {
   const { language, known } = languageOf(config)
   if (!known) problems.push(inFile((t) => t.problems.noLanguage(config.app.language)))
   t = messages(language)
-  if (typeof read !== 'function' && !TEST) {
-    applyDock(read)
-    const hk = setHotkey(read.app.hotkey)
+  if (!TEST) {
+    applyDock(config)
+    const hk = setHotkey(config.app.hotkey)
     if (hk) problems.push(inFile(hk))
-    menu.setIcon(read.app.menu_bar_icon, t)
+    menu.setIcon(config.app.menu_bar_icon, t)
   }
   // macOS's own parts in Pico's mode, not the system's: the edge it draws round the window and
   // Settings (a dark mode's round a light window was a dark outline), menus. Only when it changes.
@@ -282,7 +283,7 @@ function ipc(): void {
   // Only a web page opens: a link comes from what someone else said, and a file: or app: URL could
   // run something.
   hear('pico:open-link', (_, url) => {
-    if (typeof url === 'string' && /^https?:\/\//i.test(url)) void shell.openExternal(url)
+    if (typeof url === 'string' && isWeb(url)) void shell.openExternal(url)
   })
   hear('pico:check-updates', () => checkForUpdates(false))
   hear('pico:restart-update', () => restartToUpdate())

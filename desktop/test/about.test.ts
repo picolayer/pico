@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { aboutOf, refsOf } from '../src/shared/about'
+import { aboutOf, refsOf, sourceName } from '../src/shared/about'
+import { messages } from '../src/shared/i18n'
 import type { Card, Entity } from '../src/shared/protocol'
 
 const ref = (n: number, kind: 'pull' | 'issue', closes?: number[]): Entity => ({
@@ -39,5 +40,14 @@ describe('the PRs and issues a card is about', () => {
       [512, 518, 519, 530],
     ])
     expect(about(600, 527)).toEqual([[600], [527, 530]])
+  })
+})
+
+describe('a source by name', () => {
+  it("is the catalog's name for it, or its own, never an object's", () => {
+    const t = messages('en')
+    expect(sourceName(t, 'slack')).toBe('Slack')
+    expect(sourceName(t, 'linear')).toBe('linear')
+    expect(sourceName(t, 'constructor')).toBe('constructor')
   })
 })

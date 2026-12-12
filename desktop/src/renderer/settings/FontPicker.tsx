@@ -3,7 +3,7 @@
 // opens on the chosen font, and highlights the first match as you type.
 //
 // Only the fonts in sight are made (and their typefaces loaded), with a few either side: a Mac has
-// hundreds, and making them all took a fifth of a second as the list opened. Base UI's virtualized
+// hundreds, and making them all would hold up the list opening. Base UI's virtualized
 // combobox with TanStack Virtual, as its docs do it.
 
 import { Combobox } from '@base-ui/react/combobox'
@@ -150,7 +150,7 @@ function Fonts(props: { open: boolean; chosen: string; all: string[]; virtualize
                 left: 0,
                 width: '100%',
                 // Every row the same height, known: nothing to measure (measuring each as it's made
-                // had the page lay itself out hundreds of times as the list opened).
+                // would lay the page out once a row).
                 height: row,
                 transform: `translateY(${v.start}px)`,
                 fontFamily: face(font),

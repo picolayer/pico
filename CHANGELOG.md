@@ -163,6 +163,16 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- The app: a hotkey or table named like a JavaScript built-in (`alt+constructor`, `[constructor]`)
+  in config.toml is refused with the usual message instead of breaking the settings; config.toml
+  unreadable at launch no longer leaves Pico without its hotkey and menu bar icon; a message sent
+  just before the hub restarted no longer shows twice; a card opened from a person's card is
+  marked read; ⌘1–⌘9 work on any keyboard layout (AZERTY's digits too), as ⌃⌘S does on non-Latin
+  ones; a card's buttons opened from the keyboard (⌘S) keep clear of its parts as under the
+  pointer; saving feedback twice quickly saves it once; a person's accounts can be reached with
+  Tab in their card.
+- Right to left: the open card's body, quotes, the window's frame, find and Settings' switches
+  turn around; a card's buttons keep the room they need on the left.
 - The hub: telling it again what it knows of a person reported as a threat no longer logs them
   anew each time, and answers with its own count; a threat's close and its reports are logged
   together or not at all; an extension's field is refused if its value doesn't fit how it's drawn

@@ -2,7 +2,7 @@
 @import 'tw-animate-css';
 
 /* Pico's look, from the CSS variables the settings set (src/shared/look.ts): its own (--pico-*,
-   --r-*) and shadcn's tokens made from them. Spacing: 4, 8, 12, 16, 24, 32. */
+   --r-*) and shadcn's tokens made from them. */
 
 /* Light or dark as the settings say (a `dark` class on the root), not the system. */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -322,7 +322,7 @@ button.icon[data-popup-open] {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 4px 0 12px;
+  padding-inline: 12px 4px;
   border: 1px solid var(--pico-accent);
   border-radius: var(--r-control);
   color: var(--pico-muted);
@@ -511,7 +511,10 @@ button.icon[data-popup-open] {
   pointer-events: auto;
 }
 
-.done-button {
+.done-button,
+.snooze-button,
+.feedback-button,
+.threat-button {
   display: flex;
   visibility: hidden;
   align-items: center;
@@ -520,9 +523,15 @@ button.icon[data-popup-open] {
   height: 22px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--pico-muted);
+}
+
+@media (hover: hover) {
+  .card:hover :is(.done-button, .snooze-button, .feedback-button, .threat-button) {
+    visibility: visible;
+  }
 }
 
 .done-button:hover {
@@ -530,29 +539,9 @@ button.icon[data-popup-open] {
   background: color-mix(in oklab, var(--pico-accent) 12%, transparent);
 }
 
-@media (hover: hover) {
-  .card:hover .done-button {
-    visibility: visible;
-  }
-}
-
 /* Snoozing (inbox/Snooze.tsx): a button over the end of the card's first line, where its age was,
    while the pointer is over the card or its menu is open. Hidden, it keeps its place: its menu is
    placed by it, closing too (gone, the menu would jump to the window's corner as it fades). */
-.snooze-button {
-  display: flex;
-  visibility: hidden;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--pico-muted);
-}
-
 .snooze-button:hover,
 .snooze-button[data-popup-open] {
   color: var(--pico-text);
@@ -575,10 +564,6 @@ button.icon[data-popup-open] {
 }
 
 @media (hover: hover) {
-  .card:hover .snooze-button {
-    visibility: visible;
-  }
-
   .card:hover .parts:not(.more-line) {
     padding-inline-end: var(--buttons-room, 0);
   }
@@ -590,20 +575,6 @@ button.icon[data-popup-open] {
 
 /* Developer mode (inbox/Feedback.tsx): left of the card's other buttons, a button to leave feedback on it (at
    the end, a held card having no Snooze). */
-.feedback-button {
-  display: flex;
-  visibility: hidden;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--pico-muted);
-}
-
 .feedback-button:hover,
 .feedback-button[data-popup-open] {
   color: var(--pico-text);
@@ -614,36 +585,10 @@ button.icon[data-popup-open] {
   visibility: visible;
 }
 
-@media (hover: hover) {
-  .card:hover .feedback-button {
-    visibility: visible;
-  }
-}
-
 /* Report as a threat (CardRow): beside Snooze, red under the pointer. */
-.threat-button {
-  display: flex;
-  visibility: hidden;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: var(--pico-muted);
-}
-
 .threat-button:hover {
   color: var(--pico-red);
   background: color-mix(in oklab, var(--pico-red) 12%, transparent);
-}
-
-@media (hover: hover) {
-  .card:hover .threat-button {
-    visibility: visible;
-  }
 }
 
 /* Developer mode: a row's id first in it, in the system's monospace (c34, m12), with how much
@@ -1109,7 +1054,6 @@ button.icon[data-popup-open] {
 }
 
 .card-about .where,
-.card-about .dim,
 .card-about .state {
   color: var(--pico-dim);
 }
@@ -1125,7 +1069,8 @@ button.icon[data-popup-open] {
 /* Someone else's words, quoted. */
 .card-about blockquote {
   margin: 0;
-  padding: 2px 0 2px 10px;
+  padding-block: 2px;
+  padding-inline-start: 10px;
   border-inline-start: 2px solid var(--pico-border-strong);
   color: var(--pico-muted);
   font-size: var(--body);
@@ -1185,7 +1130,8 @@ button.icon[data-popup-open] {
 }
 
 .card-body {
-  padding: 0 12px 12px 36px;
+  padding: 0 12px 12px;
+  padding-inline-start: 36px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1322,7 +1268,8 @@ html:has(body.page-settings) {
   position: relative;
   display: flex;
   height: 100%;
-  padding: 8px 8px 8px 0;
+  padding: 8px;
+  padding-inline-start: 0;
   background: var(--pico-bg);
   -webkit-app-region: drag;
 }
@@ -1767,8 +1714,8 @@ button.icon:hover {
   padding: 6px 12px;
 }
 
-/* Settings → Inbox → Cards (settings/CardDesigner.tsx): a card as the inbox shows it, above the
-   parts that make it, then each type's icon and the way back to how cards first looked. */
+/* Settings → Inbox → Cards (settings/CardDesigner.tsx): cards as the inbox shows them, above the
+   parts that make them, line by line. */
 .card-designer > * + *,
 .part-list > * + * {
   border-top: 1px solid var(--pico-border);
@@ -1798,7 +1745,7 @@ button.icon:hover {
   align-items: center;
   gap: 10px;
   height: 40px;
-  padding: 0 12px 0 6px;
+  padding-inline: 6px 12px;
   background: var(--pico-panel);
 }
 
@@ -1983,11 +1930,6 @@ kbd {
   font-size: var(--small);
 }
 
-.peek-row.dim,
-.peek-row .dim {
-  color: var(--pico-dim);
-}
-
 .preview .ref {
   display: inline-flex;
   align-items: center;
@@ -1996,7 +1938,8 @@ kbd {
 
 .peek-quote {
   margin: 0;
-  padding: 2px 0 2px 10px;
+  padding-block: 2px;
+  padding-inline-start: 10px;
   border-inline-start: 2px solid var(--pico-border-strong);
   color: var(--pico-muted);
   white-space: pre-wrap;
@@ -2032,9 +1975,8 @@ kbd {
   font-weight: 600;
 }
 
-.who .dim,
-.accounts .dim,
-.person-dialog .dim {
+/* Said quietly: who someone is, where something came from. */
+.dim {
   color: var(--pico-dim);
 }
 

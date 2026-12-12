@@ -58,6 +58,9 @@ export function Island() {
   const [popup, setPopup] = useState(false)
   /** Something's typed in the prompt: leaving the island doesn't close it then. */
   const typed = useRef(false)
+  const onTyping = useCallback((on: boolean) => {
+    typed.current = on
+  }, [])
   const [phase, setPhase] = useState<Phase>('rest')
   /** Open and done growing: its height follows what it shows at once, never cut off on the way. */
   const [settled, setSettled] = useState(false)
@@ -228,9 +231,7 @@ export function Island() {
                 onDismiss={() => api.dismiss()}
                 onSettings={() => api.openSettings()}
                 onPopup={setPopup}
-                onTyping={(on) => {
-                  typed.current = on
-                }}
+                onTyping={onTyping}
                 active={open}
               />
             </main>

@@ -1,19 +1,19 @@
 // The popup over something on a card (Preview.tsx's triggers open it), drawn by what it is: each
-// kind has its own look, in PEEKS, to be made its own as each grows. A person: who they are. A PR or
+// kind has its own look, in peek(), to be made its own as each grows. A person: who they are. A PR or
 // an issue: how it stands and what it closes (or what closes it). The message a card came from:
 // who said it where, quoted. A project: its path and parts. A context: what's in it.
 
 import type { ReactNode } from 'react'
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Briefcase, FolderGit2, MessageSquareQuote } from 'lucide-react'
-import { isWeb, refName } from '../../shared/about'
+import { isWeb, refName, sourceName } from '../../shared/about'
 import type { Messages } from '../../shared/i18n'
 import type { Card, Entity, EntityOf, Message } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { useApi } from '../api'
 import { useT } from '../i18n'
 import { RefIcon } from './About'
-import { Initials, PersonPeek, sourceName } from './People'
+import { Initials, PersonPeek } from './People'
 import { previewHandle } from './Preview'
 
 /** What a popup has to go on. */
@@ -48,10 +48,10 @@ function Out(props: { url: string | undefined; children: ReactNode }) {
 const about = (cards: Card[], key: string) => cards.filter((c) => c.about?.includes(key)).length
 
 /** A site's name for a link out: GitHub's, or the page's own host. */
-function site(url: string | undefined): string {
+function site(t: Messages, url: string | undefined): string {
   try {
     const host = new URL(url ?? '').hostname.replace(/^www\./, '')
-    return host === 'github.com' ? 'GitHub' : host
+    return host === 'github.com' ? sourceName(t, 'github') : host
   } catch {
     return ''
   }
@@ -93,7 +93,7 @@ function RefPeek(props: { r: EntityOf<'ref'>; world: World }) {
       </div>
       {line(t.preview.closes, closes)}
       {line(t.preview.closedBy, closedBy)}
-      <Out url={r.url}>{t.preview.openOn(site(r.url))}</Out>
+      <Out url={r.url}>{t.preview.openOn(site(t, r.url))}</Out>
     </>
   )
 }
@@ -124,7 +124,7 @@ function ProjectPeek(props: { p: EntityOf<'project'>; world: World }) {
         </div>
       )}
       <div className="peek-row dim">{t.preview.cards(about(world.cards, p.key))}</div>
-      <Out url={p.url}>{t.preview.openOn(site(p.url))}</Out>
+      <Out url={p.url}>{t.preview.openOn(site(t, p.url))}</Out>
     </>
   )
 }

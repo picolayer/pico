@@ -126,16 +126,13 @@ export const en = {
 
   /** What a card is about, and where it came from. */
   about: {
-    from: 'From',
     /** A source's name: Slack, GitHub; one without a name here is shown as it's called. */
     sources: { slack: 'Slack', github: 'GitHub', pico: 'Pico', email: 'Email' } as Record<string, string>,
     openIn: (source: string) => `Open in ${source}`,
-    open: 'Open',
     /** Who said it and where: "Sam Ortiz in #mobile". */
     by: (name: string, where: string | undefined) => (where ? `${name} in ${where}` : name),
     refs: 'PRs and issues',
     people: 'People',
-    project: 'Project',
     states: { open: 'Open', draft: 'Draft', merged: 'Merged', closed: 'Closed' } satisfies Record<RefState, string>,
     checks: { pending: 'Checks running', passing: 'Checks passed', failing: 'Checks failed' } satisfies Record<
       Checks,
@@ -207,6 +204,8 @@ export const en = {
       description: 'Choose when this card comes back to your inbox.',
       ways: { date: 'Date and time', duration: 'Duration' },
       date: 'Date',
+      /** The date field, named with what it holds: "Date: Monday, 15 December". */
+      dateIs: (date: string) => `Date: ${date}`,
       time: 'Time',
       amount: 'How long',
       unit: 'Unit',
@@ -382,6 +381,8 @@ export const en = {
     snooze: {
       section: 'Snooze',
       label: 'Snooze options',
+      /** A control on one option's row, named with the option: "Unit: In 2 hours". */
+      of: (control: string, option: string) => `${control}: ${option}`,
       words: 'snooze later remind time minutes hours tomorrow evening next week weekday custom menu restore default',
       /** An option's day, or In (an amount of time). */
       in: 'In',
@@ -415,6 +416,8 @@ export const en = {
   },
 
   designer: {
+    /** An extension's part: "CI · Status". */
+    extPart: (extension: string, field: string) => `${extension} · ${field}`,
     parts: {
       id: 'Card id',
       unread: 'Unread dot',

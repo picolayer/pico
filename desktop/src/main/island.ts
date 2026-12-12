@@ -143,6 +143,8 @@ export function island(): Surface {
   /** Find the notch on the main screen; done once the island is placed for it. */
   const measure = async () => {
     const all = await screens()
+    // The view may have changed while the screens were looked at.
+    if (w.isDestroyed()) return
     const b = screen.getPrimaryDisplay().bounds
     notch = all.find((s) => s.x === b.x && s.y === b.y && s.width === b.width && s.height === b.height)?.notch ?? null
     place()
@@ -189,7 +191,9 @@ export function island(): Surface {
   hear(
     'pico:island-hot',
     (_, rect) => {
-      hot = rect
+      // From the page: four numbers, or none.
+      const ok = rect === null || [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)
+      if (ok) hot = rect
     },
     w.webContents.ipc,
   )

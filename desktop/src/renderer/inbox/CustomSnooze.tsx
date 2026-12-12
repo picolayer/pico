@@ -78,7 +78,7 @@ export function CustomSnooze(props: {
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent close={d.cancel} data-testid="custom-snooze" className="custom-snooze" finalFocus={props.prompt}>
-        <DialogTitle>{d.title}</DialogTitle>
+        <DialogTitle id="snooze-title">{d.title}</DialogTitle>
         <DialogDescription>{d.description}</DialogDescription>
         <form
           className="custom-snooze-form"
@@ -87,7 +87,14 @@ export function CustomSnooze(props: {
             snooze()
           }}
         >
-          <Segments<Way> id="snooze-way" values={['date', 'duration']} labels={d.ways} value={way} onChange={setWay} />
+          <Segments<Way>
+            id="snooze-way"
+            labelledBy="snooze-title"
+            values={['date', 'duration']}
+            labels={d.ways}
+            value={way}
+            onChange={setWay}
+          />
           {way === 'date' ? (
             <div className="fields">
               <div className="field">
@@ -99,7 +106,7 @@ export function CustomSnooze(props: {
                         type="button"
                         className={cn(selectTriggerClass, 'h-7 w-full [&>svg]:text-muted-foreground')}
                         data-testid="snooze-date"
-                        aria-label={`${d.date}: ${t.snooze.calendar.date(dateOf(date).getTime())}`}
+                        aria-label={d.dateIs(t.snooze.calendar.date(dateOf(date).getTime()))}
                       />
                     }
                   >

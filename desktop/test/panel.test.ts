@@ -98,6 +98,15 @@ describe('the panel', () => {
     expect(t.pending).toEqual([])
   })
 
+  it('drops a kept send when the view is loaded again: the hub has it, or lost it', () => {
+    let s = reduce(initial, { type: 'send', text: 'a', at: 0 })
+    s = reduce(s, { type: 'send', text: 'b', at: 0 })
+    s = reduce(s, { type: 'sent', pending: 1, result: { key: 'k1' } })
+    s = reduce(s, { type: 'loaded', view: { cursor: 1, cards: [], requests: [req(1, 'a')], entities: [] } })
+    expect(s.pending.map((p) => p.text)).toEqual(['b'])
+    expect(rows(s, 0).filter((r) => r.kind === 'request' && r.text === 'a')).toHaveLength(1)
+  })
+
   it('says why a send failed', () => {
     let s = reduce(initial, { type: 'send', text: 'a', at: 0 })
     s = reduce(s, { type: 'sent', pending: 1, result: { error: { code: 'unreachable', message: 'fetch failed' } } })
@@ -323,6 +332,9 @@ describe('the hotkey', () => {
     expect(accelerator('ctrl+option+f5')).toBe('Control+Alt+F5')
     expect(() => accelerator('hyper+k')).toThrow(/modifier/)
     expect(() => accelerator('alt+nope')).toThrow(/no key/)
+    // Names an object has of its own aren't keys.
+    expect(() => accelerator('alt+constructor')).toThrow(/no key/)
+    expect(() => accelerator('tostring+k')).toThrow(/modifier/)
     expect(() => accelerator('p')).toThrow(/needs a modifier/)
   })
 })

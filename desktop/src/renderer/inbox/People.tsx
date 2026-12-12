@@ -3,10 +3,9 @@
 // them), a card of its own: all Pico and its agents have learned of them, each fact with where it
 // came from and when, and the cards in the inbox about them, any of which it opens.
 
-import { type ReactNode, createContext, useContext, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, createContext, useContext, useRef, useState } from 'react'
 import { ChevronRight, ShieldAlert } from 'lucide-react'
-import { initials, isWeb } from '../../shared/about'
-import type { Messages } from '../../shared/i18n'
+import { initials, isWeb, sourceName } from '../../shared/about'
 import type { Card, EntityOf } from '../../shared/protocol'
 import { ago } from '../../shared/time'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
@@ -15,9 +14,6 @@ import { useT } from '../i18n'
 import { PreviewTrigger } from './Preview'
 
 type Person = EntityOf<'person'>
-
-/** A source as it's called: Slack, GitHub, or its own name. */
-export const sourceName = (t: Messages, source: string): string => t.about.sources[source] ?? source
 
 /** A person's avatar: their picture, or their initials while it loads or if there's none (or it
  * won't load); their name under the pointer. */
@@ -55,7 +51,7 @@ export function PersonTrigger(props: { person: Person; children: ReactNode }) {
 const firstName = (p: Person) => p.name.trim().split(/\s+/)[0]
 
 /** Who they are on each source, each a link to their page there. */
-function Accounts(props: { person: Person }) {
+function Accounts(props: { person: Person; focusable?: boolean }) {
   const t = useT()
   const api = useApi()
   const accounts = props.person.accounts ?? []
@@ -69,8 +65,9 @@ function Accounts(props: { person: Person }) {
             <button
               type="button"
               className="link"
-              tabIndex={-1}
-              onMouseDown={(e) => e.preventDefault()}
+              // On a card the keyboard stays in the prompt; in a person's own card, it's there.
+              tabIndex={props.focusable ? undefined : -1}
+              onMouseDown={props.focusable ? undefined : (e) => e.preventDefault()}
               onClick={() => api.openLink(a.url as string)}
             >
               <bdi>@{a.handle}</bdi>
@@ -144,7 +141,7 @@ export function PersonDialog(props: {
   now: number
   onClose: () => void
   onOpenCard: (key: string) => void
-  finalFocus: React.RefObject<HTMLInputElement | null>
+  finalFocus: RefObject<HTMLInputElement | null>
 }) {
   const t = useT()
   const { person } = props
@@ -166,7 +163,7 @@ export function PersonDialog(props: {
             <div ref={top} tabIndex={-1} className="outline-none">
               <Who person={person} large />
             </div>
-            <Accounts person={person} />
+            <Accounts person={person} focusable />
             <section>
               <h3>{t.person.learned}</h3>
               {facts.length > 0 ? (

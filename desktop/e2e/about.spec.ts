@@ -266,6 +266,8 @@ test('a person under the pointer says who they are; More about them, or a click,
   await dialog.getByTestId('person-card').click()
   await expect(dialog).toBeHidden()
   await expect(view.getByTestId('card-body')).toBeVisible()
+  // Opened as any card is: read now.
+  await expect(view.locator('[data-testid=card]:has([data-testid=card-body])')).not.toHaveAttribute('data-new')
   await expect(view.getByTestId('prompt')).toBeFocused()
 
   // A click on someone opens their card at once; one Pico knows little of says so.

@@ -21,10 +21,6 @@ export class Telemetry {
     private readonly every = 250,
   ) {}
 
-  get enabled(): boolean {
-    return this.on
-  }
-
   /** Turn it on or off; what's waiting is written either way. */
   set(on: boolean): void {
     if (on === this.on) return
@@ -62,7 +58,7 @@ export class Telemetry {
           (s) => s.size,
           () => 0,
         )
-        if (size > 0 && size + batch.length > this.maxBytes) {
+        if (size > 0 && size + Buffer.byteLength(batch) > this.maxBytes) {
           await rename(this.path, this.path.replace(/\.jsonl$/, '.1.jsonl'))
         }
         await appendFile(this.path, batch)

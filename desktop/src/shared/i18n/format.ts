@@ -73,7 +73,7 @@ export function monthYear(language: string, at: number): string {
   return dates(language, 'month year', { month: 'long', year: 'numeric' }).format(at)
 }
 
-/** A weekday by its ISO number (1 Monday … 7 Sunday), `long` ("Friday") or `narrow` as a
+/** A weekday by its ISO number (1 Monday … 7 Sunday), `long` ("Friday") or `short` as a
  * calendar's heading has it. 2024-01-01 was a Monday. */
 export function weekday(language: string, day: number, width: 'long' | 'short' = 'long'): string {
   const name = dates(language, `weekday ${width}`, { weekday: width }).format(new Date(2024, 0, day))

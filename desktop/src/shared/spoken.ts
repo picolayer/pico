@@ -2,7 +2,7 @@
 // parts the cards show), how long ago in words, and what you did with a card. Kept apart from
 // what's drawn, so a row's look and what is said for it never depend on each other.
 
-import { type About, refName, refsOf } from './about'
+import { type About, refName, refsOf, sourceName } from './about'
 import type { Messages } from './i18n'
 import { type RowState, whyOf } from './panel'
 import { type Answer, type Card, actions, isNew } from './protocol'
@@ -39,7 +39,7 @@ export function cardBodySpoken(t: Messages, card: Card, about: About, problem: s
   const parts = [
     ...(where ? [t.about.spokenWhere(where)] : []),
     ...about.sources.map((m) =>
-      t.about.spokenFrom(t.about.by(m.name, m.conversation), t.about.sources[m.source] ?? m.source, m.text),
+      t.about.spokenFrom(t.about.by(m.name, m.conversation), sourceName(t, m.source), m.text),
     ),
     ...about.refs
       .flatMap(refsOf)

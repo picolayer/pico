@@ -46,14 +46,14 @@ const inOrder = (rows: Row[]) => sortedOptions(rows, (r) => r.option, new Date()
 export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setting) => void }) {
   const t = useT()
   const st = t.settings.snooze
-  // Kept as they change: config.toml comes back with them a moment later (the same, so the rows
-  // stay; changed elsewhere, they're made anew).
   /** The row added, not kept until it's confirmed. */
   const [draft, setDraft] = useState<Row | null>(null)
   /** Rows changed since the list was last put in order. */
   const [changed, setChanged] = useState<string[]>([])
   const [made, setMade] = useState(0)
   const [rows, setRows] = useState(() => rowsOf(props.options, 'given-0'))
+  // Kept as they change: config.toml comes back with them a moment later (the same, so the rows
+  // stay; changed elsewhere, they're made anew).
   const [given, setGiven] = useState(props.options)
   if (!same(given, props.options)) {
     setGiven(props.options)
@@ -115,7 +115,7 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
   const shown = draft ? [...rows, draft] : rows
   return (
     <div className="snooze-options" data-testid="snooze-options">
-      <div className="setting snooze-head">
+      <div className="setting">
         <div className="label" id="setting-snooze">
           {st.label}
         </div>
@@ -141,7 +141,6 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
               className="snooze-row"
               data-testid="snooze-row"
               data-draft={isDraft || undefined}
-              data-pending={pending || undefined}
               onKeyDown={onKey}
             >
               <Select<Kind>
@@ -156,7 +155,7 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
                 <SelectTrigger
                   className="kind"
                   data-testid="snooze-kind"
-                  aria-label={`${st.kind}: ${name}`}
+                  aria-label={st.of(st.kind, name)}
                   autoFocus={isDraft}
                 >
                   <SelectValue />
@@ -174,7 +173,7 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
                   <NumberField
                     className="amount"
                     data-testid="snooze-amount"
-                    label={`${st.amount}: ${name}`}
+                    label={st.of(st.amount, name)}
                     less={t.snooze.fewer}
                     more={t.snooze.more}
                     min={1}
@@ -187,7 +186,7 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
                     value={o.unit}
                     onValueChange={(u) => u && set(id, { ...o, unit: u })}
                   >
-                    <SelectTrigger className="unit" data-testid="snooze-unit" aria-label={`${st.unit}: ${name}`}>
+                    <SelectTrigger className="unit" data-testid="snooze-unit" aria-label={st.of(st.unit, name)}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -206,7 +205,7 @@ export function SnoozeOptions(props: { options: SnoozeOption[]; write: (s: Setti
                     <Input
                       type="time"
                       data-testid="snooze-time"
-                      aria-label={`${st.time}: ${name}`}
+                      aria-label={st.of(st.time, name)}
                       required
                       value={o.time}
                       onChange={(e) => e.target.value && set(id, { ...o, time: e.target.value })}
