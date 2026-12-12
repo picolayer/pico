@@ -158,3 +158,26 @@ test('the pointer shades what a click would take: a card, and a menu’s item', 
   expect(await shade(p2)).not.toBe(clear)
   await app.close()
 })
+
+test("a card opening taller than the list doesn't move it: its top stays where it was, and after it closes", async () => {
+  const { app, view, dir } = await launch()
+  const long = Array.from({ length: 30 }, (_, i) => ({
+    type: 'text' as const,
+    text: `Line ${i + 1} of what happened.`,
+  }))
+  await putUp(dir, { kind: 'note', priority: 'p0', title: 'A long story', blocks: long })
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
+  await expect.poll(() => cards(view)).toHaveLength(2)
+  const card = view.getByTestId('card').first()
+  const top = () => card.evaluate((el) => el.getBoundingClientRect().top)
+  const before = await top()
+  const prompt = view.getByTestId('prompt')
+  await prompt.press('ArrowDown')
+  await prompt.press('ArrowRight')
+  await expect(view.getByTestId('card-body')).toBeVisible()
+  expect(await top()).toBe(before)
+  await prompt.press('Escape')
+  await expect(view.getByTestId('card-body')).toHaveCount(0)
+  expect(await top()).toBe(before)
+  await app.close()
+})

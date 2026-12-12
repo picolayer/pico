@@ -197,6 +197,9 @@ body.page-island {
   scrollbar-width: thin;
   scrollbar-color: var(--pico-border-strong) transparent;
   padding: 8px;
+  /* A row brought into view stops at the padding, not under it: an open card taller than the list
+     keeps its top where it was. */
+  scroll-padding-block: 8px;
   display: flex;
   flex-direction: column;
   gap: 2px;

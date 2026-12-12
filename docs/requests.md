@@ -281,4 +281,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Rename the people style "circle" to "avatar".
 - [x] The last card opened no longer stays highlighted after it's closed.
 - [x] On hover, hide what's under the card's buttons (nothing else).
-- [ ] A card's top shifting up as it opens: not reproduced yet.
+- [x] A card's top shifting up as it opens (a tall card scrolled the list past its padding).

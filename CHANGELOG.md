@@ -148,6 +148,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- A card opening taller than the list no longer shifts the list up by its padding; it stays where
+  it was, and after it closes.
 - Under the pointer, whatever the buttons (Snooze, Feedback) would cover on a card's first line is
   taken out, and only that; the title and summary shorten to end before them instead.
 - A card closed is no longer left picked (shaded); ↑ or ↓ then picks it again, so the keys go on
