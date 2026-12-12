@@ -42,7 +42,7 @@ export function IconPicker(props: {
       filter={(icon: CardIcon, query: string) => named(t, icon, query)}
       autoHighlight
     >
-      <ComboboxTrigger data-testid={props.id} aria-labelledby={props.labelledBy} className="w-[180px]">
+      <ComboboxTrigger data-testid={props.id} aria-labelledby={props.labelledBy} className="w-45">
         <span className="flex flex-1 items-center gap-2 truncate text-start">
           <Combobox.Value>
             {(v: CardIcon) => (

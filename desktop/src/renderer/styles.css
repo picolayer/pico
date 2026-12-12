@@ -43,8 +43,40 @@
     --small: 11.9px;
     /* A field's line, relative to its text, so fields and their caret grow with the text size. */
     --field-line: 1.3;
-    /* shadcn sizes in rem: it follows the text size, 16px at the default 13.5. */
+    /* Every size in rem (shadcn's and Pico's): it follows the text size, 16px at the default 13.5,
+       and zoom. Only hairlines, and what lines up with the window's own buttons, stay in px. */
     font-size: calc(var(--body) * 16 / 13.5);
+
+    /* Space between and around things, in steps (at the default text size: 2, 4, 6, 8, 10, 12,
+       16, 24 and 32 points). */
+    --space-2xs: 0.125rem;
+    --space-xs: 0.25rem;
+    --space-sm: 0.375rem;
+    --space: 0.5rem;
+    --space-md: 0.625rem;
+    --space-lg: 0.75rem;
+    --space-xl: 1rem;
+    --space-2xl: 1.5rem;
+    --space-3xl: 2rem;
+
+    /* A row's padding (a request's, a card's head): its first line's middle is this far down plus
+       half a line. */
+    --row-pad-block: 0.4375rem;
+    --row-pad-inline: var(--space-lg);
+
+    /* Buttons that are only their icon, and the rows of a list. */
+    --control-xs: 1.25rem;
+    --control-sm: 1.375rem;
+    --control-md: 1.5rem;
+    --control: 1.75rem;
+    --chip-height: 1.625rem;
+    --part-height: 2.5rem;
+    --setting-height: 3rem;
+    /* The room an icon takes before words, so words after it line up. */
+    --icon-slot: 0.875rem;
+
+    --sidebar-width: 12.5rem;
+    --preview-width: 16.25rem;
   }
 
   * {
@@ -137,13 +169,13 @@ body.page-island {
 }
 
 .settings-button {
-  margin-inline-end: 10px;
+  margin-inline-end: var(--space-md);
 }
 
 /* Its caret is drawn by Pico (inbox/Prompt.tsx), 2 points wide: Chromium's is 1. */
 .prompt {
   width: 100%;
-  padding: 12px 16px;
+  padding: var(--space-lg) var(--space-xl);
   border: 0;
   outline: 0;
   background: transparent;
@@ -182,7 +214,7 @@ body.page-island {
 
 .panel .notice,
 .panel .away {
-  padding: 8px 16px;
+  padding: var(--space) var(--space-xl);
 }
 
 .away {
@@ -201,25 +233,25 @@ body.page-island {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--pico-border-strong) transparent;
-  padding: 8px;
+  padding: var(--space);
   /* A row brought into view stops at the padding, not under it: an open card taller than the list
      keeps its top where it was. */
-  scroll-padding-block: 8px;
+  scroll-padding-block: var(--space);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2xs);
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 12px;
+  gap: var(--space-md);
+  padding: var(--row-pad-block) var(--row-pad-inline);
   border-radius: var(--r-row);
   /* A row out of sight isn't laid out or drawn until it scrolls into sight (keeping the height
      it had), so a long list costs what's on screen. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 33px;
+  contain-intrinsic-size: auto 2.0625rem;
 }
 
 /* Found out or filtered out (they keep their place, hidden). */
@@ -234,10 +266,10 @@ body.page-island {
 
 .dot {
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: 0.375rem;
+  height: 0.375rem;
   /* As wide as a card's icon, so what you said lines up with the cards' titles. */
-  margin: 0 4px;
+  margin: 0 var(--space-xs);
   border-radius: 50%;
   border: 1px solid var(--pico-accent);
 }
@@ -269,7 +301,7 @@ body.page-island {
 }
 
 .empty {
-  padding: 12px;
+  padding: var(--space-lg);
   color: var(--pico-dim);
 }
 
@@ -283,12 +315,12 @@ body.page-island {
 .card-head .parts {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-md);
   min-width: 0;
 }
 
 .card-head .more-line {
-  gap: 12px;
+  gap: var(--space-lg);
   font-size: var(--small);
   color: var(--pico-dim);
 }
@@ -299,8 +331,8 @@ body.page-island {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin-inline-end: 6px;
+  gap: var(--space-2xs);
+  margin-inline-end: var(--space-sm);
 }
 
 /* On (unread only), or its popup open. */
@@ -314,15 +346,15 @@ button.icon[data-popup-open] {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 8px 0;
+  gap: var(--space-sm);
+  padding: var(--space) var(--space) 0;
 }
 
 .find {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-inline: 12px 4px;
+  gap: var(--space);
+  padding-inline: var(--space-lg) var(--space-xs);
   border: 1px solid var(--pico-accent);
   border-radius: var(--r-control);
   color: var(--pico-muted);
@@ -334,7 +366,7 @@ button.icon[data-popup-open] {
 
 .find-field {
   width: 100%;
-  padding: 6px 0;
+  padding: var(--space-sm) 0;
   border: 0;
   outline: 0;
   background: transparent;
@@ -351,8 +383,8 @@ button.icon[data-popup-open] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  padding: 6px;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
   border-radius: var(--r-group);
   background: var(--pico-raised);
 }
@@ -360,7 +392,7 @@ button.icon[data-popup-open] {
 .chip {
   display: flex;
   align-items: stretch;
-  height: 26px;
+  height: var(--chip-height);
   border: 1px solid var(--pico-border-strong);
   border-radius: var(--r-control);
   font-size: var(--small);
@@ -370,8 +402,8 @@ button.icon[data-popup-open] {
 .chip > * {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 8px;
+  gap: var(--space-xs);
+  padding: 0 var(--space);
 }
 
 .chip > * + * {
@@ -394,13 +426,13 @@ button.icon[data-popup-open] {
 }
 
 .chip .clear {
-  padding: 0 6px;
+  padding: 0 var(--space-sm);
   color: var(--pico-muted);
 }
 
 .chips .add {
-  width: 26px;
-  height: 26px;
+  width: var(--chip-height);
+  height: var(--chip-height);
 }
 
 /* An icon before a menu item's or a chip's words. */
@@ -408,7 +440,7 @@ button.icon[data-popup-open] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
+  width: var(--icon-slot);
   color: var(--pico-muted);
 }
 
@@ -416,14 +448,14 @@ button.icon[data-popup-open] {
   margin: 0;
 }
 
-/* A menu's filter field, with its key on the right. */
+/* A menu's filter field, with its key at the end. */
 .menu-search {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding-inline-end: 6px;
-  margin: -4px -4px 4px;
-  border-bottom: 1px solid var(--pico-border);
+  gap: var(--space-xs);
+  padding-inline-end: var(--space-sm);
+  margin: -0.25rem -0.25rem var(--space-xs);
+  border-block-end: 1px solid var(--pico-border);
 }
 
 .menu-search kbd {
@@ -433,13 +465,13 @@ button.icon[data-popup-open] {
   color: var(--pico-muted);
   border: 1px solid var(--pico-border-strong);
   border-radius: calc(var(--r-control) / 2);
-  padding: 1px 4px;
+  padding: 0.0625rem var(--space-xs);
 }
 
 .display-options {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-md);
 }
 
 .display-options label,
@@ -447,7 +479,7 @@ button.icon[data-popup-open] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-lg);
 }
 
 .display-options label > span,
@@ -459,13 +491,13 @@ button.icon[data-popup-open] {
   width: 100%;
   margin: 0;
   border: 0;
-  border-top: 1px solid var(--pico-border);
+  border-block-start: 1px solid var(--pico-border);
 }
 
 /* Above the first row of each group, when grouped. */
 .group-head {
   flex: none;
-  padding: 10px 12px 4px;
+  padding: var(--space-md) var(--space-lg) var(--space-xs);
   font-size: var(--small);
   color: var(--pico-muted);
 }
@@ -478,7 +510,7 @@ button.icon[data-popup-open] {
   border-radius: var(--r-row);
   /* As a row: out of sight, not laid out or drawn until it scrolls into sight. */
   content-visibility: auto;
-  contain-intrinsic-size: auto 33px;
+  contain-intrinsic-size: auto 2.0625rem;
 }
 
 .card.selected,
@@ -495,15 +527,15 @@ button.icon[data-popup-open] {
 
 /* A card's buttons, under the pointer (or while one's popup is open), in a row over the end of its
    first line, however many lines it has: Feedback (developer mode's), Report as a threat, Snooze,
-   Done, rightmost. Each is there only when it applies, the rest closing up. */
+   Done, last. Each is there only when it applies, the rest closing up. */
 .card-buttons {
   position: absolute;
-  top: calc(7px + 0.5lh);
-  inset-inline-end: 8px;
+  top: calc(var(--row-pad-block) + 0.5lh);
+  inset-inline-end: var(--space);
   translate: 0 -50%;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-xs);
   pointer-events: none;
 }
 
@@ -519,8 +551,8 @@ button.icon[data-popup-open] {
   visibility: hidden;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: var(--control-sm);
+  height: var(--control-sm);
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -573,8 +605,8 @@ button.icon[data-popup-open] {
   }
 }
 
-/* Developer mode (inbox/Feedback.tsx): left of the card's other buttons, a button to leave feedback on it (at
-   the end, a held card having no Snooze). */
+/* Developer mode (inbox/Feedback.tsx): before the card's other buttons, a button to leave feedback on
+   it (at the end, a held card having no Snooze). */
 .feedback-button:hover,
 .feedback-button[data-popup-open] {
   color: var(--pico-text);
@@ -599,13 +631,13 @@ button.icon[data-popup-open] {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 4px;
+  gap: var(--space-xs);
+  padding: 0 var(--space-xs);
   border: 1px solid var(--pico-border-strong);
   border-radius: calc(var(--r-control) / 2);
   color: var(--pico-muted);
   font-size: 0.656rem;
-  line-height: 14px;
+  line-height: 0.875rem;
   white-space: nowrap;
 }
 
@@ -618,7 +650,7 @@ button.icon[data-popup-open] {
 .dev-feedback {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-2xs);
 }
 
 .dev-details {
@@ -631,15 +663,15 @@ button.icon[data-popup-open] {
 }
 
 .feedback-popup {
-  gap: 8px;
+  gap: var(--space);
   /* No taller than the room under its button: the comment gives way (to its four lines). */
-  max-height: calc(var(--available-height) - 8px);
+  max-height: calc(var(--available-height) - 0.5rem);
 }
 
 .feedback-title {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -647,8 +679,8 @@ button.icon[data-popup-open] {
 .feedback-earlier {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  max-height: 120px;
+  gap: var(--space-xs);
+  max-height: 7.5rem;
   overflow-y: auto;
   margin: 0;
   padding: 0;
@@ -658,7 +690,7 @@ button.icon[data-popup-open] {
 
 .feedback-earlier li {
   display: flex;
-  gap: 6px;
+  gap: var(--space-sm);
 }
 
 .feedback-earlier .when {
@@ -670,9 +702,9 @@ button.icon[data-popup-open] {
   width: 100%;
   resize: vertical;
   /* Dragged smaller, never below the four lines it opens with (padding and border besides). */
-  min-height: calc(4lh + 14px);
+  min-height: calc(4lh + 0.875rem);
   flex-shrink: 1;
-  padding: 6px 8px;
+  padding: var(--space-sm) var(--space);
   border: 1px solid var(--input);
   border-radius: var(--r-control);
   background: color-mix(in oklab, var(--input) 30%, transparent);
@@ -689,13 +721,13 @@ button.icon[data-popup-open] {
 .feedback-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--space-sm);
 }
 
 .feedback-actions kbd {
   display: inline-flex;
   align-items: center;
-  gap: 1px;
+  gap: 0.0625rem;
 }
 
 /* Snoozed (shown with Show snoozed): fainter, saying when it comes back where its age was. */
@@ -707,13 +739,13 @@ button.icon[data-popup-open] {
 
 .card .status > svg {
   display: inline;
-  margin-inline-end: 4px;
-  vertical-align: -1px;
+  margin-inline-end: var(--space-xs);
+  vertical-align: -0.0625rem;
 }
 
 /* A time beside each choice, as a shortcut sits. */
 .snooze-menu [data-slot='dropdown-menu-shortcut'] {
-  padding-inline-start: 16px;
+  padding-inline-start: var(--space-xl);
   font-size: var(--small);
   letter-spacing: normal;
   font-variant-numeric: tabular-nums;
@@ -723,20 +755,20 @@ button.icon[data-popup-open] {
 .custom-snooze-form {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-lg);
 }
 
 .custom-snooze-form .fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: var(--space-lg);
 }
 
 .custom-snooze-form label,
 .custom-snooze-form .field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-xs);
   min-width: 0;
 }
 
@@ -769,7 +801,7 @@ button.icon[data-popup-open] {
 }
 
 .time-field input {
-  padding-inline-end: 28px;
+  padding-inline-end: 1.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -779,7 +811,7 @@ button.icon[data-popup-open] {
 
 .time-field > svg {
   position: absolute;
-  inset-inline-end: 8px;
+  inset-inline-end: var(--space);
   color: var(--pico-muted);
   pointer-events: none;
 }
@@ -789,14 +821,14 @@ button.icon[data-popup-open] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 4px;
+  padding-block-end: var(--space-xs);
   font-size: 0.75rem;
   font-weight: 500;
 }
 
 .calendar-head button.icon {
-  width: 24px;
-  height: 24px;
+  width: var(--control-md);
+  height: var(--control-md);
 }
 
 .calendar table {
@@ -804,16 +836,16 @@ button.icon[data-popup-open] {
 }
 
 .calendar th {
-  width: 30px;
-  height: 24px;
+  width: 1.875rem;
+  height: 1.5rem;
   font-size: 0.656rem;
   font-weight: 400;
   color: var(--pico-muted);
 }
 
 .calendar td button {
-  width: 30px;
-  height: 28px;
+  width: 1.875rem;
+  height: 1.75rem;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -858,8 +890,8 @@ button.icon[data-popup-open] {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 7px 12px;
+  gap: 0.1875rem;
+  padding: var(--row-pad-block) var(--row-pad-inline);
 }
 
 .card .text {
@@ -899,7 +931,7 @@ button.icon[data-popup-open] {
 .card .priority,
 .row .no-priority {
   flex: none;
-  width: 14px;
+  width: var(--icon-slot);
   color: var(--pico-muted);
 }
 
@@ -908,21 +940,21 @@ button.icon[data-popup-open] {
   color: var(--pico-dim);
 }
 
-/* New, never opened anywhere: a dot, at its left edge when it comes first. */
+/* New, never opened anywhere: a dot, at its starting edge when it comes first. */
 .card .new {
   flex: none;
-  width: 5px;
-  height: 5px;
+  width: 0.3125rem;
+  height: 0.3125rem;
   border-radius: 50%;
   background: var(--pico-accent);
 }
 
 .card .parts:not(.more-line) > .new:first-child {
   position: absolute;
-  inset-inline-start: 3px;
+  inset-inline-start: 0.1875rem;
   /* Beside the first line, however many there are. */
-  top: calc(7px + 0.5lh);
-  margin-top: -2.5px;
+  top: calc(var(--row-pad-block) + 0.5lh);
+  translate: 0 -50%;
 }
 
 /* ── What a card is about (inbox/About.tsx): on its row, then in full when it's open ── */
@@ -936,7 +968,7 @@ button.icon[data-popup-open] {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-xs);
   min-width: 0;
   white-space: nowrap;
 }
@@ -954,65 +986,68 @@ button.icon[data-popup-open] {
 }
 
 .card .refs {
-  gap: 8px;
+  gap: var(--space);
 }
 
 /* An issue and the PRs that close it, in one tag. */
 .card .ref-group {
-  gap: 6px;
+  gap: var(--space-sm);
 }
 
 .card-about .ref-group {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 3px;
+  gap: 0.1875rem;
 }
 
 .card-about .ref {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-sm);
   min-width: 0;
 }
 
 /* A PR under the issue it closes. */
 .card-about .ref.closes {
-  padding-inline-start: 19px;
+  padding-inline-start: 1.1875rem;
 }
 
 /* How a PR or an issue stands, on its mark (its shape says it too): open in the accent, closed in
    red, merged and drafts as the text around them. */
-.card .ref.open svg {
+.ref.open svg {
   color: var(--pico-accent);
 }
 
-.card .ref.closed svg {
+.ref.closed svg {
   color: var(--pico-red);
 }
 
 .card .people {
-  gap: 2px;
+  gap: var(--space-2xs);
 }
 
-.card .initials {
+/* A person (inbox/People.tsx): their initials in a circle, the same wherever it is; its size
+   (--size) as on a card's row unless set where it's shown, its letters half as tall unless set too. */
+.initials {
+  --size: 1.125rem;
   position: relative;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: var(--size);
+  height: var(--size);
   border-radius: 50%;
   background: var(--pico-selected);
   color: var(--pico-text);
-  font-size: 9px;
+  font-size: calc(var(--size) / 2);
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 
 /* A picture, over the initials it replaces once it has loaded. */
-.card .initials img {
+.initials img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1023,14 +1058,12 @@ button.icon[data-popup-open] {
 /* People as tags: a little apart; one with their avatar in it, the avatar small, at the tag's
    start. */
 .card .people:not(.avatar) {
-  gap: 4px;
+  gap: var(--space-xs);
 }
 
 .card .tag.person .initials {
-  width: 12px;
-  height: 12px;
-  margin-inline-start: -2px;
-  font-size: 6px;
+  --size: 0.75rem;
+  margin-inline-start: -0.125rem;
 }
 
 .card .more {
@@ -1040,7 +1073,7 @@ button.icon[data-popup-open] {
 .card-about {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space);
   font-size: var(--small);
 }
 
@@ -1049,7 +1082,7 @@ button.icon[data-popup-open] {
 .card-about li {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-sm);
   min-width: 0;
 }
 
@@ -1063,20 +1096,24 @@ button.icon[data-popup-open] {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--space-xs);
 }
 
-/* Someone else's words, quoted. */
-.card-about blockquote {
+/* Someone else's words, quoted: in full on an open card, their first lines in a popup. */
+.card-about blockquote,
+.peek-quote {
   margin: 0;
-  padding-block: 2px;
-  padding-inline-start: 10px;
+  padding-block: var(--space-2xs);
+  padding-inline-start: var(--space-md);
   border-inline-start: 2px solid var(--pico-border-strong);
   color: var(--pico-muted);
-  font-size: var(--body);
-  line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.card-about blockquote {
+  font-size: var(--body);
+  line-height: 1.45;
   user-select: text;
 }
 
@@ -1086,13 +1123,13 @@ button.icon[data-popup-open] {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-xs);
 }
 
 .card-about .people-list {
   flex-direction: row;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--space-xs) var(--space-lg);
 }
 
 .card-about .ref-title {
@@ -1130,11 +1167,11 @@ button.icon[data-popup-open] {
 }
 
 .card-body {
-  padding: 0 12px 12px;
-  padding-inline-start: 36px;
+  padding: 0 var(--space-lg) var(--space-lg);
+  padding-inline-start: 2.25rem;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space);
 }
 
 .card-body p {
@@ -1147,21 +1184,28 @@ button.icon[data-popup-open] {
   color: var(--pico-muted);
 }
 
-.facts {
+/* Labels beside their values: a card's facts, what's known of a person, extensions' fields. */
+.facts,
+.learned,
+.ext-fields {
   margin: 0;
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 3px 16px;
+  gap: 0.1875rem var(--space-xl);
 }
 
-.facts dt {
+:is(.facts, .learned, .ext-fields) > div {
+  display: contents;
+}
+
+:is(.facts, .learned, .ext-fields) dt {
   color: var(--pico-dim);
 }
 
-.facts dd {
+:is(.facts, .learned, .ext-fields) dd {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-xs);
   margin: 0;
   user-select: text;
 }
@@ -1181,8 +1225,8 @@ button.icon[data-popup-open] {
 .card-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 2px;
+  gap: var(--space-sm);
+  margin-block-start: var(--space-2xs);
 }
 
 /* Its key, smaller, in the button's own colour: as clear as its label on whatever it's drawn on. */
@@ -1191,7 +1235,7 @@ button.icon[data-popup-open] {
   align-items: center;
   font-family: inherit;
   font-size: 0.85em;
-  margin-inline-start: 4px;
+  margin-inline-start: var(--space-xs);
 }
 
 .why,
@@ -1231,8 +1275,8 @@ button.icon[data-popup-open] {
 
 .card .fuse {
   position: absolute;
-  inset-inline: 12px;
-  bottom: 2px;
+  inset-inline: var(--space-lg);
+  bottom: var(--space-2xs);
   height: 2px;
   border-radius: 1px;
   background: var(--pico-accent);
@@ -1268,8 +1312,9 @@ html:has(body.page-settings) {
   position: relative;
   display: flex;
   height: 100%;
-  padding: 8px;
-  padding-inline-start: 0;
+  /* Its top in px, as the window's buttons are: the sidebar's first row lines up with them. */
+  padding-block: 8px var(--space);
+  padding-inline: 0 var(--space);
   background: var(--pico-bg);
   -webkit-app-region: drag;
 }
@@ -1283,26 +1328,26 @@ html:has(body.page-settings) {
   -webkit-app-region: no-drag;
 }
 
-/* Below the window's buttons (44 points from the top). */
+/* Below the window's buttons (44 points from the top, in px as they are). */
 .sidebar {
   flex: none;
-  width: 200px;
-  padding: 36px 8px 0;
+  width: var(--sidebar-width);
+  padding: 36px var(--space) 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2xs);
 }
 
 /* Search, above the categories: a field the window doesn't move by. */
 .sidebar .search {
   -webkit-app-region: no-drag;
   position: relative;
-  margin-bottom: 8px;
+  margin-block-end: var(--space);
 }
 
 .sidebar .search svg {
   position: absolute;
-  inset-inline-start: 8px;
+  inset-inline-start: var(--space);
   top: 50%;
   transform: translateY(-50%);
   color: var(--pico-dim);
@@ -1310,16 +1355,16 @@ html:has(body.page-settings) {
 }
 
 .sidebar .search input {
-  padding-inline-start: 26px;
+  padding-inline-start: 1.625rem;
 }
 
 .sidebar button {
   -webkit-app-region: no-drag;
   display: flex;
   align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 8px;
+  gap: var(--space);
+  height: var(--control);
+  padding: 0 var(--space);
   border-radius: var(--r-row);
   color: var(--pico-muted);
   text-align: start;
@@ -1340,8 +1385,8 @@ button.icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: var(--control);
+  height: var(--control);
   padding: 0;
   border-radius: var(--r-row);
   color: var(--pico-muted);
@@ -1356,13 +1401,13 @@ button.icon:hover {
 
 /* The last of the sidebar, at its bottom (Settings). */
 .sidebar button.end {
-  margin-top: auto;
+  margin-block-start: auto;
 }
 
 /* Without its sidebar, the place takes the width, below a strip for the window's buttons. */
 .frame.no-sidebar {
   flex-direction: column;
-  padding: 0 8px 8px;
+  padding: 0 var(--space) var(--space);
 }
 
 /* The row of the window's buttons (centred 20 points down), with the sidebar's button beside
@@ -1372,17 +1417,18 @@ button.icon:hover {
   display: flex;
   align-items: center;
   height: 24px;
-  margin-bottom: 12px;
+  margin-block-end: var(--space-lg);
+  /* Clear of the window's buttons, which are on the left (and in px) in every language. */
   padding-left: 68px;
 }
 
 .window .sidebar {
-  padding-top: 0;
+  padding-block-start: 0;
 }
 
 .frame.no-sidebar .window-top {
   height: 40px;
-  margin-bottom: 0;
+  margin-block-end: 0;
 }
 
 .place {
@@ -1492,10 +1538,10 @@ button.icon:hover {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--pico-border-strong) transparent;
-  padding: 28px 32px 32px;
+  padding: 1.75rem var(--space-3xl) var(--space-3xl);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-2xl);
 }
 
 .content h1 {
@@ -1506,7 +1552,7 @@ button.icon:hover {
 }
 
 .content h2 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space);
   font-size: var(--small);
   font-weight: 400;
   color: var(--pico-dim);
@@ -1516,8 +1562,8 @@ button.icon:hover {
 .section-head {
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin: 0 0 8px;
+  gap: var(--space-2xs);
+  margin: 0 0 var(--space);
 }
 
 .section-head h2 {
@@ -1525,8 +1571,8 @@ button.icon:hover {
 }
 
 .section-head button.restore {
-  width: 20px;
-  height: 20px;
+  width: var(--control-xs);
+  height: var(--control-xs);
   color: var(--pico-dim);
 }
 
@@ -1538,7 +1584,7 @@ button.icon:hover {
    the first text size, wider with larger text (its rows have more to hold). */
 .content > * {
   width: 100%;
-  max-width: max(640px, calc(var(--body) * 47.4));
+  max-width: max(640px, 40rem);
   margin-inline: auto;
 }
 
@@ -1546,7 +1592,7 @@ button.icon:hover {
 .category {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-2xl);
 }
 
 .nothing {
@@ -1562,7 +1608,7 @@ button.icon:hover {
 }
 
 .group > * + * {
-  border-top: 1px solid var(--pico-border);
+  border-block-start: 1px solid var(--pico-border);
 }
 
 /* A setting: its label, and its control at the end of the row. */
@@ -1570,9 +1616,9 @@ button.icon:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  min-height: 48px;
-  padding: 8px 12px;
+  gap: var(--space-xl);
+  min-height: var(--setting-height);
+  padding: var(--space) var(--space-lg);
 }
 
 /* Its control, centred in the row: as a flex box, not on a line of text, where a switch would sit
@@ -1581,7 +1627,7 @@ button.icon:hover {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-lg);
 }
 
 /* Where an update stands, beside the button that checks or restarts. */
@@ -1594,8 +1640,8 @@ button.icon:hover {
 .swatches {
   flex: none;
   display: flex;
-  width: 70px;
-  height: 14px;
+  width: 4.375rem;
+  height: 0.875rem;
   overflow: hidden;
   border: 1px solid var(--pico-border);
   border-radius: calc(var(--r-control) / 2);
@@ -1608,15 +1654,15 @@ button.icon:hover {
 /* Settings → Inbox → Snooze (settings/SnoozeOptions.tsx): each option a row of what it is, then
    what the menu calls it and when that is now. */
 .snooze-options > * + * {
-  border-top: 1px solid var(--pico-border);
+  border-block-start: 1px solid var(--pico-border);
 }
 
 .snooze-rows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-sm);
   margin: 0;
-  padding: 10px 12px;
+  padding: var(--space-md) var(--space-lg);
   list-style: none;
 }
 
@@ -1628,9 +1674,9 @@ button.icon:hover {
 
 .snooze-row {
   display: grid;
-  grid-template-columns: 6.5rem 5.25rem 7rem minmax(5.5rem, 1fr) 24px;
+  grid-template-columns: 6.5rem 5.25rem 7rem minmax(5.5rem, 1fr) var(--control-md);
   align-items: center;
-  gap: 8px;
+  gap: var(--space);
 }
 
 .snooze-row > .kind,
@@ -1652,21 +1698,21 @@ button.icon:hover {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 4px;
+  gap: var(--space-xs);
   min-width: 0;
 }
 
 /* A row being added, apart from those kept by a line. */
 .snooze-row[data-draft] {
-  margin-top: 4px;
-  padding-top: 10px;
-  border-top: 1px solid var(--pico-border);
+  margin-block-start: var(--space-xs);
+  padding-block-start: var(--space-md);
+  border-block-start: 1px solid var(--pico-border);
 }
 
 .snooze-preview {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space);
   min-width: 0;
   white-space: nowrap;
   font-size: 0.75rem;
@@ -1705,25 +1751,25 @@ button.icon:hover {
 }
 
 .snooze-row button.icon {
-  width: 24px;
-  height: 24px;
+  width: var(--control-md);
+  height: var(--control-md);
 }
 
 .snooze-foot {
   display: flex;
-  padding: 6px 12px;
+  padding: var(--space-sm) var(--space-lg);
 }
 
 /* Settings → Inbox → Cards (settings/CardDesigner.tsx): cards as the inbox shows them, above the
    parts that make them, line by line. */
 .card-designer > * + *,
 .part-list > * + * {
-  border-top: 1px solid var(--pico-border);
+  border-block-start: 1px solid var(--pico-border);
 }
 
 /* Two cards in a panel as the inbox is, on the window's own colour. */
 .card-preview {
-  padding: 16px;
+  padding: var(--space-xl);
   background: var(--pico-bg);
   border-radius: calc(var(--r-group) - 1px) calc(var(--r-group) - 1px) 0 0;
 }
@@ -1731,7 +1777,7 @@ button.icon:hover {
 .sample-inbox {
   display: flex;
   flex-direction: column;
-  padding: 4px;
+  padding: var(--space-xs);
   background: var(--pico-panel);
   border: 1px solid var(--pico-border);
   border-radius: var(--r-group);
@@ -1743,9 +1789,9 @@ button.icon:hover {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding-inline: 6px 12px;
+  gap: var(--space-md);
+  height: var(--part-height);
+  padding-inline: var(--space-sm) var(--space-lg);
   background: var(--pico-panel);
 }
 
@@ -1765,8 +1811,8 @@ button.icon:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 28px;
+  width: var(--control-md);
+  height: var(--control);
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -1783,7 +1829,7 @@ button.icon:hover {
   flex: none;
   display: flex;
   justify-content: center;
-  width: 16px;
+  width: 1rem;
   color: var(--pico-muted);
 }
 
@@ -1796,8 +1842,8 @@ button.icon:hover {
 .line-start {
   display: flex;
   align-items: center;
-  height: 40px;
-  padding: 0 12px;
+  height: var(--part-height);
+  padding: 0 var(--space-lg);
   background: var(--pico-bg);
   color: var(--pico-dim);
   font-size: var(--small);
@@ -1811,14 +1857,14 @@ button.icon:hover {
 /* Under the parts: a spacer or a space to add (at the end, then moved where it's wanted). */
 .part-add {
   display: flex;
-  gap: 4px;
-  padding: 6px;
-  border-top: 1px solid var(--pico-border);
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border-block-start: 1px solid var(--pico-border);
 }
 
 .part button.remove {
-  width: 24px;
-  height: 24px;
+  width: var(--control-md);
+  height: var(--control-md);
 }
 
 /* Hidden from cards: its mark and name fade. */
@@ -1828,8 +1874,8 @@ button.icon:hover {
 }
 
 .part .new-mark {
-  width: 5px;
-  height: 5px;
+  width: 0.3125rem;
+  height: 0.3125rem;
   border-radius: 50%;
   background: var(--pico-accent);
 }
@@ -1875,7 +1921,7 @@ kbd {
 .person-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-sm);
   cursor: default;
 }
 
@@ -1896,7 +1942,7 @@ kbd {
 .peek-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space);
   min-width: 0;
 }
 
@@ -1906,44 +1952,26 @@ kbd {
 }
 
 .peek-head .initials {
+  --size: 1.375rem;
   flex: none;
-  width: 22px;
-  height: 22px;
-  font-size: 9px;
-}
-
-.peek-head.ref.open svg,
-.preview .ref.open svg {
-  color: var(--pico-accent);
-}
-
-.peek-head.ref.closed svg,
-.preview .ref.closed svg {
-  color: var(--pico-red);
+  font-size: 0.5625rem;
 }
 
 .peek-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: var(--space-xs) var(--space-md);
   font-size: var(--small);
 }
 
 .preview .ref {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-xs);
 }
 
 .peek-quote {
-  margin: 0;
-  padding-block: 2px;
-  padding-inline-start: 10px;
-  border-inline-start: 2px solid var(--pico-border-strong);
-  color: var(--pico-muted);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 6;
   -webkit-box-orient: vertical;
@@ -1953,9 +1981,9 @@ kbd {
 .preview {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 260px;
-  padding: 12px;
+  gap: var(--space);
+  width: var(--preview-width);
+  padding: var(--space-lg);
   border-radius: var(--r-group);
   background: var(--popover);
   color: var(--popover-foreground);
@@ -1967,7 +1995,7 @@ kbd {
 .who {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-md);
   min-width: 0;
 }
 
@@ -1981,43 +2009,18 @@ kbd {
 }
 
 .who .initials {
+  --size: 2.25rem;
   flex: none;
-  width: 36px;
-  height: 36px;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .who.large .initials {
-  width: 56px;
-  height: 56px;
-  font-size: 18px;
+  --size: 3.5rem;
+  font-size: 1.125rem;
 }
 
 .who.large .name {
   font-size: 1.15em;
-}
-
-/* Circles outside a card's row look as they do in it. */
-.preview .initials,
-.person-dialog .initials {
-  position: relative;
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--pico-selected);
-  color: var(--pico-text);
-  font-weight: 600;
-}
-
-.preview .initials img,
-.person-dialog .initials img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .accounts {
@@ -2026,16 +2029,16 @@ kbd {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-2xs);
 }
 
 .accounts li {
   display: flex;
-  gap: 10px;
+  gap: var(--space-md);
 }
 
 .accounts .dim {
-  min-width: 48px;
+  min-width: 3rem;
 }
 
 .preview .link,
@@ -2057,7 +2060,7 @@ kbd {
 .more-about {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-2xs);
   align-self: flex-start;
   padding: 0;
   border: 0;
@@ -2073,13 +2076,13 @@ kbd {
 
 .person-dialog {
   width: 30rem;
-  gap: 14px;
+  gap: 0.875rem;
 }
 
 .person-dialog section {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-sm);
 }
 
 .person-dialog h3 {
@@ -2093,28 +2096,11 @@ kbd {
   margin: 0;
 }
 
-/* What's known of them: each label beside its value, where it came from after. */
-.learned {
-  margin: 0;
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px 14px;
-}
-
-.learned > div {
-  display: contents;
-}
-
-.learned dt {
-  color: var(--pico-dim);
-}
-
+/* What's known of them: each value, where it came from after it (on the next line if it must). */
 .learned dd {
-  margin: 0;
-  display: flex;
   flex-wrap: wrap;
-  gap: 0 8px;
-  user-select: text;
+  align-items: normal;
+  gap: 0 var(--space);
 }
 
 .learned dd .dim {
@@ -2127,7 +2113,7 @@ kbd {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 0.1875rem;
 }
 
 /* ── Extensions' fields on a card (inbox/About.tsx): a tag, text or a bar, in a tone ── */
@@ -2156,15 +2142,15 @@ kbd {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-sm);
   font-size: var(--small);
   color: var(--pico-dim);
 }
 
 .card .ext-progress .bar {
-  width: 40px;
-  height: 4px;
-  border-radius: 2px;
+  width: 2.5rem;
+  height: 0.25rem;
+  border-radius: 0.125rem;
   background: var(--pico-selected);
   overflow: hidden;
 }
@@ -2194,25 +2180,7 @@ kbd {
 }
 
 .ext-fields {
-  margin: 0;
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 3px 16px;
   font-size: var(--small);
-}
-
-.ext-fields > div {
-  display: contents;
-}
-
-.ext-fields dt {
-  color: var(--pico-dim);
-}
-
-.ext-fields dd {
-  margin: 0;
-  display: flex;
-  align-items: center;
 }
 
 /* Someone reported as a threat: their avatar ringed in red, wherever it is, and a line saying so
@@ -2224,7 +2192,7 @@ kbd {
 .reported-note {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-xs);
   color: var(--pico-red);
   font-size: var(--small);
 }
