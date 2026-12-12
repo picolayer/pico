@@ -181,3 +181,25 @@ test("a card opening taller than the list doesn't move it: its top stays where i
   expect(await top()).toBe(before)
   await app.close()
 })
+
+test('a card further down opens where it is: the list doesn’t scroll to it', async () => {
+  const { app, view, dir } = await launch()
+  const long = Array.from({ length: 30 }, (_, i) => ({
+    type: 'text' as const,
+    text: `Line ${i + 1} of what happened.`,
+  }))
+  for (let i = 0; i < 4; i++) await putUp(dir, { kind: 'note', priority: 'p0', title: `Above ${i}` })
+  await putUp(dir, { kind: 'note', priority: 'p2', title: 'A long story', blocks: long })
+  await putUp(dir, { kind: 'note', priority: 'p3', title: 'Below' })
+  await expect.poll(() => cards(view)).toHaveLength(6)
+  const card = view.getByTestId('card').nth(4)
+  const top = () => card.evaluate((el) => Math.round(el.getBoundingClientRect().top))
+  const before = await top()
+  await card.locator('.card-head').click()
+  await expect(view.getByTestId('card-body')).toBeVisible()
+  expect(await top()).toBe(before)
+  await view.getByTestId('prompt').press('Escape')
+  await expect(view.getByTestId('card-body')).toHaveCount(0)
+  expect(await top()).toBe(before)
+  await app.close()
+})

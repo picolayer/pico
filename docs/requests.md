@@ -282,3 +282,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] The last card opened no longer stays highlighted after it's closed.
 - [x] On hover, hide what's under the card's buttons (nothing else).
 - [x] A card's top shifting up as it opens (a tall card scrolled the list past its padding).
+- [x] A card opens in place; the list doesn't move up to show it.

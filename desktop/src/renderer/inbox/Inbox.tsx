@@ -201,11 +201,13 @@ export function Inbox(props: {
     [api],
   )
   useEffect(() => api.onShown(() => prompt.current?.focus()), [api])
-  // The row picked stays in sight as ↑ and ↓ move past the edge of the list, and an opened card
-  // shows whole where it can.
+  // The row picked stays in sight as ↑ and ↓ move past the edge of the list: a card's first row,
+  // so a card opens where it is, the list never moving under it.
   useLayoutEffect(() => {
-    if (state.selected !== null) list.current?.querySelector('.selected')?.scrollIntoView({ block: 'nearest' })
-  }, [state.selected, state.open])
+    if (state.selected === null) return
+    const picked = list.current?.querySelector('.selected')
+    ;(picked?.querySelector(':scope > .card-top') ?? picked)?.scrollIntoView({ block: 'nearest' })
+  }, [state.selected])
   // Ages ("now", "2m") move on without anything happening.
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 30_000)

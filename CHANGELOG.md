@@ -148,6 +148,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- A card opens where it is: the list no longer scrolls to bring an opened card into view (↑ and ↓
+  still keep the picked card's first row in sight).
 - A card opening taller than the list no longer shifts the list up by its padding; it stays where
   it was, and after it closes.
 - Under the pointer, whatever the buttons (Snooze, Feedback) would cover on a card's first line is
