@@ -199,6 +199,10 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- What the prompt attaches is let go once what you said is sent or the prompt is cleared: a pasted
+  picture's bytes are no longer held for as long as the window is open. (Undo no longer brings
+  back what was sent.)
+- The inbox no longer draws itself again every 30 seconds: only what shows a time does.
 - A screen reader hears which permission each Allow… and Open System Settings button is for, and
   the font and icon pickers' search fields are named.
 - Settings → Permissions → Allow for Screen Recording, or a screenshot macOS refused, now counts as

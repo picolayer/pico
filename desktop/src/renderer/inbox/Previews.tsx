@@ -4,6 +4,7 @@
 // who said it where, quoted. A project: its path and parts. A context: what's in it.
 
 import type { ReactNode } from 'react'
+import { useNow } from '../clock'
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { Briefcase, FolderGit2, MessageSquareQuote } from 'lucide-react'
 import { refName, sourceName } from '../../shared/about'
@@ -187,12 +188,14 @@ function peek(key: string, world: World, t: Messages): { label: string; body: Re
 }
 
 /** The popup, over whichever trigger the pointer rests on. */
-export function Previews(props: World & { onOpenChange: (open: boolean) => void }) {
+export function Previews(props: Omit<World, 'now'> & { onOpenChange: (open: boolean) => void }) {
   const t = useT()
+  // Read here, so only the popup draws again as the clock moves.
+  const now = useNow()
   return (
     <PreviewCard.Root handle={previewHandle} onOpenChange={props.onOpenChange}>
       {({ payload }) => {
-        const shown = payload ? peek(payload, props, t) : null
+        const shown = payload ? peek(payload, { ...props, now }, t) : null
         if (!shown) return null
         return (
           <PreviewCard.Portal>

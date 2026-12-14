@@ -16,6 +16,7 @@ import { PlainTextPlugin } from '@lexical/react/LexicalPlainTextPlugin'
 import { useDirection } from '@base-ui/react/direction-provider'
 import { mergeRegister } from '@lexical/utils'
 import {
+  CLEAR_HISTORY_COMMAND,
   $createParagraphNode,
   $createTextNode,
   $getRoot,
@@ -59,7 +60,7 @@ import {
   UploadNode,
 } from './nodes'
 import { Suggest } from './Suggest'
-import { attach } from './uploads'
+import { attach, release } from './uploads'
 
 /** What's in the prompt, as it's sent: its text (a mention as `@` and the name, a link as its
  * address), the files attached (by attachment id, uploads.ts) and who or what was mentioned. */
@@ -163,17 +164,21 @@ function Editor(props: Parameters<typeof Composer>[0]) {
   // The inbox's own, new each time it draws: read when called, never a reason to register again.
   const onSend = useEffectEvent(props.onSend)
   const onTyped = useEffectEvent(props.onTyped)
-  const clear = useCallback(
-    () =>
-      editor.update(() => {
-        const root = $getRoot()
-        root.clear()
-        const line = $createParagraphNode()
-        root.append(line)
-        line.select()
-      }),
-    [editor],
-  )
+  /** What was attached in this draft, chips removed since included (undo could bring them back). */
+  const attached = useRef(new Set<string>())
+  /** The draft ends: empty, with nothing to undo back to, and what was attached to it let go. */
+  const clear = useCallback(() => {
+    editor.update(() => {
+      const root = $getRoot()
+      root.clear()
+      const line = $createParagraphNode()
+      root.append(line)
+      line.select()
+    })
+    editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined)
+    release(attached.current)
+    attached.current.clear()
+  }, [editor])
   /** Put what `make` makes where the caret is (at the end, if the prompt has none). */
   const insert = useCallback(
     (make: () => LexicalNode[]) =>
@@ -187,6 +192,7 @@ function Editor(props: Parameters<typeof Composer>[0]) {
     (uploads: Upload[], text: string | null = null) => {
       if (uploads.length === 0) return
       const ids = uploads.map((u) => attach(api, u, text))
+      for (const id of ids) attached.current.add(id)
       insert(() => ids.flatMap((id) => [$createUploadNode(id), $createTextNode(' ')]))
     },
     [api, insert],

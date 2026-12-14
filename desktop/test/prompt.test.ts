@@ -82,3 +82,30 @@ describe('@ in the prompt', () => {
     expect(peopleFor(people, '').length).toBe(3)
   })
 })
+
+describe('what the prompt attaches', () => {
+  it('is let go when the draft ends, its picture too, even while it still uploads', async () => {
+    const { attach, kept, release, settled } = await import('../src/renderer/inbox/composer/uploads')
+    let finish: (r: unknown) => void = () => {}
+    const api = {
+      upload: () => new Promise((done) => (finish = done)),
+      thumbnail: async () => null,
+    } as unknown as import('../src/shared/api').PicoApi
+    const revoked: string[] = []
+    const revoke = URL.revokeObjectURL
+    URL.revokeObjectURL = (url: string) => void revoked.push(url)
+    try {
+      const id = attach(api, { name: 'p.png', type: 'image/png', bytes: new Uint8Array([1, 2, 3]) })
+      const sending = settled([id])
+      expect(kept()).toBe(1)
+      release([id])
+      expect(kept()).toBe(0)
+      expect(revoked).toHaveLength(1)
+      finish({ file: { hash: 'h', name: 'p.png', bytes: 3, type: 'image/png' } })
+      expect((await sending)[0].state).toBe('kept')
+      expect(kept()).toBe(0)
+    } finally {
+      URL.revokeObjectURL = revoke
+    }
+  })
+})

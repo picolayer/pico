@@ -1,7 +1,8 @@
 // What's attached to the prompt, each going to the hub as soon as it's attached (so a send needn't
 // wait for it, mostly): its name and a picture of it to show, then the file as the hub keeps it, or
 // why it couldn't. A chip in the prompt (nodes.tsx) names one by its id; whoever shows one hears
-// when it changes.
+// when it changes. The prompt releases them when its draft ends (sent, or cleared): a pasted
+// picture's bytes are held until then, not for as long as the window is open.
 
 import { useSyncExternalStore } from 'react'
 import type { PicoApi, Upload } from '../../../shared/api'
@@ -56,12 +57,13 @@ export function attach(api: PicoApi, upload: Upload, text: string | null = null)
   done.set(
     id,
     api.upload(upload).then((r) => {
-      const a = all.get(id) as Attaching
+      // Released meanwhile (the draft ended): what it was, settled, but not kept here.
+      const a = all.get(id) ?? { id, name, type, path, picture: null, text, state: 'sending', file: null, error: null }
       const settled: Attaching =
         'file' in r
           ? { ...a, state: 'kept', file: r.file, type: r.file.type }
           : { ...a, state: 'failed', error: r.error }
-      put(settled)
+      if (all.has(id)) put(settled)
       return settled
     }),
   )
@@ -83,6 +85,21 @@ export function useAttaching(id: string): Attaching | undefined {
     () => all.get(id),
   )
 }
+
+/** Let attachments `ids` go: their pictures' bytes, and all that's kept of them. A send already
+ * waiting on them still hears how each settles. */
+export function release(ids: Iterable<string>): void {
+  for (const id of ids) {
+    const picture = all.get(id)?.picture
+    if (picture?.startsWith('blob:')) URL.revokeObjectURL(picture)
+    all.delete(id)
+    done.delete(id)
+    listeners.delete(id)
+  }
+}
+
+/** How many attachments are kept now (for tests). */
+export const kept = () => all.size
 
 /** Attachments `ids` once the hub has each (or couldn't). */
 export function settled(ids: string[]): Promise<Attaching[]> {

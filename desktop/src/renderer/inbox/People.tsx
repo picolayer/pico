@@ -4,6 +4,7 @@
 // came from and when, and the cards in the inbox about them, any of which it opens.
 
 import { type ReactNode, type RefObject, createContext, useContext, useRef, useState } from 'react'
+import { useNow } from '../clock'
 import { ChevronRight, ShieldAlert } from 'lucide-react'
 import { initials, isWeb, sourceName } from '../../shared/about'
 import type { Card, EntityOf } from '../../shared/protocol'
@@ -126,12 +127,12 @@ export function PersonPeek(props: { person: Person; onMore: (key: string) => voi
 export function PersonDialog(props: {
   person: Person | null
   cards: Card[]
-  now: number
   onClose: () => void
   onOpenCard: (key: string) => void
   finalFocus: RefObject<HTMLElement | null>
 }) {
   const t = useT()
+  const now = useNow()
   const { person } = props
   const facts = person?.facts ?? []
   // Opened, the keyboard is on the card itself, not its first link.
@@ -165,7 +166,7 @@ export function PersonDialog(props: {
                         <bdi>{f.value}</bdi>
                         {(f.source || f.at !== undefined) && (
                           <span className="dim">
-                            {[f.source && sourceName(t, f.source), f.at !== undefined && ago(t, f.at, props.now)]
+                            {[f.source && sourceName(t, f.source), f.at !== undefined && ago(t, f.at, now)]
                               .filter(Boolean)
                               .join(' · ')}
                           </span>

@@ -3,6 +3,7 @@
 // the card as it was, apart from what Pico's lead reads (main/feedback.ts).
 
 import { type RefObject, memo, useLayoutEffect, useRef, useState } from 'react'
+import { useNow } from '../clock'
 import { Command, CornerDownLeft, MessageSquarePlus } from 'lucide-react'
 import { ago } from '../../shared/time'
 import { Button } from '@/components/ui/button'
@@ -35,13 +36,13 @@ export const FeedbackButton = memo(function FeedbackButton(props: { cardKey: str
 export function FeedbackPopup(props: {
   open: boolean
   cardKey: string | null
-  now: number
   onOpenChange: (open: boolean, key: string | null) => void
   /** Kept: say so. */
   onSaved: () => void
   prompt: RefObject<HTMLElement | null>
 }) {
   const t = useT()
+  const now = useNow()
   const api = useApi()
   const dev = useDeveloper()
   const field = useRef<HTMLTextAreaElement>(null)
@@ -103,7 +104,7 @@ export function FeedbackPopup(props: {
           <ul className="feedback-earlier" aria-label={t.developer.earlier} data-testid="feedback-earlier">
             {earlier.map((f) => (
               <li key={f.id}>
-                <span className="when">{ago(t, Date.parse(f.at), props.now)}</span>
+                <span className="when">{ago(t, Date.parse(f.at), now)}</span>
                 <span dir="auto">{f.comment}</span>
               </li>
             ))}

@@ -35,7 +35,7 @@ import { arrivalSpoken, said } from '../../shared/spoken'
 import { useApi } from '../api'
 import { useDeveloper } from '../developer'
 import { useT } from '../i18n'
-import { tick, useNow } from '../clock'
+import { tick } from '../clock'
 import { useAnnouncer } from './Announcer'
 import { CustomSnooze } from './CustomSnooze'
 import { FeedbackPopup } from './Feedback'
@@ -73,7 +73,6 @@ export function Inbox(props: {
   const [state, dispatch] = useReducer(reduce, initial, (s) => ({ ...s, lens: storedLens() }))
   /** Something's in the prompt: text, or a chip. */
   const [typed, setTyped] = useState(false)
-  const now = useNow()
   /** Why the last thing done with a card didn't take, by its key. */
   const [problems, setProblems] = useState<Record<string, string>>({})
   const prompt = useRef<HTMLDivElement>(null)
@@ -461,7 +460,6 @@ export function Inbox(props: {
               state={state}
               look={props.cards}
               entities={entities}
-              now={now}
               problems={problems}
               developer={dev.on}
               feedback={feedbackCounts}
@@ -474,7 +472,6 @@ export function Inbox(props: {
             <FeedbackPopup
               open={popup === 'feedback'}
               cardKey={feedbackFor}
-              now={now}
               onOpenChange={(open, key) => {
                 if (open && key) {
                   setFeedbackFor(key)
@@ -524,14 +521,12 @@ export function Inbox(props: {
             entities={entities}
             messages={messages}
             cards={state.view.cards}
-            now={now}
             onPerson={showPerson}
             onOpenChange={setPreviewing}
           />
           <PersonDialog
             person={popup === 'person' ? (shownPerson ?? null) : null}
             cards={personCards}
-            now={now}
             onClose={() => setPopup((p) => (p === 'person' ? null : p))}
             onOpenCard={(key) => {
               setPopup(null)

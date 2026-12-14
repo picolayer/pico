@@ -2,6 +2,7 @@
 // drawn again only when what it shows changes.
 
 import { Fragment, memo } from 'react'
+import { useNow } from '../clock'
 import type { CardLook } from '../../shared/cards'
 import type { Messages } from '../../shared/i18n'
 import { type Group, type PanelState, type RowState, label, rows } from '../../shared/panel'
@@ -25,7 +26,6 @@ export const Rows = memo(function Rows(props: {
   look: CardLook
   /** What cards are about, by key. */
   entities: ReadonlyMap<string, Entity>
-  now: number
   problems: Record<string, string>
   /** Developer mode: each row's id shows, and each card's feedback (how much, by key). */
   developer: boolean
@@ -34,7 +34,8 @@ export const Rows = memo(function Rows(props: {
   onAnswer: (card: Card, answer: Answer) => void
   onUndo: (card: Card) => void
 }) {
-  const { state, now } = props
+  const { state } = props
+  const now = useNow()
   const t = useT()
   const all = rows(state, now)
   const anything = all.length > 0
