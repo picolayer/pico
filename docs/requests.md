@@ -324,4 +324,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] From /check: errors across IPC as codes, said from the catalog.
 - [x] From /check: Inbox.tsx and Settings.tsx split; only what shows a time redraws with the clock.
 - [x] From /check: one content-addressed store for texts and files.
-- [ ] From /check: one popup surface, link button and shadow colour in the CSS.
+- [x] From /check: one popup surface, link button and shadow colour in the CSS.
