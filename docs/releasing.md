@@ -3,10 +3,9 @@
 Nothing is released yet. When the first release comes, this is the plan for the desktop app
 (`desktop/`, Electron):
 
-1. **Signing:** a Developer ID Application certificate made for Pico itself (never one found on
-   this Mac for another app), and an App Store Connect API key for notarizing.
-   `desktop/electron-builder.yml` gets the identity, the hardened runtime and notarization;
-   `scripts/bundle` stays ad hoc for local builds.
+1. **Signing:** Pico's Developer ID Application certificate, the one Pico Legacy is signed with
+   (`scripts/bundle` signs with it already, hardened, with `build/entitlements.mac.plist`), and an
+   App Store Connect API key for notarizing.
 2. **Updates:** electron-updater with GitHub Releases: electron-builder publishes the app (zip and
    dmg) and `latest-mac.yml`; the app checks on Check for Updates… and every few hours while
    `[updates] automatic` is on, downloads in the background, and installs on Restart to Update.

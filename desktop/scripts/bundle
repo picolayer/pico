@@ -1,12 +1,24 @@
 #!/bin/sh
-# Build "Pico React.app" in desktop/dist: the hub (release), the notch helper, the Electron app,
-# signed ad hoc for this Mac. No certificate on this Mac is ever looked for or used.
+# Build "Pico.app" in desktop/dist: the hub (release), the notch helper, the Electron app, signed with
+# the Developer ID Pico Legacy is signed with, by its SHA-1 (the keychain has two of that name; no other
+# certificate is looked for): so macOS knows each build as the same app, and what it allowed Pico (Screen
+# Recording) lasts. Hardened, as notarizing needs; what it still may do is in the entitlements.
 set -eu
 cd "$(dirname "$0")/.."
 (cd .. && cargo build -q --release -p pico-hub)
 sh scripts/native
 node_modules/.bin/electron-vite build >/dev/null
 CSC_IDENTITY_AUTO_DISCOVERY=false node_modules/.bin/electron-builder --mac dir --config electron-builder.yml >/dev/null
-app=$(ls -d dist/mac*/"Pico React.app" | head -1)
-codesign --force --deep --sign - "$app"
+app=$(ls -d dist/mac*/"Pico.app" | head -1)
+id=${PICO_SIGN_ID:-740E9544B931CFAFC999FBD9A9E655D6A940238B}
+sign() { codesign --force --timestamp --options runtime --entitlements build/entitlements.mac.plist --sign "$id" "$@"; }
+# Inside out: loose code, then each framework and helper, then the app.
+find "$app/Contents" -type f \( -name '*.node' -o -name '*.dylib' -o -path '*/Versions/A/Helpers/*' \) |
+  while IFS= read -r f; do sign "$f" || exit 1; done
+for f in "$app"/Contents/Frameworks/*.framework "$app"/Contents/Resources/pico-hub "$app"/Contents/Resources/pico-screens \
+  "$app"/Contents/Frameworks/*.app; do
+  sign "$f"
+done
+sign "$app"
+codesign --verify --deep --strict "$app"
 echo "$app"

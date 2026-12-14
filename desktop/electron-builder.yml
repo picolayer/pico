@@ -1,7 +1,7 @@
-# Pico React.app: the Electron app with the hub and the notch helper beside it. Its own name and bundle id, so it never
-# collides with today's Pico.
-appId: com.picolayer.pico-react
-productName: Pico React
+# Pico.app: the Electron app with the hub and the notch helper beside it. Its own bundle id, apart from Pico
+# Legacy's (com.picolayer.desktop), so both can be on one Mac.
+appId: com.picolayer.Pico
+productName: Pico
 directories:
   output: dist
 files:
@@ -17,7 +17,7 @@ mac:
   target: dir
   icon: build/icon.icns
   category: public.app-category.productivity
-  # Never a certificate found on this Mac: scripts/bundle signs it ad hoc, for this Mac only.
+  # scripts/bundle signs it: electron-builder names a certificate by its name, and the keychain has two of that one.
   identity: null
   extendInfo:
     # Dictation installed in Pico records what you say (main/dictation.ts); macOS asks first.

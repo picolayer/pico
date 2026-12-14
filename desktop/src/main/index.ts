@@ -51,9 +51,10 @@ if (!TEST && !app.requestSingleInstanceLock()) app.exit(0)
 const testing = { dismissed: 0, hotkey: () => surface?.toggle() }
 if (TEST) Object.assign(globalThis, { picoTesting: testing })
 const dir = process.env.PICO_DIR ?? join(app.getPath('appData'), 'pico-next')
-// Over another data folder (tests, a try-out), the windows keep what they remember (the sidebar
-// hidden, say) in it too, not in the Pico you use.
-if (process.env.PICO_DIR) app.setPath('userData', join(dir, 'electron'))
+// What the windows remember (the sidebar hidden, say) is in Pico's folder too: over another one
+// (tests, a try-out), not in the Pico you use; and never in Electron's own by the app's name, which
+// is Pico Legacy's folder ("pico") on a Mac that doesn't tell case apart.
+app.setPath('userData', join(dir, 'electron'))
 const hubExe =
   process.env.PICO_HUB_EXE ??
   (app.isPackaged ? join(process.resourcesPath, 'pico-hub') : join(app.getAppPath(), '../target/release/pico-hub'))

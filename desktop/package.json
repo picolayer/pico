@@ -1,6 +1,6 @@
 {
   "name": "pico-desktop",
-  "productName": "Pico React",
+  "productName": "Pico",
   "version": "0.1.0",
   "private": true,
   "description": "Pico's desktop app: Electron and React, over the Rust hub.",

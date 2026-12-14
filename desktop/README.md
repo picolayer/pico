@@ -1,4 +1,4 @@
-# Pico React
+# Pico
 
 Pico's desktop app, in Electron and React, over the Rust hub (`crates/hub`): the spotlight
 panel, the window and the island (one at a time, Settings → View), Settings, the Dock and menu
@@ -32,11 +32,12 @@ bun run profile        # on screen, against the budgets in docs/model.md: the is
                        # trace (PICO_RECORD=file.mkv also records the notch; PICO_CHROMIUM passes
                        # Chromium switches to try); bun profile/compare.ts compares the numbers
                        # with the last release's (../scripts/release-check does it all)
-bun run bundle         # dist/mac-arm64/Pico React.app, signed ad hoc
+bun run bundle         # dist/mac-arm64/Pico.app, signed with the Developer ID
 ```
 
 `PICO_DIR` runs it over another data folder, its windows' own data included (and
 `PICO_HUB_PORT` its hub on another port);
 `PICO_TEST=1` hides its windows and leaves the hotkey, Dock and menu bar alone, and in it
-`PICO_NOTCH=185x32` gives the main screen a notch. Never signed
-with a certificate found on this Mac: `scripts/bundle` signs ad hoc.
+`PICO_NOTCH=185x32` gives the main screen a notch. `scripts/bundle` signs it with Pico's
+Developer ID (the one Pico Legacy is signed with), by its SHA-1, hardened; `PICO_SIGN_ID` names
+another.

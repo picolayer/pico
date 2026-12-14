@@ -158,6 +158,10 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
+- The app is **Pico** now (bundle id `com.picolayer.Pico`), and the old one Pico Legacy. It's signed
+  with Pico's Developer ID, hardened, so macOS knows each build as the same app and what it
+  allowed Pico (Screen Recording) lasts. Its windows' own data is in Pico's folder
+  (`pico-next/electron`), never Electron's by the app's name, which is Pico Legacy's folder.
 - A card's buttons, from the right: Snooze, Report as a threat, then Feedback (developer mode's),
   leftmost.
 - Settings: Accessibility is a section of Appearance; the card icons are their own section of

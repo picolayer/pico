@@ -23,7 +23,7 @@ them, and the rules that hold it together.
 
 ```sh
 cd desktop && bun install
-bun run bundle && open "dist/mac-arm64/Pico React.app"   # the app as an app: Dock, menu bar, its own name
+bun run bundle && open "dist/mac-arm64/Pico.app"   # the app as an app: Dock, menu bar, its own name
 bun run dev                                               # quicker, reloading as you edit
 ```
 
@@ -57,7 +57,7 @@ Language, `language` under `[app]`: system (macOS's preferred languages) or one 
 Appearance → Accessibility, under `[accessibility]`: `contrast` (system, standard: WCAG AA, more: WCAG AAA),
 `color_vision` (typical, red-green, blue-yellow) and `motion` (system, full, reduced); every theme,
 yours too, is drawn to them.
-`open "dist/mac-arm64/Pico React.app" --args --settings [category]` starts with Settings open.
+`open "dist/mac-arm64/Pico.app" --args --settings [category]` starts with Settings open.
 
 Cards: until Pico's lead puts them up, `target/release/pico-hub demo` puts up a few examples in
 the running hub, and `pico-hub card FILE` one of your own (its content as JSON, as in
