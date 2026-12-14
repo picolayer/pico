@@ -199,6 +199,13 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- A file the hub wouldn't keep is named when what you said can't go ("couldn't attach dot.png (it
+  was too big for the hub)"), instead of only "the hub couldn't keep it".
+- A long text or file the hub no longer has says so, not "that card is gone"; the hub's other
+  refusals, and a dictation that isn't installed, are said in Pico's language; an unreadable event
+  from the hub no longer makes the app look for another hub.
+- The hub catches a client up without reading its log: coming back after a long time no longer
+  holds up everything else (catching up from the start of 100k events: 142 ms → about 15 ms).
 - What the prompt attaches is let go once what you said is sent or the prompt is cleared: a pasted
   picture's bytes are no longer held for as long as the window is open. (Undo no longer brings
   back what was sent.)

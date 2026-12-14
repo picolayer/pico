@@ -61,12 +61,11 @@ export function hubLink(o: {
     return error ? { error } : { file: kept! }
   })
   respond('pico:full-text', async (_, hash) => {
-    try {
-      if (!hub) throw new Error("can't reach the hub")
-      return { text: await hub.fullText(String(hash)) }
-    } catch (e) {
-      return { error: problemOf(e) }
-    }
+    let text = ''
+    const error = await toHub(async (h) => {
+      text = await h.fullText(String(hash))
+    })
+    return error ? { error } : { text }
   })
   hear('pico:open-card', (_, key) => void toHub((h) => h.openCard(key)))
   respond('pico:answer', (_, key, answer) => toHub((h) => h.answer(key, answer)))

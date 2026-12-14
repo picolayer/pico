@@ -8,6 +8,7 @@
 // The prompt records what you say (16 kHz, mono, 16-bit WAV), Pico runs the command with `{audio}`
 // as that file (no shell), and what it prints is the text.
 
+import type { Messages } from '../shared/i18n'
 import { execFile } from 'node:child_process'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -66,9 +67,10 @@ export async function transcribe(
   dir: string,
   id: string,
   wav: Uint8Array,
+  t: Messages,
 ): Promise<{ text: string } | { error: string }> {
   const d = (await installed(dir)).find((x) => x.id === id)
-  if (!d) return { error: `no dictation named ${id} in ${join(dir, 'dictation')}` }
+  if (!d) return { error: t.prompt.noDictation(id, join(dir, 'dictation')) }
   const folder = await mkdtemp(join(tmpdir(), 'pico-dictation-'))
   try {
     const audio = join(folder, 'speech.wav')

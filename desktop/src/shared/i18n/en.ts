@@ -81,6 +81,7 @@ export const en = {
     openSettings: 'Open System Settings',
     close: 'Close',
     couldntDictate: (why: string) => `Couldn't dictate: ${why}`,
+    noDictation: (id: string, folder: string) => `no dictation named ${id} in ${folder}`,
     /** A file's size, in bytes, KB, MB or GB. */
     fileSize: (bytes: number) =>
       bytes < 1000
@@ -577,6 +578,11 @@ export const en = {
     too_big: 'it was too big for the hub',
     unauthorized: "the hub didn't know Pico",
     unreachable: "the hub isn't answering",
+    invalid: "the hub couldn't take what was sent",
+    internal: 'something went wrong in the hub',
+    no_text: "the hub doesn't have that text",
+    no_file: "the hub doesn't have that file",
+    unknown: "something it names isn't known to the hub",
   } as Record<string, string>,
 
   /** What's wrong with your settings or themes, in config.toml's own terms (its names stay as they

@@ -319,9 +319,9 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Scrollbars off by default, with a switch under Settings → Appearance → Scrollbar.
 - [x] Turn off the old Pico's background processes.
 - [x] /check again: the whole codebase reviewed against docs/checks.md, real problems fixed.
-- [ ] From /check: the hub's catch-up (`since`) without reading the log under its lock.
+- [x] From /check: the hub's catch-up (`since`) without reading the log under its lock.
 - [x] From /check: attachments let go when the draft ends.
-- [ ] From /check: errors across IPC as codes, said from the catalog.
-- [ ] From /check: Inbox.tsx and Settings.tsx split; only what shows a time redraws with the clock.
-- [ ] From /check: one content-addressed store for texts and files.
+- [x] From /check: errors across IPC as codes, said from the catalog.
+- [x] From /check: Inbox.tsx and Settings.tsx split; only what shows a time redraws with the clock.
+- [x] From /check: one content-addressed store for texts and files.
 - [ ] From /check: one popup surface, link button and shadow colour in the CSS.

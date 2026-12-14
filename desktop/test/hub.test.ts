@@ -58,6 +58,9 @@ beforeEach(async () => {
           res.setHeader('content-type', 'application/octet-stream')
           res.end(file)
         }
+      } else if (url.pathname === '/v1/stream') {
+        res.setHeader('content-type', 'text/event-stream')
+        res.end('data: {not json\n\n')
       } else if (req.method === 'POST' && url.pathname === '/v1/say') {
         const said = JSON.parse(body.toString()) as object
         res.end(JSON.stringify({ key: 'm1', seq: 1, at: 0, ...said }))
@@ -107,6 +110,15 @@ describe('files said to the hub', () => {
   it("won't ask for a file by anything but its hash", async () => {
     await expect(client.file('../hub.db')).rejects.toBeInstanceOf(HubError)
     expect(heard).toEqual([])
-    await expect(client.file('0'.repeat(64))).rejects.toMatchObject({ problem: { code: 'not_found' } })
+    // Said as a file the hub doesn't have, not as a card gone.
+    await expect(client.file('0'.repeat(64))).rejects.toMatchObject({ problem: { code: 'no_file' } })
+    await expect(client.fullText('0'.repeat(64))).rejects.toMatchObject({ problem: { code: 'no_text' } })
+  })
+})
+
+describe("the hub's stream", () => {
+  it("an event that isn't JSON is a problem in the hub, not the hub out of reach", async () => {
+    const events = client.stream(0, new AbortController().signal)
+    await expect(events.next()).rejects.toMatchObject({ problem: { code: 'internal' } })
   })
 })

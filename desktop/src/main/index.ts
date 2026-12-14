@@ -310,7 +310,7 @@ function ipc(): void {
   respond('pico:link-preview', (_, url) => linkPreview(String(url)))
   respond('pico:dictators', () => dictators(dir))
   hear('pico:start-dictation', () => startDictation())
-  respond('pico:transcribe', (_, id, wav) => transcribe(dir, String(id), wav))
+  respond('pico:transcribe', (_, id, wav) => transcribe(dir, String(id), wav, t))
   hear('pico:check-updates', () => checkForUpdates(false))
   hear('pico:restart-update', () => restartToUpdate())
   hear('pico:trace', (_, ms) => {

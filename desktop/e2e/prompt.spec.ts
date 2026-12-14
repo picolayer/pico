@@ -76,6 +76,23 @@ test('a file dropped on Pico is attached, and goes with what you say, even said 
     .toEqual([expect.objectContaining({ name: 'dot.png', type: 'image/png', bytes: PNG.length })])
 })
 
+test("a file the hub won't keep: what you say isn't sent, and its row says which file and why", async () => {
+  const { view } = await launch({ env: { PICO_MAX_FILE: '10' } })
+  await view.evaluate(
+    (bytes) => {
+      const data = new DataTransfer()
+      data.items.add(new File([new Uint8Array(bytes)], 'dot.png', { type: 'image/png' }))
+      document
+        .querySelector('.requests')
+        ?.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }))
+    },
+    [...PNG],
+  )
+  await expect(view.getByTestId('attachment')).toHaveAttribute('data-state', 'failed')
+  await view.getByTestId('prompt').press('Enter')
+  await expect(view.getByTestId('requests')).toContainText("couldn't attach dot.png (it was too big for the hub)")
+})
+
 test('@ suggests people with their card, and Tab mentions the one picked', async () => {
   const { view, dir } = await launch({ env: { PICO_FIND_IN: mkdtempSync(join(tmpdir(), 'pico-files-')) } })
   await claim(dir, { key: 'person:sam', type: 'person', name: 'Sam Ortiz', title: 'Platform lead' })

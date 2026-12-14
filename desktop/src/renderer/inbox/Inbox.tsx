@@ -28,14 +28,13 @@ import {
 } from 'react'
 import { Settings as Gear } from 'lucide-react'
 import type { CardLook } from '../../shared/cards'
-import { type Action, type Lens, SLOW_MS, ids, initial, reduce, whyOf } from '../../shared/panel'
-import { type Answer, type Card, type Problem, isNew } from '../../shared/protocol'
+import { type Action, type Lens, ids, initial, reduce, whyOf } from '../../shared/panel'
+import { type Card, isNew } from '../../shared/protocol'
 import { type SnoozeOption, whenText } from '../../shared/snooze'
-import { arrivalSpoken, said } from '../../shared/spoken'
+import { arrivalSpoken } from '../../shared/spoken'
 import { useApi } from '../api'
 import { useDeveloper } from '../developer'
 import { useT } from '../i18n'
-import { tick } from '../clock'
 import { useAnnouncer } from './Announcer'
 import { CustomSnooze } from './CustomSnooze'
 import { FeedbackPopup } from './Feedback'
@@ -45,10 +44,10 @@ import { Rows } from './Rows'
 import { PeopleContext, PersonDialog } from './People'
 import { PreviewsOn } from './Preview'
 import { Previews } from './Previews'
-import { Composer, type ComposerHandle, type Draft, uploadsOf } from './composer/Composer'
+import { Composer, type ComposerHandle, uploadsOf } from './composer/Composer'
 import { Tools } from './composer/Tools'
-import { attaching, settled } from './composer/uploads'
 import { SnoozeMenu } from './Snooze'
+import { useCardActions, useSend } from './actions'
 
 export function Inbox(props: {
   notice: string | null
@@ -73,13 +72,8 @@ export function Inbox(props: {
   const [state, dispatch] = useReducer(reduce, initial, (s) => ({ ...s, lens: storedLens() }))
   /** Something's in the prompt: text, or a chip. */
   const [typed, setTyped] = useState(false)
-  /** Why the last thing done with a card didn't take, by its key. */
-  const [problems, setProblems] = useState<Record<string, string>>({})
   const prompt = useRef<HTMLDivElement>(null)
   const composer = useRef<ComposerHandle>(null)
-  /** When to say a send is slow. */
-  const slow = useRef<number | undefined>(undefined)
-  useEffect(() => () => window.clearTimeout(slow.current), [])
   // Looked up by key, made again only when an entity changes (so rows stay drawn otherwise).
   const entities = useMemo(() => new Map(state.view.entities.map((e) => [e.key, e])), [state.view.entities])
   // Every message a card came from, by key, for its popup.
@@ -101,6 +95,8 @@ export function Inbox(props: {
   const traced = useRef<string | null>(null)
   const listId = useId()
   const { region, announce } = useAnnouncer()
+  const { problems, open, toggle, act, answer, undo } = useCardActions({ dispatch, announce, prompt })
+  const send = useSend({ nextPending: state.nextPending, dispatch, announce })
   /** Find is showing. */
   const [finding, setFinding] = useState(false)
   const [popup, setPopup] = useState<Popup>(null)
@@ -215,104 +211,6 @@ export function Inbox(props: {
     return () => clearTimeout(timer)
   }, [lensKey])
 
-  /** Send what's in the prompt: shown at once, sent once its files are with the hub. */
-  const send = (draft: Draft) => {
-    const pending = state.nextPending
-    const at = Date.now()
-    dispatch({ type: 'send', text: draft.text, files: draft.uploads.map((id) => attaching(id)?.name ?? id), at })
-    record('send', { chars: draft.text.length, files: draft.uploads.length, mentions: draft.about.length })
-    tick()
-    // If it's still not confirmed by then, the row says so.
-    window.clearTimeout(slow.current)
-    slow.current = window.setTimeout(tick, SLOW_MS + 50)
-    void (async () => {
-      const files = await settled(draft.uploads)
-      const failed = files.find((f) => !f.file)
-      const result = failed
-        ? {
-            error: {
-              code: 'store',
-              message: t.prompt.notAttached(failed.name, failed.error ? whyOf(t, failed.error) : ''),
-            } as Problem,
-          }
-        : await api.say(
-            draft.text,
-            files.flatMap((f) => f.file ?? []),
-            draft.about,
-          )
-      dispatch({ type: 'sent', pending, result })
-      announce('error' in result ? t.spoken.couldntSend(whyOf(t, result.error)) : t.spoken.sent)
-    })()
-  }
-
-  // What the rows call: the same functions from one render to the next, so a row is drawn again
-  // only when what it shows changes (typing in the prompt draws none of them).
-  const problem = useCallback(
-    (key: string, why: string | null) =>
-      setProblems((all) => {
-        // Nothing to clear: the same object, so no row is drawn again.
-        if (why === null && !Object.hasOwn(all, key)) return all
-        const next = { ...all }
-        if (why === null) delete next[key]
-        else next[key] = why
-        return next
-      }),
-    [],
-  )
-  const open = useCallback(
-    (card: Card) => {
-      record('card.open', { card: card.key, new: isNew(card) })
-      dispatch({ type: 'open', key: card.key })
-      if (isNew(card)) api.openCard(card.key)
-    },
-    [api, record],
-  )
-  const toggle = useCallback(
-    (card: Card) => {
-      record('card.click', { card: card.key, new: isNew(card) })
-      dispatch({ type: 'toggle', key: card.key })
-      if (isNew(card)) api.openCard(card.key)
-      prompt.current?.focus()
-    },
-    [api, record],
-  )
-  /** Something asked of the hub for `card` (`asked`): logged as `event`, why it didn't take shown
-   * on the card, and said (`done`, or `failed` why). */
-  const act = useCallback(
-    (
-      card: Card,
-      event: string,
-      data: Record<string, unknown>,
-      asked: Promise<Problem | null>,
-      done: string,
-      failed: (why: string) => string,
-    ) => {
-      problem(card.key, null)
-      void asked.then((why) => {
-        record(event, { card: card.key, ...data, problem: why })
-        const reason = why && whyOf(t, why)
-        problem(card.key, reason)
-        announce(reason === null ? done : failed(reason))
-      })
-    },
-    [announce, problem, record, t],
-  )
-  const answer = useCallback(
-    (card: Card, a: Answer) =>
-      act(
-        card,
-        'card.answer',
-        { answer: a },
-        api.answer(card.key, a),
-        t.spoken.answered(said(t, card, a)),
-        t.spoken.couldntAnswer,
-      ),
-    [act, api, t],
-  )
-  const undo = useCallback(
-    (card: Card) => act(card, 'card.undo', {}, api.undo(card.key), t.spoken.undone(card.title), t.spoken.couldntUndo),
-    [act, api, t],
-  )
   /** The snooze menu, for card `key`. */
   const openSnooze = (key: string) => {
     setSnoozing({ key, at: Date.now() })

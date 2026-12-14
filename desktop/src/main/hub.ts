@@ -29,6 +29,12 @@ async function problemIn(r: Response): Promise<Problem> {
   return { code: 'internal', message: text || `${r.status} ${r.statusText}` }
 }
 
+/** `e`, or, when the hub found nothing at a call's path, `code` (`no_text`, `no_file`): the
+ * hub's own `not_found` is said as a card gone. */
+function missing(e: unknown, code: string): unknown {
+  return e instanceof HubError && e.problem.code === 'not_found' ? new HubError({ ...e.problem, code }) : e
+}
+
 /** Why `e` happened, as a problem: the hub's own, or the hub couldn't be reached. */
 export function problemOf(e: unknown): Problem {
   if (e instanceof HubError) return e.problem
@@ -112,7 +118,9 @@ export class HubClient {
    * of the people and things it mentions. */
   async say(text: string, files: Attachment[] = [], about: string[] = []): Promise<Request> {
     const body = JSON.stringify({ text, ...(files.length ? { files } : {}), ...(about.length ? { about } : {}) })
-    return (await (await this.call('/v1/say', { method: 'POST', body })).json()) as Request
+    // Its not_found is a file or mention the hub doesn't know, not a card.
+    const r = await this.call('/v1/say', { method: 'POST', body }).catch((e) => Promise.reject(missing(e, 'unknown')))
+    return (await r.json()) as Request
   }
 
   /** Upload the file at `path`, streamed from disk, for what you say to attach: named by its file
@@ -140,8 +148,9 @@ export class HubClient {
 
   /** The whole of a file attached to what was said, by its `hash`. */
   async file(hash: string): Promise<Buffer> {
-    if (!isHash(hash)) throw new HubError({ code: 'not_found', message: `there's no file ${hash}` })
-    return Buffer.from(await (await this.call(`/v1/files/${hash}`, {}, FILE_MS)).arrayBuffer())
+    if (!isHash(hash)) throw new HubError({ code: 'no_file', message: `there's no file ${hash}` })
+    const r = await this.call(`/v1/files/${hash}`, {}, FILE_MS).catch((e) => Promise.reject(missing(e, 'no_file')))
+    return Buffer.from(await r.arrayBuffer())
   }
 
   private async post<T>(path: string, body: unknown = {}): Promise<T> {
@@ -175,8 +184,9 @@ export class HubClient {
 
   /** The whole of a long text the view names by `hash` (it shows its start). */
   async fullText(hash: string): Promise<string> {
-    if (!isHash(hash)) throw new HubError({ code: 'not_found', message: `there's no text ${hash}` })
-    return (await this.call(`/v1/texts/${hash}`)).text()
+    if (!isHash(hash)) throw new HubError({ code: 'no_text', message: `there's no text ${hash}` })
+    const r = await this.call(`/v1/texts/${hash}`).catch((e) => Promise.reject(missing(e, 'no_text')))
+    return r.text()
   }
 
   async view(): Promise<View> {
@@ -207,7 +217,16 @@ export class HubClient {
           .filter((l) => l.startsWith('data:'))
           .map((l) => l.slice(5).trimStart())
           .join('\n')
-        if (data) yield JSON.parse(data) as Patch
+        if (data) {
+          let patch: Patch
+          try {
+            patch = JSON.parse(data) as Patch
+          } catch {
+            // The hub answered, with something unreadable: not a reason to look for another.
+            throw new HubError({ code: 'internal', message: `an event that isn't JSON: ${data.slice(0, 200)}` })
+          }
+          yield patch
+        }
         end = buffer.indexOf('\n\n')
       }
     }

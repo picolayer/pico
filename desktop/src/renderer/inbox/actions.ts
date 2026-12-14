@@ -1,0 +1,144 @@
+// What the inbox does: sending what you said, and acting on cards (opening, answering, taking an
+// answer back), each logged in developer mode, said to a screen reader, and why it didn't take
+// shown on the card.
+
+import { type Dispatch, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { type Action, SLOW_MS, whyOf } from '../../shared/panel'
+import { type Answer, type Card, type Problem, isNew } from '../../shared/protocol'
+import { said } from '../../shared/spoken'
+import { useApi } from '../api'
+import { tick } from '../clock'
+import { useDeveloper } from '../developer'
+import { useT } from '../i18n'
+import type { Draft } from './composer/Composer'
+import { attaching, settled } from './composer/uploads'
+
+/** Acting on cards: the same functions from one render to the next. */
+export function useCardActions(props: {
+  dispatch: Dispatch<Action>
+  announce: (said: string) => void
+  /** Where the keyboard goes back to after a click on a card. */
+  prompt: RefObject<HTMLElement | null>
+}) {
+  const api = useApi()
+  const t = useT()
+  const { record } = useDeveloper()
+  const { dispatch, announce, prompt } = props
+  /** Why the last thing done with a card didn't take, by its key. */
+  const [problems, setProblems] = useState<Record<string, string>>({})
+  // What the rows call: the same functions from one render to the next, so a row is drawn again
+  // only when what it shows changes (typing in the prompt draws none of them).
+  const problem = useCallback(
+    (key: string, why: string | null) =>
+      setProblems((all) => {
+        // Nothing to clear: the same object, so no row is drawn again.
+        if (why === null && !Object.hasOwn(all, key)) return all
+        const next = { ...all }
+        if (why === null) delete next[key]
+        else next[key] = why
+        return next
+      }),
+    [],
+  )
+  const open = useCallback(
+    (card: Card) => {
+      record('card.open', { card: card.key, new: isNew(card) })
+      dispatch({ type: 'open', key: card.key })
+      if (isNew(card)) api.openCard(card.key)
+    },
+    [api, dispatch, record],
+  )
+  const toggle = useCallback(
+    (card: Card) => {
+      record('card.click', { card: card.key, new: isNew(card) })
+      dispatch({ type: 'toggle', key: card.key })
+      if (isNew(card)) api.openCard(card.key)
+      prompt.current?.focus()
+    },
+    [api, dispatch, prompt, record],
+  )
+  /** Something asked of the hub for `card` (`asked`): logged as `event`, why it didn't take shown
+   * on the card, and said (`done`, or `failed` why). */
+  const act = useCallback(
+    (
+      card: Card,
+      event: string,
+      data: Record<string, unknown>,
+      asked: Promise<Problem | null>,
+      done: string,
+      failed: (why: string) => string,
+    ) => {
+      problem(card.key, null)
+      void asked.then((why) => {
+        record(event, { card: card.key, ...data, problem: why })
+        const reason = why && whyOf(t, why)
+        problem(card.key, reason)
+        announce(reason === null ? done : failed(reason))
+      })
+    },
+    [announce, problem, record, t],
+  )
+  const answer = useCallback(
+    (card: Card, a: Answer) =>
+      act(
+        card,
+        'card.answer',
+        { answer: a },
+        api.answer(card.key, a),
+        t.spoken.answered(said(t, card, a)),
+        t.spoken.couldntAnswer,
+      ),
+    [act, api, t],
+  )
+  const undo = useCallback(
+    (card: Card) => act(card, 'card.undo', {}, api.undo(card.key), t.spoken.undone(card.title), t.spoken.couldntUndo),
+    [act, api, t],
+  )
+  return { problems, open, toggle, act, answer, undo }
+}
+
+/** Sending what's in the prompt: shown at once, sent once its files are with the hub. */
+export function useSend(props: {
+  /** The id the next send will have (the state's). */
+  nextPending: number
+  dispatch: Dispatch<Action>
+  announce: (said: string) => void
+}) {
+  const api = useApi()
+  const t = useT()
+  const { record } = useDeveloper()
+  const { nextPending, dispatch, announce } = props
+  /** When to say a send is slow. */
+  const slow = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(slow.current), [])
+  const send = (draft: Draft) => {
+    const pending = nextPending
+    const at = Date.now()
+    dispatch({ type: 'send', text: draft.text, files: draft.uploads.map((id) => attaching(id)?.name ?? id), at })
+    record('send', { chars: draft.text.length, files: draft.uploads.length, mentions: draft.about.length })
+    tick()
+    // If it's still not confirmed by then, the row says so.
+    window.clearTimeout(slow.current)
+    slow.current = window.setTimeout(tick, SLOW_MS + 50)
+    void (async () => {
+      const files = await settled(draft.uploads)
+      const failed = files.find((f) => !f.file)
+      const result = failed
+        ? {
+            error: {
+              // Not a hub code: its message, already in Pico's language, is what's said.
+              code: 'not_attached',
+              message: t.prompt.notAttached(failed.name, failed.error ? whyOf(t, failed.error) : ''),
+            } as Problem,
+          }
+        : await api.say(
+            draft.text,
+            files.flatMap((f) => f.file ?? []),
+            draft.about,
+          )
+      dispatch({ type: 'sent', pending, result })
+      announce('error' in result ? t.spoken.couldntSend(whyOf(t, result.error)) : t.spoken.sent)
+    })()
+  }
+  return send
+}
