@@ -68,7 +68,8 @@ test('a file dropped on Pico is attached, and goes with what you say, even said 
   const chip = view.getByTestId('attachment')
   await expect(chip).toHaveText('dot.png')
   await expect(chip).toHaveAttribute('data-state', 'kept')
-  await expect(chip.locator('img')).toBeVisible()
+  // The picture itself, not a broken one (a page's rules may not let it load).
+  await expect.poll(() => chip.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
   await view.getByTestId('prompt').press('Enter')
   await expect
     .poll(async () => (await hubView(dir)).requests[0]?.files)
@@ -140,11 +141,18 @@ test("the screenshot and recording buttons attach what macOS's tool took", async
   // macOS's tool, standing in: it writes a picture (or a "recording") where it's told.
   const bin = mkdtempSync(join(tmpdir(), 'pico-bin-'))
   const tool = join(bin, 'screencapture')
-  writeFileSync(tool, `#!/bin/sh\nfor last; do :; done\nprintf 'not empty' > "$last"\n`)
+  const shot = join(bin, 'shot.png')
+  writeFileSync(shot, PNG)
+  writeFileSync(tool, `#!/bin/sh\nfor last; do :; done\ncp '${shot}' "$last"\n`)
   chmodSync(tool, 0o755)
   const { view } = await launch({ env: { PICO_SCREENCAPTURE: tool } })
   await view.getByTestId('screenshot').click()
-  await expect(view.getByTestId('attachment')).toHaveText(/^Screenshot .*\.png$/)
+  const shotChip = view.getByTestId('attachment')
+  await expect(shotChip).toHaveText(/^Screenshot .*\.png$/)
+  // The screenshot shows in the prompt, as the Finder pictures it.
+  await expect
+    .poll(() => shotChip.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth), { timeout: 10_000 })
+    .toBeGreaterThan(0)
   await view.getByTestId('record').click()
   await expect(view.getByTestId('attachment').nth(1)).toHaveText(/^Recording .*\.mov$/)
   await expect(view.getByTestId('attachment').nth(1)).toHaveAttribute('data-state', 'kept')
