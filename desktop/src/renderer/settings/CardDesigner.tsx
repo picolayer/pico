@@ -57,6 +57,8 @@ import { useT } from '../i18n'
 import { CardRow } from '../inbox/CardRow'
 import { PriorityIcon, TypeIcon } from '../inbox/icons'
 
+const LINE_COUNTS = Array.from({ length: MAX_LINES }, (_, i) => String(i + 1))
+
 /** What the sample cards are about, by key. */
 function sampleEntities(t: Messages): Map<string, Entity> {
   const s = t.designer.sample
@@ -200,7 +202,6 @@ export function CardDesigner(props: {
   // Moved with the keys, the handle keeps the keyboard where its row has gone.
   const handles = useRef(new Map<string, HTMLButtonElement>())
   const refocus = useRef<string | null>(null)
-  const LINE_COUNTS = Array.from({ length: MAX_LINES }, (_, i) => String(i + 1))
   useLayoutEffect(() => {
     if (refocus.current) handles.current.get(refocus.current)?.focus()
     refocus.current = null

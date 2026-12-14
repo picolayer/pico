@@ -28,7 +28,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: max(calc(var(--r-control) - 2px), 0px);
+  --radius-sm: max(calc(var(--r-control) - 0.125rem), 0px);
   --radius-md: var(--r-control);
   --radius-lg: var(--r-group);
   --radius-xl: var(--r-window);
@@ -162,11 +162,12 @@ body.page-island {
     0 1px 4px rgb(0 0 0 / 0.3);
 }
 
-/* The prompt, and Settings' gear at its end where there's no other way to Settings. */
+/* The prompt, and Settings' gear at its end where there's no other way to Settings; attach,
+   screenshot, record and dictate beside it, at its first line's height. */
 .prompt-row {
   flex: none;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
 }
 
 .prompt-field {
@@ -229,13 +230,8 @@ body.page-island {
   user-select: none;
 }
 
-/* Attach, screenshot, record, dictate: by the prompt, its first line's height. */
-.prompt-row {
-  align-items: flex-start;
-}
-
 .prompt-row > :not(.prompt-field) {
-  margin-block-start: calc((var(--prompt) * 1.2 + 2 * var(--space-lg) - var(--control-md, 1.75rem)) / 2);
+  margin-block-start: calc((var(--prompt) * 1.2 + 2 * var(--space-lg) - var(--control-md)) / 2);
 }
 
 .prompt-tools {
@@ -1874,8 +1870,6 @@ button.icon:hover {
   padding: var(--space) var(--space-lg);
 }
 
-/* Its control, centred in the row: as a flex box, not on a line of text, where a switch would sit
-   on the baseline with a descender's room below it. */
 /* What macOS says of a permission: allowed, or not (yet). */
 .status.permission {
   display: inline-flex;
@@ -1891,6 +1885,8 @@ button.icon:hover {
   color: var(--pico-red);
 }
 
+/* Its control, centred in the row: as a flex box, not on a line of text, where a switch would sit
+   on the baseline with a descender's room below it. */
 .setting .control {
   flex: none;
   display: flex;

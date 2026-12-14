@@ -73,6 +73,7 @@ Logs from before keep their texts whole, as strings, and still load.
 | `look.ts`, `themes.ts`, `legible.ts`, `color.ts` | Themes → CSS variables; contrast and colour-blindness adjustments (WCAG maths in `color.ts`). |
 | `i18n/` | Catalogs (`en.ts`; every other language is typed as English), Intl formatting, the made-up test languages. |
 | `spoken.ts`, `time.ts` | What a screen reader is told; ages. |
+| `links.ts`, `media.ts` | What counts as a link, and a page's title, site and icon (`pageInfo`); media types by extension. |
 | `developer.ts`, `surfaces.ts`, `hover.ts`, `hotkey.ts`, `updates.ts` | Developer mode's files, window sizes, the island opening on hover, hotkey parsing, update states. |
 
 ### `main/` — the main process
@@ -86,6 +87,7 @@ Logs from before keep their texts whole, as strings, and still load.
 | `hub.ts` | Finds or starts `pico-hub`, calls its API, follows its stream (reconnecting from the last cursor, and finding the hub again if it moved). |
 | `surface.ts`, `spotlight.ts`, `window.ts`, `island.ts`, `mac.ts` | The three views (one at a time, Settings → View) and the macOS details they need (the notch, panels that don't activate the app). |
 | `pages.ts`, `ipc.ts` | Loading a page; typed `hear` / `respond` / `tell`. |
+| `attach.ts`, `dictation.ts`, `permissions.ts`, `hold.ts` | What the prompt attaches (screenshots and recordings, files, `@` search, link previews); dictation; what macOS allows Pico (asked once, then System Settings); Pico held while macOS's own tool is in front. |
 | `developer.ts`, `telemetry.ts`, `feedback.ts` | Developer mode: the telemetry log and card feedback (`developer/` in Pico's folder). |
 
 ### `preload/index.ts`
@@ -97,10 +99,10 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 | Path | Is |
 |---|---|
 | `panel/`, `window/`, `island/`, `settings/` | One page each (`*.html` + `main.tsx`). The first three show the same inbox. |
-| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `Preview.tsx` + `Previews.tsx` (the popup over anything on a card, one for every row: `PreviewTrigger` around a part, and each kind's look in `peek()`), `People.tsx` (a person's popup content and their own card), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (the field and its caret), `Announcer.tsx`. |
+| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `Preview.tsx` + `Previews.tsx` (the popup over anything on a card, one for every row: `PreviewTrigger` around a part, and each kind's look in `peek()`), `People.tsx` (a person's popup content and their own card), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (Find's field, and the caret both fields draw), `Announcer.tsx`, `Rows.tsx`, `keys.ts`, `icons.tsx`, `LongText.tsx`, `LinkOut.tsx`, `card-button.ts`. `composer/`: the prompt (Lexical): `Composer.tsx`, `Suggest.tsx` (`@`), `Tools.tsx` (attach, capture, dictate), `nodes.tsx` (its chips), `uploads.ts`, `links.ts`, `peeks.tsx`, `draft.ts` (long pastes). |
 | `settings/` | Settings and its pieces (`CardDesigner`, `SnoozeOptions`, `FontPicker`, `IconPicker`, `Developer`). |
 | `components/ui/` | shadcn (`base-mira`, on Base UI) controls, ours to edit; Pico's changes are noted at the top of each. `components/` holds our own (`segments`, `calendar`). |
-| `i18n.tsx`, `developer.tsx`, `look.ts`, `settings-context.tsx`, `fonts.ts`, `api.ts`, `mount.tsx` | Providers and hooks: the language and direction, developer mode, the theme, the settings, the fonts installed, `window.pico`; mounting a page. `lib/utils.ts` is shadcn's `cn`. |
+| `i18n.tsx`, `developer.tsx`, `look.ts`, `settings-context.tsx`, `fonts.ts`, `api.ts`, `clock.ts`, `mount.tsx` | Providers and hooks: the language and direction, developer mode, the theme, the settings, the fonts installed, `window.pico`, the shared clock; mounting a page. `lib/utils.ts` is shadcn's `cn`. |
 | `styles.css` | Tailwind and Pico's CSS, in sections by part. |
 
 ## How things flow
@@ -112,8 +114,8 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 - **You act on a card** → `Inbox` calls `window.pico.answer` (or `snooze`…) → main calls the hub →
   the hub's patch comes back the same way as any other change; the call itself only returns why
   it failed, shown on the card.
-- **A setting changes** (Settings, or `config.toml` by hand) → `edit.ts` writes the file →
-  main reads it again (`applySettings`) and sends the settings to every window → each applies the
+- **A setting changes** (Settings, or `config.toml` by hand) → `settings-files.ts` writes the
+  file with `edit.ts`'s `set` (or the watcher sees a hand edit) → main reads it again (`applySettings`) and sends the settings to every window → each applies the
   look and language.
 
 ## Rules that hold it together
@@ -133,7 +135,7 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 | Where | What |
 |---|---|
 | `crates/*/tests`, `#[cfg(test)]` | The hub's behaviour as stories, its API end to end, its budgets with 100k events. |
-| `desktop/test` | Unit tests of `shared/` and the main process's pure parts (Vitest); what they build views from in `fixtures.ts`. |
+| `desktop/test` | Unit tests of `shared/`, the main process's parts (Electron stubbed where needed) and the prompt's pure helpers (Vitest); what they build views from in `fixtures.ts`. |
 | `desktop/e2e` | The real app and a real hub, windows hidden (Playwright): one spec per feature, plus `a11y` and `i18n` sweeps. Specs take `test` from `e2e/app.ts`, which closes every app a test launched, even when it fails, and its helpers: `launch` (with a `config.toml` to start from), `openSettings`, `written` (config.toml as written now). |
 | `desktop/profile` | Frame timings on screen, against the budgets. |
 

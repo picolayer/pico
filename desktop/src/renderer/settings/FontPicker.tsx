@@ -29,7 +29,7 @@ function face(font: string): string {
 
 export function FontPicker(props: {
   /** What names it to a screen reader: its label's element. */
-  labelledBy?: string
+  labelledBy: string
   value: string
   fonts: string[]
   onChange: (font: string) => void
@@ -75,7 +75,11 @@ export function FontPicker(props: {
               'flex max-h-[min(var(--available-height),20rem)] w-(--anchor-width) min-w-64 flex-col overflow-hidden p-0',
             )}
           >
-            <ComboboxSearch data-testid="font-search" placeholder={t.settings.searchFonts} />
+            <ComboboxSearch
+              data-testid="font-search"
+              placeholder={t.settings.searchFonts}
+              aria-label={t.settings.searchFonts}
+            />
             <ComboboxEmpty>{t.settings.noFonts}</ComboboxEmpty>
             <Combobox.List className="flex min-h-0 flex-1 flex-col">
               <Fonts open={open} chosen={props.value} all={props.fonts} virtualizer={virtualizer} />

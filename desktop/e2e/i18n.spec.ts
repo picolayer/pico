@@ -4,7 +4,7 @@
 // be mistaken for a word of Pico's.
 
 import { type Page, expect } from '@playwright/test'
-import { launch, openSettings, page, putUp, sayElsewhere, test } from './app'
+import { hotkey, launch, openSettings, page, putUp, sayElsewhere, test } from './app'
 
 /** Every word on `p`, drawn or said, that has a plain (unaccented) Latin letter in it: keys,
  * names and what's marked translate="no" aside. */
@@ -50,9 +50,7 @@ async function speaking(language: string, view: 'spotlight' | 'window' | 'island
   })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'Όλα καλά' })
   if (view === 'island') {
-    await running.app.evaluate(() =>
-      (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey(),
-    )
+    await hotkey(running.app)
   }
   await expect(running.view.getByTestId('card')).toHaveCount(2)
   return running
@@ -105,7 +103,7 @@ for (const view of ['spotlight', 'window', 'island'] as const) {
 
 test("Settings says nothing that isn't in its language's catalog, in any category or picker", async () => {
   const { settings: s } = await openSettings({ config: '[app]\nlanguage = "en-XA"\n' })
-  for (const c of ['general', 'appearance', 'inbox']) {
+  for (const c of ['permissions', 'general', 'appearance', 'inbox']) {
     await s.getByTestId(`category-${c}`).click()
     await expect(s.getByTestId(`settings-${c}`)).toBeVisible()
     expect(await untranslated(s)).toEqual([])

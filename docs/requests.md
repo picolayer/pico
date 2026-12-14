@@ -318,3 +318,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Open System Settings for Screen Recording still opened macOS's alert and System Settings, both.
 - [x] Scrollbars off by default, with a switch under Settings → Appearance → Scrollbar.
 - [x] Turn off the old Pico's background processes.
+- [x] /check again: the whole codebase reviewed against docs/checks.md, real problems fixed.

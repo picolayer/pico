@@ -4,7 +4,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 export function Segments<T extends string>(props: {
   id: string
   /** What names the group to a screen reader: its label's element. */
-  labelledBy?: string
+  labelledBy: string
   values: T[]
   labels: Record<T, string>
   value: T

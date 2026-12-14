@@ -60,7 +60,11 @@ export function IconPicker(props: {
             aria-label={t.designer.icons}
             className={cn(selectPopupClass, 'flex w-auto flex-col overflow-hidden p-0')}
           >
-            <ComboboxSearch data-testid={`${props.id}-search`} placeholder={t.designer.searchIcons} />
+            <ComboboxSearch
+              data-testid={`${props.id}-search`}
+              placeholder={t.designer.searchIcons}
+              aria-label={t.designer.searchIcons}
+            />
             <ComboboxEmpty>{t.designer.noIcons}</ComboboxEmpty>
             <Combobox.List className="overflow-y-auto overscroll-contain p-1 [scrollbar-width:none] empty:p-0">
               <Grid />

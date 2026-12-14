@@ -308,11 +308,23 @@ function Permission(props: { what: Privacy; access: Access | undefined; onAsk: (
         {st.access[props.access]}
       </span>
       {props.access === 'not-determined' ? (
-        <Button variant="outline" data-testid={`allow-${props.what}`} onClick={props.onAsk}>
+        <Button
+          variant="outline"
+          id={`allow-${props.what}`}
+          data-testid={`allow-${props.what}`}
+          aria-labelledby={`allow-${props.what} setting-permission-${props.what}`}
+          onClick={props.onAsk}
+        >
           {st.allow}
         </Button>
       ) : (
-        <Button variant="outline" data-testid={`privacy-${props.what}`} onClick={() => api.openPrivacy(props.what)}>
+        <Button
+          variant="outline"
+          id={`privacy-${props.what}`}
+          data-testid={`privacy-${props.what}`}
+          aria-labelledby={`privacy-${props.what} setting-permission-${props.what}`}
+          onClick={() => api.openPrivacy(props.what)}
+        >
           {st.openSystemSettings}
         </Button>
       )}
@@ -482,7 +494,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
           labelledBy="setting-hotkey"
           value={app.hotkey}
           placeholder="alt+space"
-          onCommit={(v) => v && write({ kind: 'hotkey', value: v })}
+          onCommit={(v) => write({ kind: 'hotkey', value: v })}
         />
       ),
     },

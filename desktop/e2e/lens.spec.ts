@@ -2,7 +2,7 @@
 // app, against a real hub. Each test is a story you can count on.
 
 import { type Page, expect } from '@playwright/test'
-import { launch, putUp, sayElsewhere, test } from './app'
+import { hotkey, launch, putUp, sayElsewhere, test } from './app'
 
 /** What the inbox shows, top to bottom: each row's words, and each group's name as "# name". */
 const shown = (view: Page) =>
@@ -176,7 +176,7 @@ test('each card leads with how soon it needs you, as Linear marks it, then its k
 test('in the island, a popup reaches past the island and a click beside it closes the popup, not the island', async () => {
   const { app, view, dir } = await launch({ view: 'island' })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
-  await app.evaluate(() => (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey())
+  await hotkey(app)
   await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
   await view.getByTestId('filter').click()
   await expect(view.getByLabel('Add filter')).toBeFocused()
@@ -188,7 +188,7 @@ test('in the island, a popup reaches past the island and a click beside it close
 test('in the island, a field’s values open to the right of the filter menu, all of them in sight', async () => {
   const { app, view, dir } = await launch({ view: 'island' })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
-  await app.evaluate(() => (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey())
+  await hotkey(app)
   await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
   for (const field of ['types', 'priorities']) {
     await view.getByTestId('filter').click()
@@ -206,7 +206,7 @@ test('in the island, a field’s values open to the right of the filter menu, al
 test('a popup’s keys are its own: ↓ moves in it, not in the inbox, and Esc closes it, not the island', async () => {
   const { app, view, dir } = await launch({ view: 'island' })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
-  await app.evaluate(() => (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey())
+  await hotkey(app)
   await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
   await view.getByTestId('filter').click()
   await expect(view.getByLabel('Add filter')).toBeFocused()
@@ -245,13 +245,11 @@ test('with unread first, an unread card opened stays where it is until it closes
 test('a popup over the island closes as the island goes back into the notch', async () => {
   const { app, view, dir } = await launch({ view: 'island' })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'CI is green' })
-  const hotkey = () =>
-    app.evaluate(() => (globalThis as unknown as { picoTesting: { hotkey(): void } }).picoTesting.hotkey())
-  await hotkey()
+  await hotkey(app)
   await expect(view.getByTestId('island')).toHaveAttribute('data-phase', 'open')
   await view.getByTestId('display').click()
   await expect(view.getByTestId('ordering-priority')).toBeVisible()
-  await hotkey()
+  await hotkey(app)
   await expect(view.getByTestId('ordering-priority')).toHaveCount(0)
   await expect(view.getByTestId('island')).not.toHaveAttribute('data-phase', 'open')
 })

@@ -1,3 +1,5 @@
+// Pico: one text size, text-xs/relaxed, at every width (shadcn's is larger on narrow windows).
+
 import * as React from 'react'
 import { Input as InputPrimitive } from '@base-ui/react/input'
 import { cn } from '@/lib/utils'

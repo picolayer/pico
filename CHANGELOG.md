@@ -199,6 +199,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- A screen reader hears which permission each Allow… and Open System Settings button is for, and
+  the font and icon pickers' search fields are named.
 - Settings → Permissions → Allow for Screen Recording, or a screenshot macOS refused, now counts as
   Pico having asked: the next Open System Settings opens it at once, not a second, silent ask.
 - A config.toml written before scrollbars moved to Appearance (with `scrollbar = true` under
