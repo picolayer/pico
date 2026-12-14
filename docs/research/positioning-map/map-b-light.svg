@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="960" viewBox="0 0 1320 960" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="tb db">
+<title id="tb">Map B: Where it runs, and what reaches you</title>
+<desc id="db">Positioning map of AI agent harnesses, ADEs and lead agents, December 2026, with pico highlighted. The placement table is in docs/research/positioning-map.md.</desc>
+<rect width="1320" height="960" fill="#ffffff"/>
+<text x="70" y="44" font-size="24" font-weight="650" fill="#191919">Map B · Where it runs, and what reaches you</text>
+<text x="70" y="70" font-size="14" fill="#5f5f5f">Agent harnesses, ADEs and lead agents vs pico, December 2026. Scores are rubric judgements (±0.5); reasons and sources: docs/research/positioning-map.md</text>
+<circle cx="77.0" cy="99.0" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="90" y="104" font-size="13.5" fill="#5f5f5f">Agent harness or CLI</text>
+<rect x="258.8" y="93.6" width="10.8" height="10.8" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="277.20000000000005" y="104" font-size="13.5" fill="#5f5f5f">ADE: editor, workbench or cloud agent</text>
+<path d="M579.9,90.9 L588.0,99.0 L579.9,107.1 L571.8,99.0 Z" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<text x="592.9200000000001" y="104" font-size="13.5" fill="#5f5f5f">Lead agent or always-on assistant</text>
+<polygon points="865.4,90.0 867.8,95.7 874.0,96.2 869.3,100.3 870.7,106.3 865.4,103.0 860.1,106.3 861.5,100.3 856.8,96.2 863.0,95.7" fill="#0e9682" stroke="#ffffff" stroke-width="2"/>
+<text x="878.4000000000001" y="104" font-size="13.5" fill="#5f5f5f">pico</text>
+<circle cx="931.6" cy="99.0" r="6" fill="#ffffff" stroke="#5f5f5f" stroke-width="2"/>
+<text x="944.6400000000001" y="104" font-size="13.5" fill="#5f5f5f">† retired or closing</text>
+<ellipse cx="1122.8400000000001" cy="99" rx="11" ry="7" fill="#5f5f5f" fill-opacity="0.12" stroke="#5f5f5f" stroke-width="1.2"/>
+<text x="1141.8400000000001" y="104" font-size="13.5" fill="#5f5f5f">several tools in one spot</text>
+<line x1="348.5" y1="150" x2="348.5" y2="840" stroke="#ececec" stroke-width="1"/>
+<line x1="245" y1="771.0" x2="1280" y2="771.0" stroke="#ececec" stroke-width="1"/>
+<line x1="555.5" y1="150" x2="555.5" y2="840" stroke="#ececec" stroke-width="1"/>
+<line x1="245" y1="633.0" x2="1280" y2="633.0" stroke="#ececec" stroke-width="1"/>
+<line x1="762.5" y1="150" x2="762.5" y2="840" stroke="#ececec" stroke-width="1"/>
+<line x1="245" y1="495.0" x2="1280" y2="495.0" stroke="#ececec" stroke-width="1"/>
+<line x1="969.5" y1="150" x2="969.5" y2="840" stroke="#ececec" stroke-width="1"/>
+<line x1="245" y1="357.0" x2="1280" y2="357.0" stroke="#ececec" stroke-width="1"/>
+<line x1="1176.5" y1="150" x2="1176.5" y2="840" stroke="#ececec" stroke-width="1"/>
+<line x1="245" y1="219.0" x2="1280" y2="219.0" stroke="#ececec" stroke-width="1"/>
+<rect x="245" y="150" width="1035" height="690" fill="none" stroke="#b5b5b5" stroke-width="1"/>
+<rect x="245.0" y="150.0" width="372.6" height="207.0" fill="#0e9682" fill-opacity="0.060"/>
+<text x="253.0" y="348.0" font-size="12.5" font-style="italic" text-anchor="start" fill="#5f5f5f">local, and only what needs you</text>
+<text x="348.5" y="862" font-size="12.5" text-anchor="middle" fill="#5f5f5f">local only</text>
+<text x="555.5" y="862" font-size="12.5" text-anchor="middle" fill="#5f5f5f">local, optional relay</text>
+<text x="762.5" y="862" font-size="12.5" text-anchor="middle" fill="#5f5f5f">both</text>
+<text x="969.5" y="862" font-size="12.5" text-anchor="middle" fill="#5f5f5f">cloud first</text>
+<text x="1176.5" y="862" font-size="12.5" text-anchor="middle" fill="#5f5f5f">cloud only</text>
+<text x="235" y="775.0" font-size="12.5" text-anchor="end" fill="#5f5f5f">the live session</text>
+<text x="235" y="637.0" font-size="12.5" text-anchor="end" fill="#5f5f5f">sessions + status</text>
+<text x="235" y="499.0" font-size="12.5" text-anchor="end" fill="#5f5f5f">a &#x27;needs you&#x27; list</text>
+<text x="235" y="361.0" font-size="12.5" text-anchor="end" fill="#5f5f5f">PRs and reports</text>
+<text x="235" y="223.0" font-size="12.5" text-anchor="end" fill="#5f5f5f">decisions, proof</text>
+<text x="245" y="896" font-size="14.5" font-weight="600" fill="#191919">← Runs on your machine</text>
+<text x="1280" y="896" font-size="14.5" font-weight="600" text-anchor="end" fill="#191919">Runs in the vendor&#x27;s cloud →</text>
+<text x="235" y="842" font-size="0" fill="none"></text>
+<text transform="translate(23,840) rotate(-90)" font-size="14.5" font-weight="600" fill="#191919">← You watch every session</text>
+<text transform="translate(23,150) rotate(-90)" font-size="14.5" font-weight="600" text-anchor="end" fill="#191919">Only what needs you →</text>
+<text x="1280" y="942" font-size="12" text-anchor="end" fill="#5f5f5f">As of 2026-12-06</text>
+<ellipse cx="369.2" cy="750.3" rx="88.0" ry="42.8" fill="#257de0" fill-opacity="0.16" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="369.2" cy="750.3" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"/>
+<text x="369.2" y="772.3" font-size="12" text-anchor="middle" fill="#5f5f5f">×7</text>
+<text x="477.9" y="774.5" font-size="13" text-anchor="start" fill="#191919">Agent CLIs: Claude Code, Codex CLI,</text>
+<text x="477.9" y="791.5" font-size="13" text-anchor="start" fill="#191919">Gemini CLI, OpenCode, Aider, Goose, Cline</text>
+<ellipse cx="1197.2" cy="398.4" rx="72.4" ry="38.0" fill="#f2a600" fill-opacity="0.16" stroke="#f2a600" stroke-width="1.5"/>
+<rect x="1191.8" y="393.0" width="10.8" height="10.8" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="1197.2" y="420.4" font-size="12" text-anchor="middle" fill="#5f5f5f">×5</text>
+<text x="1254.1" y="498.4" font-size="13" text-anchor="end" fill="#191919">Cloud async agents: Codex cloud, Devin,</text>
+<text x="1254.1" y="515.5" font-size="13" text-anchor="end" fill="#191919">Copilot agent, Kiro agent, Jules †</text>
+<line x1="1031.6" y1="301.8" x2="855.7" y2="301.8" stroke="#9a9a9a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<path d="M863.8,297.9 L855.7,301.8 L863.8,305.7" fill="none" stroke="#9a9a9a" stroke-width="1.6"/>
+<text x="860.8" y="322.5" font-size="12.5" font-style="italic" text-anchor="start" fill="#5f5f5f">a thread can run on your computer</text>
+<line x1="503.8" y1="505.4" x2="503.8" y2="405.3" stroke="#9a9a9a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<path d="M507.7,413.4 L503.8,405.3 L499.8,413.4" fill="none" stroke="#9a9a9a" stroke-width="1.6"/>
+<text x="519.3" y="422.6" font-size="12.5" font-style="italic" text-anchor="start" fill="#5f5f5f">Orca: phone &#x27;Needs you&#x27; list, coordinator</text>
+<circle cx="348.5" cy="205.2" r="24" fill="#0e9682" fill-opacity="0.16"/>
+<polygon points="348.5,194.2 351.4,201.2 359.0,201.8 353.2,206.7 355.0,214.1 348.5,210.2 342.0,214.1 343.8,206.7 338.0,201.8 345.6,201.2" fill="#0e9682" stroke="#ffffff" stroke-width="2"/>
+<path d="M1021.2,382.7 L1030.0,391.5 L1021.2,400.3 L1012.5,391.5 Z" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<rect x="508.2" y="627.1" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<path d="M1052.3,293.0 L1061.1,301.8 L1052.3,310.6 L1043.5,301.8 Z" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<rect x="487.5" y="578.9" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="611.7" y="654.7" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<path d="M990.2,348.2 L999.0,357.0 L990.2,365.8 L981.4,357.0 Z" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<path d="M1228.2,230.9 L1237.0,239.7 L1228.2,248.5 L1219.5,239.7 Z" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<rect x="591.0" y="606.4" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<path d="M1135.1,258.5 L1143.9,267.3 L1135.1,276.1 L1126.3,267.3 Z" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<rect x="818.7" y="420.1" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="404.8" y="689.2" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<path d="M410.6,500.0 L419.4,508.8 L410.6,517.6 L401.8,508.8 Z" fill="#ee7fac" stroke="#ffffff" stroke-width="2"/>
+<rect x="497.9" y="516.8" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="363.3" y="620.2" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="394.4" y="565.0" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="446.1" y="703.0" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="1067.2" y="454.6" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<rect x="373.7" y="661.6" width="11.7" height="11.7" rx="2" fill="#f2a600" stroke="#ffffff" stroke-width="2"/>
+<text x="366.5" y="210.8" font-size="16" font-weight="700" text-anchor="start" fill="#191919">pico</text>
+<text x="1007.8" y="396.2" font-size="13.5" text-anchor="end" fill="#191919">Amp (Puck, Spaces)</text>
+<text x="527.6" y="637.7" font-size="13.5" text-anchor="start" fill="#191919">Antigravity</text>
+<text x="1065.8" y="306.5" font-size="13.5" text-anchor="start" fill="#191919">Claude Code Projects</text>
+<text x="506.9" y="589.4" font-size="13.5" text-anchor="start" fill="#191919">Conductor</text>
+<text x="631.1" y="665.3" font-size="13.5" text-anchor="start" fill="#191919">Cursor (Grok Build)</text>
+<text x="976.7" y="361.7" font-size="13.5" text-anchor="end" fill="#191919">Cursor Projects</text>
+<text x="1214.8" y="244.4" font-size="13.5" text-anchor="end" fill="#191919">Devin Bots</text>
+<text x="610.4" y="617.0" font-size="13.5" text-anchor="start" fill="#191919">Devin Desktop (ex-Windsurf)</text>
+<text x="1121.6" y="272.0" font-size="13.5" text-anchor="end" fill="#191919">OpenAI dots</text>
+<text x="838.1" y="430.7" font-size="13.5" text-anchor="start" fill="#191919">Factory</text>
+<text x="397.1" y="699.8" font-size="13.5" text-anchor="end" fill="#191919">Kiro</text>
+<text x="424.1" y="513.5" font-size="13.5" text-anchor="start" fill="#191919">OpenClaw</text>
+<text x="517.2" y="527.3" font-size="13.5" text-anchor="start" fill="#191919">Orca</text>
+<text x="355.7" y="630.8" font-size="13.5" text-anchor="end" fill="#191919">Sculptor</text>
+<text x="386.8" y="575.6" font-size="13.5" text-anchor="end" fill="#191919">T3 Code</text>
+<text x="465.5" y="713.6" font-size="13.5" text-anchor="start" fill="#191919">Warp</text>
+<text x="1059.5" y="465.2" font-size="13.5" text-anchor="end" fill="#191919">Warp Oz</text>
+<text x="393.1" y="672.2" font-size="13.5" text-anchor="start" fill="#191919">Zed</text>
+</svg>
