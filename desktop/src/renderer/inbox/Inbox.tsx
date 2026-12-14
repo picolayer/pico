@@ -36,7 +36,6 @@ import { useApi } from '../api'
 import { useDeveloper } from '../developer'
 import { useT } from '../i18n'
 import { tick, useNow } from '../clock'
-import { useAppSettings } from '../settings-context'
 import { useAnnouncer } from './Announcer'
 import { CustomSnooze } from './CustomSnooze'
 import { FeedbackPopup } from './Feedback'
@@ -82,7 +81,6 @@ export function Inbox(props: {
   /** When to say a send is slow. */
   const slow = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(slow.current), [])
-  const scrollbar = useAppSettings()?.config.inbox.scrollbar ?? true
   // Looked up by key, made again only when an entity changes (so rows stay drawn otherwise).
   const entities = useMemo(() => new Map(state.view.entities.map((e) => [e.key, e])), [state.view.entities])
   // Every message a card came from, by key, for its popup.
@@ -457,7 +455,7 @@ export function Inbox(props: {
               {t.inbox.away(whyOf(t, state.away))}
             </div>
           )}
-          <div ref={list} className="requests" data-testid="requests" data-scrollbar={scrollbar || undefined}>
+          <div ref={list} className="requests" data-testid="requests">
             <Rows
               listId={listId}
               state={state}

@@ -721,6 +721,21 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
       : []),
     {
       category: 'appearance',
+      section: t.settings.scrollbar,
+      label: st.scrollbars.label,
+      id: 'scrollbars',
+      words: words('scrollbars'),
+      control: (
+        <Switch
+          data-testid="scrollbars"
+          aria-labelledby="setting-scrollbars"
+          checked={a.scrollbars}
+          onCheckedChange={(value) => write({ kind: 'scrollbars', value })}
+        />
+      ),
+    },
+    {
+      category: 'appearance',
       section: t.settings.accessibility,
       id: 'contrast',
       label: st.contrast.label,
@@ -767,21 +782,6 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
           labels={st.motions}
           value={accessibility.motion}
           onChange={(v) => write({ kind: 'motion', value: v })}
-        />
-      ),
-    },
-    {
-      category: 'inbox',
-      section: null,
-      label: st.scrollbar.label,
-      id: 'scrollbar',
-      words: words('scrollbar'),
-      control: (
-        <Switch
-          data-testid="scrollbar"
-          aria-labelledby="setting-scrollbar"
-          checked={inbox.scrollbar}
-          onCheckedChange={(value) => write({ kind: 'scrollbar', value })}
         />
       ),
     },

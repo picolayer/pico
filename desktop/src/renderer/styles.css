@@ -474,8 +474,9 @@ button.icon.listening {
   color: var(--pico-muted);
 }
 
-/* Settings → Inbox → Scrollbar off: it still scrolls, with nothing drawn for it. */
-.requests:not([data-scrollbar]) {
+/* Settings → Appearance → Scrollbar off (as it is at first): everything still scrolls, with
+   nothing drawn for it. */
+:root:not([data-scrollbars]) * {
   scrollbar-width: none;
 }
 

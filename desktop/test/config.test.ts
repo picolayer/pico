@@ -69,12 +69,17 @@ describe('config.toml', () => {
     expect(parse('[inbox]\ncards = { note_icon = "info" }\n').inbox.cards.note_icon).toBe('info')
   })
 
-  it('reads [inbox] with the tables in it: its scrollbar, on unless said', () => {
-    expect(parse('').inbox.scrollbar).toBe(true)
-    const c = parse('[inbox]\nscrollbar = false\n[inbox.cards]\nshow = ["title"]\n').inbox
-    expect(c.scrollbar).toBe(false)
+  it('reads [inbox] with the tables in it', () => {
+    const c = parse('[inbox]\ndictation = "whisper"\n[inbox.cards]\nshow = ["title"]\n').inbox
+    expect(c.dictation).toBe('whisper')
     expect(c.cards.show).toEqual([['title']])
-    expect(() => parse('[inbox]\nscrollbar = "no"\n')).toThrow(/inbox.scrollbar should be a boolean/)
+  })
+
+  it('reads the scrollbars, in [appearance]: off unless said', () => {
+    expect(parse('').appearance.scrollbars).toBe(false)
+    expect(parse('[appearance]\nscrollbars = true\n').appearance.scrollbars).toBe(true)
+    expect(() => parse('[appearance]\nscrollbars = "yes"\n')).toThrow(/appearance.scrollbars should be a boolean/)
+    expect(() => parse('[inbox]\nscrollbar = true\n')).toThrow()
   })
 
   it('says what is wrong with how cards look', () => {
@@ -88,7 +93,7 @@ describe('config.toml', () => {
     expect(() => parse('[inbox.cards]\nshow = "title"\n')).toThrow(/should be a list/)
     expect(() => parse('[inbox.cards]\nnote_icon = "unicorn"\n')).toThrow(/note_icon is "unicorn"/)
     expect(() => parse('[inbox.card]\nshow = ["title"]\n')).toThrow(
-      /\[inbox\] has no "card" \(it has scrollbar, dictation, \[inbox.cards\], \[inbox.snooze\]\)/,
+      /\[inbox\] has no "card" \(it has dictation, \[inbox.cards\], \[inbox.snooze\]\)/,
     )
     expect(() => parse('[inbox]\nsort = "new"\n')).toThrow(/\[inbox\] has no "sort"/)
   })

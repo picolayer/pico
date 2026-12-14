@@ -71,12 +71,15 @@ describe('how cards look, in config.toml', () => {
 })
 
 describe('the inbox, in config.toml', () => {
-  it('writes the scrollbar into [inbox], made if the file has only the tables in it', () => {
+  it('writes dictation into [inbox], made if the file has only the tables in it', () => {
     const only = '[inbox.cards]\nshow = ["title"]\n'
-    const after = set(only, { kind: 'scrollbar', value: false })
-    expect(parse(after).inbox).toMatchObject({ scrollbar: false, cards: { show: [['title']] } })
-    expect(set(start, { kind: 'scrollbar', value: false })).toContain('[inbox]\n# The inbox')
-    expect(parse(set(start, { kind: 'scrollbar', value: false })).inbox.scrollbar).toBe(false)
+    const after = set(only, { kind: 'dictation', value: 'whisper' })
+    expect(parse(after).inbox).toMatchObject({ dictation: 'whisper', cards: { show: [['title']] } })
+  })
+
+  it('writes the scrollbars into [appearance]', () => {
+    expect(parse(set(start, { kind: 'scrollbars', value: true })).appearance.scrollbars).toBe(true)
+    expect(parse(set('', { kind: 'scrollbars', value: true })).appearance.scrollbars).toBe(true)
   })
 })
 

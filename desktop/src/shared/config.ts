@@ -77,9 +77,11 @@ export interface Config {
     mode: Mode
     font: string
     font_size: number
+    /** Scrollbars beside what scrolls (the inbox, Settings); it scrolls either way. */
+    scrollbars: boolean
   }
   updates: { automatic: boolean }
-  inbox: { scrollbar: boolean; dictation: string; cards: CardLook; snooze: { options: SnoozeOption[] } }
+  inbox: { dictation: string; cards: CardLook; snooze: { options: SnoozeOption[] } }
   accessibility: { contrast: Contrast; color_vision: Vision; motion: Motion }
   developer: { enabled: boolean }
 }
@@ -94,9 +96,9 @@ export const defaults = (): Config => ({
     menu_bar_icon: true,
     language: 'system',
   },
-  appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5 },
+  appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5, scrollbars: false },
   updates: { automatic: true },
-  inbox: { scrollbar: true, dictation: 'macos', cards: defaultCardLook(), snooze: { options: defaultSnoozeOptions() } },
+  inbox: { dictation: 'macos', cards: defaultCardLook(), snooze: { options: defaultSnoozeOptions() } },
   accessibility: { contrast: 'system', color_vision: 'typical', motion: 'system' },
   developer: { enabled: false },
 })
@@ -127,7 +129,7 @@ function tables(raw: Record<string, unknown>): [string, Record<string, unknown>]
       )
     }
     if (!isTable(value)) throw new ConfigError((t) => t.problems.notTable(name))
-    // A table's own settings, and the tables in it (`[inbox]`'s scrollbar, and `[inbox.cards]`).
+    // A table's own settings, and the tables in it (`[inbox]`'s dictation, and `[inbox.cards]`).
     const own: Record<string, unknown> = {}
     const nested: [string, Record<string, unknown>][] = []
     for (const [key, v] of Object.entries(value)) {
@@ -254,8 +256,8 @@ export const FIELDS = {
     }
     return size
   }),
+  scrollbars: field('appearance', 'scrollbars', boolean),
   automaticUpdates: field('updates', 'automatic', boolean),
-  scrollbar: field('inbox', 'scrollbar', boolean),
   dictation: field('inbox', 'dictation', string),
   cardParts: field('inbox.cards', 'show', parts, writtenLines),
   decisionIcon: field('inbox.cards', 'decision_icon', among(CARD_ICONS)),
@@ -339,6 +341,8 @@ mode = "${d.appearance.mode}"
 font = "${d.appearance.font}"
 # Ordinary text, in points (${FONT_SIZES.min} to ${FONT_SIZES.max}); the prompt and small text follow from it.
 font_size = ${d.appearance.font_size}
+# Scrollbars beside what scrolls (the inbox, Settings): true or false (it scrolls either way).
+scrollbars = ${d.appearance.scrollbars}
 
 [updates]
 # Look for a new version every few hours and download it in the background; it's installed
@@ -356,8 +360,6 @@ color_vision = "${d.accessibility.color_vision}"
 motion = "${d.accessibility.motion}"
 
 [inbox]
-# The inbox's scrollbar, beside its cards: true or false (it still scrolls).
-scrollbar = ${d.inbox.scrollbar}
 # How the prompt's microphone dictates: "macos", or one installed in the data folder's dictation/
 # (its file's name, as "whisper" for dictation/whisper.toml).
 dictation = "${d.inbox.dictation}"

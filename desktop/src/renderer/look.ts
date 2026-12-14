@@ -1,6 +1,6 @@
 // The settings as this window draws them: the look (from the theme, the mode or the system's,
 // contrast, colour vision and motion as asked or as macOS says, the font if it's installed)
-// applied as CSS variables and the root's data-contrast and data-motion, and what's wrong to show
+// applied as CSS variables and the root's data-contrast, data-motion and data-scrollbars, and what's wrong to show
 // until fixed.
 
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
@@ -73,6 +73,8 @@ export function useSettings(): Shown | null {
     // things where they end up (styles.css).
     root.dataset.contrast = shown.look.contrast
     root.dataset.motion = shown.look.reducedMotion ? 'reduced' : 'full'
+    // Scrollbars only when asked for (Settings → Appearance → Scrollbar).
+    root.toggleAttribute('data-scrollbars', shown.settings.config.appearance.scrollbars)
     // Styles computed with transitions off, then transitions back for what you do next.
     void getComputedStyle(root).color
     requestAnimationFrame(() => still.remove())

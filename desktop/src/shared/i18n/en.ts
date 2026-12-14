@@ -352,6 +352,7 @@ export const en = {
     searchSettings: 'Search settings',
     noResults: (query: string) => `No settings for ${quoted(query)}.`,
     categories: { general: 'General', appearance: 'Appearance', inbox: 'Inbox', permissions: 'Permissions' },
+    scrollbar: 'Scrollbar',
     accessibility: 'Accessibility',
     /** A section's ↺, and what it says under the pointer: "Restore Cards' defaults". */
     restore: (section: string) => `Restore ${section} defaults`,
@@ -395,7 +396,7 @@ export const en = {
       words:
         'card look design customize arrange order move lines unread dot priority type icon title summary age context project pr issue source people restore default',
     },
-    scrollbar: { label: 'Scrollbar', words: 'scroll bar list inbox hide show' },
+    scrollbars: { label: 'Show scrollbars', words: 'scroll bar scrollbars list inbox settings hide show' },
     screenRecording: {
       label: 'Screen Recording',
       words: 'permission privacy allow screenshot screen capture record recording camera',

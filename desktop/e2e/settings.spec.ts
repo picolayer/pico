@@ -404,16 +404,20 @@ test('config.toml and a theme changed by hand apply at once, Settings showing th
   await expect.poll(async () => (await shown()).config.appearance.theme).toBe('mine')
 })
 
-test('Inbox → Scrollbar off: the inbox still scrolls, with no scrollbar drawn', async () => {
-  const { settings, written, view } = await openSettings({ category: 'inbox' })
+test('Appearance → Scrollbar: none drawn at first (all still scrolls); on, the inbox and Settings have them', async () => {
+  const { settings, written, view } = await openSettings({ category: 'appearance' })
   const list = view.getByTestId('requests')
-  await expect(list).toHaveCSS('scrollbar-width', 'thin')
-  await settings.getByTestId('scrollbar').click()
-  await expect.poll(() => written().inbox.scrollbar).toBe(false)
+  const content = settings.locator('.content')
   await expect(list).toHaveCSS('scrollbar-width', 'none')
+  await expect(content).toHaveCSS('scrollbar-width', 'none')
   await expect(list).toHaveCSS('overflow-y', 'auto')
-  await settings.getByTestId('scrollbar').click()
+  await expect(settings.getByTestId('scrollbars')).not.toBeChecked()
+  await settings.getByTestId('scrollbars').click()
+  await expect.poll(() => written().appearance.scrollbars).toBe(true)
   await expect(list).toHaveCSS('scrollbar-width', 'thin')
+  await expect(content).toHaveCSS('scrollbar-width', 'thin')
+  await settings.getByTestId('scrollbars').click()
+  await expect(list).toHaveCSS('scrollbar-width', 'none')
 })
 
 test('Permissions shows what macOS allows Pico, and the way to change it', async () => {
