@@ -154,7 +154,7 @@ function writeSetting(setting: Setting): string | null {
   try {
     why = files.write(setting, t)
   } catch (e) {
-    why = e instanceof Error ? e.message : String(e)
+    why = sayError(e)(t)
   }
   developer.record('settings.set', { setting, ...(why ? { problem: why } : {}) })
   if (why === null) applySettings()

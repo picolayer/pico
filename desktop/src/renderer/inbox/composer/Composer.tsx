@@ -30,7 +30,18 @@ import {
   type LexicalNode,
   PASTE_COMMAND,
 } from 'lexical'
-import { type Ref, type RefObject, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import {
+  type Ref,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
+import type { Messages } from '../../../shared/i18n'
+import { useT } from '../../i18n'
 import type { PicoApi, Upload } from '../../../shared/api'
 import { isLink } from '../../../shared/links'
 import type { Entity } from '../../../shared/protocol'
@@ -73,13 +84,14 @@ export interface ComposerHandle {
 }
 
 /** Files dropped or pasted, as uploads: by path where they're on this Mac, else their bytes. */
-export async function uploadsOf(api: PicoApi, files: File[]): Promise<Upload[]> {
+export async function uploadsOf(api: PicoApi, files: File[], t: Messages): Promise<Upload[]> {
   return Promise.all(
     files.map(async (f): Promise<Upload> => {
       const path = api.pathOf(f)
       if (path) return { path }
       const type = f.type || 'application/octet-stream'
-      const name = f.name || (type.startsWith('image/') ? `Pasted image.${type.slice(6).split('+')[0]}` : 'Pasted file')
+      const name =
+        f.name || (type.startsWith('image/') ? t.prompt.pastedImage(type.slice(6).split('+')[0]) : t.prompt.pastedFile)
       return { name, type, bytes: new Uint8Array(await f.arrayBuffer()) }
     }),
   )
@@ -146,7 +158,11 @@ function Editor(props: Parameters<typeof Composer>[0]) {
   const suggesting = useRef(false)
   /** Nothing in it: its placeholder shows (said to a screen reader by its label). */
   const [empty, setEmpty] = useState(true)
-  const { onSend, onTyped, onSuggesting } = props
+  const { onSuggesting } = props
+  const t = useT()
+  // The inbox's own, new each time it draws: read when called, never a reason to register again.
+  const onSend = useEffectEvent(props.onSend)
+  const onTyped = useEffectEvent(props.onTyped)
   const clear = useCallback(
     () =>
       editor.update(() => {
@@ -216,7 +232,7 @@ function Editor(props: Parameters<typeof Composer>[0]) {
             const files = [...data.files]
             if (files.length > 0) {
               e.preventDefault()
-              void uploadsOf(api, files).then((u) => attachHere(u))
+              void uploadsOf(api, files, t).then((u) => attachHere(u))
               return true
             }
             const text = data.getData('text/plain')
@@ -227,7 +243,7 @@ function Editor(props: Parameters<typeof Composer>[0]) {
             }
             if (isLongPaste(text)) {
               e.preventDefault()
-              attachHere([{ name: pastedName(), type: 'text/plain', bytes: new TextEncoder().encode(text) }], text)
+              attachHere([{ name: pastedName(t), type: 'text/plain', bytes: new TextEncoder().encode(text) }], text)
               return true
             }
             return false
@@ -249,7 +265,7 @@ function Editor(props: Parameters<typeof Composer>[0]) {
             const files = [...(e.dataTransfer?.files ?? [])]
             if (files.length === 0) return false
             e.preventDefault()
-            void uploadsOf(api, files).then((u) => attachHere(u))
+            void uploadsOf(api, files, t).then((u) => attachHere(u))
             return true
           },
           COMMAND_PRIORITY_HIGH,
@@ -261,7 +277,7 @@ function Editor(props: Parameters<typeof Composer>[0]) {
           setEmpty(!typed && editorState.read(() => $getRoot().getTextContent() === ''))
         }),
       ),
-    [editor, api, clear, insert, attachHere, onSend, onTyped],
+    [editor, api, t, clear, insert, attachHere],
   )
 
   return (

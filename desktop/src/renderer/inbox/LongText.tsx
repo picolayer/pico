@@ -2,6 +2,7 @@
 // way to the rest, fetched from the hub when asked for. Someone else's words are only ever text.
 
 import { useState } from 'react'
+import { whyOf } from '../../shared/panel'
 import { type Text, preview } from '../../shared/protocol'
 import { useApi } from '../api'
 import { useT } from '../i18n'
@@ -22,7 +23,7 @@ export function LongText(props: { text: Text }) {
     const hash = text.hash
     void api.fullText(hash).then((got) => {
       setAsking(false)
-      if ('error' in got) setProblem(t.about.couldntShowAll(got.error.message))
+      if ('error' in got) setProblem(t.about.couldntShowAll(whyOf(t, got.error)))
       else setRest({ hash, text: got.text })
     })
   }

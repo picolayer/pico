@@ -8,7 +8,7 @@ import type { ComposerHandle } from './composer/Composer'
 import type { Popup } from './Lens'
 
 /** What a key in the inbox can see and do. */
-export interface InboxKeys {
+interface InboxKeys {
   state: PanelState
   /** Something's in the prompt (text, or a chip). */
   typed: boolean

@@ -116,7 +116,7 @@ export function PersonPeek(props: { person: Person; onMore: (key: string) => voi
         onClick={() => props.onMore(person.key)}
       >
         {t.person.more(firstName(person))}
-        <ChevronRight size={12} />
+        <ChevronRight size={12} className="rtl:-scale-x-100" />
       </button>
     </>
   )

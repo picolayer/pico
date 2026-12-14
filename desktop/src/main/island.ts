@@ -193,7 +193,8 @@ export function island(): Surface {
     'pico:island-hot',
     (_, rect) => {
       // From the page: four numbers, or none.
-      const ok = rect === null || [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite)
+      const ok =
+        rect === null || (typeof rect === 'object' && [rect.x, rect.y, rect.width, rect.height].every(Number.isFinite))
       if (ok) hot = rect
     },
     w.webContents.ipc,

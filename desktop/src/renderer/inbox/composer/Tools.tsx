@@ -18,7 +18,7 @@ import type { ComposerHandle } from './Composer'
 
 /** Why a button didn't work, shown under it until it's closed or a button is used again; with
  * where in System Settings to allow what macOS didn't. */
-export interface Notice {
+interface Notice {
   text: string
   privacy?: Privacy
 }
@@ -107,7 +107,8 @@ const RATE = 16_000
 
 /** `audio` (as recorded) as a 16 kHz, mono, 16-bit WAV file. */
 async function wav(audio: Blob): Promise<Uint8Array> {
-  const decoded = await new AudioContext().decodeAudioData(await audio.arrayBuffer())
+  const context = new AudioContext()
+  const decoded = await context.decodeAudioData(await audio.arrayBuffer()).finally(() => void context.close())
   const frames = Math.max(1, Math.ceil(decoded.duration * RATE))
   const offline = new OfflineAudioContext(1, frames, RATE)
   const source = offline.createBufferSource()

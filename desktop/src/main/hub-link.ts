@@ -55,9 +55,10 @@ export function hubLink(o: {
   respond('pico:upload', async (_, file) => {
     let kept: Attachment | null = null
     const error = await toHub(async (h) => {
+      if (typeof file !== 'object' || file === null) throw new Error('no file')
       kept = 'path' in file ? await h.upload(String(file.path)) : await h.uploadBytes(file.name, file.type, file.bytes)
     })
-    return error || !kept ? { error: error ?? problemOf(new Error('nothing kept')) } : { file: kept }
+    return error ? { error } : { file: kept! }
   })
   respond('pico:full-text', async (_, hash) => {
     try {

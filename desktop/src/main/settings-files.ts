@@ -49,7 +49,7 @@ export function settingsFiles(dir: string) {
       try {
         if (!existsSync(configPath)) {
           mkdirSync(dir, { recursive: true })
-          const first = existsSync('/Applications/Pico.app') ? 'alt+shift+space' : 'alt+space'
+          const first = existsSync('/Applications/Pico Legacy.app') ? 'alt+shift+space' : 'alt+space'
           writeFileSync(configPath, template(first))
         }
         applied = stamp()

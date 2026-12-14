@@ -63,7 +63,7 @@ function fromOklab({ l: L, a, b }: Lab): Rgb {
   ].map(fromLinear) as Rgb
 }
 
-export interface Lch {
+interface Lch {
   /** Lightness, 0 (black) to 1 (white). */
   l: number
   /** Chroma: 0 is grey; the most vivid colours are around 0.3. */
@@ -102,7 +102,7 @@ export function distance(x: string, y: string): number {
 
 /** The kinds of colour blindness Pico draws for: red–green (protanopia, deuteranopia) and
  * blue–yellow (tritanopia). */
-export type Deficiency = 'protanopia' | 'deuteranopia' | 'tritanopia'
+type Deficiency = 'protanopia' | 'deuteranopia' | 'tritanopia'
 
 /** Machado, Oliveira and Fernandes (2009): each, at full strength, on linear RGB. */
 const SIMULATE: Record<Deficiency, number[][]> = {

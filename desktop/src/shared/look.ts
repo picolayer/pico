@@ -17,7 +17,7 @@ export interface System {
 type Asked = Pick<Config, 'appearance' | 'accessibility'>
 
 /** The system's own font, as CSS names it. */
-export const SYSTEM_FONT_FAMILY = 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
+const SYSTEM_FONT_FAMILY = 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
 
 export interface Look {
   dark: boolean

@@ -257,8 +257,6 @@ export function $createLinkNode(url: string): LinkNode {
   return $applyNodeReplacement(new LinkNode(url))
 }
 
-export const $isLinkNode = (node: LexicalNode | null | undefined): node is LinkNode => node instanceof LinkNode
-
 /** The PR or issue Pico knows at `url`, if any. */
 function useRefAt(url: string) {
   const world = useContext(ChipWorld)

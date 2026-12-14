@@ -199,6 +199,17 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- Settings → Permissions → Allow for Screen Recording, or a screenshot macOS refused, now counts as
+  Pico having asked: the next Open System Settings opens it at once, not a second, silent ask.
+- A config.toml written before scrollbars moved to Appearance (with `scrollbar = true` under
+  `[inbox]`) reads again, instead of every setting falling back to its default.
+- A setting refused is said in Pico's language; so are a long text that couldn't be shown in full,
+  and the names of pasted pictures, files and long pastes.
+- The first-run hotkey steps aside for Pico Legacy (alt+shift+space when it's installed), no longer
+  for Pico itself.
+- A theme file whose `dark` or `light` isn't a table says so; a page title with `&constructor;`
+  shows as written.
+- "More about…" on a person's card points the right way right to left.
 - The hub counts a file or mention named twice once toward the limit of 20, as its API says, and
   says a file's limit in the unit that fits it (not "at most 0 MB").
 - A token file the hub can't read is reported instead of replaced, which would lock out the app.

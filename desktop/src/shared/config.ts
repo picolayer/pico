@@ -28,12 +28,12 @@ export type SurfaceName = 'spotlight' | 'window' | 'island'
 export const SURFACES: SurfaceName[] = ['spotlight', 'window', 'island']
 
 /** How the island opens from the notch, besides the hotkey: the pointer resting on it, or a click. */
-export type IslandOpens = 'hover' | 'click'
+type IslandOpens = 'hover' | 'click'
 export const ISLAND_OPENS: IslandOpens[] = ['hover', 'click']
 
 /** What stands where the notch would be, on a screen without one: a notch, a pill, or nothing
  * until the pointer touches the top of the screen there. */
-export type NoNotch = 'notch' | 'pill' | 'nothing'
+type NoNotch = 'notch' | 'pill' | 'nothing'
 export const NO_NOTCH: NoNotch[] = ['notch', 'pill', 'nothing']
 
 /** How much contrast: as macOS's Increase Contrast says, WCAG AA (standard) or AAA (more). */
@@ -45,7 +45,7 @@ export type Motion = 'system' | 'full' | 'reduced'
 export const MOTIONS: Motion[] = ['system', 'full', 'reduced']
 
 /** A corner radius: points (0 is square), or "full", a pill. */
-export type Radius = number | 'full'
+type Radius = number | 'full'
 
 export type Element = 'window' | 'group' | 'row' | 'control' | 'badge'
 export const ELEMENTS: Element[] = ['window', 'group', 'row', 'control', 'badge']
@@ -104,7 +104,7 @@ export const defaults = (): Config => ({
 })
 
 /** What's wrong with config.toml, said in any language. */
-export class ConfigError extends SaidError {}
+class ConfigError extends SaidError {}
 
 /** The radius in CSS pixels: "full" is a pill for one-line things, and stops boxes at ROUNDEST_BOX. */
 export function radiusPx(r: Radius, el: Element): number {
@@ -279,6 +279,10 @@ const SECTIONS: Record<string, string[]> = Object.create(null)
 for (const f of Object.values(FIELDS)) (SECTIONS[f.table] ??= []).push(f.key)
 
 /** The settings in `text`, or why they can't be used. */
+/** Settings Pico no longer has that an earlier template wrote into every config.toml: read and
+ * ignored, so such a file still reads. */
+const RETIRED = new Set(['inbox.scrollbar'])
+
 export function parse(text: string): Config {
   let raw: Record<string, unknown>
   try {
@@ -297,6 +301,7 @@ export function parse(text: string): Config {
         .map((s) => `[${s}]`),
     ]
     for (const [key, v] of Object.entries(table)) {
+      if (RETIRED.has(`${section}.${key}`)) continue
       const f = Object.values(FIELDS).find((x) => x.table === section && x.key === key)
       if (!f) throw new ConfigError((t) => t.problems.noKey(section, key, keys))
       // Where it goes in Config: its table's path, then its key.

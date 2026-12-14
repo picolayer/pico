@@ -9,7 +9,7 @@ import type { Messages } from './i18n'
 type Ref = EntityOf<'ref'>
 
 /** An issue and the PRs that close it, or a PR that closes none. */
-export interface RefGroup {
+interface RefGroup {
   issue?: Ref
   pulls: Ref[]
 }

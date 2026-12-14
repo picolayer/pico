@@ -386,7 +386,7 @@ export function Inbox(props: {
             const files = [...e.dataTransfer.files]
             if (e.defaultPrevented || files.length === 0) return
             e.preventDefault()
-            void uploadsOf(api, files).then((u) => {
+            void uploadsOf(api, files, t).then((u) => {
               composer.current?.attach(u)
               composer.current?.focus()
             })

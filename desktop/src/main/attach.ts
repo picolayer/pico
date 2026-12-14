@@ -11,7 +11,7 @@ import { basename, join } from 'node:path'
 import type { Captured, FoundFile, LinkPreview } from '../shared/api'
 import { pageInfo } from '../shared/links'
 import { whileHeld } from './hold'
-import { access } from './permissions'
+import { access, screenAsked } from './permissions'
 
 /** macOS's screenshot tool; a stand-in in tests (it's on screen otherwise). */
 const SCREENCAPTURE = process.env.PICO_SCREENCAPTURE ?? '/usr/sbin/screencapture'
@@ -40,7 +40,10 @@ export async function capture(kind: 'screenshot' | 'recording'): Promise<Capture
   } catch {
     // Nothing taken.
   }
-  return access('screen') === 'granted' ? null : { denied: true }
+  if (access('screen') === 'granted') return null
+  // macOS asked when the tool ran.
+  screenAsked()
+  return { denied: true }
 }
 
 /** Captures made and not needed any more (Pico quitting). */
@@ -183,7 +186,10 @@ async function fetchSome(
     redirect: 'follow',
     signal: AbortSignal.timeout(5000),
   })
-  if (!r.ok || !r.body) return null
+  if (!r.ok || !r.body) {
+    await r.body?.cancel()
+    return null
+  }
   const chunks: Buffer[] = []
   let size = 0
   const reader = r.body.getReader()

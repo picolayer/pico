@@ -29,7 +29,10 @@ export function accesses(): Record<Privacy, Access> {
 export async function ask(what: Privacy): Promise<Access> {
   if (!process.env[OVERRIDE[what]]) {
     if (what === 'microphone') await systemPreferences.askForMediaAccess('microphone')
-    else askScreen()
+    else {
+      askScreen()
+      screenAsked()
+    }
   }
   return access(what)
 }
@@ -40,12 +43,18 @@ export async function ask(what: Privacy): Promise<Access> {
  * Settings. Signed alike from build to build, Pico stays in the list once it's there. */
 export function openPrivacy(what: Privacy): void {
   if (what === 'screen' && !process.env[OVERRIDE.screen] && access('screen') !== 'granted' && !asked()) {
-    writeFileSync(askedFile(), '')
     askScreen()
+    screenAsked()
     return
   }
   const pane = what === 'microphone' ? 'Privacy_Microphone' : 'Privacy_ScreenCapture'
   void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`)
+}
+
+/** macOS has asked about the screen (by Allow, or a capture it refused): from now on, Open System
+ * Settings opens it. */
+export function screenAsked(): void {
+  writeFileSync(askedFile(), '')
 }
 
 /** Where Pico notes it has asked macOS for the screen. */

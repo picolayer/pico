@@ -20,7 +20,7 @@ export function plural(
   return forms[rules.select(n)] ?? forms.other
 }
 
-export type TimeUnit = 'minute' | 'hour' | 'day'
+type TimeUnit = 'minute' | 'hour' | 'day'
 
 /** `n` of `unit` as short as `language` says it: "4m", "2h". */
 export function short(language: string, n: number, unit: TimeUnit): string {

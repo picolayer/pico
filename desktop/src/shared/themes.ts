@@ -4,7 +4,7 @@
 import { parse as parseToml } from 'smol-toml'
 import { type Said, SaidError, sayError } from './i18n'
 
-export const COLOR_KEYS = [
+const COLOR_KEYS = [
   'bg',
   'panel',
   'raised',
@@ -18,7 +18,7 @@ export const COLOR_KEYS = [
   'red',
   'selection',
 ] as const
-export type ColorKey = (typeof COLOR_KEYS)[number]
+type ColorKey = (typeof COLOR_KEYS)[number]
 /** CSS colours, by what they're for. */
 export type Colors = Record<ColorKey, string>
 
@@ -120,6 +120,9 @@ const HEX = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
 function changed(base: Colors, changes: unknown, where: string): Colors {
   const out = { ...base }
   if (changes === undefined) return out
+  if (typeof changes !== 'object' || changes === null || Array.isArray(changes)) {
+    throw new SaidError((t) => t.problems.notTable(where))
+  }
   for (const [key, v] of Object.entries(changes as Record<string, unknown>)) {
     if (!COLOR_KEYS.includes(key as ColorKey)) throw new SaidError((t) => t.problems.noColour(where, key))
     if (typeof v !== 'string' || !HEX.test(v)) {
@@ -131,7 +134,7 @@ function changed(base: Colors, changes: unknown, where: string): Colors {
 }
 
 /** The theme `name` in `text`: its base (Pico's own unless it says), with its colours changed. */
-export function parseTheme(name: string, text: string, known: Theme[]): Theme {
+function parseTheme(name: string, text: string, known: Theme[]): Theme {
   const file = parseToml(text) as Record<string, unknown>
   for (const key of Object.keys(file)) {
     if (!['base', 'dark', 'light'].includes(key)) throw new SaidError((t) => t.problems.themeKeys(key))

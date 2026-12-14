@@ -35,11 +35,13 @@ describe('themes', () => {
     const { themes, problems } = withFiles([
       { name: 'bad', text: '[dark]\naccent = "pink"\n' },
       { name: 'orphan', text: 'base = "nope"\n' },
+      { name: 'string', text: 'dark = "x"\n' },
     ])
     expect(themes.map((t) => t.name)).toEqual(['pico', 'graphite', 'indigo', 'ink', 'paper', 'nord'])
     expect(problems.map((said) => said(messages('en')))).toEqual([
       'themes/bad.toml: accent = "pink" isn\'t a colour: use #rrggbb or #rrggbbaa',
       'themes/orphan.toml: no theme "nope" to start from',
+      'themes/string.toml: dark should be a table, [dark]',
     ])
   })
 })

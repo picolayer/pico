@@ -206,7 +206,7 @@ const RANK: Record<Priority, number> = { p0: 0, p1: 1, p2: 2, p3: 3 }
 
 /** The order cards show in: most urgent first, decisions (choices) before notes in each level,
  * then newest. */
-export function cardOrder(a: Card, b: Card): number {
+function cardOrder(a: Card, b: Card): number {
   return (
     RANK[a.priority] - RANK[b.priority] || Number(a.kind !== 'choice') - Number(b.kind !== 'choice') || b.seq - a.seq
   )

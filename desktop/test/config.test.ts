@@ -79,7 +79,8 @@ describe('config.toml', () => {
     expect(parse('').appearance.scrollbars).toBe(false)
     expect(parse('[appearance]\nscrollbars = true\n').appearance.scrollbars).toBe(true)
     expect(() => parse('[appearance]\nscrollbars = "yes"\n')).toThrow(/appearance.scrollbars should be a boolean/)
-    expect(() => parse('[inbox]\nscrollbar = true\n')).toThrow()
+    // Written by the template before it moved: ignored, so the file still reads.
+    expect(parse('[inbox]\nscrollbar = true\n').appearance.scrollbars).toBe(false)
   })
 
   it('says what is wrong with how cards look', () => {

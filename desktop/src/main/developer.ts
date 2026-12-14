@@ -16,7 +16,7 @@ import { hear, respond, tell } from './ipc'
 import { Telemetry } from './telemetry'
 
 /** A window's page, by name: panel, island, window or settings. */
-export const pageOf = (wc: WebContents): string => {
+const pageOf = (wc: WebContents): string => {
   try {
     return basename(new URL(wc.getURL()).pathname, '.html') || 'unknown'
   } catch {

@@ -14,7 +14,7 @@ export function isLink(text: string): boolean {
 }
 
 /** What a page says of itself: its title, site, a line about it, and its icon's address. */
-export interface PageInfo {
+interface PageInfo {
   title: string | null
   site: string | null
   description: string | null
@@ -31,7 +31,8 @@ function plain(s: string): string {
         const n = ref[1] === 'x' || ref[1] === 'X' ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10)
         return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : whole
       }
-      return ENTITIES[ref.toLowerCase()] ?? whole
+      const name = ref.toLowerCase()
+      return Object.hasOwn(ENTITIES, name) ? ENTITIES[name] : whole
     })
     .replace(/\s+/g, ' ')
     .trim()

@@ -36,7 +36,7 @@ export function problemOf(e: unknown): Problem {
 }
 
 /** One call to the hub, as developer mode's telemetry logs it. */
-export interface HubCall {
+interface HubCall {
   method: string
   path: string
   /** What was sent, cut to 2,000 characters. */

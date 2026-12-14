@@ -12,7 +12,7 @@ export type SnoozeUnit = (typeof SNOOZE_UNITS)[number]
 
 export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const
 
-export const SNOOZE_DAYS = ['today', 'tomorrow', ...WEEKDAYS] as const
+const SNOOZE_DAYS = ['today', 'tomorrow', ...WEEKDAYS] as const
 export type SnoozeDay = (typeof SNOOZE_DAYS)[number]
 
 /** A time a snooze menu offers: in an amount of time, or a day at a time of day ("HH:MM", 24-hour,
@@ -63,7 +63,7 @@ export function parseSnooze(s: string): SnoozeOption | null {
 }
 
 /** The hour and minute of "HH:MM" (24-hour), or null if it isn't one. */
-export function clockOf(time: string): [number, number] | null {
+function clockOf(time: string): [number, number] | null {
   const m = /^(\d{2}):(\d{2})$/.exec(time)
   if (!m) return null
   const [h, min] = [Number(m[1]), Number(m[2])]
@@ -112,7 +112,7 @@ export function snoozeName(t: Messages, o: SnoozeOption): string {
 }
 
 /** Calendar days from `a`'s to `b`'s. */
-export function daysBetween(a: Date, b: Date): number {
+function daysBetween(a: Date, b: Date): number {
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
   return Math.round((day(b) - day(a)) / 86_400_000)
 }
@@ -127,7 +127,7 @@ export function whenText(t: Messages, until: number, now: Date, dayNamed = false
 }
 
 /** One choice in a snooze menu: its option, when it ends, and how the menu says both. */
-export interface SnoozeChoice {
+interface SnoozeChoice {
   option: SnoozeOption
   until: number
   name: string

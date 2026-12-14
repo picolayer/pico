@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { messages } from '../src/shared/i18n'
 import { isLink, pageInfo } from '../src/shared/links'
 import { isLongPaste, pastedName } from '../src/renderer/inbox/composer/draft'
 import { atQuery, peopleFor } from '../src/renderer/inbox/composer/Suggest'
@@ -33,6 +34,10 @@ describe('links in the prompt', () => {
     const info = pageInfo('<title>Hi &lt;there&gt;</title><link rel=icon href="javascript:x">', 'https://a.b/')
     expect(info).toEqual({ title: 'Hi <there>', site: null, description: null, icon: null })
   })
+
+  it("reads only HTML's own character names, not an object's", () => {
+    expect(pageInfo('<title>a &constructor; b</title>', 'https://a.b/').title).toBe('a &constructor; b')
+  })
 })
 
 describe('a long paste', () => {
@@ -45,7 +50,7 @@ describe('a long paste', () => {
   })
 
   it('is named for when it was pasted', () => {
-    expect(pastedName(new Date(2026, 11, 12, 9, 5, 7))).toBe('Pasted text 2026-12-12 09.05.07.txt')
+    expect(pastedName(messages('en'), new Date(2026, 11, 12, 9, 5, 7))).toBe('Pasted text 2026-12-12 09.05.07.txt')
   })
 })
 

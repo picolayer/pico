@@ -63,6 +63,9 @@ export const en = {
 
   /** The prompt's own: its buttons, what `@` suggests, files attached, dictation. */
   prompt: {
+    pastedImage: (ext: string) => `Pasted image.${ext}`,
+    pastedFile: 'Pasted file',
+    pastedText: (when: string) => `Pasted text ${when}.txt`,
     attach: 'Attach Files',
     screenshot: 'Take a Screenshot',
     record: 'Record the Screen',
@@ -89,7 +92,6 @@ export const en = {
             : `${(bytes / 1e9).toFixed(1)} GB`,
     /** How many lines a long paste has, in its popup. */
     lines: (n: number) => (n === 1 ? '1 line' : `${n} lines`),
-    openFile: 'Open',
   },
 
   /** What you're shown about each row: its type, and how soon it needs you. */

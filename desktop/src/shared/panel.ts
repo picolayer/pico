@@ -21,7 +21,7 @@ import { ago } from './time'
 export const SLOW_MS = 1000
 
 /** Something you sent that the hub hasn't confirmed yet. */
-export interface Pending {
+interface Pending {
   id: number
   text: string
   /** The names of the files going with it. */

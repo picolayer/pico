@@ -5,7 +5,7 @@ import { Menu, type MenuItemConstructorOptions, Tray, app, nativeImage } from 'e
 import { accelerator } from '../shared/hotkey'
 import type { Messages } from '../shared/i18n'
 
-export interface MenuActions {
+interface MenuActions {
   open: () => void
   openSettings: () => void
   /** Check for updates, or restart to one that's ready. */
