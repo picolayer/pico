@@ -68,6 +68,7 @@ fn a_file_past_the_limit_is_refused_and_nothing_of_it_is_kept() {
     hub.upload("ten.txt", Some("text/plain"), b"0123456789".as_slice()).unwrap();
     let r = hub.upload("eleven.txt", Some("text/plain"), b"0123456789A".as_slice());
     assert!(matches!(r, Err(Refused::TooBig { max: 10 })), "{r:?}");
+    assert_eq!(r.unwrap_err().to_string(), "a file is at most 10 bytes");
     assert_eq!(kept(dir.path()).len(), 1, "only the one that fit");
     let memory = Hub::in_memory().unwrap().with_max_file(10);
     assert!(matches!(memory.upload("a", None, b"0123456789A".as_slice()), Err(Refused::TooBig { .. })));
@@ -133,10 +134,19 @@ fn a_mention_of_what_pico_knows_nothing_of_is_refused_naming_it() {
 fn blank_with_no_files_says_nothing_and_too_many_files_or_mentions_are_refused() {
     let hub = Hub::in_memory().unwrap();
     assert!(matches!(hub.tell(said(" \n", vec![], &[])), Err(SayError::Blank)));
-    let a = hub.upload("a.txt", None, b"a".as_slice()).unwrap();
-    let r = hub.tell(said("many", vec![a; pico_protocol::MAX_FILES + 1], &[]));
+    let files =
+        (0..=pico_protocol::MAX_FILES).map(|i| hub.upload("a.txt", None, i.to_string().as_bytes()).unwrap()).collect();
+    let r = hub.tell(said("many", files, &[]));
     assert!(matches!(r, Err(SayError::Invalid(_))), "{r:?}");
     let mentions: Vec<String> = (0..=pico_protocol::MAX_MENTIONS).map(|i| format!("person:p{i}")).collect();
     let mentions: Vec<&str> = mentions.iter().map(String::as_str).collect();
     assert!(matches!(hub.tell(said("many", vec![], &mentions)), Err(SayError::Invalid(_))));
+}
+
+#[test]
+fn a_file_named_twice_counts_once_toward_the_limit() {
+    let hub = Hub::in_memory().unwrap();
+    let a = hub.upload("a.txt", None, b"a".as_slice()).unwrap();
+    let said = hub.tell(said("twice", vec![a; pico_protocol::MAX_FILES + 1], &[])).unwrap();
+    assert_eq!(said.files.len(), 1);
 }

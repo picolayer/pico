@@ -123,7 +123,7 @@ impl EntityKind {
 }
 
 /// The most an entity key's id holds, in bytes.
-pub const MAX_ENTITY_ID: usize = 200;
+const MAX_ENTITY_ID: usize = 200;
 
 /// An entity's key: its kind, `:`, and an id that's its own wherever it's from (`person:U0123`,
 /// `ref:github/acme/app#43`, `project:pico/desktop`). No spaces.
@@ -362,7 +362,7 @@ impl EntityBody {
 }
 
 /// Something in the world that cards are about, which Pico keeps track of but doesn't own (a
-/// person, a project, a context, a PR or an issue), as last said of it.
+/// person, a project, a context, a PR or an issue, an extension), as last said of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entity {
     pub key: EntityKey,
@@ -547,7 +547,7 @@ pub struct Request {
     pub about: Vec<EntityKey>,
 }
 
-/// What a card asks of you (docs/model.md → Card).
+/// What a card asks of you (docs/model.md → The card, composed).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CardKind {

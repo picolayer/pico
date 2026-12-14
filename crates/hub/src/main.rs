@@ -177,15 +177,19 @@ fn demo(dir: &Path) -> Result<()> {
 /// The token clients use, made once and kept readable only by you.
 fn token(dir: &Path) -> Result<String> {
     let path = dir.join("token");
-    if let Ok(t) = std::fs::read_to_string(&path)
-        && !t.trim().is_empty()
-    {
+    let kept = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        // Unreadable isn't missing: a new token would lock out every client holding the old one.
+        Err(e) => return Err(e).with_context(|| format!("reading {}", path.display())),
+    };
+    if !kept.trim().is_empty() {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
             std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
         }
-        return Ok(t.trim().to_string());
+        return Ok(kept.trim().to_string());
     }
     let t = uuid::Uuid::new_v4().simple().to_string();
     let mut file = std::fs::OpenOptions::new();

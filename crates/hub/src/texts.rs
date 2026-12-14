@@ -32,11 +32,18 @@ impl Texts {
                 if !path.exists() {
                     std::fs::create_dir_all(dir).with_context(|| format!("making {}", dir.display()))?;
                     let tmp = dir.join(format!(".{hash}.{}.tmp", uuid::Uuid::new_v4().simple()));
-                    let mut file = std::fs::File::create(&tmp).with_context(|| format!("making {}", tmp.display()))?;
-                    file.write_all(whole.as_bytes())?;
-                    // On disk before the event naming it is.
-                    file.sync_all()?;
-                    std::fs::rename(&tmp, &path).with_context(|| format!("keeping {}", path.display()))?;
+                    let kept = (|| -> Result<()> {
+                        let mut file =
+                            std::fs::File::create(&tmp).with_context(|| format!("making {}", tmp.display()))?;
+                        file.write_all(whole.as_bytes())?;
+                        // On disk before the event naming it is.
+                        file.sync_all()?;
+                        std::fs::rename(&tmp, &path).with_context(|| format!("keeping {}", path.display()))
+                    })();
+                    if kept.is_err() {
+                        let _ = std::fs::remove_file(&tmp);
+                    }
+                    kept?;
                 }
             }
             Texts::Memory(texts) => {

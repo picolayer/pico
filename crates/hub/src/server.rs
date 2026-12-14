@@ -6,8 +6,8 @@
 //!   may be blank when there's a file. At most 20 files and 20 mentions; one named twice counts
 //!   once. A file not uploaded, or whose `bytes` aren't its own, is refused.
 //! - `PUT /v1/files?name=NAME` (the file's bytes; its `Content-Type`, its media type): keep a
-//!   file, up to 1 GB, for what you say to attach; `{hash, name, bytes, type}` back, to send as
-//!   one of `files`. Named by its SHA-256: the same bytes twice are one file. Past 1 GB it's
+//!   file, up to 1 GiB, for what you say to attach; `{hash, name, bytes, type}` back, to send as
+//!   one of `files`. Named by its SHA-256: the same bytes twice are one file. Past 1 GiB it's
 //!   refused (413, `too_big`); a name that's a path, or a type that isn't one, too (422).
 //! - `GET /v1/files/{hash}`: a kept file's bytes, as an attachment to save (never shown as what
 //!   its type says).

@@ -13,7 +13,7 @@ pub const MAX_TEXT: usize = 1 << 20;
 /// How much of a kept text the view carries, in characters.
 pub const PREVIEW: usize = 1_000;
 
-/// Free text: whole (a JSON string, as every text was before long ones were kept), or kept by the
+/// Free text: whole (a JSON string), or kept by the
 /// hub as a file, `{preview, hash, bytes}`, its whole from `GET /v1/texts/{hash}`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
@@ -41,14 +41,6 @@ impl Text {
         match self {
             Text::Whole(t) => t,
             Text::Kept { preview, .. } => preview,
-        }
-    }
-
-    /// The text, if it's all here.
-    pub fn whole(&self) -> Option<&str> {
-        match self {
-            Text::Whole(t) => Some(t),
-            Text::Kept { .. } => None,
         }
     }
 }
@@ -138,7 +130,7 @@ mod tests {
         let json = serde_json::to_value(&kept).unwrap();
         assert_eq!(json, serde_json::json!({"preview": "hello", "hash": "ab".repeat(32), "bytes": 5}));
         assert_eq!(serde_json::from_value::<Text>(json).unwrap(), kept);
-        assert_eq!((kept.preview(), kept.whole()), ("hello", None));
+        assert_eq!(kept.preview(), "hello");
     }
 
     #[test]

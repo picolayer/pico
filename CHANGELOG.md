@@ -199,6 +199,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- The hub counts a file or mention named twice once toward the limit of 20, as its API says, and
+  says a file's limit in the unit that fits it (not "at most 0 MB").
+- A token file the hub can't read is reported instead of replaced, which would lock out the app.
 - Open System Settings for Screen Recording is one way there, never two: the first time, Pico asks macOS (whose alert goes to System Settings); after that, it opens System Settings itself.
 - A file in the prompt sits in the line as a word does: the prompt no longer grows taller for it, and its name is level with the words beside it.
 - Open System Settings for Screen Recording no longer opens it twice (Pico, and macOS's own alert): when macOS shows its alert, Pico leaves it to it.

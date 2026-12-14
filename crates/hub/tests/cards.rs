@@ -198,7 +198,7 @@ fn after_a_restart_cards_are_where_they_were_and_a_hold_that_ended_meanwhile_cou
     let hub = open(&t);
     let view = hub.view();
     assert_eq!(view.cards.len(), 2);
-    assert!(!view.cards.iter().find(|c| c.key.clone() == up.key.clone()).unwrap().is_new());
+    assert!(!view.cards.iter().find(|c| c.key == up.key).unwrap().is_new());
     assert_eq!(*hub.due().borrow(), Some(1_005_000), "the hold that ended while it was stopped is due");
     hub.settle().unwrap();
     assert_eq!(titles(&hub.view()), ["CI is green"]);

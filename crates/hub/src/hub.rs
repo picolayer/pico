@@ -51,7 +51,7 @@ pub enum Refused {
     NotLater(Key),
     #[error("that time has passed")]
     Past,
-    #[error("a file is at most {} MB", max >> 20)]
+    #[error("a file is at most {}", size(*max))]
     TooBig { max: u64 },
     #[error("card {key} has no option {option:?}")]
     NoSuchOption { key: Key, option: String },
@@ -206,11 +206,6 @@ impl Hub {
         if text.is_empty() && files.is_empty() {
             return Err(SayError::Blank);
         }
-        if files.len() > MAX_FILES || about.len() > MAX_MENTIONS {
-            return Err(SayError::Invalid(format!(
-                "what you say has at most {MAX_FILES} files and {MAX_MENTIONS} mentions"
-            )));
-        }
         let mut text = Text::from(text);
         if !text.preview().is_empty() {
             check::body("what you say", &text).map_err(SayError::Invalid)?;
@@ -222,6 +217,11 @@ impl Hub {
         files.retain(|f| seen.insert(f.hash.clone()));
         let mut seen = HashSet::new();
         about.retain(|k| seen.insert(k.clone()));
+        if files.len() > MAX_FILES || about.len() > MAX_MENTIONS {
+            return Err(SayError::Invalid(format!(
+                "what you say has at most {MAX_FILES} files and {MAX_MENTIONS} mentions"
+            )));
+        }
         // Files are never changed or removed once kept, so what's checked here holds at the commit.
         for f in &files {
             match self.files.size(&f.hash)? {
@@ -232,11 +232,13 @@ impl Hub {
                 Some(_) => {}
             }
         }
+        // Kept before the lock, so a long text's write doesn't hold up others; refused, it's only
+        // a file no event names.
+        self.texts.keep(&mut text)?;
         let mut inner = self.inner();
         if let Some(k) = about.iter().find(|k| inner.model.entity(k).is_none()) {
             return Err(SayError::Unknown(Key::Entity(k.clone())));
         }
-        self.texts.keep(&mut text)?;
         let kind = Kind::Said { text: text.clone(), files: files.clone(), about: about.clone() };
         let event = self.commit(&mut inner, Actor::You, kind, self.now())?;
         Ok(said(event.seq, event.at, text, files, about))
@@ -266,17 +268,17 @@ impl Hub {
         if let Some(problem) = card.problem() {
             return Err(Refused::Invalid(problem));
         }
+        for block in &mut card.blocks {
+            if let Block::Text { text } = block {
+                self.texts.keep(text)?;
+            }
+        }
         let mut inner = self.inner();
         if let Some(k) = card.about.iter().find(|k| inner.model.entity(k).is_none()) {
             return Err(Refused::Unknown(Key::Entity(k.clone())));
         }
         if let Some(k) = card.from.iter().find(|k| inner.model.message(k).is_none()) {
             return Err(Refused::Unknown(k.clone()));
-        }
-        for block in &mut card.blocks {
-            if let Block::Text { text } = block {
-                self.texts.keep(text)?;
-            }
         }
         let event = self.commit(&mut inner, Actor::Pico, Kind::CardUp { card }, self.now())?;
         Ok(inner.card(&Key::Card(event.seq))?.clone())
@@ -288,11 +290,11 @@ impl Hub {
         if let Some(problem) = message.problem() {
             return Err(Refused::Invalid(problem));
         }
+        self.texts.keep(&mut message.text)?;
         let mut inner = self.inner();
         if let Some(p) = message.person.as_ref().filter(|p| inner.model.entity(p).is_none()) {
             return Err(Refused::Unknown(Key::Entity(p.clone())));
         }
-        self.texts.keep(&mut message.text)?;
         let event = self.commit(&mut inner, Actor::Pico, Kind::Heard { message }, self.now())?;
         inner.model.message(&Key::Message(event.seq)).cloned().ok_or(Refused::NotFound(Key::Message(event.seq)))
     }
@@ -498,5 +500,27 @@ impl Hub {
     /// The view built again from the whole log, as a new hub would: it must equal [`Hub::view`].
     pub fn rebuilt(&self) -> Result<View> {
         Ok(Model::from_events(&self.inner().log.after(0)?).view())
+    }
+}
+
+/// `bytes` in the largest unit it's a whole number of (`1 GiB`, `100 bytes`).
+fn size(bytes: u64) -> String {
+    let unit = [(30, "GiB"), (20, "MiB"), (10, "KiB")]
+        .into_iter()
+        .find(|(shift, _)| bytes >= 1 << shift && bytes.is_multiple_of(1 << shift));
+    match unit {
+        Some((shift, name)) => format!("{} {name}", bytes >> shift),
+        None => format!("{bytes} bytes"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_size_is_said_in_the_unit_it_fits() {
+        assert_eq!(super::size(1 << 30), "1 GiB");
+        assert_eq!(super::size(5 << 20), "5 MiB");
+        assert_eq!(super::size(100), "100 bytes");
+        assert_eq!(super::size(1536), "1536 bytes");
     }
 }

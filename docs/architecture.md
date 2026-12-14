@@ -30,7 +30,7 @@ Rust.
 
 | Crate / file | Does |
 |---|---|
-| `protocol` | What hub and clients say: `View`, `Patch`, `Card`, `CardState` (up, held, later), `Entity` (person, project, context, ref), `Heard` / `Message`, `Text` (free text: whole, or kept as a file), intents (`Say`, `Answer`, `Snooze`), `Problem` (an error code a client can put in its own words). `check`: the limits on what clients send, used by every `problem()`. |
+| `protocol` | What hub and clients say: `View`, `Patch`, `Card`, `CardState` (up, held, later), `Entity` (person, project, context, ref, extension), `Heard` / `Message`, `Text` (free text: whole, or kept as a file), intents (`Say`, `Answer`, `Snooze`, `SetField`), `Problem` (an error code a client can put in its own words). `check`: the limits on what clients send, used by every `problem()`. |
 | `hub/src/events.rs` | The log: an append-only SQLite table (triggers refuse updates and deletes). `Kind` is every event. |
 | `hub/src/model.rs`, `cards.rs`, `requests.rs`, `world.rs` | The view, built one event at a time. `Cards::next_due` / `next_time` say which held answer closes or snoozed card wakes next. `World` keeps the entities (each as last claimed) and every message, said or heard. |
 | `hub/src/texts.rs` | Long texts, each a file in `texts/` beside the log, named by its SHA-256, written once and never changed. |
@@ -38,7 +38,7 @@ Rust.
 | `hub/src/hub.rs` | `Hub`: checks an intent, appends its event, applies it, broadcasts the patch — under one lock, so clients hear changes in log order. `settle()` closes held cards and wakes snoozed ones whose time has come. |
 | `hub/src/server.rs` | The axum API behind a bearer token, the SSE stream (resumable from a cursor), and the task that settles cards on time. |
 | `hub/src/main.rs` | `pico-hub serve | card | demo`. |
-| `client` | A blocking Rust client of the API (used by the hub's end-to-end tests). |
+| `client` | A blocking Rust client of the API (used by `pico-hub card` and `demo`, and the hub's end-to-end tests). |
 
 Keys: a card is `c<seq>` (the event that put it up), a message `m<seq>` (what you said, or what
 Pico heard elsewhere: `POST /v1/heard`), and an entity its own key, `kind:id` (`person:U0123`,

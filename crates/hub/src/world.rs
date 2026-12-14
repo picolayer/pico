@@ -1,5 +1,5 @@
 //! What cards are about and where they came from, built from the log: the entities (people,
-//! projects, contexts, PRs and issues), each as last claimed, and the messages, as they were said.
+//! projects, contexts, PRs and issues, extensions), each as last claimed, and the messages, as they were said.
 
 use crate::events::{Event, Kind};
 use pico_protocol::{Entity, EntityBody, EntityKey, Heard, Key, Message};
