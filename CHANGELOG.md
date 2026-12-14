@@ -225,6 +225,7 @@ while it changes fast), and commits follow
   (`PICO_URL`), and so does one you run yourself.
 
 ### Changed
+- The app is **Pico Legacy** now: the new Pico takes the name (and `main`); this one lives on the `legacy` branch.
 - After you act on a card (decide, send, Done, Later), the next card no longer opens by itself; what you acted on just goes. Turn it back on in the inbox's display options: Open the next card after acting. On the iPhone, off means back to the list.
 - Undo is one quiet line where the card was ("Sent to Sam · 4 s · Undo ⌘Z", "Chose “Retry it” · 4 s · Undo"), a fuse under it burning down and the next card right below, instead of the whole card hazed on top. On the iPhone too.
 - Asked twice for the same work while it's going, Pico says it's on it instead of starting it again.

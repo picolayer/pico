@@ -1,4 +1,7 @@
-# Pico
+# Pico Legacy
+
+> This is the first Pico, now **Pico Legacy** (the `legacy` branch). The new Pico, in Electron and
+> React over a Rust hub, is on `main`.
 
 **Spotlight for Agentic Development.**
 

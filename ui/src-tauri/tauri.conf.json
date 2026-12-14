@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Pico",
+  "productName": "Pico Legacy",
   "identifier": "com.picolayer.desktop",
   "build": {
     "beforeDevCommand": "bun run dev",
