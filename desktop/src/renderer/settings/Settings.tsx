@@ -4,9 +4,18 @@
 // live; the app then applies the file, so a change made here or in the file looks the same.
 // Search finds a setting by its words in Pico's language, or in English.
 
-import { Inbox as InboxIcon, Palette, Search, Settings as Gear, Undo2 } from 'lucide-react'
+import {
+  CircleAlert,
+  CircleCheck,
+  Inbox as InboxIcon,
+  Palette,
+  Search,
+  Settings as Gear,
+  ShieldCheck,
+  Undo2,
+} from 'lucide-react'
 import { Activity, Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import type { Category, Dictator } from '../../shared/api'
+import { type Access, type Category, type Dictator, PRIVACIES, type Privacy } from '../../shared/api'
 import {
   CONTRASTS,
   FONT_SIZES,
@@ -43,6 +52,7 @@ const CATEGORIES: { id: Category; icon: ReactNode }[] = [
   { id: 'general', icon: <Gear size={14} /> },
   { id: 'appearance', icon: <Palette size={14} /> },
   { id: 'inbox', icon: <InboxIcon size={14} /> },
+  { id: 'permissions', icon: <ShieldCheck size={14} /> },
 ]
 
 const en = messages('en')
@@ -268,6 +278,48 @@ function useDictators(current: string): Dictator[] {
   return all.some((d) => d.id === current) ? all : [...all, { id: current, name: current }]
 }
 
+/** What macOS says of each permission Pico needs, asked again whenever Settings comes to the front
+ * (it's changed in System Settings); null until it's said. */
+function usePermissions(): [Record<Privacy, Access> | null, (what: Privacy) => void] {
+  const api = useApi()
+  const [said, setSaid] = useState<Record<Privacy, Access> | null>(null)
+  useEffect(() => {
+    const look = () => void api.permissions().then(setSaid)
+    look()
+    window.addEventListener('focus', look)
+    return () => window.removeEventListener('focus', look)
+  }, [api])
+  const ask = (what: Privacy) =>
+    void api.askPermission(what).then((access) => setSaid((s) => (s ? { ...s, [what]: access } : s)))
+  return [said, ask]
+}
+
+/** A permission as macOS says it is, and the way to change it: macOS asked, the first time; then
+ * System Settings. */
+function Permission(props: { what: Privacy; access: Access | undefined; onAsk: () => void }) {
+  const api = useApi()
+  const t = useT()
+  const st = t.settings
+  if (!props.access) return null
+  return (
+    <>
+      <span className="status permission" data-testid={`permission-${props.what}`} data-access={props.access}>
+        {props.access === 'granted' ? <CircleCheck size={14} /> : <CircleAlert size={14} />}
+        {st.access[props.access]}
+      </span>
+      {props.access === 'not-determined' ? (
+        <Button variant="outline" data-testid={`allow-${props.what}`} onClick={props.onAsk}>
+          {st.allow}
+        </Button>
+      ) : (
+        <Button variant="outline" data-testid={`privacy-${props.what}`} onClick={() => api.openPrivacy(props.what)}>
+          {st.openSystemSettings}
+        </Button>
+      )}
+    </>
+  )
+}
+
 /** The same values, as JSON says. */
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -374,6 +426,7 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
   const installed = useFontFamilies()
   const extensions = useExtensions()
   const dictators = useDictators(shown?.settings.config.inbox.dictation ?? 'macos')
+  const [permissions, askPermission] = usePermissions()
   const [status, setStatus] = useState<UpdateStatus>({ kind: 'notChecked' })
   useEffect(() => {
     void api.updates().then(setStatus)
@@ -854,5 +907,13 @@ function useEntries(shown: Shown | null, write: (s: Setting) => void): Entry[] {
         run: () => write({ kind: 'snoozeOptions', value: defaultSnoozeOptions() }),
       },
     },
+    ...PRIVACIES.map((what): Entry => ({
+      category: 'permissions',
+      section: null,
+      label: what === 'screen' ? st.screenRecording.label : st.microphone.label,
+      id: `permission-${what}`,
+      words: words(what === 'screen' ? 'screenRecording' : 'microphone'),
+      control: <Permission what={what} access={permissions?.[what]} onAsk={() => askPermission(what)} />,
+    })),
   ]
 }

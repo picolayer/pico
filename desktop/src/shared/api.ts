@@ -32,6 +32,10 @@ export type Captured = { path: string } | { denied: true } | null
 
 /** What macOS asks you to allow an app in System Settings → Privacy & Security. */
 export type Privacy = 'screen' | 'microphone'
+export const PRIVACIES: Privacy[] = ['screen', 'microphone']
+
+/** What macOS says of one: allowed, not, or not asked yet. */
+export type Access = 'granted' | 'denied' | 'not-determined'
 
 /** A file on this Mac found by its name (`@` in the prompt). */
 export interface FoundFile {
@@ -58,8 +62,8 @@ export interface Dictator {
   name: string
 }
 
-export type Category = 'general' | 'appearance' | 'inbox'
-export const CATEGORIES: Category[] = ['general', 'appearance', 'inbox']
+export type Category = 'general' | 'appearance' | 'inbox' | 'permissions'
+export const CATEGORIES: Category[] = ['general', 'appearance', 'inbox', 'permissions']
 
 export interface PicoApi {
   settings(): Promise<Settings>
@@ -78,6 +82,10 @@ export interface PicoApi {
   capture(kind: 'screenshot' | 'recording'): Promise<Captured>
   /** System Settings, at where macOS lets apps see the screen or hear the microphone. */
   openPrivacy(what: Privacy): void
+  /** What macOS says of each it has to allow Pico. */
+  permissions(): Promise<Record<Privacy, Access>>
+  /** macOS asked to allow `what` (only the first time; then it's System Settings): what it says. */
+  askPermission(what: Privacy): Promise<Access>
   /** Files in your home folder named with `query` in them (for `@`), newest first. */
   findFiles(query: string): Promise<FoundFile[]>
   /** A picture of a file as the Finder shows it, `size` points across (a data URL), or null. */

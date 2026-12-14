@@ -79,6 +79,8 @@ const api: PicoApi = {
   showDeveloperFile: (file) => send('pico:show-developer-file', file),
   openLink: (url) => send('pico:open-link', url),
   openPrivacy: (what) => send('pico:open-privacy', what),
+  permissions: () => call('pico:permissions'),
+  askPermission: (what) => call('pico:ask-permission', what),
 }
 
 contextBridge.exposeInMainWorld('pico', api)

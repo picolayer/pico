@@ -1870,6 +1870,21 @@ button.icon:hover {
 
 /* Its control, centred in the row: as a flex box, not on a line of text, where a switch would sit
    on the baseline with a descender's room below it. */
+/* What macOS says of a permission: allowed, or not (yet). */
+.status.permission {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space);
+}
+
+.status.permission[data-access='granted'] svg {
+  color: var(--pico-accent);
+}
+
+.status.permission:not([data-access='granted']) svg {
+  color: var(--pico-red);
+}
+
 .setting .control {
   flex: none;
   display: flex;

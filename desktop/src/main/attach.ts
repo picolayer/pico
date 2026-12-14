@@ -3,7 +3,7 @@
 // picture of a file to show before it goes, and what a page says of itself for its link's chip.
 // Pico is held where it is while macOS's tool or picker is in front (hold.ts), then comes back.
 
-import { BrowserWindow, dialog, nativeImage, systemPreferences } from 'electron'
+import { BrowserWindow, dialog, nativeImage } from 'electron'
 import { execFile, spawn } from 'node:child_process'
 import { mkdtemp, readdir, rm, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
@@ -11,21 +11,13 @@ import { basename, join } from 'node:path'
 import type { Captured, FoundFile, LinkPreview } from '../shared/api'
 import { pageInfo } from '../shared/links'
 import { whileHeld } from './hold'
+import { access } from './permissions'
 
 /** macOS's screenshot tool; a stand-in in tests (it's on screen otherwise). */
 const SCREENCAPTURE = process.env.PICO_SCREENCAPTURE ?? '/usr/sbin/screencapture'
 
 /** Where captures are made before they're attached: a folder of Pico's own, emptied as it quits. */
 let captures: string | null = null
-
-/** Whether macOS lets Pico see the screen. In tests, PICO_SCREEN_ACCESS; with a stand-in tool and
- * none said, it does. */
-function screenAccess(): string {
-  return (
-    process.env.PICO_SCREEN_ACCESS ??
-    (process.env.PICO_SCREENCAPTURE ? 'granted' : systemPreferences.getMediaAccessStatus('screen'))
-  )
-}
 
 /** Part of the screen, as you pick it in macOS's tool (an area or a window; Esc gives nothing): a
  * picture, or a recording (its toolbar in video mode, clicks shown; stopped from the menu bar).
@@ -48,7 +40,7 @@ export async function capture(kind: 'screenshot' | 'recording'): Promise<Capture
   } catch {
     // Nothing taken.
   }
-  return screenAccess() === 'granted' ? null : { denied: true }
+  return access('screen') === 'granted' ? null : { denied: true }
 }
 
 /** Captures made and not needed any more (Pico quitting). */

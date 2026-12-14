@@ -351,7 +351,7 @@ export const en = {
     search: 'Search',
     searchSettings: 'Search settings',
     noResults: (query: string) => `No settings for ${quoted(query)}.`,
-    categories: { general: 'General', appearance: 'Appearance', inbox: 'Inbox' },
+    categories: { general: 'General', appearance: 'Appearance', inbox: 'Inbox', permissions: 'Permissions' },
     accessibility: 'Accessibility',
     /** A section's ↺, and what it says under the pointer: "Restore Cards' defaults". */
     restore: (section: string) => `Restore ${section} defaults`,
@@ -396,6 +396,15 @@ export const en = {
         'card look design customize arrange order move lines unread dot priority type icon title summary age context project pr issue source people restore default',
     },
     scrollbar: { label: 'Scrollbar', words: 'scroll bar list inbox hide show' },
+    screenRecording: {
+      label: 'Screen Recording',
+      words: 'permission privacy allow screenshot screen capture record recording camera',
+    },
+    microphone: { label: 'Microphone', words: 'permission privacy allow dictation dictate voice speech audio mic' },
+    /** What macOS says of a permission. */
+    access: { granted: 'Allowed', denied: 'Not allowed', 'not-determined': 'Not asked yet' },
+    allow: 'Allow…',
+    openSystemSettings: 'Open System Settings',
     dictation: { label: 'Dictation', words: 'dictate speech voice microphone whisper transcribe talk', macos: 'macOS' },
     people: { label: 'People', words: 'person avatar picture initials username handle name' },
     peopleStyles: {

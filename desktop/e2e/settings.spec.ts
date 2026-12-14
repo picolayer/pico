@@ -415,3 +415,38 @@ test('Inbox → Scrollbar off: the inbox still scrolls, with no scrollbar drawn'
   await settings.getByTestId('scrollbar').click()
   await expect(list).toHaveCSS('scrollbar-width', 'thin')
 })
+
+test('Permissions shows what macOS allows Pico, and the way to change it', async () => {
+  const { app, settings: s } = await openSettings({
+    category: 'permissions',
+    env: { PICO_SCREEN_ACCESS: 'denied', PICO_MICROPHONE_ACCESS: 'granted' },
+  })
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = []
+    ;(globalThis as { opened?: string[] }).opened = opened
+    shell.openExternal = async (url: string) => void opened.push(url)
+  })
+  await expect(s).toHaveTitle('Permissions')
+  await expect(s.getByTestId('permission-screen')).toHaveText('Not allowed')
+  await expect(s.getByTestId('permission-microphone')).toHaveText('Allowed')
+  await s.getByTestId('privacy-screen').click()
+  await s.getByTestId('privacy-microphone').click()
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened))
+    .toEqual([
+      'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
+      'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone',
+    ])
+})
+
+test('a permission macOS has not asked about yet is asked for from Permissions', async () => {
+  const { settings: s } = await openSettings({
+    category: 'permissions',
+    env: { PICO_SCREEN_ACCESS: 'not-determined', PICO_MICROPHONE_ACCESS: 'not-determined' },
+  })
+  await expect(s.getByTestId('permission-screen')).toHaveText('Not asked yet')
+  await s.getByTestId('allow-screen').click()
+  await expect(s.getByTestId('allow-screen')).toBeVisible()
+  await s.getByTestId('settings-search').fill('screenshot')
+  await expect(s.getByText('Screen Recording')).toBeVisible()
+})

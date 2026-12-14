@@ -1,7 +1,7 @@
 // What Electron can't do on macOS, done by calling the system directly (koffi): the island's
 // window kept where it is when you switch desktops and in Mission Control, whether Mission
 // Control is up, whether a mouse button is down (SkyLight's calls are private, as notch apps
-// use them), and macOS dictation started. Each does nothing if the system won't (none is essential), and nothing in tests.
+// use them), macOS dictation started, and macOS asked to let Pico see the screen. Each does nothing if the system won't (none is essential), and nothing in tests.
 
 import koffi from 'koffi'
 
@@ -19,6 +19,8 @@ interface Native {
   pressed(): boolean
   /** macOS dictation into the field being typed in: what Edit → Start Dictation sends. */
   dictate(): void
+  /** macOS asked to let Pico see the screen (it asks once; after that, only System Settings). */
+  askScreen(): void
 }
 
 let native: Native | null | undefined
@@ -42,6 +44,7 @@ function load(): Native | null {
   const sendAction = objc.func('objc_msgSend', 'bool', ['void*', 'void*', 'void*', 'void*', 'void*'])
   const cg = koffi.load('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
   const windowList = cg.func('void* CGWindowListCopyWindowInfo(uint32, uint32)')
+  const requestScreen = cg.func('bool CGRequestScreenCaptureAccess()')
   const cf = koffi.load('/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation')
   const release = cf.func('void CFRelease(void*)')
   // Kept for good (retained): made once, used on every look.
@@ -126,6 +129,7 @@ function load(): Native | null {
         throw new Error('nothing took startDictation:')
       }
     },
+    askScreen: () => void requestScreen(),
     // [NSEvent pressedMouseButtons]: as the mouse is now, whichever app it's clicking in.
     pressed: () => Number(sendCount(cls('NSEvent'), sel('pressedMouseButtons'))) !== 0,
     stationary: (view) => {
@@ -181,6 +185,11 @@ export function pressed(): boolean {
 /** Start macOS dictation into the field being typed in (nothing if it can't). */
 export function dictate(): void {
   attempt('dictation', (n) => n.dictate())
+}
+
+/** Have macOS ask to let Pico see the screen (nothing if it can't, or has asked before). */
+export function askScreen(): void {
+  attempt('screen access', (n) => n.askScreen())
 }
 
 /** Keep window `w`'s place at the top of the screen whatever desktop you're on: its own space,

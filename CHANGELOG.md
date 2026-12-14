@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Settings → Permissions: what macOS allows Pico (Screen Recording, for screenshots and
+  recordings; the Microphone, for dictation installed in Pico), as macOS says it now, with Allow…
+  (macOS asks, the first time) or Open System Settings, at the right place, to change it.
 - The prompt takes more than a line: ⇧Return starts another (Return sends), and it grows to about
   ten lines, then scrolls; ↑ and ↓ move through its lines before the rows.
 - Files go with what you say: by the paperclip (a file picker), dropped anywhere on Pico, pasted,

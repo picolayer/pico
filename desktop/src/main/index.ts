@@ -15,6 +15,7 @@ import { accelerator } from '../shared/hotkey'
 import { LANGUAGES, type Messages, type Said, TEST_LANGUAGES, messages, resolve, sayError } from '../shared/i18n'
 import { colorsOf } from '../shared/look'
 import type { UpdateStatus } from '../shared/updates'
+import { accesses, ask, openPrivacy } from './permissions'
 import { capture, findFiles, forgetCaptures, linkPreview, pickFiles, thumbnail } from './attach'
 import { developerMode } from './developer'
 import { dictators, startDictation, transcribe } from './dictation'
@@ -300,10 +301,9 @@ function ipc(): void {
     return taken
   })
   // Where macOS lets apps see the screen or hear the microphone, for Pico to be allowed.
-  hear('pico:open-privacy', (_, what) => {
-    const pane = what === 'microphone' ? 'Privacy_Microphone' : 'Privacy_ScreenCapture'
-    void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`)
-  })
+  hear('pico:open-privacy', (_, what) => openPrivacy(what === 'microphone' ? 'microphone' : 'screen'))
+  respond('pico:permissions', () => accesses())
+  respond('pico:ask-permission', (_, what) => ask(what === 'microphone' ? 'microphone' : 'screen'))
   respond('pico:find-files', (_, query) => findFiles(String(query)))
   respond('pico:thumbnail', (_, path, size) => thumbnail(String(path), Math.min(Math.max(Number(size) || 64, 16), 512)))
   respond('pico:link-preview', (_, url) => linkPreview(String(url)))
