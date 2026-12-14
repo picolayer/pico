@@ -1,0 +1,15 @@
+TO: USER. FROM: CLAUDE. SUBJECT: DOCKER BUILD 9 MIN.
+
+1. CAUSE: COPY . . PRECEDES RUN npm ci. ANY FILE CHANGE INVALIDATES CACHE. npm ci RUNS ON EVERY BUILD.
+2. CAUSE: NO .dockerignore. node_modules (1.2 GB) SENT AS BUILD CONTEXT EVERY BUILD.
+3. RECOMMEND:
+
+```dockerfile
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+```
+
+ADD .dockerignore CONTAINING: node_modules
+
+EXPECT CODE-ONLY BUILD 1 TO 2 MIN. NOT MEASURED.
