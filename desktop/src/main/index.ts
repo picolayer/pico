@@ -295,9 +295,14 @@ function ipc(): void {
     return paths
   })
   respond('pico:capture', async (_, kind) => {
-    const file = await capture(kind === 'recording' ? 'recording' : 'screenshot')
+    const taken = await capture(kind === 'recording' ? 'recording' : 'screenshot')
     surface?.show()
-    return file
+    return taken
+  })
+  // Where macOS lets apps see the screen or hear the microphone, for Pico to be allowed.
+  hear('pico:open-privacy', (_, what) => {
+    const pane = what === 'microphone' ? 'Privacy_Microphone' : 'Privacy_ScreenCapture'
+    void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`)
   })
   respond('pico:find-files', (_, query) => findFiles(String(query)))
   respond('pico:thumbnail', (_, path, size) => thumbnail(String(path), Math.min(Math.max(Number(size) || 64, 16), 512)))

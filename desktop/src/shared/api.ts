@@ -26,6 +26,13 @@ export type FromHub = { kind: 'loaded'; view: View } | { kind: 'patch'; patch: P
  * paste) with a name and media type. */
 export type Upload = { path: string } | { name: string; type: string; bytes: Uint8Array }
 
+/** What macOS's screenshot tool gave: the file; `denied` when macOS doesn't let Pico see the
+ * screen; null when nothing was taken (Esc). */
+export type Captured = { path: string } | { denied: true } | null
+
+/** What macOS asks you to allow an app in System Settings → Privacy & Security. */
+export type Privacy = 'screen' | 'microphone'
+
 /** A file on this Mac found by its name (`@` in the prompt). */
 export interface FoundFile {
   path: string
@@ -68,7 +75,9 @@ export interface PicoApi {
   pickFiles(): Promise<string[]>
   /** Take part of the screen with macOS's tool: the picture or recording's path, or null if you
    * didn't. */
-  capture(kind: 'screenshot' | 'recording'): Promise<string | null>
+  capture(kind: 'screenshot' | 'recording'): Promise<Captured>
+  /** System Settings, at where macOS lets apps see the screen or hear the microphone. */
+  openPrivacy(what: Privacy): void
   /** Files in your home folder named with `query` in them (for `@`), newest first. */
   findFiles(query: string): Promise<FoundFile[]>
   /** A picture of a file as the Finder shows it, `size` points across (a data URL), or null. */

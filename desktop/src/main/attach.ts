@@ -3,12 +3,12 @@
 // picture of a file to show before it goes, and what a page says of itself for its link's chip.
 // Pico is held where it is while macOS's tool or picker is in front (hold.ts), then comes back.
 
-import { BrowserWindow, dialog, nativeImage } from 'electron'
+import { BrowserWindow, dialog, nativeImage, systemPreferences } from 'electron'
 import { execFile, spawn } from 'node:child_process'
 import { mkdtemp, readdir, rm, stat } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
-import type { FoundFile, LinkPreview } from '../shared/api'
+import type { Captured, FoundFile, LinkPreview } from '../shared/api'
 import { pageInfo } from '../shared/links'
 import { whileHeld } from './hold'
 
@@ -18,14 +18,25 @@ const SCREENCAPTURE = process.env.PICO_SCREENCAPTURE ?? '/usr/sbin/screencapture
 /** Where captures are made before they're attached: a folder of Pico's own, emptied as it quits. */
 let captures: string | null = null
 
+/** Whether macOS lets Pico see the screen. In tests, PICO_SCREEN_ACCESS; with a stand-in tool and
+ * none said, it does. */
+function screenAccess(): string {
+  return (
+    process.env.PICO_SCREEN_ACCESS ??
+    (process.env.PICO_SCREENCAPTURE ? 'granted' : systemPreferences.getMediaAccessStatus('screen'))
+  )
+}
+
 /** Part of the screen, as you pick it in macOS's tool (an area or a window; Esc gives nothing): a
  * picture, or a recording (its toolbar in video mode, clicks shown; stopped from the menu bar).
- * The file, or null. */
-export async function capture(kind: 'screenshot' | 'recording'): Promise<string | null> {
+ * The file; `denied` when macOS doesn't let Pico see the screen (then the tool makes nothing, and
+ * says nothing); null when nothing was taken. */
+export async function capture(kind: 'screenshot' | 'recording'): Promise<Captured> {
   captures ??= await mkdtemp(join(tmpdir(), 'pico-captures-'))
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
   const file = join(captures, kind === 'screenshot' ? `Screenshot ${stamp}.png` : `Recording ${stamp}.mov`)
   const args = kind === 'screenshot' ? ['-i', '-x', file] : ['-i', '-U', '-J', 'video', '-k', file]
+  // The tool runs even when macOS last said no: allowed since, it works without Pico reopening.
   await whileHeld(
     () =>
       new Promise<void>((done) => {
@@ -33,10 +44,11 @@ export async function capture(kind: 'screenshot' | 'recording'): Promise<string 
       }),
   )
   try {
-    return (await stat(file)).size > 0 ? file : null
+    if ((await stat(file)).size > 0) return { path: file }
   } catch {
-    return null
+    // Nothing taken.
   }
+  return screenAccess() === 'granted' ? null : { denied: true }
 }
 
 /** Captures made and not needed any more (Pico quitting). */

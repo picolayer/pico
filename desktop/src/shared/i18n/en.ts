@@ -73,7 +73,10 @@ export const en = {
     couldntAttach: (name: string) => `Couldn't attach ${name}`,
     /** Why what you said wasn't sent: a file couldn't go with it. */
     notAttached: (name: string, why: string) => `couldn't attach ${name} (${why})`,
-    noMicrophone: "Pico can't hear you: allow it the microphone in System Settings → Privacy & Security",
+    noMicrophone: "Pico can't hear you: allow it the microphone in System Settings",
+    noScreen: "Pico can't see the screen: allow it Screen Recording in System Settings, then reopen Pico",
+    openSettings: 'Open System Settings',
+    close: 'Close',
     couldntDictate: (why: string) => `Couldn't dictate: ${why}`,
     /** A file's size, in bytes, KB, MB or GB. */
     fileSize: (bytes: number) =>

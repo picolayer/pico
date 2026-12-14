@@ -150,6 +150,27 @@ test("the screenshot and recording buttons attach what macOS's tool took", async
   await expect(view.getByTestId('attachment').nth(1)).toHaveAttribute('data-state', 'kept')
 })
 
+test("a screenshot macOS didn't allow says so, with the way to System Settings", async () => {
+  // macOS's tool, standing in, as it is when Pico isn't allowed to see the screen: nothing made.
+  const bin = mkdtempSync(join(tmpdir(), 'pico-bin-'))
+  const tool = join(bin, 'screencapture')
+  writeFileSync(tool, '#!/bin/sh\nexit 1\n')
+  chmodSync(tool, 0o755)
+  const { app, view } = await launch({ env: { PICO_SCREENCAPTURE: tool, PICO_SCREEN_ACCESS: 'denied' } })
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = []
+    ;(globalThis as { opened?: string[] }).opened = opened
+    shell.openExternal = async (url: string) => void opened.push(url)
+  })
+  await view.getByTestId('screenshot').click()
+  await expect(view.getByTestId('prompt-notice')).toContainText('Screen Recording')
+  await expect(view.getByTestId('attachment')).toHaveCount(0)
+  await view.getByTestId('open-privacy').click()
+  await expect
+    .poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened))
+    .toEqual(['x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'])
+})
+
 test('the attach button attaches the files picked', async () => {
   const files = mkdtempSync(join(tmpdir(), 'pico-files-'))
   const notes = join(files, 'notes.md')

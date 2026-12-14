@@ -4,26 +4,44 @@
 // Dictation is macOS's own, or one installed in Pico (Settings → Inbox → Dictation; main/
 // dictation.ts says how to add one): then the button records what you say until it's clicked again
 // (Esc drops it), and what's said goes in where the caret is.
+//
+// When one doesn't work (macOS doesn't let Pico see the screen or hear you, a dictation failed),
+// it says so under the buttons, with a way to System Settings when that's where it's allowed.
 
-import { Camera, LoaderCircle, Mic, Paperclip, Square, Video } from 'lucide-react'
+import { Camera, LoaderCircle, Mic, Paperclip, Square, Video, X } from 'lucide-react'
 import { type RefObject, useEffect, useRef, useState } from 'react'
-import type { Upload } from '../../../shared/api'
+import type { Captured, Privacy, Upload } from '../../../shared/api'
 import { useApi } from '../../api'
 import { useT } from '../../i18n'
 import { useAppSettings } from '../../settings-context'
 import type { ComposerHandle } from './Composer'
 
-/** `announce` says something to a screen reader (and why dictation didn't work). */
-export function Tools(props: { composer: RefObject<ComposerHandle | null>; announce: (s: string) => void }) {
+/** Why a button didn't work, shown under it until it's closed or a button is used again; with
+ * where in System Settings to allow what macOS didn't. */
+export interface Notice {
+  text: string
+  privacy?: Privacy
+}
+
+export function Tools(props: { composer: RefObject<ComposerHandle | null> }) {
   const api = useApi()
   const t = useT()
+  const [notice, setNotice] = useState<Notice | null>(null)
   const attach = (uploads: Upload[]) => {
     props.composer.current?.attach(uploads)
     props.composer.current?.focus()
   }
+  const take = (kind: 'screenshot' | 'recording') => {
+    setNotice(null)
+    void api.capture(kind).then((taken: Captured) => {
+      if (taken && 'path' in taken) attach([{ path: taken.path }])
+      else if (taken) setNotice({ text: t.prompt.noScreen, privacy: 'screen' })
+    })
+  }
   const keep = { onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault() }
   return (
     <div className="prompt-tools">
+      {notice && <PromptNotice notice={notice} onClose={() => setNotice(null)} />}
       <button
         type="button"
         className="icon"
@@ -31,7 +49,10 @@ export function Tools(props: { composer: RefObject<ComposerHandle | null>; annou
         aria-label={t.prompt.attach}
         title={t.prompt.attach}
         {...keep}
-        onClick={() => void api.pickFiles().then((paths) => attach(paths.map((path) => ({ path }))))}
+        onClick={() => {
+          setNotice(null)
+          void api.pickFiles().then((paths) => attach(paths.map((path) => ({ path }))))
+        }}
       >
         <Paperclip size={15} />
       </button>
@@ -42,7 +63,7 @@ export function Tools(props: { composer: RefObject<ComposerHandle | null>; annou
         aria-label={t.prompt.screenshot}
         title={t.prompt.screenshot}
         {...keep}
-        onClick={() => void api.capture('screenshot').then((path) => path && attach([{ path }]))}
+        onClick={() => take('screenshot')}
       >
         <Camera size={15} />
       </button>
@@ -53,11 +74,30 @@ export function Tools(props: { composer: RefObject<ComposerHandle | null>; annou
         aria-label={t.prompt.record}
         title={t.prompt.record}
         {...keep}
-        onClick={() => void api.capture('recording').then((path) => path && attach([{ path }]))}
+        onClick={() => take('recording')}
       >
         <Video size={15} />
       </button>
-      <Dictate composer={props.composer} announce={props.announce} />
+      <Dictate composer={props.composer} notify={setNotice} />
+    </div>
+  )
+}
+
+function PromptNotice(props: { notice: Notice; onClose: () => void }) {
+  const api = useApi()
+  const t = useT()
+  const { privacy } = props.notice
+  return (
+    <div className="prompt-notice" role="status" data-testid="prompt-notice">
+      <span dir="auto">{props.notice.text}</span>
+      {privacy && (
+        <button type="button" className="link" data-testid="open-privacy" onClick={() => api.openPrivacy(privacy)}>
+          {t.prompt.openSettings}
+        </button>
+      )}
+      <button type="button" className="icon" aria-label={t.prompt.close} title={t.prompt.close} onClick={props.onClose}>
+        <X size={13} />
+      </button>
     </div>
   )
 }
@@ -94,10 +134,10 @@ async function wav(audio: Blob): Promise<Uint8Array> {
   return new Uint8Array(out.buffer)
 }
 
-function Dictate(props: { composer: RefObject<ComposerHandle | null>; announce: (s: string) => void }) {
+function Dictate(props: { composer: RefObject<ComposerHandle | null>; notify: (n: Notice | null) => void }) {
   const api = useApi()
   const t = useT()
-  const { announce } = props
+  const { notify } = props
   const dictator = useAppSettings()?.config.inbox.dictation ?? 'macos'
   const [state, setState] = useState<'idle' | 'listening' | 'writing'>('idle')
   const recorder = useRef<MediaRecorder | null>(null)
@@ -117,6 +157,7 @@ function Dictate(props: { composer: RefObject<ComposerHandle | null>; announce: 
   }, [state])
 
   const start = async () => {
+    notify(null)
     props.composer.current?.focus()
     if (dictator === 'macos') {
       api.startDictation()
@@ -126,7 +167,7 @@ function Dictate(props: { composer: RefObject<ComposerHandle | null>; announce: 
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     } catch {
-      announce(t.prompt.noMicrophone)
+      notify({ text: t.prompt.noMicrophone, privacy: 'microphone' })
       return
     }
     const chunks: Blob[] = []
@@ -146,9 +187,9 @@ function Dictate(props: { composer: RefObject<ComposerHandle | null>; announce: 
         const said = await api.transcribe(dictator, await wav(new Blob(chunks, { type: r.mimeType })))
         if ('text' in said) {
           if (said.text) props.composer.current?.insertText(said.text)
-        } else announce(t.prompt.couldntDictate(said.error))
+        } else notify({ text: t.prompt.couldntDictate(said.error) })
       } catch (e) {
-        announce(t.prompt.couldntDictate(e instanceof Error ? e.message : String(e)))
+        notify({ text: t.prompt.couldntDictate(e instanceof Error ? e.message : String(e)) })
       } finally {
         setState('idle')
         props.composer.current?.focus()

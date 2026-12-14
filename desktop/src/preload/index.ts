@@ -78,6 +78,7 @@ const api: PicoApi = {
   addFeedback: (key, comment) => call('pico:add-feedback', key, comment),
   showDeveloperFile: (file) => send('pico:show-developer-file', file),
   openLink: (url) => send('pico:open-link', url),
+  openPrivacy: (what) => send('pico:open-privacy', what),
 }
 
 contextBridge.exposeInMainWorld('pico', api)

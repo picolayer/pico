@@ -409,7 +409,7 @@ export function Inbox(props: {
               onSend={send}
               onSuggesting={setSuggesting}
             />
-            <Tools composer={composer} announce={announce} />
+            <Tools composer={composer} />
             <LensButtons
               lens={lens}
               set={setLens}

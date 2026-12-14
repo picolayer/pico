@@ -3,7 +3,7 @@
 // (src/main/ipc.ts, the preload), so a name spelled differently on the two sides, or a message
 // carrying the wrong thing, doesn't compile.
 
-import type { Category, Dictator, FoundFile, FromHub, LinkPreview, Settings, Upload } from './api'
+import type { Captured, Category, Dictator, FoundFile, FromHub, LinkPreview, Privacy, Settings, Upload } from './api'
 import type { DeveloperFile, Feedback } from './developer'
 import type { Setting } from './edit'
 import type { Answer, Attachment, Problem } from './protocol'
@@ -28,6 +28,7 @@ export interface Sent {
   'pico:show-developer-file': [file: DeveloperFile]
   'pico:open-link': [url: string]
   'pico:start-dictation': []
+  'pico:open-privacy': [what: Privacy]
 }
 
 /** What a window asks the main process, and what the answer is. */
@@ -39,7 +40,7 @@ export interface Calls {
   }
   'pico:upload': { args: [file: Upload]; answer: { file: Attachment } | { error: Problem } }
   'pico:pick-files': { args: []; answer: string[] }
-  'pico:capture': { args: [kind: 'screenshot' | 'recording']; answer: string | null }
+  'pico:capture': { args: [kind: 'screenshot' | 'recording']; answer: Captured }
   'pico:find-files': { args: [query: string]; answer: FoundFile[] }
   'pico:thumbnail': { args: [path: string, size: number]; answer: string | null }
   'pico:link-preview': { args: [url: string]; answer: LinkPreview | null }

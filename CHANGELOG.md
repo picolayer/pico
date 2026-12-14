@@ -191,6 +191,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- A screenshot or recording macOS doesn't let Pico take no longer does nothing without a word: it
+  says Pico can't see the screen, with a way to System Settings to allow it. Dictation that
+  can't hear you, or fails, says so the same way, under the prompt's buttons.
 - In the island, a person's card and a popup over a card take every click while they show:
   none goes through to the app underneath. A person's card closes with the other popups, when
   Pico goes away or the island folds back.

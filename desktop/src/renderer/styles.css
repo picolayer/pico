@@ -239,8 +239,41 @@ body.page-island {
 }
 
 .prompt-tools {
+  position: relative;
   display: flex;
   gap: 2px;
+}
+
+/* Why a button by the prompt didn't work, under the buttons, until it's closed. */
+.prompt-notice {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space));
+  inset-inline-end: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  width: max-content;
+  max-width: 22rem;
+  padding: var(--space) var(--space) var(--space) var(--space-lg);
+  border-radius: var(--r-group);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
+  outline: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  font-size: var(--body);
+}
+
+.prompt-notice .link {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
 button.icon.listening {

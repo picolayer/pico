@@ -308,3 +308,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Drag and drop a file to attach it.
 - [x] A large paste in the prompt turns into a file.
 - [x] Link previews in the prompt, as Notion has.
+- [x] Taking a screenshot didn't attach it (macOS hadn't allowed Pico Screen Recording): now it says so, with a way to System Settings.
