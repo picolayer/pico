@@ -312,3 +312,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] A Settings tab for Permissions: what's granted and what's needed, with a button to open System Settings.
 - [x] Removing Pico from Screen Recording and pressing Open System Settings didn't put it back in the list.
 - [x] A screenshot in the prompt showed no picture of itself.
+- [x] Open System Settings for Screen Recording opened System Settings and macOS's alert to open it, both.
