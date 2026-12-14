@@ -1,8 +1,9 @@
 use crate::cards::Due;
 use crate::events::{Actor, Event, Kind, Log};
-use crate::files::{Files, KeepError, Kept};
+use crate::files::Files;
 use crate::model::Model;
 use crate::requests::said;
+use crate::store::{KeepError, Kept};
 use crate::texts::Texts;
 use anyhow::Result;
 use pico_protocol::{
@@ -103,12 +104,12 @@ impl Hub {
     /// Its long texts are in `texts/` beside the log, and attached files in `files/`.
     pub fn open(path: &Path) -> Result<Hub> {
         let dir = path.parent().unwrap_or_else(|| Path::new(""));
-        Hub::with(Log::open(path)?, Texts::Folder(dir.join("texts")), Files::Folder(dir.join("files")))
+        Hub::with(Log::open(path)?, Texts::folder(dir.join("texts")), Files::folder(dir.join("files"), ""))
     }
 
     /// A hub kept only in memory (tests).
     pub fn in_memory() -> Result<Hub> {
-        Hub::with(Log::in_memory()?, Texts::Memory(Mutex::default()), Files::Memory(Mutex::default()))
+        Hub::with(Log::in_memory()?, Texts::memory(), Files::memory())
     }
 
     fn with(log: Log, texts: Texts, files: Files) -> Result<Hub> {

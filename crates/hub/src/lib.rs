@@ -9,11 +9,12 @@ mod hub;
 mod model;
 mod requests;
 pub mod server;
+mod store;
 mod texts;
 mod world;
 
-pub use files::Kept;
 pub use hub::{HOLD_MS, Hub, Refused, SayError};
+pub use store::Kept;
 
 use std::path::PathBuf;
 
