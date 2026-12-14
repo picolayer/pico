@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Pico: the circle on plum</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#33204a"/>
+      <stop offset="0.6" stop-color="#221433"/>
+      <stop offset="1" stop-color="#170d24"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0.5" cy="0" r="0.8">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="27.3"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#face)"/>
+  <rect width="1024" height="1024" fill="url(#sheen)"/>
+  <circle cx="512" cy="512" r="261.0" fill="none" stroke-width="114.3" stroke="#00f0c8" opacity="0.55" filter="url(#glow)"/>
+  <circle cx="512" cy="512" r="261.0" fill="none" stroke-width="114.3" stroke="#00f0c8"/>
+</svg>

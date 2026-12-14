@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Pico: the circle on a CRT</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#34363a"/>
+      <stop offset="0.55" stop-color="#222326"/>
+      <stop offset="1" stop-color="#141517"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0.5" cy="0" r="0.8">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="screen"><rect x="96" y="96" width="832" height="832" rx="150"/></clipPath>
+    <radialGradient id="tube" cx="0.5" cy="0.48" r="0.62"><stop offset="0" stop-color="#0b2722"/><stop offset="0.7" stop-color="#061512"/><stop offset="1" stop-color="#010504"/></radialGradient>
+    <pattern id="scan" width="8" height="8" patternUnits="userSpaceOnUse"><rect y="5" width="8" height="3" fill="#000" opacity="0.42"/></pattern>
+    <linearGradient id="glare" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.13"/><stop offset="0.35" stop-color="#ffffff" stop-opacity="0.03"/><stop offset="0.36" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="bloom" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="30"/></filter>
+    <filter id="near" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="inset" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#face)"/>
+  <rect width="1024" height="1024" fill="url(#sheen)"/>
+  <rect x="86" y="86" width="852" height="852" rx="160" fill="#0b0c0d"/>
+  <g clip-path="url(#screen)">
+    <rect width="1024" height="1024" fill="url(#tube)"/>
+    <circle cx="512" cy="512" r="208.8" fill="none" stroke-width="91.5" stroke="#00f0c8" opacity="0.7" filter="url(#bloom)"/>
+    <g style="mix-blend-mode:screen">
+      <g transform="translate(-5 0)"><circle cx="512" cy="512" r="208.8" fill="none" stroke-width="91.5" stroke="#ff3b6b" opacity="0.35"/></g>
+      <g transform="translate(5 0)"><circle cx="512" cy="512" r="208.8" fill="none" stroke-width="91.5" stroke="#3b6bff" opacity="0.35"/></g>
+    </g>
+    <circle cx="512" cy="512" r="208.8" fill="none" stroke-width="91.5" stroke="#7dfde6" filter="url(#near)"/>
+    <circle cx="512" cy="512" r="208.8" fill="none" stroke-width="84.1" stroke="#00f0c8"/>
+    <circle cx="512" cy="512" r="208.8" fill="none" stroke-width="27.4" stroke="#e8fffb" opacity="0.6" filter="url(#near)"/>
+    <rect width="1024" height="1024" fill="url(#scan)"/>
+    <rect x="96" y="96" width="832" height="832" rx="150" fill="none" stroke="#000" stroke-width="40" opacity="0.8" filter="url(#inset)"/>
+    <rect width="1024" height="1024" fill="url(#glare)"/>
+  </g>
+</svg>

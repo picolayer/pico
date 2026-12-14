@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- pico: black, like the island; its neon ring, the one by the prompt. On macOS's 824 grid,
+       with its corners; a faint light edge keeps it whole on a dark Dock (dark icons look smaller). -->
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15161b"/>
+      <stop offset="0.5" stop-color="#060607"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#face)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="184" fill="none" stroke="url(#edge)" stroke-width="3"/>
+  <circle cx="512" cy="512" r="210" fill="none" stroke="#00f0c8" stroke-width="92" opacity="0.55" filter="url(#glow)"/>
+  <circle cx="512" cy="512" r="210" fill="none" stroke="#00f0c8" stroke-width="92"/>
+</svg>

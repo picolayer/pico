@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Pico: the circle on an ocean gradient</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7cf2d6"/>
+      <stop offset="0.5" stop-color="#27b8c9"/>
+      <stop offset="1" stop-color="#2d63e0"/>
+    </linearGradient>
+    <radialGradient id="patch1" cx="0.12" cy="0.2" r="0.6"><stop offset="0" stop-color="#a6ffe8" stop-opacity="0.85"/><stop offset="1" stop-color="#a6ffe8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="patch2" cx="0.92" cy="0.9" r="0.6"><stop offset="0" stop-color="#3456e8" stop-opacity="0.85"/><stop offset="1" stop-color="#3456e8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="sheen" cx="0.5" cy="0" r="0.8">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="body" gradientUnits="userSpaceOnUse" x1="0" y1="189.3" x2="0" y2="834.7">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#fbf9fc"/>
+      <stop offset="1" stop-color="#d8e8f1"/>
+    </linearGradient>
+    <radialGradient id="tube" gradientUnits="userSpaceOnUse" cx="512" cy="512" r="322.7">
+      <stop offset="0.617" stop-color="#123a77" stop-opacity="0.3"/>
+      <stop offset="0.702" stop-color="#123a77" stop-opacity="0"/>
+      <stop offset="0.702" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.828" stop-color="#ffffff" stop-opacity="0.5"/>
+      <stop offset="0.916" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.916" stop-color="#123a77" stop-opacity="0"/>
+      <stop offset="1" stop-color="#123a77" stop-opacity="0.34"/>
+    </radialGradient>
+    <linearGradient id="streak" gradientUnits="userSpaceOnUse" x1="251.0" y1="512" x2="512" y2="251.0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="26"/></filter>
+    <filter id="contact" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+    <filter id="cast" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="48"/></filter>
+    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#face)"/>
+  <rect width="1024" height="1024" fill="url(#patch1)"/>
+  <rect width="1024" height="1024" fill="url(#patch2)"/>
+  <rect width="1024" height="1024" fill="url(#sheen)"/>
+  <g transform="translate(0 26)"><circle cx="512" cy="512" r="261.0" fill="none" stroke-width="123.5" stroke="#123a77" opacity="0.4" filter="url(#shadow)"/></g>
+  <g transform="translate(0 9)"><circle cx="512" cy="512" r="261.0" fill="none" stroke-width="118.5" stroke="#123a77" opacity="0.3" filter="url(#contact)"/></g>
+  <circle cx="512" cy="512" r="261.0" fill="none" stroke-width="123.5" stroke="url(#body)"/>
+  <circle cx="512" cy="512" r="261.0" fill="none" stroke-width="123.5" stroke="url(#tube)"/>
+  <path d="M812.4 621.3 A319.7 319.7 0 0 1 402.7 812.4" fill="none" stroke="#ffffff" stroke-opacity="0.5" stroke-width="4" filter="url(#contact)"/>
+</svg>
