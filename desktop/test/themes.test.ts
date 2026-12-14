@@ -99,4 +99,11 @@ describe('the look', () => {
     expect(v['--primary']).toBe(l.colors.accent)
     expect(v['--r-window']).toBe('14px')
   })
+
+  it("makes shadows of the theme's ink in light, and of black in dark", () => {
+    const light = look(asked({ mode: 'light' }), themes, system(), () => true).look
+    const dark = look(asked({ mode: 'dark' }), themes, system(), () => true).look
+    expect(cssVariables(light)['--pico-shadow']).toBe(light.colors.text)
+    expect(cssVariables(dark)['--pico-shadow']).toBe('#000000')
+  })
 })

@@ -116,6 +116,9 @@ export function cssVariables(l: Look): Record<string, string> {
     '--ring': c.accent,
   }
   for (const [k, v] of Object.entries(c)) vars[`--pico-${k.replaceAll('_', '-')}`] = v
+  // What shadows are made of, each at its own strength: in light, the theme's ink (tinted as the
+  // theme is); in dark, black, the only colour darker than its grounds.
+  vars['--pico-shadow'] = l.dark ? '#000000' : c.text
   for (const [el, r] of Object.entries(l.radii)) vars[`--r-${el}`] = `${r}px`
   return vars
 }

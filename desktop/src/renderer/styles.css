@@ -38,6 +38,7 @@
 @layer base {
   :root {
     --font: system-ui, -apple-system, sans-serif;
+    --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
     --body: 13.5px;
     --scale: 1;
     --prompt: 16px;
@@ -125,6 +126,32 @@
   flex-direction: column;
 }
 
+/* A popup over the inbox: why a button didn't work, `@`'s suggestions, the popup over something on
+   a card. */
+.prompt-notice,
+.suggest-list,
+.preview {
+  border-radius: var(--r-group);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 6px 24px color-mix(in oklab, var(--pico-shadow) 14%, transparent);
+  outline: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  font-size: var(--body);
+}
+
+/* A button that's only its words: no box, in the text's font. */
+.prompt-notice .link,
+.card .link,
+.card .undo,
+.preview .link,
+.person-dialog .link,
+.more-about {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+}
+
 /* ── The panel ─────────────────────────────────────────────────────────────────────────── */
 
 /* The panel's and the island's windows are clear around what they draw: setting color-scheme
@@ -152,14 +179,14 @@ body.page-island {
   border: 1px solid var(--pico-border-strong);
   border-radius: var(--r-window);
   box-shadow:
-    0 3px 16px rgb(0 0 0 / 0.1),
-    0 1px 4px rgb(0 0 0 / 0.08);
+    0 3px 16px color-mix(in oklab, var(--pico-shadow) 10%, transparent),
+    0 1px 4px color-mix(in oklab, var(--pico-shadow) 8%, transparent);
 }
 
 .dark .panel {
   box-shadow:
-    0 3px 16px rgb(0 0 0 / 0.45),
-    0 1px 4px rgb(0 0 0 / 0.3);
+    0 3px 16px color-mix(in oklab, var(--pico-shadow) 45%, transparent),
+    0 1px 4px color-mix(in oklab, var(--pico-shadow) 30%, transparent);
 }
 
 /* The prompt, and Settings' gear at its end where there's no other way to Settings; attach,
@@ -237,7 +264,7 @@ body.page-island {
 .prompt-tools {
   position: relative;
   display: flex;
-  gap: 2px;
+  gap: var(--space-2xs);
 }
 
 /* Why a button by the prompt didn't work, under the buttons, until it's closed. */
@@ -252,21 +279,11 @@ body.page-island {
   width: max-content;
   max-width: 22rem;
   padding: var(--space) var(--space) var(--space) var(--space-lg);
-  border-radius: var(--r-group);
-  background: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
-  outline: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
-  font-size: var(--body);
 }
 
 .prompt-notice .link {
   flex: none;
-  padding: 0;
-  border: 0;
-  background: none;
   color: inherit;
-  font: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -320,7 +337,7 @@ button.icon.listening {
   flex: none;
   width: 1em;
   height: 1em;
-  border-radius: 2px;
+  border-radius: 0.125rem;
   object-fit: cover;
 }
 
@@ -360,22 +377,16 @@ button.icon.listening {
 .suggest-list {
   width: min(24rem, 90vw);
   margin: 0;
-  padding: 4px;
+  padding: var(--space-xs);
   list-style: none;
-  border-radius: var(--r-group);
-  background: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
-  outline: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
-  font-size: var(--body);
 }
 
 .suggestion {
   display: flex;
   align-items: center;
   gap: var(--space);
-  padding: 4px 8px;
-  border-radius: calc(var(--r-group) - 4px);
+  padding: var(--space-xs) var(--space);
+  border-radius: calc(var(--r-group) - var(--space-xs));
   white-space: nowrap;
   overflow: hidden;
 }
@@ -418,7 +429,7 @@ button.icon.listening {
 .link-peek {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-xs);
   min-width: 0;
 }
 
@@ -426,7 +437,7 @@ button.icon.listening {
   max-width: 100%;
   max-height: 10rem;
   align-self: flex-start;
-  border-radius: 4px;
+  border-radius: 0.25rem;
   object-fit: contain;
 }
 
@@ -527,19 +538,26 @@ button.icon.listening {
   background: var(--pico-accent);
 }
 
-.row .text {
-  flex: 1;
+/* A line's words, cut short where there isn't room: a request's, a card's title and summary. */
+.row .text,
+.card .text,
+.card .summary {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
+.row .text {
+  flex: 1;
+}
+
 .row .text.unconfirmed {
   color: var(--pico-muted);
 }
 
-.row .status {
+.row .status,
+.card .status {
   flex: none;
   font-size: var(--small);
   color: var(--pico-dim);
@@ -893,7 +911,7 @@ button.icon[data-popup-open] {
 /* The id is code: monospaced. The other tags (inbox/About.tsx) are names, in the text's font at
    the same size. */
 .dev-id {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-family: var(--font-mono);
 }
 
 .dev-feedback {
@@ -908,7 +926,7 @@ button.icon[data-popup-open] {
 }
 
 .dev-details code {
-  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-family: var(--font-mono);
 }
 
 .feedback-popup {
@@ -1143,26 +1161,12 @@ button.icon[data-popup-open] {
   padding: var(--row-pad-block) var(--row-pad-inline);
 }
 
-.card .text {
+.card .text,
+.card .summary {
   flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .card .summary {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--pico-dim);
-}
-
-.card .status {
-  flex: none;
-  font-size: var(--small);
   color: var(--pico-dim);
 }
 
@@ -1189,8 +1193,10 @@ button.icon[data-popup-open] {
   color: var(--pico-dim);
 }
 
-/* New, never opened anywhere: a dot, at its starting edge when it comes first. */
-.card .new {
+/* New, never opened anywhere: a dot, at its starting edge when it comes first; and in Settings'
+   card designer, where it goes. */
+.card .new,
+.part .new-mark {
   flex: none;
   width: 0.3125rem;
   height: 0.3125rem;
@@ -1399,11 +1405,7 @@ button.icon[data-popup-open] {
 
 /* A link out of a card: plain text, underlined, that opens in your browser. */
 .card .link {
-  padding: 0;
-  border: 0;
-  background: none;
   color: inherit;
-  font: inherit;
   text-decoration: underline;
   text-decoration-color: var(--pico-border-strong);
   text-underline-offset: 2px;
@@ -1514,10 +1516,6 @@ button.icon[data-popup-open] {
 
 .card .undo {
   flex: none;
-  border: 0;
-  padding: 0;
-  background: none;
-  font: inherit;
   font-size: var(--small);
   color: var(--pico-accent);
 }
@@ -1830,10 +1828,10 @@ button.icon:hover {
 }
 
 /* What's in a category, no wider than reads well, in the middle of a wide window: 640 points at
-   the first text size, wider with larger text (its rows have more to hold). */
+   the default text size, wider with larger text (its rows have more to hold). */
 .content > * {
   width: 100%;
-  max-width: max(640px, 40rem);
+  max-width: 40rem;
   margin-inline: auto;
 }
 
@@ -2067,7 +2065,7 @@ button.icon:hover {
   z-index: 1;
   transition: none;
   background: var(--pico-raised);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.16);
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--pico-shadow) 16%, transparent);
 }
 
 .part .grip {
@@ -2135,13 +2133,6 @@ button.icon:hover {
 .part[data-off] .mark,
 .part[data-off] .name {
   color: var(--pico-dim);
-}
-
-.part .new-mark {
-  width: 0.3125rem;
-  height: 0.3125rem;
-  border-radius: 50%;
-  background: var(--pico-accent);
 }
 
 /* ── Accessibility: as Settings or macOS asks (look.ts marks the root) ─────────────────── */
@@ -2248,12 +2239,6 @@ kbd {
   gap: var(--space);
   width: var(--preview-width);
   padding: var(--space-lg);
-  border-radius: var(--r-group);
-  background: var(--popover);
-  color: var(--popover-foreground);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.14);
-  outline: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
-  font-size: var(--body);
 }
 
 .who {
@@ -2307,11 +2292,7 @@ kbd {
 
 .preview .link,
 .person-dialog .link {
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--pico-accent);
-  font: inherit;
   text-align: start;
   cursor: pointer;
 }
@@ -2326,11 +2307,7 @@ kbd {
   align-items: center;
   gap: var(--space-2xs);
   align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--pico-muted);
-  font: inherit;
   cursor: pointer;
 }
 
