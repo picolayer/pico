@@ -243,6 +243,62 @@ fn a_client_that_was_away_catches_up_on_cards_too() {
 }
 
 #[test]
+fn a_client_catching_up_from_any_cursor_gets_each_last_change_even_after_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("hub.db");
+    let t = Arc::new(AtomicI64::new(1_000_000));
+    let clock = Arc::clone(&t);
+    let hub = Hub::open(&path).unwrap().with_clock(move || clock.load(Ordering::SeqCst)).with_hold(5_000);
+    let mut rx = hub.subscribe();
+    let a = hub.put_up(choice("The deploy stopped", Priority::P0)).unwrap();
+    let b = hub.put_up(note("CI is green", Priority::P2)).unwrap();
+    hub.say("check the deploy").unwrap();
+    let c = hub.put_up(note("Usage", Priority::P3)).unwrap();
+    hub.open_card(&c.key).unwrap();
+    hub.answer(&a.key, chose("retry")).unwrap();
+    hub.answer(&b.key, Answer::Done).unwrap();
+    hub.undo(&b.key).unwrap();
+    hub.snooze(&c.key, Some(1_003_000)).unwrap();
+    hub.say("and the docs").unwrap();
+    later(&t, 5_000);
+    hub.settle().unwrap();
+    hub.snooze(&b.key, None).unwrap();
+    hub.unsnooze(&b.key).unwrap();
+    // Every change as it came, and the view as a client following them saw it after each.
+    let mut heard = vec![];
+    let mut views = vec![(0, View::default())];
+    let mut copy = View::default();
+    while let Ok(p) = rx.try_recv() {
+        copy.apply(&p);
+        views.push((p.cursor, copy.clone()));
+        heard.push(p);
+    }
+    assert_eq!(copy, hub.view());
+    // What a client away since `cursor` should get: each item's last change after it.
+    let missed = |cursor: u64| {
+        let mut last: Vec<pico_protocol::Patch> = vec![];
+        for p in heard.iter().filter(|p| p.cursor > cursor) {
+            last.retain(|l| l.key != p.key);
+            last.push(p.clone());
+        }
+        last
+    };
+    let reopened = Hub::open(&path).unwrap();
+    for (cursor, view) in &views {
+        for hub in [&hub, &reopened] {
+            let patches = hub.since(*cursor).unwrap();
+            assert_eq!(patches, missed(*cursor), "since {cursor}");
+            let mut caught_up = view.clone();
+            for p in &patches {
+                caught_up.apply(p);
+            }
+            assert_eq!(caught_up, hub.view(), "caught up from {cursor}");
+        }
+    }
+    assert_eq!(reopened.since(hub.cursor()).unwrap(), vec![]);
+}
+
+#[test]
 fn a_copy_kept_from_live_changes_matches_the_hub() {
     let (hub, t) = hub();
     let mut copy = hub.view();

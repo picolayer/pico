@@ -73,18 +73,25 @@ fn the_hub_keeps_its_budgets_with_100k_events() {
     let since = p95(200, || {
         std::hint::black_box(hub.since(cursor).unwrap());
     });
+    // A client catching up from the start: every item there is, with no read of the log.
+    let since_start = p95(50, || {
+        std::hint::black_box(hub.since(0).unwrap());
+    });
     drop(hub);
     let start = Instant::now();
     let reopened = Hub::open(&path).unwrap();
     let open = start.elapsed();
     eprintln!(
-        "say p95 {say:?} · card p95 {put_up:?} · answer p95 {answer:?} · view p95 {view:?} · since p95 {since:?} · open {open:?}"
+        "say p95 {say:?} · card p95 {put_up:?} · answer p95 {answer:?} · view p95 {view:?} · since p95 {since:?} · since(0) p95 {since_start:?} · open {open:?}"
     );
     assert!(say < Duration::from_millis(10), "saying something: {say:?} (budget 10 ms, so it shows within 100 ms)");
     assert!(put_up < Duration::from_millis(10), "putting a card up: {put_up:?} (budget 10 ms)");
     assert!(answer < Duration::from_millis(10), "answering a card: {answer:?} (budget 10 ms)");
     assert!(view < Duration::from_millis(50), "reading the view: {view:?} (budget 50 ms)");
     assert!(since < Duration::from_millis(50), "catching up: {since:?} (budget 50 ms)");
+    // Every one of the 101,000 items, each as it is now: measured at a 12–14 ms p95 (from 140 ms
+    // when it read the log under the hub's lock).
+    assert!(since_start < Duration::from_millis(50), "catching up from the start: {since_start:?} (budget 50 ms)");
     assert!(open < Duration::from_secs(1), "starting the hub: {open:?} (budget 1 s)");
     assert_eq!(reopened.view().requests.len(), pico_protocol::VIEW_LIMIT);
     assert_eq!(reopened.view().cards.len(), 1_200, "every card, held ones too");

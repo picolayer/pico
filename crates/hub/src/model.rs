@@ -6,6 +6,7 @@ use crate::events::{Event, Kind};
 use crate::requests::Requests;
 use crate::world::World;
 use pico_protocol::{Card, Entity, EntityKey, Item, Key, Message, Patch, View};
+use std::collections::{BTreeMap, HashMap};
 
 #[derive(Default)]
 pub struct Model {
@@ -13,6 +14,10 @@ pub struct Model {
     cards: Cards,
     world: World,
     cursor: u64,
+    /// The last event that touched each item, both ways: what a client catching up needs, in the
+    /// order it needs it, without reading the log.
+    touched: HashMap<Key, u64>,
+    last_changes: BTreeMap<u64, Key>,
 }
 
 impl Model {
@@ -28,6 +33,12 @@ impl Model {
     /// Take in one event: the change it makes to the view, if any.
     pub fn apply(&mut self, e: &Event) -> Option<Patch> {
         self.cursor = self.cursor.max(e.seq);
+        if let Some(key) = touches(e) {
+            if let Some(before) = self.touched.insert(key.clone(), e.seq) {
+                self.last_changes.remove(&before);
+            }
+            self.last_changes.insert(e.seq, key);
+        }
         let changed = self.world.apply(e);
         let key = self.requests.apply(e).or(changed).or_else(|| self.cards.apply(e, &self.world))?;
         Some(Patch { cursor: e.seq, value: self.item(&key), key })
@@ -69,6 +80,15 @@ impl Model {
         self.cards.next_due(now)
     }
 
+    /// What changed after `cursor`: each item touched since, as it is now, in the order of its
+    /// last change.
+    pub fn since(&self, cursor: u64) -> Vec<Patch> {
+        self.last_changes
+            .range(cursor.saturating_add(1)..)
+            .map(|(seq, key)| Patch { cursor: *seq, value: self.item(key), key: key.clone() })
+            .collect()
+    }
+
     /// The last event taken in.
     pub fn cursor(&self) -> u64 {
         self.cursor
@@ -84,8 +104,8 @@ impl Model {
     }
 }
 
-/// The key of what `e` changes in the view, if anything, without applying it.
-pub fn touches(e: &Event) -> Option<Key> {
+/// The key of what `e` changes in the view, if anything.
+fn touches(e: &Event) -> Option<Key> {
     Some(match &e.kind {
         Kind::Said { .. } => Key::Message(e.seq),
         Kind::Heard { .. } => return None,

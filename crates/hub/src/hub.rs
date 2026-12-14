@@ -1,7 +1,7 @@
 use crate::cards::Due;
 use crate::events::{Actor, Event, Kind, Log};
 use crate::files::{Files, KeepError, Kept};
-use crate::model::{Model, touches};
+use crate::model::Model;
 use crate::requests::said;
 use crate::texts::Texts;
 use anyhow::Result;
@@ -9,7 +9,7 @@ use pico_protocol::{
     Answer, Attachment, Block, Card, CardContent, CardState, Entity, EntityBody, FieldStyle, FileHash, Heard, Key,
     MAX_FILE, MAX_FILES, MAX_MENTIONS, Message, Patch, Request, Say, SetField, Text, TextHash, View, check, media_type,
 };
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashSet};
 use std::io::Read;
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard};
@@ -477,19 +477,11 @@ impl Hub {
     }
 
     /// What changed after `cursor`: each item touched since, as it is now, in the order of its
-    /// last change. Applied to the view as of `cursor`, they give the view now.
+    /// last change. Applied to the view as of `cursor`, they give the view now. Built from what the
+    /// model keeps of each item's last change, not by reading the log, so catching up from far
+    /// back doesn't hold up writes.
     pub fn since(&self, cursor: u64) -> Result<Vec<Patch>> {
-        let inner = self.inner();
-        let mut last: HashMap<Key, u64> = HashMap::new();
-        for e in inner.log.after(cursor)? {
-            if let Some(key) = touches(&e) {
-                last.insert(key, e.seq);
-            }
-        }
-        let mut patches: Vec<Patch> =
-            last.into_iter().map(|(key, seq)| Patch { cursor: seq, value: inner.model.item(&key), key }).collect();
-        patches.sort_by_key(|p| p.cursor);
-        Ok(patches)
+        Ok(self.inner().model.since(cursor))
     }
 
     /// Every change from now on.
