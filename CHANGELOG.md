@@ -194,6 +194,7 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- Open System Settings for Screen Recording now puts Pico in the list: macOS lists an app only once it asks, and a removed or rebuilt Pico hadn't.
 - A screenshot or recording macOS doesn't let Pico take no longer does nothing without a word: it
   says Pico can't see the screen, with a way to System Settings to allow it. Dictation that
   can't hear you, or fails, says so the same way, under the prompt's buttons.

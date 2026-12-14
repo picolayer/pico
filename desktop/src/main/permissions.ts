@@ -32,8 +32,10 @@ export async function ask(what: Privacy): Promise<Access> {
   return access(what)
 }
 
-/** System Settings, where macOS lets apps do `what`. */
+/** System Settings, where macOS lets apps do `what`. Pico isn't in its Screen Recording list until
+ * it asks (and a new build, signed anew, is a new app there), so it asks first. */
 export function openPrivacy(what: Privacy): void {
+  if (what === 'screen' && !process.env[OVERRIDE.screen] && access('screen') !== 'granted') askScreen()
   const pane = what === 'microphone' ? 'Privacy_Microphone' : 'Privacy_ScreenCapture'
   void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`)
 }
