@@ -315,3 +315,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Open System Settings for Screen Recording opened System Settings and macOS's alert to open it, both.
 - [x] A screenshot in the prompt made it taller, and wasn't level with the text.
 - [x] Rename the old Pico to Pico Legacy and this one to Pico, signed as the old one is; one GitHub repo for both.
+- [x] Open System Settings for Screen Recording still opened macOS's alert and System Settings, both.

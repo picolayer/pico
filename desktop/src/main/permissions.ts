@@ -3,7 +3,9 @@
 // macOS keeps the say in System Settings → Privacy & Security; Pico asks once, then opens it there.
 // In tests, PICO_SCREEN_ACCESS and PICO_MICROPHONE_ACCESS say what macOS would.
 
-import { BrowserWindow, shell, systemPreferences } from 'electron'
+import { existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { app, shell, systemPreferences } from 'electron'
 import { PRIVACIES, type Access, type Privacy } from '../shared/api'
 import { askScreen } from './mac'
 
@@ -32,19 +34,20 @@ export async function ask(what: Privacy): Promise<Access> {
   return access(what)
 }
 
-/** System Settings, where macOS lets apps do `what`. Pico isn't in its Screen Recording list until
- * it asks (and a new build, signed anew, is a new app there), so it asks first. Asked, macOS shows its
- * own alert (with its own way to System Settings) if Pico wasn't listed: then Pico doesn't open it
- * too. The alert takes the focus from Pico; if Pico still has it, there was none. */
-export async function openPrivacy(what: Privacy): Promise<void> {
-  if (what === 'screen' && !process.env[OVERRIDE.screen] && access('screen') !== 'granted') {
+/** System Settings, where macOS lets apps do `what`: one way there, never two. Pico isn't in its
+ * Screen Recording list until it has asked, so the first time it asks (macOS shows its own alert,
+ * with its own way to System Settings) and opens nothing itself; after that, it opens System
+ * Settings. Signed alike from build to build, Pico stays in the list once it's there. */
+export function openPrivacy(what: Privacy): void {
+  if (what === 'screen' && !process.env[OVERRIDE.screen] && access('screen') !== 'granted' && !asked()) {
+    writeFileSync(askedFile(), '')
     askScreen()
-    await new Promise((done) => setTimeout(done, ALERT_MS))
-    if (!BrowserWindow.getFocusedWindow()) return
+    return
   }
   const pane = what === 'microphone' ? 'Privacy_Microphone' : 'Privacy_ScreenCapture'
   void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?${pane}`)
 }
 
-/** How long macOS takes, at most, to show its alert once asked. */
-const ALERT_MS = 800
+/** Where Pico notes it has asked macOS for the screen. */
+const askedFile = () => join(app.getPath('userData'), 'asked-screen')
+const asked = () => existsSync(askedFile())
