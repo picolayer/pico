@@ -33,7 +33,9 @@ test('under the pointer a card shows its snooze button; the menu offers what Set
   await green.getByTestId('snooze').click()
   await expect(v.getByTestId('snooze-menu')).toBeVisible()
   const offered = await options(v)
-  expect(offered.slice(0, 3)).toEqual(['In 15 minutes', 'In 1 hour', 'In 3 hours'])
+  // Soonest first; where "In 3 hours" falls depends on the time of day (after this evening's, late on).
+  expect(offered.slice(0, 2)).toEqual(['In 15 minutes', 'In 1 hour'])
+  expect(offered).toContain('In 3 hours')
   expect(offered).toContain('Next week')
   for (const when of await v
     .getByTestId('snooze-option')
