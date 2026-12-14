@@ -283,14 +283,15 @@ button.icon.listening {
 /* Who you mention, a file attached, a link: chips in the prompt's text. */
 .token {
   display: inline-flex;
-  align-items: center;
+  /* Its name on the line's baseline, as the words beside it, and no taller than the line. */
+  align-items: baseline;
   gap: 0.3em;
   max-width: 18em;
   padding: 0 0.35em;
   margin: 0 1px;
   border-radius: 0.35em;
   background: var(--pico-selected);
-  vertical-align: bottom;
+  vertical-align: baseline;
   line-height: inherit;
   white-space: nowrap;
   cursor: default;
@@ -299,6 +300,10 @@ button.icon.listening {
 
 .token svg {
   flex: none;
+}
+
+.token > :not(.chip-name) {
+  align-self: center;
 }
 
 .chip-name {

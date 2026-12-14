@@ -313,3 +313,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Removing Pico from Screen Recording and pressing Open System Settings didn't put it back in the list.
 - [x] A screenshot in the prompt showed no picture of itself.
 - [x] Open System Settings for Screen Recording opened System Settings and macOS's alert to open it, both.
+- [x] A screenshot in the prompt made it taller, and wasn't level with the text.

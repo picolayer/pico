@@ -146,9 +146,28 @@ test("the screenshot and recording buttons attach what macOS's tool took", async
   writeFileSync(tool, `#!/bin/sh\nfor last; do :; done\ncp '${shot}' "$last"\n`)
   chmodSync(tool, 0o755)
   const { view } = await launch({ env: { PICO_SCREENCAPTURE: tool } })
+  const prompt = view.getByTestId('prompt')
+  await prompt.pressSequentially('see')
+  const tall = (await prompt.boundingBox())?.height
   await view.getByTestId('screenshot').click()
   const shotChip = view.getByTestId('attachment')
   await expect(shotChip).toHaveText(/^Screenshot .*\.png$/)
+  // It sits in the line as a word does: the prompt no taller, its name level with the words.
+  expect((await prompt.boundingBox())?.height).toBe(tall)
+  const middle = (selector: string) =>
+    view
+      .locator(selector)
+      .first()
+      .evaluate((e) => {
+        const r = e.getBoundingClientRect()
+        return r.top + r.height / 2
+      })
+  expect(
+    Math.abs(
+      (await middle('[data-testid=attachment] .chip-name')) -
+        (await middle('[data-testid=prompt] [data-lexical-text]')),
+    ),
+  ).toBeLessThan(1.5)
   // The screenshot shows in the prompt, as the Finder pictures it.
   await expect
     .poll(() => shotChip.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth), { timeout: 10_000 })

@@ -194,6 +194,7 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- A file in the prompt sits in the line as a word does: the prompt no longer grows taller for it, and its name is level with the words beside it.
 - Open System Settings for Screen Recording no longer opens it twice (Pico, and macOS's own alert): when macOS shows its alert, Pico leaves it to it.
 - A picture attached to the prompt (a screenshot, a paste, a drop) shows in it again, not as a broken image: the page's rules hadn't let its picture load.
 - Open System Settings for Screen Recording now puts Pico in the list: macOS lists an app only once it asks, and a removed or rebuilt Pico hadn't.
