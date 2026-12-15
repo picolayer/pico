@@ -154,15 +154,23 @@ interface Entry {
   of: { card: Card } | { pending: Pending } | { text: string; files: string[]; at: number }
 }
 
-const cardWords = (c: Card) =>
-  [
-    c.title,
-    c.summary ?? '',
-    ...c.blocks.flatMap((b) => (b.type === 'text' ? [preview(b.text)] : b.facts.flatMap((f) => [f.label, f.value]))),
-    ...c.options.map((o) => o.label),
-  ]
-    .join(' ')
-    .toLowerCase()
+/** Each card's words, worked out once: a card changed is a new object. */
+const wordsOf = new WeakMap<Card, string>()
+function cardWords(c: Card): string {
+  let words = wordsOf.get(c)
+  if (words === undefined) {
+    words = [
+      c.title,
+      c.summary ?? '',
+      ...c.blocks.flatMap((b) => (b.type === 'text' ? [preview(b.text)] : b.facts.flatMap((f) => [f.label, f.value]))),
+      ...c.options.map((o) => o.label),
+    ]
+      .join(' ')
+      .toLowerCase()
+    wordsOf.set(c, words)
+  }
+  return words
+}
 
 const RANK: Record<Level, number> = { p0: 0, p1: 1, p2: 2, p3: 3, none: 4 }
 const TYPE_RANK: Record<RowType, number> = { choice: 0, note: 1, request: 2 }
@@ -172,6 +180,19 @@ const TYPE_RANK: Record<RowType, number> = { choice: 0, note: 1, request: 2 }
  * finding and filtering only show and hide rows; bringing 250 back was a fifth of a second's
  * worth of drawing them anew. */
 function ordered(s: PanelState): { entry: Entry; shows: boolean }[] {
+  // ↑ and ↓, and every draw, ask again of the same cards, requests and lens: the last answer.
+  const was = lastOrder
+  if (was && was.view === s.view && was.pending === s.pending && was.lens === s.lens && was.stays === s.stays)
+    return was.out
+  const out = orderOf(s)
+  lastOrder = { view: s.view, pending: s.pending, lens: s.lens, stays: s.stays, out }
+  return out
+}
+let lastOrder:
+  | (Pick<PanelState, 'view' | 'pending' | 'lens' | 'stays'> & { out: { entry: Entry; shows: boolean }[] })
+  | null = null
+
+function orderOf(s: PanelState): { entry: Entry; shows: boolean }[] {
   const { lens } = s
   const all: Entry[] = [
     ...s.view.cards.map((card): Entry => ({

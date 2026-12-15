@@ -255,6 +255,15 @@ describe('the lens', () => {
     expect(titles(look({ find: 'monday' }))).toEqual(['Usage this week'])
   })
 
+  it('finds a card by what it says now, and moves with ↓ as it changes (the order is kept between asks)', () => {
+    const finding = look({ find: 'renamed' })
+    expect(titles(finding)).toEqual([])
+    const was = finding.view.cards[0]
+    const renamed = reduce(finding, { type: 'patch', patch: up({ ...was, seq: 100, title: 'renamed' }) })
+    expect(titles(renamed)).toEqual(['renamed'])
+    expect(reduce(renamed, { type: 'down' }).selected).toBe(was.key)
+  })
+
   it('shows only cards not opened yet, unread only', () => {
     expect(titles(look({ unreadOnly: true }))).toEqual(['The deploy stopped', 'Pick a name', 'Usage this week'])
   })

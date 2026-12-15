@@ -21,6 +21,9 @@ export default defineConfig({
     plugins: [react(), tailwindcss()],
     resolve: { alias: { '@': resolve('src/renderer') } },
     build: {
+      // electron-vite leaves it as written: minified, a window has under half as much to load and
+      // parse. PICO_MINIFY=0 leaves it readable, for a CPU profile's function names.
+      minify: process.env.PICO_MINIFY !== '0',
       rollupOptions: {
         input: Object.fromEntries(
           ['panel', 'window', 'island', 'settings'].map((page) => [page, resolve(`src/renderer/${page}.html`)]),

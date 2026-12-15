@@ -5,7 +5,7 @@
 // Search finds a setting by its words in Pico's language, or in English.
 
 import { Inbox as InboxIcon, Palette, Search, Settings as Gear, ShieldCheck, Undo2 } from 'lucide-react'
-import { Activity, Fragment, type ReactNode, useEffect, useRef, useState } from 'react'
+import { Fragment, type ReactNode, startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { type Category } from '../../shared/api'
 import type { Setting } from '../../shared/edit'
 import { type Messages, messages } from '../../shared/i18n'
@@ -65,6 +65,17 @@ export function Settings() {
   }, [shownName])
   // Once it has drawn itself in the theme, the window can show.
   usePainted(shown !== null)
+  // The other categories are made once the first has been drawn, as a transition (a click or a key
+  // comes first), and then only shown or hidden: moving to one is at once, the first time too.
+  // (Activity would hide them, but takes their effects down and puts them back at every move: a
+  // category's lists then measure every item again.)
+  const [allMade, setAllMade] = useState(false)
+  const ready = shown !== null
+  useEffect(() => {
+    if (!ready) return
+    const frame = requestAnimationFrame(() => setTimeout(() => startTransition(() => setAllMade(true))))
+    return () => cancelAnimationFrame(frame)
+  }, [ready])
   // ⌘F searches, as in Mac apps.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -78,9 +89,7 @@ export function Settings() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const write = (s: Setting) => {
-    void api.set(s).then(setError)
-  }
+  const write = useCallback((s: Setting) => void api.set(s).then(setError), [api])
   const entries = useEntries(shown, write)
 
   if (!shown) return null
@@ -131,11 +140,10 @@ export function Settings() {
         {CATEGORIES.map((c) => {
           const rows = found.filter((e) => e.category === c.id)
           const visible = searching ? rows.length > 0 : c.id === category
+          if (!visible && !allMade) return null
           return (
-            // Every category is made from the start (the hidden ones when there's nothing else to
-            // do) and only shown or hidden: moving to one is at once, the first time too.
-            <Activity key={c.id} mode={visible ? 'visible' : 'hidden'}>
-              <div className="category" data-testid={`settings-${c.id}`}>
+            <Fragment key={c.id}>
+              <div className="category" data-testid={`settings-${c.id}`} hidden={!visible}>
                 {searching && <h1>{t.settings.categories[c.id]}</h1>}
                 {sections(rows).map(([section, sectionRows]) => (
                   <section key={section ?? ''}>
@@ -157,7 +165,7 @@ export function Settings() {
                   </section>
                 ))}
               </div>
-            </Activity>
+            </Fragment>
           )
         })}
       </main>

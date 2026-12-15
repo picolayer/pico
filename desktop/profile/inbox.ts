@@ -9,16 +9,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect } from '@playwright/test'
 import type { SurfaceName } from '../src/shared/config'
-import { type CardContent, VIEW_LIMIT } from '../src/shared/protocol'
-import { hotkey, launch, putUp, sayElsewhere, test } from '../e2e/app'
-import { SAID } from './fixtures'
+import { VIEW_LIMIT } from '../src/shared/protocol'
+import { hotkey, launch, sayElsewhere, test } from '../e2e/app'
+import { SAID, putUpDemo } from './fixtures'
 import { save } from './report'
 import { frameWork, frames, late, longTasks, responds, step, traced, vsync } from './trace'
 
-/** Cards as big as real ones: the examples `pico-hub demo` puts up. */
-const DEMO = JSON.parse(
-  readFileSync(join(import.meta.dirname, '../../crates/hub/src/demo.json'), 'utf8'),
-) as CardContent[]
 const CARDS = 50
 
 for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
@@ -34,10 +30,7 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
     })
     // As many requests as the inbox holds, and more cards than anyone should have waiting.
     for (let i = 0; i < VIEW_LIMIT; i++) await sayElsewhere(dir, `${SAID[i % SAID.length]} (${i + 1})`)
-    for (let i = 0; i < CARDS; i++) {
-      const card = DEMO[i % DEMO.length]
-      await putUp(dir, { ...card, title: `${card.title} (${i + 1})` })
-    }
+    await putUpDemo(dir, CARDS)
     await expect(page.getByTestId('row')).toHaveCount(VIEW_LIMIT)
     await expect(page.getByTestId('card')).toHaveCount(CARDS)
     // Up, and every row drawn once, as you'd have it after a while.
@@ -90,18 +83,27 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
       await page.keyboard.press('Escape')
       await page.keyboard.press('Escape')
       await page.waitForTimeout(150)
-      // A card opened and closed, again and again: ↓ to the first, Return, ←. Picking it is a
-      // step of its own, so its keys don't count as the glide's frames.
+      // A card opened and closed, again and again: ↓ to the first, Return, ← (which lets it go, so
+      // ↓ picks it again). Picking it is a step of its own, so its keys don't count as the glide's
+      // frames. With something typed, Return would send it: Esc lets the row go (or clears it), and
+      // the rest is deleted.
       await mark('pick')
       await page.keyboard.press('Escape')
+      await page.keyboard.press('Meta+a')
+      await page.keyboard.press('Backspace')
+      await expect(page.getByTestId('prompt')).toHaveText('')
       await page.keyboard.press('ArrowDown')
       await page.waitForTimeout(100)
       await mark('card')
       for (let i = 0; i < 5; i++) {
         await page.keyboard.press('Enter')
+        await expect(page.locator('.card.open')).toHaveCount(1)
         await page.waitForTimeout(150)
         await page.keyboard.press('ArrowLeft')
+        await expect(page.locator('.card.open')).toHaveCount(0)
         await page.waitForTimeout(150)
+        await page.keyboard.press('ArrowDown')
+        await page.waitForTimeout(100)
       }
       await mark('new')
       for (let i = 0; i < 5; i++) {

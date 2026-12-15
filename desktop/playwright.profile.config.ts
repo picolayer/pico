@@ -5,7 +5,7 @@ export default defineConfig({
   testDir: 'profile',
   testMatch: '*.ts',
   // What the profiles share, not profiles.
-  testIgnore: ['trace.ts', 'report.ts', 'compare.ts'],
+  testIgnore: ['trace.ts', 'report.ts', 'compare.ts', 'fixtures.ts'],
   timeout: 60_000,
   workers: 1,
   reporter: 'list',

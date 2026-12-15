@@ -158,6 +158,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
+- Faster: Settings moves between categories with a third of the work (its controls are made once,
+  not again at every move), ↑ and ↓ in the inbox no longer sort every row again, and the app's
+  code is minified (2.2 MB to 1 MB), so a window opens about 10 ms sooner.
 - No scrollbars at first, anywhere (everything still scrolls). Settings → Appearance → Scrollbar → Show scrollbars brings them back, in the inbox and Settings alike (`[appearance] scrollbars`, was `[inbox] scrollbar`).
 - The app is **Pico** now (bundle id `com.picolayer.Pico`), and the old one Pico Legacy. It's signed
   with Pico's Developer ID, hardened, so macOS knows each build as the same app and what it

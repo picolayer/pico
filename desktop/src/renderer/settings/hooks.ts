@@ -1,7 +1,7 @@
 // What Settings asks of the app as it shows: the hub's extensions, the ways to dictate, and what
 // macOS allows Pico.
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Access, type Dictator, type Privacy } from '../../shared/api'
 import { EMPTY_VIEW, type EntityOf, type View, apply } from '../../shared/protocol'
 import { useApi } from '../api'
@@ -32,7 +32,10 @@ export function useDictators(current: string): Dictator[] {
     window.addEventListener('focus', ask)
     return () => window.removeEventListener('focus', ask)
   }, [api])
-  return all.some((d) => d.id === current) ? all : [...all, { id: current, name: current }]
+  return useMemo(
+    () => (all.some((d) => d.id === current) ? all : [...all, { id: current, name: current }]),
+    [all, current],
+  )
 }
 
 /** What macOS says of each permission Pico needs, asked again whenever Settings comes to the front
@@ -46,7 +49,10 @@ export function usePermissions(): [Record<Privacy, Access> | null, (what: Privac
     window.addEventListener('focus', look)
     return () => window.removeEventListener('focus', look)
   }, [api])
-  const ask = (what: Privacy) =>
-    void api.askPermission(what).then((access) => setSaid((s) => (s ? { ...s, [what]: access } : s)))
+  const ask = useCallback(
+    (what: Privacy) =>
+      void api.askPermission(what).then((access) => setSaid((s) => (s ? { ...s, [what]: access } : s))),
+    [api],
+  )
   return [said, ask]
 }
