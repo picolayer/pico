@@ -52,8 +52,10 @@ export const CardRow = memo(function CardRow(props: {
   look: CardLook
   /** What cards are about, by key (the view's entities). */
   entities: ReadonlyMap<string, Entity>
-  /** Kept in place while found out or filtered out, so it needn't be drawn anew. */
-  hidden: boolean
+  /** How many rows there are, and which this is (from 1), for a screen reader: only those in
+   * sight are made. */
+  size: number
+  at: number
   selected: boolean
   open: boolean
   /** Why the last thing you did with it didn't take. */
@@ -170,19 +172,20 @@ export const CardRow = memo(function CardRow(props: {
     <div
       className={classes.filter(Boolean).join(' ')}
       data-testid="card"
-      hidden={props.hidden}
       data-key={card.key}
       data-state={card.state}
       data-new={isNew(card) || undefined}
       role="none"
     >
       {/* Its first row: the head, and its buttons over the head's end, centred on it. */}
-      <div ref={top} className="card-top" role="none" onPointerEnter={(e) => markCovered(e.currentTarget)}>
+      <div ref={top} className="card-top" role="none" onPointerEnter={(e) => markCoveredSoon(e.currentTarget)}>
         <div
           className="card-head"
           id={props.id}
           role="option"
           aria-selected={props.selected}
+          aria-setsize={props.size}
+          aria-posinset={props.at}
           aria-describedby={showsBody ? body : undefined}
           onClick={card.state === 'up' ? () => props.onToggle(card) : undefined}
         >
@@ -254,8 +257,18 @@ export const CardRow = memo(function CardRow(props: {
 /** Mark the parts of a card's first line its buttons (Feedback, Report, Snooze, Done) would cover:
  * they're taken out while the buttons show, and the line keeps clear of the buttons, so the title
  * (never taken out) and the summary end before them. Measured as the pointer comes over the card
- * (and as it's picked), the buttons being laid out (if hidden) all along. */
-function markCovered(top: HTMLElement) {
+ * (and as it's picked), the buttons being laid out (if hidden) all along; not while the list
+ * scrolls under it (inbox/Rows.tsx measures the card it's over once it stops). */
+/** As the pointer comes over a card: measured in the next frame's time, if it's still there (a row
+ * passing under it as the list starts to scroll isn't, and the scroll needn't wait on it). */
+function markCoveredSoon(top: HTMLElement) {
+  requestAnimationFrame(() => {
+    if (top.matches(':hover')) markCovered(top)
+  })
+}
+
+export function markCovered(top: HTMLElement) {
+  if (top.closest('[data-scrolling]')) return
   const buttons = [...top.querySelectorAll('.card-buttons > *')].map((b) => b.getBoundingClientRect())
   const line = top.querySelector<HTMLElement>('.parts:not(.more-line)')
   if (!line || buttons.length === 0) return

@@ -137,7 +137,7 @@ export const setField = (dir: string, key: string, extension: string, field: str
 /** The cards a view shows (not those found out or filtered out), as (title, state, and "new" while
  * it is). */
 export async function cards(view: Page): Promise<string[][]> {
-  return view.locator('[data-testid=card]:not([hidden])').evaluateAll((els) =>
+  return view.locator('[data-testid=card]').evaluateAll((els) =>
     els.map((el) => {
       const shown = [el.querySelector('.text')?.textContent ?? '', (el as HTMLElement).dataset.state ?? '']
       return (el as HTMLElement).dataset.new === undefined ? shown : [...shown, 'new']
@@ -182,7 +182,7 @@ export const pagesOpen = (app: ElectronApplication) =>
 /** The rows a view shows (not those found out or filtered out), as (text, what its right side says). */
 export async function rows(panel: Page): Promise<string[][]> {
   return panel
-    .locator('[data-testid=row]:not([hidden])')
+    .getByTestId('row')
     .evaluateAll((els) =>
       els.map((el) => [el.querySelector('.text')?.textContent ?? '', el.querySelector('.status')?.textContent ?? '']),
     )

@@ -25,7 +25,8 @@ async function twoCards() {
 
 test('under the pointer a card shows its snooze button; the menu offers what Settings says, soonest first, and a pick puts the card out of sight', async () => {
   const { view: v } = await twoCards()
-  const [deploy, green] = [v.getByTestId('card').nth(0), v.getByTestId('card').nth(1)]
+  const deploy = v.getByTestId('card').filter({ hasText: 'The deploy stopped' })
+  const green = v.getByTestId('card').filter({ hasText: 'CI is green again' })
   await expect(deploy.getByTestId('snooze')).toBeHidden()
   await green.hover()
   await expect(green.getByTestId('snooze')).toBeVisible()
@@ -48,8 +49,7 @@ test('under the pointer a card shows its snooze button; the menu offers what Set
   await expect(v.getByTestId('card-body')).toHaveCount(0)
 
   await v.getByTestId('snooze-option').filter({ hasText: 'In 1 hour' }).click()
-  await expect(green).toHaveAttribute('data-state', 'later')
-  await expect(green).toBeHidden()
+  await expect(green).toHaveCount(0)
   await expect(v.getByTestId('announced')).toHaveText(/^Snoozed “CI is green again” until (\p{L}+ )?\d/u)
   await expect(v.getByTestId('prompt')).toBeFocused()
 
@@ -57,7 +57,7 @@ test('under the pointer a card shows its snooze button; the menu offers what Set
   await v.getByTestId('prompt').press('Meta+g')
   await v.getByTestId('show-snoozed').click()
   await v.keyboard.press('Escape')
-  await expect(green).toBeVisible()
+  await expect(green).toHaveAttribute('data-state', 'later')
   await expect(green.getByTestId('snoozed-until')).toHaveText(/\d:\d\d/)
   await green.hover()
   await green.getByTestId('snooze').click()
@@ -80,8 +80,8 @@ test('⌘S snoozes the card picked from the keyboard, open or not; Indefinitely 
   await v.keyboard.press('ArrowUp')
   await expect(v.getByTestId('snooze-indefinitely')).toHaveAttribute('data-highlighted')
   await v.keyboard.press('Enter')
-  const deploy = v.locator('[data-testid=card][data-state=later]')
-  await expect(deploy).toHaveCount(1)
+  const deploy = v.getByTestId('card').filter({ hasText: 'The deploy stopped' })
+  await expect(deploy).toHaveCount(0)
   await expect(v.getByTestId('announced')).toHaveText('Snoozed “The deploy stopped”')
   await expect(prompt).toBeFocused()
   await prompt.press('Meta+s')
@@ -92,12 +92,13 @@ test('⌘S snoozes the card picked from the keyboard, open or not; Indefinitely 
   await prompt.press('Meta+g')
   await v.getByTestId('show-snoozed').click()
   await v.keyboard.press('Escape')
+  await expect(deploy).toHaveAttribute('data-state', 'later')
   await expect(deploy.getByTestId('snoozed-until')).toHaveText('Snoozed')
 })
 
 test('Custom snooze: a day from the calendar at a time typed, or a while from now; a time gone can’t be had', async () => {
   const { app, view: v } = await twoCards()
-  const green = v.getByTestId('card').nth(1)
+  const green = v.getByTestId('card').filter({ hasText: 'CI is green again' })
   const custom = async () => {
     await green.hover()
     await green.getByTestId('snooze').click()
@@ -130,7 +131,7 @@ test('Custom snooze: a day from the calendar at a time typed, or a while from no
   await expect(v.getByTestId('snooze-when')).toHaveText(new RegExp(`^Back ${month} 15, 9:30\\sAM$`))
   await v.getByTestId('snooze-time').press('Enter')
   await expect(v.getByTestId('custom-snooze')).toBeHidden()
-  await expect(green).toHaveAttribute('data-state', 'later')
+  await expect(green).toHaveCount(0)
 
   // A while from now: two days.
   await v.getByTestId('prompt').press('Meta+g')

@@ -355,6 +355,7 @@ export function Inbox(props: {
           <div ref={list} className="requests" data-testid="requests">
             <Rows
               listId={listId}
+              scroller={list}
               state={state}
               look={props.cards}
               entities={entities}

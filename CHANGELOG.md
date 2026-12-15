@@ -161,6 +161,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - Faster: Settings moves between categories with a third of the work (its controls are made once,
   not again at every move), ↑ and ↓ in the inbox no longer sort every row again, and the app's
   code is minified (2.2 MB to 1 MB), so a window opens about 10 ms sooner.
+- Faster: the inbox makes only the rows in sight, so it costs the same however many there are.
+  Find shows each key in half the time (about 15 ms, was 30), a card opens sooner, the inbox
+  shows in the spotlight in about 13 ms (was up to 57), and scrolling drops no frames.
 - No scrollbars at first, anywhere (everything still scrolls). Settings → Appearance → Scrollbar → Show scrollbars brings them back, in the inbox and Settings alike (`[appearance] scrollbars`, was `[inbox] scrollbar`).
 - The app is **Pico** now (bundle id `com.picolayer.Pico`), and the old one Pico Legacy. It's signed
   with Pico's Developer ID, hardened, so macOS knows each build as the same app and what it

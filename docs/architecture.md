@@ -111,7 +111,7 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 - **Something on the hub changes** → its patch goes out on the stream → `main/hub.ts` `follow` →
   `hub-link.ts` keeps its own copy of the view and relays the patch to every window following →
   `panel.ts` `reduce` applies it → the rows that changed draw again (`Rows` and `CardRow` are
-  memoized).
+  memoized), and only those in sight are made (`Rows` places them with TanStack Virtual).
 - **You act on a card** → `Inbox` calls `window.pico.answer` (or `snooze`…) → main calls the hub →
   the hub's patch comes back the same way as any other change; the call itself only returns why
   it failed, shown on the card.

@@ -9,11 +9,9 @@ const shown = (view: Page) =>
   view
     .getByTestId('requests')
     .evaluate((list) =>
-      [
-        ...list.querySelectorAll(
-          '[data-testid=group], [data-testid=card]:not([hidden]) .text, [data-testid=row]:not([hidden]) .text',
-        ),
-      ].map((el) => (el.matches('[data-testid=group]') ? `# ${el.textContent}` : (el.textContent ?? ''))),
+      [...list.querySelectorAll('[data-testid=group], [data-testid=card] .text, [data-testid=row] .text')].map((el) =>
+        el.matches('[data-testid=group]') ? `# ${el.textContent}` : (el.textContent ?? ''),
+      ),
     )
 
 /** An inbox with four cards, one opened, and two things you said. */

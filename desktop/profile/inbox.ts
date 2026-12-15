@@ -31,9 +31,9 @@ for (const view of ['spotlight', 'window', 'island'] as SurfaceName[]) {
     // As many requests as the inbox holds, and more cards than anyone should have waiting.
     for (let i = 0; i < VIEW_LIMIT; i++) await sayElsewhere(dir, `${SAID[i % SAID.length]} (${i + 1})`)
     await putUpDemo(dir, CARDS)
-    await expect(page.getByTestId('row')).toHaveCount(VIEW_LIMIT)
-    await expect(page.getByTestId('card')).toHaveCount(CARDS)
-    // Up, and every row drawn once, as you'd have it after a while.
+    // All there (only those in sight are made, each saying how many there are).
+    await expect(page.locator('[role=option]').first()).toHaveAttribute('aria-setsize', String(VIEW_LIMIT + CARDS))
+    // Up, as you'd have it after a while.
     if (view !== 'spotlight') await hotkey(app)
     await page.waitForTimeout(800)
 

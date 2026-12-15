@@ -326,3 +326,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] From /check: one content-addressed store for texts and files.
 - [x] From /check: one popup surface, link button and shadow colour in the CSS.
 - [x] Profile the app and make it faster.
+- [x] Make only the inbox's rows in sight (Find, opening a card).

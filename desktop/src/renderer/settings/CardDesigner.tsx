@@ -267,14 +267,15 @@ export function CardDesigner(props: {
     <div className="card-designer" data-testid="card-designer">
       <div className="card-preview" data-testid="card-preview" inert>
         <div className="sample-inbox">
-          {samples(t, now, offered, props.extensions).map((card) => (
+          {samples(t, now, offered, props.extensions).map((card, i, all) => (
             <CardRow
               key={card.key}
               id={`sample-${card.key}`}
               card={card}
               look={preview}
               entities={entities}
-              hidden={false}
+              size={all.length}
+              at={i + 1}
               selected={false}
               open={false}
               developer={props.developer}

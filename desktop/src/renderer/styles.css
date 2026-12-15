@@ -493,13 +493,13 @@ button.icon.listening {
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--pico-border-strong) transparent;
-  padding: var(--space);
-  /* A row brought into view stops at the padding, not under it: an open card taller than the list
+  /* Above and below the rows, the list leaves room as it places them (inbox/Rows.tsx). */
+  padding: 0 var(--space);
+  /* A row brought into view stops at that room, not under it: an open card taller than the list
      keeps its top where it was. */
   scroll-padding-block: var(--space);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2xs);
 }
 
 .row {
@@ -508,16 +508,6 @@ button.icon.listening {
   gap: var(--space-md);
   padding: var(--row-pad-block) var(--row-pad-inline);
   border-radius: var(--r-row);
-  /* A row out of sight isn't laid out or drawn until it scrolls into sight (keeping the height
-     it had), so a long list costs what's on screen. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 2.0625rem;
-}
-
-/* Found out or filtered out (they keep their place, hidden). */
-.row[hidden],
-.card[hidden] {
-  display: none;
 }
 
 .row.selected {
@@ -572,9 +562,21 @@ button.icon.listening {
   color: var(--pico-dim);
 }
 
-/* The rows' list, for a screen reader: laid out as if its rows were the scroller's own. */
+/* The rows' list: as tall as all its rows, only those in sight being made, each in a slot placed
+   where it goes (inbox/Rows.tsx), with a group's name above its first row. */
 .rows {
-  display: contents;
+  position: relative;
+  flex: none;
+}
+
+.row-slot {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  padding-block-end: var(--space-2xs);
 }
 
 /* What a card shows, drawn for the eyes (a screen reader is told the card whole): a line of its
@@ -775,9 +777,6 @@ button.icon[data-popup-open] {
   position: relative;
   flex: none;
   border-radius: var(--r-row);
-  /* As a row: out of sight, not laid out or drawn until it scrolls into sight. */
-  content-visibility: auto;
-  contain-intrinsic-size: auto 2.0625rem;
 }
 
 .card.selected,
