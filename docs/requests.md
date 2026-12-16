@@ -126,7 +126,12 @@ Everything asked for, in order, ticked when it's done. The design they come from
     whole however many, the suggested one filled and saying why (no line after them repeating it);
     the rest under tabs, one open at a time, each saying how many it holds: Details (its facts,
     where its work is, extensions' fields), Messages, PRs and issues, People. Nothing on the row is
-    shown again open. A note's Done is as wide as its words. *Built; waiting on your review.*
+    shown again open. A note's Done is as wide as its words.
+    - [ ] Reviewed: the body wasted the room left of the title, the tabs belong above the options,
+      the suggested option was too colourful, and the tabs need icons (understood faster than
+      words). The body is as wide as the card; the tabs come before the options, each an icon and
+      its count (named under the pointer); the suggested option is edged and tinted in the accent,
+      its words in the text's colour. *Built; waiting on your review.*
 - [x] Bug: closing on a click outside lagged by half a second. Now at once: a click into another app
   is heard as Pico stops being the app in front (Electron dropped macOS's word that the island lost
   the keyboard), and any other click as the mouse button goes down, not from macOS's count of
@@ -353,3 +358,4 @@ Everything asked for, in order, ticked when it's done. The design they come from
   folder ("pico") on a Mac that doesn't tell case apart, so Legacy is retired: its data is moved
   whole to "Pico Legacy" the first time (Pico Legacy.app no longer finds it), then what was in
   pico-next is moved in, the hub stopped first.
+- [x] `bun run profile` only for a release, and only once you've said yes: not after every change.

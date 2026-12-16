@@ -774,8 +774,8 @@ button.icon[data-popup-open] {
 /* ── Cards: above what you've told Pico, most urgent first (inbox/CardRow.tsx) ────────────── */
 
 /* A grid of two columns: the marks first on its first line (id, dot, priority, type), and the
-   rest; its first row (.card-top, .card-head) shares them, so its title, the lines under it and an
-   open card's body all start at one edge. */
+   rest; its first row (.card-top, .card-head) shares them, so its title and the lines under it
+   start at one edge. An open card's body is as wide as the card. */
 .card {
   position: relative;
   flex: none;
@@ -1450,8 +1450,8 @@ button.icon[data-popup-open] {
 }
 
 .card-body {
-  grid-column: 2;
-  padding: var(--space-xs) var(--row-pad-inline) var(--space-lg) 0;
+  grid-column: 1 / -1;
+  padding: var(--space-xs) var(--row-pad-inline) var(--space-lg);
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
@@ -1468,7 +1468,8 @@ button.icon[data-popup-open] {
 }
 
 /* What you can do, one under another, each as wide as the others and its words whole however
-   many: the suggested one filled, with why under its words; its key at its end. */
+   many: the suggested one tinted with the accent and edged in it, with why under its words; its
+   key at its end. */
 .card-options {
   display: flex;
   flex-direction: column;
@@ -1487,6 +1488,10 @@ button.icon[data-popup-open] {
   line-height: 1.35;
   text-align: start;
   white-space: normal;
+  /* On the inbox's own colour, apart from the open card's shade. */
+  background: var(--pico-panel);
+  border-color: var(--pico-border-strong);
+  color: var(--pico-text);
 }
 
 /* One alone (a note's Done) as wide as its words. */
@@ -1495,15 +1500,19 @@ button.icon[data-popup-open] {
   min-width: 8rem;
 }
 
-/* The others on the inbox's own colour, apart from the open card's shade. */
-.card-option:not([data-suggested]) {
-  background: var(--pico-panel);
-  border-color: var(--pico-border-strong);
+.card-option[data-suggested] {
+  background: color-mix(in oklab, var(--pico-panel), var(--pico-accent) 10%);
+  border-color: color-mix(in oklab, var(--pico-border-strong), var(--pico-accent) 70%);
 }
 
 @media (hover: hover) {
-  .card-option:not([data-suggested]):hover {
+  .card-option:hover {
     background: color-mix(in oklab, var(--pico-panel), var(--pico-text) 6%);
+    color: var(--pico-text);
+  }
+
+  .card-option[data-suggested]:hover {
+    background: color-mix(in oklab, var(--pico-panel), var(--pico-accent) 18%);
   }
 }
 
@@ -1520,6 +1529,7 @@ button.icon[data-popup-open] {
 
 .option-why {
   font-size: var(--small);
+  color: var(--pico-muted);
 }
 
 /* Its key, smaller, in the button's own colour: as clear as its label on whatever it's drawn on. */
@@ -1531,8 +1541,8 @@ button.icon[data-popup-open] {
   font-size: var(--small);
 }
 
-/* The rest of an open card, under tabs: each names what it holds and how many; the first's words
-   start where the card's do. */
+/* The rest of an open card, under tabs: each an icon and how many it holds; the first's icon
+   starts where the card's words do. */
 .card-tabs {
   margin-inline-start: calc(-1 * var(--space));
 }

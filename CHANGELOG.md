@@ -162,10 +162,11 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   same folder on a Mac that doesn't tell case apart), is moved whole to `Pico Legacy` the first
   time, and what Pico kept in `pico-next` is moved in, its hub stopped while it moves.
 
-- An open card says first what it's about, then what you can do: each option a button as wide as
-  the card with its words whole, the suggested one filled and saying why; its facts, messages, PRs
-  and issues and people under tabs, one open at a time, each saying how many it holds. Nothing on
-  its row is shown again. A note's Done is as wide as its words.
+- An open card says first what it's about, as wide as the card; then its facts, messages, PRs and
+  issues and people under tabs, each an icon and how many it holds, one open at a time; then what
+  you can do: each option a button as wide as the card with its words whole, the suggested one
+  edged and tinted in the accent and saying why. Nothing on its row is shown again. A note's Done
+  is as wide as its words.
 - A card's rows line up: its title, the lines under it and its body start at one edge, after its
   marks; every tag under the title looks the same, each with its icon; the title shows whole
   unless it alone is too long, the summary taking what room is left.

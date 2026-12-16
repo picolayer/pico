@@ -8,8 +8,9 @@
 - **Before every commit:** for the hub, `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`,
   `cargo test --workspace`, and `cargo budgets` when it changed; for the app (`desktop/`), `bun run format`
   (oxfmt), `bun run typecheck`, `bun run lint` (oxlint, and a check that everything is formatted), `bun run test`
-  and `bun run e2e`; `bun run profile` when motion, a list or a screen's work changes (it shows on screen for about two minutes).
-- **Before every release:** `scripts/release-check` (docs/releasing.md): every check, the budgets and the profiles,
+  and `bun run e2e`. Not `bun run profile`: that's for releases only.
+- **Before every release:** ask the user to confirm first (the profiles show on screen for about two minutes),
+  then `scripts/release-check` (docs/releasing.md): every check, the budgets and the profiles,
   against the last release's numbers. Anything slower, or a broken budget, is fixed before the release.
 - **No forks of dependencies.** When a library can't do something, say so and offer a choice.
 - **UI components** are shadcn (`base-mira`: Base UI, Tailwind) in `desktop/src/renderer/components/ui`: our

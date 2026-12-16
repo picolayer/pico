@@ -100,8 +100,15 @@ test('open, a card shows the message it came from quoted, its PRs with how they 
   const prompt = view.getByTestId('prompt')
   await prompt.press('ArrowDown')
   await prompt.press('ArrowRight')
-  // Under its tabs, each saying how many it holds, one open at a time.
-  await expect(view.locator('.card-tab')).toHaveText(['Details1', 'Messages1', 'PRs and issues2', 'People2'])
+  // Under its tabs, each an icon and how many it holds (named under the pointer), one open at a time.
+  await expect(view.locator('.card-tab')).toHaveText(['1', '1', '2', '2'])
+  expect(await view.locator('.card-tab').evaluateAll((els) => els.map((el) => el.getAttribute('title')))).toEqual([
+    'Details',
+    'Messages',
+    'PRs and issues',
+    'People',
+  ])
+  await expect(view.locator('.card-tab svg')).toHaveCount(4)
   const about = view.getByTestId('card-about')
   await expect(about).toHaveCount(0)
   await view.getByTestId('tab-details').click()
@@ -122,7 +129,9 @@ test('open, a card shows the message it came from quoted, its PRs with how they 
   const [issue, pull] = await about
     .getByTestId('ref')
     .evaluateAll((els) => els.map((el) => el.querySelector('svg')!.getBoundingClientRect().left))
-  const start = await view.getByTestId('card-body').evaluate((el) => el.getBoundingClientRect().left)
+  const start = await view
+    .getByTestId('card-body')
+    .evaluate((el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft))
   expect(issue).toBe(start)
   expect(pull).toBeGreaterThan(issue)
   await expect(about.locator('.checks.failing')).toHaveCount(1)

@@ -45,6 +45,11 @@ test('cards show above what you said, most urgent first, and stay new until open
   await expect(body).toContainText('The lock is gone now.')
   // Each option a button, the suggested one saying why; the facts under Details.
   await expect(view.getByTestId('action')).toHaveText(['RetryNothing was applied.', 'Roll back⌘2'])
+  // The tabs come before what you can do.
+  const order = await view
+    .getByTestId('card-body')
+    .evaluate((el) => [...el.children].map((c) => c.className).filter((c) => c === 'card-tabs' || c === 'card-options'))
+  expect(order).toEqual(['card-tabs', 'card-options'])
   await expect(view.getByTestId('why')).toHaveText('Nothing was applied.')
   await expect(body).not.toContainText('lock timeout')
   await view.getByTestId('tab-details').click()

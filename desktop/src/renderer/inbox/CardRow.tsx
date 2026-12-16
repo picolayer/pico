@@ -27,7 +27,18 @@ import {
   useState,
 } from 'react'
 import { type About, aboutOf, refsOf } from '../../shared/about'
-import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare, ShieldAlert } from 'lucide-react'
+import {
+  AlarmClock,
+  Check,
+  CircleAlert,
+  CornerDownLeft,
+  GitPullRequest,
+  Info,
+  MessageSquare,
+  MessageSquareQuote,
+  ShieldAlert,
+  Users,
+} from 'lucide-react'
 import { type CardLook, type LinePart, iconOf, isExt, isFiller } from '../../shared/cards'
 import { type Answer, type Card, type Entity, type Fact, actions, isNew } from '../../shared/protocol'
 import { whenText } from '../../shared/snooze'
@@ -327,9 +338,9 @@ type Tab = 'details' | 'said' | 'refs' | 'people'
 
 /** What an open card says, and its buttons for the pointer, drawn: a screen reader is told it as
  * the card's description instead (shared/spoken.ts), each button's key with it. First what it's
- * about, in its words; then what you can do, each option a button as wide as the card, its words
- * whole however many, the suggested one filled and saying why; the rest under tabs, one open at a
- * time, each saying how many it holds. */
+ * about, in its words; the rest under tabs, each an icon (named under the pointer) and how many
+ * it holds, one open at a time; then what you can do, each option a button as wide as the card,
+ * its words whole however many, the suggested one marked and saying why. */
 function CardBody(props: {
   card: Card
   about: About
@@ -347,12 +358,12 @@ function CardBody(props: {
   const hasWhere = about.context !== undefined || about.project.length > 0
   const tabs = (
     [
-      ['details', t.cards.details, facts.length + fields + (hasWhere ? 1 : 0)],
-      ['said', t.about.messages, about.sources.length],
-      ['refs', t.about.refs, about.refs.reduce((n, g) => n + refsOf(g).length, 0)],
-      ['people', t.about.people, about.people.length],
+      ['details', Info, t.cards.details, facts.length + fields + (hasWhere ? 1 : 0)],
+      ['said', MessageSquareQuote, t.about.messages, about.sources.length],
+      ['refs', GitPullRequest, t.about.refs, about.refs.reduce((n, g) => n + refsOf(g).length, 0)],
+      ['people', Users, t.about.people, about.people.length],
     ] as const
-  ).filter(([, , n]) => n > 0)
+  ).filter(([, , , n]) => n > 0)
   const open = tabs.some(([id]) => id === tab) ? tab : null
   return (
     <div className="card-body" data-testid="card-body" aria-hidden>
@@ -369,38 +380,19 @@ function CardBody(props: {
             </p>
           ),
       )}
-      {/* Clicks here keep the cursor in the prompt, so the keys still work after. */}
-      <div className="card-options" onMouseDown={(e) => e.preventDefault()}>
-        {actions(card, t.cards.done).map((a, i) => (
-          <Button
-            key={i}
-            variant={a.primary ? 'default' : 'outline'}
-            data-testid="action"
-            data-suggested={a.primary || undefined}
-            tabIndex={-1}
-            className="card-option"
-            onClick={() => props.onAnswer(a.answer)}
-          >
-            <span className="option-words">
-              <bdi className="option-label">{a.label}</bdi>
-              {a.primary && card.kind === 'choice' && card.why && (
-                <span className="option-why" data-testid="why" dir="auto">
-                  {card.why}
-                </span>
-              )}
-            </span>
-            {/* Return as a drawing: the system font has no ↵ in this weight, and finding a font
-                that does took 40 ms the first time a card opened. */}
-            <kbd>{a.primary ? <CornerDownLeft size={11} /> : `⌘${i + 1}`}</kbd>
-          </Button>
-        ))}
-      </div>
       {tabs.length > 0 && (
         <div className="card-tabs" onMouseDown={(e) => e.preventDefault()}>
           <ToggleGroup value={open ? [open] : []} onValueChange={(v) => setTab((v[0] as Tab | undefined) ?? null)}>
-            {tabs.map(([id, label, n]) => (
-              <ToggleGroupItem key={id} value={id} tabIndex={-1} className="card-tab" data-testid={`tab-${id}`}>
-                {label}
+            {tabs.map(([id, Icon, label, n]) => (
+              <ToggleGroupItem
+                key={id}
+                value={id}
+                tabIndex={-1}
+                className="card-tab"
+                data-testid={`tab-${id}`}
+                title={label}
+              >
+                <Icon size={14} />
                 <span className="count">{n}</span>
               </ToggleGroupItem>
             ))}
@@ -421,6 +413,32 @@ function CardBody(props: {
           {open === 'people' && <PeopleList about={about} />}
         </div>
       )}
+      {/* Clicks here keep the cursor in the prompt, so the keys still work after. */}
+      <div className="card-options" onMouseDown={(e) => e.preventDefault()}>
+        {actions(card, t.cards.done).map((a, i) => (
+          <Button
+            key={i}
+            variant="outline"
+            data-testid="action"
+            data-suggested={a.primary || undefined}
+            tabIndex={-1}
+            className="card-option"
+            onClick={() => props.onAnswer(a.answer)}
+          >
+            <span className="option-words">
+              <bdi className="option-label">{a.label}</bdi>
+              {a.primary && card.kind === 'choice' && card.why && (
+                <span className="option-why" data-testid="why" dir="auto">
+                  {card.why}
+                </span>
+              )}
+            </span>
+            {/* Return as a drawing: the system font has no ↵ in this weight, and finding a font
+                that does took 40 ms the first time a card opened. */}
+            <kbd>{a.primary ? <CornerDownLeft size={11} /> : `⌘${i + 1}`}</kbd>
+          </Button>
+        ))}
+      </div>
       {props.problem && <p className="card-problem">{props.problem}</p>}
       {props.developer && (
         <p className="dev-details" data-testid="dev-details">
