@@ -13,6 +13,8 @@ export function hubLink(o: {
   exe: string
   port: number
   version: string
+  /** Done before the hub is first started (Pico's folder settled). */
+  ready?: Promise<void>
   /** Started detached, to keep running after the app quits (not in tests). */
   detached: boolean
   heard: (e: FromHub) => void
@@ -89,7 +91,8 @@ export function hubLink(o: {
      * windows say they're waiting for it. */
     connect(): void {
       const start = (): Promise<void> =>
-        (starting ??= startHub(o.dir, o.version, o.exe, o.port, o.detached)
+        (starting ??= (o.ready ?? Promise.resolve())
+          .then(() => startHub(o.dir, o.version, o.exe, o.port, o.detached))
           .then((h) => {
             hub = h
           })

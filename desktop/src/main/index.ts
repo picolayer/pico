@@ -29,6 +29,7 @@ import { settingsWindow } from './settings-window'
 import { spotlight } from './spotlight'
 import type { Surface } from './surface'
 import { window } from './window'
+import { moveHubIn, picoFolder } from './folder'
 
 /** For measuring: where to log how long rows from the hub took to be drawn (PICO_TRACE_FILE). */
 const TRACE_FILE = process.env.PICO_TRACE_FILE
@@ -42,6 +43,11 @@ if (TEST) {
     app.exit(1)
   })
 }
+// Pico's folder (main/folder.ts), or another one (tests, a try-out). What the windows remember (the
+// sidebar hidden, say) is in it too, under electron/, with the lock that keeps
+// one Pico at a time, so it's set first.
+const dir = process.env.PICO_DIR ?? picoFolder(app.getPath('appData'))
+app.setPath('userData', join(dir, 'electron'))
 // One Pico at a time: a second one started opens the first instead (tests run many, each over a
 // folder of its own).
 if (!TEST && !app.requestSingleInstanceLock()) app.exit(0)
@@ -50,11 +56,6 @@ if (!TEST && !app.requestSingleInstanceLock()) app.exit(0)
  * hotkey. */
 const testing = { dismissed: 0, hotkey: () => surface?.toggle() }
 if (TEST) Object.assign(globalThis, { picoTesting: testing })
-const dir = process.env.PICO_DIR ?? join(app.getPath('appData'), 'pico-next')
-// What the windows remember (the sidebar hidden, say) is in Pico's folder too: over another one
-// (tests, a try-out), not in the Pico you use; and never in Electron's own by the app's name, which
-// is Pico Legacy's folder ("pico") on a Mac that doesn't tell case apart.
-app.setPath('userData', join(dir, 'electron'))
 const hubExe =
   process.env.PICO_HUB_EXE ??
   (app.isPackaged ? join(process.resourcesPath, 'pico-hub') : join(app.getAppPath(), '../target/release/pico-hub'))
@@ -75,6 +76,11 @@ const link = hubLink({
   exe: hubExe,
   port: Number(process.env.PICO_HUB_PORT ?? 7610),
   version: app.getVersion(),
+  ready: process.env.PICO_DIR
+    ? undefined
+    : moveHubIn(app.getPath('appData'), dir).catch((e: unknown) => {
+        console.error(`the hub's files couldn't be moved into ${dir}: ${String(e)}`)
+      }),
   detached: !TEST,
   heard: (e) => developer.hub(e),
 })

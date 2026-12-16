@@ -349,3 +349,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] Updating the app works without anything crashing, from a release (Restart to Update quits
   Pico, swaps it, opens it again) and from a build here: `scripts/bundle` builds and signs the new
   app apart, asks the running one to quit, puts the new one in its place and opens it.
+- [x] Pico's folder is ~/Library/Application Support/Pico, not pico-next. It's Pico Legacy's
+  folder ("pico") on a Mac that doesn't tell case apart, so Legacy is retired: its data is moved
+  whole to "Pico Legacy" the first time (Pico Legacy.app no longer finds it), then what was in
+  pico-next is moved in, the hub stopped first.

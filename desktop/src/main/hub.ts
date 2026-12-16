@@ -235,7 +235,7 @@ export class HubClient {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-async function answers(dir: string): Promise<HubClient | null> {
+export async function answers(dir: string): Promise<HubClient | null> {
   try {
     const c = HubClient.fromDir(dir)
     await c.health()

@@ -29,7 +29,8 @@ bun run dev                                               # quicker, reloading a
 
 Both start the hub too (built with `cargo build --release -p pico-hub`) if it isn't running; it
 keeps running after the app quits. Its files, and `config.toml`, are in
-`~/Library/Application Support/pico-next`. The first hotkey is ⌥⇧Space while today's Pico (which
+`~/Library/Application Support/Pico` (Pico Legacy's data, which was there, is moved to
+`Pico Legacy` the first time; what was in `pico-next` is moved in). The first hotkey is ⌥⇧Space while today's Pico (which
 has ⌥Space) is installed, ⌥Space otherwise.
 
 Change settings in Settings (⌘, or the menu bar icon) or in `config.toml`; both are the same
@@ -94,7 +95,7 @@ cd desktop && bun run format && bun run typecheck && bun run lint && bun run tes
 
 Settings → General → Developer (or `enabled = true` under `[developer]`) turns it on, for
 debugging and making Pico better. Everything it keeps is in Pico's folder
-(`~/Library/Application Support/pico-next`) and never leaves the Mac.
+(`~/Library/Application Support/Pico`) and never leaves the Mac.
 
 - **Ids**: every row shows its id, first unless you move it (Settings → Inbox → Cards). `c34` is the card event 34 put up in `hub.db`, `m12` what
   you said in event 12; an open card also says its seq, when it went up and where it stands. So a
