@@ -346,3 +346,6 @@ Everything asked for, in order, ticked when it's done. The design they come from
   for pass now (opening a card 16–17 ms, Find 12–21 ms, under 20.8), and Tauri draws with Safari's
   engine (WebKit), whose layout isn't known to be faster; a test of the inbox in WebKit first, if
   wanted, before porting anything.
+- [x] Updating the app works without anything crashing, from a release (Restart to Update quits
+  Pico, swaps it, opens it again) and from a build here: `scripts/bundle` builds and signs the new
+  app apart, asks the running one to quit, puts the new one in its place and opens it.

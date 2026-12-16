@@ -3,13 +3,19 @@
 # the Developer ID Pico Legacy is signed with, by its SHA-1 (the keychain has two of that name; no other
 # certificate is looked for): so macOS knows each build as the same app, and what it allowed Pico (Screen
 # Recording) lasts. Hardened, as notarizing needs; what it still may do is in the entitlements.
+#
+# Put in place as an update is: built and signed apart (dist/next), so the app that may be running
+# from dist/mac-*/Pico.app is never written over; then, if it is running, it's asked to quit (as
+# Restart to Update does), the new app takes its place, and it's opened again.
 set -eu
 cd "$(dirname "$0")/.."
 (cd .. && cargo build -q --release -p pico-hub)
 sh scripts/native
 node_modules/.bin/electron-vite build >/dev/null
-CSC_IDENTITY_AUTO_DISCOVERY=false node_modules/.bin/electron-builder --mac dir --config electron-builder.yml >/dev/null
-app=$(ls -d dist/mac*/"Pico.app" | head -1)
+rm -rf dist/next
+CSC_IDENTITY_AUTO_DISCOVERY=false node_modules/.bin/electron-builder --mac dir --config electron-builder.yml \
+  -c.directories.output=dist/next >/dev/null
+app=$(ls -d dist/next/mac*/"Pico.app" | head -1)
 id=${PICO_SIGN_ID:-740E9544B931CFAFC999FBD9A9E655D6A940238B}
 sign() { codesign --force --timestamp --options runtime --entitlements build/entitlements.mac.plist --sign "$id" "$@"; }
 # Inside out: loose code, then each framework and helper, then the app.
@@ -21,4 +27,18 @@ for f in "$app"/Contents/Frameworks/*.framework "$app"/Contents/Resources/pico-h
 done
 sign "$app"
 codesign --verify --deep --strict "$app"
-echo "$app"
+
+# In place: where the last build is (dist/mac-arm64), quitting the one running from there first.
+dest="dist/$(basename "$(dirname "$app")")/Pico.app"
+running=$(pgrep -f "$(pwd)/$dest/Contents/MacOS/Pico\$" || true)
+if [ -n "$running" ]; then
+  osascript -e 'tell application id "com.picolayer.Pico" to quit' >/dev/null
+  # Up to 10 s for it to close its windows and its hub.
+  for _ in $(seq 50); do kill -0 $running 2>/dev/null || break; sleep 0.2; done
+fi
+mkdir -p "$(dirname "$dest")"
+rm -rf "$dest"
+mv "$app" "$dest"
+rm -rf dist/next
+[ -n "$running" ] && open "$dest"
+echo "$dest"
