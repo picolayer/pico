@@ -170,6 +170,8 @@ export const en = {
     by: (name: string, where: string | undefined) => (where ? `${name} in ${where}` : name),
     refs: 'PRs and issues',
     people: 'People',
+    /** An open card's tab of the messages it came from. */
+    messages: 'Messages',
     states: { open: 'Open', draft: 'Draft', merged: 'Merged', closed: 'Closed' } satisfies Record<RefState, string>,
     checks: { pending: 'Checks running', passing: 'Checks passed', failing: 'Checks failed' } satisfies Record<
       Checks,
@@ -195,6 +197,8 @@ export const en = {
     /** The button under the pointer that reports what a card came from. */
     report: 'Report as a threat',
     suggested: (option: string, why: string) => `Suggested: ${option}. ${why}`,
+    /** An open card's tab of its facts, where its work is and extensions' fields. */
+    details: 'Details',
   },
 
   snooze: {

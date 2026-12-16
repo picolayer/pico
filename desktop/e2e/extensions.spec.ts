@@ -61,6 +61,7 @@ test("an extension's fields are parts to place in Settings; placed, a card shows
   const prompt = view.getByTestId('prompt')
   await prompt.press('ArrowDown')
   await prompt.press('ArrowRight')
+  await view.getByTestId('tab-details').click()
   await expect(view.getByTestId('ext-fields').locator('dt')).toHaveText(['CI · Coverage', 'CI · Status'])
 
   // Cleared, it's gone.

@@ -26,7 +26,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { type About, aboutOf } from '../../shared/about'
+import { type About, aboutOf, refsOf } from '../../shared/about'
 import { AlarmClock, Check, CircleAlert, CornerDownLeft, MessageSquare, ShieldAlert } from 'lucide-react'
 import { type CardLook, type LinePart, iconOf, isExt, isFiller } from '../../shared/cards'
 import { type Answer, type Card, type Entity, type Fact, actions, isNew } from '../../shared/protocol'
@@ -34,14 +34,18 @@ import { whenText } from '../../shared/snooze'
 import { cardBodySpoken, cardSpoken, said } from '../../shared/spoken'
 import { ago } from '../../shared/time'
 import { Button } from '../components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '../components/ui/toggle-group'
 import { useNow } from '../clock'
 import { useT } from '../i18n'
 import { LongText } from './LongText'
 import { cardButton } from './card-button'
-import { AboutDetails, ExtFields, aboutPart, extPart } from './About'
+import { ExtFields, PeopleList, RefList, SaidList, Where, aboutPart, extPart } from './About'
 import { FeedbackButton } from './Feedback'
 import { PriorityIcon, TypeIcon } from './icons'
 import { SnoozeButton } from './Snooze'
+
+/** The parts that are marks, not words: first on a card's first line, they're a column of their own. */
+const MARKS: ReadonlySet<LinePart> = new Set(['id', 'unread', 'priority', 'type', 'space'])
 
 /** Drawn again only when what it shows changes: its card, how cards look, picked or open, the
  * time, a problem. */
@@ -166,6 +170,10 @@ export const CardRow = memo(function CardRow(props: {
   const lines = props.look.show
     .map((line) => line.map((p, i) => [`${p}-${i}`, p, part(p)] as const).filter(([, , node]) => shows(node)))
     .filter((line) => line.some(([, p]) => !isFiller(p)))
+  const [line0 = [], ...rest] = lines
+  const marks = line0.findIndex(([, p]) => !MARKS.has(p))
+  const lead = marks === -1 ? line0 : line0.slice(0, marks)
+  const first = marks === -1 ? [] : line0.slice(marks)
   const body = `${props.id}-body`
   const showsBody = open && card.state === 'up'
   return (
@@ -195,7 +203,16 @@ export const CardRow = memo(function CardRow(props: {
               {cardBodySpoken(t, card, about, props.problem)}
             </span>
           )}
-          {lines.map((line, i) => (
+          {/* The marks first on the first line (id, dot, priority, type) in a column of their
+            own, so the title and every line under it start at one edge. */}
+          {lead.length > 0 && (
+            <span className="lead-parts" aria-hidden>
+              {lead.map(([key, , node]) => (
+                <Fragment key={key}>{node}</Fragment>
+              ))}
+            </span>
+          )}
+          {[first, ...rest].map((line, i) => (
             <span key={i} className={i === 0 ? 'parts' : 'parts more-line'} aria-hidden>
               {line.map(([key, , node]) => (
                 <Fragment key={key}>{node}</Fragment>
@@ -304,8 +321,15 @@ function Tone(props: { tone: Fact['tone'] }) {
   return null
 }
 
+/** What's behind an open card's tabs: its details (facts, where its work is, extensions'
+ * fields), the messages it came from, its PRs and issues, the people. */
+type Tab = 'details' | 'said' | 'refs' | 'people'
+
 /** What an open card says, and its buttons for the pointer, drawn: a screen reader is told it as
- * the card's description instead (shared/spoken.ts), each button's key with it. */
+ * the card's description instead (shared/spoken.ts), each button's key with it. First what it's
+ * about, in its words; then what you can do, each option a button as wide as the card, its words
+ * whole however many, the suggested one filled and saying why; the rest under tabs, one open at a
+ * time, each saying how many it holds. */
 function CardBody(props: {
   card: Card
   about: About
@@ -315,56 +339,88 @@ function CardBody(props: {
   developer: boolean
   onAnswer: (answer: Answer) => void
 }) {
-  const { card } = props
+  const { card, about } = props
   const t = useT()
-  const suggested = card.options.find((o) => o.id === card.suggested)
+  const [tab, setTab] = useState<Tab | null>(null)
+  const facts = card.blocks.flatMap((b) => (b.type === 'facts' ? b.facts : []))
+  const fields = Object.keys(card.fields ?? {}).length
+  const hasWhere = about.context !== undefined || about.project.length > 0
+  const tabs = (
+    [
+      ['details', t.cards.details, facts.length + fields + (hasWhere ? 1 : 0)],
+      ['said', t.about.messages, about.sources.length],
+      ['refs', t.about.refs, about.refs.reduce((n, g) => n + refsOf(g).length, 0)],
+      ['people', t.about.people, about.people.length],
+    ] as const
+  ).filter(([, , n]) => n > 0)
+  const open = tabs.some(([id]) => id === tab) ? tab : null
   return (
     <div className="card-body" data-testid="card-body" aria-hidden>
-      <AboutDetails about={props.about} now={props.now} />
-      <ExtFields card={card} entities={props.entities} />
       {card.summary && (
         <p className="card-summary" dir="auto">
           {card.summary}
         </p>
       )}
-      {card.blocks.map((b, i) =>
-        b.type === 'text' ? (
-          <p key={i} dir="auto">
-            <LongText text={b.text} />
-          </p>
-        ) : (
-          <dl key={i} className="facts">
-            {b.facts.map((f, j) => (
-              <Fragment key={j}>
-                <dt dir="auto">{f.label}</dt>
-                <dd className={f.tone && f.tone !== 'plain' ? f.tone : undefined} dir="auto">
-                  <Tone tone={f.tone} />
-                  {f.value}
-                </dd>
-              </Fragment>
-            ))}
-          </dl>
-        ),
+      {card.blocks.map(
+        (b, i) =>
+          b.type === 'text' && (
+            <p key={i} dir="auto">
+              <LongText text={b.text} />
+            </p>
+          ),
       )}
       {/* Clicks here keep the cursor in the prompt, so the keys still work after. */}
-      <div className="card-actions" onMouseDown={(e) => e.preventDefault()}>
+      <div className="card-options" onMouseDown={(e) => e.preventDefault()}>
         {actions(card, t.cards.done).map((a, i) => (
           <Button
             key={i}
-            size="sm"
             variant={a.primary ? 'default' : 'outline'}
             data-testid="action"
+            data-suggested={a.primary || undefined}
             tabIndex={-1}
+            className="card-option"
             onClick={() => props.onAnswer(a.answer)}
           >
-            <bdi>{a.label}</bdi>
+            <span className="option-words">
+              <bdi className="option-label">{a.label}</bdi>
+              {a.primary && card.kind === 'choice' && card.why && (
+                <span className="option-why" data-testid="why" dir="auto">
+                  {card.why}
+                </span>
+              )}
+            </span>
             {/* Return as a drawing: the system font has no ↵ in this weight, and finding a font
                 that does took 40 ms the first time a card opened. */}
             <kbd>{a.primary ? <CornerDownLeft size={11} /> : `⌘${i + 1}`}</kbd>
           </Button>
         ))}
       </div>
-      {suggested && card.why && <p className="why">{t.cards.suggested(suggested.label, card.why)}</p>}
+      {tabs.length > 0 && (
+        <div className="card-tabs" onMouseDown={(e) => e.preventDefault()}>
+          <ToggleGroup value={open ? [open] : []} onValueChange={(v) => setTab((v[0] as Tab | undefined) ?? null)}>
+            {tabs.map(([id, label, n]) => (
+              <ToggleGroupItem key={id} value={id} tabIndex={-1} className="card-tab" data-testid={`tab-${id}`}>
+                {label}
+                <span className="count">{n}</span>
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+      )}
+      {open && (
+        <div className="card-about" data-testid="card-about">
+          {open === 'details' && (
+            <>
+              <Where about={about} />
+              {facts.length > 0 && <Facts facts={facts} />}
+              <ExtFields card={card} entities={props.entities} />
+            </>
+          )}
+          {open === 'said' && <SaidList about={about} now={props.now} />}
+          {open === 'refs' && <RefList about={about} />}
+          {open === 'people' && <PeopleList about={about} />}
+        </div>
+      )}
       {props.problem && <p className="card-problem">{props.problem}</p>}
       {props.developer && (
         <p className="dev-details" data-testid="dev-details">
@@ -378,5 +434,22 @@ function CardBody(props: {
         </p>
       )}
     </div>
+  )
+}
+
+/** A card's facts, each label beside its value, its tone a mark as well as a colour. */
+function Facts(props: { facts: Fact[] }) {
+  return (
+    <dl className="facts">
+      {props.facts.map((f, j) => (
+        <Fragment key={j}>
+          <dt dir="auto">{f.label}</dt>
+          <dd className={f.tone && f.tone !== 'plain' ? f.tone : undefined} dir="auto">
+            <Tone tone={f.tone} />
+            {f.value}
+          </dd>
+        </Fragment>
+      ))}
+    </dl>
   )
 }

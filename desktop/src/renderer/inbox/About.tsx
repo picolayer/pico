@@ -1,7 +1,8 @@
 // What a card is about, drawn: on its row, compact parts (its context, its project as a path, its
-// PRs and issues by number, where it came from, the people as initials); open, all of it in full:
-// the messages it came from, quoted, each with a link to where it was said; each PR and issue
-// with how it stands; the people by name. Someone else's words are only ever shown as text.
+// PRs and issues by number, where it came from, the people as initials), each a tag of the same
+// look; open, each of them in full, as the card's tabs show them: where its work is; the messages
+// it came from, quoted, each with a link to where it was said; each PR and issue with how it
+// stands; the people by name. Someone else's words are only ever shown as text.
 
 import type { ReactNode } from 'react'
 import {
@@ -96,7 +97,10 @@ export function aboutPart(p: CardPart, about: About, people: PeopleStyle, t: Mes
       return (
         about.context && (
           <PreviewTrigger target={about.context.key}>
-            <span className="tag context">{about.context.name}</span>
+            <span className="tag context">
+              <Briefcase size={10} />
+              <bdi>{about.context.name}</bdi>
+            </span>
           </PreviewTrigger>
         )
       )
@@ -104,8 +108,8 @@ export function aboutPart(p: CardPart, about: About, people: PeopleStyle, t: Mes
       return (
         about.project.length > 0 && (
           <PreviewTrigger target={about.project[about.project.length - 1].key} className="preview-trigger shrinks">
-            <span className="project">
-              <FolderGit2 size={12} />
+            <span className="tag project">
+              <FolderGit2 size={10} />
               <bdi>{about.project.map((x) => x.name).join(' › ')}</bdi>
             </span>
           </PreviewTrigger>
@@ -184,67 +188,76 @@ function Said(props: { m: Message; now: number }) {
   )
 }
 
-/** All of what an open card is about. */
-export function AboutDetails(props: { about: About; now: number }) {
+/** Where an open card's work is: its context and project, the project a link to it. */
+export function Where(props: { about: About }) {
   const { about } = props
-  const t = useT()
   const where = [about.context?.name, about.project.map((p) => p.name).join(' › ')].filter(Boolean)
   const leaf = about.project.at(-1)
-  if (!where.length && !about.sources.length && !about.refs.length && !about.people.length) return null
+  if (!where.length) return null
   return (
-    <div className="card-about" data-testid="card-about">
-      {where.length > 0 && (
-        <p className="where">
-          {leaf ? <FolderGit2 size={12} /> : <Briefcase size={12} />}
-          <LinkOut url={leaf?.url}>
-            <bdi>{where.join(' · ')}</bdi>
-          </LinkOut>
-        </p>
-      )}
-      {about.sources.map((m) => (
+    <p className="where">
+      {leaf ? <FolderGit2 size={12} /> : <Briefcase size={12} />}
+      <LinkOut url={leaf?.url}>
+        <bdi>{where.join(' · ')}</bdi>
+      </LinkOut>
+    </p>
+  )
+}
+
+/** The messages an open card came from, each quoted, with a link to where it was said. */
+export function SaidList(props: { about: About; now: number }) {
+  return (
+    <div className="said-list">
+      {props.about.sources.map((m) => (
         <Said key={m.key} m={m} now={props.now} />
       ))}
-      {about.refs.length > 0 && (
-        <ul className="ref-list" aria-label={t.about.refs}>
-          {about.refs.map((g) => (
-            <li key={refsOf(g)[0].key} className="ref-group" data-testid="ref-group">
-              {/* The issue, and under it the PRs that close it. */}
-              {refsOf(g).map((r) => (
-                <div
-                  key={r.key}
-                  className={`ref ${r.state}${g.issue && r !== g.issue ? ' closes' : ''}`}
-                  data-testid="ref"
-                >
-                  <RefIcon r={r} size={13} />
-                  <LinkOut url={r.url}>
-                    <bdi>{refName(r)}</bdi>
-                  </LinkOut>
-                  <bdi className="ref-title">{r.title}</bdi>
-                  <span className="state">{t.about.states[r.state]}</span>
-                  {r.checks && (
-                    <span className="dim" title={t.about.checks[r.checks]}>
-                      <ChecksIcon checks={r.checks} />
-                    </span>
-                  )}
-                </div>
-              ))}
-            </li>
-          ))}
-        </ul>
-      )}
-      {about.people.length > 0 && (
-        <ul className="people-list" aria-label={t.about.people}>
-          {about.people.map((p) => (
-            <li key={p.key}>
-              <PersonTrigger person={p}>
-                <Initials person={p} />
-                <bdi>{p.name}</bdi>
-              </PersonTrigger>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
+  )
+}
+
+/** An open card's PRs and issues, each with how it stands: an issue, and under it the PRs that
+ * close it. */
+export function RefList(props: { about: About }) {
+  const t = useT()
+  return (
+    <ul className="ref-list" aria-label={t.about.refs}>
+      {props.about.refs.map((g) => (
+        <li key={refsOf(g)[0].key} className="ref-group" data-testid="ref-group">
+          {refsOf(g).map((r) => (
+            <div key={r.key} className={`ref ${r.state}${g.issue && r !== g.issue ? ' closes' : ''}`} data-testid="ref">
+              <RefIcon r={r} size={13} />
+              <LinkOut url={r.url}>
+                <bdi>{refName(r)}</bdi>
+              </LinkOut>
+              <bdi className="ref-title">{r.title}</bdi>
+              <span className="state">{t.about.states[r.state]}</span>
+              {r.checks && (
+                <span className="dim" title={t.about.checks[r.checks]}>
+                  <ChecksIcon checks={r.checks} />
+                </span>
+              )}
+            </div>
+          ))}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** The people an open card is about, by name. */
+export function PeopleList(props: { about: About }) {
+  const t = useT()
+  return (
+    <ul className="people-list" aria-label={t.about.people}>
+      {props.about.people.map((p) => (
+        <li key={p.key}>
+          <PersonTrigger person={p}>
+            <Initials person={p} />
+            <bdi>{p.name}</bdi>
+          </PersonTrigger>
+        </li>
+      ))}
+    </ul>
   )
 }
 

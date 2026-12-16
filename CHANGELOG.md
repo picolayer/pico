@@ -158,6 +158,14 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 - A File menu with Close Window (⌘W), which closes Settings.
 
 ### Changed
+- An open card says first what it's about, then what you can do: each option a button as wide as
+  the card with its words whole, the suggested one filled and saying why; its facts, messages, PRs
+  and issues and people under tabs, one open at a time, each saying how many it holds. Nothing on
+  its row is shown again. A note's Done is as wide as its words.
+- A card's rows line up: its title, the lines under it and its body start at one edge, after its
+  marks; every tag under the title looks the same, each with its icon; the title shows whole
+  unless it alone is too long, the summary taking what room is left.
+
 - Faster: Settings moves between categories with a third of the work (its controls are made once,
   not again at every move), ↑ and ↓ in the inbox no longer sort every row again, and the app's
   code is minified (2.2 MB to 1 MB), so a window opens about 10 ms sooner.

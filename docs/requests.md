@@ -119,7 +119,14 @@ Everything asked for, in order, ticked when it's done. The design they come from
   before notes, then newest; new until opened on any device. Opened inline (→ or Return); Return
   takes the suggestion (a note's Done), ⌘1–⌘9 any option; an answer is held 5 s with Undo (⌘Z) and
   a fuse, then counts and the card goes. Kept in the hub's log as events; `POST /v1/cards` and
-  `pico-hub card`/`pico-hub demo` put them up until the lead does. *Built; waiting on your review.*
+  `pico-hub card`/`pico-hub demo` put them up until the lead does.
+  - [ ] Reviewed: too much at once, in different looks, too long, the same things over and over,
+    and the buttons too small for a real decision. Open, a card now says first what it's about (its
+    line, its text), then what you can do: each option a button as wide as the card, its words
+    whole however many, the suggested one filled and saying why (no line after them repeating it);
+    the rest under tabs, one open at a time, each saying how many it holds: Details (its facts,
+    where its work is, extensions' fields), Messages, PRs and issues, People. Nothing on the row is
+    shown again open. A note's Done is as wide as its words. *Built; waiting on your review.*
 - [x] Bug: closing on a click outside lagged by half a second. Now at once: a click into another app
   is heard as Pico stops being the app in front (Electron dropped macOS's word that the island lost
   the keyboard), and any other click as the mouse button goes down, not from macOS's count of
@@ -132,14 +139,14 @@ Everything asked for, in order, ticked when it's done. The design they come from
   seen, so it can't be); the hub's health says only its version; the messages between the app's
   windows and its main process typed by one map, so a misspelled name doesn't compile; the caret
   drawn as its own component, its blinking drawing only itself.
-- [ ] The inbox's controls, as Linear's: ⌘F Find in inbox; Show unread only; filters from an "Add
+- [x] The inbox's controls, as Linear's: ⌘F Find in inbox; Show unread only; filters from an "Add
   filter…" menu (⇧⌘F, each field a submenu of checkboxes, both filterable), shown as chips (a
   click changes one, × takes it off, + adds another); display options (⌘G): ordering (priority,
   newest, oldest), grouping (none, priority, type), show unread first; kept on this Mac, but what
   was found. Linear's priority marks on each card (bars for low, medium, high; a red square with
   "!" for urgent; dashes for none). Filters for who it's from and which project come once cards
   carry people and projects; Linear's priority inbox (Priority and Other tabs), snoozed cards and
-  badge counts once there's Later and a badge. *Built; waiting on your review.*
+  badge counts once there's Later and a badge. Reviewed: works well.
 - [x] An unread card opened stays where it is (with Show unread first, or Show unread only) until
   it's closed or another opens, then goes where it belongs; ↓ goes on from where it was.
 - [x] Bug: the display options stayed on screen after the island went back into the notch (and the
@@ -158,7 +165,13 @@ Everything asked for, in order, ticked when it's done. The design they come from
   changing as you do; every part of its row (unread dot, priority, type icon, title, summary,
   age), each with a switch (the title always shows), dragged by its handle or moved with ↑ ↓ to
   where it goes; each type's icon from a grid of fifty, searched by name; Restore Defaults. In
-  config.toml as `[inbox.cards]`. *Built; waiting on your review.*
+  config.toml as `[inbox.cards]`. Reviewed: works, but the cards' rows didn't look finished.
+  - [ ] The rows tidied: the marks first on a row (id, dot, priority, type) in a column of their
+    own, so the title, the lines under it and an open card all start at one edge; every tag on the
+    second line the same look, each with its icon (Work, the project, PRs, where it came from); the
+    title whole unless it alone is too long for its line, the summary taking what room is left (it
+    was cut by a fraction of a pixel first); people's circles showing on a picked or open card.
+    *Built; waiting on your review.*
 - [ ] Accessible and in any language before going on: screen readers work well with Pico; enough
   visual control (more contrast for every theme, colours for every kind of colour blindness);
   every word translatable.
@@ -218,7 +231,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
     place of Add option); a line sets the row being added apart from those kept.
 - [x] Settings has no descriptions under its settings: Developer mode's is gone, and Feedback just
   says how many comments.
-- [ ] Developer mode, turned on in Settings → General → Developer: as much telemetry as we can
+- [x] Developer mode, turned on in Settings → General → Developer: as much telemetry as we can
   get, to debug and improve the app; ids on what's shown, so a screenshot lets an AI agent find
   the exact card in the db; and a feedback button beside Snooze for comments to go over later,
   never used by the AI agent in the app. Built: ids on every row (and an open card's seq, time and
@@ -226,7 +239,9 @@ Everything asked for, in order, ticked when it's done. The design they come from
   popups, card actions, slow frames, errors from every window and process, process metrics; what's
   typed only as "char"); developer/feedback.jsonl, each comment with the card as it was, outside
   hub.db. All on this Mac. README → Developer mode says how to read them.
-  *Built; waiting on your review.*
+  Checked against what it has kept on this Mac (since 12 Dec): telemetry, typed keys only as
+  "char", feedback with its card; the one error it caught (a pasted screenshot the panel wouldn't
+  show) was already fixed in d2914f4.
 - [x] Bug: hovering over cards and menus didn't highlight them. A card a click would open is shaded
   as the pointer goes over it (half the picked one's shade); a menu's or list's item is shaded as
   it's highlighted, by the pointer or ↑/↓ (it was shaded only while focused, and the pointer
@@ -327,3 +342,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
 - [x] From /check: one popup surface, link button and shadow colour in the CSS.
 - [x] Profile the app and make it faster.
 - [x] Make only the inbox's rows in sight (Find, opening a card).
+- [ ] Try Tauri instead of Electron, if it would make Pico faster. Not started: the budgets it was
+  for pass now (opening a card 16–17 ms, Find 12–21 ms, under 20.8), and Tauri draws with Safari's
+  engine (WebKit), whose layout isn't known to be faster; a test of the inbox in WebKit first, if
+  wanted, before porting anything.

@@ -10,6 +10,7 @@ test('a long message shows its start, and all of it with Show all', async () => 
   const message = await hear(dir, { source: 'slack', name: 'Sam Ortiz', person: 'person:sam', text: long })
   await putUp(dir, { kind: 'note', priority: 'p2', title: 'Sam sent the notes', from: [message.key] })
   await view.getByTestId('card').locator('.card-head').click()
+  await view.getByTestId('tab-said').click()
   const said = view.getByTestId('said')
   await expect(said.locator('blockquote')).not.toContainText('The end.')
   await said.getByTestId('show-all').click()

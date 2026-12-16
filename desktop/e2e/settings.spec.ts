@@ -159,7 +159,7 @@ const partsOf = (where: Page | ReturnType<Page['getByTestId']>) =>
   where
     .getByTestId('card')
     .first()
-    .locator('.card-head .parts:not(.more-line) > *')
+    .locator('.card-head :is(.lead-parts, .parts:not(.more-line)) > *')
     .evaluateAll((els) =>
       els.flatMap((el) => {
         const names = {

@@ -100,27 +100,36 @@ test('open, a card shows the message it came from quoted, its PRs with how they 
   const prompt = view.getByTestId('prompt')
   await prompt.press('ArrowDown')
   await prompt.press('ArrowRight')
+  // Under its tabs, each saying how many it holds, one open at a time.
+  await expect(view.locator('.card-tab')).toHaveText(['Details1', 'Messages1', 'PRs and issues2', 'People2'])
   const about = view.getByTestId('card-about')
+  await expect(about).toHaveCount(0)
+  await view.getByTestId('tab-details').click()
   await expect(about.locator('.where')).toHaveText('Work · platform › auth')
+  await view.getByTestId('tab-said').click()
+  await expect(about.locator('.where')).toHaveCount(0)
   await expect(about.getByTestId('said').locator('figcaption')).toContainText('Sam Ortiz in #mobile')
   await expect(about.locator('blockquote')).toHaveText(
     'Can the auth change land Monday instead?\nOur release goes out Friday.',
   )
+  await view.getByTestId('tab-refs').click()
   await expect(about.getByTestId('ref')).toHaveText([
     "#527Tokens can't carry the tenantOpen",
     '#530New token formatOpen',
   ])
   await expect(about.getByTestId('ref').last()).toHaveClass(/closes/)
-  // The issue starts where the rest does; its PR a step in from it.
+  // The issue starts where the rest of the card does; its PR a step in from it.
   const [issue, pull] = await about
     .getByTestId('ref')
     .evaluateAll((els) => els.map((el) => el.querySelector('svg')!.getBoundingClientRect().left))
-  const where = await about.locator('.where svg').evaluate((el) => el.getBoundingClientRect().left)
-  expect(issue).toBe(where)
+  const start = await view.getByTestId('card-body').evaluate((el) => el.getBoundingClientRect().left)
+  expect(issue).toBe(start)
   expect(pull).toBeGreaterThan(issue)
   await expect(about.locator('.checks.failing')).toHaveCount(1)
+  await view.getByTestId('tab-people').click()
   await expect(about.locator('.people-list li')).toHaveText(['AKAna Kovač', 'SOSam Ortiz'])
 
+  await view.getByTestId('tab-said').click()
   await about.getByTestId('said-link').click()
   await expect
     .poll(() => app.evaluate(() => (globalThis as { opened?: string[] }).opened))
@@ -262,6 +271,7 @@ test('a person under the pointer says who they are; More about them, or a click,
   await expect(view.getByTestId('prompt')).toBeFocused()
 
   // A click on someone opens their card at once; one Pico knows little of says so.
+  await view.getByTestId('tab-people').click()
   await view.getByTestId('card-about').locator('[data-preview="person:ana"]').click()
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText("Pico hasn't learned more about Ana yet.")

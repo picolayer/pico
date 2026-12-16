@@ -42,10 +42,14 @@ test('cards show above what you said, most urgent first, and stay new until open
   await prompt.press('ArrowDown')
   await prompt.press('ArrowRight')
   const body = view.getByTestId('card-body')
-  await expect(body).toContainText('lock timeout')
   await expect(body).toContainText('The lock is gone now.')
-  await expect(body).toContainText('Suggested: Retry. Nothing was applied.')
-  await expect(view.getByTestId('action')).toHaveText(['Retry', 'Roll back⌘2'])
+  // Each option a button, the suggested one saying why; the facts under Details.
+  await expect(view.getByTestId('action')).toHaveText(['RetryNothing was applied.', 'Roll back⌘2'])
+  await expect(view.getByTestId('why')).toHaveText('Nothing was applied.')
+  await expect(body).not.toContainText('lock timeout')
+  await view.getByTestId('tab-details').click()
+  await expect(view.getByTestId('card-about')).toContainText('lock timeout')
+  await expect(prompt).toBeFocused()
   // Each action's key, drawn on its button and said with the card.
   await expect(view.getByTestId('action').first().locator('kbd svg')).toBeVisible()
   const picked = view.locator('[role=option][aria-selected=true]')
@@ -216,4 +220,41 @@ test('the rightmost button puts a card away, nothing more to do: a note Done, a 
   await expect(note.getByTestId('finish')).toHaveAttribute('title', 'Done')
   await note.getByTestId('finish').click()
   await expect.poll(async () => (await cards(view))[1][1]).toBe('held')
+})
+
+test("a decision's options show their words whole, however many, each as wide as the others; a note's Done as wide as its words", async () => {
+  const { view, dir } = await launch({ view: 'window' })
+  const long =
+    'Ship the new token format today behind a flag that is off for the mobile app, and turn it on for everyone once their Friday release is out'
+  await putUp(dir, {
+    kind: 'choice',
+    priority: 'p1',
+    title: 'Can the auth change wait?',
+    options: [
+      { id: 'flag', label: long },
+      { id: 'wait', label: 'Wait until Monday' },
+    ],
+    suggested: 'wait',
+  })
+  await putUp(dir, green)
+  await expect(view.getByTestId('card')).toHaveCount(2)
+  const prompt = view.getByTestId('prompt')
+  await prompt.press('ArrowDown')
+  await prompt.press('ArrowRight')
+  const [first, second] = await view
+    .getByTestId('action')
+    .evaluateAll((els) =>
+      els.map((el) => ({ ...el.getBoundingClientRect().toJSON(), cut: el.scrollWidth > el.clientWidth })),
+    )
+  expect(first.cut).toBe(false)
+  // On more than one line, and as wide as the short one.
+  expect(first.height).toBeGreaterThan(second.height * 1.4)
+  expect(first.width).toBe(second.width)
+  await expect(view.getByTestId('action').first()).toContainText(long)
+
+  await view.getByTestId('card').last().locator('.card-head').click()
+  await expect(view.getByTestId('action')).toHaveText(['Done'])
+  const done = (await view.getByTestId('action').boundingBox())!
+  const body = (await view.getByTestId('card-body').boundingBox())!
+  expect(done.width).toBeLessThan(body.width / 2)
 })

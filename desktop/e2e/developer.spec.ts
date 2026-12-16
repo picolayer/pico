@@ -69,7 +69,7 @@ test('Settings → Inbox → Cards lists the id among the parts in developer mod
   // Ahead of the rest by default, in the preview as on the rows.
   await expect(s.locator('.part').first()).toHaveAttribute('data-testid', 'part-id')
   await expect(s.getByTestId('card-preview').getByTestId('dev-id').first()).toHaveText('c12')
-  const lead = () => v.getByTestId('card').locator('.parts > *').first()
+  const lead = () => v.getByTestId('card').locator('.card-head > [aria-hidden] > *').first()
   await expect(lead()).toHaveClass(/dev-id/)
 
   const handle = s.getByTestId('move-id')
