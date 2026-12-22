@@ -359,3 +359,11 @@ Everything asked for, in order, ticked when it's done. The design they come from
   whole to "Pico Legacy" the first time (Pico Legacy.app no longer finds it), then what was in
   pico-next is moved in, the hub stopped first.
 - [x] `bun run profile` only for a release, and only once you've said yes: not after every change.
+- [x] Import the ideas from the design chats (`pico-ideas.md`) and reconcile them with the plan:
+  model.md → The design chats, reconciled. What this Pico keeps, what the chats add, what Pico
+  Legacy did that the plan never said, and two questions added to its open ones.
+- [ ] From the design chats, yours and not in this Pico yet, each when its feature comes:
+  - [ ] A production problem goes ahead of your own message, and Pico says so at once.
+  - [ ] Alerts, people asking and a vendor's outage email about one problem are one thread.
+  - [ ] Slack, email and other messages as cards with a reply drafted, the ones that need you most
+    first.

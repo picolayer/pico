@@ -1541,6 +1541,90 @@ To fold into the concepts above as each is settled:
 - **Jev**: Yes, the decision model; other decision models should work too.
 
 
+## The design chats, reconciled (2026-12-21)
+
+The ideas from Pico's two design chats (the lead agent, 2 December; agent harnesses, 14 December),
+held against this document. The first came before Pico Legacy, so most of it was built there or is
+decided above. What's here is where the two differ, and what the chats add.
+
+*In Legacy* means the previous app does it (branch `legacy`) and this document never said so, so
+the rewrite could have lost it. Ideas marked *(yours)* you raised; the rest Claude suggested, and
+being listed doesn't make them agreed.
+
+### Where they differ
+
+| The chats | Here | What stands |
+|---|---|---|
+| You see and decide on **situations**, with signals under them | Cards ask; threads hold the story | Here. A situation is a thread, a signal an event. |
+| A **brief** in four sections: needs you, in progress, done, blocked | The inbox, a line for running work, History | Here. Blocked work is a card when you can unblock it, and the lead's problem when you can't. |
+| The lead has a memory file with an index, and **compacts its context** all the time *(yours)* | No long sessions | Here, for the same end: each lead step starts fresh from state built from the log, so there's nothing to compact. The index and the details are projections, not files; the decision log is outcomes and policies. |
+| Your answer goes **back to the worker** that asked | An answer starts a new run, with the handover | Here (a permission is the one exception). |
+| A decision has **2–3 options** | As many as it really has, each in full | Here. |
+| **Monitoring severity** is set by fixed rules, never a model | Triage may go to a decision model | Both: rules come first, and an alert's severity stops there. Decision models get what rules can't settle. |
+| **Nothing is sent as you** without approval; perhaps "got it, looking" one day | The same, with an auto-reply while you're away, once you approve it | Here. A narrow auto-send is one more policy, off until you turn it on. |
+| **Fully ephemeral**: the model gets no history and finds everything itself *(yours)* | Ephemeral runs, handed what their step needs, with a tool to ask for more | Here. The chat decided nothing, and expected a fully stateless agent to miss what it doesn't know to look for. What it adds is under Context, below. |
+| A **build order**, from the store up | One feature at a time | Here. Kept from the chats: the restart test comes with the lead's first version. |
+
+### What they add
+
+**The lead's queue**
+
+| Idea | In the model | Status |
+|---|---|---|
+| Levels by what something is about: P0 production down, a security problem, or you saying stop; P1 a decision that blocks work, or a direct question; P2 routine reports and ordinary messages; P3 housekeeping | Rules on events, with no model, set the order the lead takes them in. | in Legacy |
+| Your own message isn't always first *(yours)* | A production alert goes ahead of a status question, and Pico says so at once: "Handling … first; your message is queued." | in Legacy |
+| Waiting things move up, so nothing starves | An event rises a level for every so many minutes it waits. | in Legacy |
+| Mark anything urgent | An intent on a card or a request that raises its level. | new |
+| A P0 starts an incident run, and the lead stays free | An incident playbook: investigate, read-only; put up the card; keep the thread current. The lead only routes. | new |
+| Questions about how things stand never wait behind other work | A read-only step beside the queue answers them from the projections. (Legacy's brief needed no model, but a question in words about Pico's own work waited for the lead.) | partly built |
+| The restart test: a fresh lead carries on from what's stored, and nothing else | Stop the hub in the middle of work and start it again; what you see is the same, and the next answer lands. | in Legacy |
+
+**Threads, messages and notifications**
+
+| Idea | In the model | Status |
+|---|---|---|
+| One problem, many streams *(yours)*: alerts, people asking in a channel and a vendor's outage email are one thing | One thread. Rules find the likely ones (shared entities, close in time, one relies on the other), a decision model or the lead picks, and if none fits it starts its own. | partly built |
+| A map of what depends on what | The map Learning keeps of your work and everything it relies on, used for grouping too: that's how a vendor's outage joins your own errors. Kept current from repos and infrastructure code, corrected by you. | new |
+| Say it when it changes, not per message | A thread's open note is updated in place, and notifies again only when the understanding, the state or the ask changes. | partly built |
+| One reply to everyone who asked *(replies are yours)* | One approval card with a `send_message` per conversation, each shown; drop any before you approve. | new |
+| A problem's urgency grows with the people it affects | A thread takes the highest urgency among its cards, raised as more people are affected or ask. | new |
+| Messages ranked for you *(yours)*: a direct question, someone blocked, a deadline, how long it's waited | Kept on the message's event, and read by the rules that set the card's urgency. (Legacy looked only at how it reached you: a DM or mention, or a thread or channel.) | partly built |
+| What needs nothing from you takes one line ("12 to know about") | Low notes from others gather in one row that opens. | new |
+| Notifications by level | P0 at once; P1 soon, those close together as one; P2 and P3 only wait in the inbox. | in Legacy |
+| Summaries of summaries lose details | A thread's understanding is rebuilt from its events now and then, not from its last version. | new |
+
+**Context**
+
+| Idea | In the model | Status |
+|---|---|---|
+| A small core every run gets, whatever its step | The context builder always includes your standing limits ("don't touch production"), what was decided and what was turned down, your corrections, the last thing or two you said word for word, and a list of what else there is to ask for. An agent can't look for a rule it has never heard of. | new |
+| Writing back is part of the work | A run isn't done until its handover is, with the options turned down and the corrections you gave; the hub checks it, as it does the report's format. | new |
+| Measure what gets missed | Benchmarks count corrections broken again later, and facts that were kept but never looked up: the second says whether to fix the search or the memory. | new |
+
+**Playbooks**
+
+| Idea | In the model | Status |
+|---|---|---|
+| Try two ways, keep the better | A step run twice, side by side in workspaces of their own; tests or a reviewer pick, and why the other lost is kept. | new |
+| A path that always goes the same way becomes code | Learn once, for playbook steps: once its runs agree, a step becomes a script tested on them, and the model does only what varied. | new |
+
+### Already here, and left out
+
+- **Already here.** The combination the harness chat recommends (steps controlled by code, an
+  event log as the state, context pushed to each call, a separate checker) is this design:
+  playbooks, the log, the context builder and the adversarial reviewer.
+- **Not Pico's to choose**: how an agent works inside its run (writing code as its actions, calling
+  itself on pieces of a big input). That's the agent's.
+- **Left out**: agents with no lead, sharing a board or writing to each other (one lead is the
+  point), and tree search (trying two ways covers it).
+- **Not imported**: the proposed instructions and scheduled tasks for a Claude project, which you
+  never accepted, and the links to your other projects, since this repo is public.
+- **To read when the lead and the context builder are built** (as the chats described them, not
+  checked since): the Ralph loop ([Thoughtworks](https://www.thoughtworks.com/de-de/radar/techniques/ralph-loop),
+  [iannuttall/ralph](https://github.com/iannuttall/ralph), [dabit3/ralph](https://github.com/dabit3/ralph)),
+  Anthropic's [memory tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool.md),
+  [CoS](https://github.com/grinnan/cos) and [Claude Code's agent teams](https://code.claude.com/docs/en/agent-teams).
+
 ## Keep what works
 
 This is not a rewrite from scratch. Most of what Pico does today is right, and much of it came
@@ -1630,6 +1714,13 @@ a watch, for one kind of thing.
 - **One open note per thread?** "The same card never appears twice" could be a rule: a new note in
   a thread replaces its open note (outcome: replaced); choices and approvals stay separate, since
   each needs its own answer. Proposed: yes; it replaces most card merging with a rule.
+
+- **Does who sent it count?** The chats say urgency is about the subject, not the sender, and then
+  put "someone important" at P1. Proposed: the subject sets the level; a direct question from a
+  person you've marked important goes up one, and a name alone never makes a P0.
+- **What may the lead do alone on day one?** Proposed: read, and work in a workspace of its own.
+  Anything others would see (a push, a PR, a message) or that can't be undone asks you first, until
+  a policy of yours says otherwise.
 
 - **"Thread" or another word?** Pico's thread is bigger than a Slack thread and can contain
   several. Proposed: keep "thread" (it's what you see), and call Slack's "conversations" inside
