@@ -1,0 +1,39 @@
+[package]
+name = "pico-agents"
+description = "Talk to coding agents (Claude Code; others later) through one session type"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Test doubles: the scripted backend and the `fake-claude` transcript replayer.
+testkit = []
+
+[dependencies]
+async-trait = "0.1"
+claude-codes = { version = "=2.1.336", default-features = false, features = ["types"] }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", features = ["process", "io-util", "sync", "rt", "time", "macros"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process"] }
+
+[dev-dependencies]
+# The client features expose `claude_codes::version`, which the contract test checks TESTED_VERSION against.
+claude-codes = { version = "=2.1.336", default-features = false, features = ["types", "async-client"] }
+pico-agents = { path = ".", features = ["testkit"] }
+tempfile.workspace = true
+tokio = { version = "1", features = ["full"] }
+
+[[bin]]
+name = "fake-claude"
+required-features = ["testkit"]
+
+[[test]]
+name = "claude_backend"
+required-features = ["testkit"]

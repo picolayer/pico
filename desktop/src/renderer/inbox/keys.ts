@@ -2,8 +2,8 @@
 
 import type { KeyboardEvent } from 'react'
 import type { Messages } from '../../shared/i18n'
-import { type Action, type Lens, type PanelState, lastHeld, openCard } from '../../shared/panel'
-import { type Answer, type Card, actions, primary } from '../../shared/protocol'
+import { type Action, type Lens, type PanelState, going, lastHeld, openCard, pickedRequest } from '../../shared/panel'
+import { type Answer, type Card, type Request, type Task, actions, primary } from '../../shared/protocol'
 import type { ComposerHandle } from './composer/Composer'
 import type { Popup } from './Lens'
 
@@ -32,6 +32,8 @@ interface InboxKeys {
   answer: (card: Card, answer: Answer) => void
   undo: (card: Card) => void
   open: (card: Card) => void
+  retry: (request: Request) => void
+  stop: (key: string, task: Task) => void
   /** Put Pico away, where it goes away. */
   dismiss?: () => void
 }
@@ -64,6 +66,14 @@ export function inboxKey(e: KeyboardEvent<HTMLDivElement>, c: InboxKeys): void {
       if (a) {
         e.preventDefault()
         c.answer(card, a.answer)
+      }
+    } else if (e.key === '.' && !e.shiftKey) {
+      // As it stops things across the Mac: the work under what's picked.
+      const said = pickedRequest(c.state)
+      const work = going(said?.outcome ?? null)
+      if (said && work.length > 0) {
+        e.preventDefault()
+        for (const task of work) c.stop(said.request.key, task)
       }
     } else if (e.code === 'KeyZ' && !e.shiftKey && !typed) {
       const held = lastHeld(c.state)
@@ -113,5 +123,11 @@ export function inboxKey(e: KeyboardEvent<HTMLDivElement>, c: InboxKeys): void {
     const main = card && primary(card)
     if (card && main) c.answer(card, main)
     else if (pickedCard && !card) c.open(pickedCard)
+    else if (!card) {
+      const said = pickedRequest(c.state)
+      const up = said?.outcome?.work.find((w) => w.card?.state === 'up')?.card
+      if (said?.outcome?.failed) c.retry(said.request)
+      else if (up) c.open(up)
+    }
   }
 }

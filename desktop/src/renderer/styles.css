@@ -510,8 +510,111 @@ button.icon.listening {
   border-radius: var(--r-row);
 }
 
-.row.selected {
+.row.selected,
+.said.selected {
   background: var(--pico-selected);
+}
+
+/* Something you said, with what came of it under it: shaded as one when it's picked. */
+.said {
+  border-radius: var(--r-row);
+}
+
+.said > .row.selected {
+  background: none;
+}
+
+.under {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  /* Its words start where what you said does: past the row's edge, its priority's place and dot. */
+  padding-inline: calc(var(--row-pad-inline) + 2 * 0.875rem + 2 * var(--space-md)) var(--row-pad-inline);
+  padding-block-end: var(--row-pad-block);
+  /* Closer to what you said than the next row is. */
+  margin-block-start: calc(-1 * var(--space-xs));
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.under p {
+  margin: 0;
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.under .went-wrong {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-md);
+  color: var(--pico-red);
+}
+
+.under .went-wrong .link {
+  color: var(--pico-text);
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.task .mark {
+  flex: none;
+  color: var(--pico-dim);
+}
+
+.task[data-state='working'] .mark,
+.task[data-state='asking'] .mark {
+  color: var(--pico-accent);
+}
+
+.task[data-state='failed'] .mark,
+.task[data-state='blocked'] .mark {
+  color: var(--pico-red);
+}
+
+.task-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) {
+  .task[data-opens]:hover .task-title {
+    text-decoration: underline;
+  }
+}
+
+.task-project,
+.task-state {
+  flex: none;
+  color: var(--pico-dim);
+}
+
+.task-state {
+  margin-inline-start: auto;
+}
+
+.task .stop {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--r-row);
+  color: var(--pico-dim);
+}
+
+@media (hover: hover) {
+  .task .stop:hover {
+    background: var(--pico-selected);
+    color: var(--pico-text);
+  }
 }
 
 .dot {
@@ -1460,6 +1563,7 @@ button.icon[data-popup-open] {
 .card-body p {
   margin: 0;
   line-height: 1.45;
+  white-space: pre-wrap;
   user-select: text;
 }
 
@@ -1525,6 +1629,13 @@ button.icon[data-popup-open] {
 
 .option-label {
   font-weight: 500;
+}
+
+.option-detail {
+  font-size: var(--small);
+  color: var(--pico-muted);
+  /* What it does, then what speaks for and against it: a line each. */
+  white-space: pre-line;
 }
 
 .option-why {

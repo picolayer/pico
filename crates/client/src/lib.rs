@@ -4,7 +4,7 @@
 use anyhow::{Context as _, Result, bail};
 use pico_protocol::{
     Answer, Attachment, Card, CardContent, Entity, Health, Heard, Key, Listening, Message, Patch, Problem, Request,
-    Say, SetField, Snooze, TextHash, View,
+    Say, SetField, Snooze, Task, TextHash, View,
 };
 use serde::de::DeserializeOwned;
 use std::io::{BufRead as _, BufReader};
@@ -131,6 +131,16 @@ impl Client {
     /// Bring snoozed card `key` back now.
     pub fn unsnooze(&self, key: &Key) -> Result<Card> {
         read(self.post(&format!("/v1/cards/{key}/unsnooze")).send_empty()?)
+    }
+
+    /// Try again with something you said that couldn't be dealt with.
+    pub fn retry(&self, key: &Key) -> Result<Request> {
+        read(self.post(&format!("/v1/requests/{key}/retry")).send_empty()?)
+    }
+
+    /// Stop a task.
+    pub fn stop_task(&self, key: &Key) -> Result<Task> {
+        read(self.post(&format!("/v1/tasks/{key}/stop")).send_empty()?)
     }
 
     /// Ask the hub to stop: it finishes what's under way, ends the streams and exits.

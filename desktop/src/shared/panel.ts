@@ -9,9 +9,12 @@ import {
   type Patch,
   type Priority,
   type Problem,
+  type Request,
+  type Task,
   type View,
   apply,
   isNew,
+  isOver,
   preview,
 } from './protocol'
 import type { Messages } from './i18n'
@@ -124,13 +127,45 @@ export type Action =
   /** Look at the inbox another way. */
   | { type: 'lens'; lens: Partial<Lens> }
 
-export type RowState = { kind: 'sending' } | { kind: 'failed'; why: Problem } | { kind: 'kept'; at: number }
+/** Where something you said is: on its way to the hub, not sent, with Pico (not dealt with yet),
+ * or kept. */
+export type RowState =
+  | { kind: 'sending' }
+  | { kind: 'failed'; why: Problem }
+  | { kind: 'waiting' }
+  | { kind: 'kept'; at: number }
+
+/** A piece of work under what you said, and the card it has up, if any. */
+export interface Work {
+  task: Task
+  card: Card | null
+}
+
+/** What came of something you said, shown under it. */
+export interface Outcome {
+  /** What Pico said back, unless the work says it all. */
+  reply: string | null
+  /** Why Pico couldn't deal with it: it can be tried again. */
+  failed: Problem | null
+  work: Work[]
+}
+
+/** What the lead says when all it did was hand work off: the work, shown under it, says as much. */
+const HANDED_OFF = 'On it.'
 
 /** A row, whether it shows (it's found and not filtered out), and the group it starts, if it's the
  * first of one to show. */
 export type Row = (
   | { kind: 'card'; id: string; card: Card }
-  | { kind: 'request'; id: string; text: string; files: string[]; state: RowState }
+  | {
+      kind: 'request'
+      id: string
+      text: string
+      files: string[]
+      state: RowState
+      /** Null while there's nothing to show under it. */
+      outcome: Outcome | null
+    }
 ) & {
   heads: Group | null
   shows: boolean
@@ -151,7 +186,7 @@ interface Entry {
   snoozed: boolean
   /** Everything it says, in lower case, for finding. */
   words: string
-  of: { card: Card } | { pending: Pending } | { text: string; files: string[]; at: number }
+  of: { card: Card } | { pending: Pending } | { request: Request; files: string[]; outcome: Outcome | null }
 }
 
 /** Each card's words, worked out once: a card changed is a new object. */
@@ -170,6 +205,26 @@ function cardWords(c: Card): string {
     wordsOf.set(c, words)
   }
   return words
+}
+
+/** The work each thing you said started, the first first, by what you said: none for most. */
+function workOf(view: View): Map<string, Work[]> {
+  const cards = new Map(view.cards.flatMap((c) => (c.task ? [[c.task, c] as const] : [])))
+  const all = new Map<string, Work[]>()
+  for (const task of view.tasks.toReversed()) {
+    if (!task.request) continue
+    const work = { task, card: cards.get(task.key) ?? null }
+    all.set(task.request, [...(all.get(task.request) ?? []), work])
+  }
+  return all
+}
+
+function outcomeOf(r: Request, work: Work[]): Outcome | null {
+  const h = r.handling
+  const said = h?.type === 'handled' && h.reply !== undefined ? preview(h.reply) : null
+  const reply = work.length > 0 && said === HANDED_OFF ? null : said
+  const failed = h?.type === 'failed' ? h.why : null
+  return reply || failed || work.length > 0 ? { reply, failed, work } : null
 }
 
 const RANK: Record<Level, number> = { p0: 0, p1: 1, p2: 2, p3: 3, none: 4 }
@@ -194,6 +249,7 @@ let lastOrder:
 
 function orderOf(s: PanelState): { entry: Entry; shows: boolean }[] {
   const { lens } = s
+  const work = workOf(s.view)
   const all: Entry[] = [
     ...s.view.cards.map((card): Entry => ({
       id: card.key,
@@ -217,17 +273,22 @@ function orderOf(s: PanelState): { entry: Entry; shows: boolean }[] {
       words: [p.text, ...p.files].join(' ').toLowerCase(),
       of: { pending: p },
     })),
-    ...s.view.requests.map((r): Entry => ({
-      id: r.key,
-      type: 'request',
-      level: 'none',
-      at: r.at,
-      seq: r.seq,
-      fresh: false,
-      snoozed: false,
-      words: [preview(r.text), ...(r.files ?? []).map((f) => f.name)].join(' ').toLowerCase(),
-      of: { text: preview(r.text), files: (r.files ?? []).map((f) => f.name), at: r.at },
-    })),
+    ...s.view.requests.map((r): Entry => {
+      const files = (r.files ?? []).map((f) => f.name)
+      const outcome = outcomeOf(r, work.get(r.key) ?? [])
+      const under = outcome ? [outcome.reply ?? '', ...outcome.work.map((w) => w.task.title)] : []
+      return {
+        id: r.key,
+        type: 'request',
+        level: 'none',
+        at: r.at,
+        seq: r.seq,
+        fresh: false,
+        snoozed: false,
+        words: [preview(r.text), ...files, ...under].join(' ').toLowerCase(),
+        of: { request: r, files, outcome },
+      }
+    }),
   ]
   const terms = lens.find.toLowerCase().split(/\s+/).filter(Boolean)
   const shows = (e: Entry) =>
@@ -278,14 +339,16 @@ export function rows(s: PanelState, now: number): Row[] {
           : now - p.at < SLOW_MS
             ? { kind: 'kept', at: p.at }
             : { kind: 'sending' }
-      return { kind: 'request', id: e.id, text: p.text, files: p.files, state, heads, shows }
+      return { kind: 'request', id: e.id, text: p.text, files: p.files, state, outcome: null, heads, shows }
     }
+    const { request, files, outcome } = e.of
     return {
       kind: 'request',
       id: e.id,
-      text: e.of.text,
-      files: e.of.files,
-      state: { kind: 'kept', at: e.of.at },
+      text: preview(request.text),
+      files,
+      state: request.handling?.type === 'waiting' ? { kind: 'waiting' } : { kind: 'kept', at: request.at },
+      outcome,
       heads,
       shows,
     }
@@ -304,10 +367,22 @@ export function label(t: Messages, state: RowState, now: number): string {
       return t.spoken.sending
     case 'failed':
       return t.spoken.couldntSend(whyOf(t, state.why))
+    case 'waiting':
+      return t.work.waiting
     case 'kept':
       return ago(t, state.at, now)
   }
 }
+
+/** The thing you said that's picked, with what came of it (the keys act on it), if one is. */
+export function pickedRequest(s: PanelState): { request: Request; outcome: Outcome | null } | null {
+  const of = ordered(s).find(({ entry }) => entry.id === s.selected)?.entry.of
+  return of && 'request' in of ? of : null
+}
+
+/** The work of `outcome` that can still be stopped. */
+export const going = (outcome: Outcome | null): Task[] =>
+  (outcome?.work ?? []).map((w) => w.task).filter((task) => !isOver(task))
 
 /** The card open now, if it's still in the inbox and up (an answered one folds away). */
 export function openCard(s: PanelState): Card | null {

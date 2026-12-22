@@ -1,7 +1,8 @@
 // The real app, as the tests run it: built (out/), launched by Playwright with its windows never
 // shown, its own data folder, and its own hub on a free port, stopped when the app quits.
 
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +13,32 @@ import type { Card, CardContent, Entity, FieldValue, Message, Request, View } fr
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const hubExe = resolve(desktop, '../target/release/pico-hub')
+
+/** For `launch`'s env: a hub with a home folder of its own, where the stand-in for Claude does the
+ * work by what it's told (scripts/acting-claude says how). `projects` are repos it finds there. */
+export function withStandIn(projects: string[] = []): Record<string, string> {
+  const home = mkdtempSync(join(tmpdir(), 'pico-home-'))
+  for (const name of projects) {
+    const repo = join(home, 'Developer', name)
+    mkdirSync(repo, { recursive: true })
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: repo })
+    git('init', '-q', '-b', 'main')
+    git('config', 'user.name', 'Test')
+    git('config', 'user.email', 'test@example.com')
+    git('commit', '-q', '--allow-empty', '-m', 'Start')
+  }
+  // Only the hub's home: macOS looks for the app's keychain in the app's.
+  const hub = join(home, 'hub')
+  writeFileSync(hub, `#!/bin/sh\nHOME='${home}' SHELL=/bin/sh exec '${hubExe}' "$@"\n`, { mode: 0o755 })
+  return {
+    PICO_HUB_EXE: hub,
+    PICO_CLAUDE: resolve(desktop, '../scripts/acting-claude'),
+    PICO_WORK: join(home, 'work'),
+    // An answer counts almost at once, not after the seconds it can be taken back in.
+    PICO_HOLD_MS: '50',
+  }
+}
 
 export interface Running {
   app: ElectronApplication
@@ -63,7 +90,16 @@ export async function launch(opts: LaunchOptions = {}): Promise<Running> {
     // PICO_CHROMIUM: Chromium switches to try (say, a GPU backend), in profiles.
     args: ['.', ...(opts.args ?? []), ...(process.env.PICO_CHROMIUM?.split(' ').filter(Boolean) ?? [])],
     cwd: desktop,
-    env: { ...process.env, PICO_TEST: '1', PICO_DIR: dir, PICO_HUB_PORT: '0', PICO_HUB_EXE: hubExe, ...opts.env },
+    env: {
+      ...process.env,
+      PICO_TEST: '1',
+      PICO_DIR: dir,
+      PICO_HUB_PORT: '0',
+      PICO_HUB_EXE: hubExe,
+      // Never the real Claude: what's said is only kept, unless a test names a stand-in.
+      PICO_CLAUDE: 'off',
+      ...opts.env,
+    },
   })
   launched.push(app)
   const view = await page(app, PAGES[opts.view ?? 'spotlight'])

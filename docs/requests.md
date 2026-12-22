@@ -367,3 +367,15 @@ Everything asked for, in order, ticked when it's done. The design they come from
   - [ ] Alerts, people asking and a vendor's outage email about one problem are one thread.
   - [ ] Slack, email and other messages as cards with a reply drafted, the ones that need you most
     first.
+- [ ] Make this Pico match Pico Legacy, feature by feature ([features.md](features.md) has the
+  order and what's left):
+  - [ ] 1. Say it, and Pico does it: the lead, work in Claude Code, questions, permissions and
+    results as cards, stopping, trying again. *Built; waiting on your review.*
+  - [ ] 2. Finishing work.
+  - [ ] 3. Deciding faster.
+  - [ ] 4. Seeing the work.
+  - [ ] 5. Agents and usage.
+  - [ ] 6. Slack.
+  - [ ] 7. Notifications.
+  - [ ] 8. What Pico knows.
+  - [ ] 9. The iPhone.

@@ -30,7 +30,36 @@ export interface Request {
   files?: Attachment[]
   /** The people and things you mentioned, by entity key (none: absent). */
   about?: string[]
+  /** What Pico made of it (absent: it was only kept). */
+  handling?: Handling
 }
+
+/** What Pico made of something you said: not got to yet; dealt with (its words back, if any); or
+ * why it couldn't be, to try again. */
+export type Handling = { type: 'waiting' } | { type: 'handled'; reply?: Text } | { type: 'failed'; why: Problem }
+
+/** Where work is: its next run is to start; one is on it (it may have a card up, asking to do
+ * something); it asked you something, or can't go on (a card says what, or why); or it's over. */
+export type TaskState = 'queued' | 'working' | 'asking' | 'blocked' | 'done' | 'failed' | 'stopped'
+
+/** Something handed off, to get done. */
+export interface Task {
+  key: string
+  seq: number
+  title: string
+  /** When it was handed off, in ms since the epoch. */
+  at: number
+  /** What you said that started it, by key. */
+  request?: string
+  /** The project it's in, by name. */
+  project?: string
+  state: TaskState
+  /** Since when it's been so, in ms since the epoch. */
+  since: number
+}
+
+/** Nothing more happens to it unless you take it up again. */
+export const isOver = (task: Task): boolean => task.state === 'done' || task.state === 'stopped'
 
 /** A note is something to know (Done puts it away); a choice waits on your answer. */
 export type CardKind = 'note' | 'choice'
@@ -50,6 +79,8 @@ export type Block = { type: 'text'; text: Text } | { type: 'facts'; facts: Fact[
 export interface CardOption {
   id: string
   label: string
+  /** What taking it does, and what speaks for and against it, a line each. */
+  detail?: string
 }
 
 /** What you did with a card. */
@@ -163,6 +194,8 @@ export type Card = {
   sources?: Message[]
   /** Extensions' fields on it, by `extension/field`. */
   fields?: Record<string, FieldValue>
+  /** The work it's from, by key. */
+  task?: string
 } & CardState &
   CardContent
 
@@ -171,11 +204,17 @@ export interface View {
   cursor: number
   cards: Card[]
   requests: Request[]
+  /** Work handed off, newest first: the newest, and any older not over yet. */
+  tasks: Task[]
   /** Every entity, by key. */
   entities: Entity[]
 }
 
-export type Item = ({ item: 'request' } & Request) | ({ item: 'card' } & Card) | ({ item: 'entity' } & Entity)
+export type Item =
+  | ({ item: 'request' } & Request)
+  | ({ item: 'card' } & Card)
+  | ({ item: 'task' } & Task)
+  | ({ item: 'entity' } & Entity)
 
 /** One change: what's at `key` is now `value` (null: it's gone). */
 export interface Patch {
@@ -199,8 +238,10 @@ export interface Health {
 
 /** The most requests a view holds. */
 export const VIEW_LIMIT = 200
+/** The most tasks it holds whatever their state. */
+export const TASK_LIMIT = 200
 
-export const EMPTY_VIEW: View = { cursor: 0, cards: [], requests: [], entities: [] }
+export const EMPTY_VIEW: View = { cursor: 0, cards: [], requests: [], tasks: [], entities: [] }
 
 const RANK: Record<Priority, number> = { p0: 0, p1: 1, p2: 2, p3: 3 }
 
@@ -224,10 +265,14 @@ export function primary(card: Card): Answer | null {
 /** What you can do with a card, in order, with what each answers: its options, then a note's Done
  * (called `done`, in the language spoken). Each has its key: Return the primary one, ⌘ and its
  * place the others. */
-export function actions(card: Card, done: string): { label: string; answer: Answer; primary: boolean }[] {
+export function actions(
+  card: Card,
+  done: string,
+): { label: string; detail?: string; answer: Answer; primary: boolean }[] {
   const main = primary(card)
   const options = card.options.map((o) => ({
     label: o.label,
+    detail: o.detail,
     answer: { type: 'chose', option: o.id } satisfies Answer,
     primary: main?.type === 'chose' && main.option === o.id,
   }))
@@ -237,6 +282,16 @@ export function actions(card: Card, done: string): { label: string; answer: Answ
 /** `view` with `patch` applied, each list in its order; a patch at or before the cursor is already in. */
 export function apply(view: View, patch: Patch): View {
   if (patch.cursor <= view.cursor) return view
+  // A task's patch changes only the tasks.
+  if (/^t\d/.test(patch.key)) {
+    const tasks = view.tasks.filter((t) => t.key !== patch.key)
+    if (patch.value?.item === 'task') {
+      const { item: _, ...task } = patch.value
+      const at = tasks.findIndex((x) => x.seq < task.seq)
+      tasks.splice(at === -1 ? tasks.length : at, 0, task)
+    }
+    return { ...view, cursor: patch.cursor, tasks: tasks.filter((t, i) => i < TASK_LIMIT || !isOver(t)) }
+  }
   const requests = view.requests.filter((r) => r.key !== patch.key)
   const cards = view.cards.filter((c) => c.key !== patch.key)
   // An entity's patch changes only the entities: the rest stay the same lists.

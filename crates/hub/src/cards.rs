@@ -2,7 +2,7 @@
 //! answer it, held while the answer can be taken back, then closed and gone from the inbox (its
 //! outcome stays in the log). Snoozed, it's later: out of sight until its time, then up again.
 
-use crate::events::{Event, Kind};
+use crate::events::{Asks, Event, Kind};
 use crate::world::World;
 use pico_protocol::{Answer, Card, CardState, EntityKey, Key, card_order};
 use std::collections::{BTreeMap, HashMap};
@@ -17,6 +17,8 @@ fn field_name(extension: &EntityKey, field: &str) -> String {
 pub struct Cards {
     /// Every card not closed yet, by the sequence number of the event that put it up.
     open: HashMap<u64, Card>,
+    /// The work behind those that are from some, and what their options do.
+    asks: HashMap<u64, Asks>,
 }
 
 /// What's due for a card whose time has come, named by its sequence number.
@@ -32,8 +34,7 @@ impl Cards {
     /// Take in one event (`world` as of it); the key of the card it changed, if it changed one.
     pub fn apply(&mut self, e: &Event, world: &World) -> Option<Key> {
         let card = match &e.kind {
-            Kind::Said { .. } | Kind::Heard { .. } | Kind::Claimed { .. } | Kind::Reported { .. } => return None,
-            Kind::CardUp { card } => {
+            Kind::CardUp { card, asks } => {
                 // Its messages as they were said: they never change.
                 let sources = card
                     .from
@@ -48,8 +49,12 @@ impl Cards {
                     content: card.clone(),
                     sources,
                     fields: BTreeMap::new(),
+                    task: asks.as_ref().map(|a| Key::Task(a.task)),
                 };
                 self.open.insert(e.seq, up);
+                if let Some(asks) = asks {
+                    self.asks.insert(e.seq, asks.clone());
+                }
                 e.seq
             }
             Kind::CardOpened { card } => {
@@ -67,7 +72,8 @@ impl Cards {
                 self.open.get_mut(card)?.state = CardState::Up { new: false };
                 *card
             }
-            Kind::CardClosed { card, .. } => {
+            Kind::CardClosed { card, .. } | Kind::CardExpired { card } => {
+                self.asks.remove(card);
                 self.open.remove(card)?;
                 *card
             }
@@ -89,6 +95,7 @@ impl Cards {
                 self.open.get_mut(card)?.state = CardState::Up { new: true };
                 *card
             }
+            _ => return None,
         };
         Some(Key::Card(card))
     }
@@ -96,6 +103,19 @@ impl Cards {
     /// The card put up by event `seq`, if it's in the inbox.
     pub fn get(&self, seq: u64) -> Option<&Card> {
         self.open.get(&seq)
+    }
+
+    /// The work behind card `seq`, if it's from some.
+    pub fn asks(&self, seq: u64) -> Option<&Asks> {
+        self.asks.get(&seq)
+    }
+
+    /// The cards in the inbox from task `task`, oldest first.
+    pub fn of_task(&self, task: u64) -> Vec<&Card> {
+        let mut cards: Vec<&Card> =
+            self.asks.iter().filter(|(_, a)| a.task == task).filter_map(|(seq, _)| self.open.get(seq)).collect();
+        cards.sort_by_key(|c| c.seq);
+        cards
     }
 
     /// Every card in the inbox, in the order it shows them.

@@ -10,18 +10,23 @@ use std::sync::Arc;
 pub mod check;
 mod file;
 mod text;
+mod work;
 
 pub use file::{Attachment, FileHash, MAX_FILE, MAX_FILE_NAME, MAX_FILES, MAX_MENTIONS, OCTET_STREAM, media_type};
 pub use text::{INLINE_TEXT, MAX_TEXT, NotAHash, PREVIEW, Text, TextHash};
+pub use work::{Handling, TASK_LIMIT, Task, TaskState, newest_tasks};
 
 /// What names an item in the view, everywhere (the API's paths, patches, the log): `c` and the
 /// sequence number of the event that put a card up (`c34`), `m` and that of a message (`m12`:
-/// something you said, or heard from elsewhere), or an entity's own key (`person:U0123`).
-/// Written and read as that string.
+/// something you said, or heard from elsewhere), `t` and that of a task (`t15`), `r` and that of
+/// one of its runs (`r16`), or an entity's own key (`person:U0123`). Written and read as that
+/// string.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     Card(u64),
     Message(u64),
+    Task(u64),
+    Run(u64),
     Entity(EntityKey),
 }
 
@@ -30,6 +35,8 @@ impl fmt::Display for Key {
         match self {
             Key::Card(seq) => write!(f, "c{seq}"),
             Key::Message(seq) => write!(f, "m{seq}"),
+            Key::Task(seq) => write!(f, "t{seq}"),
+            Key::Run(seq) => write!(f, "r{seq}"),
             Key::Entity(key) => write!(f, "{key}"),
         }
     }
@@ -41,7 +48,7 @@ pub struct NotAKey(pub String);
 
 impl fmt::Display for NotAKey {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?} isn't a key: `c` or `m` and a number, or an entity's (`person:…`)", self.0)
+        write!(f, "{:?} isn't a key: `c`, `m`, `t` or `r` and a number, or an entity's (`person:…`)", self.0)
     }
 }
 
@@ -65,6 +72,8 @@ impl FromStr for Key {
         match kind {
             "c" => Ok(Key::Card(seq)),
             "m" => Ok(Key::Message(seq)),
+            "t" => Ok(Key::Task(seq)),
+            "r" => Ok(Key::Run(seq)),
             _ => Err(not()),
         }
     }
@@ -545,6 +554,9 @@ pub struct Request {
     /// The people and things you mentioned (`@Ana`), by key.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub about: Vec<EntityKey>,
+    /// What Pico made of it (none: it was only kept, Pico not acting on what you say then).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handling: Option<Handling>,
 }
 
 /// What a card asks of you (docs/model.md → The card, composed).
@@ -610,6 +622,9 @@ pub struct CardOption {
     /// Unique on its card: what an answer names.
     pub id: String,
     pub label: Arc<str>,
+    /// What taking it does, and what speaks for and against it, said under its label.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<Arc<str>>,
 }
 
 /// The most options a card offers: each has a key (⌘1–⌘9).
@@ -667,6 +682,9 @@ impl CardContent {
         for (i, o) in self.options.iter().enumerate() {
             check::line("an option's id", &o.id, check::MAX_ID)?;
             check::line("an option's label", &o.label, check::MAX_NAME)?;
+            if let Some(d) = &o.detail {
+                check::text("an option's detail", d, check::MAX_SHORT)?;
+            }
             if self.options[..i].iter().any(|p| p.id == o.id) {
                 return Err(format!("two options are {:?}", o.id));
             }
@@ -751,6 +769,9 @@ pub struct Card {
     /// Extensions' fields on it, by `extension/field` (`ci/status`).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub fields: std::collections::BTreeMap<String, FieldValue>,
+    /// The work it's from: what it asks is that task's question, what it says its result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<Key>,
 }
 
 impl Card {
@@ -779,6 +800,9 @@ pub struct View {
     pub cards: Vec<Card>,
     /// What you said, newest first, at most [`VIEW_LIMIT`].
     pub requests: Vec<Request>,
+    /// Work handed off, newest first: the newest [`TASK_LIMIT`], and any older not over yet.
+    #[serde(default)]
+    pub tasks: Vec<Task>,
     /// Every entity, by key.
     #[serde(default)]
     pub entities: Vec<Entity>,
@@ -790,6 +814,7 @@ pub struct View {
 pub enum Item {
     Request(Request),
     Card(Card),
+    Task(Task),
     Entity(Entity),
 }
 
@@ -854,6 +879,18 @@ pub enum ProblemCode {
     NoSuchOption,
     /// The file is larger than the hub takes ([`MAX_FILE`]).
     TooBig,
+    /// The task is over: there's nothing to stop.
+    Over,
+    /// Nothing went wrong with what you said, so there's nothing to try again.
+    NotFailed,
+    /// There's no agent to act on what you say: Claude Code isn't installed, or couldn't start.
+    NoAgent,
+    /// The agent's account isn't signed in.
+    SignedOut,
+    /// The agent's account is out of usage for now.
+    OutOfUsage,
+    /// The agent ran, and it went wrong.
+    AgentFailed,
     /// What was sent isn't what the call takes.
     Invalid,
     /// A stream resumed from past the end of the log: load the view again.
@@ -891,6 +928,7 @@ impl View {
         self.cursor = patch.cursor;
         self.requests.retain(|r| r.key != patch.key);
         self.cards.retain(|c| c.key != patch.key);
+        self.tasks.retain(|t| t.key != patch.key);
         self.entities.retain(|e| !matches!(&patch.key, Key::Entity(k) if *k == e.key));
         match &patch.value {
             Some(Item::Request(r)) => {
@@ -901,6 +939,11 @@ impl View {
             Some(Item::Card(c)) => {
                 let at = self.cards.partition_point(|x| card_order(x, c) == Ordering::Less);
                 self.cards.insert(at, c.clone());
+            }
+            Some(Item::Task(t)) => {
+                let at = self.tasks.partition_point(|x| x.seq > t.seq);
+                self.tasks.insert(at, t.clone());
+                newest_tasks(&mut self.tasks);
             }
             Some(Item::Entity(e)) => {
                 let at = self.entities.partition_point(|x| x.key < e.key);
@@ -918,7 +961,15 @@ mod tests {
     use super::*;
 
     fn req(seq: u64) -> Request {
-        Request { key: Key::Message(seq), seq, text: "said".into(), at: 0, files: vec![], about: vec![] }
+        Request {
+            key: Key::Message(seq),
+            seq,
+            text: "said".into(),
+            at: 0,
+            files: vec![],
+            about: vec![],
+            handling: None,
+        }
     }
 
     fn card(seq: u64, kind: CardKind, priority: Priority) -> Card {
@@ -941,6 +992,7 @@ mod tests {
             },
             sources: vec![],
             fields: std::collections::BTreeMap::new(),
+            task: None,
         }
     }
 
@@ -985,7 +1037,7 @@ mod tests {
     #[test]
     fn a_card_and_its_answer_read_back_as_written() {
         let mut c = card(7, CardKind::Choice, Priority::P1);
-        c.content.options = vec![CardOption { id: "retry".into(), label: "Retry".into() }];
+        c.content.options = vec![CardOption { id: "retry".into(), label: "Retry".into(), detail: None }];
         c.content.suggested = Some("retry".into());
         c.state = CardState::Held { answer: Answer::Chose { option: "retry".into() }, until: 5 };
         let json = serde_json::to_string(&Item::Card(c.clone())).unwrap();
@@ -1024,7 +1076,7 @@ mod tests {
     fn a_card_says_what_is_wrong_with_it() {
         let mut c = card(1, CardKind::Choice, Priority::P2).content;
         assert_eq!(c.problem().as_deref(), Some("a choice needs options"));
-        let option = |id: &str| CardOption { id: id.into(), label: id.into() };
+        let option = |id: &str| CardOption { id: id.into(), label: id.into(), detail: None };
         c.options = vec![option("a"), option("a")];
         assert_eq!(c.problem().as_deref(), Some("two options are \"a\""));
         c.options[1].id = "b".into();

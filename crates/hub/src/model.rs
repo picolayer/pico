@@ -4,14 +4,16 @@
 use crate::cards::{Cards, Due};
 use crate::events::{Event, Kind};
 use crate::requests::Requests;
+use crate::work::Work;
 use crate::world::World;
 use pico_protocol::{Card, Entity, EntityKey, Item, Key, Message, Patch, View};
 use std::collections::{BTreeMap, HashMap};
 
 #[derive(Default)]
 pub struct Model {
-    requests: Requests,
-    cards: Cards,
+    pub requests: Requests,
+    pub cards: Cards,
+    pub work: Work,
     world: World,
     cursor: u64,
     /// The last event that touched each item, both ways: what a client catching up needs, in the
@@ -33,14 +35,19 @@ impl Model {
     /// Take in one event: the change it makes to the view, if any.
     pub fn apply(&mut self, e: &Event) -> Option<Patch> {
         self.cursor = self.cursor.max(e.seq);
-        if let Some(key) = touches(e) {
+        if let Some(key) = self.touches(e) {
             if let Some(before) = self.touched.insert(key.clone(), e.seq) {
                 self.last_changes.remove(&before);
             }
             self.last_changes.insert(e.seq, key);
         }
         let changed = self.world.apply(e);
-        let key = self.requests.apply(e).or(changed).or_else(|| self.cards.apply(e, &self.world))?;
+        let key = self
+            .requests
+            .apply(e)
+            .or(changed)
+            .or_else(|| self.work.apply(e))
+            .or_else(|| self.cards.apply(e, &self.world))?;
         Some(Patch { cursor: e.seq, value: self.item(&key), key })
     }
 
@@ -49,7 +56,10 @@ impl Model {
         match key {
             Key::Message(seq) => self.requests.get(*seq).map(|r| Item::Request(r.clone())),
             Key::Card(seq) => self.cards.get(*seq).map(|c| Item::Card(c.clone())),
+            Key::Task(seq) => self.work.job(*seq).map(|j| Item::Task(j.task.clone())),
             Key::Entity(k) => self.world.entity(k).map(|e| Item::Entity(e.clone())),
+            // A run shows in its task.
+            Key::Run(_) => None,
         }
     }
 
@@ -57,7 +67,7 @@ impl Model {
     pub fn card(&self, key: &Key) -> Option<&Card> {
         match key {
             Key::Card(seq) => self.cards.get(*seq),
-            Key::Message(_) | Key::Entity(_) => None,
+            Key::Message(_) | Key::Task(_) | Key::Run(_) | Key::Entity(_) => None,
         }
     }
 
@@ -99,26 +109,39 @@ impl Model {
             cursor: self.cursor,
             cards: self.cards.all(),
             requests: self.requests.newest(),
+            tasks: self.work.view(),
             entities: self.world.entities(),
         }
     }
-}
 
-/// The key of what `e` changes in the view, if anything.
-fn touches(e: &Event) -> Option<Key> {
-    Some(match &e.kind {
-        Kind::Said { .. } => Key::Message(e.seq),
-        Kind::Heard { .. } => return None,
-        Kind::Claimed { entity } => Key::Entity(entity.key.clone()),
-        Kind::Reported { person, .. } => Key::Entity(person.clone()),
-        Kind::CardUp { .. } => Key::Card(e.seq),
-        Kind::CardOpened { card }
-        | Kind::CardAnswered { card, .. }
-        | Kind::CardUnheld { card }
-        | Kind::CardClosed { card, .. }
-        | Kind::CardSnoozed { card, .. }
-        | Kind::CardWoke { card }
-        | Kind::CardUnsnoozed { card }
-        | Kind::CardField { card, .. } => Key::Card(*card),
-    })
+    /// The key of what `e` changes in the view, if anything.
+    fn touches(&self, e: &Event) -> Option<Key> {
+        Some(match &e.kind {
+            Kind::Said { .. } => Key::Message(e.seq),
+            Kind::Handled { request, .. } | Kind::NotHandled { request, .. } | Kind::Retried { request } => {
+                Key::Message(*request)
+            }
+            Kind::Heard { .. } | Kind::Acting { .. } => return None,
+            Kind::Claimed { entity } => Key::Entity(entity.key.clone()),
+            Kind::Reported { person, .. } => Key::Entity(person.clone()),
+            Kind::TaskStarted { .. } => Key::Task(e.seq),
+            Kind::TaskTold { task, .. }
+            | Kind::TaskStopped { task }
+            | Kind::TaskPlaced { task, .. }
+            | Kind::RunStarted { task } => Key::Task(*task),
+            Kind::RunEnded { run, .. } | Kind::PermissionAnswered { run, .. } => {
+                self.work.job_of(*run)?.task.key.clone()
+            }
+            Kind::CardUp { .. } => Key::Card(e.seq),
+            Kind::CardOpened { card }
+            | Kind::CardAnswered { card, .. }
+            | Kind::CardUnheld { card }
+            | Kind::CardClosed { card, .. }
+            | Kind::CardExpired { card }
+            | Kind::CardSnoozed { card, .. }
+            | Kind::CardWoke { card }
+            | Kind::CardUnsnoozed { card }
+            | Kind::CardField { card, .. } => Key::Card(*card),
+        })
+    }
 }

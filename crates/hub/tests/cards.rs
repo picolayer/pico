@@ -27,8 +27,8 @@ fn choice(title: &str, priority: Priority) -> CardContent {
         summary: Some("nothing was applied".into()),
         blocks: vec![Block::Text { text: "The migration waited on a lock.".into() }],
         options: vec![
-            CardOption { id: "retry".into(), label: "Retry".into() },
-            CardOption { id: "rollback".into(), label: "Roll back".into() },
+            CardOption { id: "retry".into(), label: "Retry".into(), detail: None },
+            CardOption { id: "rollback".into(), label: "Roll back".into(), detail: None },
         ],
         suggested: Some("retry".into()),
         why: Some("nothing was applied".into()),

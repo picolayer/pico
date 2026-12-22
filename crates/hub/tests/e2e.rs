@@ -28,9 +28,16 @@ fn start(dir: &std::path::Path) -> Running {
     start_holding(dir, 5_000)
 }
 
+/// The hub's own binary, set to do nothing with what's said: no test here may start a real agent.
+fn pico_hub() -> Command {
+    let mut hub = Command::new(env!("CARGO_BIN_EXE_pico-hub"));
+    hub.env("PICO_CLAUDE", "off");
+    hub
+}
+
 /// Start the hub in `dir`, holding answers for `hold_ms`, and wait until it answers.
 fn start_holding(dir: &std::path::Path, hold_ms: i64) -> Running {
-    let mut hub = Command::new(env!("CARGO_BIN_EXE_pico-hub"));
+    let mut hub = pico_hub();
     hub.args(["serve", "--dir", dir.to_str().unwrap(), "--port", "0"]).env("PICO_HOLD_MS", hold_ms.to_string());
     start_with(dir, hub)
 }
@@ -195,7 +202,7 @@ fn a_card_put_up_is_answered_and_closes_by_itself_once_its_hold_is_over() {
         title: "The deploy stopped".into(),
         summary: None,
         blocks: vec![],
-        options: vec![CardOption { id: "retry".into(), label: "Retry".into() }],
+        options: vec![CardOption { id: "retry".into(), label: "Retry".into(), detail: None }],
         suggested: Some("retry".into()),
         why: None,
         about: vec![],
@@ -228,11 +235,8 @@ fn a_card_put_up_is_answered_and_closes_by_itself_once_its_hold_is_over() {
 fn pico_hub_demo_puts_example_cards_up_in_the_running_hub() {
     let dir = tempfile::tempdir().unwrap();
     let hub = start(dir.path());
-    let status = Command::new(env!("CARGO_BIN_EXE_pico-hub"))
-        .args(["demo", "--dir", dir.path().to_str().unwrap()])
-        .stderr(Stdio::null())
-        .status()
-        .unwrap();
+    let status =
+        pico_hub().args(["demo", "--dir", dir.path().to_str().unwrap()]).stderr(Stdio::null()).status().unwrap();
     assert!(status.success());
     let view = hub.client.view().unwrap();
     let cards = view.cards;
@@ -354,7 +358,7 @@ fn a_client_resuming_past_the_log_s_end_is_told_so_and_a_body_that_isn_t_json_is
 fn a_second_hub_on_the_same_folder_refuses_to_start() {
     let dir = tempfile::tempdir().unwrap();
     let _first = start(dir.path());
-    let second = Command::new(env!("CARGO_BIN_EXE_pico-hub"))
+    let second = pico_hub()
         .args(["serve", "--dir", dir.path().to_str().unwrap(), "--port", "0"])
         .stderr(Stdio::piped())
         .output()
@@ -366,7 +370,7 @@ fn a_second_hub_on_the_same_folder_refuses_to_start() {
 #[test]
 fn pico_hub_with_no_command_serves_holding_answers_as_pico_hold_ms_says() {
     let dir = tempfile::tempdir().unwrap();
-    let mut alone = Command::new(env!("CARGO_BIN_EXE_pico-hub"));
+    let mut alone = pico_hub();
     alone.args(["--dir", dir.path().to_str().unwrap(), "--port", "0"]).env("PICO_HOLD_MS", "60000");
     let hub = start_with(dir.path(), alone);
     let content = CardContent {
@@ -390,7 +394,7 @@ fn pico_hub_with_no_command_serves_holding_answers_as_pico_hold_ms_says() {
 #[test]
 fn a_hold_that_isn_t_a_number_is_refused_before_the_hub_starts() {
     let dir = tempfile::tempdir().unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_pico-hub"))
+    let out = pico_hub()
         .args(["serve", "--dir", dir.path().to_str().unwrap(), "--port", "0"])
         .env("PICO_HOLD_MS", "soon")
         .output()
@@ -436,7 +440,7 @@ fn a_file_uploaded_over_the_api_is_said_with_a_mention_and_fetched_back_as_bytes
 #[test]
 fn a_file_hash_that_isn_t_one_a_file_too_big_or_one_never_uploaded_is_refused_with_a_code() {
     let dir = tempfile::tempdir().unwrap();
-    let mut small = Command::new(env!("CARGO_BIN_EXE_pico-hub"));
+    let mut small = pico_hub();
     small.args(["serve", "--dir", dir.path().to_str().unwrap(), "--port", "0"]).env("PICO_MAX_FILE", "100");
     let hub = start_with(dir.path(), small);
     for path in ["/v1/files/..%2Fhub.db", "/v1/files/ABC", &format!("/v1/files/{}", "A".repeat(64))] {

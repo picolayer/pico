@@ -64,6 +64,8 @@ export interface Calls {
   'pico:undo': { args: [key: string]; answer: Problem | null }
   'pico:snooze': { args: [key: string, until: number | null]; answer: Problem | null }
   'pico:unsnooze': { args: [key: string]; answer: Problem | null }
+  'pico:retry': { args: [key: string]; answer: Problem | null }
+  'pico:stop-task': { args: [key: string]; answer: Problem | null }
   'pico:island-shape': { args: []; answer: IslandShape }
   'pico:set': { args: [setting: Setting]; answer: string | null }
   'pico:updates': { args: []; answer: UpdateStatus }

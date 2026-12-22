@@ -4,7 +4,7 @@
 // language's own forms (index.ts, plural).
 
 import type { CardIcon, CardPart, Filler, PeopleStyle } from '../cards'
-import type { CardKind, Checks, Priority, RefState } from '../protocol'
+import type { CardKind, Checks, Priority, RefState, TaskState } from '../protocol'
 import { ago, clock, date, dateClock, dateTime, dayClock, fullDate, monthYear, plural, short, weekday } from './format'
 
 const quoted = (s: string) => `“${s}”`
@@ -184,6 +184,39 @@ export const en = {
     spokenFrom: (who: string, source: string, text: string) => `From ${who} on ${source}: ${quoted(text)}.`,
     spokenRef: (kind: string, name: string, title: string, state: string) => `${kind} ${name}, ${title}: ${state}.`,
     spokenPeople: (names: string) => `People: ${names}.`,
+  },
+
+  /** What came of something you said, under it. */
+  work: {
+    /** Pico hasn't got to it yet. */
+    waiting: 'Thinking…',
+    /** Where a piece of work is. */
+    states: {
+      queued: 'Starting',
+      working: 'Working',
+      asking: 'Waiting for you',
+      blocked: 'Stuck',
+      done: 'Done',
+      failed: 'Went wrong',
+      stopped: 'Stopped',
+    } satisfies Record<TaskState, string>,
+    stop: 'Stop',
+    openCard: 'Open its card',
+    tryAgain: 'Try again',
+    /** Why Pico couldn't deal with what you said. */
+    failed: (why: string) => `Couldn't do it: ${why}`,
+    /** What a screen reader hears. */
+    spoken: {
+      replied: (reply: string) => `Pico: ${reply}`,
+      task: (title: string, state: string) => `${title}: ${state.toLowerCase()}`,
+      stopKey: 'Command period stops it',
+      retryKey: 'Return tries again',
+      openKey: 'Return opens its card',
+      stopped: (title: string) => `Stopped ${title}`,
+      couldntStop: (why: string) => `Couldn't stop it: ${why}`,
+      again: 'Trying again',
+      couldntRetry: (why: string) => `Couldn't try again: ${why}`,
+    },
   },
 
   cards: {
@@ -587,6 +620,10 @@ export const en = {
     no_text: "the hub doesn't have that text",
     no_file: "the hub doesn't have that file",
     unknown: "something it names isn't known to the hub",
+    over: "it's already over",
+    not_failed: 'nothing went wrong with it',
+    no_agent: "Claude Code isn't installed on this Mac, or Pico can't find it",
+    signed_out: "Claude Code isn't signed in: run claude in a terminal, and sign in there",
   } as Record<string, string>,
 
   /** What's wrong with your settings or themes, in config.toml's own terms (its names stay as they

@@ -1,12 +1,16 @@
 //! The time budgets (docs/model.md → Fast and steady), as tests that fail when one breaks. They
 //! measure, so they run in release on a real-size log: `cargo test -p pico-hub --release --test
-//! budgets -- --ignored`.
+//! budgets -- --ignored --test-threads=1` (one at a time, so neither slows the other).
 
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 
-use pico_hub::Hub;
-use pico_protocol::{Answer, Block, CardContent, CardKind, CardOption, Key, Priority};
+use pico_agents::scripted::{Script, ScriptedBackend};
+use pico_hub::{Engine, Hub, Places};
+use pico_protocol::{Answer, Block, CardContent, CardKind, CardOption, Key, Priority, TaskState};
+use serde_json::json;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tokio::sync::watch;
 
 /// The 95th percentile of `n` runs of `f`.
 fn p95(n: usize, mut f: impl FnMut()) -> Duration {
@@ -34,7 +38,7 @@ fn card(i: usize) -> CardContent {
         ],
         options: ["retry", "rollback", "leave"]
             .iter()
-            .map(|id| CardOption { id: (*id).into(), label: format!("{id} it").into() })
+            .map(|id| CardOption { id: (*id).into(), label: format!("{id} it").into(), detail: None })
             .collect(),
         suggested: (i.is_multiple_of(2)).then(|| "retry".into()),
         why: None,
@@ -95,4 +99,68 @@ fn the_hub_keeps_its_budgets_with_100k_events() {
     assert!(open < Duration::from_secs(1), "starting the hub: {open:?} (budget 1 s)");
     assert_eq!(reopened.view().requests.len(), pico_protocol::VIEW_LIMIT);
     assert_eq!(reopened.view().cards.len(), 1_200, "every card, held ones too");
+}
+
+/// Pico's own part of the work, its agents answering at once: from saying it to its card, with a
+/// log as long as a real one and hundreds of pieces of work behind it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "measures; run in release with --ignored"]
+async fn pico_adds_little_to_the_time_its_agents_take() {
+    let dir = tempfile::tempdir().unwrap();
+    let hub = Arc::new(Hub::open(&dir.path().join("hub.db")).unwrap().with_hold(0));
+    for i in 0..50_000 {
+        hub.say(&format!("request number {i}: fix the flaky test in ingest")).unwrap();
+    }
+    hub.act(true).unwrap();
+    let (lead, agent) = (ScriptedBackend::named("lead"), ScriptedBackend::new());
+    let root = dir.path().canonicalize().unwrap();
+    let places = Places { work: root.join("work"), data: root.join("data"), home: None, code: vec![] };
+    let engine = Engine::new(Arc::clone(&hub), Arc::new(lead.clone()), Arc::new(agent.clone()), places);
+    let (stopping, stopped) = watch::channel(false);
+    let engine = tokio::spawn(engine.run(stopped));
+    let step = |n: usize| {
+        let work = json!({"title": "Fix the flaky test in ingest", "instructions": "Do it well."});
+        lead.push(Script::new().turn(|t| t.end(json!({"reply": "On it.", "start": vec![work; n]}))));
+        for _ in 0..n {
+            let report =
+                json!({"status": "done", "summary": "Fixed", "handover": "Nothing is left.", "proof": "12 passed"});
+            agent.push(Script::new().turn(|t| t.end(report)));
+        }
+    };
+    let all_done = async |n: u64| {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while {
+            let tasks = hub.view().tasks;
+            tasks.first().is_none_or(|t| t.seq <= n) || tasks.iter().any(|t| t.state != TaskState::Done)
+        } {
+            assert!(Instant::now() < deadline, "the work isn't done");
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    let newest = || hub.view().tasks.first().map_or(0, |t| t.seq);
+    for _ in 0..40 {
+        let before = newest();
+        step(8);
+        hub.say("fix the flaky tests").unwrap();
+        all_done(before).await;
+    }
+    let mut times = vec![];
+    for _ in 0..100 {
+        let before = newest();
+        step(1);
+        let start = Instant::now();
+        hub.say("fix the flaky test").unwrap();
+        all_done(before).await;
+        times.push(start.elapsed());
+    }
+    times.sort();
+    let through = times[95];
+    let view = p95(200, || {
+        std::hint::black_box(hub.view());
+    });
+    eprintln!("say to done p95 {through:?} · view with work p95 {view:?}");
+    assert!(through < Duration::from_millis(100), "from saying it to its card: {through:?} (budget 100 ms)");
+    assert!(view < Duration::from_millis(50), "reading the view: {view:?} (budget 50 ms)");
+    stopping.send_replace(true);
+    engine.await.unwrap();
 }

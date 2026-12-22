@@ -45,6 +45,8 @@ const api: PicoApi = {
   undo: (key) => call('pico:undo', key),
   snooze: (key, until) => call('pico:snooze', key, until),
   unsnooze: (key) => call('pico:unsnooze', key),
+  retry: (key) => call('pico:retry', key),
+  stopTask: (key) => call('pico:stop-task', key),
   follow: (f) => {
     const off = on('pico:hub', f)
     send('pico:follow')

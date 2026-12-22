@@ -2,7 +2,6 @@ use crate::cards::Due;
 use crate::events::{Actor, Event, Kind, Log};
 use crate::files::Files;
 use crate::model::Model;
-use crate::requests::said;
 use crate::store::{KeepError, Kept};
 use crate::texts::Texts;
 use anyhow::Result;
@@ -13,7 +12,7 @@ use pico_protocol::{
 use std::collections::{BTreeSet, HashSet};
 use std::io::Read;
 use std::path::Path;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::{broadcast, watch};
 
 /// How long an answer can be taken back before it counts.
@@ -52,6 +51,10 @@ pub enum Refused {
     NotLater(Key),
     #[error("that time has passed")]
     Past,
+    #[error("{0} is over: there's nothing to stop")]
+    Over(Key),
+    #[error("nothing went wrong with {0}, so there's nothing to try again")]
+    NotFailed(Key),
     #[error("a file is at most {}", size(*max))]
     TooBig { max: u64 },
     #[error("card {key} has no option {option:?}")]
@@ -70,19 +73,21 @@ pub struct Hub {
     /// When the next card's time comes (a hold ending, a snooze over; none while no card waits on
     /// a time): what settles them waits on it.
     due: watch::Sender<Option<i64>>,
+    /// The last event in the log: what does the work looks again as it moves.
+    pub(crate) news: watch::Sender<u64>,
     clock: Clock,
     hold_ms: i64,
     /// Long texts, each kept as a file the log names by its hash.
-    texts: Texts,
+    pub(crate) texts: Texts,
     /// Files attached to what you say, each named by its hash.
     files: Files,
     /// The largest file taken, in bytes.
     max_file: u64,
 }
 
-struct Inner {
+pub(crate) struct Inner {
     log: Log,
-    model: Model,
+    pub(crate) model: Model,
 }
 
 impl Inner {
@@ -97,6 +102,15 @@ fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX))
+}
+
+/// Run `f` with the hub on the blocking pool: its calls touch SQLite and files.
+pub(crate) async fn blocking<T: Send + 'static>(
+    hub: &Arc<Hub>,
+    f: impl FnOnce(&Hub) -> T + Send + 'static,
+) -> Result<T> {
+    let hub = Arc::clone(hub);
+    Ok(tokio::task::spawn_blocking(move || f(&hub)).await?)
 }
 
 impl Hub {
@@ -116,10 +130,12 @@ impl Hub {
         let model = Model::from_events(&log.after(0)?);
         let (changes, _) = broadcast::channel(1024);
         let due = watch::Sender::new(model.next_time());
+        let news = watch::Sender::new(model.cursor());
         Ok(Hub {
             inner: Mutex::new(Inner { log, model }),
             changes,
             due,
+            news,
             clock: Box::new(now_ms),
             hold_ms: HOLD_MS,
             texts,
@@ -162,21 +178,21 @@ impl Hub {
     /// The state, even if a writer panicked while holding it. A panic between an append and its
     /// model change would leave the view one event behind the log until the hub restarts (which
     /// builds it again from the log); carrying on beats refusing every call after.
-    fn inner(&self) -> MutexGuard<'_, Inner> {
+    pub(crate) fn inner(&self) -> MutexGuard<'_, Inner> {
         self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Append `kind` to the log, take it into the view and tell every client, all under the lock
     /// the caller has held since its checks: nothing changes in between, and clients hear the
     /// changes in the order of the log (a patch heard after a later one would be skipped).
-    fn commit(&self, inner: &mut Inner, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
+    pub(crate) fn commit(&self, inner: &mut Inner, actor: Actor, kind: Kind, at: i64) -> Result<Event> {
         let event = inner.log.append(actor, kind, at)?;
         self.take_in(inner, &event);
         Ok(event)
     }
 
     /// [`commit`](Self::commit) several facts that stand or fall together: all in the log, or none.
-    fn commit_all(&self, inner: &mut Inner, facts: Vec<(Actor, Kind)>, at: i64) -> Result<()> {
+    pub(crate) fn commit_all(&self, inner: &mut Inner, facts: Vec<(Actor, Kind)>, at: i64) -> Result<()> {
         for event in inner.log.append_all(facts, at)? {
             self.take_in(inner, &event);
         }
@@ -191,6 +207,7 @@ impl Hub {
         if let Some(p) = patch {
             let _ = self.changes.send(p);
         }
+        self.news.send_replace(event.seq);
     }
 
     /// You told Pico `text`, with no files or mentions.
@@ -240,9 +257,9 @@ impl Hub {
         if let Some(k) = about.iter().find(|k| inner.model.entity(k).is_none()) {
             return Err(SayError::Unknown(Key::Entity(k.clone())));
         }
-        let kind = Kind::Said { text: text.clone(), files: files.clone(), about: about.clone() };
-        let event = self.commit(&mut inner, Actor::You, kind, self.now())?;
-        Ok(said(event.seq, event.at, text, files, about))
+        let event = self.commit(&mut inner, Actor::You, Kind::Said { text, files, about }, self.now())?;
+        self.stop_if_asked(&mut inner, event.seq)?;
+        inner.model.requests.get(event.seq).cloned().ok_or(SayError::Unknown(Key::Message(event.seq)))
     }
 
     /// Keep the file `from` reads, called `name`, of media type `kind` (a `Content-Type`; none:
@@ -281,7 +298,7 @@ impl Hub {
         if let Some(k) = card.from.iter().find(|k| inner.model.message(k).is_none()) {
             return Err(Refused::Unknown(k.clone()));
         }
-        let event = self.commit(&mut inner, Actor::Pico, Kind::CardUp { card }, self.now())?;
+        let event = self.commit(&mut inner, Actor::Pico, Kind::CardUp { card, asks: None }, self.now())?;
         Ok(inner.card(&Key::Card(event.seq))?.clone())
     }
 
@@ -440,6 +457,10 @@ impl Hub {
                 Some(Due::Wake(card)) => Kind::CardWoke { card: *card },
             };
             let mut events = vec![(Actor::Pico, kind)];
+            // An answer to some work's card: what it does comes with the close.
+            if let Some(Due::Close(card, answer)) = &due {
+                events.extend(inner.follows(*card, answer).into_iter().map(|k| (Actor::You, k)));
+            }
             // A threat closing: whoever said what it came from is reported, each once, by you (it
             // was your answer), with the close or not at all.
             if let Some(Due::Close(card, Answer::Threat)) = due {

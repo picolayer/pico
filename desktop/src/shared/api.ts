@@ -111,6 +111,10 @@ export interface PicoApi {
   snooze(key: string, until: number | null): Promise<Problem | null>
   /** Bring snoozed card `key` back now: null, or why it couldn't. */
   unsnooze(key: string): Promise<Problem | null>
+  /** Try again with what you said, at `key`, that Pico couldn't deal with: null, or why it couldn't. */
+  retry(key: string): Promise<Problem | null>
+  /** Stop the work at `key`: null, or why it couldn't. */
+  stopTask(key: string): Promise<Problem | null>
   /** The hub's view, then every change, until the returned function is called. */
   follow(f: (m: FromHub) => void): () => void
   /** Put Pico away (Esc in an empty prompt, a click beside it). */

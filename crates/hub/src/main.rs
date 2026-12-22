@@ -7,10 +7,14 @@
 //! `PICO_HOLD_MS` (or `--hold-ms`) sets how long an answer can be taken back (5 s unless set;
 //! tests set less). `PICO_MAX_FILE` (or `--max-file`) the largest file it keeps, in bytes (1 GiB
 //! unless set; tests set less).
+//!
+//! `PICO_CLAUDE` (or `--claude`) is the Claude Code command that does the work: `claude`, as your
+//! login shell finds it, unless set; `off` for none, and what you say is only kept. `PICO_WORK` (or
+//! `--work`) is where the work is done: `~/.pico`, or `work` in DIR when DIR isn't the usual one.
 
 use anyhow::{Context as _, Result};
 use clap::{Args, Parser, Subcommand};
-use pico_hub::{HOLD_MS, Hub, default_dir, server};
+use pico_hub::{Engine, HOLD_MS, Hub, Places, default_dir, server};
 use pico_protocol::{CardContent, Entity, Heard, Listening, SetField};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -57,6 +61,13 @@ struct Serve {
     /// The largest file it keeps, in bytes (1 GiB unless set; tests set less).
     #[arg(long, env = "PICO_MAX_FILE")]
     max_file: Option<u64>,
+    /// The Claude Code command that does the work (`off`: none, what you say is only kept).
+    #[arg(long, env = "PICO_CLAUDE", default_value = "claude")]
+    claude: String,
+    /// Where the work is done: worktrees, and folders for what's made (`~/.pico`, unless DIR isn't
+    /// the usual one: then `work` in it).
+    #[arg(long, env = "PICO_WORK")]
+    work: Option<PathBuf>,
 }
 
 fn main() -> Result<()> {
@@ -99,12 +110,26 @@ fn serve(dir: &Path, args: &Serve) -> Result<()> {
     std::fs::write(&tmp, serde_json::to_string(&Listening { port })?)?;
     std::fs::rename(&tmp, &listening)?;
     tracing::info!(port, dir = %dir.display(), "listening");
+    let engine = (args.claude != "off").then(|| {
+        let places = Places::usual(dir.to_path_buf(), args.work.clone().unwrap_or_else(|| work_dir(dir)));
+        let program = args.claude.clone();
+        Box::new(move |hub| Engine::claude(hub, &program, places)) as server::MakeEngine
+    });
     let served = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
-        .block_on(async { server::serve(hub, tokio::net::TcpListener::from_std(listener)?, &token).await });
+        .block_on(async { server::serve(hub, tokio::net::TcpListener::from_std(listener)?, &token, engine).await });
     let _ = std::fs::remove_file(&listening);
     served
+}
+
+/// Where a hub keeping its files in `dir` works, unless told. Not in Application Support: its
+/// space breaks many projects' own scripts.
+fn work_dir(dir: &Path) -> PathBuf {
+    match dirs::home_dir() {
+        Some(home) if dir == default_dir() => home.join(".pico"),
+        _ => dir.join("work"),
+    }
 }
 
 /// Put up the card in `file` (`-`: standard input).

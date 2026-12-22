@@ -1631,8 +1631,9 @@ This is not a rewrite from scratch. Most of what Pico does today is right, and m
 from your own asks; the model changes where things are kept and how they're named, not what you
 get. So:
 
-- **What to keep is already written down.** Every feature is a row in [features.md](features.md)
-  (about 250, each marked for the Mac and the iPhone), and every behaviour you asked for is a
+- **What to keep is already written down.** Every feature is a row in Pico Legacy's `features.md`
+  (branch `legacy`; about 250, each marked for the Mac and the iPhone; [features.md](features.md)
+  here has what's built of them), and every behaviour you asked for is a
   ticked line in [requests.md](requests.md) (342 so far). Together they're the list of
   behaviours the change must keep, details included: the undo timer starting from the beginning
   each time, "On it." with the task's chip under your request, Return taking the suggested option,
@@ -1720,7 +1721,7 @@ a watch, for one kind of thing.
   person you've marked important goes up one, and a name alone never makes a P0.
 - **What may the lead do alone on day one?** Proposed: read, and work in a workspace of its own.
   Anything others would see (a push, a PR, a message) or that can't be undone asks you first, until
-  a policy of yours says otherwise.
+  a policy of yours says otherwise. (Built so for now; not settled.)
 
 - **"Thread" or another word?** Pico's thread is bigger than a Slack thread and can contain
   several. Proposed: keep "thread" (it's what you see), and call Slack's "conversations" inside

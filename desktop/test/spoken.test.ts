@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { type About, aboutOf } from '../src/shared/about'
+import type { Outcome } from '../src/shared/panel'
 import type { Card, Entity } from '../src/shared/protocol'
 import { messages } from '../src/shared/i18n'
 import { arrivalSpoken, cardBodySpoken, cardSpoken, requestSpoken } from '../src/shared/spoken'
 import { agoSpoken } from '../src/shared/time'
-import { card as aCard } from './fixtures'
+import { card as aCard, task } from './fixtures'
 
 const en = messages('en')
 
@@ -104,12 +105,50 @@ describe('what a screen reader says for the inbox', () => {
   })
 
   it('says what you said, and where it stands', () => {
-    expect(requestSpoken(en, 'fix the test', { kind: 'sending' }, NOW)).toBe('You said “fix the test”, sending')
+    expect(requestSpoken(en, 'fix the test', { kind: 'sending' }, null, NOW)).toBe('You said “fix the test”, sending')
     expect(
-      requestSpoken(en, 'fix the test', { kind: 'failed', why: { code: 'unreachable', message: 'fetch failed' } }, NOW),
+      requestSpoken(
+        en,
+        'fix the test',
+        { kind: 'failed', why: { code: 'unreachable', message: 'fetch failed' } },
+        null,
+        NOW,
+      ),
     ).toBe("You said “fix the test”, couldn't send: the hub isn't answering")
-    expect(requestSpoken(en, 'fix the test', { kind: 'kept', at: NOW - 3_600_000 }, NOW)).toBe(
+    expect(requestSpoken(en, 'fix the test', { kind: 'kept', at: NOW - 3_600_000 }, null, NOW)).toBe(
       'You said “fix the test”, 1 hour ago',
+    )
+  })
+
+  it('says what came of it: where its work is, why it went wrong, and the key for what you can do', () => {
+    const kept = { kind: 'kept', at: NOW } as const
+    const say = (over: Partial<Outcome>) =>
+      requestSpoken(en, 'fix the test', kept, { reply: null, failed: null, work: [], ...over }, NOW)
+    expect(say({ reply: 'Which test?' })).toBe('You said “fix the test”, now. Pico: Which test?')
+    expect(say({ work: [{ task: task(), card: null }] })).toBe(
+      'You said “fix the test”, now. Fix the test: working. Command period stops it.',
+    )
+    // Going, but it asks to do something first.
+    expect(say({ work: [{ task: task(), card: card() }] })).toBe(
+      'You said “fix the test”, now. Fix the test: waiting for you. Return opens its card. Command period stops it.',
+    )
+    expect(say({ work: [{ task: task({ state: 'done' }), card: null }] })).toBe(
+      'You said “fix the test”, now. Fix the test: done.',
+    )
+    expect(say({ failed: { code: 'signed_out', message: 'not logged in' } })).toBe(
+      "You said “fix the test”, now. Couldn't do it: Claude Code isn't signed in: run claude in a terminal, " +
+        'and sign in there. Return tries again.',
+    )
+    // What only the hub knows, such as when usage is back, in its own words.
+    expect(say({ failed: { code: 'out_of_usage', message: 'Claude is out of usage until 2:10am' } })).toContain(
+      'out of usage until 2:10am',
+    )
+  })
+
+  it("says each option's detail after its key", () => {
+    const c = card({ options: [{ id: 'q', label: 'The quick way', detail: 'Changes one line\n+ done today' }] })
+    expect(cardBodySpoken(en, c, aboutOf(c, new Map()), null)).toContain(
+      'The quick way: Command 1. Changes one line. + done today.',
     )
   })
 

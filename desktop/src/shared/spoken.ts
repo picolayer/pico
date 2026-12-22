@@ -4,7 +4,7 @@
 
 import { type About, refName, refsOf, sourceName } from './about'
 import type { Messages } from './i18n'
-import { type RowState, whyOf } from './panel'
+import { type Outcome, type RowState, type Work, going, label, whyOf } from './panel'
 import { type Answer, type Card, actions, isNew, preview } from './protocol'
 import { whenText } from './snooze'
 import { agoSpoken } from './time'
@@ -52,7 +52,11 @@ export function cardBodySpoken(t: Messages, card: Card, about: About, problem: s
         : b.facts.map((f) => `${t.spoken.fact(f.label, f.value)}${tones[f.tone ?? 'plain']}`),
     ),
     ...actions(card, t.cards.done).map((a, i) =>
-      t.spoken.action(a.label, a.primary ? t.spoken.returnKey : t.spoken.commandKey(i + 1)),
+      [t.spoken.action(a.label, a.primary ? t.spoken.returnKey : t.spoken.commandKey(i + 1)), a.detail]
+        .filter((s) => s !== undefined)
+        .flatMap((s) => s.split('\n'))
+        .map(sentence)
+        .join(' '),
     ),
     t.snooze.spoken.key,
   ]
@@ -62,16 +66,35 @@ export function cardBodySpoken(t: Messages, card: Card, about: About, problem: s
   return parts.map(sentence).join(' ')
 }
 
-/** What you said, as its row is said: “fix the flaky test”, then sending, kept (how long ago) or
- * why it couldn't be sent. */
-export function requestSpoken(t: Messages, text: string, state: RowState, now: number): string {
-  const how =
-    state.kind === 'sending'
-      ? t.spoken.sending
-      : state.kind === 'failed'
-        ? t.spoken.couldntSend(whyOf(t, state.why))
-        : agoSpoken(t, state.at, now)
-  return t.spoken.request(text, how)
+/** What you said, as its row is said: “fix the flaky test”, then sending, with Pico, kept (how long
+ * ago) or why it couldn't be sent; then what came of it, and the key for what you can do. */
+export function requestSpoken(
+  t: Messages,
+  text: string,
+  state: RowState,
+  outcome: Outcome | null,
+  now: number,
+): string {
+  const how = state.kind === 'kept' ? agoSpoken(t, state.at, now) : label(t, state, now)
+  const row = t.spoken.request(text, how)
+  if (!outcome) return row
+  const words = t.work.spoken
+  const { reply, failed, work } = outcome
+  const parts = [
+    row,
+    ...(reply ? [words.replied(reply)] : []),
+    ...(failed ? [t.work.failed(whyOf(t, failed)), words.retryKey] : []),
+    ...work.map((w) => words.task(w.task.title, workState(t, w))),
+    ...(!failed && work.some((w) => w.card?.state === 'up') ? [words.openKey] : []),
+    ...(going(outcome).length > 0 ? [words.stopKey] : []),
+  ]
+  return parts.map(sentence).join(' ')
+}
+
+/** Where a piece of work is, in a word or two: one going that asks to do something waits for you. */
+export function workState(t: Messages, w: Work): string {
+  const asks = w.task.state === 'working' && w.card?.state === 'up' && w.card.kind === 'choice'
+  return t.work.states[asks ? 'asking' : w.task.state]
 }
 
 /** A card arriving, said as it comes. */

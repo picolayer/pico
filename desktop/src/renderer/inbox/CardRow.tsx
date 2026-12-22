@@ -427,6 +427,11 @@ function CardBody(props: {
           >
             <span className="option-words">
               <bdi className="option-label">{a.label}</bdi>
+              {a.detail && (
+                <span className="option-detail" data-testid="option-detail" dir="auto">
+                  {a.detail}
+                </span>
+              )}
               {a.primary && card.kind === 'choice' && card.why && (
                 <span className="option-why" data-testid="why" dir="auto">
                   {card.why}

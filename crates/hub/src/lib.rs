@@ -2,17 +2,31 @@
 //! changed), builds what clients show from it, and serves them: the current view, and every
 //! change to it as a patch on one live stream. See docs/model.md → Architecture.
 
+mod brief;
 mod cards;
+mod doing;
+mod engine;
 mod events;
 mod files;
 mod hub;
+mod lead;
+mod login;
 mod model;
+mod outcome;
+mod permission;
+mod projects;
+mod report;
 mod requests;
+mod risk;
 pub mod server;
 mod store;
 mod texts;
+mod words;
+mod work;
+mod worktree;
 mod world;
 
+pub use engine::{Engine, Places};
 pub use hub::{HOLD_MS, Hub, Refused, SayError};
 pub use store::Kept;
 

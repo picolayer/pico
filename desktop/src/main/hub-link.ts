@@ -1,5 +1,5 @@
 // The app's link to the hub: started or found, followed (its view kept here and relayed to every
-// window following it), and what windows ask of it (say, answer, undo, snooze) passed on. Windows
+// window following it), and what windows ask of it (say, answer, undo, snooze, stop) passed on. Windows
 // never hold the hub's token.
 
 import type { WebContents } from 'electron'
@@ -74,6 +74,8 @@ export function hubLink(o: {
   respond('pico:undo', (_, key) => toHub((h) => h.undo(key)))
   respond('pico:snooze', (_, key, until) => toHub((h) => h.snooze(key, until)))
   respond('pico:unsnooze', (_, key) => toHub((h) => h.unsnooze(key)))
+  respond('pico:retry', (_, key) => toHub((h) => h.retry(key)))
+  respond('pico:stop-task', (_, key) => toHub((h) => h.stopTask(key)))
   // A window that goes without unfollowing is dropped at the next relay.
   hear('pico:follow', (e) => {
     followers.add(e.sender)

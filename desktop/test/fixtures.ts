@@ -1,6 +1,6 @@
 // What tests build their views from.
 
-import type { Card } from '../src/shared/protocol'
+import type { Card, Task } from '../src/shared/protocol'
 
 /** A card as the hub sends it, new and up: an urgent decision unless `over` says otherwise. Its
  * key follows its `seq`. */
@@ -22,3 +22,15 @@ export const card = (over: Partial<Card> = {}): Card =>
     ],
     ...over,
   }) as Card
+
+/** Work as the hub sends it: under way, from what was said at `k1`, unless `over` says otherwise. */
+export const task = (over: Partial<Task> = {}): Task => ({
+  key: `t${over.seq ?? 1}`,
+  seq: 1,
+  title: 'Fix the test',
+  at: 0,
+  request: 'k1',
+  state: 'working',
+  since: 0,
+  ...over,
+})

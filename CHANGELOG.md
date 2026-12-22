@@ -7,6 +7,17 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Say it, and Pico does it. What you say goes to Pico's lead, which answers in a few words, starts
+  work, adds to work there is, or stops it. Work runs in Claude Code, a piece of work in a repo in a
+  git worktree and on a branch of its own, and ends with a card: what it did, its proof (or that
+  there's none), its checks, and what could come next, a click each.
+- What came of what you said shows under it: Pico's words, each piece of work with where it is and
+  for how long, ■ (or ⌘.) to stop it, and why something couldn't be done, with Try again.
+- Questions from work are decisions: each option with what it does, what speaks for and against it,
+  and whether it can be undone. A command work wants to run is a card with the whole command and any
+  signs of harm: allow it once, or its kind for that work.
+- Work survives the hub being stopped or killed: it carries on from where its files are.
+- docs/features.md: what Pico Legacy did, what's here, and the order the rest is built in.
 - Settings → Permissions: what macOS allows Pico (Screen Recording, for screenshots and
   recordings; the Microphone, for dictation installed in Pico), as macOS says it now, with Allow…
   (macOS asks, the first time) or Open System Settings, at the right place, to change it.

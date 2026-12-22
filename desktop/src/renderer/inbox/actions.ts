@@ -1,10 +1,10 @@
-// What the inbox does: sending what you said, and acting on cards (opening, answering, taking an
-// answer back), each logged in developer mode, said to a screen reader, and why it didn't take
+// What the inbox does: sending what you said (and trying it again), stopping work, and acting on
+// cards (opening, answering, taking an answer back), each logged in developer mode, said to a screen reader, and why it didn't take
 // shown on the card.
 
 import { type Dispatch, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { type Action, SLOW_MS, whyOf } from '../../shared/panel'
-import { type Answer, type Card, type Problem, isNew } from '../../shared/protocol'
+import { type Answer, type Card, type Problem, type Request, type Task, isNew } from '../../shared/protocol'
 import { said } from '../../shared/spoken'
 import { useApi } from '../api'
 import { tick } from '../clock'
@@ -57,22 +57,22 @@ export function useCardActions(props: {
     },
     [api, dispatch, prompt, record],
   )
-  /** Something asked of the hub for `card` (`asked`): logged as `event`, why it didn't take shown
-   * on the card, and said (`done`, or `failed` why). */
+  /** Something asked of the hub for a row (`asked`): logged as `event`, why it didn't take shown
+   * on the row, and said (`done`, or `failed` why). */
   const act = useCallback(
     (
-      card: Card,
+      row: { key: string },
       event: string,
       data: Record<string, unknown>,
       asked: Promise<Problem | null>,
       done: string,
       failed: (why: string) => string,
     ) => {
-      problem(card.key, null)
+      problem(row.key, null)
       void asked.then((why) => {
-        record(event, { card: card.key, ...data, problem: why })
+        record(event, { card: row.key, ...data, problem: why })
         const reason = why && whyOf(t, why)
-        problem(card.key, reason)
+        problem(row.key, reason)
         announce(reason === null ? done : failed(reason))
       })
     },
@@ -94,7 +94,25 @@ export function useCardActions(props: {
     (card: Card) => act(card, 'card.undo', {}, api.undo(card.key), t.spoken.undone(card.title), t.spoken.couldntUndo),
     [act, api, t],
   )
-  return { problems, open, toggle, act, answer, undo }
+  const retry = useCallback(
+    (request: Request) =>
+      act(request, 'request.retry', {}, api.retry(request.key), t.work.spoken.again, t.work.spoken.couldntRetry),
+    [act, api, t],
+  )
+  /** Stop `task`, under what you said at `key`. */
+  const stop = useCallback(
+    (key: string, task: Task) =>
+      act(
+        { key },
+        'task.stop',
+        { task: task.key },
+        api.stopTask(task.key),
+        t.work.spoken.stopped(task.title),
+        t.work.spoken.couldntStop,
+      ),
+    [act, api, t],
+  )
+  return { problems, open, toggle, act, answer, undo, retry, stop }
 }
 
 /** Sending what's in the prompt: shown at once, sent once its files are with the hub. */

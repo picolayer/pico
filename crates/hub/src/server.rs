@@ -22,6 +22,8 @@
 //! - `POST /v1/cards/{key}/unsnooze`: bring a snoozed card back now.
 //! - `POST /v1/cards/{key}/fields` `{extension, field, value}`: an extension sets one of its fields
 //!   on a card (no value clears it).
+//! - `POST /v1/requests/{key}/retry`: try again with something you said that couldn't be dealt with.
+//! - `POST /v1/tasks/{key}/stop`: stop a task; a run on it ends, and its cards go.
 //! - `POST /v1/entities` (an entity): what's known of a person, project, context, PR or issue, or
 //!   extension, replacing what was.
 //! - `POST /v1/heard` (a message): something said elsewhere (Slack…), for cards to come from.
@@ -43,7 +45,8 @@
 //! While the API is served, held cards close as their holds end, and snoozed ones come back as
 //! their snoozes do.
 
-use crate::{Hub, Kept, Refused, SayError};
+use crate::hub::blocking;
+use crate::{Engine, Hub, Kept, Refused, SayError};
 use axum::body::Body;
 use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
@@ -56,7 +59,7 @@ use axum::{Json, Router};
 use futures::stream::{self, StreamExt as _};
 use pico_protocol::{
     Answer, Attachment, Card, CardContent, Entity, FileHash, Health, Heard, Key, Message, Patch, Problem, ProblemCode,
-    Say, SetField, Snooze, TextHash, View,
+    Say, SetField, Snooze, Task, TextHash, View,
 };
 use serde::Deserialize;
 use std::convert::Infallible;
@@ -88,6 +91,8 @@ fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
         .route("/v1/cards/{key}/snooze", post(snooze))
         .route("/v1/cards/{key}/unsnooze", post(unsnooze))
         .route("/v1/cards/{key}/fields", post(set_field))
+        .route("/v1/requests/{key}/retry", post(retry))
+        .route("/v1/tasks/{key}/stop", post(stop_task))
         .route("/v1/texts/{hash}", get(text))
         // A file is streamed to disk as it comes, and checked against the hub's own limit.
         .route("/v1/files", put(upload).layer(DefaultBodyLimit::disable()))
@@ -104,10 +109,32 @@ fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
 /// The most a call's body holds, in bytes.
 const MAX_BODY: usize = 8 << 20;
 
+/// Makes the engine that does the work, on the blocking pool once the hub is up (it asks your
+/// login shell for its `PATH`, which can take seconds).
+pub type MakeEngine = Box<dyn FnOnce(Arc<Hub>) -> Engine + Send>;
+
 /// Serve the API on `listener` until a client asks it to stop or the process is told to (Ctrl-C,
-/// SIGTERM). Requests under way finish and streams end first.
-pub async fn serve(hub: Arc<Hub>, listener: tokio::net::TcpListener, token: &str) -> anyhow::Result<()> {
+/// SIGTERM). Requests under way finish and streams end first. Pico acts on what you say with
+/// `engine`; without one, it only keeps it.
+pub async fn serve(
+    hub: Arc<Hub>,
+    listener: tokio::net::TcpListener,
+    token: &str,
+    engine: Option<MakeEngine>,
+) -> anyhow::Result<()> {
     let (stopping, mut stopped) = watch::channel(false);
+    // Before anything can be said.
+    let acts = engine.is_some();
+    blocking(&hub, move |hub| hub.act(acts)).await??;
+    let working = engine.map(|make| {
+        let (hub, stopping) = (Arc::clone(&hub), stopping.subscribe());
+        tokio::spawn(async move {
+            match blocking(&Arc::clone(&hub), move |_| make(hub)).await {
+                Ok(engine) => engine.run(stopping).await,
+                Err(e) => tracing::error!("nothing will be done with what's said: {e:#}"),
+            }
+        })
+    });
     let on_signal = stopping.clone();
     tokio::spawn(async move {
         signal().await;
@@ -120,6 +147,10 @@ pub async fn serve(hub: Arc<Hub>, listener: tokio::net::TcpListener, token: &str
             tracing::info!("stopping");
         })
         .await?;
+    // Its agents are gone before the hub is.
+    if let Some(working) = working {
+        working.await?;
+    }
     Ok(())
 }
 
@@ -238,18 +269,14 @@ impl From<Refused> for Failure {
             Refused::NotUp(_) => (StatusCode::CONFLICT, ProblemCode::NotUp),
             Refused::NotHeld(_) => (StatusCode::CONFLICT, ProblemCode::NotHeld),
             Refused::NotLater(_) => (StatusCode::CONFLICT, ProblemCode::NotLater),
+            Refused::Over(_) => (StatusCode::CONFLICT, ProblemCode::Over),
+            Refused::NotFailed(_) => (StatusCode::CONFLICT, ProblemCode::NotFailed),
             Refused::Past => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Past),
             Refused::TooBig { .. } => (StatusCode::PAYLOAD_TOO_LARGE, ProblemCode::TooBig),
             Refused::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Store),
         };
         Failure(status, code, e.to_string())
     }
-}
-
-/// Run `f` with the hub on the blocking pool.
-async fn blocking<T: Send + 'static>(hub: &Arc<Hub>, f: impl FnOnce(&Hub) -> T + Send + 'static) -> anyhow::Result<T> {
-    let hub = Arc::clone(hub);
-    Ok(tokio::task::spawn_blocking(move || f(&hub)).await?)
 }
 
 async fn auth(State(s): State<AppState>, req: Request, next: Next) -> Response {
@@ -363,7 +390,7 @@ async fn set_field(
     Ok(Json(blocking(&s.hub, move |hub| hub.set_field(&key, set)).await??))
 }
 
-/// The key a card's path names.
+/// The key a path names.
 type CardKey = Result<Path<Key>, PathRejection>;
 
 async fn open_card(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
@@ -397,6 +424,16 @@ async fn snooze(
 async fn unsnooze(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
     let Path(key) = key?;
     Ok(Json(blocking(&s.hub, move |hub| hub.unsnooze(&key)).await??))
+}
+
+async fn retry(State(s): State<AppState>, key: CardKey) -> Result<Json<pico_protocol::Request>, Failure> {
+    let Path(key) = key?;
+    Ok(Json(blocking(&s.hub, move |hub| hub.retry(&key)).await??))
+}
+
+async fn stop_task(State(s): State<AppState>, key: CardKey) -> Result<Json<Task>, Failure> {
+    let Path(key) = key?;
+    Ok(Json(blocking(&s.hub, move |hub| hub.stop_task(&key)).await??))
 }
 
 async fn text(State(s): State<AppState>, hash: Result<Path<TextHash>, PathRejection>) -> Result<Response, Failure> {

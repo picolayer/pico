@@ -1,6 +1,7 @@
 # Architecture
 
-How the code is laid out and how its parts talk. [model.md](model.md) is the design (what Pico's
+How the code is laid out and how its parts talk. [features.md](features.md) is what's built of what Pico Legacy did.
+[model.md](model.md) is the design (what Pico's
 concepts are and why); this is where each part of it lives now. [rust.md](rust.md) is how we write
 Rust.
 
@@ -38,10 +39,17 @@ Rust.
 | `hub/src/files.rs` | Files attached to what you say, in a `Store` in `files/` (`<sha256>`), refused past the largest taken. |
 | `hub/src/hub.rs` | `Hub`: checks an intent, appends its event, applies it, broadcasts the patch — under one lock, so clients hear changes in log order. `settle()` closes held cards and wakes snoozed ones whose time has come. |
 | `hub/src/server.rs` | The axum API behind a bearer token, the SSE stream (resumable from a cursor), and the task that settles cards on time. |
+| `hub/src/engine.rs` | What does the work: hears that something changed (`Hub::news`), and runs the lead on what you said and agents on tasks, at most six at once. All it learns goes through `doing.rs`; it keeps nothing the log doesn't have. |
+| `hub/src/doing.rs`, `work.rs` | What the engine asks of the hub, each an event or several at once: what the lead made of a request, a run started, asking, ended. `Work` is the tasks, built from events like the rest of the model. |
+| `hub/src/lead.rs`, `brief.rs` | What the lead and a run are told, and the shape of what they answer (`Step`; `report.rs`: `Report`), as a JSON schema made from the type. |
+| `hub/src/outcome.rs` | A run's end, made into a card: its options, and what each does (`Does`). |
+| `hub/src/permission.rs`, `risk.rs` | What a run may do by itself, what's yours to allow, and signs of harm in a command. |
+| `hub/src/worktree.rs`, `projects.rs`, `login.rs` | A task's git worktree; the repos in your code folders; your login shell's environment, for finding `claude`. |
 | `hub/src/main.rs` | `pico-hub serve | card | demo`. |
+| `agents` | Driving a coding agent's process: `Backend` and `Session`, Claude Code's (`claude.rs`, [claude-protocol.md](claude-protocol.md)) and, for tests, one that follows a script. |
 | `client` | A blocking Rust client of the API (used by `pico-hub card` and `demo`, and the hub's end-to-end tests). |
 
-Keys: a card is `c<seq>` (the event that put it up), a message `m<seq>` (what you said, or what
+Keys: a card is `c<seq>` (the event that put it up), a task `t<seq>`, one of its runs `r<seq>`, a message `m<seq>` (what you said, or what
 Pico heard elsewhere: `POST /v1/heard`), and an entity its own key, `kind:id` (`person:U0123`,
 `project:acme/app/ingest`, `ref:github/acme/app#43`, `context:work`: `POST /v1/entities`, which
 replaces what was known). A card names what it's `about` (entities) and what it came `from`
@@ -59,6 +67,25 @@ lines of at most 2,000. Free text — what you say, a message's text, a card's p
 place) and the log and the view carry `{preview, hash, bytes}` instead of the string (its first
 1,000 characters). `GET /v1/texts/{hash}` gives the whole text (`window.pico.fullText` in the app).
 Logs from before keep their texts whole, as strings, and still load.
+
+### Doing the work
+
+You say something (`said`) → the engine gives the lead one step: what you said, the work there is,
+your projects. It answers once (`handled`), with words back and work to start, tell or stop, all
+kept or none. → Each task started is run: an agent in the task's own folder, or a worktree of its
+project, which ends its turn with a report (`run_ended`), then is gone. → The report is a card.
+An answer to it that means more work starts another run, told what the last one handed over; no
+session is ever taken up again. Only a permission is asked with the run still there: it waits.
+
+- **Killed at any moment, nothing is lost.** What was asked and not dealt with is asked again; a
+  run that was going is cut off in the log, its worktree as it was, and another carries on.
+- **What agents write is information.** The lead is told so; a run's report chooses only a card's
+  words and options, never what Pico does by itself.
+- **A run may** read, and change files in its own folders; it may commit, where the repo has no
+  hooks. Anything else is a card. It can't read Pico's folder, whose token would let it answer its
+  own questions.
+- **Tests never run the real Claude.** `PICO_CLAUDE` names what runs instead: `off`, or
+  `scripts/acting-claude`, which acts by simple rules. The one live test is ignored unless asked for.
 
 ## The desktop app (`desktop/src/`)
 
@@ -100,7 +127,7 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 | Path | Is |
 |---|---|
 | `panel/`, `window/`, `island/`, `settings/` | One page each (`*.html` + `main.tsx`). The first three show the same inbox. |
-| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `Preview.tsx` + `Previews.tsx` (the popup over anything on a card, one for every row: `PreviewTrigger` around a part, and each kind's look in `peek()`), `People.tsx` (a person's popup content and their own card), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (Find's field, and the caret both fields draw), `Announcer.tsx`, `actions.ts` (sending, and acting on cards), `Rows.tsx`, `keys.ts`, `icons.tsx`, `LongText.tsx`, `LinkOut.tsx`, `card-button.ts`. `composer/`: the prompt (Lexical): `Composer.tsx`, `Suggest.tsx` (`@`), `Tools.tsx` (attach, capture, dictate), `nodes.tsx` (its chips), `uploads.ts`, `links.ts`, `peeks.tsx`, `draft.ts` (long pastes). |
+| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `Preview.tsx` + `Previews.tsx` (the popup over anything on a card, one for every row: `PreviewTrigger` around a part, and each kind's look in `peek()`), `People.tsx` (a person's popup content and their own card), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (Find's field, and the caret both fields draw), `Announcer.tsx`, `actions.ts` (sending, and acting on cards), `Rows.tsx`, `RequestRow.tsx` (what you said, and what came of it), `keys.ts`, `icons.tsx`, `LongText.tsx`, `LinkOut.tsx`, `card-button.ts`. `composer/`: the prompt (Lexical): `Composer.tsx`, `Suggest.tsx` (`@`), `Tools.tsx` (attach, capture, dictate), `nodes.tsx` (its chips), `uploads.ts`, `links.ts`, `peeks.tsx`, `draft.ts` (long pastes). |
 | `settings/` | Settings (`Settings.tsx`: categories, search, sections), every setting in it (`entries.tsx`), what it asks of the app (`hooks.ts`: extensions, dictation, permissions), and its pieces (`CardDesigner`, `SnoozeOptions`, `FontPicker`, `IconPicker`, `Developer`). |
 | `components/ui/` | shadcn (`base-mira`, on Base UI) controls, ours to edit; Pico's changes are noted at the top of each. `components/` holds our own (`segments`, `calendar`). |
 | `i18n.tsx`, `developer.tsx`, `look.ts`, `settings-context.tsx`, `fonts.ts`, `api.ts`, `clock.ts`, `mount.tsx` | Providers and hooks: the language and direction, developer mode, the theme, the settings, the fonts installed, `window.pico`, the shared clock; mounting a page. `lib/utils.ts` is shadcn's `cn`. |

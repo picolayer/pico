@@ -6,7 +6,8 @@
 // Keys, with the cursor in the prompt: Return sends what you typed. ↑ and ↓ pick a row (typed or
 // not). With nothing typed, → or Return opens the card picked, Return again takes its suggestion (a note's
 // Done), ⌘1–⌘9 take any of its options, ← closes it, and ⌘Z takes back the last answer while it's
-// held. ⌘S snoozes the card picked (Snooze.tsx). ⌘F finds, ⇧⌘F adds a filter, ⌘G shows the
+// held. On something you said, Return tries again what couldn't be done, or opens the card its work
+// has up, and ⌘. stops its work. ⌘S snoozes the card picked (Snooze.tsx). ⌘F finds, ⇧⌘F adds a filter, ⌘G shows the
 // display options. Esc closes the card, then lets the row go, then clears what you typed, then
 // closes Find, then puts Pico away where it goes away (`onDismiss`). In Find, Return goes to what it found and Esc clears it, then closes it.
 //
@@ -29,7 +30,7 @@ import {
 import { Settings as Gear } from 'lucide-react'
 import type { CardLook } from '../../shared/cards'
 import { type Action, type Lens, ids, initial, reduce, whyOf } from '../../shared/panel'
-import { type Card, isNew } from '../../shared/protocol'
+import { type Card, isNew, preview } from '../../shared/protocol'
 import { type SnoozeOption, whenText } from '../../shared/snooze'
 import { arrivalSpoken } from '../../shared/spoken'
 import { useApi } from '../api'
@@ -95,7 +96,7 @@ export function Inbox(props: {
   const traced = useRef<string | null>(null)
   const listId = useId()
   const { region, announce } = useAnnouncer()
-  const { problems, open, toggle, act, answer, undo } = useCardActions({ dispatch, announce, prompt })
+  const { problems, open, toggle, act, answer, undo, retry, stop } = useCardActions({ dispatch, announce, prompt })
   const send = useSend({ nextPending: state.nextPending, dispatch, announce })
   /** Find is showing. */
   const [finding, setFinding] = useState(false)
@@ -198,6 +199,18 @@ export function Inbox(props: {
     if (arrived.length === 1) announce(arrivalSpoken(t, arrived[0]))
     else if (arrived.length > 1) announce(t.spoken.arrivedMany(arrived.length))
   }, [announce, cards, state.loaded, t])
+  // What Pico says back is said as it comes, to what you said last.
+  const answered = useRef<string | null>(null)
+  const last = state.view.requests[0]
+  const replied = last?.handling?.type === 'handled' && last.handling.reply ? last : null
+  useEffect(() => {
+    if (!state.loaded) return
+    const first = answered.current === null
+    const isNewReply = replied !== null && answered.current !== replied.key
+    answered.current = replied?.key ?? answered.current ?? ''
+    if (!first && isNewReply && replied.handling?.type === 'handled')
+      announce(t.work.spoken.replied(preview(replied.handling.reply ?? '')))
+  }, [announce, replied, state.loaded, t])
   // What's left as you find or filter, once you pause.
   const shown = useMemo(() => ids(state), [state])
   const lensKey = JSON.stringify(lens)
@@ -266,6 +279,8 @@ export function Inbox(props: {
       answer,
       undo,
       open,
+      retry,
+      stop,
       dismiss: props.onDismiss,
     })
 
@@ -365,6 +380,9 @@ export function Inbox(props: {
               onToggle={toggle}
               onAnswer={answer}
               onUndo={undo}
+              onOpen={open}
+              onRetry={retry}
+              onStop={stop}
             />
           </div>
           {dev.on && (

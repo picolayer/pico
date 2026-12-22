@@ -1,11 +1,14 @@
 //! The event log: every fact, in order, appended and never changed. Everything else is built
 //! from it, so it can be built again as of any moment.
 
+use crate::report::Report;
+use crate::worktree::Worktree;
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, Attachment, CardContent, Entity, EntityKey, FieldValue, Heard, Key, Text};
+use pico_protocol::{Answer, Attachment, CardContent, Entity, EntityKey, FieldValue, Heard, Problem, Text};
 use rusqlite::{Connection, params};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::path::Path;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Who did it.
@@ -52,7 +55,12 @@ pub enum Kind {
     /// What's known of an entity now, all of it: it replaces what was said before.
     Claimed { entity: Entity },
     /// A card went up: its key is `c` and this event's sequence number.
-    CardUp { card: CardContent },
+    CardUp {
+        card: CardContent,
+        /// The work it's from, and what each of its options does (none: only what the log keeps).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        asks: Option<Asks>,
+    },
     // The events about a card name it by the sequence number of the event that put it up, kept
     // in the log as its key (`"card":"c34"`).
     /// You opened the card, on some device: it's no longer new anywhere.
@@ -110,24 +118,170 @@ pub enum Kind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         value: Option<FieldValue>,
     },
+    /// The card is gone with no answer: what it was about has moved on (its run ended, its task
+    /// was stopped or carries on, a newer card takes its place).
+    CardExpired {
+        #[serde(with = "card_key")]
+        card: u64,
+    },
+    /// From here on Pico acts on what you say, or (off) only keeps it.
+    Acting { on: bool },
+    /// Something you said was dealt with: what Pico said back, if anything. (The work it started,
+    /// told or stopped has events of its own, kept with this one.)
+    Handled {
+        #[serde(with = "message_key")]
+        request: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply: Option<Text>,
+    },
+    /// Something you said couldn't be dealt with.
+    NotHandled {
+        #[serde(with = "message_key")]
+        request: u64,
+        why: Problem,
+    },
+    /// You asked Pico to try again with something you said.
+    Retried {
+        #[serde(with = "message_key")]
+        request: u64,
+    },
+    /// Work was handed off: its key is `t` and this event's number.
+    TaskStarted {
+        title: Arc<str>,
+        /// What to do, for whoever does it.
+        instructions: Arc<str>,
+        /// What you said that started it.
+        #[serde(with = "message_key")]
+        request: u64,
+        /// The repo it's in (none: a folder of its own).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repo: Option<PathBuf>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        project: Option<EntityKey>,
+    },
+    /// The task's next run has this to go on: your answer, a next step you took, more you said.
+    TaskTold {
+        #[serde(with = "task_key")]
+        task: u64,
+        text: Arc<str>,
+    },
+    /// The task was stopped: a run on it ends, and none follows.
+    TaskStopped {
+        #[serde(with = "task_key")]
+        task: u64,
+    },
+    /// The task has a worktree of its own to work in, from here on.
+    TaskPlaced {
+        #[serde(with = "task_key")]
+        task: u64,
+        worktree: Worktree,
+    },
+    /// An agent started on the task: its run's key is `r` and this event's number.
+    RunStarted {
+        #[serde(with = "task_key")]
+        task: u64,
+    },
+    /// The run is over: how it ended.
+    RunEnded {
+        #[serde(with = "run_key")]
+        run: u64,
+        end: RunEnd,
+    },
+    /// What a run asked to do was allowed or not, by your answer to its card.
+    PermissionAnswered {
+        #[serde(with = "run_key")]
+        run: u64,
+        /// The run's own name for what it asked.
+        ask: String,
+        allow: bool,
+        /// Allowed again for as long as the task goes on: any more of this kind (`cargo test`).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        kind: Option<String>,
+    },
 }
 
-/// A card named in the log by its key, as [`Key::Card`] writes it.
-mod card_key {
-    use super::{Deserialize as _, Deserializer, Key, Serialize as _, Serializer};
-    use serde::de::Error as _;
+/// The work a card is from, and what its options do once your answer counts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Asks {
+    #[serde(with = "task_key")]
+    pub task: u64,
+    /// The run waiting on it, if it asks permission.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<Wanted>,
+    /// What each option does, by its id.
+    #[serde(default)]
+    pub options: BTreeMap<String, Does>,
+}
 
-    pub fn serialize<S: Serializer>(card: &u64, s: S) -> Result<S::Ok, S::Error> {
-        Key::Card(*card).serialize(s)
-    }
+/// What a run asked permission for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Wanted {
+    #[serde(with = "run_key")]
+    pub run: u64,
+    /// The run's own name for it.
+    pub ask: String,
+    /// What allowing it for the whole task would allow (`cargo test`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+}
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
-        match Key::deserialize(d)? {
-            Key::Card(card) => Ok(card),
-            other @ (Key::Message(_) | Key::Entity(_)) => Err(D::Error::custom(format!("{other} isn't a card"))),
+/// What an option on a task's card does.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub enum Does {
+    /// The task goes on, its next run told this.
+    Tell { text: Arc<str> },
+    /// The run may do what it asked, this once.
+    Allow,
+    /// It may, and so may any more of the kind for as long as the task goes on.
+    AllowKind,
+    /// It may not.
+    Deny,
+    /// The task stops here.
+    Stop,
+}
+
+/// How a run ended.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "how", rename_all = "snake_case")]
+pub enum RunEnd {
+    /// With its report, as every run should.
+    Reported { report: Box<Report> },
+    /// Without one: it couldn't start, went wrong, ran out of usage, or said nothing usable.
+    Failed { why: Problem },
+    /// The hub stopped while it was going.
+    CutOff,
+    /// You stopped its task.
+    Stopped,
+}
+
+/// What the log names by its key (`"card":"c34"`), held here by its event's number: written and
+/// read as [`Key`] writes that kind of key.
+macro_rules! named_by_key {
+    ($module:ident, $kind:ident, $what:literal) => {
+        mod $module {
+            use pico_protocol::Key;
+            use serde::de::Error as _;
+            use serde::{Deserialize as _, Deserializer, Serialize as _, Serializer};
+
+            pub fn serialize<S: Serializer>(seq: &u64, s: S) -> Result<S::Ok, S::Error> {
+                Key::$kind(*seq).serialize(s)
+            }
+
+            pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
+                match Key::deserialize(d)? {
+                    Key::$kind(seq) => Ok(seq),
+                    other => Err(D::Error::custom(format!(concat!("{} isn't ", $what), other))),
+                }
+            }
         }
-    }
+    };
 }
+
+named_by_key!(card_key, Card, "a card");
+named_by_key!(message_key, Message, "a message");
+named_by_key!(task_key, Task, "a task");
+named_by_key!(run_key, Run, "a run");
 
 impl Kind {
     fn name(&self) -> &'static str {
@@ -145,6 +299,18 @@ impl Kind {
             Kind::CardUnsnoozed { .. } => "card_unsnoozed",
             Kind::CardField { .. } => "card_field",
             Kind::Reported { .. } => "reported",
+            Kind::CardExpired { .. } => "card_expired",
+            Kind::Acting { .. } => "acting",
+            Kind::Handled { .. } => "handled",
+            Kind::NotHandled { .. } => "not_handled",
+            Kind::Retried { .. } => "retried",
+            Kind::TaskStarted { .. } => "task_started",
+            Kind::TaskTold { .. } => "task_told",
+            Kind::TaskStopped { .. } => "task_stopped",
+            Kind::TaskPlaced { .. } => "task_placed",
+            Kind::RunStarted { .. } => "run_started",
+            Kind::RunEnded { .. } => "run_ended",
+            Kind::PermissionAnswered { .. } => "permission_answered",
         }
     }
 }

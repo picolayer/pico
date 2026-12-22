@@ -8,7 +8,7 @@ import { basename, join } from 'node:path'
 import { Readable } from 'node:stream'
 import type { FromHub } from '../shared/api'
 import { mediaTypeOf } from '../shared/media'
-import type { Answer, Attachment, Card, Health, Patch, Problem, Request, View } from '../shared/protocol'
+import type { Answer, Attachment, Card, Health, Patch, Problem, Request, Task, View } from '../shared/protocol'
 
 /** The hub wouldn't do what it was asked: why, as it says (a code, and its sentence). */
 export class HubError extends Error {
@@ -182,6 +182,16 @@ export class HubClient {
     return this.post(`/v1/cards/${encodeURIComponent(key)}/unsnooze`)
   }
 
+  /** Try again with what you said, at `key`, that Pico couldn't deal with. */
+  retry(key: string): Promise<Request> {
+    return this.post(`/v1/requests/${encodeURIComponent(key)}/retry`)
+  }
+
+  /** Stop the work at `key`. */
+  stopTask(key: string): Promise<Task> {
+    return this.post(`/v1/tasks/${encodeURIComponent(key)}/stop`)
+  }
+
   /** The whole of a long text the view names by `hash` (it shows its start). */
   async fullText(hash: string): Promise<string> {
     if (!isHash(hash)) throw new HubError({ code: 'no_text', message: `there's no text ${hash}` })
@@ -191,8 +201,8 @@ export class HubClient {
 
   async view(): Promise<View> {
     const view = (await (await this.call('/v1/view')).json()) as View
-    // A hub from before cards has none to show.
-    return { ...view, cards: view.cards ?? [] }
+    // A hub from before cards, or work, has none to show.
+    return { ...view, cards: view.cards ?? [], tasks: view.tasks ?? [] }
   }
 
   /** Ask the hub to stop: it finishes what's under way, ends its streams and exits. */
