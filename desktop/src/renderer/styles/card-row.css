@@ -1,0 +1,55 @@
+/* The title as long as it is, cut short only if it alone is longer than its line; the summary in
+   what room is left (spacers taking next to none of it). */
+.card .text {
+  flex: 0 1 auto;
+}
+
+.card .summary {
+  flex: 1000 1 0;
+}
+
+.card .summary {
+  color: var(--pico-dim);
+}
+
+/* A spacer takes the room left on its line (what follows sits at its end); a space is one cell. */
+.card .spacer {
+  flex: 1 1 0;
+}
+
+.card .space {
+  flex: none;
+  width: 1em;
+}
+
+/* How soon (Linear's marks: bars, or a red square for urgent), and its type's icon. */
+.card .priority,
+.row .no-priority {
+  flex: none;
+  width: var(--icon-slot);
+  color: var(--pico-muted);
+}
+
+.card .lead {
+  flex: none;
+  color: var(--pico-dim);
+}
+
+/* New, never opened anywhere: a dot, at its starting edge when it comes first; and in Settings'
+   card designer, where it goes. */
+.card .new,
+.part .new-mark {
+  flex: none;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 50%;
+  background: var(--pico-accent);
+}
+
+.card .lead-parts > .new:first-child {
+  position: absolute;
+  inset-inline-start: 0.1875rem;
+  /* Beside the first line, however many there are. */
+  top: calc(var(--row-pad-block) + 0.5lh);
+  translate: 0 -50%;
+}

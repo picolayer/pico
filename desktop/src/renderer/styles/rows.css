@@ -1,0 +1,215 @@
+/* Settings → Appearance → Scrollbar off (as it is at first): everything still scrolls, with
+   nothing drawn for it. */
+:root:not([data-scrollbars]) * {
+  scrollbar-width: none;
+}
+
+.requests {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pico-border-strong) transparent;
+  /* Above and below the rows, the list leaves room as it places them (inbox/Rows.tsx). */
+  padding: 0 var(--space);
+  /* A row brought into view stops at that room, not under it: an open card taller than the list
+     keeps its top where it was. */
+  scroll-padding-block: var(--space);
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--row-pad-block) var(--row-pad-inline);
+  border-radius: var(--r-row);
+}
+
+.row.selected,
+.said.selected {
+  background: var(--pico-selected);
+}
+
+/* Something you said, with what came of it under it: shaded as one when it's picked. */
+.said {
+  border-radius: var(--r-row);
+}
+
+.said > .row.selected {
+  background: none;
+}
+
+.under {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  /* Its words start where what you said does: past the row's edge, its priority's place and dot. */
+  padding-inline: calc(var(--row-pad-inline) + 2 * 0.875rem + 2 * var(--space-md)) var(--row-pad-inline);
+  padding-block-end: var(--row-pad-block);
+  /* Closer to what you said than the next row is. */
+  margin-block-start: calc(-1 * var(--space-xs));
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.under p {
+  margin: 0;
+  user-select: text;
+  white-space: pre-wrap;
+}
+
+.under .went-wrong {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-md);
+  color: var(--pico-red);
+}
+
+.under .went-wrong .link {
+  color: var(--pico-text);
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.task .mark {
+  flex: none;
+  color: var(--pico-dim);
+}
+
+.task[data-state='working'] .mark,
+.task[data-state='asking'] .mark {
+  color: var(--pico-accent);
+}
+
+.task[data-state='failed'] .mark,
+.task[data-state='blocked'] .mark {
+  color: var(--pico-red);
+}
+
+.task-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) {
+  .task[data-opens]:hover .task-title {
+    text-decoration: underline;
+  }
+}
+
+.task-project,
+.task-state {
+  flex: none;
+  color: var(--pico-dim);
+}
+
+.task-state {
+  margin-inline-start: auto;
+}
+
+.task .stop {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: var(--r-row);
+  color: var(--pico-dim);
+}
+
+@media (hover: hover) {
+  .task .stop:hover {
+    background: var(--pico-selected);
+    color: var(--pico-text);
+  }
+}
+
+.dot {
+  flex: none;
+  width: 0.375rem;
+  height: 0.375rem;
+  /* As wide as a card's icon, so what you said lines up with the cards' titles. */
+  margin: 0 var(--space-xs);
+  border-radius: 50%;
+  border: 1px solid var(--pico-accent);
+}
+
+.dot.kept {
+  background: var(--pico-accent);
+}
+
+/* A line's words, cut short where there isn't room: a request's, a card's title and summary. */
+.row .text,
+.card .text,
+.card .summary {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.row .text {
+  flex: 1;
+}
+
+.row .text.unconfirmed {
+  color: var(--pico-muted);
+}
+
+.row .status,
+.card .status {
+  flex: none;
+  font-size: var(--small);
+  color: var(--pico-dim);
+}
+
+.row .status.failed {
+  color: var(--pico-red);
+}
+
+.empty {
+  padding: var(--space-lg);
+  color: var(--pico-dim);
+}
+
+/* The rows' list: as tall as all its rows, only those in sight being made, each in a slot placed
+   where it goes (inbox/Rows.tsx), with a group's name above its first row. */
+.rows {
+  position: relative;
+  flex: none;
+}
+
+.row-slot {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  padding-block-end: var(--space-2xs);
+}
+
+/* What a card shows, drawn for the eyes (a screen reader is told the card whole): a line of its
+   parts, and under the first, any more, smaller (inbox/About.tsx). */
+.card-head .parts {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.card-head .more-line {
+  gap: var(--space-sm);
+  font-size: var(--small);
+  color: var(--pico-dim);
+}

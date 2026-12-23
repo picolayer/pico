@@ -1,0 +1,39 @@
+/* ── The window ────────────────────────────────────────────────────────────────────────── */
+
+/* The last of the sidebar, at its bottom (Settings). */
+.sidebar button.end {
+  margin-block-start: auto;
+}
+
+/* Without its sidebar, the place takes the width, below a strip for the window's buttons. */
+.frame.no-sidebar {
+  flex-direction: column;
+  padding: 0 var(--space) var(--space);
+}
+
+/* The row of the window's buttons (centred 20 points down), with the sidebar's button beside
+   them: the sidebar's first row, or the strip across the top without it. */
+.window-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  margin-block-end: var(--space-lg);
+  /* Clear of the window's buttons, which are on the left (and in px) in every language. */
+  padding-left: 68px;
+}
+
+.window .sidebar {
+  padding-block-start: 0;
+}
+
+.frame.no-sidebar .window-top {
+  height: 40px;
+  margin-block-end: 0;
+}
+
+.place {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}

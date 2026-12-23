@@ -1,0 +1,356 @@
+/* ── Settings ──────────────────────────────────────────────────────────────────────────── */
+
+/* A category's settings, in the frame's panel, scrolling inside it. */
+.content {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pico-border-strong) transparent;
+  padding: 1.75rem var(--space-3xl) var(--space-3xl);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xl);
+}
+
+.content h1 {
+  /* Only above and below: across, it lines up with the settings under it. */
+  margin-block: 0;
+  font-size: var(--prompt);
+  font-weight: 400;
+}
+
+.content h2 {
+  margin: 0 0 var(--space);
+  font-size: var(--small);
+  font-weight: 400;
+  color: var(--pico-dim);
+}
+
+/* A section's name, and its ↺ back to the defaults beside it, small and quiet. */
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin: 0 0 var(--space);
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.section-head button.restore {
+  width: var(--control-xs);
+  height: var(--control-xs);
+  color: var(--pico-dim);
+}
+
+.section-head button.restore:disabled {
+  visibility: hidden;
+}
+
+/* What's in a category, no wider than reads well, in the middle of a wide window: 640 points at
+   the default text size, wider with larger text (its rows have more to hold). */
+.content > * {
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
+}
+
+/* A category's settings, under its name when searching. */
+.category {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xl);
+}
+
+.nothing {
+  color: var(--pico-dim);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--pico-border);
+  border-radius: var(--r-group);
+  background: var(--pico-panel);
+}
+
+.group > * + * {
+  border-block-start: 1px solid var(--pico-border);
+}
+
+/* A setting: its label, and its control at the end of the row. */
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xl);
+  min-height: var(--setting-height);
+  padding: var(--space) var(--space-lg);
+}
+
+/* What macOS says of a permission: allowed, or not (yet). */
+.status.permission {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space);
+}
+
+.status.permission[data-access='granted'] svg {
+  color: var(--pico-accent);
+}
+
+.status.permission:not([data-access='granted']) svg {
+  color: var(--pico-red);
+}
+
+/* Its control, centred in the row: as a flex box, not on a line of text, where a switch would sit
+   on the baseline with a descender's room below it. */
+.setting .control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+/* Where an update stands, beside the button that checks or restarts. */
+.setting .status {
+  font-size: var(--small);
+  color: var(--pico-dim);
+}
+
+/* A theme's colours beside its name: background, panel, raised, text, accent. */
+.swatches {
+  flex: none;
+  display: flex;
+  width: 4.375rem;
+  height: 0.875rem;
+  overflow: hidden;
+  border: 1px solid var(--pico-border);
+  border-radius: calc(var(--r-control) / 2);
+}
+
+.swatches span {
+  flex: 1;
+}
+
+/* Settings → Inbox → Snooze (settings/SnoozeOptions.tsx): each option a row of what it is, then
+   what the menu calls it and when that is now. */
+.snooze-options > * + * {
+  border-block-start: 1px solid var(--pico-border);
+}
+
+.snooze-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: var(--space-md) var(--space-lg);
+  list-style: none;
+}
+
+/* Columns, the same in every row whatever it says: what it is (In, or a day), how many or "at",
+   the unit or the time, what the menu calls it and when, and ×. */
+.snooze-options {
+  container-type: inline-size;
+}
+
+.snooze-row {
+  display: grid;
+  grid-template-columns: 6.5rem 5.25rem 7rem minmax(5.5rem, 1fr) var(--control-md);
+  align-items: center;
+  gap: var(--space);
+}
+
+.snooze-row > .kind,
+.snooze-row > .amount,
+.snooze-row > .unit,
+.snooze-row > .time-field {
+  width: 100%;
+  min-width: 0;
+}
+
+.snooze-row .at {
+  text-align: center;
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+/* What the menu calls it, and when. */
+.snooze-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* A row being added, apart from those kept by a line. */
+.snooze-row[data-draft] {
+  margin-block-start: var(--space-xs);
+  padding-block-start: var(--space-md);
+  border-block-start: 1px solid var(--pico-border);
+}
+
+.snooze-preview {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space);
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 0.75rem;
+}
+
+.snooze-preview > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.snooze-preview .when {
+  flex: none;
+  min-width: 4.5rem;
+  color: var(--pico-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+/* Narrow (Settings at its first size): what the menu calls it over when, at the row's end. */
+@container (width < 36rem) {
+  .snooze-preview {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    font-size: var(--small);
+    line-height: 1.25;
+  }
+
+  .snooze-preview > * {
+    max-width: 100%;
+  }
+
+  .snooze-preview .when {
+    min-width: 0;
+  }
+}
+
+.snooze-row button.icon {
+  width: var(--control-md);
+  height: var(--control-md);
+}
+
+.snooze-foot {
+  display: flex;
+  padding: var(--space-sm) var(--space-lg);
+}
+
+/* Settings → Inbox → Cards (settings/CardDesigner.tsx): cards as the inbox shows them, above the
+   parts that make them, line by line. */
+.card-designer > * + *,
+.part-list > * + * {
+  border-block-start: 1px solid var(--pico-border);
+}
+
+/* Two cards in a panel as the inbox is, on the window's own colour. */
+.card-preview {
+  padding: var(--space-xl);
+  background: var(--pico-bg);
+  border-radius: calc(var(--r-group) - 1px) calc(var(--r-group) - 1px) 0 0;
+}
+
+.sample-inbox {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-xs);
+  background: var(--pico-panel);
+  border: 1px solid var(--pico-border);
+  border-radius: var(--r-group);
+}
+
+/* A part of a card's row: its handle, its mark, its name and its switch. Those it passes make room
+   for the one dragged, which follows the pointer above them. */
+.part {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  height: var(--part-height);
+  padding-inline: var(--space-sm) var(--space-lg);
+  background: var(--pico-panel);
+}
+
+.part-list[data-dragging] .part {
+  transition: transform 150ms ease;
+}
+
+.part-list .part[data-dragged] {
+  z-index: 1;
+  transition: none;
+  background: var(--pico-raised);
+  box-shadow: 0 4px 14px color-mix(in oklab, var(--pico-shadow) 16%, transparent);
+}
+
+.part .grip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-md);
+  height: var(--control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--pico-dim);
+  touch-action: none;
+}
+
+.part .grip:focus-visible {
+  outline: 2px solid var(--pico-accent);
+}
+
+.part .mark {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  width: 1rem;
+  color: var(--pico-muted);
+}
+
+.part .name {
+  flex: 1;
+}
+
+/* Where a line of a card after the first starts: as tall as a part, so parts dragged past it move
+   by rows. */
+.line-start {
+  display: flex;
+  align-items: center;
+  height: var(--part-height);
+  padding: 0 var(--space-lg);
+  background: var(--pico-bg);
+  color: var(--pico-dim);
+  font-size: var(--small);
+  font-weight: 500;
+}
+
+.part-list[data-dragging] .line-start {
+  transition: transform 150ms ease;
+}
+
+/* Under the parts: a spacer or a space to add (at the end, then moved where it's wanted). */
+.part-add {
+  display: flex;
+  gap: var(--space-xs);
+  padding: var(--space-sm);
+  border-block-start: 1px solid var(--pico-border);
+}
+
+.part button.remove {
+  width: var(--control-md);
+  height: var(--control-md);
+}
+
+/* Hidden from cards: its mark and name fade. */
+.part[data-off] .mark,
+.part[data-off] .name {
+  color: var(--pico-dim);
+}

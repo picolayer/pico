@@ -1,0 +1,291 @@
+/* The prompt, and Settings' gear at its end where there's no other way to Settings; attach,
+   screenshot, record and dictate beside it, at its first line's height. */
+.prompt-row {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+}
+
+.prompt-field {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.settings-button {
+  margin-inline-end: var(--space-md);
+}
+
+/* Its caret is drawn by Pico (inbox/Prompt.tsx), 2 points wide: Chromium's is 1. The prompt grows
+   with what's written, up to about ten lines, then scrolls. */
+.prompt {
+  width: 100%;
+  max-height: calc(10 * var(--prompt) * 1.4 + 2 * var(--space-lg));
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: var(--space-lg) var(--space-xl);
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--prompt);
+  line-height: var(--field-line);
+  caret-color: transparent;
+}
+
+.caret {
+  position: absolute;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--pico-accent);
+  pointer-events: none;
+}
+
+/* Off, between blinks (inbox/Prompt.tsx). */
+.caret[data-off] {
+  opacity: 0;
+}
+
+.prompt::placeholder,
+.prompt-placeholder {
+  color: var(--pico-dim);
+}
+
+.prompt-line {
+  margin: 0;
+}
+
+/* The prompt's placeholder, where its first line starts. */
+.prompt-placeholder {
+  position: absolute;
+  inset-block-start: var(--space-lg);
+  inset-inline-start: var(--space-xl);
+  font-size: var(--prompt);
+  line-height: var(--field-line);
+  pointer-events: none;
+  user-select: none;
+}
+
+.prompt-row > :not(.prompt-field) {
+  margin-block-start: calc((var(--prompt) * 1.2 + 2 * var(--space-lg) - var(--control-md)) / 2);
+}
+
+.prompt-tools {
+  position: relative;
+  display: flex;
+  gap: var(--space-2xs);
+}
+
+/* Why a button by the prompt didn't work, under the buttons, until it's closed. */
+.prompt-notice {
+  position: absolute;
+  inset-block-start: calc(100% + var(--space));
+  inset-inline-end: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  width: max-content;
+  max-width: 22rem;
+  padding: var(--space) var(--space) var(--space) var(--space-lg);
+}
+
+.prompt-notice .link {
+  flex: none;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+button.icon.listening {
+  color: var(--pico-red);
+}
+
+/* Who you mention, a file attached, a link: chips in the prompt's text. */
+.token {
+  display: inline-flex;
+  /* Its name on the line's baseline, as the words beside it, and no taller than the line. */
+  align-items: baseline;
+  gap: 0.3em;
+  max-width: 18em;
+  padding: 0 0.35em;
+  margin: 0 1px;
+  border-radius: 0.35em;
+  background: var(--pico-selected);
+  vertical-align: baseline;
+  line-height: inherit;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+
+.token svg {
+  flex: none;
+}
+
+.token > :not(.chip-name) {
+  align-self: center;
+}
+
+.chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.token.mention {
+  color: var(--pico-accent);
+}
+
+.token .initials {
+  --size: 1.1em;
+}
+
+.chip-picture,
+.chip-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border-radius: 0.125rem;
+  object-fit: cover;
+}
+
+.token .bad,
+.file-peek .bad {
+  color: var(--pico-red);
+}
+
+.token.sent {
+  margin-inline-start: 0.4em;
+  font-size: 0.9em;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* `@`'s suggestions, under where you typed it, with the one picked close up beside them. */
+.suggest-anchor {
+  z-index: 60;
+}
+
+.suggest {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space);
+  margin-block-start: 1.6em;
+}
+
+.suggest-list {
+  width: min(24rem, 90vw);
+  margin: 0;
+  padding: var(--space-xs);
+  list-style: none;
+}
+
+.suggestion {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  padding: var(--space-xs) var(--space);
+  border-radius: calc(var(--r-group) - var(--space-xs));
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.suggestion .initials {
+  --size: 1.25rem;
+  flex: none;
+}
+
+.suggestion.picked {
+  background: var(--pico-selected);
+}
+
+.suggestion-name {
+  flex: 0 1 auto;
+  min-width: 4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggest-peek {
+  width: min(var(--preview-width), 90vw);
+}
+
+.file-peek .dim {
+  overflow-wrap: anywhere;
+}
+
+.suggestion-more {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: end;
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.9em;
+}
+
+.file-peek,
+.link-peek {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.file-picture {
+  max-width: 100%;
+  max-height: 10rem;
+  align-self: flex-start;
+  border-radius: 0.25rem;
+  object-fit: contain;
+}
+
+.pasted {
+  max-height: 8rem;
+  overflow: hidden;
+  margin: 0;
+  font-size: 0.85em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.link-site {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.link-description {
+  margin: 0;
+}
+
+.divider {
+  flex: none;
+  height: 1px;
+  background: var(--pico-border);
+}
+
+.notice {
+  color: var(--pico-red);
+  font-size: var(--small);
+}
+
+.panel .notice,
+.panel .away {
+  padding: var(--space) var(--space-xl);
+}
+
+.away {
+  font-size: var(--small);
+  color: var(--pico-muted);
+}

@@ -1,0 +1,34 @@
+/* ── The inbox: the prompt and what you've told Pico, in every view ─────────────────────── */
+
+.inbox {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A popup over the inbox: why a button didn't work, `@`'s suggestions, the popup over something on
+   a card. */
+.prompt-notice,
+.suggest-list,
+.preview {
+  border-radius: var(--r-group);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 6px 24px color-mix(in oklab, var(--pico-shadow) 14%, transparent);
+  outline: 1px solid color-mix(in oklab, var(--foreground) 10%, transparent);
+  font-size: var(--body);
+}
+
+/* A button that's only its words: no box, in the text's font. */
+.prompt-notice .link,
+.card .link,
+.card .undo,
+.preview .link,
+.person-dialog .link,
+.more-about {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+}

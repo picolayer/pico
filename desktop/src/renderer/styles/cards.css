@@ -1,0 +1,250 @@
+/* ── Cards: above what you've told Pico, most urgent first (inbox/CardRow.tsx) ────────────── */
+
+/* A grid of two columns: the marks first on its first line (id, dot, priority, type), and the
+   rest; its first row (.card-top, .card-head) shares them, so its title and the lines under it
+   start at one edge. An open card's body is as wide as the card. */
+.card {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  border-radius: var(--r-row);
+}
+
+.card.selected,
+.card.open {
+  background: var(--pico-selected);
+}
+
+/* The pointer over a card a click would open: half the picked one's shade. */
+@media (hover: hover) {
+  .card[data-state='up']:not(.selected, .open):hover {
+    background: color-mix(in oklab, var(--pico-selected) 50%, transparent);
+  }
+}
+
+/* A card's buttons, under the pointer (or while one's popup is open), in a row over the end of its
+   first line, however many lines it has: Feedback (developer mode's), Report as a threat, Snooze,
+   Done, last. Each is there only when it applies, the rest closing up. */
+.card-buttons {
+  position: absolute;
+  top: calc(var(--row-pad-block) + 0.5lh);
+  inset-inline-end: var(--space);
+  translate: 0 -50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  pointer-events: none;
+}
+
+.card-buttons > * {
+  pointer-events: auto;
+}
+
+.done-button,
+.snooze-button,
+.feedback-button,
+.threat-button {
+  display: flex;
+  visibility: hidden;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--pico-muted);
+}
+
+@media (hover: hover) {
+  .card:hover :is(.done-button, .snooze-button, .feedback-button, .threat-button) {
+    visibility: visible;
+  }
+}
+
+.done-button:hover {
+  color: var(--pico-accent);
+  background: color-mix(in oklab, var(--pico-accent) 12%, transparent);
+}
+
+/* Snoozing (inbox/Snooze.tsx): a button over the end of the card's first line, where its age was,
+   while the pointer is over the card or its menu is open. Hidden, it keeps its place: its menu is
+   placed by it, closing too (gone, the menu would jump to the window's corner as it fades). */
+.snooze-button:hover,
+.snooze-button[data-popup-open] {
+  color: var(--pico-text);
+  background: color-mix(in oklab, var(--pico-text) 10%, transparent);
+}
+
+.snooze-button[data-popup-open] {
+  visibility: visible;
+}
+
+/* While the buttons show, the first line keeps clear of them: what they'd cover is taken out (the
+   title and summary shorten instead), and nothing else moves (CardRow measures it as the pointer
+   comes over the card). */
+.card:has([data-popup-open]) .parts:not(.more-line) {
+  padding-inline-end: var(--buttons-room, 0);
+}
+
+.card:has([data-popup-open]) .parts:not(.more-line) > [data-covered] {
+  display: none;
+}
+
+@media (hover: hover) {
+  .card:hover .parts:not(.more-line) {
+    padding-inline-end: var(--buttons-room, 0);
+  }
+
+  .card:hover .parts:not(.more-line) > [data-covered] {
+    display: none;
+  }
+}
+
+/* Developer mode (inbox/Feedback.tsx): before the card's other buttons, a button to leave feedback on
+   it (at the end, a held card having no Snooze). */
+.feedback-button:hover,
+.feedback-button[data-popup-open] {
+  color: var(--pico-text);
+  background: color-mix(in oklab, var(--pico-text) 10%, transparent);
+}
+
+.feedback-button[data-popup-open] {
+  visibility: visible;
+}
+
+/* Report as a threat (CardRow): beside Snooze, red under the pointer. */
+.threat-button:hover {
+  color: var(--pico-red);
+  background: color-mix(in oklab, var(--pico-red) 12%, transparent);
+}
+
+/* Developer mode: a row's id first in it, in the system's monospace (c34, m12), with how much
+   feedback a card has had. Outlined, not shaded: its text on the row's own colour stays as clear
+   as the row's. */
+.dev-id,
+.card .tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--pico-border-strong);
+  border-radius: calc(var(--r-control) / 2);
+  color: var(--pico-muted);
+  font-size: 0.656rem;
+  line-height: 0.875rem;
+  white-space: nowrap;
+}
+
+/* The id is code: monospaced. The other tags (inbox/About.tsx) are names, in the text's font at
+   the same size. */
+.dev-id {
+  font-family: var(--font-mono);
+}
+
+.dev-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.dev-details {
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.dev-details code {
+  font-family: var(--font-mono);
+}
+
+.feedback-popup {
+  gap: var(--space);
+  /* No taller than the room under its button: the comment gives way (to its four lines). */
+  max-height: calc(var(--available-height) - 0.5rem);
+}
+
+.feedback-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.feedback-earlier {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  max-height: 7.5rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--small);
+}
+
+.feedback-earlier li {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.feedback-earlier .when {
+  flex: none;
+  color: var(--pico-muted);
+}
+
+.feedback-comment {
+  width: 100%;
+  resize: vertical;
+  /* Dragged smaller, never below the four lines it opens with (padding and border besides). */
+  min-height: calc(4lh + 0.875rem);
+  flex-shrink: 1;
+  padding: var(--space-sm) var(--space);
+  border: 1px solid var(--input);
+  border-radius: var(--r-control);
+  background: color-mix(in oklab, var(--input) 30%, transparent);
+  font: inherit;
+  font-size: 0.75rem;
+  outline: none;
+}
+
+.feedback-comment:focus-visible {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 30%, transparent);
+}
+
+.feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.feedback-actions kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.0625rem;
+}
+
+/* Snoozed (shown with Show snoozed): fainter, saying when it comes back where its age was. */
+.card.later .text,
+.card.later .lead,
+.card.later .summary {
+  color: var(--pico-muted);
+}
+
+.card .status > svg {
+  display: inline;
+  margin-inline-end: var(--space-xs);
+  vertical-align: -0.0625rem;
+}
+
+/* A time beside each choice, as a shortcut sits. */
+.snooze-menu [data-slot='dropdown-menu-shortcut'] {
+  padding-inline-start: var(--space-xl);
+  font-size: var(--small);
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+}

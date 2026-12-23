@@ -1,0 +1,93 @@
+/* ── The island ────────────────────────────────────────────────────────────────────────── */
+
+.island-room {
+  position: fixed;
+  inset: 0;
+}
+
+/* Hangs from the top edge, centred, at whole points: the island at its open size, still, shown
+   through its clip (Island.tsx). Out of the notch quickly, settling without going past where it
+   ends up; back in a little quicker. Only what shows of it takes the pointer. */
+.island {
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);
+  --move: 200ms;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--island-width);
+  height: var(--full);
+  margin-left: calc(var(--island-width) / -2);
+  pointer-events: none;
+}
+
+.island[data-phase='open'] {
+  --move: 260ms;
+}
+
+/* Black like the notch: its outline (Island.tsx) flush with the screen's edge at the top, curving
+   out into it at the sides as the notch's do, round at the bottom; no shadow. Room either side
+   for those curves. It clips what it shows without scrolling it: the prompt takes focus while the
+   outline is the notch's, and focus would scroll the prompt into view. */
+.island-shape {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--ear) * -1);
+  right: calc(var(--ear) * -1);
+  overflow: clip;
+  background: #000;
+  color: var(--pico-text);
+  clip-path: var(--clip);
+  pointer-events: auto;
+  transition: clip-path var(--move) var(--glide);
+}
+
+/* Open and grown, it follows what it shows in the same frame: easing it would show the inbox cut
+   off for a moment. */
+.island[data-settled] .island-shape {
+  transition: none;
+}
+
+/* What it shows, below the notch, fading in once it's out, still while the clip moves. Its own
+   layer: the clip moving over it doesn't draw it again. */
+.island-body {
+  will-change: opacity;
+  position: absolute;
+  top: 0;
+  left: var(--ear);
+  width: var(--island-width);
+  max-height: var(--full);
+  /* The island's black: a band along the top where the notch is, and a frame round the panel. */
+  padding: var(--top) 8px 8px;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transition: opacity 100ms linear;
+}
+
+/* Inside the black, a panel in the theme's colours, light or dark, its corners concentric with the
+   island's (24 points, less the frame's 8). */
+.island-panel {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  background: var(--pico-panel);
+  color: var(--pico-text);
+  border-radius: 10px 10px 16px 16px;
+}
+
+.island-panel .inbox {
+  flex: 0 1 auto;
+}
+
+/* It scrolls without a scrollbar (one would shrink as the island grew). */
+.island .requests {
+  scrollbar-width: none;
+}
+
+.island[data-phase='open'] .island-body {
+  opacity: 1;
+  transition: opacity 180ms linear 40ms;
+}

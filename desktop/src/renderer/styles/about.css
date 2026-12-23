@@ -1,0 +1,232 @@
+/* ── What a card is about (inbox/About.tsx): on its row, then in full when it's open ── */
+
+.card .context,
+.card .project,
+.card .source,
+.card .refs,
+.card .ref,
+.card .people {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.card .project,
+.card .source {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+
+.card .project bdi,
+.card .source bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.card .refs {
+  gap: var(--space);
+}
+
+/* An issue and the PRs that close it, in one tag. */
+.card .ref-group {
+  gap: var(--space-sm);
+}
+
+.card-about .ref-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.1875rem;
+}
+
+.card-about .ref {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+/* A PR under the issue it closes. */
+.card-about .ref.closes {
+  padding-inline-start: 1.1875rem;
+}
+
+/* How a PR or an issue stands, on its mark (its shape says it too): open in the accent, closed in
+   red, merged and drafts as the text around them. */
+.ref.open svg {
+  color: var(--pico-accent);
+}
+
+.ref.closed svg {
+  color: var(--pico-red);
+}
+
+.card .people {
+  gap: var(--space-2xs);
+}
+
+/* A person (inbox/People.tsx): their initials in a circle, the same wherever it is; its size
+   (--size) as on a card's row unless set where it's shown, its letters half as tall unless set too. */
+.initials {
+  --size: 1.125rem;
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: var(--pico-selected);
+  color: var(--pico-text);
+  font-size: calc(var(--size) / 2);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* On a picked or open card's shade, the inbox's own colour, so the circle still shows. */
+.card:is(.selected, .open) .initials {
+  background: var(--pico-panel);
+}
+
+/* A picture, over the initials it replaces once it has loaded. */
+.initials img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* People as tags: a little apart; one with their avatar in it, the avatar small, at the tag's
+   start. */
+.card .people:not(.avatar) {
+  gap: var(--space-xs);
+}
+
+.card .tag.person .initials {
+  --size: 0.75rem;
+  margin-inline-start: -0.125rem;
+}
+
+.card .more {
+  color: var(--pico-dim);
+}
+
+.card-about,
+.said-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+}
+
+.card-about {
+  font-size: var(--small);
+}
+
+.card-about .where,
+.card-about figcaption,
+.card-about li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.card-about .where,
+.card-about .state {
+  color: var(--pico-dim);
+}
+
+.card-about figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+/* Someone else's words, quoted: in full on an open card, their first lines in a popup. */
+.card-about blockquote,
+.peek-quote {
+  margin: 0;
+  padding-block: var(--space-2xs);
+  padding-inline-start: var(--space-md);
+  border-inline-start: 2px solid var(--pico-border-strong);
+  color: var(--pico-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.card-about blockquote {
+  font-size: var(--body);
+  line-height: 1.45;
+  user-select: text;
+}
+
+.card-about ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.card-about .people-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+}
+
+.card-about .ref-title {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--pico-text);
+}
+
+.card-about .checks.passing {
+  color: var(--pico-accent);
+}
+
+.card-about .checks.failing {
+  color: var(--pico-red);
+}
+
+/* A link out of a card: plain text, underlined, that opens in your browser. */
+.card .link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--pico-border-strong);
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.card .link:hover {
+  color: var(--pico-text);
+  text-decoration-color: currentColor;
+}
+
+.card-body {
+  grid-column: 1 / -1;
+  padding: var(--space-xs) var(--row-pad-inline) var(--space-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.card-body p {
+  margin: 0;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.card-summary {
+  color: var(--pico-muted);
+}
