@@ -4,7 +4,7 @@
 use crate::report::Report;
 use crate::worktree::Worktree;
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, Attachment, CardContent, Entity, EntityKey, FieldValue, Heard, Problem, Text};
+use pico_protocol::{Answer, Attachment, CardContent, Change, Entity, EntityKey, FieldValue, Heard, Problem, Text};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -126,6 +126,8 @@ pub enum Kind {
     },
     /// From here on Pico acts on what you say, or (off) only keeps it.
     Acting { on: bool },
+    /// You changed how Pico works.
+    SettingChanged { change: Change },
     /// Something you said was dealt with: what Pico said back, if anything. (The work it started,
     /// told or stopped has events of its own, kept with this one.)
     Handled {
@@ -301,6 +303,7 @@ impl Kind {
             Kind::Reported { .. } => "reported",
             Kind::CardExpired { .. } => "card_expired",
             Kind::Acting { .. } => "acting",
+            Kind::SettingChanged { .. } => "setting_changed",
             Kind::Handled { .. } => "handled",
             Kind::NotHandled { .. } => "not_handled",
             Kind::Retried { .. } => "retried",

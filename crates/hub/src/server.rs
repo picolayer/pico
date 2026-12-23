@@ -27,6 +27,8 @@
 //! - `POST /v1/entities` (an entity): what's known of a person, project, context, PR or issue, or
 //!   extension, replacing what was.
 //! - `POST /v1/heard` (a message): something said elsewhere (Slack…), for cards to come from.
+//! - `PUT /v1/settings` (a change: `{"set":"hold","hold":{…}}`): how Pico works, the same on every
+//!   device; all the settings back, as the view has them.
 //! - `GET /v1/view`: everything clients show, with its cursor.
 //! - `GET /v1/texts/{hash}`: the whole of a long text, as `text/plain`. Free text (what you say, a
 //!   message's text, a card's paragraph) is up to 1 MB, sent whole; past 4 KB the hub keeps it as
@@ -45,28 +47,31 @@
 //! While the API is served, held cards close as their holds end, and snoozed ones come back as
 //! their snoozes do.
 
+mod cards;
+mod failure;
+mod files;
+mod live;
+mod settings;
+mod work;
+mod world;
+
 use crate::hub::blocking;
-use crate::{Engine, Hub, Kept, Refused, SayError};
-use axum::body::Body;
-use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
-use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use crate::{Engine, Hub};
+use axum::extract::rejection::PathRejection;
+use axum::extract::{DefaultBodyLimit, Path, Request, State};
+use axum::http::{StatusCode, header};
 use axum::middleware::{self, Next};
-use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post, put};
+use axum::routing::{get, post};
 use axum::{Json, Router};
-use futures::stream::{self, StreamExt as _};
-use pico_protocol::{
-    Answer, Attachment, Card, CardContent, Entity, FileHash, Health, Heard, Key, Message, Patch, Problem, ProblemCode,
-    Say, SetField, Snooze, Task, TextHash, View,
-};
-use serde::Deserialize;
-use std::convert::Infallible;
+use failure::Failure;
+use pico_protocol::{Health, Key, ProblemCode};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
-use tokio_stream::wrappers::BroadcastStream;
+
+/// The key a path names.
+type NamedKey = Result<Path<Key>, PathRejection>;
 
 #[derive(Clone)]
 struct AppState {
@@ -81,24 +86,12 @@ struct AppState {
 fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
     let state = AppState { hub, token: token.into(), stopping };
     let authed = Router::new()
-        .route("/v1/say", post(say))
-        .route("/v1/cards", post(put_up))
-        .route("/v1/entities", post(claim))
-        .route("/v1/heard", post(hear))
-        .route("/v1/cards/{key}/open", post(open_card))
-        .route("/v1/cards/{key}/answer", post(answer))
-        .route("/v1/cards/{key}/undo", post(undo))
-        .route("/v1/cards/{key}/snooze", post(snooze))
-        .route("/v1/cards/{key}/unsnooze", post(unsnooze))
-        .route("/v1/cards/{key}/fields", post(set_field))
-        .route("/v1/requests/{key}/retry", post(retry))
-        .route("/v1/tasks/{key}/stop", post(stop_task))
-        .route("/v1/texts/{hash}", get(text))
-        // A file is streamed to disk as it comes, and checked against the hub's own limit.
-        .route("/v1/files", put(upload).layer(DefaultBodyLimit::disable()))
-        .route("/v1/files/{hash}", get(file))
-        .route("/v1/view", get(view))
-        .route("/v1/stream", get(stream))
+        .merge(work::routes())
+        .merge(cards::routes())
+        .merge(world::routes())
+        .merge(files::routes())
+        .merge(live::routes())
+        .merge(settings::routes())
         .route("/v1/stop", post(stop))
         .route_layer(middleware::from_fn_with_state(state.clone(), auth))
         // Room for a text of 1 MB however much of it JSON escapes.
@@ -207,78 +200,6 @@ async fn signal() {
     tokio::select! { () = ctrl_c => {}, () = term => {} }
 }
 
-/// An error the client sees: a status, and a [`Problem`] (a code, and a sentence) as JSON.
-struct Failure(StatusCode, ProblemCode, String);
-
-impl IntoResponse for Failure {
-    fn into_response(self) -> Response {
-        (self.0, Json(Problem { code: self.1, message: self.2 })).into_response()
-    }
-}
-
-impl From<anyhow::Error> for Failure {
-    fn from(e: anyhow::Error) -> Failure {
-        Failure(StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Internal, format!("{e:#}"))
-    }
-}
-
-// What doesn't parse is refused as any other problem is, not in axum's own words alone.
-impl From<JsonRejection> for Failure {
-    fn from(e: JsonRejection) -> Failure {
-        Failure(StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid, e.body_text())
-    }
-}
-
-impl From<QueryRejection> for Failure {
-    fn from(e: QueryRejection) -> Failure {
-        Failure(StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid, e.body_text())
-    }
-}
-
-// A path naming something that can't be a key names nothing there is.
-impl From<PathRejection> for Failure {
-    fn from(e: PathRejection) -> Failure {
-        match e {
-            PathRejection::FailedToDeserializePathParams(e) => {
-                Failure(StatusCode::NOT_FOUND, ProblemCode::NotFound, e.body_text())
-            }
-            e => Failure(StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Internal, e.body_text()),
-        }
-    }
-}
-
-impl From<SayError> for Failure {
-    fn from(e: SayError) -> Failure {
-        let (status, code) = match e {
-            SayError::Blank => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Blank),
-            SayError::Invalid(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid),
-            SayError::Unknown(_) | SayError::NoFile(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NotFound),
-            SayError::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Store),
-        };
-        Failure(status, code, e.to_string())
-    }
-}
-
-impl From<Refused> for Failure {
-    fn from(e: Refused) -> Failure {
-        let (status, code) = match e {
-            Refused::NotFound(_) => (StatusCode::NOT_FOUND, ProblemCode::NotFound),
-            Refused::Unknown(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NotFound),
-            Refused::Invalid(_) => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Invalid),
-            Refused::NoSuchOption { .. } => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::NoSuchOption),
-            Refused::NotUp(_) => (StatusCode::CONFLICT, ProblemCode::NotUp),
-            Refused::NotHeld(_) => (StatusCode::CONFLICT, ProblemCode::NotHeld),
-            Refused::NotLater(_) => (StatusCode::CONFLICT, ProblemCode::NotLater),
-            Refused::Over(_) => (StatusCode::CONFLICT, ProblemCode::Over),
-            Refused::NotFailed(_) => (StatusCode::CONFLICT, ProblemCode::NotFailed),
-            Refused::Past => (StatusCode::UNPROCESSABLE_ENTITY, ProblemCode::Past),
-            Refused::TooBig { .. } => (StatusCode::PAYLOAD_TOO_LARGE, ProblemCode::TooBig),
-            Refused::Store(_) => (StatusCode::INTERNAL_SERVER_ERROR, ProblemCode::Store),
-        };
-        Failure(status, code, e.to_string())
-    }
-}
-
 async fn auth(State(s): State<AppState>, req: Request, next: Next) -> Response {
     let token =
         req.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
@@ -296,203 +217,4 @@ async fn stop(State(s): State<AppState>) -> StatusCode {
 
 async fn health() -> Json<Health> {
     Json(Health { version: env!("CARGO_PKG_VERSION").into() })
-}
-
-async fn say(
-    State(s): State<AppState>,
-    body: Result<Json<Say>, JsonRejection>,
-) -> Result<Json<pico_protocol::Request>, Failure> {
-    let Json(body) = body?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.tell(body)).await??))
-}
-
-#[derive(Deserialize)]
-struct Upload {
-    name: String,
-}
-
-async fn upload(
-    State(s): State<AppState>,
-    q: Result<Query<Upload>, QueryRejection>,
-    headers: HeaderMap,
-    body: Body,
-) -> Result<Json<Attachment>, Failure> {
-    let Query(Upload { name }) = q?;
-    let kind = match headers.get(header::CONTENT_TYPE).map(|v| v.to_str()) {
-        None => None,
-        Some(Ok(v)) => Some(v.to_owned()),
-        Some(Err(_)) => return Err(Refused::Invalid("a file's type isn't a media type".into()).into()),
-    };
-    // Said to be too big: refused before a byte is read.
-    let max = s.hub.max_file();
-    let length = headers.get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<u64>().ok());
-    if length.is_some_and(|l| l > max) {
-        return Err(Refused::TooBig { max }.into());
-    }
-    let stream = body.into_data_stream().map(|chunk| chunk.map_err(std::io::Error::other));
-    // Read on the blocking pool, as it's written there.
-    let from = tokio_util::io::SyncIoBridge::new(tokio_util::io::StreamReader::new(stream));
-    Ok(Json(blocking(&s.hub, move |hub| hub.upload(&name, kind.as_deref(), from)).await??))
-}
-
-async fn file(State(s): State<AppState>, hash: Result<Path<FileHash>, PathRejection>) -> Result<Response, Failure> {
-    let Path(hash) = hash?;
-    let name = hash.to_string();
-    let kept = blocking(&s.hub, move |hub| hub.file(&hash)).await??;
-    let (body, length) = match kept {
-        Some(Kept::File(f, len)) => {
-            (Body::from_stream(tokio_util::io::ReaderStream::new(tokio::fs::File::from_std(f))), len)
-        }
-        Some(Kept::Bytes(b)) => (Body::from(b.to_vec()), b.len() as u64),
-        None => return Err(Failure(StatusCode::NOT_FOUND, ProblemCode::NotFound, format!("there's no file {name}"))),
-    };
-    // Bytes to save, never a page or a script to run, whatever the file is.
-    let headers = [
-        (header::CONTENT_TYPE, "application/octet-stream".to_owned()),
-        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
-        (header::CONTENT_DISPOSITION, "attachment".to_owned()),
-        (header::CONTENT_LENGTH, length.to_string()),
-    ];
-    Ok((headers, body).into_response())
-}
-
-async fn put_up(
-    State(s): State<AppState>,
-    card: Result<Json<CardContent>, JsonRejection>,
-) -> Result<Json<Card>, Failure> {
-    let Json(card) = card?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.put_up(card)).await??))
-}
-
-async fn claim(
-    State(s): State<AppState>,
-    entity: Result<Json<Entity>, JsonRejection>,
-) -> Result<Json<Entity>, Failure> {
-    let Json(entity) = entity?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.claim(entity)).await??))
-}
-
-async fn hear(
-    State(s): State<AppState>,
-    message: Result<Json<Heard>, JsonRejection>,
-) -> Result<Json<Message>, Failure> {
-    let Json(message) = message?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.hear(message)).await??))
-}
-
-async fn set_field(
-    State(s): State<AppState>,
-    key: CardKey,
-    set: Result<Json<SetField>, JsonRejection>,
-) -> Result<Json<Card>, Failure> {
-    let Path(key) = key?;
-    let Json(set) = set?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.set_field(&key, set)).await??))
-}
-
-/// The key a path names.
-type CardKey = Result<Path<Key>, PathRejection>;
-
-async fn open_card(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
-    let Path(key) = key?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.open_card(&key)).await??))
-}
-
-async fn answer(
-    State(s): State<AppState>,
-    key: CardKey,
-    answer: Result<Json<Answer>, JsonRejection>,
-) -> Result<Json<Card>, Failure> {
-    let (Path(key), Json(answer)) = (key?, answer?);
-    Ok(Json(blocking(&s.hub, move |hub| hub.answer(&key, answer)).await??))
-}
-
-async fn undo(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
-    let Path(key) = key?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.undo(&key)).await??))
-}
-
-async fn snooze(
-    State(s): State<AppState>,
-    key: CardKey,
-    snooze: Result<Json<Snooze>, JsonRejection>,
-) -> Result<Json<Card>, Failure> {
-    let (Path(key), Json(snooze)) = (key?, snooze?);
-    Ok(Json(blocking(&s.hub, move |hub| hub.snooze(&key, snooze.until)).await??))
-}
-
-async fn unsnooze(State(s): State<AppState>, key: CardKey) -> Result<Json<Card>, Failure> {
-    let Path(key) = key?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.unsnooze(&key)).await??))
-}
-
-async fn retry(State(s): State<AppState>, key: CardKey) -> Result<Json<pico_protocol::Request>, Failure> {
-    let Path(key) = key?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.retry(&key)).await??))
-}
-
-async fn stop_task(State(s): State<AppState>, key: CardKey) -> Result<Json<Task>, Failure> {
-    let Path(key) = key?;
-    Ok(Json(blocking(&s.hub, move |hub| hub.stop_task(&key)).await??))
-}
-
-async fn text(State(s): State<AppState>, hash: Result<Path<TextHash>, PathRejection>) -> Result<Response, Failure> {
-    let Path(hash) = hash?;
-    let name = hash.to_string();
-    match blocking(&s.hub, move |hub| hub.text(&hash)).await?? {
-        Some(text) => Ok(([(header::CONTENT_TYPE, "text/plain; charset=utf-8")], text).into_response()),
-        None => Err(Failure(StatusCode::NOT_FOUND, ProblemCode::NotFound, format!("there's no text {name}"))),
-    }
-}
-
-async fn view(State(s): State<AppState>) -> Result<Json<View>, Failure> {
-    Ok(Json(blocking(&s.hub, Hub::view).await?))
-}
-
-#[derive(Deserialize)]
-struct After {
-    #[serde(default)]
-    after: u64,
-}
-
-async fn stream(State(s): State<AppState>, q: Result<Query<After>, QueryRejection>) -> Result<Response, Failure> {
-    let Query(q) = q?;
-    // Resuming from past the log's end (another log, one started anew): nothing would ever come.
-    // The client loads the view again instead.
-    let cursor = blocking(&s.hub, Hub::cursor).await?;
-    if q.after > cursor {
-        return Err(Failure(
-            StatusCode::CONFLICT,
-            ProblemCode::Ahead,
-            format!("the log ends at {cursor}, before {}", q.after),
-        ));
-    }
-    // Subscribe before reading what was missed, so nothing falls between the two.
-    let live = BroadcastStream::new(s.hub.subscribe());
-    let missed = blocking(&s.hub, move |hub| hub.since(q.after)).await??;
-    let last = missed.last().map_or(q.after, |p| p.cursor);
-    // A client too slow to keep up is cut off, and resumes from its cursor.
-    let live = live
-        .take_while(|r| std::future::ready(r.is_ok()))
-        .filter_map(move |r| std::future::ready(r.ok().filter(|p| p.cursor > last)));
-    let mut stopping = s.stopping.subscribe();
-    let events = stream::iter(missed)
-        .chain(live)
-        .filter_map(|p| std::future::ready(sse_event(&p).map(Ok::<_, Infallible>)))
-        // A stream would otherwise keep a stopping hub waiting for ever.
-        .take_until(async move {
-            let _ = stopping.wait_for(|s| *s).await;
-        });
-    Ok(Sse::new(events).keep_alive(KeepAlive::default()).into_response())
-}
-
-/// One patch as a server-sent event, its cursor as the event's id.
-fn sse_event(p: &Patch) -> Option<Event> {
-    match Event::default().id(p.cursor.to_string()).json_data(p) {
-        Ok(e) => Some(e),
-        Err(e) => {
-            tracing::error!(cursor = p.cursor, "a patch that can't be sent: {e}");
-            None
-        }
-    }
 }

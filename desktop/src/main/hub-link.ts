@@ -76,6 +76,7 @@ export function hubLink(o: {
   respond('pico:unsnooze', (_, key) => toHub((h) => h.unsnooze(key)))
   respond('pico:retry', (_, key) => toHub((h) => h.retry(key)))
   respond('pico:stop-task', (_, key) => toHub((h) => h.stopTask(key)))
+  respond('pico:change', (_, change) => toHub((h) => h.change(change)))
   // A window that goes without unfollowing is dropped at the next relay.
   hear('pico:follow', (e) => {
     followers.add(e.sender)

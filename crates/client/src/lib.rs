@@ -3,8 +3,8 @@
 
 use anyhow::{Context as _, Result, bail};
 use pico_protocol::{
-    Answer, Attachment, Card, CardContent, Entity, Health, Heard, Key, Listening, Message, Patch, Problem, Request,
-    Say, SetField, Snooze, Task, TextHash, View,
+    Answer, Attachment, Card, CardContent, Change, Entity, Health, Heard, Key, Listening, Message, Patch, Problem,
+    Request, Say, SetField, Settings, Snooze, Task, TextHash, View,
 };
 use serde::de::DeserializeOwned;
 use std::io::{BufRead as _, BufReader};
@@ -62,13 +62,7 @@ impl Client {
         let name = path.file_name().and_then(|n| n.to_str()).context("a file to upload has a name in UTF-8")?;
         let kind = kind.unwrap_or_else(|| media_type_of(path));
         let file = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
-        let r = self
-            .agent
-            .put(format!("{}/v1/files", self.base))
-            .header("Authorization", &self.authorization)
-            .header("Content-Type", kind)
-            .query("name", name)
-            .send(file)?;
+        let r = self.put("/v1/files").header("Content-Type", kind).query("name", name).send(file)?;
         read(r)
     }
 
@@ -86,6 +80,11 @@ impl Client {
     /// A POST to `path`, with the token.
     fn post(&self, path: &str) -> ureq::RequestBuilder<WithBody> {
         self.agent.post(format!("{}{path}", self.base)).header("Authorization", &self.authorization)
+    }
+
+    /// A PUT to `path`, with the token.
+    fn put(&self, path: &str) -> ureq::RequestBuilder<WithBody> {
+        self.agent.put(format!("{}{path}", self.base)).header("Authorization", &self.authorization)
     }
 
     /// Put a card up in the inbox.
@@ -106,6 +105,11 @@ impl Client {
     /// Set (or clear) an extension's field on card `key`.
     pub fn set_field(&self, key: &Key, set: &SetField) -> Result<Card> {
         read(self.post(&format!("/v1/cards/{key}/fields")).send_json(set)?)
+    }
+
+    /// Change how Pico works: the settings as they are now.
+    pub fn change(&self, change: &Change) -> Result<Settings> {
+        read(self.put("/v1/settings").send_json(change)?)
     }
 
     /// You opened card `key`.

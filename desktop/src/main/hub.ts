@@ -8,7 +8,20 @@ import { basename, join } from 'node:path'
 import { Readable } from 'node:stream'
 import type { FromHub } from '../shared/api'
 import { mediaTypeOf } from '../shared/media'
-import type { Answer, Attachment, Card, Health, Patch, Problem, Request, Task, View } from '../shared/protocol'
+import {
+  type Answer,
+  type Attachment,
+  type Card,
+  type Change,
+  EMPTY_VIEW,
+  type Health,
+  type HubSettings,
+  type Patch,
+  type Problem,
+  type Request,
+  type Task,
+  type View,
+} from '../shared/protocol'
 
 /** The hub wouldn't do what it was asked: why, as it says (a code, and its sentence). */
 export class HubError extends Error {
@@ -192,6 +205,13 @@ export class HubClient {
     return this.post(`/v1/tasks/${encodeURIComponent(key)}/stop`)
   }
 
+  /** Change how Pico works: the settings as they are now. */
+  async change(change: Change): Promise<HubSettings> {
+    return (await (
+      await this.call('/v1/settings', { method: 'PUT', body: JSON.stringify(change) })
+    ).json()) as HubSettings
+  }
+
   /** The whole of a long text the view names by `hash` (it shows its start). */
   async fullText(hash: string): Promise<string> {
     if (!isHash(hash)) throw new HubError({ code: 'no_text', message: `there's no text ${hash}` })
@@ -201,8 +221,8 @@ export class HubClient {
 
   async view(): Promise<View> {
     const view = (await (await this.call('/v1/view')).json()) as View
-    // A hub from before cards, or work, has none to show.
-    return { ...view, cards: view.cards ?? [], tasks: view.tasks ?? [] }
+    // What a hub from an earlier build doesn't say yet is as it is at first.
+    return { ...EMPTY_VIEW, ...view }
   }
 
   /** Ask the hub to stop: it finishes what's under way, ends its streams and exits. */

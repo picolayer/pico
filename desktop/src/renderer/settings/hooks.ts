@@ -1,13 +1,14 @@
-// What Settings asks of the app as it shows: the hub's extensions, the ways to dictate, and what
+// What Settings asks of the app as it shows: what the hub knows, the ways to dictate, and what
 // macOS allows Pico.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { type Access, type Dictator, type Privacy } from '../../shared/api'
-import { EMPTY_VIEW, type EntityOf, type View, apply } from '../../shared/protocol'
+import { EMPTY_VIEW, type View, apply } from '../../shared/protocol'
 import { useApi } from '../api'
 
-/** The extensions the hub knows, as they change: their fields are parts cards can show. */
-export function useExtensions(): EntityOf<'extension'>[] {
+/** What the hub shows, as it changes: what it knows of your extensions, projects and people, and how
+ * Pico works. */
+export function useHubView(): View {
   const api = useApi()
   const [view, setView] = useState<View>(EMPTY_VIEW)
   useEffect(
@@ -18,7 +19,7 @@ export function useExtensions(): EntityOf<'extension'>[] {
       }),
     [api],
   )
-  return useMemo(() => view.entities.filter((e): e is EntityOf<'extension'> => e.type === 'extension'), [view.entities])
+  return view
 }
 
 /** Every way to dictate (macOS's, then those installed), asked again whenever Settings comes to

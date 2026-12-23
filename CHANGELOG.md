@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Settings → Inbox → Time to undo: how long an answer waits before it counts (none, 3, 5, 10 or
+  30 s). It's the hub's (`PUT /v1/settings`), the same on every device; how this Mac's app looks
+  stays in config.toml.
 - Say it, and Pico does it. What you say goes to Pico's lead, which answers in a few words, starts
   work, adds to work there is, or stops it. Work runs in Claude Code, a piece of work in a repo in a
   git worktree and on a branch of its own, and ends with a card: what it did, its proof (or that
@@ -229,6 +232,8 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- The font picker has every font at once, not after some seconds on a busy Mac, and Pico quits at once
+  with Settings open: macOS is asked for their names, where every font was read.
 - A file the hub wouldn't keep is named when what you said can't go ("couldn't attach dot.png (it
   was too big for the hub)"), instead of only "the hub couldn't keep it".
 - A long text or file the hub no longer has says so, not "that card is gone"; the hub's other

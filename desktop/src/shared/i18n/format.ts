@@ -20,7 +20,7 @@ export function plural(
   return forms[rules.select(n)] ?? forms.other
 }
 
-type TimeUnit = 'minute' | 'hour' | 'day'
+type TimeUnit = 'second' | 'minute' | 'hour' | 'day'
 
 /** `n` of `unit` as short as `language` says it: "4m", "2h". */
 export function short(language: string, n: number, unit: TimeUnit): string {
@@ -31,7 +31,7 @@ export function short(language: string, n: number, unit: TimeUnit): string {
 }
 
 /** `n` of `unit` ago in words, as `language` says it: "4 minutes ago", "yesterday"; 0 is now. */
-export function ago(language: string, n: number, unit: TimeUnit | 'second'): string {
+export function ago(language: string, n: number, unit: TimeUnit): string {
   return once(`relative ${language}`, () => new Intl.RelativeTimeFormat(real(language), { numeric: 'auto' })).format(
     -n,
     unit,

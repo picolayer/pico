@@ -6,7 +6,7 @@ use crate::events::{Event, Kind};
 use crate::requests::Requests;
 use crate::work::Work;
 use crate::world::World;
-use pico_protocol::{Card, Entity, EntityKey, Item, Key, Message, Patch, View};
+use pico_protocol::{Card, Entity, EntityKey, Item, Key, Message, Patch, Settings, View};
 use std::collections::{BTreeMap, HashMap};
 
 #[derive(Default)]
@@ -14,6 +14,7 @@ pub struct Model {
     pub requests: Requests,
     pub cards: Cards,
     pub work: Work,
+    pub settings: Settings,
     world: World,
     cursor: u64,
     /// The last event that touched each item, both ways: what a client catching up needs, in the
@@ -41,6 +42,10 @@ impl Model {
             }
             self.last_changes.insert(e.seq, key);
         }
+        if let Kind::SettingChanged { change } = &e.kind {
+            self.settings.apply(change);
+            return Some(self.patch(e.seq, Key::Settings));
+        }
         let changed = self.world.apply(e);
         let key = self
             .requests
@@ -48,7 +53,12 @@ impl Model {
             .or(changed)
             .or_else(|| self.work.apply(e))
             .or_else(|| self.cards.apply(e, &self.world))?;
-        Some(Patch { cursor: e.seq, value: self.item(&key), key })
+        Some(self.patch(e.seq, key))
+    }
+
+    /// What's at `key` now, as the change event `cursor` made.
+    fn patch(&self, cursor: u64, key: Key) -> Patch {
+        Patch { cursor, value: self.item(&key), key }
     }
 
     /// What's at `key` now (`None`: nothing, or a card that has closed).
@@ -58,6 +68,7 @@ impl Model {
             Key::Card(seq) => self.cards.get(*seq).map(|c| Item::Card(c.clone())),
             Key::Task(seq) => self.work.job(*seq).map(|j| Item::Task(j.task.clone())),
             Key::Entity(k) => self.world.entity(k).map(|e| Item::Entity(e.clone())),
+            Key::Settings => Some(Item::Settings(self.settings.clone())),
             // A run shows in its task.
             Key::Run(_) => None,
         }
@@ -67,7 +78,7 @@ impl Model {
     pub fn card(&self, key: &Key) -> Option<&Card> {
         match key {
             Key::Card(seq) => self.cards.get(*seq),
-            Key::Message(_) | Key::Task(_) | Key::Run(_) | Key::Entity(_) => None,
+            Key::Message(_) | Key::Task(_) | Key::Run(_) | Key::Entity(_) | Key::Settings => None,
         }
     }
 
@@ -93,10 +104,7 @@ impl Model {
     /// What changed after `cursor`: each item touched since, as it is now, in the order of its
     /// last change.
     pub fn since(&self, cursor: u64) -> Vec<Patch> {
-        self.last_changes
-            .range(cursor.saturating_add(1)..)
-            .map(|(seq, key)| Patch { cursor: *seq, value: self.item(key), key: key.clone() })
-            .collect()
+        self.last_changes.range(cursor.saturating_add(1)..).map(|(seq, key)| self.patch(*seq, key.clone())).collect()
     }
 
     /// The last event taken in.
@@ -111,6 +119,7 @@ impl Model {
             requests: self.requests.newest(),
             tasks: self.work.view(),
             entities: self.world.entities(),
+            settings: self.settings.clone(),
         }
     }
 
@@ -122,6 +131,7 @@ impl Model {
                 Key::Message(*request)
             }
             Kind::Heard { .. } | Kind::Acting { .. } => return None,
+            Kind::SettingChanged { .. } => Key::Settings,
             Kind::Claimed { entity } => Key::Entity(entity.key.clone()),
             Kind::Reported { person, .. } => Key::Entity(person.clone()),
             Kind::TaskStarted { .. } => Key::Task(e.seq),

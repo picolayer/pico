@@ -19,6 +19,7 @@ import { accesses, ask, openPrivacy } from './permissions'
 import { capture, findFiles, forgetCaptures, linkPreview, pickFiles, thumbnail } from './attach'
 import { developerMode } from './developer'
 import { dictators, startDictation, transcribe } from './dictation'
+import { fontFamilies } from './fonts'
 import { hubLink } from './hub-link'
 import { hear, respond, tell } from './ipc'
 import { island } from './island'
@@ -314,6 +315,7 @@ function ipc(): void {
   respond('pico:find-files', (_, query) => findFiles(String(query)))
   respond('pico:thumbnail', (_, path, size) => thumbnail(String(path), Math.min(Math.max(Number(size) || 64, 16), 512)))
   respond('pico:link-preview', (_, url) => linkPreview(String(url)))
+  respond('pico:fonts', () => fontFamilies())
   respond('pico:dictators', () => dictators(dir))
   hear('pico:start-dictation', () => startDictation())
   respond('pico:transcribe', (_, id, wav) => transcribe(dir, String(id), wav, t))
@@ -332,12 +334,10 @@ app.setAboutPanelOptions({ applicationName: 'Pico', applicationVersion: app.getV
 nativeTheme.on('updated', () => updateWindowBackground())
 
 app.whenReady().then(async () => {
-  // The windows may list the fonts installed (for the font picker), and nothing else a web page
-  // could ask for.
-  // Fonts for Settings' font picker; the microphone for dictation installed in Pico (macOS asks
-  // you first), never the camera or the screen.
+  // Of what a web page could ask for, the windows may have only the microphone, for dictation
+  // installed in Pico (macOS asks you first): never the camera or the screen.
   const allowed = (permission: string, media?: string[]) =>
-    permission === 'local-fonts' || (permission === 'media' && (media ?? []).every((m) => m === 'audio'))
+    permission === 'media' && (media ?? []).every((m) => m === 'audio')
   session.defaultSession.setPermissionCheckHandler((_, permission, __, details) =>
     allowed(permission, 'mediaType' in details && details.mediaType ? [details.mediaType] : undefined),
   )

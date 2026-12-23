@@ -31,15 +31,15 @@ that weren't clear were worked through, and what was picked. [rust.md](rust.md) 
 
 | Crate / file | Does |
 |---|---|
-| `protocol` | What hub and clients say: `View`, `Patch`, `Card`, `CardState` (up, held, later), `Entity` (person, project, context, ref, extension), `Heard` / `Message`, `Text` (free text: whole, or kept as a file), intents (`Say`, `Answer`, `Snooze`, `SetField`), `Problem` (an error code a client can put in its own words). `check`: the limits on what clients send, used by every `problem()`. |
+| `protocol` | What hub and clients say, a module for each thing: `view.rs` (`View`, `Patch`), `card.rs` (`Card`, `CardState`: up, held, later; `Answer`, `Snooze`), `work.rs` (tasks and runs), `message.rs` (`Say`, `Request`, `Heard`, `Message`), `entity.rs` (person, project, context, ref, extension), `settings.rs` (how Pico works, and a `Change` to it), `text.rs` (free text: whole, or kept as a file), `key.rs`, `problem.rs` (an error code a client can put in its own words). `check`: the limits on what clients send, used by every `problem()`. |
 | `hub/src/events.rs` | The log: an append-only SQLite table (triggers refuse updates and deletes). `Kind` is every event. |
 | `hub/src/model.rs`, `cards.rs`, `requests.rs`, `world.rs` | The view, built one event at a time. `Cards::next_due` / `next_time` say which held answer closes or snoozed card wakes next. `World` keeps the entities (each as last claimed) and every message, said or heard. |
 | `hub/src/store.rs` | `Store`: the one content-addressed store beside the log. Each thing kept is named by its SHA-256, streamed to a temporary file while hashed (up to a size), then renamed into place (removed if that fails), and never changed; the same bytes are kept once. In memory for tests. |
 | `hub/src/texts.rs` | Long texts, in a `Store` in `texts/` (`<sha256>.txt`): past `INLINE_TEXT` a `Text` is kept and named by its hash. |
 | `hub/src/files.rs` | Files attached to what you say, in a `Store` in `files/` (`<sha256>`), refused past the largest taken. |
 | `hub/src/hub.rs` | `Hub`: checks an intent, appends its event, applies it, broadcasts the patch — under one lock, so clients hear changes in log order. `settle()` closes held cards and wakes snoozed ones whose time has come. |
-| `hub/src/server.rs` | The axum API behind a bearer token, the SSE stream (resumable from a cursor), and the task that settles cards on time. |
-| `hub/src/engine.rs` | What does the work: hears that something changed (`Hub::news`), and runs the lead on what you said and agents on tasks, at most six at once. All it learns goes through `doing.rs`; it keeps nothing the log doesn't have. |
+| `hub/src/server.rs`, `server/` | The axum API behind a bearer token, a file for what each group of calls is about (`cards`, `work`, `world`, `files`, `settings`, `live`: the view and the SSE stream, resumable from a cursor), each with its own routes; `failure.rs`: why a call failed. `server.rs` puts them together, and settles cards on time. |
+| `hub/src/engine.rs`, `engine/` | What does the work: hears that something changed (`Hub::news`), and runs the lead on what you said and agents on tasks, at most six at once. All it learns goes through `doing.rs`; it keeps nothing the log doesn't have. `steps.rs` is the lead's, `runs.rs` the work's, `agent.rs` how an agent's process ends. |
 | `hub/src/doing.rs`, `work.rs` | What the engine asks of the hub, each an event or several at once: what the lead made of a request, a run started, asking, ended. `Work` is the tasks, built from events like the rest of the model. |
 | `hub/src/lead.rs`, `brief.rs` | What the lead and a run are told, and the shape of what they answer (`Step`; `report.rs`: `Report`), as a JSON schema made from the type. |
 | `hub/src/outcome.rs` | A run's end, made into a card: its options, and what each does (`Does`). |
@@ -115,7 +115,7 @@ session is ever taken up again. Only a permission is asked with the run still th
 | `hub.ts` | Finds or starts `pico-hub`, calls its API, follows its stream (reconnecting from the last cursor, and finding the hub again if it moved). |
 | `surface.ts`, `spotlight.ts`, `window.ts`, `island.ts`, `mac.ts` | The three views (one at a time, Settings → View) and the macOS details they need (the notch, panels that don't activate the app). |
 | `pages.ts`, `ipc.ts` | Loading a page; typed `hear` / `respond` / `tell`. |
-| `attach.ts`, `dictation.ts`, `permissions.ts`, `hold.ts` | What the prompt attaches (screenshots and recordings, files, `@` search, link previews); dictation; what macOS allows Pico (asked once, then System Settings); Pico held while macOS's own tool is in front. |
+| `attach.ts`, `dictation.ts`, `permissions.ts`, `hold.ts`, `fonts.ts` | What the prompt attaches (screenshots and recordings, files, `@` search, link previews); dictation; what macOS allows Pico (asked once, then System Settings); Pico held while macOS's own tool is in front; the font families installed, asked of macOS. |
 | `developer.ts`, `telemetry.ts`, `feedback.ts` | Developer mode: the telemetry log and card feedback (`developer/` in Pico's folder). |
 
 ### `preload/index.ts`
@@ -128,13 +128,17 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 |---|---|
 | `panel/`, `window/`, `island/`, `settings/` | One page each (`*.html` + `main.tsx`). The first three show the same inbox. |
 | `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `Preview.tsx` + `Previews.tsx` (the popup over anything on a card, one for every row: `PreviewTrigger` around a part, and each kind's look in `peek()`), `People.tsx` (a person's popup content and their own card), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (Find's field, and the caret both fields draw), `Announcer.tsx`, `actions.ts` (sending, and acting on cards), `Rows.tsx`, `RequestRow.tsx` (what you said, and what came of it), `keys.ts`, `icons.tsx`, `LongText.tsx`, `LinkOut.tsx`, `card-button.ts`. `composer/`: the prompt (Lexical): `Composer.tsx`, `Suggest.tsx` (`@`), `Tools.tsx` (attach, capture, dictate), `nodes.tsx` (its chips), `uploads.ts`, `links.ts`, `peeks.tsx`, `draft.ts` (long pastes). |
-| `settings/` | Settings (`Settings.tsx`: categories, search, sections), every setting in it (`entries.tsx`), what it asks of the app (`hooks.ts`: extensions, dictation, permissions), and its pieces (`CardDesigner`, `SnoozeOptions`, `FontPicker`, `IconPicker`, `Developer`). |
+| `settings/` | Settings (`Settings.tsx`: categories, search, sections), every setting in it (`entries.tsx`, from a file for each category: `general`, `appearance`, `inbox`, `permissions`), what it asks of the app (`hooks.ts`: the hub's view, dictation, permissions), and its pieces (`CardDesigner`, `SnoozeOptions`, `FontPicker`, `IconPicker`, `Developer`). |
 | `components/ui/` | shadcn (`base-mira`, on Base UI) controls, ours to edit; Pico's changes are noted at the top of each. `components/` holds our own (`segments`, `calendar`). |
 | `i18n.tsx`, `developer.tsx`, `look.ts`, `settings-context.tsx`, `fonts.ts`, `api.ts`, `clock.ts`, `mount.tsx` | Providers and hooks: the language and direction, developer mode, the theme, the settings, the fonts installed, `window.pico`, the shared clock; mounting a page. `lib/utils.ts` is shadcn's `cn`. |
-| `styles.css` | Tailwind and Pico's CSS, in sections by part. |
+| `styles.css`, `styles/` | Tailwind and Pico's CSS: a file for each part, imported in order. |
 
 ## How things flow
 
+- **How Pico works changes** (Settings, on any device) → `PUT /v1/settings` with one `Change` → the hub
+  keeps it as an event (`setting_changed`) and its patch (key `settings`) reaches every client's
+  view. A new one is a field of `Settings` (with what it is until chosen), a `Change`, and an entry in
+  Settings that reads the view's `settings`.
 - **Something on the hub changes** → its patch goes out on the stream → `main/hub.ts` `follow` →
   `hub-link.ts` keeps its own copy of the view and relays the patch to every window following →
   `panel.ts` `reduce` applies it → the rows that changed draw again (`Rows` and `CardRow` are

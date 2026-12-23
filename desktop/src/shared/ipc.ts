@@ -17,7 +17,7 @@ import type {
 } from './api'
 import type { DeveloperFile, Feedback } from './developer'
 import type { Setting } from './edit'
-import type { Answer, Attachment, Problem } from './protocol'
+import type { Answer, Attachment, Change, Problem } from './protocol'
 import type { IslandShape, Rect } from './surfaces'
 import type { UpdateStatus } from './updates'
 
@@ -57,6 +57,7 @@ export interface Calls {
   'pico:find-files': { args: [query: string]; answer: FoundFile[] }
   'pico:thumbnail': { args: [path: string, size: number]; answer: string | null }
   'pico:link-preview': { args: [url: string]; answer: LinkPreview | null }
+  'pico:fonts': { args: []; answer: string[] }
   'pico:dictators': { args: []; answer: Dictator[] }
   'pico:transcribe': { args: [id: string, wav: Uint8Array]; answer: { text: string } | { error: string } }
   'pico:full-text': { args: [hash: string]; answer: { text: string } | { error: Problem } }
@@ -66,6 +67,7 @@ export interface Calls {
   'pico:unsnooze': { args: [key: string]; answer: Problem | null }
   'pico:retry': { args: [key: string]; answer: Problem | null }
   'pico:stop-task': { args: [key: string]; answer: Problem | null }
+  'pico:change': { args: [change: Change]; answer: Problem | null }
   'pico:island-shape': { args: []; answer: IslandShape }
   'pico:set': { args: [setting: Setting]; answer: string | null }
   'pico:updates': { args: []; answer: UpdateStatus }

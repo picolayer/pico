@@ -1,8 +1,11 @@
 #!/bin/sh
-# Build pico-screens, the small Swift helper that tells the app where the notch is (Electron
-# can't): ../target/native/pico-screens, beside the hub, rebuilt only when its source changed.
+# Build what the app runs that isn't the app, so that neither is ever older than its source:
+# - the hub, ../target/release/pico-hub;
+# - pico-screens, the small Swift helper that tells the app where the notch is (Electron can't):
+#   ../target/native/pico-screens, rebuilt only when its source changed.
 set -eu
 cd "$(dirname "$0")/.."
+(cd .. && cargo build -q --release -p pico-hub)
 src=native/screens.swift
 out=../target/native/pico-screens
 if [ ! -x "$out" ] || [ "$src" -nt "$out" ]; then

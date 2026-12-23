@@ -27,7 +27,7 @@ mod worktree;
 mod world;
 
 pub use engine::{Engine, Places};
-pub use hub::{HOLD_MS, Hub, Refused, SayError};
+pub use hub::{Hub, Refused, SayError};
 pub use store::Kept;
 
 use std::path::PathBuf;

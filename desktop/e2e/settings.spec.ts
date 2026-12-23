@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Page, expect } from '@playwright/test'
 import { defaultCardLook } from '../src/shared/cards'
-import { launch, openSettings, putUp, test } from './app'
+import { answer, hubView, launch, openSettings, putUp, test } from './app'
 
 test('switches turn the Dock and menu bar icons off and on, keeping your comments', async () => {
   const { settings, written, dir } = await openSettings()
@@ -51,8 +51,8 @@ test('Appearance picks a theme, a mode, a font and its size', async () => {
   // The font list opens beside the picker, its search field ready: typing narrows it, Return picks.
   await beside('font')
   await expect(settings.getByTestId('font-search')).toBeFocused()
-  // The fonts are asked of macOS once: on a busy Mac they can take a while to come.
-  await expect(settings.getByRole('option').first()).toBeVisible({ timeout: 20_000 })
+  // The Mac's fonts are there, not only the system's.
+  await expect(settings.getByRole('option').nth(1)).toBeVisible()
   await settings.keyboard.type('menl')
   await expect(settings.getByRole('option')).toHaveText(['Menlo'])
   await settings.keyboard.press('Enter')
@@ -453,4 +453,18 @@ test('a permission macOS has not asked about yet is asked for from Permissions',
   await expect(s.getByTestId('allow-screen')).toBeVisible()
   await s.getByTestId('settings-search').fill('screenshot')
   await expect(s.getByText('Screen Recording')).toBeVisible()
+})
+
+test('with no time to undo, an answer counts at once, and the choice is every device’s', async () => {
+  const { view, settings, dir } = await openSettings({ category: 'inbox' })
+  await expect(settings.getByTestId('undo')).toContainText('5s')
+  await settings.getByTestId('undo').click()
+  await settings.getByRole('option', { name: 'None' }).click()
+  await expect.poll(async () => (await hubView(dir)).settings.hold.answers).toBe(0)
+  await expect(settings.getByTestId('undo')).toContainText('None')
+  const card = await putUp(dir, { kind: 'note', title: 'Deployed', priority: 'p2' })
+  await expect(view.getByTestId('card')).toHaveCount(1)
+  await answer(dir, card.key, { type: 'done' })
+  await expect(view.getByTestId('card')).toHaveCount(0)
+  expect((await hubView(dir)).cards).toEqual([])
 })

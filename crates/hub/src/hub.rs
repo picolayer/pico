@@ -6,17 +6,15 @@ use crate::store::{KeepError, Kept};
 use crate::texts::Texts;
 use anyhow::Result;
 use pico_protocol::{
-    Answer, Attachment, Block, Card, CardContent, CardState, Entity, EntityBody, FieldStyle, FileHash, Heard, Key,
-    MAX_FILE, MAX_FILES, MAX_MENTIONS, Message, Patch, Request, Say, SetField, Text, TextHash, View, check, media_type,
+    Answer, Attachment, Block, Card, CardContent, CardState, Change, Entity, EntityBody, FieldStyle, FileHash, Heard,
+    Key, MAX_FILE, MAX_FILES, MAX_MENTIONS, Message, Patch, Request, Say, SetField, Settings, Text, TextHash, View,
+    check, media_type,
 };
 use std::collections::{BTreeSet, HashSet};
 use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use tokio::sync::{broadcast, watch};
-
-/// How long an answer can be taken back before it counts.
-pub const HOLD_MS: i64 = 5_000;
 
 /// Why something you said wasn't taken.
 #[derive(Debug, thiserror::Error)]
@@ -76,7 +74,8 @@ pub struct Hub {
     /// The last event in the log: what does the work looks again as it moves.
     pub(crate) news: watch::Sender<u64>,
     clock: Clock,
-    hold_ms: i64,
+    /// How long answers are held, whatever the settings say (tests).
+    hold_ms: Option<i64>,
     /// Long texts, each kept as a file the log names by its hash.
     pub(crate) texts: Texts,
     /// Files attached to what you say, each named by its hash.
@@ -137,7 +136,7 @@ impl Hub {
             due,
             news,
             clock: Box::new(now_ms),
-            hold_ms: HOLD_MS,
+            hold_ms: None,
             texts,
             files,
             max_file: MAX_FILE,
@@ -163,10 +162,10 @@ impl Hub {
         self
     }
 
-    /// The same hub holding answers for `ms` before they count.
+    /// The same hub holding answers for `ms` before they count, whatever the settings say (tests).
     #[must_use]
     pub fn with_hold(mut self, ms: i64) -> Hub {
-        self.hold_ms = ms;
+        self.hold_ms = Some(ms);
         self
     }
 
@@ -345,6 +344,20 @@ impl Hub {
         Ok(entity)
     }
 
+    /// You changed how Pico works: the settings as they are now.
+    pub fn change(&self, change: Change) -> Result<Settings, Refused> {
+        if let Some(problem) = change.problem() {
+            return Err(Refused::Invalid(problem));
+        }
+        let mut inner = self.inner();
+        let mut changed = inner.model.settings.clone();
+        changed.apply(&change);
+        if changed != inner.model.settings {
+            self.commit(&mut inner, Actor::You, Kind::SettingChanged { change }, self.now())?;
+        }
+        Ok(changed)
+    }
+
     /// You opened card `key`: it's no longer new, on any device.
     pub fn open_card(&self, key: &Key) -> Result<Card, Refused> {
         let mut inner = self.inner();
@@ -370,7 +383,8 @@ impl Hub {
         }
         let card = card.seq;
         let now = self.now();
-        let kind = Kind::CardAnswered { card, answer, until: now + self.hold_ms };
+        let hold = self.hold_ms.unwrap_or_else(|| i64::from(inner.model.settings.hold.answers) * 1_000);
+        let kind = Kind::CardAnswered { card, answer, until: now + hold };
         self.commit(&mut inner, Actor::You, kind, now)?;
         Ok(inner.card(key)?.clone())
     }

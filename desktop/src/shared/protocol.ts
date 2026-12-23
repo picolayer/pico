@@ -199,6 +199,21 @@ export type Card = {
 } & CardState &
   CardContent
 
+/** How Pico works, as you've chosen: the hub's, the same on every device. (How this Mac's app looks
+ * is config.toml's.) */
+export interface HubSettings {
+  hold: Hold
+}
+
+/** How long what you do can be taken back before it counts, in seconds (0: not at all). */
+export interface Hold {
+  /** An answer to a card. */
+  answers: number
+}
+
+/** One change to them: a part, whole. */
+export type Change = { set: 'hold'; hold: Hold }
+
 /** Everything the inbox shows, as of `cursor`: the cards in their order, what you said newest first. */
 export interface View {
   cursor: number
@@ -208,6 +223,8 @@ export interface View {
   tasks: Task[]
   /** Every entity, by key. */
   entities: Entity[]
+  /** How Pico works, as you've chosen. */
+  settings: HubSettings
 }
 
 export type Item =
@@ -215,6 +232,7 @@ export type Item =
   | ({ item: 'card' } & Card)
   | ({ item: 'task' } & Task)
   | ({ item: 'entity' } & Entity)
+  | ({ item: 'settings' } & HubSettings)
 
 /** One change: what's at `key` is now `value` (null: it's gone). */
 export interface Patch {
@@ -241,7 +259,17 @@ export const VIEW_LIMIT = 200
 /** The most tasks it holds whatever their state. */
 export const TASK_LIMIT = 200
 
-export const EMPTY_VIEW: View = { cursor: 0, cards: [], requests: [], tasks: [], entities: [] }
+/** How Pico works until you choose. */
+export const HUB_SETTINGS: HubSettings = { hold: { answers: 5 } }
+
+export const EMPTY_VIEW: View = {
+  cursor: 0,
+  cards: [],
+  requests: [],
+  tasks: [],
+  entities: [],
+  settings: HUB_SETTINGS,
+}
 
 const RANK: Record<Priority, number> = { p0: 0, p1: 1, p2: 2, p3: 3 }
 
@@ -282,6 +310,10 @@ export function actions(
 /** `view` with `patch` applied, each list in its order; a patch at or before the cursor is already in. */
 export function apply(view: View, patch: Patch): View {
   if (patch.cursor <= view.cursor) return view
+  if (patch.value?.item === 'settings') {
+    const { item: _, ...settings } = patch.value
+    return { ...view, cursor: patch.cursor, settings }
+  }
   // A task's patch changes only the tasks.
   if (/^t\d/.test(patch.key)) {
     const tasks = view.tasks.filter((t) => t.key !== patch.key)

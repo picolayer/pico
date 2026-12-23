@@ -75,6 +75,8 @@ test('⌘S snoozes the card picked from the keyboard, open or not; Indefinitely 
   await prompt.press('Meta+s')
   await expect(v.getByTestId('snooze-menu')).toBeVisible()
   await expect(v.getByTestId('card').nth(0).getByTestId('snooze')).toBeVisible()
+  // The keys are the menu's once it has the focus, a moment after it shows.
+  await expect(v.locator('[data-testid=snooze-menu]:focus-within')).toBeVisible()
   await v.keyboard.press('ArrowUp')
   await expect(v.getByTestId('snooze-custom')).toHaveAttribute('data-highlighted')
   await v.keyboard.press('ArrowUp')

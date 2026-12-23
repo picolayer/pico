@@ -106,3 +106,7 @@ export const isWeb = (url: string | undefined): url is string => !!url && /^http
  * the catalog's own names count). */
 export const sourceName = (t: Messages, source: string): string =>
   Object.hasOwn(t.about.sources, source) ? t.about.sources[source] : source
+
+/** The extensions there are: their fields are parts cards can show. */
+export const extensionsOf = (entities: Entity[]): EntityOf<'extension'>[] =>
+  entities.filter((e): e is EntityOf<'extension'> => e.type === 'extension')
