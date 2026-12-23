@@ -6,7 +6,7 @@ Code ships several releases a week. This is how Pico stays correct as it changes
 
 ## How lines are read
 
-`crates/agents/src/claude.rs` reads every line the CLI writes **typed first**:
+`crates/agents/src/claude/read.rs` reads every line the CLI writes **typed first**:
 
 1. Parse it into [`claude-codes`](https://github.com/meawoppl/rust-code-agent-sdks)' `ClaudeOutput`,
    a typed model of the protocol that tracks Claude Code releases and is tested against a specific
@@ -60,7 +60,7 @@ Drift never reaches your inbox: the work carries on, and it's a maintenance job,
 5. **If `claude-codes` hasn't caught up yet**, nothing is broken: the tolerant reader keeps the
    hub working and the drift stays visible. Either wait, or contribute the change upstream.
 6. **If the change touches what Pico uses** (a renamed `result` field, a new permission flow),
-   update both paths in `claude.rs`: the typed mapping and the tolerant reader's field names. Add
+   update both paths in `claude/read.rs`: the typed mapping and the tolerant reader's field names. Add
    a fixture that shows the new shape.
 7. **Run the live test again**; it should pass with no drift.
 

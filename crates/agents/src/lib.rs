@@ -1,4 +1,4 @@
-//! Talk to coding agents (Claude Code today; others later) through one session type.
+//! Talk to coding agents (Claude Code, Codex) through one session type.
 //!
 //! A [`Backend`] starts a [`Session`] and hands you its [`Events`]: a bounded channel, so a slow
 //! reader slows the agent down instead of growing a buffer. Permission requests arrive as values
@@ -27,9 +27,17 @@
 //! # Ok(()) }
 //! ```
 
+mod account;
 pub mod claude;
+pub mod codex;
+mod link;
+mod process;
 #[cfg(feature = "testkit")]
 pub mod scripted;
+mod usage;
+
+pub use account::{Account, Model};
+pub use usage::{ModelTokens, Trouble, TurnUsage, UsageLimit, Window};
 
 use async_trait::async_trait;
 use serde_json::Value;
@@ -65,7 +73,7 @@ pub struct StartOptions {
     pub resume: Option<String>,
     pub model: Option<String>,
     /// How hard the model thinks: `low`, `medium`, `high`, `xhigh` or `max` (each agent takes
-    /// what it has; unset: its own default).
+    /// the nearest it has; unset: its own default).
     pub effort: Option<String>,
     /// JSON Schema the final output of every turn must match.
     pub output_schema: Option<Value>,
@@ -73,18 +81,33 @@ pub struct StartOptions {
     pub append_system_prompt: Option<String>,
     /// A system prompt that replaces the agent's own (for agents that aren't coding).
     pub system_prompt: Option<String>,
-    /// The only built-in tools the agent has; `Some(vec![])` for none. `None` keeps its defaults.
-    pub tools: Option<Vec<String>>,
+    pub access: Access,
     /// Don't keep the session: it can't be resumed, and leaves nothing on disk.
     pub ephemeral: bool,
-    /// Directories the agent may use besides `cwd`.
+    /// Folders of the agent's own besides `cwd`.
     pub add_dirs: Vec<PathBuf>,
-    /// Tools the agent may use without asking (agent-specific syntax).
-    pub allowed_tools: Vec<String>,
-    /// Tools the agent may not use at all (agent-specific names).
-    pub disallowed_tools: Vec<String>,
+    /// Folders the agent needs to read besides its own, not to change.
+    pub read_dirs: Vec<PathBuf>,
+    /// Files and folders the agent may never read, whatever its own settings allow.
+    pub private: Vec<PathBuf>,
+    /// Folders the agent may never change files in, whatever its own settings allow.
+    pub untouched: Vec<PathBuf>,
+    /// Commands the agent may run without asking, by how they start (`git add`). Only Claude Code
+    /// can be told: Codex asks for each one its sandbox stops.
+    pub allowed_commands: Vec<String>,
     /// Extra environment variables for the agent process.
     pub env: Vec<(String, String)>,
+}
+
+/// What an agent may do on its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Access {
+    /// Work: change files in its folders, and ask for the rest ([`Event::Permission`]).
+    #[default]
+    Work,
+    /// Read and search: change nothing, ask nothing, and none of the person's own additions
+    /// (their settings, commands and servers).
+    Look,
 }
 
 impl StartOptions {
@@ -99,6 +122,12 @@ pub trait Backend: Send + Sync {
     fn name(&self) -> &str;
     /// Start a session and send `opts.prompt` as its first turn.
     async fn start(&self, opts: StartOptions) -> Result<(Box<dyn Session>, Events), AgentError>;
+    /// The account its program is signed in to, asked without running the agent: it uses nothing
+    /// of the plan.
+    async fn account(&self, env: &[(String, String)]) -> Result<Account, AgentError>;
+    /// Sign in the program's own way, in the browser it opens; done when it is. Dropping this
+    /// gives up.
+    async fn sign_in(&self, env: &[(String, String)]) -> Result<(), AgentError>;
 }
 
 /// A running agent. Dropping it stops the agent.
@@ -172,75 +201,12 @@ pub struct TurnOutcome {
     /// The final output as JSON, when [`StartOptions::output_schema`] was set and the agent
     /// produced one.
     pub structured: Option<Value>,
-    pub cost_usd: Option<f64>,
     /// Tools that were refused during the turn.
     pub denied_tools: Vec<String>,
-    /// The account ran out of usage, so the turn did nothing.
-    pub usage_limit: Option<UsageLimit>,
+    /// The turn couldn't run for the state its account is in, not for anything in the work.
+    pub trouble: Option<Trouble>,
     /// What the turn used, when the agent reports it.
     pub usage: Option<TurnUsage>,
-}
-
-/// What one turn used, per model: tokens, and what they cost when the agent says.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct TurnUsage {
-    pub models: Vec<ModelTokens>,
-    /// How long the turn took, in ms.
-    pub duration_ms: Option<u64>,
-    /// How much of that was waiting on the model, in ms.
-    pub api_ms: Option<u64>,
-}
-
-impl TurnUsage {
-    /// The turn's cost, if the agent priced any of it.
-    pub fn cost_usd(&self) -> Option<f64> {
-        let priced: Vec<f64> = self.models.iter().filter_map(|m| m.cost_usd).collect();
-        (!priced.is_empty()).then(|| priced.iter().sum())
-    }
-}
-
-/// One model's share of a turn.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct ModelTokens {
-    pub model: String,
-    /// Input tokens not read from the cache.
-    pub input: u64,
-    pub output: u64,
-    pub cache_read: u64,
-    pub cache_write: u64,
-    /// Output tokens spent reasoning, when reported apart (also counted in `output`).
-    pub reasoning: u64,
-    pub cost_usd: Option<f64>,
-}
-
-/// The agent's account is out of usage (Claude's 5-hour or weekly limit, a Codex plan's limit):
-/// nothing runs on it until the limit resets.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UsageLimit {
-    /// When usage comes back, in Unix seconds, if the agent said.
-    pub resets_at: Option<u64>,
-    /// What the agent said ("You've hit your 5-hour limit · resets 2:10am (America/New_York)").
-    pub message: String,
-}
-
-impl UsageLimit {
-    /// The limit an agent's error message describes, if it's about running out of usage.
-    /// Understands Claude Code's "You've hit your 5-hour limit · resets 2:10am", its older
-    /// "Claude AI usage limit reached|1767225600" (with the reset time), and Codex's "You've hit
-    /// your usage limit".
-    pub fn from_message(text: &str) -> Option<UsageLimit> {
-        let t = text.trim();
-        let lower = t.to_lowercase();
-        let about_usage = (lower.contains("hit your") && lower.contains("limit"))
-            || lower.contains("usage limit")
-            || (lower.contains("limit reached") && lower.contains("resets"));
-        if !about_usage {
-            return None;
-        }
-        let resets_at = t.rsplit_once('|').and_then(|(_, n)| n.trim().parse::<u64>().ok());
-        let message = t.split_once('|').map_or(t, |(m, _)| m).trim().to_string();
-        Some(UsageLimit { resets_at, message })
-    }
 }
 
 #[derive(Debug)]
@@ -250,9 +216,13 @@ pub enum Event {
     Started {
         native_id: String,
         model: Option<String>,
+        /// How hard the model thinks, when the agent says.
+        effort: Option<String>,
         /// The agent's own version, when it reports one.
         agent_version: Option<String>,
     },
+    /// Where the account's plan stands, as the agent just learned it.
+    Windows(Vec<Window>),
     /// Text the agent wrote.
     Text(String),
     ToolUse {
@@ -271,6 +241,8 @@ pub enum Event {
     Exited {
         code: Option<i32>,
         stderr_tail: String,
+        /// What a turn that never ended had used by then, as far as the agent said.
+        unfinished: Option<TurnUsage>,
     },
     /// Anything this crate doesn't model, untouched.
     Raw(Value),

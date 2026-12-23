@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""A stand-in for the `codex` command, for end-to-end tests: it speaks its app server's protocol, and
+acts as acting.py says. PICO_CODEX names it."""
+
+import json
+import sys
+import uuid
+
+sys.dont_write_bytecode = True
+import acting  # noqa: E402
+
+MODEL = "gpt-5.5-codex"
+EFFORTS = [{"reasoningEffort": e, "description": ""} for e in ("low", "medium", "high", "xhigh")]
+
+account = acting.Account("codex")
+thread = str(uuid.uuid4())
+
+
+def say(**message):
+    print(json.dumps(message), flush=True)
+
+
+def told(method, **params):
+    say(method=method, params={"threadId": thread, "turnId": "turn", **params})
+
+
+def limits():
+    return {"limitId": "codex", "planType": "plus",
+            "primary": {"usedPercent": account.five_hours, "windowDurationMins": 300, "resetsAt": account.back},
+            "secondary": {"usedPercent": account.week, "windowDurationMins": 10080, "resetsAt": account.back + 86400}}
+
+
+def answer(method, params):
+    """What `method` gets back, or None for one that needs no more said."""
+    if method == "initialize":
+        return {"userAgent": "pico/0.180.0 (test)", "codexHome": "/none", "platformFamily": "unix", "platformOs": "macos"}
+    if method == "account/read":
+        who = {"type": "chatgpt", "email": "ana@example.com", "planType": "plus"}
+        return {"account": who if account.signed_in else None, "requiresOpenaiAuth": True}
+    if method == "account/rateLimits/read":
+        return {"rateLimits": limits()}
+    if method == "config/read":
+        return {"config": {}, "origins": {}}
+    if method == "model/list":
+        names = [(MODEL, "GPT-5.5-Codex"), ("gpt-5.5-codex-mini", "GPT-5.5-Codex-Mini")]
+        return {"data": [{"id": i, "model": i, "displayName": n, "description": "", "hidden": False, "isDefault": i == MODEL,
+                          "defaultReasoningEffort": "medium", "supportedReasoningEfforts": EFFORTS} for i, n in names]}
+    if method == "thread/start":
+        return {"thread": {"id": thread}, "model": params.get("model") or MODEL, "reasoningEffort": "medium",
+                "activePermissionProfile": {"id": params["permissions"]}}
+    return {"turn": {"id": "turn", "status": "inProgress", "items": []}}
+
+
+def allowed(command):
+    """Ask to run `command`, and wait for the answer."""
+    say(id=0, method="item/commandExecution/requestApproval",
+        params={"threadId": thread, "turnId": "turn", "itemId": "c1", "startedAtMs": 0, "command": command})
+    for line in sys.stdin:
+        heard = json.loads(line)
+        if heard.get("id") == 0:
+            return heard["result"]["decision"] == "accept"
+    sys.exit(0)
+
+
+def turn(prompt):
+    def end(status="completed", error=None):
+        told("turn/completed", turn={"id": "turn", "status": status, "items": [], "error": error})
+
+    try:
+        structured = acting.act(prompt, account, allowed)
+    except acting.OutOfUsage:
+        return end("failed", {"message": "You've hit your usage limit.", "codexErrorInfo": "usageLimitExceeded"})
+    except acting.SignedOut:
+        return end("failed", {"message": "Please sign in again.", "codexErrorInfo": "unauthorized"})
+    except acting.Never:
+        return None
+    used = {"inputTokens": 26200, "cachedInputTokens": 25000, "outputTokens": 340, "reasoningOutputTokens": 90}
+    used["totalTokens"] = used["inputTokens"] + used["outputTokens"]
+    told("thread/tokenUsage/updated", tokenUsage={"total": used, "last": used})
+    told("item/completed", completedAtMs=0, item={"type": "agentMessage", "id": "m1", "text": json.dumps(structured)})
+    return end()
+
+
+if sys.argv[1:2] == ["login"]:
+    account.sign_in()
+    sys.exit(0)
+
+for line in sys.stdin:
+    heard = json.loads(line)
+    if "id" not in heard or "method" not in heard:
+        continue
+    say(id=heard["id"], result=answer(heard["method"], heard["params"]))
+    if heard["method"] == "turn/start":
+        turn("".join(part.get("text", "") for part in heard["params"]["input"]))

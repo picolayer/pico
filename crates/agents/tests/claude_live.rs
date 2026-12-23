@@ -37,7 +37,7 @@ async fn the_real_cli_returns_a_structured_report() {
         match tokio::time::timeout(Duration::from_secs(120), events.recv()).await.unwrap().unwrap() {
             Event::TurnEnded(o) => break o,
             Event::Drift(d) => drift.push(d),
-            Event::Exited { code, stderr_tail } => panic!("exited {code:?}: {stderr_tail}"),
+            Event::Exited { code, stderr_tail, .. } => panic!("exited {code:?}: {stderr_tail}"),
             _ => {}
         }
     };

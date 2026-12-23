@@ -1,0 +1,5 @@
+>> {"method":"initialize","id":"initialize#0"}
+<< {"id":"initialize#0","result":{"userAgent":"pico/0.180.0 (Mac OS 27.0.0; arm64) unknown (pico; 1.0.0)","codexHome":"/home/.codex","platformFamily":"unix","platformOs":"macos"}}
+>> {"method":"initialized"}
+>> {"method":"account/read","id":"account/read#1"}
+<< {"id":"account/read#1","result":{"account":null,"requiresOpenaiAuth":true}}

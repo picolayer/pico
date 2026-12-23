@@ -1221,6 +1221,7 @@ dependencies = [
  "pico-agents",
  "rustix",
  "serde_json",
+ "shlex",
  "tempfile",
  "thiserror",
  "tokio",

@@ -1,0 +1,16 @@
+>> {"method":"initialize","id":"initialize#0"}
+<< {"id":"initialize#0","result":{"userAgent":"pico/0.180.0 (Mac OS 27.0.0; arm64) unknown (pico; 1.0.0)","codexHome":"/home/.codex","platformFamily":"unix","platformOs":"macos"}}
+>> {"method":"initialized"}
+>> {"method":"account/read","id":"account/read#1"}
+<< {"id":"account/read#1","result":{"account":{"type":"chatgpt","email":"ana@example.com","planType":"plus"},"requiresOpenaiAuth":true}}
+>> {"method":"account/rateLimits/read","id":"account/rateLimits/read#2"}
+>> {"method":"thread/start","id":"thread/start#3"}
+<< {"id":"account/rateLimits/read#2","result":{"rateLimits":{"limitId":"codex","limitName":null,"primary":{"usedPercent":97,"windowDurationMins":300,"resetsAt":1796245800},"secondary":{"usedPercent":40,"windowDurationMins":10080,"resetsAt":1796648800},"credits":null,"planType":"plus","rateLimitReachedType":null}}}
+<< {"id":"thread/start#3","result":{"thread":{"id":"0199f3a0-1111-7000-8000-000000000001","sessionId":"0199f3a0-1111-7000-8000-000000000001","cliVersion":"0.180.0","createdAt":1796240000,"updatedAt":1796240000,"cwd":"/work","ephemeral":false,"modelProvider":"openai","preview":"","projectId":null,"source":"appServer","status":{"type":"idle"},"turns":[]},"model":"gpt-5.5-codex","modelProvider":"openai","reasoningEffort":"medium","cwd":"/work","approvalPolicy":"on-request","approvalsReviewer":"user","sandbox":{"type":"workspaceWrite","networkAccess":false},"activePermissionProfile":{"id":"pico","extends":":workspace"}}}
+>> {"method":"turn/start","id":"turn/start#4"}
+<< {"id":"turn/start#4","result":{"turn":{"id":"turn-1","status":"inProgress","items":[],"error":null}}}
+<< {"method":"turn/started","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turn":{"id":"turn-1","status":"inProgress","items":[],"error":null}}}
+<< {"method":"thread/tokenUsage/updated","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","tokenUsage":{"total":{"inputTokens":500,"cachedInputTokens":0,"outputTokens":10,"reasoningOutputTokens":0,"totalTokens":510},"last":{"inputTokens":500,"cachedInputTokens":0,"outputTokens":10,"reasoningOutputTokens":0,"totalTokens":510},"modelContextWindow":272000}}}
+<< {"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","limitName":null,"primary":{"usedPercent":100,"windowDurationMins":300,"resetsAt":1796245800},"secondary":null,"credits":null,"planType":"plus","rateLimitReachedType":"rate_limit_reached"}}}
+<< {"method":"error","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","willRetry":false,"error":{"message":"You've hit your usage limit. Upgrade to Pro or try again later.","codexErrorInfo":"usageLimitExceeded","additionalDetails":null}}}
+<< {"method":"turn/completed","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turn":{"id":"turn-1","status":"failed","items":[],"error":{"message":"You've hit your usage limit. Upgrade to Pro or try again later.","codexErrorInfo":"usageLimitExceeded","additionalDetails":null}}}}

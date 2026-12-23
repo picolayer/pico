@@ -1,0 +1,28 @@
+>> {"method":"initialize","id":"initialize#0"}
+<< {"id":"initialize#0","result":{"userAgent":"pico/0.180.0 (Mac OS 27.0.0; arm64) unknown (pico; 1.0.0)","codexHome":"/home/.codex","platformFamily":"unix","platformOs":"macos"}}
+>> {"method":"initialized"}
+>> {"method":"account/read","id":"account/read#1"}
+<< {"id":"account/read#1","result":{"account":{"type":"chatgpt","email":"ana@example.com","planType":"plus"},"requiresOpenaiAuth":true}}
+>> {"method":"account/rateLimits/read","id":"account/rateLimits/read#2"}
+>> {"method":"thread/start","id":"thread/start#3"}
+<< {"id":"account/rateLimits/read#2","result":{"rateLimits":{"limitId":"codex","limitName":null,"primary":{"usedPercent":25,"windowDurationMins":300,"resetsAt":1796245800},"secondary":{"usedPercent":40,"windowDurationMins":10080,"resetsAt":1796648800},"credits":null,"planType":"plus","rateLimitReachedType":null}}}
+<< {"id":"thread/start#3","result":{"thread":{"id":"0199f3a0-1111-7000-8000-000000000001","sessionId":"0199f3a0-1111-7000-8000-000000000001","cliVersion":"0.180.0","createdAt":1796240000,"updatedAt":1796240000,"cwd":"/work","ephemeral":false,"modelProvider":"openai","preview":"","projectId":null,"source":"appServer","status":{"type":"idle"},"turns":[]},"model":"gpt-5.5-codex","modelProvider":"openai","reasoningEffort":"medium","cwd":"/work","approvalPolicy":"on-request","approvalsReviewer":"user","sandbox":{"type":"workspaceWrite","networkAccess":false},"activePermissionProfile":{"id":"pico","extends":":workspace"}}}
+>> {"method":"turn/start","id":"turn/start#4"}
+<< {"id":"turn/start#4","result":{"turn":{"id":"turn-1","status":"inProgress","items":[],"error":null}}}
+<< {"method":"turn/started","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turn":{"id":"turn-1","status":"inProgress","items":[],"error":null}}}
+<< {"method":"item/started","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","item":{"type":"commandExecution","id":"c1","command":"/bin/zsh -lc 'cargo test'","commandActions":[],"cwd":"/work","status":"inProgress"},"startedAtMs":1796240001000}}
+<< {"id":0,"method":"item/commandExecution/requestApproval","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","itemId":"c1","startedAtMs":1796240001000,"command":"/bin/zsh -lc 'cargo test'","cwd":null,"reason":"The tests need the network"}}
+>> {"id":0}
+<< {"method":"item/completed","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","item":{"type":"commandExecution","id":"c1","command":"/bin/zsh -lc 'cargo test'","commandActions":[],"cwd":"/work","status":"completed","aggregatedOutput":"12 passed\n","exitCode":0},"completedAtMs":1796240001000}}
+<< {"method":"item/started","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","item":{"type":"commandExecution","id":"c2","command":"/bin/zsh -lc 'git commit -m x'","commandActions":[],"cwd":"/code/app","status":"inProgress"},"startedAtMs":1796240001000}}
+<< {"id":1,"method":"item/commandExecution/requestApproval","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","itemId":"c2","startedAtMs":1796240001000,"command":"/bin/zsh -lc 'git commit -m x'","cwd":"/code/app","reason":null}}
+>> {"id":1}
+<< {"method":"item/completed","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","item":{"type":"commandExecution","id":"c2","command":"/bin/zsh -lc 'git commit -m x'","commandActions":[],"cwd":"/code/app","status":"declined","aggregatedOutput":null,"exitCode":null},"completedAtMs":1796240001000}}
+<< {"method":"item/started","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","item":{"type":"fileChange","id":"f1","status":"inProgress","changes":[{"path":"/etc/hosts","kind":{"type":"update","move_path":null},"diff":"+a"},{"path":"src/lib.rs","kind":{"type":"add"},"diff":"+b"}]},"startedAtMs":1796240001000}}
+<< {"id":2,"method":"item/fileChange/requestApproval","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","itemId":"f1","startedAtMs":1796240001000,"reason":"outside the workspace"}}
+>> {"id":2}
+<< {"method":"item/completed","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","item":{"type":"fileChange","id":"f1","status":"completed","changes":[{"path":"/etc/hosts","kind":{"type":"update","move_path":null},"diff":"+a"},{"path":"src/lib.rs","kind":{"type":"add"},"diff":"+b"}]},"completedAtMs":1796240001000}}
+<< {"id":"codex-7","method":"mcpServer/elicitation/request","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","serverName":"tracker","mode":"form","message":"Allow tracker to run close_issue?","requestedSchema":{"type":"object","properties":{}},"_meta":{"codex_approval_kind":"mcp_tool_call","tool_name":"close_issue","tool_params":{"number":7}}}}
+>> {"id":"codex-7"}
+<< {"method":"item/completed","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turnId":"turn-1","item":{"type":"agentMessage","id":"msg-26","text":"{\"status\": \"done\", \"summary\": \"hello from probe\", \"question\": null}"},"completedAtMs":1796240001000}}
+<< {"method":"turn/completed","params":{"threadId":"0199f3a0-1111-7000-8000-000000000001","turn":{"id":"turn-1","status":"completed","items":[],"error":null}}}

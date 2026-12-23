@@ -46,7 +46,7 @@ that weren't clear were worked through, and what was picked. [rust.md](rust.md) 
 | `hub/src/permission.rs`, `risk.rs` | What a run may do by itself, what's yours to allow, and signs of harm in a command. |
 | `hub/src/worktree.rs`, `projects.rs`, `login.rs` | A task's git worktree; the repos in your code folders; your login shell's environment, for finding `claude`. |
 | `hub/src/main.rs` | `pico-hub serve | card | demo`. |
-| `agents` | Driving a coding agent's process: `Backend` and `Session`, Claude Code's (`claude.rs`, [claude-protocol.md](claude-protocol.md)) and, for tests, one that follows a script. |
+| `agents` | Driving a coding agent's process: `Backend` and `Session`, Claude Code's (`claude.rs`, [claude-protocol.md](claude-protocol.md)), Codex's (`codex.rs`, [codex-protocol.md](codex-protocol.md)) and, for tests, one that follows a script. Each says what a run used, where its plan stands, and why a run couldn't go (out of usage, signed out), in the same words. |
 | `client` | A blocking Rust client of the API (used by `pico-hub card` and `demo`, and the hub's end-to-end tests). |
 
 Keys: a card is `c<seq>` (the event that put it up), a task `t<seq>`, one of its runs `r<seq>`, a message `m<seq>` (what you said, or what
@@ -84,8 +84,9 @@ session is ever taken up again. Only a permission is asked with the run still th
 - **A run may** read, and change files in its own folders; it may commit, where the repo has no
   hooks. Anything else is a card. It can't read Pico's folder, whose token would let it answer its
   own questions.
-- **Tests never run the real Claude.** `PICO_CLAUDE` names what runs instead: `off`, or
-  `scripts/acting-claude`, which acts by simple rules. The one live test is ignored unless asked for.
+- **Tests never run the real agents.** `PICO_CLAUDE` names what runs instead: `off`, or
+  `scripts/acting-claude`, which acts by simple rules (`scripts/acting.py`; `acting-codex` acts as
+  Codex by the same ones). The one live test is ignored unless asked for.
 
 ## The desktop app (`desktop/src/`)
 

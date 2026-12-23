@@ -1,0 +1,11 @@
+>> {"method":"initialize","id":"initialize#0"}
+<< {"id":"initialize#0","result":{"userAgent":"pico/0.180.0 (Mac OS 27.0.0; arm64) unknown (pico; 1.0.0)","codexHome":"/home/.codex","platformFamily":"unix","platformOs":"macos"}}
+>> {"method":"initialized"}
+>> {"method":"account/read","id":"account/read#1"}
+>> {"method":"account/rateLimits/read","id":"account/rateLimits/read#1"}
+>> {"method":"config/read","id":"config/read#1"}
+>> {"method":"model/list","id":"model/list#1"}
+<< {"id":"account/read#1","result":{"account":{"type":"chatgpt","email":"ana@example.com","planType":"plus"},"requiresOpenaiAuth":true}}
+<< {"id":"account/rateLimits/read#1","result":{"rateLimits":{"limitId":"codex","limitName":null,"primary":{"usedPercent":25,"windowDurationMins":300,"resetsAt":1796245800},"secondary":{"usedPercent":40,"windowDurationMins":10080,"resetsAt":1796648800},"credits":null,"planType":"plus","rateLimitReachedType":null}}}
+<< {"id":"config/read#1","result":{"config":{"model":null,"model_reasoning_effort":null},"origins":{}}}
+<< {"id":"model/list#1","result":{"data":[{"id":"gpt-5.5-codex","model":"gpt-5.5-codex","displayName":"GPT-5.5-Codex","description":"","hidden":false,"isDefault":true,"defaultReasoningEffort":"medium","supportedReasoningEfforts":[{"reasoningEffort":"low","description":""},{"reasoningEffort":"medium","description":""},{"reasoningEffort":"high","description":""},{"reasoningEffort":"xhigh","description":""}]},{"id":"gpt-5.5-codex-mini","model":"gpt-5.5-codex-mini","displayName":"GPT-5.5-Codex-Mini","description":"","hidden":false,"isDefault":false,"defaultReasoningEffort":"medium","supportedReasoningEfforts":[{"reasoningEffort":"low","description":""},{"reasoningEffort":"medium","description":""},{"reasoningEffort":"high","description":""},{"reasoningEffort":"xhigh","description":""}]},{"id":"gpt-old","model":"gpt-old","displayName":"Old","description":"","hidden":true,"isDefault":false,"defaultReasoningEffort":"medium","supportedReasoningEfforts":[{"reasoningEffort":"low","description":""},{"reasoningEffort":"medium","description":""},{"reasoningEffort":"high","description":""},{"reasoningEffort":"xhigh","description":""}]}],"nextCursor":null}}

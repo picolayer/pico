@@ -1,6 +1,6 @@
 [package]
 name = "pico-agents"
-description = "Talk to coding agents (Claude Code; others later) through one session type"
+description = "Talk to coding agents (Claude Code, Codex) through one session type"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,13 +10,14 @@ publish.workspace = true
 workspace = true
 
 [features]
-# Test doubles: the scripted backend and the `fake-claude` transcript replayer.
+# Test doubles: the scripted backend and the `fake-agent` transcript replayer.
 testkit = []
 
 [dependencies]
 async-trait = "0.1"
 claude-codes = { version = "=2.1.336", default-features = false, features = ["types"] }
 serde_json.workspace = true
+shlex = "2"
 thiserror.workspace = true
 tokio = { version = "1", features = ["process", "io-util", "sync", "rt", "time", "macros"] }
 
@@ -31,9 +32,13 @@ tempfile.workspace = true
 tokio = { version = "1", features = ["full"] }
 
 [[bin]]
-name = "fake-claude"
+name = "fake-agent"
 required-features = ["testkit"]
 
 [[test]]
 name = "claude_backend"
+required-features = ["testkit"]
+
+[[test]]
+name = "codex_backend"
 required-features = ["testkit"]

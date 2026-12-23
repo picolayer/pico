@@ -2,7 +2,7 @@
 """Record a Claude Code stream-json transcript as a test fixture.
 
 Drives the real `claude` CLI (cheapest model, project settings only, no MCP servers) and writes
-every line in the format `fake-claude` replays:  `>> {sent}`  /  `<< {received}`.
+every line in the format `fake-agent` replays:  `>> {sent}`  /  `<< {received}`.
 Permission requests are answered with allow. Paths and session-specific data are scrubbed.
 
     scripts/record-claude-fixture.py crates/agents/tests/fixtures/claude/report.jsonl \

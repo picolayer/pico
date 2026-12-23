@@ -9,7 +9,7 @@ use crate::hub::{Hub, blocking};
 use crate::lead::{self, Step};
 use crate::login;
 use crate::outcome::Ended;
-use crate::permission::{self, Own, Verdict, verdict};
+use crate::permission::{Own, Verdict, verdict};
 use crate::projects::{self, Project};
 use crate::report::{Report, schema_of};
 use crate::store::Kept;
@@ -18,7 +18,7 @@ use crate::work::Permission;
 use crate::worktree::{Git, Progress};
 use anyhow::{Context as _, Result};
 use pico_agents::claude::ClaudeBackend;
-use pico_agents::{AgentError, Backend, Event, Events, PermissionRequest, Session, StartOptions, TurnOutcome};
+use pico_agents::{AgentError, Backend, Event, Events, PermissionRequest, Session, StartOptions, Trouble, TurnOutcome};
 use pico_protocol::{Problem, ProblemCode};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -83,9 +83,8 @@ impl Engine {
     pub fn claude(hub: Arc<Hub>, program: &str, places: Places) -> Engine {
         let env = login::login_env();
         let program = login::find(program, &env);
-        let lead = lead::claude(program.clone(), &places.data);
-        let agent = ClaudeBackend { program, ..ClaudeBackend::default() };
-        Engine { env, ..Engine::new(hub, Arc::new(lead), Arc::new(agent), places) }
+        let claude: Arc<dyn Backend> = Arc::new(ClaudeBackend { program, ..ClaudeBackend::default() });
+        Engine { env, ..Engine::new(hub, Arc::clone(&claude), claude, places) }
     }
 
     /// Do what there is to do, until `stopping`; back once every agent is gone.
@@ -169,7 +168,7 @@ impl Engine {
                 prompt
                     .push_str(&format!("\nYour last answer to this couldn't be carried out: {wrong}. Answer again.\n"));
             }
-            anyhow::Ok((lead::options(&cwd, places.home.as_deref(), &env, prompt), known))
+            anyhow::Ok((lead::options(&cwd, places.home.as_deref(), &places.data, &env, prompt), known))
         });
         let (opts, known) = match ready.await.flatten() {
             Ok(r) => r,
@@ -410,14 +409,16 @@ fn ready(hub: &Hub, started: &Started, places: &Places, env: Vec<(String, String
     let mut o = StartOptions::new(own.worktree.as_ref().map_or(&folder, |w| &w.dir), prompt);
     o.output_schema = Some(schema_of::<Report>());
     o.ephemeral = true;
-    o.add_dirs = vec![folder, places.work.join("asked").join(started.asked.name())];
-    o.allowed_tools = permission::always(&own);
-    o.disallowed_tools = permission::never(&own);
+    o.add_dirs = vec![folder];
+    o.read_dirs = vec![places.work.join("asked").join(started.asked.name())];
+    o.allowed_commands = own.commands().iter().map(ToString::to_string).collect();
+    o.private = vec![own.private.clone()];
+    o.untouched = own.untouched().map(Path::to_path_buf).into_iter().collect();
     o.env = env;
     let mut rules = brief::RULES.to_string();
     if let Some(w) = &own.worktree {
         rules = format!("{rules}\n\n{}", brief::IN_A_WORKTREE);
-        o.add_dirs.extend(git.common_dir(&w.path));
+        o.read_dirs.extend(git.common_dir(&w.path));
     }
     o.append_system_prompt = Some(rules);
     Ok((o, own))
@@ -466,14 +467,15 @@ async fn end(session: Box<dyn Session>, mut events: Events) {
 
 /// What an agent's turn was to end with, or why it didn't.
 fn structured<T: serde::de::DeserializeOwned>(outcome: TurnOutcome) -> Result<T, Problem> {
-    if let Some(limit) = outcome.usage_limit {
-        return Err(problem(ProblemCode::OutOfUsage, &limit.message));
+    match outcome.trouble {
+        Some(Trouble::OutOfUsage(limit)) => return Err(problem(ProblemCode::OutOfUsage, &limit.message)),
+        Some(Trouble::SignedOut) => return Err(sign_in()),
+        _ => {}
     }
     let said = outcome.result.unwrap_or_default();
     match outcome.structured {
         Some(json) => serde_json::from_value(json)
             .map_err(|e| problem(ProblemCode::AgentFailed, &format!("Its answer wasn't in the form asked for: {e}"))),
-        None if signed_out(&said) => Err(sign_in()),
         None if outcome.is_error && !said.trim().is_empty() => Err(problem(ProblemCode::AgentFailed, said.trim())),
         None => Err(problem(ProblemCode::AgentFailed, "It ended without an answer")),
     }

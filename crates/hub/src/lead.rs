@@ -9,14 +9,12 @@ use crate::projects::Project;
 use crate::report::schema_of;
 use crate::words::line;
 use crate::work::Job;
-use pico_agents::StartOptions;
-use pico_agents::claude::ClaudeBackend;
+use pico_agents::{Access, StartOptions};
 use pico_protocol::TaskState;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// What to do about something the user said.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -86,43 +84,20 @@ reply.
 You can use Read, Glob and Grep on this Mac to find your way: where a project is, what an attached file \
 shows. A few quick looks; anything more is work to start.";
 
-/// The tools a step may use: to look, never to change.
-const LOOK: [&str; 3] = ["Read", "Glob", "Grep"];
-
 /// Never read by the lead, in your home folder.
-const PRIVATE: [&str; 6] = [".ssh", ".aws", ".gnupg", ".config/gh", ".netrc", ".claude/.credentials.json"];
+const PRIVATE: [&str; 7] =
+    [".ssh", ".aws", ".gnupg", ".config/gh", ".netrc", ".claude/.credentials.json", ".codex/auth.json"];
 
-/// Claude Code as the lead runs it: none of your settings, hooks, plugins or servers, and never
-/// reading what's private (your keys, and `data`, Pico's own).
-pub fn claude(program: PathBuf, data: &Path) -> ClaudeBackend {
-    let deny: Vec<String> = PRIVATE
-        .iter()
-        .flat_map(|p| [format!("Read(~/{p})"), format!("Read(~/{p}/**)")])
-        .chain([format!("Read(/{}/**)", data.display())])
-        .collect();
-    let settings = json!({"permissions": {"deny": deny}}).to_string();
-    ClaudeBackend {
-        name: "lead".into(),
-        program,
-        setting_sources: Some(String::new()),
-        extra_args: vec![
-            "--strict-mcp-config".into(),
-            "--disable-slash-commands".into(),
-            "--settings".into(),
-            settings,
-        ],
-        ..ClaudeBackend::default()
-    }
-}
-
-/// What starts a step's agent: in `cwd`, a folder of its own, looking anywhere in `home`.
-pub fn options(cwd: &Path, home: Option<&Path>, env: &[(String, String)], prompt: String) -> StartOptions {
+/// What starts a step's agent: in `cwd`, a folder of its own, looking anywhere in `home` but at
+/// what's private: your keys, and `data`, Pico's own folder.
+pub fn options(cwd: &Path, home: Option<&Path>, data: &Path, env: &[(String, String)], prompt: String) -> StartOptions {
     let mut o = StartOptions::new(cwd, prompt);
     o.system_prompt = Some(RULES.into());
     o.output_schema = Some(schema_of::<Step>());
-    o.tools = Some(LOOK.map(String::from).to_vec());
+    o.access = Access::Look;
     o.ephemeral = true;
-    o.add_dirs = home.map(Path::to_path_buf).into_iter().collect();
+    o.read_dirs = home.map(Path::to_path_buf).into_iter().collect();
+    o.private = home.into_iter().flat_map(|h| PRIVATE.map(|p| h.join(p))).chain([data.to_path_buf()]).collect();
     o.env = env.to_vec();
     o
 }
@@ -194,11 +169,10 @@ mod tests {
 
     #[test]
     fn the_lead_never_reads_your_keys_or_pico_s_own_folder() {
-        let claude = claude("claude".into(), Path::new("/data/Pico"));
-        let settings = claude.extra_args.last().unwrap();
-        for private in ["Read(~/.ssh/**)", "Read(~/.netrc)", "Read(//data/Pico/**)"] {
-            assert!(settings.contains(private), "{settings}");
+        let o = options(Path::new("/w"), Some(Path::new("/home/ana")), Path::new("/data/Pico"), &[], String::new());
+        assert_eq!(o.access, Access::Look);
+        for private in ["/home/ana/.ssh", "/home/ana/.netrc", "/home/ana/.codex/auth.json", "/data/Pico"] {
+            assert!(o.private.contains(&private.into()), "{private}");
         }
-        assert_eq!(claude.setting_sources.as_deref(), Some(""));
     }
 }

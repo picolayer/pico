@@ -20,8 +20,8 @@
 //! ```
 
 use crate::{
-    AgentError, Backend, DROPPED_PERMISSION, Event, Events, ModelTokens, PermissionDecision, PermissionRequest,
-    Session, StartOptions, TurnOutcome, TurnUsage, UsageLimit,
+    Account, AgentError, Backend, DROPPED_PERMISSION, Event, Events, ModelTokens, PermissionDecision,
+    PermissionRequest, Session, StartOptions, Trouble, TurnOutcome, TurnUsage, UsageLimit, Window,
 };
 use async_trait::async_trait;
 use serde_json::Value;
@@ -56,6 +56,8 @@ pub enum Step {
         name: String,
         input: Value,
     },
+    /// The agent learns where the account's plan stands.
+    Windows(Vec<Window>),
     /// Ask permission. On allow, the turn continues; on deny, `on_deny` runs instead of the rest.
     Permission {
         tool: String,
@@ -67,7 +69,7 @@ pub enum Step {
         structured: Option<Value>,
         result: Option<String>,
         is_error: bool,
-        usage_limit: Option<UsageLimit>,
+        trouble: Option<Trouble>,
     },
     /// The process dies.
     Exit {
@@ -94,6 +96,11 @@ impl Turn {
         self
     }
     #[must_use]
+    pub fn windows(mut self, windows: &[Window]) -> Turn {
+        self.steps.push(Step::Windows(windows.to_vec()));
+        self
+    }
+    #[must_use]
     pub fn permission(mut self, tool: &str, input: Value) -> Turn {
         self.steps.push(Step::Permission { tool: tool.into(), input, on_deny: vec![] });
         self
@@ -107,7 +114,7 @@ impl Turn {
     #[must_use]
     pub fn end(mut self, structured: Value) -> Turn {
         let result = Some(structured.to_string());
-        self.steps.push(Step::End { structured: Some(structured), result, is_error: false, usage_limit: None });
+        self.steps.push(Step::End { structured: Some(structured), result, is_error: false, trouble: None });
         self
     }
     /// End the turn out of usage (resetting at `resets_at`, Unix seconds), having done nothing.
@@ -118,7 +125,18 @@ impl Turn {
             structured: None,
             result: Some(message.clone()),
             is_error: true,
-            usage_limit: Some(UsageLimit { resets_at, message }),
+            trouble: Some(Trouble::OutOfUsage(UsageLimit { resets_at, message })),
+        });
+        self
+    }
+    /// End the turn for nobody being signed in, having done nothing.
+    #[must_use]
+    pub fn signed_out(mut self) -> Turn {
+        self.steps.push(Step::End {
+            structured: None,
+            result: Some("Not logged in · Please run /login".into()),
+            is_error: true,
+            trouble: Some(Trouble::SignedOut),
         });
         self
     }
@@ -131,7 +149,7 @@ impl Turn {
     }
 
     pub fn end_text(mut self, text: &str) -> Turn {
-        self.steps.push(Step::End { structured: None, result: Some(text.into()), is_error: false, usage_limit: None });
+        self.steps.push(Step::End { structured: None, result: Some(text.into()), is_error: false, trouble: None });
         self
     }
     #[must_use]
@@ -197,6 +215,7 @@ pub enum Call {
     Stop {
         native_id: String,
     },
+    SignIn,
 }
 
 struct Live {
@@ -210,6 +229,7 @@ struct State {
     queue: VecDeque<Script>,
     sessions: HashMap<String, Live>,
     calls: Vec<Call>,
+    account: Account,
     next_id: u64,
     next_request: u64,
 }
@@ -232,9 +252,17 @@ impl ScriptedBackend {
         ScriptedBackend::default()
     }
 
-    /// Another fake agent (another account or provider), with its own scripts and sessions.
+    /// Another fake agent (another account or provider), with its own scripts and sessions,
+    /// signed in.
     pub fn named(name: &str) -> ScriptedBackend {
-        ScriptedBackend { name: name.into(), state: Arc::default() }
+        let backend = ScriptedBackend { name: name.into(), state: Arc::default() };
+        backend.set_account(Account { signed_in: true, ..Account::default() });
+        backend
+    }
+
+    /// What the agent says of its account from now on.
+    pub fn set_account(&self, account: Account) {
+        self.state().account = account;
     }
 
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
@@ -292,6 +320,7 @@ impl ScriptedBackend {
         while let Some(step) = steps.pop_front() {
             match step {
                 Step::Text(s) => send(Event::Text(s)),
+                Step::Windows(windows) => send(Event::Windows(windows)),
                 Step::ToolUse { name, input } => send(Event::ToolUse { id: format!("tool-{name}"), name, input }),
                 Step::Permission { tool, input, on_deny } => {
                     used_request = true;
@@ -311,22 +340,21 @@ impl ScriptedBackend {
                     });
                     break;
                 }
-                Step::End { structured, result, is_error, usage_limit } => {
+                Step::End { structured, result, is_error, trouble } => {
                     send(Event::TurnEnded(TurnOutcome {
                         native_id: Some(native_id.to_string()),
                         is_error,
                         result,
                         structured,
-                        cost_usd: Some(0.0),
                         denied_tools: vec![],
-                        usage: usage_limit.is_none().then(scripted_usage),
-                        usage_limit,
+                        usage: trouble.is_none().then(scripted_usage),
+                        trouble,
                     }));
                     break;
                 }
                 Step::Exit { code } => {
                     live.stopped = true;
-                    send(Event::Exited { code, stderr_tail: String::new() });
+                    send(Event::Exited { code, stderr_tail: String::new(), unfinished: None });
                     break;
                 }
                 Step::Hang => break,
@@ -389,12 +417,24 @@ impl Backend for ScriptedBackend {
         };
         let _ = tx.try_send(Event::Started {
             native_id: native_id.clone(),
-            model: Some("scripted".into()),
+            model: Some(opts.model.clone().unwrap_or_else(|| "scripted".into())),
+            effort: opts.effort,
             agent_version: None,
         });
         let turn = self.next_turn(&native_id)?;
         self.play(&native_id, turn.steps);
         Ok((Box::new(ScriptedSession { backend: self.clone(), native_id }), rx))
+    }
+
+    async fn account(&self, _env: &[(String, String)]) -> Result<Account, AgentError> {
+        Ok(self.state().account.clone())
+    }
+
+    async fn sign_in(&self, _env: &[(String, String)]) -> Result<(), AgentError> {
+        let mut state = self.state();
+        state.calls.push(Call::SignIn);
+        state.account.signed_in = true;
+        Ok(())
     }
 }
 
@@ -430,7 +470,7 @@ impl Session for ScriptedSession {
             && !live.stopped
         {
             live.stopped = true;
-            let _ = live.events.try_send(Event::Exited { code: None, stderr_tail: String::new() });
+            let _ = live.events.try_send(Event::Exited { code: None, stderr_tail: String::new(), unfinished: None });
         }
     }
 
@@ -447,7 +487,7 @@ impl Drop for ScriptedSession {
             && !live.stopped
         {
             live.stopped = true;
-            let _ = live.events.try_send(Event::Exited { code: None, stderr_tail: String::new() });
+            let _ = live.events.try_send(Event::Exited { code: None, stderr_tail: String::new(), unfinished: None });
         }
     }
 }

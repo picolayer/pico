@@ -85,6 +85,10 @@ impl Git {
         let Ok(hooks) = self.run(dir, &["rev-parse", "--path-format=absolute", "--git-path", "hooks"]) else {
             return true;
         };
+        // In the folder itself, a run could make them.
+        if dir.canonicalize().is_ok_and(|d| Path::new(&hooks).starts_with(d)) {
+            return true;
+        }
         let Ok(entries) = std::fs::read_dir(hooks) else { return false };
         entries.flatten().any(|e| e.path().extension().is_none_or(|x| x != "sample"))
     }
@@ -268,6 +272,17 @@ mod tests {
         git.run(&committed.path, &["commit", "-qam", "change"]).unwrap();
         git.tidy(&committed);
         assert!(committed.path.exists());
+    }
+
+    #[test]
+    fn hooks_a_run_could_make_itself_count_as_the_repo_s_own() {
+        let (_tmp, repo, root) = repo();
+        let git = Git::default();
+        let w = git.make(&root, &repo, "t1").unwrap().unwrap();
+        assert!(!git.has_hooks(&w.path));
+        // A path in the checkout, with nothing there yet.
+        git.run(&repo, &["config", "core.hooksPath", ".husky/_"]).unwrap();
+        assert!(git.has_hooks(&w.path));
     }
 
     #[test]

@@ -1,38 +1,12 @@
 //! What a run may do without asking you: read, and change files in its own folders. A command it
-//! wants to run, or a file anywhere else, is yours to allow, on a card. (Claude Code itself lets
-//! through what only reads, and what your own settings allow.)
+//! wants to run, or a file anywhere else, is yours to allow, on a card. (Agents themselves let
+//! through what only reads, or stays in their sandbox, and what your own settings allow.)
 
 use crate::risk;
 use crate::worktree::Worktree;
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
-
-/// Claude Code's own way of asking you: a run asks by ending with a question, which is a card.
-pub const ASK_USER: &str = "AskUserQuestion";
-
-/// What a run does without a question (as Claude Code's own rules): keep its work in its repo.
-/// Not commit where the repo has hooks, though: a commit runs them, and the run can change what
-/// they run.
-pub fn always(own: &Own) -> Vec<String> {
-    let mut rules = vec![];
-    if own.worktree.is_some() {
-        rules.push("Bash(git add:*)".into());
-        rules.extend((!own.hooks).then(|| "Bash(git commit:*)".into()));
-    }
-    rules
-}
-
-/// What a run can't do at all (as Claude Code's own rules, which hold even where your settings
-/// allow it): ask you itself, read Pico's own folder, change files in your checkout.
-pub fn never(own: &Own) -> Vec<String> {
-    // `//` starts an absolute path in these rules.
-    let mut rules = vec![ASK_USER.to_string(), format!("Read(/{}/**)", own.private.display())];
-    if let Some(w) = own.worktree.as_ref().filter(|w| !w.path.starts_with(&w.repo)) {
-        rules.push(format!("Edit(/{}/**)", w.repo.display()));
-    }
-    rules
-}
 
 /// Programs that build and test, whose commands you can allow by kind for a whole task (`cargo
 /// test`): the program and its subcommand, or for a package's own scripts, the script too.
@@ -79,13 +53,6 @@ pub struct Question {
 /// `allowed` for its task.
 pub fn verdict(tool: &str, input: &Value, own: &Own, allowed: &BTreeSet<String>) -> Verdict {
     let text = |k: &str| input.get(k).and_then(Value::as_str);
-    if tool == ASK_USER {
-        return Verdict::Deny(
-            "To ask the user, end your turn with status needs_decision, the question and its options: they answer \
-             on a card, and a new session carries on with the answer."
-                .into(),
-        );
-    }
     if own.is_private(tool, input) {
         return Verdict::Deny("That's Pico's own folder: nothing in it is part of your task.".into());
     }
@@ -106,6 +73,9 @@ pub fn verdict(tool: &str, input: &Value, own: &Own, allowed: &BTreeSet<String>)
     }
     if tool == "Bash" {
         let command = text("command").unwrap_or_default();
+        if own.commits(command) {
+            return Verdict::Allow;
+        }
         let kind = kind_of(command);
         if kind.as_ref().is_some_and(|k| allowed.contains(k)) {
             return Verdict::Allow;
@@ -123,6 +93,30 @@ pub fn verdict(tool: &str, input: &Value, own: &Own, allowed: &BTreeSet<String>)
 }
 
 impl Own {
+    /// How the commands start that it runs without a question: those that keep its work in its
+    /// repo. Not commit where the repo has hooks, though: a commit runs them, and the run can
+    /// change what they run.
+    pub fn commands(&self) -> &'static [&'static str] {
+        match (&self.worktree, self.hooks) {
+            (None, _) => &[],
+            (Some(_), true) => &["git add"],
+            (Some(_), false) => &["git add", "git commit"],
+        }
+    }
+
+    /// Your checkout, when its worktree is elsewhere: never changed.
+    pub fn untouched(&self) -> Option<&Path> {
+        self.worktree.as_ref().filter(|w| !w.path.starts_with(&w.repo)).map(|w| w.repo.as_path())
+    }
+
+    /// Whether `command` is nothing but its own [`commands`](Self::commands), one after another.
+    fn commits(&self, command: &str) -> bool {
+        command.split("&&").all(|part| {
+            let words = part.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
+            is_one_alone(part) && self.commands().contains(&words.as_str())
+        })
+    }
+
     /// Whether `tool` would use something in Pico's own folder.
     fn is_private(&self, tool: &str, input: &Value) -> bool {
         let text = |k: &str| input.get(k).and_then(Value::as_str);
@@ -360,13 +354,21 @@ mod tests {
     }
 
     #[test]
-    fn a_commit_asks_where_it_would_run_the_repo_s_hooks() {
+    fn a_run_commits_its_work_without_asking_unless_that_runs_the_repo_s_hooks() {
         let mut p = places();
-        assert!(always(&p.own).contains(&"Bash(git commit:*)".to_string()));
+        for command in ["git add -A", "git commit -m 'Fix; it'", "git add . && git commit -m \"It's done\""] {
+            assert_eq!(bash(&p, command, &[]), Verdict::Allow, "{command}");
+        }
+        for command in ["git commit -m x && git push", "cd /x && git commit -m x", "git add $(id)", "git -c a=b commit"]
+        {
+            assert!(matches!(bash(&p, command, &[]), Verdict::Ask(_)), "{command}");
+        }
         p.own.hooks = true;
-        assert!(!always(&p.own).contains(&"Bash(git commit:*)".to_string()));
+        assert_eq!(p.own.commands(), ["git add"]);
         assert!(matches!(bash(&p, "git commit -m 'x'", &[]), Verdict::Ask(_)));
         assert_eq!(bash(&p, "git commit -m 'x'", &["git commit"]), Verdict::Allow);
+        p.own.worktree = None;
+        assert!(matches!(bash(&p, "git add .", &[]), Verdict::Ask(_)), "in no repo of its own");
     }
 
     #[test]
@@ -379,7 +381,6 @@ mod tests {
         for command in [format!("cat '{shown}'"), format!("cat {}", shown.replace(' ', "\\ "))] {
             assert!(matches!(bash(&p, &command, &[]), Verdict::Deny(_)), "{command}");
         }
-        assert!(never(&p.own).contains(&format!("Read(/{}/**)", p.own.private.display())));
     }
 
     #[test]
@@ -388,11 +389,5 @@ mod tests {
         let app = p.root.join("app");
         assert!(matches!(bash(&p, &format!("cd {} && make", app.display()), &[]), Verdict::Deny(_)));
         assert!(matches!(bash(&p, &format!("ls {}-old", app.display()), &[]), Verdict::Ask(_)));
-    }
-
-    #[test]
-    fn a_question_is_asked_by_reporting_not_by_the_agent_s_own_tool() {
-        let p = places();
-        assert!(matches!(verdict(ASK_USER, &json!({}), &p.own, &BTreeSet::new()), Verdict::Deny(_)));
     }
 }
