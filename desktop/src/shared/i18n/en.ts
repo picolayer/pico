@@ -373,6 +373,7 @@ export const en = {
     /** How long ago, as short as it gets: "now", "4m", "2h", "3d". */
     now: 'now',
     short: {
+      seconds: (n: number) => short('en', n, 'second'),
       minutes: (n: number) => short('en', n, 'minute'),
       hours: (n: number) => short('en', n, 'hour'),
       days: (n: number) => short('en', n, 'day'),
@@ -446,6 +447,7 @@ export const en = {
     access: { granted: 'Allowed', denied: 'Not allowed', 'not-determined': 'Not asked yet' },
     allow: 'Allow…',
     openSystemSettings: 'Open System Settings',
+    undo: { label: 'Time to undo', words: 'take back answer hold undo seconds wait', none: 'None' },
     dictation: { label: 'Dictation', words: 'dictate speech voice microphone whisper transcribe talk', macos: 'macOS' },
     people: { label: 'People', words: 'person avatar picture initials username handle name' },
     peopleStyles: {

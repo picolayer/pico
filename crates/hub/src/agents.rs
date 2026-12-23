@@ -8,8 +8,7 @@ use crate::pick::{Ask, Pick, pick};
 use crate::spend::MAX_DAYS;
 use anyhow::Result;
 use pico_protocol::{
-    Agent, AgentId, AgentSettings, Attended, EntityBody, Key, Login, MAX_LOOK_MS, Problem, Seen, Spending, Task, Waits,
-    Window,
+    Agent, AgentId, Attended, EntityBody, Key, Login, MAX_LOOK_MS, Problem, Seen, Spending, Task, Waits, Window,
 };
 use std::sync::Arc;
 use tokio::sync::watch;
@@ -73,7 +72,7 @@ impl Hub {
             let mut inner = self.inner();
             let model = &inner.model;
             let Some(next) = model.requests.next_waiting().cloned() else { return Ok(None) };
-            let picked = pick(Ask::Lead, model.agents(), &model.accounts);
+            let picked = pick(Ask::Lead, &model.settings.agents, &model.accounts);
             let on = if let Pick::Wait(w) = &picked { Some(*w) } else { None };
             let was = |seq| model.requests.get(seq).and_then(|r| r.waits);
             let facts = model.requests.waiting().filter_map(|r| waiting(Key::Message(r), was(r), on)).collect();
@@ -92,7 +91,7 @@ impl Hub {
         let (run, by, job, request) = {
             let mut inner = self.inner();
             let model = &inner.model;
-            let settings = model.agents();
+            let settings = &model.settings.agents;
             let mut room = model.work.live().len() < max;
             let mut next = None;
             let mut facts = vec![];
@@ -186,15 +185,6 @@ impl Hub {
         Ok(())
     }
 
-    /// Which agent does what, from here on.
-    pub fn set_agents(&self, settings: AgentSettings) -> Result<(), Refused> {
-        if let Some(problem) = settings.problem() {
-            return Err(Refused::Invalid(problem));
-        }
-        self.commit(&mut self.inner(), Actor::You, Kind::AgentsSet { settings }, self.now())?;
-        Ok(())
-    }
-
     /// Go on with what waits for `agent`'s usage, whatever is known of it.
     pub fn resume(&self, agent: AgentId) -> Result<Agent> {
         let mut inner = self.inner();
@@ -253,7 +243,7 @@ impl Hub {
             Key::Card(seq) => model.spend.knows(*seq),
             Key::Task(seq) => model.work.job(*seq).is_some(),
             Key::Message(_) => model.message(&on).is_some(),
-            Key::Run(_) | Key::Agent(_) | Key::Entity(_) => false,
+            Key::Run(_) | Key::Agent(_) | Key::Entity(_) | Key::Settings => false,
         };
         if !known {
             return Err(Refused::NotFound(on));

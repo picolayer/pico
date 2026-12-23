@@ -9,7 +9,7 @@
 //!   (`write`) a card, a task or something you said; at most 10 minutes of it count.
 //! - `GET /v1/usage?days=N`: where usage and time went over the last `N` days (1 to 30).
 
-use super::{AppState, CardKey, Failure};
+use super::{AppState, Failure, NamedKey};
 use crate::Hub;
 use crate::hub::blocking;
 use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
@@ -47,7 +47,7 @@ async fn resume(State(s): State<AppState>, agent: Named) -> Result<Json<Agent>, 
     Ok(Json(blocking(&s.hub, move |hub| hub.resume(agent)).await??))
 }
 
-async fn run_now(State(s): State<AppState>, key: CardKey) -> Result<Json<Task>, Failure> {
+async fn run_now(State(s): State<AppState>, key: NamedKey) -> Result<Json<Task>, Failure> {
     let Path(key) = key?;
     Ok(Json(blocking(&s.hub, move |hub| hub.run_now(&key)).await??))
 }

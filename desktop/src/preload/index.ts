@@ -36,6 +36,7 @@ const api: PicoApi = {
   findFiles: (query) => call('pico:find-files', query),
   thumbnail: (path, size) => call('pico:thumbnail', path, size),
   linkPreview: (url) => call('pico:link-preview', url),
+  fonts: () => call('pico:fonts'),
   dictators: () => call('pico:dictators'),
   startDictation: () => send('pico:start-dictation'),
   transcribe: (id, wav) => call('pico:transcribe', id, wav),
@@ -47,6 +48,7 @@ const api: PicoApi = {
   unsnooze: (key) => call('pico:unsnooze', key),
   retry: (key) => call('pico:retry', key),
   stopTask: (key) => call('pico:stop-task', key),
+  change: (change) => call('pico:change', change),
   follow: (f) => {
     const off = on('pico:hub', f)
     send('pico:follow')

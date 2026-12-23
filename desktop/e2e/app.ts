@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { _electron as electron, type ElectronApplication, type Page, test as base, expect } from '@playwright/test'
 import type { Page as PageName } from '../src/main/pages'
 import { type Config, parse, type SurfaceName } from '../src/shared/config'
-import type { Card, CardContent, Entity, FieldValue, Message, Request, View } from '../src/shared/protocol'
+import type { Answer, Card, CardContent, Entity, FieldValue, Message, Request, View } from '../src/shared/protocol'
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const hubExe = resolve(desktop, '../target/release/pico-hub')
@@ -159,6 +159,9 @@ export const sayElsewhere = (dir: string, text: string) => toHub<Request>(dir, '
 /** Put a card up in the app's hub, as Pico would. */
 export const putUp = (dir: string, card: Partial<CardContent> & Pick<CardContent, 'kind' | 'title'>) =>
   toHub<Card>(dir, '/v1/cards', card)
+
+/** Answer card `key`, as another client would. */
+export const answer = (dir: string, key: string, answer: Answer) => toHub<Card>(dir, `/v1/cards/${key}/answer`, answer)
 
 /** Tell the app's hub what's known of an entity (a person, a project, a PR…), as Pico would. */
 export const claim = (dir: string, entity: Entity) => toHub<Entity>(dir, '/v1/entities', entity)

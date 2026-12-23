@@ -14,6 +14,7 @@ import {
 } from '../src/shared/panel'
 import {
   type Card,
+  EMPTY_VIEW,
   type Item,
   type Priority,
   type Request,
@@ -47,7 +48,7 @@ const up = (c: Card) => ({ cursor: c.seq, key: c.key, value: { item: 'card' as c
 
 describe('the view', () => {
   it('keeps newest first, skips what it has, and drops what goes', () => {
-    let v: View = { cursor: 0, cards: [], requests: [], tasks: [], entities: [] }
+    let v: View = EMPTY_VIEW
     v = apply(v, { cursor: 1, key: 'k1', value: asItem(req(1, 'a')) })
     v = apply(v, { cursor: 2, key: 'k2', value: asItem(req(2, 'b')) })
     expect(v.requests.map((r) => r.text)).toEqual(['b', 'a'])
@@ -56,7 +57,7 @@ describe('the view', () => {
   })
 
   it('keeps entities by key, an entity changed replacing what was, the cards untouched', () => {
-    let v: View = { cursor: 0, cards: [], requests: [], tasks: [], entities: [] }
+    let v: View = EMPTY_VIEW
     const pr = (state: 'open' | 'merged'): Item => ({
       item: 'entity',
       key: 'ref:github/acme/app#518',
@@ -79,14 +80,21 @@ describe('the view', () => {
   })
 
   it(`holds at most ${VIEW_LIMIT}`, () => {
-    let v: View = { cursor: 0, cards: [], requests: [], tasks: [], entities: [] }
+    let v: View = EMPTY_VIEW
     for (let i = 1; i <= VIEW_LIMIT + 5; i++) v = apply(v, { cursor: i, key: `k${i}`, value: asItem(req(i, `${i}`)) })
     expect(v.requests.length).toBe(VIEW_LIMIT)
     expect(v.requests[0].text).toBe(`${VIEW_LIMIT + 5}`)
   })
 
+  it('takes in how Pico works, changed on another device, the rest untouched', () => {
+    const before: View = { ...EMPTY_VIEW, cursor: 1, requests: [req(1, 'a')] }
+    const after = apply(before, { cursor: 2, key: 'settings', value: { item: 'settings', hold: { answers: 30 } } })
+    expect(after.settings).toEqual({ hold: { answers: 30 } })
+    expect(after.requests).toBe(before.requests)
+  })
+
   it('keeps work newest first, and older work only while it goes on', () => {
-    let v: View = { cursor: 0, cards: [], requests: [], tasks: [], entities: [] }
+    let v: View = EMPTY_VIEW
     const put = (t: Task) => (v = apply(v, { cursor: v.cursor + 1, key: t.key, value: { item: 'task', ...t } }))
     put(task({ seq: 1, state: 'asking' }))
     put(task({ seq: 2, state: 'done' }))
@@ -130,7 +138,7 @@ describe('the panel', () => {
     let s = reduce(initial, { type: 'send', text: 'a', at: 0 })
     s = reduce(s, { type: 'send', text: 'b', at: 0 })
     s = reduce(s, { type: 'sent', pending: 1, result: { key: 'k1' } })
-    s = reduce(s, { type: 'loaded', view: { cursor: 1, cards: [], requests: [req(1, 'a')], tasks: [], entities: [] } })
+    s = reduce(s, { type: 'loaded', view: { ...EMPTY_VIEW, cursor: 1, requests: [req(1, 'a')] } })
     expect(s.pending.map((p) => p.text)).toEqual(['b'])
     expect(rows(s, 0).filter((r) => r.kind === 'request' && r.text === 'a')).toHaveLength(1)
   })
@@ -147,7 +155,7 @@ describe('the panel', () => {
   it('picks rows with up and down, within the rows there are', () => {
     let s = reduce(initial, {
       type: 'loaded',
-      view: { cursor: 2, cards: [], requests: [req(2, 'b'), req(1, 'a')], tasks: [], entities: [] },
+      view: { ...EMPTY_VIEW, cursor: 2, requests: [req(2, 'b'), req(1, 'a')] },
     })
     s = reduce(reduce(reduce(s, { type: 'down' }), { type: 'down' }), { type: 'down' })
     expect(s.selected).toBe('k1')
@@ -164,7 +172,7 @@ describe('the panel', () => {
 
 describe('cards', () => {
   it('show urgent first, then decisions, then the newest, as the hub orders them', () => {
-    let v: View = { cursor: 0, cards: [], requests: [], tasks: [], entities: [] }
+    let v: View = EMPTY_VIEW
     for (const c of [
       card(1, 'note', 'p2'),
       card(2, 'choice', 'p2'),
@@ -180,7 +188,7 @@ describe('cards', () => {
   it('come before what you said, and a card arriving above never moves your pick', () => {
     let s = reduce(initial, {
       type: 'loaded',
-      view: { cursor: 2, cards: [card(2, 'note', 'p2')], requests: [req(1, 'a')], tasks: [], entities: [] },
+      view: { ...EMPTY_VIEW, cursor: 2, cards: [card(2, 'note', 'p2')], requests: [req(1, 'a')] },
     })
     expect(rows(s, 0).map((r) => r.id)).toEqual(['c2', 'k1'])
     s = reduce(reduce(s, { type: 'down' }), { type: 'down' })
@@ -193,11 +201,9 @@ describe('cards', () => {
 
   it('closed, a card is no longer picked; ↑ or ↓ then picks it again, the keys going on from it', () => {
     const view = {
+      ...EMPTY_VIEW,
       cursor: 3,
       cards: [card(3, 'note', 'p1'), card(2, 'note', 'p2'), card(1, 'note', 'p3')],
-      requests: [],
-      tasks: [],
-      entities: [],
     }
     let s = reduce(initial, { type: 'loaded', view })
     s = reduce(s, { type: 'open', key: 'c2' })
@@ -216,11 +222,9 @@ describe('cards', () => {
     let s = reduce(initial, {
       type: 'loaded',
       view: {
+        ...EMPTY_VIEW,
         cursor: 2,
         cards: [card(2, 'choice', 'p1'), card(1, 'note', 'p2')],
-        requests: [],
-        tasks: [],
-        entities: [],
       },
     })
     s = reduce(s, { type: 'open', key: 'c2' })
@@ -244,7 +248,7 @@ describe('what came of what you said', () => {
   const show = (view: Partial<View>) =>
     reduce(initial, {
       type: 'loaded',
-      view: { cursor: 9, cards: [], requests: [], tasks: [], entities: [], ...view },
+      view: { ...EMPTY_VIEW, cursor: 9, ...view },
     })
   const under = (s: typeof initial) => rows(s, 0).flatMap((r) => (r.kind === 'request' ? [r.outcome] : []))
 
@@ -300,9 +304,8 @@ describe('long texts', () => {
     const kept = { preview: 'the backfill held the lock', hash: 'ab'.repeat(32), bytes: 90_000 }
     expect([preview('whole'), preview(kept)]).toEqual(['whole', 'the backfill held the lock'])
     const view: View = {
+      ...EMPTY_VIEW,
       cursor: 2,
-      tasks: [],
-      entities: [],
       cards: [card(2, 'note', 'p2', { blocks: [{ type: 'text', text: kept }] })],
       requests: [{ key: 'm1', seq: 1, text: kept, at: 0 }],
     }
@@ -316,9 +319,8 @@ describe('long texts', () => {
 
 describe('the lens', () => {
   const view: View = {
+    ...EMPTY_VIEW,
     cursor: 9,
-    tasks: [],
-    entities: [],
     cards: [
       card(5, 'choice', 'p0', { title: 'The deploy stopped', at: 500 }),
       card(4, 'note', 'p1', { title: 'PR merged', at: 400, state: 'up', new: false } as Partial<Card>),

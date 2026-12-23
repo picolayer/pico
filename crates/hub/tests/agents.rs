@@ -89,7 +89,7 @@ async fn work_that_runs_out_of_usage_waits_with_no_card_and_goes_on_from_where_i
 #[tokio::test(flavor = "multi_thread")]
 async fn with_going_on_by_itself_off_it_waits_for_your_word() {
     let pico = Pico::new();
-    pico.hub.set_agents(AgentSettings { resume: false, ..AgentSettings::default() }).unwrap();
+    pico.set_agents(AgentSettings { resume: false, ..AgentSettings::default() });
     let back = in_an_hour(&pico);
     pico.lead_starts("Build it", None);
     pico.agent.push(Script::new().turn(|t| t.out_of_usage(Some(back))));
@@ -135,7 +135,7 @@ async fn another_agent_takes_what_would_wait_when_you_let_it() {
     let pico = Pico::with(Some(codex.clone()));
     let runs_on = [(Codex, RunsOn { model: Some("gpt-5.5-codex".into()), effort: Some("high".into()) })];
     let work = Role { agent: Some(Claude), runs_on: runs_on.into() };
-    pico.hub.set_agents(AgentSettings { stand_in: true, work, ..AgentSettings::default() }).unwrap();
+    pico.set_agents(AgentSettings { stand_in: true, work, ..AgentSettings::default() });
     pico.lead_starts("Build it", None);
     pico.agent.push(Script::new().turn(|t| t.out_of_usage(None)));
     codex.push(Script::new().turn(does));
@@ -148,7 +148,7 @@ async fn another_agent_takes_what_would_wait_when_you_let_it() {
 #[tokio::test(flavor = "multi_thread")]
 async fn the_last_of_a_window_is_kept_for_what_can_t_wait_and_what_you_say_goes_now() {
     let pico = Pico::new();
-    pico.hub.set_agents(AgentSettings { keep: 20, ..AgentSettings::default() }).unwrap();
+    pico.set_agents(AgentSettings { keep: 20, ..AgentSettings::default() });
     let back = in_an_hour(&pico);
     let work = |title: &str, priority: Option<&str>| json!({"title": title, "instructions": "-", "priority": priority});
     let low = five_hours(85, back);
@@ -202,7 +202,7 @@ async fn an_agent_kept_to_some_projects_does_only_their_work() {
     pico.repo("shop");
     let settings =
         AgentSettings { only: [(Claude, ["project:shop".parse().unwrap()].into())].into(), ..AgentSettings::default() };
-    pico.hub.set_agents(settings).unwrap();
+    pico.set_agents(settings);
     pico.lead_starts("Fix the total", Some("shop"));
     pico.agent.push(Script::new().turn(does));
     pico.hub.say("fix the total in shop").unwrap();

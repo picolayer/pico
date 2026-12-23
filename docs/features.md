@@ -22,7 +22,7 @@ The iPhone app is a slice of its own, the last: nothing here is on the iPhone ye
 |---|---|---|
 | The hotkey, the panel, the island, the menu bar and Dock icons, the app menu | ✓ | And a window. |
 | Cards: closed and open, options, the suggestion and why, facts, unread, priority marks | ✓ | What a card shows is arranged in Settings. |
-| Answers held, and taken back (⌘Z) | ◐ | 5 s for every answer; how long, by kind, isn't a setting. |
+| Answers held, and taken back (⌘Z) | ✓ | For as long as you choose: Settings → Inbox, Time to undo. |
 | Later | ✓ | Snooze: any time, options of your own. |
 | Find; filters; ordering and grouping; unread only and first | ◐ | Not yet by who it's from, who's involved, or project. |
 | People, projects, contexts, PRs and issues on cards, each with its popup; a PR's issues | ◐ | Drawn from what the hub is told; nothing looks them up yet (slices 6 and 8). |
@@ -67,7 +67,7 @@ The iPhone app is a slice of its own, the last: nothing here is on the iPhone ye
 | Not needed, and why | — | |
 | Always allow for a project; what work may do by itself (the shield) | — | |
 | A card that answers you opens by itself; the next one opens after you act | — | |
-| How long answers are held, by kind; what you send from the prompt held too | — | |
+| How long answers are held, by kind; what you send from the prompt held too | ◐ | One time for every kind. |
 | Quick answers, in seconds | — | Asked now, the lead answers from what it knows. |
 
 ## 4. Seeing the work

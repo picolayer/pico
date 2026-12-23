@@ -100,7 +100,7 @@ impl Spend {
                     Key::Card(card) => To::Card(*card),
                     Key::Task(task) => To::Task(*task),
                     Key::Message(request) => To::Request(*request),
-                    Key::Run(_) | Key::Agent(_) | Key::Entity(_) => return,
+                    Key::Run(_) | Key::Agent(_) | Key::Entity(_) | Key::Settings => return,
                 };
                 self.spread(to, e.at - signed(*ms), e.at, spent);
                 if let To::Card(card) = to

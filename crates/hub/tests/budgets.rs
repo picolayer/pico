@@ -180,7 +180,7 @@ async fn pico_adds_little_to_the_time_its_agents_take() {
 #[ignore = "measures; run in release with --ignored"]
 async fn hundreds_of_waiting_tasks_don_t_hold_up_what_can_start() {
     let pico = Pico::new();
-    pico.hub.set_agents(AgentSettings { keep: 50, ..AgentSettings::default() }).unwrap();
+    pico.set_agents(AgentSettings { keep: 50, ..AgentSettings::default() });
     let work = |priority: &str| json!({"title": "Tidy up", "instructions": "Do it well.", "priority": priority});
     let nearly_out = pico_agents::Window { minutes: 300, used: 90, resets_at: None };
     for round in 0..65 {

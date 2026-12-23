@@ -1,0 +1,156 @@
+/* Custom snooze (inbox/CustomSnooze.tsx). */
+.custom-snooze-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.custom-snooze-form .fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-lg);
+}
+
+.custom-snooze-form label,
+.custom-snooze-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.custom-snooze-form label > span:first-child,
+.custom-snooze-form .field > span:first-child {
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.custom-snooze-form .fill {
+  flex: 1;
+}
+
+.snooze-when {
+  min-height: 1lh;
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.snooze-when.passed {
+  color: var(--pico-red);
+}
+
+/* A time typed (Chromium's field), with a clock drawn where its own picker would open: that
+   picker is a window of its own, out of the app's look. */
+.time-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.time-field input {
+  padding-inline-end: 1.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-field input::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.time-field > svg {
+  position: absolute;
+  inset-inline-end: var(--space);
+  color: var(--pico-muted);
+  pointer-events: none;
+}
+
+/* A month to pick a day from (components/calendar.tsx). */
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block-end: var(--space-xs);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.calendar-head button.icon {
+  width: var(--control-md);
+  height: var(--control-md);
+}
+
+.calendar table {
+  border-collapse: collapse;
+}
+
+.calendar th {
+  width: 1.875rem;
+  height: 1.5rem;
+  font-size: 0.656rem;
+  font-weight: 400;
+  color: var(--pico-muted);
+}
+
+.calendar td button {
+  width: 1.875rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar td button:hover:not(:disabled) {
+  background: var(--accent);
+}
+
+.calendar td button[data-outside] {
+  color: var(--pico-muted);
+}
+
+.calendar td button[data-today] {
+  font-weight: 600;
+  color: var(--pico-accent);
+}
+
+.calendar td button[data-picked] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.calendar td button:disabled {
+  color: var(--pico-dim);
+  opacity: 0.6;
+}
+
+.calendar td button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.card-top,
+.card-head {
+  position: relative;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+.card-head {
+  row-gap: var(--space-xs);
+  padding: var(--row-pad-block) var(--row-pad-inline);
+}
+
+.card-head > .parts {
+  grid-column: 2;
+}
+
+.lead-parts {
+  grid-row: 1;
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-inline-end: var(--space-md);
+}

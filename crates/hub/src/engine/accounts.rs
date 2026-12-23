@@ -1,7 +1,8 @@
 //! The accounts the agents run on: asked for when that's wanted, learned from what runs say as they
 //! go, and signed in to again when you ask.
 
-use super::{Engine, missing, problem, stopped};
+use super::agent::{missing, problem};
+use super::{Engine, stopped};
 use crate::backends;
 use crate::events::By;
 use crate::hub::{Hub, blocking};

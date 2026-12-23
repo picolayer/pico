@@ -4,8 +4,8 @@
 //! `pico-hub card [--dir DIR] FILE`: put a card up in the running hub's inbox, its content as
 //! JSON (`-` reads it from standard input). `pico-hub demo [--dir DIR]`: put up a few examples.
 //!
-//! `PICO_HOLD_MS` (or `--hold-ms`) sets how long an answer can be taken back (5 s unless set;
-//! tests set less). `PICO_MAX_FILE` (or `--max-file`) the largest file it keeps, in bytes (1 GiB
+//! `PICO_HOLD_MS` (or `--hold-ms`) sets how long an answer can be taken back, whatever the settings
+//! say (for tests). `PICO_MAX_FILE` (or `--max-file`) the largest file it keeps, in bytes (1 GiB
 //! unless set; tests set less).
 //!
 //! `PICO_CLAUDE` and `PICO_CODEX` (or `--claude`, `--codex`) are the commands of the agents that do
@@ -15,7 +15,7 @@
 
 use anyhow::{Context as _, Result};
 use clap::{Args, Parser, Subcommand};
-use pico_hub::{Engine, HOLD_MS, Hub, OFF, Places, Programs, default_dir, server};
+use pico_hub::{Engine, Hub, OFF, Places, Programs, default_dir, server};
 use pico_protocol::{CardContent, Entity, Heard, Listening, SetField};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -59,7 +59,7 @@ struct Serve {
     /// The port to listen on, on 127.0.0.1 (0: any free one).
     #[arg(long, default_value_t = 7610)]
     port: u16,
-    /// How long an answer can be taken back, in milliseconds (5000 unless set; tests set less).
+    /// How long an answer can be taken back, in milliseconds, whatever the settings say (for tests).
     #[arg(long, env = "PICO_HOLD_MS")]
     hold_ms: Option<u32>,
     /// The largest file it keeps, in bytes (1 GiB unless set; tests set less).
@@ -105,9 +105,12 @@ fn serve(dir: &Path, args: &Serve) -> Result<()> {
         std::fs::TryLockError::Error(e) => anyhow::Error::new(e).context("locking hub.lock"),
     })?;
     let token = token(dir)?;
-    let hold = args.hold_ms.map_or(HOLD_MS, i64::from);
     let max_file = args.max_file.unwrap_or(pico_protocol::MAX_FILE);
-    let hub = Arc::new(Hub::open(&dir.join("hub.db"))?.with_hold(hold).with_max_file(max_file));
+    let mut hub = Hub::open(&dir.join("hub.db"))?.with_max_file(max_file);
+    if let Some(ms) = args.hold_ms {
+        hub = hub.with_hold(i64::from(ms));
+    }
+    let hub = Arc::new(hub);
     let listening = dir.join("hub.json");
     let listener =
         std::net::TcpListener::bind(("127.0.0.1", port)).with_context(|| format!("listening on 127.0.0.1:{port}"))?;

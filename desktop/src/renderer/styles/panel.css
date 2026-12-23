@@ -1,0 +1,36 @@
+/* ── The panel ─────────────────────────────────────────────────────────────────────────── */
+
+/* The panel's and the island's windows are clear around what they draw: setting color-scheme
+   would otherwise give the page an opaque background. */
+html:has(body.page-panel),
+body.page-panel,
+html:has(body.page-island),
+body.page-island {
+  background: transparent;
+}
+
+/* The window holds the panel and, around it, room for its shadow (28 points). */
+.room {
+  position: fixed;
+  inset: 0;
+  padding: 28px;
+}
+
+.panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--pico-panel);
+  border: 1px solid var(--pico-border-strong);
+  border-radius: var(--r-window);
+  box-shadow:
+    0 3px 16px color-mix(in oklab, var(--pico-shadow) 10%, transparent),
+    0 1px 4px color-mix(in oklab, var(--pico-shadow) 8%, transparent);
+}
+
+.dark .panel {
+  box-shadow:
+    0 3px 16px color-mix(in oklab, var(--pico-shadow) 45%, transparent),
+    0 1px 4px color-mix(in oklab, var(--pico-shadow) 30%, transparent);
+}

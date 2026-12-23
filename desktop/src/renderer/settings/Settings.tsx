@@ -1,7 +1,8 @@
 // Settings: categories on the left, with search above them; settings on the right, each a label
-// and its control, nothing to explain (a setting that needs explaining shouldn't be one). Every
-// change is written into config.toml (keeping your comments), which stays the one place settings
-// live; the app then applies the file, so a change made here or in the file looks the same.
+// and its control, nothing to explain (a setting that needs explaining shouldn't be one). How this
+// Mac's app looks and behaves is written into config.toml (keeping your comments); the app then
+// applies the file, so a change made here or in the file looks the same. How Pico works is the hub's,
+// the same on every device.
 // Search finds a setting by its words in Pico's language, or in English.
 
 import { Inbox as InboxIcon, Palette, Search, Settings as Gear, ShieldCheck, Undo2 } from 'lucide-react'
@@ -9,11 +10,15 @@ import { Fragment, type ReactNode, startTransition, useCallback, useEffect, useR
 import { type Category } from '../../shared/api'
 import type { Setting } from '../../shared/edit'
 import { type Messages, messages } from '../../shared/i18n'
+import { whyOf } from '../../shared/panel'
+import type { Change } from '../../shared/protocol'
 import { useApi } from '../api'
 import { useT } from '../i18n'
 import { usePainted, useSettings } from '../look'
 import { Input } from '@/components/ui/input'
-import { type Entry, type Restore, useEntries } from './entries'
+import { useEntries } from './entries'
+import type { Entry, Restore } from './entry'
+import { useHubView } from './hooks'
 
 const CATEGORIES: { id: Category; icon: ReactNode }[] = [
   { id: 'general', icon: <Gear size={14} /> },
@@ -90,7 +95,9 @@ export function Settings() {
   }, [])
 
   const write = useCallback((s: Setting) => void api.set(s).then(setError), [api])
-  const entries = useEntries(shown, write)
+  const view = useHubView()
+  const change = useCallback((c: Change) => void api.change(c).then((p) => setError(p && whyOf(t, p))), [api, t])
+  const entries = useEntries(shown, write, view, change)
 
   if (!shown) return null
   const searching = query.trim() !== ''

@@ -5,7 +5,7 @@ import type { Config } from './config'
 import type { DeveloperFile, Feedback } from './developer'
 import type { Setting } from './edit'
 import type { Language } from './i18n'
-import type { Answer, Attachment, Patch, Problem, View } from './protocol'
+import type { Answer, Attachment, Change, Patch, Problem, View } from './protocol'
 import type { IslandShape, Rect } from './surfaces'
 import type { Theme } from './themes'
 import type { UpdateStatus } from './updates'
@@ -92,6 +92,8 @@ export interface PicoApi {
   thumbnail(path: string, size: number): Promise<string | null>
   /** What a link's page says of itself, or null if it can't be read. */
   linkPreview(url: string): Promise<LinkPreview | null>
+  /** The font families installed on this Mac, sorted. */
+  fonts(): Promise<string[]>
   /** Every way to dictate: macOS's, then those installed. */
   dictators(): Promise<Dictator[]>
   /** Start macOS's dictation in the field with the keyboard. */
@@ -115,6 +117,8 @@ export interface PicoApi {
   retry(key: string): Promise<Problem | null>
   /** Stop the work at `key`: null, or why it couldn't. */
   stopTask(key: string): Promise<Problem | null>
+  /** Change how Pico works, on every device (the view's `settings`): null, or why it couldn't. */
+  change(change: Change): Promise<Problem | null>
   /** The hub's view, then every change, until the returned function is called. */
   follow(f: (m: FromHub) => void): () => void
   /** Put Pico away (Esc in an empty prompt, a click beside it). */

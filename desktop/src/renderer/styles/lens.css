@@ -1,0 +1,176 @@
+/* ── How you look at the inbox: unread only, filters, display options, find (inbox/Lens.tsx) ── */
+
+.lens-buttons {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  margin-inline-end: var(--space-sm);
+}
+
+/* On (unread only), or its popup open. */
+button.icon[aria-pressed='true'],
+button.icon[data-popup-open] {
+  background: var(--pico-selected);
+  color: var(--pico-text);
+}
+
+.lens-bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space) var(--space) 0;
+}
+
+.find {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  padding-inline: var(--space-lg) var(--space-xs);
+  border: 1px solid var(--pico-accent);
+  border-radius: var(--r-control);
+  color: var(--pico-muted);
+}
+
+.find .prompt-field {
+  flex: 1;
+}
+
+.find-field {
+  width: 100%;
+  padding: var(--space-sm) 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--pico-text);
+  line-height: var(--field-line);
+  caret-color: transparent;
+}
+
+.find-field::placeholder {
+  color: var(--pico-dim);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border-radius: var(--r-group);
+  background: var(--pico-raised);
+}
+
+.chip {
+  display: flex;
+  align-items: stretch;
+  height: var(--chip-height);
+  border: 1px solid var(--pico-border-strong);
+  border-radius: var(--r-control);
+  font-size: var(--small);
+  overflow: hidden;
+}
+
+.chip > * {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space);
+}
+
+.chip > * + * {
+  border-inline-start: 1px solid var(--pico-border-strong);
+}
+
+.chip .verb {
+  color: var(--pico-muted);
+}
+
+.chip button {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+
+.chip button:hover {
+  background: var(--pico-selected);
+}
+
+.chip .clear {
+  padding: 0 var(--space-sm);
+  color: var(--pico-muted);
+}
+
+.chips .add {
+  width: var(--chip-height);
+  height: var(--chip-height);
+}
+
+/* An icon before a menu item's or a chip's words. */
+.menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-slot);
+  color: var(--pico-muted);
+}
+
+.menu-icon .dot {
+  margin: 0;
+}
+
+/* A menu's filter field, with its key at the end. */
+.menu-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-inline-end: var(--space-sm);
+  margin: -0.25rem -0.25rem var(--space-xs);
+  border-block-end: 1px solid var(--pico-border);
+}
+
+.menu-search kbd {
+  flex: none;
+  font-family: inherit;
+  font-size: 0.65rem;
+  color: var(--pico-muted);
+  border: 1px solid var(--pico-border-strong);
+  border-radius: calc(var(--r-control) / 2);
+  padding: 0.0625rem var(--space-xs);
+}
+
+.display-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.display-options label,
+.display-options .option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-lg);
+}
+
+.display-options label > span,
+.display-options .option > span {
+  color: var(--pico-muted);
+}
+
+.display-options hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--pico-border);
+}
+
+/* Above the first row of each group, when grouped. */
+.group-head {
+  flex: none;
+  padding: var(--space-md) var(--space-lg) var(--space-xs);
+  font-size: var(--small);
+  color: var(--pico-muted);
+}

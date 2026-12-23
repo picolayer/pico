@@ -1,0 +1,34 @@
+/* ── Accessibility: as Settings or macOS asks (look.ts marks the root) ─────────────────── */
+
+/* Reduced motion: everything is drawn where it ends up, nothing moving just to move. The fuse still
+   runs down: it tells you how long you have to take an answer back. */
+[data-motion='reduced'] *:not(.fuse),
+[data-motion='reduced'] *::before,
+[data-motion='reduced'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* More contrast: the row picked is outlined, not only shaded, and the keyboard's place has a wider
+   ring. */
+[data-contrast='more'] .card.selected,
+[data-contrast='more'] .row.selected {
+  outline: 2px solid var(--pico-accent);
+  outline-offset: -2px;
+}
+
+[data-contrast='more'] :focus-visible {
+  outline-width: 3px;
+}
+
+/* Keys read left to right in every language. */
+kbd {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* What's typed reads its own way, whichever way the language is written. */
+.prompt-field input {
+  unicode-bidi: plaintext;
+}

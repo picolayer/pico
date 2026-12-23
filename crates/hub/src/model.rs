@@ -8,7 +8,7 @@ use crate::requests::Requests;
 use crate::spend::Spend;
 use crate::work::Work;
 use crate::world::World;
-use pico_protocol::{AgentId, AgentSettings, Card, Entity, EntityKey, Item, Key, Message, Patch, View};
+use pico_protocol::{AgentId, Card, Entity, EntityKey, Item, Key, Message, Patch, Settings, View};
 use std::collections::{BTreeMap, HashMap};
 
 #[derive(Default)]
@@ -18,8 +18,8 @@ pub struct Model {
     pub work: Work,
     pub accounts: Accounts,
     pub spend: Spend,
+    pub settings: Settings,
     world: World,
-    settings: AgentSettings,
     cursor: u64,
     /// The last event that touched each item, both ways: what a client catching up needs, in the
     /// order it needs it, without reading the log.
@@ -46,10 +46,10 @@ impl Model {
             }
             self.last_changes.insert(e.seq, key);
         }
-        if let Kind::AgentsSet { settings } = &e.kind {
-            self.settings = settings.clone();
+        if let Kind::SettingChanged { change } = &e.kind {
+            self.settings.apply(change);
+            return Some(self.patch(e.seq, Key::Settings));
         }
-        let resume = self.agents().resume;
         let changed = self.world.apply(e);
         let key = self
             .requests
@@ -57,15 +57,19 @@ impl Model {
             .or(changed)
             .or_else(|| self.work.apply(e))
             .or_else(|| self.cards.apply(e, &self.world))
-            .or_else(|| self.accounts.apply(e, resume));
+            .or_else(|| self.accounts.apply(e, self.settings.agents.resume));
         if let Kind::RunEnded { run, end, .. } = &e.kind
             && let Some(by) = self.work.by(*run)
         {
             self.accounts.went_well(by.agent, end);
         }
         self.spend.apply(e, &self.work);
-        let key = key?;
-        Some(Patch { cursor: e.seq, value: self.item(&key), key })
+        key.map(|key| self.patch(e.seq, key))
+    }
+
+    /// What's at `key` now, as the change event `cursor` made.
+    fn patch(&self, cursor: u64, key: Key) -> Patch {
+        Patch { cursor, value: self.item(&key), key }
     }
 
     /// What's at `key` now (`None`: nothing, or a card that has closed).
@@ -76,6 +80,7 @@ impl Model {
             Key::Task(seq) => self.work.job(*seq).map(|j| Item::Task(j.task.clone())),
             Key::Agent(id) => Some(Item::Agent(self.accounts.get(*id).agent.clone())),
             Key::Entity(k) => self.world.entity(k).map(|e| Item::Entity(e.clone())),
+            Key::Settings => Some(Item::Settings(self.settings.clone())),
             // A run shows in its task.
             Key::Run(_) => None,
         }
@@ -85,7 +90,7 @@ impl Model {
     pub fn card(&self, key: &Key) -> Option<&Card> {
         match key {
             Key::Card(seq) => self.cards.get(*seq),
-            Key::Message(_) | Key::Task(_) | Key::Run(_) | Key::Agent(_) | Key::Entity(_) => None,
+            Key::Message(_) | Key::Task(_) | Key::Run(_) | Key::Agent(_) | Key::Entity(_) | Key::Settings => None,
         }
     }
 
@@ -101,7 +106,7 @@ impl Model {
     /// When the next time comes for something by itself (a hold ending, a snooze over, usage
     /// back), if any will.
     pub fn next_time(&self) -> Option<i64> {
-        self.cards.next_time().into_iter().chain(self.accounts.next_time(self.agents().resume)).min()
+        self.cards.next_time().into_iter().chain(self.accounts.next_time(self.settings.agents.resume)).min()
     }
 
     /// The card whose time came first, if one's has come by `now`.
@@ -111,21 +116,13 @@ impl Model {
 
     /// The agent whose usage is back by `now`, if one's is.
     pub fn next_back(&self, now: i64) -> Option<AgentId> {
-        self.accounts.next_due(now, self.agents().resume)
-    }
-
-    /// Which agent does what.
-    pub fn agents(&self) -> &AgentSettings {
-        &self.settings
+        self.accounts.next_due(now, self.settings.agents.resume)
     }
 
     /// What changed after `cursor`: each item touched since, as it is now, in the order of its
     /// last change.
     pub fn since(&self, cursor: u64) -> Vec<Patch> {
-        self.last_changes
-            .range(cursor.saturating_add(1)..)
-            .map(|(seq, key)| Patch { cursor: *seq, value: self.item(key), key: key.clone() })
-            .collect()
+        self.last_changes.range(cursor.saturating_add(1)..).map(|(seq, key)| self.patch(*seq, key.clone())).collect()
     }
 
     /// The last event taken in.
@@ -141,6 +138,7 @@ impl Model {
             tasks: self.work.view(),
             entities: self.world.entities(),
             agents: self.accounts.known().cloned().collect(),
+            settings: self.settings.clone(),
         }
     }
 
@@ -151,13 +149,8 @@ impl Model {
             Kind::Handled { request, .. } | Kind::NotHandled { request, .. } | Kind::Retried { request } => {
                 Key::Message(*request)
             }
-            Kind::Heard { .. }
-            | Kind::Acting { .. }
-            | Kind::LeadRan { .. }
-            | Kind::AgentsSet { .. }
-            | Kind::Attended { .. } => {
-                return None;
-            }
+            Kind::Heard { .. } | Kind::Acting { .. } | Kind::LeadRan { .. } | Kind::Attended { .. } => return None,
+            Kind::SettingChanged { .. } => Key::Settings,
             Kind::Waiting { what, .. } => what.clone(),
             Kind::AgentSeen { agent, .. }
             | Kind::UsageSeen { agent, .. }

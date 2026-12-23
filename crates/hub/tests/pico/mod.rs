@@ -7,7 +7,7 @@
 use pico_agents::scripted::{Call, Script, ScriptedBackend};
 use pico_agents::{Backend, PermissionDecision};
 use pico_hub::{Backends, Engine, Hub, Places};
-use pico_protocol::{Agent, AgentId, Answer, Card, Handling, Request, Task, TaskState, View};
+use pico_protocol::{Agent, AgentId, AgentSettings, Answer, Card, Change, Handling, Request, Task, TaskState, View};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -96,6 +96,10 @@ impl Pico {
     pub fn later(&self, by: Duration) {
         self.ahead.fetch_add(i64::try_from(by.as_millis()).unwrap(), Ordering::Relaxed);
         self.hub.settle().unwrap();
+    }
+
+    pub fn set_agents(&self, agents: AgentSettings) {
+        self.hub.change(Change::Agents { agents }).unwrap();
     }
 
     pub fn account(&self, agent: AgentId) -> Agent {
@@ -204,7 +208,7 @@ impl Drop for Pico {
         }
         assert_eq!(self.hub.rebuilt().unwrap(), view);
         assert_eq!((&copy.requests, &copy.tasks, &copy.cards), (&view.requests, &view.tasks, &view.cards));
-        assert_eq!(copy.agents, view.agents);
+        assert_eq!((&copy.agents, &copy.settings), (&view.agents, &view.settings));
     }
 }
 

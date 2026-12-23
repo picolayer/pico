@@ -1,0 +1,190 @@
+/* What you can do, one under another, each as wide as the others and its words whole however
+   many: the suggested one tinted with the accent and edged in it, with why under its words; its
+   key at its end. */
+.card-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  max-width: 40rem;
+}
+
+.card-option {
+  height: auto;
+  min-height: 2.25rem;
+  justify-content: space-between;
+  gap: var(--space-lg);
+  padding: var(--space-sm) var(--space-lg);
+  font-size: var(--body);
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: start;
+  white-space: normal;
+  /* On the inbox's own colour, apart from the open card's shade. */
+  background: var(--pico-panel);
+  border-color: var(--pico-border-strong);
+  color: var(--pico-text);
+}
+
+/* One alone (a note's Done) as wide as its words. */
+.card-option:only-child {
+  align-self: flex-start;
+  min-width: 8rem;
+}
+
+.card-option[data-suggested] {
+  background: color-mix(in oklab, var(--pico-panel), var(--pico-accent) 10%);
+  border-color: color-mix(in oklab, var(--pico-border-strong), var(--pico-accent) 70%);
+}
+
+@media (hover: hover) {
+  .card-option:hover {
+    background: color-mix(in oklab, var(--pico-panel), var(--pico-text) 6%);
+    color: var(--pico-text);
+  }
+
+  .card-option[data-suggested]:hover {
+    background: color-mix(in oklab, var(--pico-panel), var(--pico-accent) 18%);
+  }
+}
+
+.option-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  min-width: 0;
+}
+
+.option-label {
+  font-weight: 500;
+}
+
+.option-detail {
+  font-size: var(--small);
+  color: var(--pico-muted);
+  /* What it does, then what speaks for and against it: a line each. */
+  white-space: pre-line;
+}
+
+.option-why {
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+/* Its key, smaller, in the button's own colour: as clear as its label on whatever it's drawn on. */
+.card-option kbd {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  font-family: inherit;
+  font-size: var(--small);
+}
+
+/* The rest of an open card, under tabs: each an icon and how many it holds; the first's icon
+   starts where the card's words do. */
+.card-tabs {
+  margin-inline-start: calc(-1 * var(--space));
+}
+
+.card-tab {
+  height: var(--control-sm);
+  padding-inline: var(--space);
+  color: var(--pico-muted);
+  font-weight: 400;
+}
+
+.card-tab[aria-pressed='true'] {
+  background: var(--pico-panel);
+  color: var(--pico-text);
+}
+
+.card-tab .count {
+  color: var(--pico-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Labels beside their values: a card's facts, what's known of a person, extensions' fields. */
+.facts,
+.learned,
+.ext-fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.1875rem var(--space-xl);
+}
+
+:is(.facts, .learned, .ext-fields) > div {
+  display: contents;
+}
+
+:is(.facts, .learned, .ext-fields) dt {
+  color: var(--pico-dim);
+}
+
+:is(.facts, .learned, .ext-fields) dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  user-select: text;
+}
+
+.facts .tone {
+  flex: none;
+}
+
+.facts dd.ok {
+  color: var(--pico-accent);
+}
+
+.facts dd.bad {
+  color: var(--pico-red);
+}
+
+.card-problem {
+  font-size: var(--small);
+  color: var(--pico-red);
+}
+
+/* Answered: one line saying what you did, Undo, and a fuse running down until it counts. */
+.card.held .text {
+  color: var(--pico-dim);
+  flex: 1 1 auto;
+}
+
+.card .outcome {
+  flex: none;
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.card .undo {
+  flex: none;
+  font-size: var(--small);
+  color: var(--pico-accent);
+}
+
+.card .fuse {
+  position: absolute;
+  inset-inline: var(--space-lg);
+  bottom: var(--space-2xs);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--pico-accent);
+  opacity: 0.5;
+  transform-origin: left;
+  animation: fuse var(--hold) linear forwards;
+}
+
+/* Written right to left, it runs down towards the start, as the line reads. */
+[dir='rtl'] .card .fuse {
+  transform-origin: right;
+}
+
+@keyframes fuse {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}

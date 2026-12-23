@@ -13,6 +13,7 @@ mod events;
 mod files;
 mod hub;
 mod lead;
+mod log;
 mod login;
 mod model;
 mod outcome;
@@ -33,7 +34,7 @@ mod world;
 
 pub use backends::{Backends, OFF, Programs};
 pub use engine::{Engine, Places};
-pub use hub::{HOLD_MS, Hub, Refused, SayError};
+pub use hub::{Hub, Refused, SayError};
 pub use store::Kept;
 
 use std::path::PathBuf;

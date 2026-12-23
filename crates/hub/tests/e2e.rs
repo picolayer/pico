@@ -5,7 +5,7 @@
 
 use pico_client::Client;
 use pico_protocol::{
-    Answer, CardContent, CardKind, CardOption, CardState, Item, Listening, Priority, ProblemCode, Say,
+    Answer, CardContent, CardKind, CardOption, CardState, Change, Hold, Item, Listening, Priority, ProblemCode, Say,
 };
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
@@ -389,6 +389,21 @@ fn pico_hub_with_no_command_serves_holding_answers_as_pico_hold_ms_says() {
     let held = hub.client.answer(&card.key, &Answer::Done).unwrap();
     let CardState::Held { until, .. } = held.state else { panic!("{:?}", held.state) };
     assert!(until - card.at >= 59_000, "held for a minute, not the default 5 s: {}", until - card.at);
+}
+
+#[test]
+fn how_long_answers_are_held_is_chosen_over_the_api_and_one_too_long_is_refused_with_a_code() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut alone = pico_hub();
+    alone.args(["--dir", dir.path().to_str().unwrap(), "--port", "0"]).env_remove("PICO_HOLD_MS");
+    let hub = start_with(dir.path(), alone);
+    let chosen = hub.client.change(&Change::Hold { hold: Hold { answers: 30 } }).unwrap();
+    assert_eq!(hub.client.view().unwrap().settings, chosen);
+    let (status, body) = raw(dir.path(), "PUT /v1/settings", r#"{"set":"hold","hold":{"answers":3600}}"#);
+    assert!(status.contains("422") && body.contains("invalid"), "{status} {body}");
+    let (status, _) = raw(dir.path(), "PUT /v1/settings", r#"{"set":"colour","colour":"red"}"#);
+    assert!(status.contains("422"), "a setting there isn't: {status}");
+    assert_eq!(hub.client.view().unwrap().settings, chosen, "neither changed anything");
 }
 
 #[test]
