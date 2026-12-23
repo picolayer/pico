@@ -367,6 +367,10 @@ Everything asked for, in order, ticked when it's done. The design they come from
   - [ ] Alerts, people asking and a vendor's outage email about one problem are one thread.
   - [ ] Slack, email and other messages as cards with a reply drafted, the ones that need you most
     first.
+- [ ] Build the rest of it with several agents at once, what's merged decided by the lead one, without
+  asking for decisions (they can be refined later): fast, worked through as a user story where it's
+  not clear how something should work ([stories.md](stories.md)), and the code kept healthy as it
+  grows (2026-12-23).
 - [ ] Make this Pico match Pico Legacy, feature by feature ([features.md](features.md) has the
   order and what's left):
   - [ ] 1. Say it, and Pico does it: the lead, work in Claude Code, questions, permissions and

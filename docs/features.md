@@ -2,8 +2,8 @@
 
 What Pico Legacy did, and where each part of it is in this Pico. Legacy's own list, a row for every
 feature on its Mac and iPhone apps, is `docs/features.md` on the branch `legacy`; this one groups
-those rows into the slices they're built in, in order. Each slice is built, tried and changed until
-it's right before the next.
+those rows into the slices they're built in. From slice 2 on they're built side by side; how things
+that weren't clear were settled is in [stories.md](stories.md).
 
 **Keep it current.** A change that adds or changes a feature updates its row here, in the same commit.
 

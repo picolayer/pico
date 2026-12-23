@@ -2,8 +2,8 @@
 
 How the code is laid out and how its parts talk. [features.md](features.md) is what's built of what Pico Legacy did.
 [model.md](model.md) is the design (what Pico's
-concepts are and why); this is where each part of it lives now. [rust.md](rust.md) is how we write
-Rust.
+concepts are and why); this is where each part of it lives now. [stories.md](stories.md) is how things
+that weren't clear were worked through, and what was picked. [rust.md](rust.md) is how we write Rust.
 
 ## The shape
 

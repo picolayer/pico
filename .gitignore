@@ -1,2 +1,4 @@
 /target
 .DS_Store
+# Worktrees that agents work in, side by side.
+/.claude/worktrees
