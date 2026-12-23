@@ -91,8 +91,10 @@ export function requestSpoken(
   return parts.map(sentence).join(' ')
 }
 
-/** Where a piece of work is, in a word or two: one going that asks to do something waits for you. */
+/** Where a piece of work is, in a word or two: one going that asks to do something waits for you;
+ * one that can't start, for what it needs. */
 export function workState(t: Messages, w: Work): string {
+  if (w.task.waits) return t.agents.waits[w.task.waits.for]
   const asks = w.task.state === 'working' && w.card?.state === 'up' && w.card.kind === 'choice'
   return t.work.states[asks ? 'asking' : w.task.state]
 }

@@ -378,7 +378,7 @@ Everything asked for, in order, ticked when it's done. The design they come from
   - [ ] 2. Finishing work.
   - [ ] 3. Deciding faster.
   - [ ] 4. Seeing the work.
-  - [ ] 5. Agents and usage.
+  - [ ] 5. Agents and usage. *Built; waiting on your review.*
   - [ ] 6. Slack.
   - [ ] 7. Notifications.
   - [ ] 8. What Pico knows.

@@ -118,6 +118,16 @@ test('search finds settings in any category; Esc clears it; ⌘F goes to it', as
   await expect(search).toBeFocused()
 })
 
+test('each category opens at its top, however far down the last one was', async () => {
+  const { settings: s } = await openSettings()
+  await s.getByTestId('category-inbox').click()
+  const top = () => s.getByRole('main').evaluate((e) => e.scrollTop)
+  await s.getByRole('main').evaluate((e) => e.scrollTo(0, 200))
+  expect(await top()).toBe(200)
+  await s.getByTestId('category-appearance').click()
+  await expect.poll(top).toBe(0)
+})
+
 test('⌘W closes Settings, as in every Mac app', async () => {
   const { app } = await openSettings()
   const close = await app.evaluate(({ Menu }) => {

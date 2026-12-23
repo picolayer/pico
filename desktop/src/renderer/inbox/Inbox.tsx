@@ -40,7 +40,10 @@ import { useAnnouncer } from './Announcer'
 import { CustomSnooze } from './CustomSnooze'
 import { FeedbackPopup } from './Feedback'
 import { FilterChips, FindBar, LensButtons, type Popup, storeLens, storedLens } from './Lens'
-import { inboxKey } from './keys'
+import { Gauge } from './Gauge'
+import { Holdups } from './Holdups'
+import { useAttention } from './attention'
+import { inboxKey, isWriting } from './keys'
 import { Rows } from './Rows'
 import { PeopleContext, PersonDialog } from './People'
 import { PreviewsOn } from './Preview'
@@ -48,7 +51,7 @@ import { Previews } from './Previews'
 import { Composer, type ComposerHandle, uploadsOf } from './composer/Composer'
 import { Tools } from './composer/Tools'
 import { SnoozeMenu } from './Snooze'
-import { useCardActions, useSend } from './actions'
+import { useAgentActions, useCardActions, useSend } from './actions'
 
 export function Inbox(props: {
   notice: string | null
@@ -97,7 +100,11 @@ export function Inbox(props: {
   const listId = useId()
   const { region, announce } = useAnnouncer()
   const { problems, open, toggle, act, answer, undo, retry, stop } = useCardActions({ dispatch, announce, prompt })
-  const send = useSend({ nextPending: state.nextPending, dispatch, announce })
+  const { resume, signIn, runNow } = useAgentActions(act)
+  const active = props.active ?? true
+  const clock = useAttention(active ? state.open : null)
+  const wrote = () => clock.wrote()
+  const send = useSend({ nextPending: state.nextPending, wrote, dispatch, announce })
   /** Find is showing. */
   const [finding, setFinding] = useState(false)
   const [popup, setPopup] = useState<Popup>(null)
@@ -121,7 +128,6 @@ export function Inbox(props: {
     for (const f of dev.feedback) counts[f.card] = (counts[f.card] ?? 0) + 1
     return counts
   }, [dev.feedback])
-  const active = props.active ?? true
   const [wasActive, setWasActive] = useState(active)
   if (active !== wasActive) {
     setWasActive(active)
@@ -259,7 +265,8 @@ export function Inbox(props: {
   if (popup === 'person' && !shownPerson) setPopup(null)
   if (popup === 'feedback' && (!dev.on || !state.view.cards.some((c) => c.key === feedbackFor))) setPopup(null)
 
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) =>
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (isWriting(e, prompt.current)) clock.typed()
     inboxKey(e, {
       state,
       typed,
@@ -283,6 +290,7 @@ export function Inbox(props: {
       stop,
       dismiss: props.onDismiss,
     })
+  }
 
   return (
     <PreviewsOn value>
@@ -328,6 +336,7 @@ export function Inbox(props: {
               prompt={prompt}
               cards={props.cards}
             />
+            <Gauge agents={state.view.agents} settings={state.view.settings} />
             {/* Settings, a click away where there may be no Dock or menu bar icon to reach it by. */}
             {props.onSettings && (
               <button
@@ -383,8 +392,19 @@ export function Inbox(props: {
               onOpen={open}
               onRetry={retry}
               onStop={stop}
+              onRunNow={runNow}
             />
           </div>
+          <Holdups
+            agents={state.view.agents}
+            settings={state.view.settings}
+            requests={state.view.requests}
+            tasks={state.view.tasks}
+            problems={problems}
+            onResume={resume}
+            onSignIn={signIn}
+            onRunNow={runNow}
+          />
           {dev.on && (
             <FeedbackPopup
               open={popup === 'feedback'}

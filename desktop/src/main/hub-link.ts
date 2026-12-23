@@ -3,6 +3,7 @@
 // never hold the hub's token.
 
 import type { WebContents } from 'electron'
+import type { Spending } from '../shared/agents'
 import type { FromHub } from '../shared/api'
 import { type Attachment, EMPTY_VIEW, type Problem, type View, apply } from '../shared/protocol'
 import { HubClient, follow, problemOf, startHub } from './hub'
@@ -47,10 +48,10 @@ export function hubLink(o: {
     }
   }
 
-  respond('pico:say', async (_, text, files, about) => {
+  respond('pico:say', async (_, text, files, about, wroteMs) => {
     let key = ''
     const error = await toHub(async (h) => {
-      key = (await h.say(String(text), files, about)).key
+      key = (await h.say(String(text), files, about, wroteMs)).key
     })
     return error ? { error } : { key }
   })
@@ -77,6 +78,18 @@ export function hubLink(o: {
   respond('pico:retry', (_, key) => toHub((h) => h.retry(key)))
   respond('pico:stop-task', (_, key) => toHub((h) => h.stopTask(key)))
   respond('pico:change', (_, change) => toHub((h) => h.change(change)))
+  hear('pico:look', () => void toHub((h) => h.look()))
+  respond('pico:sign-in', (_, agent) => toHub((h) => h.signIn(agent)))
+  respond('pico:resume', (_, agent) => toHub((h) => h.resume(agent)))
+  respond('pico:run-now', (_, key) => toHub((h) => h.runNow(key)))
+  hear('pico:attend', (_, spent) => void toHub((h) => h.attend(spent)))
+  respond('pico:spending', async (_, days) => {
+    let spending: Spending | null = null
+    const error = await toHub(async (h) => {
+      spending = await h.spending(Number(days))
+    })
+    return error ? { error } : { spending: spending! }
+  })
   // A window that goes without unfollowing is dropped at the next relay.
   hear('pico:follow', (e) => {
     followers.add(e.sender)

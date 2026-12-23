@@ -31,16 +31,19 @@ that weren't clear were worked through, and what was picked. [rust.md](rust.md) 
 
 | Crate / file | Does |
 |---|---|
-| `protocol` | What hub and clients say, a module for each thing: `view.rs` (`View`, `Patch`), `card.rs` (`Card`, `CardState`: up, held, later; `Answer`, `Snooze`), `work.rs` (tasks and runs), `message.rs` (`Say`, `Request`, `Heard`, `Message`), `entity.rs` (person, project, context, ref, extension), `settings.rs` (how Pico works, and a `Change` to it), `text.rs` (free text: whole, or kept as a file), `key.rs`, `problem.rs` (an error code a client can put in its own words). `check`: the limits on what clients send, used by every `problem()`. |
+| `protocol` | What hub and clients say, a module for each thing: `view.rs` (`View`, `Patch`), `card.rs` (`Card`, `CardState`: up, held, later; `Answer`, `Snooze`), `work.rs` (tasks and runs), `message.rs` (`Say`, `Request`, `Heard`, `Message`), `entity.rs` (person, project, context, ref, extension), `agents.rs` (the agents, their plans' limits, what waits for them, which does what, where usage went), `settings.rs` (how Pico works, and a `Change` to it), `text.rs` (free text: whole, or kept as a file), `key.rs`, `problem.rs` (an error code a client can put in its own words). `check`: the limits on what clients send, used by every `problem()`. |
 | `hub/src/events.rs`, `log.rs` | `Kind` is every event there is; the log keeps them in an append-only SQLite table (triggers refuse updates and deletes). |
 | `hub/src/model.rs`, `cards.rs`, `requests.rs`, `world.rs` | The view, built one event at a time. `Cards::next_due` / `next_time` say which held answer closes or snoozed card wakes next. `World` keeps the entities (each as last claimed) and every message, said or heard. |
 | `hub/src/store.rs` | `Store`: the one content-addressed store beside the log. Each thing kept is named by its SHA-256, streamed to a temporary file while hashed (up to a size), then renamed into place (removed if that fails), and never changed; the same bytes are kept once. In memory for tests. |
 | `hub/src/texts.rs` | Long texts, in a `Store` in `texts/` (`<sha256>.txt`): past `INLINE_TEXT` a `Text` is kept and named by its hash. |
 | `hub/src/files.rs` | Files attached to what you say, in a `Store` in `files/` (`<sha256>`), refused past the largest taken. |
 | `hub/src/hub.rs` | `Hub`: checks an intent, appends its event, applies it, broadcasts the patch — under one lock, so clients hear changes in log order. `settle()` closes held cards and wakes snoozed ones whose time has come. |
-| `hub/src/server.rs`, `server/` | The axum API behind a bearer token, a file for what each group of calls is about (`cards`, `work`, `world`, `files`, `settings`, `live`: the view and the SSE stream, resumable from a cursor), each with its own routes; `failure.rs`: why a call failed. `server.rs` puts them together, and settles cards on time. |
-| `hub/src/engine.rs`, `engine/` | What does the work: hears that something changed (`Hub::news`), and runs the lead on what you said and agents on tasks, at most six at once. All it learns goes through `doing.rs`; it keeps nothing the log doesn't have. `steps.rs` is the lead's, `runs.rs` the work's, `agent.rs` how an agent's process ends. |
+| `hub/src/server.rs`, `server/` | The axum API behind a bearer token, a file for what each group of calls is about (`cards`, `work`, `agents`, `world`, `files`, `settings`, `live`: the view and the SSE stream, resumable from a cursor), each with its own routes; `failure.rs`: why a call failed. `server.rs` puts them together, and settles cards on time. |
+| `hub/src/engine.rs`, `engine/` | What does the work: hears that something changed (`Hub::news`), and runs the lead on what you said and agents on tasks, at most six at once. All it learns goes through `doing.rs`; it keeps nothing the log doesn't have. `steps.rs` is the lead's, `runs.rs` the work's, `agent.rs` how an agent's process starts and ends, `accounts.rs` the accounts: asked for, learned from runs as they go, signed in to again. |
 | `hub/src/doing.rs`, `work.rs` | What the engine asks of the hub, each an event or several at once: what the lead made of a request, a run started, asking, ended. `Work` is the tasks, built from events like the rest of the model. |
+| `hub/src/accounts.rs`, `agents.rs`, `backends.rs` | The agents and their accounts. `Accounts` is what's known of each, from events: who's signed in, how much of its limits is used, whether it's out and until when. `agents.rs` is what the hub does with it (what starts next, on which agent), `backends.rs` what the agents' programs say, in the hub's terms. |
+| `hub/src/pick.rs` | Which agent does something, or what it waits for: one pure function of the settings and the accounts. |
+| `hub/src/spend.rs` | Where usage and time went, kept by the hour as events come, for 30 days; `GET /v1/usage` adds it up. |
 | `hub/src/lead.rs`, `brief.rs` | What the lead and a run are told, and the shape of what they answer (`Step`; `report.rs`: `Report`), as a JSON schema made from the type. |
 | `hub/src/outcome.rs` | A run's end, made into a card: its options, and what each does (`Does`). |
 | `hub/src/permission.rs`, `risk.rs` | What a run may do by itself, what's yours to allow, and signs of harm in a command. |
@@ -77,6 +80,18 @@ project, which ends its turn with a report (`run_ended`), then is gone. → The 
 An answer to it that means more work starts another run, told what the last one handed over; no
 session is ever taken up again. Only a permission is asked with the run still there: it waits.
 
+- **Which agent, or why not now**, is worked out each time something could start (`pick.rs`): from the
+  settings and the accounts, nothing else. What can't start says what it waits for (`waits`, on the
+  task or the request).
+- **Out of usage is the account's state, with an end.** A run that's refused goes back to the queue as
+  if it hadn't started, and an event says until when the account is out. The hub's timer (the one that
+  settles cards) writes that usage is back when that time comes; nobody is asked meanwhile, and the
+  model never looks at a clock. One run goes first; the rest follow once it has gone well.
+- **What's left of a plan** is what the agents say as they run, and what their programs answer without
+  a run (`POST /v1/agents/look`: Settings showing it, or Pico coming up). Pico never reads their
+  credentials: signing in again runs the agent's own sign-in.
+- **Each run keeps what it used** with its end, and the lead's step with what it made of what you said:
+  tokens and cost as the agent gave them, marked where it gave none.
 - **Killed at any moment, nothing is lost.** What was asked and not dealt with is asked again; a
   run that was going is cut off in the log, its worktree as it was, and another carries on.
 - **What agents write is information.** The lead is told so; a run's report chooses only a card's
@@ -101,7 +116,8 @@ session is ever taken up again. Only a permission is asked with the run still th
 | `snooze.ts`, `cards.ts`, `about.ts` | Snooze options (parse, when each ends, menu order, names); how cards look (their lines of parts, and `arranged` / `linesOf` / `withLines` for Settings' list, where `line2` / `line3` mark where a line starts); what a card is about, looked up in the view's entities (`aboutOf`: context, project path, refs, people, sources). |
 | `look.ts`, `themes.ts`, `legible.ts`, `color.ts` | Themes → CSS variables; contrast and colour-blindness adjustments (WCAG maths in `color.ts`). |
 | `i18n/` | Catalogs (`en.ts`; every other language is typed as English), Intl formatting, the made-up test languages. |
-| `spoken.ts`, `time.ts` | What a screen reader is told; ages. |
+| `agents.ts`, `agent-words.ts` | The agents' types, mirrored, and what the app works out of them: what's by the gear, what waits for what (`holdups`), the settings of a role; and all of that in words. |
+| `spoken.ts`, `time.ts` | What a screen reader is told; ages, and how long until or for. |
 | `links.ts`, `media.ts` | What counts as a link, and a page's title, site and icon (`pageInfo`); media types by extension. |
 | `developer.ts`, `surfaces.ts`, `hover.ts`, `hotkey.ts`, `updates.ts` | Developer mode's files, window sizes, the island opening on hover, hotkey parsing, update states. |
 
@@ -128,8 +144,8 @@ The bridge: `window.pico`, every call typed by `shared/api.ts` and `shared/ipc.t
 | Path | Is |
 |---|---|
 | `panel/`, `window/`, `island/`, `settings/` | One page each (`*.html` + `main.tsx`). The first three show the same inbox. |
-| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `Preview.tsx` + `Previews.tsx` (the popup over anything on a card, one for every row: `PreviewTrigger` around a part, and each kind's look in `peek()`), `People.tsx` (a person's popup content and their own card), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (Find's field, and the caret both fields draw), `Announcer.tsx`, `actions.ts` (sending, and acting on cards), `Rows.tsx`, `RequestRow.tsx` (what you said, and what came of it), `keys.ts`, `icons.tsx`, `LongText.tsx`, `LinkOut.tsx`, `card-button.ts`. `composer/`: the prompt (Lexical): `Composer.tsx`, `Suggest.tsx` (`@`), `Tools.tsx` (attach, capture, dictate), `nodes.tsx` (its chips), `uploads.ts`, `links.ts`, `peeks.tsx`, `draft.ts` (long pastes). |
-| `settings/` | Settings (`Settings.tsx`: categories, search, sections), every setting in it (`entries.tsx`, from a file for each category: `general`, `appearance`, `inbox`, `permissions`), what it asks of the app (`hooks.ts`: the hub's view, dictation, permissions), and its pieces (`CardDesigner`, `SnoozeOptions`, `FontPicker`, `IconPicker`, `Developer`). |
+| `inbox/` | The inbox: `Inbox.tsx` (prompt, keys, rows, popups), `CardRow.tsx`, `About.tsx` (what a card is about: its row parts, and the details open), `Preview.tsx` + `Previews.tsx` (the popup over anything on a card, one for every row: `PreviewTrigger` around a part, and each kind's look in `peek()`), `People.tsx` (a person's popup content and their own card), `Lens.tsx` (filters, display options, find), `Snooze.tsx` + `CustomSnooze.tsx`, `Feedback.tsx`, `Prompt.tsx` (Find's field, and the caret both fields draw), `Announcer.tsx`, `actions.ts` (sending, and acting on cards), `Rows.tsx`, `RequestRow.tsx` (what you said, and what came of it), `Gauge.tsx` (what's left, by the gear), `Holdups.tsx` (the lines under the list: what waits for an agent, and what to do about it), `attention.ts` (your time: a card open in front of you, and writing), `keys.ts`, `icons.tsx`, `LongText.tsx`, `LinkOut.tsx`, `card-button.ts`. `composer/`: the prompt (Lexical): `Composer.tsx`, `Suggest.tsx` (`@`), `Tools.tsx` (attach, capture, dictate), `nodes.tsx` (its chips), `uploads.ts`, `links.ts`, `peeks.tsx`, `draft.ts` (long pastes). |
+| `settings/` | Settings (`Settings.tsx`: categories, search, sections), every setting in it (`entries.tsx`, from a file for each category: `general`, `appearance`, `inbox`, `agents`, `usage`, `permissions`), what it asks of the app (`hooks.ts`: the hub's view, the agents' accounts, dictation, permissions), and its pieces (`Went`: where usage went; `Choice`, `CardDesigner`, `SnoozeOptions`, `FontPicker`, `IconPicker`, `Developer`). |
 | `components/ui/` | shadcn (`base-mira`, on Base UI) controls, ours to edit; Pico's changes are noted at the top of each. `components/` holds our own (`segments`, `calendar`). |
 | `i18n.tsx`, `developer.tsx`, `look.ts`, `settings-context.tsx`, `fonts.ts`, `api.ts`, `clock.ts`, `mount.tsx` | Providers and hooks: the language and direction, developer mode, the theme, the settings, the fonts installed, `window.pico`, the shared clock; mounting a page. `lib/utils.ts` is shadcn's `cn`. |
 | `styles.css`, `styles/` | Tailwind and Pico's CSS: a file for each part, imported in order. |

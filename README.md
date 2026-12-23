@@ -16,7 +16,7 @@ them, and the rules that hold it together.
 |---|---|
 | `crates/hub` | The hub: one per person, the only writer. An append-only event log, views built from it, and an HTTP API with a live stream of changes. Runs as its own process (`pico-hub serve`). |
 | `crates/protocol` | What the hub and its clients say to each other: view models, patches, intents. |
-| `crates/agents` | Drives Claude Code, which does the work: starts it, hears it, answers what it asks. |
+| `crates/agents` | Drives Claude Code and Codex, which do the work: starts them, hears them, answers what they ask. |
 | `crates/client` | A Rust client of the hub's API, used by the hub's end-to-end tests. |
 | `desktop/` | The desktop app, in Electron and React: the spotlight panel, Settings, the menus, the hotkey ([desktop/README.md](desktop/README.md)). |
 
@@ -61,13 +61,14 @@ Appearance → Accessibility, under `[accessibility]`: `contrast` (system, stand
 yours too, is drawn to them.
 `open "dist/mac-arm64/Pico.app" --args --settings [category]` starts with Settings open.
 
-Say it, and Pico does it: work you hand off runs in Claude Code (installed, and signed in), under
-your own account. What you said shows Pico's answer and each piece of work, with how it's going; ■, or
+Say it, and Pico does it: work you hand off runs in Claude Code or Codex (installed, and signed in),
+under your own account; which does what, and on which model, is in Settings → Agents. What you said shows Pico's answer and each piece of work, with how it's going; ■, or
 ⌘. on it, stops the work, and Return on it opens its card, or tries again what couldn't be done.
 Work in a repo in your code folders (`~/Developer`, `~/code`…) is done in a worktree of its own under
 `~/.pico`, on a branch of its own; your checkout is never changed. It reads, and changes files there,
 by itself; any command it needs that Claude Code's settings don't already allow is a card, to allow
-once or for the task. What's finished is a card with its proof and what could come next.
+once or for the task. Out of usage, or signed out, work waits, and goes on by itself; what's left is by
+the gear, and where it went in Settings → Usage. What's finished is a card with its proof and what could come next.
 `PICO_CLAUDE=off pico-hub serve` only keeps what you say. What's built of what Pico Legacy did is in
 [docs/features.md](docs/features.md).
 

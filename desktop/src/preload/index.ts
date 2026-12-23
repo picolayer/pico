@@ -22,7 +22,7 @@ function on<K extends keyof Told>(channel: K, f: (...args: Told[K]) => void): ()
 const api: PicoApi = {
   settings: () => call('pico:settings'),
   onSettings: (f) => on('pico:settings', f),
-  say: (text, files = [], about = []) => call('pico:say', text, files, about),
+  say: (text, files = [], about = [], wroteMs = 0) => call('pico:say', text, files, about, wroteMs),
   upload: (file) => call('pico:upload', file),
   pathOf: (file) => {
     try {
@@ -49,6 +49,12 @@ const api: PicoApi = {
   retry: (key) => call('pico:retry', key),
   stopTask: (key) => call('pico:stop-task', key),
   change: (change) => call('pico:change', change),
+  look: () => send('pico:look'),
+  signIn: (agent) => call('pico:sign-in', agent),
+  resume: (agent) => call('pico:resume', agent),
+  runNow: (key) => call('pico:run-now', key),
+  attend: (spent) => send('pico:attend', spent),
+  spending: (days) => call('pico:spending', days),
   follow: (f) => {
     const off = on('pico:hub', f)
     send('pico:follow')

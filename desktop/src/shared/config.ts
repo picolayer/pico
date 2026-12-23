@@ -58,6 +58,10 @@ export const DEFAULT_RADII: Record<Element, Radius> = { window: 14, group: 10, r
 const ROUNDEST_BOX = 24
 const holdsLines = (el: Element) => el === 'window' || el === 'group'
 
+/** What's said of your agents' usage by the gear: how much is used, or how much is left. */
+type UsageShown = 'used' | 'left'
+export const USAGE_SHOWN: UsageShown[] = ['used', 'left']
+
 export const SYSTEM_FONT = 'system'
 export const FONT_SIZES = { min: 10, max: 24 }
 
@@ -81,7 +85,7 @@ export interface Config {
     scrollbars: boolean
   }
   updates: { automatic: boolean }
-  inbox: { dictation: string; cards: CardLook; snooze: { options: SnoozeOption[] } }
+  inbox: { dictation: string; usage: UsageShown; cards: CardLook; snooze: { options: SnoozeOption[] } }
   accessibility: { contrast: Contrast; color_vision: Vision; motion: Motion }
   developer: { enabled: boolean }
 }
@@ -98,7 +102,7 @@ export const defaults = (): Config => ({
   },
   appearance: { theme: 'pico', mode: 'system', font: SYSTEM_FONT, font_size: 13.5, scrollbars: false },
   updates: { automatic: true },
-  inbox: { dictation: 'macos', cards: defaultCardLook(), snooze: { options: defaultSnoozeOptions() } },
+  inbox: { dictation: 'macos', usage: 'used', cards: defaultCardLook(), snooze: { options: defaultSnoozeOptions() } },
   accessibility: { contrast: 'system', color_vision: 'typical', motion: 'system' },
   developer: { enabled: false },
 })
@@ -259,6 +263,7 @@ export const FIELDS = {
   scrollbars: field('appearance', 'scrollbars', boolean),
   automaticUpdates: field('updates', 'automatic', boolean),
   dictation: field('inbox', 'dictation', string),
+  usage: field('inbox', 'usage', among(USAGE_SHOWN)),
   cardParts: field('inbox.cards', 'show', parts, writtenLines),
   decisionIcon: field('inbox.cards', 'decision_icon', among(CARD_ICONS)),
   noteIcon: field('inbox.cards', 'note_icon', among(CARD_ICONS)),
@@ -368,6 +373,8 @@ motion = "${d.accessibility.motion}"
 # How the prompt's microphone dictates: "macos", or one installed in the data folder's dictation/
 # (its file's name, as "whisper" for dictation/whisper.toml).
 dictation = "${d.inbox.dictation}"
+# What's said by the gear of the usage your agents' plans have: used or left.
+usage = "${d.inbox.usage}"
 
 [inbox.cards]
 # What a card shows, left to right: ${CARD_PARTS.join(', ')}. Leave one out and it

@@ -5,6 +5,7 @@ As the lead (told THE USER SAID …):
   "hello…"      answers, and starts nothing
   "usage…"      is out of usage
   "sign…"       isn't signed in
+  "crash…"      goes wrong, every time
   anything else starts one piece of work called that, in the project its last word names, if any
 As a run (told # The task: …), by what the user said:
   "choose…"     asks which way, then finishes with the answer
@@ -77,6 +78,11 @@ def act(prompt, account, allowed):
     return lead(prompt) if "\nTHE USER SAID\n" in prompt else run(prompt, allowed)
 
 
+def crash():
+    print("something broke", file=sys.stderr)
+    sys.exit(1)
+
+
 def lead(prompt):
     said = prompt.split("\nTHE USER SAID\n", 1)[1].split("\n\n", 1)[0].strip()
     if said.startswith("hello"):
@@ -85,6 +91,8 @@ def lead(prompt):
         raise OutOfUsage
     if said.startswith("sign"):
         raise SignedOut
+    if said.startswith("crash"):
+        crash()
     title = said.splitlines()[0]
     work = {"title": title[0].upper() + title[1:], "instructions": said}
     projects = [line[2:].split(" (")[0] for line in prompt.split("\nWORK", 1)[0].splitlines() if line.startswith("- ")]
@@ -114,8 +122,7 @@ def run(prompt, allowed):
     if said.startswith("slow"):
         raise Never
     if said.startswith("break") and "What's been done so far" not in prompt:
-        print("something broke", file=sys.stderr)
-        sys.exit(1)
+        crash()
     # Only in a checkout Pico made: run by hand anywhere else, it leaves what's there alone.
     branch = subprocess.run(["git", "branch", "--show-current"], capture_output=True, text=True, check=False).stdout
     if branch.startswith("pico/"):

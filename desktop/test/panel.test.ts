@@ -15,6 +15,7 @@ import {
 import {
   type Card,
   EMPTY_VIEW,
+  HUB_SETTINGS,
   type Item,
   type Priority,
   type Request,
@@ -88,8 +89,12 @@ describe('the view', () => {
 
   it('takes in how Pico works, changed on another device, the rest untouched', () => {
     const before: View = { ...EMPTY_VIEW, cursor: 1, requests: [req(1, 'a')] }
-    const after = apply(before, { cursor: 2, key: 'settings', value: { item: 'settings', hold: { answers: 30 } } })
-    expect(after.settings).toEqual({ hold: { answers: 30 } })
+    const after = apply(before, {
+      cursor: 2,
+      key: 'settings',
+      value: { item: 'settings', ...HUB_SETTINGS, hold: { answers: 30 } },
+    })
+    expect(after.settings).toEqual({ ...HUB_SETTINGS, hold: { answers: 30 } })
     expect(after.requests).toBe(before.requests)
   })
 

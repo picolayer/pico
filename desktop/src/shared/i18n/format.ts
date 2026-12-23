@@ -99,3 +99,25 @@ export function firstDay(language: string): number {
 export function dateTime(language: string, at: number): string {
   return dates(language, 'date time', { dateStyle: 'short', timeStyle: 'medium' }).format(at)
 }
+
+const numbers = (language: string, name: string, options: Intl.NumberFormatOptions) =>
+  once(`number ${language} ${name}`, () => new Intl.NumberFormat(real(language), options))
+
+/** A whole number: "1,204". */
+export const count = (language: string, n: number): string => numbers(language, 'count', {}).format(n)
+
+/** A large number in a few characters: "1.2M". */
+export const compact = (language: string, n: number): string =>
+  numbers(language, 'compact', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
+
+/** `n` percent: "42%". */
+export const percent = (language: string, n: number): string =>
+  numbers(language, 'percent', { style: 'percent' }).format(n / 100)
+
+/** An amount of dollars: "$1.20", "$1,204". */
+export const dollars = (language: string, n: number): string =>
+  numbers(language, n < 100 ? 'dollars' : 'whole dollars', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: n < 100 ? 2 : 0,
+  }).format(n)

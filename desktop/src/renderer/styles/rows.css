@@ -116,7 +116,7 @@
   margin-inline-start: auto;
 }
 
-.task .stop {
+.task .task-act {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -128,7 +128,7 @@
 }
 
 @media (hover: hover) {
-  .task .stop:hover {
+  .task .task-act:hover {
     background: var(--pico-selected);
     color: var(--pico-text);
   }

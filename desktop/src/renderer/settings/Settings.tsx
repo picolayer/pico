@@ -5,7 +5,7 @@
 // the same on every device.
 // Search finds a setting by its words in Pico's language, or in English.
 
-import { Inbox as InboxIcon, Palette, Search, Settings as Gear, ShieldCheck, Undo2 } from 'lucide-react'
+import { Bot, Gauge, Inbox as InboxIcon, Palette, Search, Settings as Gear, ShieldCheck, Undo2 } from 'lucide-react'
 import { Fragment, type ReactNode, startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { type Category } from '../../shared/api'
 import type { Setting } from '../../shared/edit'
@@ -18,12 +18,14 @@ import { usePainted, useSettings } from '../look'
 import { Input } from '@/components/ui/input'
 import { useEntries } from './entries'
 import type { Entry, Restore } from './entry'
-import { useHubView } from './hooks'
+import { useHubView, useLook } from './hooks'
 
 const CATEGORIES: { id: Category; icon: ReactNode }[] = [
   { id: 'general', icon: <Gear size={14} /> },
   { id: 'appearance', icon: <Palette size={14} /> },
   { id: 'inbox', icon: <InboxIcon size={14} /> },
+  { id: 'agents', icon: <Bot size={14} /> },
+  { id: 'usage', icon: <Gauge size={14} /> },
   { id: 'permissions', icon: <ShieldCheck size={14} /> },
 ]
 
@@ -60,6 +62,11 @@ export function Settings() {
       }),
     [api],
   )
+  // Each category starts at its top, however far down the last one was.
+  const content = useRef<HTMLElement>(null)
+  useEffect(() => {
+    content.current?.scrollTo(0, 0)
+  }, [category])
   useEffect(() => {
     if (sought) document.getElementById(`setting-${sought.section}`)?.scrollIntoView({ block: 'start' })
   }, [sought])
@@ -96,6 +103,7 @@ export function Settings() {
 
   const write = useCallback((s: Setting) => void api.set(s).then(setError), [api])
   const view = useHubView()
+  useLook(category === 'agents' || category === 'usage')
   const change = useCallback((c: Change) => void api.change(c).then((p) => setError(p && whyOf(t, p))), [api, t])
   const entries = useEntries(shown, write, view, change)
 
@@ -140,7 +148,7 @@ export function Settings() {
           </button>
         ))}
       </nav>
-      <main className="content">
+      <main className="content" ref={content}>
         {!searching && <h1>{t.settings.categories[category]}</h1>}
         {(shown.notice ?? error) && <div className="notice">{shown.notice ?? error}</div>}
         {searching && found.length === 0 && <div className="nothing">{t.settings.noResults(query.trim())}</div>}

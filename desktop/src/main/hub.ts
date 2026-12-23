@@ -8,12 +8,14 @@ import { basename, join } from 'node:path'
 import { Readable } from 'node:stream'
 import type { FromHub } from '../shared/api'
 import { mediaTypeOf } from '../shared/media'
+import type { AgentId, Attended, Spending } from '../shared/agents'
 import {
   type Answer,
   type Attachment,
   type Card,
   type Change,
   EMPTY_VIEW,
+  HUB_SETTINGS,
   type Health,
   type HubSettings,
   type Patch,
@@ -128,9 +130,14 @@ export class HubClient {
   }
 
   /** Tell Pico `text`, with `files` (uploaded first; then `text` may be blank) and the entity keys
-   * of the people and things it mentions. */
-  async say(text: string, files: Attachment[] = [], about: string[] = []): Promise<Request> {
-    const body = JSON.stringify({ text, ...(files.length ? { files } : {}), ...(about.length ? { about } : {}) })
+   * of the people and things it mentions, `wroteMs` having gone into writing it. */
+  async say(text: string, files: Attachment[] = [], about: string[] = [], wroteMs = 0): Promise<Request> {
+    const body = JSON.stringify({
+      text,
+      ...(files.length ? { files } : {}),
+      ...(about.length ? { about } : {}),
+      ...(wroteMs ? { wrote_ms: wroteMs } : {}),
+    })
     // Its not_found is a file or mention the hub doesn't know, not a card.
     const r = await this.call('/v1/say', { method: 'POST', body }).catch((e) => Promise.reject(missing(e, 'unknown')))
     return (await r.json()) as Request
@@ -212,6 +219,37 @@ export class HubClient {
     ).json()) as HubSettings
   }
 
+  /** Have the hub ask each agent's program, soon, whose account it's signed in to and what's left of
+   * its plan. */
+  async look(): Promise<void> {
+    await this.call('/v1/agents/look', { method: 'POST' })
+  }
+
+  /** Open `agent`'s own sign-in, for you to finish. */
+  signIn(agent: AgentId): Promise<unknown> {
+    return this.post(`/v1/agents/${encodeURIComponent(agent)}/sign-in`)
+  }
+
+  /** Go on with what waits for `agent`'s usage, now. */
+  resume(agent: AgentId): Promise<unknown> {
+    return this.post(`/v1/agents/${encodeURIComponent(agent)}/resume`)
+  }
+
+  /** Have the work at `key` go on with what's kept for critical work. */
+  runNow(key: string): Promise<Task> {
+    return this.post(`/v1/tasks/${encodeURIComponent(key)}/now`)
+  }
+
+  /** You spent time on something. */
+  async attend(spent: Attended): Promise<void> {
+    await this.call('/v1/attention', { method: 'POST', body: JSON.stringify(spent) })
+  }
+
+  /** Where usage and time went over the last `days`. */
+  async spending(days: number): Promise<Spending> {
+    return (await (await this.call(`/v1/usage?days=${days}`)).json()) as Spending
+  }
+
   /** The whole of a long text the view names by `hash` (it shows its start). */
   async fullText(hash: string): Promise<string> {
     if (!isHash(hash)) throw new HubError({ code: 'no_text', message: `there's no text ${hash}` })
@@ -222,7 +260,7 @@ export class HubClient {
   async view(): Promise<View> {
     const view = (await (await this.call('/v1/view')).json()) as View
     // What a hub from an earlier build doesn't say yet is as it is at first.
-    return { ...EMPTY_VIEW, ...view }
+    return { ...EMPTY_VIEW, ...view, settings: { ...HUB_SETTINGS, ...view.settings } }
   }
 
   /** Ask the hub to stop: it finishes what's under way, ends its streams and exits. */

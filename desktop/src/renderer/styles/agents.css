@@ -1,0 +1,246 @@
+/* ── The agents: what's left of their plans, and what waits for them ────────────────────── */
+
+/* By the gear: how much is used, or how long until there's more. */
+.gauge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  height: var(--control);
+  padding: 0 var(--space-xs);
+  border-radius: var(--r-row);
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+  color: var(--pico-dim);
+}
+
+/* In the window, whose gear is in its sidebar. */
+.gauge:last-child {
+  margin-inline-end: var(--space-md);
+}
+
+.gauge[data-out] {
+  color: var(--pico-red);
+}
+
+/* Why things wait, under the inbox: a line for each reason, always in sight, moving no row. */
+.holdups {
+  flex: none;
+  border-block-start: 1px solid var(--pico-border);
+  padding: var(--space-xs) var(--space);
+  font-size: var(--small);
+  color: var(--pico-muted);
+}
+
+.holdup-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--control);
+  padding-inline: var(--space-sm);
+}
+
+.holdup-line > svg {
+  flex: none;
+  color: var(--pico-dim);
+}
+
+.holdup-why {
+  min-width: 0;
+  margin-inline-end: auto;
+  color: var(--pico-text);
+}
+
+.holdups .went-wrong {
+  color: var(--pico-red);
+}
+
+/* How much waits: what, with a click. */
+.holdup-count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  height: var(--control-md);
+  padding: 0 var(--space-xs);
+  border-radius: var(--r-row);
+  color: var(--pico-muted);
+}
+
+.holdup-count[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+
+@media (hover: hover) {
+  .gauge:hover,
+  .holdup-count:hover {
+    background: var(--pico-raised);
+    color: var(--pico-text);
+  }
+}
+
+/* Its words start where the line's do, past the icon. */
+.holdup-hand,
+.holdup-list {
+  margin: 0;
+  padding-block: 0 var(--space-xs);
+  padding-inline: calc(var(--space-sm) * 2 + 0.8125rem) var(--space-sm);
+}
+
+.holdup-hand code {
+  user-select: text;
+  color: var(--pico-text);
+}
+
+.holdup-list {
+  max-height: 9rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+  list-style: none;
+}
+
+.holdup-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  min-height: var(--control-md);
+}
+
+.holdup-list li > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.holdup-list li > button {
+  margin-inline-start: auto;
+}
+
+/* Settings → Agents: whose account, or what's wrong with it. */
+.status.account {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space);
+}
+
+.status.account svg {
+  flex: none;
+}
+
+.status.account[data-login='signed_in'] svg {
+  color: var(--pico-accent);
+}
+
+.status.account[data-login='signed_out'] svg {
+  color: var(--pico-red);
+}
+
+.status.account code {
+  user-select: text;
+  color: var(--pico-text);
+}
+
+/* The projects an agent is kept to, as many as fit. */
+.projects-said {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Settings → Usage: a plan's limits, their figures and bars in columns. */
+.status.limit {
+  display: flex;
+  gap: var(--space);
+  font-variant-numeric: tabular-nums;
+}
+
+.limit-reset {
+  min-width: 9.5rem;
+  text-align: end;
+}
+
+.meter {
+  width: 7rem;
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: color-mix(in oklab, var(--pico-accent) 25%, var(--pico-panel));
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--pico-accent);
+}
+
+.meter[data-nearly] {
+  background: color-mix(in oklab, var(--pico-red) 25%, var(--pico-panel));
+}
+
+.meter[data-nearly] > span {
+  background: var(--pico-red);
+}
+
+/* Where it went: what's by the project, task or card, a column of figures for each measure. */
+.went-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space);
+  padding: var(--space-md) var(--space-lg);
+}
+
+.went-none {
+  padding: 0 var(--space-lg) var(--space-lg);
+  font-size: var(--small);
+  color: var(--pico-dim);
+}
+
+.went table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--small);
+  font-variant-numeric: tabular-nums;
+}
+
+.went th,
+.went td {
+  height: var(--control);
+  padding-inline: var(--space-xs);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: end;
+  font-weight: 400;
+}
+
+.went th:first-child {
+  width: 38%;
+  padding-inline-start: var(--space-lg);
+  text-align: start;
+}
+
+.went td:last-child,
+.went th:last-child {
+  padding-inline-end: var(--space-lg);
+}
+
+.went thead th,
+.went .quiet {
+  color: var(--pico-dim);
+}
+
+.went tbody tr {
+  border-block-start: 1px solid var(--pico-border);
+}
+
+.went tr[data-all] {
+  font-weight: 500;
+}
+
+.went tr[data-all] th {
+  font-weight: inherit;
+}

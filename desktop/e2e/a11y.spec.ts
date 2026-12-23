@@ -3,6 +3,7 @@
 
 import AxeBuilder from '@axe-core/playwright'
 import { type Page, expect } from '@playwright/test'
+import { CATEGORIES } from '../src/shared/api'
 import { builtIn } from '../src/shared/themes'
 import { claim, hear, hotkey, launch, openSettings, putUp, sayElsewhere, test } from './app'
 
@@ -127,11 +128,12 @@ test('developer mode breaks none of axe’s rules: ids on the rows, an open card
 
 test('Settings breaks none of axe’s rules, in each category and its pickers', async () => {
   const { settings: s } = await openSettings()
-  for (const c of ['permissions', 'general', 'appearance', 'inbox']) {
+  for (const c of CATEGORIES.toReversed()) {
     await s.getByTestId(`category-${c}`).click()
     await expect(s.getByRole('heading', { level: 1 })).toHaveText(c.charAt(0).toUpperCase() + c.slice(1))
     expect(await violations(s)).toEqual([])
   }
+  await s.getByTestId('category-inbox').click()
   await s.getByTestId('decision-icon').click()
   expect(await violations(s)).toEqual([])
 })

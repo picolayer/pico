@@ -38,6 +38,14 @@ interface InboxKeys {
   dismiss?: () => void
 }
 
+/** `e` writes something in `prompt`: a letter, a new line, one taken out (not a key that moves
+ * around, or a shortcut). */
+export const isWriting = (e: KeyboardEvent, prompt: HTMLElement | null): boolean =>
+  !e.metaKey &&
+  !e.ctrlKey &&
+  (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter' || e.nativeEvent.isComposing) &&
+  prompt?.contains(e.target as Node) === true
+
 export function inboxKey(e: KeyboardEvent<HTMLDivElement>, c: InboxKeys): void {
   // A popup's keys are its own: React brings them here from its portal, outside the inbox.
   if (e.nativeEvent.isComposing || !e.currentTarget.contains(e.target as Node)) return

@@ -42,6 +42,8 @@ export const Rows = memo(function Rows(props: {
   onRetry: (request: Request) => void
   /** Stop a piece of work, under what you said at `key`. */
   onStop: (key: string, task: Task) => void
+  /** Have a piece of work go on with what's kept for critical work. */
+  onRunNow: (task: Task) => void
 }) {
   const { state } = props
   const now = useNow()
@@ -152,6 +154,7 @@ export const Rows = memo(function Rows(props: {
                   onOpen={props.onOpen}
                   onRetry={retry}
                   onStop={props.onStop}
+                  onRunNow={props.onRunNow}
                   requestKey={r.id}
                   selected={r.id === state.selected}
                   devId={props.developer ? r.id : null}

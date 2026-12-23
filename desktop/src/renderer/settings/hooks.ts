@@ -22,6 +22,18 @@ export function useHubView(): View {
   return view
 }
 
+/** While `on`, have the agents' programs asked whose accounts they're signed in to and what's left of
+ * their plans: now, and whenever Settings comes to the front (one was signed in to by hand). */
+export function useLook(on: boolean): void {
+  const api = useApi()
+  useEffect(() => {
+    if (!on) return
+    api.look()
+    window.addEventListener('focus', api.look)
+    return () => window.removeEventListener('focus', api.look)
+  }, [api, on])
+}
+
 /** Every way to dictate (macOS's, then those installed), asked again whenever Settings comes to
  * the front (one may have been installed meanwhile); the one set, even if it's gone, so it shows. */
 export function useDictators(current: string): Dictator[] {

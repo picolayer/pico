@@ -75,6 +75,12 @@ describe('config.toml', () => {
     expect(c.cards.show).toEqual([['title']])
   })
 
+  it("reads what's said of the agents' usage by the gear: used, unless left", () => {
+    expect(parse('').inbox.usage).toBe('used')
+    expect(parse('[inbox]\nusage = "left"\n').inbox.usage).toBe('left')
+    expect(() => parse('[inbox]\nusage = "both"\n')).toThrow(/used or left/)
+  })
+
   it('reads the scrollbars, in [appearance]: off unless said', () => {
     expect(parse('').appearance.scrollbars).toBe(false)
     expect(parse('[appearance]\nscrollbars = true\n').appearance.scrollbars).toBe(true)
@@ -94,7 +100,7 @@ describe('config.toml', () => {
     expect(() => parse('[inbox.cards]\nshow = "title"\n')).toThrow(/should be a list/)
     expect(() => parse('[inbox.cards]\nnote_icon = "unicorn"\n')).toThrow(/note_icon is "unicorn"/)
     expect(() => parse('[inbox.card]\nshow = ["title"]\n')).toThrow(
-      /\[inbox\] has no "card" \(it has dictation, \[inbox.cards\], \[inbox.snooze\]\)/,
+      /\[inbox\] has no "card" \(it has dictation, usage, \[inbox.cards\], \[inbox.snooze\]\)/,
     )
     expect(() => parse('[inbox]\nsort = "new"\n')).toThrow(/\[inbox\] has no "sort"/)
   })

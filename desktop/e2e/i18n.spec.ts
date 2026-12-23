@@ -4,14 +4,17 @@
 // be mistaken for a word of Pico's.
 
 import { type Page, expect } from '@playwright/test'
-import { hotkey, launch, openSettings, page, putUp, sayElsewhere, test } from './app'
+import { CATEGORIES } from '../src/shared/api'
+import { hotkey, launch, openSettings, page, putUp, sayElsewhere, test, withStandIn } from './app'
 
 /** Every word on `p`, drawn or said, that has a plain (unaccented) Latin letter in it: keys,
  * names and what's marked translate="no" aside. */
 const untranslated = (p: Page) =>
   p.evaluate(() => {
-    // Keys ("⌘G", "⌃⌘S") are keys in every language.
-    const latin = { test: (s: string) => /[A-Za-z]/.test(s.replace(/[⌃⌥⇧⌘]+[A-Z0-9,.]/g, '')) }
+    // Keys ("⌘G", "⌃⌘S") are keys in every language, and so are names: the agents', and those of the
+    // stand-ins' account, plan and model.
+    const same = /[⌃⌥⇧⌘]+[A-Z0-9,.]|Claude Code|Codex|ana@example\.com|Max|Opus 5/g
+    const latin = { test: (s: string) => /[A-Za-z]/.test(s.replace(same, '')) }
     const skipped = (el: Element) => el.closest('kbd, [translate="no"], script, style, head')
     const found: string[] = []
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
@@ -103,15 +106,36 @@ for (const view of ['spotlight', 'window', 'island'] as const) {
 
 test("Settings says nothing that isn't in its language's catalog, in any category or picker", async () => {
   const { settings: s } = await openSettings({ config: '[app]\nlanguage = "en-XA"\n' })
-  for (const c of ['permissions', 'general', 'appearance', 'inbox']) {
+  for (const c of CATEGORIES.toReversed()) {
     await s.getByTestId(`category-${c}`).click()
     await expect(s.getByTestId(`settings-${c}`)).toBeVisible()
     expect(await untranslated(s)).toEqual([])
   }
+  await s.getByTestId('category-inbox').click()
   await s.getByTestId('note-icon').click()
   expect(await untranslated(s)).toEqual([])
   await s.keyboard.press('Escape')
   await s.getByTestId('settings-search').fill('ĉöñţŕåšţ')
+  expect(await untranslated(s)).toEqual([])
+})
+
+test("the agents, what waits for them and where usage went say nothing that isn't in the catalog", async () => {
+  // Out of usage, with a project for the lead's work to be in; and one signed out.
+  const back = Math.floor(Date.now() / 1000) + 3 * 3600
+  const env = withStandIn(['Έργο'], { claude: { used: [100, 41], back }, codex: { signed_in: false } })
+  const { app, view: v } = await launch({ env, config: '[app]\nlanguage = "en-XA"\n' })
+  await v.getByTestId('prompt').pressSequentially('φτιάξε το τεστ')
+  await v.getByTestId('prompt').press('Enter')
+  await v.getByTestId('holdup-count').click()
+  await expect(v.getByTestId('holdup-list')).toBeVisible()
+  expect(await untranslated(v)).toEqual([])
+  await v.getByTestId('gauge').click()
+  const s = await page(app, 'settings')
+  await expect(s.getByRole('meter')).toHaveCount(2)
+  await s.getByTestId('went-cards').click()
+  expect(await untranslated(s)).toEqual([])
+  await s.getByTestId('category-agents').click()
+  await expect(s.getByTestId('sign-in-codex')).toBeVisible()
   expect(await untranslated(s)).toEqual([])
 })
 

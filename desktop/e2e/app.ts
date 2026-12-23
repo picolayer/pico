@@ -8,15 +8,20 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { _electron as electron, type ElectronApplication, type Page, test as base, expect } from '@playwright/test'
 import type { Page as PageName } from '../src/main/pages'
+import type { AgentId, Spending } from '../src/shared/agents'
 import { type Config, parse, type SurfaceName } from '../src/shared/config'
 import type { Answer, Card, CardContent, Entity, FieldValue, Message, Request, View } from '../src/shared/protocol'
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const hubExe = resolve(desktop, '../target/release/pico-hub')
 
-/** For `launch`'s env: a hub with a home folder of its own, where the stand-in for Claude does the
- * work by what it's told (scripts/acting-claude says how). `projects` are repos it finds there. */
-export function withStandIn(projects: string[] = []): Record<string, string> {
+/** The accounts the stand-ins for agents are signed in to (scripts/acting.py says what each does). */
+export type Accounts = Partial<Record<AgentId, { signed_in?: boolean; used?: [number, number]; back?: number }>>
+
+/** For `launch`'s env: a hub with a home folder of its own, where the stand-ins for Claude and Codex
+ * do the work by what they're told (scripts/acting.py says how). `projects` are repos it finds
+ * there. Codex isn't there unless `accounts` has it. */
+export function withStandIn(projects: string[] = [], accounts: Accounts = {}): Record<string, string> {
   const home = mkdtempSync(join(tmpdir(), 'pico-home-'))
   for (const name of projects) {
     const repo = join(home, 'Developer', name)
@@ -31,14 +36,21 @@ export function withStandIn(projects: string[] = []): Record<string, string> {
   // Only the hub's home: macOS looks for the app's keychain in the app's.
   const hub = join(home, 'hub')
   writeFileSync(hub, `#!/bin/sh\nHOME='${home}' SHELL=/bin/sh exec '${hubExe}' "$@"\n`, { mode: 0o755 })
+  signedInTo(home, accounts)
   return {
     PICO_HUB_EXE: hub,
+    PICO_STAND_INS: home,
     PICO_CLAUDE: resolve(desktop, '../scripts/acting-claude'),
+    PICO_CODEX: accounts.codex ? resolve(desktop, '../scripts/acting-codex') : 'off',
     PICO_WORK: join(home, 'work'),
     // An answer counts almost at once, not after the seconds it can be taken back in.
     PICO_HOLD_MS: '50',
   }
 }
+
+/** From now on the stand-ins in `home` (`withStandIn`'s PICO_STAND_INS) have these accounts. */
+export const signedInTo = (home: string, accounts: Accounts) =>
+  writeFileSync(join(home, 'acting.json'), JSON.stringify(accounts))
 
 export interface Running {
   app: ElectronApplication
@@ -96,8 +108,9 @@ export async function launch(opts: LaunchOptions = {}): Promise<Running> {
       PICO_DIR: dir,
       PICO_HUB_PORT: '0',
       PICO_HUB_EXE: hubExe,
-      // Never the real Claude: what's said is only kept, unless a test names a stand-in.
+      // Never the real Claude or Codex: what's said is only kept, unless a test names a stand-in.
       PICO_CLAUDE: 'off',
+      PICO_CODEX: 'off',
       ...opts.env,
     },
   })
@@ -131,14 +144,20 @@ export async function page(app: ElectronApplication, name: PageName): Promise<Pa
   }
 }
 
-/** The hub's view, as another client would see it. */
-export async function hubView(dir: string): Promise<View> {
+/** What the app's hub says at `path`, as another client would hear it. */
+async function fromHub<T>(dir: string, path: string): Promise<T> {
   const { port } = JSON.parse(readFileSync(join(dir, 'hub.json'), 'utf8')) as { port: number }
   const token = readFileSync(join(dir, 'token'), 'utf8').trim()
-  const r = await fetch(`http://127.0.0.1:${port}/v1/view`, { headers: { authorization: `Bearer ${token}` } })
+  const r = await fetch(`http://127.0.0.1:${port}${path}`, { headers: { authorization: `Bearer ${token}` } })
   if (!r.ok) throw new Error(await r.text())
-  return (await r.json()) as View
+  return (await r.json()) as T
 }
+
+/** The hub's view, as another client would see it. */
+export const hubView = (dir: string) => fromHub<View>(dir, '/v1/view')
+
+/** Where usage and time went, over the last day. */
+export const spending = (dir: string) => fromHub<Spending>(dir, '/v1/usage')
 
 /** POST `body` to the app's hub at `path`, as another client would. */
 async function toHub<T>(dir: string, path: string, body: unknown): Promise<T> {

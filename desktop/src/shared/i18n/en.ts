@@ -5,6 +5,7 @@
 
 import type { CardIcon, CardPart, Filler, PeopleStyle } from '../cards'
 import type { CardKind, Checks, Priority, RefState, TaskState } from '../protocol'
+import { agentSettings, agents } from './agents'
 import { ago, clock, date, dateClock, dateTime, dayClock, fullDate, monthYear, plural, short, weekday } from './format'
 
 const quoted = (s: string) => `“${s}”`
@@ -219,6 +220,9 @@ export const en = {
     },
   },
 
+  /** The agents: what's left of their plans, what waits for them, where usage went. */
+  agents,
+
   cards: {
     undo: 'Undo',
     done: 'Done',
@@ -392,7 +396,15 @@ export const en = {
     search: 'Search',
     searchSettings: 'Search settings',
     noResults: (query: string) => `No settings for ${quoted(query)}.`,
-    categories: { general: 'General', appearance: 'Appearance', inbox: 'Inbox', permissions: 'Permissions' },
+    categories: {
+      general: 'General',
+      appearance: 'Appearance',
+      inbox: 'Inbox',
+      agents: 'Agents',
+      usage: 'Usage',
+      permissions: 'Permissions',
+    },
+    ...agentSettings,
     scrollbar: 'Scrollbar',
     accessibility: 'Accessibility',
     /** A section's ↺, and what it says under the pointer: "Restore Cards' defaults". */
@@ -624,8 +636,8 @@ export const en = {
     unknown: "something it names isn't known to the hub",
     over: "it's already over",
     not_failed: 'nothing went wrong with it',
-    no_agent: "Claude Code isn't installed on this Mac, or Pico can't find it",
-    signed_out: "Claude Code isn't signed in: run claude in a terminal, and sign in there",
+    no_agent: "there's no Claude Code or Codex on this Mac, or Pico can't find them",
+    signed_out: "the agent isn't signed in",
   } as Record<string, string>,
 
   /** What's wrong with your settings or themes, in config.toml's own terms (its names stay as they

@@ -79,8 +79,8 @@ impl Engine {
             Some(backend) => match tokio::time::timeout(SIGN_IN_TIME, backend.sign_in(&self.env)).await {
                 Ok(Ok(())) => None,
                 Ok(Err(e)) if e.is_missing() => Some(missing(agent)),
-                Ok(Err(e)) => Some(problem(ProblemCode::SignedOut, &e.to_string())),
-                Err(_) => Some(problem(ProblemCode::SignedOut, "It wasn't finished in 10 minutes")),
+                Ok(Err(e)) => Some(problem(ProblemCode::AgentFailed, &e.to_string())),
+                Err(_) => Some(problem(ProblemCode::AgentFailed, "It wasn't finished in 10 minutes")),
             },
         };
         self.look_at(agent).await;

@@ -7,6 +7,22 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
 ## [Unreleased]
 
 ### Added
+- Codex does the work too, beside Claude Code: in its own worktree, asking you for the same things,
+  ending with the same card. Settings → Agents says whose account each is signed in to, and picks the
+  agent, the model and the effort for Pico's lead and for work (unset, each agent's own default, and
+  what that is now). An agent can be kept to some projects.
+- How much of your plan is used is by the gear (or how much is left: Settings → Usage), for the limit
+  that would stop the next work first; a click shows each limit and when it resets. No agent is run to
+  find out.
+- Out of usage, work and what you say wait on one line under the inbox, which says until when and lists
+  them, and go on by themselves when there's usage again: no cards, nothing to try again. Try Now if
+  you have more sooner. Settings → Agents can have it wait for your Resume instead, let another agent
+  take over, and keep the last 10 to 50% of each limit for critical work (P0, or P0 and P1); Run Now
+  lets a piece of work use it.
+- Signed out of an agent, Sign In opens its own sign-in in your browser, and what waited goes on.
+- Settings → Usage → Where it went: tokens, cost, the agents' time, yours (reading cards, writing to
+  Pico) and how long work waited for you, by project, task or card, over 24 hours, 7 or 30 days.
+  Counted from this version on. Codex doesn't say what it costs: that's "—", never a guess.
 - Settings → Inbox → Time to undo: how long an answer waits before it counts (none, 3, 5, 10 or
   30 s). It's the hub's (`PUT /v1/settings`), the same on every device; how this Mac's app looks
   stays in config.toml.
@@ -232,6 +248,7 @@ versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and 
   style may have changed, and each key measures only the text.
 
 ### Fixed
+- Each category in Settings opens at its top, not as far down as you'd scrolled in the last one.
 - The font picker has every font at once, not after some seconds on a busy Mac, and Pico quits at once
   with Settings open: macOS is asked for their names, where every font was read.
 - A file the hub wouldn't keep is named when what you said can't go ("couldn't attach dot.png (it

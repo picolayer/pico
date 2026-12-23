@@ -6,7 +6,17 @@
 // it and the keys for it (shared/spoken.ts); what's drawn under it is for the eyes and the pointer.
 
 import { type MouseEvent, memo } from 'react'
-import { Check, CircleAlert, CircleDashed, CircleDot, CircleQuestionMark, CircleStop, Square } from 'lucide-react'
+import {
+  Check,
+  CircleAlert,
+  CircleDashed,
+  CircleDot,
+  CircleQuestionMark,
+  CircleStop,
+  Hourglass,
+  Play,
+  Square,
+} from 'lucide-react'
 import { type Outcome, type RowState, type Work, whyOf } from '../../shared/panel'
 import { type Card, type Task, isOver } from '../../shared/protocol'
 import { workState } from '../../shared/spoken'
@@ -50,6 +60,7 @@ export const RequestRow = memo(function RequestRow(props: {
   onOpen: (card: Card) => void
   onRetry: (key: string) => void
   onStop: (key: string, task: Task) => void
+  onRunNow: (task: Task) => void
 }) {
   const kept = props.kind === 'kept' || props.kind === 'waiting'
   return (
@@ -93,6 +104,7 @@ export const RequestRow = memo(function RequestRow(props: {
           onOpen={props.onOpen}
           onRetry={() => props.onRetry(props.requestKey)}
           onStop={(task) => props.onStop(props.requestKey, task)}
+          onRunNow={props.onRunNow}
         />
       )}
     </div>
@@ -107,6 +119,7 @@ function Under(props: {
   onOpen: (card: Card) => void
   onRetry: () => void
   onStop: (task: Task) => void
+  onRunNow: (task: Task) => void
 }) {
   const t = useT()
   const { reply = null, failed = null, work = [] } = props.outcome ?? {}
@@ -126,7 +139,14 @@ function Under(props: {
         </p>
       )}
       {work.map((w) => (
-        <TaskLine key={w.task.key} work={w} now={props.now} onOpen={props.onOpen} onStop={props.onStop} />
+        <TaskLine
+          key={w.task.key}
+          work={w}
+          now={props.now}
+          onOpen={props.onOpen}
+          onStop={props.onStop}
+          onRunNow={props.onRunNow}
+        />
       ))}
       {props.problem && <p className="went-wrong">{props.problem}</p>}
     </div>
@@ -134,14 +154,20 @@ function Under(props: {
 }
 
 /** A piece of work: a mark and a word for where it is, its title and project, how long it's been so. */
-function TaskLine(props: { work: Work; now: number; onOpen: (card: Card) => void; onStop: (task: Task) => void }) {
+function TaskLine(props: {
+  work: Work
+  now: number
+  onOpen: (card: Card) => void
+  onStop: (task: Task) => void
+  onRunNow: (task: Task) => void
+}) {
   const t = useT()
   const { task, card } = props.work
-  const Mark = MARKS[task.state]
+  const Mark = task.waits ? Hourglass : MARKS[task.state]
   const up = card?.state === 'up' ? card : null
-  const stop = (e: MouseEvent) => {
+  const act = (f: (task: Task) => void) => (e: MouseEvent) => {
     e.stopPropagation()
-    props.onStop(task)
+    f(task)
   }
   return (
     <div
@@ -164,14 +190,26 @@ function TaskLine(props: { work: Work; now: number; onOpen: (card: Card) => void
       <span className="task-state">
         {workState(t, props.work)} · {ago(t, task.since, props.now)}
       </span>
+      {task.waits?.for === 'critical' && (
+        <button
+          type="button"
+          className="task-act"
+          data-testid="task-now"
+          tabIndex={-1}
+          title={t.agents.runNow}
+          onClick={act(props.onRunNow)}
+        >
+          <Play size={9} fill="currentColor" />
+        </button>
+      )}
       {!isOver(task) && (
         <button
           type="button"
-          className="stop"
+          className="task-act"
           data-testid="stop"
           tabIndex={-1}
           title={t.withKeys(t.work.stop, '⌘.')}
-          onClick={stop}
+          onClick={act(props.onStop)}
         >
           <Square size={9} fill="currentColor" />
         </button>

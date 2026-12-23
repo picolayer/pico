@@ -17,6 +17,7 @@ import {
   isOver,
   preview,
 } from './protocol'
+import type { Waits } from './agents'
 import type { Messages } from './i18n'
 import { ago } from './time'
 
@@ -127,12 +128,12 @@ export type Action =
   /** Look at the inbox another way. */
   | { type: 'lens'; lens: Partial<Lens> }
 
-/** Where something you said is: on its way to the hub, not sent, with Pico (not dealt with yet),
- * or kept. */
+/** Where something you said is: on its way to the hub, not sent, with Pico (not dealt with yet,
+ * `waits` saying why if an agent can't), or kept. */
 export type RowState =
   | { kind: 'sending' }
   | { kind: 'failed'; why: Problem }
-  | { kind: 'waiting' }
+  | { kind: 'waiting'; waits?: Waits }
   | { kind: 'kept'; at: number }
 
 /** A piece of work under what you said, and the card it has up, if any. */
@@ -347,7 +348,10 @@ export function rows(s: PanelState, now: number): Row[] {
       id: e.id,
       text: preview(request.text),
       files,
-      state: request.handling?.type === 'waiting' ? { kind: 'waiting' } : { kind: 'kept', at: request.at },
+      state:
+        request.handling?.type === 'waiting'
+          ? { kind: 'waiting', waits: request.waits }
+          : { kind: 'kept', at: request.at },
       outcome,
       heads,
       shows,
@@ -368,7 +372,7 @@ export function label(t: Messages, state: RowState, now: number): string {
     case 'failed':
       return t.spoken.couldntSend(whyOf(t, state.why))
     case 'waiting':
-      return t.work.waiting
+      return state.waits ? t.agents.waits[state.waits.for] : t.work.waiting
     case 'kept':
       return ago(t, state.at, now)
   }

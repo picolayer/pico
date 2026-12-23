@@ -39,7 +39,7 @@ The iPhone app is a slice of its own, the last: nothing here is on the iPhone ye
 | Tell Pico something: it answers, starts work, says more to work there is, or stops it | ✓ | The lead: one step for each thing said, remembering nothing between them but the log. |
 | What you asked, with what came of it under it: the reply, each piece of work and its state | ✓ | |
 | Stop work | ✓ | ■ on it, or ⌘. on what you said. |
-| Couldn't be dealt with (signed out, out of usage, Claude Code missing): why, and Try again | ✓ | |
+| Couldn't be dealt with (no agent installed, one that failed): why, and Try again | ✓ | Out of usage or signed out, it waits instead: see 5. |
 | Work in a repo runs in a worktree of its own, on its own branch, from the default branch as it is at origin | ✓ | Your checkout is never changed. |
 | Questions from work: context, options with what each does, pros, cons, whether it can be undone | ✓ | The answer starts a new run, with what the last one handed over. |
 | Permission: the command in full, signs of harm, allow once or its kind for the task | ✓ | |
@@ -85,11 +85,17 @@ The iPhone app is a slice of its own, the last: nothing here is on the iPhone ye
 
 | Legacy feature | Here | Notes |
 |---|---|---|
-| Codex beside Claude Code; which model and effort for what | — | Claude Code only, at its own default model. |
-| What's left of each account, by the gear; when it's back | ◐ | Said when it runs out. |
-| Work waits for usage and resumes by itself; usage kept for critical work | — | |
-| Where usage went, per project and task; your time | — | Each run's use isn't kept yet. |
-| Sign in again where it expired | — | |
+| Codex beside Claude Code | ✓ | The same for both: worktrees, permissions, reports, usage, stopping. Pico's lead, on Codex, uses none of your MCP servers' tools that ask first. |
+| Which agent, model and effort for the lead and for work; an agent kept to some projects | ✓ | Settings → Agents. Nothing chosen: its own default, and what that is now. |
+| What's left of each account, by the gear (used or left); each limit and when it resets | ✓ | The tightest limit of the account the next work goes to. No agent is run to read it; Claude Code says it only as it works. |
+| Work waits for usage and resumes by itself; or with Resume | ✓ | One line under the inbox, not a card for each; its list says what waits. |
+| Another agent takes over when one is out | ✓ | Off until you say so. |
+| Usage kept for critical work (P0, or P0 and P1), with Run Now on what waits | ✓ | |
+| Where usage went, by project, task and card: tokens, cost, agents' time, yours, how long work waited for you | ✓ | Over 24 hours, 7 and 30 days, from this build on. Codex gives no cost. |
+| Sign in again where it expired | ✓ | The agent's own sign-in, in your browser. Tried only against stand-ins so far. |
+| Usage kept for the projects and contexts you name, not only by priority | — | |
+| Where it went by PR or issue; what had no project, by where it came from; why a task cost what it did; what of an account Pico used | — | |
+| More than one account for an agent | — | One each. |
 
 ## 6. Slack
 

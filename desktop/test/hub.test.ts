@@ -97,7 +97,7 @@ describe('files said to the hub', () => {
     expect(heard[0].url).toBe('/v1/files?name=notes%20%26%20more.txt')
   })
 
-  it('says files and mentions only when there are some, so plain text is sent as before', async () => {
+  it('says files, mentions and time spent writing only when there are some, so plain text is sent as before', async () => {
     await client.say('fix it')
     expect(JSON.parse(heard[0].body.toString())).toEqual({ text: 'fix it' })
     const shot = await client.uploadBytes('a.png', 'image/png', new Uint8Array([1, 2, 3]))
@@ -105,6 +105,9 @@ describe('files said to the hub', () => {
     expect(JSON.parse(heard[2].body.toString())).toEqual({ text: '', files: [shot], about: ['person:ana'] })
     expect(r.files).toEqual([shot])
     expect(r.about).toEqual(['person:ana'])
+    // How long you wrote it, if you did (what's said again wasn't written again).
+    await client.say('and this', [], [], 4200)
+    expect(JSON.parse(heard[3].body.toString())).toEqual({ text: 'and this', wrote_ms: 4200 })
   })
 
   it("won't ask for a file by anything but its hash", async () => {

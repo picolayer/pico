@@ -1,6 +1,7 @@
 // What a window can ask the app for, and hear from it: the preload script gives each window this,
 // as `window.pico`, so the hub's token and the file system stay in the main process.
 
+import type { AgentId, Attended, Spending } from './agents'
 import type { Config } from './config'
 import type { DeveloperFile, Feedback } from './developer'
 import type { Setting } from './edit'
@@ -62,15 +63,20 @@ export interface Dictator {
   name: string
 }
 
-export type Category = 'general' | 'appearance' | 'inbox' | 'permissions'
-export const CATEGORIES: Category[] = ['general', 'appearance', 'inbox', 'permissions']
+export type Category = 'general' | 'appearance' | 'inbox' | 'agents' | 'usage' | 'permissions'
+export const CATEGORIES: Category[] = ['general', 'appearance', 'inbox', 'agents', 'usage', 'permissions']
 
 export interface PicoApi {
   settings(): Promise<Settings>
   onSettings(f: (s: Settings) => void): () => void
-  /** Tell the hub `text`, with files attached and who or what you mentioned (entity keys): its
-   * key, or why it couldn't. */
-  say(text: string, files?: Attachment[], about?: string[]): Promise<{ key: string } | { error: Problem }>
+  /** Tell the hub `text`, with files attached, who or what you mentioned (entity keys) and how
+   * long you wrote it: its key, or why it couldn't. */
+  say(
+    text: string,
+    files?: Attachment[],
+    about?: string[],
+    wroteMs?: number,
+  ): Promise<{ key: string } | { error: Problem }>
   /** Give the hub a file to attach to what you'll say: as the hub keeps it, or why it couldn't. */
   upload(file: Upload): Promise<{ file: Attachment } | { error: Problem }>
   /** Where a file dropped or pasted is on this Mac ('' for one that isn't a file there). */
@@ -119,6 +125,19 @@ export interface PicoApi {
   stopTask(key: string): Promise<Problem | null>
   /** Change how Pico works, on every device (the view's `settings`): null, or why it couldn't. */
   change(change: Change): Promise<Problem | null>
+  /** Have the hub ask each agent's program whose account it's signed in to and what's left of its
+   * plan: the view says, once it has. */
+  look(): void
+  /** Open `agent`'s own sign-in, for you to finish: null, or why it couldn't. */
+  signIn(agent: AgentId): Promise<Problem | null>
+  /** Go on with what waits for `agent`'s usage, now: null, or why it couldn't. */
+  resume(agent: AgentId): Promise<Problem | null>
+  /** Have the work at `key` go on with what's kept for critical work: null, or why it couldn't. */
+  runNow(key: string): Promise<Problem | null>
+  /** You spent time on something, as this window saw it. */
+  attend(spent: Attended): void
+  /** Where usage and time went over the last `days` (1 to 30), or why it can't be said. */
+  spending(days: number): Promise<{ spending: Spending } | { error: Problem }>
   /** The hub's view, then every change, until the returned function is called. */
   follow(f: (m: FromHub) => void): () => void
   /** Put Pico away (Esc in an empty prompt, a click beside it). */

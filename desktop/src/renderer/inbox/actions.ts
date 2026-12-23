@@ -3,6 +3,7 @@
 // shown on the card.
 
 import { type Dispatch, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { AGENT_NAMES, type Agent } from '../../shared/agents'
 import { type Action, SLOW_MS, whyOf } from '../../shared/panel'
 import { type Answer, type Card, type Problem, type Request, type Task, isNew } from '../../shared/protocol'
 import { said } from '../../shared/spoken'
@@ -115,23 +116,48 @@ export function useCardActions(props: {
   return { problems, open, toggle, act, answer, undo, retry, stop }
 }
 
+/** What you do about what waits for an agent: the same functions from one render to the next. `act`
+ * is `useCardActions`'. */
+export function useAgentActions(act: ReturnType<typeof useCardActions>['act']) {
+  const api = useApi()
+  const { spoken: said, signingIn } = useT().agents
+  const resume = useCallback(
+    ({ id }: Agent) =>
+      act({ key: `agent:${id}` }, 'agent.resume', {}, api.resume(id), said.resumed, said.couldntResume),
+    [act, api, said],
+  )
+  const signIn = useCallback(
+    ({ id }: Agent) =>
+      act({ key: `agent:${id}` }, 'agent.sign-in', {}, api.signIn(id), signingIn(AGENT_NAMES[id]), said.couldntSignIn),
+    [act, api, said, signingIn],
+  )
+  const runNow = useCallback(
+    (task: Task) => act(task, 'task.now', {}, api.runNow(task.key), said.running(task.title), said.couldntRun),
+    [act, api, said],
+  )
+  return { resume, signIn, runNow }
+}
+
 /** Sending what's in the prompt: shown at once, sent once its files are with the hub. */
 export function useSend(props: {
   /** The id the next send will have (the state's). */
   nextPending: number
+  /** How long you wrote it, in ms. */
+  wrote: () => number
   dispatch: Dispatch<Action>
   announce: (said: string) => void
 }) {
   const api = useApi()
   const t = useT()
   const { record } = useDeveloper()
-  const { nextPending, dispatch, announce } = props
+  const { nextPending, wrote, dispatch, announce } = props
   /** When to say a send is slow. */
   const slow = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(slow.current), [])
   const send = (draft: Draft) => {
     const pending = nextPending
     const at = Date.now()
+    const wroteMs = wrote()
     dispatch({ type: 'send', text: draft.text, files: draft.uploads.map((id) => attaching(id)?.name ?? id), at })
     record('send', { chars: draft.text.length, files: draft.uploads.length, mentions: draft.about.length })
     tick()
@@ -153,6 +179,7 @@ export function useSend(props: {
             draft.text,
             files.flatMap((f) => f.file ?? []),
             draft.about,
+            wroteMs,
           )
       dispatch({ type: 'sent', pending, result })
       announce('error' in result ? t.spoken.couldntSend(whyOf(t, result.error)) : t.spoken.sent)

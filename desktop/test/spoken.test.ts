@@ -136,8 +136,7 @@ describe('what a screen reader says for the inbox', () => {
       'You said “fix the test”, now. Fix the test: done.',
     )
     expect(say({ failed: { code: 'signed_out', message: 'not logged in' } })).toBe(
-      "You said “fix the test”, now. Couldn't do it: Claude Code isn't signed in: run claude in a terminal, " +
-        'and sign in there. Return tries again.',
+      "You said “fix the test”, now. Couldn't do it: the agent isn't signed in. Return tries again.",
     )
     // What only the hub knows, such as when usage is back, in its own words.
     expect(say({ failed: { code: 'out_of_usage', message: 'Claude is out of usage until 2:10am' } })).toContain(

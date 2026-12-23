@@ -1,4 +1,7 @@
-// What the hub and its clients say to each other: the same shapes as crates/protocol.
+// What the hub and its clients say to each other: the same shapes as crates/protocol (what's about
+// the agents, in agents.ts).
+
+import { AGENT_SETTINGS, type Agent, type AgentSettings, type Waits } from './agents'
 
 /** Free text that can be long: whole, or (past 4 KB) kept by the hub as a file, the view carrying
  * its first 1,000 characters, the file's `hash` (its whole from `fullText`) and its length in
@@ -32,6 +35,8 @@ export interface Request {
   about?: string[]
   /** What Pico made of it (absent: it was only kept). */
   handling?: Handling
+  /** Why Pico hasn't got to it, if it could but for that. */
+  waits?: Waits
 }
 
 /** What Pico made of something you said: not got to yet; dealt with (its words back, if any); or
@@ -56,6 +61,8 @@ export interface Task {
   state: TaskState
   /** Since when it's been so, in ms since the epoch. */
   since: number
+  /** Why it hasn't started, if it could but for that. */
+  waits?: Waits
 }
 
 /** Nothing more happens to it unless you take it up again. */
@@ -203,6 +210,7 @@ export type Card = {
  * is config.toml's.) */
 export interface HubSettings {
   hold: Hold
+  agents: AgentSettings
 }
 
 /** How long what you do can be taken back before it counts, in seconds (0: not at all). */
@@ -212,7 +220,7 @@ export interface Hold {
 }
 
 /** One change to them: a part, whole. */
-export type Change = { set: 'hold'; hold: Hold }
+export type Change = { set: 'hold'; hold: Hold } | { set: 'agents'; agents: AgentSettings }
 
 /** Everything the inbox shows, as of `cursor`: the cards in their order, what you said newest first. */
 export interface View {
@@ -225,6 +233,8 @@ export interface View {
   entities: Entity[]
   /** How Pico works, as you've chosen. */
   settings: HubSettings
+  /** The agents Pico runs that something is known of. */
+  agents: Agent[]
 }
 
 export type Item =
@@ -233,6 +243,7 @@ export type Item =
   | ({ item: 'task' } & Task)
   | ({ item: 'entity' } & Entity)
   | ({ item: 'settings' } & HubSettings)
+  | ({ item: 'agent' } & Agent)
 
 /** One change: what's at `key` is now `value` (null: it's gone). */
 export interface Patch {
@@ -260,7 +271,7 @@ export const VIEW_LIMIT = 200
 export const TASK_LIMIT = 200
 
 /** How Pico works until you choose. */
-export const HUB_SETTINGS: HubSettings = { hold: { answers: 5 } }
+export const HUB_SETTINGS: HubSettings = { hold: { answers: 5 }, agents: AGENT_SETTINGS }
 
 export const EMPTY_VIEW: View = {
   cursor: 0,
@@ -269,6 +280,7 @@ export const EMPTY_VIEW: View = {
   tasks: [],
   entities: [],
   settings: HUB_SETTINGS,
+  agents: [],
 }
 
 const RANK: Record<Priority, number> = { p0: 0, p1: 1, p2: 2, p3: 3 }
@@ -313,6 +325,11 @@ export function apply(view: View, patch: Patch): View {
   if (patch.value?.item === 'settings') {
     const { item: _, ...settings } = patch.value
     return { ...view, cursor: patch.cursor, settings }
+  }
+  if (patch.value?.item === 'agent') {
+    const { item: _, ...agent } = patch.value
+    const agents = [...view.agents.filter((a) => a.id !== agent.id), agent].sort((a, b) => (a.id < b.id ? -1 : 1))
+    return { ...view, cursor: patch.cursor, agents }
   }
   // A task's patch changes only the tasks.
   if (/^t\d/.test(patch.key)) {

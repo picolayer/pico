@@ -85,13 +85,13 @@ test('a question is answered under it; what could not be done says why, and is t
   await expect(view.getByTestId('reply')).toHaveText('Hello.')
   await expect(view.locator('[role=status]').filter({ hasText: 'Pico: Hello.' })).toHaveCount(1)
   await expect(task(view)).toHaveCount(0)
-  await say(view, 'sign me in')
+  await say(view, 'crash now')
   const failed = view.getByTestId('not-done')
-  await expect(failed).toContainText("Claude Code isn't signed in")
+  await expect(failed).toContainText('Claude Code stopped before it was done: something broke')
   await view.getByTestId('retry').click()
-  // Tried, and the same again: nobody signed in meanwhile.
+  // Tried, and the same again.
   await expect(view.getByText('Thinking…')).toHaveCount(0)
-  await expect(failed).toContainText("Claude Code isn't signed in")
+  await expect(failed).toContainText('something broke')
 })
 
 test('what comes of what you said is right for a screen reader', async () => {

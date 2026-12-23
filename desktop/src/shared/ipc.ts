@@ -3,6 +3,7 @@
 // (src/main/ipc.ts, the preload), so a name spelled differently on the two sides, or a message
 // carrying the wrong thing, doesn't compile.
 
+import type { AgentId, Attended, Spending } from './agents'
 import type {
   Access,
   Captured,
@@ -40,13 +41,15 @@ export interface Sent {
   'pico:open-link': [url: string]
   'pico:start-dictation': []
   'pico:open-privacy': [what: Privacy]
+  'pico:look': []
+  'pico:attend': [spent: Attended]
 }
 
 /** What a window asks the main process, and what the answer is. */
 export interface Calls {
   'pico:settings': { args: []; answer: Settings }
   'pico:say': {
-    args: [text: string, files: Attachment[], about: string[]]
+    args: [text: string, files: Attachment[], about: string[], wroteMs: number]
     answer: { key: string } | { error: Problem }
   }
   'pico:upload': { args: [file: Upload]; answer: { file: Attachment } | { error: Problem } }
@@ -68,6 +71,10 @@ export interface Calls {
   'pico:retry': { args: [key: string]; answer: Problem | null }
   'pico:stop-task': { args: [key: string]; answer: Problem | null }
   'pico:change': { args: [change: Change]; answer: Problem | null }
+  'pico:sign-in': { args: [agent: AgentId]; answer: Problem | null }
+  'pico:resume': { args: [agent: AgentId]; answer: Problem | null }
+  'pico:run-now': { args: [key: string]; answer: Problem | null }
+  'pico:spending': { args: [days: number]; answer: { spending: Spending } | { error: Problem } }
   'pico:island-shape': { args: []; answer: IslandShape }
   'pico:set': { args: [setting: Setting]; answer: string | null }
   'pico:updates': { args: []; answer: UpdateStatus }
