@@ -420,7 +420,7 @@ fn a_file_uploaded_over_the_api_is_said_with_a_mention_and_fetched_back_as_bytes
 
     let ana = serde_json::json!({"key": "person:ana", "type": "person", "name": "Ana"});
     hub.client.claim(&serde_json::from_value(ana).unwrap()).unwrap();
-    let say = Say { text: String::new(), files: vec![shot.clone()], about: vec!["person:ana".parse().unwrap()] };
+    let say = Say { files: vec![shot.clone()], about: vec!["person:ana".parse().unwrap()], ..Say::default() };
     let r = hub.client.tell(&say).unwrap();
     assert_eq!((&r.files, &r.about), (&say.files, &say.about));
     assert_eq!(hub.client.view().unwrap().requests, [r]);

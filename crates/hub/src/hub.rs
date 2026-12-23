@@ -70,11 +70,13 @@ type Clock = Box<dyn Fn() -> i64 + Send + Sync>;
 pub struct Hub {
     inner: Mutex<Inner>,
     changes: broadcast::Sender<Patch>,
-    /// When the next card's time comes (a hold ending, a snooze over; none while no card waits on
-    /// a time): what settles them waits on it.
+    /// When the next time comes for something by itself (a hold ending, a snooze over, usage back;
+    /// none while nothing waits on a time): what settles them waits on it.
     due: watch::Sender<Option<i64>>,
     /// The last event in the log: what does the work looks again as it moves.
     pub(crate) news: watch::Sender<u64>,
+    /// How many times the agents' accounts were to be looked at.
+    pub(crate) looks: watch::Sender<u64>,
     clock: Clock,
     hold_ms: i64,
     /// Long texts, each kept as a file the log names by its hash.
@@ -136,6 +138,7 @@ impl Hub {
             changes,
             due,
             news,
+            looks: watch::Sender::new(0),
             clock: Box::new(now_ms),
             hold_ms: HOLD_MS,
             texts,
@@ -219,7 +222,7 @@ impl Hub {
     /// kept as a file, its start shown. Its files must be uploaded first, and what it mentions
     /// known; a file or a mention named twice counts once.
     pub fn tell(&self, what: Say) -> Result<Request, SayError> {
-        let Say { text, mut files, mut about } = what;
+        let Say { text, mut files, mut about, wrote_ms } = what;
         let text = text.trim();
         if text.is_empty() && files.is_empty() {
             return Err(SayError::Blank);
@@ -257,7 +260,7 @@ impl Hub {
         if let Some(k) = about.iter().find(|k| inner.model.entity(k).is_none()) {
             return Err(SayError::Unknown(Key::Entity(k.clone())));
         }
-        let event = self.commit(&mut inner, Actor::You, Kind::Said { text, files, about }, self.now())?;
+        let event = self.commit(&mut inner, Actor::You, Kind::Said { text, files, about, wrote_ms }, self.now())?;
         self.stop_if_asked(&mut inner, event.seq)?;
         inner.model.requests.get(event.seq).cloned().ok_or(SayError::Unknown(Key::Message(event.seq)))
     }
@@ -443,8 +446,9 @@ impl Hub {
         Ok(inner.card(key)?.clone())
     }
 
-    /// Settle every card whose time has come, in the order it came: a held answer counts and its
-    /// card leaves the inbox; a snoozed card is up again, new. How many.
+    /// Settle everything whose time has come, each in the order it came: a held answer counts and
+    /// its card leaves the inbox; a snoozed card is up again, new; an agent's usage is back. How
+    /// many.
     pub fn settle(&self) -> Result<usize> {
         let mut settled = 0;
         loop {
@@ -452,7 +456,10 @@ impl Hub {
             let now = self.now();
             let due = inner.model.next_due(now);
             let kind = match &due {
-                None => return Ok(settled),
+                None => match inner.model.next_back(now) {
+                    None => return Ok(settled),
+                    Some(agent) => Kind::UsageBack { agent },
+                },
                 Some(Due::Close(card, answer)) => Kind::CardClosed { card: *card, answer: answer.clone() },
                 Some(Due::Wake(card)) => Kind::CardWoke { card: *card },
             };
@@ -483,7 +490,7 @@ impl Hub {
         self.texts.get(hash)
     }
 
-    /// When the next card's time comes, from now on.
+    /// When the next time comes for something by itself, from now on.
     pub fn due(&self) -> watch::Receiver<Option<i64>> {
         self.due.subscribe()
     }

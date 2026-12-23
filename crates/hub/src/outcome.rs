@@ -3,7 +3,8 @@
 //! on, and what could be done about it. And the one a run going puts up when it wants to do
 //! something only you can allow.
 
-use crate::events::{Asks, Does, RunEnd, Wanted};
+use crate::agents::Refusal;
+use crate::events::{Asks, Does, RunEnd, Used, Wanted};
 use crate::permission::Question;
 use crate::report::{Choice, Reads, Report, Status};
 use crate::words::{line, lines};
@@ -24,11 +25,15 @@ pub struct Ended {
     pub writeup: Option<String>,
     /// How far the work in its worktree has come.
     pub progress: Option<Progress>,
+    /// What it used, as far as its agent said.
+    pub used: Vec<Used>,
+    /// Why its agent could do no more, when it was that.
+    pub refused: Option<Refusal>,
 }
 
 impl From<RunEnd> for Ended {
     fn from(end: RunEnd) -> Ended {
-        Ended { end, writeup: None, progress: None }
+        Ended { end, writeup: None, progress: None, used: vec![], refused: None }
     }
 }
 
@@ -58,7 +63,7 @@ pub fn card(job: &Job, ended: &Ended) -> Option<(CardContent, Asks)> {
     let mut blocks = vec![];
     let (kind, title, summary, suggested, why);
     match &ended.end {
-        RunEnd::Stopped => return None,
+        RunEnd::Stopped | RunEnd::Paused => return None,
         RunEnd::Reported { report } => match report.status {
             Status::Done => {
                 (kind, title, summary) = (CardKind::Note, job.task.title.to_string(), Some(report.summary.clone()));

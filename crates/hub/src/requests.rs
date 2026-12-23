@@ -18,11 +18,12 @@ impl Requests {
     /// Take in one event; the key of the request it made or changed, if any.
     pub fn apply(&mut self, e: &Event) -> Option<Key> {
         let (request, handling) = match &e.kind {
-            Kind::Said { text, files, about } => {
+            Kind::Said { text, files, about, .. } => {
                 let key = Key::Message(e.seq);
                 let handling = self.acting.then_some(Handling::Waiting);
                 let (text, files, about) = (text.clone(), files.clone(), about.clone());
-                self.by_seq.insert(e.seq, Request { key, seq: e.seq, text, at: e.at, files, about, handling: None });
+                let request = Request { key, seq: e.seq, text, at: e.at, files, about, handling: None, waits: None };
+                self.by_seq.insert(e.seq, request);
                 (e.seq, handling)
             }
             Kind::Handled { request, reply } => (*request, Some(Handling::Handled { reply: reply.clone() })),
@@ -32,6 +33,11 @@ impl Requests {
                 self.acting = *on;
                 return None;
             }
+            Kind::Waiting { what: Key::Message(request), on } => {
+                let r = self.by_seq.get_mut(request)?;
+                r.waits = *on;
+                return Some(r.key.clone());
+            }
             _ => return None,
         };
         let r = self.by_seq.get_mut(&request)?;
@@ -39,6 +45,7 @@ impl Requests {
             self.waiting.insert(request);
         } else {
             self.waiting.remove(&request);
+            r.waits = None;
         }
         r.handling = handling;
         Some(r.key.clone())

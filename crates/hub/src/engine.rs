@@ -2,9 +2,13 @@
 //! each an agent on one task. What there is to do is read from the hub, looked at again whenever
 //! the log moves, and how it went is kept there; nothing here has to outlive a restart.
 
+mod accounts;
+
+use crate::agents::Refusal;
+use crate::backends::{self, Backends, Programs};
 use crate::brief;
 use crate::doing::{Asked, BadStep, Started};
-use crate::events::RunEnd;
+use crate::events::{By, RunEnd};
 use crate::hub::{Hub, blocking};
 use crate::lead::{self, Step};
 use crate::login;
@@ -17,13 +21,12 @@ use crate::words::slug;
 use crate::work::Permission;
 use crate::worktree::{Git, Progress};
 use anyhow::{Context as _, Result};
-use pico_agents::claude::ClaudeBackend;
-use pico_agents::{AgentError, Backend, Event, Events, PermissionRequest, Session, StartOptions, Trouble, TurnOutcome};
-use pico_protocol::{Problem, ProblemCode};
+use pico_agents::{AgentError, Event, Events, PermissionRequest, Session, StartOptions, TurnOutcome, TurnUsage};
+use pico_protocol::{AgentId, Problem, ProblemCode};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
@@ -63,8 +66,7 @@ impl Places {
 /// The lead and the runs, for one hub.
 pub struct Engine {
     hub: Arc<Hub>,
-    lead: Arc<dyn Backend>,
-    agent: Arc<dyn Backend>,
+    agents: Backends,
     places: Places,
     /// What agents (and git) get in their environment: your login shell's `PATH`.
     env: Vec<(String, String)>,
@@ -73,25 +75,41 @@ pub struct Engine {
 /// The hub is stopping: what's under way is left, to go on when it's back.
 struct Stopping;
 
+/// Why an agent's turn came to nothing.
+enum Wrong {
+    /// Its agent could do no more for now.
+    Refused(Refusal),
+    /// Something else, for you to know of.
+    Failed(Problem),
+}
+
 impl Engine {
-    pub fn new(hub: Arc<Hub>, lead: Arc<dyn Backend>, agent: Arc<dyn Backend>, places: Places) -> Engine {
-        Engine { hub, lead, agent, places, env: vec![] }
+    pub fn new(hub: Arc<Hub>, agents: Backends, places: Places) -> Engine {
+        Engine { hub, agents, places, env: vec![] }
     }
 
-    /// With Claude Code as both, `program` its command. Asks your login shell for its `PATH`:
-    /// blocking, for up to 5 s.
-    pub fn claude(hub: Arc<Hub>, program: &str, places: Places) -> Engine {
+    /// With the agents on this Mac. Asks your login shell for its `PATH`: blocking, for up to 5 s.
+    pub fn with(hub: Arc<Hub>, programs: &Programs, places: Places) -> Engine {
         let env = login::login_env();
-        let program = login::find(program, &env);
-        let claude: Arc<dyn Backend> = Arc::new(ClaudeBackend { program, ..ClaudeBackend::default() });
-        Engine { env, ..Engine::new(hub, Arc::clone(&claude), claude, places) }
+        Engine { agents: programs.backends(&env), env, ..Engine::new(hub, Backends::new(), places) }
     }
 
     /// Do what there is to do, until `stopping`; back once every agent is gone.
-    pub async fn run(self, stopping: watch::Receiver<bool>) {
+    pub async fn run(self, mut stopping: watch::Receiver<bool>) {
         let engine = Arc::new(self);
         engine.keep(|hub| hub.cut_off_runs()).await;
-        tokio::join!(engine.lead(stopping.clone()), engine.runs(stopping));
+        // So was signing in: its program went with the hub.
+        engine.keep(|hub| hub.signing_in().into_iter().try_for_each(|a| hub.sign_in_ended(a, None))).await;
+        // Who does something depends on which agents there are: found out before anything starts,
+        // when it was never known.
+        let known = blocking(&engine.hub, Hub::knows_agents).await.unwrap_or(false);
+        if !known {
+            tokio::select! {
+                () = stopped(&mut stopping) => return,
+                () = engine.look() => {}
+            }
+        }
+        tokio::join!(engine.lead(stopping.clone()), engine.runs(stopping.clone()), engine.accounts(stopping, known));
     }
 
     /// Take what you said, one at a time, the oldest first.
@@ -100,8 +118,8 @@ impl Engine {
         loop {
             news.borrow_and_update();
             match blocking(&self.hub, Hub::next_asked).await.flatten() {
-                Ok(Some(asked)) => {
-                    if self.take(&asked, &mut stopping).await.is_err() {
+                Ok(Some((asked, by))) => {
+                    if self.take(&asked, &by, &mut stopping).await.is_err() {
                         return;
                     }
                 }
@@ -118,13 +136,19 @@ impl Engine {
     }
 
     /// Decide what becomes of `asked`, and have the hub carry it out.
-    async fn take(&self, asked: &Asked, stopping: &mut watch::Receiver<bool>) -> Result<(), Stopping> {
+    async fn take(&self, asked: &Asked, by: &By, stopping: &mut watch::Receiver<bool>) -> Result<(), Stopping> {
         let mut wrong: Option<String> = None;
         // Once more when what it decided can't be done, told why.
         for _ in 0..2 {
-            let (step, known) = match self.step(asked, wrong.as_deref(), stopping).await? {
+            let (step, known) = match self.step(asked, by, wrong.as_deref(), stopping).await? {
                 Ok(s) => s,
-                Err(why) => return self.fail(asked.seq, why).await,
+                Err(Wrong::Failed(why)) => return self.fail(asked.seq, why).await,
+                // It still waits, for an agent that can.
+                Err(Wrong::Refused(why)) => {
+                    let agent = by.agent;
+                    self.keep(move |hub| hub.refused(agent, why)).await;
+                    return Ok(());
+                }
             };
             let request = asked.seq;
             let handled = blocking(&self.hub, move |hub| hub.handled(request, step, &known)).await;
@@ -153,9 +177,10 @@ impl Engine {
     async fn step(
         &self,
         asked: &Asked,
+        by: &By,
         wrong: Option<&str>,
         stopping: &mut watch::Receiver<bool>,
-    ) -> Result<Result<(Step, Vec<Project>), Problem>, Stopping> {
+    ) -> Result<Result<(Step, Vec<Project>), Wrong>, Stopping> {
         let (places, env, told) = (self.places.clone(), self.env.clone(), asked.clone());
         let wrong = wrong.map(str::to_string);
         let ready = blocking(&self.hub, move |hub| {
@@ -170,13 +195,15 @@ impl Engine {
             }
             anyhow::Ok((lead::options(&cwd, places.home.as_deref(), &places.data, &env, prompt), known))
         });
+        let failed = |why| Ok(Err(Wrong::Failed(why)));
         let (opts, known) = match ready.await.flatten() {
             Ok(r) => r,
-            Err(e) => return Ok(Err(problem(ProblemCode::Internal, &format!("{e:#}")))),
+            Err(e) => return failed(problem(ProblemCode::Internal, &format!("{e:#}"))),
         };
-        let (session, mut events) = match self.lead.start(opts).await {
+        let since = Instant::now();
+        let (session, mut events) = match self.start(by, opts).await {
             Ok(s) => s,
-            Err(e) => return Ok(Err(not_started(&e))),
+            Err(why) => return failed(why),
         };
         let turn = async {
             loop {
@@ -187,11 +214,10 @@ impl Engine {
                     }
                     Some(Event::Exited { stderr_tail, .. }) => {
                         events.close();
-                        return Err(exited(&stderr_tail));
+                        return Err(exited(by.agent, &stderr_tail));
                     }
-                    Some(Event::Drift(d)) => tracing::warn!(?d, "the lead's agent spoke a newer protocol"),
-                    Some(_) => {}
-                    None => return Err(exited("")),
+                    Some(event) => self.learn(by, event).await,
+                    None => return Err(exited(by.agent, "")),
                 }
             }
         };
@@ -199,14 +225,21 @@ impl Engine {
             () = stopped(stopping) => None,
             t = tokio::time::timeout(STEP_TIME, turn) => Some(t),
         };
-        end(session, events).await;
-        let outcome = match turn {
-            None => return Err(Stopping),
-            Some(Err(_)) => return Ok(Err(problem(ProblemCode::AgentFailed, "It took longer than 3 minutes"))),
-            Some(Ok(Err(why))) => return Ok(Err(why)),
-            Some(Ok(Ok(o))) => o,
+        let unfinished = end(session, events).await;
+        let finished = match &turn {
+            Some(Ok(Ok(o))) => o.usage.as_ref(),
+            _ => unfinished.as_ref(),
         };
-        Ok(structured::<Step>(outcome).map(|step| (step, known)))
+        let (request, by) = (asked.seq, by.clone());
+        let used = finished.map(backends::used).unwrap_or_default();
+        let ms = u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX);
+        self.keep(move |hub| hub.lead_ran(request, by.clone(), ms, used.clone())).await;
+        match turn {
+            None => Err(Stopping),
+            Some(Err(_)) => failed(problem(ProblemCode::AgentFailed, "It took longer than 3 minutes")),
+            Some(Ok(Err(why))) => failed(why),
+            Some(Ok(Ok(o))) => Ok(structured::<Step>(o).map(|step| (step, known))),
+        }
     }
 
     /// Keep every task that can go on going, each run on its own.
@@ -252,7 +285,7 @@ impl Engine {
     }
 
     async fn work(&self, started: Started, mut stopping: watch::Receiver<bool>) -> Result<Ended, Stopping> {
-        let run = started.run;
+        let (run, by) = (started.run, started.by.clone());
         let failed = |why| Ok(RunEnd::Failed { why }.into());
         let (places, env) = (self.places.clone(), self.env.clone());
         let ready = blocking(&self.hub, move |hub| ready(hub, &started, &places, env)).await.flatten();
@@ -262,13 +295,16 @@ impl Engine {
         };
         // From before it starts: an answer or a stop can't come between.
         let mut news = self.hub.news();
-        let (session, mut events) = match self.agent.start(opts).await {
+        let (session, mut events) = match self.start(&by, opts).await {
             Ok(s) => s,
-            Err(e) => return failed(not_started(&e)),
+            Err(why) => return failed(why),
         };
-        let ended = self.follow(run, &own, &mut events, &mut news, &mut stopping).await;
-        end(session, events).await;
+        let ended = self.follow(run, &by, &own, &mut events, &mut news, &mut stopping).await;
+        let unfinished = end(session, events).await;
         let mut ended = ended?;
+        if ended.used.is_empty() {
+            ended.used = unfinished.as_ref().map(backends::used).unwrap_or_default();
+        }
         if let Some(w) = own.worktree {
             let git = Git { env: self.env.clone() };
             let looked = blocking(&self.hub, move |_| {
@@ -287,6 +323,7 @@ impl Engine {
     async fn follow(
         &self,
         run: u64,
+        by: &By,
         own: &Own,
         events: &mut Events,
         news: &mut watch::Receiver<u64>,
@@ -344,24 +381,35 @@ impl Engine {
                 }
                 Some(Event::Text(text)) => last_words = Some(text),
                 Some(Event::TurnEnded(outcome)) => {
-                    return match structured::<Report>(outcome) {
+                    let used = outcome.usage.as_ref().map(backends::used).unwrap_or_default();
+                    let ended = match structured::<Report>(outcome) {
                         Ok(report) => {
                             let report = Box::new(report);
                             let writeup = last_words.filter(|t| t.chars().count() >= WRITEUP);
-                            Ok(Ended { writeup, ..RunEnd::Reported { report }.into() })
+                            Ended { writeup, ..RunEnd::Reported { report }.into() }
                         }
-                        Err(why) => failed(why),
+                        Err(Wrong::Refused(why)) => Ended { refused: Some(why), ..RunEnd::Paused.into() },
+                        Err(Wrong::Failed(why)) => RunEnd::Failed { why }.into(),
                     };
+                    return Ok(Ended { used, ..ended });
                 }
-                Some(Event::Exited { stderr_tail, .. }) => {
+                Some(Event::Exited { stderr_tail, unfinished, .. }) => {
                     events.close();
-                    return failed(exited(&stderr_tail));
+                    let used = unfinished.as_ref().map(backends::used).unwrap_or_default();
+                    return Ok(Ended { used, ..RunEnd::Failed { why: exited(by.agent, &stderr_tail) }.into() });
                 }
-                Some(Event::Drift(d)) => tracing::warn!(?d, "a run's agent spoke a newer protocol"),
-                Some(_) => {}
-                None => return failed(exited("")),
+                Some(event) => self.learn(by, event).await,
+                None => return failed(exited(by.agent, "")),
             }
         }
+    }
+
+    /// Start what `by` says.
+    async fn start(&self, by: &By, mut opts: StartOptions) -> Result<(Box<dyn Session>, Events), Problem> {
+        opts.model = by.model.as_deref().map(Into::into);
+        opts.effort = by.effort.as_deref().map(Into::into);
+        let Some(agent) = self.agents.get(&by.agent) else { return Err(missing(by.agent)) };
+        agent.start(opts).await.map_err(|e| not_started(by.agent, &e))
     }
 
     /// Have the hub keep something that can't be lost, trying again while it can't be (a full disk).
@@ -456,36 +504,49 @@ async fn stopped(stopping: &mut watch::Receiver<bool>) {
 }
 
 /// End an agent, and be back once it and all it started are gone (one that went by itself has
-/// its `events` closed already).
-async fn end(session: Box<dyn Session>, mut events: Events) {
+/// its `events` closed already): what a turn that never ended had used.
+async fn end(session: Box<dyn Session>, mut events: Events) -> Option<TurnUsage> {
     session.stop().await;
-    let gone = async { while !matches!(events.recv().await, Some(Event::Exited { .. }) | None) {} };
-    if tokio::time::timeout(GONE, gone).await.is_err() {
+    let gone = async {
+        loop {
+            match events.recv().await {
+                Some(Event::Exited { unfinished, .. }) => return unfinished,
+                Some(_) => {}
+                None => return None,
+            }
+        }
+    };
+    let gone = tokio::time::timeout(GONE, gone).await;
+    gone.unwrap_or_else(|_| {
         tracing::warn!("an agent didn't go when stopped");
-    }
+        None
+    })
 }
 
 /// What an agent's turn was to end with, or why it didn't.
-fn structured<T: serde::de::DeserializeOwned>(outcome: TurnOutcome) -> Result<T, Problem> {
-    match outcome.trouble {
-        Some(Trouble::OutOfUsage(limit)) => return Err(problem(ProblemCode::OutOfUsage, &limit.message)),
-        Some(Trouble::SignedOut) => return Err(sign_in()),
-        _ => {}
+fn structured<T: serde::de::DeserializeOwned>(outcome: TurnOutcome) -> Result<T, Wrong> {
+    if let Some(trouble) = &outcome.trouble {
+        return Err(Wrong::Refused(backends::refusal(trouble)));
     }
     let said = outcome.result.unwrap_or_default();
-    match outcome.structured {
-        Some(json) => serde_json::from_value(json)
-            .map_err(|e| problem(ProblemCode::AgentFailed, &format!("Its answer wasn't in the form asked for: {e}"))),
-        None if outcome.is_error && !said.trim().is_empty() => Err(problem(ProblemCode::AgentFailed, said.trim())),
-        None => Err(problem(ProblemCode::AgentFailed, "It ended without an answer")),
-    }
+    let why = match outcome.structured {
+        Some(json) => match serde_json::from_value(json) {
+            Ok(answer) => return Ok(answer),
+            Err(e) => format!("Its answer wasn't in the form asked for: {e}"),
+        },
+        None if outcome.is_error && !said.trim().is_empty() => said.trim().to_string(),
+        None => "It ended without an answer".into(),
+    };
+    Err(Wrong::Failed(problem(ProblemCode::AgentFailed, &why)))
 }
 
-fn not_started(e: &AgentError) -> Problem {
+fn missing(agent: AgentId) -> Problem {
+    problem(ProblemCode::NoAgent, &format!("{} isn't installed on this Mac, or Pico can't find it", agent.name()))
+}
+
+fn not_started(agent: AgentId, e: &AgentError) -> Problem {
     match e {
-        AgentError::Spawn { source, .. } if source.kind() == std::io::ErrorKind::NotFound => {
-            problem(ProblemCode::NoAgent, "Claude Code isn't installed on this Mac, or Pico can't find it")
-        }
+        e if e.is_missing() => missing(agent),
         AgentError::Spawn { program, source } => {
             problem(ProblemCode::NoAgent, &format!("{program} couldn't start: {source}"))
         }
@@ -494,23 +555,15 @@ fn not_started(e: &AgentError) -> Problem {
 }
 
 /// An agent that went before it was done, `stderr` its last words.
-fn exited(stderr: &str) -> Problem {
-    if signed_out(stderr) {
-        return sign_in();
-    }
-    match stderr.trim() {
-        "" => problem(ProblemCode::AgentFailed, "Claude Code stopped before it was done"),
-        said => problem(ProblemCode::AgentFailed, &format!("Claude Code stopped before it was done: {said}")),
-    }
-}
-
-fn signed_out(said: &str) -> bool {
-    let said = said.to_lowercase();
-    said.contains("/login") || said.contains("not logged in")
-}
-
-fn sign_in() -> Problem {
-    problem(ProblemCode::SignedOut, "Claude Code isn't signed in: run claude in a terminal, and sign in there")
+fn exited(agent: AgentId, stderr: &str) -> Problem {
+    let stopped = format!("{} stopped before it was done", agent.name());
+    problem(
+        ProblemCode::AgentFailed,
+        &match stderr.trim() {
+            "" => stopped,
+            said => format!("{stopped}: {said}"),
+        },
+    )
 }
 
 fn problem(code: ProblemCode, message: &str) -> Problem {

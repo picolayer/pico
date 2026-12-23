@@ -3,8 +3,8 @@
 
 use anyhow::{Context as _, Result, bail};
 use pico_protocol::{
-    Answer, Attachment, Card, CardContent, Entity, Health, Heard, Key, Listening, Message, Patch, Problem, Request,
-    Say, SetField, Snooze, Task, TextHash, View,
+    Agent, AgentId, Answer, Attachment, Attended, Card, CardContent, Entity, Health, Heard, Key, Listening, Message,
+    Patch, Problem, Request, Say, SetField, Snooze, Spending, Task, TextHash, View,
 };
 use serde::de::DeserializeOwned;
 use std::io::{BufRead as _, BufReader};
@@ -141,6 +141,38 @@ impl Client {
     /// Stop a task.
     pub fn stop_task(&self, key: &Key) -> Result<Task> {
         read(self.post(&format!("/v1/tasks/{key}/stop")).send_empty()?)
+    }
+
+    /// Have a task go on with what's kept for critical work.
+    pub fn run_now(&self, key: &Key) -> Result<Task> {
+        read(self.post(&format!("/v1/tasks/{key}/now")).send_empty()?)
+    }
+
+    /// Have the hub ask the agents' programs, soon, whose accounts they're signed in to.
+    pub fn look(&self) -> Result<()> {
+        taken(self.post("/v1/agents/look").send_empty()?)?;
+        Ok(())
+    }
+
+    /// Open the agent's own sign-in, on the hub's machine.
+    pub fn sign_in(&self, agent: AgentId) -> Result<Agent> {
+        read(self.post(&format!("/v1/agents/{agent}/sign-in")).send_empty()?)
+    }
+
+    /// Go on now with what waits for the agent's usage.
+    pub fn resume(&self, agent: AgentId) -> Result<Agent> {
+        read(self.post(&format!("/v1/agents/{agent}/resume")).send_empty()?)
+    }
+
+    /// You spent time on something.
+    pub fn attend(&self, spent: &Attended) -> Result<()> {
+        taken(self.post("/v1/attention").send_json(spent)?)?;
+        Ok(())
+    }
+
+    /// Where usage and time went over the last `days`.
+    pub fn usage(&self, days: u32) -> Result<Spending> {
+        read(self.get(&format!("/v1/usage?days={days}")).call()?)
     }
 
     /// Ask the hub to stop: it finishes what's under way, ends the streams and exits.

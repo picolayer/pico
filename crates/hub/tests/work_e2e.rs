@@ -5,12 +5,14 @@
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 
 use pico_client::Client;
-use pico_protocol::{Answer, Card, Handling, ProblemCode, TaskState, View};
+use pico_protocol::{AgentId, Answer, Card, Handling, Login, Out, ProblemCode, TaskState, View, WaitsFor};
+use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
 const STAND_IN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/acting-claude");
+const CODEX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/acting-codex");
 
 /// A hub running over a home folder of its own.
 struct Running {
@@ -27,11 +29,18 @@ impl Drop for Running {
 
 /// Start the hub at home in `home`, `claude` its command for agents.
 fn start(home: &Path, claude: &str) -> Running {
+    start_with(home, claude, None)
+}
+
+/// The same, with `codex` the command of the other agent.
+fn start_with(home: &Path, claude: &str, codex: Option<&str>) -> Running {
     let dir = home.join("data");
     let _ = std::fs::remove_file(dir.join("hub.json"));
     let child = Command::new(env!("CARGO_BIN_EXE_pico-hub"))
         .args(["serve", "--dir", dir.to_str().unwrap(), "--port", "0"])
         .env("PICO_CLAUDE", claude)
+        // Never the real one, whatever this Mac has.
+        .env("PICO_CODEX", codex.unwrap_or("off"))
         .env("PICO_WORK", home.join("work"))
         .env("PICO_HOLD_MS", "50")
         .env("HOME", home)
@@ -174,17 +183,70 @@ fn stopped_work_ends_and_so_does_a_hub_with_work_going() {
 #[test]
 fn why_nothing_was_done_is_said_as_a_code_and_can_be_tried_again() {
     let (_tmp, home, _) = home();
-    let hub = start(&home, STAND_IN);
-    let said = hub.client.say("usage").unwrap();
-    assert_eq!(hub.failure(), ProblemCode::OutOfUsage);
-    assert_eq!(hub.client.retry(&said.key).unwrap().handling, Some(Handling::Waiting));
-    assert_eq!(hub.failure(), ProblemCode::OutOfUsage);
-    hub.client.say("sign me in").unwrap();
-    assert_eq!(hub.failure(), ProblemCode::SignedOut);
-    drop(hub);
     let hub = start(&home, "/nowhere/claude");
-    hub.client.say("hello").unwrap();
+    let said = hub.client.say("hello").unwrap();
     assert_eq!(hub.failure(), ProblemCode::NoAgent);
+    assert_eq!(hub.client.retry(&said.key).unwrap().handling, Some(Handling::Waiting));
+    assert_eq!(hub.failure(), ProblemCode::NoAgent);
+}
+
+/// The accounts the stand-ins are signed in to, from here on.
+fn accounts(home: &Path, accounts: &serde_json::Value) {
+    std::fs::write(home.join("acting.json"), accounts.to_string()).unwrap();
+}
+
+#[test]
+fn out_of_usage_the_work_waits_and_goes_on_when_it_s_back() {
+    let (_tmp, home, _) = home();
+    let back = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 3600;
+    accounts(&home, &json!({"claude": {"used": [100, 40], "back": back}}));
+    let hub = start(&home, STAND_IN);
+    hub.client.say("make it").unwrap();
+    let view = hub.until("waiting", |v| v.requests[0].waits.is_some());
+    let claude = &view.agents[0];
+    assert_eq!((claude.windows[0].minutes, claude.windows[0].used), (300, 100));
+    let until = i64::try_from(back).unwrap() * 1000;
+    assert_eq!(claude.out, Some(Out { until, known: true, back: false }));
+    assert!(view.cards.is_empty());
+    accounts(&home, &json!({"claude": {"used": [3, 40]}}));
+    hub.client.resume(AgentId::Claude).unwrap();
+    let view = hub.task_is(TaskState::Done);
+    assert_eq!((view.agents[0].out, view.requests[0].waits), (None, None));
+    let went = hub.client.usage(1).unwrap();
+    assert_eq!((went.all.cost, went.all.tokens()), (240_000, 2 * 26_540), "the lead's and the run's");
+}
+
+#[test]
+fn signed_out_the_work_waits_until_the_agent_s_own_sign_in_is_done() {
+    let (_tmp, home, _) = home();
+    accounts(&home, &json!({"claude": {"signed_in": false}}));
+    let hub = start(&home, STAND_IN);
+    hub.client.say("make it").unwrap();
+    let on = |v: &View| v.requests[0].waits.map(|w| w.on);
+    let view = hub.until("waiting", |v| on(v) == Some(WaitsFor::SignIn));
+    assert_eq!(view.agents[0].seen.login, Login::SignedOut);
+    assert!(hub.client.sign_in(AgentId::Claude).unwrap().signing_in);
+    let view = hub.task_is(TaskState::Done);
+    assert_eq!(view.agents[0].seen.who.as_deref(), Some("ana@example.com"));
+}
+
+#[test]
+fn with_codex_the_only_one_here_it_does_all_of_it() {
+    let (_tmp, home, repo) = home();
+    let hub = start_with(&home, "off", Some(CODEX));
+    hub.client.say("make it in shop").unwrap();
+    let view = hub.task_is(TaskState::Done);
+    assert_eq!(git(&repo, &["log", "--format=%s", "-1", "--branches=pico/*"]), "Make it");
+    let codex = view.agents.iter().find(|a| a.id == AgentId::Codex).unwrap();
+    assert_eq!((codex.seen.login, codex.seen.model.as_deref()), (Login::SignedIn, Some("gpt-5.5-codex")));
+    assert_eq!(codex.windows.iter().map(|w| w.used).collect::<Vec<_>>(), [21, 40]);
+    let went = hub.client.usage(1).unwrap().all;
+    assert!(went.uncosted && went.cost == 0 && went.tokens() == 2 * 26_540, "{went:?}");
+    hub.client.say("run the tests").unwrap();
+    let asks = hub.until("asked", |v| v.cards.iter().any(|c| c.content.title.contains("cargo test"))).cards;
+    let asks = asks.iter().find(|c| c.content.title.contains("cargo test")).unwrap();
+    hub.choose(asks, "Allow");
+    hub.until("done", |v| v.cards.iter().any(|c| c.content.summary.as_deref() == Some("The tests pass")));
 }
 
 #[test]

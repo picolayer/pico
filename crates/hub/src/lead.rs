@@ -10,7 +10,7 @@ use crate::report::schema_of;
 use crate::words::line;
 use crate::work::Job;
 use pico_agents::{Access, StartOptions};
-use pico_protocol::TaskState;
+use pico_protocol::{Priority, TaskState};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
@@ -43,6 +43,32 @@ pub struct Start {
     /// The project it's in, named as in PROJECTS. Leave it out when it isn't about one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<String>,
+    /// How soon it's needed, only when the user says so: "p0" when it can't wait (something is
+    /// broken for people right now, or they say it's urgent), "p1" when it comes before other
+    /// work, "p3" when it can wait. Leave it out otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<Urgency>,
+}
+
+/// [`Priority`], as the lead's form has it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Urgency {
+    P0,
+    P1,
+    P2,
+    P3,
+}
+
+impl From<Urgency> for Priority {
+    fn from(u: Urgency) -> Priority {
+        match u {
+            Urgency::P0 => Priority::P0,
+            Urgency::P1 => Priority::P1,
+            Urgency::P2 => Priority::P2,
+            Urgency::P3 => Priority::P3,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

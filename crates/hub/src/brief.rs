@@ -68,7 +68,7 @@ pub fn prompt(job: &Job, said: &str, files: &[String]) -> String {
                     if i + 1 == before.len() { whole } else { crate::words::lines(&whole, EARLIER).unwrap_or(whole) }
                 }
                 Some(RunEnd::Failed { why }) => format!("It went wrong, and left no report: {}", why.message),
-                Some(RunEnd::CutOff) => "It was cut off, and left no report.".into(),
+                Some(RunEnd::CutOff | RunEnd::Paused) => "It was cut off, and left no report.".into(),
                 Some(RunEnd::Stopped) | None => "It was stopped, and left no report.".into(),
             };
             let _ = write!(p, "\n## Session {}\n{left}\n", i + 1);

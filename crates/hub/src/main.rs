@@ -8,17 +8,21 @@
 //! tests set less). `PICO_MAX_FILE` (or `--max-file`) the largest file it keeps, in bytes (1 GiB
 //! unless set; tests set less).
 //!
-//! `PICO_CLAUDE` (or `--claude`) is the Claude Code command that does the work: `claude`, as your
-//! login shell finds it, unless set; `off` for none, and what you say is only kept. `PICO_WORK` (or
+//! `PICO_CLAUDE` and `PICO_CODEX` (or `--claude`, `--codex`) are the commands of the agents that do
+//! the work: `claude` and `codex`, as your login shell finds them, unless set; `off` for one that's
+//! never run. With both off, what you say is only kept. `PICO_WORK` (or
 //! `--work`) is where the work is done: `~/.pico`, or `work` in DIR when DIR isn't the usual one.
 
 use anyhow::{Context as _, Result};
 use clap::{Args, Parser, Subcommand};
-use pico_hub::{Engine, HOLD_MS, Hub, Places, default_dir, server};
+use pico_hub::{Engine, HOLD_MS, Hub, OFF, Places, Programs, default_dir, server};
 use pico_protocol::{CardContent, Entity, Heard, Listening, SetField};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+/// Claude Code's command, unless told.
+const CLAUDE: &str = "claude";
 
 /// The examples `pico-hub demo` puts up.
 const DEMO: &str = include_str!("demo.json");
@@ -61,9 +65,13 @@ struct Serve {
     /// The largest file it keeps, in bytes (1 GiB unless set; tests set less).
     #[arg(long, env = "PICO_MAX_FILE")]
     max_file: Option<u64>,
-    /// The Claude Code command that does the work (`off`: none, what you say is only kept).
-    #[arg(long, env = "PICO_CLAUDE", default_value = "claude")]
+    /// The Claude Code command (`off`: it's never run).
+    #[arg(long, env = "PICO_CLAUDE", default_value = CLAUDE)]
     claude: String,
+    /// The Codex command (`off`: it's never run). Unless set, `codex`, or `off` when `--claude` is
+    /// set: with a stand-in for one, the real other is never run.
+    #[arg(long, env = "PICO_CODEX")]
+    codex: Option<String>,
     /// Where the work is done: worktrees, and folders for what's made (`~/.pico`, unless DIR isn't
     /// the usual one: then `work` in it).
     #[arg(long, env = "PICO_WORK")]
@@ -110,10 +118,11 @@ fn serve(dir: &Path, args: &Serve) -> Result<()> {
     std::fs::write(&tmp, serde_json::to_string(&Listening { port })?)?;
     std::fs::rename(&tmp, &listening)?;
     tracing::info!(port, dir = %dir.display(), "listening");
-    let engine = (args.claude != "off").then(|| {
+    let codex = args.codex.clone().unwrap_or_else(|| if args.claude == CLAUDE { "codex".into() } else { OFF.into() });
+    let programs = Programs { claude: args.claude.clone(), codex };
+    let engine = (programs.claude != OFF || programs.codex != OFF).then(|| {
         let places = Places::usual(dir.to_path_buf(), args.work.clone().unwrap_or_else(|| work_dir(dir)));
-        let program = args.claude.clone();
-        Box::new(move |hub| Engine::claude(hub, &program, places)) as server::MakeEngine
+        Box::new(move |hub| Engine::with(hub, &programs, places)) as server::MakeEngine
     });
     let served = tokio::runtime::Builder::new_multi_thread()
         .enable_all()

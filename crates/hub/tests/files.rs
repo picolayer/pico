@@ -42,7 +42,7 @@ fn bytes_of(kept: Kept) -> Vec<u8> {
 }
 
 fn said(text: &str, files: Vec<Attachment>, about: &[&str]) -> Say {
-    Say { text: text.into(), files, about: about.iter().map(|k| key(k)).collect() }
+    Say { text: text.into(), files, about: about.iter().map(|k| key(k)).collect(), ..Say::default() }
 }
 
 #[test]

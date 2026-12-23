@@ -4,9 +4,16 @@
 
 #![allow(clippy::unwrap_used, reason = "tests and benchmarks should fail loudly")]
 
+mod pico;
+
+use pico::Pico;
+use pico_agents::Backend;
 use pico_agents::scripted::{Script, ScriptedBackend};
-use pico_hub::{Engine, Hub, Places};
-use pico_protocol::{Answer, Block, CardContent, CardKind, CardOption, Key, Priority, TaskState};
+use pico_hub::{Backends, Engine, Hub, Places};
+use pico_protocol::{
+    AgentId, AgentSettings, Answer, Attended, Attention, Block, CardContent, CardKind, CardOption, Key, Priority,
+    TaskState,
+};
 use serde_json::json;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -112,10 +119,12 @@ async fn pico_adds_little_to_the_time_its_agents_take() {
         hub.say(&format!("request number {i}: fix the flaky test in ingest")).unwrap();
     }
     hub.act(true).unwrap();
-    let (lead, agent) = (ScriptedBackend::named("lead"), ScriptedBackend::new());
+    let mut agent = ScriptedBackend::new();
+    let lead = agent.lookers();
     let root = dir.path().canonicalize().unwrap();
     let places = Places { work: root.join("work"), data: root.join("data"), home: None, code: vec![] };
-    let engine = Engine::new(Arc::clone(&hub), Arc::new(lead.clone()), Arc::new(agent.clone()), places);
+    let agents = Backends::from([(AgentId::Claude, Arc::new(agent.clone()) as Arc<dyn Backend>)]);
+    let engine = Engine::new(Arc::clone(&hub), agents, places);
     let (stopping, stopped) = watch::channel(false);
     let engine = tokio::spawn(engine.run(stopped));
     let step = |n: usize| {
@@ -163,4 +172,77 @@ async fn pico_adds_little_to_the_time_its_agents_take() {
     assert!(view < Duration::from_millis(50), "reading the view: {view:?} (budget 50 ms)");
     stopping.send_replace(true);
     engine.await.unwrap();
+}
+
+/// Your say to its work done, for what's urgent, with hundreds of tasks waiting for what's kept
+/// for it: each of them is looked at whenever something may start.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "measures; run in release with --ignored"]
+async fn hundreds_of_waiting_tasks_don_t_hold_up_what_can_start() {
+    let pico = Pico::new();
+    pico.hub.set_agents(AgentSettings { keep: 50, ..AgentSettings::default() }).unwrap();
+    let work = |priority: &str| json!({"title": "Tidy up", "instructions": "Do it well.", "priority": priority});
+    let nearly_out = pico_agents::Window { minutes: 300, used: 90, resets_at: None };
+    for round in 0..65 {
+        let step = json!({"reply": "On it.", "start": vec![work("p2"); 8]});
+        pico.lead.push(Script::new().turn(|t| t.windows(std::slice::from_ref(&nearly_out)).end(step)));
+        pico.hub.say("tidy up").unwrap();
+        pico.until("all waiting", |v| v.tasks.len() == (round + 1) * 8 && v.tasks.iter().all(|t| t.waits.is_some()))
+            .await;
+    }
+    let mut times = vec![];
+    for _ in 0..100 {
+        pico.lead_says(json!({"reply": "On it.", "start": [work("p0")]}));
+        pico.agent.push(Script::new().turn(|t| t.end(pico::done("Done"))));
+        let before = pico.hub.view().tasks[0].seq;
+        let start = Instant::now();
+        pico.hub.say("now").unwrap();
+        while {
+            let first = pico.hub.view().tasks.swap_remove(0);
+            first.seq == before || first.state != TaskState::Done
+        } {
+            assert!(start.elapsed() < Duration::from_secs(10), "it isn't done");
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        times.push(start.elapsed());
+    }
+    times.sort();
+    let through = times[95];
+    let waiting = pico.hub.view().tasks.iter().filter(|t| t.waits.is_some()).count();
+    eprintln!("say to done with {waiting} tasks waiting p95 {through:?}");
+    assert_eq!(waiting, 520);
+    assert!(through < Duration::from_millis(100), "with {waiting} waiting: {through:?} (budget 100 ms)");
+}
+
+/// Where a busy month went: some two thousand tasks, each with a card you read.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "measures; run in release with --ignored"]
+async fn where_a_month_went_is_there_at_once() {
+    let mut pico = Pico::new();
+    for name in ["shop", "site", "docs"] {
+        pico.repo(name);
+    }
+    let work = json!({"title": "Fix the flaky test in ingest", "instructions": "Do it well."});
+    for round in 0..240 {
+        for _ in 0..8 {
+            pico.agent.push(Script::new().turn(|t| t.end(pico::done("Fixed"))));
+        }
+        pico.lead_says(json!({"reply": "On it.", "start": vec![work.clone(); 8]}));
+        pico.hub.say("fix the flaky tests").unwrap();
+        pico.until("done", |v| v.cards.len() == 8 && v.tasks.iter().all(|t| t.state == TaskState::Done)).await;
+        for card in pico.hub.view().cards {
+            let ms = 3_000 + round;
+            pico.hub.attend(Attended { on: card.key.clone(), how: Attention::Read, ms }).unwrap();
+            pico.answer(&card, Answer::Done);
+        }
+        pico.later(Duration::from_secs(3 * 3600 - 60));
+    }
+    pico.restart().await;
+    let went = pico.hub.spending(30);
+    assert_eq!(went.all.cost, (240 + 240 * 8) * 10_000);
+    let report = p95(200, || {
+        std::hint::black_box(pico.hub.spending(30));
+    });
+    eprintln!("where {} tasks went p95 {report:?}", 240 * 8);
+    assert!(report < Duration::from_millis(20), "where a month went: {report:?} (budget 20 ms)");
 }

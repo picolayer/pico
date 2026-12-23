@@ -4,7 +4,10 @@
 use crate::report::Report;
 use crate::worktree::Worktree;
 use anyhow::{Context as _, Result, bail};
-use pico_protocol::{Answer, Attachment, CardContent, Entity, EntityKey, FieldValue, Heard, Problem, Text};
+use pico_protocol::{
+    AgentId, AgentSettings, Answer, Attachment, Attention, CardContent, Entity, EntityKey, FieldValue, Heard, Key,
+    Priority, Problem, Seen, Text, Waits, Window,
+};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -49,6 +52,9 @@ pub enum Kind {
         files: Vec<Attachment>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         about: Vec<EntityKey>,
+        /// How long you were writing it, in ms.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wrote_ms: Option<u64>,
     },
     /// Someone said something elsewhere (Slack, GitHub): a message, `m` and this event's number.
     Heard { message: Heard },
@@ -158,6 +164,9 @@ pub enum Kind {
         repo: Option<PathBuf>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         project: Option<EntityKey>,
+        /// How soon it's needed, when you said it's more or less so than most.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        priority: Option<Priority>,
     },
     /// The task's next run has this to go on: your answer, a next step you took, more you said.
     TaskTold {
@@ -180,13 +189,62 @@ pub enum Kind {
     RunStarted {
         #[serde(with = "task_key")]
         task: u64,
+        /// What runs it, and as whom (none: Claude Code, before there were others).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        by: Option<By>,
     },
     /// The run is over: how it ended.
     RunEnded {
         #[serde(with = "run_key")]
         run: u64,
         end: RunEnd,
+        /// What it used, as far as its agent said.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        used: Vec<Used>,
     },
+    /// The lead ran on something you said: with what, for how long, and what that used.
+    LeadRan {
+        #[serde(with = "message_key")]
+        request: u64,
+        by: By,
+        ms: u64,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        used: Vec<Used>,
+    },
+    /// A task, or something you said, could go on but for an agent: why it waits, or (none) that
+    /// it no longer does.
+    Waiting {
+        what: Key,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        on: Option<Waits>,
+    },
+    /// You had the task go on with what's kept for critical work.
+    TaskNow {
+        #[serde(with = "task_key")]
+        task: u64,
+    },
+    /// What an agent's program says of itself now, all of it.
+    AgentSeen { agent: AgentId, seen: Seen },
+    /// Where an agent's plan stands now, all of it.
+    UsageSeen { agent: AgentId, windows: Vec<Window> },
+    /// An agent's account is out of usage; it's tried again at `until`, when it's back (`known`) or
+    /// may be.
+    OutOfUsage { agent: AgentId, until: i64, known: bool },
+    /// An agent's usage starts over: a window's time came, or (by you) it's to be tried again
+    /// whatever was known.
+    UsageBack { agent: AgentId },
+    /// You asked to sign in to an agent again.
+    SignInAsked { agent: AgentId },
+    /// Its sign-in is over: why it didn't work, or none.
+    SignInEnded {
+        agent: AgentId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        problem: Option<Problem>,
+    },
+    /// Which agent does what, from here on, all of it.
+    AgentsSet { settings: AgentSettings },
+    /// You spent time on something: a card, a task, something you said.
+    Attended { on: Key, how: Attention, ms: u64 },
     /// What a run asked to do was allowed or not, by your answer to its card.
     PermissionAnswered {
         #[serde(with = "run_key")]
@@ -198,6 +256,42 @@ pub enum Kind {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         kind: Option<String>,
     },
+}
+
+/// What ran something: which agent, on what, and whose account it used.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct By {
+    pub agent: AgentId,
+    /// The model and effort it was told to use (none: its own default).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<Arc<str>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effort: Option<Arc<str>>,
+    /// The account, when its agent said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub who: Option<Arc<str>>,
+}
+
+/// What something used of one model, as its agent said.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Used {
+    pub model: Arc<str>,
+    /// Tokens read, not from the cache, and written.
+    pub input: u64,
+    pub output: u64,
+    /// Tokens read from the cache, and put in it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cache_read: u64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub cache_write: u64,
+    /// What the agent said it cost, in millionths of a dollar (none: it didn't).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<u64>,
+}
+
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes a reference")]
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 /// The work a card is from, and what its options do once your answer counts.
@@ -253,6 +347,9 @@ pub enum RunEnd {
     CutOff,
     /// You stopped its task.
     Stopped,
+    /// Its agent could do no more for now (out of usage, signed out): its task goes on when one
+    /// can.
+    Paused,
 }
 
 /// What the log names by its key (`"card":"c34"`), held here by its event's number: written and
@@ -311,6 +408,17 @@ impl Kind {
             Kind::RunStarted { .. } => "run_started",
             Kind::RunEnded { .. } => "run_ended",
             Kind::PermissionAnswered { .. } => "permission_answered",
+            Kind::LeadRan { .. } => "lead_ran",
+            Kind::Waiting { .. } => "waiting",
+            Kind::TaskNow { .. } => "task_now",
+            Kind::AgentSeen { .. } => "agent_seen",
+            Kind::UsageSeen { .. } => "usage_seen",
+            Kind::OutOfUsage { .. } => "out_of_usage",
+            Kind::UsageBack { .. } => "usage_back",
+            Kind::SignInAsked { .. } => "sign_in_asked",
+            Kind::SignInEnded { .. } => "sign_in_ended",
+            Kind::AgentsSet { .. } => "agents_set",
+            Kind::Attended { .. } => "attended",
         }
     }
 }
@@ -438,8 +546,23 @@ mod tests {
     fn what_you_said_before_files_and_mentions_loads_as_it_was_and_is_written_so_again() {
         let old = r#"{"type":"said","text":"fix the flaky test"}"#;
         let kind = serde_json::from_str::<Kind>(old).unwrap();
-        assert_eq!(kind, Kind::Said { text: "fix the flaky test".into(), files: vec![], about: vec![] });
+        assert_eq!(
+            kind,
+            Kind::Said { text: "fix the flaky test".into(), files: vec![], about: vec![], wrote_ms: None }
+        );
         assert_eq!(serde_json::to_string(&kind).unwrap(), old);
+    }
+
+    #[test]
+    fn work_done_before_its_usage_was_kept_loads_as_it_was_and_is_written_so_again() {
+        for old in [
+            r#"{"type":"task_started","title":"Fix it","instructions":"Do it well.","request":"m1"}"#,
+            r#"{"type":"run_started","task":"t2"}"#,
+            r#"{"type":"run_ended","run":"r3","end":{"how":"cut_off"}}"#,
+        ] {
+            let kind = serde_json::from_str::<Kind>(old).unwrap();
+            assert_eq!(serde_json::to_string(&kind).unwrap(), old);
+        }
     }
 
     #[test]

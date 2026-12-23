@@ -1,12 +1,14 @@
 //! Everything clients show, built from the log: what you said, the cards in the inbox, and the
 //! entities they're about. Each event changes at most one item, named by its key.
 
+use crate::accounts::Accounts;
 use crate::cards::{Cards, Due};
 use crate::events::{Event, Kind};
 use crate::requests::Requests;
+use crate::spend::Spend;
 use crate::work::Work;
 use crate::world::World;
-use pico_protocol::{Card, Entity, EntityKey, Item, Key, Message, Patch, View};
+use pico_protocol::{AgentId, AgentSettings, Card, Entity, EntityKey, Item, Key, Message, Patch, View};
 use std::collections::{BTreeMap, HashMap};
 
 #[derive(Default)]
@@ -14,7 +16,10 @@ pub struct Model {
     pub requests: Requests,
     pub cards: Cards,
     pub work: Work,
+    pub accounts: Accounts,
+    pub spend: Spend,
     world: World,
+    settings: AgentSettings,
     cursor: u64,
     /// The last event that touched each item, both ways: what a client catching up needs, in the
     /// order it needs it, without reading the log.
@@ -41,13 +46,25 @@ impl Model {
             }
             self.last_changes.insert(e.seq, key);
         }
+        if let Kind::AgentsSet { settings } = &e.kind {
+            self.settings = settings.clone();
+        }
+        let resume = self.agents().resume;
         let changed = self.world.apply(e);
         let key = self
             .requests
             .apply(e)
             .or(changed)
             .or_else(|| self.work.apply(e))
-            .or_else(|| self.cards.apply(e, &self.world))?;
+            .or_else(|| self.cards.apply(e, &self.world))
+            .or_else(|| self.accounts.apply(e, resume));
+        if let Kind::RunEnded { run, end, .. } = &e.kind
+            && let Some(by) = self.work.by(*run)
+        {
+            self.accounts.went_well(by.agent, end);
+        }
+        self.spend.apply(e, &self.work);
+        let key = key?;
         Some(Patch { cursor: e.seq, value: self.item(&key), key })
     }
 
@@ -57,6 +74,7 @@ impl Model {
             Key::Message(seq) => self.requests.get(*seq).map(|r| Item::Request(r.clone())),
             Key::Card(seq) => self.cards.get(*seq).map(|c| Item::Card(c.clone())),
             Key::Task(seq) => self.work.job(*seq).map(|j| Item::Task(j.task.clone())),
+            Key::Agent(id) => Some(Item::Agent(self.accounts.get(*id).agent.clone())),
             Key::Entity(k) => self.world.entity(k).map(|e| Item::Entity(e.clone())),
             // A run shows in its task.
             Key::Run(_) => None,
@@ -67,7 +85,7 @@ impl Model {
     pub fn card(&self, key: &Key) -> Option<&Card> {
         match key {
             Key::Card(seq) => self.cards.get(*seq),
-            Key::Message(_) | Key::Task(_) | Key::Run(_) | Key::Entity(_) => None,
+            Key::Message(_) | Key::Task(_) | Key::Run(_) | Key::Agent(_) | Key::Entity(_) => None,
         }
     }
 
@@ -80,14 +98,25 @@ impl Model {
         if let Key::Message(seq) = key { self.world.message(*seq) } else { None }
     }
 
-    /// When the next card's time comes (a hold ending, a snooze over), if any's will.
+    /// When the next time comes for something by itself (a hold ending, a snooze over, usage
+    /// back), if any will.
     pub fn next_time(&self) -> Option<i64> {
-        self.cards.next_time()
+        self.cards.next_time().into_iter().chain(self.accounts.next_time(self.agents().resume)).min()
     }
 
     /// The card whose time came first, if one's has come by `now`.
     pub fn next_due(&self, now: i64) -> Option<Due> {
         self.cards.next_due(now)
+    }
+
+    /// The agent whose usage is back by `now`, if one's is.
+    pub fn next_back(&self, now: i64) -> Option<AgentId> {
+        self.accounts.next_due(now, self.agents().resume)
+    }
+
+    /// Which agent does what.
+    pub fn agents(&self) -> &AgentSettings {
+        &self.settings
     }
 
     /// What changed after `cursor`: each item touched since, as it is now, in the order of its
@@ -111,6 +140,7 @@ impl Model {
             requests: self.requests.newest(),
             tasks: self.work.view(),
             entities: self.world.entities(),
+            agents: self.accounts.known().cloned().collect(),
         }
     }
 
@@ -121,14 +151,28 @@ impl Model {
             Kind::Handled { request, .. } | Kind::NotHandled { request, .. } | Kind::Retried { request } => {
                 Key::Message(*request)
             }
-            Kind::Heard { .. } | Kind::Acting { .. } => return None,
+            Kind::Heard { .. }
+            | Kind::Acting { .. }
+            | Kind::LeadRan { .. }
+            | Kind::AgentsSet { .. }
+            | Kind::Attended { .. } => {
+                return None;
+            }
+            Kind::Waiting { what, .. } => what.clone(),
+            Kind::AgentSeen { agent, .. }
+            | Kind::UsageSeen { agent, .. }
+            | Kind::OutOfUsage { agent, .. }
+            | Kind::UsageBack { agent }
+            | Kind::SignInAsked { agent }
+            | Kind::SignInEnded { agent, .. } => Key::Agent(*agent),
             Kind::Claimed { entity } => Key::Entity(entity.key.clone()),
             Kind::Reported { person, .. } => Key::Entity(person.clone()),
             Kind::TaskStarted { .. } => Key::Task(e.seq),
             Kind::TaskTold { task, .. }
             | Kind::TaskStopped { task }
             | Kind::TaskPlaced { task, .. }
-            | Kind::RunStarted { task } => Key::Task(*task),
+            | Kind::TaskNow { task }
+            | Kind::RunStarted { task, .. } => Key::Task(*task),
             Kind::RunEnded { run, .. } | Kind::PermissionAnswered { run, .. } => {
                 self.work.job_of(*run)?.task.key.clone()
             }

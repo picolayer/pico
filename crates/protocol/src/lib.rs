@@ -7,11 +7,16 @@ use std::fmt;
 use std::str::FromStr;
 use std::sync::Arc;
 
+mod agents;
 pub mod check;
 mod file;
 mod text;
 mod work;
 
+pub use agents::{
+    Agent, AgentId, AgentSettings, Amount, Attended, Attention, Login, MAX_KEEP, MAX_LOOK_MS, Model, Out, Role, RunsOn,
+    Seen, Spending, Spent, Waits, WaitsFor, Window,
+};
 pub use file::{Attachment, FileHash, MAX_FILE, MAX_FILE_NAME, MAX_FILES, MAX_MENTIONS, OCTET_STREAM, media_type};
 pub use text::{INLINE_TEXT, MAX_TEXT, NotAHash, PREVIEW, Text, TextHash};
 pub use work::{Handling, TASK_LIMIT, Task, TaskState, newest_tasks};
@@ -19,14 +24,15 @@ pub use work::{Handling, TASK_LIMIT, Task, TaskState, newest_tasks};
 /// What names an item in the view, everywhere (the API's paths, patches, the log): `c` and the
 /// sequence number of the event that put a card up (`c34`), `m` and that of a message (`m12`:
 /// something you said, or heard from elsewhere), `t` and that of a task (`t15`), `r` and that of
-/// one of its runs (`r16`), or an entity's own key (`person:U0123`). Written and read as that
-/// string.
+/// one of its runs (`r16`), an agent (`agent:claude`), or an entity's own key (`person:U0123`).
+/// Written and read as that string.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
     Card(u64),
     Message(u64),
     Task(u64),
     Run(u64),
+    Agent(AgentId),
     Entity(EntityKey),
 }
 
@@ -37,6 +43,7 @@ impl fmt::Display for Key {
             Key::Message(seq) => write!(f, "m{seq}"),
             Key::Task(seq) => write!(f, "t{seq}"),
             Key::Run(seq) => write!(f, "r{seq}"),
+            Key::Agent(agent) => write!(f, "agent:{agent}"),
             Key::Entity(key) => write!(f, "{key}"),
         }
     }
@@ -61,6 +68,9 @@ impl FromStr for Key {
     /// spelling, and a key is compared as written.
     fn from_str(s: &str) -> Result<Key, NotAKey> {
         let not = || NotAKey(s.into());
+        if let Some(agent) = s.strip_prefix("agent:") {
+            return agent.parse().map(Key::Agent).map_err(|_| not());
+        }
         if s.contains(':') {
             return s.parse::<EntityKey>().map(Key::Entity);
         }
@@ -557,6 +567,9 @@ pub struct Request {
     /// What Pico made of it (none: it was only kept, Pico not acting on what you say then).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub handling: Option<Handling>,
+    /// Why Pico hasn't dealt with it yet, when an agent keeps it waiting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waits: Option<Waits>,
 }
 
 /// What a card asks of you (docs/model.md → The card, composed).
@@ -806,6 +819,9 @@ pub struct View {
     /// Every entity, by key.
     #[serde(default)]
     pub entities: Vec<Entity>,
+    /// The agents Pico can run, the one it would pick by itself first.
+    #[serde(default)]
+    pub agents: Vec<Agent>,
 }
 
 /// What a patch puts in the view.
@@ -816,6 +832,7 @@ pub enum Item {
     Card(Card),
     Task(Task),
     Entity(Entity),
+    Agent(Agent),
 }
 
 /// One change to the view: what's at `key` is now `value` (`None`: it's gone). Applied in order
@@ -836,6 +853,9 @@ pub struct Say {
     pub files: Vec<Attachment>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub about: Vec<EntityKey>,
+    /// How long you were writing it, in ms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrote_ms: Option<u64>,
 }
 
 impl From<&str> for Say {
@@ -930,6 +950,7 @@ impl View {
         self.cards.retain(|c| c.key != patch.key);
         self.tasks.retain(|t| t.key != patch.key);
         self.entities.retain(|e| !matches!(&patch.key, Key::Entity(k) if *k == e.key));
+        self.agents.retain(|a| patch.key != a.key());
         match &patch.value {
             Some(Item::Request(r)) => {
                 let at = self.requests.iter().position(|x| x.seq < r.seq).unwrap_or(self.requests.len());
@@ -948,6 +969,10 @@ impl View {
             Some(Item::Entity(e)) => {
                 let at = self.entities.partition_point(|x| x.key < e.key);
                 self.entities.insert(at, e.clone());
+            }
+            Some(Item::Agent(a)) => {
+                let at = self.agents.partition_point(|x| x.id < a.id);
+                self.agents.insert(at, a.clone());
             }
             None => {}
         }
@@ -969,6 +994,7 @@ mod tests {
             files: vec![],
             about: vec![],
             handling: None,
+            waits: None,
         }
     }
 

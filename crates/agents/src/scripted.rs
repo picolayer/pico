@@ -20,7 +20,7 @@
 //! ```
 
 use crate::{
-    Account, AgentError, Backend, DROPPED_PERMISSION, Event, Events, ModelTokens, PermissionDecision,
+    Access, Account, AgentError, Backend, DROPPED_PERMISSION, Event, Events, ModelTokens, PermissionDecision,
     PermissionRequest, Session, StartOptions, Trouble, TurnOutcome, TurnUsage, UsageLimit, Window,
 };
 use async_trait::async_trait;
@@ -239,6 +239,8 @@ struct State {
 pub struct ScriptedBackend {
     name: String,
     state: Arc<Mutex<State>>,
+    /// Those of the agents it starts only to look, when they have their own.
+    looks: Option<Arc<Mutex<State>>>,
 }
 
 impl Default for ScriptedBackend {
@@ -255,9 +257,17 @@ impl ScriptedBackend {
     /// Another fake agent (another account or provider), with its own scripts and sessions,
     /// signed in.
     pub fn named(name: &str) -> ScriptedBackend {
-        let backend = ScriptedBackend { name: name.into(), state: Arc::default() };
+        let backend = ScriptedBackend { name: name.into(), state: Arc::default(), looks: None };
         backend.set_account(Account { signed_in: true, ..Account::default() });
         backend
+    }
+
+    /// The agents it starts only to look ([`Access::Look`]), from here on with scripts, sessions
+    /// and calls of their own: what of this backend starts them.
+    #[must_use]
+    pub fn lookers(&mut self) -> ScriptedBackend {
+        let state = Arc::clone(self.looks.get_or_insert_with(Arc::default));
+        ScriptedBackend { name: self.name.clone(), state, looks: None }
     }
 
     /// What the agent says of its account from now on.
@@ -381,6 +391,9 @@ impl Backend for ScriptedBackend {
     }
 
     async fn start(&self, opts: StartOptions) -> Result<(Box<dyn Session>, Events), AgentError> {
+        if let Some(looks) = self.looks.clone().filter(|_| opts.access == Access::Look) {
+            return ScriptedBackend { name: self.name.clone(), state: looks, looks: None }.start(opts).await;
+        }
         let (tx, rx) = mpsc::channel(EVENT_BUFFER);
         let native_id = {
             let mut st = self.state();

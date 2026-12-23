@@ -4,7 +4,7 @@
 //! lock, those that belong together all at once. So whatever stops, and whenever, what's in the
 //! log is enough to carry on.
 
-use crate::events::{Actor, Does, Kind, RunEnd};
+use crate::events::{Actor, By, Does, Kind, RunEnd};
 use crate::hub::{Hub, Inner, Refused};
 use crate::lead::Step;
 use crate::outcome::{self, Ended};
@@ -57,6 +57,8 @@ impl Asked {
 #[derive(Clone, Debug)]
 pub struct Started {
     pub run: u64,
+    /// What runs it.
+    pub by: By,
     pub job: Job,
     /// What you said that started the task.
     pub asked: Asked,
@@ -153,17 +155,11 @@ impl Hub {
     /// The runs going when the hub last stopped were cut off with it: said so, for their tasks to
     /// go on. Before any other starts.
     pub(crate) fn cut_off_runs(&self) -> Result<()> {
-        let live = self.inner().model.work.live();
+        let live: Vec<u64> = self.inner().model.work.live().collect();
         live.into_iter().try_for_each(|run| self.end_run(run, RunEnd::CutOff.into()))
     }
 
-    /// What you said that's waited longest to be dealt with.
-    pub(crate) fn next_asked(&self) -> Result<Option<Asked>> {
-        let next = self.inner().model.requests.next_waiting().cloned();
-        next.map(|r| self.asked(&r)).transpose()
-    }
-
-    fn asked(&self, r: &Request) -> Result<Asked> {
+    pub(crate) fn asked(&self, r: &Request) -> Result<Asked> {
         let text = match &r.text {
             Text::Whole(t) => t.to_string(),
             Text::Kept { hash, preview, .. } => self.texts.get(hash)?.unwrap_or_else(|| preview.to_string()),
@@ -255,6 +251,7 @@ impl Hub {
                     request,
                     repo: project.map(|p| p.path.clone()),
                     project: entity.map(|e| e.key),
+                    priority: s.priority.map(Into::into),
                 },
             ));
         }
@@ -315,27 +312,6 @@ impl Hub {
         inner.model.work.job(*seq).map(|j| j.task.clone()).ok_or_else(|| Refused::NotFound(key.clone()))
     }
 
-    /// Start the next run, for the task waiting longest, unless `max` are going.
-    pub(crate) fn start_run(&self, max: usize) -> Result<Option<Started>> {
-        let (run, job, request) = {
-            let mut inner = self.inner();
-            if inner.model.work.live().len() >= max {
-                return Ok(None);
-            }
-            let Some(task) = inner.model.work.next_ready().map(|j| j.task.seq) else { return Ok(None) };
-            let run = self.commit(&mut inner, Actor::Pico, Kind::RunStarted { task }, self.now())?.seq;
-            let Some(job) = inner.model.work.job(task).cloned() else { return Ok(None) };
-            let request = inner.model.requests.get(job.request).cloned();
-            (run, job, request)
-        };
-        // Read outside the lock: a long text is a file.
-        let asked = match &request {
-            Some(r) => self.asked(r)?,
-            None => Asked { seq: job.request, text: String::new(), files: vec![], about: vec![] },
-        };
-        Ok(Some(Started { run, job, asked }))
-    }
-
     /// Task `task` works in `worktree` from here on.
     pub(crate) fn place(&self, task: u64, worktree: Worktree) -> Result<()> {
         self.commit(&mut self.inner(), Actor::Pico, Kind::TaskPlaced { task, worktree }, self.now()).map(drop)
@@ -390,7 +366,10 @@ impl Hub {
         }
         let (task, after) = (job.task.seq, job.after(&ended.end));
         let mut facts = inner.expire(task, false);
-        facts.push((Actor::Pico, Kind::RunEnded { run, end: ended.end }));
+        facts.push((Actor::Pico, Kind::RunEnded { run, end: ended.end, used: ended.used }));
+        if let (Some(why), Some(by)) = (ended.refused, inner.model.work.by(run)) {
+            facts.extend(inner.refused(by.agent, why, self.now()));
+        }
         if !matches!(after, TaskState::Queued | TaskState::Stopped)
             && let Some((card, asks)) = card
         {

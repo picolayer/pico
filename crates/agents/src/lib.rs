@@ -116,6 +116,13 @@ impl StartOptions {
     }
 }
 
+impl AgentError {
+    /// Its program isn't on this Mac.
+    pub fn is_missing(&self) -> bool {
+        matches!(self, AgentError::Spawn { source, .. } if source.kind() == std::io::ErrorKind::NotFound)
+    }
+}
+
 #[async_trait]
 pub trait Backend: Send + Sync {
     /// Short stable name, stored with tasks (`"claude"`, `"scripted"`).

@@ -37,6 +37,8 @@
 //! - `POST /v1/stop`: finish what's under way, end the streams and exit; for an app that brings
 //!   a newer hub.
 //!
+//! What clients do with the agents and ask of what they used is in `server/agents.rs`.
+//!
 //! Names, titles, ids and links are one line each, within their limits (`pico_protocol::check`):
 //! past them, or holding a control or direction character, what's sent is refused (422,
 //! `invalid`, naming the field).
@@ -44,6 +46,8 @@
 //! The hub's calls touch SQLite, so they run on the blocking pool, never on the async threads.
 //! While the API is served, held cards close as their holds end, and snoozed ones come back as
 //! their snoozes do.
+
+mod agents;
 
 use crate::hub::blocking;
 use crate::{Engine, Hub, Kept, Refused, SayError};
@@ -100,6 +104,7 @@ fn router(hub: Arc<Hub>, token: &str, stopping: watch::Sender<bool>) -> Router {
         .route("/v1/view", get(view))
         .route("/v1/stream", get(stream))
         .route("/v1/stop", post(stop))
+        .merge(agents::routes())
         .route_layer(middleware::from_fn_with_state(state.clone(), auth))
         // Room for a text of 1 MB however much of it JSON escapes.
         .layer(DefaultBodyLimit::max(MAX_BODY));

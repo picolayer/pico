@@ -1,6 +1,6 @@
 //! Work, as clients show it: what became of something you said, and the tasks it started.
 
-use crate::{Key, Problem, Text};
+use crate::{Key, Priority, Problem, Text, Waits};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -38,6 +38,12 @@ pub struct Task {
     pub state: TaskState,
     /// Since when it's been so, in ms since the epoch.
     pub since: i64,
+    /// How soon it's needed, when it was said to be more or less so than most.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<Priority>,
+    /// Why its next run hasn't started, when an agent keeps it waiting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waits: Option<Waits>,
 }
 
 /// Where a task is.
